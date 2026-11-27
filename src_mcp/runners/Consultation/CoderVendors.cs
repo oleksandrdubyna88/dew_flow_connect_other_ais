@@ -281,7 +281,7 @@ internal sealed class ClaudeCoderVendor : ICoderVendor
         "--add-dir", worktree,
     ];
 
-    private static string[] Model(string model) => model.Length > 0 ? ["--model", model] : [];
+    private static string[] Model(string model) => ClaudeModels.Arguments(model);
 }
 
 /// <summary>

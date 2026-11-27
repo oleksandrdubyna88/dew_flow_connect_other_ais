@@ -29,7 +29,7 @@ public sealed partial class AScoutAndJudgeScenariosTests
     }
 
     /// <summary>The name a model is launched with: a codex family is resolved to the newest model the installed CLI lists when the job reaches the entry (the recording of the live list holds gpt-6.2-astra).</summary>
-    private static string LaunchedAs(string model) => model == "astra" ? "gpt-6.2-astra" : model;
+    private static string LaunchedAs(string model) => model switch { "astra" => "gpt-6.2-astra", "haiku" => "claude-haiku-5-5" /* the CLI maps the bare alias to Sonnet in plan mode; the full id is what is launched */, _ => model };
 
     private static readonly Kind[] AllKinds =
     [

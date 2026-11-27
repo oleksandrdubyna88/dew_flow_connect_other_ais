@@ -30,7 +30,7 @@ internal static class RoleJobAnswers
         json.WriteString("launcher", job.Launcher);
     });
 
-    /// <summary><c>role_status</c>: <c>{state, generation, attempts[{n, model, resolvedModel (when the name was a codex family), vendor, stop, reason, evidenceRef, keyId}], stalled, result}</c> and the facts a reader needs beside them.</summary>
+    /// <summary><c>role_status</c>: <c>{state, generation, attempts[{n, model, resolvedModel (when the name was a codex family), answeredModel (when the CLI named the models that answered), vendor, stop, reason, evidenceRef, keyId}], stalled, result}</c> and the facts a reader needs beside them.</summary>
     public static string Status(RoleJobObservation seen, string resultJson) => Write(json =>
     {
         var job = seen.Job;
@@ -57,6 +57,12 @@ internal static class RoleJobAnswers
             {
                 // The name as asked is "model"; this is the name the attempt launched with (a codex family resolved at the entry of the job).
                 json.WriteString("resolvedModel", attempt.ResolvedModel);
+            }
+
+            if (attempt.AnsweredModel.Length > 0)
+            {
+                // What the CLI's own result says ran, beside the name that was asked: the keys of its modelUsage (a record, never a condition).
+                json.WriteString("answeredModel", attempt.AnsweredModel);
             }
 
             if (attempt.CliVersion.Length > 0 || attempt.LastMeasuredVersion.Length > 0)

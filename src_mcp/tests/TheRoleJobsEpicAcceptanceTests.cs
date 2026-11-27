@@ -142,7 +142,7 @@ public sealed class TheRoleJobsEpicAcceptanceTests
             ["fable"] = FakeRoleAnswers.ClaudeSays(FakeRoleAnswers.Refusal),
             ["opus"] = FakeRoleAnswers.Throttled(),
             ["sonnet"] = FakeRoleAnswers.Crash("sonnet fell over"),
-            ["haiku"] = FakeRoleAnswers.ClaudeSays(BaScenario.Valid().ToJsonString()),
+            ["claude-haiku-5-5"] = FakeRoleAnswers.ClaudeSays(BaScenario.Valid().ToJsonString()),
         });
         var server = world.Server(OneVendorRoute);
         try

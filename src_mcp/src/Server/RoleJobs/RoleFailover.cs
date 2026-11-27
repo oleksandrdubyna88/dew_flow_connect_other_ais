@@ -733,6 +733,8 @@ internal sealed class RoleFailover(IRoleRun run, Func<string, RoleAnswerVerdict>
             TokensIn = attempt.Total.TokensIn,
             TokensOut = attempt.Total.TokensOut,
             KeyId = attempt.KeyId,
+            AnsweredModel = Redaction.SafeText(attempt.AnsweredModel, Redaction.DetailLimit),
+            Mismatch = Redaction.SafeText(attempt.Mismatch, Redaction.DetailLimit),
             CliVersion = attempt.CliVersion,
             LastMeasuredVersion = Coder is null ? string.Empty : Vendors.LastMeasured(model.Vendor),
         });
@@ -762,7 +764,7 @@ internal sealed class RoleFailover(IRoleRun run, Func<string, RoleAnswerVerdict>
         var ranWith = (launched.Invocation?.RanWith ?? LaunchOptions.None).VersionedBy(launch.CliVersion);
         new UsageLedger(run.DataDir).RecordJob(
             string.Empty, model.Vendor, model.Model, run.Request.Role, stop is null ? "ok" : stop.Kind.Length > 0 ? stop.Kind : stop.Word,
-            duration, share, UsageKinds.Role, "RoleJob", ranWith, resetsUtc: UsageLedger.StatedResetOf(launch.Terminal, DateTimeOffset.UtcNow), keyId: launched.KeyId, job: run.Request.JobId);
+            duration, share, UsageKinds.Role, "RoleJob", ranWith, resetsUtc: UsageLedger.StatedResetOf(launch.Terminal, DateTimeOffset.UtcNow), keyId: launched.KeyId, job: run.Request.JobId, answeredModel: launch.AnsweredModel);
 
         // The launch that carried a pool key has ONE ledger line, and the same place tells the pool how it ended: a limit puts the key in cooldown, a refused key is dead, a good launch clears the cooldown.
         if (launched.KeyId.Length > 0)
@@ -812,8 +814,20 @@ internal sealed class RoleFailover(IRoleRun run, Func<string, RoleAnswerVerdict>
         /// <summary>The CLI release the last launch of the attempt reported (empty until one did) — a record, never a condition.</summary>
         public string CliVersion { get; private set; } = string.Empty;
 
+        /// <summary>The models the CLI's own results named as the ones that answered, over every turn of the attempt, each once, in the order first named (comma-joined) — what <c>answeredModel</c> of the attempt record is.</summary>
+        public string AnsweredModel { get; private set; } = string.Empty;
+
+        /// <summary>The sentence of a turn whose answering model was not of the asked family (<see cref="ClaudeModels.Mismatch"/>), or empty: it reaches the result envelope as a <c>model-mismatch</c> warning.</summary>
+        public string Mismatch { get; private set; } = string.Empty;
+
         public void Add(RoleLaunched launched)
         {
+            if (launched.Launch is { } turn)
+            {
+                AnsweredModel = string.Join(',', AnsweredModel.Split(',', StringSplitOptions.RemoveEmptyEntries).Concat(turn.AnsweredModel.Split(',', StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.Ordinal));
+                Mismatch = turn.NotApplied.Length > 0 ? turn.NotApplied : Mismatch;
+            }
+
             if ((launched.CliVersion.Length > 0 ? launched.CliVersion : launched.Launch?.CliVersion) is { Length: > 0 } installed)
             {
                 CliVersion = installed;

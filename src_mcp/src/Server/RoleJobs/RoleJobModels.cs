@@ -45,13 +45,22 @@ internal sealed record RoleAttempt(int N, string Model, string Vendor, string St
     /// </summary>
     public string KeyId { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The model ids the CLI's own result named as the ones that ANSWERED the attempt, comma-joined, each once, in the order first named (claude's <c>modelUsage</c> keys; the port of PR #1065) — what ran, beside <see cref="Model"/> (what was asked) and
+    /// <see cref="ResolvedModel"/> (what it was launched with). Empty when the vendor names none. A RECORD: it never stops a job.
+    /// </summary>
+    public string AnsweredModel { get; init; } = string.Empty;
+
+    /// <summary>The sentence of the family mismatch the attempt met (<c>asked for haiku (haiku), but the CLI's own result says it ran claude-sonnet-5-5…</c>), or empty. When the attempt is the one that answered, the same sentence is a <c>model-mismatch</c> warning of the result envelope.</summary>
+    public string Mismatch { get; init; } = string.Empty;
+
     /// <summary>The CLI release the attempt's launch ran with, as its own <c>--version</c> named it; empty when none was asked. A RECORD (owner decision of 2026-11-26): no release ever stops a job.</summary>
     public string CliVersion { get; init; } = string.Empty;
 
     /// <summary>The release of that vendor's CLI measured last (<c>shared/coder-boundary-releases.json</c>, or claude's recorded measure), beside <see cref="CliVersion"/>: history, not a condition. Empty when nothing was measured.</summary>
     public string LastMeasuredVersion { get; init; } = string.Empty;
 
-    public RoleAttempt Normalised() => this with { CliVersion = CliVersion ?? string.Empty, LastMeasuredVersion = LastMeasuredVersion ?? string.Empty, Model = Model ?? string.Empty, Vendor = Vendor ?? string.Empty, Stop = Stop ?? string.Empty, Reason = Reason ?? string.Empty, EvidenceRef = EvidenceRef ?? string.Empty, KeyId = KeyId ?? string.Empty, ResolvedModel = ResolvedModel ?? string.Empty };
+    public RoleAttempt Normalised() => this with { CliVersion = CliVersion ?? string.Empty, LastMeasuredVersion = LastMeasuredVersion ?? string.Empty, Model = Model ?? string.Empty, Vendor = Vendor ?? string.Empty, Stop = Stop ?? string.Empty, Reason = Reason ?? string.Empty, EvidenceRef = EvidenceRef ?? string.Empty, KeyId = KeyId ?? string.Empty, ResolvedModel = ResolvedModel ?? string.Empty, AnsweredModel = AnsweredModel ?? string.Empty, Mismatch = Mismatch ?? string.Empty };
 }
 
 /// <summary>

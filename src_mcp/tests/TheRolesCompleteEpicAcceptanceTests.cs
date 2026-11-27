@@ -356,7 +356,7 @@ public sealed class TheRolesCompleteEpicAcceptanceTests
         var map = Path.Combine(world.Maps.Path, "model-map.json");
         File.WriteAllText(map, JsonSerializer.Serialize(new Dictionary<string, object>
         {
-            ["haiku"] = FakeRoleAnswers.ClaudeSays(ReadOnlyScenario.Scout().ToJsonString()),
+            ["claude-haiku-5-5"] = FakeRoleAnswers.ClaudeSays(ReadOnlyScenario.Scout().ToJsonString()),
             ["fable"] = FakeRoleAnswers.ClaudeSays(JudgeScenario.Judge().ToJsonString()),
         }));
         var lists = new JsonObject
