@@ -16,9 +16,8 @@ namespace CoaiMcp.Tests;
 /// </summary>
 /// <remarks>
 /// The rule is READ from the inventory entry <c>roles/jobs/</c> (<c>only: finished</c>, <c>leave</c>) and applied here to a real data directory, so the C# half and the TypeScript half are bound to one
-/// text rather than to two lists. In the serial <c>fakecli-env</c> collection: the live job's lease is held by a real FakeCli process.
+/// text rather than to two lists. The live job's lease is held by the test itself, through the store's own door (<c>TryTake</c>).
 /// </remarks>
-[Collection("fakecli-env")]
 public sealed class AMovedDataFolderKeepsItsFinishedRoleJobsTests
 {
     private sealed record Rule(IReadOnlyList<string> Leave, string Only);
@@ -99,10 +98,11 @@ public sealed class AMovedDataFolderKeepsItsFinishedRoleJobsTests
         File.WriteAllText(folder.HeartbeatFile, "{}");
         File.WriteAllText(folder.EnvFile, "{}");
 
-        // A live job: running, its lease held by another process.
+        // A live job: running, its lease held (by this test, released before the folders go: a child process holding a file kept a Windows run from removing its folder).
         var live = old.NewJob("sleep");
-        using var holder = old.HoldLease(live.JobId);
-        old.Store.Change(live.JobId, current => current with { State = RoleJobStates.Running }).Should().BeOfType<RoleJobWrite.Written>();
+        using var liveLease = old.Store.TryTake(live.JobId)!;
+        liveLease.Write(current => current with { State = RoleJobStates.Running }).Should().BeOfType<RoleJobWrite.Written>();
+        File.Exists(old.Store.FolderOf(live.JobId)!.LeaseFile).Should().BeTrue("the live job has its lease file");
 
         MoveLikeTheExtension(old.DataDir, moved.DataDir, RuleOfTheInventory());
 
