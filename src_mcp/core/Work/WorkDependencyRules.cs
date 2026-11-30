@@ -25,25 +25,53 @@ internal sealed class WorkDependencyRules(WorkFeature feature, List<WorkError> e
 
     private void Resolve()
     {
+        RegisterAll();
+        ResolveEpochs();
+        ResolveEpics();
+        ResolveStoriesAndTasks();
+    }
+
+    // ---------- the registration pass: every node, so a name can be looked up whatever the order ----------
+
+    private void RegisterAll()
+    {
         foreach (var epoch in feature.Epochs)
         {
             Register(epoch.Node, epoch.Path, epoch.Folder);
-            foreach (var epic in epoch.Epics)
-            {
-                Register(epic.Node, epic.Path, epic.Folder);
-                foreach (var story in epic.Stories)
-                {
-                    Register(story.Node, story.Path, story.Folder);
-                    story.Tasks.ToList().ForEach(task => Register(task.Node, task.Path, task.Folder));
-                }
-            }
+            RegisterEpics(epoch);
         }
+    }
 
+    private void RegisterEpics(WorkEpoch epoch)
+    {
+        foreach (var epic in epoch.Epics)
+        {
+            Register(epic.Node, epic.Path, epic.Folder);
+            RegisterStories(epic);
+        }
+    }
+
+    private void RegisterStories(WorkEpic epic)
+    {
+        foreach (var story in epic.Stories)
+        {
+            Register(story.Node, story.Path, story.Folder);
+            story.Tasks.ToList().ForEach(task => Register(task.Node, task.Path, task.Folder));
+        }
+    }
+
+    // ---------- the resolution pass: the entries of the nodes whose file read clean, level by level ----------
+
+    private void ResolveEpochs()
+    {
         foreach (var epoch in feature.Epochs.Where(epoch => epoch.Loaded))
         {
             ResolveAll(epoch.Node, epoch.Path, "epoch", epoch.DependsOn, name => new Named(feature.Epochs.Where(other => other.Folder == name).Select(other => other.Node).ToList(), "a sibling epoch"));
         }
+    }
 
+    private void ResolveEpics()
+    {
         foreach (var epoch in feature.Epochs)
         {
             foreach (var epic in epoch.Epics.Where(epic => epic.Loaded))
@@ -51,18 +79,30 @@ internal sealed class WorkDependencyRules(WorkFeature feature, List<WorkError> e
                 ResolveAll(epic.Node, epic.Path, "epic", epic.DependsOn, name => new Named(EpicCandidates(epoch, name), "an epic of this epoch or of an epoch this epoch depends on"));
             }
         }
+    }
 
+    private void ResolveStoriesAndTasks()
+    {
         foreach (var epic in feature.AllEpics)
         {
-            foreach (var story in epic.Stories.Where(story => story.Loaded))
-            {
-                ResolveAll(story.Node, story.Path, "story", story.DependsOn, name => new Named(StoryCandidates(epic, name), "a story of this epic or of an epic this epic depends on, or <epic>/<story>"));
-            }
+            ResolveStories(epic);
+            ResolveTasks(epic);
+        }
+    }
 
-            foreach (var task in epic.Stories.SelectMany(story => story.Tasks.Where(task => task.Loaded).Select(task => (story, task))))
-            {
-                ResolveAll(task.task.Node, task.task.Path, "task", task.task.DependsOn, name => new Named(TaskCandidates(epic, task.story, name), "a task of this story or of an epic this epic depends on"));
-            }
+    private void ResolveStories(WorkEpic epic)
+    {
+        foreach (var story in epic.Stories.Where(story => story.Loaded))
+        {
+            ResolveAll(story.Node, story.Path, "story", story.DependsOn, name => new Named(StoryCandidates(epic, name), "a story of this epic or of an epic this epic depends on, or <epic>/<story>"));
+        }
+    }
+
+    private void ResolveTasks(WorkEpic epic)
+    {
+        foreach (var task in epic.Stories.SelectMany(story => story.Tasks.Where(task => task.Loaded).Select(task => (story, task))))
+        {
+            ResolveAll(task.task.Node, task.task.Path, "task", task.task.DependsOn, name => new Named(TaskCandidates(epic, task.story, name), "a task of this story or of an epic this epic depends on"));
         }
     }
 
@@ -117,20 +157,24 @@ internal sealed class WorkDependencyRules(WorkFeature feature, List<WorkError> e
         }
 
         var epoch = feature.Epochs.First(candidate => candidate.Epics.Contains(epic));
+        var resolved = epic.Loaded ? ResolvedEpics(epoch, epic) : [];
+        _dependedEpics[epic.Node] = resolved;
+
+        return resolved;
+    }
+
+    /// <summary>The epics an epic's entries name by exactly one match; an entry that names none or several is skipped (it is already an error).</summary>
+    private List<WorkEpic> ResolvedEpics(WorkEpoch epoch, WorkEpic epic)
+    {
         var resolved = new List<WorkEpic>();
-        if (epic.Loaded)
+        foreach (var name in epic.DependsOn)
         {
-            foreach (var name in epic.DependsOn)
+            var nodes = EpicCandidates(epoch, name);
+            if (nodes.Count == 1)
             {
-                var nodes = EpicCandidates(epoch, name);
-                if (nodes.Count == 1)
-                {
-                    resolved.Add(feature.AllEpics.First(other => other.Node == nodes[0]));
-                }
+                resolved.Add(feature.AllEpics.First(other => other.Node == nodes[0]));
             }
         }
-
-        _dependedEpics[epic.Node] = resolved;
 
         return resolved;
     }
