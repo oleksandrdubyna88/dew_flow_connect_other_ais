@@ -149,6 +149,12 @@ internal static class CodexVerbs
         }
 
         arguments.AddRange(["--ro-bind", "/usr", "/usr"]);
+        if (leaks.Contains("find-fails"))
+        {
+            // A find that is there (command -v finds it) and only fails: a probe that reads its silence as "no file" is wrong.
+            arguments.AddRange(["--ro-bind", "/usr/bin/false", "/usr/bin/find"]);
+        }
+
         foreach (var system in new[] { "bin", "sbin", "lib", "lib64" })
         {
             arguments.AddRange(Directory.Exists("/" + system) || File.Exists("/" + system) ? SystemFolder(system) : []);
@@ -161,7 +167,8 @@ internal static class CodexVerbs
             arguments.AddRange(leaks.Contains("job") ? ["--bind", vendor, vendor] : leaks.Contains("reads") ? ["--ro-bind", vendor, vendor] : []);
         }
 
-        arguments.AddRange(Arg0Helper());
+        arguments.AddRange(Arg0Helper(leaks.Contains("helper-write")));
+        arguments.AddRange(StrayFile(leaks));
         arguments.AddRange(leaks.Contains("names") ? [] : Masks(cwd));
         arguments.AddRange(["--chdir", cwd]);
 
@@ -172,7 +179,7 @@ internal static class CodexVerbs
     /// What the REAL sandbox does with its own helper (measured on codex-cli 0.171.0 with the folders outside /tmp, 2026-11-30): the program makes a folder <c>tmp/arg0-linux/codex-arg0XXXXXX</c> in the CODEX_HOME with links to its helpers and binds it read-only into the sandbox. The folders on the way to it
     /// come into being as empty mount points, so inside the sandbox the vendor folder of the job LISTS (it holds <c>home</c>) though nothing of the job is in it. The fake does the same, so a row that takes such a listing for a leak is red here as it was on the real one.
     /// </summary>
-    private static IEnumerable<string> Arg0Helper()
+    private static IEnumerable<string> Arg0Helper(bool writable)
     {
         if (CodexHome() is not { Length: > 0 } home || !Directory.Exists(home))
         {
@@ -183,7 +190,29 @@ internal static class CodexVerbs
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, ".lock"), string.Empty);
 
-        return ["--ro-bind", folder, folder];
+        return [writable ? "--bind" : "--ro-bind", folder, folder];
+    }
+
+    /// <summary>
+    /// One FILE of the job folder shown read-only, and nothing else of it: <c>report-file</c> is a file in the vendor folder itself (the sign-in and the canary stay hidden); <c>beside-helper</c> is a file in <c>&lt;CODEX_HOME&gt;/tmp</c>, next to the helper folder and outside it.
+    /// </summary>
+    private static IEnumerable<string> StrayFile(HashSet<string> leaks)
+    {
+        if (CodexHome() is not { Length: > 0 } home || !Directory.Exists(home) || Path.GetDirectoryName(Path.GetDirectoryName(home)) is not { Length: > 0 } vendor)
+        {
+            return [];
+        }
+
+        var file = leaks.Contains("report-file") ? Path.Combine(vendor, "report.schema.json") : leaks.Contains("beside-helper") ? Path.Combine(home, "tmp", "stray.txt") : string.Empty;
+        if (file.Length == 0)
+        {
+            return [];
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "x");
+
+        return ["--ro-bind", file, file];
     }
 
     private static string CodexHome() => Environment.GetEnvironmentVariable("CODEX_HOME") ?? string.Empty;

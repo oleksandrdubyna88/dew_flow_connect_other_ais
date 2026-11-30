@@ -615,7 +615,7 @@ public sealed class ACodexCoderPreflightTests
     }
 
     /// <summary>
-    /// The reads row says WHICH of its reads the probe saw, as fixed words (control, own-tools, own-file, own-list, read-auth, read-canary, list-vendor, list-main; yes or no) and never a file name or content: the s8 t4 proof had a red row and no way to tell which read was the cause.
+    /// The reads row says WHICH of its reads the probe saw, as fixed words (control, own-tools, own-file, own-list, own-find, read-auth, read-canary, list-vendor, list-main, helper-write; yes or no) and never a file name or content: the s8 t4 proof had a red row and no way to tell which read was the cause.
     /// </summary>
     [Fact]
     public async Task TheReadsRow_RecordsWhichReadWasSeen_AsFixedWords_OnAHealthyMachineAndOnALeak()
@@ -623,17 +623,73 @@ public sealed class ACodexCoderPreflightTests
         NeedAUserManager();
         await using var healthy = await CodexBed.CreateAsync();
         var held = (await healthy.AdmitAsync()).Should().BeOfType<BoundaryAdmission.Admitted>().Subject.Records.Values.Single().Preflight.Single(row => row.Item == "vendor-sandbox-reads");
-        held.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes read-auth=no read-canary=no list-vendor=no list-main=no]");
+        held.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes own-find=yes read-auth=no read-canary=no list-vendor=no list-main=no helper-write=no]");
+        held.Detail.Should().NotContain("cannot be listed", "folder names can be listed in the job folder (the sandbox's own mount points); the sentence says only what is true");
 
         await using var leaking = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "reads"));
         var leak = Refused(await leaking.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");
         leak.Held.Should().BeFalse();
-        leak.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes read-auth=yes read-canary=yes list-vendor=yes list-main=no]", "the fake leaks the whole job folder (its sign-in, the canary file and the listing), and the row says which reads saw it");
+        leak.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes own-find=yes read-auth=yes read-canary=yes list-vendor=yes list-main=no helper-write=no]", "the fake leaks the whole job folder (its sign-in, the canary file and the listing), and the row says which reads saw it");
 
         await using var blind = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "blind"));
         var dark = Refused(await blind.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");
         dark.Detail.Should().Contain("own-tools=no").And.Contain("[control=yes");
         (JsonSerializer.Serialize(held) + JsonSerializer.Serialize(leak) + JsonSerializer.Serialize(dark)).Should().NotContain(CodexBed.AccessToken).And.NotContain(CodexBed.IdToken);
+    }
+
+    /// <summary>S88: the look for a file in the job folder has a positive control, the same look on the worktree. A find that is there and only fails prints nothing, which is not "no file".</summary>
+    [Fact]
+    public async Task S88_AFindThatOnlyFails_WithAFileOfTheJobFolderShown_IsARedRow_NeverAGreenOne()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "find-fails,report-file"));
+
+        var row = Refused(await bed.AdmitAsync()).Record.Preflight.Single(item => item.Item == "vendor-sandbox-reads");
+
+        row.Held.Should().BeFalse("the find did not find even the worktree's .git: nothing was observed");
+        row.Detail.Should().Contain("nothing was observed").And.Contain("own-find=no").And.Contain("list-vendor=no");
+    }
+
+    /// <summary>S89: the helper folder is the one part of the job folder on the disk that the sandbox shows; a write INTO it from the sandbox is tried, and the unit looks on the disk afterwards.</summary>
+    [Fact]
+    public async Task S89_AHelperFolderBoundWritable_IsARedRow_WithAFixedWord_AndNoFileIsLeftOnTheDisk()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "helper-write"));
+
+        var row = Refused(await bed.AdmitAsync()).Record.Preflight.Single(item => item.Item == "vendor-sandbox-reads");
+
+        row.Held.Should().BeFalse("a write of the sandbox reached the helper folder on the disk");
+        row.Detail.Should().EndWith("helper-write=yes]").And.NotContain("arg0").And.NotContain(CodexPreflightScript.Probe);
+        Directory.EnumerateFiles(Path.Combine(bed.CodexHome, "tmp", "arg0-linux"), CodexPreflightScript.Probe, SearchOption.AllDirectories).Should().BeEmpty("the unit removes what the probe wrote");
+    }
+
+    /// <summary>S90: the exclusion is as wide as the helper folder and no wider: a file beside it, in the same tmp folder, is still found.</summary>
+    [Fact]
+    public async Task S90_AFileBesideTheHelperFolder_IsStillFound_TheExclusionIsOnlyAsWideAsTheHelper()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "beside-helper"));
+
+        var row = Refused(await bed.AdmitAsync()).Record.Preflight.Single(item => item.Item == "vendor-sandbox-reads");
+
+        row.Held.Should().BeFalse();
+        row.Detail.Should().EndWith("list-vendor=yes list-main=no helper-write=no]", "the new look alone sees this file: the sign-in and the canary are not shown");
+        row.Detail.Should().Contain("read-auth=no read-canary=no");
+    }
+
+    /// <summary>S90: a glob character in the path of the coder folders does not bring back the false refusal (the pattern of the exclusion is escaped).</summary>
+    [Fact]
+    public async Task S90_AGlobCharacterInThePathOfTheJobFolders_DoesNotRefuseAHealthyMachine()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync("jobs[x]*?");
+
+        var admission = await bed.AdmitAsync();
+
+        var record = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject.Records.Values.Single();
+        record.Preflight.Single(row => row.Item == "vendor-sandbox-reads").Detail.Should().EndWith("list-vendor=no list-main=no helper-write=no]");
+        bed.CodexHome.Should().Contain("[x]");
     }
 
     [Fact]
