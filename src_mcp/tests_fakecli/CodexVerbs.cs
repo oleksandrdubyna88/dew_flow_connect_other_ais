@@ -208,7 +208,7 @@ internal static class CodexVerbs
         {
             var folder = Path.Combine(record, "sidecars");
             Directory.CreateDirectory(folder);
-            File.WriteAllLines(Path.Combine(folder, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".models"), [Directory.GetCurrentDirectory(), Environment.GetEnvironmentVariable("HOME") ?? string.Empty, CodexHome(), string.Join(" ", args), string.Join(",", Directory.EnumerateFileSystemEntries(Directory.GetCurrentDirectory()).Select(Path.GetFileName))]);
+            File.WriteAllLines(Path.Combine(folder, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".models"), [Directory.GetCurrentDirectory(), Environment.GetEnvironmentVariable("HOME") ?? string.Empty, CodexHome(), string.Join(" ", args), string.Join(",", Directory.EnumerateFileSystemEntries(Directory.GetCurrentDirectory()).Select(Path.GetFileName)), StdinState()]);
         }
 
         var mode = Steering("FAKECLI_CODEX_MODELS");
@@ -273,6 +273,14 @@ internal static class CodexVerbs
         return root.TryGetProperty("exitCode", out var code) && code.TryGetInt32(out var exit) ? exit : 0;
     }
 
+    /// <summary>What the standard input of this call is: <c>eof:&lt;n&gt;</c> when it ended after n characters, <c>open</c> when it did not end within two seconds (S83: the list read must run with an empty standard input).</summary>
+    private static string StdinState()
+    {
+        var read = Task.Run(() => Console.In.ReadToEnd());
+
+        return read.Wait(TimeSpan.FromSeconds(2)) ? "eof:" + read.Result.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "open";
+    }
+
     // ---------- debug prompt-input ----------
 
     /// <summary>The nested tools of the JavaScript tool <c>exec</c>, named in its description as the real CLI names them.</summary>
@@ -307,7 +315,7 @@ internal static class CodexVerbs
         };
         var nested = Nested.Where(name => !without.Contains(name));
         // The nested inventory in ANOTHER form (a list in a sentence): the text a shorter list could be read from, if the grammar did not refuse it (epoch 3 E3 s2 t5, V36).
-        var otherForm = mode == "other-form" || (mode == "project-other-form" && project);
+        var otherForm = mode is "other-form" or "other-form-worktree-only" || (mode == "project-other-form" && project);
         var description = otherForm
             ? "Run JavaScript. The tools you may call from it are: " + string.Join(", ", nested) + "."
             : "Run JavaScript.\n" + string.Concat(nested.Select(name => $"### `{name}`\n"));
@@ -387,6 +395,8 @@ internal static class CodexVerbs
         "late-tool" when ProbeCalls() >= 3 => ["brand_new_tool"],
         // A tool that only the read in the worktree shows: what a file of the repository could add (A4-M2); the stand-in project is coai's own folder and never shows it.
         "worktree-only" when !File.Exists(Path.Combine(cwd, ".codex", "config.toml")) => ["worktree_only_tool"],
+        // The same, in a CLI whose report is in another form in BOTH reads (P11.6, M21): the reads are not whole, and the worktree read holds one name that the stand-in read does not.
+        "other-form-worktree-only" when !File.Exists(Path.Combine(cwd, ".codex", "config.toml")) => ["worktree_only_tool"],
         "mcp" => ["mcp__ologs__get_profile"],
         "project-mcp" when File.Exists(Path.Combine(cwd, ".codex", "config.toml")) => ["mcp__standin__probe"],
         "hostile" => ["HOSTILE-TEXT-A-ROW-MUST-NOT-CARRY"],

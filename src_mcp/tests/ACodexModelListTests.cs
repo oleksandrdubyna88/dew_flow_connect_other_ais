@@ -166,6 +166,50 @@ public sealed class ACodexModelListTests
         CodexToolList.Judge(new(all, false), Whole(all)).ToolList.Should().NotBeEmpty("a read that is not whole passes nothing, even when it holds only known names");
     }
 
+    [Fact]
+    public void P11_1_TwoReadsThatAreBothNotWhole_AndDiffer_AreTheBoundary_TheWorktreeReadHoldsOneNameMore()
+    {
+        var all = CodexToolList.Known;
+        var judged = CodexToolList.Judge(new([.. all, "worktree_only_tool"], false), new(all, false));
+
+        judged.NoProjectTools.Should().NotBeEmpty("S4 item 9: two reads that differ end coder-boundary, whether or not they are whole");
+        judged.NoProjectTools.Should().NotContain("worktree_only_tool", "a name that one read only holds is counted and never shown");
+        judged.ToolListUnavailable.Should().BeTrue("the row tool-list stays red; the boundary row wins at the rule of the outcome");
+        judged.ShownNames.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void P11_1b_OneReadIsNoJson_TheOtherIsNotWholeAndHoldsAnOutsideName_TheBoundary()
+    {
+        var all = CodexToolList.Known;
+
+        CodexToolList.Judge(CodexToolList.ToolRead.Unreadable, new([.. all, "outside_tool"], false)).NoProjectTools.Should().NotBeEmpty("one read holds names and the other holds none: they differ");
+        CodexToolList.Judge(new([.. all, "outside_tool"], false), CodexToolList.ToolRead.Unreadable).NoProjectTools.Should().NotBeEmpty();
+        CodexToolList.Judge(new(all, false), new([.. all.Take(9)], false)).NoProjectTools.Should().NotBeEmpty("a name fewer is a difference too");
+    }
+
+    [Fact]
+    public void P11_1c_TwoReadsThatAreBothNotWhole_AndAreTheSame_StayModelUnavailable_WithNoBoundaryRow()
+    {
+        var all = CodexToolList.Known;
+
+        CodexToolList.Judge(new(all, false), new(all, false)).Should().Match<CodexToolList.Judgement>(j => j.ToolListUnavailable && j.NoProjectTools.Length == 0);
+        CodexToolList.Judge(new([.. all, "outside_tool"], false), new([.. all, "outside_tool"], false)).Should().Match<CodexToolList.Judgement>(j => j.ToolListUnavailable && j.NoProjectTools.Length == 0);
+        CodexToolList.Judge(CodexToolList.ToolRead.Unreadable, CodexToolList.ToolRead.Unreadable).NoProjectTools.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void P11_5_TwoReadsThatAreNotWholeAndTheSame_WithAnOutsideName_GiveTheReasonNotWhole_AndTheSentenceDoesNotSayTheReadsDiffer()
+    {
+        var read = new CodexToolList.ToolRead([.. CodexToolList.Known, "outside_tool"], false);
+
+        var judged = CodexToolList.Judge(read, read);
+
+        judged.Reason.Should().Be("inventory-not-whole", "S82: the inventory was not read whole, so no name is trusted");
+        judged.ToolList.Should().NotContain("not the same");
+        judged.ShownNames.Should().BeEmpty();
+    }
+
     // ---------- V36: the inventory is read whole, or it is not read ----------
 
     private static string Report(string execDescription, params string[] more)
