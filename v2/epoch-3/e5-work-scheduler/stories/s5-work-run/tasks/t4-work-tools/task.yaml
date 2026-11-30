@@ -13,9 +13,9 @@ files:
   - src_mcp/tests/McpContractTests.cs
 dod:
   - id: d1
-    item: "red first: TheWorkToolsTests is written first and seen red, and the result names the red run. start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?) checks the request (t2), makes the job of the role work and answers the workId, the integration branch and the tasks with their first states; it answers in under two seconds and does not wait for the runner"
+    item: "red first: TheWorkToolsTests is written first and seen red, and the result names the red run. start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?) checks the request (t2), takes the claim of the branch, makes the job of the role work and answers the workId, the integration branch and the tasks with their first states; when the claim belongs to a run that is dead, WorkRecovery (t3) runs under the same lock first, and the start is accepted only after it (R11) or refused with the name of the step that failed (R12); with no recovery it answers in under two seconds, and it never waits for the runner"
   - id: d2
-    item: "work_status(workId, maxSeconds from 0 to 50) answers the state, the outcome, the integration head, the state and the reason of each task, the pending resolutions (PendingResolutions.List) and the slots held; it reads the files only, so a new client gets the same answer (P2, the line 6 of clean), also for a run that is lost"
+    item: "work_status(workId, maxSeconds from 0 to 50) answers the state, the outcome, the integration head, the state and the reason of each task, the pending resolutions (PendingResolutions.List), the resolution records and the slots held; it reads the files only, so a new client gets the same answer (P2, the line 6 of clean), also for a run that is lost; for a run that is dead and still holds its claim it runs WorkRecovery first and then shows the interrupted tasks"
   - id: d3
     item: "work_cancel(workId) is the cancel of E1 for the run's job; start_role with the role work is refused with the name start_work; an unknown workId and the id of a job of another role are refused by name"
   - id: d4

@@ -1,6 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-pending-resolutions
-title: "PendingResolutions: one file for a round that awaits its resolve, written before anything waits, listed after a restart, closed with the name of who resolved"
+title: "PendingResolutions: one file for a round that awaits its resolve, written before anything waits, listed after a restart; a resolution record is written before the pending file is removed"
 kind: code
 complexity: 4
 dependsOn: []
@@ -17,4 +17,6 @@ dod:
   - id: d3
     item: "the texts go through the redaction pass before the write; the search of E2 s7 for a text of the claude pool finds nothing in a pending file made from findings that hold one"
   - id: d4
-    item: "Close(the task, by whom) removes the file and answers the record with who resolved it: main, resolver or good_enough; a close of a file that is gone is not an error; a file that does not parse is listed as not readable with its name, and is never dropped"
+    item: "plan gate F4: Close(the task, by whom, the decisions, the open findings) first writes the resolution record work/resolved/<task>-<round>.json with a temporary file and a rename: who resolved it (main, resolver or good_enough), the decisions, and for good_enough each finding that is open; only then it removes the pending file; a close of a file that is gone is not an error; a file that does not parse is listed as not readable with its name, and is never dropped"
+  - id: d5
+    item: "P8, the test of F4: a process that ends after the resolution record is written and before the pending file is removed leaves both files; after the restart List does not hold that round as pending, the pending file is removed by the next reader, the round is not resolved or counted a second time, and a good_enough record still names its open findings; a process that ends before the record is written leaves the round pending; Resolved lists the resolution records of a run, also of a run that is over or lost"
