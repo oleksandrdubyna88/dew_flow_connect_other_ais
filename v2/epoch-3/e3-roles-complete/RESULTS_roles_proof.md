@@ -102,3 +102,55 @@ The first attempt of the scout ended on a limit: the pool key k-48f7cfb0c731 ans
 ### The harness (not committed)
 
 A node script (`driver.mjs`, about 100 lines) did the reservation arithmetic before each `start_role` (the two rows of the price table, 3 turns, the budget left given on the command line, the 5 USD cap of t3), refused with exit 3 and started no server when the reservation did not fit, spoke stdio to `coai-mcp` with a small environment, polled `role_status`, and read `usage.jsonl` of the data folder for the actual cost (and as a second stop: a cancel when the ledger sum reached the reservation, which did not fire).
+
+## Run 2 after the fix (2026-11-30): the alias `haiku` is sent as `claude-haiku-5-5`
+
+Run 1 above is kept as it was. The cause of its Sonnet answers was found by the coordinator: the claude CLI maps the alias `haiku` to Sonnet in plan mode. The fix is at 3701a8c7 (`ClaudeModels` sends `claude-haiku-5-5`; coai records the model that answered as `answeredModel` and adds a `model-mismatch` warning when another family answered). This run is a second run of both roles after that recorded change (d2).
+
+### Before the first call (d3)
+
+- Binary: native-AOT publish of head **3701a8c7** (branch `feat/v2-ep3-e3-roles`, pulled fast-forward, no edit of mine), built under the shared lock into the scratch folder. Repository of the jobs: a scratch clone at 3701a8c7 outside /tmp. Temp HOME in the scratch folder. Data folder `/home/jinx/coai-t3/data` as the key source (key folder not opened, listed or copied; no `--keys` verb); its `settings.json` backed up first (sha256 beginning `5ed01e97ad8c62a4`) and restored at the end; for the run the `scout` and `important` lists are `claude/haiku` only.
+- Price table: the answering model is now shown, so the reservation is priced at the Haiku 5.5 rows of the table of run 1 (source https://platform.claude.com/docs/en/about-claude/pricing and https://platform.claude.com/docs/en/models/overview, 2026-11-27, window 1M tokens, largest output 128K):
+
+| Model | Input USD / MTok | Output USD / MTok |
+|---|---|---|
+| claude-haiku-5-5, prompt up to 100,000 tokens | 0.10 | 0.50 |
+| claude-haiku-5-5, prompt over 100,000 tokens | 0.50 | 2.50 |
+
+- Reservation of one call: no CLI flag bounds the tokens, so for each turn the window at the input price plus the largest output at the output price, at the dearest row: 1,000,000 x 0.50 / 1e6 + 128,000 x 2.50 / 1e6 = 0.82 USD; 3 turns (turn 0 and 2 repair turns) = **2.46 USD per call**.
+- Budget left before the first call: **29.828620 USD** (30 minus the 0.171380 USD of run 1).
+- Dry run with a budget below one reservation (1.00 USD): refused, no server started, job folders 5 before and 5 after; the run road refused too (exit 3, no job).
+
+### The calls of run 2
+
+| | Scout | Judge |
+|---|---|---|
+| Job id | r20261130123120-cb55fd97 | r20261130123211-93cddade |
+| Route (as answered by `start_role`) | `claude/haiku` | `claude/haiku` |
+| `answeredModel` (attempt, from `role_status`) | **claude-haiku-5-5** | **claude-haiku-5-5** |
+| Responses in the session files | 22, all `claude-haiku-5-5` | 30, all `claude-haiku-5-5` |
+| `model-mismatch` warning | none (no `warnings` key in the result, none in the logs or the job folder) | none |
+| State, stop | succeeded, no stop | succeeded, no stop |
+| Attempts | 1 (key k-48f7cfb0c731) | 1 (key k-2b88f1669d85) |
+| Repair turns | 1 (turn 0 answer was repaired once; both turns paid) | 1 |
+| Envelope | status ok, commit 3701a8c7d3e459c3475b893f9dd5cdd1d3feb5f5 | status ok, verdict `approve`, same commit |
+| Counts of verified evidence | facts 7, evidence 18, verified 18, filesMissing 0 | findings 2 (f1 nit, f2 minor), evidence 4, verified 4 |
+| Ledger lines | turn 0: 28 s, in 105,395 (cached 78,014), out 6,531, 0.00952084 USD; repair turn: 9.9 s, in 140,834 (cached 108,608), out 9,079, 0.01206958 USD | turn 0: 30.6 s, in 215,316 (cached 178,424), out 5,350, 0.01183604 USD; repair turn: 5.2 s, in 258,084 (cached 218,523), out 6,195, 0.01319313 USD |
+| Reservation (before the call) | 2.46 USD | 2.46 USD |
+| Budget before the call | 29.828620 USD | 29.807030 USD |
+| Actual cost from the ledger | 0.021590 USD | 0.025029 USD |
+| Budget left after the call (before minus actual) | 29.807030 USD | **29.782000 USD** |
+
+The cost per token agrees with Haiku 5.5 prices (cheaper than run 1, which was billed at Sonnet prices for fewer tokens). One turn of one request here carried up to 258,084 input tokens, which is over the 100,000 line of the Haiku 5.5 price, but the cost stays far below the reservation of 0.82 USD per turn.
+
+### Spend of t3 and what is left for t4 (d2)
+
+- Run 2: 0.021590 + 0.025029 = **0.046620 USD**. Run 1: 0.171380 USD. Spend of t3 in all: **0.218000 USD**.
+- Left of the 30 USD for t4: **29.782000 USD**.
+- Run 2 is the second run of both roles; it came after the recorded change (3701a8c7). Nobody edited the scratch clone while a job ran. The ledger guard (cancel at the reservation) did not fire.
+
+### Checks after run 2
+
+- `answeredModel` is `claude-haiku-5-5` in both jobs, and no `model-mismatch` warning appears: the fix works on the real CLI.
+- `settings.json` of the data folder restored from the backup: sha256 of both **equal**.
+- The key folder was not opened, listed or copied; no `--keys` verb was run. The jobs ran on pool keys, the person's sign-in file was not used. The scratch folders are deleted after this file is committed.
