@@ -1,22 +1,31 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-run-store-and-request
-title: "The request of a run and its files: every refusal before a job is made, the integration branch and the start commit, what is merged already, and the run's record on the disk"
+title: "The request of a run and its files: every refusal before a job is made, the integration branch and the start commit, what is merged already, the claim of the branch for the whole repository, and the fence around every protected write"
 kind: code
-complexity: 5
+complexity: 6
 dependsOn: []
 parallel: true
 files:
   - src_mcp/src/Server/Work/WorkRunRequest.cs
   - src_mcp/src/Server/Work/WorkRunStore.cs
+  - src_mcp/src/Server/Work/BranchClaim.cs
+  - src_mcp/src/Server/Work/WorkFence.cs
   - src_mcp/src/Server/Work/WorkJsonContext.cs
+  - src_mcp/src/Server/RoleJobs/RoleLease.cs
   - src_mcp/tests/AWorkRunRequestTests.cs
   - src_mcp/tests/AWorkRunStoreTests.cs
+  - src_mcp/tests/ABranchClaimIsOneForARepositoryTests.cs
+  - src_mcp/tests/AProtectedWriteIsFencedTests.cs
 dod:
   - id: d1
-    item: "red first: both test files are written first and seen red, and the result names the red run. R4: WorkRunRequest refuses, before a job folder is made: a scope file that is not the epoch.yaml, epic.yaml, story.yaml or task.yaml of a plan inside the repository; a plan that is not valid when it is read from git at the start commit (GitWorkFolder and the validator of validate_work, with the device's limits); a task of the scope that the binding rule of E2 s5 and E3 s3 does not bind (the same function; the task is named); an integration branch that a worktree has checked out; a live run on the same integration branch"
+    item: "red first: the four test files are written first and seen red, and the result names the red run. R4: WorkRunRequest refuses, before a job folder is made: a scope file that is not the epoch.yaml, epic.yaml, story.yaml or task.yaml of a plan inside the repository; a plan that is not valid when it is read from git at the start commit (GitWorkFolder and the validator of validate_work, with the device's limits); a task of the scope that the binding rule of E2 s5 and E3 s3 does not bind (the same function; the task is named); an integration branch that a worktree has checked out; a live run on the same integration branch, from any data folder"
   - id: d2
     item: "the integration branch is work/<feature id>/<epoch id>; when it is not there it is made at HEAD of repoPath through CandidateGit.Advance; the start commit is its head, and the plan is read from that commit and from no other place"
   - id: d3
     item: "R5: the tasks that are merged already come from CandidateGit.MergedTasks; G6: a scope task that waits for an outside task that is not merged starts blocked, with the name of that task"
   - id: d4
-    item: "WorkRunStore: work/run.json and one file for each task in the run's job folder; each write is a temporary file and a rename, and the lease's generation is compared before it; a new process reads the same state (the line 6 of clean); the branch lock is a HeldFile under work/branches/ in the data folder and is free when the run's process ends"
+    item: "WorkRunStore: work/run.json and one file for each task in the run's job folder, with the id of each child job written before that job is started; each write is a temporary file and a rename and goes through the fence of d6; a new process reads the same state (the line 6 of clean)"
+  - id: d5
+    item: "R10 (plan gate F1): BranchClaim is one for the repository: coai/work.lock and coai/work-claims/<branch id>.json in the repository's common git folder (found by the hardened git, the same for every worktree), with the data folder and the job id of the run; Take is one step under coai/work.lock (HeldFile): read the claim, refuse when a run holds it, write the new claim, and only then is the job made; a job that could not be made removes its claim; a run removes its claim at its end. The test: two starts at the same instant from two data folders on one repository, 50 times: one is accepted each time and the other is refused with the first one's claim; a claim is read with a size limit and a strict reader, and a claim whose data folder cannot be read refuses the start with its content"
+  - id: d6
+    item: "C11 (plan gate F2): WorkFence makes a compare of the generation and a write one step, under the job.lock that every change of the generation takes (RoleLease gets one method for a guarded step; the take, the cancel and the sweep of E1 are not changed): take the lock, compare, write, free. Protected are the ref writes (the seam of the Integrator), the run's state files, the pending and resolution files, the claim and the record of a child job before its start; the lock is held for one write only. The tests: a seam holds a protected write in its step while a second process takes the job: the take waits for the end of the write; a lease that is taken away between the compare of an old style check and the write is shown to move a ref without the fence (the red test) and to move nothing with it; after the lease is lost every protected write is refused and no ref and no file changes; a scan finds no call of CandidateGit.Advance and no write of the run's files outside the fence"

@@ -1,6 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t5-base-check
-title: "The base check (the owner's answer of 2026-11-25 to question 5 of the E4 spec): a run checks its start commit one time before any coder starts, unless that tree is green already"
+title: "The base check (the owner's answer of 2026-11-25 to question 5 of the E4 spec): a run checks its start commit one time before any coder starts, unless its check id is green already"
 kind: code
 complexity: 3
 dependsOn:
@@ -13,7 +13,7 @@ files:
   - src_mcp/tests/ARedBaseStopsTheRunTests.cs
 dod:
   - id: d1
-    item: "red first: ARedBaseStopsTheRunTests is written first and seen red, and the result names the red run. R7: before the first coder job the run looks for a green record of the tree of the start commit; with one, no check runs"
+    item: "red first: ARedBaseStopsTheRunTests is written first and seen red, and the result names the red run. R7: before the first coder job the run looks for a green record of the check id of the start commit (the base of the id is the commit itself); with one, no check runs; a record of the same tree under another check id does not stand (plan gate F0)"
   - id: d2
     item: "with none, the run checks the start commit one time through CandidateChecks (a heavy slot, the check boundary); green writes the record with the source base, and the run goes on"
   - id: d3

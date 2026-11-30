@@ -1,18 +1,24 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-green-trees
-title: "GreenTrees: one small record for a tree whose checks were green, its strict names, and its retention"
+title: "The check id and GreenTrees: one hash over a tree and every input that defines its checks, one small record for an id whose checks were green, and its retention"
 kind: code
-complexity: 3
+complexity: 4
 dependsOn: []
 parallel: true
 files:
+  - src_mcp/core/Toolchain/CheckId.cs
   - src_mcp/src/Server/Work/GreenTrees.cs
   - src_mcp/src/Server/Work/IntegrationJsonContext.cs
+  - src_mcp/tests/ACheckIdTests.cs
   - src_mcp/tests/AGreenTreeRecordTests.cs
 dod:
   - id: d1
-    item: "red first: AGreenTreeRecordTests is written first and seen red, and the result names the red run. A record is the file work/trees/<repository id>/<tree id>.json in the data folder, with the commit, the time and the source (job, candidate or base); the tree id and the repository id are checked to have their strict shapes before a path is made; a write is a temporary file and a rename"
+    item: "red first: both test files are written first and seen red, and the result names the red run. CheckId is pure (plan gate F0): one hash from the tree id of the commit, the tree id of the base that the resolution of the checks read, the digest of the resolved step plan (the project, the name, the argv before {jobs} is filled, the working folder, the network state and the timeout of each step) and the version of the id's format; it is made from the same ToolchainResolve and StepPlan that the checks run on, so nothing is resolved a second way"
   - id: d2
-    item: "only green is recorded; Find(a tree) answers the record or none; a file that does not parse, a record whose tree is not its file name and a record of another repository id are no record"
+    item: "a record is the file work/trees/<repository id>/<check id>.json in the data folder, with the inputs of the id, the commit, the time and the source (job, candidate or base); the check id and the repository id are checked to have their strict shapes before a path is made; a write is a temporary file and a rename"
   - id: d3
+    item: "only green is recorded; Find(a check id) answers the record or none; a file that does not parse, a record whose inputs do not give its file name again and a record of another repository id are no record"
+  - id: d4
+    item: "C12, the test of F0: for one tree, each of these gives another id, so Find answers none and the caller must check again: another .coai/toolchain.yaml at the head (a changed test command), a file that was added or removed (file against detection), another base tree, a changed default of shared/toolchains.json (a fake table), COAI_TOOLCHAIN_DETECT changed; the same inputs give the same id and find the record; a change of {jobs} alone does not change the id"
+  - id: d5
     item: "the sweep keeps 30 days and the newest 500 records of a repository; it runs when it is asked (a run asks at its start) and removes only files of the strict name in that folder; a test with 600 records and with a link in the folder"

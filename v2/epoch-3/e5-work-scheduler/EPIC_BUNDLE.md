@@ -1,16 +1,16 @@
 # coai v2 — epoch 3, epic E5 (parallel work scheduler) — epic plan for the gate (generated)
 
-Parent plan: v2/PLAN.md; architecture: v2/architecture/server.md (§2, §9, §10, §15 risks 6 and 9, §16 rows 1, 4, 5 and 7, §17 item 4, §18 items 2 and 3, §22 item 2, §23). Built on epoch-3 E2 (the coder as a role job, the check boundary, the claude key pool), E3 (the read-only roles, the plan round over a folder) and E4 (detection, the fix loop, the job lease with a generation). The full spec is SPEC.md in the same folder; its digest is below, before the YAML files. This is the first plan of the epic (2026-11-30); no plan gate ran yet. The owner's speed rules of 2026-11-30 hold: one plan gate and one code gate for the epic, the security-verify pass only for the tasks that touch a boundary, and the scope is the six `doneWhen` lines.
+Parent plan: v2/PLAN.md; architecture: v2/architecture/server.md (§2, §9, §10, §15 risks 6 and 9, §16 rows 1, 4, 5 and 7, §17 item 4, §18 items 2 and 3, §22 item 2, §23). Built on epoch-3 E2 (the coder as a role job, the check boundary, the claude key pool), E3 (the read-only roles, the plan round over a folder) and E4 (detection, the fix loop, the job lease with a generation). The full spec is SPEC.md in the same folder; its digest is below, before the YAML files. This is the plan AFTER the plan gate of 2026-11-30 (coai session 0b398bf5 at 4056032e, proceed, 5 findings accepted: SPEC section N, and the last paragraph of this digest). No second plan round reads it: the owner's rule is one plan gate. The owner's speed rules of 2026-11-30 hold: one plan gate and one code gate for the epic, the security-verify pass only for the tasks that touch a boundary, and the scope is the six `doneWhen` lines.
 
 | Story | Tasks | Complexity sum | Depends on |
 |---|---|---|---|
 | s1-two-parallel-measure | 1 | 5 | — |
 | s2-graph-and-slots (cornerstone) | 5 | 25 | s1-two-parallel-measure |
-| s3-candidate-merge (cornerstone) | 4 | 20 | s1-two-parallel-measure |
+| s3-candidate-merge (cornerstone) | 4 | 21 | s1-two-parallel-measure |
 | s4-gate-and-resolver | 5 | 25 | s1-two-parallel-measure |
-| s5-work-run | 5 | 23 | s2-graph-and-slots, s3-candidate-merge, s4-gate-and-resolver |
+| s5-work-run | 5 | 25 | s2-graph-and-slots, s3-candidate-merge, s4-gate-and-resolver |
 | s6-proof | 3 | 12 | s5-work-run |
-| **Total** | 23 | 110 | |
+| **Total** | 23 | 113 | |
 
 **Parallel groups.** Group 1: s1, alone (the gate). Group 2: s2, s3 and s4 at the same time, three coders, no shared file. Group 3: s5. Group 4: s6. Inside a story the `parallel: true` tasks can run together: s2 t1, t2, t3; s3 t1, t2; s4 t1, t2, t3; s5 t1, t2; s6 t1, t2.
 
@@ -22,7 +22,7 @@ Parent plan: v2/PLAN.md; architecture: v2/architecture/server.md (§2, §9, §10
 
 **Today** (`feat/v2-ep3-e4-plan` `08548838`). One coder job is one role job with a detached runner, a lease with a generation, a heartbeat and a cancel. The cap `COAI_ROLE_JOBS_MAX` (3, and 2 on WSL) is for one data folder; a start at the cap is refused. `{jobs}` is the constant 2. `memoryMb` of the toolchain file is read by nothing. The main AI calls `review_code` and `resolve`; a `coder/<jobId>` branch inherits its feature's plan round. The plan's edges and the parallel proof exist in the validator. The scout and the judge are read-only roles with strict JSON; the `orchestrator` list of the roles table is used by no role job. One round of checks of this repository in a unit is about 12 minutes. This machine: WSL 2, 14 processors, 15.6 GiB, 4 GiB swap.
 
-**Decisions that change server.md.** (1) A run is a role job of the new role `work`; no `--work-run` mode and no `work_runs` / `work_tasks` tables; the job's files are the authority. (2) `start_work` takes one `scopeFile` (an `epoch.yaml`, `epic.yaml`, `story.yaml` or `task.yaml`). (3) The slot count comes from the processors; the memory decides by the reservation, one rule. (4) Only heavy slots are host-level; the reviewer caps stay for each process. (5) No unit property changes. (6) No fix turn for a merge conflict and none for an accepted gate finding: such a task is not merged, blocks only its dependants, and the run ends `partial`. (7) A check result belongs to a tree: a candidate with a green tree runs no step again. (8) The first gate round runs on the task's head; the round on the candidate runs only when the trees differ. (9) `COAI_ROLE_JOBS_MAX` no longer counts a coder or a run.
+**Decisions that change server.md.** (1) A run is a role job of the new role `work`; no `--work-run` mode and no `work_runs` / `work_tasks` tables; the job's files are the authority. (2) `start_work` takes one `scopeFile` (an `epoch.yaml`, `epic.yaml`, `story.yaml` or `task.yaml`). (3) The slot count comes from the processors; the memory decides by the reservation, one rule. (4) Only heavy slots are host-level; the reviewer caps stay for each process. (5) No unit property changes. (6) No fix turn for a merge conflict and none for an accepted gate finding: such a task is not merged, blocks only its dependants, and the run ends `partial`. (7) A check result belongs to a tree and to the inputs of its checks (the check id): a candidate with a green check id runs no step again. (8) The first gate round runs on the task's head; the round on the candidate runs only when the trees differ. (9) `COAI_ROLE_JOBS_MAX` no longer counts a coder or a run.
 
 **A. Story 1, the measure gate.** Two real coder jobs through `start_role` on the built binary, FakeCli as the model, a scratch clone of this repository with its own toolchain file; each turn adds one source file, so restore, build and the whole test executable run. No paid call. Serial leg: A then B. Parallel leg: A and B together. The speed-up is `T(S) / T(P)`. A sampler reads `MemAvailable`, `SwapFree` and `oom_kill`. "Inside the WSL limit" in a parallel leg: the lowest `MemAvailable` is 3,584 MiB or more (the 2 GiB reserve and 2 × 768 MiB for the two real CLI processes that FakeCli replaces; three real ones had 473 to 546 MiB), `SwapFree` falls by 256 MiB at most, `oom_kill` does not change and no step ends by its memory ceiling. After one pair: GO at a speed-up of 1.45 or more with 4,608 MiB or more; STOP under 1.15 or on a memory line; else a second pair, and GO only when `min(T(S)) / max(T(P))` is 1.30 or more and the memory lines hold in both parallel legs. A void leg (under 8 GiB at its start, a job not green, another heavy build beside it) decides nothing. On STOP no other story is built and the lead takes it to the owner. The results file says what the measure does not show: no model time (so it is a lower bound), one repository, one machine, and not the second task's candidate round. It also sets the default memory estimate of a job.
 
@@ -30,11 +30,11 @@ Parent plan: v2/PLAN.md; architecture: v2/architecture/server.md (§2, §9, §10
 
 **C. Slots and the reservation.** One folder for the host, never for a data folder: `COAI_SLOTS_DIR`, else `/var/lib/coai/slots` when it is there (made by epoch 2 E2), else `~/.local/state/coai/slots`. Files: `heavy-0` to `heavy-2`, `slots.lock`, `reservations.json`. `COAI_HEAVY_SLOTS` is `auto` (`clamp(1, 3, processors / 4)`) or 1 to 3; on WSL 2 at most, and a higher number is refused. A holder keeps a slot file with `flock` for its life: the runner of a coder job, or a run for a round of checks it makes. One step under `slots.lock`: drop the entries of dead holders, take a free slot file, test the memory, write the entry. The memory test: the sum of the live reservations plus the estimate is not above the capacity (`MemAvailable − 4,096 MiB`, read when the ledger was empty); and the estimate is not above `MemAvailable now − 2,048 MiB`. The estimate of a coder job is the largest `memoryMb` of its projects (a default from s1, 3,000 at least) plus 1,024. `{jobs}` is 4 for a holder alone, else 2. `start_role` looks first and refuses with the holders named; the runner takes the slot; a race ends the job `no-slot` after 30 s with no model call.
 
-**D. The run.** Tools: `start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?)`, `work_status(workId, maxSeconds)`, `work_cancel(workId)`. The start refuses before a job is made: a scope file that is no node of a plan, a plan that is not valid at the start commit, a task that the approved plan does not bind, an integration branch that is checked out, another live run on that branch. The integration branch is `work/<feature id>/<epoch id>`, made at `HEAD` when it is not there; the start commit is its head and the plan is read from it. What is merged is read from the trailers `Coai-Task` of coai's merge commits. The base check (the owner's answer of 2026-11-25 to question 5 of the E4 spec): with no green record for the start commit's tree the run checks it one time; red ends the run `base-red` with zero coder jobs. The loop starts coder jobs through `RoleJobService.StartAsync` with the integration head as the base. End states of a task: `merged`, `failed`, `blocked`, `merge-conflict`, `candidate-red`, `findings-accepted`, `gate-refused`, `not-started`. A task that does not merge blocks only its dependants. Outcomes: `done`, `partial`, `cancelled`, `timeout`. Clean means: one end state and a reason for each task; the branch at the last candidate that passed; no live job, slot, worktree or lock of the run; open pending resolutions still listed; `result.json` and one notice; the same answer for a new client.
+**D. The run.** Tools: `start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?)`, `work_status(workId, maxSeconds)`, `work_cancel(workId)`. The start refuses before a job is made: a scope file that is no node of a plan, a plan that is not valid at the start commit, a task that the approved plan does not bind, an integration branch that is checked out, another live run on that branch from any data folder. The claim of a branch is one for the repository: a lock and a claim file in the repository's common git folder, taken in one step before the job is made. The integration branch is `work/<feature id>/<epoch id>`, made at `HEAD` when it is not there; the start commit is its head and the plan is read from it. What is merged is read from the trailers `Coai-Task` of coai's merge commits. The base check (the owner's answer of 2026-11-25 to question 5 of the E4 spec): with no green record for the start commit's tree the run checks it one time; red ends the run `base-red` with zero coder jobs. The loop starts coder jobs through `RoleJobService.StartAsync` with the integration head as the base. End states of a task: `merged`, `failed`, `blocked`, `merge-conflict`, `candidate-red`, `findings-accepted`, `gate-refused`, `not-started`, `interrupted`. A run that was killed is recovered before another run is accepted: its child jobs are stopped by the cancel of E1, its tasks get `interrupted`, its slots and its claim are freed. A task that does not merge blocks only its dependants. Outcomes: `done`, `partial`, `cancelled`, `timeout`. Clean means: one end state and a reason for each task; the branch at the last candidate that passed; no live job, slot, worktree or lock of the run; open pending resolutions still listed; `result.json` and one notice; the same answer for a new client.
 
-**E. The candidate.** One task at a time in the lane. (1) `C` is a merge commit of the integration head `B1` and the task's green head `H`, made in the object store (`git merge-tree --write-tree`, `git commit-tree`) by the hardened git, with trailers; no worktree, hook, merge driver or filter of the repository takes part; a conflict ends the task `merge-conflict`. (2) The checks of `C`: a green record for its tree stands; else a heavy slot, a worktree at `C`, and restore, build, typecheck and test through the check boundary; red ends the task `candidate-red`. (3) The whole-tree compare: the tree id of `C` against the tree id of the commit that the task's last resolved code round read; when they differ, `coder/<jobId>` is moved forward to `C` and the code gate runs again on `C` (`again: true`). (4) The advance: `git update-ref` with `B1` as the old value, after a compare of the run's generation. When `B1` is the job's base, the tree of `C` is the tree of `H`: no check and no round. Green records: one small file for a tree in the data folder, 30 days and the newest 500 for a repository. coai writes only `refs/heads/work/…` and `refs/heads/coder/<jobId>` (forward), through one function.
+**E. The candidate.** One task at a time in the lane. (1) `C` is a merge commit of the integration head `B1` and the task's green head `H`, made in the object store (`git merge-tree --write-tree`, `git commit-tree`) by the hardened git, with trailers; no worktree, hook, merge driver or filter of the repository takes part; a conflict ends the task `merge-conflict`. (2) The checks of `C`: a green record for its check id stands; else a heavy slot, a worktree at `C`, and restore, build, typecheck and test through the check boundary; red ends the task `candidate-red`. (3) The whole-tree compare: the tree id of `C` against the tree id of the commit that the task's last resolved code round read; when they differ, `coder/<jobId>` is moved forward to `C` and the code gate runs again on `C` (`again: true`). (4) The advance: `git update-ref` with `B1` as the old value, inside the fence: the compare of the run's generation and each protected write are one step under the lock that every change of the generation takes. When `B1` is the job's base, the tree of `C` is the tree of `H`: no check and no round. Green records: one small file for a check id (the tree, the base tree and the digest of the resolved step plan) in the data folder, 30 days and the newest 500 for a repository. coai writes only `refs/heads/work/…` and `refs/heads/coder/<jobId>` (forward), through one function.
 
-**F. The code round and pending resolutions.** The run starts the code round through the same service method as the `review_code` tool. The scope text comes from the task file at the base and goes through the redaction pass. A pending resolution is one file in the run's folder, written before anything waits, listed by `work_status`, closed with who resolved it (`main`, `resolver`, `good_enough`). After a resolve: the stage advanced → the lane; not advanced and nothing accepted → the next round, by the gate's own budget (a refused round on the same commit ends `gate-refused`); a finding accepted and not advanced → `findings-accepted`, not merged.
+**F. The code round and pending resolutions.** The run starts the code round through the same service method as the `review_code` tool. The scope text comes from the task file at the base and goes through the redaction pass. A pending resolution is one file in the run's folder, written before anything waits, listed by `work_status`, closed with who resolved it (`main`, `resolver`, `good_enough`): a resolution record is written first, and only then is the pending file removed. After a resolve: the stage advanced → the lane; not advanced and nothing accepted → the next round, by the gate's own budget (a refused round on the same commit ends `gate-refused`); a finding accepted and not advanced → `findings-accepted`, not merged.
 
 **G. The resolver.** A role job of the new role `resolver`, routed as the `orchestrator` list, on the judge's read-only launch, not changed. The prompt has the findings as fenced data, the scope text and one rule. The output is strict JSON: one decision and one reason for each finding id, nothing else. The clock: the first ask after a grace of 60 s (a main AI that is there can resolve first), three attempts at most, 10 minutes from the first ask; then the task is recorded `good_enough` with the open findings named and the notice `work-task-good-enough`; the round is closed through `resolve` with one fixed sentence for each finding, and the run's record lists them as open.
 
@@ -46,7 +46,10 @@ Parent plan: v2/PLAN.md; architecture: v2/architecture/server.md (§2, §9, §10
 
 **L. Risks.** The gate of s1 can say STOP. The second task's candidate round costs one round of checks (12 minutes here), so the whole speed-up of two tasks of this repository can be under the measured one. An estimate is not the use; the unit ceilings of E2 kill a job that goes over. `good_enough` merges with open findings, and an accepted finding does not merge. The close of a round for `good_enough` is a reasoned reject with a fixed sentence, because `resolve` needs a decision for each finding. A round from a detached process can miss what the server's process has; s4 t1 proves what works. No owner question stops the plan. For the lead: the base check (s5 t5) is the one task outside the six `doneWhen` lines (the owner gave it to E5 on 2026-11-25), and decision 6 leaves two things of server.md out.
 
-**M. Gates and tests.** One plan round, one code round at the end, a security-verify pass for s2 t3, s3 t1, s3 t3 and s4 t4. Every scenario (M1 to M3, G1 to G7, S1 to S10, R1 to R9, C1 to C11, P1 to P7, X1 to X9) has a test with its number in its name. A code task writes its tests first and sees them red. FakeCli is the only double, and only for a model.
+**M. Gates and tests.** One plan round, one code round at the end, a security-verify pass for s2 t3, s3 t1, s3 t3 and s4 t4. Every scenario (M1 to M3, G1 to G7, S1 to S10, R1 to R12, C1 to C12, P1 to P8, X1 to X9) has a test with its number in its name. A code task writes its tests first and sees them red. FakeCli is the only double, and only for a model.
+
+
+**N. Plan gate (proceed, 2026-11-30, coai session 0b398bf5, 5 findings, all accepted).** F0: a green record is for a check id, not for a tree alone; a changed input of the checks forces a new check (section E; s3 t2 d1 to d4, s3 t4 d1, s5 t5 d1; scenario C12). F1: the claim of the integration branch is one for the repository, in its common git folder, taken in one step before a run is accepted; two starts from two data folders give one run (section D; s5 t2 d5; R10). F2: the compare of the generation and each protected write are one step under one cross-process fence, the job lock of E1 (section E; s5 t2 d6, s3 t4 d4; C11). F3: a run that was killed after it started child jobs is recovered before another run is accepted: the children are stopped or fenced, the tasks are recorded `interrupted`, the slots and the claim are freed (section D; s5 t3 d6, s5 t1 d1, s5 t4 d1 and d2; R11, R12). F4: a resolution record (who resolved, the decisions, the open findings) is written before the pending file is removed (section F; s4 t2 d4 and d5; P8). Changed numbers: s3 t2 complexity 4, s5 t2 complexity 6, s5 t3 complexity 7; the sum is 113. s1 is not changed.
 
 ## v2/epoch-3/e5-work-scheduler/epic.yaml
 ```yaml
@@ -279,21 +282,27 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-green-trees
-title: "GreenTrees: one small record for a tree whose checks were green, its strict names, and its retention"
+title: "The check id and GreenTrees: one hash over a tree and every input that defines its checks, one small record for an id whose checks were green, and its retention"
 kind: code
-complexity: 3
+complexity: 4
 dependsOn: []
 parallel: true
 files:
+  - src_mcp/core/Toolchain/CheckId.cs
   - src_mcp/src/Server/Work/GreenTrees.cs
   - src_mcp/src/Server/Work/IntegrationJsonContext.cs
+  - src_mcp/tests/ACheckIdTests.cs
   - src_mcp/tests/AGreenTreeRecordTests.cs
 dod:
   - id: d1
-    item: "red first: AGreenTreeRecordTests is written first and seen red, and the result names the red run. A record is the file work/trees/<repository id>/<tree id>.json in the data folder, with the commit, the time and the source (job, candidate or base); the tree id and the repository id are checked to have their strict shapes before a path is made; a write is a temporary file and a rename"
+    item: "red first: both test files are written first and seen red, and the result names the red run. CheckId is pure (plan gate F0): one hash from the tree id of the commit, the tree id of the base that the resolution of the checks read, the digest of the resolved step plan (the project, the name, the argv before {jobs} is filled, the working folder, the network state and the timeout of each step) and the version of the id's format; it is made from the same ToolchainResolve and StepPlan that the checks run on, so nothing is resolved a second way"
   - id: d2
-    item: "only green is recorded; Find(a tree) answers the record or none; a file that does not parse, a record whose tree is not its file name and a record of another repository id are no record"
+    item: "a record is the file work/trees/<repository id>/<check id>.json in the data folder, with the inputs of the id, the commit, the time and the source (job, candidate or base); the check id and the repository id are checked to have their strict shapes before a path is made; a write is a temporary file and a rename"
   - id: d3
+    item: "only green is recorded; Find(a check id) answers the record or none; a file that does not parse, a record whose inputs do not give its file name again and a record of another repository id are no record"
+  - id: d4
+    item: "C12, the test of F0: for one tree, each of these gives another id, so Find answers none and the caller must check again: another .coai/toolchain.yaml at the head (a changed test command), a file that was added or removed (file against detection), another base tree, a changed default of shared/toolchains.json (a fake table), COAI_TOOLCHAIN_DETECT changed; the same inputs give the same id and find the record; a change of {jobs} alone does not change the id"
+  - id: d5
     item: "the sweep keeps 30 days and the newest 500 records of a repository; it runs when it is asked (a run asks at its start) and removes only files of the strict name in that folder; a test with 600 records and with a link in the folder"
 ```
 
@@ -327,7 +336,7 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t4-integrator
-title: "The Integrator: the lane of one task from the candidate to the advance; checks unless the tree is green; a code round again when the whole tree differs; the branch moves only from its old head"
+title: "The Integrator: the lane of one task from the candidate to the advance; checks unless the check id is green; a code round again when the whole tree differs; the branch moves only from its old head, inside the fence"
 kind: code
 complexity: 6
 dependsOn:
@@ -342,13 +351,13 @@ files:
   - src_mcp/tests/TheIntegratorAdvancesOnlyOnACheckedCandidateTests.cs
 dod:
   - id: d1
-    item: "red first: both test files are written first and seen red, and the result names the red run. IntegrationRule is pure: from the tree of the candidate, a green record or none, and the tree that the task's last resolved code round read, it answers the steps: checks or not, a code round again or not; a test for each of the four cases; the compare is of two tree ids, the whole tree"
+    item: "red first: both test files are written first and seen red, and the result names the red run. IntegrationRule is pure: from the check id of the candidate (t2), a green record for that id or none, the tree of the candidate and the tree that the task's last resolved code round read, it answers the steps: checks or not, a code round again or not; a test for each of the four cases; the compare for the code round is of two tree ids, the whole tree; a record for the same tree under another check id does not stand (plan gate F0)"
   - id: d2
-    item: "C2: the integration head equals the job's base: the candidate has the tree of the job's head, the job's green record stands, no round runs again, and the branch moves. C3: the head moved: the checks run on the candidate, coder/<jobId> is moved forward to it, and the gate callback is called with the candidate and the head before the branch moves"
+    item: "C2: the integration head equals the job's base: the candidate has the tree and the check id of the job's head, the job's green record stands, no round runs again, and the branch moves. C3: the head moved: the checks run on the candidate, coder/<jobId> is moved forward to it, and the gate callback is called with the candidate and the head before the branch moves"
   - id: d3
     item: "C1: two tasks with no shared file whose sum fails (one renames a function, one adds a call of the old name): the second ends candidate-red and the branch stays at the first candidate; a conflict (C4) and merge-refused end the task with no ref moved"
   - id: d4
-    item: "C5 and C11: the branch moves only through CandidateGit.Advance with the old head; the generation seam is asked just before the write, and a stale answer writes nothing; a branch that moved gives integration-moved; one task is in the lane at a time (a test with two tasks that ask at the same instant)"
+    item: "C5 and C11 (plan gate F2): each ref write of the lane (the move of coder/<jobId> and the advance of the branch) is handed to a fence seam as one step: the seam holds the fence, compares the generation and then runs CandidateGit.Advance with the old value; the Integrator itself never compares and then writes; a seam that answers stale writes nothing; a branch that moved gives integration-moved; one task is in the lane at a time (a test with two tasks that ask at the same instant)"
 ```
 
 ## v2/epoch-3/e5-work-scheduler/stories/s4-gate-and-resolver/story.yaml
@@ -391,7 +400,7 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-pending-resolutions
-title: "PendingResolutions: one file for a round that awaits its resolve, written before anything waits, listed after a restart, closed with the name of who resolved"
+title: "PendingResolutions: one file for a round that awaits its resolve, written before anything waits, listed after a restart; a resolution record is written before the pending file is removed"
 kind: code
 complexity: 4
 dependsOn: []
@@ -408,7 +417,9 @@ dod:
   - id: d3
     item: "the texts go through the redaction pass before the write; the search of E2 s7 for a text of the claude pool finds nothing in a pending file made from findings that hold one"
   - id: d4
-    item: "Close(the task, by whom) removes the file and answers the record with who resolved it: main, resolver or good_enough; a close of a file that is gone is not an error; a file that does not parse is listed as not readable with its name, and is never dropped"
+    item: "plan gate F4: Close(the task, by whom, the decisions, the open findings) first writes the resolution record work/resolved/<task>-<round>.json with a temporary file and a rename: who resolved it (main, resolver or good_enough), the decisions, and for good_enough each finding that is open; only then it removes the pending file; a close of a file that is gone is not an error; a file that does not parse is listed as not readable with its name, and is never dropped"
+  - id: d5
+    item: "P8, the test of F4: a process that ends after the resolution record is written and before the pending file is removed leaves both files; after the restart List does not hold that round as pending, the pending file is removed by the next reader, the round is not resolved or counted a second time, and a good_enough record still names its open findings; a process that ends before the record is written leaves the round pending; Resolved lists the resolution records of a run, also of a run that is over or lost"
 ```
 
 ## v2/epoch-3/e5-work-scheduler/stories/s4-gate-and-resolver/tasks/t3-resolver-contract/task.yaml
@@ -513,7 +524,7 @@ files:
   - src_mcp/tests/AWorkRunStateTests.cs
 dod:
   - id: d1
-    item: "red first: AWorkRunStateTests is written first and seen red, and the result names the red run. WorkRunState is pure and is never changed in place: it holds the tasks of a graph with their states (waiting, running, gate, pending, lane, and the eight end states of SPEC section D) and takes the events that move them; an event that is not legal for a state is refused by name"
+    item: "red first: AWorkRunStateTests is written first and seen red, and the result names the red run. WorkRunState is pure and is never changed in place: it holds the tasks of a graph with their states (waiting, running, gate, pending, lane, and the nine end states of SPEC section D, interrupted among them) and takes the events that move them; an event that is not legal for a state is refused by name; the event of the recovery makes interrupted every task that is not at an end and holds the id of its child job (plan gate F3)"
   - id: d2
     item: "R2: a task that ends in a state other than merged makes blocked every task that waits for it, directly or through other tasks, with the name of that first task; no other task changes"
   - id: d3
@@ -526,35 +537,44 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-run-store-and-request
-title: "The request of a run and its files: every refusal before a job is made, the integration branch and the start commit, what is merged already, and the run's record on the disk"
+title: "The request of a run and its files: every refusal before a job is made, the integration branch and the start commit, what is merged already, the claim of the branch for the whole repository, and the fence around every protected write"
 kind: code
-complexity: 5
+complexity: 6
 dependsOn: []
 parallel: true
 files:
   - src_mcp/src/Server/Work/WorkRunRequest.cs
   - src_mcp/src/Server/Work/WorkRunStore.cs
+  - src_mcp/src/Server/Work/BranchClaim.cs
+  - src_mcp/src/Server/Work/WorkFence.cs
   - src_mcp/src/Server/Work/WorkJsonContext.cs
+  - src_mcp/src/Server/RoleJobs/RoleLease.cs
   - src_mcp/tests/AWorkRunRequestTests.cs
   - src_mcp/tests/AWorkRunStoreTests.cs
+  - src_mcp/tests/ABranchClaimIsOneForARepositoryTests.cs
+  - src_mcp/tests/AProtectedWriteIsFencedTests.cs
 dod:
   - id: d1
-    item: "red first: both test files are written first and seen red, and the result names the red run. R4: WorkRunRequest refuses, before a job folder is made: a scope file that is not the epoch.yaml, epic.yaml, story.yaml or task.yaml of a plan inside the repository; a plan that is not valid when it is read from git at the start commit (GitWorkFolder and the validator of validate_work, with the device's limits); a task of the scope that the binding rule of E2 s5 and E3 s3 does not bind (the same function; the task is named); an integration branch that a worktree has checked out; a live run on the same integration branch"
+    item: "red first: the four test files are written first and seen red, and the result names the red run. R4: WorkRunRequest refuses, before a job folder is made: a scope file that is not the epoch.yaml, epic.yaml, story.yaml or task.yaml of a plan inside the repository; a plan that is not valid when it is read from git at the start commit (GitWorkFolder and the validator of validate_work, with the device's limits); a task of the scope that the binding rule of E2 s5 and E3 s3 does not bind (the same function; the task is named); an integration branch that a worktree has checked out; a live run on the same integration branch, from any data folder"
   - id: d2
     item: "the integration branch is work/<feature id>/<epoch id>; when it is not there it is made at HEAD of repoPath through CandidateGit.Advance; the start commit is its head, and the plan is read from that commit and from no other place"
   - id: d3
     item: "R5: the tasks that are merged already come from CandidateGit.MergedTasks; G6: a scope task that waits for an outside task that is not merged starts blocked, with the name of that task"
   - id: d4
-    item: "WorkRunStore: work/run.json and one file for each task in the run's job folder; each write is a temporary file and a rename, and the lease's generation is compared before it; a new process reads the same state (the line 6 of clean); the branch lock is a HeldFile under work/branches/ in the data folder and is free when the run's process ends"
+    item: "WorkRunStore: work/run.json and one file for each task in the run's job folder, with the id of each child job written before that job is started; each write is a temporary file and a rename and goes through the fence of d6; a new process reads the same state (the line 6 of clean)"
+  - id: d5
+    item: "R10 (plan gate F1): BranchClaim is one for the repository: coai/work.lock and coai/work-claims/<branch id>.json in the repository's common git folder (found by the hardened git, the same for every worktree), with the data folder and the job id of the run; Take is one step under coai/work.lock (HeldFile): read the claim, refuse when a run holds it, write the new claim, and only then is the job made; a job that could not be made removes its claim; a run removes its claim at its end. The test: two starts at the same instant from two data folders on one repository, 50 times: one is accepted each time and the other is refused with the first one's claim; a claim is read with a size limit and a strict reader, and a claim whose data folder cannot be read refuses the start with its content"
+  - id: d6
+    item: "C11 (plan gate F2): WorkFence makes a compare of the generation and a write one step, under the job.lock that every change of the generation takes (RoleLease gets one method for a guarded step; the take, the cancel and the sweep of E1 are not changed): take the lock, compare, write, free. Protected are the ref writes (the seam of the Integrator), the run's state files, the pending and resolution files, the claim and the record of a child job before its start; the lock is held for one write only. The tests: a seam holds a protected write in its step while a second process takes the job: the take waits for the end of the write; a lease that is taken away between the compare of an old style check and the write is shown to move a ref without the fence (the red test) and to move nothing with it; after the lease is lost every protected write is refused and no ref and no file changes; a scan finds no call of CandidateGit.Advance and no write of the run's files outside the fence"
 ```
 
 ## v2/epoch-3/e5-work-scheduler/stories/s5-work-run/tasks/t3-run-loop/task.yaml
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t3-run-loop
-title: "The role work and its loop: coder jobs through the one start road, the gate, the resolution and the lane for each green job; the clean partial end; the cancel"
+title: "The role work and its loop: coder jobs through the one start road, the gate, the resolution and the lane for each green job; the clean partial end; the cancel; the recovery of a run that was killed"
 kind: code
-complexity: 6
+complexity: 7
 dependsOn:
   - t1-run-state
   - t2-run-store-and-request
@@ -563,21 +583,25 @@ files:
   - src_mcp/src/Server/Work/WorkRunWork.cs
   - src_mcp/src/Server/Work/WorkRunLoop.cs
   - src_mcp/src/Server/Work/WorkTaskJobs.cs
+  - src_mcp/src/Server/Work/WorkRecovery.cs
   - src_mcp/src/Server/Work/WorkNotices.cs
   - src_mcp/src/Server/RoleJobs/RoleDescriptors.cs
   - src_mcp/src/Server/RoleJobs/RoleJobModels.cs
   - src_mcp/tests/AWorkRunTests.cs
+  - src_mcp/tests/AKilledRunIsRecoveredTests.cs
 dod:
   - id: d1
-    item: "red first: AWorkRunTests is written first and seen red, and the result names the red run. The role work has a descriptor with no route (it asks no model) and a default timeoutMinutes of 480 in the one table of role defaults; a work job is not counted by COAI_ROLE_JOBS_MAX"
+    item: "red first: both test files are written first and seen red, and the result names the red run. The role work has a descriptor with no route (it asks no model) and a default timeoutMinutes of 480 in the one table of role defaults; a work job is not counted by COAI_ROLE_JOBS_MAX"
   - id: d2
-    item: "R1: the loop starts a coder job for each task that WorkRunState.Next names, only through RoleJobService.StartAsync, with baseSha the integration head at that moment; it reads each job to its end; a green job goes to TaskGate, then to the resolution of s4, then to the Integrator; another end ends the task with the job's stop word; the run writes the green record (source job) for the head of a job that ended green, from the job's envelope; R8: a job that ends no-slot is started again, three times at most"
+    item: "R1: the loop starts a coder job for each task that WorkRunState.Next names, only through RoleJobService.StartAsync, with baseSha the integration head at that moment; the id of the child job is in the run's record before the job is started; it reads each job to its end; a green job goes to TaskGate, then to the resolution of s4, then to the Integrator; another end ends the task with the job's stop word; the run writes the green record (source job) for the check id of the head of a job that ended green, from the job's envelope; R8: a job that ends no-slot is started again, three times at most"
   - id: d3
-    item: "R2 and R3: a task that does not merge blocks only its dependants; at the end there is no live coder job, no slot, no candidate worktree and no lock of the run; the open pending resolutions stay; result.json holds the end state and the reason of each task; a partial run writes one notice work-run-partial with the counts"
+    item: "R2 and R3: a task that does not merge blocks only its dependants; at the end there is no live coder job, no slot, no candidate worktree and no claim of the run; the open pending resolutions stay; result.json holds the end state and the reason of each task; a partial run writes one notice work-run-partial with the counts"
   - id: d4
-    item: "R6: a cancel of the run cancels its live coder jobs and its live resolver jobs first (the cancel of E1), frees its slots and ends cancelled; the integration branch is where the last advance left it; the generation is compared before each start and before each write"
+    item: "R6: a cancel of the run cancels its live coder jobs and its live resolver jobs first (the cancel of E1), frees its slots and its claim and ends cancelled; the integration branch is where the last advance left it; each start of a child job and each protected write goes through the fence of t2"
   - id: d5
     item: "the gate callback of the Integrator runs TaskGate with again on the candidate and the same resolution road; the heavy slot of a candidate round comes from the broker of s2 and is held by the run's process; R9: the run's clock ends the run with timeout"
+  - id: d6
+    item: "R11 and R12 (plan gate F3): WorkRecovery is one function for a run that is dead by E1's rule (the lease free, the job not over, the grace passed) and still holds its claim; it is called under coai/work.lock. Its steps in order: take the dead run's job through E1's one door (the generation goes up); stop each child job of the run's record that is not over with the cancel of E1 (coder jobs and resolver jobs); write interrupted for each task that was not at an end, with the id and the last state of its child job, and close the run's job lost with that list as its result; remove a candidate worktree of the run and ask the slot broker to drop the entries of dead holders; remove the claim. A step that fails stops the recovery with the name of the step, and the claim stays. The test: a run's process is killed with two live coder jobs and one live resolver job; after the recovery no process and no unit of the old run is left, both heavy slots can be taken, the claim is gone, the old run's result lists three interrupted tasks, and its pending resolutions are still listed; a process of the old run that was only stopped and goes on writes no ref and no file"
 ```
 
 ## v2/epoch-3/e5-work-scheduler/stories/s5-work-run/tasks/t4-work-tools/task.yaml
@@ -597,9 +621,9 @@ files:
   - src_mcp/tests/McpContractTests.cs
 dod:
   - id: d1
-    item: "red first: TheWorkToolsTests is written first and seen red, and the result names the red run. start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?) checks the request (t2), makes the job of the role work and answers the workId, the integration branch and the tasks with their first states; it answers in under two seconds and does not wait for the runner"
+    item: "red first: TheWorkToolsTests is written first and seen red, and the result names the red run. start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?) checks the request (t2), takes the claim of the branch, makes the job of the role work and answers the workId, the integration branch and the tasks with their first states; when the claim belongs to a run that is dead, WorkRecovery (t3) runs under the same lock first, and the start is accepted only after it (R11) or refused with the name of the step that failed (R12); with no recovery it answers in under two seconds, and it never waits for the runner"
   - id: d2
-    item: "work_status(workId, maxSeconds from 0 to 50) answers the state, the outcome, the integration head, the state and the reason of each task, the pending resolutions (PendingResolutions.List) and the slots held; it reads the files only, so a new client gets the same answer (P2, the line 6 of clean), also for a run that is lost"
+    item: "work_status(workId, maxSeconds from 0 to 50) answers the state, the outcome, the integration head, the state and the reason of each task, the pending resolutions (PendingResolutions.List), the resolution records and the slots held; it reads the files only, so a new client gets the same answer (P2, the line 6 of clean), also for a run that is lost; for a run that is dead and still holds its claim it runs WorkRecovery first and then shows the interrupted tasks"
   - id: d3
     item: "work_cancel(workId) is the cancel of E1 for the run's job; start_role with the role work is refused with the name start_work; an unknown workId and the id of a job of another role are refused by name"
   - id: d4
@@ -610,7 +634,7 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t5-base-check
-title: "The base check (the owner's answer of 2026-11-25 to question 5 of the E4 spec): a run checks its start commit one time before any coder starts, unless that tree is green already"
+title: "The base check (the owner's answer of 2026-11-25 to question 5 of the E4 spec): a run checks its start commit one time before any coder starts, unless its check id is green already"
 kind: code
 complexity: 3
 dependsOn:
@@ -623,7 +647,7 @@ files:
   - src_mcp/tests/ARedBaseStopsTheRunTests.cs
 dod:
   - id: d1
-    item: "red first: ARedBaseStopsTheRunTests is written first and seen red, and the result names the red run. R7: before the first coder job the run looks for a green record of the tree of the start commit; with one, no check runs"
+    item: "red first: ARedBaseStopsTheRunTests is written first and seen red, and the result names the red run. R7: before the first coder job the run looks for a green record of the check id of the start commit (the base of the id is the commit itself); with one, no check runs; a record of the same tree under another check id does not stand (plan gate F0)"
   - id: d2
     item: "with none, the run checks the start commit one time through CandidateChecks (a heavy slot, the check boundary); green writes the record with the source base, and the run goes on"
   - id: d3
