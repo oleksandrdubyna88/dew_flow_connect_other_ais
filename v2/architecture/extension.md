@@ -13,7 +13,7 @@ src_vs_code/
   shell/entry.ts            -> dist/extension.js  (registration only; imports vscode + shell/lazy.ts + shell/ids.ts)
   shell/lazy.ts             require(join(__dirname,'modules',id+'.js')) once, memoised; timing marks
   shell/ids.ts              command / view / panel ids (constants)
-  shell/measure.ts          perf marks, exported only in ExtensionMode.Test
+  shell/measure.ts          perf marks; read through `coai.__measure`, registered only when COAI_MEASURE=1 (any extension mode)
   shell/modules/
     sidebar/  -> dist/modules/sidebar.js   coai.panel: failures, active cons/consask, last rounds, page links
     pages/    -> dist/modules/pages.js     one WebviewPanel per page id, reveal-if-open, write queue, revisions
@@ -50,14 +50,13 @@ v2:
   `entry-firewall.mjs` fails on any entry input outside the allow-list or reaching child_process/fs/https/net/src/**.
 - Byte budgets (minified, CI): `dist/extension.js` ≤ 16 KiB; `dist/modules/sidebar.js` ≤ 96 KiB;
   `dist/pages/sidebar.js` + `kit.css` ≤ 128 KiB.
-- Order: the sidebar host posts a skeleton at once; the webview posts `ready` after first paint; data follows. Only
-  after the first `ready`: install (version check, `--setup-clients`), then migrate, each on `setTimeout(0)`.
+- Order: the sidebar host posts its real menu at once (section headers, each "loading…" inside until the live page replaces it); the webview posts `menuReady` when the headers are shown and usable; the old code, chat and data follow on timers after it. Only
+  after the first `menuReady`: install (version check, `--setup-clients`), then migrate, each on `setTimeout(0)`.
 
 Measurement: reuse `scripts/run-host.mjs` (bundles first :85/:117; real VS Code via @vscode/test-electron with own
 workspace, data dir and `--user-data-dir` :110-113/:130; poison env removed :50; two launches today :141/:147). Add a
-third launch `measure` (`COAI_MEASURE=1`, `out/test/host/measureScenario.js`): run `workbench.view.extension.coai`, read
-the test-mode exports. M1 = module evaluation → `activate` return (≤ 50 ms own time); M2 = command → webview `ready`
-acknowledgement (≤ 2000 ms). 3 cold launches, the maximum counts. Linux CI (xvfb), Windows CI; Remote-WSL by
+launch `measure` (`node scripts/run-host.mjs measure`: `COAI_MEASURE=1`, `out/test/host/measureScenario.js`, one editor launch per sample with a fresh profile): run `workbench.view.extension.coai`, read
+the marks through `coai.__measure` (S2 built this; results in `research/RESULTS_v2_start.md`). M1 = first statement of `activate` → `activate` return (≤ 50 ms own time; the host's delay from module evaluation to the `activate` call is `hostDelay`, recorded, no limit); M2 = command → `menuReady`: the webview says the REAL sidebar menu (every section header, none inert) is shown and usable (≤ 2000 ms on Linux, ≤ 3000 ms on Windows — owner decision 2026-11-23; the platform is the one the run's records name, so a Remote-WSL host, which runs on Linux, has 2000 ms; owner rule 2026-11-23 — until then it ended at the first `ready`, which a skeleton can send). 3 cold launches, the maximum counts. Linux CI (xvfb), Windows CI; Remote-WSL by
 `scripts/measure-remote-wsl.ps1` on the owner's Windows (VSIX + a tiny driver VSIX in a fresh `--extensions-dir`,
 `code --remote wsl+<distro>`), result committed to `research/RESULTS_v2_start.md`.
 
@@ -172,7 +171,7 @@ never deleted (rollback to 1.x works).
 
 ## 9. Risks and their tests
 
-1. Start time creeps back — entry firewall + budgets + measure launch on Linux/Windows CI (fails > 2000 ms).
+1. Start time creeps back — entry firewall + budgets + measure launch on Linux/Windows CI (fails > 2000 ms on Linux, > 3000 ms on Windows).
 2. Lazy activation breaks restore or loses failures — host scenario: reload with an open chat tab; failure notice
    shown after the view opens. Accepted trade-off: a window that never opens coai shows no toast (mod + hub show it).
 3. Migration loses data / blocks rollback — fixture with all 68 keys: mapping, backup, unchanged v1 config, idempotent.
@@ -192,7 +191,7 @@ creds UseTools.cs:88-100, notify.ts:45-52).
 |---|---|---|
 | 1 | Migration reads only the 68 user settings, but per-side values live in `globalState` overlays (sideSettings.ts:19) → Windows and WSL would both get the shared catalog; "PUT as revision 1" needs a first-write protocol (If-Match / 428 / 412, lost reply, a later edit must survive a retry) | **Accept.** Back up user settings AND side overlays; resolve each device's effective values through the existing reader; keep the pending migration until the hub acknowledges; first write uses `If-None-Match: *`; first fixture = two sides with different catalogs; device ownership is settled before E2 writes migration code |
 | 2 | Sessions: creds opens a shell and types ssh into it, so a dropped ssh may not close the terminal; `creds_open_terminal` returns only "opened"; `creds_exec` has no stdin channel for the image upload | **Accept.** The existing-MCP decision stays. E4 starts with one real Windows/WSL spike: disconnect an attached session and record the terminal event + identity; round-trip a small PNG through the chosen MCP path and compare its hash. Reconnect and paste are unproven until it passes; a small creds change (ssh as the terminal process, a stdin/upload verb) is planned only if the spike needs it |
-| 3 | Remote-WSL timing: an installed VSIX runs in Production, marks are exported only in Test; run-host.mjs shares one profile across launches, so restored view state can activate coai before the clock | **Accept.** Each sample gets a fresh profile and data dir; assert `isActive === false`; the clock starts in the driver before dispatch; a fresh `ready` ack is required; the WSL driver reads marks through a measure command available when `COAI_MEASURE=1` (any mode); record the extension-host location. M2 = painted usable shell ≤ 2000 ms (hard); M3 = first local data, recorded |
+| 3 | Remote-WSL timing: an installed VSIX runs in Production, marks are exported only in Test; run-host.mjs shares one profile across launches, so restored view state can activate coai before the clock | **Accept.** Each sample gets a fresh profile and data dir; assert `isActive === false`; the clock starts in the driver before dispatch; a fresh `ready` ack is required; the WSL driver reads marks through a measure command available when `COAI_MEASURE=1` (any mode); record the extension-host location. M2 = painted usable shell ≤ 2000 ms on Linux and Remote-WSL, ≤ 3000 ms on Windows (hard; the extension host's platform decides); M3 = first local data, recorded |
 | 4 | The chat extraction misses initialization (data root, side models, remote sessions, presets — extension.ts:143, :616) and teardown (heartbeat, queued usage writes — :953); shell and copied block would both register chat commands and the `coaiChat` serializer (:903) | **Accept.** The shell registers once; its thunks share one lazy chat instance; `deactivate` forwards to it when loaded. Test: cold chat command and a restored legacy tab without ever opening the sidebar, custom data root, side-specific model, close right after a turn |
 | 5 | Chat presets come from VS Code configuration (chatPresetsHost.ts:52); phrases are person-level and verbatim (phrases.ts:12) — not device-document data | **Accept.** Presets and phrases keep their current sources (person-level, unchanged features); the mod gets phrases through `--band-json` reading the same source; tests: a preset edit affects the next chat; switching device keeps the same phrase text |
 | 6 | Contracts disagree: Main AI lacks the `workMethod` editor; enrolment 15 min vs 24 h; Features calls a local `--plan-tree` for a folder that may live on another device | **Accept.** `shared/hub-contract.json` fixes: enrolment key single-use, 30 min, shown once (server.md § 17.1); `workMethod` block edited on Main AI; a remote feature tree is fetched through the hub (device agent runs `--plan-tree` on request) — E3 demonstrates one Windows window opening a remote-only feature and following a rollout through the real agent + updater, not only a hub fake |
