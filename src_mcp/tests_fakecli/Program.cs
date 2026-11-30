@@ -540,6 +540,8 @@ switch (args0)
     case ["pool-lock-hold", var poolLock, var poolLockMs]:
         return CoaiMcp.FakeCli.PoolLockVerb.Run(poolLock, int.Parse(poolLockMs));
 
+    case ["slot-hold", var slotFolder, var slotCount, var slotMem, var slotHolder, var slotEstimate, var slotMs]: return CoaiMcp.FakeCli.SlotHoldVerb.Run(slotFolder, slotCount, slotMem, slotHolder, slotEstimate, slotMs); // epoch 3 E5 s2 t4: a heavy slot held by a child
+
     // Epoch 3 E1 s1 (A14): a memory hog, and a small parent that starts it as its child and writes the child's exit code — the shape of a runner and the CLI it owns.
     case ["alloc", var allocMb, var allocLog]:
         return CoaiMcp.FakeCli.AllocVerbs.Alloc(int.Parse(allocMb), allocLog);
