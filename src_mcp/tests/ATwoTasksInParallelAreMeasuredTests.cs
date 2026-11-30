@@ -481,7 +481,7 @@ public sealed class ATwoTasksInParallelAreMeasuredTests
     public async Task ARecordedMeasureOfTwoCoderJobsInSeriesAndInParallel()
     {
         var folder = Setting(RecordVariable);
-        Assert.SkipWhen(folder.Length == 0, $"set {RecordVariable} to a new folder on a real disk with a short path, outside /tmp, to record the two coder jobs in series and in parallel (it builds and runs the whole suite of this repository four to eight times)");
+        Assert.SkipWhen(folder.Length == 0, $"set {RecordVariable} to a new folder on a real disk with a short path, under the person's home and outside any temp folder, to record the two coder jobs in series and in parallel (it builds and runs the whole suite of this repository four to eight times)");
         Assert.SkipUnless(OperatingSystem.IsLinux(), "systemd units and /proc");
         Assert.SkipUnless(SystemdUser.Works(out var why), why);
         Path.GetFullPath(folder).Should().StartWith(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "/", "the run must be on the real disk of the person's home, never in a temp folder");
