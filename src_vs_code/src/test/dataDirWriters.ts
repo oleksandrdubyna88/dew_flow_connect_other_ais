@@ -41,7 +41,7 @@ export const WRITERS: Readonly<Record<string, Writer>> = {
   'chatStoreKeeper.ts': { sites: 1, guard: 'through the maker', why: 'the same quarantine folder, from the keeper' },
   'chatStoreLock.ts': { sites: 1, guard: 'board', why: 'a claim makes the store directory before its lock file; the store sits under the data directory' },
   'configTransferCommands.ts': { sites: 1, guard: 'board', why: 'an import backs the setup up under the data directory first' },
-  'dataCommands.ts': { sites: 2, guard: 'the folder a person chose', why: 'the move flow creates and fills <destination>/<side> inside the folder a person picked in the system dialog — the one intended exception' },
+  'dataCommands.ts': { sites: 4, guard: 'the folder a person chose', why: 'the move flow creates and fills <destination>/<side> inside the folder a person picked in the system dialog — the one intended exception' },
   'dataDirMaker.ts': { sites: 6, guard: 'the one maker', why: 'below a named root one non-recursive mkdir per level from the root down, the root itself never made; the default location and paths outside a named root recursively' },
   'extension.ts': { sites: 1, guard: 'board', why: 'the settings file and its lock — one road, createDataDirectory; the file itself is written and renamed with Node, never VS Code' },
   'installer.ts': { sites: 5, guard: 'extension storage', why: 'the binary and its download scratch live in globalStorageUri, never in the data directory' },

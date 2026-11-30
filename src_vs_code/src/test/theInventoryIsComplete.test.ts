@@ -80,7 +80,7 @@ test('what refuses a destination is what the inventory marks as clashing', () =>
   );
 });
 
-test('and the one that moves without clashing is exactly the logs', () => {
+test('and what moves without clashing is exactly the logs and the finished role jobs', () => {
   assert.deepEqual(
     [...MOVES_WITHOUT_CLASHING],
     INVENTORY.filter((entry) => entry.move && entry.clash !== true).map((entry) => entry.path),

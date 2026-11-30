@@ -541,6 +541,11 @@ export const DATA_TO_MOVE: readonly string[] = [
   // travels. Its parent `migrations/` does not — the marker `v2.done` and the journal are about THIS folder, and a
   // marker carried to a folder that was never migrated would say it was.
   'migrations/v1-archive/',
+  // The folders of the role jobs that are OVER (the code gate of PR #1037, 2026-11-30): `role_status` and `--role-delta` read them,
+  // and a move that left them said "no such job" for work that was done. Only the finished ones, and in them never the lease, the
+  // heartbeat, `job.lock` or `env.json`: `roleJobsMove.ts` holds that rule and the inventory row `roles/jobs/` states it. The parent
+  // `roles/` stays behind, with `cap.lock`.
+  'roles/jobs/',
 ];
 
 /**
@@ -568,7 +573,7 @@ export const DATA_TO_MOVE: readonly string[] = [
  * plan round.)</p>
  */
 /**
- * The one entry that MOVES and does not CLASH, named once so neither list repeats it.
+ * The entries that MOVE and do not CLASH, named once so neither list repeats them: `logs/`, and `roles/jobs/`, whose job ids are unique so a destination's own jobs lose nothing.
  *
  * <p>A filter with a magic string inside it cannot be changed independently of the list it filters —
  * a reviewer's point on the code round, and right. `shared/data-inventory.json` carries `move` and
@@ -577,7 +582,7 @@ export const DATA_TO_MOVE: readonly string[] = [
  * behind here, and adding a second append-only entry is a red test rather than a silent refusal of
  * every destination that already holds one.</p>
  */
-export const MOVES_WITHOUT_CLASHING: readonly string[] = ['logs/'];
+export const MOVES_WITHOUT_CLASHING: readonly string[] = ['logs/', 'roles/jobs/'];
 
 export const HISTORY_THAT_CLASHES: readonly string[] =
   DATA_TO_MOVE.filter((entry) => !MOVES_WITHOUT_CLASHING.includes(entry));

@@ -49,6 +49,6 @@ test('the only folder-making calls of dataCommands.ts are the move\'s — the fo
   const functions = topLevelFunctions('dataCommands.ts');
   const holding = [...functions].filter(([, text]) => sites(text) > 0).map(([name]) => name).sort();
 
-  assert.deepEqual(holding, ['copyInventory', 'moveDataDirectory'], 'a folder-making call appeared outside the move flow');
+  assert.deepEqual(holding, ['copyEntry', 'moveDataDirectory', 'vscodeJobFiles'], 'a folder-making call appeared outside the move flow');
   assert.equal(WRITERS['dataCommands.ts']?.guard, 'the folder a person chose', 'the inventory no longer records the move as the person\'s own act');
 });
