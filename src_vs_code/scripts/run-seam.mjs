@@ -73,8 +73,6 @@ const { cliPathOtherSideSeam } = await import('./seam-cli-path-other-side.mjs');
 const { pathMissingSeam } = await import('./seam-path-missing.mjs');
 // A missing NAMED data folder: the extension's own decision against the real binary's writer mode and served tools.
 const { missingNamedRootSeam } = await import('./seam-missing-named-root.mjs');
-// The held-gate leg (scripts/seam-held-gate.mjs) is deleted: v2/architecture/server.md lists held gates, call_human and cards under "Delete".
-// The v2 server answers good_enough when the rounds are exhausted, so no plan round ends in call_human any more.
 
 /**
  * The consultant settings as the PANEL reads them, from a stored map — never built by hand here.
