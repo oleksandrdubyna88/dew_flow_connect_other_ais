@@ -172,6 +172,12 @@ internal static class Program
         PlanReport,
 
         /// <summary>
+        /// A work plan (the YAML folder tree of <c>shared/work-method.md</c>) checked against the work-plan contract, in one JSON object: <c>--validate-work &lt;feature-dir&gt;</c> — reads the working tree, never makes the data directory.
+        /// See <see cref="ValidateWorkMode"/> (epoch 3 E1 s2).
+        /// </summary>
+        ValidateWork,
+
+        /// <summary>
         /// The roles table in one JSON object (<c>--format json</c>) or as Claude Code's SessionStart hook output (<c>--format claude-hook</c>) — read-only, never makes the data directory.
         /// See <see cref="Roles.RolesMode"/> (v2 E3.S7).
         /// </summary>
@@ -345,6 +351,19 @@ internal static class Program
         /// </summary>
         /// <remarks>Its own <c>args[0]</c> and a WRITER mode: a named data folder that is missing is refused before it runs. Never exits 64.</remarks>
         MigrateV2,
+
+        /// <summary>
+        /// The detached runner of one external-role job: <c>--role-run &lt;jobId&gt; [--data-dir &lt;folder&gt;]</c> takes the job's lease, runs the role's work and writes its result (epoch 3 E1 s1). Started by a role start
+        /// through <see cref="Runners.Detach.DetachedLauncher"/>, never by a person; speaks no JSON-RPC and prints nothing on stdout. See <see cref="Server.RoleJobs.RoleRunMode"/>.
+        /// </summary>
+        /// <remarks>Its own <c>args[0]</c> and a WRITER mode: a named data folder that is missing is refused before it runs (74). An unknown job is 65, never 64.</remarks>
+        RoleRun,
+
+        /// <summary>
+        /// How much of what a BA job wrote the orchestrator changed: <c>--role-delta &lt;jobId&gt; --at &lt;commit&gt;</c>, in one JSON object — read-only, never makes the data directory (epoch 3 E1 s4). See <see cref="RoleDeltaMode"/>.
+        /// </summary>
+        /// <remarks>Its own <c>args[0]</c>. Exit 0 measured, 65 a wrong argument or no such job or commit, 74 a read that fails — never 64.</remarks>
+        RoleDelta,
     }
 
     /// <summary>
@@ -360,7 +379,7 @@ internal static class Program
     internal static readonly IReadOnlySet<Startup> WriterModes = new HashSet<Startup>
     {
         Startup.CheckConsultant, Startup.CheckModel, Startup.Collect, Startup.PairsKeep, Startup.PairsDecide,
-        Startup.UploadPairs, Startup.RequeueRefused, Startup.ProbeApi, Startup.Consultants, Startup.BackfillAuthors, Startup.MigrateV2,
+        Startup.UploadPairs, Startup.RequeueRefused, Startup.ProbeApi, Startup.Consultants, Startup.BackfillAuthors, Startup.MigrateV2, Startup.RoleRun,
     };
 
     /// <summary>Why <paramref name="startup"/> may not run here — empty when it may (not a writer, or its root is there).</summary>
@@ -388,6 +407,7 @@ internal static class Program
                 "--host-facts" => Startup.HostFacts,
                 "--band-json" => Startup.BandJson,
                 "--plan-report" => Startup.PlanReport,
+                "--validate-work" => Startup.ValidateWork,
                 "--roles" => Startup.Roles,
                 "--setup-clients" => Startup.SetupClients,
                 "--install" => Startup.Install,
@@ -420,6 +440,8 @@ internal static class Program
                 "--features" => Startup.Features,
                 "--check-model" => Startup.CheckModel,
                 "--migrate-v2" => Startup.MigrateV2,
+                "--role-run" => Startup.RoleRun,
+                "--role-delta" => Startup.RoleDelta,
                 _ => Startup.Usage,
             };
 
@@ -507,6 +529,10 @@ internal static class Program
             case Startup.PlanReport:
                 // One object on stdout, read-only, exit 0; a wrong argument or a folder outside a checkout is 65, never 64.
                 return PlanReportMode.Run(args, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory(), Console.Out, Note);
+
+            case Startup.ValidateWork:
+                // One object on stdout, read-only, exit 0 valid or 1 invalid; a wrong argument or a folder with no feature.yaml is 65, a read the disk refuses 74, never 64.
+                return ValidateWorkMode.Run(args, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory(), Console.Out, Note);
 
             case Startup.Roles:
                 // One object on stdout, read-only, exit 0; a wrong argument is 65, never 64. A hook calls this, so nothing here may take a session down.
@@ -618,6 +644,19 @@ internal static class Program
                 return Server.Migrations.MigrateV2Mode.Run(
                     args, Environment.GetEnvironmentVariable, Console.Out, Note,
                     MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New()));
+
+            case Startup.RoleRun:
+                // The detached runner of one role job: stdout stays empty, its sentences go to stderr and to its own log file; 0 terminal state reached, 65 wrong argument or no such job, 70 fault, 75 not the writer — never 64.
+                // SIGTERM and SIGINT reach the work's token, so a stopped unit ends its child and writes its state instead of leaving the job at running.
+                using (var stopping = new CancellationTokenSource())
+                using (Runners.Processes.StopSignals.Into(stopping))
+                {
+                    return await Server.RoleJobs.RoleRunMode.RunAsync(args, Environment.GetEnvironmentVariable, Note, stopping.Token);
+                }
+
+            case Startup.RoleDelta:
+                // One object on stdout, read-only, exit 0 whatever the share; a wrong argument, no such job or commit is 65, a read that fails 74 — never 64.
+                return await RoleDeltaMode.RunAsync(args, Environment.GetEnvironmentVariable, Console.Out, Note);
 
             default:
                 return await ServeAsync();
@@ -2291,6 +2330,8 @@ internal static class Program
                 // Once per window for every server on this data directory (ConsultantsSurveyClaim). Cancelled with serving,
                 // which kills a probe still running.
                 var surveying = ConsultantsReadMode.WriteInBackground(settings, launcher, log, noticing, serving.Token);
+                // The role jobs a dead runner left (epoch 3 E1 s1): one look at each job not over, then the retention. Background, never fatal.
+                var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
                 try
                 {
                     await server.RunAsync(stopping.Token);
@@ -2302,7 +2343,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)
@@ -2655,6 +2696,10 @@ internal static class Program
         folder, by name — no YAML is read), each with the gates run, rounds, cons and consask counts, the first and last event (UTC) and the wall time of the calls that named it in their
         `workItem` argument, read from the rounds database and never creating the data directory. An item with no events reports zeros. 65 for other arguments or a folder not inside a
         git checkout, 74 when the database cannot be read; a build too old for the mode exits 64.
+        `--validate-work <feature-dir>` checks a work plan (feature.yaml, epoch-N/epoch.yaml, eN-*/epic.yaml, stories/sN-*/story.yaml, tasks/tN-*/task.yaml; the rules are in shared/work-method.md) and prints ONE JSON object
+        {mode, featureFolder, valid, counts, limits {…, source: device|default, settingsRevision}, errors [{code, path, node, message}], notes, important [{node, reason}], truncated}. The limits are this device's work method
+        (`roles`), never constants. Reads the working tree and the settings, writes nothing, never creates the data directory. Exit 0 a valid plan, 1 an invalid one, 65 for a wrong argument or a folder with no
+        feature.yaml, 74 when a file cannot be read; never 64. The MCP tool `validate_work(repoPath, featureFolder)` answers the same object.
         `--roles [--format json|claude-hook]` prints the roles table: the main AI, an ORDERED model list per role (the order is the failover order), the complexity bands,
         the task kinds a small model may take, the work method and a settings revision — as ONE JSON object, or with `claude-hook` as Claude Code's SessionStart hook output
         (a short role table and the work-method sentence in `hookSpecificOutput.additionalContext`). Read from the settings file and the environment (`COAI_ROLES_MODELS`,
@@ -2676,6 +2721,15 @@ internal static class Program
         run again. Prints ONE JSON object on stdout (status plan, done, busy, partial or failed; counts; the holds a person had
         answered; the steps). Exits 0 plan printed or apply complete, 65 a bad argument, 74 the data folder is missing or not
         writable, 75 another migration holds the lease, or some objects were deferred and no marker was written — never 64.
+        `--role-run <jobId> [--data-dir <folder>]` is the detached runner of one external-role job (the `start_role` tool launches it; a person never needs to): it takes the job's lease, runs the
+        role's work, writes the result or the terminal state and exits, printing nothing on stdout. Exits 0 when it took the job to a terminal state, 65 for a wrong argument or a job that does not
+        exist, 70 for an unexpected fault (the job is closed as failed), 75 when it is not the job's writer (the lease is held elsewhere, the job is over, or it was taken over); a named data
+        folder that is missing is 74 — never 64. Optional environment: COAI_ROLE_JOBS_MAX (live jobs at once, 3; 2 on WSL), COAI_ROLE_MEMORY_MB (a runner unit's memory ceiling, 4096),
+        COAI_ROLE_LAUNCHER (auto, systemd-run or setsid).
+        `--role-delta <jobId> --at <commit>` measures how much of what a BA job wrote the orchestrator changed: of the task files in the job's manifest, how many are edited, deleted or joined by another
+        task file at that commit (line ends read as LF), as ONE JSON object {mode, jobId, epic, commit, manifestTasks, changed, deleted, added, changedShare, threshold, pass, changedFiles, deletedFiles, addedFiles};
+        pass is a share below 0.20. Reads the job folder and the repository, writes nothing, never creates the data directory. Exits 0 measured (pass or not), 65 for a wrong argument, no such job,
+        a job that is not a BA job that succeeded, a repository or commit that is not there, 74 when a manifest or git cannot be read — never 64.
         Configure it in your client as:
 
           { "mcpServers": { "coai": { "command": "<full path to coai-mcp>" } } }

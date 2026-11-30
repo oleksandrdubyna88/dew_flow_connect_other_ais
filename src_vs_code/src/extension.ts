@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { usersPanel } from './bugsKeysPanel';
 import { askForContributorKey, offerOldBugzKeys, settleOldBugzKeys } from './bugzKeyFlows';
 import { bindChatPresets } from './chatPresetsHost';
-import { askWhereDataLives, deleteTheOldDataFolder, moveDataDirectory } from './dataCommands';
+import { askWhereDataLives, deleteTheOldDataFolder, moveDataDirectory, vscodeJobReader } from './dataCommands';
 import { openPhrases } from './phrasesPanel';
 import { bindRoles } from './rolesHost';
 import { bindChatSide } from './chatConfig';
@@ -21,6 +21,7 @@ import { Choice, manageReviewTrees, TreesDeps } from './reviewTreesCommand';
 import { readTrees, removeTree } from './reviewTreeRead';
 import { openTreeFolder } from './revisionOpen';
 import { coaiDataDir, DATA_TO_MOVE, serverEnv } from './dataDir';
+import { finishedJobs, ROLE_JOBS } from './roleJobsMove';
 import { onDataRootBack, onFindings, refuseUnderMissingRootOnceSettled } from './findingsBoard';
 import { startPathWatch } from './pathWatchHost';
 import { startCliPathKeep } from './cliPathKeepHost';
@@ -1295,7 +1296,10 @@ async function countStorage(
 async function countEach(root: vscode.Uri): Promise<Record<string, number>> {
   const counted: Record<string, number> = {};
   for (const entry of DATA_TO_MOVE.filter((name) => name.endsWith('/'))) {
-    const held = await countIn(vscode.Uri.joinPath(root, entry.replace(/\/$/u, '')), '');
+    // The finished jobs only: a live job is not copied, so counting it would read as a copy that lost it.
+    const held = entry === ROLE_JOBS
+      ? (await finishedJobs(vscodeJobReader, root.fsPath)).length
+      : await countIn(vscode.Uri.joinPath(root, entry.replace(/\/$/u, '')), '');
     if (held > 0) {
       counted[entry] = held;
     }
