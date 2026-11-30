@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-green-trees
+title: "GreenTrees: one small record for a tree whose checks were green, its strict names, and its retention"
+kind: code
+complexity: 3
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/src/Server/Work/GreenTrees.cs
+  - src_mcp/src/Server/Work/IntegrationJsonContext.cs
+  - src_mcp/tests/AGreenTreeRecordTests.cs
+dod:
+  - id: d1
+    item: "red first: AGreenTreeRecordTests is written first and seen red, and the result names the red run. A record is the file work/trees/<repository id>/<tree id>.json in the data folder, with the commit, the time and the source (job, candidate or base); the tree id and the repository id are checked to have their strict shapes before a path is made; a write is a temporary file and a rename"
+  - id: d2
+    item: "only green is recorded; Find(a tree) answers the record or none; a file that does not parse, a record whose tree is not its file name and a record of another repository id are no record"
+  - id: d3
+    item: "the sweep keeps 30 days and the newest 500 records of a repository; it runs when it is asked (a run asks at its start) and removes only files of the strict name in that folder; a test with 600 records and with a link in the folder"

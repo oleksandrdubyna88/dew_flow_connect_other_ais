@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-integrator
+title: "The Integrator: the lane of one task from the candidate to the advance; checks unless the tree is green; a code round again when the whole tree differs; the branch moves only from its old head"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-candidate-commit
+  - t2-green-trees
+  - t3-candidate-checks
+parallel: false
+files:
+  - src_mcp/core/Work/IntegrationRule.cs
+  - src_mcp/src/Server/Work/Integrator.cs
+  - src_mcp/tests/AnIntegrationRuleTests.cs
+  - src_mcp/tests/TheIntegratorAdvancesOnlyOnACheckedCandidateTests.cs
+dod:
+  - id: d1
+    item: "red first: both test files are written first and seen red, and the result names the red run. IntegrationRule is pure: from the tree of the candidate, a green record or none, and the tree that the task's last resolved code round read, it answers the steps: checks or not, a code round again or not; a test for each of the four cases; the compare is of two tree ids, the whole tree"
+  - id: d2
+    item: "C2: the integration head equals the job's base: the candidate has the tree of the job's head, the job's green record stands, no round runs again, and the branch moves. C3: the head moved: the checks run on the candidate, coder/<jobId> is moved forward to it, and the gate callback is called with the candidate and the head before the branch moves"
+  - id: d3
+    item: "C1: two tasks with no shared file whose sum fails (one renames a function, one adds a call of the old name): the second ends candidate-red and the branch stays at the first candidate; a conflict (C4) and merge-refused end the task with no ref moved"
+  - id: d4
+    item: "C5 and C11: the branch moves only through CandidateGit.Advance with the old head; the generation seam is asked just before the write, and a stale answer writes nothing; a branch that moved gives integration-moved; one task is in the lane at a time (a test with two tasks that ask at the same instant)"

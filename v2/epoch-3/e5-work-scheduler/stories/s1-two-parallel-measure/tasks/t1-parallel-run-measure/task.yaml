@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-parallel-run-measure
+title: "Measure two coder jobs in parallel and in series on a scratch clone of this repository: the wall times, the lowest free memory, and the answer GO or STOP by the rule of SPEC section A"
+kind: measure
+complexity: 5
+dependsOn: []
+parallel: false
+files:
+  - src_mcp/tests/ParallelGateRule.cs
+  - src_mcp/tests/AParallelGateRuleTests.cs
+  - src_mcp/tests/ATwoTasksInParallelAreMeasuredTests.cs
+  - v2/epoch-3/e5-work-scheduler/RESULTS_s1_two_parallel.md
+dod:
+  - id: d1
+    item: "M3: the decision rule of SPEC section A is one pure function in the test project, written before the run and seen red first; it has a test for each row of the table and for each edge (speed-up 1.15, 1.30 and 1.45; lowest MemAvailable 3,584 and 4,608 MiB; a fall of SwapFree of 256 MiB; a change of oom_kill; a step ended by its memory ceiling); a void leg decides nothing"
+  - id: d2
+    item: "M1: the recorded test is skipped unless COAI_RECORD_PARALLEL_RUN names a new folder outside /tmp; it makes a scratch clone of this repository at the branch head with its own .coai/toolchain.yaml not changed, a data folder and a home of the test; it starts two coder jobs through start_role on the built binary, with the detached runner and the real check units; FakeCli is the model through its steering and the world of TheCoderEpicAcceptanceTests (no new verb of the fake), timeoutMinutes is 60, and each task's turn adds one small source file that is not a test file, so the full command runs; no paid call is made; the real home, the real data folder and the real slot folder are not touched"
+  - id: d3
+    item: "the legs: serial (job A to its end, then job B) and parallel (A and B started inside one second); T is the wall time from the first start_role to the end of the last job; a sampler reads MemAvailable and SwapFree of /proc/meminfo each second and oom_kill of /proc/vmstat before and after each leg; M2: a leg with a job that is not succeeded and green, with MemAvailable under 8 GiB at its start, or with another heavy build beside it is void and is run again; the run holds the developers' lock file for its whole length; a second pair runs only when the rule asks for it"
+  - id: d4
+    item: "RESULTS_s1_two_parallel.md has: the commit, the machine (processors, MemTotal, swap, WSL), the SDK version; one row for each leg (the start time, T, MemAvailable at the start and its lowest value, the lowest SwapFree, the change of oom_kill, each job's rounds and step times from its envelope); the speed-up; and the answer GO or STOP with the row of the table that gave it. On STOP it names the number that missed, and no other story of the epic starts"
+  - id: d5
+    item: "the file says what the measure does not show: FakeCli has no model time (so the speed-up is a lower bound for a real model), one repository, one machine; it states the number T(S) / (T(P) + one round of checks alone), marked as not a gate; and it states the estimate for a job with no memoryMb: the fall of MemAvailable in a serial leg, rounded up to 500 MiB, 3,000 at least"

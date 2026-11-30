@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-candidate-commit
+title: "CandidateGit: the merge commit of the integration head and a task's head in the object store, the trailers, the tree ids, and the one function that writes a ref with its old value"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: true
+security: true
+files:
+  - src_mcp/runners/Worktrees/CandidateGit.cs
+  - src_mcp/tests/ACandidateCommitTests.cs
+dod:
+  - id: d1
+    item: "red first: ACandidateCommitTests is written first and seen red, and the result names the red run. Candidate(B1, H, the trailers) makes a merge commit with the parents B1 then H in the object store of the main repository (git merge-tree --write-tree, then git commit-tree), through the hardened git launcher that CoderCommits and GitHistory use, with coai's identity and the trailers Coai-Task, Coai-Job and Coai-Work; no worktree and no index of the main checkout is touched: its status is the same before and after"
+  - id: d2
+    item: "C4: a conflict gives no commit and an answer with the paths. C6: a merge driver that the head's .gitattributes names and the repository's configuration defines does not run (a marker file proves it); when git cannot be told so, a head that names a merge attribute on a changed path is refused with merge-refused; the task result says which of the two was built. C7: a hook of the repository does not run"
+  - id: d3
+    item: "TreeOf(a commit), IsAncestor(a, b), and MergedTasks(a branch): the Coai-Task trailers of the first-parent history, 2,000 commits at most; more is a refusal with the number"
+  - id: d4
+    item: "C10 and C5: Advance(the ref, the new commit, the old value) is the one function that writes a ref: git update-ref with the old value, only for refs/heads/work/ and refs/heads/coder/; a coder ref moves only forward (the old value is an ancestor of the new commit); another ref name, a missing old value and a force are refused; a ref that is not at the old value is not moved, and the answer says so; a new work ref is made with the zero id as its old value"

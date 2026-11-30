@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-epic-acceptance
+title: "Epic acceptance on the real binary over stdio: a run of four tasks, the candidate rules, a client that goes away, the resolver, two data folders on one slot folder, a red base"
+kind: test
+complexity: 6
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/tests/TheWorkSchedulerEpicAcceptanceTests.cs
+dod:
+  - id: d1
+    item: "one world: a real coai-mcp over stdio with the detached runner, a fixture repository with a small valid plan whose plan round advanced, FakeCli as the coder, the reviewers and the orchestrator model (by its steering, no new verb), a slot folder and a home of the test. R1 end to end: four tasks, never more than two live coder jobs, the parallel false task alone, every task merged, the outcome done, each merge commit with its trailer"
+  - id: d2
+    item: "C2, C3 and C1 end to end: the first merge has no check step and no second round; the second merge has the checks on the candidate and a second code round on the candidate (again); a pair of tasks whose sum fails ends candidate-red with the branch at the first candidate and the outcome partial, with every line of clean (R3)"
+  - id: d3
+    item: "P2 and X1: the MCP client is killed before the findings arrive; with a resolver that answers, the run completes, and a new client reads the result and the closed resolution; X2: with a resolver that fails three times (a short clock by the setting) the task is good_enough, the notice is there and the run completes"
+  - id: d4
+    item: "S1 on the real binary: two servers with two data folders and one slot folder: the third coder start is refused with the holders named. R7: a red start commit ends base-red with zero coder jobs"
+  - id: d5
+    item: "nothing outside the worktrees, the coder root, the data folders and the slot folder of the test changed; the status of the main checkout is the same before and after; no unit and no process of the test is left"

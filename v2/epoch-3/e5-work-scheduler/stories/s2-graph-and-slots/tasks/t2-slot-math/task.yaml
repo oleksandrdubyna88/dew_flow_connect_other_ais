@@ -1,0 +1,17 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-slot-math
+title: "SlotMath: the count of heavy slots with the WSL ceiling of 2, the two lines of the memory test, the estimate of a job and the value of {jobs}; pure"
+kind: code
+complexity: 3
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/core/Work/SlotMath.cs
+  - src_mcp/tests/ASlotMathTests.cs
+dod:
+  - id: d1
+    item: "red first: ASlotMathTests is written first and seen red, and the result names the red run. The count: the setting is auto or a whole number from 1 to 3; auto is clamp(1, 3, processors / 4); S7: on WSL auto is 2 at most, and a number above 2 is refused with the ceiling in the sentence; any other text is refused with the legal values"
+  - id: d2
+    item: "S3 and S6: Admit(the ledger, the estimate, MemAvailable now) answers admitted with the new ledger, or no-memory. Line one: the sum of the live reservations plus the estimate is not above the capacity; the capacity is MemAvailable minus 4,096 MiB, taken when the ledger had no live entry and kept until it is empty again. Line two: the estimate is not above MemAvailable now minus 2,048 MiB. A test holds each line and each edge, and one test shows that a second job is not refused because of the memory the first one uses"
+  - id: d3
+    item: "S8 and the estimate: Jobs is 4 for one live entry and 2 for more; the estimate of a coder job is the largest memoryMb of its projects (one named constant when no project says one: the value of RESULTS_s1_two_parallel.md, 3,000 at least) plus 1,024 MiB, and the estimate of a round of checks alone is the same without the 1,024"

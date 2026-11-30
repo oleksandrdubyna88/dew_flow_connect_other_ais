@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-slot-directory
+title: "The host-level slot folder and its ledger: one place for the host, never one for a data folder; no link followed, a strict reader, nothing read from it used as a path"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: true
+security: true
+files:
+  - src_mcp/runners/Slots/SlotDirectory.cs
+  - src_mcp/runners/Slots/SlotLedger.cs
+  - src_mcp/runners/Slots/SlotJsonContext.cs
+  - src_mcp/tests/ASlotDirectoryTests.cs
+dod:
+  - id: d1
+    item: "red first: ASlotDirectoryTests is written first and seen red, and the result names the red run. The place: COAI_SLOTS_DIR when it is set (an absolute path, else refused); else /var/lib/coai/slots when that folder is there; else $XDG_STATE_HOME/coai/slots, or ~/.local/state/coai/slots, made with the mode 0700; never a folder under the data folder; a test with two data folders gets one place"
+  - id: d2
+    item: "S9: the folder must be a real folder and not a link; the per-user folder must be owned by the user; each refusal names the path and the cure; a slot file (heavy-0 to heavy-2), slots.lock and the ledger are opened with no-follow and must be regular files; a file made here has the mode 0600, and 0660 in the shared folder; no other file name is made"
+  - id: d3
+    item: "SlotLedger: reservations.json is read with a limit of 64 KiB by a strict reader: the capacity, and entries with the slot name, the megabytes, the holder (a job id of the strict shape) and the time; an unknown key, a slot name outside heavy-0 to heavy-2, a value out of its range and a file that does not parse are refused by name and never repaired by a guess; a write is a temporary file and a rename in the same folder"
+  - id: d4
+    item: "nothing read from the folder is used as a path, a program or an argument; a test plants a link at each file name and a ledger with a path in the holder: nothing outside the folder is read or written (a marker file proves it); every test names its own folder through COAI_SLOTS_DIR and a home of the test, and a test proves that no file of the real ~/.local/state/coai changed"

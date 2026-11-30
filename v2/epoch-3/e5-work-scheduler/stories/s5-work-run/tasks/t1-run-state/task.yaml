@@ -1,0 +1,19 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-run-state
+title: "WorkRunState: the states of the tasks of a run and the events that move them; a task that does not merge blocks only its dependants; the outcome; pure"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/core/Work/WorkRunState.cs
+  - src_mcp/tests/AWorkRunStateTests.cs
+dod:
+  - id: d1
+    item: "red first: AWorkRunStateTests is written first and seen red, and the result names the red run. WorkRunState is pure and is never changed in place: it holds the tasks of a graph with their states (waiting, running, gate, pending, lane, and the eight end states of SPEC section D) and takes the events that move them; an event that is not legal for a state is refused by name"
+  - id: d2
+    item: "R2: a task that ends in a state other than merged makes blocked every task that waits for it, directly or through other tasks, with the name of that first task; no other task changes"
+  - id: d3
+    item: "R1 as a table test: Next(the free slots, maxParallel) answers the tasks to start now by the order and the together rule of WorkGraph: never more than two running, and a parallel false task alone"
+  - id: d4
+    item: "the outcome is done when every task is merged, else partial; R9: cancelled and timeout make every task that is not at an end not-started; the lines 1 and 2 of clean (SPEC section D) are properties of every end state and have tests"

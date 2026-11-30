@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-work-tools
+title: "The tools start_work, work_status and work_cancel: a fast start, a status that reads only the files and lists the pending resolutions, and the cancel of E1"
+kind: code
+complexity: 4
+dependsOn:
+  - t3-run-loop
+parallel: false
+files:
+  - src_mcp/src/Tools.cs
+  - src_mcp/src/Server/Work/WorkService.cs
+  - src_mcp/tests/TheWorkToolsTests.cs
+  - src_mcp/tests/McpContractTests.cs
+dod:
+  - id: d1
+    item: "red first: TheWorkToolsTests is written first and seen red, and the result names the red run. start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?) checks the request (t2), makes the job of the role work and answers the workId, the integration branch and the tasks with their first states; it answers in under two seconds and does not wait for the runner"
+  - id: d2
+    item: "work_status(workId, maxSeconds from 0 to 50) answers the state, the outcome, the integration head, the state and the reason of each task, the pending resolutions (PendingResolutions.List) and the slots held; it reads the files only, so a new client gets the same answer (P2, the line 6 of clean), also for a run that is lost"
+  - id: d3
+    item: "work_cancel(workId) is the cancel of E1 for the run's job; start_role with the role work is refused with the name start_work; an unknown workId and the id of a job of another role are refused by name"
+  - id: d4
+    item: "the three tools are in the tool list test (McpContractTests) with their parameters; no new one-shot mode is added, so the list of .agents/PROJECT.md does not change"

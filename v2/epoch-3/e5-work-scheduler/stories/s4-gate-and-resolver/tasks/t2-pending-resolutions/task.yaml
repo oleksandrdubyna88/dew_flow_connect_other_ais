@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-pending-resolutions
+title: "PendingResolutions: one file for a round that awaits its resolve, written before anything waits, listed after a restart, closed with the name of who resolved"
+kind: code
+complexity: 4
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/src/Server/Work/PendingResolutions.cs
+  - src_mcp/src/Server/Work/ResolutionJsonContext.cs
+  - src_mcp/tests/APendingResolutionIsPersistedTests.cs
+dod:
+  - id: d1
+    item: "red first: APendingResolutionIsPersistedTests is written first and seen red, and the result names the red run. A pending resolution is the file work/pending/<task>.json in the run's job folder: the task, the branch, the commit, the session, the round, the verdict, the findings (id, severity, title), the time, and the resolver's state (the attempts, the last answer); the task name in the path has the strict shape; a write is a temporary file and a rename"
+  - id: d2
+    item: "P3: the file is written before anything waits: a test ends the process between the round's answer and the first wait and finds the file; List reads every pending file of a run, also of a run that is over or lost"
+  - id: d3
+    item: "the texts go through the redaction pass before the write; the search of E2 s7 for a text of the claude pool finds nothing in a pending file made from findings that hold one"
+  - id: d4
+    item: "Close(the task, by whom) removes the file and answers the record with who resolved it: main, resolver or good_enough; a close of a file that is gone is not an error; a file that does not parse is listed as not readable with its name, and is never dropped"

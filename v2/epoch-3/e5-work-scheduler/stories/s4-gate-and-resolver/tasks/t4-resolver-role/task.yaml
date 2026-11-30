@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-resolver-role
+title: "The role resolver: a role job on the orchestrator list with the read-only launch of the judge, not changed; the findings are fenced data in its prompt"
+kind: code
+complexity: 5
+dependsOn:
+  - t3-resolver-contract
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/RoleJobs/ResolverWork.cs
+  - src_mcp/src/Server/RoleJobs/ResolverPrompt.cs
+  - src_mcp/src/Server/RoleJobs/RoleDescriptors.cs
+  - src_mcp/tests/AResolverRoleTests.cs
+dod:
+  - id: d1
+    item: "red first: AResolverRoleTests is written first and seen red, and the result names the red run. The role resolver has a descriptor, is routed as the orchestrator list of the roles table, and is refused when that list is empty (the sentence names COAI_ROLES_MODELS); its brief names a pending file by the run's job id and the task, both of the strict shape; a brief that names another thing is refused before a folder is made"
+  - id: d2
+    item: "X8: the launch is the read-only launch of the judge (ReadOnlyRoleWork), not changed: a compare test shows the argv, the unit properties and the environment names equal to the judge's, but for the prompt; no write flag, no new bind, no new program; a Claude model runs on the key pool; in the tests the model is the fake, and its answers come from its steering (no new verb)"
+  - id: d3
+    item: "the prompt holds the findings and the task's scope text as fenced data, and the one rule: accept or reject each finding, with a reason; golden text; no text of the repository or of a reviewer is outside a fence"
+  - id: d4
+    item: "the result of the job is the output of t3 when it is valid; an invalid output ends the job failed with the stop output-invalid and the name of the fault; the result and the record hold no text of a key (the pool-key search)"

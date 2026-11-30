@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-two-parallel-measure
+title: "The gate: two coder tasks in parallel against the same two in series, on this machine, with FakeCli as the model; go on only when the speed-up is 1.3 or more and the memory stays inside the WSL limit"
+dependsOn: []
