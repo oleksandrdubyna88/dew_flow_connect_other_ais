@@ -22,7 +22,8 @@ import { aStillMissingPathIsSaidOnceAcrossSettingsChanges } from './missingPathS
 import { activationStampsThisSideInARealEditor } from './sideSeenScenario';
 import { aTerminalPressTakesTheCopiedTextAndLeavesTheClipboard, theSkipListDefaultHoldsTheTerminalDoor } from './terminalCaptureScenario';
 import { aPressOnACredsTerminalReachesTheBoundRoadOnce, theTerminalItemsFollowTheActiveTerminalAndTheAnswer } from './terminalDoorsScenario';
-import { theConsentOfAHostIsKeptInTheRealGlobalState } from './terminalHostsScenario';
+import { theAccountsRoundRunsOnlyUnderThePermission, theIconOpensOneTabAndItsModelHoldsBothHosts, theWslPlacesAreInTheTabsModel } from './terminalAccountsScenario';
+import { theConsentOfAHostIsKeptInTheRealGlobalState, theHostsStoreWritesTheListAndTheRefusalsFile, thePermissionIsGivenAndWithdrawnThroughTheRealStores } from './terminalHostsScenario';
 import { theSkipListAddAppendsToTheUserSettingOnce } from './skipShellScenario';
 import { twoCliPathFieldsKeepThisSidesValueInARealEditor } from './twoPathFieldsScenario';
 
@@ -983,6 +984,31 @@ const SCENARIOS: readonly Scenario[] = [
     // `terminalHostsScenario.ts`. It cannot run on a machine without libnss3; CI runs it.
     name: 'the consent of a host is kept in globalState: a "no" refuses a terminal press before any ssh, and a "yes" reaches the run seam',
     run: theConsentOfAHostIsKeptInTheRealGlobalState,
+  },
+  {
+    // A1-H1 of the accounts plan (E1.S1, as the cut leaves it): the hosts store in a real editor — a host with no answer stays not-asked and no automatic row is written, a person's no in the list and in the real refusals file, the Stop, and a profile put back as found.
+    name: 'the hosts store writes no automatic yes, keeps the refusal in the list and in the refusals file, and the Stop, and leaves the profile as it was found',
+    run: theHostsStoreWritesTheListAndTheRefusalsFile,
+  },
+  {
+    // E2S1-H1 (E2.S1): the permission through the real globalState and the real folder — no permission, an Allow, a withdrawal file on the disk and its copy in the state row, and an Allow again that leaves its floor file. CI only: it cannot start here.
+    name: 'the permission is given and withdrawn through the real globalState and the real folder, and the door follows it',
+    run: thePermissionIsGivenAndWithdrawnThroughTheRealStores,
+  },
+  {
+    // E2S4-H1 (E2.S4): the round under the permission in a real editor — with no permission four terminals, a tick and two presses call nothing and arm no timer; after an Allow through the keeper one call for each of two hosts and none for wsl. CI only: it cannot start here.
+    name: 'the accounts round calls nothing and arms no timer without the permission, and after an Allow reads each host once and never wsl',
+    run: theAccountsRoundRunsOnlyUnderThePermission,
+  },
+  {
+    // E2S3-H1 (E2.S3): the icon opens one tab, a second press shows the same one, and the model it holds has both hosts of two terminals, one call each. CI only: it cannot start here.
+    name: 'the accounts icon opens one tab, a second press shows it again, and the tab\'s model holds both hosts',
+    run: theIconOpensOneTabAndItsModelHoldsBothHosts,
+  },
+  {
+    // E3S3-H1 (E3.S3): one `Creds: wsl / s1` terminal with the WSL port replaced through the test door (no wsl.exe starts): two distros of which one is stopped, root and two users — the tab's model holds the wsl block with the stopped distro's line and the three places. CI only: it cannot start here.
+    name: 'the tab\'s model holds the wsl block with the stopped distro\'s line and the three WSL places of a replaced port',
+    run: theWslPlacesAreInTheTabsModel,
   },
   {
     // S3-H1 of the E3 stories document (the chat opens from a terminal): through the test door of the BOUND skip-shell check, with the offer replaced by a

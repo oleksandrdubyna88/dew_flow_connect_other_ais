@@ -1695,7 +1695,7 @@ prompt names the checkout by its path (`ConsultantPromptInput.Checkout`) and the
 its path; and a consultation whose read-only folder cannot be prepared is refused before the launch
 (`AntigravityConsultant.PrepareAsync`, `vendor-refused` with the reason).
 
-*(Note 2026-11-18, `todo/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md`: the hook that answers an agy question row or consultation knows the
+*(Note 2026-11-18, `research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md`: the hook that answers an agy question row or consultation knows the
 coai folder from where it runs, not from the payload's `cwd`, so a checkout that sorts before the coai folder is readable. It looks at no network or
 device path, and on Windows it denies a `Path` with a `.` or `..` segment. A checkout on a UNC path, a mapped network drive or `\\wsl$\…`
 (on Unix, under `/net/`, `/misc/` or `/Network/`) gets no agy reads. RESULTS_agy_read_file.md §7, SECURITY.md.)*
@@ -4157,7 +4157,7 @@ flowchart LR
 |---|---|
 | `Store/RoundAuthorsQuery.cs` | The read: the rounds of every session the window touches, in ONE deferred read transaction on the counter's read-only open (`RoundCounts.OpenReadOnly`, the one spelling of that connection string for both readers; a writer waits for it, so a round is seen whole or not at all). `HasColumn` per schema step (24 → authors, 22 → size and reviewer effort, 20 → reviewer model); a malformed stored state is *not recorded* per ROW; no text column is selected. The size is `RoundChangesLog.Read`'s |
 | `Store/StoredAuthors.cs` | D18 — the stored columns and rows as E4.S3's `RoundAuthors`, through `RoundAuthorsTable.AgentKeyOf`; `Contributors.Of` is the one union |
-| `Store/RoundAuthorsPopulation.cs`, `RoundAuthorsCoders.cs`, `RoundLines.cs`, `RoundAuthorsSumsOf.cs`, `ModelFamily.cs` | WHO is in: cohorts over E4's *settled* rounds (D1), contributors (D2), the worst state of the union (D3) and the coverage of the union (D12: a contributing round's `uncovered_writes > 0` leaves the round `size not covered`, its `-1` leaves it `size coverage unknown`), coder mix with `unknown` a suffix and never a family (D4), effort and main model (D5), the reviewer set (D6, D7), lines (D10), one exclusion per round in D12's order |
+| `Store/RoundAuthorsPopulation.cs`, `RoundAuthorsCoders.cs`, `RoundLines.cs`, `RoundAuthorsSumsOf.cs` (`ModelFamily.cs` moved to `core/Authors/` on 2026-11-27, PR #1065) | WHO is in: cohorts over E4's *settled* rounds (D1), contributors (D2), the worst state of the union (D3) and the coverage of the union (D12: a contributing round's `uncovered_writes > 0` leaves the round `size not covered`, its `-1` leaves it `size coverage unknown`), coder mix with `unknown` a suffix and never a family (D4), effort and main model (D5), the reviewer set (D6, D7), lines (D10), one exclusion per round in D12's order |
 | `Store/RoundAuthorsCells.cs`, `RoundAuthorsExclusions.cs`, `RoundAuthorsHeader.cs` | HOW they are counted: one-round cells folded by `Add` — the same function `--add` uses — figures as ratios of sums (D16), marks (D14), every exclusion reason listed with its count, the header (D15) |
 | `Store/RoundAuthorsMerge.cs` | The JSON of sums, its own strict context, `Report`, `Parse`, `Add` |
 | `Store/RoundAuthorsText.cs`, `Server/RoundAuthorsMode.cs` | The table (EVERY line — header, sources, tables — goes through `Printable` once, where the lines are joined, so a control, format (bidi override, zero-width, BOM, TAG character), line/paragraph-separator or unassigned CODE POINT (judged per rune, so a character above U+FFFF is not let through as two surrogates; a lone surrogate and U+FFFD show as `?`) of a store row or an `--add` file is printed as `?` and no terminal escape reaches the screen; `Misshapen` also refuses at `--add` (65) a cell or exclusion whose cohort or period is not a word this report writes); the flags and the exit codes — every refusal sentence is written to stderr through `RoundAuthorsMode.Printed` (the same `Printable`, on the whole sentence — a refusal is ONE line, so a line break in quoted input shows as `?` and cannot forge a second line), so a quoted selection word, member name or flag value never carries a terminal escape |
@@ -5015,7 +5015,11 @@ behind a link — and held on every platform by `AReviewRootBehindALinkTests`, w
 itself. It is the product's ONE comparison of a path git answered with a path somebody spelled: the
 feature stage's top-level check and the gate history's repository match go through it as well, and
 `Same` answers `false` for a path this machine cannot resolve (a NUL, another operating system's
-record) rather than throwing `GetFullPath`'s argument validation at a yes-or-no question.
+record) rather than throwing `GetFullPath`'s argument validation at a yes-or-no question. The two resolved paths are
+compared with the case rule of the operating system, `WorktreePaths.Comparison`, the one rule `WorktreeManager`'s root guard and `ReviewTreeRoot.Real` use as well: `Ordinal` on Linux, where
+`Repo` and `repo` are two folders, and `OrdinalIgnoreCase` on Windows and macOS (2026-11-25, held by
+`AWorktreePathIsComparedByItsRealPathTests`). A case-sensitive macOS volume or a case-insensitive Linux mount is not
+detected: both comparisons follow the operating system, not the volume.
 
 **What removal will not do.** There is no mode, flag or method anywhere that removes more than one
 tree - the argument is a NAME and it must match a record we hold, so a separator, a `..`, a round

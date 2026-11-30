@@ -1,5 +1,94 @@
 # Changelog
 
+## Extension 2.2.0 — 2026-11-27
+
+**Codex and Antigravity in the accounts tab, as they show themselves.**
+
+- **Codex** shows its account (the email), its plan and how much of each window is left, with the reset. They come
+  from Codex itself (`codex app-server`) at each round, not from the last session file. If Codex does not answer,
+  the row says why: no answer, too slow, or the program is not found.
+- **Antigravity** shows its account and its quota by model group (Gemini; Claude and GPT), the 5-hour and the
+  weekly window, each with what is left and when it resets. The quota comes from `agy -p /quota`; the account comes
+  from the last sign-in line of agy's own log.
+- **Safety for Antigravity.** An agy that does not know `/quota` would send it to its model. CoAI accepts the reply
+  only when no model turn ran. Otherwise it stops asking that host for the quota at that agy version, and every
+  window remembers this. *Read this host again* asks once more.
+
+**Root.** A program of Claude Code, Codex or Antigravity that root would start from a folder another user can
+write is now started anyway, and its row says so. This is for machines where one sign-in is shared on purpose.
+The basic tools (`timeout`, `sed`, `jq` and the like) are still refused in such a folder.
+
+**The table.**
+- Every email has its own colour, and the same email has the same colour under every tool and host.
+- Rows of one host have the same height.
+- The text is no longer pressed against the coloured edge.
+- The Antigravity table's *Read* column is no longer one letter wide.
+
+The permission you gave stays valid. It is not asked again.
+
+## Extension 2.1.1 — 2026-11-27
+
+**The accounts tab no longer says "not asked" while it asks.** A round reads each host twice: first its accounts, then the
+Claude usage of the account it found, up to 30 s later. Between the two, the Claude row said *Usage not read: it was not asked
+for in this round*, which was not true. While the round is at that host — or, for WSL, at `wsl` — the row now says *Usage is
+being read now…*. A known reason why no figures came, and a host where CoAI stopped asking, are said as before.
+
+## Extension 2.1.0 — 2026-11-27
+
+**The AI accounts of your terminals, and their limits, in one tab.** The new icon in the terminal panel's title bar (beside *Ask
+other AI*) opens a tab that shows, for every host of an open `Creds: <host> / <session>` terminal, which of Claude Code, Codex and
+Antigravity are there, the account each is signed in to, and how much of the 5-hour and the weekly window is left — with the
+time until it resets (a countdown under 24 hours, the date after that). A number that was not read is a dash, never a zero. The
+tab groups the readings by server, by Claude account (the account's usage once, every place it is signed in under it) or by
+user, and every column sorts. While a round runs the toolbar says which host it reads. Rounds repeat every 10 minutes.
+
+**One permission, asked once.** Nothing is contacted until you choose *Allow reading*, once, for every host now and later. *Not
+this host* stops one host; *Withdraw the permission* stops everything, in every window. **If you answered *Read* for a host in
+an earlier build (0.87.0 or a 2.0.90x pre-release), that answer is no longer used: you are asked once more, for all hosts.**
+
+**WSL on this PC.** In a Windows window with a `Creds: wsl / …` terminal, every running WSL distro and every Linux user in it —
+root too, as itself — is read through `wsl.exe`. A distro that is not running is never started. On a distro with systemd, WSL
+opens a login session for each user it reads, which runs that user's profile. As root, nothing that another user can write is
+started.
+
+**What is not in this release:** installing `jq` where it is missing. A host without `jq` shows the command to run there, with
+a copy button; the installer comes in a later release.
+
+## Extension 2.0.0 · Server 2.0.0 — 2026-11-24
+
+**coai 2.0: the gate never waits for a person.** A review round ends with one of four outcomes: `proceed`, `revise`,
+`good_enough` or `not_reviewed`. Held gates, the `call_human` verdict, the escalation card and its watcher are gone. A failed
+reviewer is a notification, and the AI keeps working. `ask_human` now answers that the question belongs in the caller's own
+conversation.
+
+**Your v1 data is migrated for you.** The first start of coai-mcp 2.0 on a data folder runs `--migrate-v2` by itself (only from
+major version 2). It releases held sessions, archives open escalation cards, moves `qphase/` and `cadence/` to
+`migrations/v1-archive/`, renames settings keys and moves every setting 2.0 does not read to `settings.v1-removed.json`. It is
+safe to run twice. The marker `migrations/v2.done` says it finished. Look first with `coai-mcp --migrate-v2` (a dry run).
+
+**The sidebar starts in 3 seconds or less.** The extension is a thin shell now: it loads when you open the sidebar, run a coai
+command or open a chat, and draws its menu (Notifications, Active gates, Active consultations, Phrases, Bugz) before the older
+code loads. The limit is 3 s on Windows and 2 s on Linux; the owner's Windows machine measured 1 to 2 s.
+
+**Install is one step.** After the sidebar is ready, the extension runs `coai-mcp --setup-clients`: it finds Claude Code, Codex and
+agy and writes the `coai` MCP entry for each. It first reads whether your Claude Code takes `claude mcp add-json` from stdin
+(2.1.310 does not, 2.1.330 does); an older one gets the entry as an argument only when the entry holds no value, otherwise it is
+refused with "update Claude Code (claude update)". Every client that is not set up has its reason in the backup manifest and one
+notification. By hand: `coai-mcp --install`, `--setup-clients --dry-run`, `--remove`, `--restore`.
+
+**New names and tools.** `cons` (the consultant for a stuck AI) and `consask` (the question consultant) replace `consult` and the
+question-consultant names; the old names still answer as hidden aliases until 2.1. The `roles` tool and a SessionStart hook tell
+an AI the main AI, the models per role and the complexity bands. `review_*`, `cons` and `consask` accept a `workItem`.
+Conventions are optional.
+
+**Removed:** the Commands page, the Security lane, the consultation cadence, the "When the rounds run out" choice and the
+waiting-question status bar item, with their settings.
+
+**Restart every client** after the update: every Claude Code, Codex and agy session, and every VS Code window. Update the server
+and the extension together. Checked before the release: the old extension 0.89.2 works with coai-mcp 2.0 (only the removed
+features answer "not here"), and the 2.0 client calls only routes the deployed Team server 0.16.3 has. Details:
+`RELEASE_NOTES_2.0.md`.
+
 ## Team server 0.16.4 — 2026-11-24
 
 **The Team server's agy hook knows its own folder (#1023).** The Team server answers agy's tool-call hook with its own binary and
