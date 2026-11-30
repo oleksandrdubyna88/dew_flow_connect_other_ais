@@ -390,6 +390,18 @@ public sealed class ACodexCoderPreflightTests
         new CoderTurnOutcome.Refused(refused.Sentence, refused.Record).ModelUnavailable.Should().BeFalse("one read only: the two reads are not the same");
     }
 
+    [Fact]
+    public async Task P11_1_TwoReadsThatAreNotWholeInBothCopies_AndDiffer_AreTheBoundary_NotModelUnavailable()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "other-form-worktree-only"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Contain("no-project-tools");
+        new CoderTurnOutcome.Refused(refused.Sentence, refused.Record).ModelUnavailable.Should().BeFalse("the reads differ, so the boundary row wins even when neither read is whole");
+    }
+
     [Theory]
     [InlineData("project-mcp")]
     [InlineData("project-removes")]

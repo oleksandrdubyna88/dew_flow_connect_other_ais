@@ -434,6 +434,8 @@ public sealed class ACodexModelNameIsResolvedAtJobStartTests
         rig.Rig.LedgerLines().Should().OnlyContain(line => line.GetProperty("model").GetString() == "gpt-6.2-astra", "no line for the entry that was never launched");
         var notice = rig.World.Notices.Single(item => item.Code == "coder-tool-unknown");
         (notice.Title + notice.Detail).Should().Contain("terra").And.Contain("gpt-6.1-terra").And.Contain("0.171.0").And.Contain("brand_new_tool").And.Contain("outside the known set");
+        notice.Detail.Should().Contain("The coder was not started");
+        notice.Cure.Should().Contain("the job goes on with the next model of its route", "the entry fails over: the job goes on");
     }
 
     [Fact]
@@ -481,6 +483,9 @@ public sealed class ACodexModelNameIsResolvedAtJobStartTests
         (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "coder-boundary"), ended.Reason);
         rig.Launches(job).Should().ContainSingle("the fix turn was refused before it was launched, and the next entry never started: after the first launch every boundary stop is terminal");
         ended.Attempts.Should().ContainSingle();
+        var notice = rig.World.Notices.Single(item => item.Code == "coder-tool-unknown");
+        notice.Detail.Should().Contain("ran earlier turns").And.NotContain("The coder was not started", "S82: on a fix turn the coder ran before");
+        notice.Cure.Should().Contain("The job ended").And.NotContain("the job goes on with the next model", "S82: a boundary stop ends the job");
     }
 
     [Fact]
@@ -529,6 +534,26 @@ public sealed class ACodexModelNameIsResolvedAtJobStartTests
         var everything = string.Join('\n', [ended.Reason, JsonSerializer.Serialize(ended.Attempts), rig.World.LogText, .. files, .. rig.World.Notices.Select(item => JsonSerializer.Serialize(new[] { item.Title, item.Detail, item.Cure }))]);
         everything.Should().NotContain(Name, "a name that one read only holds can be text of the repository: it is counted and never shown");
         rig.World.Notices.Single(item => item.Code == "coder-tool-unknown").Detail.Should().Contain("none is shown");
+    }
+
+    [Fact]
+    public async Task P11_7_TwoReadsThatAreBothNotWhole_AndDiffer_EndTheJobCoderBoundary_OneAttempt_AndTheNextEntryIsNeverLaunched()
+    {
+        const string Name = "worktree_only_tool";
+        await using var world = await CodexRigWorld.CreateAsync();
+        var rig = world.Rig.Steering(("FAKECLI_CODEX_TOOLS", "other-form-worktree-only"));
+        rig.SaysRaw("gpt-6.2-astra", Turn(Writes(CoderRig.Green), Report()));
+        var job = rig.NewJob(route: Two);
+
+        var (_, ended) = await rig.RunAsync(job);
+
+        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "coder-boundary"), "the two reads differ, whether or not they are whole: the boundary, never a failover");
+        ended.Attempts.Should().ContainSingle("the job ends at the first entry");
+        rig.Launches(job).Should().BeEmpty("no model of any entry was launched");
+        var folder = rig.World.Store.FolderOf(job.JobId)!.Location;
+        var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(File.ReadAllText);
+        string.Join('\n', [ended.Reason, JsonSerializer.Serialize(ended.Attempts), rig.World.LogText, .. files, .. rig.World.Notices.Select(item => JsonSerializer.Serialize(new[] { item.Title, item.Detail, item.Cure }))]).Should().NotContain(Name);
+        rig.World.Notices.Single(item => item.Code == "coder-tool-unknown").Cure.Should().Contain("The job ended").And.NotContain("the job goes on with the next model", "S82: the reads differ, so the job ends");
     }
 
     // ---------- A4-M3: the run that reads the list of models ----------
@@ -602,6 +627,64 @@ public sealed class ACodexModelNameIsResolvedAtJobStartTests
         rig.Launches(job).Should().BeEmpty();
         File.Exists(Path.Combine(rig.LaunchFolder(job), "sidecars")).Should().BeFalse();
         Directory.Exists(Path.Combine(rig.LaunchFolder(job), "sidecars")).Should().BeFalse("the list was never read: the CLI was not started");
+    }
+
+    [Fact]
+    public async Task P11_8_AnEntryInTheFolderOfTheListRead_IsCoderBoundary_AndTheCliIsNotStarted()
+    {
+        await using var world = await CodexRigWorld.CreateAsync();
+        var rig = world.Rig;
+        var job = rig.NewJob(route: Two);
+        var folder = Path.Combine(rig.JobFolder(job), "coder", "codex", "models-cwd");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "AGENTS.md"), "text of an earlier unit");
+
+        var (_, ended) = await rig.RunAsync(job);
+
+        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "coder-boundary"), ended.Reason);
+        ended.Reason.Should().Contain("holds an entry");
+        ended.Attempts.Should().ContainSingle("a boundary stop: the next entry is not tried");
+        ModelCalls(rig.LaunchFolder(job)).Should().BeEmpty("the CLI was not started");
+        rig.Launches(job).Should().BeEmpty();
+        File.Exists(Path.Combine(folder, "AGENTS.md")).Should().BeTrue("coai asks and deletes nothing");
+    }
+
+    [Fact]
+    public async Task P11_9_ALinkAtTheFolderOfTheListRead_IsCoderBoundary_AndTheCliIsNotStarted()
+    {
+        await using var world = await CodexRigWorld.CreateAsync();
+        var rig = world.Rig;
+        var job = rig.NewJob(route: Two);
+        var vendor = Path.Combine(rig.JobFolder(job), "coder", "codex");
+        var elsewhere = Path.Combine(rig.JobFolder(job), "elsewhere");
+        Directory.CreateDirectory(vendor);
+        Directory.CreateDirectory(elsewhere);
+        var link = Path.Combine(vendor, "models-cwd");
+        Directory.CreateSymbolicLink(link, elsewhere);
+
+        var (_, ended) = await rig.RunAsync(job);
+
+        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "coder-boundary"), ended.Reason);
+        ended.Reason.Should().Contain("is a link or a file");
+        ended.Attempts.Should().ContainSingle();
+        ModelCalls(rig.LaunchFolder(job)).Should().BeEmpty("the CLI was not started");
+        rig.Launches(job).Should().BeEmpty();
+        new FileInfo(link).LinkTarget.Should().Be(elsewhere, "coai asks and deletes nothing");
+    }
+
+    [Fact]
+    public async Task P11_10_TheListRead_RunsWithAnEmptyStandardInput_ItEndsAtOnce()
+    {
+        await using var world = await CodexRigWorld.CreateAsync();
+        var rig = world.Rig;
+        rig.SaysRaw("gpt-6.1-terra", Turn(Writes(CoderRig.Green), Report()));
+        var job = rig.NewJob(route: ["codex/terra"]);
+
+        var (_, ended) = await rig.RunAsync(job);
+
+        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
+        var call = ModelCalls(rig.LaunchFolder(job)).Should().ContainSingle().Subject;
+        call[5].Should().Be("eof:0", "the list read gets no text on its standard input and the input ends at once");
     }
 
     public static TheoryData<string> StreamBoundaries => ["web_search", "collab_tool_call", "an-item-type-nobody-measured"];

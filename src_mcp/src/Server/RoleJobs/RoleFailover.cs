@@ -429,7 +429,7 @@ internal sealed class RoleFailover(IRoleRun run, Func<string, RoleAnswerVerdict>
             }
 
             var launched = await LaunchTurnAsync(model, sent, attempt, turn == 0 ? key : Keys.Resume(model, attempt.KeyId), left, ct);
-            NoticeToolUnknown(run, asked, model, launched);
+            NoticeToolUnknown(run, asked, model, launched, coderRan: turn > 0);
             if (turn == 0)
             {
                 attempt.FirstHandle = launched.Handle;
@@ -646,14 +646,14 @@ internal sealed class RoleFailover(IRoleRun run, Func<string, RoleAnswerVerdict>
     /// ONE notice <c>coder-tool-unknown</c> for an entry that a preflight refused for its tool inventory (epoch 3 E3 s2 t5; S4 items 8 and 11): the job, the vendor, the name as asked and as resolved, the installed CLI release, the reason (a tool outside the known set, or an inventory that was not read whole) and — only for the first — the names the row let through.
     /// A refused launch is the last of its entry (the entry fails over, or the job ends), so there is no second one to coalesce.
     /// </summary>
-    internal static void NoticeToolUnknown(IRoleRun run, ModelRef asked, ModelRef used, RoleLaunched launched)
+    internal static void NoticeToolUnknown(IRoleRun run, ModelRef asked, ModelRef used, RoleLaunched launched, bool coderRan = false)
     {
         if (launched.OsStop is not { ToolReason.Length: > 0 } stopped)
         {
             return;
         }
 
-        run.Notice(RoleJobNotices.CoderToolUnknown(run.Job, used.Vendor, asked.Model, used.Model, launched.CliVersion, stopped.ToolReason, stopped.UnknownTools, run.Clock.GetUtcNow().UtcDateTime));
+        run.Notice(RoleJobNotices.CoderToolUnknown(run.Job, used.Vendor, asked.Model, used.Model, launched.CliVersion, stopped.ToolReason, stopped.UnknownTools, run.Clock.GetUtcNow().UtcDateTime, goesOn: stopped.Kind == CoderOsStop.ModelUnavailableKind && !coderRan, coderRan: coderRan));
     }
 
     // ---------- the tree ----------

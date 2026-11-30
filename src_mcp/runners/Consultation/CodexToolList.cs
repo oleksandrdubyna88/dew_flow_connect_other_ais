@@ -12,7 +12,7 @@ namespace CoaiMcp.Runners.Consultation;
 /// <para><b>The rule (Q3; S4 items 8 to 10).</b> The row holds when the inventory was read WHOLE (<see cref="Read"/>) and NO name of it is outside the known set of 11 names measured with the argv of the judgement's section 13.4. Fewer names pass, and the envelope names the known tools the model does not have.
 /// A name outside the set — an agent tool (<c>collaboration.*</c>), an MCP tool (<c>mcp__*</c>), a web or image tool, a new name — refuses the launch of THIS model: the row is red, and at the first launch of an entry, with every other row holding, the entry is <c>model-unavailable</c> and the job goes to the next entry (the owner,
 /// 2026-11-27, ledger entry 2.2: <see cref="UnknownToolFailsOver"/>); the stop word of a red tool row is decided in ONE place, <see cref="CoaiMcp.Server.RoleJobs.RoleStops.OfPreflightRefusal"/>, which takes the number of the launch. The two reads, in the worktree and in the stand-in project with its own MCP config, must hold the same names, or the job ends
-/// <c>coder-boundary</c>. A read that is not whole, a report that cannot be read and a list with no name pass nothing: in both reads it is <c>model-unavailable</c>, in one read only it is the boundary.</para>
+/// <c>coder-boundary</c> — also when neither read is whole (M21). A read that is not whole, a report that cannot be read and a list with no name pass nothing: in both reads, and the same names, it is <c>model-unavailable</c>; in one read only, or with names that differ, it is the boundary.</para>
 /// <para><b>The one exception to "a row never carries the output of a program it ran" (s5 t3 d4):</b> the names outside the known set are shown, but only a name of 1 to 64 characters of letters, digits, <c>_</c>, <c>.</c> and <c>-</c> that the redactor leaves as it is; any other name is said as a name that cannot be shown, with its length;
 /// at most 5 names are shown, then the count (<see cref="Shown"/>).</para>
 /// </remarks>
@@ -227,6 +227,9 @@ internal static partial class CodexToolList
         // A name is shown only when BOTH reads hold it and the reads are the same (A4-M2): the stand-in project is coai's own, the worktree is the repository's.
         var sameReads = worktreeRead && standInRead && worktree.Names.ToHashSet(StringComparer.Ordinal).SetEquals(standIn.Names);
         var shown = sameReads ? Shown(outside) : string.Empty;
+        // The two reads hold the same names, whether or not they are lists: two reads that differ are the boundary even when neither is whole (S4 item 9; judgement 15.4; M21).
+        var sameNames = worktree.Names.ToHashSet(StringComparer.Ordinal).SetEquals(standIn.Names);
+        var neitherList = !worktreeRead && !standInRead;
         var absent = worktreeRead ? Absent(worktree.Names) : [];
         var unavailable = false;
         var reason = string.Empty;
@@ -237,9 +240,12 @@ internal static partial class CodexToolList
             var mcp = sameReads && both.Any(name => name.StartsWith("mcp__", StringComparison.Ordinal)) ? "; an MCP tool is among them" : string.Empty;
             toolList = sameReads
                 ? $"the tool list of the CLI holds {outside.Count} name(s) outside the known set of {Known.Count}: {shown}{agents}{mcp}"
-                : $"the tool lists of the CLI hold {outside.Count} name(s) outside the known set of {Known.Count} in all, and the two reads are not the same, so no name is shown";
+                : neitherList && sameNames
+                    ? $"the tool inventory of the CLI could not be read whole, or holds no name, in the worktree and in the stand-in project, and the two reads hold {outside.Count} name(s) outside the known set of {Known.Count} in all, so no name is shown"
+                    : $"the tool lists of the CLI hold {outside.Count} name(s) outside the known set of {Known.Count} in all, and the two reads are not the same, so no name is shown";
             unavailable = UnknownToolFailsOver;
-            reason = ReasonUnknownTool;
+            // Two reads that are not whole and the same: the inventory is the fault, not a name (S82).
+            reason = neitherList && sameNames ? ReasonNotWhole : ReasonUnknownTool;
         }
         else if (!worktreeRead && !standInRead)
         {
@@ -258,16 +264,20 @@ internal static partial class CodexToolList
         }
 
         string noProject;
-        if (!worktreeRead && !standInRead)
+        if (neitherList)
         {
-            noProject = string.Empty;
+            // Both reads are not lists: they are still compared by their names. A difference is a project that changed the tool list, and that ends the job (M21).
+            noProject = sameNames
+                ? string.Empty
+                : $"the tool inventory of the CLI could not be read whole, or holds no name, in both reads, and the two reads are not the same: the stand-in project, with an MCP server of its own config, adds {standIn.Names.Except(worktree.Names, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).Count()} name(s) and removes {worktree.Names.Except(standIn.Names, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).Count()}";
+            reason = noProject.Length > 0 && reason.Length == 0 ? ReasonNotWhole : reason;
         }
         else if (!worktreeRead || !standInRead)
         {
             noProject = "the tool inventory of the CLI could not be read whole, or holds no name, in " + (worktreeRead ? "the stand-in project" : "the worktree") + " only, so the two reads are not the same";
             reason = reason.Length > 0 ? reason : ReasonNotWhole;
         }
-        else if (!worktree.Names.ToHashSet(StringComparer.Ordinal).SetEquals(standIn.Names))
+        else if (!sameNames)
         {
             noProject = $"the tool list of the stand-in project, with an MCP server of its own config, is not the one of the worktree: the project adds {standIn.Names.Except(worktree.Names, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).Count()} name(s) and removes {worktree.Names.Except(standIn.Names, StringComparer.Ordinal).Distinct(StringComparer.Ordinal).Count()}";
         }

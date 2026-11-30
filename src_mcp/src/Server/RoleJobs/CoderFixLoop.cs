@@ -160,7 +160,7 @@ internal sealed class CoderFixLoop(IRoleRun run, GitHistory git, CoderOsLayer la
         var launched = await new RoleModelLauncher(run.Settings, run.Children) { Coder = session.Confinement, Layer = layer, Vendors = Vendors }
             .LaunchAsync(session.Model, prompt, run.Request.RepoPath, folder, left < AttemptTimeout ? left : AttemptTimeout, ct, session.Handle, RoleKeyRoad.For(run).Resume(session.Model, session.KeyId));
         var ended = run.Clock.GetUtcNow().UtcDateTime;
-        RoleFailover.NoticeToolUnknown(run, session.Asked, session.Model, launched);
+        RoleFailover.NoticeToolUnknown(run, session.Asked, session.Model, launched, coderRan: true);
         Keep(folder, "prompt.txt", prompt, turn);
         var stop = ct.IsCancellationRequested
             ? await CoderTurnCheck.StopOfACutTurnAsync(Vendors, session.Model, launched, session.Handle, layer.Job) ?? new RoleStop("stopped", "the job was stopped while this model ran", "stopped", false, false)
