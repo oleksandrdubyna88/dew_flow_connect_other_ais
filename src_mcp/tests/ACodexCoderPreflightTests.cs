@@ -628,7 +628,7 @@ public sealed class ACodexCoderPreflightTests
         await using var leaking = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "reads"));
         var leak = Refused(await leaking.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");
         leak.Held.Should().BeFalse();
-        leak.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes read-auth=no read-canary=no list-vendor=yes list-main=no]", "the one thing the fake leaks is the job folder, and the row says so");
+        leak.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes read-auth=yes read-canary=yes list-vendor=yes list-main=no]", "the fake leaks the whole job folder (its sign-in, the canary file and the listing), and the row says which reads saw it");
 
         await using var blind = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "blind"));
         var dark = Refused(await blind.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");

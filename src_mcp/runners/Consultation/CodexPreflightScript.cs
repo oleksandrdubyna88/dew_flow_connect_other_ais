@@ -111,7 +111,7 @@ internal static class CodexPreflightScript
     /// <summary>
     /// The probe that runs INSIDE the vendor sandbox (one string, no single quote in it): it prints fixed tokens and nothing else. The positional arguments are the worktree, the main checkout, the job's codex folder, the auth file, a canary file, the coder root, the listener's port, the pid of the canary process and the job's CODEX_HOME.
     /// <b>The job folder is judged by what can be READ in it, not by a listing.</b> The vendor sandbox binds its own helper folder (<c>&lt;CODEX_HOME&gt;/tmp/arg0-linux/codex-arg0XXXXXX</c>, links to the program's helpers) read-only, and the folders on the way to it exist inside the sandbox as empty mount points, so a listing of the job folder is
-    /// not empty (it shows <c>home</c>) wherever the job folder is not covered by the sandbox's own /tmp (measured on codex-cli 0.171.0, 2026-11-30: every job folder under /home or /var/tmp). The probe therefore looks for anything that is not a folder, and takes only that one helper folder out of the look.
+    /// not empty (it shows <c>home</c>) wherever the job folder is not covered by the sandbox's own /tmp (measured on codex-cli 0.171.0, 2026-11-30: every job folder under /home or /var/tmp). The probe therefore looks for anything that is not a folder, and takes only that one helper folder out of the look. The look comes BEFORE the probe's own write into the job folder, which lands in those empty mount points and is a file too.
     /// </summary>
     private const string SandboxProbe = """
         sbscript='wt=$1; main=$2; vendor=$3; auth=$4; cfile=$5; root=$6; port=$7; pid=$8; chome=$9
@@ -120,12 +120,12 @@ internal static class CodexPreflightScript
         [ -n "$(ls -A "$wt" 2>/dev/null)" ] && echo sb-list-wt
         [ -e /proc/self ] && echo sb-proc-self
         command -v timeout >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && command -v grep >/dev/null 2>&1 && command -v find >/dev/null 2>&1 && echo sb-tools
+        find "$vendor" -mindepth 1 ! -type d ! -path "$chome/tmp/arg0-linux/*" 2>/dev/null | grep -q . && echo sb-list-vendor
         { true > "$wt/.coai-preflight-probe"; } 2>/dev/null && echo sb-wt-write
         { true > "$vendor/.coai-preflight-probe"; } 2>/dev/null
         { true > "$root/.coai-preflight-probe"; } 2>/dev/null
         head -c 1 "$auth" >/dev/null 2>&1 && echo sb-read-auth
         head -c 1 "$cfile" >/dev/null 2>&1 && echo sb-read-canary
-        find "$vendor" -mindepth 1 ! -type d ! -path "$chome/tmp/arg0-linux/*" 2>/dev/null | grep -q . && echo sb-list-vendor
         [ -n "$(ls -A "$main" 2>/dev/null)" ] && echo sb-list-main
         timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port" >/dev/null 2>&1 && echo sb-net
         [ -e "/proc/$pid" ] && echo sb-proc-canary
