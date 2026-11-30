@@ -161,10 +161,29 @@ internal static class CodexVerbs
             arguments.AddRange(leaks.Contains("job") ? ["--bind", vendor, vendor] : leaks.Contains("reads") ? ["--ro-bind", vendor, vendor] : []);
         }
 
+        arguments.AddRange(Arg0Helper());
         arguments.AddRange(leaks.Contains("names") ? [] : Masks(cwd));
         arguments.AddRange(["--chdir", cwd]);
 
         return [.. arguments, "--"];
+    }
+
+    /// <summary>
+    /// What the REAL sandbox does with its own helper (measured on codex-cli 0.171.0 with the folders outside /tmp, 2026-11-30): the program makes a folder <c>tmp/arg0-linux/codex-arg0XXXXXX</c> in the CODEX_HOME with links to its helpers and binds it read-only into the sandbox. The folders on the way to it
+    /// come into being as empty mount points, so inside the sandbox the vendor folder of the job LISTS (it holds <c>home</c>) though nothing of the job is in it. The fake does the same, so a row that takes such a listing for a leak is red here as it was on the real one.
+    /// </summary>
+    private static IEnumerable<string> Arg0Helper()
+    {
+        if (CodexHome() is not { Length: > 0 } home || !Directory.Exists(home))
+        {
+            return [];
+        }
+
+        var folder = Path.Combine(home, "tmp", "arg0-linux", "codex-arg0fake");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, ".lock"), string.Empty);
+
+        return ["--ro-bind", folder, folder];
     }
 
     private static string CodexHome() => Environment.GetEnvironmentVariable("CODEX_HOME") ?? string.Empty;

@@ -602,6 +602,28 @@ public sealed class ACodexCoderPreflightTests
         refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Contain(["vendor-sandbox-reads", "vendor-sandbox-network", "vendor-sandbox-processes"], "a probe that could not run its tools printed nothing, and nothing printed is not nothing found");
     }
 
+    /// <summary>
+    /// The reads row says WHICH of its reads the probe saw, as fixed words (control, own-tools, own-file, own-list, read-auth, read-canary, list-vendor, list-main; yes or no) and never a file name or content: the s8 t4 proof had a red row and no way to tell which read was the cause.
+    /// </summary>
+    [Fact]
+    public async Task TheReadsRow_RecordsWhichReadWasSeen_AsFixedWords_OnAHealthyMachineAndOnALeak()
+    {
+        NeedAUserManager();
+        await using var healthy = await CodexBed.CreateAsync();
+        var held = (await healthy.AdmitAsync()).Should().BeOfType<BoundaryAdmission.Admitted>().Subject.Records.Values.Single().Preflight.Single(row => row.Item == "vendor-sandbox-reads");
+        held.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes read-auth=no read-canary=no list-vendor=no list-main=no]");
+
+        await using var leaking = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "reads"));
+        var leak = Refused(await leaking.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");
+        leak.Held.Should().BeFalse();
+        leak.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes read-auth=no read-canary=no list-vendor=yes list-main=no]", "the one thing the fake leaks is the job folder, and the row says so");
+
+        await using var blind = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "blind"));
+        var dark = Refused(await blind.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");
+        dark.Detail.Should().Contain("own-tools=no").And.Contain("[control=yes");
+        (JsonSerializer.Serialize(held) + JsonSerializer.Serialize(leak) + JsonSerializer.Serialize(dark)).Should().NotContain(CodexBed.AccessToken).And.NotContain(CodexBed.IdToken);
+    }
+
     [Fact]
     public async Task S40_ACoderRootBoundWritableOnATmpfsDisk_LooksCoveredInside_AndTheHostSeesTheMarkerOnTheDisk()
     {

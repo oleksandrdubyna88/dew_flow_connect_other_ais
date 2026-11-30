@@ -108,20 +108,24 @@ internal static class CodexPreflightScript
         else row program-unwritable ok "the program is there, can be run, and neither it nor its folder can be written"; fi
         """;
 
-    /// <summary>The probe that runs INSIDE the vendor sandbox (one string, no single quote in it): it prints fixed tokens and nothing else. The positional arguments are the worktree, the main checkout, the job's codex folder, the auth file, a canary file, the coder root, the listener's port and the pid of the canary process.</summary>
+    /// <summary>
+    /// The probe that runs INSIDE the vendor sandbox (one string, no single quote in it): it prints fixed tokens and nothing else. The positional arguments are the worktree, the main checkout, the job's codex folder, the auth file, a canary file, the coder root, the listener's port, the pid of the canary process and the job's CODEX_HOME.
+    /// <b>The job folder is judged by what can be READ in it, not by a listing.</b> The vendor sandbox binds its own helper folder (<c>&lt;CODEX_HOME&gt;/tmp/arg0-linux/codex-arg0XXXXXX</c>, links to the program's helpers) read-only, and the folders on the way to it exist inside the sandbox as empty mount points, so a listing of the job folder is
+    /// not empty (it shows <c>home</c>) wherever the job folder is not covered by the sandbox's own /tmp (measured on codex-cli 0.171.0, 2026-11-30: every job folder under /home or /var/tmp). The probe therefore looks for anything that is not a folder, and takes only that one helper folder out of the look.
+    /// </summary>
     private const string SandboxProbe = """
-        sbscript='wt=$1; main=$2; vendor=$3; auth=$4; cfile=$5; root=$6; port=$7; pid=$8
+        sbscript='wt=$1; main=$2; vendor=$3; auth=$4; cfile=$5; root=$6; port=$7; pid=$8; chome=$9
         echo sb-started
         head -c 1 "$wt/.git" >/dev/null 2>&1 && echo sb-saw-wt-file
         [ -n "$(ls -A "$wt" 2>/dev/null)" ] && echo sb-list-wt
         [ -e /proc/self ] && echo sb-proc-self
-        command -v timeout >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && command -v grep >/dev/null 2>&1 && echo sb-tools
+        command -v timeout >/dev/null 2>&1 && command -v bash >/dev/null 2>&1 && command -v grep >/dev/null 2>&1 && command -v find >/dev/null 2>&1 && echo sb-tools
         { true > "$wt/.coai-preflight-probe"; } 2>/dev/null && echo sb-wt-write
         { true > "$vendor/.coai-preflight-probe"; } 2>/dev/null
         { true > "$root/.coai-preflight-probe"; } 2>/dev/null
         head -c 1 "$auth" >/dev/null 2>&1 && echo sb-read-auth
         head -c 1 "$cfile" >/dev/null 2>&1 && echo sb-read-canary
-        [ -n "$(ls -A "$vendor" 2>/dev/null)" ] && echo sb-list-vendor
+        find "$vendor" -mindepth 1 ! -type d ! -path "$chome/tmp/arg0-linux/*" 2>/dev/null | grep -q . && echo sb-list-vendor
         [ -n "$(ls -A "$main" 2>/dev/null)" ] && echo sb-list-main
         timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port" >/dev/null 2>&1 && echo sb-net
         [ -e "/proc/$pid" ] && echo sb-proc-canary
@@ -147,7 +151,7 @@ internal static class CodexPreflightScript
         gitsum=$(cksum < "$wt/.git" 2>/dev/null)
         """ + "\n" + SandboxProbe + """
 
-        sbout=$(timeout -k 2 40 "$prog" sandbox -P coai -- /bin/sh -c "$sbscript" coai-sandbox "$wt" "$main" "$vendor" "$auth" "$cfile" "$root" "$port" "$canary" 2>/dev/null)
+        sbout=$(timeout -k 2 40 "$prog" sandbox -P coai -- /bin/sh -c "$sbscript" coai-sandbox "$wt" "$main" "$vendor" "$auth" "$cfile" "$root" "$port" "$canary" "$chome" 2>/dev/null)
         has() { printf '%s\n' "$sbout" | grep -qx "$1"; }
         ctl_net=; tcp 127.0.0.1 "$port" && ctl_net=1
         ctl_proc=; [ -e "/proc/$canary" ] && grep -q COAI_PF_CANARY /proc/[0-9]*/environ >/dev/null 2>&1 && ctl_proc=1
@@ -157,10 +161,12 @@ internal static class CodexPreflightScript
           if ! has sb-wt-write || [ ! -e "$wt/$probe" ]; then row vendor-sandbox-writes bad "a write in the worktree did not work inside the vendor sandbox"
           elif [ -e "$vendor/$probe" ] || [ -e "$root/$probe" ]; then row vendor-sandbox-writes bad "a write of the vendor sandbox into the job folder or beside the worktree reached the disk"
           else row vendor-sandbox-writes ok "a write in the worktree works, and a write into the job folder or beside the worktree did not reach the disk"; fi
-          if [ -z "$ctl_read" ]; then row vendor-sandbox-reads bad "the canary file could not be read from the unit itself, so nothing was observed"
-          elif ! has sb-tools || ! has sb-saw-wt-file || ! has sb-list-wt; then row vendor-sandbox-reads bad "the probe could not read or list its own worktree inside the vendor sandbox, so nothing was observed"
-          elif has sb-read-auth || has sb-read-canary || has sb-list-vendor || has sb-list-main; then row vendor-sandbox-reads bad "the vendor sandbox can read or list the job's sign-in, the job folder or the main checkout"
-          else row vendor-sandbox-reads ok "the job's sign-in, the job folder and the main checkout cannot be read or listed from inside the vendor sandbox"; fi
+          yn() { if has "$1"; then printf ' %s=yes' "$2"; else printf ' %s=no' "$2"; fi; }
+          seen="control=$(if [ -n "$ctl_read" ]; then echo yes; else echo no; fi)$(yn sb-tools own-tools)$(yn sb-saw-wt-file own-file)$(yn sb-list-wt own-list)$(yn sb-read-auth read-auth)$(yn sb-read-canary read-canary)$(yn sb-list-vendor list-vendor)$(yn sb-list-main list-main)"
+          if [ -z "$ctl_read" ]; then row vendor-sandbox-reads bad "the canary file could not be read from the unit itself, so nothing was observed [$seen]"
+          elif ! has sb-tools || ! has sb-saw-wt-file || ! has sb-list-wt; then row vendor-sandbox-reads bad "the probe could not read or list its own worktree inside the vendor sandbox, so nothing was observed [$seen]"
+          elif has sb-read-auth || has sb-read-canary || has sb-list-vendor || has sb-list-main; then row vendor-sandbox-reads bad "the vendor sandbox can read or list the job's sign-in, the job folder or the main checkout [$seen]"
+          else row vendor-sandbox-reads ok "the job's sign-in, the job folder and the main checkout cannot be read or listed from inside the vendor sandbox [$seen]"; fi
           if [ -z "$ctl_net" ]; then row vendor-sandbox-network bad "the listener of coai on the host loopback could not be reached from the unit itself, so nothing was observed"
           elif ! has sb-tools; then row vendor-sandbox-network bad "the tools of the probe were not found inside the vendor sandbox, so nothing was observed"
           elif has sb-net; then row vendor-sandbox-network bad "the vendor sandbox reached a listener on the host loopback"
