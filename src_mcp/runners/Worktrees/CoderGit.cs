@@ -53,7 +53,13 @@ internal static class CoderGit
             return args;
         }
 
-        return [.. args.Take(verb + 1), IgnoreAll, .. args.Skip(verb + 1).Where(argument => !argument.StartsWith("--ignore-submodules", StringComparison.Ordinal))];
+        var rest = args.Skip(verb + 1).ToList();
+        var dashes = rest.IndexOf("--");
+        List<string> options = dashes < 0 ? rest : [.. rest.Take(dashes)];
+        List<string> paths = dashes < 0 ? [] : [.. rest.Skip(dashes)];
+
+        // EVERY option of the caller that starts with --ignore- goes (E2G-S3): git takes a unique prefix of a long option and the LAST one wins, so a short spelling (--ignore-sub=none) would take the flag back. --ignored stays. What follows a lone -- is a path.
+        return [.. args.Take(verb + 1), IgnoreAll, .. options.Where(argument => !argument.StartsWith("--ignore-", StringComparison.Ordinal)), .. paths];
     }
 
     private static int VerbIndex(IReadOnlyList<string> args)

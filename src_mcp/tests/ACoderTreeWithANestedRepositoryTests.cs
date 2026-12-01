@@ -216,6 +216,22 @@ public sealed class ACoderTreeWithANestedRepositoryTests
     }
 
     [Theory]
+    [InlineData("--ignore-sub=none")]
+    [InlineData("--ignore-submodules")]
+    [InlineData("--ignore-submodules=none")]
+    [InlineData("--ignore-s=dirty")]
+    [InlineData("--ignore-")]
+    public void AStatusTakesOutEveryCallerOptionThatStartsWithIgnoreDash_SoNoShortSpellingTakesTheFlagBack(string spelling)
+    {
+        var argv = CoderGit.Argv(["--no-optional-locks", "status", "--porcelain=v1", spelling, "--ignored=matching", "--", "--ignore-sub=none"]);
+
+        argv.TakeWhile(argument => argument != "--").Where(argument => argument.StartsWith("--ignore-", StringComparison.Ordinal)).Should().ContainSingle("E2G-S3: git takes a unique prefix of a long option and the last one wins, so the door's flag is the only --ignore- option left before the paths").Which.Should().Be("--ignore-submodules=all");
+        argv.Should().Contain("--ignored=matching", "--ignored is another option and stays");
+        argv.Should().EndWith(new[] { "--", "--ignore-sub=none" }, "what follows a lone -- is a path, not an option");
+        argv.ToList().IndexOf("--ignore-submodules=all").Should().BeLessThan(argv.ToList().IndexOf("--"), "the door's flag comes before the paths");
+    }
+
+    [Theory]
     [InlineData("ssh")]
     [InlineData("filter")]
     public async Task WithTheDoorsOwnArgvAndEnvironment_AStatusRunsNoProgramOfTheNestedRepository(string road)
