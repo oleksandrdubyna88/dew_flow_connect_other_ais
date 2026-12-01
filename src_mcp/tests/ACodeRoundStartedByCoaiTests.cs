@@ -387,7 +387,8 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
 
     // ---------- d5: a round the main AI resolved with the tool ----------
 
-    private static IReadOnlyList<TaskGateFinding> Named(TaskGateAnswer round) => round.Findings;
+    /// <summary>The pending resolution of a round as the run writes it (E5-M11: what the main AI accepted is read for THAT round, by fingerprint).</summary>
+    private static PendingResolution Named(TaskGateAnswer round) => PendingResolutionOf.From(round, "epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task-gate", JobId, Scope, DateTimeOffset.UtcNow);
 
     [Fact]
     public async Task D5_TheMainAiResolvedWithTheTool_AndTheStageAdvanced_IsReadFromTheSession()

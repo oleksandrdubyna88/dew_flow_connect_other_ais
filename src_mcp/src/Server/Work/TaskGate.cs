@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using CoaiMcp.Core.Findings;
 using CoaiMcp.Core.Notices;
@@ -9,8 +11,8 @@ using CoaiMcp.Server.RoleJobs;
 
 namespace CoaiMcp.Server.Work;
 
-/// <summary>One finding of a round as the run names it: <c>f1</c>, <c>f2</c>… in the order <c>resolve</c> indexes them (the id is the position, counted from 1).</summary>
-internal sealed record TaskGateFinding(string Id, string Severity, string Title);
+/// <summary>One finding of a round as the run names it: <c>f1</c>, <c>f2</c>… in the order <c>resolve</c> indexes them (the id is the position, counted from 1), and the fingerprint of the finding as the session holds it (<see cref="TaskGate.FingerprintOf"/>).</summary>
+internal sealed record TaskGateFinding(string Id, string Severity, string Title, string Fingerprint = "");
 
 /// <summary>What the run asks the gate for: the code round of <c>coder/&lt;jobId&gt;</c> against the job's base, with the scope text.</summary>
 internal sealed record TaskGateRequest(string RepoPath, string JobId, string BaseSha, string ScopeText, string WorkItem = "", bool Again = false);
@@ -26,7 +28,8 @@ internal sealed record TaskGateAnswer(
     string Verdict,
     IReadOnlyList<TaskGateFinding> Findings,
     bool ResolveAwaited,
-    bool NoReviewerAnswered);
+    bool NoReviewerAnswered,
+    int Rejections = 0);
 
 /// <summary>What follows a resolve, read from the gate's own answer.</summary>
 internal abstract record TaskGateNext
@@ -56,7 +59,53 @@ internal static class PendingResolutionOf
 {
     /// <summary>The pending resolution of <paramref name="answer"/> (the round of <paramref name="jobId"/>'s branch) for <paramref name="task"/>, with the scope text the round was judged against and the moment it was written.</summary>
     public static PendingResolution From(TaskGateAnswer answer, string task, string jobId, string scope, DateTimeOffset at) =>
-        new(task, TaskGate.BranchOf(jobId), answer.Commit, answer.Session, answer.Round, answer.Verdict, [.. answer.Findings.Select(f => new PendingFinding(f.Id, f.Severity, f.Title))], at.ToString("O", System.Globalization.CultureInfo.InvariantCulture), ResolverState.None, scope);
+        new(task, TaskGate.BranchOf(jobId), answer.Commit, answer.Session, answer.Round, answer.Verdict, [.. answer.Findings.Select(f => new PendingFinding(f.Id, f.Severity, f.Title, f.Fingerprint))], at.ToString("O", System.Globalization.CultureInfo.InvariantCulture), ResolverState.None, scope, answer.Rejections);
+}
+
+/// <summary>One rejection that the session kept for a round: the fingerprint of the finding it was made about, and the reason.</summary>
+internal sealed record KeptRejection(string Fingerprint, string Reason);
+
+/// <summary>What the session says about the round of a pending file (E5-M10): it awaits its resolve, it was resolved (and what the session kept), or the session is at another round.</summary>
+internal abstract record TaskGateRoundState
+{
+    private TaskGateRoundState()
+    {
+    }
+
+    /// <summary>The same session, the same round, the same commit and the same findings in the same order, and the round awaits its resolve.</summary>
+    public sealed record Awaits : TaskGateRoundState;
+
+    /// <summary>The same session at the same round and commit, resolved: <see cref="Kept"/> are the rejections the session holds for this round (an accept keeps nothing).</summary>
+    public sealed record Resolved(IReadOnlyList<KeptRejection> Kept) : TaskGateRoundState
+    {
+        /// <summary>
+        /// The decisions that the session shows for <paramref name="findings"/>: a finding with a kept rejection of its fingerprint is a reject, with the session's reason (through the redaction pass); every other finding is an accept. A fingerprint is used once for each kept rejection, so two
+        /// findings that are alike and one rejection name one reject and one accept.
+        /// </summary>
+        public IReadOnlyList<ResolvedDecision> DecisionsFor(IReadOnlyList<PendingFinding> findings)
+        {
+            var left = Kept.ToList();
+            var decisions = new List<ResolvedDecision>();
+            foreach (var finding in findings)
+            {
+                var at = finding.Fingerprint.Length == 0 ? -1 : left.FindIndex(k => k.Fingerprint == finding.Fingerprint);
+                if (at < 0)
+                {
+                    decisions.Add(new ResolvedDecision(finding.Id, "accept", string.Empty));
+
+                    continue;
+                }
+
+                decisions.Add(new ResolvedDecision(finding.Id, "reject", Redaction.SafeText(left[at].Reason, 2000)));
+                left.RemoveAt(at);
+            }
+
+            return decisions;
+        }
+    }
+
+    /// <summary>The session is not at the round of the pending file (another session, another round or commit, other findings): nothing of the pending file is applied. <see cref="Why"/> says how.</summary>
+    public sealed record AnotherRound(string Why) : TaskGateRoundState;
 }
 
 /// <summary>What the gate did with a resolve that the run made (and nothing after it): the stage it is at now, or the gate's sentence.</summary>
@@ -141,7 +190,8 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
             Verdict: answer.Verdict,
             Findings: Named(session.Pending),
             ResolveAwaited: session.State.AwaitingResolve,
-            NoReviewerAnswered: nobody);
+            NoReviewerAnswered: nobody,
+            Rejections: session.State.Rejections.Length);
     }
 
     /// <summary>True while the session of the job's branch has a round that awaits its resolve.</summary>
@@ -206,13 +256,80 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
     }
 
     /// <summary>
-    /// What follows a round that the main AI resolved with the tool: the same reading of the gate's answer, where the accepted findings are the ones the session did not keep as rejections (a rejection is kept with the finding; an accept keeps nothing).
+    /// What follows a round that the main AI resolved with the tool: the same reading of the gate's answer, where the accepted findings are the ones the session did not keep as rejections FOR THIS ROUND (a rejection is kept with the finding; an accept keeps nothing). The rejections are read from
+    /// the count that the pending file recorded at the end of the round, and a finding is matched by its fingerprint — never by its title, which the redaction pass may have changed and which a later round may raise again (E5-M11).
     /// </summary>
-    public Task<TaskGateNext> AfterExternalResolveAsync(string repoPath, string jobId, IReadOnlyList<TaskGateFinding> findings, TaskGateRequest next, CancellationToken ct = default) =>
-        AfterResolveAsync(repoPath, jobId, findings, null, next, ct);
+    public Task<TaskGateNext> AfterExternalResolveAsync(string repoPath, string jobId, PendingResolution pending, TaskGateRequest next, CancellationToken ct = default) =>
+        RoundOf(repoPath, jobId, pending) switch
+        {
+            TaskGateRoundState.Resolved resolved => AfterResolveAsync(repoPath, jobId, FindingsOf(pending), AcceptedIds(resolved.DecisionsFor(pending.Findings)), next, ct),
+            TaskGateRoundState.AnotherRound another => Task.FromResult<TaskGateNext>(new TaskGateNext.NotApplied(another.Why)),
+            _ => Task.FromResult<TaskGateNext>(new TaskGateNext.NotApplied("the round still awaits its resolve: nothing was resolved")),
+        };
 
-    /// <summary>Reads what follows a resolved round from the gate's answer: <paramref name="acceptedIds"/> are the findings the resolve accepted, or null to read them from what the session kept.</summary>
-    public async Task<TaskGateNext> AfterResolveAsync(string repoPath, string jobId, IReadOnlyList<TaskGateFinding> findings, IReadOnlySet<string>? acceptedIds, TaskGateRequest next, CancellationToken ct)
+    /// <summary>The ids of the findings that <paramref name="decisions"/> accept.</summary>
+    public static IReadOnlySet<string> AcceptedIds(IEnumerable<ResolvedDecision> decisions) =>
+        decisions.Where(d => d.Decision == "accept").Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The findings of a pending file as the gate names them.</summary>
+    public static IReadOnlyList<TaskGateFinding> FindingsOf(PendingResolution pending) =>
+        [.. pending.Findings.Select(f => new TaskGateFinding(f.Id, f.Severity, f.Title, f.Fingerprint))];
+
+    /// <summary>
+    /// What the session says about the ROUND of <paramref name="pending"/> (E5-M10, E5-M11): <see cref="TaskGateRoundState.Awaits"/> when the same session is at the same round and commit with the same findings in the same order and the round awaits its resolve;
+    /// <see cref="TaskGateRoundState.Resolved"/> when the round was resolved, with the rejections that the session kept FOR IT (those after the count the pending file recorded); and <see cref="TaskGateRoundState.AnotherRound"/> for everything else — never a guess.
+    /// </summary>
+    public TaskGateRoundState RoundOf(string repoPath, string jobId, PendingResolution pending)
+    {
+        if (!RoleJobIds.IsValid(jobId) || _sessions.Load(repoPath, BranchOf(jobId)) is not { } session)
+        {
+            return new TaskGateRoundState.AnotherRound("there is no session for this job: no round was run");
+        }
+
+        var round = session.Rounds.LastOrDefault(r => r.Stage == nameof(Stage.CodeReview) && r.Verdict != RoundRecord.Skipped);
+        if (session.State.SessionId != pending.Session)
+        {
+            return new TaskGateRoundState.AnotherRound("the session of the job is not the session of the pending file");
+        }
+
+        if (round is null || round.Number != pending.Round || round.Sha != pending.Commit)
+        {
+            return new TaskGateRoundState.AnotherRound($"the session is at {(round is null ? "no code round" : $"round {round.Number}")}, and the pending file is of round {pending.Round}: the round of the pending file is over");
+        }
+
+        if (pending.Findings.Any(f => f.Fingerprint.Length == 0))
+        {
+            return new TaskGateRoundState.AnotherRound("the pending file holds no fingerprint of its findings: the round cannot be told from another");
+        }
+
+        if (session.State.AwaitingResolve)
+        {
+            return session.Pending.Select(f => FingerprintOf(f)).SequenceEqual(pending.Findings.Select(f => f.Fingerprint), StringComparer.Ordinal)
+                ? new TaskGateRoundState.Awaits()
+                : new TaskGateRoundState.AnotherRound("the findings of the session are not the findings of the pending file");
+        }
+
+        return session.State.Rejections.Length < pending.RejectionCount
+            ? new TaskGateRoundState.AnotherRound("the session keeps fewer rejections than it did at the end of the round")
+            : new TaskGateRoundState.Resolved([.. session.State.Rejections.Skip(pending.RejectionCount).Select(r => new KeptRejection(FingerprintOf(r.Finding), r.Reason))]);
+    }
+
+    /// <summary>
+    /// The fingerprint of a finding as the SESSION holds it: SHA-256 of its severity, category, file, line, title, why and fix, each with its length — not the cleaned title of the pending file. It names the finding in the rejections that the session keeps.
+    /// </summary>
+    public static string FingerprintOf(Finding finding)
+    {
+        var text = new StringBuilder();
+        foreach (var part in new[] { finding.Severity.ToString(), finding.Category.ToString(), finding.File ?? string.Empty, finding.Line.ToString(CultureInfo.InvariantCulture), finding.Title ?? string.Empty, finding.Why ?? string.Empty, finding.Fix ?? string.Empty })
+        {
+            text.Append(part.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(part).Append('\n');
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+    }
+
+    /// <summary>Reads what follows a resolved round from the gate's answer: <paramref name="acceptedIds"/> are the findings the resolve accepted.</summary>
+    public async Task<TaskGateNext> AfterResolveAsync(string repoPath, string jobId, IReadOnlyList<TaskGateFinding> findings, IReadOnlySet<string> acceptedIds, TaskGateRequest next, CancellationToken ct)
     {
         if (!RoleJobIds.IsValid(jobId) || _sessions.Load(repoPath, BranchOf(jobId)) is not { } session)
         {
@@ -229,9 +346,7 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
             return new TaskGateNext.Advanced(session.State.Stage.ToString());
         }
 
-        var accepted = acceptedIds is null
-            ? findings.Where(f => !session.State.Rejections.Any(r => r.Finding.Title == f.Title)).ToList()
-            : findings.Where(f => acceptedIds.Contains(f.Id)).ToList();
+        var accepted = findings.Where(f => acceptedIds.Contains(f.Id)).ToList();
         if (accepted.Count > 0)
         {
             return new TaskGateNext.FindingsAccepted(accepted);
@@ -243,7 +358,7 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
     }
 
     private static IReadOnlyList<TaskGateFinding> Named(IReadOnlyList<Finding> pending) =>
-        [.. pending.Select((finding, index) => new TaskGateFinding(IdOf(index), finding.Severity.ToString().ToLowerInvariant(), finding.Title))];
+        [.. pending.Select((finding, index) => new TaskGateFinding(IdOf(index), finding.Severity.ToString().ToLowerInvariant(), finding.Title, FingerprintOf(finding)))];
 
     private static TaskGateAnswer Refused(string sentence) =>
         new(Refused: true, sentence, string.Empty, 0, string.Empty, string.Empty, string.Empty, [], ResolveAwaited: false, NoReviewerAnswered: false);

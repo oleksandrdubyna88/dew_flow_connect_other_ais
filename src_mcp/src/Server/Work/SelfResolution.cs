@@ -347,7 +347,10 @@ internal sealed class SelfResolution(
             return await SettledAsync(store.Close(pending.Task, ResolvedBy.GoodEnough, [], latest.Findings), latest, null, string.Empty, now);
         }
 
-        return await SettledAsync(store.Close(pending.Task, ResolvedBy.Main, [], []), latest, () => gate.AfterExternalResolveAsync(repoPath, jobId, findings, nextRound(latest), ct), string.Empty, now);
+        // The decisions of a round that the main AI resolved are read from what the session kept for it (E5-M11): the record holds them, and what follows is read from them.
+        var kept = gate.RoundOf(repoPath, jobId, latest) is TaskGateRoundState.Resolved resolved ? resolved.DecisionsFor(latest.Findings) : [];
+
+        return await SettledAsync(store.Close(pending.Task, ResolvedBy.Main, kept, []), latest, () => gate.AfterExternalResolveAsync(repoPath, jobId, latest, nextRound(latest), ct), string.Empty, now);
     }
 
     /// <summary>The live resolver jobs of the task are cancelled (the cancel of E1) and marked: before the task goes on, no resolver is left running for it.</summary>

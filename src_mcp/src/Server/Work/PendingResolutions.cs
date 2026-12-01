@@ -9,8 +9,8 @@ using CoaiMcp.Runners.Files;
 
 namespace CoaiMcp.Server.Work;
 
-/// <summary>One finding of a round, as the run keeps it: the id the resolver answers by, the severity word and the title (already through the redaction pass).</summary>
-internal sealed record PendingFinding(string Id, string Severity, string Title);
+/// <summary>One finding of a round, as the run keeps it: the id the resolver answers by, the severity word, the title (already through the redaction pass) and the fingerprint of the finding as the SESSION holds it (empty when none was recorded; a fingerprint is 64 lowercase hex digits).</summary>
+internal sealed record PendingFinding(string Id, string Severity, string Title, string Fingerprint = "");
 
 /// <summary>One try of the resolver for a pending resolution: its job, when it started, when it ended (empty while it is live), and how it ended (empty while it is live).</summary>
 internal sealed record ResolverAttempt(string JobId, string StartedAt, string EndedAt, string Outcome);
@@ -21,9 +21,9 @@ internal sealed record ResolverState(IReadOnlyList<ResolverAttempt> Attempts, st
     public static ResolverState None { get; } = new([], string.Empty, string.Empty);
 }
 
-/// <summary>A round that awaits its resolve: the file <c>work/pending/&lt;task&gt;.json</c> of a run's job folder.</summary>
+/// <summary>A round that awaits its resolve: the file <c>work/pending/&lt;task&gt;.json</c> of a run's job folder. <c>RejectionCount</c> is how many rejections the session held at the end of the round: the rejections after it are the ones made for this round.</summary>
 internal sealed record PendingResolution(
-    string Task, string Branch, string Commit, string Session, int Round, string Verdict, IReadOnlyList<PendingFinding> Findings, string At, ResolverState Resolver, string Scope = "");
+    string Task, string Branch, string Commit, string Session, int Round, string Verdict, IReadOnlyList<PendingFinding> Findings, string At, ResolverState Resolver, string Scope = "", int RejectionCount = 0);
 
 /// <summary>One decision of a resolution: the finding id, <c>accept</c> or <c>reject</c>, and the reason.</summary>
 internal sealed record ResolvedDecision(string Id, string Decision, string Reason);
@@ -479,8 +479,20 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
             return $"a round has at most {MostFindings} findings, each with an id (f1, f2, …) and a severity word";
         }
 
+        if (r.Findings.Any(f => f.Fingerprint is null || (f.Fingerprint.Length != 0 && !IsFingerprint(f.Fingerprint))))
+        {
+            return "a fingerprint of a finding is 64 lowercase hex digits, or empty when none was recorded";
+        }
+
+        if (r.RejectionCount is < 0 or > 1_000_000)
+        {
+            return "the count of rejections of the session is 0 or more";
+        }
+
         return string.Empty;
     }
+
+    private static bool IsFingerprint(string text) => text.Length == 64 && text.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static bool Fit(string text, int most) => text is { Length: > 0 } && text.Length <= most && !text.Any(char.IsControl) && text[0] != '-';
 
