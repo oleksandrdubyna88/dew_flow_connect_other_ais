@@ -167,7 +167,8 @@ internal sealed class SelfResolution(
         }
 
         var now = clock.GetUtcNow();
-        if (!gate.IsAwaitingResolve(repoPath, jobId))
+        var state = gate.RoundOf(repoPath, jobId, pending);
+        if (state is not TaskGateRoundState.Awaits)
         {
             return await ClosedElsewhereAsync(pending, jobId, ct);
         }
@@ -269,11 +270,12 @@ internal sealed class SelfResolution(
 
         var decisions = valid.Decisions.Select(d => new ResolvedDecision(d.Id, d.Decision, d.Reason)).ToList();
         Mark(pending.Task, attempt.JobId, Applying, string.Empty);
-        var resolved = await gate.ResolveOnlyAsync(repoPath, jobId, decisions, ct);
+        var resolved = await gate.ResolveOnlyAsync(repoPath, jobId, decisions, pending, ct);
         if (resolved is TaskGateResolve.NotApplied notApplied)
         {
-            // A resolve that the gate did not take: if the round was resolved in the meantime, that is what the record says; else the answer is spent.
-            if (!gate.IsAwaitingResolve(repoPath, jobId))
+            // A resolve that the gate did not take: if the round is not the one that awaits any more (E5-M10), what the session kept for it is what the record says; else the answer is spent.
+            var after = gate.RoundOf(repoPath, jobId, pending);
+            if (after is not TaskGateRoundState.Awaits)
             {
                 return await ClosedElsewhereAsync(pending, jobId, ct);
             }
@@ -297,8 +299,8 @@ internal sealed class SelfResolution(
         // The mark is written BEFORE the gate is asked: a process that ends after the gate took the close and before the record finds it and closes the round the same way.
         store.Update(pending.Task, current => current with { Resolver = current.Resolver with { LastAnswer = $"{GoodEnoughMark}: {why}" } });
         var decisions = latest.Findings.Select(f => new ResolvedDecision(f.Id, "reject", OpenSentence)).ToList();
-        var resolved = await gate.ResolveOnlyAsync(repoPath, jobId, decisions, ct);
-        if (resolved is TaskGateResolve.NotApplied && !gate.IsAwaitingResolve(repoPath, jobId))
+        var resolved = await gate.ResolveOnlyAsync(repoPath, jobId, decisions, latest, ct);
+        if (resolved is TaskGateResolve.NotApplied && gate.RoundOf(repoPath, jobId, latest) is var after and not TaskGateRoundState.Awaits)
         {
             return await ClosedElsewhereAsync(pending, jobId, ct);
         }
@@ -325,33 +327,56 @@ internal sealed class SelfResolution(
         }
     }
 
-    /// <summary>The round is resolved and the run did not do it just now: by the resolver whose answer was being applied, by the run's good-enough close that a restart found, or by the main AI.</summary>
+    /// <summary>
+    /// The round of the pending file is not the one that awaits any more: it was resolved (by the resolver whose answer was being applied, by the run's good-enough close that a restart found, or by the main AI) or the session is at another round (E5-M10). Who did it is read from
+    /// what the SESSION kept for the round, never from a mark of the run: the rejections are the resolver's own only when they are its decisions (the same findings, the same reasons), and are the good-enough close only when every finding is kept with the one fixed sentence; in every
+    /// other case the main AI resolved it, and the record holds the decisions that the session shows. A session at another round applies nothing: the old round is closed <c>main</c>.
+    /// </summary>
     private async Task<SelfStep> ClosedElsewhereAsync(PendingResolution pending, string jobId, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         // An attempt whose job ended is marked ended first, so that only a job that is still live is cancelled.
         await CancelLiveAsync(await RefreshedAsync(pending, now, ct), now, ct);
         var latest = store.Read(pending.Task) ?? pending;
-        var findings = latest.Findings.Select(f => new TaskGateFinding(f.Id, f.Severity, f.Title)).ToList();
+        // Asked AFTER the cancel: a resolve of the main AI can land while a job is being cancelled.
+        var state = gate.RoundOf(repoPath, jobId, latest);
+        if (state is TaskGateRoundState.AnotherRound another)
+        {
+            return await SettledAsync(store.Close(pending.Task, ResolvedBy.Main, [], []), latest, () => Task.FromResult<TaskGateNext>(new TaskGateNext.NotApplied(another.Why)), string.Empty, now);
+        }
+
+        if (state is not TaskGateRoundState.Resolved resolved)
+        {
+            return new SelfStep.Waiting(PollEvery);
+        }
+
+        var kept = resolved.DecisionsFor(latest.Findings);
+        var findings = TaskGate.FindingsOf(latest);
         if (latest.Resolver.Attempts.FirstOrDefault(a => a.Outcome == Applying) is { } applying
             && ResolverOutput.Read((await jobs.ReadAsync(applying.JobId, ct)).ResultJson, latest.Findings.Select(f => f.Id).ToList()) is ResolverRead.Valid valid)
         {
             var decided = valid.Decisions.Select(d => new ResolvedDecision(d.Id, d.Decision, d.Reason)).ToList();
-            var accepted = decided.Where(d => d.Decision == "accept").Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
-
-            return await SettledAsync(store.Close(pending.Task, ResolvedBy.Resolver, decided, []), latest, () => gate.AfterResolveAsync(repoPath, jobId, findings, accepted, nextRound(latest), ct), string.Empty, now);
+            if (SameDecisions(kept, decided))
+            {
+                return await SettledAsync(store.Close(pending.Task, ResolvedBy.Resolver, decided, []), latest, () => gate.AfterResolveAsync(repoPath, jobId, findings, TaskGate.AcceptedIds(decided), nextRound(latest), ct), string.Empty, now);
+            }
         }
 
-        if (latest.Resolver.LastAnswer.StartsWith(GoodEnoughMark, StringComparison.Ordinal))
+        if (latest.Findings.Count > 0 && kept.All(d => d.Decision == "reject" && Same(d.Reason, OpenSentence)))
         {
             return await SettledAsync(store.Close(pending.Task, ResolvedBy.GoodEnough, [], latest.Findings), latest, null, string.Empty, now);
         }
 
-        // The decisions of a round that the main AI resolved are read from what the session kept for it (E5-M11): the record holds them, and what follows is read from them.
-        var kept = gate.RoundOf(repoPath, jobId, latest) is TaskGateRoundState.Resolved resolved ? resolved.DecisionsFor(latest.Findings) : [];
-
-        return await SettledAsync(store.Close(pending.Task, ResolvedBy.Main, kept, []), latest, () => gate.AfterExternalResolveAsync(repoPath, jobId, latest, nextRound(latest), ct), string.Empty, now);
+        return await SettledAsync(store.Close(pending.Task, ResolvedBy.Main, kept, []), latest, () => gate.AfterResolveAsync(repoPath, jobId, findings, TaskGate.AcceptedIds(kept), nextRound(latest), ct), string.Empty, now);
     }
+
+    /// <summary>The decisions of the resolver are what the session kept: the same decision for each finding, and for a reject the same reason.</summary>
+    private static bool SameDecisions(IReadOnlyList<ResolvedDecision> kept, IReadOnlyList<ResolvedDecision> decided) =>
+        kept.Count == decided.Count
+        && kept.All(k => decided.FirstOrDefault(d => d.Id == k.Id) is { } d && d.Decision == k.Decision && (k.Decision == "accept" || Same(k.Reason, d.Reason)));
+
+    /// <summary>Two reasons are the same when they are after the redaction pass (the session and the record both keep them through it) and a trim.</summary>
+    private static bool Same(string a, string b) => Redaction.SafeText(a, 2000).Trim() == Redaction.SafeText(b, 2000).Trim();
 
     /// <summary>The live resolver jobs of the task are cancelled (the cancel of E1) and marked: before the task goes on, no resolver is left running for it.</summary>
     private async Task CancelLiveAsync(PendingResolution pending, DateTimeOffset now, CancellationToken ct)

@@ -241,6 +241,18 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
     }
 
     /// <summary>
+    /// <see cref="ResolveOnlyAsync(string, string, IReadOnlyList{ResolvedDecision}, CancellationToken)"/> for the round of <paramref name="round"/> (E5-M10): the decisions are made about the findings of THAT round, so they are taken only when the session is at that round and it awaits its resolve.
+    /// A round that was resolved already (the first valid write wins) or a session at another round is <see cref="TaskGateResolve.NotApplied"/> with the reason, and nothing is sent to the gate.
+    /// </summary>
+    public async Task<TaskGateResolve> ResolveOnlyAsync(string repoPath, string jobId, IReadOnlyList<ResolvedDecision> decisions, PendingResolution round, CancellationToken ct = default) =>
+        RoundOf(repoPath, jobId, round) switch
+        {
+            TaskGateRoundState.Awaits => await ResolveOnlyAsync(repoPath, jobId, decisions, ct),
+            TaskGateRoundState.AnotherRound another => new TaskGateResolve.NotApplied(another.Why),
+            _ => new TaskGateResolve.NotApplied("the round was resolved already: the first valid write wins, and this one is not applied"),
+        };
+
+    /// <summary>
     /// Resolves the round and reads what follows from the gate's own answer (<see cref="AfterResolveAsync"/>): the stage advanced; or it did not and no finding was accepted, and the next round (<paramref name="next"/>) is asked for; or it did not and a finding was accepted. A resolve the gate did
     /// not take is <see cref="TaskGateNext.NotApplied"/> with the gate's sentence, and nothing else is done.
     /// </summary>
