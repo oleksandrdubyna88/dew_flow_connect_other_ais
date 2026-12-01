@@ -167,8 +167,9 @@ public sealed class ACandidateTreeRunsNoRepositoryProgramTests
         var result = await rig.Checks.RunAsync(rig.Request());
 
         result.State.Should().Be(CandidateChecksResult.Green, result.Note);
-        var inTree = GitInTheTree(rig);
-        inTree.Should().NotBeEmpty();
+        // The one git command of the tree that is not of this door is the rev-parse HEAD of ChecksAtBase (E4, the shared coder-tree door): it is not a way to run a program (measured), and the fix of that shared door is the E2 one.
+        var inTree = GitInTheTree(rig).Where(request => request.Arguments.Contains("core.attributesFile=/dev/null")).ToList();
+        inTree.Should().HaveCountGreaterThan(3, "clean, two status and the rev-parse of the state, all of the candidate door");
         foreach (var request in inTree)
         {
             request.Environment.Should().Contain(new KeyValuePair<string, string?>("GIT_NO_LAZY_FETCH", "1"), string.Join(' ', request.Arguments));

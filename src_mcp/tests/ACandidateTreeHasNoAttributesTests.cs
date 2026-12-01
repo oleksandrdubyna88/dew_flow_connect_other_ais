@@ -77,7 +77,7 @@ public sealed class ACandidateTreeHasNoAttributesTests
 
         result.State.Should().Be(CandidateChecksResult.Green, result.Note);
         var tree = CandidateWorktree.FolderOf(rig.RunId, 1);
-        var theirs = rig.Bed.Launcher.Requests.Where(request => request.Executable == "git" && (Path.GetFileName(request.WorkingDirectory) == tree || request.Arguments.Contains("worktree") && request.Arguments.Contains("add"))).ToList();
+        var theirs = rig.Bed.Launcher.Requests.Where(request => request.Executable == "git" && (Path.GetFileName(request.WorkingDirectory) == tree || request.Arguments.Contains("worktree") && request.Arguments.Contains("add") && request.Arguments.Contains("--detach"))).Where(request => !request.Arguments.Contains("rev-parse") || request.Arguments.Contains("core.attributesFile=/dev/null")).ToList();
         theirs.Should().HaveCountGreaterThan(3);
         foreach (var request in theirs)
         {

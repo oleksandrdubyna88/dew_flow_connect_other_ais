@@ -109,6 +109,7 @@ public sealed class ACandidateShouldFixesTests
         await using var bed = await CandidateRepoBed.CreateAsync();
         var one = await bed.CommitAsync("c", bed.Base, "one", ("one.txt", "1\n"));
         var two = await bed.CommitAsync("d", bed.Base, "two", ("two.txt", "2\n"));
+        await bed.Git.AdvanceAsync(bed.Repo.Path, WorkRef, one, CandidateGit.ZeroId);
         var seen = bed.Launcher.Requests.Count;
 
         await bed.Git.CandidateAsync(bed.Repo.Path, one, two, Trailers);
@@ -117,7 +118,7 @@ public sealed class ACandidateShouldFixesTests
         var mine = bed.Launcher.Requests.Skip(seen).Where(request => request.Executable == "git").ToList();
         mine.Should().NotBeEmpty();
         mine.Should().OnlyContain(request => request.Environment.ContainsKey("GIT_ATTR_NOSYSTEM") && request.Environment["GIT_ATTR_NOSYSTEM"] == "1");
-        mine.Where(request => request.Arguments.Contains("log")).Should().OnlyContain(request => string.Join(' ', request.Arguments).Contains("log.showSignature=false"));
+        mine.Where(request => request.Arguments.Contains("log")).Should().NotBeEmpty().And.OnlyContain(request => string.Join(' ', request.Arguments).Contains("log.showSignature=false"));
     }
 
     [Fact]
