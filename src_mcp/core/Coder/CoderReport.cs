@@ -86,6 +86,15 @@ public static class CoderReportReader
             return entries;
         }
 
+        ReadEntries(list, taskDodIds, entries, problems);
+        MissingIds(taskDodIds, entries, problems);
+
+        return entries;
+    }
+
+    /// <summary>The entries of the dod list, in order: each is added to <paramref name="entries"/>, and every fault of one is a problem.</summary>
+    private static void ReadEntries(JsonElement list, IReadOnlyList<string> taskDodIds, List<CoderDodReport> entries, List<string> problems)
+    {
         var index = 0;
         foreach (var item in list.EnumerateArray())
         {
@@ -100,13 +109,15 @@ public static class CoderReportReader
             UnknownKeys(item, DodKeys, where, problems);
             entries.Add(new CoderDodReport(Id(item, taskDodIds, entries, where, problems), Met(item, where, problems), Text(item, "evidence", where, problems)));
         }
+    }
 
+    /// <summary>A problem for every dod id of the task that has no entry.</summary>
+    private static void MissingIds(IReadOnlyList<string> taskDodIds, List<CoderDodReport> entries, List<string> problems)
+    {
         foreach (var missing in taskDodIds.Where(id => entries.All(entry => entry.Id != id)))
         {
             problems.Add($"dod: no entry for the dod id '{missing}' of the task; every dod id needs one, met true or false, with its evidence");
         }
-
-        return entries;
     }
 
     /// <summary>The id of an entry: one of the task's dod ids, not used before; the empty string (and a problem) when it is not.</summary>
