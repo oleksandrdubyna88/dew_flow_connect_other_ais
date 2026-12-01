@@ -145,7 +145,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(60);
 
-    private static readonly string[] Quiet = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "gc.auto=0", "-c", "core.attributesFile=/dev/null", "-c", "merge.default=text", "-c", "merge.renormalize=false"];
+    private static readonly string[] Quiet = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "gc.auto=0", "-c", "core.attributesFile=/dev/null", "-c", "merge.default=text", "-c", "merge.renormalize=false", "-c", "log.showSignature=false"];
 
     private readonly SemaphoreSlim _probe = new(1, 1);
 
@@ -605,6 +605,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         {
             ["GIT_NO_LAZY_FETCH"] = "1",
             ["GIT_TERMINAL_PROMPT"] = "0",
+            ["GIT_ATTR_NOSYSTEM"] = "1",
         };
         if (identity)
         {
