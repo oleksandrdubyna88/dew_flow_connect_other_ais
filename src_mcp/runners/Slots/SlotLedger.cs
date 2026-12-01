@@ -114,9 +114,13 @@ public sealed class SlotLedger(SlotDirectory directory)
             return "the host-level slots need Linux";
         }
 
-        if (directory.OpenNamed(SlotDirectory.LedgerTempName, SlotDirectory.FileOpen.Fresh) is not SlotFile.Opened temp)
+        var opened = directory.OpenNamed(SlotDirectory.LedgerTempName, SlotDirectory.FileOpen.Fresh);
+        if (opened is not SlotFile.Opened temp)
         {
-            return $"the temporary file of the ledger could not be made in {directory.Path}; remove {SlotDirectory.LedgerTempName} there and try again";
+            // The refusal's own sentence is passed on: it names the cause (a folder at the name, another owner, the slot folder gone), which the person needs to cure it (verify E5-S7).
+            var cause = opened is SlotFile.Refused refused ? refused.Sentence : "it was not there to open";
+
+            return $"the temporary file {SlotDirectory.LedgerTempName} of the ledger could not be made in {directory.Path}: {cause}";
         }
 
         if (!temp.Created)
