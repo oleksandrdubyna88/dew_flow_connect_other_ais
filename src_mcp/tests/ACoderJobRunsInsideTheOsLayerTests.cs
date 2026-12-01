@@ -115,14 +115,14 @@ public sealed class ACoderJobRunsInsideTheOsLayerTests
     {
         await using var rig = await CoderRig.CreateAsync();
         var main = await rig.GitAsync(rig.Repo, "rev-parse", "--show-toplevel");
-        rig.Degrade = arguments => Drop(arguments, $"BindReadOnlyPaths={main}", $"BindPaths={main}");
+        rig.Degrade = arguments => Drop(arguments, $"TemporaryFileSystem={main}:ro", $"BindReadOnlyPaths={main}");
         rig.Says("sonnet", CoderRig.Edits("src/thing.cs"), CoderRig.Report());
         var job = rig.NewJob();
 
         var (_, ended) = await rig.RunAsync(job);
 
         (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary));
-        ended.Reason.Should().Contain("main-readonly", "the row that said no").And.Contain("refused before the coder was launched");
+        ended.Reason.Should().Contain("main-hidden", "the row that said no").And.Contain("refused before the coder was launched");
         NothingLaunched(rig, job);
         (await rig.GitAsync(rig.Repo, "rev-parse", $"refs/heads/coder/{job.JobId}")).Should().Be(rig.Base, "no commit on the job's branch");
         Directory.Exists(rig.WorktreeOf(job)).Should().BeTrue("CONTROL: the worktree was made — the refusal is the layer's, after it, and before the coder");

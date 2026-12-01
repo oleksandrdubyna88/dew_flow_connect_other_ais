@@ -5,7 +5,7 @@ namespace CoaiMcp.Runners.Toolchain;
 
 /// <summary>
 /// The OS layer of the claude CODER process itself (epoch 3 E2 s2 t5, option (a) of <c>v2/spikes/RESULTS_coder_write_boundary_judgement.md</c> § 4): the CLI runs inside a NAMED <c>systemd-run --user</c> unit of the same family as the checks'
-/// (<see cref="CheckBoundary"/>) — the main checkout, the coder root and the worktree's <c>.git</c> read-only, the worktree the one writable source folder, no bus, no WSL interop, a home and temp folders of the coder's own — and the launch is
+/// (<see cref="CheckBoundary"/>) — the main checkout HIDDEN (only its <c>.git</c> bound back, read-only), the coder root and the worktree's <c>.git</c> read-only, the worktree the one writable source folder, no bus, no WSL interop, a home and temp folders of the coder's own — and the launch is
 /// REFUSED when a preflight cannot prove that this machine holds it.
 /// </summary>
 /// <remarks>

@@ -15,11 +15,11 @@ public sealed class AKeyCoderBoundaryTests
     private static ProcessRequest Keyed(CoderBed bed) =>
         bed.Fake("write-files", Path.Combine(bed.Worktree, "the-coder-ran.txt")) with { Environment = new Dictionary<string, string?> { [ClaudeConsultant.KeyVariable] = KeyWorld.Token("a") } };
 
-    /// <summary>A key folder the unit WOULD see: inside the main checkout, which is bound into every unit read-only. A folder under the temp folders is out of sight anyway, so it would prove nothing.</summary>
+    /// <summary>A key folder the unit WOULD see: inside the worktree, which every unit binds (the main checkout is hidden whole now). A folder under the temp folders is out of sight anyway, so it would prove nothing.</summary>
     private static string KeysAt(CoderBed bed)
     {
         Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
-        var folder = Path.Combine(bed.Main, "keys-under-test");
+        var folder = Path.Combine(bed.Worktree, "keys-under-test");
         Directory.CreateDirectory(Path.Combine(folder, "claude"));
         File.WriteAllText(Path.Combine(folder, "claude", "k-000000000000.key"), "made-up\n");
 

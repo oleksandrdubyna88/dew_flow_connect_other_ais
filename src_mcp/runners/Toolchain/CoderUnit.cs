@@ -9,7 +9,7 @@ namespace CoaiMcp.Runners.Toolchain;
 /// </summary>
 /// <remarks>
 /// <para><b>These are requests until the preflight has seen the answer</b>, exactly as for the checks: <see cref="BoundaryPreflight.CoderItems"/> asks the OS, and the tests read the effects off a real unit.</para>
-/// <para><b>What the CLI needs, and what it does not get.</b> The unit still hides <c>/home</c>, <c>/root</c>, <c>/run/user</c> and <c>/mnt</c>; the main checkout, the coder root and the worktree's <c>.git</c> are read-only and ONLY the worktree is writable
+/// <para><b>What the CLI needs, and what it does not get.</b> The unit still hides <c>/home</c>, <c>/root</c>, <c>/run/user</c> and <c>/mnt</c>; the main checkout is HIDDEN (an empty tmpfs; only its <c>.git</c> is bound back, read-only), the coder root and the worktree's <c>.git</c> are read-only and ONLY the worktree is writable
 /// among the source folders. Unlike a check it has the HOST network (the CLI talks to its vendor) and one file of the real home — the sign-in file, read-only, bound into a home of the coder's own. Measured with the real CLI on 2.1.330
 /// (<c>RESULTS_s2_check_boundary.md</c>, t5): with that home and the resolver file the CLI signed in and answered; everything it wrote was in its own home and <c>/tmp</c>, and the real <c>~/.claude</c>, <c>~/.claude.json</c> and <c>settings.json</c> were never needed
 /// — so none of them is bound, and a coder that wrote a hook into them would write it into a folder that is gone with the job.</para>
@@ -52,7 +52,7 @@ internal static partial class CoderUnit
         return
         [
             .. BoundaryUnit.Isolation,
-            $"BindReadOnlyPaths={tree.MainCheckout}",
+            .. BoundaryUnit.MainHidden(tree),
             $"BindReadOnlyPaths={job.CoderRoot}",
             $"BindPaths={tree.Root}",
             $"BindReadOnlyPaths={tree.GitEntry}",

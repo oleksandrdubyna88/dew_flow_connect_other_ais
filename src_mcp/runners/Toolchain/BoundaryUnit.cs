@@ -44,8 +44,8 @@ internal static class BoundaryUnit
         return
         [
             .. Isolation,
+            .. MainHidden(tree),
             $"BindPaths={tree.Root}",
-            $"BindReadOnlyPaths={tree.MainCheckout}",
             $"BindReadOnlyPaths={tree.GitEntry}",
             .. Mounts(job),
             .. JobView(job),
@@ -60,6 +60,13 @@ internal static class BoundaryUnit
             .. Limits(job, runtimeMax),
         ];
     }
+
+    /// <summary>
+    /// What hides the main checkout from a unit (the E2 code gate, finding A): an empty read-only tmpfs over it, and only its <c>.git</c> bound back, read-only. A unit used to see the WHOLE checkout read-only, so a coder — or code it wrote and ran in a step with the network — could read the untracked files of the main checkout (<c>.env</c>, local settings) and send them out.
+    /// The <c>.git</c> is what git needs: the worktree's pointer names a folder in it. The tmpfs comes FIRST, then the bind (a bind under a path is made after the cover of that path). One list for a check unit and a coder's unit.
+    /// </summary>
+    internal static IReadOnlyList<string> MainHidden(Worktrees.CoderTree tree) =>
+        [$"TemporaryFileSystem={tree.MainCheckout}:ro", $"BindReadOnlyPaths={System.IO.Path.Combine(tree.MainCheckout, ".git")}"];
 
     /// <summary>
     /// The submodule mounts of the job, one property each (epoch 3 E2 s6, the recorded change): a folder of coai's own bound READ-ONLY at its path in the worktree (<c>BindReadOnlyPaths=&lt;source&gt;:&lt;target&gt;</c>), after the worktree's own <c>.git</c> entry and

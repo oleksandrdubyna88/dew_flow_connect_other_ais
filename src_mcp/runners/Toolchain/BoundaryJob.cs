@@ -41,7 +41,7 @@ public sealed record NetworkChoice(CheckNetwork Mode, string Reason)
 /// What one coder job's checks need to run inside the boundary: the tree, the job's own writable folder on a real disk, the network state of each step, and the memory ceiling.
 /// </summary>
 /// <param name="JobId">The coder job id (<see cref="CoderWorktree.IsJobId"/>); the unit names are made from it.</param>
-/// <param name="Tree">The worktree (the only writable source folder) and the main checkout (read-only).</param>
+/// <param name="Tree">The worktree (the only writable source folder) and the main checkout (hidden inside a unit: only its <c>.git</c> is bound back, read-only).</param>
 /// <param name="JobRoot">The job's own folder, on a real disk under a short path: its HOME, <c>/tmp</c>, <c>/var/tmp</c> and caches. Made by coai before the preflight; the caller removes it when the job is over.</param>
 /// <param name="BuildNetwork">The build step's network state.</param>
 /// <param name="TestNetwork">The test step's network state.</param>
