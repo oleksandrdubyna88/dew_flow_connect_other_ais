@@ -338,4 +338,27 @@ public sealed class AResolverContractTests
         read.Decisions[0].Reason.Should().StartWith("From now on");
         read.Decisions.Should().HaveCount(3);
     }
+
+    [Theory]
+    [InlineData("""{"decisions":[{"id":"\ud800","decision":"accept","reason":"r"}]}""")]
+    [InlineData("""{"decisions":[{"id":"\udc00","decision":"accept","reason":"r"}]}""")]
+    [InlineData("""{"decisions":[{"id":"f1","decision":"\ud800","reason":"r"}]}""")]
+    [InlineData("""{"decisions":[{"id":"f1","decision":"accept","reason":"\udfff"}]}""")]
+    [InlineData("""{"decisions":[{"id":"f1","decision":"accept","reason":"r","\ud800":1}]}""")]
+    [InlineData("""{"\udc00":[]}""")]
+    [InlineData("""{"decisions":[{"id":"f1","decision":"accept","reason":"a \ud83d"}]}""")]
+    public void S27_ALoneSurrogateEscape_IsAFaultAndNeverAnException_SoTheLedgerLineOfAPaidLaunchIsKept(string text)
+    {
+        var act = () => ResolverOutput.Read(text, Ids);
+
+        act.Should().NotThrow("an escape that is half of a surrogate pair is no text that can be UTF-16: a fault, not an exception");
+        act().Should().BeOfType<ResolverRead.Invalid>().Which.Fault.Should().Be(ResolverFaults.NotJson);
+    }
+
+    [Fact]
+    public void S27_AWholePairOfSurrogateEscapes_IsAnOrdinaryCharacter()
+    {
+        ReadOf("""{"decisions":[{"id":"f1","decision":"accept","reason":"a \ud83d\ude00"},{"id":"f2","decision":"accept","reason":"r"},{"id":"f3","decision":"accept","reason":"r"}]}""")
+            .Should().BeOfType<ResolverRead.Valid>().Which.Decisions[0].Reason.Should().Be("a \U0001F600");
+    }
 }

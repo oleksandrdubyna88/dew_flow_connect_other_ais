@@ -56,7 +56,7 @@ public static class ResolverFaults
 /// <see cref="MaxReason"/> characters at most. No text before or after the object (a code fence is text), and at most <see cref="MaxBytes"/> bytes in all.</para>
 /// <para><b>One named fault.</b> A reading that is not valid answers the first fault it meets, in the order of <see cref="ResolverFaults.All"/> for the object as a whole and in the order of the list for each decision, and says where. The text of a finding never enters
 /// the reading: the rule is the output rule and the ids it is given, so a finding whose title is an instruction changes nothing here (X7).</para>
-/// <para>Pure: text in, a value out. It reads no file, keeps no state and never throws for any text.</para>
+/// <para>Pure: text in, a value out. It reads no file, keeps no state and never throws for any text — also not for an escape that is half of a surrogate pair, which is the fault <see cref="ResolverFaults.NotJson"/>.</para>
 /// </remarks>
 public static class ResolverOutput
 {
@@ -178,6 +178,19 @@ public static class ResolverOutput
     // ---------- what is in it ----------
 
     private static ResolverRead Decisions(ReadOnlyMemory<byte> json, IReadOnlyList<string> findingIds)
+    {
+        try
+        {
+            return DecisionsOf(json, findingIds);
+        }
+        catch (Exception e) when (e is InvalidOperationException or JsonException or ArgumentException)
+        {
+            // A \uXXXX escape that is half of a surrogate pair parses, and then GetString and the name of a member throw InvalidOperationException (E5-S27): it is a fault, never an exception.
+            return Fault(ResolverFaults.NotJson, "the output holds text that is not valid UTF-16 (half of a surrogate pair)");
+        }
+    }
+
+    private static ResolverRead DecisionsOf(ReadOnlyMemory<byte> json, IReadOnlyList<string> findingIds)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
