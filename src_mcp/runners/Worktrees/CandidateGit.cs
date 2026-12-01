@@ -369,7 +369,8 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
     {
         var symbolic = await RunAsync(repoPath, ["symbolic-ref", "--quiet", refName], ct: ct);
 
-        return symbolic.Answered && symbolic.ExitCode != 0
+        // Only exit code 1 says "not a symbolic ref": 128 is a broken repository, and goes no further to a write.
+        return symbolic.Answered && symbolic.ExitCode == 1
             ? null
             : Refuse(AdvanceRefusal.BadRef, symbolic.Answered ? $"{refName} is a symbolic ref; writing it would move the ref it points at." : "git did not answer in time while the ref was looked at.");
     }
