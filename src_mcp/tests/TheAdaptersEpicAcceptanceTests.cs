@@ -21,8 +21,8 @@ namespace CoaiMcp.Tests;
 /// <remarks>
 /// <para><b>The one double besides the CLIs: <c>npm</c> and <c>npx</c>.</b> The units find node through <c>~/.nvm</c> of the HOME of the server (the one place under the home a check may find a tool). The real home is never read: HOME is a temp folder, and in it <c>.nvm/versions/node/v0.0.0/bin</c>
 /// holds two shell scripts that stand in for the real programs, so no package is fetched and no node install is copied. <c>npm ci</c> makes <c>node_modules</c> (which the fixture ignores), <c>npm test</c> runs the <c>scripts.test</c> line of the package.json it finds in its
-/// working folder — so a head that changes the script changes what runs. <b>The four scenarios that need them</b> (d1, the deleted file of d3, D12, d4) are SKIPPED, with the reason, unless <c>COAI_NODE_UNIT_HOME</c> names a new folder under /home: a home that holds a bind lies outside /tmp, because below /tmp the unit's own /tmp is writable and the
-/// preflight row <c>home-is-the-jobs</c> would find the home writable (the same variable and the same reason as the node step of <see cref="ADetectedChecksOfACoderJobTests"/>). The other five run everywhere. <c>npx --no-install prettier --write --ignore-unknown &lt;files&gt;</c> changes <c>BAD</c> to <c>GOOD</c> in the files it is given. What is measured is coai: the order of resolution, the steps and their network
+/// working folder — so a head that changes the script changes what runs. <b>The four scenarios that need them</b> (d1, the deleted file of d3, D12, d4) are SKIPPED, with the reason, unless <c>COAI_NODE_STANDIN_HOME</c> names an existing folder under /home (each scenario makes its own home in it and removes it): a home that holds a bind lies outside /tmp, because below /tmp the unit's own /tmp is writable and the
+/// preflight row <c>home-is-the-jobs</c> would find the home writable (the same reason as the node step of <see cref="ADetectedChecksOfACoderJobTests"/>, which names its own folder, one that does not exist yet, in <c>COAI_NODE_UNIT_HOME</c>: the two variables are two folders, so that neither test makes the other one fail). The other five run everywhere. <c>npx --no-install prettier --write --ignore-unknown &lt;files&gt;</c> changes <c>BAD</c> to <c>GOOD</c> in the files it is given. What is measured is coai: the order of resolution, the steps and their network
 /// states, the working folder, the format commit, the fix loop, the envelope. The real npm and the real console readers are measured by story s1 and by the one paid run (RESULTS_e4_proof.md).</para>
 /// <para>How the fake coder is steered: as in <see cref="TheCoderEpicAcceptanceTests"/> (a model map committed at the base, a steering file beside the fake's binary, the runner started through <c>setsid</c>). Skipped on Windows and where there is no systemd user manager.</para>
 /// </remarks>
@@ -39,7 +39,7 @@ public sealed class TheAdaptersEpicAcceptanceTests
 
     private const string UnitBoundary = "systemd-run-user-unit";
 
-    private const string NodeHomeVariable = "COAI_NODE_UNIT_HOME";
+    private const string NodeHomeVariable = "COAI_NODE_STANDIN_HOME";
 
     private static string Verdict(JsonElement answer) => answer.TryGetProperty("verdict", out var verdict) ? verdict.GetString()! : "(" + answer + ")";
 
@@ -173,14 +173,14 @@ public sealed class TheAdaptersEpicAcceptanceTests
         /// <param name="turns">What the fake coder does for each launch of <c>sonnet</c>, in order (the last repeats).</param>
         /// <param name="files">The files of the BASE commit besides the plan and the model map.</param>
         /// <param name="toolchain">The text of <c>.coai/toolchain.yaml</c> at the base; null is the E2 default and empty is no file.</param>
-        /// <param name="node">Whether the checks need npm: the world then holds the stand-ins for npm and npx under a stand-in home below the folder <c>COAI_NODE_UNIT_HOME</c> names (a new folder under /home, as for the node step of <c>ADetectedChecksOfACoderJobTests</c>); the scenario is skipped without it.</param>
+        /// <param name="node">Whether the checks need npm: the world then holds the stand-ins for npm and npx under a stand-in home below the folder <c>COAI_NODE_STANDIN_HOME</c> names (an existing folder under /home); the scenario is skipped without it.</param>
         /// <param name="feature">Whether the repository is on a branch named <c>feature</c> that holds a plan file.</param>
         internal static async Task<World> CreateAsync(IReadOnlyList<Turn> turns, IReadOnlyDictionary<string, string> files, string toolchain = "", bool feature = false, bool node = false)
         {
             Assert.SkipWhen(OperatingSystem.IsWindows(), "the setsid road");
             Assert.SkipUnless(SystemdUser.Works(out var why), why);
             var nodeParent = Environment.GetEnvironmentVariable(NodeHomeVariable) ?? string.Empty;
-            Assert.SkipWhen(node && nodeParent.Length == 0, $"set {NodeHomeVariable} to a new folder under /home to run the detected node steps in real units (the stand-ins for npm and npx are made there)");
+            Assert.SkipWhen(node && nodeParent.Length == 0, $"set {NodeHomeVariable} to an existing folder under /home to run the detected node steps in real units (the stand-ins for npm and npx are made there)");
             var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-adapters-repo-");
             var map = JsonSerializer.Serialize(new Dictionary<string, object> { ["sonnet"] = turns.Select(turn => { var entry = CoderRig.Entry(turn.Launch); if (turn.Delete is not null) { entry["cwdDelete"] = turn.Delete; } return entry; }).ToArray() });
             var extra = new Dictionary<string, string>(files) { [".fake/model-map.json"] = map, [".fake/launches/.gitkeep"] = string.Empty };
