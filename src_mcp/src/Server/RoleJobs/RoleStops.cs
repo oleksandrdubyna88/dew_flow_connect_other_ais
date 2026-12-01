@@ -43,6 +43,12 @@ internal static class RoleStopWords
     /// would not start (epoch 3 E3 s7 t3). It ends the job BEFORE any model is launched: a coder's own stop, no failover, never green, nothing cut.
     /// </summary>
     public const string InstructionsFailed = "instructions-failed";
+
+    /// <summary>
+    /// A coder job whose runner could not take a heavy slot within its 30 seconds (epoch 3 E5 section C): the start looked first and saw room, and another start took it in the meantime, or the memory fell. It ends the job BEFORE any model is called and before a worktree is made:
+    /// a coder's own stop, no failover (another model would meet the same full host). A run of E5 puts such a task back in line.
+    /// </summary>
+    public const string NoSlot = "no-slot";
 }
 
 /// <summary>

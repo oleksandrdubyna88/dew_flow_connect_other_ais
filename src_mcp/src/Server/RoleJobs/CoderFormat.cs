@@ -47,7 +47,8 @@ internal sealed class CoderFormat(IRoleRun run, GitHistory git, CoderOsLayer lay
         }
 
         var changed = await ChangedByTheCommitAsync(head, ct);
-        var (work, tooMany) = WorkOf(toolchain, changed);
+        var jobs = HeavyRoles.JobsFor(run);
+        var (work, tooMany) = WorkOf(toolchain, changed, jobs);
         if (tooMany)
         {
             return new Prepared(new FormatResult("too-many-files", 0, string.Empty, $"the turn changed more than {FileArguments.MaxFiles} files for the formatter, so it was not run"), false);
@@ -60,7 +61,7 @@ internal sealed class CoderFormat(IRoleRun run, GitHistory git, CoderOsLayer lay
 
         var logs = Path.Combine(run.Folder, "checks", $"format-{turn}");
         var plan = work.SelectMany(item => item.Restore is null ? [item.Format] : new[] { item.Restore, item.Format }).ToList();
-        var ran = await new CheckRunner(layer.Launcher, layer.ChecksBoundary()).RunStepsAsync(plan, new CheckRequest(tree.Root, logs, CoderChecks.Jobs) { Job = layer.Job, StepFinished = step => CoderChecks.RecordStep(run, layer, logs, step) }, ct);
+        var ran = await new CheckRunner(layer.Launcher, layer.ChecksBoundary()).RunStepsAsync(plan, new CheckRequest(tree.Root, logs, jobs) { Job = layer.Job, StepFinished = step => CoderChecks.RecordStep(run, layer, logs, step) }, ct);
         var given = work.SelectMany(item => item.Files).ToHashSet(StringComparer.Ordinal);
         var steps = CoderChecks.StepsOf(run, ran.Steps);
         if (ran.State == CheckState.BoundaryRefused)
@@ -119,10 +120,10 @@ internal sealed class CoderFormat(IRoleRun run, GitHistory git, CoderOsLayer lay
     private static bool HasAFormatter(ResolvedToolchain toolchain) => toolchain.Projects.Any(project => (project.Detected?.Steps.Any(step => step.Name == "format") ?? false) || (project.FileProject?.Format.Runs ?? false));
 
     /// <summary>The projects with a formatter and the files each is given; <c>tooMany</c> when a project's list is over the limit.</summary>
-    private static (List<Work> Work, bool TooMany) WorkOf(ResolvedToolchain toolchain, IReadOnlyList<string> changed)
+    private static (List<Work> Work, bool TooMany) WorkOf(ResolvedToolchain toolchain, IReadOnlyList<string> changed, int jobs)
     {
         var table = ToolchainDefaults.Current;
-        var restores = StepPlan.Of(toolchain, table, CoderChecks.Jobs).Where(step => step.Step == CheckStep.Restore).ToList();
+        var restores = StepPlan.Of(toolchain, table, jobs).Where(step => step.Step == CheckStep.Restore).ToList();
         var work = new List<Work>();
         foreach (var project in toolchain.Projects)
         {
@@ -144,7 +145,7 @@ internal sealed class CoderFormat(IRoleRun run, GitHistory git, CoderOsLayer lay
             }
 
             var restore = restores.FirstOrDefault(step => step.Project == project.Id || (project.Detected is not null && step.Project == project.Detected.Id));
-            var format = new PlannedStep(restore?.Project ?? project.Id, restore?.Adapter ?? project.FileProject?.Adapter ?? string.Empty, CheckStep.Format, FileArguments.Argv(argv, files.Files, workingFolder, CoderChecks.Jobs),
+            var format = new PlannedStep(restore?.Project ?? project.Id, restore?.Adapter ?? project.FileProject?.Adapter ?? string.Empty, CheckStep.Format, FileArguments.Argv(argv, files.Files, workingFolder, jobs),
                 new PlannedNetwork(DefaultNetwork.None, "the formatter writes files and needs no network (SPEC D)"), workingFolder, FormatTimeout, restore?.Origin ?? "file", project.Id, restore?.Switches ?? new Dictionary<string, string?> { ["NO_COLOR"] = "1" });
             work.Add(new Work(restore, format, files.Files));
         }

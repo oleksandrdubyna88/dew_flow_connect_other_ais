@@ -45,6 +45,7 @@ public sealed class EveryBudgetInAClockedClassReadsItsClockTests
     private static readonly NotScanned[] Unscanned =
     [
         new("src_mcp/src/Server/RoleJobs/RoleJobStore.cs", "a wall STAMP on each job record and instants compared with a monotonic reading for its two bounded waits (job.lock, the runner's take window), both on the injected clock; ARoleJobLeaseTests move it by hand (epoch 3 E1 s1)"),
+        new("src_mcp/runners/Slots/SlotBroker.cs", "stamps each ledger entry with its clock; its only wait is for slots.lock, a lock another PROCESS holds, in real time on the monotonic clock (a manual clock cannot advance another process), bounded by the constructor's lockWait argument that ASlotBrokerTests shorten (epoch 3 E5 s2 t4)"),
         new("src_mcp/src/Server/RoleJobs/RoleLease.cs", "a wall STAMP on each write and the heartbeat's instant, from the store's clock; it waits for nothing itself (epoch 3 E1 s1)"),
         new("src_mcp/src/Server/RoleJobs/RoleRunner.cs", "hands its clock to the job's timeout source and the watch loop's PeriodicTimer, both armed ON that clock (ARoleRunnerTests advance a manual one to fire the timeout); the work's own waits take the work's token (epoch 3 E1 s1)"),
         new("src_mcp/src/Server/Backfill/BackfillAttribution.cs", "forwards its clock to the peer lookup (AuthorPeers.Find) as a deadline instant; no timer, no wait — E5/E7's own tests pin it"),
