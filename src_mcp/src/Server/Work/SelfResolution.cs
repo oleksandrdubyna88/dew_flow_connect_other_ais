@@ -99,6 +99,9 @@ internal abstract record SelfStep
 
     /// <summary>The pending file is there and cannot be read: it is left as it is, and named.</summary>
     public sealed record NotReadable(string Name) : SelfStep;
+
+    /// <summary>A write of the pending file did not hold (it cannot be read for a moment, the disk refused): <see cref="Sentence"/> says which, and what was done about it. Nothing was applied that was not written down; the next look can try again (E5-S30).</summary>
+    public sealed record Failed(string Sentence) : SelfStep;
 }
 
 /// <summary>
@@ -173,7 +176,13 @@ internal sealed class SelfResolution(
             return await ClosedElsewhereAsync(pending, jobId, ct);
         }
 
-        pending = await RefreshedAsync(pending, now, ct);
+        var (refreshed, notWritten) = await RefreshedAsync(pending, now, ct);
+        if (notWritten.Length > 0)
+        {
+            return new SelfStep.Failed(notWritten);
+        }
+
+        pending = refreshed;
         var states = pending.Resolver.Attempts.Select(StateOf).ToList();
         var answer = ResolutionClock.Decide(settings, now - Moment(pending.At, now), Moment(pending.Resolver.FirstAskedAt) is { } first ? now - first : null, states);
 
@@ -192,8 +201,23 @@ internal sealed class SelfResolution(
     private static ResolverAttemptState StateOf(ResolverAttempt attempt) =>
         attempt.EndedAt.Length == 0 ? ResolverAttemptState.Live : attempt.Outcome == Answered ? ResolverAttemptState.Answered : ResolverAttemptState.Failed;
 
-    /// <summary>The attempts whose jobs have ended are marked ended, with how they ended; the pending file says it.</summary>
-    private async Task<PendingResolution> RefreshedAsync(PendingResolution pending, DateTimeOffset now, CancellationToken ct)
+    /// <summary>
+    /// The answer of a write of the pending file as a sentence: empty when it held. <c>store.Update</c> answers false when the file cannot be read or the change is refused, and can throw for the disk: both are a sentence here, never dropped (E5-S30).
+    /// </summary>
+    private string Saved(string task, Func<PendingResolution, PendingResolution> change, string what)
+    {
+        try
+        {
+            return store.Update(task, change) ? string.Empty : $"the pending file of {task} could not be written ({what}): it cannot be read, or the change was refused";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"the pending file of {task} could not be written ({what}): {Redaction.SafeText(e.Message, 300)}";
+        }
+    }
+
+    /// <summary>The attempts whose jobs have ended are marked ended, with how they ended; the pending file says it. The second member is the sentence of a write that did not hold (empty when it did).</summary>
+    private async Task<(PendingResolution Pending, string NotWritten)> RefreshedAsync(PendingResolution pending, DateTimeOffset now, CancellationToken ct)
     {
         var ids = pending.Findings.Select(f => f.Id).ToList();
         var changed = false;
@@ -216,42 +240,65 @@ internal sealed class SelfResolution(
 
         if (!changed)
         {
-            return pending;
+            return (pending, string.Empty);
         }
 
         var refreshed = pending with { Resolver = pending.Resolver with { Attempts = attempts, LastAnswer = last } };
+        var said = Saved(pending.Task, _ => refreshed, "the ended attempts");
 
-        return store.Update(pending.Task, _ => refreshed) ? store.Read(pending.Task) ?? refreshed : refreshed;
+        return said.Length > 0 ? (refreshed, said) : (store.Read(pending.Task) ?? refreshed, string.Empty);
     }
 
     private async Task<SelfStep> AskAsync(PendingResolution pending, DateTimeOffset now, CancellationToken ct)
     {
-        // The clock starts at the first TRY, written before the start is made: a start the cap refuses is waited for inside it.
+        // The clock starts at the first TRY, written before the start is made: a start the cap refuses is waited for inside it. A stamp that cannot be written means no job is started and the clock never began (E5-S30).
         var stamped = pending.Resolver.FirstAskedAt.Length == 0 ? pending with { Resolver = pending.Resolver with { FirstAskedAt = now.ToString("O", CultureInfo.InvariantCulture) } } : pending;
-        if (!ReferenceEquals(stamped, pending))
+        if (!ReferenceEquals(stamped, pending) && Saved(pending.Task, _ => stamped, "the time of the first ask") is { Length: > 0 } stampFailed)
         {
-            store.Update(pending.Task, _ => stamped);
+            return new SelfStep.Failed($"{stampFailed}; no resolver job was started, and the clock of the resolver did not begin");
         }
 
         var started = await jobs.StartAsync(repoPath, runJobId, pending.Task, ct);
         var at = now.ToString("O", CultureInfo.InvariantCulture);
+        var notWritten = string.Empty;
         switch (started)
         {
             case ResolverStart.Started live:
-                store.Update(pending.Task, current => current with { Resolver = current.Resolver with { Attempts = [.. current.Resolver.Attempts, new ResolverAttempt(live.JobId, at, string.Empty, string.Empty)] } });
+                notWritten = Saved(pending.Task, current => current with { Resolver = current.Resolver with { Attempts = [.. current.Resolver.Attempts, new ResolverAttempt(live.JobId, at, string.Empty, string.Empty)] } }, "the attempt");
+                if (notWritten.Length > 0)
+                {
+                    // The job runs and is paid, and nothing counts it: it is cancelled, and the sentence says so.
+                    return new SelfStep.Failed($"{notWritten}; the resolver job {live.JobId} that was started for this attempt {await CancelledAsync(live.JobId, ct)}");
+                }
+
                 break;
             case ResolverStart.Refused refused:
-                store.Update(pending.Task, current => current with
+                notWritten = Saved(pending.Task, current => current with
                 {
                     Resolver = current.Resolver with { Attempts = [.. current.Resolver.Attempts, new ResolverAttempt(string.Empty, at, at, "failed: start refused")], LastAnswer = $"start refused: {refused.Sentence}" },
-                });
+                }, "the refused attempt");
                 break;
             case ResolverStart.RefusedByCap cap when stamped.Resolver.LastAnswer != $"start waits: {cap.Sentence}":
-                store.Update(pending.Task, current => current with { Resolver = current.Resolver with { LastAnswer = $"start waits: {cap.Sentence}" } });
+                notWritten = Saved(pending.Task, current => current with { Resolver = current.Resolver with { LastAnswer = $"start waits: {cap.Sentence}" } }, "the wait for the cap");
                 break;
         }
 
-        return new SelfStep.Waiting(PollEvery);
+        return notWritten.Length > 0 ? new SelfStep.Failed(notWritten) : new SelfStep.Waiting(PollEvery);
+    }
+
+    /// <summary>Cancels a job and says how it went, in a clause of a sentence: it never throws for the job's sake.</summary>
+    private async Task<string> CancelledAsync(string jobId, CancellationToken ct)
+    {
+        try
+        {
+            await jobs.CancelAsync(jobId, ct);
+
+            return "was cancelled";
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return $"could not be cancelled: {Redaction.SafeText(e.Message, 300)}";
+        }
     }
 
     // ---------- applying, and good enough ----------
@@ -263,13 +310,16 @@ internal sealed class SelfResolution(
         var ids = pending.Findings.Select(f => f.Id).ToList();
         if (ResolverOutput.Read(view.ResultJson, ids) is not ResolverRead.Valid valid)
         {
-            Mark(pending.Task, attempt.JobId, "failed: the result is not a valid output", "the result of the resolver job is not a valid output");
-
-            return new SelfStep.Waiting(PollEvery);
+            return Mark(pending.Task, attempt.JobId, "failed: the result is not a valid output", "the result of the resolver job is not a valid output") is { Length: > 0 } markFailed ? new SelfStep.Failed(markFailed) : new SelfStep.Waiting(PollEvery);
         }
 
         var decisions = valid.Decisions.Select(d => new ResolvedDecision(d.Id, d.Decision, d.Reason)).ToList();
-        Mark(pending.Task, attempt.JobId, Applying, string.Empty);
+        if (Mark(pending.Task, attempt.JobId, Applying, string.Empty) is { Length: > 0 } applyingFailed)
+        {
+            // nothing was sent to the gate yet: the next look tries again
+            return new SelfStep.Failed(applyingFailed);
+        }
+
         var resolved = await gate.ResolveOnlyAsync(repoPath, jobId, decisions, pending, ct);
         if (resolved is TaskGateResolve.NotApplied notApplied)
         {
@@ -280,9 +330,7 @@ internal sealed class SelfResolution(
                 return await ClosedElsewhereAsync(pending, jobId, ct);
             }
 
-            Mark(pending.Task, attempt.JobId, "failed: not applied", $"not applied: {notApplied.Sentence}");
-
-            return new SelfStep.Waiting(PollEvery);
+            return Mark(pending.Task, attempt.JobId, "failed: not applied", $"not applied: {notApplied.Sentence}") is { Length: > 0 } spentFailed ? new SelfStep.Failed(spentFailed) : new SelfStep.Waiting(PollEvery);
         }
 
         // The record first, then what follows (a next round may be asked for, and takes its time): a process that ends in between has the round resolved and recorded.
@@ -294,10 +342,18 @@ internal sealed class SelfResolution(
 
     private async Task<SelfStep> GoodEnoughAsync(PendingResolution pending, string jobId, string why, DateTimeOffset now, CancellationToken ct)
     {
-        await CancelLiveAsync(pending, now, ct);
+        if (await CancelLiveAsync(pending, now, ct) is { Length: > 0 } cancelFailed)
+        {
+            return new SelfStep.Failed(cancelFailed);
+        }
+
         var latest = store.Read(pending.Task) ?? pending;
         // The mark is written BEFORE the gate is asked: a process that ends after the gate took the close and before the record finds it and closes the round the same way.
-        store.Update(pending.Task, current => current with { Resolver = current.Resolver with { LastAnswer = $"{GoodEnoughMark}: {why}" } });
+        if (Saved(pending.Task, current => current with { Resolver = current.Resolver with { LastAnswer = $"{GoodEnoughMark}: {why}" } }, "the mark of the good-enough close") is { Length: > 0 } markFailedAtEnd)
+        {
+            return new SelfStep.Failed(markFailedAtEnd);
+        }
+
         var decisions = latest.Findings.Select(f => new ResolvedDecision(f.Id, "reject", OpenSentence)).ToList();
         var resolved = await gate.ResolveOnlyAsync(repoPath, jobId, decisions, latest, ct);
         if (resolved is TaskGateResolve.NotApplied && gate.RoundOf(repoPath, jobId, latest) is var after and not TaskGateRoundState.Awaits)
@@ -346,7 +402,12 @@ internal sealed class SelfResolution(
     {
         var now = clock.GetUtcNow();
         // An attempt whose job ended is marked ended first, so that only a job that is still live is cancelled.
-        await CancelLiveAsync(await RefreshedAsync(pending, now, ct), now, ct);
+        var (refreshed, notWritten) = await RefreshedAsync(pending, now, ct);
+        if (notWritten.Length > 0 || await CancelLiveAsync(refreshed, now, ct) is { Length: > 0 })
+        {
+            return new SelfStep.Failed(notWritten.Length > 0 ? notWritten : $"a live resolver job of {pending.Task} could not be cancelled and written down");
+        }
+
         var latest = store.Read(pending.Task) ?? pending;
         // Asked AFTER the cancel: a resolve of the main AI can land while a job is being cancelled.
         var state = gate.RoundOf(repoPath, jobId, latest);
@@ -389,24 +450,28 @@ internal sealed class SelfResolution(
     private static bool Same(string a, string b) => Redaction.SafeText(a, 2000).Trim() == Redaction.SafeText(b, 2000).Trim();
 
     /// <summary>The live resolver jobs of the task are cancelled (the cancel of E1) and marked: before the task goes on, no resolver is left running for it.</summary>
-    private async Task CancelLiveAsync(PendingResolution pending, DateTimeOffset now, CancellationToken ct)
+    private async Task<string> CancelLiveAsync(PendingResolution pending, DateTimeOffset now, CancellationToken ct)
     {
+        var notWritten = string.Empty;
         foreach (var attempt in pending.Resolver.Attempts.Where(a => a.EndedAt.Length == 0 && a.JobId.Length > 0))
         {
             await jobs.CancelAsync(attempt.JobId, ct);
-            Mark(pending.Task, attempt.JobId, "cancelled", string.Empty, now);
+            var said = Mark(pending.Task, attempt.JobId, "cancelled", string.Empty, now);
+            notWritten = notWritten.Length > 0 ? notWritten : said;
         }
+
+        return notWritten;
     }
 
-    private void Mark(string task, string attemptJobId, string outcome, string lastAnswer, DateTimeOffset? endedAt = null) =>
-        store.Update(task, current => current with
+    private string Mark(string task, string attemptJobId, string outcome, string lastAnswer, DateTimeOffset? endedAt = null) =>
+        Saved(task, current => current with
         {
             Resolver = current.Resolver with
             {
                 Attempts = [.. current.Resolver.Attempts.Select(a => a.JobId == attemptJobId ? a with { Outcome = outcome, EndedAt = a.EndedAt.Length == 0 && endedAt is { } at ? at.ToString("O", CultureInfo.InvariantCulture) : a.EndedAt } : a)],
                 LastAnswer = lastAnswer.Length > 0 ? lastAnswer : current.Resolver.LastAnswer,
             },
-        });
+        }, $"the attempt is marked {outcome}");
 
     private static string? JobIdOf(string branch) =>
         branch.StartsWith("coder/", StringComparison.Ordinal) && RoleJobIds.IsValid(branch["coder/".Length..]) ? branch["coder/".Length..] : null;
