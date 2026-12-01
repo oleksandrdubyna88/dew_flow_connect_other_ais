@@ -56,6 +56,8 @@ public sealed class ACoderGitIsHardenedTests
     [Fact]
     public async Task HooksAndFsmonitorOfTheRepositoryConfig_RunForAPlainGitCommand_AndNotThroughTheHardenedDoor()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the trap scripts are POSIX shell scripts; their paths do not survive the shell on Windows");
+
         await using var bed = await BoundaryBed.CreateAsync();
         var (_, fsmonitorCanary, hookCanary) = await PlantTrapsAsync(bed);
         var git = new GitHistory(bed.Launcher);
@@ -134,7 +136,7 @@ public sealed class ACoderGitIsHardenedTests
 
         foreach (var change in new[] { "gitdir: /somewhere/else/.git/worktrees/x\n", original + "\n\n", "not a pointer\n" })
         {
-            await File.WriteAllTextAsync(bed.Tree.GitEntry, change);
+            await GitPointerFile.WriteAsync(bed.Tree.GitEntry, change);
 
             var answer = await git.InCoderTreeAsync(bed.Tree, ["rev-parse", "HEAD"]);
 
@@ -171,7 +173,7 @@ public sealed class ACoderGitIsHardenedTests
     {
         await using var bed = await BoundaryBed.CreateAsync();
         var original = File.ReadAllText(bed.Tree.GitEntry);
-        await File.WriteAllTextAsync(bed.Tree.GitEntry, "gitdir: " + bed.Parent() + "/another/.git/worktrees/x\n");
+        await GitPointerFile.WriteAsync(bed.Tree.GitEntry, "gitdir: " + bed.Parent() + "/another/.git/worktrees/x\n");
         try
         {
             var opening = CoderTree.Open(bed.Worktree, bed.Main);
@@ -181,7 +183,7 @@ public sealed class ACoderGitIsHardenedTests
         }
         finally
         {
-            await File.WriteAllTextAsync(bed.Tree.GitEntry, original);
+            await GitPointerFile.WriteAsync(bed.Tree.GitEntry, original);
         }
 
         CoderTree.Open(bed.Worktree, bed.Main).Should().BeOfType<CoderTreeOpening.Opened>("POSITIVE CONTROL: the pointer as git wrote it is trusted");
@@ -220,7 +222,7 @@ public sealed class ACoderGitIsHardenedTests
             // Simulates a boundary that failed: the pointer changes while the build step runs.
             if (request.Arguments.Contains($"coai-check-{bed.JobId}-s1"))
             {
-                File.WriteAllText(bed.Tree.GitEntry, "gitdir: /somewhere/else\n");
+                GitPointerFile.Write(bed.Tree.GitEntry, "gitdir: /somewhere/else\n");
             }
 
             return null;
@@ -238,6 +240,6 @@ public sealed class ACoderGitIsHardenedTests
         before.State.Should().Be(CheckState.BoundaryRefused);
         before.Note.Should().Contain(".git pointer").And.Contain("Nothing was run");
         bed.Launcher.Requests.Count.Should().Be(launches, "no process started: the pointer was compared before the run");
-        await File.WriteAllTextAsync(bed.Tree.GitEntry, original);
+        await GitPointerFile.WriteAsync(bed.Tree.GitEntry, original);
     }
 }

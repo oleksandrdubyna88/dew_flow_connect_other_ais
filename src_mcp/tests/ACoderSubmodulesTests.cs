@@ -20,7 +20,7 @@ public sealed class ACoderSubmodulesTests
     {
         await using var world = await CoderSubmoduleWorld.CreateAsync();
         var tree = await world.WorktreeAsync(CoderTestBed.JobId(1));
-        (await File.ReadAllTextAsync(Path.Combine(world.MainMount, "rules", "a.md"), TestContext.Current.CancellationToken)).Should().Be(CoderSubmoduleWorld.AdvancedText, "POSITIVE CONTROL: the main checkout's own copy is on the later commit");
+        (await File.ReadAllTextAsync(Path.Combine(world.MainMount, "rules", "a.md"), TestContext.Current.CancellationToken)).ReplaceLineEndings("\n").Should().Be(CoderSubmoduleWorld.AdvancedText, "POSITIVE CONTROL: the main checkout's own copy is on the later commit");
 
         var mounts = await ProvideAsync(world, tree);
 
@@ -28,7 +28,7 @@ public sealed class ACoderSubmodulesTests
         mount.Path.Should().Be(CoderSubmoduleWorld.MountPath);
         mount.Pin.Should().Be(world.Pin, "the gitlink of the base commit, not the submodule's HEAD in the main checkout");
         mount.Provided.Should().BeTrue(mount.Note);
-        (await File.ReadAllTextAsync(Path.Combine(mount.Source, "rules", "a.md"), TestContext.Current.CancellationToken)).Should().Be(CoderSubmoduleWorld.PinnedText);
+        (await File.ReadAllTextAsync(Path.Combine(mount.Source, "rules", "a.md"), TestContext.Current.CancellationToken)).ReplaceLineEndings("\n").Should().Be(CoderSubmoduleWorld.PinnedText);
         File.Exists(Path.Combine(mount.Source, "tools", "x.mjs")).Should().BeTrue();
         mount.Source.Should().StartWith(world.Folder + Path.DirectorySeparatorChar, "in a folder of coai's own, never inside the worktree or the main checkout");
     }
@@ -51,6 +51,8 @@ public sealed class ACoderSubmodulesTests
     [Fact]
     public async Task NoNetworkIsNeeded_TheSubmodulesRemoteCanBeGone()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "git leaves its object files read-only on Windows, so the upstream folder cannot be removed there and the positive control cannot hold");
+
         await using var world = await CoderSubmoduleWorld.CreateAsync();
         var tree = await world.WorktreeAsync(CoderTestBed.JobId(3));
         await world.Upstream.DisposeAsync();

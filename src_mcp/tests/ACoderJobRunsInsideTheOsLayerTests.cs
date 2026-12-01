@@ -133,6 +133,8 @@ public sealed class ACoderJobRunsInsideTheOsLayerTests
     [InlineData("windows")]
     public async Task AMachineWithNoUserManager_OrNativeWindows_RefusesTheJob_BeforeAnyLaunch(string machine)
     {
+        // A Linux host with no user manager, simulated: the temp folder of a Windows runner is not a Linux path, and on macOS it sits behind a link (/var), so that case runs on Linux.
+        Assert.SkipWhen(machine == "no-user-manager" && !OperatingSystem.IsLinux(), "the simulated Linux host needs the paths of a Linux host");
         await using var rig = await CoderRig.CreateAsync(needsLayer: false);
         rig.OnHost = host => machine == "windows" ? host with { Platform = BoundaryPlatform.Windows } : host with { Platform = BoundaryPlatform.Linux, SystemdRun = "/bin/false" };
         rig.Says("sonnet", CoderRig.Edits("src/thing.cs"), CoderRig.Report());

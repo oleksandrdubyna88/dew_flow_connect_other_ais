@@ -97,7 +97,7 @@ public sealed record BoundaryJob(
         {
             var parent = System.IO.Path.GetDirectoryName(JobRoot.TrimEnd(System.IO.Path.DirectorySeparatorChar)) ?? string.Empty;
             var unsafeToCover = parent.Length == 0 || parent == System.IO.Path.GetPathRoot(parent)
-                || new[] { Tree.Root, Tree.MainCheckout, CoderRoot, "/tmp", "/var/tmp" }.Any(held => Inside(parent, held));
+                || new[] { Tree.Root, Tree.MainCheckout, CoderRoot, BoundaryUnit.UnitTemp, BoundaryUnit.UnitVarTemp }.Any(held => Inside(parent, held));
 
             return unsafeToCover ? JobRoot : parent;
         }

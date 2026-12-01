@@ -22,9 +22,15 @@ internal static class BoundaryUnit
     internal const string UnitPrefix = "coai-check-";
 
     /// <summary>What a step sees as <c>/tmp</c>: the job's own folder bound there. Named once so a test refers to it without a raw temp path of its own.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Security", "S5443:Using publicly writable directories is security-sensitive",
+        Justification = "This is the name of the folder a step sees, not a folder coai uses: the unit binds the job's own private folder over it (BindPaths), so nothing a step writes there is shared with another process.")]
     internal const string UnitTemp = "/tmp";
 
     /// <summary>What a step sees as <c>/var/tmp</c>.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Security", "S5443:Using publicly writable directories is security-sensitive",
+        Justification = "Same as UnitTemp: the unit's name for a folder the job binds over with its own private one.")]
     internal const string UnitVarTemp = "/var/tmp";
 
     /// <summary>The unit's name for one part of a job (<c>pre-none</c>, <c>pre-host</c>, <c>s1</c>, <c>s2</c>…), without the <c>.service</c> suffix.</summary>

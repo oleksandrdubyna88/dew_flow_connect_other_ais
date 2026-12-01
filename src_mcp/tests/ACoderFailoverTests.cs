@@ -86,7 +86,7 @@ public sealed class ACoderFailoverTests
         said.Should().BeEmpty();
         var clean = await git.InCoderTreeAsync(bed.Tree, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored"], TestContext.Current.CancellationToken);
         clean.Out.Should().BeEmpty("git status, ignored files included, shows nothing: every uncommitted change is gone");
-        (await File.ReadAllTextAsync(tracked, TestContext.Current.CancellationToken)).Should().Be("one\n", "the last coai commit is what the tree holds");
+        (await File.ReadAllTextAsync(tracked, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n").Should().Be("one\n", "the last coai commit is what the tree holds");
         (await CoderCommits.HeadAsync(git, bed.Tree, TestContext.Current.CancellationToken)).Head.Should().Be(last);
         File.Exists(Path.Combine(bed.Worktree, "built.cache")).Should().BeFalse();
     }
@@ -119,7 +119,7 @@ public sealed class ACoderFailoverTests
 
         (await CoderRestore.RestoreAsync(git, bed.Tree, "--hard", TestContext.Current.CancellationToken)).Should().Contain("not a commit", "a value that could be an option never reaches git");
 
-        await File.WriteAllTextAsync(Path.Combine(bed.Worktree, ".git"), "gitdir: /somewhere/else\n", TestContext.Current.CancellationToken);
+        await GitPointerFile.WriteAsync(Path.Combine(bed.Worktree, ".git"), "gitdir: /somewhere/else\n", TestContext.Current.CancellationToken);
         var said = await CoderRestore.RestoreAsync(git, bed.Tree, head, TestContext.Current.CancellationToken);
 
         said.Should().Contain(".git pointer", "the hardened door compares the pointer first; nothing was run in a tree git would read through another folder");
