@@ -9,7 +9,7 @@ import { backToSource } from '../../chatReturnCommand';
 import { conversationHooks } from '../../chatHooks';
 import { signatureOf } from '../../renderAnswer';
 import { threads, type Thread } from '../../chatThread';
-import { until, registeredChat } from './hostHelpers';
+import { until, registeredChat, activated } from './hostHelpers';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
@@ -22,7 +22,8 @@ import { aStillMissingPathIsSaidOnceAcrossSettingsChanges } from './missingPathS
 import { activationStampsThisSideInARealEditor } from './sideSeenScenario';
 import { aTerminalPressTakesTheCopiedTextAndLeavesTheClipboard, theSkipListDefaultHoldsTheTerminalDoor } from './terminalCaptureScenario';
 import { aPressOnACredsTerminalReachesTheBoundRoadOnce, theTerminalItemsFollowTheActiveTerminalAndTheAnswer } from './terminalDoorsScenario';
-import { theConsentOfAHostIsKeptInTheRealGlobalState } from './terminalHostsScenario';
+import { theAccountsRoundRunsOnlyUnderThePermission, theIconOpensOneTabAndItsModelHoldsBothHosts, theWslPlacesAreInTheTabsModel } from './terminalAccountsScenario';
+import { theConsentOfAHostIsKeptInTheRealGlobalState, theHostsStoreWritesTheListAndTheRefusalsFile, thePermissionIsGivenAndWithdrawnThroughTheRealStores } from './terminalHostsScenario';
 import { theSkipListAddAppendsToTheUserSettingOnce } from './skipShellScenario';
 import { twoCliPathFieldsKeepThisSidesValueInARealEditor } from './twoPathFieldsScenario';
 
@@ -247,7 +248,7 @@ const SCENARIOS: readonly Scenario[] = [
 
       assert.ok(extension !== undefined,
         'the extension under test is not installed in this host, so nothing below is about it');
-      await extension.activate();
+      await activated(extension);
       assert.equal(extension.isActive, true, 'the extension did not activate');
 
       // WHAT THE MANIFEST PROMISES, against what the host actually has. A command declared and never
@@ -266,6 +267,26 @@ const SCENARIOS: readonly Scenario[] = [
 
       assert.deepEqual(missing, [],
         `declared in the manifest and never registered, so the menu item does nothing: ${missing.join(', ')}`);
+    },
+  },
+  {
+    // THE SHELL'S HAND-OVER (v2 E2 S1). The shell registers every command, the sidebar view provider and the chat serializer;
+    // the old activation runs on first use and must give each of them a handler instead of registering it a second time.
+    // A command the shell owns and the old code never registered is a menu item that throws on first press, and the
+    // test above cannot see it: the shell registered the name, so the host has it.
+    name: 'the old activation hands the shell a handler for every command, the sidebar view and the chat serializer',
+    run: async (): Promise<void> => {
+      const extension = vscode.extensions.getExtension<{ readonly shell?: { readonly adoptedCommands: () => readonly string[]; readonly adoptedViewAndSerializer: () => boolean } }>('remsoftdev.connect-other-ais');
+      assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
+      const first = await activated(extension);
+      const again = await activated(extension);
+      assert.ok(first.shell !== undefined, 'the legacy module offers no test door, so nothing below can be read');
+      assert.equal(again.shell?.adoptedCommands().length, first.shell.adoptedCommands().length, 'a second start changed what was adopted');
+      const manifest = JSON.parse(fs.readFileSync(path.join(extension.extensionPath, 'package.json'), 'utf8')) as { contributes: { commands: readonly { readonly command: string }[] } };
+      const declared = manifest.contributes.commands.map((one) => one.command).sort((a, b) => a.localeCompare(b));
+
+      assert.deepEqual([...first.shell.adoptedCommands()].sort((a, b) => a.localeCompare(b)), declared, 'the old activation and the manifest disagree about which commands exist');
+      assert.equal(first.shell.adoptedViewAndSerializer(), true, 'the old activation gave the shell no sidebar view provider or no chat serializer');
     },
   },
   {
@@ -309,7 +330,7 @@ const SCENARIOS: readonly Scenario[] = [
         .filter((one) => one.input instanceof vscode.TabInputWebview && one.input.viewType.endsWith(viewType));
       const extension = vscode.extensions.getExtension('remsoftdev.connect-other-ais');
       assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
-      await extension.activate();
+      await activated(extension);
 
       await vscode.commands.executeCommand('coai.openSettings', 'questionconsultant');
       await until(() => tabsOf('coaiSettings').length === 1, 'the gear did not open the Settings tab on the Question consultant section');
@@ -414,7 +435,7 @@ const SCENARIOS: readonly Scenario[] = [
       const extension = vscode.extensions.getExtension('remsoftdev.connect-other-ais');
 
       assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
-      await extension.activate();
+      await activated(extension);
 
       const file = path.join(home, 'settings.json');
       const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfiguration('coai');
@@ -423,21 +444,21 @@ const SCENARIOS: readonly Scenario[] = [
       const before = await settingsUntil(
         file, () => true, 'the extension never wrote a settings file at all');
 
-      assert.ok(!before.includes('COAI_CODE_WORKSPACE'), 'the setting this scenario changes is already on');
+      assert.ok(!before.includes('COAI_MAX_CONCURRENCY'), 'the setting this scenario changes is already on');
       try {
-        await config().update('codeWorkspace', 'worktree', vscode.ConfigurationTarget.Global);
+        await config().update('maxConcurrency', 5, vscode.ConfigurationTarget.Global);
         await settingsUntil(
           file,
-          (text) => text.includes('COAI_CODE_WORKSPACE'),
+          (text) => text.includes('COAI_MAX_CONCURRENCY'),
           'the setting was changed and the file the server reads never followed, which is '
           + 'the defect of this story, in the one place no unit test can look',
         );
       } finally {
-        await config().update('codeWorkspace', undefined, vscode.ConfigurationTarget.Global);
+        await config().update('maxConcurrency', undefined, vscode.ConfigurationTarget.Global);
       }
       await settingsUntil(
         file,
-        (text) => !text.includes('COAI_CODE_WORKSPACE'),
+        (text) => !text.includes('COAI_MAX_CONCURRENCY'),
         'returning the setting to its default left the old value in the file',
       );
     },
@@ -460,7 +481,7 @@ const SCENARIOS: readonly Scenario[] = [
       const extension = vscode.extensions.getExtension('remsoftdev.connect-other-ais');
 
       assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
-      await extension.activate();
+      await activated(extension);
 
       const role = 'HostRole';
       const prompt = path.join(home, 'prompts', 'hostrole-general.md');
@@ -523,7 +544,7 @@ const SCENARIOS: readonly Scenario[] = [
       // can type into what is supposed to be a historical file. (Code round, codex.)
       const extension = vscode.extensions.getExtension('remsoftdev.connect-other-ais');
       assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
-      await extension.activate();
+      await activated(extension);
 
       const documents = RevisionDocuments.register({ subscriptions: [] } as unknown as vscode.ExtensionContext);
       const asReviewed = 'public int GetOrAdd(int n)\n{\n    return n + 1;\n}\n';
@@ -963,6 +984,31 @@ const SCENARIOS: readonly Scenario[] = [
     // `terminalHostsScenario.ts`. It cannot run on a machine without libnss3; CI runs it.
     name: 'the consent of a host is kept in globalState: a "no" refuses a terminal press before any ssh, and a "yes" reaches the run seam',
     run: theConsentOfAHostIsKeptInTheRealGlobalState,
+  },
+  {
+    // A1-H1 of the accounts plan (E1.S1, as the cut leaves it): the hosts store in a real editor — a host with no answer stays not-asked and no automatic row is written, a person's no in the list and in the real refusals file, the Stop, and a profile put back as found.
+    name: 'the hosts store writes no automatic yes, keeps the refusal in the list and in the refusals file, and the Stop, and leaves the profile as it was found',
+    run: theHostsStoreWritesTheListAndTheRefusalsFile,
+  },
+  {
+    // E2S1-H1 (E2.S1): the permission through the real globalState and the real folder — no permission, an Allow, a withdrawal file on the disk and its copy in the state row, and an Allow again that leaves its floor file. CI only: it cannot start here.
+    name: 'the permission is given and withdrawn through the real globalState and the real folder, and the door follows it',
+    run: thePermissionIsGivenAndWithdrawnThroughTheRealStores,
+  },
+  {
+    // E2S4-H1 (E2.S4): the round under the permission in a real editor — with no permission four terminals, a tick and two presses call nothing and arm no timer; after an Allow through the keeper one call for each of two hosts and none for wsl. CI only: it cannot start here.
+    name: 'the accounts round calls nothing and arms no timer without the permission, and after an Allow reads each host once and never wsl',
+    run: theAccountsRoundRunsOnlyUnderThePermission,
+  },
+  {
+    // E2S3-H1 (E2.S3): the icon opens one tab, a second press shows the same one, and the model it holds has both hosts of two terminals, one call each. CI only: it cannot start here.
+    name: 'the accounts icon opens one tab, a second press shows it again, and the tab\'s model holds both hosts',
+    run: theIconOpensOneTabAndItsModelHoldsBothHosts,
+  },
+  {
+    // E3S3-H1 (E3.S3): one `Creds: wsl / s1` terminal with the WSL port replaced through the test door (no wsl.exe starts): two distros of which one is stopped, root and two users — the tab's model holds the wsl block with the stopped distro's line and the three places. CI only: it cannot start here.
+    name: 'the tab\'s model holds the wsl block with the stopped distro\'s line and the three WSL places of a replaced port',
+    run: theWslPlacesAreInTheTabsModel,
   },
   {
     // S3-H1 of the E3 stories document (the chat opens from a terminal): through the test door of the BOUND skip-shell check, with the offer replaced by a

@@ -24,7 +24,7 @@ export const MODEL_KEYS: readonly string[] = [
 ];
 
 /**
- * The settings that SWITCH OFF a refusal the server makes for the person's safety — read from the person's own layer too.
+ * The settings that SWITCH OFF a protection of the person — a refusal the server makes — read from the person's own layer too.
  *
  * <p>`kimiAllowNetworkSignIn` admits a Kimi sign-in folder on network storage, where a Kimi on another machine can refresh the
  * same rotating token and sign this one out. A cloned repository's `.vscode/settings.json` must not be able to say "yes" for
