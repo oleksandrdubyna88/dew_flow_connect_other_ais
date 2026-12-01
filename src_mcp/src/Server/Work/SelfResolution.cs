@@ -319,6 +319,12 @@ internal sealed class SelfResolution(
                     notice(WorkNotices.GoodEnough(runJobId, pending.Task, closed.Record.Open, gateSaid, now.UtcDateTime));
                 }
 
+                if (closed.Record.By == ResolvedBy.Resolver && RejectedGating(pending, closed.Record) is { Count: > 0 } rejected)
+                {
+                    // the resolver rejected findings that gate: that can make the next round pass, so the person is told (E5-S25)
+                    notice(WorkNotices.ResolverRejectedGating(runJobId, pending.Task, rejected, now.UtcDateTime));
+                }
+
                 return new SelfStep.Closed(closed.Record, after is null ? null : await after());
             case CloseResult.AlreadyResolved already:
                 return new SelfStep.Closed(already.Record, null);
@@ -326,6 +332,10 @@ internal sealed class SelfResolution(
                 return new SelfStep.Waiting(PollEvery);
         }
     }
+
+    /// <summary>The findings of the round that gate (blocking or major) and that the resolver rejected in <paramref name="record"/>.</summary>
+    private static List<PendingFinding> RejectedGating(PendingResolution pending, ResolutionRecord record) =>
+        [.. record.Decisions.Where(d => d.Decision == "reject").Select(d => pending.Findings.FirstOrDefault(f => f.Id == d.Id)).OfType<PendingFinding>().Where(f => f.Severity is "blocking" or "major")];
 
     /// <summary>
     /// The round of the pending file is not the one that awaits any more: it was resolved (by the resolver whose answer was being applied, by the run's good-enough close that a restart found, or by the main AI) or the session is at another round (E5-M10). Who did it is read from

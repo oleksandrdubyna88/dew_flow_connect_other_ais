@@ -123,6 +123,11 @@ public static class ServerNoticeCodes
     /// </summary>
     public const string WorkTaskGoodEnough = "work-task-good-enough";
 
+    /// <summary>
+    /// The resolver of a detached run REJECTED a finding that gates (blocking or major) and the round was closed with that reject (epoch 3 E5 s4, verify E5-S25). A reject of the resolver can make the next round pass, so the person is told. Subject is the run's job id and the task; ONE for a task.
+    /// </summary>
+    public const string WorkResolverRejectedGating = "work-resolver-rejected-gating";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -155,5 +160,6 @@ public static class ServerNoticeCodes
         InstructionsSecret,
         SignInFileChanged,
         WorkTaskGoodEnough,
+        WorkResolverRejectedGating,
     ];
 }
