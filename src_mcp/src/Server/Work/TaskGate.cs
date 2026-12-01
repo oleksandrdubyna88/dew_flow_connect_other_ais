@@ -250,12 +250,16 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
 
     private static string PrintableId(string id) => new([.. id.Take(40).Select(c => c < ' ' ? '?' : c)]);
 
-    /// <summary>The sentence of a refusal reply, or null when the reply is not one.</summary>
+    /// <summary>The sentence of a refusal reply (the one member <c>error</c>, a string), or null when the reply is not one.</summary>
     private static string? ErrorOf(string reply)
     {
         try
         {
-            return JsonSerializer.Deserialize(reply, ServerJsonContext.Default.ErrorAnswer) is { Error: { Length: > 0 } sentence } && reply.Contains("\"error\"", StringComparison.OrdinalIgnoreCase) ? sentence : null;
+            using var document = JsonDocument.Parse(reply);
+
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String && error.GetString() is { Length: > 0 } sentence
+                ? sentence
+                : null;
         }
         catch (JsonException)
         {

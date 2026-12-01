@@ -61,10 +61,10 @@ public static class ResolverFaults
 public static class ResolverOutput
 {
     /// <summary>The most bytes of an output; over it the output is not read at all.</summary>
-    public const int MaxBytes = 256 * 1024;
+    public static readonly int MaxBytes = 256 * 1024;
 
     /// <summary>The most characters of a reason.</summary>
-    public const int MaxReason = 2000;
+    public static readonly int MaxReason = 2000;
 
     private const string Accept = "accept";
     private const string Reject = "reject";

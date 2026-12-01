@@ -358,32 +358,9 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
         }
     }
 
-    /// <summary>The text of a regular file of at most <see cref="MaxFileBytes"/> bytes that is not a link; null for anything else.</summary>
-    private static string? TextOf(string file)
-    {
-        try
-        {
-            var info = new FileInfo(file);
-            if (!info.Exists || info.LinkTarget is not null || info.Length > MaxFileBytes)
-            {
-                return null;
-            }
-
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var buffer = new byte[MaxFileBytes + 1];
-            var total = 0;
-            while (total < buffer.Length && stream.Read(buffer, total, buffer.Length - total) is var read and > 0)
-            {
-                total += read;
-            }
-
-            return total > MaxFileBytes ? null : new UTF8Encoding(false, true).GetString(buffer, 0, total);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return null;
-        }
-    }
+    /// <summary>The text of a regular file of at most <see cref="MaxFileBytes"/> bytes that is not a link, by the one bounded reader (<see cref="BoundedFile"/>: no link is followed, a larger file is refused); null for anything else.</summary>
+    private static string? TextOf(string file) =>
+        BoundedFile.ReadRegular(file, MaxFileBytes) is BoundedRead.Text text ? text.Value : null;
 
     /// <summary>A file written whole and moved into place WITHOUT replacing one that is there. False when another record came first.</summary>
     private static bool WriteNew(string file, string text)

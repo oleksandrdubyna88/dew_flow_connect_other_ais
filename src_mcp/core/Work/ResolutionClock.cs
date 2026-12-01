@@ -18,14 +18,14 @@ public sealed record ResolutionSettings(TimeSpan Grace, TimeSpan Clock)
 {
     public const string GraceKey = "COAI_WORK_RESOLVE_GRACE_SECONDS";
     public const string ClockKey = "COAI_WORK_RESOLVER_SECONDS";
-    public const int DefaultGraceSeconds = 60;
-    public const int MostGraceSeconds = 600;
-    public const int DefaultClockSeconds = 600;
-    public const int LeastClockSeconds = 1;
-    public const int MostClockSeconds = 3600;
+    public static readonly int DefaultGraceSeconds = 60;
+    public static readonly int MostGraceSeconds = 600;
+    public static readonly int DefaultClockSeconds = 600;
+    public static readonly int LeastClockSeconds = 1;
+    public static readonly int MostClockSeconds = 3600;
 
     /// <summary>The attempts the resolver has at most: the first and two retries.</summary>
-    public const int MaxAttempts = 3;
+    public static readonly int MaxAttempts = 3;
 
     public static ResolutionSettings Default { get; } = new(TimeSpan.FromSeconds(DefaultGraceSeconds), TimeSpan.FromSeconds(DefaultClockSeconds));
 
