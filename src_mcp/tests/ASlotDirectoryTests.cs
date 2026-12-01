@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 /// A link is a symbolic link, so the tests need a machine that can make one.
 /// </remarks>
 [SupportedOSPlatform("linux")]
-public sealed class ASlotDirectoryTests : IDisposable
+public sealed partial class ASlotDirectoryTests : IDisposable
 {
     private const string Holder = "r20261130120000-aaaaaaaa";
 
@@ -85,10 +85,10 @@ public sealed class ASlotDirectoryTests : IDisposable
     private static UnixFileMode ModeOf(string path) => File.GetUnixFileMode(path);
 
     /// <summary>The marker a link points at: bytes, mode and time, to be read again after the run.</summary>
-    private (string Path, byte[] Bytes, UnixFileMode Mode, DateTime Time) PlantMarker()
+    private (string Path, byte[] Bytes, UnixFileMode Mode, DateTime Time) PlantMarker(UnixFileMode mode = (UnixFileMode)0x1A4)
     {
         File.WriteAllBytes(Marker, "precious bytes of a host file\n"u8.ToArray());
-        File.SetUnixFileMode(Marker, (UnixFileMode)0x1A4);
+        File.SetUnixFileMode(Marker, mode);
         File.SetLastWriteTimeUtc(Marker, new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc));
 
         return (Marker, File.ReadAllBytes(Marker), ModeOf(Marker), File.GetLastWriteTimeUtc(Marker));
@@ -125,6 +125,18 @@ public sealed class ASlotDirectoryTests : IDisposable
 
         return path;
     }
+
+    private static string PlantBytes(SlotDirectory directory, byte[] bytes)
+    {
+        var path = Path.Combine(directory.Path, SlotDirectory.LedgerName);
+        File.WriteAllBytes(path, bytes);
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        return path;
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "link", SetLastError = true)]
+    private static extern int Link(string existing, string created);
 
     // ---------- d1: the place ----------
 

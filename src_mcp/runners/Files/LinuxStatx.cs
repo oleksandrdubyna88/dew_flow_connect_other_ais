@@ -34,6 +34,7 @@ internal static partial class LinuxStatx
     public const int AtSymlinkNoFollow = 0x100;
     public const uint StatxType = 1;
     public const uint StatxMode = 2;
+    public const uint StatxNlink = 4;
     public const uint StatxUid = 8;
     public const uint StatxIno = 0x100;
     public const uint StatxBasic = 0x7FF;
@@ -46,6 +47,7 @@ internal static partial class LinuxStatx
     public const int NoEntry = 2;
 
     private const int MaskOffset = 0;
+    private const int NlinkOffset = 16;
     private const int UidOffset = 20;
     private const int ModeOffset = 28;
     private const int InodeOffset = 32;
@@ -86,14 +88,14 @@ internal static partial class LinuxStatx
     }
 
     /// <summary>The fields this reader decodes and trusts only when the kernel says it filled them: a field that was not filled reads as zero, and a zero inode, owner or mount id is not an identity.</summary>
-    private const uint Trusted = StatxType | StatxUid | StatxIno | StatxMntId;
+    private const uint Trusted = StatxType | StatxNlink | StatxUid | StatxIno | StatxMntId;
 
     /// <summary>The answer, unless the kernel did not fill ANY trusted field it was asked for (the first u32 of the struct is the mask of what it filled): a missing type, owner, inode or mount id is
     /// a failure (errno 0), never a zero that reads as a value.</summary>
     internal static StatxRead Answered(byte[] statx, uint asked) =>
         (asked & Trusted & ~BitConverter.ToUInt32(statx, MaskOffset)) != 0
             ? new StatxRead.Failed(0)
-            : new StatxRead.Read(Status(statx) with { MountId = (asked & StatxMntId) != 0 ? BitConverter.ToUInt64(statx, MountIdOffset) : 0 });
+            : new StatxRead.Read(Status(statx) with { MountId = (asked & StatxMntId) != 0 ? BitConverter.ToUInt64(statx, MountIdOffset) : 0, LinkCount = (asked & StatxNlink) != 0 ? BitConverter.ToUInt32(statx, NlinkOffset) : 0 });
 
     /// <summary><c>stx_mode</c> (u16 at 28: type and permission bits), <c>stx_uid</c> (u32 at 20), <c>stx_ino</c> (u64 at 32), <c>stx_dev_major</c> / <c>stx_dev_minor</c> (u32 at 136 / 140),
     /// in the machine's own byte order, as the kernel wrote them.</summary>

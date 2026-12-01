@@ -142,6 +142,7 @@ internal sealed class CodexCoderVendor : ICoderVendor
             $"TemporaryFileSystem={BoundaryUnit.UnitTemp}",
             $"BindPaths={job.CoderVarTempOf(VendorId)}:{BoundaryUnit.UnitVarTemp}",
             .. BoundaryUnit.KeysHidden(job),
+            .. BoundaryUnit.SlotsHidden(job),
             .. BoundaryUnit.SignInHidden(host),
             .. program.BindFolder.Length > 0 ? [$"BindReadOnlyPaths={program.BindFolder}"] : Array.Empty<string>(),
             .. host.ResolverFile.Length > 0 ? [$"BindReadOnlyPaths={host.ResolverFile}"] : Array.Empty<string>(),

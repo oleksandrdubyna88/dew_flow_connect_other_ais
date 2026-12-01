@@ -64,6 +64,12 @@ internal static class HeavyRoles
     }
 
     /// <summary>
+    /// The slot folder these settings name (the same place <see cref="BrokerFor"/> opens), or empty when no place can be named: handed to the boundary job, which hides it from every unit of the job (verify E5-M3). Nothing is made or judged here.
+    /// </summary>
+    internal static string SlotFolderOf(Func<string, string?> given) =>
+        SlotDirectory.Place(WithTheProcessEnvironment(given), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) is SlotPlace.Chosen chosen ? chosen.Path : string.Empty;
+
+    /// <summary>
     /// The layered settings of the product already put the environment over the settings file, so asking the process environment for the two slot names again changes nothing there; a settings function that does not read it (a test's own table) still sees the
     /// variables the process was given — which is how a test run names a slot folder of its own once for the whole run, and never reaches the real one.
     /// </summary>

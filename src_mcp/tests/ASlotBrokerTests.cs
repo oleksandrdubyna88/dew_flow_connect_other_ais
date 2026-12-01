@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 [SupportedOSPlatform("linux")]
 // Serial: a flock is held by the open file description, and a process that another class starts in the same moment holds a copy of every open descriptor between its fork and its exec — a slot file can look busy for that long. A class that races for slots runs when no other class starts a process.
 [Collection("fakecli-env")]
-public sealed class ASlotBrokerTests : IDisposable
+public sealed partial class ASlotBrokerTests : IDisposable
 {
     private const string A = "r20261130120000-aaaaaaaa";
     private const string B = "r20261130120001-bbbbbbbb";
