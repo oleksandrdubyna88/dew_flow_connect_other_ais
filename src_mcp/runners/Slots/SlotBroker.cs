@@ -205,10 +205,10 @@ public sealed class SlotBroker
             return new SlotAnswer.Refused("MemAvailable of /proc/meminfo cannot be read, so no reservation is made on a guess");
         }
 
-        var (slot, file) = FreeSlot(live, take);
+        var (slot, file, unusable) = FreeSlot(live, take);
         if (slot.Length == 0)
         {
-            return Cleaned(live, prune, new SlotAnswer.NoSlot(Named(live.Entries), NoSlotSentence(live)));
+            return Cleaned(live, prune, new SlotAnswer.NoSlot(Named(live.Entries), NoSlotSentence(live, unusable)));
         }
 
         var entry = new SlotEntry(slot, estimateMb, holder, _clock.GetUtcNow());
@@ -261,8 +261,10 @@ public sealed class SlotBroker
     }
 
     /// <summary>The first slot name, of the first <c>slots</c>, that is free: held by this take when <paramref name="take"/> (its stream is the second answer), or only seen free for a peek. Empty when none is.</summary>
-    private (string Slot, FileStream? File) FreeSlot(SlotBook live, bool take)
+    private (string Slot, FileStream? File, string Unusable) FreeSlot(SlotBook live, bool take)
     {
+        // The refusal of the FIRST slot file that may not be used (a link, a FIFO, a file of another owner...): its sentence names the path and the cure, and the NoSlot answer keeps it (verify E5-S2).
+        var unusable = string.Empty;
         foreach (var name in SlotDirectory.SlotNames.Take(_slots))
         {
             if (live.Entries.Any(entry => entry.Slot == name))
@@ -272,21 +274,27 @@ public sealed class SlotBroker
 
             if (!take)
             {
-                if (_directory.Probe(name) == LockProbe.Free)
+                if (_directory.Probe(name, out var why) == LockProbe.Free)
                 {
-                    return (name, null);
+                    return (name, null, string.Empty);
                 }
+
+                unusable = unusable.Length > 0 ? unusable : why;
 
                 continue;
             }
 
-            if (_directory.Take(name) is Hold.Taken taken)
+            switch (_directory.Take(name))
             {
-                return (name, taken.Stream);
+                case Hold.Taken taken:
+                    return (name, taken.Stream, string.Empty);
+                case Hold.Unusable bad when unusable.Length == 0:
+                    unusable = bad.Cause.Message;
+                    break;
             }
         }
 
-        return (string.Empty, null);
+        return (string.Empty, null, unusable);
     }
 
     /// <summary><c>slots.lock</c>, held, or null with <paramref name="why"/> when it was not free within the wait or may not be used.</summary>
@@ -345,10 +353,16 @@ public sealed class SlotBroker
     private static IReadOnlyList<SlotHolder> Named(IEnumerable<SlotEntry> entries) =>
         [.. entries.Select(entry => new SlotHolder(entry.Slot, entry.Holder, entry.Mb, entry.At))];
 
-    private string NoSlotSentence(SlotBook live) =>
-        live.Entries.Count == 0
-            ? $"no heavy slot could be taken: the {_slots} slot file(s) of {_directory.Path} are held by processes that wrote no entry"
-            : $"no free heavy slot: {live.Entries.Count} of {_slots} are held — {string.Join("; ", live.Entries.Select(entry => $"{entry.Slot} by {entry.Holder} ({entry.Mb} MiB)"))}";
+    private string NoSlotSentence(SlotBook live, string unusable)
+    {
+        var refusal = unusable.Length > 0 ? $"; a slot file may not be used: {unusable}" : string.Empty;
+
+        return live.Entries.Count == 0
+            ? unusable.Length > 0
+                ? $"no heavy slot could be taken: {unusable}"
+                : $"no heavy slot could be taken: the {_slots} slot file(s) of {_directory.Path} are held by processes that wrote no entry"
+            : $"no free heavy slot: {live.Entries.Count} of {_slots} are held — {string.Join("; ", live.Entries.Select(entry => $"{entry.Slot} by {entry.Holder} ({entry.Mb} MiB)"))}{refusal}";
+    }
 
     private static string Shown(string text) => text.Length <= 40 ? text : text[..40] + "…";
 }

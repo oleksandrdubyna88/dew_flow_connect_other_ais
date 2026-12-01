@@ -462,8 +462,12 @@ public sealed partial class SlotDirectory
     }
 
     /// <summary>What a try of the lock says without keeping it: free, held, or this reader cannot tell. A file that is not there is free.</summary>
-    public LockProbe Probe(string name)
+    public LockProbe Probe(string name) => Probe(name, out _);
+
+    /// <summary>As <see cref="Probe(string)"/>, and the refusal of the file (the path and the cure) when it may not be used — empty otherwise — so an answer can name it (verify E5-S2).</summary>
+    public LockProbe Probe(string name, out string refusal)
     {
+        refusal = string.Empty;
         if (name == LedgerName || !IsOwnName(name) || !OperatingSystem.IsLinux())
         {
             return LockProbe.Unknown;
@@ -471,6 +475,10 @@ public sealed partial class SlotDirectory
 
         switch (OpenFile(name, create: false))
         {
+            case SlotFile.Refused refused:
+                refusal = refused.Sentence;
+
+                return LockProbe.Unknown;
             case SlotFile.Missing:
                 return LockProbe.Free;
             case SlotFile.Opened opened:
