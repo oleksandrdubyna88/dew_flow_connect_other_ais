@@ -51,12 +51,7 @@ public sealed class SlotLedger(SlotDirectory directory)
             case SlotFile.Opened opened:
                 using (opened.Stream)
                 {
-                    return RegularFiles.Capped(opened.Stream, MaxBytes) switch
-                    {
-                        FileReadResult.Content content => Parse(path, content.Bytes),
-                        FileReadResult.Unreadable unreadable => new LedgerRead.Refused($"{path} is {unreadable.Reason}; it is never read past {MaxBytes} bytes. Remove it, or fix it by hand: coai does not repair a ledger by a guess"),
-                        _ => new LedgerRead.Refused($"{path} could not be read"),
-                    };
+                    return ReadFrom(path, opened.Stream);
                 }
 
             case SlotFile.Refused refused:
@@ -64,6 +59,28 @@ public sealed class SlotLedger(SlotDirectory directory)
             default:
                 return new LedgerRead.Refused($"{path} could not be opened");
         }
+    }
+
+    /// <summary>The ledger in an open stream: the capped read, then the strict reader. A seam, so a test can give a stream that fails.</summary>
+    internal static LedgerRead ReadFrom(string path, Stream stream)
+    {
+        FileReadResult read;
+        try
+        {
+            read = RegularFiles.Capped(stream, MaxBytes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A disk that answers an error is a refusal like any other: the callers of the broker (a running job's round of checks, a release) never meet a throw from a file somebody else may have damaged (verify E5-M1).
+            return new LedgerRead.Refused($"{path} could not be read ({e.GetType().Name}); check the disk and who may use {System.IO.Path.GetDirectoryName(path)}");
+        }
+
+        return read switch
+        {
+            FileReadResult.Content content => Parse(path, content.Bytes),
+            FileReadResult.Unreadable unreadable => new LedgerRead.Refused($"{path} is {unreadable.Reason}; it is never read past {MaxBytes} bytes. Remove it, or fix it by hand: coai does not repair a ledger by a guess"),
+            _ => new LedgerRead.Refused($"{path} could not be read"),
+        };
     }
 
     /// <summary>
@@ -181,9 +198,18 @@ public sealed class SlotLedger(SlotDirectory directory)
             return Refuse(where, "it is not JSON this reader accepts (no comments, no trailing comma, one value)");
         }
 
-        using (document)
+        // The WHOLE walk is inside the try. JsonDocument.Parse does not decode the texts: a key or a value is decoded when it is read (Name, GetString), and a lone surrogate escape or bytes that are not UTF-8 throw there (verify E5-M1). Any such throw is a refusal by name, never an exception
+        // into the round of checks of a running job.
+        try
         {
-            return document.RootElement.ValueKind == JsonValueKind.Object ? Root(where, document.RootElement) : Refuse(where, "it is not a JSON object");
+            using (document)
+            {
+                return document.RootElement.ValueKind == JsonValueKind.Object ? Root(where, document.RootElement) : Refuse(where, "it is not a JSON object");
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or JsonException or DecoderFallbackException)
+        {
+            return Refuse(where, "it has a text that is not valid UTF-8 or UTF-16 (a lone surrogate escape, or bytes that are not UTF-8)");
         }
     }
 
