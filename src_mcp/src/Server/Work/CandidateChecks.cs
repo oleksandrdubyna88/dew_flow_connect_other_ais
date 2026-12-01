@@ -79,26 +79,20 @@ internal interface ICandidateChecker
 /// </summary>
 /// <remarks>
 /// <para><b>The road is a coder job's.</b> The round is <see cref="ChecksAtBase.RunCoderJobAsync"/> over a <see cref="BoundaryJob"/> made the way <c>CoderWork</c> makes a coder's (<see cref="BoundaryJob.ForCoder"/>, the key folder, the submodule mounts of the base): every step is one named <c>systemd-run --user</c> unit of <see cref="CheckBoundary"/>, with that job's
-/// properties, network states and environment; no step starts another way and this file starts no process of its own. There is no format step. The compare test of C8 runs both and holds the two lists of properties and the environment names against each other, item for item.</para>
+/// properties, network states and environment; no step starts another way and this file starts no process of its own. There is no format step. The key folder and the keys file are made by <see cref="CoderKeys"/> from the data folder of <see cref="GreenTrees"/> and the settings — the one function <c>CoderWork</c> uses — so no caller can leave them out, and a round with no data folder is <see cref="CandidateChecksResult.BoundaryRefused"/> before a worktree is made. The compare test of C8 runs both and holds the two lists of properties and the environment names against each other, item for item.</para>
 /// <para><b>The round is the whole tree.</b> The facts say a full test run (<see cref="RoundFacts.FullFailedBefore"/>: a selected run of a few test files is never what stands for a candidate) and no re-run excuses a failing test (<c>FlakyReruns</c> 0): a candidate is green only when every step passed as it ran.</para>
 /// <para><b>The tree is the commit, before and after.</b> Before the round the worktree is proved equal to the commit — <c>git clean -ffdx</c> through the hardened door, an empty <c>status --ignored</c>, no <c>.git</c> entry below the root, no odd toolchain entry — and HEAD is the candidate; after it, status and HEAD are read again and a difference is <see cref="CandidateChecksResult.ChecksChangedTree"/>, never green.
 /// The <c>.git</c> pointer of the tree is compared before every git command and before and after the round.</para>
 /// <para><b>One slot, one worktree, in every case.</b> The heavy slot comes through a seam and is held from before the worktree is made until it is removed; the worktree and the job's folders are removed after green, after red and after an exception (C9). Only green writes the record of <see cref="GreenTrees"/>, with the source <c>candidate</c>.</para>
 /// <para><b>The id is found without a worktree</b> (<see cref="CheckIdOfAsync"/>): the toolchain file of the base and of the candidate and their manifests are read from the object store through the hardened reads and resolved by <see cref="ToolchainResolve"/> — the function the round runs on — and <see cref="CheckId"/> hashes the plan.</para>
 /// </remarks>
-internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktrees, CheckBoundary boundary, IProcessLauncher launcher, GreenTrees trees, string jobsRoot, Func<CancellationToken, Task<IAsyncDisposable?>> takeSlot) : ICandidateChecker
+internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktrees, CheckBoundary boundary, IProcessLauncher launcher, GreenTrees trees, string jobsRoot, Func<CancellationToken, Task<IAsyncDisposable?>> takeSlot, Func<string, string?> settings) : ICandidateChecker
 {
     /// <summary>What <c>{jobs}</c> becomes in an argv: 2, the number a coder job with a sibling gets; the slot broker of s2 gives the real number when s5 wires the heavy-slot seam, and the check id does not depend on it.</summary>
     public const int Jobs = 2;
 
     /// <summary>Reads a setting by name; the process environment unless a test hands in its own. Only <c>COAI_TOOLCHAIN_DETECT</c> is read.</summary>
     public Func<string, string?> Environment { get; init; } = name => System.Environment.GetEnvironmentVariable(name);
-
-    /// <summary>The key pool's folder, hidden from every unit as a coder job's is (empty: none).</summary>
-    public string KeysFolder { get; init; } = string.Empty;
-
-    /// <summary>The keys file, hidden the same way.</summary>
-    public string KeysFile { get; init; } = string.Empty;
 
     /// <summary>A test seam: called with the worktree's path once it is made and opened, before the round. The product never sets it.</summary>
     public Func<string, Task>? AfterWorktree { get; init; }
@@ -152,6 +146,11 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             return Stopped(CandidateChecksResult.WorktreeRefused, "worktree-refused", "The repository id and the commits of the round must be of their strict shapes, so nothing was made.");
         }
 
+        if (CoderKeys.FolderOf(trees.DataDir).Length == 0)
+        {
+            return Stopped(CandidateChecksResult.BoundaryRefused, RoleStopWords.CoderBoundary, "There is no data folder, so the key pool's folder cannot be hidden from the units of the checks; nothing was made and nothing ran.");
+        }
+
         await using var slot = await takeSlot(ct);
         if (slot is null)
         {
@@ -193,7 +192,7 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
 
         var tree = opened.Tree;
         var logs = request.LogFolder;
-        var unit = BoundaryJob.ForCoder(jobId, tree, jobRoot) with { KeysFolder = KeysFolder, KeysFile = KeysFile };
+        var unit = CoderKeys.Hide(BoundaryJob.ForCoder(jobId, tree, jobRoot), trees.DataDir, settings);
         var mounts = await new CoderSubmodules(launcher).ProvideAsync(tree.MainCheckout, request.BaseCommit, tree.Root, unit.MountsFolder, ct);
         var job = unit with { Tree = tree with { Protected = mounts.Protected }, Mounts = mounts.Binds(tree.Root) };
         tree = job.Tree;

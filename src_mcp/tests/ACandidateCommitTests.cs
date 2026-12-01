@@ -37,9 +37,9 @@ internal sealed class CandidateRepoBed : IAsyncDisposable
 
     public string Parent => _work.Path;
 
-    public static async Task<CandidateRepoBed> CreateAsync(Func<ProcessRequest, ProcessResult?>? answer = null)
+    public static async Task<CandidateRepoBed> CreateAsync(Func<ProcessRequest, ProcessResult?>? answer = null, Func<IProcessLauncher, IProcessLauncher>? wrap = null)
     {
-        var launcher = new WatchedLauncher(new ProcessLauncher(), answer);
+        var launcher = new WatchedLauncher(wrap is null ? new ProcessLauncher() : wrap(new ProcessLauncher()), answer);
         var repo = await TempGitRepo.InitAsync(launcher, "candrepo-");
         await repo.WriteAsync("a.txt", BaseText);
         Directory.CreateDirectory(Path.Combine(repo.Path, "src"));
@@ -75,6 +75,29 @@ internal sealed class CandidateRepoBed : IAsyncDisposable
         }
 
         await GitOkAsync(folder, ["add", "-A"]);
+        await GitOkAsync(folder, ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", message]);
+        var head = (await GitOkAsync(folder, ["rev-parse", "HEAD"])).Trim();
+        await GitOkAsync(Repo.Path, ["worktree", "remove", "--force", folder]);
+
+        return head;
+    }
+
+    /// <summary>
+    /// A commit like <see cref="CommitAsync"/> that also holds a GITLINK (mode 160000) at <paramref name="path"/> naming <paramref name="oid"/>, and — when <paramref name="gitmodules"/> is not null — a <c>.gitmodules</c> with that text. The main checkout is not touched.
+    /// </summary>
+    public async Task<string> CommitGitlinkAsync(string branch, string start, string message, string path, string oid, string? gitmodules = null)
+    {
+        var folder = _work.At("build-" + (++_builds).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var exists = (await RunAsync(Repo.Path, "show-ref", "--verify", "--quiet", "refs/heads/" + branch)).ExitCode == 0;
+        // testsToDelete-exempt: raw-worktree — the folder is this bed's own, under its TempDir run folder, and is removed at the end of the call
+        await GitOkAsync(Repo.Path, exists ? ["worktree", "add", "-q", folder, branch] : ["worktree", "add", "-q", "-b", branch, folder, start]);
+        if (gitmodules is not null)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, ".gitmodules"), gitmodules);
+            await GitOkAsync(folder, ["add", ".gitmodules"]);
+        }
+
+        await GitOkAsync(folder, ["update-index", "--add", "--cacheinfo", $"160000,{oid},{path}"]);
         await GitOkAsync(folder, ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", message]);
         var head = (await GitOkAsync(folder, ["rev-parse", "HEAD"])).Trim();
         await GitOkAsync(Repo.Path, ["worktree", "remove", "--force", folder]);

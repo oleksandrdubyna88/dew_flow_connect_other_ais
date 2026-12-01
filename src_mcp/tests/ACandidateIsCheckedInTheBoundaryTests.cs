@@ -76,7 +76,7 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
 
     public string Folder(string name) => _work.At(name);
 
-    public static async Task<CandidateChecksRig> CreateAsync(string? toolchain = null, Func<string, string?>? environment = null, Func<string, Task>? afterWorktree = null)
+    public static async Task<CandidateChecksRig> CreateAsync(string? toolchain = null, Func<string, string?>? environment = null, Func<string, Task>? afterWorktree = null, Func<IProcessLauncher, IProcessLauncher>? wrap = null)
     {
         Assert.SkipUnless(SystemdUser.Works(out var why), why);
         CandidateChecksRig? rig = null;
@@ -88,7 +88,7 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
             }
 
             return null;
-        });
+        }, wrap);
         var files = new List<(string, string?)> { ("src/ok.txt", "ok\n") };
         if (toolchain is null || toolchain.Length > 0)
         {
@@ -109,7 +109,7 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
     public static string Passing => ToolchainFixture.Shell("echo built", "echo tested");
 
     public CandidateChecks Make(Func<string, string?>? environment = null, Func<string, Task>? afterWorktree = null) =>
-        new(Bed.Git, Worktrees, new CheckBoundary(Bed.Launcher, Host), Bed.Launcher, Trees, JobsRoot, TakeSlotAsync)
+        new(Bed.Git, Worktrees, new CheckBoundary(Bed.Launcher, Host), Bed.Launcher, Trees, JobsRoot, TakeSlotAsync, _ => null)
         {
             Environment = environment ?? (_ => null),
             AfterWorktree = afterWorktree,
@@ -411,7 +411,8 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
         var started = (CoderWorktreeOutcome.Started)await new CoderWorktree(rig.Bed.Launcher, rig.CoderRoot).StartAsync(rig.Bed.Repo.Path, CoderTestBed.JobId(1), rig.B1);
         var tree = ((CoderTreeOpening.Opened)CoderTree.Open(started.Path, rig.Bed.Repo.Path)).Tree;
         var jobId = "c8-" + Guid.NewGuid().ToString("N")[..12];
-        var job = BoundaryJob.ForCoder(jobId, tree, Path.Combine(rig.JobsRoot, jobId)) with { KeysFolder = string.Empty, KeysFile = string.Empty };
+        var job = BoundaryJob.ForCoder(jobId, tree, Path.Combine(rig.JobsRoot, jobId));
+        job = CoaiMcp.Server.RoleJobs.CoderKeys.Hide(job, rig.Data, _ => null);
         var logs = rig.Folder("coder-logs");
         var coderRecords = new List<StepRecord>();
         var coder = await new ChecksAtBase(new GitHistory(rig.Bed.Launcher), new CheckRunner(rig.Bed.Launcher, new CheckBoundary(rig.Bed.Launcher, rig.Host)))

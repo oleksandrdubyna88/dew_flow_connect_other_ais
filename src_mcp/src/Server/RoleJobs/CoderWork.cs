@@ -155,7 +155,7 @@ internal sealed class CoderWork : IRoleWork
         var launcher = new ProcessLauncher(run.Children);
 
         // The key pool's folder is hidden from a launch that carries a key (InaccessiblePaths), and the preflight proves a read of it fails from inside.
-        var job = BoundaryJob.ForCoder(run.Request.JobId, prepared.Tree, folder) with { KeysFolder = Path.Combine(run.DataDir, "keys"), KeysFile = KeysFileOf(run) };
+        var job = CoderKeys.Hide(BoundaryJob.ForCoder(run.Request.JobId, prepared.Tree, folder), run.DataDir, run.Settings);
 
         // The submodules of the base commit (epoch 3 E2 s6, the recorded change): provided read-only into every unit of the job, from the main checkout's own object store and with no network; the tree protects '.gitmodules' and their paths from the coder's diff.
         var mounts = await new CoderSubmodules(launcher).ProvideAsync(prepared.Tree.MainCheckout, prepared.BaseSha, prepared.Tree.Root, job.MountsFolder, ct);
@@ -168,10 +168,6 @@ internal sealed class CoderWork : IRoleWork
 
         return new CoderOsLayer(job, (Turns ?? CoderOsLayer.ShippedTurns)(launcher), launcher) { Mounts = mounts };
     }
-
-    /// <summary>The keys file the person named, as a full path (empty when none): hidden from a keyed coder's unit.</summary>
-    private static string KeysFileOf(IRoleRun run) =>
-        Server.Keys.KeySourceSync.KeysFilePath(run.Settings) is { Length: > 0 } named ? Path.GetFullPath(named) : string.Empty;
 
     /// <summary>The base commit, the worktree made at it and the tree opened for coai's own git — or the failure that ends the job.</summary>
     private async Task<(Prepared? Prepared, RoleWorkOutcome.Failed? Failure)> MakeWorktreeAsync(IRoleRun run, GitHistory git, CancellationToken ct)
