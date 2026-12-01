@@ -155,7 +155,7 @@ internal sealed class CoderWork : IRoleWork
         var launcher = new ProcessLauncher(run.Children);
 
         // The key pool's folder is hidden from a launch that carries a key (InaccessiblePaths), and the preflight proves a read of it fails from inside.
-        var job = BoundaryJob.ForCoder(run.Request.JobId, prepared.Tree, folder) with { KeysFolder = Path.Combine(run.DataDir, "keys"), KeysFile = KeysFileOf(run) };
+        var job = BoundaryJob.ForCoder(run.Request.JobId, prepared.Tree, folder) with { KeysFolder = Path.Combine(run.DataDir, "keys"), KeysFile = KeysFileOf(run), SlotsFolder = HeavyRoles.SlotFolderOf(run.Settings) };
 
         // The submodules of the base commit (epoch 3 E2 s6, the recorded change): provided read-only into every unit of the job, from the main checkout's own object store and with no network; the tree protects '.gitmodules' and their paths from the coder's diff.
         var mounts = await new CoderSubmodules(launcher).ProvideAsync(prepared.Tree.MainCheckout, prepared.BaseSha, prepared.Tree.Root, job.MountsFolder, ct);

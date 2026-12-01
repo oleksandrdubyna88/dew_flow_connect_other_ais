@@ -277,7 +277,7 @@ internal static class AgyCoderPreflight
             program.Real, other, new DateTimeOffset(nowUtc + runtimeMax + TimeSpan.FromMinutes(5)).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
             Sha(Path.Combine("agents", AntigravityCoderGuard.AgentName + ".md")), Sha("hooks.json"), Sha("coai-hook.sh"), Sha("coai-hook.cmd"), Sha(AntigravityCoderGuard.GuardFile),
             string.Join(' ', AgyCoderUnit.Environment(job).Select(pair => pair.Key)),
-            string.Join(' ', new[] { job.KeysFolder, job.KeysFile }.Where(path => path.Length > 0)),
+            string.Join(' ', new[] { job.KeysFolder, job.KeysFile, job.SlotsFolder }.Where(path => path.Length > 0)),
             string.Join(' ', vendorFolders),
             .. job.Mounts.SelectMany(mount => new[] { mount.Target, mount.Source }),
         ];

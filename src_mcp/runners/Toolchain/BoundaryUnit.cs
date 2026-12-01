@@ -46,6 +46,7 @@ internal static class BoundaryUnit
             $"BindPaths={job.TempFolder}:{UnitTemp}",
             $"BindPaths={job.VarTempFolder}:{UnitVarTemp}",
             .. KeysHidden(job),
+            .. SlotsHidden(job),
             .. SignInHidden(host),
             .. host.ReadOnlyCaches.Select(cache => $"BindReadOnlyPaths={cache}"),
             .. network == CheckNetwork.Host && host.ResolverFile.Length > 0 ? [$"BindReadOnlyPaths={host.ResolverFile}"] : Array.Empty<string>(),
@@ -67,6 +68,13 @@ internal static class BoundaryUnit
     /// </summary>
     internal static IReadOnlyList<string> KeysHidden(BoundaryJob job) =>
         [.. new[] { job.KeysFolder, job.KeysFile }.Where(path => path.Length > 0).Select(path => $"InaccessiblePaths=-{path}")];
+
+    /// <summary>
+    /// What hides the host-level slot folder from a unit, by its REAL path (E5 section C, the verify E5-M3): for EVERY unit of the family, the same way as the key folder. A unit runs with the person's uid and groups; <c>ProtectSystem=strict</c> stops a write, a create and an unlink in the folder but not an
+    /// <c>open</c> and a <c>flock</c>, so a unit that saw the shared folder (<c>/var/lib/coai/slots</c> is not under a tree <c>ProtectHome</c> hides) could hold <c>slots.lock</c> or a slot file and stop every start of every user while it lives. A per-user folder under <c>/home</c> is out of sight already; this makes it
+    /// true wherever the folder is. Nothing when no folder is named.
+    /// </summary>
+    internal static IReadOnlyList<string> SlotsHidden(BoundaryJob job) => job.SlotsFolder.Length > 0 ? [$"InaccessiblePaths=-{job.SlotsFolder}"] : [];
 
     /// <summary>The person's own sign-in file at its real path, hidden from a check unit where the home is not under a hidden folder: a check never needs it (a coder's unit gets it bound at a path of its own home, never at this one).</summary>
     internal static IReadOnlyList<string> SignInHidden(BoundaryHost host) => Hidden(host, RealSignInFiles);
