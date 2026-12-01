@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { compound, DomDocument } from './pageDom';
 
 /**
- * The page DOM's own contract (`generated-code-tests.md`: a fake is code under test, and may be stricter than the real
+ * The page DOM's own contract (`testing.md`: a fake is code under test, and may be stricter than the real
  * thing, never more permissive). Each case is a place the older stub answered wrongly in the permissive direction.
  */
 

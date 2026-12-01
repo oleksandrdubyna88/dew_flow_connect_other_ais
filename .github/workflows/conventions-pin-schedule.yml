@@ -1,0 +1,25 @@
+# Copy to the consumer's .github/workflows/conventions-pin-schedule.yml.
+#
+# The strict pin check. Ordinary pull requests run `pin-check --warn` (a lagging pin is reported, not failed,
+# because a Dependabot bump PR is usually on its way); this weekly run fails when a pin still lags, which is
+# the alarm for a bump that did not arrive or was left red.
+name: conventions-pin-schedule
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node .agents/conventions/tools/pin-check.mjs

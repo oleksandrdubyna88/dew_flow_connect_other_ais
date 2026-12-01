@@ -27,7 +27,7 @@
 
 /** Verbs that open a worker pool. `restore` is here because it was measured: 11 workers, all
  * retained, on the solution a full build opens 11 for. `test` is deliberately absent — this family
- * forbids `dotnet test` in `common/testing.md`, and enforcing another rule belongs to that rule. */
+ * forbids `dotnet test` in `csharp/dotnet-build.md` § 5, and enforcing another rule belongs to that rule. */
 const BUILD_VERBS = new Set(['build', 'msbuild', 'publish', 'pack', 'restore']);
 
 /** Shells and evaluators whose argument is itself a command line. */

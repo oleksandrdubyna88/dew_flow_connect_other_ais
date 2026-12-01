@@ -235,8 +235,12 @@ jobs:
       - name: Branch protection selftest
         run: node .github/scripts/branch-protection.mjs --selftest
 
+      # A pull request only REPORTS a lagging pin (`--warn`): a Dependabot bump PR is usually on its way,
+      # and the weekly `conventions-pin-schedule` run is the strict alarm. A push to main stays strict.
       - name: Pin check
-        run: node .agents/conventions/tools/pin-check.mjs
+        env:
+          PIN_CHECK_FLAGS: ${{ github.event_name == 'pull_request' && '--warn' || '' }}
+        run: node .agents/conventions/tools/pin-check.mjs $PIN_CHECK_FLAGS
 
       # The Claude host adapter, which nothing else can notice going wrong: a session that never
       # received the rules behaves exactly like one that received them and chose badly.

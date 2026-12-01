@@ -109,7 +109,7 @@ public static class RuleFiles
         [.. InstructionFiles, .. RuleFolders.Select(f => f.Dir).Distinct(StringComparer.Ordinal)];
 
     /// <summary>
-    /// Rules are text and a prompt is finite. 93 301 (90 000 until 2026-11-06) is about sixteen real rule files.
+    /// Rules are text and a prompt is finite. 93 301 (90 000 until 2026-11-06) is about sixteen real rule files of the 2026-09 corpus — and 24 files at the pin of 2026-12-01, whose rules are much smaller.
     /// </summary>
     /// <remarks>
     /// Raised from 40 KB on 2026-09-06, after measuring what this repository actually shows a
@@ -141,6 +141,10 @@ public static class RuleFiles
     /// bytes. The figure 90 000 above stays as the record of the earlier decisions. Measured at 93 301 (`RuleBudgetMeasurementTests`, explicit): free 9 977;
     /// the tail takes one rule on 1 102 of 3 000 branch names, two on 1 655 and three on 243 (mean 1.71); `common/test-leftovers.md`, an 8 794-character core
     /// (8 403 until 2026-11-02), is drawn on 153 of 3 000 (7 of the 100 fixed names). The canary tail and the four test-leftovers rows did not move.</para>
+    /// <para><b>Re-measured 2026-12-01 (pin <c>a7a08b5</c>: the shared rules were cleaned up); the number is NOT changed.</b> The tier is 24 486 (it was 65 336) and the pair with the
+    /// base (18 069) is 42 555, so the free tail is 50 746. The tail takes 7 to 19 rules on the hundred fixed names (11 on the canary branch), and `common/test-leftovers.md`,
+    /// a 2 784-character core now, is drawn on 42 of the 100 (1 194 of 3 000). The reason for 93 301 — a tier rule that had grown by 3 301 — is gone; whether the
+    /// budget should fall again is the owner's decision. <c>research/RESULTS_rules_selection_budget.md</c> (2026-12-01) holds the measurement.</para>
     /// </remarks>
     public const int DefaultBudgetBytes = 93_301;
 
@@ -373,7 +377,7 @@ public static class RuleFiles
     /// worse half of this fix, because the budget would then be honest about bytes nobody wanted.</para>
     /// <para><b>Why it went unseen for a day.</b> Every job in <c>ci.yml</c> is
     /// <c>ubuntu-latest</c>; the only Windows legs are the release matrix. So
-    /// <c>AtTheDefaultBudget_TheRotatedTail_FitsAtMostThreeRules</c> — the one check that can see this — ran on a
+    /// <c>AtTheDefaultBudget_TheRotatedTail_IsExactlyTheMeasuredRules</c> — the one check that can see this — ran on a
     /// tag and nowhere else, and the release of <c>mcp-v0.29.0</c> is where it surfaced.</para>
     /// </remarks>
     private static string? Read(string path)

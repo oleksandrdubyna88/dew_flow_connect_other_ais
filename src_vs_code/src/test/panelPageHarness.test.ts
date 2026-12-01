@@ -81,7 +81,7 @@ test('the webview state a run starts from is what getState answers, and what the
 });
 
 /**
- * The panel harness is code under test (`generated-code-tests.md` §3): a fake more permissive — or,
+ * The panel harness is code under test (`testing.md`): a fake more permissive — or,
  * as this one was, blind — where a real DOM is not, turns a suite green for the wrong reason.
  */
 

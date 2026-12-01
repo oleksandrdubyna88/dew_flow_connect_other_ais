@@ -15,7 +15,7 @@ import { ownedTemp } from './ownedTemp';
  * ⤓ and ⟳ for Kimi on a Linux host — DL12 of research/PLAN_kimi_and_vibe_on_linux.md (E6), scenarios S-K9/S-K10/S-K17.
  *
  * <p><b>The line is RUN here, against harmless substitutes, never against a real package manager or Moonshot's installer</b>
- * (common/generated-code-tests.md; an assertion over the text says the line was written, not that it works). The boundary: a
+ * (common/testing.md; an assertion over the text says the line was written, not that it works). The boundary: a
  * temporary folder whose name carries a SPACE, removed after; an `HOME` inside it; a `PATH` of a stand-in
  * folder and of the two real tools the line itself runs (`mkdir` and `ln` — the verbs S-K17's "fresh account" and "second
  * press" arms are about); and four stand-ins the test defines as shell FUNCTIONS in front of the line — `sudo`, `apt-get`,

@@ -408,3 +408,33 @@ The measurement licenses these sentences for this corpus at this pin and this bu
 **Re-pinned:** `RuleFilesTests.TheDefaultBudget_IsTheOperatorsNumber` (93 301) and `StageRulesTests.AtTheDefaultBudget_TheBaseAndTheTier_SpendExactlyTheirPinnedBytes` (tier 65 336, pair 83 324, base 17 988). Unchanged and green after the raise, as measured: the canary list of
 `AtTheDefaultBudget_TheRotatedTail_FitsAtMostThreeRules` (and its bound of three), `AtTheDefaultBudget_EveryBranchReachesAtLeastOneTailRule` (minimum 1) and the four rows of `AtTheDefaultBudget_TheTestLeftoversRule_IsShownOnTheBranchesThatDrawIt`.
 **Renamed:** the tests named `AtNinetyKilobytes_*` are now `AtTheDefaultBudget_*` and `TheDefaultBudget_IsTheOperatorsNinetyKilobytes` is `TheDefaultBudget_IsTheOperatorsNumber`, because the number is no longer ninety; the sections above keep the old names.
+
+## RE-MEASURED, 2026-12-01 — the conventions pin moves to release `a7a08b5`; the shared rules were cleaned up
+
+> **Subject:** branch `chore/conventions-p10` over `main` at `d11403c0`, the conventions mount at `a7a08b51d671f07add8cd3336a5051afdc0bd633`.
+> **Harness:** the 2026-11-01 harness (`RuleBudgetMeasurementTests`, explicit, Debug build), run once:
+> `COAI_RULE_BUDGET_OUT=<file> ./src_mcp/tests/bin/Debug/net10.0/CoaiMcp.Tests --explicit only --filter-class CoaiMcp.Tests.RuleBudgetMeasurementTests`.
+> The harness's size array held tails of up to seven rules; it was widened to 64 in the same change, because a tail of eleven would have thrown.
+> Sizes are characters of the line-ending-normalised text. The budget `RuleFiles.DefaultBudgetBytes` is unchanged at 93 301.
+> **Order of work:** the first run of `StageRulesTests` on the new mount failed three tests (the tier, the canary tail, one test-leftovers row), as it must; the pins were then changed to the measured values below and the class went green.
+
+| | 2026-11-06 (pin `37b9aa5`) | **2026-12-01 (pin `a7a08b5`)** |
+|---|---|---|
+| base | 17 988 | **18 069** (what `.agents/PROJECT.md` holds on `main`; it had grown since) |
+| the eight tier rules | 65 336 | **24 486** (`common/testing.md` 11 123; the doctrines 4 310 + 1 942 + 1 582; security 1 461, reuse-first 1 212, coding-style 1 414, knowledge-base 1 442) |
+| base + tier | 83 324 (83 405 on `main` before this pin) | **42 555** |
+| free tail, of 93 301 | 9 977 (9 896 on `main`) | **50 746** |
+| rules outside the tier | 33 files | 33 files, 938 to 18 322 characters (smallest: `csharp/nuget-packages.md` 938, `common/utc-timestamps.md` 1 180, `common/durable-status.md` 1 349, `common/test-leftovers-janitor.md` 1 352; largest `common/test-leftovers-detail.md` 18 322, `common/coai-review-gate.md` 11 041) |
+| canary branch tail | `common/gpu-lease.md`, `csharp/nuget-packages.md`, `common/durable-status.md` | **11 rules**: `common/http-contracts.md`, `common/planning-docs.md`, `common/subagent-models.md`, `common/coai-feature-gate.md`, `common/dependencies.md`, `csharp/nuget-packages.md`, `common/coai-consultant.md`, `common/rule-ownership.md`, `common/one-road-in.md`, `common/coai-review-gate.md`, `csharp/dotnet-build.md`; 24 files, 93 089 characters |
+| widest / narrowest tail among the hundred | 3 / 1 | **19** (`feat/branch-44`) **/ 7** (`fix/issue-91-thing`) |
+| 3 000 names, tail sizes | 1 / 2 / 3 rules on 1 102 / 1 655 / 243 | **6 to 20 rules**, mean 13.3 (mode 13 to 14: 440 and 441 names) |
+| `common/test-leftovers.md` | 8 794 characters; 7 of 100, 153 of 3 000 | **2 784 characters; 42 of 100, 1 194 of 3 000 (39.8 %)** |
+
+**Reading it.** The cleanup took 40 850 characters out of the tier, so the headroom the owner raised the budget for on 2026-11-06 is now five times larger than it was. The tail is no longer a lottery over one to three rules:
+a reviewer is shown at least seven of the 33 rules outside the tier on every one of the hundred names, and a rule of 2 784 characters such as `common/test-leftovers.md` reaches two branches in five. The rules that were named in the old
+canary are gone from the shared rules (`common/gpu-lease.md`) or have moved. **Open for the owner:** the budget is not changed here. The reason for 93 301 (a tier rule that had grown by 3 301) is gone; lowering it would shrink every prompt, and
+that is a cost and quality decision, not a re-baseline.
+The measurement licenses these sentences for this corpus at this pin and this budget, on one run of a deterministic harness.
+
+**Re-pinned:** `StageRulesTests.AtTheDefaultBudget_TheBaseAndTheTier_SpendExactlyTheirPinnedBytes` (base 18 069, tier 24 486, pair 42 555); `…TheRotatedTail_FitsAtMostThreeRules` is renamed `…TheRotatedTail_IsExactlyTheMeasuredRules` (the eleven rules above, maximum 19);
+`…EveryBranchReachesAtLeastOneTailRule` is renamed `…EveryBranchReachesTheMeasuredTailFloor` (minimum 7); the four rows of `…TheTestLeftoversRule_IsShownOnTheBranchesThatDrawIt` are `feat/branch-0` and `fix/issue-1-thing` (drawn), `feat/branch-2` and `fix/issue-5-thing` (not).
