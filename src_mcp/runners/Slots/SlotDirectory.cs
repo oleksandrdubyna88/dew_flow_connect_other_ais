@@ -281,9 +281,9 @@ public sealed partial class SlotDirectory
     internal SlotFile OpenNamed(string name, FileOpen how)
     {
         var path = System.IO.Path.Combine(Path, name);
-        if (how == FileOpen.Fresh && Unlinked(path) is { Length: > 0 } stuck)
+        if (how == FileOpen.Fresh)
         {
-            return new SlotFile.Refused(stuck);
+            return FreshFile(path);
         }
 
         for (var attempt = 0; attempt < 3; attempt++)
@@ -302,6 +302,29 @@ public sealed partial class SlotDirectory
         }
 
         return new SlotFile.Refused($"{path} kept appearing and disappearing while it was opened; remove whatever else uses {Path} and try again");
+    }
+
+    /// <summary>
+    /// A file that is NEW: the old one at the name is unlinked, then the name is made with <c>O_CREAT | O_EXCL</c>. When the name is there again (<c>EEXIST</c>: somebody put a file, or a hard link to a file outside the folder, between the unlink and the create) that file is NEVER opened — it is unlinked
+    /// again and the create is tried again, three times in all, then the open is refused (verify E5-M2). A file that was opened by name in that moment could be a file outside the folder, written into without a cut.
+    /// </summary>
+    [SupportedOSPlatform("linux")]
+    private SlotFile FreshFile(string path)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (Unlinked(path) is { Length: > 0 } stuck)
+            {
+                return new SlotFile.Refused(stuck);
+            }
+
+            if (Created(path) is { } made)
+            {
+                return made;
+            }
+        }
+
+        return new SlotFile.Refused($"{path} kept being put back while a new file was made at it, so nothing was written; check who else may write in {Path} and remove {path} by hand");
     }
 
     [SupportedOSPlatform("linux")]
@@ -373,7 +396,7 @@ public sealed partial class SlotDirectory
     [SupportedOSPlatform("linux")]
     private string DescriptorProblem(string path, SafeFileHandle handle)
     {
-        if (LinuxStatx.OfHandle(handle, LinuxStatx.StatxType | LinuxStatx.StatxMode | LinuxStatx.StatxUid) is not StatxRead.Read { Status: var status })
+        if (LinuxStatx.OfHandle(handle, LinuxStatx.StatxType | LinuxStatx.StatxMode | LinuxStatx.StatxUid | LinuxStatx.StatxNlink) is not StatxRead.Read { Status: var status })
         {
             return $"{path} cannot be judged; remove it and let coai make it again";
         }
@@ -383,15 +406,28 @@ public sealed partial class SlotDirectory
             return $"{path} is not a regular file; remove it and let coai make it again";
         }
 
+        // O_NOFOLLOW does not see a hard link: the file would have another name outside the folder, and the lock, the read and the write would use that file. A file of this folder has one name (verify E5-S3).
+        if (status.LinkCount != 1)
+        {
+            return $"{path} has more than one name ({status.LinkCount} links, a hard link); coai never uses a file that is also somewhere else. Remove it and let coai make it again";
+        }
+
         var me = RegularFiles.EffectiveUid();
         if (!Shared && status.OwnerUid != me)
         {
             return $"{path} is owned by uid {status.OwnerUid}, not by you (uid {me}); remove it, or set {SettingKey} to a folder of your own";
         }
 
-        return (status.Permissions & (Shared ? 0x2 : 0x12)) == 0
+        var who = Shared ? "others" : "its group or others";
+        if ((status.Permissions & (Shared ? 0x2 : 0x12)) != 0)
+        {
+            return $"{path} is writable by {who} (mode {Convert.ToString(status.Permissions, 8)}); remove it and let coai make it again";
+        }
+
+        // A lock needs only a descriptor, and a read-only one is enough: a file that others may READ can be held by any local user with no group at all (verify E5-S6). Every group and other bit is refused outside the shared folder, every other bit inside it.
+        return (status.Permissions & (Shared ? 0x7 : 0x3F)) == 0
             ? string.Empty
-            : $"{path} is writable by {(Shared ? "others" : "its group or others")} (mode {Convert.ToString(status.Permissions, 8)}); remove it and let coai make it again";
+            : $"{path} is readable by {who} (mode {Convert.ToString(status.Permissions, 8)}), and a file that can be opened can be locked, so another user could hold this slot; remove it and let coai make it again";
     }
 
     /// <summary>What a failed <c>open</c> means. <c>ENOENT</c> is a file that is not there (a missing directory above it is the folder's own refusal); <c>ELOOP</c> is a final link, never followed.</summary>
@@ -426,8 +462,12 @@ public sealed partial class SlotDirectory
     }
 
     /// <summary>What a try of the lock says without keeping it: free, held, or this reader cannot tell. A file that is not there is free.</summary>
-    public LockProbe Probe(string name)
+    public LockProbe Probe(string name) => Probe(name, out _);
+
+    /// <summary>As <see cref="Probe(string)"/>, and the refusal of the file (the path and the cure) when it may not be used — empty otherwise — so an answer can name it (verify E5-S2).</summary>
+    public LockProbe Probe(string name, out string refusal)
     {
+        refusal = string.Empty;
         if (name == LedgerName || !IsOwnName(name) || !OperatingSystem.IsLinux())
         {
             return LockProbe.Unknown;
@@ -435,6 +475,10 @@ public sealed partial class SlotDirectory
 
         switch (OpenFile(name, create: false))
         {
+            case SlotFile.Refused refused:
+                refusal = refused.Sentence;
+
+                return LockProbe.Unknown;
             case SlotFile.Missing:
                 return LockProbe.Free;
             case SlotFile.Opened opened:

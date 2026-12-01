@@ -51,12 +51,7 @@ public sealed class SlotLedger(SlotDirectory directory)
             case SlotFile.Opened opened:
                 using (opened.Stream)
                 {
-                    return RegularFiles.Capped(opened.Stream, MaxBytes) switch
-                    {
-                        FileReadResult.Content content => Parse(path, content.Bytes),
-                        FileReadResult.Unreadable unreadable => new LedgerRead.Refused($"{path} is {unreadable.Reason}; it is never read past {MaxBytes} bytes. Remove it, or fix it by hand: coai does not repair a ledger by a guess"),
-                        _ => new LedgerRead.Refused($"{path} could not be read"),
-                    };
+                    return ReadFrom(path, opened.Stream);
                 }
 
             case SlotFile.Refused refused:
@@ -64,6 +59,28 @@ public sealed class SlotLedger(SlotDirectory directory)
             default:
                 return new LedgerRead.Refused($"{path} could not be opened");
         }
+    }
+
+    /// <summary>The ledger in an open stream: the capped read, then the strict reader. A seam, so a test can give a stream that fails.</summary>
+    internal static LedgerRead ReadFrom(string path, Stream stream)
+    {
+        FileReadResult read;
+        try
+        {
+            read = RegularFiles.Capped(stream, MaxBytes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A disk that answers an error is a refusal like any other: the callers of the broker (a running job's round of checks, a release) never meet a throw from a file somebody else may have damaged (verify E5-M1).
+            return new LedgerRead.Refused($"{path} could not be read ({e.GetType().Name}); check the disk and who may use {System.IO.Path.GetDirectoryName(path)}");
+        }
+
+        return read switch
+        {
+            FileReadResult.Content content => Parse(path, content.Bytes),
+            FileReadResult.Unreadable unreadable => new LedgerRead.Refused($"{path} is {unreadable.Reason}; it is never read past {MaxBytes} bytes. Remove it, or fix it by hand: coai does not repair a ledger by a guess"),
+            _ => new LedgerRead.Refused($"{path} could not be read"),
+        };
     }
 
     /// <summary>
@@ -97,11 +114,22 @@ public sealed class SlotLedger(SlotDirectory directory)
             return "the host-level slots need Linux";
         }
 
-        if (directory.OpenNamed(SlotDirectory.LedgerTempName, SlotDirectory.FileOpen.Fresh) is not SlotFile.Opened temp)
+        var opened = directory.OpenNamed(SlotDirectory.LedgerTempName, SlotDirectory.FileOpen.Fresh);
+        if (opened is not SlotFile.Opened temp)
         {
-            return $"the temporary file of the ledger could not be made in {directory.Path}; remove {SlotDirectory.LedgerTempName} there and try again";
+            // The refusal's own sentence is passed on: it names the cause (a folder at the name, another owner, the slot folder gone), which the person needs to cure it (verify E5-S7).
+            var cause = opened is SlotFile.Refused refused ? refused.Sentence : "it was not there to open";
+
+            return $"the temporary file {SlotDirectory.LedgerTempName} of the ledger could not be made in {directory.Path}: {cause}";
         }
 
+        if (!temp.Created)
+        {
+            // Never write into a file this call did not make: the open of a fresh file refuses before it gets here, and this is the second line (verify E5-M2).
+            temp.Stream.Dispose();
+
+            return $"the temporary file {SlotDirectory.LedgerTempName} in {directory.Path} was not made by this write, so nothing was written; remove it and try again";
+        }
 
         var written = Written(temp.Stream, bytes);
         var tempPath = System.IO.Path.Combine(directory.Path, SlotDirectory.LedgerTempName);
@@ -181,9 +209,18 @@ public sealed class SlotLedger(SlotDirectory directory)
             return Refuse(where, "it is not JSON this reader accepts (no comments, no trailing comma, one value)");
         }
 
-        using (document)
+        // The WHOLE walk is inside the try. JsonDocument.Parse does not decode the texts: a key or a value is decoded when it is read (Name, GetString), and a lone surrogate escape or bytes that are not UTF-8 throw there (verify E5-M1). Any such throw is a refusal by name, never an exception
+        // into the round of checks of a running job.
+        try
         {
-            return document.RootElement.ValueKind == JsonValueKind.Object ? Root(where, document.RootElement) : Refuse(where, "it is not a JSON object");
+            using (document)
+            {
+                return document.RootElement.ValueKind == JsonValueKind.Object ? Root(where, document.RootElement) : Refuse(where, "it is not a JSON object");
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or JsonException or DecoderFallbackException)
+        {
+            return Refuse(where, "it has a text that is not valid UTF-8 or UTF-16 (a lone surrogate escape, or bytes that are not UTF-8)");
         }
     }
 
@@ -289,7 +326,7 @@ public sealed class SlotLedger(SlotDirectory directory)
         {
             if (!legal.Contains(property.Name, StringComparer.Ordinal))
             {
-                return $"{label} has an unknown key '{Shown(property.Name)}' (the keys are {string.Join(", ", legal)})";
+                return $"{label} has an unknown key {Shown(property.Name)} (the keys are {string.Join(", ", legal)})";
             }
 
             if (!seen.Add(property.Name))
@@ -304,5 +341,10 @@ public sealed class SlotLedger(SlotDirectory directory)
     private static LedgerRead Refuse(string where, string what) =>
         new LedgerRead.Refused($"{where}: {what}; the ledger is never repaired by a guess — remove it, or fix it by hand");
 
-    private static string Shown(string text) => text.Length <= 40 ? text : text[..40] + "…";
+    /// <summary>
+    /// The key as the refusal shows it: only a plain name (letters, digits, <c>_</c> and <c>-</c>, at most 40) — the text of an unknown key was written by whoever may write the folder, and the sentence goes to the main AI and to the panel (verify E5-S1). Any other key is
+    /// "(not shown)".
+    /// </summary>
+    private static string Shown(string text) =>
+        text.Length is > 0 and <= 40 && text.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-') ? $"'{text}'" : "(not shown)";
 }
