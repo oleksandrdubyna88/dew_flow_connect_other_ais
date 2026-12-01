@@ -239,8 +239,13 @@ jobs:
       # and the weekly `conventions-pin-schedule` run is the strict alarm. A push to main stays strict.
       - name: Pin check
         env:
-          PIN_CHECK_FLAGS: ${{ github.event_name == 'pull_request' && '--warn' || '' }}
-        run: node .agents/conventions/tools/pin-check.mjs $PIN_CHECK_FLAGS
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            node .agents/conventions/tools/pin-check.mjs --warn
+          else
+            node .agents/conventions/tools/pin-check.mjs
+          fi
 
       # The Claude host adapter, which nothing else can notice going wrong: a session that never
       # received the rules behaves exactly like one that received them and chose badly.
