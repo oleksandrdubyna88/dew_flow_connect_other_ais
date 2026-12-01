@@ -281,9 +281,9 @@ public sealed partial class SlotDirectory
     internal SlotFile OpenNamed(string name, FileOpen how)
     {
         var path = System.IO.Path.Combine(Path, name);
-        if (how == FileOpen.Fresh && Unlinked(path) is { Length: > 0 } stuck)
+        if (how == FileOpen.Fresh)
         {
-            return new SlotFile.Refused(stuck);
+            return FreshFile(path);
         }
 
         for (var attempt = 0; attempt < 3; attempt++)
@@ -302,6 +302,29 @@ public sealed partial class SlotDirectory
         }
 
         return new SlotFile.Refused($"{path} kept appearing and disappearing while it was opened; remove whatever else uses {Path} and try again");
+    }
+
+    /// <summary>
+    /// A file that is NEW: the old one at the name is unlinked, then the name is made with <c>O_CREAT | O_EXCL</c>. When the name is there again (<c>EEXIST</c>: somebody put a file, or a hard link to a file outside the folder, between the unlink and the create) that file is NEVER opened — it is unlinked
+    /// again and the create is tried again, three times in all, then the open is refused (verify E5-M2). A file that was opened by name in that moment could be a file outside the folder, written into without a cut.
+    /// </summary>
+    [SupportedOSPlatform("linux")]
+    private SlotFile FreshFile(string path)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (Unlinked(path) is { Length: > 0 } stuck)
+            {
+                return new SlotFile.Refused(stuck);
+            }
+
+            if (Created(path) is { } made)
+            {
+                return made;
+            }
+        }
+
+        return new SlotFile.Refused($"{path} kept being put back while a new file was made at it, so nothing was written; check who else may write in {Path} and remove {path} by hand");
     }
 
     [SupportedOSPlatform("linux")]

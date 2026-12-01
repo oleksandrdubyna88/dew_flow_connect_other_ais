@@ -119,6 +119,13 @@ public sealed class SlotLedger(SlotDirectory directory)
             return $"the temporary file of the ledger could not be made in {directory.Path}; remove {SlotDirectory.LedgerTempName} there and try again";
         }
 
+        if (!temp.Created)
+        {
+            // Never write into a file this call did not make: the open of a fresh file refuses before it gets here, and this is the second line (verify E5-M2).
+            temp.Stream.Dispose();
+
+            return $"the temporary file {SlotDirectory.LedgerTempName} in {directory.Path} was not made by this write, so nothing was written; remove it and try again";
+        }
 
         var written = Written(temp.Stream, bytes);
         var tempPath = System.IO.Path.Combine(directory.Path, SlotDirectory.LedgerTempName);
