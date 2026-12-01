@@ -463,7 +463,8 @@ public sealed class AWorkPlanValidatorTests
     {
         var folder = Path.Combine(RepoPaths.Root(), "src_mcp", "core", "Work");
         // The work pack (epoch 3 E3 s3) is not the validator: its constants are byte sizes of a pack and a fence, and never a limit of the work method.
-        var files = Directory.EnumerateFiles(folder, "*.cs").Where(file => !Path.GetFileName(file).StartsWith("WorkPack", StringComparison.Ordinal)).ToList();
+        // The slot arithmetic of epoch 3 E5 (SlotMath) lives in the same folder and is not the validator either: its constants are MiB and slot counts of a host.
+        var files = Directory.EnumerateFiles(folder, "*.cs").Where(file => !Path.GetFileName(file).StartsWith("WorkPack", StringComparison.Ordinal) && Path.GetFileName(file) != "SlotMath.cs").ToList();
         var declaring = files.Where(file => File.ReadAllText(file).Contains("const int", StringComparison.Ordinal)).Select(Path.GetFileName).Order().ToList();
 
         files.Count.Should().BeGreaterThan(8, "the walk found the sources");

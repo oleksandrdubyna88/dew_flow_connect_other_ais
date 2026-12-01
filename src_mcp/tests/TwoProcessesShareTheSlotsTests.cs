@@ -15,6 +15,8 @@ namespace CoaiMcp.Tests;
 /// </summary>
 /// <remarks>Made-up folders only (the slot folder is a temp folder named through <c>COAI_SLOTS_DIR</c> in the verb's own settings); the memory is a fake reading, so the number the host has decides nothing.</remarks>
 [SupportedOSPlatform("linux")]
+// Serial: a flock is held by the open file description, and a process that another class starts in the same moment holds a copy of every open descriptor between its fork and its exec — a slot file can look busy for that long. A class that races for slots runs when no other class starts a process.
+[Collection("fakecli-env")]
 public sealed class TwoProcessesShareTheSlotsTests : IDisposable
 {
     private static readonly string[] SystemdVariables = ["XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "INVOCATION_ID", "JOURNAL_STREAM", "SYSTEMD_EXEC_PID", "MANAGERPID", "NOTIFY_SOCKET", "LISTEN_PID", "LISTEN_FDS"];

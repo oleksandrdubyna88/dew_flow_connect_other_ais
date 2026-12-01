@@ -15,6 +15,8 @@ namespace CoaiMcp.Tests;
 /// </summary>
 /// <remarks>Made-up folders only: every test names its own slot folder through <c>COAI_SLOTS_DIR</c>, and the memory is a fake reading — never the real HOME, never the real slot folder, never the host's <c>/proc/meminfo</c> (but for the one test of the real reader).</remarks>
 [SupportedOSPlatform("linux")]
+// Serial: a flock is held by the open file description, and a process that another class starts in the same moment holds a copy of every open descriptor between its fork and its exec — a slot file can look busy for that long. A class that races for slots runs when no other class starts a process.
+[Collection("fakecli-env")]
 public sealed class ASlotBrokerTests : IDisposable
 {
     private const string A = "r20261130120000-aaaaaaaa";
@@ -346,7 +348,7 @@ public sealed class ASlotBrokerTests : IDisposable
             var two = Task.Run(() => { barrier.SignalAndWait(); return second.Take(1000, B); });
             var answers = await Task.WhenAll(one, two);
 
-            answers.OfType<SlotAnswer.Taken>().Should().ContainSingle($"round {round}: exactly one wins");
+            answers.OfType<SlotAnswer.Taken>().Should().ContainSingle($"round {round}: exactly one wins (answers: {string.Join(" | ", answers.Select(Describe))})");
             answers.OfType<SlotAnswer.NoSlot>().Should().ContainSingle($"round {round}: the other is told there is no slot, not an error");
             var book = Ledger(directory);
             book.Entries.Should().ContainSingle($"round {round}").Which.Slot.Should().Be("heavy-0");
@@ -433,6 +435,13 @@ public sealed class ASlotBrokerTests : IDisposable
         source.Should().NotContain("ProcessId").And.NotContain("Process.GetProcessById").And.NotContain("ProcessLiveness").And.NotContain("kill(");
         source.Should().Contain("_directory.Probe(", "the companion: the scan reads the broker, and the broker asks the file");
     }
+
+    private static string Describe(SlotAnswer answer) => answer switch
+    {
+        SlotAnswer.NoSlot none => "no-slot: " + none.Sentence,
+        SlotAnswer.Refused refused => "refused: " + refused.Sentence,
+        _ => answer.GetType().Name,
+    };
 
     // ---------- d4: peek, others, meminfo, hosts ----------
 

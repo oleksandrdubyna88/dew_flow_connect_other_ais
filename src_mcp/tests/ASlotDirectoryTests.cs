@@ -756,7 +756,7 @@ public sealed class ASlotDirectoryTests : IDisposable
         var marker = PlantMarker();
         var ledger = new SlotLedger(directory);
 
-        foreach (var holder in new[] { "../../outside/marker", marker.Path, "r20261130120000-aaaaaaaa/../../outside/marker", "/proc/self/environ", "$(touch /tmp/x)", "a; rm -rf /" })
+        foreach (var holder in new[] { "../../outside/marker", marker.Path, "r20261130120000-aaaaaaaa/../../outside/marker", "/proc/self/environ", "$(touch x)", "a; rm -rf /" })
         {
             var path = PlantLedger(directory, Valid(entry: $"{{\"slot\":\"heavy-0\",\"mb\":1,\"holder\":\"{System.Text.Json.JsonEncodedText.Encode(holder)}\",\"at\":\"2026-11-30T12:00:00.000Z\"}}"));
 
