@@ -396,7 +396,7 @@ public sealed partial class SlotDirectory
     [SupportedOSPlatform("linux")]
     private string DescriptorProblem(string path, SafeFileHandle handle)
     {
-        if (LinuxStatx.OfHandle(handle, LinuxStatx.StatxType | LinuxStatx.StatxMode | LinuxStatx.StatxUid) is not StatxRead.Read { Status: var status })
+        if (LinuxStatx.OfHandle(handle, LinuxStatx.StatxType | LinuxStatx.StatxMode | LinuxStatx.StatxUid | LinuxStatx.StatxNlink) is not StatxRead.Read { Status: var status })
         {
             return $"{path} cannot be judged; remove it and let coai make it again";
         }
@@ -404,6 +404,12 @@ public sealed partial class SlotDirectory
         if (!status.IsRegular)
         {
             return $"{path} is not a regular file; remove it and let coai make it again";
+        }
+
+        // O_NOFOLLOW does not see a hard link: the file would have another name outside the folder, and the lock, the read and the write would use that file. A file of this folder has one name (verify E5-S3).
+        if (status.LinkCount != 1)
+        {
+            return $"{path} has more than one name ({status.LinkCount} links, a hard link); coai never uses a file that is also somewhere else. Remove it and let coai make it again";
         }
 
         var me = RegularFiles.EffectiveUid();
