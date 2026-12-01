@@ -61,8 +61,9 @@ public abstract record CandidateWorktreeOutcome
 /// <para><b>The same root and the same cap as a coder's.</b> The folder is under the coder root (<see cref="CoderWorktree.DefaultIn"/>), outside the main checkout (a root inside it is refused), and counts in the <see cref="CoderWorktree.Cap"/> live worktrees of a repository with the coder ones: count and creation are one step under the coder root's one lock file, so a coder start and a candidate start cannot both read nineteen.
 /// A full repository refuses and never evicts.</para>
 /// <para><b>Names.</b> The run id (<see cref="IsRunId"/>) and the number are the only free parts of the folder, each of one strict shape, checked before any process starts. No branch is made: the tree is detached at the commit.</para>
-/// <para><b>The hardened git.</b> Every command goes through <see cref="CoderGit.Argv"/> (hooks off, fsmonitor off, <c>--no-replace-objects</c>, the names that move git taken out of the environment), so a hook of the repository does not run on the checkout. The repository's own filters are those of any checkout of it and are not switched off: the same repository's coder worktrees
-/// are made the same way, and a configuration that a coder cannot write is the person's.</para>
+/// <para><b>The hardened git.</b> Every command goes through <see cref="CoderGit.Argv"/> (hooks off, fsmonitor off, <c>--no-replace-objects</c>, the names that move git taken out of the environment), so a hook of the repository does not run on the checkout. <b>No attribute is read in a candidate's tree (E5-M6 of the security verify)</b>: a candidate is checked out at the CANDIDATE, so its <c>.gitattributes</c> is what the coder's head wrote — unlike a coder's worktree, which is checked out at the base, whose file is the person's — and it must not choose which filter program of the
+/// person's configuration (smudge at the checkout, clean at the status) runs on the host. Every command carries <see cref="CandidateTreeGit.Environment"/> and <see cref="CandidateTreeGit.Flags"/>: the attribute source is the empty tree, the system file is off and the global file is <c>/dev/null</c> (measured for <c>worktree add</c>, <c>clean</c> and <c>status</c>).
+/// A repository that needs filtered content in its tests has a red candidate, which is seen.</para>
 /// <para><b>Only coai's own.</b> A removal is of a folder that git lists as a worktree of this repository, with the strict name; a folder that is there and is not listed is not ours to delete.</para>
 /// </remarks>
 public sealed partial class CandidateWorktree(IProcessLauncher launcher, string root)
@@ -326,8 +327,7 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
 
     private async Task<GitRun> GitAsync(string repoPath, string[] args, CancellationToken ct, TimeSpan? budget = null)
     {
-        var environment = new Dictionary<string, string?>(CoderGit.Environment, StringComparer.Ordinal) { ["GIT_NO_LAZY_FETCH"] = "1", ["GIT_TERMINAL_PROMPT"] = "0" };
-        var result = await launcher.RunAsync(new ProcessRequest("git", CoderGit.Argv(["--no-replace-objects", .. args]), repoPath) { Timeout = budget ?? Asking, Environment = environment }, ct);
+        var result = await launcher.RunAsync(new ProcessRequest("git", [.. CandidateTreeGit.Flags, .. CoderGit.Argv(["--no-replace-objects", .. args])], repoPath) { Timeout = budget ?? Asking, Environment = CandidateTreeGit.Environment }, ct);
 
         return result.TimedOut || result.Cancelled
             ? new GitRun(false, false, string.Empty, string.Empty)

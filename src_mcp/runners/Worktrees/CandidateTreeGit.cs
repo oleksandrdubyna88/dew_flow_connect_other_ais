@@ -9,23 +9,31 @@ namespace CoaiMcp.Runners.Worktrees;
 /// The door of coai's own git on a CANDIDATE's worktree (epoch 3 E5 s3, the security verify, E5-M4): the commands that run on the host, in a tree that a unit could write, and the walk that must come before them.
 /// </summary>
 /// <remarks>
-/// <para><b>It is the coder-tree door and more.</b> <see cref="CoderGit.Refusal"/> (the pointer, the verb) and <see cref="CoderGit.Argv"/> (hooks off, fsmonitor off) still hold. Added here, so the shared door of E2 is not changed: lazy fetching off and no prompt (<c>GIT_NO_LAZY_FETCH</c>, <c>GIT_TERMINAL_PROMPT</c>).</para>
+/// <para><b>It is the coder-tree door and more.</b> <see cref="CoderGit.Refusal"/> (the pointer, the verb) and <see cref="CoderGit.Argv"/> (hooks off, fsmonitor off) still hold. Added here, so the shared door of E2 is not changed: lazy fetching off and no prompt (<c>GIT_NO_LAZY_FETCH</c>, <c>GIT_TERMINAL_PROMPT</c>), and NO ATTRIBUTE at all (E5-M6): the attribute source is the empty tree, the system file is off and the global file is <c>/dev/null</c>, so the <c>.gitattributes</c> of the head, which the head's author wrote,
+/// chooses no filter program of the person's configuration (measured for <c>worktree add</c>, <c>clean</c> and <c>status</c>). The <c>info/attributes</c> of the main repository is left: no unit can write it.</para>
 /// <para><b>The walk comes first.</b> Git looks into a gitlink folder, and runs a child <c>git status</c> there with the configuration of the repository it finds. A check step can write such a repository under a gitlink that no mount covers. So no git command runs in the tree before <see cref="Problem"/> has said the tree is plain: no <c>.git</c> entry
 /// of any kind below the root, and every gitlink folder a real, empty folder (on the host a mount is only inside a unit, so the folder is empty). Every <c>status</c> also carries <c>--ignore-submodules=all</c>, so that a change inside a gitlink is the walk's to see and never git's to run.</para>
 /// </remarks>
 internal sealed class CandidateTreeGit(IProcessLauncher launcher)
 {
+    /// <summary>The empty tree of a SHA-1 repository: the attribute source of a candidate's tree.</summary>
+    internal const string EmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(30);
 
-    /// <summary>The environment of every git process of a candidate's tree: the names that move git taken out, no lazy fetch and no prompt.</summary>
+    private static readonly string[] NoGlobalAttributes = ["-c", "core.attributesFile=/dev/null"];
+
+    /// <summary>The environment of every git process of a candidate's tree (and of its <c>worktree add</c>): the names that move git taken out, no lazy fetch, no prompt, no attribute source and no system attributes.</summary>
     internal static IReadOnlyDictionary<string, string?> Environment { get; } = new Dictionary<string, string?>(CoderGit.Environment, StringComparer.Ordinal)
     {
         ["GIT_NO_LAZY_FETCH"] = "1",
         ["GIT_TERMINAL_PROMPT"] = "0",
+        ["GIT_ATTR_SOURCE"] = EmptyTree,
+        ["GIT_ATTR_NOSYSTEM"] = "1",
     };
 
-    /// <summary>The flags a candidate's git command starts with, before the coder-tree door's own.</summary>
-    internal static IReadOnlyList<string> Flags => [];
+    /// <summary>The flags a candidate's git command starts with, before the coder-tree door's own: no global attributes file.</summary>
+    internal static IReadOnlyList<string> Flags => NoGlobalAttributes;
 
     /// <summary>
     /// One git command in the tree: refused, with a sentence and no process, when the pointer is not the file coai wrote down or the verb is not allowed (<see cref="CoderGit.Refusal"/>); otherwise run in the tree's root with <see cref="Flags"/>, <see cref="Environment"/> and the coder-tree door's flags.
