@@ -354,7 +354,25 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
     private async Task<AdvanceOutcome.Refused?> ProofsAsync(string repoPath, string refName, string newCommit, string old, CancellationToken ct) =>
         await CommitIsThereAsync(repoPath, refName, newCommit, ct)
         ?? await IsForwardAsync(repoPath, refName, old, newCommit, ct)
+        ?? (refName.StartsWith(WorkPrefix, StringComparison.Ordinal) ? await IsNotCheckedOutAsync(repoPath, refName, ct) : null)
         ?? await IsNotSymbolicAsync(repoPath, refName, ct);
+
+    /// <summary>
+    /// E5-S10: a work ref that a worktree has checked out (the main checkout included) is not moved: the write would leave that worktree's index and files behind the branch, and the person's next commit there would take the merged work out again. A coder ref is checked out in its coder's worktree by design;
+    /// after the merge that worktree is behind its branch, so nothing may commit in it (E5 has no later turn; a later epic must know).
+    /// </summary>
+    private async Task<AdvanceOutcome.Refused?> IsNotCheckedOutAsync(string repoPath, string refName, CancellationToken ct)
+    {
+        var listed = await RunAsync(repoPath, ["worktree", "list", "--porcelain"], ct: ct);
+        if (!listed.Answered || !listed.Ok)
+        {
+            return Refuse(AdvanceRefusal.GitFailed, listed.Answered ? "git worktree list failed, so it is not known whether the ref is checked out." : "git did not answer in time while the worktrees were listed.");
+        }
+
+        return listed.Out.Split('\n').Any(line => string.Equals(line.TrimEnd('\r'), "branch " + refName, StringComparison.Ordinal))
+            ? Refuse(AdvanceRefusal.BadRef, $"{refName} is checked out in a worktree of this repository, so it was not moved under it.")
+            : null;
+    }
 
     private async Task<AdvanceOutcome.Refused?> CommitIsThereAsync(string repoPath, string refName, string newCommit, CancellationToken ct)
     {
