@@ -62,22 +62,22 @@ internal interface IRefFence
 }
 
 /// <summary>How the code round on a candidate ended.</summary>
-internal abstract record GateAnswer
+internal abstract record GateRoundAnswer
 {
     /// <summary>The gate advanced: the lane goes on.</summary>
-    public sealed record Resolved : GateAnswer;
+    public sealed record Resolved : GateRoundAnswer;
 
     /// <summary>The task does not merge: <paramref name="Stop"/> is its end word.</summary>
-    public sealed record NotResolved(string Stop, string Sentence) : GateAnswer;
+    public sealed record NotResolved(string Stop, string Sentence) : GateRoundAnswer;
 
-    private GateAnswer() { }
+    private GateRoundAnswer() { }
 }
 
 /// <summary>The code round on the candidate (SPEC section E step 3, section F): called with the candidate and the integration head, after <c>coder/&lt;jobId&gt;</c> was moved forward to the candidate and before the branch moves.</summary>
 internal interface IGateRound
 {
     /// <summary>Runs the round on <paramref name="candidate"/> with the base <paramref name="integrationHead"/> and answers whether the stage advanced.</summary>
-    Task<GateAnswer> RunAsync(string candidate, string integrationHead, CancellationToken ct);
+    Task<GateRoundAnswer> RunAsync(string candidate, string integrationHead, CancellationToken ct);
 }
 
 /// <summary>
@@ -186,6 +186,6 @@ internal sealed class Integrator(CandidateGit git, ICandidateChecker checker, Gr
                 return new IntegrationOutcome.Ended("git-failed", "The job's branch was not moved.");
         }
 
-        return await gate.RunAsync(candidate.Commit, b1, ct) is GateAnswer.NotResolved notResolved ? new IntegrationOutcome.Ended(notResolved.Stop, notResolved.Sentence) : null;
+        return await gate.RunAsync(candidate.Commit, b1, ct) is GateRoundAnswer.NotResolved notResolved ? new IntegrationOutcome.Ended(notResolved.Stop, notResolved.Sentence) : null;
     }
 }

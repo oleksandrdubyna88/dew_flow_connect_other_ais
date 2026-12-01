@@ -218,13 +218,13 @@ internal sealed class IntegratorRig : IAsyncDisposable
     {
         public List<(string Candidate, string Head, string BranchThen, string CoderThen)> Calls { get; } = [];
 
-        public GateAnswer Answer { get; set; } = new GateAnswer.Resolved();
+        public GateRoundAnswer Answer { get; set; } = new GateRoundAnswer.Resolved();
 
         public Func<Task>? OnCall { get; set; }
 
         public string CoderRefToWatch { get; set; } = string.Empty;
 
-        public async Task<GateAnswer> RunAsync(string candidate, string integrationHead, CancellationToken ct)
+        public async Task<GateRoundAnswer> RunAsync(string candidate, string integrationHead, CancellationToken ct)
         {
             rig.Note("gate");
             var branchThen = await rig.Bed.RefAsync(Branch);
@@ -330,7 +330,7 @@ public sealed class TheIntegratorAdvancesOnlyOnACheckedCandidateTests
         var first = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
         var second = await rig.TaskAsync("b", ("src/b_new.txt", "func B\n"));
         var one = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(first));
-        rig.Gate.Answer = new GateAnswer.NotResolved("findings-accepted", "a finding was accepted");
+        rig.Gate.Answer = new GateRoundAnswer.NotResolved("findings-accepted", "a finding was accepted");
 
         var outcome = await rig.Integrator.IntegrateAsync(rig.Request(second, number: 2));
 

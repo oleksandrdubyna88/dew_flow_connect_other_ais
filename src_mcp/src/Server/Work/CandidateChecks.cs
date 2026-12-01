@@ -88,7 +88,7 @@ internal interface ICandidateChecker
 /// </remarks>
 internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktrees, CheckBoundary boundary, IProcessLauncher launcher, GreenTrees trees, string jobsRoot, Func<CancellationToken, Task<IAsyncDisposable?>> takeSlot) : ICandidateChecker
 {
-    /// <summary>What <c>{jobs}</c> becomes in an argv: the same constant a coder job's checks have (<c>CoderChecks.Jobs</c>); the slots of the scheduler change it in one place when they do.</summary>
+    /// <summary>What <c>{jobs}</c> becomes in an argv: 2, the number a coder job with a sibling gets; the slot broker of s2 gives the real number when s5 wires the heavy-slot seam, and the check id does not depend on it.</summary>
     public const int Jobs = 2;
 
     /// <summary>Reads a setting by name; the process environment unless a test hands in its own. Only <c>COAI_TOOLCHAIN_DETECT</c> is read.</summary>
