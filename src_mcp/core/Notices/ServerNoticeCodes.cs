@@ -118,6 +118,11 @@ public static class ServerNoticeCodes
     /// </summary>
     public const string SignInFileChanged = "sign-in-file-changed";
 
+    /// <summary>
+    /// A task of a detached run whose code round nobody resolved in time and whose resolver gave no valid answer was closed good enough, with its findings left OPEN (epoch 3 E5 s4 t5). Subject is the run's job id and the task; ONE for a task.
+    /// </summary>
+    public const string WorkTaskGoodEnough = "work-task-good-enough";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -149,5 +154,6 @@ public static class ServerNoticeCodes
         ClaudePersonSignInUsed,
         InstructionsSecret,
         SignInFileChanged,
+        WorkTaskGoodEnough,
     ];
 }
