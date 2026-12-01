@@ -99,9 +99,6 @@ internal sealed record CoderChecksRound(int Turn, string HeadSha, string State, 
 /// </remarks>
 internal sealed class CoderChecks(IRoleRun run, GitHistory git, CoderOsLayer layer, CoderTree tree, string baseSha)
 {
-    /// <summary>What <c>{jobs}</c> becomes in an argv: the checks of a coder job share the machine with its siblings (<c>server.md</c> § 9).</summary>
-    public const int Jobs = 2;
-
     /// <summary>Said in the envelope where the order of a turn has its format slot.</summary>
     public const string FormatNote = "the toolchain file has no formatter step (it names a build and a test per project), so no format was run";
 
@@ -138,7 +135,7 @@ internal sealed class CoderChecks(IRoleRun run, GitHistory git, CoderOsLayer lay
 
         var logs = Path.Combine(run.Folder, "checks", $"round-{turn}");
         var result = await new ChecksAtBase(git, new CheckRunner(layer.Launcher, layer.ChecksBoundary()))
-            .RunCoderJobAsync(new DiskWorkFolder(tree.Root), baseSha, layer.Job, logs, Jobs, ct, step => RecordStep(logs, step), Facts());
+            .RunCoderJobAsync(new DiskWorkFolder(tree.Root), baseSha, layer.Job, logs, HeavyRoles.JobsFor(run), ct, step => RecordStep(logs, step), Facts());
         NoteFlaky(result);
         RecordRefusal(result, logs);
         RecordDefinitions(result, logs);
