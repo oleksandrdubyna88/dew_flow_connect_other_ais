@@ -576,7 +576,7 @@ internal static class Tools
                     Starts `role` as a DETACHED job and answers at once with `{jobId, state, route[], launcher}` — it never waits for the role. The job outlives this call, this server and
                     your session: it is run by its own process, which holds the job's lease and writes the result into the job's folder. Read it with `role_status`, stop it with `role_cancel`.
                     Send exactly one of `taskFile` (a path inside `repoPath`, written from its top level) or `brief` (text, at most 64 KiB) — except `scout` and `judge`, which answer a question: they need `brief` (the question) and may add `taskFile`, the file it is about. `model` is optional and names one model;
-                    `timeoutMinutes` is 1 to 1440 (default 30); `workItem` is the plan item the job is for; `baseSha` (the coder only) is the full 40-character commit the coder's worktree starts at — without it, the HEAD of `repoPath` at this call. At most `COAI_ROLE_JOBS_MAX` jobs run at once (3, and 2 on WSL): a start past the
+                    `timeoutMinutes` is 1 to 1440 (default {TIMEOUT_DEFAULTS}); `workItem` is the plan item the job is for; `baseSha` (the coder only) is the full 40-character commit the coder's worktree starts at — without it, the HEAD of `repoPath` at this call. At most `COAI_ROLE_JOBS_MAX` jobs run at once (3, and 2 on WSL): a start past the
                     cap is REFUSED with the live job ids, never queued. A role with no descriptor in this build is refused naming the roles that can be started (today: `ba`, which plans
                     the epic named by `taskFile` (an `epic.yaml` with no stories) into stories and tasks and writes them after `validate_work`'s rules pass; `coder`, which works on ONE task —
                     `taskFile` is its `task.yaml` — in its own git worktree made at `baseSha` and answers with the branch `coder/<jobId>`, the one commit coai made of its work, the files that
@@ -586,7 +586,7 @@ internal static class Tools
                     the question in `brief` READ-ONLY on the `important` models only (a `model` outside that list is refused) and answers `{status, verdict: approve|revise|reject, summary, findings[{id, severity,
                     title, detail, evidence[], fix}], decision, counts, repairTurns, commit}` with the same checked evidence; it writes no file; and `probe`, a diagnostic
                     that runs a scripted brief — `succeed`, `sleep N`, `fail WHY`, `child N` — and asks no model anything).
-                    """,
+                    """.Replace("{TIMEOUT_DEFAULTS}", Server.RoleJobs.RoleTimeouts.Text(), StringComparison.Ordinal),
                 ReadOnly = false,
                 Idempotent = false,
                 Destructive = false,

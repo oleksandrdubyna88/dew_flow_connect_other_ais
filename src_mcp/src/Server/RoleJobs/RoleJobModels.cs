@@ -233,8 +233,6 @@ internal static class RoleJobLimits
 
     /// <summary>The default <c>MemoryMax</c> of a runner's unit, in MiB (<c>COAI_ROLE_MEMORY_MB</c>).</summary>
     public const int DefaultMemoryMegabytes = 4096;
-
-    public const int DefaultTimeoutMinutes = 30;
 }
 
 [JsonSourceGenerationOptions(
