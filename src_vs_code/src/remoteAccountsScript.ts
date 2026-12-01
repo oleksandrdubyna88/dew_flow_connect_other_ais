@@ -160,7 +160,7 @@ export const ACCOUNTS_SCRIPT = `coai_accounts() {
   set -f
   nl='
 '
-  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,189}$'
+  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,252}$'
   dot=$(printf '\\302\\267')
   window='[0-9]{1,3}(\\.[0-9]{1,2})?% used '"$dot"' resets [A-Za-z0-9,: ]{1,40} \\([A-Za-z0-9_/+-]{1,40}\\)$'
   version='1s/^[^0-9]*\\([0-9][0-9.]\\{0,31\\}\\).*$/\\1/p'

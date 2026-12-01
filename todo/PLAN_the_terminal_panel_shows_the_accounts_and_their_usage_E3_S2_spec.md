@@ -75,7 +75,7 @@
 `ACCOUNTS_SCRIPT` is the text below, byte for byte: **429 lines**, 15 930 bytes, each line ends with LF, ASCII
 only. It holds `${` 16 times, 83 backslashes and no backtick.
 
-Pinned sha256: `fa52936d37d4a6455c550d33a554c85d2ed929105c4a583a2a4146cc4cf31be2`
+Pinned sha256: `81019643f52dda5468e15510bc8affffb37e4a36c884479ce9bccb4cc0509912`
 
 *Revision 3 (the owner, 2026-11-27) changed this text a second time; the pin above is its sha256.* The accounts tab now says what
 Codex and Antigravity say just now, instead of reading what they left behind. **Codex:** the three session files (`ls`, `stat`,
@@ -104,7 +104,7 @@ old and the new text by `sh` (dash) and `bash` with false `claude` (behind a rel
 temporary `HOME`, as a user and with the UID-0 prelude of the S1 spec, § W8: both modes, the digest fitting and
 not, root's folder closed and group-writable — the same lines and the same starts.
 
-*The feature review, 2026-12-01, changed this text a third time; the pin above is its sha256, by `sha256sum` over the block:* the first steps — `id`, and as UID 0 `stat` and `readlink` — run on `/usr/sbin:/usr/bin:/sbin:/bin` alone (`ACCOUNTS_BOOT_PATH`), because before, as root, they were found on a `PATH` that began with `/usr/local/sbin:/usr/local/bin`, and a program planted in such a folder started as root before the script knew its UID or had checked anything. The full `PATH` (`ACCOUNTS_PATH`) is set only after the UID is known and, as UID 0, the paths of `id`, `stat` and `readlink` have passed `coai_closed` (`COAI-BAD unsafe` and a `:path` line when one fails), and each basic tool is still checked against that full `PATH` before it is started, with the same refusal. An email is judged whole against 254 bytes (RFC 5321) instead of 120 characters, in Claude's `:email`, Codex's `:account` and agy's log account: `mail_re` takes a domain of at most 189 characters, the bound of the jq programs counts octets, so a line stays under the 512 bytes of a reply line, and an address that is longer is still not sent and never cut. Codex's `:version` is new: the token after the first `/` of the `userAgent` of the `initialize` reply that `codex app-server` already prints, in the form `[0-9.]` of at most 32 characters, from the same one process.
+*The feature review, 2026-12-01, changed this text a third time; the pin above is its sha256, by `sha256sum` over the block:* the first steps — `id`, and as UID 0 `stat` and `readlink` — run on `/usr/sbin:/usr/bin:/sbin:/bin` alone (`ACCOUNTS_BOOT_PATH`), because before, as root, they were found on a `PATH` that began with `/usr/local/sbin:/usr/local/bin`, and a program planted in such a folder started as root before the script knew its UID or had checked anything. The full `PATH` (`ACCOUNTS_PATH`) is set only after the UID is known and, as UID 0, the paths of `id`, `stat` and `readlink` have passed `coai_closed` (`COAI-BAD unsafe` and a `:path` line when one fails), and each basic tool is still checked against that full `PATH` before it is started, with the same refusal. An email is judged whole against 254 bytes (RFC 5321) instead of 120 characters, in Claude's `:email`, Codex's `:account` and agy's log account: `mail_re` takes a domain of at most 252 characters (254 in all when the local part is one character), the bound of the jq programs counts octets and holds the whole to 254, so a line stays under the 512 bytes of a reply line, and an address that is longer is still not sent and never cut. Codex's `:version` is new: the token after the first `/` of the `userAgent` of the `initialize` reply that `codex app-server` already prints, in the form `[0-9.]` of at most 32 characters, from the same one process.
 
 The test A2-T2 of revision 1 holds three things to one another, and now reads THIS file: the sha256 of the
 constant, the pin line above, and the first `sh` block after the heading `## R2.3`. A later change of the text
@@ -116,7 +116,7 @@ coai_accounts() {
   set -f
   nl='
 '
-  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,189}$'
+  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,252}$'
   dot=$(printf '\302\267')
   window='[0-9]{1,3}(\.[0-9]{1,2})?% used '"$dot"' resets [A-Za-z0-9,: ]{1,40} \([A-Za-z0-9_/+-]{1,40}\)$'
   version='1s/^[^0-9]*\([0-9][0-9.]\{0,31\}\).*$/\1/p'

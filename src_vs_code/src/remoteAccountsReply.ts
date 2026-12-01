@@ -398,8 +398,14 @@ function partOf(recs: readonly Rec[], name: string): Part {
 
 const wordsAfter = (rec: Rec, prefix: string): string => rec.head.slice(prefix.length);
 
+/** The keys whose value is an email address: judged WHOLE (up to 254 characters), so the credential net reads all of it and not only its first 200 characters. */
+const EMAIL_KEYS: ReadonlySet<string> = new Set(['email', 'account']);
+
+/** A value as the net sees it: through `plainValue`, with the whole-address cap for an email-shaped key. */
+const netValue = (one: Datum): string => plainValue(one.value, EMAIL_KEYS.has(one.key) ? EMAIL_PLAIN_MAX : PLAIN_MAX);
+
 /** Rule 9: one value of the vendor that looks like a credential, and the vendor is unreadable with every other value of it. */
-const credentialIn = (part: Part): boolean => [part.vendor, part.usage].some((rec) => rec?.data.some((one) => one.key !== 'unsafe-path' && credentialShaped(plainValue(one.value))) === true);
+const credentialIn = (part: Part): boolean => [part.vendor, part.usage].some((rec) => rec?.data.some((one) => one.key !== 'unsafe-path' && credentialShaped(netValue(one))) === true);
 
 /** The value of a key through `plainValue` and the text rule of the field; `absent` when the key is not there. */
 function ruled<T>(rec: Rec, key: string, rule: (plain: string) => T, absent: T, max: number = PLAIN_MAX): T {

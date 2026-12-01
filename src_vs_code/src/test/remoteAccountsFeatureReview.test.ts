@@ -238,3 +238,25 @@ test('FR6: an email of 254 characters is shown whole, and two long addresses tha
   const key = (email: string): string | null | undefined => rows(email).find((row) => row.tool === 'claude-code')?.accountKey;
   assert.notEqual(key(one), key(other), 'two addresses that differ at the 254th character are one account');
 });
+
+test('the review of PR #1072, finding 2: a dropped reply is judged on the PARSED agy state — a read section with no quota row (failed format) is kept, a skip and a read are not', async () => {
+  const kept: readonly (readonly [string, AgyUsage, { readonly version: string; readonly why: string } | undefined])[] = [
+    ['no row a version knows', { state: 'failed', why: 'format' }, { version: '1.5.18', why: 'format' }],
+    ['a timeout', { state: 'failed', why: 'timeout' }, { version: '1.5.18', why: 'timeout' }],
+    ['a skip', { state: 'skipped' }, undefined],
+  ];
+  for (const [name, usage, expected] of kept) {
+    const gate = held();
+    const store = agyBlocksInMemory();
+    const w = world({
+      hosts: ['b'], agy: store, hold: () => gate.hold(),
+      reply: (_host, mode) => (mode === 'claude-usage' ? claudeFound(X) : withAgy(usage)),
+    });
+    const running = roundOf(w, new Map(), 0);
+    await gate.opened;
+    w.control.generation += 1;
+    gate.release();
+    await running;
+    assert.deepEqual(store.get('b'), expected, name);
+  }
+});

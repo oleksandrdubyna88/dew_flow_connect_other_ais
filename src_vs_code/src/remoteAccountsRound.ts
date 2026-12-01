@@ -487,8 +487,11 @@ function agyFailureKept(seams: RoundSeams, host: string, run: RemoteRun): void {
   }
 }
 
-/** A reply that says a quota failed, parsed; nothing for a reply that does not, so the parser is not run over a reply that has nothing to keep. */
-const failureReply = (seams: RoundSeams, run: RemoteRun): FirstRead | undefined => (run.kind === 'answered' && run.stdout.includes('COAI-USAGE agy failed') ? answeredFirst(seams, run) : undefined);
+/**
+ * A dropped call's reply, parsed, when it holds an agy usage section at all; nothing otherwise. What counts as a failure is decided on the PARSED state (`agyFailureOf`), not on the
+ * words of the text: a section `COAI-USAGE agy read` with no quota row a version knows parses to `failed format`, and that blocks too.
+ */
+const failureReply = (seams: RoundSeams, run: RemoteRun): FirstRead | undefined => (run.kind === 'answered' && run.stdout.includes('COAI-USAGE agy ') ? answeredFirst(seams, run) : undefined);
 
 /** A first call's result that is not published — a closed terminal, a Stop, a refusal during the call — as the step that drops it, after its quota failure is kept; else nothing. */
 async function droppedBefore(context: Context, state: RoundState, host: string, run: RemoteRun): Promise<Step | undefined> {

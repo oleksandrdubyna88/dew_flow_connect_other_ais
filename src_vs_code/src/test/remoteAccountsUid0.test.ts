@@ -20,7 +20,7 @@ import { ownedTemp } from './ownedTemp';
  * <p>The script is given a made-up `jq` (a file in the test's own `~/.local/bin` that prints the account lines), so these runs need no real `jq`.</p>
  */
 
-const PIN2 = 'fa52936d37d4a6455c550d33a554c85d2ed929105c4a583a2a4146cc4cf31be2';
+const PIN2 = '81019643f52dda5468e15510bc8affffb37e4a36c884479ce9bccb4cc0509912';
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 const ON_PATH = (name: string): string | undefined => (process.env['PATH'] ?? '').split(delimiter).map((dir) => join(dir, name)).find((path) => existsSync(path));
 const SH = ON_PATH('sh');

@@ -70,10 +70,13 @@ export function stdoutOf(host: string, nth: number, read: AccountsRead, noLines 
     : [];
 
   // a found agy whose quota failed says so in the frame too, as the script does: the round looks for that line before it trusts a reply it is not going to publish
-  const agy = read.kind === 'read' && read.agy.state === 'found' && read.agy.usage.state === 'failed' ? ['COAI-VENDOR agy found', `COAI-USAGE agy failed ${read.agy.usage.why}`] : [];
+  const agy = read.kind === 'read' && read.agy.state === 'found' && read.agy.usage.state === 'failed' ? ['COAI-VENDOR agy found', agyUsageLine(read.agy.usage.why)] : [];
 
   return [JSON.stringify({ host, nth }), 'COAI-ACCOUNTS 1', 'COAI-JQ found', ...found, ...agy, 'COAI-ACCOUNTS-END', ''].join('\n');
 }
+
+/** The agy usage line as the script prints it: a quota with no row a version knows is a `read` section with no `:quota` line, which the parser turns into `failed format`. */
+const agyUsageLine = (why: string): string => (why === 'format' ? 'COAI-USAGE agy read' : `COAI-USAGE agy failed ${why}`);
 
 export interface Options {
   readonly hosts?: readonly string[];

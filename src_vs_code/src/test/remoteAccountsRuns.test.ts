@@ -1708,6 +1708,25 @@ jqTest('R3-CR7: an email is judged whole, and one longer than the 254 that are s
   }
 });
 
+jqTest('R3-CR7 (the review of PR #1072): the domain bound follows the 254 in all — a one character local part with a 252 character domain is sent whole, and 255 in all is not', async (shell) => {
+  const domain = `${['b'.repeat(60), 'b'.repeat(60), 'b'.repeat(60), 'b'.repeat(60)].join('.')}.testcase`;
+  const fits = `a@${domain}`;
+  const over = `ab@${domain}`;
+  assert.deepEqual([domain.length, fits.length, over.length], [252, 254, 255]);
+  assert.deepEqual((await codexWith(shell, codexOut({ email: fits }))).filter((line) => line.startsWith(':account')), [`:account ${fits}`], 'Codex');
+  assert.deepEqual((await codexWith(shell, codexOut({ email: over }))).filter((line) => line.startsWith(':account')), [], 'Codex, 255');
+  for (const [email, expected] of [[fits, [`:email ${fits}`]], [over, []]] as const) {
+    const t = tree({ jq: true });
+    claudeFixtures(t, { auth: JSON.stringify({ ...ACCOUNT, email }) });
+    assert.deepEqual(lines((await read(shell, t, 'no-claude-usage')).outcome).filter((line) => line.startsWith(':email ')), expected, `Claude ${email.length}`);
+  }
+  for (const [email, expected] of [[fits, [`:account ${fits}`]], [over, []]] as const) {
+    const t = tree({ jq: true });
+    agyLog(t, email);
+    assert.deepEqual(agyLinesOf((await read(shell, t, 'no-claude-usage')).outcome).filter((line) => line.startsWith(':account ')), expected, `agy ${email.length}`);
+  }
+});
+
 jqTest('R3-CR7 (the feature review): the email of Claude is bounded in BYTES, so a reply line stays under 512 bytes — 254 bytes are sent whole, more are not, and no reply is too long for the parser', async (shell) => {
   const fits = `${'€'.repeat(80)}@example.test`; // 240 + 13 = 253 bytes
   const over = `${'€'.repeat(90)}@example.test`; // 270 + 13 = 283 bytes, 103 characters

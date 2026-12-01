@@ -743,3 +743,20 @@ test('the feature review, finding 6: an email of 254 characters is read whole in
   assert.equal(longer.codex.state === 'found' ? longer.codex.email : undefined, '');
   assert.equal(longer.agy.state === 'found' ? longer.agy.email : undefined, '');
 });
+
+test('the review of PR #1072, finding 1: the credential net reads the WHOLE email — a credential-shaped run in the tail of a 253 character address makes the vendor unreadable', () => {
+  const tail = `${'z'.repeat(45)}.test`;
+  const filler = `${'d'.repeat(30)}.`.repeat(6);
+  const shaped = `abcdefghijklmnop@${filler}${tail}`;
+  assert.equal(shaped.length, 253);
+  assert.ok(shaped.indexOf('z') > 200, 'the run is not past the old 200 character cut');
+  const calm = `abcdefghijklmnop@${filler}${'z'.repeat(39)}.test`;
+  const swapped = (email: string): AccountsRead => run(text(...GOOD_LINES.map((line) => (line === ':email someone@example.com' || line.startsWith(':account ') ? `${line.startsWith(':email') ? ':email' : ':account'} ${email}` : line))));
+  const bad = readOf(swapped(shaped));
+  assert.deepEqual([bad.claude.state, bad.codex.state, bad.agy.state], ['unreadable', 'unreadable', 'unreadable']);
+  assert.deepEqual([bad.claude, bad.codex, bad.agy].map((side) => (side.state === 'unreadable' ? side.why : undefined)), ['credential-shape', 'credential-shape', 'credential-shape']);
+  const fine = readOf(swapped(calm));
+  assert.equal(fine.claude.state === 'found' ? fine.claude.email : undefined, calm, 'a run of 39 is no credential');
+  assert.equal(fine.codex.state === 'found' ? fine.codex.email : undefined, calm);
+  assert.equal(fine.agy.state === 'found' ? fine.agy.email : undefined, calm);
+});

@@ -22,7 +22,7 @@ import { SSH_OPTIONS } from '../remoteSsh';
  */
 
 /** The sha256 of `ACCOUNTS_SCRIPT`, as pinned by the E3.S2 spec (§ R2.3). A later change of the text moves the block, the pin and this literal in one commit. */
-const PINNED = 'fa52936d37d4a6455c550d33a554c85d2ed929105c4a583a2a4146cc4cf31be2';
+const PINNED = '81019643f52dda5468e15510bc8affffb37e4a36c884479ce9bccb4cc0509912';
 
 const HERE = join(__dirname, '..', '..');
 const SPEC_NAME = 'PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3_S2_spec.md';
