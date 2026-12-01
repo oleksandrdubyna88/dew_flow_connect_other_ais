@@ -75,9 +75,9 @@ internal sealed class BoundaryBed : IAsyncDisposable
     /// <summary>
     /// Puts the job's folder into a folder of its own that holds another job's folder too (what the coder-jobs folder is): <c>&lt;parent&gt;/jobs/job-a</c>, with a sibling <c>job-b</c> that has a coder folder and a file in it. Returns that sibling's file, which a unit of this job must not see.
     /// </summary>
-    public string UseJobsFolderWithAnotherJob()
+    public string UseJobsFolderWithAnotherJob(string jobsFolderName = "jobs")
     {
-        var jobs = Path.Combine(Parent(), "jobs");
+        var jobs = Path.Combine(Parent(), jobsFolderName);
         UseJobRoot(Path.Combine(jobs, "job-a"));
         var other = Path.Combine(jobs, "job-b", "coder", "claude", "home");
         Directory.CreateDirectory(other);

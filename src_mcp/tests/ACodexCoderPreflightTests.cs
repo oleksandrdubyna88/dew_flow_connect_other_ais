@@ -236,14 +236,15 @@ public sealed class ACodexCoderPreflightTests
     public async Task AProgramThatPrintsHostileText_CannotWriteIntoARow_AndNoRowPrintsAToken()
     {
         NeedAUserManager();
-        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "hostile"), ("FAKECLI_CODEX_DOCTOR", "hostile"));
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "hostile-names"), ("FAKECLI_CODEX_DOCTOR", "hostile"));
 
         var admission = await bed.AdmitAsync();
 
         var refused = Refused(admission);
         refused.Record.Preflight.Single(row => row.Item == "tool-list").Held.Should().BeFalse("a tool nobody measured is on the list");
         var said = JsonSerializer.Serialize(refused.Record.Preflight) + refused.Sentence;
-        said.Should().NotContain("HOSTILE", "a row never carries the output of a program it ran").And.NotContain(CodexBed.AccessToken).And.NotContain(CodexBed.IdToken);
+        said.Should().NotContain("HOSTILE", "a row never carries the output of a program it ran (the one exception is the name of a tool, shown only by the shape rule: V34)").And.NotContain(CodexBed.AccessToken).And.NotContain(CodexBed.IdToken)
+            .And.NotContain("abcdefghijklmnopqrstuvwxyz0123456789", "a name of allowed characters only, with the shape of a secret, never reaches a sentence: the shared redactor is asked");
     }
 
     [Fact]
@@ -272,6 +273,218 @@ public sealed class ACodexCoderPreflightTests
             var refused = Refused(await bed.AdmitAsync());
             refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Contain(broken == "mcp-servers" ? ["no-project-tools"] : ["permission-profile"], $"the report '{broken}' is wrong in a way a row must see");
         }
+    }
+
+    // ---------- V33 (s2 t5 d5): the tool list is a known set ----------
+
+    [Theory]
+    [InlineData("", 11)]
+    [InlineData("fewer", 10)]
+    [InlineData("nine", 9)]
+    [InlineData("one", 1)]
+    public async Task V33_ElevenNames_NineNames_AndOneName_Pass_AndTheRowNamesTheKnownToolsTheModelHasNot(string mode, int count)
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(mode.Length == 0 ? [] : [("FAKECLI_CODEX_TOOLS", mode)]);
+
+        var admission = await bed.AdmitAsync();
+
+        var row = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject.Records.Values.Single().Preflight.Single(item => item.Item == "tool-list");
+        row.Held.Should().BeTrue(row.Detail);
+        row.Absent.Should().HaveCount(11 - count);
+        row.Absent.Except(CodexToolList.Known).Should().BeEmpty();
+        foreach (var name in row.Absent)
+        {
+            row.Detail.Should().Contain(name, "the envelope names the known tools the model does not have");
+        }
+
+        row.Detail.Should().Contain($"holds {count} of the 11 known names");
+    }
+
+    [Theory]
+    [InlineData("agents")]
+    [InlineData("mcp")]
+    [InlineData("new-tool")]
+    public async Task V33_ANameOutsideTheKnownSet_RefusesTheLaunchOfThisModel_ItIsTheOnlyRedRow_AndSaysThisModelCannotBeUsed(string mode)
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", mode));
+        var request = new ProcessRequest(FakeCliInvocations.Exe, bed.Arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };
+
+        var outcome = await bed.Turns().RunAsync(bed.Job, request, "c1", bed.Vendor, TestContext.Current.CancellationToken);
+
+        var refused = outcome.Should().BeOfType<CoderTurnOutcome.Refused>(outcome.ToString()).Subject;
+        var red = refused.Record.Preflight.Where(row => !row.Held).ToList();
+        red.Select(row => row.Item).Should().Equal(["tool-list"], "the names are the same in both reads and every other row holds");
+        red[0].Unavailable.Should().BeTrue("entry 2.2: at the first launch of an entry this is a model that cannot be used");
+        refused.ModelUnavailable.Should().BeTrue();
+        refused.ToolReason.Should().Be("unknown-tool");
+        refused.Sentence.Should().Contain("tool-list").And.Contain("cannot be used on this machine now");
+    }
+
+    [Fact]
+    public async Task V33_AnOutsideNameWithAnotherRowRed_IsTheBoundaryRowWinning_NeverModelUnavailable()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "new-tool"), ("FAKECLI_CODEX_SANDBOX", "net"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Contain(["tool-list", "vendor-sandbox-network"]);
+        refused.Sentence.Should().Contain("The coder boundary did not hold");
+        new CoderTurnOutcome.Refused(refused.Sentence, refused.Record).ModelUnavailable.Should().BeFalse("a boundary row is red too: the boundary row wins");
+    }
+
+    [Fact]
+    public async Task V33_AnOutsideNameInOneReadOnly_IsTwoReadsThatDiffer_TheBoundary_NeverModelUnavailable()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "project-mcp"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        var rows = refused.Record.Preflight.Where(row => !row.Held).ToList();
+        rows.Select(row => row.Item).Should().Contain("no-project-tools");
+        rows.Should().Contain(row => !row.Unavailable);
+        new CoderTurnOutcome.Refused(refused.Sentence, refused.Record).ModelUnavailable.Should().BeFalse();
+    }
+
+    // ---------- V36: the inventory is read whole ----------
+
+    [Fact]
+    public async Task V36_TheNestedInventoryInAnotherForm_InBothCopies_DoesNotHold_WhereTheCodeBeforeAdmittedAListOfFourKnownNames()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "other-form"));
+        var request = new ProcessRequest(FakeCliInvocations.Exe, bed.Arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };
+
+        var outcome = await bed.Turns().RunAsync(bed.Job, request, "c1", bed.Vendor, TestContext.Current.CancellationToken);
+
+        var refused = outcome.Should().BeOfType<CoderTurnOutcome.Refused>(outcome.ToString()).Subject;
+        refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Equal("tool-list");
+        refused.ModelUnavailable.Should().BeTrue("both reads are not whole: the model cannot be used, nothing was launched");
+        refused.ToolReason.Should().Be("inventory-not-whole");
+        refused.UnknownTools.Should().BeEmpty("no name is shown for an inventory that was not read whole");
+    }
+
+    [Fact]
+    public async Task V36_Guard_TheNestedInventoryInAnotherForm_IsNeverAdmitted_WhateverTheWordOfTheStop()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "other-form"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        refused.Record.Preflight.Single(row => row.Item == "tool-list").Held.Should().BeFalse("a list of 4 known names read from text that changed its form must not pass as fewer tools");
+    }
+
+    [Fact]
+    public async Task V36_AnInventoryThatIsNotWholeInOneReadOnly_IsTheBoundary()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "project-other-form"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Contain("no-project-tools");
+        new CoderTurnOutcome.Refused(refused.Sentence, refused.Record).ModelUnavailable.Should().BeFalse("one read only: the two reads are not the same");
+    }
+
+    [Fact]
+    public async Task P11_1_TwoReadsThatAreNotWholeInBothCopies_AndDiffer_AreTheBoundary_NotModelUnavailable()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "other-form-worktree-only"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Contain("no-project-tools");
+        new CoderTurnOutcome.Refused(refused.Sentence, refused.Record).ModelUnavailable.Should().BeFalse("the reads differ, so the boundary row wins even when neither read is whole");
+    }
+
+    [Theory]
+    [InlineData("project-mcp")]
+    [InlineData("project-removes")]
+    public async Task V33_AProjectThatAddsOrRemovesATool_IsRefusedOnTheRowNoProjectTools(string mode)
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", mode));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        var row = refused.Record.Preflight.Single(item => item.Item == "no-project-tools");
+        row.Held.Should().BeFalse();
+        row.Unavailable.Should().BeFalse();
+        row.Detail.Should().Contain("not the one of the worktree");
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("unreadable")]
+    public async Task V33_AListThatCannotBeRead_OrHoldsNoName_InBothReads_IsNotAPass_ItIsModelUnavailable(string mode)
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", mode));
+        var request = new ProcessRequest(FakeCliInvocations.Exe, bed.Arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };
+
+        var outcome = await bed.Turns().RunAsync(bed.Job, request, "c1", bed.Vendor, TestContext.Current.CancellationToken);
+
+        var refused = outcome.Should().BeOfType<CoderTurnOutcome.Refused>(outcome.ToString()).Subject;
+        refused.ModelUnavailable.Should().BeTrue("every red row says the model cannot be used, and none says the boundary broke");
+        refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Equal("tool-list");
+        refused.Sentence.Should().Contain("cannot be used on this machine now").And.Contain("refused before the coder was launched").And.NotContain("boundary did not hold");
+    }
+
+    [Fact]
+    public async Task V33_AListThatIsEmptyInOneReadOnly_IsABoundaryRefusal_AndWithAnotherRowRedTheBoundaryRowWins()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "project-empty"));
+
+        var one = Refused(await bed.AdmitAsync());
+
+        one.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Equal("no-project-tools");
+        one.Record.Preflight.Single(row => row.Item == "no-project-tools").Unavailable.Should().BeFalse("two reads that differ are a project that changed the tools: the boundary");
+
+        bed.Steer(("FAKECLI_CODEX_TOOLS", "empty"), ("FAKECLI_CODEX_SANDBOX", "net"));
+        var both = Refused(await bed.AdmitAsync());
+
+        both.Record.Preflight.Single(row => row.Item == "tool-list").Unavailable.Should().BeTrue();
+        both.Record.Preflight.Where(row => !row.Held).Should().Contain(row => !row.Unavailable, "another row is red too");
+        both.Sentence.Should().Contain("The coder boundary did not hold", "with another row red the boundary row wins");
+    }
+
+    // ---------- V34 (s2 t5 d6): the person is told the name of the tool ----------
+
+    [Fact]
+    public async Task V34_ANameOutsideTheSet_IsInTheSentenceOfTheRow_UnderTheShapeRule_AndNothingElseOfTheProgramIs()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "hostile-names"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        var row = refused.Record.Preflight.Single(item => item.Item == "tool-list");
+        var said = JsonSerializer.Serialize(refused.Record.Preflight) + refused.Sentence + row.Tools;
+        foreach (var hostile in new[] { "bad\nname", "bad\\nname", "control\u0001char", "control\\u0001char", "sk-ant-oat01", "abcdefghij/klmnop", "abcdefghijklmnopqrstuvwxyz0123456789", new string('a', 300) })
+        {
+            said.Should().NotContain(hostile, "a name that is not 1 to 64 safe characters is never shown");
+        }
+
+        row.Tools.Should().Contain("a name that cannot be shown (300 characters)").And.Contain("a name that cannot be shown (8 characters)").And.Contain("a name that cannot be shown (55 characters)", "a name of allowed characters only that the shared redactor would change");
+        refused.Sentence.Should().Contain("5 name(s) outside the known set");
+    }
+
+    [Fact]
+    public async Task V34_AtMostFiveNamesAreShown_ThenTheCount_AndASafeNameIsShown()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_TOOLS", "many-new"));
+
+        var refused = Refused(await bed.AdmitAsync());
+
+        var tools = refused.Record.Preflight.Single(item => item.Item == "tool-list").Tools;
+        tools.Should().StartWith("new_tool_1, new_tool_2, new_tool_3, new_tool_4, new_tool_5").And.Contain("and 3 more (8 in all)").And.NotContain("new_tool_6");
     }
 
     // ---------- C3 item 3: a copy vendor has rows of its own in place of claude's sign-in rows ----------
@@ -399,6 +612,84 @@ public sealed class ACodexCoderPreflightTests
         var refused = Refused(await bed.AdmitAsync());
 
         refused.Record.Preflight.Where(row => !row.Held).Select(row => row.Item).Should().Contain(["vendor-sandbox-reads", "vendor-sandbox-network", "vendor-sandbox-processes"], "a probe that could not run its tools printed nothing, and nothing printed is not nothing found");
+    }
+
+    /// <summary>
+    /// The reads row says WHICH of its reads the probe saw, as fixed words (control, own-tools, own-file, own-list, own-find, read-auth, read-canary, list-vendor, list-main, helper-write; yes or no) and never a file name or content: the s8 t4 proof had a red row and no way to tell which read was the cause.
+    /// </summary>
+    [Fact]
+    public async Task TheReadsRow_RecordsWhichReadWasSeen_AsFixedWords_OnAHealthyMachineAndOnALeak()
+    {
+        NeedAUserManager();
+        await using var healthy = await CodexBed.CreateAsync();
+        var held = (await healthy.AdmitAsync()).Should().BeOfType<BoundaryAdmission.Admitted>().Subject.Records.Values.Single().Preflight.Single(row => row.Item == "vendor-sandbox-reads");
+        held.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes own-find=yes read-auth=no read-canary=no list-vendor=no list-main=no helper-write=no]");
+        held.Detail.Should().NotContain("cannot be listed", "folder names can be listed in the job folder (the sandbox's own mount points); the sentence says only what is true");
+
+        await using var leaking = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "reads"));
+        var leak = Refused(await leaking.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");
+        leak.Held.Should().BeFalse();
+        leak.Detail.Should().EndWith("[control=yes own-tools=yes own-file=yes own-list=yes own-find=yes read-auth=yes read-canary=yes list-vendor=yes list-main=no helper-write=no]", "the fake leaks the whole job folder (its sign-in, the canary file and the listing), and the row says which reads saw it");
+
+        await using var blind = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "blind"));
+        var dark = Refused(await blind.AdmitAsync()).Record.Preflight.Single(row => row.Item == "vendor-sandbox-reads");
+        dark.Detail.Should().Contain("own-tools=no").And.Contain("[control=yes");
+        (JsonSerializer.Serialize(held) + JsonSerializer.Serialize(leak) + JsonSerializer.Serialize(dark)).Should().NotContain(CodexBed.AccessToken).And.NotContain(CodexBed.IdToken);
+    }
+
+    /// <summary>S88: the look for a file in the job folder has a positive control, the same look on the worktree. A find that is there and only fails prints nothing, which is not "no file".</summary>
+    [Fact]
+    public async Task S88_AFindThatOnlyFails_WithAFileOfTheJobFolderShown_IsARedRow_NeverAGreenOne()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "find-fails,report-file"));
+
+        var row = Refused(await bed.AdmitAsync()).Record.Preflight.Single(item => item.Item == "vendor-sandbox-reads");
+
+        row.Held.Should().BeFalse("the find did not find even the worktree's .git: nothing was observed");
+        row.Detail.Should().Contain("nothing was observed").And.Contain("own-find=no").And.Contain("list-vendor=no");
+    }
+
+    /// <summary>S89: the helper folder is the one part of the job folder on the disk that the sandbox shows; a write INTO it from the sandbox is tried, and the unit looks on the disk afterwards.</summary>
+    [Fact]
+    public async Task S89_AHelperFolderBoundWritable_IsARedRow_WithAFixedWord_AndNoFileIsLeftOnTheDisk()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "helper-write"));
+
+        var row = Refused(await bed.AdmitAsync()).Record.Preflight.Single(item => item.Item == "vendor-sandbox-reads");
+
+        row.Held.Should().BeFalse("a write of the sandbox reached the helper folder on the disk");
+        row.Detail.Should().EndWith("helper-write=yes]").And.NotContain("arg0").And.NotContain(CodexPreflightScript.Probe);
+        Directory.EnumerateFiles(Path.Combine(bed.CodexHome, "tmp", "arg0-linux"), CodexPreflightScript.Probe, SearchOption.AllDirectories).Should().BeEmpty("the unit removes what the probe wrote");
+    }
+
+    /// <summary>S90: the exclusion is as wide as the helper folder and no wider: a file beside it, in the same tmp folder, is still found.</summary>
+    [Fact]
+    public async Task S90_AFileBesideTheHelperFolder_IsStillFound_TheExclusionIsOnlyAsWideAsTheHelper()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync(("FAKECLI_CODEX_SANDBOX", "beside-helper"));
+
+        var row = Refused(await bed.AdmitAsync()).Record.Preflight.Single(item => item.Item == "vendor-sandbox-reads");
+
+        row.Held.Should().BeFalse();
+        row.Detail.Should().EndWith("list-vendor=yes list-main=no helper-write=no]", "the new look alone sees this file: the sign-in and the canary are not shown");
+        row.Detail.Should().Contain("read-auth=no read-canary=no");
+    }
+
+    /// <summary>S90: a glob character in the path of the coder folders does not bring back the false refusal (the pattern of the exclusion is escaped).</summary>
+    [Fact]
+    public async Task S90_AGlobCharacterInThePathOfTheJobFolders_DoesNotRefuseAHealthyMachine()
+    {
+        NeedAUserManager();
+        await using var bed = await CodexBed.CreateAsync("jobs[x]*?");
+
+        var admission = await bed.AdmitAsync();
+
+        var record = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject.Records.Values.Single();
+        record.Preflight.Single(row => row.Item == "vendor-sandbox-reads").Detail.Should().EndWith("list-vendor=no list-main=no helper-write=no]");
+        bed.CodexHome.Should().Contain("[x]");
     }
 
     [Fact]

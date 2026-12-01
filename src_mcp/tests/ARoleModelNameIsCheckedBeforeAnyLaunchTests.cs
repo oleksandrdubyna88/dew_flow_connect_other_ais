@@ -54,6 +54,7 @@ public sealed class ARoleModelNameIsCheckedBeforeAnyLaunchTests
     [InlineData("claude-opus-5-5")]
     [InlineData("claude-sonnet-5-5")]
     [InlineData("claude-haiku-4-5-20251001")]
+    [InlineData("claude-haiku-5-5")]
     [InlineData("claude-opus-4-8")]
     [InlineData("claude-fable-5-1")]
     public void AClaudeAlias_OrAVerifiedFullId_IsAccepted(string model) =>

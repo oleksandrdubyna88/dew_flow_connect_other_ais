@@ -1,0 +1,14 @@
+{
+  "cli": "codex",
+  "cliVersion": "codex-cli 0.171.0",
+  "recordedUtc": "2026-11-27T18:13:46.771Z",
+  "recordedBy": "epoch 3 E3 s2 t5 d8 (codex debug models, live, no model call; scrubbed to slug, display_name, visibility and priority)",
+  "how": "codex-debug-models",
+  "argv": [
+    "debug",
+    "models"
+  ],
+  "exitCode": 0,
+  "stdout": "{\u0022models\u0022:[{\u0022slug\u0022:\u0022gpt-6.2-sol\u0022,\u0022display_name\u0022:\u0022GPT-6.2-Sol\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:1},{\u0022slug\u0022:\u0022gpt-6.2-astra\u0022,\u0022display_name\u0022:\u0022GPT-6.2-Astra\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:2},{\u0022slug\u0022:\u0022gpt-6.1-terra\u0022,\u0022display_name\u0022:\u0022GPT-6.1 Terra\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:3},{\u0022slug\u0022:\u0022gpt-reserve\u0022,\u0022display_name\u0022:\u0022GPT-Reserve\u0022,\u0022visibility\u0022:\u0022hide\u0022,\u0022priority\u0022:4},{\u0022slug\u0022:\u0022gpt-6.1-sol\u0022,\u0022display_name\u0022:\u0022GPT-6.1-Sol\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:5},{\u0022slug\u0022:\u0022gpt-6-astra\u0022,\u0022display_name\u0022:\u0022GPT-6-Astra\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:6},{\u0022slug\u0022:\u0022gpt-6-sol\u0022,\u0022display_name\u0022:\u0022GPT-6-Sol\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:7},{\u0022slug\u0022:\u0022gpt-6-luna\u0022,\u0022display_name\u0022:\u0022GPT-6-Luna\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:8},{\u0022slug\u0022:\u0022gpt-5.6-sol\u0022,\u0022display_name\u0022:\u0022GPT-5.6-Sol\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:9},{\u0022slug\u0022:\u0022gpt-5.6-terra\u0022,\u0022display_name\u0022:\u0022GPT-5.6-Terra\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:10},{\u0022slug\u0022:\u0022gpt-5.6-luna\u0022,\u0022display_name\u0022:\u0022GPT-5.6-Luna\u0022,\u0022visibility\u0022:\u0022list\u0022,\u0022priority\u0022:11},{\u0022slug\u0022:\u0022codex-auto-review\u0022,\u0022display_name\u0022:\u0022Codex Auto Review\u0022,\u0022visibility\u0022:\u0022hide\u0022,\u0022priority\u0022:12}]}",
+  "stderr": ""
+}

@@ -152,9 +152,9 @@ internal sealed partial class RoleModelLauncher(Func<string, string?> settings, 
     /// The coder's launch: the same executor and classification, with the process itself started by the layer. A write the layer stopped, or a launch it refused, is on the result as <see cref="RoleLaunched.OsStop"/>; a refused launch
     /// has no <see cref="RoleLaunched.Launch"/> — nothing ran, so nothing is read and no ledger line is made.
     /// </summary>
-    private async Task<RoleLaunched> LaunchCoderAsync(IConsultantRuntime runtime, ReviewerInvocation invocation, ClaudeKeySecret? secret, string keyId, string outputDir, ICoderVendor vendor, CancellationToken ct)
+    private async Task<RoleLaunched> LaunchCoderAsync(IConsultantRuntime runtime, ReviewerInvocation invocation, ClaudeKeySecret? secret, string keyId, string outputDir, ICoderVendor vendor, CancellationToken ct, bool modelFree = false)
     {
-        var turn = new CoderTurnLauncher(Layer!, outputDir, vendor);
+        var turn = new CoderTurnLauncher(Layer!, modelFree ? string.Empty : outputDir, vendor) { ModelFree = modelFree };
         var finished = await new ReviewerExecutor(turn).LaunchOnceAsync(invocation, ct);
         var stop = turn.Outcome is { } outcome ? CoderOsLayer.StopOf(outcome) : null;
         var keyScrubbed = secret is null ? new Scrubbed(finished, false, []) : Scrub(finished, secret);
@@ -236,6 +236,7 @@ internal sealed partial class RoleModelLauncher(Func<string, string?> settings, 
             Answer = launch.Answer is null ? null : clean(launch.Answer),
             Evidence = clean(launch.Evidence),
             NotApplied = clean(launch.NotApplied),
+            AnsweredModel = clean(launch.AnsweredModel),
             Warning = clean(launch.Warning),
             Process = process,
             Terminal = terminal,
