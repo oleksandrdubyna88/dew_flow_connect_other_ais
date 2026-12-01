@@ -158,7 +158,7 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             return Stopped(CandidateChecksResult.NoSlot, "no-slot", "No heavy slot was given for the round, so nothing was made and nothing ran.");
         }
 
-        var started = await worktrees.StartAsync(request.RepoPath, request.RunId, request.Number, request.Candidate, ct);
+        var started = await worktrees.StartAsync(request.RepoPath, request.RunId, request.Number, request.Candidate, ct, holdLive: true);
         if (started is not CandidateWorktreeOutcome.Started worktree)
         {
             return Stopped(CandidateChecksResult.WorktreeRefused, "worktree-refused", started is CandidateWorktreeOutcome.Refused refused ? refused.Sentence : "The worktree could not be made.");
@@ -166,16 +166,24 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
 
         var jobId = $"cand-{request.RunId}-{request.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
         var jobRoot = Path.Combine(jobsRoot, jobId);
+        CandidateChecksResult result;
+        CandidateWorktreeOutcome removed;
         try
         {
-            return await RoundAsync(request, worktree, jobId, jobRoot, ct);
+            result = await RoundAsync(request, worktree, jobId, jobRoot, ct);
         }
         finally
         {
             // Cancelled or not, the tree and the folders of a round are coai's to take away: this never takes the caller's token.
-            await worktrees.RemoveAsync(request.RepoPath, request.RunId, request.Number, CancellationToken.None);
+            removed = await worktrees.RemoveAsync(request.RepoPath, request.RunId, request.Number, CancellationToken.None);
             RemoveFolders(jobRoot, jobId);
+            worktree.Live?.Dispose();
         }
+
+        // A tree that could not be removed is said (E5-S15), with the sweep as the way it goes: the answer of the removal is not dropped.
+        return removed is CandidateWorktreeOutcome.Refused refused
+            ? result with { Note = $"{result.Note} The worktree of this round could not be removed and stays for the sweep: {refused.Sentence}" }
+            : result;
     }
 
     private async Task<CandidateChecksResult> RoundAsync(CandidateCheckRequest request, CandidateWorktreeOutcome.Started worktree, string jobId, string jobRoot, CancellationToken ct)
