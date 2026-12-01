@@ -350,10 +350,10 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         return await WhyNotAsync(repoPath, refName, old, written, ct);
     }
 
-    /// <summary>What git is asked before a write: the new commit is there, a coder ref moves forward, and the ref is not symbolic. Null when every proof held.</summary>
+    /// <summary>What git is asked before a write: the new commit is there, the ref moves forward, and the ref is not symbolic. Null when every proof held.</summary>
     private async Task<AdvanceOutcome.Refused?> ProofsAsync(string repoPath, string refName, string newCommit, string old, CancellationToken ct) =>
         await CommitIsThereAsync(repoPath, refName, newCommit, ct)
-        ?? (refName.StartsWith(CoderPrefix, StringComparison.Ordinal) ? await IsForwardAsync(repoPath, old, newCommit, ct) : null)
+        ?? await IsForwardAsync(repoPath, refName, old, newCommit, ct)
         ?? await IsNotSymbolicAsync(repoPath, refName, ct);
 
     private async Task<AdvanceOutcome.Refused?> CommitIsThereAsync(string repoPath, string refName, string newCommit, CancellationToken ct)
@@ -386,18 +386,21 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
                         ? Refuse(AdvanceRefusal.MissingOldValue, "A write names the old value of the ref: a full commit id, or the zero id for a ref that is not there yet.")
                         : null;
 
-    private async Task<AdvanceOutcome.Refused?> IsForwardAsync(string repoPath, string old, string newCommit, CancellationToken ct)
+    /// <summary>E5-S9: a ref moves only forward — the old value is an ancestor of the new commit. A work ref may start from the zero id (coai makes it); a coder ref may not.</summary>
+    private async Task<AdvanceOutcome.Refused?> IsForwardAsync(string repoPath, string refName, string old, string newCommit, CancellationToken ct)
     {
         if (old == ZeroId)
         {
-            return Refuse(AdvanceRefusal.NotForward, "A coder ref moves only forward from a commit it already holds; coai makes none here.");
+            return refName.StartsWith(CoderPrefix, StringComparison.Ordinal)
+                ? Refuse(AdvanceRefusal.NotForward, "A coder ref moves only forward from a commit it already holds; coai makes none here.")
+                : null;
         }
 
         var ancestor = await IsAncestorAsync(repoPath, old, newCommit, ct);
 
         return ancestor == true
             ? null
-            : Refuse(AdvanceRefusal.NotForward, ancestor is null ? "git could not say whether the old value is an ancestor of the new commit, so the coder ref was not moved." : "A coder ref moves only forward: its old value is not an ancestor of the new commit.");
+            : Refuse(AdvanceRefusal.NotForward, ancestor is null ? "git could not say whether the old value is an ancestor of the new commit, so the ref was not moved." : "A ref moves only forward: its old value is not an ancestor of the new commit.");
     }
 
     private async Task<AdvanceOutcome> WhyNotAsync(string repoPath, string refName, string old, GitResult written, CancellationToken ct)
