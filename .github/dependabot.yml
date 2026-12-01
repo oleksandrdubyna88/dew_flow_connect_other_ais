@@ -63,7 +63,7 @@ updates:
       prefix: "ci(deps)"
 
   # The shared rules mount: Dependabot follows `branch = release` in .gitmodules and opens a bump PR each
-  # time a person promotes a new release; `conventions-autobump.yml` merges it when its guard and CI agree.
+  # time a person promotes a new release. It is merged by a person for now (no autobump workflow here yet).
   - package-ecosystem: gitsubmodule
     directory: "/"
     schedule:
