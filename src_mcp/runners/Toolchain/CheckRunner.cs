@@ -86,6 +86,11 @@ public sealed class CheckRunner(IProcessLauncher launcher, CheckBoundary? bounda
                 : await RunStepAsync(step, number, request, ct);
             done.Add(record);
             request.StepFinished?.Invoke(record);
+            if (Ended(record, done) is { } ended)
+            {
+                return ended;
+            }
+
             if (!record.Passed)
             {
                 return new CheckResult(CheckState.Failed, done, $"{Describe(record)}; the steps after it were not run");
@@ -94,6 +99,10 @@ public sealed class CheckRunner(IProcessLauncher launcher, CheckBoundary? bounda
 
         return new CheckResult(CheckState.Green, done, $"{done.Count} step(s) ran and every one exited 0");
     }
+
+    /// <summary>A unit that could not be stopped may still hold a process that writes: no fix turn may start beside it (S17 of the verify; as E2 M7 does for the coder's own unit). The same words as E4's rule: <see cref="CheckState.BoundaryRefused"/>, "the job ends here".</summary>
+    private static CheckResult? Ended(StepRecord record, List<StepRecord> done) =>
+        record.ExitCode == StepRecord.UnitSurvivedExitCode ? new CheckResult(CheckState.BoundaryRefused, done, $"{Describe(record)}; the job ends here") : null;
 
     /// <summary>Whether the run may start, and inside what.</summary>
     private abstract record Gate
