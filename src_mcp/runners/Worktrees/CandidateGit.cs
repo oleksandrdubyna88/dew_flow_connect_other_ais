@@ -117,7 +117,7 @@ public readonly record struct GitlinkList(bool Ok, IReadOnlyList<string> Paths, 
 /// <para><b>The hardened door.</b> Every command goes out as <see cref="CoderGit.Argv"/> says — <c>-c core.hooksPath=/dev/null -c core.fsmonitor=false</c> first — with <c>--no-replace-objects</c> (one ref under <c>refs/replace/</c> would change what is merged), the names that move git taken out of the environment, lazy fetching off and no
 /// prompt. Identity is coai's, by the environment of the one command that needs it. Nothing of the repository's or the person's configuration is used for the commit: no signing, no template.</para>
 /// <para><b>No merge driver, no hook, no filter takes part (C6, C7).</b> A merge driver is code that the configuration defines and an attribute names; git reads attributes of the checkout's own <c>.gitattributes</c> files, of <c>info/attributes</c> and of the global file (measured on git 2.53: the files of the head's tree are not read by a merge in the object store, those of the main checkout's working tree are). So: git is told to read
-/// attributes from the empty tree (<c>--attr-source</c>, git 2.40) and no global file; what is left is the repository's own <c>info/attributes</c>, which is looked at, and a name there refuses the merge. When git cannot be told (an older git, or the seam of the suite), the merge is built the other way: <c>git check-attr</c> asks, for the paths either side changed, whether the checkout, the integration head or the task's head names
+/// attributes from the empty tree (<c>--attr-source</c>, git 2.40) and no global file; what is left is the repository's own <c>info/attributes</c>, which is looked at, and a name there refuses the merge. <c>merge.default</c> is forced to the built-in <c>text</c> and <c>merge.renormalize</c> to false (a configured default driver, or the filters on both sides, would take part with no attribute at all), and a configured driver that is itself named text, binary or union refuses the merge (git finds a configured driver before the built-in one). When git cannot be told (an older git, or the seam of the suite), the merge is built the other way: <c>git check-attr</c> asks, for the paths either side changed, whether the checkout, the integration head or the task's head names
 /// a <c>merge</c> attribute, and one that does is <see cref="CandidateRefusal.MergeRefused"/>. The result says which was built (<see cref="CandidateMergeMode"/>). A hook cannot run: <c>commit-tree</c> and <c>merge-tree</c> run none, and <c>update-ref</c> would run <c>reference-transaction</c>, which <c>core.hooksPath=/dev/null</c> prevents.</para>
 /// <para><b>One function writes a ref</b> (<see cref="AdvanceAsync"/>, C5, C10): <c>git update-ref --no-deref &lt;ref&gt; &lt;new&gt; &lt;old&gt;</c>, only for <c>refs/heads/work/</c> and <c>refs/heads/coder/</c>, always with the old value (the zero id makes a new ref), never with a force, never a push; a coder ref only forward. A ref that is not at the old value is not moved, and the answer says where it is.</para>
 /// </remarks>
@@ -145,7 +145,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(60);
 
-    private static readonly string[] Quiet = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "gc.auto=0", "-c", "core.attributesFile=/dev/null"];
+    private static readonly string[] Quiet = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "gc.auto=0", "-c", "core.attributesFile=/dev/null", "-c", "merge.default=text", "-c", "merge.renormalize=false"];
 
     private readonly SemaphoreSlim _probe = new(1, 1);
 
@@ -433,6 +433,11 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     private async Task<(CandidateOutcome? Stop, string? Tree, CandidateMergeMode Mode)> MergeAsync(string repoPath, string b1, string h, CancellationToken ct)
     {
+        if (await BuiltInNamedDriverAsync(repoPath, ct) is { } builtIn)
+        {
+            return (builtIn, null, CandidateMergeMode.AttributeSourceEmpty);
+        }
+
         var told = AttributeSource ?? await CanBeToldAsync(repoPath, ct);
         var mode = told ? CandidateMergeMode.AttributeSourceEmpty : CandidateMergeMode.NamedAttributesRefused;
         var named = told ? await InfoAttributesNameMergeAsync(repoPath, b1, h, ct) : await ChangedPathsNameMergeAsync(repoPath, b1, h, ct);
@@ -459,6 +464,24 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         return merged.ExitCode == 1
             ? (new CandidateOutcome.Conflict([.. fields.Skip(1).TakeWhile(path => path.Length > 0).Distinct(StringComparer.Ordinal)]), null, mode)
             : (null, fields[0], mode);
+    }
+
+    /// <summary>
+    /// E5-M7: git finds a driver of the configuration by its name BEFORE the built-in one, so a <c>merge.text.driver</c>, <c>merge.binary.driver</c> or <c>merge.union.driver</c> of the person's would run for the paths that the built-in merges (<c>merge.default=text</c> and the empty attribute source send every path there). When one is defined, nothing is merged.
+    /// </summary>
+    private async Task<CandidateOutcome?> BuiltInNamedDriverAsync(string repoPath, CancellationToken ct)
+    {
+        var asked = await RunAsync(repoPath, ["config", "--get-regexp", @"^merge\.(text|binary|union)\.driver$"], ct: ct);
+        if (!asked.Answered)
+        {
+            return Bad(CandidateRefusal.GitFailed, "git config did not answer in time while the merge drivers were looked for.");
+        }
+
+        return asked.ExitCode == 1
+            ? null
+            : asked.ExitCode == 0
+                ? Bad(CandidateRefusal.MergeRefused, "The configuration defines a merge driver named text, binary or union, which git would run in place of the built-in merge, so nothing was merged.")
+                : Bad(CandidateRefusal.GitFailed, "git could not say which merge drivers the configuration defines, so nothing was merged.");
     }
 
     /// <summary>Whether this git knows <c>--attr-source</c> (2.40): asked once, with a command that reads nothing.</summary>
