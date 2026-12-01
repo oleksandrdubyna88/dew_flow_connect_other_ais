@@ -450,13 +450,13 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
     /// <summary>In the first mode git reads only the repository's own <c>info/attributes</c>: when that file has anything in it, the paths either side changed are looked at as in the second mode, against that file alone.</summary>
     private async Task<CandidateOutcome?> InfoAttributesNameMergeAsync(string repoPath, string b1, string h, CancellationToken ct)
     {
-        var where = await RunAsync(repoPath, ["rev-parse", "--git-path", "info/attributes"], ct: ct);
+        var where = await RunAsync(repoPath, ["rev-parse", "--path-format=absolute", "--git-path", "info/attributes"], ct: ct);
         if (!where.Answered || !where.Ok || where.Out.Trim().Length == 0)
         {
             return Bad(CandidateRefusal.GitFailed, "git could not say where the repository's info/attributes is.");
         }
 
-        var file = Path.GetFullPath(Path.Combine(repoPath, where.Out.Trim()));
+        var file = where.Out.Trim();
         string text;
         try
         {

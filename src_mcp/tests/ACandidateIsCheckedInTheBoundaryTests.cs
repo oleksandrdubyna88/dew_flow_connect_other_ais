@@ -327,7 +327,7 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
         var control = Path.Combine(rig.Folder("control"), "tree");
         // testsToDelete-exempt: raw-worktree — the control tree is inside this rig's own TempDir folder and is removed in the next lines
         await rig.Bed.GitOkAsync(rig.Bed.Repo.Path, ["worktree", "add", "-q", "--detach", control, rig.B1]);
-        File.Exists(canary).Should().BeTrue("POSITIVE CONTROL: a plain git worktree add runs post-checkout");
+        File.Exists(canary).Should().BeTrue("POSITIVE CONTROL: a plain git checkout of a new tree runs post-checkout");
         File.Delete(canary);
         await rig.Bed.GitOkAsync(rig.Bed.Repo.Path, ["worktree", "remove", "--force", control]);
 
