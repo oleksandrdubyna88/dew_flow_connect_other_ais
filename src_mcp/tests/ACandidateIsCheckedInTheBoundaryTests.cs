@@ -128,8 +128,11 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
         return Task.FromResult<IAsyncDisposable?>(new Slot(this));
     }
 
-    public CandidateCheckRequest Request(string runId = "r1", int number = 1, string? candidate = null) =>
-        new(Bed.Repo.Path, RepositoryId, runId, number, candidate ?? Candidate, B1, Path.Combine(_work.At("logs"), $"{runId}-{number}"));
+    /// <summary>The run id of this bed: random, so the names of its check units are its own and no other bed or session stops them (E5-S20 of the s2 re-check).</summary>
+    public string RunId { get; } = "r" + Guid.NewGuid().ToString("N")[..10];
+
+    public CandidateCheckRequest Request(string? runId = null, int number = 1, string? candidate = null) =>
+        new(Bed.Repo.Path, RepositoryId, runId ?? RunId, number, candidate ?? Candidate, B1, Path.Combine(_work.At("logs"), $"{runId ?? RunId}-{number}"));
 
     /// <summary>The worktrees git lists for the main repository, the main checkout included.</summary>
     public async Task<IReadOnlyList<string>> ListedAsync() =>
@@ -137,7 +140,14 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var unit in (await Bed.Launcher.RunAsync(new ProcessRequest("systemctl", ["--user", "list-units", "coai-check-cand-*", "--all", "--no-legend", "--plain"], _work.Path))).StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        // Only the units of THIS bed: its run id is its own. A listing that did not run is a failure, never "no unit is left".
+        var listed = await Bed.Launcher.RunAsync(new ProcessRequest("systemctl", ["--user", "list-units", $"coai-check-cand-{RunId}-*", "--all", "--no-legend", "--plain"], _work.Path));
+        if (listed.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"systemctl --user list-units did not run (exit {listed.ExitCode}): {listed.StdErr}");
+        }
+
+        foreach (var unit in listed.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             await Bed.Launcher.RunAsync(new ProcessRequest("systemctl", ["--user", "stop", unit.Split(' ')[0]], _work.Path));
         }
@@ -419,12 +429,12 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
             .RunCoderJobAsync(new CoaiMcp.Work.DiskWorkFolder(tree.Root), rig.B1, job, logs, CandidateChecks.Jobs, default, coderRecords.Add, new RoundFacts { FullFailedBefore = true, FlakyReruns = 0 });
         coder.State.Should().Be(CheckState.Green, coder.Note);
 
-        var candidateJobRoot = Path.Combine(rig.JobsRoot, "cand-r1-1");
-        var candidateTree = CoaiMcp.Runners.Files.RealPath.Resolve(Path.Combine(rig.CoderRoot, "coai-cand-r1-1")).Path;
+        var candidateJobRoot = Path.Combine(rig.JobsRoot, $"cand-{rig.RunId}-1");
+        var candidateTree = CoaiMcp.Runners.Files.RealPath.Resolve(Path.Combine(rig.CoderRoot, CandidateWorktree.FolderOf(rig.RunId, 1))).Path;
         candidate.Records.Should().HaveCount(coderRecords.Count);
         for (var n = 0; n < coderRecords.Count; n++)
         {
-            Normal(candidate.Records[n].Boundary.Properties, candidateJobRoot, candidateTree, "cand-r1-1").Should().Equal(Normal(coderRecords[n].Boundary.Properties, job.JobRoot, tree.Root, jobId), $"step {n + 1}: the properties of the unit, item for item");
+            Normal(candidate.Records[n].Boundary.Properties, candidateJobRoot, candidateTree, $"cand-{rig.RunId}-1").Should().Equal(Normal(coderRecords[n].Boundary.Properties, job.JobRoot, tree.Root, jobId), $"step {n + 1}: the properties of the unit, item for item");
             candidate.Records[n].Boundary.Network.Should().Be(coderRecords[n].Boundary.Network);
             candidate.Records[n].Boundary.Preflight.Select(row => (row.Item, row.Held)).Should().Equal(coderRecords[n].Boundary.Preflight.Select(row => (row.Item, row.Held)), "the same preflight rows, all held");
             Names(candidate.Records[n]).Should().Equal(Names(coderRecords[n]), $"step {n + 1}: the environment names the unit started with");
