@@ -198,7 +198,8 @@ public sealed class TheRolesCompleteEpicAcceptanceTests
         {
             kit.LaySignIn(Home.Path);
             // The launch counter and the records live in the unit's own temp folder (FAKECLI_STATE_DIR): the clean before every round of checks (E4 s3, M6) removes every file the worktree ignores, so a counter kept there would start again and a fix turn would be turn 0 again.
-            _steering = FakeCliSteering.Write(new Dictionary<string, string> { ["FAKECLI_MODEL_MAP"] = ".fake/model-map.json", ["FAKECLI_STATE_DIR"] = kit.Id == "codex" ? CoaiMcp.Runners.Toolchain.BoundaryUnit.UnitVarTemp : CoaiMcp.Runners.Toolchain.BoundaryUnit.UnitTemp, ["FAKECLI_RECORD_DIR"] = "launches" });
+            var state = kit.Id == "codex" ? CoaiMcp.Runners.Toolchain.BoundaryUnit.UnitVarTemp : CoaiMcp.Runners.Toolchain.BoundaryUnit.UnitTemp;
+            _steering = FakeCliSteering.Write(new Dictionary<string, string> { ["FAKECLI_MODEL_MAP"] = ".fake/model-map.json", ["FAKECLI_STATE_DIR"] = state, ["FAKECLI_RECORD_DIR"] = $"{state}/launches" });
         }
 
         /// <summary>A repository on branch <c>feature</c> with the plan and ONE task of the coder fixture, the toolchain file with the step given, and the model map of the fake: turn 0 writes the red state, the fix turn the green one.</summary>
