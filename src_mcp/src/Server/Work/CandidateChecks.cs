@@ -181,8 +181,8 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
         }
 
         // A tree that could not be removed is said (E5-S15), with the sweep as the way it goes: the answer of the removal is not dropped.
-        return removed is CandidateWorktreeOutcome.Refused refused
-            ? result with { Note = $"{result.Note} The worktree of this round could not be removed and stays for the sweep: {refused.Sentence}" }
+        return removed is CandidateWorktreeOutcome.Refused notRemoved
+            ? result with { Note = $"{result.Note} The worktree of this round could not be removed and stays for the sweep: {notRemoved.Sentence}" }
             : result;
     }
 
