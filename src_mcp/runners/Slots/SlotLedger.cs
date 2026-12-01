@@ -322,7 +322,7 @@ public sealed class SlotLedger(SlotDirectory directory)
         {
             if (!legal.Contains(property.Name, StringComparer.Ordinal))
             {
-                return $"{label} has an unknown key '{Shown(property.Name)}' (the keys are {string.Join(", ", legal)})";
+                return $"{label} has an unknown key {Shown(property.Name)} (the keys are {string.Join(", ", legal)})";
             }
 
             if (!seen.Add(property.Name))
@@ -337,5 +337,10 @@ public sealed class SlotLedger(SlotDirectory directory)
     private static LedgerRead Refuse(string where, string what) =>
         new LedgerRead.Refused($"{where}: {what}; the ledger is never repaired by a guess — remove it, or fix it by hand");
 
-    private static string Shown(string text) => text.Length <= 40 ? text : text[..40] + "…";
+    /// <summary>
+    /// The key as the refusal shows it: only a plain name (letters, digits, <c>_</c> and <c>-</c>, at most 40) — the text of an unknown key was written by whoever may write the folder, and the sentence goes to the main AI and to the panel (verify E5-S1). Any other key is
+    /// "(not shown)".
+    /// </summary>
+    private static string Shown(string text) =>
+        text.Length is > 0 and <= 40 && text.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-') ? $"'{text}'" : "(not shown)";
 }
