@@ -7,10 +7,10 @@ namespace CoaiMcp.Runners.Worktrees;
 /// <summary>Which of the two ways the merge was built (epoch 3 E5 s3 t1, scenario C6): the task's result says it.</summary>
 public enum CandidateMergeMode
 {
-    /// <summary>Git was told to read no attributes at all (<c>--attr-source</c> of the empty tree, no global attributes file), so no merge driver, filter or attribute of any file takes part. The wire word is <c>attr-source-empty</c>.</summary>
+    /// <summary>Git was told to read no attributes at all (<c>--attr-source</c> of the empty tree, git 2.41, and no global attributes file), so no merge driver, filter or attribute of any file takes part. The wire word is <c>attr-source-empty</c>.</summary>
     AttributeSourceEmpty,
 
-    /// <summary>Git could not be told so (it is older than 2.40, or a file of the repository's own, <c>info/attributes</c>, names attributes): a head that names a <c>merge</c> attribute on a changed path is refused, and the merge ran only where none applies. The wire word is <c>merge-attributes-refused</c>.</summary>
+    /// <summary>Git could not be told so (it is older than 2.41, or a file of the repository's own, <c>info/attributes</c>, names attributes; <c>check-attr --source</c> is of git 2.40, so on an older git every merge with a changed path is refused, never merged unasked): a head that names a <c>merge</c> attribute on a changed path is refused, and the merge ran only where none applies. The wire word is <c>merge-attributes-refused</c>.</summary>
     NamedAttributesRefused,
 }
 
@@ -122,7 +122,7 @@ public readonly record struct GitlinkList(bool Ok, IReadOnlyList<string> Paths, 
 /// <para><b>The hardened door.</b> Every command goes out as <see cref="CoderGit.Argv"/> says — <c>-c core.hooksPath=/dev/null -c core.fsmonitor=false</c> first — with <c>--no-replace-objects</c> (one ref under <c>refs/replace/</c> would change what is merged), the names that move git taken out of the environment, lazy fetching off and no
 /// prompt. Identity is coai's, by the environment of the one command that needs it. Nothing of the repository's or the person's configuration is used for the commit: no signing, no template.</para>
 /// <para><b>No merge driver, no hook, no filter takes part (C6, C7).</b> A merge driver is code that the configuration defines and an attribute names; git reads attributes of the checkout's own <c>.gitattributes</c> files, of <c>info/attributes</c> and of the global file (measured on git 2.53: the files of the head's tree are not read by a merge in the object store, those of the main checkout's working tree are). So: git is told to read
-/// attributes from the empty tree (<c>--attr-source</c>, git 2.40) and no global file; what is left is the repository's own <c>info/attributes</c>, which is looked at, and a name there refuses the merge. <c>merge.default</c> is forced to the built-in <c>text</c> and <c>merge.renormalize</c> to false (a configured default driver, or the filters on both sides, would take part with no attribute at all), and a configured driver that is itself named text, binary or union refuses the merge (git finds a configured driver before the built-in one). When git cannot be told (an older git, or the seam of the suite), the merge is built the other way: <c>git check-attr</c> asks, for the paths either side changed, whether the checkout, the integration head or the task's head names
+/// attributes from the empty tree (<c>--attr-source</c>, git 2.41) and no global file; what is left is the repository's own <c>info/attributes</c>, which is looked at, and a name there refuses the merge. <c>merge.default</c> is forced to the built-in <c>text</c> and <c>merge.renormalize</c> to false (a configured default driver, or the filters on both sides, would take part with no attribute at all), and a configured driver that is itself named text, binary or union refuses the merge (git finds a configured driver before the built-in one). When git cannot be told (an older git, or the seam of the suite), the merge is built the other way: <c>git check-attr</c> asks, for the paths either side changed, whether the checkout, the integration head or the task's head names
 /// a <c>merge</c> attribute, and one that does is <see cref="CandidateRefusal.MergeRefused"/>. The result says which was built (<see cref="CandidateMergeMode"/>). A hook cannot run: <c>commit-tree</c> and <c>merge-tree</c> run none, and <c>update-ref</c> would run <c>reference-transaction</c>, which <c>core.hooksPath=/dev/null</c> prevents.</para>
 /// <para><b>One function writes a ref</b> (<see cref="AdvanceAsync"/>, C5, C10): <c>git update-ref --no-deref &lt;ref&gt; &lt;new&gt; &lt;old&gt;</c>, only for <c>refs/heads/work/</c> and <c>refs/heads/coder/</c>, always with the old value (the zero id makes a new ref), never with a force, never a push; a coder ref only forward. A ref that is not at the old value is not moved, and the answer says where it is.</para>
 /// </remarks>
@@ -518,7 +518,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
     private static CandidateOutcome.Conflict ConflictOf(IReadOnlyList<string> paths) =>
         new([.. paths.Take(MostConflictPaths).Select(path => PathSpelling.Bare(path))]) { Total = paths.Count };
 
-    /// <summary>Whether this git knows <c>--attr-source</c> (2.40): asked once, with a command that reads nothing.</summary>
+    /// <summary>Whether this git knows <c>--attr-source</c> (git 2.41): asked once, with a command that reads nothing.</summary>
     private async Task<bool> CanBeToldAsync(string repoPath, CancellationToken ct)
     {
         await _probe.WaitAsync(ct);
@@ -599,7 +599,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
             var asked = await RunAsync(repoPath, args, input, ct);
             if (!asked.Answered || !asked.Ok || asked.Truncated)
             {
-                return Bad(CandidateRefusal.MergeRefused, "git could not say which merge attributes apply, so nothing was merged.");
+                return Bad(CandidateRefusal.MergeRefused, "git could not say which merge attributes apply (a git older than 2.40 has no check-attr --source), so nothing was merged.");
             }
 
             var fields = asked.Out.Split('\0', StringSplitOptions.RemoveEmptyEntries);
