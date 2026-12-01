@@ -371,6 +371,12 @@ internal static class Program
         /// </summary>
         /// <remarks>Its own <c>args[0]</c> and a WRITER mode: a named data folder that is missing is refused before it runs (74). Exit 0, 65 wrong arguments or data, 74 the store cannot be used, 75 the pool is busy — never 64.</remarks>
         Keys,
+
+        /// <summary>
+        /// The checks a coder job would run in a repository, as ONE JSON object: <c>--validate-toolchain &lt;repo&gt; [--base &lt;sha&gt;] [--head &lt;sha&gt;]</c> (epoch 3 E4 s7). Read-only: git reads of the objects, no step, no working tree, no data directory. See <see cref="ValidateToolchainMode"/>.
+        /// </summary>
+        /// <remarks>Its own <c>args[0]</c>. Exit 0 resolved, 1 not_configured or toolchain_refused, 65 a wrong argument or a repository or commit that is not there, 74 git did not answer — never 64.</remarks>
+        ValidateToolchain,
     }
 
     /// <summary>
@@ -450,6 +456,7 @@ internal static class Program
                 "--role-run" => Startup.RoleRun,
                 "--role-delta" => Startup.RoleDelta,
                 "--keys" => Startup.Keys,
+                "--validate-toolchain" => Startup.ValidateToolchain,
                 _ => Startup.Usage,
             };
 
@@ -670,6 +677,10 @@ internal static class Program
             case Startup.Keys:
                 // The claude key pool: the answer on stdout, a sentence on stderr, a key text only ever ONE line on stdin; 0, 65 wrong arguments or data, 74 the store cannot be used, 75 the pool is busy — never 64.
                 return Server.Keys.KeysProcess.Run(args[1..], Note);
+
+            case Startup.ValidateToolchain:
+                // One object on stdout, read-only (git reads of the objects only, no step, no working tree, no data directory); 0 resolved, 1 not_configured or toolchain_refused, 65 a wrong argument, a folder that is not a repository or a commit that is not in it, 74 git did not answer — never 64.
+                return await ValidateToolchainMode.RunAsync(args, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory(), Console.Out, Note);
 
             default:
                 return await ServeAsync();
@@ -2752,6 +2763,11 @@ internal static class Program
         `--expect-revision <n>`: a stale list is "changed elsewhere"), `scan --path <folder>` (which files hold the exact text of a pool key: the path and the key id, never the text) and `sync` (the environment variables
         COAI_CLAUDE_KEY_<label> / COAI_CLAUDE_ACCOUNT_<label> and the file at COAI_CLAUDE_KEYS_FILE, which a start does too). Files are 0600 under <data dir>/keys/claude, read back; a data folder that keeps no modes refuses an add.
         Exits 0, 65 for a wrong argument or data (a sentence that never repeats what you typed), 74 when the store cannot be used or a named data folder is missing, 75 when the pool is busy — never 64.
+        `--validate-toolchain <repo> [--base <sha>] [--head <sha>]` prints the checks a coder job would run in a repository, as ONE JSON object {mode, repository, base, head, state: resolved|not_configured|toolchain_refused,
+        detection, toolchainFile: unchanged|added|changed|removed, source: file|file+defaults|detected, projects [{path, adapter, origin, definedByHead, facts, testsNone, steps [{name, argv, workingFolder, network: host|none|job,
+        networkReason, timeoutSeconds}]}], sentences, notes, changes}. --head and --base are commit ids of forty hex characters (default: the repository's HEAD, and the head). It reads the objects of the repository only: it starts no
+        step, reads no file of the working tree and writes nothing. Exits 0 a resolved toolchain, 1 not_configured or toolchain_refused, 65 for a wrong argument, a folder that is not a repository or a commit that is not in it,
+        74 when git did not answer — never 64.
         Configure it in your client as:
 
           { "mcpServers": { "coai": { "command": "<full path to coai-mcp>" } } }
