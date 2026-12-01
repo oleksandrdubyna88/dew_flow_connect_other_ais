@@ -432,7 +432,7 @@ The measurement licenses these sentences for this corpus at this pin and this bu
 
 **Reading it.** The cleanup took 40 850 characters out of the tier, so the headroom the owner raised the budget for on 2026-11-06 is now five times larger than it was. The tail is no longer a lottery over one to three rules:
 a reviewer is shown at least seven of the 33 rules outside the tier on every one of the hundred names, and a rule of 2 784 characters such as `common/test-leftovers.md` reaches two branches in five. The rules that were named in the old
-canary are gone from the shared rules (`common/gpu-lease.md`) or have moved. **Open for the owner:** the budget is not changed here. The reason for 93 301 (a tier rule that had grown by 3 301) is gone; lowering it would shrink every prompt, and
+canary are gone from the shared rules (`common/gpu-lease.md`) or have moved. **Open for the owner:** the budget is not changed here. The reason for 93 301 (a tier rule that had grown by 3 301) is gone; a lower budget can shrink prompts (on the canary branch the prompt is 93 089 characters, so only a budget below that changes it; the effect depends on the budget and the branch), and
 that is a cost and quality decision, not a re-baseline.
 The measurement licenses these sentences for this corpus at this pin and this budget, on one run of a deterministic harness.
 
