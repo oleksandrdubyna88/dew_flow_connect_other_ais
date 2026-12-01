@@ -87,7 +87,7 @@ public sealed class ACoderJobHasOneClockTests
     private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
     /// <summary>A line that fixes a default of timeoutMinutes by a number, or names the old constant.</summary>
-    private static readonly Regex SecondDefault = new(@"DefaultTimeoutMinutes|[Tt]imeoutMinutes\s*(\?\?|=)\s*\d|Minutes\s*=\s*30\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+    private static readonly Regex SecondDefault = new(@"DefaultTimeoutMinutes|(?<!Most)[Tt]imeoutMinutes\s*(\?\?|=)\s*\d|Minutes\s*=\s*30\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     private static IEnumerable<string> LinesWithASecondDefault(string path, string text) =>
         text.Split('\n').Select((line, index) => (line, index)).Where(row => SecondDefault.IsMatch(row.line)).Select(row => $"{Path.GetFileName(path)}:{row.index + 1}: {row.line.Trim()}");
@@ -109,6 +109,7 @@ public sealed class ACoderJobHasOneClockTests
         LinesWithASecondDefault("Planted.cs", "var minutes = timeoutMinutes ?? 45;").Should().ContainSingle();
         LinesWithASecondDefault("Planted.cs", "public const int DefaultTimeoutMinutes = 30;").Should().ContainSingle();
         LinesWithASecondDefault("Planted.cs", "var request = new RoleJobRequest { TimeoutMinutes = 30 };").Should().ContainSingle();
+        LinesWithASecondDefault("Planted.cs", "public const int MostTimeoutMinutes = 24 * 60;").Should().BeEmpty("a limit is not a default");
         LinesWithASecondDefault("Planted.cs", "var minutes = Math.Max(1, run.Request.TimeoutMinutes);").Should().BeEmpty("a read of the job's value is not a default");
     }
 
@@ -117,7 +118,7 @@ public sealed class ACoderJobHasOneClockTests
     [Fact]
     public async Task D2_WithLessTimeLeftThanTheLastRoundOfChecksTook_TheJobEndsTimeoutAtOnce_NoModelIsStarted_AndTheSentenceSaysBothNumbers()
     {
-        await using var rig = await CoderRig.CreateAsync(toolchain: CoderRig.DefaultToolchain(testTail: "; sleep 35"));
+        await using var rig = await CoderRig.CreateAsync(toolchain: ToolchainFixture.Shell("echo built", "sleep 35; if grep -rq 'state: red' src 2>/dev/null; then echo 'FAILED thing: the state is red'; exit 1; fi; echo tested"));
         rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Red + "\n" }, CoderRig.Report()), new CoderRig.Launch(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
         var job = rig.NewJob(timeoutMinutes: 1);
 

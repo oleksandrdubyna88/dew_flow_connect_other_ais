@@ -57,7 +57,7 @@ public sealed class ATurnHasItsFormatCommitTests
         (await rig.GitAsync(rig.Repo, "show", $"{head}:b.js")).Should().Be("const y = GOOD;", "the formatted file is in the head the checks ran on");
         var rounds = Rounds(envelope);
         rounds.Should().HaveCount(2);
-        rounds.Select(round => round.GetProperty("headSha").GetString()).Should().Equal(await rig.GitAsync(rig.Repo, "rev-parse", $"{head}~2"), head, "each round ran on the format commit of its turn");
+        rounds.Select(round => round.GetProperty("headSha").GetString()).Should().Equal([await rig.GitAsync(rig.Repo, "rev-parse", $"{head}~2"), head], "each round ran on the format commit of its turn");
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class ATurnHasItsFormatCommitTests
         var worktree = rig.WorktreeOf(job);
         File.ReadAllText(Path.Combine(worktree, "a.js")).Should().Be("const x = GOOD;\n", "the worktree went back to the format commit of the first model's turn 0, not to the turn's commit before it and not to what the crashed turn wrote");
         File.Exists(Path.Combine(worktree, "stray.txt")).Should().BeFalse();
-        (await rig.GitAsync(rig.Repo, "log", "--format=%s", "--reverse", $"{rig.Base}..{Branch(job)}")).Split('\n').Should().Equal($"coder {job.JobId}: {CoderRig.TaskId}", "style: format (coai)", $"coder {job.JobId}: {CoderRig.TaskId}", "style: format (coai)");
+        (await rig.GitAsync(rig.Repo, "log", "--format=%s", "--reverse", $"{rig.Base}..{Branch(job)}")).Split('\n').Should().Equal($"coder {job.JobId}: {CoderRig.TaskId}", "style: format (coai)", $"coder {job.JobId}: {CoderRig.TaskId} attempt 2", "style: format (coai)");
     }
 
     // ---------- d3: the envelope's format, per round, and the heartbeat ----------

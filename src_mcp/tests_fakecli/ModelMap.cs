@@ -25,12 +25,20 @@ internal static class ModelMap
         var entry = document.RootElement.TryGetProperty(model, out var named) ? named
             : document.RootElement.TryGetProperty("*", out var any) ? any
             : default;
+        var launchIndex = 0;
         if (entry.ValueKind == JsonValueKind.Array && entry.GetArrayLength() > 0)
         {
-            entry = entry[Math.Min(Launched(path, model, read), entry.GetArrayLength() - 1)];
+            launchIndex = Launched(path, model, read);
+            entry = entry[Math.Min(launchIndex, entry.GetArrayLength() - 1)];
         }
 
         entry = PoolKey.Choose(entry);
+
+        // A single entry is no list and counts no launch; the placeholder of a lettered writeFiles needs the count all the same (E4 s6 t4).
+        if (launchIndex == 0 && entry.ValueKind == JsonValueKind.Object && entry.GetRawText().Contains(HardeningVerbs.LetterPlaceholder, StringComparison.Ordinal))
+        {
+            launchIndex = Launched(path, model, read);
+        }
 
         if (entry.ValueKind != JsonValueKind.Object)
         {
@@ -42,7 +50,8 @@ internal static class ModelMap
         {
             if (entry.TryGetProperty(field, out var value))
             {
-                values[steering] = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
+                var text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
+                values[steering] = steering == "WRITE_FILES" ? HardeningVerbs.Lettered(text, launchIndex) : text;
             }
         }
 
