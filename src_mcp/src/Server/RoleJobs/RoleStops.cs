@@ -49,6 +49,11 @@ internal static class RoleStopWords
     /// would not start (epoch 3 E3 s7 t3). It ends the job BEFORE any model is launched: a coder's own stop, no failover, never green, nothing cut.
     /// </summary>
     public const string InstructionsFailed = "instructions-failed";
+
+    /// <summary>
+    /// A coder job whose fix turns made no progress (epoch 3 E4 s6 t2; SPEC G): the same failure fingerprints after two fix turns in a row, or fix turns that changed no file. A coder's own stop, like <c>not-green</c>: it never fails over — another model would meet the same failure and the cap of fix turns is the job's.
+    /// </summary>
+    public const string NoProgress = "no-progress";
 }
 
 /// <summary>
