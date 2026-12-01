@@ -105,6 +105,9 @@ public abstract record MergedTasksOutcome
 /// <summary>One value that git was asked for: the value, or the sentence that says why there is none.</summary>
 public readonly record struct GitValue(bool Ok, string Value, string Sentence);
 
+/// <summary>The gitlinks (submodule entries, mode 160000) of a commit's tree: their paths, or the sentence that says why they could not be listed.</summary>
+public readonly record struct GitlinkList(bool Ok, IReadOnlyList<string> Paths, string Sentence);
+
 /// <summary>
 /// The git of the candidate merge (epoch 3 E5 s3 t1; <c>v2/epoch-3/e5-work-scheduler/SPEC.md</c> section E; security): the merge commit of the integration head and a task's head, made in the object store of the MAIN repository, the reads that follow it, and the ONE function that writes a ref.
 /// </summary>
@@ -219,6 +222,33 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         return shown.Answered && shown.Ok && IsFullId(shown.Out.Trim())
             ? new GitValue(true, shown.Out.Trim(), string.Empty)
             : new GitValue(false, string.Empty, shown.Answered ? $"{commit} is not a commit of this repository." : "git did not answer in time.");
+    }
+
+    /// <summary>The paths of every gitlink (mode 160000) in the tree of <paramref name="commit"/>: <c>ls-tree -r</c> in the object store, never a worktree. A listing that is cut is a failure, not a short list.</summary>
+    public async Task<GitlinkList> GitlinksOfAsync(string repoPath, string commit, CancellationToken ct = default)
+    {
+        if (!IsFullId(commit))
+        {
+            return new GitlinkList(false, [], "A commit must be a full 40-character id.");
+        }
+
+        var listed = await RunAsync(repoPath, ["ls-tree", "-r", "-z", "--full-tree", commit], ct: ct);
+        if (!listed.Answered || !listed.Ok || listed.Truncated)
+        {
+            return new GitlinkList(false, [], listed.Answered ? "git could not list the tree of the candidate in full." : "git did not answer in time while the tree of the candidate was listed.");
+        }
+
+        var paths = new List<string>();
+        foreach (var record in listed.Out.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = record.IndexOf('\t', StringComparison.Ordinal);
+            if (tab > 0 && record.StartsWith("160000 ", StringComparison.Ordinal))
+            {
+                paths.Add(record[(tab + 1)..]);
+            }
+        }
+
+        return new GitlinkList(true, paths, string.Empty);
     }
 
     /// <summary>The commit that <paramref name="refName"/> (a ref of the strict shape of <see cref="IsWritableRef"/>) names, or why there is none: it is not there, or git did not answer.</summary>

@@ -83,6 +83,7 @@ internal interface ICandidateChecker
 /// <para><b>The round is the whole tree.</b> The facts say a full test run (<see cref="RoundFacts.FullFailedBefore"/>: a selected run of a few test files is never what stands for a candidate) and no re-run excuses a failing test (<c>FlakyReruns</c> 0): a candidate is green only when every step passed as it ran.</para>
 /// <para><b>The tree is the commit, before and after.</b> Before the round the worktree is proved equal to the commit — <c>git clean -ffdx</c> through the hardened door, an empty <c>status --ignored</c>, no <c>.git</c> entry below the root, no odd toolchain entry — and HEAD is the candidate; after it, status and HEAD are read again and a difference is <see cref="CandidateChecksResult.ChecksChangedTree"/>, never green.
 /// The <c>.git</c> pointer of the tree is compared before every git command and before and after the round.</para>
+    /// <para><b>No git runs in a tree that holds a nested repository (E5-M4 of the security verify).</b> A check step can write a repository under a gitlink that no mount covers, and git would run what that repository's configuration names, on the host. So a candidate whose tree has a gitlink that no mount covers is <see cref="CandidateChecksResult.BoundaryRefused"/>, the walk for a <c>.git</c> entry and for a gitlink folder that is not empty comes BEFORE any git command, before the round and after it (<see cref="CandidateTreeGit"/>), and every git command of the tree goes through that door: no lazy fetch, no prompt, and <c>--ignore-submodules=all</c> on every status.</para>
 /// <para><b>One slot, one worktree, in every case.</b> The heavy slot comes through a seam and is held from before the worktree is made until it is removed; the worktree and the job's folders are removed after green, after red and after an exception (C9). Only green writes the record of <see cref="GreenTrees"/>, with the source <c>candidate</c>.</para>
 /// <para><b>The id is found without a worktree</b> (<see cref="CheckIdOfAsync"/>): the toolchain file of the base and of the candidate and their manifests are read from the object store through the hardened reads and resolved by <see cref="ToolchainResolve"/> — the function the round runs on — and <see cref="CheckId"/> hashes the plan.</para>
 /// </remarks>
@@ -201,18 +202,36 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             await AfterWorktree(tree.Root);
         }
 
+        var gitlinks = await git.GitlinksOfAsync(request.RepoPath, request.Candidate, ct);
+        if (!gitlinks.Ok)
+        {
+            return Stopped(CandidateChecksResult.WorktreeRefused, "worktree-refused", gitlinks.Sentence);
+        }
+
+        if (gitlinks.Paths.Where(path => !mounts.Declared.Any(mount => mount.Provided && string.Equals(mount.Path, path, StringComparison.Ordinal))).ToList() is { Count: > 0 } uncovered)
+        {
+            return Stopped(CandidateChecksResult.BoundaryRefused, RoleStopWords.CoderBoundary, $"The candidate holds a gitlink that no mount of coai covers ({PathSpelling.SpellMany(uncovered)}); a check step could write a repository into its folder, so nothing ran.");
+        }
+
         if (EntryProblem(tree) is { Length: > 0 } odd)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", odd);
         }
 
+        // The walk comes BEFORE any git command in the tree (E5-M4): git would look into a nested repository and run what its configuration names.
+        if (CandidateTreeGit.Problem(tree, gitlinks.Paths) is { Length: > 0 } nested)
+        {
+            return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", nested);
+        }
+
+        var treeGit = new CandidateTreeGit(launcher);
         var reads = Reads;
-        if (await ProveEqualToTheCommitAsync(reads, tree, ct) is { Length: > 0 } unclean)
+        if (await ProveEqualToTheCommitAsync(treeGit, tree, ct) is { Length: > 0 } unclean)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", unclean);
         }
 
-        var before = await CoderChecks.StateAsync(reads, tree, ct);
+        var before = await StateAsync(treeGit, tree, ct);
         if (before.Sentence.Length > 0 || before.Head != request.Candidate)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", before.Sentence.Length > 0 ? before.Sentence : $"the worktree is at {before.Head}, not at the candidate {request.Candidate}; nothing was run");
@@ -228,7 +247,12 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", $"{made} (a check of this round left it, so what the round said is not trusted)", steps, result.Steps);
         }
 
-        var after = await CoderChecks.StateAsync(reads, tree, ct);
+        if (CandidateTreeGit.Problem(tree, gitlinks.Paths) is { Length: > 0 } leftNested)
+        {
+            return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", $"{leftNested} (a check of this round left it, so what the round said is not trusted)", steps, result.Steps);
+        }
+
+        var after = await StateAsync(treeGit, tree, ct);
         if (CoderChecks.Moved(before, after) is { Length: > 0 } moved)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", moved, steps, result.Steps);
@@ -266,33 +290,41 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
     // ---------- the tree is the commit ----------
 
     /// <summary>
-    /// The worktree is proved equal to the commit, ignored files included: <c>git clean -ffdx</c> through the hardened door, then <c>status --porcelain --ignored</c> must be empty, and no <c>.git</c> entry may lie below the root (git's clean and status do not look into one). Empty when the tree is clean.
+    /// The worktree is proved equal to the commit, ignored files included: <c>git clean -ffdx</c> through the candidate door, then <c>status --porcelain --ignored</c> must be empty. The caller has walked the tree first (<see cref="CandidateTreeGit.Problem"/>): git's clean and status do not look into a <c>.git</c> entry, and git must not be run before that is known. Empty when the tree is clean.
     /// </summary>
-    private static async Task<string> ProveEqualToTheCommitAsync(GitHistory git, CoderTree tree, CancellationToken ct)
+    private static async Task<string> ProveEqualToTheCommitAsync(CandidateTreeGit git, CoderTree tree, CancellationToken ct)
     {
-        var cleaned = await git.InCoderTreeAsync(tree, ["clean", "-ffdxq"], ct);
+        var cleaned = await git.RunAsync(tree, ["clean", "-ffdxq"], ct);
         if (!cleaned.Ran || !cleaned.Ok)
         {
             return cleaned.Refusal.Length > 0 ? cleaned.Refusal : "git could not clean the worktree before the checks, so the checks are not trusted and nothing was run";
         }
 
-        var status = await git.InCoderTreeAsync(tree, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored"], ct);
+        var status = await git.RunAsync(tree, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored", "--ignore-submodules=all"], ct);
         if (!status.Ran || !status.Ok)
         {
             return status.Refusal.Length > 0 ? status.Refusal : "git could not read the worktree's status before the checks, so the checks are not trusted and nothing was run";
         }
 
-        if (status.Out.Length != 0)
+        return status.Out.Length != 0
+            ? "the worktree is not equal to the candidate (after git clean -ffdx, git status --ignored still shows changes), so the checks are not trusted and nothing was run"
+            : string.Empty;
+    }
+
+    /// <summary>The worktree as git sees it — HEAD and the porcelain status — through the candidate door, or the sentence that says git could not answer. A gitlink is never entered (<c>--ignore-submodules=all</c>): <see cref="CandidateTreeGit.Problem"/> is what sees a change there.</summary>
+    private static async Task<CoderTreeState> StateAsync(CandidateTreeGit git, CoderTree tree, CancellationToken ct)
+    {
+        var head = await git.RunAsync(tree, ["rev-parse", "HEAD"], ct);
+        if (!head.Ran || !head.Ok || head.Lines.Count == 0 || !GitHistory.IsCommitish(head.Lines[0]))
         {
-            return "the worktree is not equal to the candidate (after git clean -ffdx, git status --ignored still shows changes), so the checks are not trusted and nothing was run";
+            return new CoderTreeState(string.Empty, string.Empty, $"coai could not read the worktree's HEAD, so the checks are not trusted{(head.Refusal.Length > 0 ? ": " + head.Refusal : string.Empty)}");
         }
 
-        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true, MatchType = MatchType.Simple };
-        var own = Path.Combine(tree.Root, ".git");
+        var status = await git.RunAsync(tree, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=all"], ct);
 
-        return Directory.EnumerateFileSystemEntries(tree.Root, ".git", options).Any(entry => !string.Equals(entry, own, StringComparison.Ordinal))
-            ? "the worktree holds a .git entry below its root, which git's clean and status do not look into, so the checks are not trusted and nothing was run"
-            : string.Empty;
+        return status.Ran && status.Ok
+            ? new CoderTreeState(head.Lines[0], status.Out, string.Empty)
+            : new CoderTreeState(head.Lines[0], string.Empty, status.Refusal.Length > 0 ? status.Refusal : "git could not read the worktree's status, so the checks are not trusted");
     }
 
     /// <summary>The sentence that says the worktree's toolchain file is an entry that is not a regular file that can be read, or empty. The read is by the one road for entries a unit can write (<see cref="DiskWorkFolder"/>), so it never waits.</summary>
