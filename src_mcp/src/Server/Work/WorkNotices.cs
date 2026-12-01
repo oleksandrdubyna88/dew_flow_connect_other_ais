@@ -10,6 +10,10 @@ internal static class WorkNotices
 {
     private const string Source = "work";
 
+    /// <summary>The findings with the blocking ones first, then the major ones, then the rest, each group in the order of the round: the detail is cut at a limit, and a cut must never take a blocking finding at the end of a long list (verify E5-S24).</summary>
+    private static IEnumerable<PendingFinding> BySeverity(IReadOnlyList<PendingFinding> findings) =>
+        findings.OrderBy(f => f.Severity switch { "blocking" => 0, "major" => 1, _ => 2 });
+
     public static ServerNotice GoodEnough(string runJobId, string task, IReadOnlyList<PendingFinding> open, string gateSaid, DateTime nowUtc) => new()
     {
         Utc = ServerNotice.Iso(nowUtc),
@@ -18,7 +22,7 @@ internal static class WorkNotices
         Code = ServerNoticeCodes.WorkTaskGoodEnough,
         Subject = $"{runJobId}/{task}",
         Title = $"Run {runJobId}: the task {task} was closed good enough, with {open.Count} finding{(open.Count == 1 ? string.Empty : "s")} open",
-        Detail = $"Nobody resolved its code round in time, and the resolver gave no valid answer. It goes on to the lane with these findings OPEN (not rejected): {string.Join("; ", open.Select(f => $"{f.Id} ({f.Severity}) {f.Title}"))}.{(gateSaid.Length > 0 ? $" The gate did not take the close: {gateSaid}." : string.Empty)}",
+        Detail = $"Nobody resolved its code round in time, and the resolver gave no valid answer. It goes on to the lane with these findings OPEN (not rejected): {string.Join("; ", BySeverity(open).Select(f => $"{f.Id} ({f.Severity}) {f.Title}"))}.{(gateSaid.Length > 0 ? $" The gate did not take the close: {gateSaid}." : string.Empty)}",
         Cure = "Read the findings in the run's resolution record (work_status), and fix the ones that matter in a task of their own.",
     };
 

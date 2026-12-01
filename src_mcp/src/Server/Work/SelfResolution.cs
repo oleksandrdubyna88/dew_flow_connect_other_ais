@@ -91,8 +91,8 @@ internal abstract record SelfStep
     /// <summary>Nothing to do yet: look again after this long.</summary>
     public sealed record Waiting(TimeSpan For) : SelfStep;
 
-    /// <summary>The round is resolved and its record written: by whom is in the record. <see cref="Next"/> is what follows the resolve when the run resolved it (the next round, the findings accepted…), or what the session shows when somebody else did.</summary>
-    public sealed record Closed(ResolutionRecord Record, TaskGateNext? Next) : SelfStep;
+    /// <summary>The round is resolved and its record written: by whom is in the record. <see cref="Next"/> is what follows the resolve when the run resolved it (the next round, the findings accepted…), or what the session shows when somebody else did. <see cref="Problem"/> is empty, or says that a notice of the close was NOT written (the answer of the notice write is kept, never dropped).</summary>
+    public sealed record Closed(ResolutionRecord Record, TaskGateNext? Next, string Problem = "") : SelfStep;
 
     /// <summary>There is no pending file for the task: nothing to resolve.</summary>
     public sealed record Gone : SelfStep;
@@ -370,18 +370,22 @@ internal sealed class SelfResolution(
         switch (result)
         {
             case CloseResult.Closed closed:
-                if (closed.Record.By == ResolvedBy.GoodEnough)
+                var problems = new List<string>();
+                if (closed.Record.By == ResolvedBy.GoodEnough && !notice(WorkNotices.GoodEnough(runJobId, pending.Task, closed.Record.Open, gateSaid, now.UtcDateTime)))
                 {
-                    notice(WorkNotices.GoodEnough(runJobId, pending.Task, closed.Record.Open, gateSaid, now.UtcDateTime));
+                    problems.Add($"the notice {ServerNoticeCodes.WorkTaskGoodEnough} was not written (the notices file has no room, or the write failed): the person was not told");
                 }
 
                 if (closed.Record.By == ResolvedBy.Resolver && RejectedGating(pending, closed.Record) is { Count: > 0 } rejected)
                 {
                     // the resolver rejected findings that gate: that can make the next round pass, so the person is told (E5-S25)
-                    notice(WorkNotices.ResolverRejectedGating(runJobId, pending.Task, rejected, now.UtcDateTime));
+                    if (!notice(WorkNotices.ResolverRejectedGating(runJobId, pending.Task, rejected, now.UtcDateTime)))
+                    {
+                        problems.Add($"the notice {ServerNoticeCodes.WorkResolverRejectedGating} was not written (the notices file has no room, or the write failed): the person was not told");
+                    }
                 }
 
-                return new SelfStep.Closed(closed.Record, after is null ? null : await after());
+                return new SelfStep.Closed(closed.Record, after is null ? null : await after(), string.Join("; ", problems));
             case CloseResult.AlreadyResolved already:
                 return new SelfStep.Closed(already.Record, null);
             default:
