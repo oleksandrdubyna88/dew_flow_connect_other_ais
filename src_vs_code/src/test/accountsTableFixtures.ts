@@ -37,7 +37,7 @@ export const codexUsage = (over: Partial<Extract<CodexUsage, { state: 'read' }>>
 export const COX = 'cox@example.test';
 export const AGY_MAIL = 'agy@example.test';
 
-export const codexOf = (usage: CodexUsage = codexUsage(), email = COX): Reading['codex'] => ({ state: 'found', signInFile: true, email, plan: 'prolite', usage });
+export const codexOf = (usage: CodexUsage = codexUsage(), email = COX): Reading['codex'] => ({ state: 'found', version: null, signInFile: true, email, plan: 'prolite', usage });
 
 /** Antigravity's quota as the parser makes it: the Gemini group part-used with a reset, the third-party group full with none. */
 export const agyUsage = (): AgyUsage => ({

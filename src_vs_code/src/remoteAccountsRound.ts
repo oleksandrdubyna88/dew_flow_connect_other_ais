@@ -1,7 +1,8 @@
 import { credsSession } from './credsSession';
 import type { AccountsRead, AccountsUnreadable } from './remoteAccountsReply';
-import { AgyBlock, AgyBlocks, agyBlockAfter } from './remoteAccountsAgyBlocks';
-import { ACCOUNTS_SKIP_AGY, accountsDigest } from './remoteAccountsScript';
+import { agyBlockApplied, agyFailureOf, firstOperandOf, flagStoreFull } from './remoteAccountsAgyBlocks';
+import type { AgyBlock, AgyBlocks } from './remoteAccountsAgyBlocks';
+import { accountsDigest } from './remoteAccountsScript';
 import type { AccountsMode } from './remoteAccountsScript';
 import type { HostStanding } from './remoteHosts';
 import { HOURLY_MS, eligibleOf } from './remoteAccountsTimer';
@@ -28,6 +29,7 @@ import type { LiveTerminal } from './terminalSource';
  */
 
 export * from './remoteAccountsStateRow';
+export { firstOperandOf } from './remoteAccountsAgyBlocks';
 
 export type Trigger = 'timer' | 'refresh' | 'open';
 
@@ -51,7 +53,6 @@ type Unreadable = Extract<AccountsRead, { kind: 'unreadable' }>;
 /** What a first call can come to: the parser answers `claude-only` for the usage mode alone. */
 export type FirstRead = Reading | Unreadable;
 type Found = Extract<Reading['claude'], { state: 'found' }>;
-type AgyFound = Extract<Reading['agy'], { state: 'found' }>;
 /** What the list learns from a door that did not say `yes`: the kinds of its rows. `full` is only the old list's, no door answers it. */
 export type NotRead = 'refused' | 'not-asked' | 'full' | 'damaged' | 'unwritten';
 
@@ -62,7 +63,8 @@ const HELD_AS: Readonly<Record<Exclude<DoorAnswer, 'yes'>, NotRead>> = {
 
 /** What the round keeps of one host, in memory only. A field that is not there is `undefined`: nothing here is written to disk. */
 export interface HostMemory {
-  readonly reading?: { readonly read: Reading; readonly atMs: number } | undefined;
+  /** `atMs`: when the FIRST call of the place was read (Codex and agy, the heading). `claudeAtMs`: when the usage call that joined Claude's part was read, when there was one. */
+  readonly reading?: { readonly read: Reading; readonly atMs: number; readonly claudeAtMs?: number | undefined } | undefined;
   /** `path`: only for `unsafe` (§ R2.6): the path that failed the check as UID 0, or `null` when it is not shown. */
   readonly unreadable?: { readonly why: Unreadable['why']; readonly path?: string | null; readonly atMs: number } | undefined;
   readonly failure?: { readonly sentence: string; readonly atMs: number } | undefined;
@@ -75,6 +77,8 @@ export interface HostMemory {
   readonly usageBlockedAt?: string | undefined;
   /** The block of this place's agy quota as the round last saw it (the store holds it; this copy is for the row's sentence): the version and why the quota command is not asked. */
   readonly agyBlock?: AgyBlock | undefined;
+  /** The quota was not asked because the store of blocks was full and this place had no slot (the row says so). Cleared by the place's next first reply. */
+  readonly agyStoreFull?: true | undefined;
   /** Why this place's last usage call did not give figures; cleared by the place's next first reply (E3.S2, § R2.8). */
   readonly usageMiss?: UsageMiss | undefined;
   /** How long this place's last call took, in ms: the hover of the age says it beside the exact time (R9a). */
@@ -87,6 +91,8 @@ export interface HostMemory {
 export type UsageMiss =
   | { readonly why: 'call-failed'; readonly sentence: string }
   | { readonly why: 'unreadable'; readonly word: AccountsUnreadable }
+  /** The usage reply named a Claude that could not be read as an account (its account command failed): the first reading stays. */
+  | { readonly why: 'claude-unreadable'; readonly word: Extract<Reading['claude'], { state: 'unreadable' }>['why'] }
   | { readonly why: 'account-changed' }
   /** The first reply named no account lines, so there was no digest and no usage call. */
   | { readonly why: 'no-account-lines' };
@@ -183,23 +189,6 @@ export function blockedAfter(read: AccountsRead): string | undefined {
   return found !== undefined && blocks(found.usage) ? versionOf(found) : undefined;
 }
 
-const agyFoundOf = (read: AccountsRead | undefined): AgyFound | undefined => (read?.kind === 'read' && read.agy.state === 'found' ? read.agy : undefined);
-
-/**
- * The operand of a place's FIRST call: the word that tells the script not to run agy's quota command, for as long as the place has a block (`remoteAccountsAgyBlocks.ts`).
- * The block does not depend on the last reading: a place whose reading was dropped (a Stop, a closed terminal, a refusal) is not asked again.
- */
-export const firstOperandOf = (block: AgyBlock | undefined): string | undefined => (block === undefined ? undefined : ACCOUNTS_SKIP_AGY);
-
-/** What a first reply does to the place's block in the store: the quota went wrong, was read, or says nothing (`agyBlockAfter`). */
-function agyBlockApplied(blocks: AgyBlocks, place: string, read: FirstRead | undefined): AgyBlock | undefined {
-  const next = agyBlockAfter(blocks.get(place), agyFoundOf(read));
-  if (next !== 'keep') {
-    blocks.set(place, next);
-  }
-
-  return blocks.get(place);
-}
 
 // ───────────────── the round ─────────────────
 
@@ -402,7 +391,7 @@ const whole = (first: Reading, usageMiss: UsageMiss): Joined => ({ reading: firs
 /** The Claude part of the second reply with its usage set aside: the account is the second's, its figures are nobody's. */
 const withoutFigures = (found: Found): Found => ({ ...found, usage: { state: 'skipped' } });
 
-/** The second reply named a Claude that is not `found`: the first reading takes that state, and nothing is counted. */
+/** The second reply named a Claude that is neither `found` nor `unreadable` (signed out, absent, unsafe): the first reading takes that state, and nothing is counted. */
 const takenState = (first: Reading, claude: Reading['claude']): Joined => ({ reading: { ...first, claude }, changed: true, usageMiss: undefined, counted: undefined });
 
 /** The second reply names an account: the same key with the usage the script read counts; the script's own `skipped` or another key counts nothing and shows no figures. */
@@ -424,13 +413,23 @@ function joinedParsed(first: Reading, firstKey: string, read: AccountsRead, plac
     return whole(first, { why: 'unreadable', word: 'shape' });
   }
 
-  return read.claude.state === 'found' ? joinedAccount(first, firstKey, read.claude, place) : takenState(first, read.claude);
+  return joinedClaude(first, firstKey, read.claude, place);
+}
+
+/** The Claude part of a usage reply that parsed: an `unreadable` one is a failure of the call, a `found` one is joined, any other state is taken. */
+function joinedClaude(first: Reading, firstKey: string, claude: Reading['claude'], place: string): Joined {
+  if (claude.state === 'unreadable') {
+    return whole(first, { why: 'claude-unreadable', word: claude.why });
+  }
+
+  return claude.state === 'found' ? joinedAccount(first, firstKey, claude, place) : takenState(first, claude);
 }
 
 /**
  * THE join (§ R2.8, D10): the usage reply is joined to the first reading and never replaces it. Usage counts for an account only when the second reply names the SAME
  * account key as the first (`firstKey`), and then only for the figures it READ. A call that failed or could not be read leaves the first reading whole. Another account,
  * or the script's own `skipped account-changed`, takes the second's account with its usage `skipped` and counts nothing: the account the call was for is read by its next place.
+ * A second reply whose Claude part is `unreadable` (its account command failed in that call) is a failure of the usage call: the first reading stays and the usage cell says why.
  * Pure; the place's name only makes the key of an account that is not known.
  */
 export function joined(first: Reading, firstKey: string, second: UsageCame, place: string): Joined {
@@ -440,10 +439,17 @@ export function joined(first: Reading, firstKey: string, second: UsageCame, plac
 /** What a first reply is, for the memory: a usage-mode arm in a first reply is a fault of the parser's arrangement, so it is said as `shape`. */
 const firstOf = (read: AccountsRead): FirstRead => (read.kind === 'claude-only' ? { kind: 'unreadable', why: 'shape' } : read);
 
+/**
+ * The joined reading keeps the time of the FIRST read for what only that read gave (the heading, Codex, agy), and takes the usage call's time for Claude's part alone: the
+ * follow-up call must not make Codex and Antigravity look newer than they are (the feature review, 2026-12-01).
+ */
+const withClaudeTime = (joinedMemory: HostMemory, prev: HostMemory, nowMs: number): HostMemory =>
+  (joinedMemory.reading === undefined ? joinedMemory : { ...joinedMemory, reading: { read: joinedMemory.reading.read, atMs: prev.reading?.atMs ?? nowMs, claudeAtMs: nowMs } });
+
 /** The memory and the usage set after a usage call: the reading is the joined one, the miss is kept for the cell, the key is counted when it was READ. */
 function joinedState(state: RoundState, host: string, took: Joined, nowMs: number, tookMs: number): RoundState {
   const prev = state.memory.get(host) ?? {};
-  const base = took.changed ? readMemory(prev, host, took.reading, nowMs) : prev;
+  const base = took.changed ? withClaudeTime(readMemory(prev, host, took.reading, nowMs), prev, nowMs) : prev;
   const next: HostMemory = { ...base, usageMiss: took.usageMiss, tookMs };
 
   return { ...state, memory: put(state.memory, host, next), roundUsage: took.counted === undefined ? state.roundUsage : new Set([...state.roundUsage, took.counted]) };
@@ -470,21 +476,55 @@ async function settledUsage(context: Context, state: RoundState, host: string, f
 /** The key of the account a first reading names; the caller has shown it is `found`. */
 const claudeKeyOf = (first: Reading, host: string): string => claudeAccountKey(foundOf(first) as Found, host);
 
-/** The call is back: a closed host is dropped; a result that fails a check is dropped, once logged; else it is published. */
-async function settled(context: Context, state: RoundState, host: string, run: RemoteRun, startedMs: number): Promise<Step> {
+/**
+ * A quota failure that a call already made is kept even when its reading is not published (a closed terminal, a Stop, a refusal during the call): the model turn or the timeout
+ * happened, and a place that was read again after it must not start another (the feature review, 2026-12-01). Only a failure the parser validated counts; nothing else of the reply is kept.
+ */
+function agyFailureKept(seams: RoundSeams, host: string, run: RemoteRun): void {
+  const block = agyFailureOf(seams.agy.get(host), failureReply(seams, run));
+  if (block !== undefined) {
+    seams.agy.set(host, block);
+  }
+}
+
+/**
+ * A dropped call's reply, parsed, when it holds an agy usage section at all; nothing otherwise. What counts as a failure is decided on the PARSED state (`agyFailureOf`), not on the
+ * words of the text: a section `COAI-USAGE agy read` with no quota row a version knows parses to `failed format`, and that blocks too.
+ */
+const failureReply = (seams: RoundSeams, run: RemoteRun): FirstRead | undefined => (run.kind === 'answered' && run.stdout.includes('COAI-USAGE agy ') ? answeredFirst(seams, run) : undefined);
+
+/** A first call's result that is not published — a closed terminal, a Stop, a refusal during the call — as the step that drops it, after its quota failure is kept; else nothing. */
+async function droppedBefore(context: Context, state: RoundState, host: string, run: RemoteRun): Promise<Step | undefined> {
   const { seams } = context;
   if (!hostLive(seams, host)) {
+    agyFailureKept(seams, host, run);
+
     return closedStep(context, state);
   }
   const gate = await checked(context, host);
-  if (gate.kind !== 'ok') {
-    return droppedStep(seams, state, host, gate);
+  if (gate.kind === 'ok') {
+    return undefined;
+  }
+  agyFailureKept(seams, host, run);
+
+  return droppedStep(seams, state, host, gate);
+}
+
+/**
+ * The call is back: a closed host is dropped; a result that fails a check is dropped, once logged; else it is published. `storeFull`: the call carried the skip operand because the
+ * store of blocks had no slot for this place.
+ */
+async function settled(context: Context, state: RoundState, host: string, run: RemoteRun, startedMs: number, storeFull: boolean): Promise<Step> {
+  const { seams } = context;
+  const gone = await droppedBefore(context, state, host, run);
+  if (gone !== undefined) {
+    return gone;
   }
   const read = answeredFirst(seams, run);
   const nowMs = seams.now();
   const block = agyBlockApplied(seams.agy, host, read);
   const shown = publishedState(state, host, run, read, nowMs, Math.max(0, nowMs - startedMs));
-  const next = { ...shown, memory: put(shown.memory, host, { ...(shown.memory.get(host) ?? {}), agyBlock: block }) };
+  const next = { ...shown, memory: put(shown.memory, host, { ...(shown.memory.get(host) ?? {}), agyBlock: block, agyStoreFull: flagStoreFull(storeFull, block) }) };
   seams.landed(next.memory, host);
 
   return { kind: 'published', state: next, read, digest: digestOfRun(run) };
@@ -561,9 +601,11 @@ async function firstStep(context: Context, state: RoundState, host: string, run:
     return early;
   }
   const startedMs = context.seams.now();
-  const got = await run(modeFor('first'), firstOperandOf(context.seams.agy.get(host)));
+  const stored = context.seams.agy.get(host);
+  const storeFull = stored === undefined && context.seams.agy.full();
+  const got = await run(modeFor('first'), firstOperandOf(stored, storeFull));
 
-  return aside(context, state, host, got) ?? settled(context, admitted(state, host), host, got as RemoteRun, startedMs);
+  return aside(context, state, host, got) ?? settled(context, admitted(state, host), host, got as RemoteRun, startedMs, storeFull);
 }
 
 /** A host's usage call, with the digest of THAT host's first reply: the same checks, the call, then the join. */
@@ -737,35 +779,7 @@ const hasAnswer = (one: HostMemory | undefined): boolean => [one?.reading, one?.
 export const unreadHost = (hosts: readonly string[], memory: Memory, standings: readonly HostStanding[]): boolean =>
   eligibleOf(hosts, standings).some((host) => !hasAnswer(memory.get(host)));
 
-// ───────────────── the log gate ─────────────────
-
-/** The one fixed line when a host answers again after a failure was written. */
-export const answeredLine = (host: string): string => `ConnectOtherAIs: accounts read host=${host} answered again`;
-
-/** The one fixed line for a result that was dropped. */
-export const droppedLine = (host: string): string => `ConnectOtherAIs: accounts read host=${host} dropped: stopped, refused or forgotten while it ran`;
-
-/**
- * A host that is down for a day is two lines, not 144: a host's line is written only when it differs from the last one written for it,
- * and a host that answers again after a written line says so once.
- */
-export function logGate(write: (line: string) => void): { readonly seamFor: (host: string) => (line: string) => void; readonly answered: (host: string) => void } {
-  const last = new Map<string, string>();
-
-  return {
-    seamFor: (host) => (line) => {
-      if (last.get(host) !== line) {
-        last.set(host, line);
-        write(line);
-      }
-    },
-    answered: (host) => {
-      if (last.delete(host)) {
-        write(answeredLine(host));
-      }
-    },
-  };
-}
+export * from './remoteAccountsRoundLog';
 
 // ───────────────── the test-mode lock of the call ─────────────────
 

@@ -26,7 +26,7 @@ const Z = 'z@example.test';
 /** A usage read with a figure, so a place that shares it shows a number. */
 const FIGURES: ClaudeUsage = { state: 'read', windows: [{ name: '5h', usedPercent: 30, resetsAtMs: NOW + 3_600_000 }], unmatched: 0 };
 const KEY = (email: string, host = 'h'): string => claudeAccountKey(foundOf(claudeFound(email)), host);
-const CODEX: Extract<AccountsRead, { kind: 'read' }>['codex'] = { state: 'found', signInFile: true, email: 'cox@example.test', plan: 'prolite', usage: { state: 'failed', why: 'none' } };
+const CODEX: Extract<AccountsRead, { kind: 'read' }>['codex'] = { state: 'found', version: null, signInFile: true, email: 'cox@example.test', plan: 'prolite', usage: { state: 'failed', why: 'none' } };
 const AGY: Extract<AccountsRead, { kind: 'read' }>['agy'] = { state: 'found', version: '1.5.12', signInFile: true, email: '', usage: { state: 'skipped' } };
 const withOthers = (email: string): AccountsRead => ({ ...claudeFound(email), codex: CODEX, agy: AGY });
 
