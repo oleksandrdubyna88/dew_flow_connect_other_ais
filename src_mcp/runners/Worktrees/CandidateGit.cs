@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using CoaiMcp.Core.Toolchain;
 using CoaiMcp.Runners.Processes;
 
 namespace CoaiMcp.Runners.Worktrees;
@@ -39,7 +40,11 @@ public abstract record CandidateOutcome
     public sealed record Made(string Commit, string Tree, CandidateMergeMode Mode) : CandidateOutcome;
 
     /// <summary>The two sides conflict: no commit was made, and these are the paths.</summary>
-    public sealed record Conflict(IReadOnlyList<string> Paths) : CandidateOutcome;
+    public sealed record Conflict(IReadOnlyList<string> Paths) : CandidateOutcome
+    {
+        /// <summary>How many paths conflict in all; <see cref="Paths"/> holds at most <see cref="CandidateGit.MostConflictPaths"/> of them, spelled.</summary>
+        public int Total { get; init; }
+    }
 
     /// <summary>Nothing was made, and the sentence says why.</summary>
     public sealed record Refused(CandidateRefusal Reason, string Sentence) : CandidateOutcome;
@@ -128,6 +133,9 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     /// <summary>The most commits of a branch's first-parent line that <see cref="MergedTasksAsync"/> reads. More is a refusal with the number.</summary>
     public const int HistoryLimit = 2000;
+
+    /// <summary>The most conflicting paths a <see cref="CandidateOutcome.Conflict"/> lists (the count of all is in <see cref="CandidateOutcome.Conflict.Total"/>).</summary>
+    public const int MostConflictPaths = 50;
 
     /// <summary>The prefixes of the refs coai writes.</summary>
     public const string WorkPrefix = "refs/heads/work/";
@@ -484,7 +492,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         }
 
         return merged.ExitCode == 1
-            ? (new CandidateOutcome.Conflict([.. fields.Skip(1).TakeWhile(path => path.Length > 0).Distinct(StringComparer.Ordinal)]), null, mode)
+            ? (ConflictOf(fields.Skip(1).TakeWhile(path => path.Length > 0).Distinct(StringComparer.Ordinal).ToList()), null, mode)
             : (null, fields[0], mode);
     }
 
@@ -505,6 +513,10 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
                 ? Bad(CandidateRefusal.MergeRefused, "The configuration defines a merge driver named text, binary or union, which git would run in place of the built-in merge, so nothing was merged.")
                 : Bad(CandidateRefusal.GitFailed, "git could not say which merge drivers the configuration defines, so nothing was merged.");
     }
+
+    /// <summary>E5-S13: the paths are the head's text, so each is spelled by <see cref="PathSpelling.Bare"/> (a name with unusual characters is a fixed phrase) and the list is cut at <see cref="MostConflictPaths"/>; the whole count is kept.</summary>
+    private static CandidateOutcome.Conflict ConflictOf(IReadOnlyList<string> paths) =>
+        new([.. paths.Take(MostConflictPaths).Select(path => PathSpelling.Bare(path))]) { Total = paths.Count };
 
     /// <summary>Whether this git knows <c>--attr-source</c> (2.40): asked once, with a command that reads nothing.</summary>
     private async Task<bool> CanBeToldAsync(string repoPath, CancellationToken ct)
@@ -595,7 +607,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
             {
                 if (fields[at + 2] != "unspecified")
                 {
-                    return Bad(CandidateRefusal.MergeRefused, $"A merge attribute is named for {Shown(fields[at])}, and this git cannot be told to read no attributes, so nothing was merged.");
+                    return Bad(CandidateRefusal.MergeRefused, $"A merge attribute is named for {PathSpelling.Spell(fields[at])}, and this git cannot be told to read no attributes, so nothing was merged.");
                 }
             }
         }
@@ -651,7 +663,6 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     private static string LastLine(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "no message";
 
-    private static string Shown(string path) => path.Length > 120 ? path[..120] + "..." : path.Replace('\n', ' ');
 
     private static CandidateOutcome.Refused Bad(CandidateRefusal reason, string sentence) => new(reason, sentence);
 
