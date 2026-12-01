@@ -152,6 +152,11 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             return Stopped(CandidateChecksResult.BoundaryRefused, RoleStopWords.CoderBoundary, "There is no data folder, so the key pool's folder cannot be hidden from the units of the checks; nothing was made and nothing ran.");
         }
 
+        if (CoderKeys.SlotsOf(settings).Length == 0)
+        {
+            return Stopped(CandidateChecksResult.BoundaryRefused, RoleStopWords.CoderBoundary, "The settings name no slot folder that can be hidden from the units of the checks (set COAI_SLOTS_DIR to a folder with an absolute, plain path); nothing was made and nothing ran.");
+        }
+
         await using var slot = await takeSlot(ct);
         if (slot is null)
         {

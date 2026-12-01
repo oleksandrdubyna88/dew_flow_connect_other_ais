@@ -422,7 +422,7 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
         var tree = ((CoderTreeOpening.Opened)CoderTree.Open(started.Path, rig.Bed.Repo.Path)).Tree;
         var jobId = "c8-" + Guid.NewGuid().ToString("N")[..12];
         var job = BoundaryJob.ForCoder(jobId, tree, Path.Combine(rig.JobsRoot, jobId));
-        job = CoaiMcp.Server.RoleJobs.CoderKeys.Hide(job, rig.Data, _ => null);
+        job = CoaiMcp.Server.RoleJobs.CoderKeys.Hide(job, rig.Data, _ => null) with { SlotsFolder = CoaiMcp.Server.RoleJobs.HeavyRoles.SlotFolderOf(_ => null) };
         var logs = rig.Folder("coder-logs");
         var coderRecords = new List<StepRecord>();
         var coder = await new ChecksAtBase(new GitHistory(rig.Bed.Launcher), new CheckRunner(rig.Bed.Launcher, new CheckBoundary(rig.Bed.Launcher, rig.Host)))
