@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import {
   ACCOUNTS_CEILING_SECONDS, ACCOUNTS_CONNECT_SECONDS, ACCOUNTS_DIGEST, ACCOUNTS_KILL_SECONDS, ACCOUNTS_LINES_MAX, ACCOUNTS_LINE_BYTES_MAX, ACCOUNTS_MODES,
-  ACCOUNTS_PATH, ACCOUNTS_PROTOCOL, ACCOUNTS_READ_SECONDS, ACCOUNTS_REPLY_BYTES_MAX, ACCOUNTS_SCRIPT, ACCOUNTS_SECONDS, ACCOUNTS_SKIP_AGY, ACCOUNTS_TOOLS, ACCOUNT_JSON_MAX,
+  ACCOUNTS_BOOT_PATH, ACCOUNTS_PATH, ACCOUNTS_PROTOCOL, ACCOUNTS_READ_SECONDS, ACCOUNTS_REPLY_BYTES_MAX, ACCOUNTS_SCRIPT, ACCOUNTS_SECONDS, ACCOUNTS_SKIP_AGY, ACCOUNTS_TOOLS, ACCOUNT_JSON_MAX,
   AGY_LOG_TAIL_MAX, AGY_QUOTA_JSON_MAX, AGY_WINDOWS_MAX, CODEX_JSON_MAX, MANAGER_WORDS, USAGE_JSON_MAX, USAGE_LINES_MAX, isAccountsDigest, isAccountsMode, operandFits, worstSeconds,
 } from '../remoteAccountsScript';
 import { SSH_OPTIONS } from '../remoteSsh';
@@ -22,7 +22,7 @@ import { SSH_OPTIONS } from '../remoteSsh';
  */
 
 /** The sha256 of `ACCOUNTS_SCRIPT`, as pinned by the E3.S2 spec (§ R2.3). A later change of the text moves the block, the pin and this literal in one commit. */
-const PINNED = '67b7228c25f327f35cf57f74dbbe9c052dfac68ea44f69a0ee222cc0162995fa';
+const PINNED = 'fa52936d37d4a6455c550d33a554c85d2ed929105c4a583a2a4146cc4cf31be2';
 
 const HERE = join(__dirname, '..', '..');
 const SPEC_NAME = 'PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3_S2_spec.md';
@@ -57,13 +57,13 @@ function firstDifference(left: string, right: string): string {
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
-test('E3S2-T1: the sha256 of ACCOUNTS_SCRIPT is the pinned value, and the text is 418 lines of ASCII ending with LF', () => {
+test('E3S2-T1: the sha256 of ACCOUNTS_SCRIPT is the pinned value, and the text is 429 lines of ASCII ending with LF', () => {
   assert.match(PINNED, /^[0-9a-f]{64}$/u, 'the test still holds a pin that is not a sha256');
   assert.equal(sha256(ACCOUNTS_SCRIPT), PINNED, 'the text of ACCOUNTS_SCRIPT changed without the pin');
-  assert.equal(ACCOUNTS_SCRIPT.split('\n').length - 1, 418, 'the text is 418 lines');
-  assert.equal(Buffer.byteLength(ACCOUNTS_SCRIPT), 15_173, 'the text is 15 173 bytes');
+  assert.equal(ACCOUNTS_SCRIPT.split('\n').length - 1, 429, 'the text is 429 lines');
+  assert.equal(Buffer.byteLength(ACCOUNTS_SCRIPT), 15_930, 'the text is 15 930 bytes');
   assert.equal(count(ACCOUNTS_SCRIPT, '${'), 16, 'the text holds ${ 16 times');
-  assert.equal(count(ACCOUNTS_SCRIPT, '\\'), 82, 'the text holds 82 backslashes');
+  assert.equal(count(ACCOUNTS_SCRIPT, '\\'), 83, 'the text holds 83 backslashes');
   assert.ok(ACCOUNTS_SCRIPT.endsWith('\n'), 'the text ends with a line end');
 });
 
@@ -383,10 +383,13 @@ test('A2-T26 / E3S2-T3: each tool of ACCOUNTS_TOOLS is in the text and no other 
   assert.ok(lines.includes('  [ "$mode" != claude-usage ] || tools="$tools sha256sum"'), 'sha256sum is not checked in the usage mode');
   const setLines = lines.filter((one) => one.trimStart().startsWith('PATH='));
   assert.ok(setLines.includes(`  PATH=${ACCOUNTS_PATH}`), 'the PATH line is not ACCOUNTS_PATH');
-  assert.equal(setLines.filter((one) => /^\s*PATH=\//u.test(one)).length, 1, 'more than one fixed PATH line');
-  assert.ok(setLines.every((one) => one === `  PATH=${ACCOUNTS_PATH}` || /^ +PATH=(?:\$HOME\/\.local\/bin(?::\$PATH)?|\$PATH:\$HOME\/\.local\/bin)$/u.test(one)), 'a PATH line adds something that is not the home folder');
-  const entries = ACCOUNTS_PATH.split(':');
-  assert.equal(entries.length, 6);
+  assert.ok(setLines.includes(`  PATH=${ACCOUNTS_BOOT_PATH}`), 'the first PATH line is not ACCOUNTS_BOOT_PATH');
+  assert.equal(setLines.filter((one) => /^\s*PATH=\//u.test(one)).length, 2, 'not exactly two fixed PATH lines: the system folders first, then all six');
+  assert.ok(setLines.every((one) => one === `  PATH=${ACCOUNTS_PATH}` || one === `  PATH=${ACCOUNTS_BOOT_PATH}` || /^ +PATH=(?:\$HOME\/\.local\/bin(?::\$PATH)?|\$PATH:\$HOME\/\.local\/bin)$/u.test(one)), 'a PATH line adds something that is not the home folder');
+  assert.equal(ACCOUNTS_BOOT_PATH, '/usr/sbin:/usr/bin:/sbin:/bin', 'the first steps may not search /usr/local');
+  assert.ok(ACCOUNTS_PATH.endsWith(ACCOUNTS_BOOT_PATH) && ACCOUNTS_PATH.startsWith('/usr/local/sbin:/usr/local/bin:'), 'the full PATH is /usr/local first, then the system folders');
+  const entries = [...ACCOUNTS_PATH.split(':'), ...ACCOUNTS_BOOT_PATH.split(':')];
+  assert.equal(entries.length, 10);
   for (const entry of entries) {
     assert.ok(/^\/[a-z]/u.test(entry) && !/^\/(?:tmp|home|mnt)(?:\/|$)/u.test(entry) && !entry.includes('//') && !entry.endsWith('/'), `PATH entry ${JSON.stringify(entry)} is not a fixed system folder`);
   }
@@ -396,4 +399,27 @@ test('A2-T26 / E3S2-T3: each tool of ACCOUNTS_TOOLS is in the text and no other 
   assert.deepEqual(printed, MANAGER_WORDS, 'MANAGER_WORDS are not the words coai_manager prints, in that order');
   const folders = manager.flatMap((one) => /\[ -x (\S+) \]/u.exec(one)?.[1] ?? []);
   assert.deepEqual(folders, ['/usr/bin/apt-get', '/usr/bin/dnf', '/usr/bin/yum', '/sbin/apk'], 'the four absolute paths, in the order apt-get, dnf, yum, apk');
+});
+
+test('the feature review, finding 0: nothing but id, stat and readlink runs before the UID is known and root\'s tools are checked, and they are found on the system folders only', () => {
+  const lines = ACCOUNTS_SCRIPT.split('\n');
+  const at = (line: string): number => {
+    const found = lines.indexOf(line);
+    assert.ok(found >= 0, `no line ${JSON.stringify(line)}`);
+
+    return found;
+  };
+  const boot = at(`  PATH=${ACCOUNTS_BOOT_PATH}`);
+  const full = at(`  PATH=${ACCOUNTS_PATH}`);
+  const id = at('  uid=$(id -u)');
+  const stat = at('    st=$(command -v stat) || { printf \'COAI-BAD tool\\n\'; return 0; }');
+  const readlink = at('    rl=$(command -v readlink) || { printf \'COAI-BAD tool\\n\'; return 0; }');
+  const checked = at('    for found in "$(command -v id)" "$st" "$rl"; do');
+  const tools = at('  tools=\'timeout tail sleep sed grep\'');
+  assert.ok(boot < id && id < stat && stat < readlink && readlink < checked && checked < full && full < tools, 'the order of the first steps changed');
+  assert.equal(lines[boot + 1], '  export PATH', 'the system PATH is exported at once');
+  // companion: the text with the order the review found (the full PATH first) is seen by the same scan
+  const before = ACCOUNTS_SCRIPT.replace(`  PATH=${ACCOUNTS_BOOT_PATH}\n`, `  PATH=${ACCOUNTS_PATH}\n`).split('\n');
+  assert.ok(before.indexOf(`  PATH=${ACCOUNTS_PATH}`) < before.indexOf('  uid=$(id -u)'), 'the companion does not put the full PATH before the UID');
+  assert.equal(count(ACCOUNTS_SCRIPT, 'id -u'), 1);
 });

@@ -72,10 +72,10 @@
 
 ## R2.3 — `ACCOUNTS_SCRIPT`, revision 3, exact (`src/remoteAccountsScript.ts`)
 
-`ACCOUNTS_SCRIPT` is the text below, byte for byte: **418 lines**, 15 173 bytes, each line ends with LF, ASCII
-only. It holds `${` 16 times, 82 backslashes and no backtick.
+`ACCOUNTS_SCRIPT` is the text below, byte for byte: **429 lines**, 15 930 bytes, each line ends with LF, ASCII
+only. It holds `${` 16 times, 83 backslashes and no backtick.
 
-Pinned sha256: `67b7228c25f327f35cf57f74dbbe9c052dfac68ea44f69a0ee222cc0162995fa`
+Pinned sha256: `fa52936d37d4a6455c550d33a554c85d2ed929105c4a583a2a4146cc4cf31be2`
 
 *Revision 3 (the owner, 2026-11-27) changed this text a second time; the pin above is its sha256.* The accounts tab now says what
 Codex and Antigravity say just now, instead of reading what they left behind. **Codex:** the three session files (`ls`, `stat`,
@@ -104,6 +104,8 @@ old and the new text by `sh` (dash) and `bash` with false `claude` (behind a rel
 temporary `HOME`, as a user and with the UID-0 prelude of the S1 spec, § W8: both modes, the digest fitting and
 not, root's folder closed and group-writable — the same lines and the same starts.
 
+*The feature review, 2026-12-01, changed this text a third time; the pin above is its sha256, by `sha256sum` over the block:* the first steps — `id`, and as UID 0 `stat` and `readlink` — run on `/usr/sbin:/usr/bin:/sbin:/bin` alone (`ACCOUNTS_BOOT_PATH`), because before, as root, they were found on a `PATH` that began with `/usr/local/sbin:/usr/local/bin`, and a program planted in such a folder started as root before the script knew its UID or had checked anything. The full `PATH` (`ACCOUNTS_PATH`) is set only after the UID is known and, as UID 0, the paths of `id`, `stat` and `readlink` have passed `coai_closed` (`COAI-BAD unsafe` and a `:path` line when one fails), and each basic tool is still checked against that full `PATH` before it is started, with the same refusal. An email is judged whole against 254 bytes (RFC 5321) instead of 120 characters, in Claude's `:email`, Codex's `:account` and agy's log account: `mail_re` takes a domain of at most 189 characters, the bound of the jq programs counts octets, so a line stays under the 512 bytes of a reply line, and an address that is longer is still not sent and never cut. Codex's `:version` is new: the token after the first `/` of the `userAgent` of the `initialize` reply that `codex app-server` already prints, in the form `[0-9.]` of at most 32 characters, from the same one process.
+
 The test A2-T2 of revision 1 holds three things to one another, and now reads THIS file: the sha256 of the
 constant, the pin line above, and the first `sh` block after the heading `## R2.3`. A later change of the text
 moves the block, the pin and the test's literal in one commit.
@@ -114,11 +116,11 @@ coai_accounts() {
   set -f
   nl='
 '
-  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,190}$'
+  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,189}$'
   dot=$(printf '\302\267')
   window='[0-9]{1,3}(\.[0-9]{1,2})?% used '"$dot"' resets [A-Za-z0-9,: ]{1,40} \([A-Za-z0-9_/+-]{1,40}\)$'
   version='1s/^[^0-9]*\([0-9][0-9.]\{0,31\}\).*$/\1/p'
-  one='def line: tostring | split("\n") | join(" ") | split("\r") | join(" "); def one: line | .[0:120]; def whole: if (line | length) <= 120 then line else empty end;'
+  one='def line: tostring | split("\n") | join(" ") | split("\r") | join(" "); def one: line | .[0:120]; def octets: reduce (explode[] | if . < 128 then 1 elif . < 2048 then 2 elif . < 65536 then 3 else 4 end) as $n (0; . + $n); def whole: if (line | octets) <= 254 then line else empty end;'
   jq_auth="$one"'
     def key(k): if type == "string" and . != "" then ":" + k + " " + one else empty end;
     def mail: if type == "string" and . != "" then (whole | ":email " + .) else empty end;
@@ -145,12 +147,15 @@ coai_accounts() {
     def num: if type == "number" then (((. * 100 + 0.5) | floor) / 100 | tostring) else "-" end;
     def int: if type == "number" then (floor | tostring) else "-" end;
     def win: if type == "object" then ":window " + (.usedPercent | num) + " " + (.windowDurationMins | int) + " " + (.resetsAt | int) else empty end;
+    def ver: (.userAgent? // "") | if type == "string" then (split("/") | .[1] // "" | split(" ") | .[0] // "") else "" end | select(1 <= length and length <= 32 and (explode | all(. == 46 or (48 <= . and . <= 57)))) | ":version " + .;
     [inputs | fromjson? | select(type == "object")] as $all
     | ([$all[] | select(has("coai_exit")) | .coai_exit] | .[-1]) as $rc
+    | ([$all[] | select(.id == 1) | .result | select(type == "object")] | .[0]) as $init
     | ([$all[] | select(.id == 2) | .result.account | select(type == "object")] | .[0]) as $a
     | ([$all[] | select(.id == 3) | .result | select(type == "object")] | .[0]) as $r3
     | ([$r3.rateLimits | select(type == "object")] | .[0]) as $r
     | (if ($a.email | type) == "string" then ($a.email | whole | ":account " + .) else empty end),
+      ($init | ver),
       (($r.planType // $a.planType) | if type == "string" and . != "" then ":plan " + one else empty end),
       (if $r3 == null then (if $rc == 124 or $rc == 137 then "COAI-USAGE codex failed timeout" else "COAI-USAGE codex failed error" end)
         elif $r == null or ([$r.primary, $r.secondary] | map(select(type == "object")) | length) == 0 then "COAI-USAGE codex failed none"
@@ -402,7 +407,7 @@ coai_accounts() {
         timeout -k 1 4 codex app-server
         printf '\n{"coai_exit":%s}\n' "$?"
       } | timeout -k 1 5 tail -c 1048576 | timeout -k 1 5 jq -n -R -r "$jq_codex" |
-        LC_ALL=C grep -E -e "^:account $mail_re" -e '^:plan ' -e '^COAI-USAGE codex (read|failed none|failed error|failed timeout)$' -e '^:window [-0-9.]{1,8} [-0-9]{1,6} [-0-9]{1,11}$'
+        LC_ALL=C grep -E -e "^:account $mail_re" -e '^:version [0-9][0-9.]{0,31}$' -e '^:plan ' -e '^COAI-USAGE codex (read|failed none|failed error|failed timeout)$' -e '^:window [-0-9.]{1,8} [-0-9]{1,6} [-0-9]{1,11}$'
     )
     case $record in
       *'COAI-USAGE codex '*) printf '%s\n' "$record" ;;
@@ -453,7 +458,7 @@ coai_accounts() {
           timeout -k 1 1 tail -n 1 | LC_ALL=C timeout -k 1 1 grep -E -e "^$mail_re"
       )
     fi
-    [ "${#mail}" -le 120 ] || mail=
+    [ "${#mail}" -le 254 ] || mail=
     [ -z "$mail" ] || printf ':account %s\n' "$mail"
     printf '%s\n' "$quota"
     return 0
@@ -480,7 +485,7 @@ coai_accounts() {
     *) printf 'COAI-BAD home\n'; return 0 ;;
   esac
   cd / || { printf 'COAI-BAD folder\n'; return 0; }
-  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  PATH=/usr/sbin:/usr/bin:/sbin:/bin
   export PATH
   command -v id >/dev/null || { printf 'COAI-BAD tool\n'; return 0; }
   uid=$(id -u)
@@ -492,6 +497,14 @@ coai_accounts() {
   if [ "$uid" = 0 ]; then
     st=$(command -v stat) || { printf 'COAI-BAD tool\n'; return 0; }
     rl=$(command -v readlink) || { printf 'COAI-BAD tool\n'; return 0; }
+    for found in "$(command -v id)" "$st" "$rl"; do
+      case $found in
+        /*) coai_closed "$found" || { printf 'COAI-BAD unsafe\n'; coai_path; return 0; } ;;
+      esac
+    done
+  fi
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  if [ "$uid" = 0 ]; then
     if coai_closed "$HOME/.local/bin"; then
       PATH=$HOME/.local/bin:$PATH
     else
@@ -631,7 +644,8 @@ Until E3.S3 a place is a host; the rules are written for a place.
 | `unreadable <word>`, or the arm `read` | `first`, whole; `usageMiss = { why: 'unreadable', word }` (`shape` for `read`) | no |
 | `claude-only`, Claude `found`, the SAME key, usage `read` or `failed` | `first` with its Claude part replaced by the second's; Codex, agy and `jqMissing` of `first` | yes when `read`; `usageAtMs` is now |
 | `claude-only`, Claude `found`, usage `skipped account-changed`, or ANOTHER key with any usage | `first` with its Claude part replaced by the second's account, its usage set to `skipped`; `usageMiss = { why: 'account-changed' }`; `claudeAccount` is the second's key | no — the account the call was for is read by its next place |
-| `claude-only`, Claude not `found` | `first` with its Claude part replaced by the second's state | no |
+| `claude-only`, Claude `unreadable` (its account command failed in that call; the feature review, 2026-12-01) | `first`, whole; `usageMiss = { why: 'claude-unreadable', word }`; the heading, Codex and agy keep the first read's time | no |
+| `claude-only`, Claude neither `found` nor `unreadable` (signed out, absent, unsafe) | `first` with its Claude part replaced by the second's state | no |
 
 - `HostMemory` gains `usageMiss`, cleared by the place's next first reply. The block rule (`blockedAfter`) reads
   the joined reading. `roundUsage` gains `firstKey` only in the row that says yes. **No third call is made**:
@@ -642,6 +656,8 @@ Until E3.S3 a place is a host; the rules are written for a place.
   those figures (the sharing rule), not the sentence.
 - The checks before a call and before a result (the generation, the Stop, the terminal, the door) are unchanged
   and stand before the usage call and before the join.
+- **The feature review, 2026-12-01.** The memory's `reading` keeps `atMs`, the time of the FIRST read (the heading, Codex's and agy's rows and their "read X ago"), and gains `claudeAtMs`, the time of the usage call that joined Claude's part, which is the time of Claude's row. A reply of a first call whose result is dropped (a closed terminal, a Stop, a refusal during the call) still records a validated agy quota failure in the block store, and nothing else of it. When the store of blocks holds all 64 places, a place with no block of its own is called with `no-agy-quota` until a slot is free, and its agy row says so (`agyStoreFull`).
+- `AccountsMemory` gains nothing else; `CodexSide` `found` gains `version: string | null` (`:version` of `COAI-VENDOR codex found`, at most once, in the closed form of Claude's and agy's version), and an email-shaped value goes through `plainValue` with the cap 255 so that `emailOf` judges it whole.
 
 ## R2.9 — `USAGE_POLICY` every round (story E3.S5, the parent's E4)
 
@@ -695,7 +711,7 @@ reads the inherited `PATH`, so a test cannot put a program in front of a system 
 |---|---|
 | E3S2-T1 | **The pin** (A2-T2, moved): the constant's sha256, the pin line of § R2.3 and the `sh` block after `## R2.3` are one |
 | E3S2-T2 | **The inherited `PATH` is not used** (real script): a false `claude` that is only in a folder of the caller's `PATH` records no start, and the reply says `absent`. Break-it: revision 1's `PATH` line |
-| E3S2-T3 | The text's `PATH=` line equals `ACCOUNTS_PATH`; each entry is absolute, none is `/tmp`, under `/home` or under `/mnt`, none is empty; `HOME=/a:/b` answers `COAI-BAD home` and starts nothing |
+| E3S2-T3 | The text's two fixed `PATH=` lines are `ACCOUNTS_BOOT_PATH` (first, before `id`) and `ACCOUNTS_PATH` (after the root check of `id`, `stat` and `readlink`); each entry is absolute, none is `/tmp`, under `/home` or under `/mnt`, none is empty; `HOME=/a:/b` answers `COAI-BAD home` and starts nothing |
 | E3S2-T4 | The operands (real script): the first mode with a second operand, the usage mode with none, a digest of 63 and of 65 characters, one in capitals, one with a space → `COAI-BAD operands`, and no program recorded a start |
 | E3S2-T5 | **The usage mode reads Claude only** (real script): the false `agy` records no start; a Codex session file is in place and no line of the reply names Codex; the frame holds the `COAI-JQ` line and the Claude part only |
 | E3S2-T6 | **The account check, the digest fits** (real script, real `jq`): the false `claude` records ONE start with `-p /usage`, and the reply holds `COAI-USAGE claude read` |

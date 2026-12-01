@@ -215,8 +215,8 @@ const AGY_MAIL = 'agy@example.test';
 const CODEX_MAIL = 'cox@example.test';
 
 /** What `codex app-server` printed in the measurement: two replies and a notification between them; the fields no pattern names carry marks. */
-const codexOut = (over: { readonly email?: unknown; readonly primary?: unknown; readonly secondary?: unknown; readonly plan?: unknown; readonly rateLimits?: unknown; readonly account?: unknown } = {}): string => [
-  { id: 1, result: { userAgent: 'coai/0.171.0', codexHome: '/x', platformFamily: 'unix', platformOs: 'linux' } },
+const codexOut = (over: { readonly email?: unknown; readonly primary?: unknown; readonly secondary?: unknown; readonly plan?: unknown; readonly rateLimits?: unknown; readonly account?: unknown; readonly userAgent?: unknown } = {}): string => [
+  { id: 1, result: { userAgent: 'userAgent' in over ? over.userAgent : 'coai/0.171.0 (Ubuntu 24.4.0; x86_64) coai', codexHome: '/x', platformFamily: 'unix', platformOs: 'linux' } },
   { method: 'remoteControl/status/changed', params: { status: 'disabled', installationId: 'INSTALLATION-MARK' } },
   { id: 3, result: { ordinaryUsageAllowed: true, rateLimits: over.rateLimits ?? { limitId: 'codex', primary: over.primary ?? { usedPercent: 19, windowDurationMins: 10080, resetsAt: 1796123826 }, secondary: over.secondary ?? null, planType: over.plan ?? 'prolite' }, rateLimitResetCredits: { credits: [{ id: 'RESET-CREDIT-MARK' }] } } },
   { method: 'account/updated', params: { authMode: 'chatgpt', planType: 'prolite' } },
@@ -724,7 +724,7 @@ jqTest('A2-T5: Claude usage — a model call, no line of the forms, an error; an
 jqTest('R3-T5: Codex — found with its account, its plan and its window from codex app-server; absent; no rate limits; no reply', async (shell) => {
   const t = tree({ jq: true });
   const { outcome, got } = await read(shell, t, 'no-claude-usage');
-  assert.deepEqual(got.codex, { state: 'found', signInFile: false, email: CODEX_MAIL, plan: 'prolite', usage: { state: 'read', windows: [{ minutes: 10080, usedPercent: 19, resetsAtMs: 1796123826000 }] } });
+  assert.deepEqual(got.codex, { state: 'found', version: '0.171.0', signInFile: false, email: CODEX_MAIL, plan: 'prolite', usage: { state: 'read', windows: [{ minutes: 10080, usedPercent: 19, resetsAtMs: 1796123826000 }] } });
   assert.ok(!outcome.stdout.includes(':as-of'), 'a time of a session file is still printed');
 
   const absent = tree({ jq: true });
@@ -734,7 +734,7 @@ jqTest('R3-T5: Codex — found with its account, its plan and its window from co
   const folderOnly = tree({ jq: true });
   renameSync(join(folderOnly.local, 'codex'), join(folderOnly.root, 'codex-away'));
   mkdirSync(join(folderOnly.home, '.codex', 'sessions', '2026', '11', '17'), { recursive: true });
-  assert.deepEqual((await read(shell, folderOnly, 'no-claude-usage')).got.codex, { state: 'found', signInFile: false, email: '', plan: null, usage: { state: 'failed', why: 'not-started' } }, 'a ~/.codex with no program on the script\'s PATH is a Codex that was not started, not one that vanished');
+  assert.deepEqual((await read(shell, folderOnly, 'no-claude-usage')).got.codex, { state: 'found', version: null, signInFile: false, email: '', plan: null, usage: { state: 'failed', why: 'not-started' } }, 'a ~/.codex with no program on the script\'s PATH is a Codex that was not started, not one that vanished');
   assert.equal(calls(folderOnly, 'codex').length, 0);
   const nowhere = tree({ jq: true });
   renameSync(join(nowhere.local, 'codex'), join(nowhere.root, 'codex-away'));
@@ -747,11 +747,11 @@ jqTest('R3-T5: Codex — found with its account, its plan and its window from co
   const none = tree({ jq: true });
   put(none, 'codex.out', codexOut({ rateLimits: { limitId: 'codex', primary: null, secondary: null, planType: 'prolite' } }));
   const noLimits = (await read(shell, none, 'no-claude-usage')).got.codex;
-  assert.deepEqual(noLimits, { state: 'found', signInFile: false, email: CODEX_MAIL, plan: 'prolite', usage: { state: 'failed', why: 'none' } });
+  assert.deepEqual(noLimits, { state: 'found', version: '0.171.0', signInFile: false, email: CODEX_MAIL, plan: 'prolite', usage: { state: 'failed', why: 'none' } });
 
   const silent = tree({ jq: true });
   put(silent, 'codex.out', '');
-  assert.deepEqual((await read(shell, silent, 'no-claude-usage')).got.codex, { state: 'found', signInFile: false, email: '', plan: null, usage: { state: 'failed', why: 'error' } }, 'no reply at all is no rate limits, with no account');
+  assert.deepEqual((await read(shell, silent, 'no-claude-usage')).got.codex, { state: 'found', version: null, signInFile: false, email: '', plan: null, usage: { state: 'failed', why: 'error' } }, 'no reply at all is no rate limits, with no account');
 });
 
 jqTest('R3-T5: agy — the quota of both groups, the reset epoch of a window that has started, a dash for one that has not, and the account from the log', async (shell) => {
@@ -1035,8 +1035,9 @@ jqTest('A2-T11: claude --version — the same rule', async (shell) => {
   const banner = tree({ jq: true });
   claudeFixtures(banner);
   put(banner, 'claude.version', 'Welcome VERSION-MARK\n2.1.326\n');
-  // The tree's agy prints a version of its own; with that line gone, any `:version` line left is the claude one.
+  // The tree's agy and codex print a version of their own; with those lines gone, any `:version` line left is the claude one.
   put(banner, 'agy.version', 'unknown\n');
+  put(banner, 'codex.out', codexOut({ userAgent: 'coai' }));
   const second = await read(shell, banner, 'no-claude-usage');
   assert.ok(!second.outcome.stdout.includes('VERSION-MARK') && !second.outcome.stdout.includes(':version '), 'a banner line first leaves no version');
 });
@@ -1140,7 +1141,7 @@ const codexLinesOf = (outcome: Outcome): readonly string[] => {
   const all = lines(outcome);
   const end = all.findIndex((line) => line.startsWith('COAI-VENDOR agy '));
 
-  return (end < 0 ? all : all.slice(0, end)).filter((line) => line.startsWith(':window ') || line.startsWith(':plan ') || line.startsWith(':account ') || line.startsWith('COAI-USAGE codex'));
+  return (end < 0 ? all : all.slice(0, end)).filter((line) => line.startsWith(':window ') || line.startsWith(':plan ') || line.startsWith(':account ') || line.startsWith(':version ') || line.startsWith('COAI-USAGE codex'));
 };
 
 async function codexWith(shell: Shell, out: string): Promise<readonly string[]> {
@@ -1151,20 +1152,20 @@ async function codexWith(shell: Shell, out: string): Promise<readonly string[]> 
 }
 
 jqTest('R3-T6: the measured replies — the account, the plan, the weekly window; and both windows when there are two', async (shell) => {
-  assert.deepEqual(await codexWith(shell, codexOut()), [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826']);
+  assert.deepEqual(await codexWith(shell, codexOut()), [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826']);
   const two = codexOut({ secondary: { usedPercent: 3.456, windowDurationMins: 300, resetsAt: 1795500000 } });
-  assert.deepEqual(await codexWith(shell, two), [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826', ':window 3.46 300 1795500000']);
+  assert.deepEqual(await codexWith(shell, two), [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826', ':window 3.46 300 1795500000']);
 });
 
 jqTest('R3-T6: no rate limits — failed none, with the account and plan that were said; no reply, no JSON and an error reply are failed error', async (shell) => {
   const empty = codexOut({ rateLimits: { primary: null, secondary: null, planType: 'prolite' } });
-  assert.deepEqual(await codexWith(shell, empty), [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex failed none']);
+  assert.deepEqual(await codexWith(shell, empty), [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex failed none']);
   // only a real reply without rate limits is none: no reply at all, a reply that is no JSON and a reply that is an error are errors
   assert.deepEqual(await codexWith(shell, 'not json at all\n{"id":3\n'), ['COAI-USAGE codex failed error']);
   assert.deepEqual(await codexWith(shell, ''), ['COAI-USAGE codex failed error']);
   assert.deepEqual(await codexWith(shell, '{"id":1,"result":{}}\n{"id":3,"error":{"code":-32600,"message":"not signed in"}}\n'), ['COAI-USAGE codex failed error'], 'an error reply is no rate limits that were stated');
   const onlyRates = codexOut().split('\n').filter((line) => !line.includes('"id":2')).join('\n');
-  assert.deepEqual(await codexWith(shell, onlyRates), [':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826'], 'no account reply: the rate limits are still shown');
+  assert.deepEqual(await codexWith(shell, onlyRates), [':version 0.171.0', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826'], 'no account reply: the rate limits are still shown');
 });
 
 jqTest('R3-S4: the exit code of codex app-server — the figures are accepted when the rate limits came (even on 124 or 3), no rate limits reply with a bad exit is an error, 124 is a timeout, and a reply without id 1 is no reply', async (shell) => {
@@ -1175,15 +1176,15 @@ jqTest('R3-S4: the exit code of codex app-server — the figures are accepted wh
 
     return codexLinesOf((await read(shell, t, 'no-claude-usage')).outcome);
   };
-  const figures = [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826'];
+  const figures = [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826'];
   assert.deepEqual(await withCode(codexOut(), '0'), figures);
   assert.deepEqual(await withCode(codexOut(), '124'), figures, 'the reply came and the program was ended after it');
   assert.deepEqual(await withCode(codexOut(), '3'), figures, 'the reply came');
   const noRates = codexOut().split('\n').filter((line) => !line.includes('"id":3')).join('\n');
-  assert.deepEqual(await withCode(noRates, '124'), [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex failed timeout']);
-  assert.deepEqual(await withCode(noRates, '137'), [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex failed timeout']);
-  assert.deepEqual(await withCode(noRates, '3'), [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex failed error']);
-  assert.deepEqual(await withCode(noRates, '0'), [':account cox@example.test', ':plan prolite', 'COAI-USAGE codex failed error'], 'a program that exits at once with no rate-limit reply');
+  assert.deepEqual(await withCode(noRates, '124'), [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex failed timeout']);
+  assert.deepEqual(await withCode(noRates, '137'), [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex failed timeout']);
+  assert.deepEqual(await withCode(noRates, '3'), [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex failed error']);
+  assert.deepEqual(await withCode(noRates, '0'), [':account cox@example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex failed error'], 'a program that exits at once with no rate-limit reply');
   assert.deepEqual(await withCode('', '2'), ['COAI-USAGE codex failed error'], 'no app-server in this version: it printed nothing and exited');
 });
 
@@ -1196,7 +1197,7 @@ jqTest('R3-T6: an email that is not in the safe shape is not sent, and the plan 
   }
   const multi = await codexWith(shell, codexOut({ email: 'line\nCOAI-USAGE codex failed none' }));
   assert.ok(!multi.some((line) => line.startsWith(':account ')) && multi.filter((line) => line.startsWith('COAI-USAGE')).length === 1, multi.join('|'));
-  assert.deepEqual(await codexWith(shell, codexOut({ email: 'first.last+tag@sub.example.test' })), [':account first.last+tag@sub.example.test', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826']);
+  assert.deepEqual(await codexWith(shell, codexOut({ email: 'first.last+tag@sub.example.test' })), [':account first.last+tag@sub.example.test', ':version 0.171.0', ':plan prolite', 'COAI-USAGE codex read', ':window 19 10080 1796123826']);
 });
 
 jqTest('R3-T6: a window with no number is a dash, the plan is cut to one line, and a 2 MB notice is bounded', async (shell) => {
@@ -1682,14 +1683,15 @@ jqTest('R3-S5: as UID 0, agy\'s log is checked before it is read — a folder of
 
 // ───────────────── the review of CodeRabbit on PR #1066 ─────────────────
 
-const LONG_VALID = `${'a'.repeat(60)}@${'b'.repeat(70)}.test`;
-const AT_CAP = `${'a'.repeat(50)}@${'b'.repeat(64)}.test`;
+// the cap is the 254 of RFC 5321 (the feature review, 2026-12-01); it was 120
+const LONG_VALID = `${'a'.repeat(60)}@${'b'.repeat(190)}.test`;
+const AT_CAP = `${'a'.repeat(64)}@${'b'.repeat(184)}.test`;
 
-jqTest('R3-CR7: an email is judged whole, and one longer than the 120 that are sent is not sent at all — never cut into another address that looks valid; the cap itself is sent', async (shell) => {
-  assert.equal(LONG_VALID.length > 120 && AT_CAP.length === 120, true, 'the fixtures are not at their sizes');
+jqTest('R3-CR7: an email is judged whole, and one longer than the 254 that are sent is not sent at all — never cut into another address that looks valid; the cap itself is sent', async (shell) => {
+  assert.equal(LONG_VALID.length > 254 && AT_CAP.length === 254, true, 'the fixtures are not at their sizes');
   // Codex
-  assert.deepEqual((await codexWith(shell, codexOut({ email: LONG_VALID }))).filter((line) => line.startsWith(':account')), [], 'Codex: a valid address of 136 characters');
-  assert.deepEqual((await codexWith(shell, codexOut({ email: AT_CAP }))).filter((line) => line.startsWith(':account')), [`:account ${AT_CAP}`], 'Codex: 120 characters are sent whole');
+  assert.deepEqual((await codexWith(shell, codexOut({ email: LONG_VALID }))).filter((line) => line.startsWith(':account')), [], 'Codex: an address of 256 characters');
+  assert.deepEqual((await codexWith(shell, codexOut({ email: AT_CAP }))).filter((line) => line.startsWith(':account')), [`:account ${AT_CAP}`], 'Codex: 254 characters are sent whole');
   // Claude: the account is then not known, the rest of the answer stays
   for (const [email, expected] of [[LONG_VALID, []], [AT_CAP, [`:email ${AT_CAP}`]]] as const) {
     const t = tree({ jq: true });
@@ -1704,6 +1706,34 @@ jqTest('R3-CR7: an email is judged whole, and one longer than the 120 that are s
     agyLog(t, email);
     assert.deepEqual(agyLinesOf((await read(shell, t, 'no-claude-usage')).outcome).filter((line) => line.startsWith(':account ')), expected, `agy ${email.length}`);
   }
+});
+
+jqTest('R3-CR7 (the feature review): the email of Claude is bounded in BYTES, so a reply line stays under 512 bytes — 254 bytes are sent whole, more are not, and no reply is too long for the parser', async (shell) => {
+  const fits = `${'€'.repeat(80)}@example.test`; // 240 + 13 = 253 bytes
+  const over = `${'€'.repeat(90)}@example.test`; // 270 + 13 = 283 bytes, 103 characters
+  for (const [email, expected] of [[fits, [`:email ${fits}`]], [over, []]] as const) {
+    const t = tree({ jq: true });
+    claudeFixtures(t, { auth: JSON.stringify({ ...ACCOUNT, email }) });
+    const { outcome } = await read(shell, t, 'no-claude-usage');
+    assert.deepEqual(lines(outcome).filter((line) => line.startsWith(':email ')), expected, `Claude ${Buffer.byteLength(email)} bytes`);
+    assert.ok(lines(outcome).every((line) => Buffer.byteLength(line) <= 512), 'a reply line is over 512 bytes');
+  }
+});
+
+jqTest('R3-T6 (the feature review): the version of codex app-server is the token after the first "/" of the userAgent of its initialize reply — in the closed form only; no extra process', async (shell) => {
+  const versions = async (userAgent: unknown): Promise<readonly string[]> => (await codexWith(shell, codexOut({ userAgent }))).filter((line) => line.startsWith(':version '));
+  assert.deepEqual(await versions('coai/0.171.0 (Ubuntu 24.4.0; x86_64) coai'), [':version 0.171.0']);
+  assert.deepEqual(await versions('coai/0.171.0'), [':version 0.171.0']);
+  assert.deepEqual(await versions('a/b/1.2'), [], 'the token after the FIRST slash is the version: "b" is not');
+  for (const bad of ['coai', 'coai/', 'coai/ 0.1', 'coai/v0.171.0', 'coai/0.171.0-beta', 'coai/0.1;id', `coai/${'1'.repeat(33)}`, 'coai/$(id)', 42, null, { x: 1 }, '']) {
+    assert.deepEqual(await versions(bad), [], `${JSON.stringify(bad)} was sent as a version`);
+  }
+  const t = tree({ jq: true });
+  put(t, 'codex.out', codexOut());
+  await read(shell, t, 'no-claude-usage');
+  assert.equal(calls(t, 'codex').length, 1, 'the version cost another start of codex');
+  const missing = codexOut().split('\n').filter((line) => !line.includes('"id":1')).join('\n');
+  assert.deepEqual((await codexWith(shell, missing)).filter((line) => line.startsWith(':version ')), [], 'no initialize reply, no version');
 });
 
 jqTest('R3-CR3: as UID 0, `#!/some/folder/env name` — the env program itself is checked first: in a folder open to all it warns with that folder, whatever the named interpreter is', async (shell) => {

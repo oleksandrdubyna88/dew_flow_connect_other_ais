@@ -11,8 +11,14 @@
  * a closed form and is cut at 32 characters). A stale write of a window can drop a block (the reason `globalState` is not trusted with a refusal); the
  * cost is one more quota call at that place, which is the call the block exists to prevent, so the write merges again into the copy it reads.</p>
  *
+ * <p><b>A full store never makes the round ask a place again and again.</b> When the store holds {@link AGY_BLOCKS_MAX} places, a block of another place cannot be kept. Such a place
+ * is not asked for the quota either: the round sends `no-agy-quota` (see {@link AgyBlocks.full}) until a slot is free, and the row says so (the feature review, 2026-12-01).</p>
+ *
  * <p>Pure — no `vscode`: the store is handed a read and a write.</p>
  */
+
+import type { AccountsRead } from './remoteAccountsReply';
+import { ACCOUNTS_SKIP_AGY } from './remoteAccountsScript';
 
 /** Why a place is blocked: the outcome of the quota command that was not a read. */
 export type AgyWhy = 'model-call' | 'format' | 'timeout' | 'error';
@@ -27,7 +33,7 @@ export interface AgyBlock {
 /** The `globalState` key of the blocks: an object by place key. */
 export const AGY_BLOCKS_KEY = 'coai.terminalAccountsAgyBlocks';
 
-/** The most places kept: a place past it is not remembered (it is asked again). */
+/** The most places kept: a place past it cannot be remembered, so the round does not ask it for the quota while the store is full. */
 export const AGY_BLOCKS_MAX = 64;
 
 const VERSION = /^[0-9.]{0,32}$/u;
@@ -65,6 +71,8 @@ export function agyBlocksOf(raw: unknown): ReadonlyMap<string, AgyBlock> {
 /** What the round and the window do with the blocks. */
 export interface AgyBlocks {
   readonly get: (place: string) => AgyBlock | undefined;
+  /** No slot is free: a block of a place that has none cannot be kept, so such a place must not be asked (the round sends the skip operand for it). */
+  readonly full: () => boolean;
   /** `undefined` removes the place's block. */
   readonly set: (place: string, block: AgyBlock | undefined) => void;
   /** A person's press on a place (*Read this host again*): its block is gone, once. */
@@ -85,6 +93,7 @@ export function agyBlockStore(read: () => unknown, write: (value: Readonly<Recor
 
   return {
     get: (place) => agyBlocksOf(read()).get(place),
+    full: () => agyBlocksOf(read()).size >= AGY_BLOCKS_MAX,
     set: (place, block) => {
       if (JSON.stringify(agyBlocksOf(read()).get(place)) === JSON.stringify(block)) {
         return;
@@ -152,6 +161,39 @@ export function agyBlockAfter(had: AgyBlock | undefined, agy: AgyReply | undefin
   }
 
   return lifted(had, agy) ? undefined : 'keep';
+}
+
+/**
+ * The operand of a place's FIRST call: the word that tells the script not to run agy's quota command, for as long as the place has a block.
+ * The block does not depend on the last reading: a place whose reading was dropped (a Stop, a closed terminal, a refusal) is not asked again.
+ * `storeFull`: the store has no free slot, so a place that has no block of its own is not asked either, because a block it earns could not be kept and it would be asked every round.
+ */
+export const firstOperandOf = (block: AgyBlock | undefined, storeFull = false): string | undefined => (block === undefined && !storeFull ? undefined : ACCOUNTS_SKIP_AGY);
+
+/** The memory's flag for a place that was not asked because the store was full: only while it has no block of its own. */
+export const flagStoreFull = (storeFull: boolean, block: AgyBlock | undefined): true | undefined => (storeFull && block === undefined ? true : undefined);
+
+/** The reading of a first reply, as far as the blocks care: its found agy side, or nothing. */
+const agyFoundOf = (read: AccountsRead | undefined): AgyReply | undefined => (read?.kind === 'read' && read.agy.state === 'found' ? read.agy : undefined);
+
+/** What a first reply does to the place's block in the store: the quota went wrong, was read, or says nothing (`agyBlockAfter`). Returns the block the store holds after. */
+export function agyBlockApplied(blocks: AgyBlocks, place: string, read: AccountsRead | undefined): AgyBlock | undefined {
+  const next = agyBlockAfter(blocks.get(place), agyFoundOf(read));
+  if (next !== 'keep') {
+    blocks.set(place, next);
+  }
+
+  return blocks.get(place);
+}
+
+/**
+ * The block a reply that is NOT going to be published still earns: a validated quota failure, nothing else (a read, a skip and a reply with no agy keep nothing).
+ * The call was made, so a place that is read again after a Stop, a closed terminal or a refusal must not start the model turn again.
+ */
+export function agyFailureOf(had: AgyBlock | undefined, read: AccountsRead | undefined): AgyBlock | undefined {
+  const next = agyBlockAfter(had, agyFoundOf(read));
+
+  return next === 'keep' ? undefined : next;
 }
 
 /** The part of VS Code's `Memento` the store needs: the window's `globalState` is one. */

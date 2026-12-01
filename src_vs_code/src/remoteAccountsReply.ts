@@ -57,6 +57,8 @@ export type CodexSide =
   | { readonly state: 'unreadable'; readonly why: 'no-jq' | 'credential-shape'; readonly unsafePath?: string | null }
   | {
     readonly state: 'found'; readonly signInFile: boolean;
+    /** The version `codex app-server` named for itself (`:version`, from its initialize reply); `null` when it named none. */
+    readonly version: string | null;
     /** `''` = the account is not known. */
     readonly email: string;
     readonly plan: string | null; readonly usage: CodexUsage;
@@ -114,12 +116,21 @@ export const ACCOUNTS_UNREADABLE_SAID: Readonly<Record<AccountsUnreadable, strin
 /** The ONE place of `src/` that holds the rule "control and format characters out": bell, escape, bidi marks, a zero-width space. */
 export const withoutControls = (text: string): string => text.replace(/[\p{Cc}\p{Cf}]/gu, '');
 
+/** The cut of `plainValue`, in characters. */
+export const PLAIN_MAX = 200;
+
+/**
+ * The cap an email-shaped value (Claude's `:email`, Codex's and agy's `:account`) goes through: one more than the longest address (254, RFC 5321), so an address that is
+ * longer is seen as longer and refused by `emailOf`, and one that fits is never cut into another address that looks valid (the feature review, 2026-12-01).
+ */
+export const EMAIL_PLAIN_MAX = 255;
+
 /**
  * THE road by which text from a VM becomes a value: control and format characters out, every `$(` written `$ (` so nothing a VM
- * sent can be drawn as an icon by a list, and the text cut at 200 characters. Doing it twice changes nothing.
+ * sent can be drawn as an icon by a list, and the text cut at `max` characters (200 unless a caller that judges a whole value says more). Doing it twice changes nothing.
  */
-export function plainValue(text: string): string {
-  return [...withoutControls(text).replaceAll('$(', '$ (')].slice(0, 200).join('');
+export function plainValue(text: string, max: number = PLAIN_MAX): string {
+  return [...withoutControls(text).replaceAll('$(', '$ (')].slice(0, max).join('');
 }
 
 /**
@@ -170,7 +181,7 @@ export const ACCOUNTS_GRAMMAR: Readonly<Record<string, Readonly<Record<string, C
   ['COAI-VENDOR claude unsafe', ONE_PATH],
   ['COAI-USAGE claude read', { turns: ONCE, line: [0, USAGE_LINES_MAX], unmatched: ONCE }],
   ...wordRows('COAI-USAGE claude', ['skipped', 'skipped account-changed', 'failed timeout', 'failed error']),
-  ['COAI-VENDOR codex found', { 'sign-in-file': ONCE, account: MAYBE, plan: MAYBE, 'unsafe-path': MAYBE }],
+  ['COAI-VENDOR codex found', { 'sign-in-file': ONCE, version: MAYBE, account: MAYBE, plan: MAYBE, 'unsafe-path': MAYBE }],
   ['COAI-VENDOR codex absent', NONE],
   ...wordRows('COAI-VENDOR codex', ['unreadable no-jq'], WARNED),
   ['COAI-VENDOR codex unsafe', ONE_PATH],
@@ -391,10 +402,10 @@ const wordsAfter = (rec: Rec, prefix: string): string => rec.head.slice(prefix.l
 const credentialIn = (part: Part): boolean => [part.vendor, part.usage].some((rec) => rec?.data.some((one) => one.key !== 'unsafe-path' && credentialShaped(plainValue(one.value))) === true);
 
 /** The value of a key through `plainValue` and the text rule of the field; `absent` when the key is not there. */
-function ruled<T>(rec: Rec, key: string, rule: (plain: string) => T, absent: T): T {
+function ruled<T>(rec: Rec, key: string, rule: (plain: string) => T, absent: T, max: number = PLAIN_MAX): T {
   const value = valuesOf(rec, key)[0];
 
-  return value === undefined ? absent : rule(plainValue(value));
+  return value === undefined ? absent : rule(plainValue(value, max));
 }
 
 const plainValues = (rec: Rec, key: string): readonly string[] => valuesOf(rec, key).map((value) => plainValue(value));
@@ -448,7 +459,7 @@ function claudeOf(part: Part, nowMs: number): ClaudeSide {
   return credentialIn(part) ? { state: 'unreadable', why: 'credential-shape' } : {
     state: 'found',
     version: ruled(part.vendor, 'version', versionOf, null),
-    email: ruled(part.vendor, 'email', emailOf, ''),
+    email: ruled(part.vendor, 'email', emailOf, '', EMAIL_PLAIN_MAX),
     org: ruled(part.vendor, 'org', orgOf, null),
     plan: ruled(part.vendor, 'plan', planOf, null),
     usage: claudeUsageSide(part.usage as Rec, nowMs),
@@ -486,7 +497,8 @@ function codexOf(part: Part): CodexSide {
   return credentialIn(part) ? { state: 'unreadable', why: 'credential-shape' } : {
     state: 'found',
     signInFile: valueOf(part.vendor, 'sign-in-file') === 'present',
-    email: ruled(part.vendor, 'account', emailOf, ''),
+    version: ruled(part.vendor, 'version', versionOf, null),
+    email: ruled(part.vendor, 'account', emailOf, '', EMAIL_PLAIN_MAX),
     plan: ruled(part.vendor, 'plan', planOf, null),
     usage: codexUsageSide(part.usage as Rec),
     ...warningOf(part.vendor),
@@ -515,7 +527,7 @@ function agyOf(part: Part, nowMs: number): AgySide {
     state: 'found',
     version: ruled(part.vendor, 'version', versionOf, null),
     signInFile: valueOf(part.vendor, 'sign-in-file') === 'present',
-    email: ruled(part.vendor, 'account', emailOf, ''),
+    email: ruled(part.vendor, 'account', emailOf, '', EMAIL_PLAIN_MAX),
     usage: agyUsageSide(part.usage as Rec, nowMs),
     ...warningOf(part.vendor),
   };

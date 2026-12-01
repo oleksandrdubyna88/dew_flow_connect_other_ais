@@ -234,7 +234,7 @@ test('E2S2-T7: every reason spans the two cells with its own sentence, and no to
     ['off', seen(reading({ claude: claude({ usage: { state: 'skipped' } }), codex: codexOf(codexUsage({ windows: [] })) }), 1)],
     ['fmt', seen(reading({ claude: claude({ email: 'fmt@example.test', usage: { state: 'failed', why: 'format' } }), agy: agyOf() }), 1)],
     ['out', seen(reading({ claude: { state: 'signed-out' } }), 1)],
-    ['cdx', seen(reading({ claude: { state: 'unreadable', why: 'timeout' }, codex: { state: 'found', signInFile: true, email: '', plan: null, usage: { state: 'failed', why: 'none' } } }), 1)],
+    ['cdx', seen(reading({ claude: { state: 'unreadable', why: 'timeout' }, codex: { state: 'found', version: null, signInFile: true, email: '', plan: null, usage: { state: 'failed', why: 'none' } } }), 1)],
     ['cred', seen(reading({ claude: { state: 'unreadable', why: 'credential-shape' }, codex: { state: 'unreadable', why: 'credential-shape' }, agy: { state: 'unreadable', why: 'credential-shape' } }), 1)],
   );
   const model = tableModel(inputOf({ hosts: ['off', 'fmt', 'out', 'cdx', 'cred'], memory }));

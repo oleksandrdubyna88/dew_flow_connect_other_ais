@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
-import { ACCOUNTS_SCRIPT } from '../remoteAccountsScript';
+import { ACCOUNTS_BOOT_PATH, ACCOUNTS_PATH, ACCOUNTS_SCRIPT } from '../remoteAccountsScript';
 import { ownedTemp } from './ownedTemp';
 
 /**
@@ -20,7 +20,7 @@ import { ownedTemp } from './ownedTemp';
  * <p>The script is given a made-up `jq` (a file in the test's own `~/.local/bin` that prints the account lines), so these runs need no real `jq`.</p>
  */
 
-const PIN2 = '67b7228c25f327f35cf57f74dbbe9c052dfac68ea44f69a0ee222cc0162995fa';
+const PIN2 = 'fa52936d37d4a6455c550d33a554c85d2ed929105c4a583a2a4146cc4cf31be2';
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 const ON_PATH = (name: string): string | undefined => (process.env['PATH'] ?? '').split(delimiter).map((dir) => join(dir, name)).find((path) => existsSync(path));
 const SH = ON_PATH('sh');
@@ -107,8 +107,8 @@ stat() {
 interface Outcome { readonly lines: readonly string[]; readonly log: readonly string[] }
 
 /** One run of the script as the prelude's "UID 0" (or as the runner itself when `uid0` is false). `caller` is the caller's own PATH. */
-function run(t: Tree, mode: string, options: { readonly uid0?: boolean; readonly caller?: string; readonly home?: string; readonly script?: string } = {}): Outcome {
-  const text = `${options.uid0 === false ? '' : prelude(t)}${options.script ?? SCRIPT}`;
+function run(t: Tree, mode: string, options: { readonly uid0?: boolean; readonly caller?: string; readonly home?: string; readonly script?: string; readonly prelude?: string } = {}): Outcome {
+  const text = `${options.uid0 === false ? '' : (options.prelude ?? prelude(t))}${options.script ?? SCRIPT}`;
   const got = spawnSync(SH as string, ['-s', '--', mode], { input: text, encoding: 'utf8', timeout: 30_000, env: { HOME: options.home ?? t.home, PATH: options.caller ?? SYSTEM_PATH } });
   assert.equal(got.status, 0, `sh ended with ${got.status}: ${got.stderr}`);
   const log = existsSync(join(t.fx, 'log')) ? readFileSync(join(t.fx, 'log'), 'utf8').split('\n').filter((line) => line !== '') : [];
@@ -269,4 +269,62 @@ test('E3S1-T26: root\'s HOME — a claude in ANOTHER home\'s .local/bin and one 
   const out = run(t, NO, { home: rootHome, caller: `${callerBin}${delimiter}${SYSTEM_PATH}` });
   assert.ok(has(out, 'COAI-VENDOR claude absent'), JSON.stringify(out.lines));
   assert.equal(started(out, 'claude'), false, 'neither the other home\'s nor the caller\'s claude was started');
+});
+
+// ───────────────── the feature review of 2026-12-01, finding 0: the first tools come from the system folders only ─────────────────
+
+/** A folder that every user can write, ahead of the system folders on the script's own full PATH (a `/usr/local/bin` left open), holding a false `id`, `stat` and `readlink` that record their start. */
+function planted(t: Tree): { readonly dir: string; readonly script: string } {
+  const dir = join(t.root, 'plant');
+  mkdirSync(dir, { recursive: true });
+  chmodSync(dir, 0o777);
+  write(join(dir, 'id'), `#!/bin/sh\necho "id $*" >> "${t.fx}/log"\nprintf '0\\n'\n`);
+  write(join(dir, 'stat'), `#!/bin/sh\necho "stat $*" >> "${t.fx}/log"\nprintf '0 755\\n'\n`);
+  write(join(dir, 'readlink'), `#!/bin/sh\necho "readlink $*" >> "${t.fx}/log"\nexit 1\n`);
+  // the script's own full PATH is the only place a test can put a folder ahead of /usr/local; the first steps do not use it
+  const script = SCRIPT.replace(`  PATH=${ACCOUNTS_PATH}\n`, `  PATH=${dir}:${ACCOUNTS_PATH}\n`);
+  assert.notEqual(script, SCRIPT, 'the full PATH line was not found');
+
+  return { dir, script };
+}
+
+test('F0: as UID 0, a false stat and readlink in a folder that is ahead on the full PATH are never started — the first tools come from the system folders', { skip: NO_SH }, () => {
+  const t = tree();
+  const { script } = planted(t);
+  const out = run(t, NO, { script, prelude: "id() { printf '0\\n'; }\n" });
+  assert.ok(!started(out, 'stat') && !started(out, 'readlink'), `a planted program ran as root: ${JSON.stringify(out.log)}`);
+  assert.ok(!started(out, 'id'), 'a planted id ran');
+  assert.equal(ACCOUNTS_BOOT_PATH, '/usr/sbin:/usr/bin:/sbin:/bin');
+});
+
+test('F0: a false id in that folder is not run either — the UID is the system id\'s', { skip: NO_SH }, () => {
+  const t = tree();
+  const { script } = planted(t);
+  const out = run(t, NO, { script, uid0: false });
+  assert.ok(!started(out, 'id'), `a planted id ran: ${JSON.stringify(out.log)}`);
+  assert.ok(!started(out, 'stat') && !started(out, 'readlink'));
+});
+
+test('F0 companion: with the full PATH first (the text the review found) the same planted programs DO run — so the two tests above see what they guard', { skip: NO_SH }, () => {
+  const t = tree();
+  const { dir } = planted(t);
+  const old = SCRIPT.replace(`  PATH=${ACCOUNTS_BOOT_PATH}\n`, `  PATH=${dir}:${ACCOUNTS_PATH}\n`);
+  assert.notEqual(old, SCRIPT);
+  const out = run(t, NO, { script: old, prelude: "id() { printf '0\\n'; }\n" });
+  assert.ok(started(out, 'stat') || started(out, 'readlink'), `the planted programs did not run: ${JSON.stringify(out.log)}`);
+});
+
+test('F0: a system-folder stat that others can write is refused as root — COAI-BAD unsafe, and no vendor is started', { skip: NO_SH }, () => {
+  const t = tree();
+  const open = join(t.root, 'sys');
+  mkdirSync(open, { recursive: true });
+  chmodSync(open, 0o777);
+  write(join(open, 'stat'), `#!/bin/sh\necho "stat $*" >> "${t.fx}/log"\nexit 1\n`);
+  // the stat that the first step finds is an absolute path under a folder open to all: coai_closed refuses it and no later tool starts
+  const text = SCRIPT.replace(`  PATH=${ACCOUNTS_BOOT_PATH}\n`, `  PATH=${open}:${ACCOUNTS_BOOT_PATH}\n`);
+  assert.notEqual(text, SCRIPT);
+  const out = run(t, NO, { script: text, prelude: "id() { printf '0\\n'; }\n" });
+  assert.ok(out.lines.includes('COAI-BAD unsafe') || out.lines.includes('COAI-BAD tool'), JSON.stringify(out.lines));
+  assert.equal(started(out, 'claude'), false);
+  assert.equal(started(out, 'agy'), false);
 });

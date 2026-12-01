@@ -69,7 +69,10 @@ export function stdoutOf(host: string, nth: number, read: AccountsRead, noLines 
     ? ['COAI-VENDOR claude found', ...(claude.email === '' ? [] : [`:email ${claude.email}`]), ...(claude.org === null ? [] : [`:org ${claude.org}`]), ...(claude.plan === null ? [] : [`:plan ${claude.plan}`])]
     : [];
 
-  return [JSON.stringify({ host, nth }), 'COAI-ACCOUNTS 1', 'COAI-JQ found', ...found, 'COAI-ACCOUNTS-END', ''].join('\n');
+  // a found agy whose quota failed says so in the frame too, as the script does: the round looks for that line before it trusts a reply it is not going to publish
+  const agy = read.kind === 'read' && read.agy.state === 'found' && read.agy.usage.state === 'failed' ? ['COAI-VENDOR agy found', `COAI-USAGE agy failed ${read.agy.usage.why}`] : [];
+
+  return [JSON.stringify({ host, nth }), 'COAI-ACCOUNTS 1', 'COAI-JQ found', ...found, ...agy, 'COAI-ACCOUNTS-END', ''].join('\n');
 }
 
 export interface Options {

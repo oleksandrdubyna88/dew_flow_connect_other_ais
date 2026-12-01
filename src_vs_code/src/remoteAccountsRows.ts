@@ -1,4 +1,4 @@
-import { ACCOUNTS_UNREADABLE_SAID, plainValue } from './remoteAccountsReply';
+import { ACCOUNTS_UNREADABLE_SAID, PLAIN_MAX, plainValue } from './remoteAccountsReply';
 import type { ManagerWord } from './remoteAccountsReply';
 
 /**
@@ -6,14 +6,14 @@ import type { ManagerWord } from './remoteAccountsReply';
  * QuickPick (E2.S3); the model is `remoteAccountsTable.ts`.
  *
  * <p><b>Text from a VM reaches the model at ONE road, `forList`</b>, which calls `plainValue` (control and format characters out, every `$(` written
- * `$ (`, 200 characters at most) and then cuts at a length. It holds no character class of its own.</p>
+ * `$ (`, 200 characters at most, or the cut itself when a caller allows more: an email) and then cuts at a length. It holds no character class of its own.</p>
  *
  * <p><b>A command is only ever a value of `INSTALL_JQ`.</b> No text of a reply is part of one.</p>
  */
 
 /** The ONE road by which text from a VM reaches the model: made plain, then cut at `max` characters with an ellipsis. Doing it twice changes nothing. */
 export function forList(text: string, max: number): string {
-  const plain = [...plainValue(text)];
+  const plain = [...plainValue(text, max > PLAIN_MAX ? max + 1 : PLAIN_MAX)];
 
   return plain.length > max ? `${plain.slice(0, Math.max(0, max - 1)).join('')}…` : plain.join('');
 }

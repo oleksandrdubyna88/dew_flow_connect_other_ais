@@ -1,5 +1,5 @@
 import { byCodeUnit } from './codeUnitOrder';
-import { ACCOUNTS_SECONDS, ACCOUNTS_UNREADABLE_SAID, plainValue } from './remoteAccountsReply';
+import { ACCOUNTS_SECONDS, ACCOUNTS_UNREADABLE_SAID, EMAIL_PLAIN_MAX, plainValue } from './remoteAccountsReply';
 import type { AccountsRead, AgyGroup, ManagerWord } from './remoteAccountsReply';
 import { NO_MANAGER_SAID, forList, unreadableClause, unsafeSaid } from './remoteAccountsRows';
 import type { HostMemory, Memory, UsageMiss } from './remoteAccountsRound';
@@ -10,6 +10,7 @@ import type { WslFacts } from './remoteWslRound';
 import type { Permission } from './remotePermission';
 import { percentLeft, windowLabel } from './usageWords';
 import { EMAIL_COLOURS, emailSlots } from './vendorColour';
+import { AGY_BLOCKS_MAX } from './remoteAccountsAgyBlocks';
 import type { AgyBlock, AgyWhy } from './remoteAccountsAgyBlocks';
 
 /**
@@ -245,6 +246,7 @@ const usageMissSaid = (miss: UsageMiss): string => (MISS_SAID[miss.why] as (one:
 const MISS_SAID: Readonly<Record<UsageMiss['why'], (miss: never) => string>> = {
   'call-failed': (miss: Extract<UsageMiss, { why: 'call-failed' }>) => `Usage not read: the usage call failed — ${forList(miss.sentence, SENTENCE_MAX)}`,
   unreadable: (miss: Extract<UsageMiss, { why: 'unreadable' }>) => `Usage not read: the usage reply could not be read (${ACCOUNTS_UNREADABLE_SAID[miss.word]})`,
+  'claude-unreadable': (miss: Extract<UsageMiss, { why: 'claude-unreadable' }>) => `Usage not read: the usage call could not read the Claude Code account (${CLAUDE_SIDE_SAID[miss.word] ?? 'jq is missing on this host'}); the account above is from the first read`,
   'account-changed': () => 'Usage not read: the account changed between the two reads',
   'no-account-lines': () => 'Usage not read: this reply names no account lines',
 };
@@ -261,6 +263,8 @@ interface UsageContext {
   readonly readingNow: boolean;
   /** The block of this place's Antigravity quota, with the reason: what a `skipped` reply says. */
   readonly agyBlock?: AgyBlock | undefined;
+  /** The quota was not asked because the store of blocks was full and held no slot for this place. */
+  readonly agyStoreFull?: boolean | undefined;
 }
 
 /** Why a reading with no usage figures has none, when the script did not say it failed. */
@@ -291,7 +295,7 @@ const usageFailedSaid = (found: Found, context: UsageContext): string => {
   return `Usage unavailable: ${said[usage.why]}`;
 };
 
-const usageContextOf = (memory: HostMemory, readingNow: boolean): UsageContext => ({ miss: memory.usageMiss, blocked: memory.usageBlockedAt !== undefined, readingNow, agyBlock: memory.agyBlock });
+const usageContextOf = (memory: HostMemory, readingNow: boolean): UsageContext => ({ miss: memory.usageMiss, blocked: memory.usageBlockedAt !== undefined, readingNow, agyBlock: memory.agyBlock, agyStoreFull: memory.agyStoreFull === true });
 
 /** The round is at this place now: at its ssh host, or, for a WSL place, at the scope host `wsl` whose turn reads it. */
 const readingNowAt = (round: RoundNow, key: string): boolean => round.kind === 'running' && (round.host === key || (round.host === 'wsl' && isWslKey(key)));
@@ -322,7 +326,7 @@ const sentenceRow = (shell: Shell, said: string): ToolRow => ({ ...shell, found:
 // ───────────────── Claude ─────────────────
 
 /** The key of a KNOWN Claude account: the vendor and the whole account text. `null` when the account is not known. */
-export const accountKeyOf = (found: Found): string | null => (found.email === '' ? null : JSON.stringify(['claude', 'account', plainValue(found.email), plainValue(found.org ?? '')]));
+export const accountKeyOf = (found: Found): string | null => (found.email === '' ? null : JSON.stringify(['claude', 'account', plainValue(found.email, EMAIL_PLAIN_MAX), plainValue(found.org ?? '')]));
 
 const claudeAccount = (found: Found): Account => accountOf(forList(found.email, EMAIL_MAX), forList(found.org ?? '', NAME_MAX), planOf(found.plan), ACCOUNT_NOT_KNOWN);
 
@@ -366,7 +370,10 @@ function claudeFigures(found: Found): Figures | undefined {
 interface Seen extends UsageContext {
   readonly host: string;
   readonly read: Reading;
+  /** When the first call of the place was read: Codex's and agy's rows, and the heading. */
   readonly at: number;
+  /** When Claude's part was read: the first call's time, or the usage call's when it joined the reading. */
+  readonly claudeAt: number;
 }
 
 /** The figures of one known account: the newest reading, of any place, that HAS them; else the sentence why not. */
@@ -397,7 +404,7 @@ function sharedAccount(members: readonly Member[]): Shared {
 }
 
 function sharedOf(seen: readonly Seen[]): ReadonlyMap<string, Shared> {
-  const members = seen.flatMap((one): readonly Member[] => (one.read.claude.state === 'found' ? [{ host: one.host, found: one.read.claude, at: one.at, miss: one.miss, blocked: one.blocked, readingNow: one.readingNow }] : []));
+  const members = seen.flatMap((one): readonly Member[] => (one.read.claude.state === 'found' ? [{ host: one.host, found: one.read.claude, at: one.claudeAt, miss: one.miss, blocked: one.blocked, readingNow: one.readingNow }] : []));
   const keys = new Set(members.flatMap((one) => accountKeyOf(one.found) ?? []));
 
   return new Map([...keys].map((key) => [key, sharedAccount(members.filter((one) => accountKeyOf(one.found) === key))]));
@@ -437,7 +444,7 @@ function codexWindows(row: ToolRow, codex: CodexFound): ToolRow {
 }
 
 const codexFoundRow = (shell: Shell, codex: CodexFound): ToolRow =>
-  codexWindows({ ...shell, version: null, account: accountOf(forList(codex.email, EMAIL_MAX), '', planOf(codex.plan), ACCOUNT_NOT_KNOWN), warning: warningOf(codex.unsafePath), span: null }, codex);
+  codexWindows({ ...shell, version: codex.version === null ? null : versionText(codex.version), account: accountOf(forList(codex.email, EMAIL_MAX), '', planOf(codex.plan), ACCOUNT_NOT_KNOWN), warning: warningOf(codex.unsafePath), span: null }, codex);
 
 /** A Codex that is not absent: its row, or nothing for `no-jq`, which is the heading's. */
 function codexSideRow(shell: Shell, codex: Exclude<Reading['codex'], { state: 'absent' }>): ToolRow | undefined {
@@ -470,12 +477,19 @@ const AGY_WHY_SAID: Readonly<Record<AgyWhy, (version: string) => string>> = {
   error: (version) => `Quota not read: the quota command of ${version} ended with an error, ${STOPPED} (Refresh now asks again)`,
 };
 const STOPPED = 'so CoAI stopped asking this host';
+const STORE_FULL_SAID = `Quota not asked: CoAI already stopped asking ${AGY_BLOCKS_MAX} hosts, the most it keeps, so it does not ask this one until one of them is free`;
 
 /** The reason a row without figures gives: a failed reply's own, a skipped reply's from its block (the safe one when the memory holds none), or `no-jq`. */
 const agyReasonOf = (usage: AgyFound['usage'], block: AgyBlock | undefined): AgyWhy | 'no-jq' => (usage.state === 'failed' ? usage.why as AgyWhy | 'no-jq' : (block?.why ?? 'model-call'));
 
+/** The quota was skipped, the place has no block, and the store had no room for one. */
+const notAskedForRoom = (usage: AgyFound['usage'], block: AgyBlock | undefined, storeFull: boolean): boolean => usage.state === 'skipped' && block === undefined && storeFull;
+
 /** The sentence of a quota that is not figures. A timeout and an error end with *Refresh now*, which asks again; the others do not. */
-function agyMissSaid(agy: AgyFound, block: AgyBlock | undefined): string {
+function agyMissSaid(agy: AgyFound, block: AgyBlock | undefined, storeFull: boolean): string {
+  if (notAskedForRoom(agy.usage, block, storeFull)) {
+    return STORE_FULL_SAID;
+  }
   const why = agyReasonOf(agy.usage, block);
 
   return why === 'no-jq' ? 'Quota not read: jq is missing on this host' : AGY_WHY_SAID[why](`Antigravity ${versionText(agy.version)}`);
@@ -490,15 +504,15 @@ function agyGroups(windows: readonly { readonly group: AgyGroup; readonly window
   });
 }
 
-function agyFoundRow(shell: Shell, agy: AgyFound, block: AgyBlock | undefined): ToolRow {
+function agyFoundRow(shell: Shell, agy: AgyFound, block: AgyBlock | undefined, storeFull: boolean): ToolRow {
   const row = { ...shell, version: versionText(agy.version), account: accountOf(forList(agy.email, EMAIL_MAX), '', null, AGY_ACCOUNT_SAID), warning: warningOf(agy.unsafePath) };
   const groups = agy.usage.state === 'read' ? agyGroups(agy.usage.windows) : [];
   const [first] = groups;
 
-  return first === undefined ? { ...row, span: agyMissSaid(agy, block) } : { ...row, five: first.five, week: first.week, groups, span: null };
+  return first === undefined ? { ...row, span: agyMissSaid(agy, block, storeFull) } : { ...row, five: first.five, week: first.week, groups, span: null };
 }
 
-function agyRow(place: string, agy: Reading['agy'], readAt: number, block: AgyBlock | undefined): ToolRow | undefined {
+function agyRow(place: string, agy: Reading['agy'], readAt: number, block: AgyBlock | undefined, storeFull: boolean): ToolRow | undefined {
   if (agy.state === 'absent') {
     return undefined;
   }
@@ -507,7 +521,7 @@ function agyRow(place: string, agy: Reading['agy'], readAt: number, block: AgyBl
     return sentenceRow(shell, unsafeSaid(agy.path));
   }
 
-  return agy.state === 'unreadable' ? sentenceRow(shell, NOT_SHOWN_SAID) : agyFoundRow(shell, agy, block);
+  return agy.state === 'unreadable' ? sentenceRow(shell, NOT_SHOWN_SAID) : agyFoundRow(shell, agy, block, storeFull);
 }
 
 // ───────────────── a place ─────────────────
@@ -521,10 +535,10 @@ const reasoned = (row: ToolRow): ToolRow => (noFigure(row) && row.span === null 
 
 function rowsOf(shown: string, seen: Seen, shared: ReadonlyMap<string, Shared>): readonly ToolRow[] {
   const { read, at } = seen;
-  const claude = claudeRow(shown, read.claude, at);
+  const claude = claudeRow(shown, read.claude, seen.claudeAt);
   const withFigures = claude === undefined || read.claude.state !== 'found' ? claude : withShared(claude, read.claude, shared.get(claude.accountKey ?? ''), seen);
 
-  return [withFigures, codexRow(shown, read.codex, at), agyRow(shown, read.agy, at, seen.agyBlock)].flatMap((one) => (one === undefined ? [] : [reasoned(one)]));
+  return [withFigures, codexRow(shown, read.codex, at), agyRow(shown, read.agy, at, seen.agyBlock, seen.agyStoreFull === true)].flatMap((one) => (one === undefined ? [] : [reasoned(one)]));
 }
 
 /** Claude's own sentence when it could not be read as an account. */
@@ -635,6 +649,9 @@ function closedBlock(host: string, shown: string, refused: boolean, said: string
   };
 }
 
+/** When Claude's part of a reading was read: the usage call's time when one joined it, else the first read's. */
+const claudeAtOf = (reading: { readonly atMs: number; readonly claudeAtMs?: number | undefined }): number => reading.claudeAtMs ?? reading.atMs;
+
 /** The instant of the older read whose rows a failed place keeps. */
 const olderAtOf = (head: Head, reading: HostMemory['reading']): number | null => (head.kind === 'failed' && reading !== undefined ? reading.atMs : null);
 
@@ -652,7 +669,7 @@ const lineOf = (head: Head, rows: readonly ToolRow[], root: boolean): string | n
 
 function readBlock(id: Ident, memory: HostMemory, head: Head, shared: ReadonlyMap<string, Shared>, root: boolean, readingNow: boolean): Block {
   const { reading } = memory;
-  const rows = reading === undefined ? [] : rowsOf(placeNameOf(id), { host: id.host, read: reading.read, at: reading.atMs, ...usageContextOf(memory, readingNow) }, shared);
+  const rows = reading === undefined ? [] : rowsOf(placeNameOf(id), { host: id.host, read: reading.read, at: reading.atMs, claudeAt: claudeAtOf(reading), ...usageContextOf(memory, readingNow) }, shared);
   const olderAt = olderAtOf(head, reading);
 
   return {
@@ -713,7 +730,7 @@ const seenOf = (input: TableInput, keys: readonly string[]): readonly Seen[] =>
   keys.flatMap((key) => {
     const reading = input.memory.get(key)?.reading;
 
-    return reading === undefined ? [] : [{ host: key, read: reading.read, at: reading.atMs, ...usageContextOf(input.memory.get(key) ?? {}, readingNowAt(input.round, key)) }];
+    return reading === undefined ? [] : [{ host: key, read: reading.read, at: reading.atMs, claudeAt: claudeAtOf(reading), ...usageContextOf(input.memory.get(key) ?? {}, readingNowAt(input.round, key)) }];
   });
 
 // ───────────────── the colour of an email ─────────────────
