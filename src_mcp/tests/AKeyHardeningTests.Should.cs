@@ -25,6 +25,8 @@ public sealed partial class AKeyHardeningTests
     [Fact]
     public async Task S_AKeysFileThatIsALink_OrAFifo_IsRefusedAtOnce_NeverWaitedFor()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var data = TempDir.For("coai-keysfile-");
         var real = Path.Combine(data.Path, "real.env");
         File.WriteAllText(real, $"COAI_CLAUDE_KEY_a={KeyWorld.Token("a")}\n");
@@ -117,6 +119,8 @@ public sealed partial class AKeyHardeningTests
     [Fact]
     public void S_AKeyFile_IsNeverReadableByOthers_EvenForTheMomentItIsBeingWritten()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var seen = new List<UnixFileMode>();
         var folder = new KeyFolder(world.DataDir, KeyFolderSeams.Real, whenCreated: path => seen.Add(File.GetUnixFileMode(path)));

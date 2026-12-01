@@ -15,7 +15,7 @@ public sealed class ACoderSecretsOnStdinTests
 {
     private const string PoolKeyName = "CLAUDE_CODE_OAUTH_TOKEN";
 
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     /// <summary>A made-up secret that carries the canary word, built at run time so this source holds no token-shaped literal.</summary>
     private static string Secret(string tag) => string.Concat("made-up-", KeyWorld.Sentinel, "-", tag, "-", Guid.NewGuid().ToString("N"));

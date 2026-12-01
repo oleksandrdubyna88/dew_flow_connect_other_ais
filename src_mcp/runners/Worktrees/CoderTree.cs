@@ -57,7 +57,10 @@ public sealed record CoderTree(string Root, string MainCheckout, string Expected
 
         var worktrees = Path.Combine(main.Path, ".git", "worktrees");
 
-        return RealPath.IsInside(worktrees, pointer.GitDir, StringComparison.Ordinal) && !string.Equals(Path.TrimEndingDirectorySeparator(worktrees), Path.TrimEndingDirectorySeparator(pointer.GitDir), StringComparison.Ordinal)
+        // git writes the pointer with forward slashes on Windows too (`gitdir: C:/Users/...`); the folder it names is compared in the host's own spelling.
+        var gitDir = Path.DirectorySeparatorChar == '\\' ? pointer.GitDir.Replace('/', Path.DirectorySeparatorChar) : pointer.GitDir;
+
+        return RealPath.IsInside(worktrees, gitDir, StringComparison.Ordinal) && !string.Equals(Path.TrimEndingDirectorySeparator(worktrees), Path.TrimEndingDirectorySeparator(gitDir), StringComparison.Ordinal)
             ? new CoderTreeOpening.Opened(new CoderTree(tree.Path, main.Path, pointer.Text))
             : Refuse($"The .git file of {tree.Path} points at '{pointer.GitDir}', which is not a worktree folder of {main.Path}; it was not trusted.");
     }

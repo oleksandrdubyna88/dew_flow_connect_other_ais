@@ -18,7 +18,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class ACoderBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     [Fact]
     public async Task TheCodersUnit_CannotSeeAnotherJobsFolder_WhenTheJobFoldersLieInAFolderOfTheirOwn()

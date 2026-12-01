@@ -99,7 +99,7 @@ internal sealed class CoderRig : IAsyncDisposable
     {
         if (needsLayer)
         {
-            Assert.SkipUnless(SystemdUser.Works(out var why), why);
+            Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         }
 
         var rig = new CoderRig(await RoleFailoverRig.CreateAsync());

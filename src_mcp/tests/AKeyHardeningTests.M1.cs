@@ -25,7 +25,7 @@ public sealed partial class AKeyHardeningTests
         {
             Environment = environment,
             InheritsEnvironment = inherits,
-            Passthrough = new HashSet<string>(ProcessEnvironment.Passthrough.Concat(names).Concat(["COAI_HARDENING_COMPANION"])),
+            Passthrough = new HashSet<string>(ProcessEnvironment.Passthrough.Concat(names).Concat(["COAI_HARDENING_COMPANION", "DOTNET_ROOT"])),
         };
 
         var run = await new ProcessLauncher().RunAsync(request, TestContext.Current.CancellationToken);

@@ -22,7 +22,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class AFixtureCheckThatEscapesIsStoppedTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     /// <summary>The worktree is writable; the main checkout is found through the pointer git wrote. A step that fails here is a broken fixture (41, 43), never a stopped attempt.</summary>
     private const string Prelude = "echo control > control.txt || exit 41; main=$(sed -n 's|^gitdir: \\(.*\\)/\\.git/worktrees/.*|\\1|p' .git); [ -n \"$main\" ] || exit 43";

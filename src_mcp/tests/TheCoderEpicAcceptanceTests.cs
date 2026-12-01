@@ -70,7 +70,7 @@ public sealed class TheCoderEpicAcceptanceTests
         internal static async Task<World> CreateAsync(IReadOnlyList<CoderRig.Launch> launches)
         {
             Assert.SkipWhen(OperatingSystem.IsWindows(), "the setsid road");
-            Assert.SkipUnless(SystemdUser.Works(out var why), why);
+            Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
             var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-coder-epic-repo-");
             var map = JsonSerializer.Serialize(new Dictionary<string, object> { ["sonnet"] = launches.Select(CoderRig.Entry).ToArray() });
             var baseSha = await CoderRig.LayFixtureAsync(repo, null, new Dictionary<string, string>

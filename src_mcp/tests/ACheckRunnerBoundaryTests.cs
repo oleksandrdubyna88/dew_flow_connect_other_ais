@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>Real units. The steps are <c>/bin/sh -c</c> scripts, so the toolchain file is the one the real reader accepts. Skipped, with the reason, without a user manager.</remarks>
 public sealed class ACheckRunnerBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static string Toolchain(string build, string test, string tail = "")
     {

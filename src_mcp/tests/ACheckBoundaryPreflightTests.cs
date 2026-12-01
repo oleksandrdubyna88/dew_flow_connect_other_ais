@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class ACheckBoundaryPreflightTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static async Task<BoundaryAdmission> AdmitAsync(BoundaryBed bed, Func<IReadOnlyList<string>, IReadOnlyList<string>>? degrade = null, CheckNetwork network = CheckNetwork.Private) =>
         await bed.Boundary(degrade).AdmitAsync(bed.Job, [network]);

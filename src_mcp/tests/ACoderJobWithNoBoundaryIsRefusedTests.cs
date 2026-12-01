@@ -16,7 +16,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class ACoderJobWithNoBoundaryIsRefusedTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static string Marker(CoderBed bed) => Path.Combine(bed.Worktree, "the-coder-ran.txt");
 
@@ -37,6 +37,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [InlineData("/nonexistent/coai-systemd-run")]
     public async Task NoUserManager_RefusesTheJob_WithASentence_AndTheCoderIsNeverLaunched(string systemdRun)
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var host = bed.Host with { SystemdRun = systemdRun };
         var launches = bed.Launcher.Requests.Count;
@@ -157,6 +159,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [Fact]
     public async Task ALaunchForAnotherWorktree_IsRefusedBeforeAnyProcess()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var launches = bed.Launcher.Requests.Count;
         var elsewhere = bed.Fake("write-files", Marker(bed)) with { WorkingDirectory = bed.Main };
@@ -170,6 +174,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [Fact]
     public async Task AProgramThatLiesInsideTheWorktree_IsRefused_ACoderIsNeverLaunchedWithABinaryItCouldReplace()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var program = Path.Combine(bed.Worktree, "my-claude");
         await File.WriteAllTextAsync(program, "#!/bin/sh\necho hi\n");
@@ -184,6 +190,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [Fact]
     public async Task AJobFolderInsideTheMainCheckout_IsRefused_BecauseTheReadOnlyBindWouldHideIt()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var job = bed.Job with { JobRoot = Path.Combine(bed.Main, "job") };
         var launches = bed.Launcher.Requests.Count;

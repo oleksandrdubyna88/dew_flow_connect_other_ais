@@ -16,6 +16,8 @@ public sealed partial class AKeyHardeningTests
     [Fact]
     public void M2_ASetgidBitAlone_IsNotASharedInstance_TheFolderIs0700AndTheKeyIs0600()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         Assert.SkipUnless(SetgidSupport.Real.TryApply(world.DataDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.SetGroup, out var why), why);
 
@@ -29,6 +31,8 @@ public sealed partial class AKeyHardeningTests
     [Fact]
     public void M2_OnASharedInstance_TheFirstAdd_AnImport_AndASync_EachSayEveryMemberOfTheGroupReadsEveryKey()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld(shared: true);
         Assert.SkipUnless(SetgidSupport.Real.TryApply(world.DataDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.SetGroup, out var why), why);
         var run = new KeysRun(world);
@@ -45,6 +49,8 @@ public sealed partial class AKeyHardeningTests
     [Fact]
     public void M2_AStartOnASharedInstance_SaysSoInTheLog_AndAnIgnoredBitIsSaidToo()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         Assert.SkipUnless(SetgidSupport.Real.TryApply(world.DataDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.SetGroup, out var why), why);
         var variables = new Dictionary<string, string> { ["COAI_CLAUDE_KEY_one"] = KeyWorld.Token("a") };

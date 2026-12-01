@@ -27,7 +27,7 @@ public sealed class ASubmoduleMountInTheUnitsTests
         return list;
     }
 
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private const string W = "/w/coai-coder-j1";
 
@@ -68,6 +68,8 @@ public sealed class ASubmoduleMountInTheUnitsTests
     [Fact]
     public void TheCover_IsTheFolderThatHoldsTheJobFolders_WhenItCanBeCovered_AndTheJobFolderItselfWhenItCannot()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the unit properties are Linux paths of a systemd unit: on Windows a path such as /w/x is not absolute, and the units run on Linux only");
+
         // /w holds the worktree here, so it cannot be covered: the job folder is.
         Job().JobCover.Should().Be(J);
 
@@ -127,12 +129,14 @@ public sealed class ASubmoduleMountInTheUnitsTests
     [Fact]
     public void TheChecksUnit_HidesTheKeyFolderAndTheKeysFile_AtTheirRealPaths_AsTheCodersUnitDoes()
     {
-        var job = Job() with { KeysFolder = "/var/lib/coai/keys", KeysFile = "/srv/coai.keys" };
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the unit properties are Linux paths of a systemd unit: on Windows a path such as /w/x is not absolute, and the units run on Linux only");
+
+        var job = Job() with { KeysFolder = "/srv/lib/coai/keys", KeysFile = "/srv/coai.keys" };
 
         var properties = BoundaryUnit.Properties(NoHome(), job, CheckNetwork.Host, TimeSpan.FromMinutes(5));
 
-        properties.Should().Contain(["InaccessiblePaths=-/var/lib/coai/keys", "InaccessiblePaths=-/srv/coai.keys"]);
-        BoundaryUnit.KeysHidden(job).Should().Equal(["InaccessiblePaths=-/var/lib/coai/keys", "InaccessiblePaths=-/srv/coai.keys"]);
+        properties.Should().Contain(["InaccessiblePaths=-/srv/lib/coai/keys", "InaccessiblePaths=-/srv/coai.keys"]);
+        BoundaryUnit.KeysHidden(job).Should().Equal(["InaccessiblePaths=-/srv/lib/coai/keys", "InaccessiblePaths=-/srv/coai.keys"]);
         CoderUnit.KeysHidden(NoHome() with { BindSignIn = false }, job).Should().Equal(BoundaryUnit.KeysHidden(job), "one list for both units");
         CoderUnit.KeysHidden(NoHome() with { BindSignIn = true }, job).Should().BeEmpty("a launch that binds the person's sign-in has no key to hide it from");
     }
@@ -156,6 +160,8 @@ public sealed class ASubmoduleMountInTheUnitsTests
     [Fact]
     public void TheChecksUnit_WithNoMount_IsTheListE2Recorded_AndWithOne_ThatListPlusOneReadOnlyBindAndNothingElse()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the unit properties are Linux paths of a systemd unit: on Windows a path such as /w/x is not absolute, and the units run on Linux only");
+
         string[] e2 =
         [
             .. E2Isolation,
@@ -178,6 +184,8 @@ public sealed class ASubmoduleMountInTheUnitsTests
     [Fact]
     public void TheCodersUnit_WithNoMount_IsTheListE2Recorded_AndWithOne_ThatListPlusOneReadOnlyBindAndNothingElse()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the unit properties are Linux paths of a systemd unit: on Windows a path such as /w/x is not absolute, and the units run on Linux only");
+
         var program = new CoderProgram("/usr/bin/true", string.Empty, string.Empty);
         string[] e2 =
         [
@@ -199,6 +207,8 @@ public sealed class ASubmoduleMountInTheUnitsTests
     [Fact]
     public void AMountThatCouldWidenTheBoundary_RefusesTheJobBeforeAnyUnitIsDescribed()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the unit properties are Linux paths of a systemd unit: on Windows a path such as /w/x is not absolute, and the units run on Linux only");
+
         Job(new ReadOnlyMount("/w/job/inside-the-job-folder", W + "/x")).Problem().Should().Contain("mount");
         Job(new ReadOnlyMount("/w/job.mounts/m0", "/w/elsewhere")).Problem().Should().Contain("mount", "a target outside the worktree");
         Job(new ReadOnlyMount("/w/job.mounts/m 0", W + "/x")).Problem().Should().Contain("mount", "a space cannot be spelled into a bind");

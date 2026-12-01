@@ -134,7 +134,7 @@ public sealed class ACoderJobRunsInsideTheOsLayerTests
     public async Task AMachineWithNoUserManager_OrNativeWindows_RefusesTheJob_BeforeAnyLaunch(string machine)
     {
         await using var rig = await CoderRig.CreateAsync(needsLayer: false);
-        rig.OnHost = host => machine == "windows" ? host with { Platform = BoundaryPlatform.Windows } : host with { SystemdRun = "/bin/false" };
+        rig.OnHost = host => machine == "windows" ? host with { Platform = BoundaryPlatform.Windows } : host with { Platform = BoundaryPlatform.Linux, SystemdRun = "/bin/false" };
         rig.Says("sonnet", CoderRig.Edits("src/thing.cs"), CoderRig.Report());
         var job = rig.NewJob();
 

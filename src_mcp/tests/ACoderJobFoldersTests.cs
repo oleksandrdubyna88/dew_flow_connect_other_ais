@@ -120,6 +120,8 @@ public sealed class ACoderJobFoldersTests : IDisposable
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void AFolderOfModeZeroMadeByACheck_IsRemoved_NotKeptWithItsRecordForEver()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a folder of mode zero is a Unix thing");
+
         Assert.SkipUnless(FolderHolds.CanMakeOneUndeletable, "a privileged Unix process ignores the mode");
         var locked = Path.Combine(Make(Job), "coder", "home", "locked");
         Directory.CreateDirectory(Path.Combine(locked, "inner"));

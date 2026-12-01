@@ -197,7 +197,7 @@ public sealed class ACheckRunnerTests : IDisposable
             var result = await RunAsync(ToolchainFixture.File(["env-names"], ["emit", "ok"]));
 
             var names = LogOf(result.Steps[0]).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            names.Should().Contain("PATH", "the program must still be found and run");
+            names.Should().Contain(name => ProcessEnvironment.NameComparer.Equals(name, "PATH"), "the program must still be found and run (Windows spells it Path)");
             names.Should().NotContain(Name, "a variable of this process, whatever it holds, is not the build's");
             names.Should().NotContain(name => name.StartsWith("COAI_", StringComparison.Ordinal));
             names.Should().Contain("NO_COLOR", "the output is plain text for the digest");

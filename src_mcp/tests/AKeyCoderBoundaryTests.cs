@@ -18,7 +18,7 @@ public sealed class AKeyCoderBoundaryTests
     /// <summary>A key folder the unit WOULD see: inside the main checkout, which is bound into every unit read-only. A folder under the temp folders is out of sight anyway, so it would prove nothing.</summary>
     private static string KeysAt(CoderBed bed)
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         var folder = Path.Combine(bed.Main, "keys-under-test");
         Directory.CreateDirectory(Path.Combine(folder, "claude"));
         File.WriteAllText(Path.Combine(folder, "claude", "k-000000000000.key"), "made-up\n");
@@ -74,7 +74,7 @@ public sealed class AKeyCoderBoundaryTests
     [Fact]
     public async Task ALaunchWithNoKey_BindsTheSignInFileAsItAlwaysDid_AndHasNoKeyFolderToHide()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var bed = await CoderBed.CreateAsync();
         var request = bed.Fake("write-files", Path.Combine(bed.Worktree, "the-coder-ran.txt"));
 
