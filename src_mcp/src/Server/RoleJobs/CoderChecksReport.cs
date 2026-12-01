@@ -190,6 +190,7 @@ internal sealed record CoderChecksReport(IReadOnlyList<CoderChecksRound> Rounds,
             json.WriteNumber("turn", round.Turn);
             json.WriteString("headSha", round.HeadSha);
             json.WriteString("state", round.State);
+            WriteFormat(json, round.Format);
             json.WriteEndObject();
         }
 
