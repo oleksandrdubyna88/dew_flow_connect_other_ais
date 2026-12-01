@@ -358,9 +358,31 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
         }
     }
 
-    /// <summary>The text of a regular file of at most <see cref="MaxFileBytes"/> bytes that is not a link, by the one bounded reader (<see cref="BoundedFile"/>: no link is followed, a larger file is refused); null for anything else.</summary>
-    private static string? TextOf(string file) =>
-        BoundedFile.ReadRegular(file, MaxFileBytes) is BoundedRead.Text text ? text.Value : null;
+    /// <summary>How many times a read is made again when the file was replaced under it (a writer's rename between the open and the check of the name).</summary>
+    private const int ReadAgain = 20;
+
+    /// <summary>
+    /// The text of a regular file of at most <see cref="MaxFileBytes"/> bytes that is not a link, by the one bounded reader (<see cref="BoundedFile"/>: no link is followed, a larger file is refused); null for anything else. A file that a writer REPLACED
+    /// while it was being opened is read again — a rename is the writer's whole step, and the reader must see the new whole or the old whole, never "not readable".
+    /// </summary>
+    private static string? TextOf(string file)
+    {
+        for (var attempt = 0; attempt < ReadAgain; attempt++)
+        {
+            switch (BoundedFile.ReadRegular(file, MaxFileBytes))
+            {
+                case BoundedRead.Text text:
+                    return text.Value;
+                case BoundedRead.Refused refused when refused.Failure.Contains("replaced", StringComparison.Ordinal):
+                    Thread.Yield();
+                    continue;
+                default:
+                    return null;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>A file written whole and moved into place WITHOUT replacing one that is there. False when another record came first.</summary>
     private static bool WriteNew(string file, string text)
