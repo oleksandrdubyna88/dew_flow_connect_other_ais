@@ -94,17 +94,17 @@ public sealed record CoderTree(string Root, string MainCheckout, string Expected
         while (pending.Count > 0)
         {
             var (folder, relative) = pending.Pop();
-            List<FileSystemInfo> entries;
+            List<(FileSystemInfo Entry, bool IsFolder)> entries;
             try
             {
-                entries = [.. new DirectoryInfo(folder).EnumerateFileSystemInfos()];
+                entries = Look(folder);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return $"The folder '{(relative.Length == 0 ? "." : relative)}' of the coder worktree could not be looked at ({e.Message}), so it is not trusted; no git command was run in the tree.";
             }
 
-            foreach (var entry in entries)
+            foreach (var (entry, isFolder) in entries)
             {
                 var name = relative.Length == 0 ? entry.Name : relative + "/" + entry.Name;
                 if (relative.Length > 0 && string.Equals(entry.Name, GitName, StringComparison.OrdinalIgnoreCase))
@@ -112,7 +112,7 @@ public sealed record CoderTree(string Root, string MainCheckout, string Expected
                     return $"The coder worktree holds a repository of its own at '{name}' (a .git entry below the root), which coai's git would read with its configuration and could start a program from; no git command was run in the tree.";
                 }
 
-                if (entry is DirectoryInfo && RealPath.Lstat(entry.FullName).Kind == EntryKind.Directory)
+                if (isFolder)
                 {
                     pending.Push((entry.FullName, name));
                 }
@@ -121,6 +121,13 @@ public sealed record CoderTree(string Root, string MainCheckout, string Expected
 
         return string.Empty;
     }
+
+    /// <summary>
+    /// The entries of a folder, each with whether it is a real folder (not a link). The look at EACH entry (<see cref="RealPath.Lstat"/> catches only "not found") is made here too, inside the caller's <c>try</c> (E2G-S2): a child that cannot be looked at — a parent with no search
+    /// right, a path too long — is the refusal sentence, not an exception out of the door.
+    /// </summary>
+    private static List<(FileSystemInfo Entry, bool IsFolder)> Look(string folder) =>
+        [.. new DirectoryInfo(folder).EnumerateFileSystemInfos().Select(entry => (entry, entry is DirectoryInfo && RealPath.Lstat(entry.FullName).Kind == EntryKind.Directory))];
 
     private sealed record Pointer(string Text, string GitDir, string Sentence);
 

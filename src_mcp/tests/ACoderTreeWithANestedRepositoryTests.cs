@@ -287,6 +287,31 @@ public sealed class ACoderTreeWithANestedRepositoryTests
         scene.Launcher.Requests.Count.Should().Be(before, "no process was started");
     }
 
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task AFolderThatCannotBeLookedAt_IsTheRefusalSentence_NotAnException()
+    {
+        Assert.SkipWhen(Environment.UserName == "root", "a folder with a read right and no search right needs a user that is not root, on a system with modes");
+        await using var scene = await Scene.CreateAsync();
+        var closed = Path.Combine(scene.Tree.Root, "closed");
+        Directory.CreateDirectory(Path.Combine(closed, "inner"));
+        scene.Tree.NestedGit().Should().BeEmpty("CONTROL: the tree is plain until the folder is closed");
+        File.SetUnixFileMode(closed, UnixFileMode.UserRead);
+        try
+        {
+            var sentence = string.Empty;
+            var look = () => sentence = scene.Tree.NestedGit();
+
+            look.Should().NotThrow("E2G-S2: every look at the tree, the one at a child included, is inside the try, so the refusal is a sentence and not a fault of the door. (On this host the .NET enumerator itself stats the entries, so this case fails at the listing; the look at a child that fails alone, a path too long, cannot be made without changing the process's folder.)");
+            sentence.Should().Contain("closed").And.Contain("could not be looked at").And.Contain("no git command was run");
+            CoderGit.Refusal(scene.Tree, ["status"]).Should().Contain("could not be looked at");
+        }
+        finally
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     // ---------- the sites of the finding: the commit of a turn, a later turn, the restore ----------
 
     [Fact]
