@@ -340,16 +340,21 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
         Directory.Exists(folder) ? [.. Directory.EnumerateFiles(folder, "*" + Json).Order(StringComparer.Ordinal)] : [];
 
     private static Parsed<PendingResolution>? ReadPending(string file, string task) =>
-        TextOf(file) is { } text && TryParse(text, ResolutionJsonContext.Default.PendingResolution) is { } value && value.Task == task ? new Parsed<PendingResolution>(Normal(value)) : null;
+        TextOf(file) is { } text && TryParse(text, ResolutionJsonContext.Default.PendingResolution) is { } value && value.Task == task && IsFit(value) ? new Parsed<PendingResolution>(Normal(value)) : null;
 
     private static Parsed<ResolutionRecord>? ReadRecord(string file, string task, int round) =>
-        TextOf(file) is { } text && TryParse(text, ResolutionJsonContext.Default.ResolutionRecord) is { } value && value.Task == task && value.Round == round ? new Parsed<ResolutionRecord>(Normal(value)) : null;
+        TextOf(file) is { } text && TryParse(text, ResolutionJsonContext.Default.ResolutionRecord) is { } value && value.Task == task && value.Round == round && IsFit(value) ? new Parsed<ResolutionRecord>(Normal(value)) : null;
 
     private static T? TryParse<T>(string text, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> info)
         where T : class
     {
         try
         {
+            if (HasDoubledMember(text))
+            {
+                return null;
+            }
+
             return JsonSerializer.Deserialize(text, info);
         }
         catch (JsonException)
@@ -357,6 +362,59 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
             return null;
         }
     }
+
+    /// <summary>True when an object of the text has a member twice (the JSON library keeps the last one and says nothing), or the text cannot be walked: such a file is not read (E5-S28).</summary>
+    private static bool HasDoubledMember(string text)
+    {
+        try
+        {
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text));
+            var names = new Stack<HashSet<string>>();
+            while (reader.Read())
+            {
+                switch (reader.TokenType)
+                {
+                    case JsonTokenType.StartObject:
+                        names.Push(new HashSet<string>(StringComparer.Ordinal));
+                        break;
+                    case JsonTokenType.EndObject:
+                        names.Pop();
+                        break;
+                    case JsonTokenType.PropertyName:
+                        if (!names.Peek().Add(reader.GetString() ?? string.Empty))
+                        {
+                            return true;
+                        }
+
+                        break;
+                }
+            }
+
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false; // the parse refuses it
+        }
+        catch (InvalidOperationException)
+        {
+            return true; // a name that is not valid UTF-16
+        }
+    }
+
+    /// <summary>A pending file that parsed is FIT when no member is null (a member that is left out reads as null), no list holds a null, and the rules of a write hold: a file that parsed and is not fit is not readable, never a value that makes the run throw (E5-S28).</summary>
+    private static bool IsFit(PendingResolution r) =>
+        r.Task is not null && r.Branch is not null && r.Commit is not null && r.Session is not null && r.Verdict is not null && r.At is not null && r.Scope is not null
+        && r.Findings is not null && r.Findings.All(f => f is { Id: not null, Severity: not null, Title: not null, Fingerprint: not null })
+        && r.Resolver is { Attempts: not null, LastAnswer: not null, FirstAskedAt: not null }
+        && r.Resolver.Attempts.All(a => a is { JobId: not null, StartedAt: not null, EndedAt: not null, Outcome: not null })
+        && Refusal(r).Length == 0;
+
+    /// <summary>A record that parsed is FIT when no member is null, no list holds a null, <c>by</c> is one of the three words and a decision is accept or reject (E5-S28).</summary>
+    private static bool IsFit(ResolutionRecord r) =>
+        r.Task is not null && r.By is (ResolvedBy.Main or ResolvedBy.Resolver or ResolvedBy.GoodEnough) && r.At is not null && r.Branch is not null && r.Commit is not null && r.Session is not null
+        && r.Decisions is not null && r.Decisions.All(d => d is { Id: not null, Decision: "accept" or "reject", Reason: not null })
+        && r.Open is not null && r.Open.All(f => f is { Id: not null, Severity: not null, Title: not null, Fingerprint: not null });
 
     /// <summary>How many times a read is made again when the file was replaced under it (a writer's rename between the open and the check of the name).</summary>
     private const int ReadAgain = 20;
