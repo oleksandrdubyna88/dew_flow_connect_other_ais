@@ -159,7 +159,7 @@ public sealed class ClaudeConsultant(IReviewerRuntime inner, string vendor = "cl
                 NoMcpServers.ClaudeFlag,
                 "--add-dir", coder.Worktree,
                 .. coder.Resume.IsNone ? [] : (string[])["--resume", coder.Resume.SessionId],
-                .. launch.Settings.Model.Length > 0 ? (string[])["--model", launch.Settings.Model] : [],
+                .. ClaudeModels.Arguments(launch.Settings),
             ],
             coder.Worktree);
 
