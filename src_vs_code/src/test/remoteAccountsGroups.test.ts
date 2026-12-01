@@ -133,7 +133,7 @@ function randomInput(next: () => number): TableInput {
         { state: 'absent' }, { state: 'signed-out' }, { state: 'unreadable', why: 'auth' },
         claude({ email, org: pick([null, 'O']), usage: pick([{ state: 'skipped' }, usageOf(pick([null, 0, 50, 100]), pick([null, 20]), pick([null, 5])), { state: 'failed', why: 'timeout' }]) }),
       ] as const),
-      codex: pick([{ state: 'absent' }, codexOf(), codexOf(codexUsage({ windows: [] })), { state: 'found', signInFile: false, email: '', plan: null, usage: { state: 'failed', why: 'none' } }] as const),
+      codex: pick([{ state: 'absent' }, codexOf(), codexOf(codexUsage({ windows: [] })), { state: 'found', version: null, signInFile: false, email: '', plan: null, usage: { state: 'failed', why: 'none' } }] as const),
       agy: pick([{ state: 'absent' }, agyOf()] as const),
       jqMissing: pick([undefined, undefined, 'dnf'] as const),
     });

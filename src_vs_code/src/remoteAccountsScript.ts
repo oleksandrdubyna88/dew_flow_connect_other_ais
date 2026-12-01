@@ -111,8 +111,17 @@ export const AGY_WINDOWS_MAX = 8;
 /** The tools every Linux has and the script checks first; a host without one says `COAI-BAD tool` and nothing is read. `sha256sum` is checked in the usage mode only. */
 export const ACCOUNTS_TOOLS: readonly string[] = ['id', 'timeout', 'tail', 'sleep', 'sed', 'grep'];
 
-/** The `PATH` the script sets for itself (§ R2.3, D2): fixed text, never the caller's. */
+/**
+ * The `PATH` the script sets for itself (§ R2.3, D2) once it knows its UID and, as UID 0, has checked `id`, `stat` and `readlink`: fixed text, never the caller's.
+ * Before that the script uses {@link ACCOUNTS_BOOT_PATH} alone.
+ */
 export const ACCOUNTS_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+
+/**
+ * The `PATH` of the script's first steps (the feature review, 2026-12-01): the system folders and NOT `/usr/local`, which a package or a person can leave writable. `id`, `stat` and
+ * `readlink` run from it before the script knows whether it is root or has checked anything, so a program planted in `/usr/local/bin` cannot start as root.
+ */
+export const ACCOUNTS_BOOT_PATH = '/usr/sbin:/usr/bin:/sbin:/bin';
 
 /** The package managers the script can NAME for a host without `jq` (it runs none), in the order it tests them, and `none`. */
 export type ManagerWord = 'apt-get' | 'dnf' | 'yum' | 'apk' | 'none';
@@ -142,8 +151,8 @@ export function worstSeconds(mode: AccountsMode, root = false): number {
 const shebangSeconds = (mode: AccountsMode): number => ACCOUNTS_READ_SECONDS.shebang * (mode === 'claude-usage' ? 1 : 3);
 
 /**
- * The text that is sent to a VM, byte for byte the first `sh` block after the heading `## R2.3` of the E3.S2 spec (revision 3): 418 lines, ASCII only,
- * each line ends with LF. It holds `${` 16 times and 82 backslashes, so every backslash is written twice here.
+ * The text that is sent to a VM, byte for byte the first `sh` block after the heading `## R2.3` of the E3.S2 spec (revision 3, as changed by the feature review of 2026-12-01): 429 lines, ASCII only,
+ * each line ends with LF. It holds `${` 16 times and 83 backslashes, so every backslash is written twice here.
  * Hash and spec are held to this constant by `remoteAccountsScript.test.ts` (E3S2-T1); a change of the text is a change of the spec.
  */
 export const ACCOUNTS_SCRIPT = `coai_accounts() {
@@ -151,11 +160,11 @@ export const ACCOUNTS_SCRIPT = `coai_accounts() {
   set -f
   nl='
 '
-  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,190}$'
+  mail_re='[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{3,252}$'
   dot=$(printf '\\302\\267')
   window='[0-9]{1,3}(\\.[0-9]{1,2})?% used '"$dot"' resets [A-Za-z0-9,: ]{1,40} \\([A-Za-z0-9_/+-]{1,40}\\)$'
   version='1s/^[^0-9]*\\([0-9][0-9.]\\{0,31\\}\\).*$/\\1/p'
-  one='def line: tostring | split("\\n") | join(" ") | split("\\r") | join(" "); def one: line | .[0:120]; def whole: if (line | length) <= 120 then line else empty end;'
+  one='def line: tostring | split("\\n") | join(" ") | split("\\r") | join(" "); def one: line | .[0:120]; def octets: reduce (explode[] | if . < 128 then 1 elif . < 2048 then 2 elif . < 65536 then 3 else 4 end) as $n (0; . + $n); def whole: if (line | octets) <= 254 then line else empty end;'
   jq_auth="$one"'
     def key(k): if type == "string" and . != "" then ":" + k + " " + one else empty end;
     def mail: if type == "string" and . != "" then (whole | ":email " + .) else empty end;
@@ -182,12 +191,15 @@ export const ACCOUNTS_SCRIPT = `coai_accounts() {
     def num: if type == "number" then (((. * 100 + 0.5) | floor) / 100 | tostring) else "-" end;
     def int: if type == "number" then (floor | tostring) else "-" end;
     def win: if type == "object" then ":window " + (.usedPercent | num) + " " + (.windowDurationMins | int) + " " + (.resetsAt | int) else empty end;
+    def ver: (.userAgent? // "") | if type == "string" then (split("/") | .[1] // "" | split(" ") | .[0] // "") else "" end | select(1 <= length and length <= 32 and (explode | all(. == 46 or (48 <= . and . <= 57)))) | ":version " + .;
     [inputs | fromjson? | select(type == "object")] as $all
     | ([$all[] | select(has("coai_exit")) | .coai_exit] | .[-1]) as $rc
+    | ([$all[] | select(.id == 1) | .result | select(type == "object")] | .[0]) as $init
     | ([$all[] | select(.id == 2) | .result.account | select(type == "object")] | .[0]) as $a
     | ([$all[] | select(.id == 3) | .result | select(type == "object")] | .[0]) as $r3
     | ([$r3.rateLimits | select(type == "object")] | .[0]) as $r
     | (if ($a.email | type) == "string" then ($a.email | whole | ":account " + .) else empty end),
+      ($init | ver),
       (($r.planType // $a.planType) | if type == "string" and . != "" then ":plan " + one else empty end),
       (if $r3 == null then (if $rc == 124 or $rc == 137 then "COAI-USAGE codex failed timeout" else "COAI-USAGE codex failed error" end)
         elif $r == null or ([$r.primary, $r.secondary] | map(select(type == "object")) | length) == 0 then "COAI-USAGE codex failed none"
@@ -439,7 +451,7 @@ export const ACCOUNTS_SCRIPT = `coai_accounts() {
         timeout -k 1 4 codex app-server
         printf '\\n{"coai_exit":%s}\\n' "$?"
       } | timeout -k 1 5 tail -c 1048576 | timeout -k 1 5 jq -n -R -r "$jq_codex" |
-        LC_ALL=C grep -E -e "^:account $mail_re" -e '^:plan ' -e '^COAI-USAGE codex (read|failed none|failed error|failed timeout)$' -e '^:window [-0-9.]{1,8} [-0-9]{1,6} [-0-9]{1,11}$'
+        LC_ALL=C grep -E -e "^:account $mail_re" -e '^:version [0-9][0-9.]{0,31}$' -e '^:plan ' -e '^COAI-USAGE codex (read|failed none|failed error|failed timeout)$' -e '^:window [-0-9.]{1,8} [-0-9]{1,6} [-0-9]{1,11}$'
     )
     case $record in
       *'COAI-USAGE codex '*) printf '%s\\n' "$record" ;;
@@ -490,7 +502,7 @@ export const ACCOUNTS_SCRIPT = `coai_accounts() {
           timeout -k 1 1 tail -n 1 | LC_ALL=C timeout -k 1 1 grep -E -e "^$mail_re"
       )
     fi
-    [ "\${#mail}" -le 120 ] || mail=
+    [ "\${#mail}" -le 254 ] || mail=
     [ -z "$mail" ] || printf ':account %s\\n' "$mail"
     printf '%s\\n' "$quota"
     return 0
@@ -517,7 +529,7 @@ export const ACCOUNTS_SCRIPT = `coai_accounts() {
     *) printf 'COAI-BAD home\\n'; return 0 ;;
   esac
   cd / || { printf 'COAI-BAD folder\\n'; return 0; }
-  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  PATH=/usr/sbin:/usr/bin:/sbin:/bin
   export PATH
   command -v id >/dev/null || { printf 'COAI-BAD tool\\n'; return 0; }
   uid=$(id -u)
@@ -529,6 +541,14 @@ export const ACCOUNTS_SCRIPT = `coai_accounts() {
   if [ "$uid" = 0 ]; then
     st=$(command -v stat) || { printf 'COAI-BAD tool\\n'; return 0; }
     rl=$(command -v readlink) || { printf 'COAI-BAD tool\\n'; return 0; }
+    for found in "$(command -v id)" "$st" "$rl"; do
+      case $found in
+        /*) coai_closed "$found" || { printf 'COAI-BAD unsafe\\n'; coai_path; return 0; } ;;
+      esac
+    done
+  fi
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  if [ "$uid" = 0 ]; then
     if coai_closed "$HOME/.local/bin"; then
       PATH=$HOME/.local/bin:$PATH
     else

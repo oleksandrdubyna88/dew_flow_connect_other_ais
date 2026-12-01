@@ -399,7 +399,7 @@ test('A2-T17: 300 replies from a seeded generator — the result equals the one 
     const codex = readOf(run(text(...lines))).codex;
     const agy = readOf(run(text(...lines))).agy;
     const windows = [{ minutes: Number(minutes), usedPercent: used === '-' ? null : Number(used), resetsAtMs: reset === '-' ? null : Number(reset) * 1000 }];
-    assert.deepEqual(codex, { state: 'found', signInFile: true, email: 'cox@example.test', plan: 'prolite', usage: { state: 'read', windows } }, `case ${n}`);
+    assert.deepEqual(codex, { state: 'found', version: null, signInFile: true, email: 'cox@example.test', plan: 'prolite', usage: { state: 'read', windows } }, `case ${n}`);
     const gemini5h = { group: 'gemini', window: '5h', leftPercent: Number(left), resetsAtMs: quotaReset === '-' ? null : Number(quotaReset) * 1000 };
     assert.ok(agy.state === 'found' && agy.usage.state === 'read' && agy.version === (version === '' ? null : '1.5.12') && agy.email === 'agy@example.test', `case ${n}`);
     assert.deepEqual(agy.state === 'found' && agy.usage.state === 'read' ? agy.usage.windows[1] : undefined, gemini5h, `case ${n}`);
@@ -710,4 +710,53 @@ test('A2-T15 derived: every word of ACCOUNTS_UNREADABLE_SAID was reached by a te
   const clauses = Object.values(ACCOUNTS_UNREADABLE_SAID);
   assert.ok(clauses.every((clause) => clause.length > 0));
   assert.equal(new Set(clauses).size, clauses.length, 'two clauses are the same');
+});
+
+// ───────────────── the feature review of 2026-12-01: findings 6 and 7 at the parser ─────────────────
+
+/** `GOOD_LINES` with one more line directly after the line that opens Codex's part. */
+const afterCodexFound = (extra: string): readonly string[] => GOOD_LINES.flatMap((line) => (line === 'COAI-VENDOR codex found' ? [line, extra] : [line]));
+
+test('the feature review, finding 7: Codex\'s :version is in the closed form of Claude\'s and agy\'s, and is null when it is not there or not in the form', () => {
+  assert.equal((readOf(run(text(...GOOD_LINES))).codex as { version?: unknown }).version, null, 'no :version line is a version that is not known');
+  for (const [sent, expected] of [['0.171.0', '0.171.0'], ['1.2', '1.2'], ['12345.12345.12345.12345', '12345.12345.12345.12345'], ['1', null], ['v1.2', null], ['1.2.3.4.5', null], ['1.2-beta', null], ['123456.1', null]] as const) {
+    const codex = readOf(run(text(...afterCodexFound(`:version ${sent}`)))).codex;
+    assert.ok(codex.state === 'found', JSON.stringify(codex));
+    assert.equal(codex.state === 'found' ? codex.version : undefined, expected, sent);
+  }
+  const twice = run(text(...afterCodexFound(':version 0.171.0').flatMap((line) => (line === ':version 0.171.0' ? [line, line] : [line]))));
+  assert.deepEqual(twice, { kind: 'unreadable', why: 'key' }, 'two :version lines are one key too many');
+});
+
+test('the feature review, finding 6: an email of 254 characters is read whole in Claude\'s :email, Codex\'s :account and agy\'s :account; one of 255 is not known, and never cut', () => {
+  const domain = [...Array.from({ length: 6 }, () => 'd'.repeat(30)), 'test'].join('.');
+  const fits = `${'x'.repeat(31)}.${'y'.repeat(31)}@${domain}`;
+  const over = `${'x'.repeat(31)}.${'y'.repeat(32)}@${domain}`;
+  assert.deepEqual([fits.length, over.length], [254, 255]);
+  const swapped = (email: string): AccountsRead => run(text(...GOOD_LINES.map((line) => (line === ':email someone@example.com' || line.startsWith(':account ') ? `${line.startsWith(':email') ? ':email' : ':account'} ${email}` : line))));
+  const whole = readOf(swapped(fits));
+  assert.equal(whole.claude.state === 'found' ? whole.claude.email : undefined, fits);
+  assert.equal(whole.codex.state === 'found' ? whole.codex.email : undefined, fits);
+  assert.equal(whole.agy.state === 'found' ? whole.agy.email : undefined, fits);
+  const longer = readOf(swapped(over));
+  assert.equal(longer.claude.state === 'found' ? longer.claude.email : undefined, '', 'a 255 character address was cut and kept');
+  assert.equal(longer.codex.state === 'found' ? longer.codex.email : undefined, '');
+  assert.equal(longer.agy.state === 'found' ? longer.agy.email : undefined, '');
+});
+
+test('the review of PR #1072, finding 1: the credential net reads the WHOLE email — a credential-shaped run in the tail of a 253 character address makes the vendor unreadable', () => {
+  const tail = `${'z'.repeat(45)}.test`;
+  const filler = `${'d'.repeat(30)}.`.repeat(6);
+  const shaped = `abcdefghijklmnop@${filler}${tail}`;
+  assert.equal(shaped.length, 253);
+  assert.ok(shaped.indexOf('z') > 200, 'the run is not past the old 200 character cut');
+  const calm = `abcdefghijklmnop@${filler}${'z'.repeat(39)}.test`;
+  const swapped = (email: string): AccountsRead => run(text(...GOOD_LINES.map((line) => (line === ':email someone@example.com' || line.startsWith(':account ') ? `${line.startsWith(':email') ? ':email' : ':account'} ${email}` : line))));
+  const bad = readOf(swapped(shaped));
+  assert.deepEqual([bad.claude.state, bad.codex.state, bad.agy.state], ['unreadable', 'unreadable', 'unreadable']);
+  assert.deepEqual([bad.claude, bad.codex, bad.agy].map((side) => (side.state === 'unreadable' ? side.why : undefined)), ['credential-shape', 'credential-shape', 'credential-shape']);
+  const fine = readOf(swapped(calm));
+  assert.equal(fine.claude.state === 'found' ? fine.claude.email : undefined, calm, 'a run of 39 is no credential');
+  assert.equal(fine.codex.state === 'found' ? fine.codex.email : undefined, calm);
+  assert.equal(fine.agy.state === 'found' ? fine.agy.email : undefined, calm);
 });
