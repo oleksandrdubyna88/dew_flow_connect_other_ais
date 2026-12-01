@@ -29,7 +29,7 @@ One baseline before any change, the same task set before and after:
 3. **Prompt cache and lighter models for routine steps.** Keep the stable part of every prompt first so
    the cache holds it; route routine steps (scout, small edit, format fix) to a lighter model by measure.
 4. **The scheduler's end-to-end gain.** E5 s1 measured 1.707x for two parallel coders, but 0.91x end to
-   end with one candidate check round (`RESULTS_s1_two_parallel.md`): the candidate's full suite eats the
+   end with one candidate check round (`v2/epoch-3/e5-work-scheduler/RESULTS_s1_two_parallel.md` on branch `feat/v2-ep3-e5-scheduler`, commit 422bace0; it reaches main with E5): the candidate's full suite eats the
    gain. Reuse the green-tree record, check only what the candidate changed when the check id allows it,
    or run the candidate round while the next coder works.
 5. **One global build lock in our own dev setup.** On 2026-12-01 one build waited 68 minutes in the queue
