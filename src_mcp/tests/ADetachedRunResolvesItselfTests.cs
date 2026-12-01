@@ -20,7 +20,7 @@ namespace CoaiMcp.Tests;
 /// seam, because they must decide WHEN a job ends, which a model cannot be told.
 /// </summary>
 [Collection("fakecli-env")]
-public sealed class ADetachedRunResolvesItselfTests : IAsyncLifetime
+public sealed partial class ADetachedRunResolvesItselfTests : IAsyncLifetime
 {
     private const string Task = "epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task-gate";
     private const string JobId = "r20261201090000-1a2b3c4d";
@@ -149,11 +149,19 @@ public sealed class ADetachedRunResolvesItselfTests : IAsyncLifetime
 
         public Action<string>? OnCancel { get; set; }
 
+        /// <summary>Told the job id and how many reads of that job were made so far (this one included): a test makes something happen inside the read of a job.</summary>
+        public Action<string, int>? OnRead { get; set; }
+
+        /// <summary>Told when a start is made, before it answers: a test makes something happen between the start of a job and the write of its attempt.</summary>
+        public Action? OnStart { get; set; }
+
         private readonly Dictionary<string, ResolverJobView> _views = [];
+        private readonly Dictionary<string, int> _reads = [];
 
         public Task<ResolverStart> StartAsync(string repoPath, string runJobId, string task, CancellationToken ct)
         {
             Asked++;
+            OnStart?.Invoke();
             if (CapRefusals > 0)
             {
                 CapRefusals--;
@@ -168,8 +176,13 @@ public sealed class ADetachedRunResolvesItselfTests : IAsyncLifetime
             return System.Threading.Tasks.Task.FromResult<ResolverStart>(new ResolverStart.Started(id));
         }
 
-        public Task<ResolverJobView> ReadAsync(string jobId, CancellationToken ct) =>
-            System.Threading.Tasks.Task.FromResult(_views.TryGetValue(jobId, out var view) ? view : new ResolverJobView(true, false, string.Empty, string.Empty, string.Empty));
+        public Task<ResolverJobView> ReadAsync(string jobId, CancellationToken ct)
+        {
+            _reads[jobId] = _reads.GetValueOrDefault(jobId) + 1;
+            OnRead?.Invoke(jobId, _reads[jobId]);
+
+            return System.Threading.Tasks.Task.FromResult(_views.TryGetValue(jobId, out var view) ? view : new ResolverJobView(true, false, string.Empty, string.Empty, string.Empty));
+        }
 
         public Task CancelAsync(string jobId, CancellationToken ct)
         {
