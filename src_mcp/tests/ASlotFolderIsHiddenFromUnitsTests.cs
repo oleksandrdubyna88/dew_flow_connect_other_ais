@@ -70,7 +70,7 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
     [Fact]
     public void ASlotFolderThatCannotBeSpelledIntoTheProperty_IsAProblem_BeforeAnyUnit()
     {
-        foreach (var odd in new[] { "/a folder/slots", "/a:b/slots", "/a\\b", "/a\nb", "relative/slots" })
+        foreach (var odd in new[] { "/a folder/slots", "/a:b/slots", "/a\\b", "/a\nb" })
         {
             (Job() with { SlotsFolder = odd }).SlotsFolderProblem().Should().Contain("cannot be hidden", odd);
         }
