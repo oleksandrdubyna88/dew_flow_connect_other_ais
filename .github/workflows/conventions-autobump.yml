@@ -38,12 +38,25 @@ jobs:
       MOUNT: .agents/conventions
       CONVENTIONS: oleksandrdubyna88/dew_flow_conventions
     steps:
-      - name: Who opened this PR
+      - name: Is this a conventions bump
         id: who
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
         run: |
           # Keyed on the PR AUTHOR, not the actor: a person who pushes to the bot PR re-runs this job.
           if [ "$AUTHOR" != "dependabot[bot]" ]; then
             echo "not a Dependabot PR — nothing to decide"
+            echo "bot=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # LOCAL CHANGE (coai, 2026-12-01; reported to the conventions repository): this repository also has
+          # Dependabot's nuget, npm and github-actions updates. They never touch the mount, so the guard's
+          # "diff is exactly the mount" would fail the REQUIRED check and block them. Only a PR that changes the
+          # mount path goes to the guard; any other Dependabot PR passes here and keeps its own auto-merge state.
+          FILES=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')
+          if ! printf '%s\n' "$FILES" | grep -Fxq "$MOUNT"; then
+            echo "a Dependabot PR that does not touch $MOUNT — not a conventions bump, nothing to decide"
             echo "bot=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi

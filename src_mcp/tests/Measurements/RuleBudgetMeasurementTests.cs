@@ -21,6 +21,9 @@ public sealed class RuleBudgetMeasurementTests
 {
     private const string TestLeftovers = "common/test-leftovers.md";
 
+    /// <summary>Room for the tail sizes counted below; a tail never holds more rules than the mount has.</summary>
+    private const int MostRulesInATail = 64;
+
     [Fact(Explicit = true)]
     public void The_table_the_results_file_quotes_is_printed_from_the_production_collector()
     {
@@ -65,7 +68,7 @@ public sealed class RuleBudgetMeasurementTests
         var narrowest = hundred.MinBy(entry => entry.Tail.Count);
         table.AppendLine($"share over 100: {hundred.Count(entry => entry.Tail.Contains(TestLeftovers))}/100, widest {widest.Tail.Count} ({widest.Branch}), narrowest {narrowest.Tail.Count} ({narrowest.Branch})");
 
-        var sizes = new int[64];
+        var sizes = new int[MostRulesInATail];
         var drawn = 0;
         for (var i = 0; i < 3000; i++)
         {
