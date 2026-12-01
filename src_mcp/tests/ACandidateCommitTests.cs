@@ -54,7 +54,16 @@ internal sealed class CandidateRepoBed : IAsyncDisposable
     /// <summary>
     /// A commit on <paramref name="branch"/> (made at <paramref name="start"/> when the branch is new) holding the given files, made in a throw-away linked worktree so that the main checkout's HEAD, index and files are never touched. Answers the commit.
     /// </summary>
-    public async Task<string> CommitAsync(string branch, string start, string message, params (string Name, string? Text)[] files)
+    public Task<string> CommitAsync(string branch, string start, string message, params (string Name, string? Text)[] files) =>
+        CommitCoreAsync(branch, start, message, files, gitlink: null);
+
+    /// <summary>
+    /// A commit like <see cref="CommitAsync"/> that also holds a GITLINK (mode 160000) at <paramref name="path"/> naming <paramref name="oid"/>, and — when <paramref name="gitmodules"/> is not null — a <c>.gitmodules</c> with that text. The main checkout is not touched.
+    /// </summary>
+    public Task<string> CommitGitlinkAsync(string branch, string start, string message, string path, string oid, string? gitmodules = null) =>
+        CommitCoreAsync(branch, start, message, gitmodules is null ? [] : [(".gitmodules", gitmodules)], (path, oid));
+
+    private async Task<string> CommitCoreAsync(string branch, string start, string message, (string Name, string? Text)[] files, (string Path, string Oid)? gitlink)
     {
         var folder = _work.At("build-" + (++_builds).ToString(System.Globalization.CultureInfo.InvariantCulture));
         var exists = (await RunAsync(Repo.Path, "show-ref", "--verify", "--quiet", "refs/heads/" + branch)).ExitCode == 0;
@@ -75,29 +84,12 @@ internal sealed class CandidateRepoBed : IAsyncDisposable
         }
 
         await GitOkAsync(folder, ["add", "-A"]);
-        await GitOkAsync(folder, ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", message]);
-        var head = (await GitOkAsync(folder, ["rev-parse", "HEAD"])).Trim();
-        await GitOkAsync(Repo.Path, ["worktree", "remove", "--force", folder]);
-
-        return head;
-    }
-
-    /// <summary>
-    /// A commit like <see cref="CommitAsync"/> that also holds a GITLINK (mode 160000) at <paramref name="path"/> naming <paramref name="oid"/>, and — when <paramref name="gitmodules"/> is not null — a <c>.gitmodules</c> with that text. The main checkout is not touched.
-    /// </summary>
-    public async Task<string> CommitGitlinkAsync(string branch, string start, string message, string path, string oid, string? gitmodules = null)
-    {
-        var folder = _work.At("build-" + (++_builds).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        var exists = (await RunAsync(Repo.Path, "show-ref", "--verify", "--quiet", "refs/heads/" + branch)).ExitCode == 0;
-        // testsToDelete-exempt: raw-worktree — the folder is this bed's own, under its TempDir run folder, and is removed at the end of the call
-        await GitOkAsync(Repo.Path, exists ? ["worktree", "add", "-q", folder, branch] : ["worktree", "add", "-q", "-b", branch, folder, start]);
-        if (gitmodules is not null)
+        if (gitlink is { } link)
         {
-            await File.WriteAllTextAsync(Path.Combine(folder, ".gitmodules"), gitmodules);
-            await GitOkAsync(folder, ["add", ".gitmodules"]);
+            // After the add: a gitlink has no folder to add, and add -A would stage its deletion.
+            await GitOkAsync(folder, ["update-index", "--add", "--cacheinfo", $"160000,{link.Oid},{link.Path}"]);
         }
 
-        await GitOkAsync(folder, ["update-index", "--add", "--cacheinfo", $"160000,{oid},{path}"]);
         await GitOkAsync(folder, ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", message]);
         var head = (await GitOkAsync(folder, ["rev-parse", "HEAD"])).Trim();
         await GitOkAsync(Repo.Path, ["worktree", "remove", "--force", folder]);

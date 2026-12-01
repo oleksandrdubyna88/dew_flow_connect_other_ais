@@ -82,7 +82,7 @@ internal sealed class CandidateTreeGit(IProcessLauncher launcher)
                     return "the worktree holds a .git entry below its root, which git would look into and run a program from, so the checks are not trusted and no git command was run in it";
                 }
 
-                if (entry is DirectoryInfo && entry.LinkTarget is null && (entry.Attributes & FileAttributes.ReparsePoint) == 0)
+                if (entry is DirectoryInfo && (entry.Attributes & FileAttributes.ReparsePoint) == 0)
                 {
                     pending.Push(entry.FullName);
                 }
