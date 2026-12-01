@@ -16,6 +16,9 @@ namespace CoaiMcp.Server.RoleJobs;
 /// </remarks>
 internal static class RoleRunEnvironment
 {
+    /// <summary>The names the host-level heavy slots are found by (epoch 3 E5 section C): the runner of a coder must meet the same folder and the same count as the start that looked at them. <c>XDG_STATE_HOME</c> is where the per-user folder is when no setting names one.</summary>
+    private static readonly string[] SlotNames = [CoaiMcp.Core.Work.SlotMath.SettingKey, CoaiMcp.Runners.Slots.SlotDirectory.SettingKey, "XDG_STATE_HOME"];
+
     private static readonly string[] OwnPrefixes = ["COAI_DATA_", "COAI_ROLE_", "COAI_ROLES_", "COAI_LOG_", "COAI_CODER_", "COAI_KEYS_"];
 
     /// <summary>True for a name the runner may be handed.</summary>
@@ -24,6 +27,7 @@ internal static class RoleRunEnvironment
         && (ProcessEnvironment.Passthrough.Contains(name)
             || string.Equals(name, "DOTNET_ROOT", StringComparison.Ordinal)
             || string.Equals(name, FixRounds.Key, StringComparison.Ordinal)
+            || SlotNames.Contains(name)
             || OwnPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
 
     /// <summary>The allowed variables of <paramref name="source"/> (a process environment, <see cref="Environment.GetEnvironmentVariables()"/>), by name.</summary>

@@ -27,21 +27,27 @@ internal static class WorkParallelRules
 
     private static bool FilesAreDecidable(WorkTask task, List<WorkError> errors)
     {
+        if (Undecidable(task) is not { Length: > 0 } reason)
+        {
+            return true;
+        }
+
+        errors.Add(new WorkError(WorkErrorCodes.ParallelFiles, task.Path, task.Node, reason));
+
+        return false;
+    }
+
+    /// <summary>Why no overlap can be ruled out for this task, or empty when its files are named: the one reading of "decidable", for the validator and for <see cref="WorkGraph"/>.</summary>
+    internal static string Undecidable(WorkTask task)
+    {
         if (task.Files.Count == 0)
         {
-            errors.Add(new WorkError(WorkErrorCodes.ParallelFiles, task.Path, task.Node, "a parallel task must list its files; without them no overlap can be ruled out"));
-
-            return false;
+            return "a parallel task must list its files; without them no overlap can be ruled out";
         }
 
-        if (task.Files.FirstOrDefault(file => file.IndexOfAny(GlobCharacters) >= 0) is { } glob)
-        {
-            errors.Add(new WorkError(WorkErrorCodes.ParallelFiles, task.Path, task.Node, $"the files entry '{glob}' is a glob; a parallel task must name files or folders"));
-
-            return false;
-        }
-
-        return true;
+        return task.Files.FirstOrDefault(file => file.IndexOfAny(GlobCharacters) >= 0) is { } glob
+            ? $"the files entry '{glob}' is a glob; a parallel task must name files or folders"
+            : string.Empty;
     }
 
     private static void Pair(WorkTask a, WorkTask b, IReadOnlyDictionary<string, IReadOnlyList<string>> edges, List<WorkError> errors)
@@ -57,7 +63,8 @@ internal static class WorkParallelRules
         }
     }
 
-    private static bool Reaches(string from, string to, IReadOnlyDictionary<string, IReadOnlyList<string>> edges)
+    /// <summary>Whether a path of <paramref name="edges"/> (node to the nodes it waits for) leads from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    internal static bool Reaches(string from, string to, IReadOnlyDictionary<string, IReadOnlyList<string>> edges)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal) { from };
         var queue = new Queue<string>([from]);
@@ -80,7 +87,8 @@ internal static class WorkParallelRules
         return false;
     }
 
-    private static string? Overlap(IReadOnlyList<string> a, IReadOnlyList<string> b)
+    /// <summary>The first pair of entries, one of each list, that are equal or one a folder above the other (case-insensitive); null when the lists do not overlap. The validator and <see cref="WorkGraph.MayRunTogether"/> ask it.</summary>
+    internal static string? Overlap(IReadOnlyList<string> a, IReadOnlyList<string> b)
     {
         foreach (var left in a)
         {

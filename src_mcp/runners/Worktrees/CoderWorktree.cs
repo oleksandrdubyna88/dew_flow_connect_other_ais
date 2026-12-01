@@ -248,9 +248,9 @@ public sealed partial class CoderWorktree(IProcessLauncher launcher, string root
             : [];
     }
 
-    /// <summary>One of ours, by what it is called — under THIS root or an earlier one: a tree left under a root that was moved still holds its disk — whose folder is still there.</summary>
+    /// <summary>One of ours, a coder's or a candidate's (E5 s3 t3: they count together), by what it is called — under THIS root or an earlier one: a tree left under a root that was moved still holds its disk — whose folder is still there.</summary>
     private static bool IsLiveCoderTree(ListedWorktree tree) =>
-        !tree.Prunable && Path.GetFileName(tree.Path).StartsWith(FolderPrefix, StringComparison.Ordinal);
+        !tree.Prunable && Path.GetFileName(tree.Path) is var name && (name.StartsWith(FolderPrefix, StringComparison.Ordinal) || name.StartsWith(CandidateWorktree.FolderPrefix, StringComparison.Ordinal));
 
     /// <summary>Whether ANYTHING is at the path — a folder, a file or a link, even a dangling one — looked at without following it. A path that cannot be looked at counts as taken.</summary>
     private static bool IsThere(string path)
