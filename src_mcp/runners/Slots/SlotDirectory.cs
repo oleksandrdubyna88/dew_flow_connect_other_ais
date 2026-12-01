@@ -418,9 +418,16 @@ public sealed partial class SlotDirectory
             return $"{path} is owned by uid {status.OwnerUid}, not by you (uid {me}); remove it, or set {SettingKey} to a folder of your own";
         }
 
-        return (status.Permissions & (Shared ? 0x2 : 0x12)) == 0
+        var who = Shared ? "others" : "its group or others";
+        if ((status.Permissions & (Shared ? 0x2 : 0x12)) != 0)
+        {
+            return $"{path} is writable by {who} (mode {Convert.ToString(status.Permissions, 8)}); remove it and let coai make it again";
+        }
+
+        // A lock needs only a descriptor, and a read-only one is enough: a file that others may READ can be held by any local user with no group at all (verify E5-S6). Every group and other bit is refused outside the shared folder, every other bit inside it.
+        return (status.Permissions & (Shared ? 0x7 : 0x3F)) == 0
             ? string.Empty
-            : $"{path} is writable by {(Shared ? "others" : "its group or others")} (mode {Convert.ToString(status.Permissions, 8)}); remove it and let coai make it again";
+            : $"{path} is readable by {who} (mode {Convert.ToString(status.Permissions, 8)}), and a file that can be opened can be locked, so another user could hold this slot; remove it and let coai make it again";
     }
 
     /// <summary>What a failed <c>open</c> means. <c>ENOENT</c> is a file that is not there (a missing directory above it is the folder's own refusal); <c>ELOOP</c> is a final link, never followed.</summary>
