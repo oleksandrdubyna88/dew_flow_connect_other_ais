@@ -99,7 +99,7 @@ internal sealed class CoderRig : IAsyncDisposable
     internal static string DefaultToolchain(string buildTail = "", string testTail = "") =>
         ToolchainFixture.Shell(
             $"if grep -rq {Broken} src 2>/dev/null; then echo 'src/thing.cs(1,1): error CS1002: ; expected [app.csproj]'; exit 1; fi; echo built{buildTail}",
-            $"if grep -rq '{Red}' src 2>/dev/null; then echo 'FAILED thing: the state is red'; exit 1; fi; echo tested{testTail}");
+            $"if grep -rq '{Red}' src 2>/dev/null; then echo \"FAILED thing: the state is red: $(head -n 1 src/thing.cs | tr 0-9 a-j)\"; exit 1; fi; echo tested{testTail}");
 
     /// <summary>
     /// The rig. A coder launch needs a systemd user manager, so without one the test is SKIPPED, with the reason — unless <paramref name="needsLayer"/> is false, for a scenario in which no coder is ever launched.

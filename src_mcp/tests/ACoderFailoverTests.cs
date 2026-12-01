@@ -225,12 +225,12 @@ public sealed class ACoderFailoverTests
     public async Task D2_NotGreen_NeverFailsOver_TheFirstModelsFixTurnsAreAllTheJobGets()
     {
         await using var rig = await CoderRig.CreateAsync();
-        rig.Says("sonnet", Writes(CoderRig.Red, SessionOfTheFirstModel)).Says("opus", Writes(CoderRig.Green, SessionOfTheSecondModel));
+        rig.Says("sonnet", Writes(CoderRig.Red + " a", SessionOfTheFirstModel), Writes(CoderRig.Red + " b", SessionOfTheFirstModel), Writes(CoderRig.Red + " c", SessionOfTheFirstModel), Writes(CoderRig.Red + " d", SessionOfTheFirstModel)).Says("opus", Writes(CoderRig.Green, SessionOfTheSecondModel));
         var job = rig.NewJob(route: SonnetThenOpus);
 
         var (_, ended) = await rig.RunAsync(job);
 
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-green"));
+        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-green"), "a new failure each turn runs to the cap (the same failure would end no-progress)");
         rig.Launches(job).Select(ModelOf).Should().OnlyContain(model => model == "sonnet", "a red job is not a model that stopped");
         rig.Rig.NoticesOf(ServerNoticeCodes.RoleModelSwitched).Should().BeEmpty();
     }
