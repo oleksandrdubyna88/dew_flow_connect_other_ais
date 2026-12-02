@@ -100,6 +100,11 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
     /// <summary>A seam for a test: told <c>before-record</c>, <c>record-written</c> and <c>pending-removed</c> in a close, in that order. A test ends the "process" by throwing from it.</summary>
     internal Action<string> Step { get; init; } = _ => { };
 
+    /// <summary>
+    /// The fence of the run that owns this folder (epoch 3 E5 s5 t2 d6, C11): every write of a pending file and of a resolution record runs as one step of it, with the compare of the generation. Null for a reader that writes nothing of the run (a test of the files alone). A write the fence refuses was NOT made, and the answer says so.
+    /// </summary>
+    internal IWorkFence? Fence { get; init; }
+
     private string PendingDir => Path.Combine(jobFolder, "work", "pending");
 
     private string ResolvedDir => Path.Combine(jobFolder, "work", "resolved");
@@ -147,10 +152,12 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
         }
 
         var clean = Cleaned(resolution);
-        Directory.CreateDirectory(PendingDir);
-        AtomicFile.Write(PendingFile(clean.Task), JsonSerializer.Serialize(clean, ResolutionJsonContext.Default.PendingResolution), AtomicFile.SharingRetry);
 
-        return string.Empty;
+        return Fenced("the pending file", () =>
+        {
+            Directory.CreateDirectory(PendingDir);
+            AtomicFile.Write(PendingFile(clean.Task), JsonSerializer.Serialize(clean, ResolutionJsonContext.Default.PendingResolution), AtomicFile.SharingRetry);
+        });
     }
 
     /// <summary>The pending resolution of a task, or null when there is none or it cannot be read.</summary>
@@ -175,7 +182,7 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
     }
 
     /// <summary>Every pending file of the run, whatever the state of the run: the rounds that await their resolve, and the names of the files that cannot be read. A pending file whose round has its record is removed here, and is not listed.</summary>
-    public PendingList List()
+    public PendingList List(bool removeResolved = true)
     {
         var pending = new List<PendingResolution>();
         var unreadable = new List<string>();
@@ -191,7 +198,10 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
 
             if (ReadRecord(ResolvedFile(task, parsed.Value.Round), task, parsed.Value.Round) is Parsed<ResolutionRecord>)
             {
-                Remove(file);
+                if (removeResolved)
+                {
+                    _ = Fenced("the pending file", () => Remove(file));
+                }
 
                 continue;
             }
@@ -268,8 +278,17 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
 
         Step("before-record");
         var record = RecordOf(pending, by, decisions, open);
-        Directory.CreateDirectory(ResolvedDir);
-        if (!WriteNew(recordFile, JsonSerializer.Serialize(record, ResolutionJsonContext.Default.ResolutionRecord)))
+        var wrote = false;
+        if (Fenced("the resolution record", () =>
+        {
+            Directory.CreateDirectory(ResolvedDir);
+            wrote = WriteNew(recordFile, JsonSerializer.Serialize(record, ResolutionJsonContext.Default.ResolutionRecord));
+        }) is { Length: > 0 } notWritten)
+        {
+            return new CloseResult.Refused(notWritten);
+        }
+
+        if (!wrote)
         {
             // another writer's record came first: it stands
             return ReadRecord(recordFile, task, pending.Round) is Parsed<ResolutionRecord> first
@@ -282,9 +301,28 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
         return Finished(file, new CloseResult.Closed(record));
     }
 
+    /// <summary>Runs <paramref name="write"/> as one step of the run's fence when there is one: empty when it ran, else the sentence (it did NOT run).</summary>
+    private string Fenced(string what, Action write)
+    {
+        if (Fence is null)
+        {
+            write();
+
+            return string.Empty;
+        }
+
+        return Fence.Step(() =>
+        {
+            write();
+
+            return true;
+        }) is FenceStep<bool>.Refused refused ? $"{what} was not written: {refused.Sentence}" : string.Empty;
+    }
+
     private CloseResult Finished(string pendingFile, CloseResult result)
     {
-        Remove(pendingFile);
+        // A removal the fence refuses is left for the next reader: the record is there, and a pending file with a record is removed by whoever reads it next.
+        _ = Fenced("the pending file", () => Remove(pendingFile));
         Step("pending-removed");
 
         return result;

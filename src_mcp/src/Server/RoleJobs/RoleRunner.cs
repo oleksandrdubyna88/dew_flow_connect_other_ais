@@ -243,6 +243,21 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
 
         public bool StillWriter() => lease.IsCurrent();
 
+        public RoleJobWrite Guarded(Action step) => Fenced(lease.Guarded(step));
+
+        public async Task<RoleJobWrite> GuardedAsync(Func<Task> step) => Fenced(await lease.GuardedAsync(step));
+
+        /// <summary>A step the lease refused as stale or over means somebody took the job over: the work must stop, and the watch is told so.</summary>
+        private RoleJobWrite Fenced(RoleJobWrite written)
+        {
+            if (written is RoleJobWrite.Stale or RoleJobWrite.Over)
+            {
+                watch.Stale();
+            }
+
+            return written;
+        }
+
         /// <summary>A write the lease refused as stale means somebody took the job over: the work must stop, and the watch is told so.</summary>
         private bool Written(RoleJobWrite written)
         {

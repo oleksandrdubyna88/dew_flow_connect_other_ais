@@ -79,3 +79,13 @@ internal sealed class WorkRunPlan
     private static string Block(string flow) =>
         flow.Trim('[', ']', ' ').Length == 0 ? "[]" : string.Concat(flow.Trim('[', ']', ' ').Split(',', StringSplitOptions.TrimEntries).Select(item => $"\n  - {item}"));
 }
+
+/// <summary>A clock a test moves by hand (epoch 3 E5 s5): the time of a claim, of a job's silence and of a run's wall clock. Timers are the system's.</summary>
+internal sealed class WorkClock(DateTimeOffset start) : TimeProvider
+{
+    private long _ticks = start.UtcTicks;
+
+    public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _ticks), TimeSpan.Zero);
+
+    public void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
+}

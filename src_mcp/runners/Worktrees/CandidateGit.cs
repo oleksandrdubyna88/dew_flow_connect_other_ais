@@ -274,6 +274,34 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
             : new GitValue(false, string.Empty, shown.Answered ? $"{refName} is not there." : "git did not answer in time.");
     }
 
+    /// <summary>True when <paramref name="value"/> says the ref is not there (and not that git failed): the answer of <see cref="ValueOfAsync"/> for a branch that was never made.</summary>
+    public static bool IsAbsent(GitValue value) => !value.Ok && value.Sentence.EndsWith(" is not there.", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The common git folder of the repository at <paramref name="repoPath"/>, absolute — the same for every worktree of it (<c>rev-parse --git-common-dir</c>), through the hardened door. The folder where <c>coai/work.lock</c> and the claims of the branches of a run live. Not ok when git did not answer.
+    /// </summary>
+    public async Task<GitValue> CommonGitDirAsync(string repoPath, CancellationToken ct = default)
+    {
+        var asked = await RunAsync(repoPath, [.. CoaiMcp.Runners.Context.RepositoryIdentity.CommonDirArgs], ct: ct);
+        var line = asked.Out.Trim();
+
+        return asked.Answered && asked.Ok && line.Length > 0 && !line.Contains('\n') && Path.IsPathRooted(line)
+            ? new GitValue(true, line, string.Empty)
+            : new GitValue(false, string.Empty, asked.Answered ? "git could not name the common git folder of the repository." : "git did not answer in time while the common git folder was asked for.");
+    }
+
+    /// <summary>Whether a worktree of the repository (the main checkout included) has <paramref name="refName"/> checked out — also a branch with no commit yet. Null when git did not say.</summary>
+    public async Task<bool?> IsCheckedOutAsync(string repoPath, string refName, CancellationToken ct = default)
+    {
+        var listed = await RunAsync(repoPath, ["worktree", "list", "--porcelain"], ct: ct);
+        if (!listed.Answered || !listed.Ok)
+        {
+            return null;
+        }
+
+        return listed.Out.Split('\n').Any(line => string.Equals(line.TrimEnd('\r'), "branch " + refName, StringComparison.Ordinal));
+    }
+
     /// <summary>Whether <paramref name="ancestor"/> is an ancestor of <paramref name="descendant"/> (a commit is its own): true, false, or null when git could not say — a commit that is not there, a name that is not a full id, no answer.</summary>
     public async Task<bool?> IsAncestorAsync(string repoPath, string ancestor, string descendant, CancellationToken ct = default)
     {
