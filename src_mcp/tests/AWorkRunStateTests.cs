@@ -512,6 +512,33 @@ public sealed class AWorkRunStateTests
         StateOf(run, "t2-b").Should().Be(S.Blocked);
     }
 
+    [Fact]
+    public void D3_R8_ARefusedStartForWantOfRoom_PutsTheTaskBackWithoutCountingATry_AndNeedsALiveTask()
+    {
+        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3));
+        var run = Apply(Run(plan), Start("t1-a"));
+
+        var back = Apply(run, new WorkEvent.Requeued(N("t1-a")));
+
+        StateOf(back, "t1-a").Should().Be(S.Waiting);
+        back.Task(N("t1-a"))!.NoSlotRetries.Should().Be(0, "a start that was refused made no job: it is not one of the three tries of R8");
+        Refused(Run(plan), new WorkEvent.Requeued(N("t1-a"))).Event.Should().Be("requeued");
+        Folders(back, 1, 1).Should().Equal("t1-a");
+    }
+
+    [Fact]
+    public void D1_TheRecoveryOfTasksWithNoGraph_IsTheSamePureFunction_TheEventUses()
+    {
+        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3));
+        var run = Apply(Run(plan), Start("t1-a"));
+        var states = new Dictionary<string, string> { [N("t1-a")] = "running" };
+
+        var byFunction = WorkRunState.Interrupt(run.Tasks, states);
+        var byEvent = Apply(run, new WorkEvent.Recovered(states)).Tasks;
+
+        byFunction.Should().Equal(byEvent);
+    }
+
     // ---------- d4: the outcome, R9, the lines 1 and 2 of clean ----------
 
     [Fact]

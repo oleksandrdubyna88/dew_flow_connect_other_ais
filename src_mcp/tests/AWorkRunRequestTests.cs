@@ -140,6 +140,7 @@ public sealed class AWorkRunRequestTests
         await using var rig = await PlanBindingRig.CreateAsync();
         using var elsewhere = TempDir.For("coai-req-wt-");
         // an unborn branch checked out in a worktree: it is not there as a ref, and a run would still move it under that worktree
+        // testsToDelete-exempt: raw-worktree — the folder is under this test's own TempDir, which removes it
         await rig.GitAsync("worktree", "add", "-q", "--orphan", "-b", "work/demo/epoch-1", elsewhere.At("unborn"));
 
         Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken)).Should().Contain("is checked out in a worktree");

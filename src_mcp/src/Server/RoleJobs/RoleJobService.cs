@@ -61,8 +61,34 @@ internal sealed class RoleJobService(string dataDir, Func<string, string?> setti
         StartAsync(role, repoPath, taskFile, brief, model, timeoutMinutes, workItem, null, ct);
 
     /// <param name="baseSha">The commit a coder's worktree starts at (a full 40-character id); empty or null for the HEAD of <paramref name="repoPath"/> at this call. A role other than the coder has no base and refuses one (<see cref="CoderBase"/>).</param>
-    public async Task<string> StartAsync(string role, string repoPath, string? taskFile, string? brief, string? model, int? timeoutMinutes, string? workItem, string? baseSha, CancellationToken ct = default)
+    public Task<string> StartAsync(string role, string repoPath, string? taskFile, string? brief, string? model, int? timeoutMinutes, string? workItem, string? baseSha, CancellationToken ct = default) =>
+        StartCoreAsync(role, repoPath, taskFile, brief, model, timeoutMinutes, workItem, baseSha, null, null, ct);
+
+    /// <summary>
+    /// The start road of a job whose id the CALLER chose (epoch 3 E5 s5 t3): the loop of a run writes the id of a child job into the run's record BEFORE it starts the job, so a process that dies between the two leaves a record that names the job. The id is of the strict shape (<see cref="RoleJobIds"/>) and its
+    /// folder is not there yet; the road is the same one as <see cref="StartAsync(string, string, string?, string?, string?, int?, string?, string?, CancellationToken)"/>.
+    /// </summary>
+    internal Task<string> StartWithIdAsync(string role, string repoPath, string? taskFile, string? brief, string? model, int? timeoutMinutes, string? workItem, string? baseSha, string jobId, CancellationToken ct = default) =>
+        StartCoreAsync(role, repoPath, taskFile, brief, model, timeoutMinutes, workItem, baseSha, jobId, null, ct);
+
+    /// <summary>
+    /// The start of a RUN (role <c>work</c>), made only by <c>start_work</c> (<see cref="Work.WorkService"/>): the same road, with the id the claim of the branch was written for, and <paramref name="prepare"/> called with the job's folder after the job is made and before its runner is launched (it writes <c>work/run.json</c>).
+    /// </summary>
+    internal Task<string> StartWorkAsync(string repoPath, string scopeFile, int? timeoutMinutes, string jobId, Action<RoleJobFolder> prepare, CancellationToken ct = default) =>
+        StartCoreAsync(RoleDescriptors.Work, repoPath, scopeFile, null, null, timeoutMinutes, null, null, jobId, prepare, ct);
+
+    private async Task<string> StartCoreAsync(string role, string repoPath, string? taskFile, string? brief, string? model, int? timeoutMinutes, string? workItem, string? baseSha, string? jobId, Action<RoleJobFolder>? prepare, CancellationToken ct)
     {
+        if (role == RoleDescriptors.Work && prepare is null)
+        {
+            return RoleJobAnswers.Refused("the role work is not started by start_role: it is started by start_work(repoPath, scopeFile, maxParallel?, timeoutMinutes?), which checks the request, takes the claim of the integration branch and then makes the job");
+        }
+
+        if (jobId is not null && (!RoleJobIds.IsValid(jobId) || Store().FolderOf(jobId) is { Exists: true }))
+        {
+            return RoleJobAnswers.Refused($"the job id '{jobId}' is not the id of a job that can be made: it is not of the strict shape, or its folder is there already");
+        }
+
         var (checkedRequest, refusal) = Checked(role, repoPath, taskFile, brief, model, timeoutMinutes, workItem);
         if (refusal.Length > 0)
         {
@@ -106,10 +132,10 @@ internal sealed class RoleJobService(string dataDir, Func<string, string?> setti
         RoleJobRetention.Apply(store, log, settings);
         var link = request.Role == RoleDescriptors.Coder ? await CoderPlanBinding.CaptureAsync(Sessions ?? new SessionStore(dataDir), request, ct) : null;
 
-        return await MadeAsync(store, request, plan, link, config, ct);
+        return await MadeAsync(store, request with { JobId = jobId ?? string.Empty }, plan, link, config, prepare, ct);
     }
 
-    private async Task<string> MadeAsync(RoleJobStore store, RoleJobRequest request, RoleJobPlan plan, CoderPlanLink? link, RoleJobSettings config, CancellationToken ct)
+    private async Task<string> MadeAsync(RoleJobStore store, RoleJobRequest request, RoleJobPlan plan, CoderPlanLink? link, RoleJobSettings config, Action<RoleJobFolder>? prepare, CancellationToken ct)
     {
         Directory.CreateDirectory(store.JobsRoot);
         using var capLock = await CapLockAsync(store.JobsRoot, ct);
@@ -125,11 +151,34 @@ internal sealed class RoleJobService(string dataDir, Func<string, string?> setti
                 + "Wait for one to end, or stop one with role_cancel.");
         }
 
-        var made = request with { JobId = RoleJobIds.New(Clock) };
+        var made = request with { JobId = request.JobId.Length > 0 ? request.JobId : RoleJobIds.New(Clock) };
         var job = store.Create(made, plan, link);
+        if (prepare is not null && Prepared(store, job, prepare) is { Length: > 0 } notPrepared)
+        {
+            return RoleJobAnswers.Refused(notPrepared, job.JobId);
+        }
+
         store.FolderOf(made.JobId)!.WriteEnvironment(RoleRunEnvironment.Capture(EnvironmentSource));
 
         return await LaunchedAsync(store, job, config, ct);
+    }
+
+    /// <summary>Calls what the start of a run prepares in the job's folder; a failure closes the job (it was never launched) and answers the sentence.</summary>
+    private string Prepared(RoleJobStore store, RoleJobRecord job, Action<RoleJobFolder> prepare)
+    {
+        try
+        {
+            prepare(store.FolderOf(job.JobId)!);
+
+            return string.Empty;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            var now = Clock.GetUtcNow().UtcDateTime;
+            store.Change(job.JobId, current => current with { State = RoleJobStates.Failed, Stop = "launch-failed", Reason = "the files of the run could not be written", EndedUtc = now });
+
+            return $"the files of the run could not be written: {e.GetType().Name}: {e.Message}";
+        }
     }
 
     private async Task<string> LaunchedAsync(RoleJobStore store, RoleJobRecord job, RoleJobSettings config, CancellationToken ct)
@@ -210,10 +259,10 @@ internal sealed class RoleJobService(string dataDir, Func<string, string?> setti
 
     private static (RoleJobRequest Request, string Refusal) Bounded(RoleJobRequest request, string? model, int? timeoutMinutes, string? workItem)
     {
-        var minutes = timeoutMinutes ?? RoleJobLimits.DefaultTimeoutMinutes;
+        var minutes = timeoutMinutes ?? RoleJobLimits.DefaultTimeoutOf(request.Role);
         if (minutes is < 1 or > RoleRequestChecks.MostTimeoutMinutes)
         {
-            return (request, $"timeoutMinutes must be from 1 to {RoleRequestChecks.MostTimeoutMinutes} (the default is {RoleJobLimits.DefaultTimeoutMinutes})");
+            return (request, $"timeoutMinutes must be from 1 to {RoleRequestChecks.MostTimeoutMinutes} (the default is {RoleJobLimits.DefaultTimeoutOf(request.Role)})");
         }
 
         if (RoleRequestChecks.ModelRefusal(model) is { Length: > 0 } modelRefusal)

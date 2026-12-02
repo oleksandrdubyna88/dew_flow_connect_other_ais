@@ -220,6 +220,12 @@ internal static class RoleJobLimits
     public const int DefaultMemoryMegabytes = 4096;
 
     public const int DefaultTimeoutMinutes = 30;
+
+    /// <summary>The default <c>timeoutMinutes</c> of the role <c>work</c>: a run is hours, not a turn (epoch 3 E5 s5 t3).</summary>
+    public const int DefaultWorkTimeoutMinutes = 480;
+
+    /// <summary>The ONE table of role defaults: the default <c>timeoutMinutes</c> of a role when the start sends none — 480 for <c>work</c>, 30 for every other.</summary>
+    public static int DefaultTimeoutOf(string role) => role == HeavyRoles.Work ? DefaultWorkTimeoutMinutes : DefaultTimeoutMinutes;
 }
 
 [JsonSourceGenerationOptions(

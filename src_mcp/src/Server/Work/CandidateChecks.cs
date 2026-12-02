@@ -93,6 +93,11 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
     /// <summary>What <c>{jobs}</c> becomes in an argv: 2, the number a coder job with a sibling gets; the slot broker of s2 gives the real number when s5 wires the heavy-slot seam, and the check id does not depend on it.</summary>
     public const int Jobs = 2;
 
+    /// <summary>
+    /// <c>{jobs}</c> of a round, read at the START of each round (SPEC section C, S8): the run hands the broker's answer here (4 when the round's own slot entry is the only live one, else 2). The default is <see cref="Jobs"/>, the conservative 2; the check id does not depend on it.
+    /// </summary>
+    public Func<int>? JobsNow { get; init; }
+
     /// <summary>Reads a setting by name; the process environment unless a test hands in its own. Only <c>COAI_TOOLCHAIN_DETECT</c> is read.</summary>
     public Func<string, string?> Environment { get; init; } = name => System.Environment.GetEnvironmentVariable(name);
 
@@ -252,7 +257,7 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
         }
 
         var result = await new ChecksAtBase(reads, new CheckRunner(launcher, boundary)) { Environment = Environment }
-            .RunCoderJobAsync(new DiskWorkFolder(tree.Root), request.BaseCommit, job, logs, Jobs, ct, step => RecordStep(logs, job, mounts, step), new RoundFacts { FullFailedBefore = true, FlakyReruns = 0 });
+            .RunCoderJobAsync(new DiskWorkFolder(tree.Root), request.BaseCommit, job, logs, JobsNow?.Invoke() ?? Jobs, ct, step => RecordStep(logs, job, mounts, step), new RoundFacts { FullFailedBefore = true, FlakyReruns = 0 });
         RecordRefusal(logs, job, mounts, result);
         ct.ThrowIfCancellationRequested();
         var steps = StepsOf(logs, result.Steps);

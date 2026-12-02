@@ -1,3 +1,4 @@
+using CoaiMcp.Server.Work;
 using CoaiMcp.Core.Roles;
 
 namespace CoaiMcp.Server.RoleJobs;
@@ -24,6 +25,8 @@ internal static class RoleDescriptors
 
     public const string Resolver = "resolver";
 
+    public const string Work = HeavyRoles.Work;
+
     public static IReadOnlyList<RoleDescriptor> Shipped { get; } =
     [
         new(Probe, "a diagnostic role: runs a scripted brief (succeed, sleep N, fail WHY, child N) and asks no model anything", () => new ProbeWork()),
@@ -32,6 +35,7 @@ internal static class RoleDescriptors
         new(Scout, "the scout: answers a question (brief, and taskFile when it is about one file) about the repository with facts, each with checked evidence {file, line, text}, the files a reader needs and what it did not find", () => new ScoutWork(), RouteAs: Scout, Check: ReadOnlyRoleRequest.Refusal, NeedsBrief: true),
         new(Judge, "the judge: decides or reviews (brief, and taskFile when it is about one file) on the important models and answers with a verdict, findings with checked evidence and, when asked to choose, a decision; it writes no file", () => new JudgeWork(), RouteAs: RoleRouter.ImportantRole, Check: ReadOnlyRoleRequest.Refusal, NeedsBrief: true),
         new(Resolver, "the resolver: decides accept or reject, with a reason, for each finding of a pending resolution (brief: '<the run's job id> <the task>') on the orchestrator models, and answers with strict JSON; it writes no file", () => new ResolverWork(), RouteAs: "orchestrator", Check: ResolverBrief.Refusal, NeedsBrief: true),
+        new(Work, "the work run: runs the tasks of a plan (scopeFile: the epoch.yaml, epic.yaml, story.yaml or task.yaml of its scope) by itself — coder jobs, the code gate, the resolution of its findings and the merge into the integration branch; it asks no model and is started only by start_work", () => new WorkRunWork()),
     ];
 
     public static RoleDescriptor? Find(IReadOnlyList<RoleDescriptor> descriptors, string role) =>

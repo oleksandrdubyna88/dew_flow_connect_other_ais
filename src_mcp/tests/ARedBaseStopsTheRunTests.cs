@@ -155,4 +155,87 @@ public sealed class ARedBaseStopsTheRunTests
         notice.Detail.Should().Contain("CS0103").And.Contain("the round said red").And.NotContain("ghp_0123456789");
         ServerNoticeCodes.All.Should().Contain(ServerNoticeCodes.WorkRunBaseRed);
     }
+
+    // ---------- the run: zero coders, the digest in result.json, the notice (wired by the loop of t3) ----------
+
+    private static WorkRunPlan Two() => WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3));
+
+    [Fact]
+    public async Task D3_ARedBase_EndsTheRunFailed_WithTheStopBaseRed_ZeroCoderJobs_TheDigestInResultJson_AndOneNotice()
+    {
+        await using var rig = await WorkRunRig.CreateAsync(Two());
+        var checker = new Checker(rig.Integration) { Answer = _ => Stopped(CandidateChecksResult.Red, "candidate-red", new DigestItem("build", "src/a.cs", 3, "CS0103", "the name x does not exist")) };
+        var loop = new WorkRunLoop(rig.Parts with { BaseCheck = new BaseCheck(rig.Integration.Bed.Git, checker, rig.Integration.Trees) });
+
+        var outcome = await loop.RunAsync(TestContext.Current.CancellationToken);
+
+        var failed = outcome.Should().BeOfType<CoaiMcp.Server.RoleJobs.RoleWorkOutcome.Failed>().Subject;
+        failed.Stop.Should().Be("base-red");
+        rig.Coders.Starts.Should().BeEmpty("zero coder jobs");
+        var result = System.Text.Json.JsonDocument.Parse(failed.ResultJson!).RootElement;
+        result.GetProperty("baseCheck").GetProperty("stop").GetString().Should().Be("base-red");
+        result.GetProperty("baseCheck").GetProperty("digest").EnumerateArray().Should().ContainSingle().Which.GetProperty("code").GetString().Should().Be("CS0103");
+        System.IO.File.ReadAllText(System.IO.Path.Combine(rig.Folder, "result.json")).Should().Contain("CS0103");
+        rig.Notices.Where(notice => notice.Code == ServerNoticeCodes.WorkRunBaseRed).Should().ContainSingle();
+        rig.Read().Tasks.Should().OnlyContain(task => task.State == "not-started" && task.Reason.Contains("base-red", StringComparison.Ordinal));
+        rig.Read().Run.Stop.Should().Be("base-red");
+        rig.Claim.Read(IntegratorRig.Branch).Should().BeOfType<ClaimRead.Absent>();
+        checker.Requests.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(CandidateChecksResult.NotConfigured, "not-configured")]
+    [InlineData(CandidateChecksResult.ToolchainRefused, "toolchain-refused")]
+    public async Task D3_NotConfigured_AndToolchainRefused_EndTheRunTheSameWay_WithTheirOwnWords(string state, string stop)
+    {
+        await using var rig = await WorkRunRig.CreateAsync(Two());
+        var checker = new Checker(rig.Integration) { Answer = _ => Stopped(state, stop) };
+        var loop = new WorkRunLoop(rig.Parts with { BaseCheck = new BaseCheck(rig.Integration.Bed.Git, checker, rig.Integration.Trees) });
+
+        var outcome = await loop.RunAsync(TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<CoaiMcp.Server.RoleJobs.RoleWorkOutcome.Failed>().Which.Stop.Should().Be(stop);
+        rig.Coders.Starts.Should().BeEmpty();
+        rig.Notices.Should().ContainSingle(notice => notice.Code == ServerNoticeCodes.WorkRunBaseRed);
+    }
+
+    [Fact]
+    public async Task D1_R7_WithAGreenRecordForTheStartCommit_NoCheckRuns_AndTheCodersStart()
+    {
+        await using var rig = await WorkRunRig.CreateAsync(Two());
+        var checker = new Checker(rig.Integration);
+        var inputs = await rig.Integration.Ids.InputsOfAsync(rig.Repo, rig.Integration.B0, rig.Integration.B0, TestContext.Current.CancellationToken);
+        rig.Integration.Trees.Record(IntegratorRig.RepositoryId, inputs!, rig.Integration.B0, GreenTrees.SourceBase);
+        var loop = new WorkRunLoop(rig.Parts with { BaseCheck = new BaseCheck(rig.Integration.Bed.Git, checker, rig.Integration.Trees) });
+
+        var outcome = await loop.RunAsync(TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<CoaiMcp.Server.RoleJobs.RoleWorkOutcome.Succeeded>();
+        checker.Requests.Should().BeEmpty("a green record stands for the check id of the start commit");
+        rig.Coders.Starts.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task D2_AGreenBase_IsCheckedOneTime_BeforeTheFirstCoder_AndTheRunGoesOn()
+    {
+        await using var rig = await WorkRunRig.CreateAsync(Two());
+        var checker = new Checker(rig.Integration);
+        checker.Requests.Clear();
+        var loop = new WorkRunLoop(rig.Parts with { BaseCheck = new BaseCheck(rig.Integration.Bed.Git, checker, rig.Integration.Trees) });
+        DateTime? firstCoder = null;
+        rig.Coders.OnStart = (_, _) =>
+        {
+            firstCoder ??= DateTime.UtcNow;
+            checker.Requests.Should().ContainSingle("the base was checked before the first coder started");
+
+            return Task.CompletedTask;
+        };
+
+        var outcome = await loop.RunAsync(TestContext.Current.CancellationToken);
+
+        outcome.Should().BeOfType<CoaiMcp.Server.RoleJobs.RoleWorkOutcome.Succeeded>();
+        checker.Requests.Should().ContainSingle("one time");
+        checker.Requests[0].Source.Should().Be(GreenTrees.SourceBase);
+        firstCoder.Should().NotBeNull();
+    }
 }

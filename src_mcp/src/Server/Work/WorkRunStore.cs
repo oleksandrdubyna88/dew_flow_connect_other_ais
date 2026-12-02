@@ -123,6 +123,9 @@ internal sealed class WorkRunStore(string jobFolder)
         }
     }
 
+    /// <summary>Writes <c>result.json</c> of the run's job folder inside the fence (the cancel and the timeout write their result here, before the runner closes the job; a run that ends succeeded has it published by the runner in the same step as the state). Empty when written.</summary>
+    public string SaveResult(IWorkFence fence, string json) => Stepped(fence, "result.json", () => AtomicFile.Write(Path.Combine(jobFolder, "result.json"), json, AtomicFile.SharingRetry));
+
     // ---------- reads ----------
 
     /// <summary>The run's files as they are on disk now.</summary>

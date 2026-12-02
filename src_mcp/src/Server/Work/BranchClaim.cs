@@ -82,6 +82,10 @@ internal sealed class BranchClaim(string commonGitDir, TimeProvider clock)
     /// <summary>How long a start waits for <c>coai/work.lock</c>.</summary>
     public static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
 
+    private const string RecoveryStopped = "is dead and its recovery stopped";
+
+    private const string CannotJudge = "cannot be judged";
+
     /// <summary>The folder inside the common git folder.</summary>
     public string Folder => Path.Combine(commonGitDir, "coai");
 
@@ -175,11 +179,11 @@ internal sealed class BranchClaim(string commonGitDir, TimeProvider clock)
             case ClaimView.Live live:
                 return new ClaimTake.Refused($"a run holds the integration branch {claim.Branch}: {Describe(claim)} ({live.Why}); wait for it, or cancel it with work_cancel", claim);
             case ClaimView.Unreadable unreadable:
-                return new ClaimTake.Refused($"the run that holds the integration branch {claim.Branch} cannot be judged ({unreadable.Why}); nothing is guessed. Its claim: {Describe(claim)}", claim);
+                return new ClaimTake.Refused($"the run that holds the integration branch {claim.Branch} {CannotJudge} ({unreadable.Why}); nothing is guessed. Its claim: {Describe(claim)}", claim);
             case ClaimView.NeedsRecovery:
                 if (await judge.RecoverAsync(claim, ct) is { Length: > 0 } failed)
                 {
-                    return new ClaimTake.Refused($"the run that held the integration branch {claim.Branch} is dead and its recovery stopped: {failed}. The claim stays. Its claim: {Describe(claim)}", claim);
+                    return new ClaimTake.Refused($"the run that held the integration branch {claim.Branch} {RecoveryStopped}: {failed}. The claim stays. Its claim: {Describe(claim)}", claim);
                 }
 
                 RemoveFile(ClaimFile(claim.Branch));
@@ -189,6 +193,36 @@ internal sealed class BranchClaim(string commonGitDir, TimeProvider clock)
                 return new ClaimTake.Refused("the claim could not be judged", claim);
         }
     }
+
+    /// <summary>What <see cref="ClearDeadAsync"/> found.</summary>
+    public abstract record Cleared
+    {
+        private Cleared()
+        {
+        }
+
+        /// <summary>There is no claim, or it is the claim of a run that is alive: nothing was done. <see cref="Holder"/> is the live claim when there is one.</summary>
+        public sealed record Nothing(BranchClaimRecord? Holder) : Cleared;
+
+        /// <summary>The run that held the claim was dead: it was recovered and the claim removed.</summary>
+        public sealed record Recovered(BranchClaimRecord Claim) : Cleared;
+
+        /// <summary>The claim cannot be judged, or a step of the recovery failed: the claim stays, and the sentence says why.</summary>
+        public sealed record Failed(string Sentence, BranchClaimRecord? Claim) : Cleared;
+    }
+
+    /// <summary>
+    /// The recovery of <c>work_status</c> (SPEC section D): under <c>coai/work.lock</c>, a claim whose run is dead is recovered and removed; one whose run is alive is left alone. Nothing is made.
+    /// </summary>
+    public async Task<Cleared> ClearDeadAsync(string branch, IClaimJudge judge, CancellationToken ct) =>
+        await UnderLockAsync<Cleared>(async () => Read(branch) switch
+        {
+            ClaimRead.Found found => await ClearedAsync(found.Claim, judge, ct) is { } refused
+                ? refused.Sentence.Contains(RecoveryStopped, StringComparison.Ordinal) || refused.Sentence.Contains(CannotJudge, StringComparison.Ordinal) ? new Cleared.Failed(refused.Sentence, found.Claim) : new Cleared.Nothing(found.Claim)
+                : new Cleared.Recovered(found.Claim),
+            ClaimRead.Unreadable bad => new Cleared.Failed($"the claim of {branch} cannot be read ({bad.Why})", null),
+            _ => new Cleared.Nothing(null),
+        }, ct, new Cleared.Failed($"coai/work.lock was not free within {LockWait.TotalSeconds:0.#} seconds, so no recovery was made", null));
 
     /// <summary>Removes the claim of <paramref name="branch"/> when it is the claim of <paramref name="jobId"/> (a run's end; a start whose job could not be made). The remover runs inside <paramref name="fence"/> when it is given. Empty when done or nothing was there.</summary>
     public async Task<string> ReleaseAsync(string branch, string jobId, IWorkFence? fence, CancellationToken ct)

@@ -118,6 +118,14 @@ public abstract record WorkEvent
         public override string Task => Node;
     }
 
+    /// <summary>The coder job of the task was REFUSED by the start (no room now: no free heavy slot, or not the memory for it) and no job was made: the task is put back in line, and this is not a try that counts (R8 counts the jobs that ended no-slot).</summary>
+    public sealed record Requeued(string Node) : WorkEvent
+    {
+        public override string Name => "requeued";
+
+        public override string Task => Node;
+    }
+
     /// <summary>The recovery of a run that died (plan gate F3): every task that is not at an end is <c>interrupted</c>. <see cref="ChildStates"/> is the last state of each child job the recovery saw, by task node.</summary>
     public sealed record Recovered(IReadOnlyDictionary<string, string> ChildStates) : WorkEvent
     {
@@ -169,7 +177,7 @@ public abstract record WorkTransition
 public sealed class WorkRunState
 {
     /// <summary>The most times a coder job that ended <c>no-slot</c> is started again (R8).</summary>
-    public const int MostNoSlotRetries = 3;
+    public static readonly int MostNoSlotRetries = 3;
 
     private readonly WorkGraph _graph;
     private readonly IReadOnlyList<WorkTaskState> _tasks;
@@ -317,6 +325,7 @@ public sealed class WorkRunState
             WorkEvent.Merged merged => Merge(merged),
             WorkEvent.Ended ended => EndOne(ended),
             WorkEvent.NoSlot noSlot => PutBack(noSlot),
+            WorkEvent.Requeued requeued => Move(evt, requeued.Node, [WorkTaskStates.Running], WorkTaskStates.Waiting),
             WorkEvent.Recovered recovered => EndRun("lost", string.Empty, WorkTaskStates.Interrupted, task => Recovered(task, recovered.ChildStates)),
             WorkEvent.Cancelled => EndRun("cancelled", string.Empty, WorkTaskStates.NotStarted, _ => "the run was cancelled before the task was done"),
             WorkEvent.TimedOut => EndRun("timeout", string.Empty, WorkTaskStates.NotStarted, _ => "the run's clock ended before the task was done"),
@@ -438,7 +447,12 @@ public sealed class WorkRunState
         return new WorkTransition.Moved(new WorkRunState(_graph, tasks, _outsideMerged, Head, end, stop));
     }
 
-    private static string Recovered(WorkTaskState task, IReadOnlyDictionary<string, string> childStates)
+    /// <summary>The recovery of the tasks of a run that died, with no graph (plan gate F3, step 3): every task that is not at an end is <c>interrupted</c>, with the id and the last state of its child job. The pure function that <see cref="WorkEvent.Recovered"/> applies.</summary>
+    public static IReadOnlyList<WorkTaskState> Interrupt(IReadOnlyList<WorkTaskState> tasks, IReadOnlyDictionary<string, string> childStates) =>
+        [.. tasks.Select(task => task.IsEnd ? task : task with { State = WorkTaskStates.Interrupted, Reason = Recovered(task, childStates), Root = string.Empty })];
+
+    /// <summary>The reason a task is interrupted: where it was and what became of its child job.</summary>
+    public static string Recovered(WorkTaskState task, IReadOnlyDictionary<string, string> childStates)
     {
         var last = childStates.GetValueOrDefault(task.Node, task.LastChildState);
 

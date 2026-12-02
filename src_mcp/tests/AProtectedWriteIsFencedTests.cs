@@ -203,8 +203,8 @@ public sealed class AProtectedWriteIsFencedTests
         found.Should().BeSubsetOf(["GreenTrees.cs", "BranchClaim.cs", "PendingResolutions.cs", "WorkRunStore.cs"], "no other file of Server/Work writes a file");
         found.Should().Contain(["BranchClaim.cs", "PendingResolutions.cs", "WorkRunStore.cs"], "the companion: the scan matches what it is about");
         var store = Sources().Single(source => source.File == "WorkRunStore.cs").Text;
-        Regex.Matches(StripComments(store), @"AtomicFile\.Write\(").Count.Should().Be(4, "two of the start (the tasks and run.json, before any lease), and one each in Save and SaveTask, inside their fence steps");
-        Regex.Matches(StripComments(store), @"Stepped\(fence").Count.Should().Be(2, "Save and SaveTask take the fence");
+        Regex.Matches(StripComments(store), @"AtomicFile\.Write\(").Count.Should().Be(5, "two of the start (the tasks and run.json, before any lease), and one each in Save, SaveTask and SaveResult, inside their fence steps");
+        Regex.Matches(StripComments(store), @"Stepped\(fence").Count.Should().Be(3, "Save, SaveTask and SaveResult take the fence");
         var pending = Sources().Single(source => source.File == "PendingResolutions.cs").Text;
         Regex.Matches(StripComments(pending), @"Fenced\(").Count.Should().BeGreaterThanOrEqualTo(5, "the pending file, the record and the removals go through the fence");
     }

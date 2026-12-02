@@ -187,6 +187,29 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
     }
 
     /// <summary>
+    /// The graph of <paramref name="scopeNode"/> from the plan as git holds it at <paramref name="commit"/> (the start commit), with no validation: the start validated the plan, and the run reads it again from the same commit and from no other place. The sentence when it cannot be read.
+    /// </summary>
+    public static async Task<(WorkGraph? Graph, string Refusal)> GraphAtAsync(GitHistory git, string repoPath, string commit, string featureFolder, string scopeNode, CancellationToken ct)
+    {
+        var opened = await GitWorkFolder.OpenAsync(git, repoPath, commit, featureFolder, ct);
+        if (opened is not FolderOpen.Opened open)
+        {
+            return (null, $"the plan {featureFolder} cannot be read from git at the start commit {commit[..12]}: {((FolderOpen.Refused)opened).Sentence}");
+        }
+
+        var errors = new List<WorkError>();
+        var feature = new WorkPlanLoader(open.Folder, new StrictYamlReader(), errors).Load();
+        if (feature is null || errors.Count > 0)
+        {
+            return (null, $"the plan {featureFolder} at the start commit {commit[..12]} could not be read as a plan");
+        }
+
+        var graph = WorkGraph.Of(feature, scopeNode);
+
+        return graph.Found ? (graph, string.Empty) : (null, graph.Refusal);
+    }
+
+    /// <summary>
     /// The binding rule (E2 s5, E3 s3), the same function as the gate's, for each task the run would start: the record the coder job of that task would have — started at the start commit, from the branch <c>repoPath</c> is on — must be bound to a plan that proceeded. The first task that is not is named.
     /// </summary>
     private async Task<string> UnboundAsync(string repoPath, string featureFolder, WorkGraph graph, IReadOnlySet<string> merged, string start, CancellationToken ct)

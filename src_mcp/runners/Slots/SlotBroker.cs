@@ -329,6 +329,34 @@ public sealed class SlotBroker
         }
     }
 
+    /// <summary>
+    /// Drops the entries of dead holders NOW (epoch 3 E5 s5 t3, plan gate F3 step 4): under the lock, every entry whose slot file is free is removed from the ledger. A taker does this on its way; the recovery of a dead run asks for it so that nothing waits for the next taker. Empty when done, else the sentence.
+    /// </summary>
+    public string DropDead()
+    {
+        if (!HasSlots(_host))
+        {
+            return string.Empty;
+        }
+
+        if (TakeLock(out var why) is not { } lockFile)
+        {
+            return why;
+        }
+
+        using (lockFile)
+        {
+            if (_ledger.Read() is not LedgerRead.Book book)
+            {
+                return "the ledger could not be read, so the entries of dead holders were not dropped";
+            }
+
+            var live = Live(book.Value);
+
+            return live.Entries.Count == book.Value.Entries.Count ? string.Empty : _ledger.Write(live);
+        }
+    }
+
     /// <summary>Drops one entry of the ledger under the lock; the lease's own release. Empty when done.</summary>
     internal string Drop(SlotEntry entry)
     {

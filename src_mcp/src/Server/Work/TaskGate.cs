@@ -129,7 +129,7 @@ internal abstract record TaskGateResolve
 /// sake. Only a cancellation is rethrown.</para>
 /// <para><b>The finding ids.</b> A finding has no id of its own; <c>resolve</c> addresses it by its position in the round's pending list. The run names it <c>f1</c>, <c>f2</c>… by that position, and maps the ids back when it resolves.</para>
 /// </remarks>
-internal sealed class TaskGate(PanelService service, string dataDir, GitHistory git)
+internal sealed class TaskGate(PanelService service, string dataDir, GitHistory git) : IRoundGate
 {
     private readonly SessionStore _sessions = new(dataDir);
 
@@ -194,13 +194,14 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
             Rejections: session.State.Rejections.Length);
     }
 
-    /// <summary>True while the session of the job's branch has a round that awaits its resolve.</summary>
+    /// <summary>FOR TESTS ONLY (E5-S43): it asks the session whether ANY round awaits, with no check that it is the round of a pending file. The loop of a run uses <see cref="RoundOf"/>; a scan holds that no product caller uses this door.</summary>
     public bool IsAwaitingResolve(string repoPath, string jobId) =>
         RoleJobIds.IsValid(jobId) && _sessions.Load(repoPath, BranchOf(jobId)) is { State.AwaitingResolve: true };
 
     /// <summary>
-    /// Resolves the round with <paramref name="decisions"/> (finding ids of this class's naming), through the same method as the <c>resolve</c> tool, and nothing after it: the gate's own answer is the stage it is at now, or its sentence. Used where the run must not ask for a next round
-    /// (the good_enough close).
+    /// FOR TESTS ONLY (E5-S43): this door has NO round check — it resolves whatever round the session awaits. The product uses the overload that takes the pending file's round. A scan holds that no product caller uses this one.
+    /// <para>Resolves the round with <paramref name="decisions"/> (finding ids of this class's naming), through the same method as the <c>resolve</c> tool, and nothing after it: the gate's own answer is the stage it is at now, or its sentence. Used where the run must not ask for a next round
+    /// (the good_enough close).</para>
     /// </summary>
     public async Task<TaskGateResolve> ResolveOnlyAsync(string repoPath, string jobId, IReadOnlyList<ResolvedDecision> decisions, CancellationToken ct = default)
     {
@@ -405,6 +406,16 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
             return null;
         }
     }
+}
+
+/// <summary>
+/// What the loop of a run asks of the gate (epoch 3 E5 s5 t3): a round, and what follows a resolved round. The one implementation is <see cref="TaskGate"/>; a test of the loop brings its own. Round-checked doors only: the doors with no round check (E5-S43) are not here.
+/// </summary>
+internal interface IRoundGate
+{
+    Task<TaskGateAnswer> RunRoundAsync(TaskGateRequest request, CancellationToken ct = default);
+
+    Task<TaskGateNext> AfterResolveAsync(string repoPath, string jobId, IReadOnlyList<TaskGateFinding> findings, IReadOnlySet<string> acceptedIds, TaskGateRequest next, CancellationToken ct);
 }
 
 /// <summary>

@@ -107,3 +107,16 @@ internal sealed class WorkFence(Func<Action, RoleJobWrite> guarded, Func<Func<Ta
         }
     }
 }
+
+/// <summary>
+/// The fence of the recovery of a run whose job is already OVER (epoch 3 E5 s5 t3, plan gate F3): no lease can be held for a terminal job, and none is needed — the run's old process is refused by every fence of its own (<see cref="RoleJobWrite.Over"/>), so nothing else writes these files. Used only by
+/// <see cref="WorkRecovery"/> for a job that was closed before its claim was removed; the recovery of a job that is not over holds its lease and uses <see cref="WorkFence"/>.
+/// </summary>
+internal sealed class NoFence : IWorkFence
+{
+    public bool Lost => false;
+
+    public async Task<FenceStep<T>> StepAsync<T>(Func<CancellationToken, Task<T>> write, CancellationToken ct) => new FenceStep<T>.Done(await write(ct));
+
+    public FenceStep<T> Step<T>(Func<T> write) => new FenceStep<T>.Done(write());
+}

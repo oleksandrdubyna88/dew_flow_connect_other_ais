@@ -104,6 +104,12 @@ internal abstract record SelfStep
     public sealed record Failed(string Sentence) : SelfStep;
 }
 
+/// <summary>What the loop of a run asks of the resolution of a pending round: look until it is resolved (epoch 3 E5 s5 t3). The one implementation is <see cref="SelfResolution"/>; a test of the loop brings its own.</summary>
+internal interface ISelfResolving
+{
+    Task<SelfStep> RunAsync(string task, CancellationToken ct);
+}
+
 /// <summary>
 /// A detached run resolves itself (epoch 3 E5 s4 t5; spec F and G): the grace, three attempts, one clock, then <c>good_enough</c> with the open findings named and a notice — and the main AI can still be first.
 /// </summary>
@@ -124,7 +130,7 @@ internal sealed class SelfResolution(
     Func<ServerNotice, bool> notice,
     TimeProvider clock,
     ResolutionSettings settings,
-    Func<PendingResolution, TaskGateRequest> nextRound)
+    Func<PendingResolution, TaskGateRequest> nextRound) : ISelfResolving
 {
     /// <summary>The one sentence a finding is closed with when the detached run could not resolve it. The run's record lists the finding as open.</summary>
     public const string OpenSentence = "not resolved by the detached run, the finding is open";
