@@ -430,6 +430,9 @@ const READS_KEY = 'coai.terminalReadsSession';
 /** The change signal of the bound road, for the test door's `restore` alone: nothing else calls it. */
 let signalChange: (() => void) | undefined;
 
+/** How many looks this window has made since it started (F1): the test door reads it, so a scenario can wait until the looks of a burst have run. */
+let looksRun = 0;
+
 /** Turns the watch of the hosts folder on or off, for the test door's `watchFolder` alone: in test mode the watch is not started at activation. */
 let watchSwitch: ((on: boolean) => void) | undefined;
 
@@ -517,7 +520,7 @@ function followOtherWindows(folder: string, look: () => void, test: boolean): re
   watchSwitch = watchFolder;
   let disposed = false;
   if (!test) {
-    void startAfterFolder(() => hostsFolderMade(folder), () => { if (!disposed) { watchFolder(true); } });
+    void startAfterFolder(() => hostsFolderMade(folder), () => { if (!disposed) { watchFolder(true); } }, (reason) => { void tell(HOSTS_SAID.folderNotMade(reason instanceof Error ? reason.message : String(reason), sideLabel())); });
   }
 
   return [
@@ -533,7 +536,7 @@ function followOtherWindows(folder: string, look: () => void, test: boolean): re
 export function bindRemoteSessions(context: vscode.ExtensionContext, folder: string): RemoteSessions {
   // The key is set again whenever a change was written — by the first read of a host, or from the panel's list.
   const changes = new vscode.EventEmitter<void>();
-  const look = (): void => { void setReadsKey(sessions); changes.fire(); };
+  const look = (): void => { looksRun += 1; void setReadsKey(sessions); changes.fire(); };
   const sessions = remoteSessionsOf(keeperOf(context, folder, look), context.globalState, (host, session, operands, script) => boundRun(host, session, operands, script), changes.event);
   bound = sessions;
   signalChange = () => { changes.fire(); };
@@ -594,6 +597,8 @@ export interface RemoteSessionsTestDoor {
   readonly roundStop: RemoteSessions['roundStop'];
   /** TEST ONLY. Turns the watch of the hosts folder on or off: in test mode it is not started, so a scenario that needs the real watch asks for it. */
   readonly watchFolder: (on: boolean) => void;
+  /** TEST ONLY. How many looks this window has made so far: a look is the change signal that follows a file event, a focus or the start of the watch. */
+  readonly looks: () => number;
   /**
    * TEST ONLY. Another window of this side: a second keeper over the same profile and the same folder, whose change signal goes to nobody. What it writes
    * reaches this window as the write of another window does, through the folder, and no listener of this window is told.
@@ -699,6 +704,7 @@ export const testDoorOf = (sessions: RemoteSessions, state: vscode.Memento, fold
   startRound: sessions.startRound,
   roundStop: sessions.roundStop,
   watchFolder: (on) => { watchSwitch?.(on); },
+  looks: () => looksRun,
   anotherWindow: () => {
     if (otherWindow === undefined) {
       throw new Error('The remote session road is not bound: bindRemoteSessions has not run.');

@@ -298,8 +298,8 @@ test('F1-S1: the host has one watch of the hosts folder and one focus hook, the 
   assert.equal(countIn(host, /setInterval\(/gu), 0, 'the look is on a timer that repeats');
 });
 
-test('F1-S1 (companion): the scan finds what it scans for over one line and over several, and is red for a host that wires it wrongly', () => {
-  const oneLine = `function followOtherWindows(folder, look, test) {
+/** The sanctioned shape of the follow function, on one line per statement: a sample the scan must find what it scans for in. */
+const ONE_LINE_SAMPLE = `function followOtherWindows(folder, look, test) {
   const soon = lookSoon({ look, setTimer: a });
   const onFile = (path) => { if (touchesRefusals(basename(path), NAMES)) { soon.nudge(); } };
   const watchFolder = (on) => {
@@ -319,7 +319,9 @@ const look = () => 1;
 const sessions = keeperOf(context, folder, look);
 followOtherWindows(folder, look, context.extensionMode === vscode.ExtensionMode.Test);
 `;
-  const severalLines = `function followOtherWindows(folder, look, test) {
+
+/** The same shape over several lines, as a formatter writes it. */
+const SEVERAL_LINES_SAMPLE = `function followOtherWindows(folder, look, test) {
   const soon = lookSoon({
     look,
     setTimer: a,
@@ -360,15 +362,31 @@ const look = () => 1;
 const sessions = keeperOf(context, folder, look);
 followOtherWindows(folder, look, context.extensionMode === vscode.ExtensionMode.Test);
 `;
-  const flags = (text: string): readonly (number | boolean)[] => {
-    const found = followScan(text);
 
-    return [found.watches, found.focuses, found.nudgedWatch, found.filtered, found.nudgedAtStart, found.nudgedFocus, found.lookIsChanged, found.offInTest];
-  };
-  assert.deepEqual(flags(oneLine), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape on one line');
-  assert.deepEqual(flags(severalLines), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape over several lines');
-  const after = severalLines.replace('if (!test) {\n    watchFolder(true);\n  }', 'if (!test) {\n    void startAfterFolder(() => hostsFolderMade(folder), () => { if (!disposed) { watchFolder(true); } });\n  }');
-  assert.deepEqual([followScan(after).afterFolder, followScan(after).offInTest, followScan(severalLines).afterFolder], [true, true, false], 'the scan does not tell a watch started after the folder is made from one started at once');
-  const wrong = followScan(severalLines.replace(/,\n\s*onFile,/u, ',\n        soon.nudge,').replace('if (touchesRefusals(basename(path), NAMES)) {', 'if (true) {').replace('if (on) {\n      soon.nudge();\n    } else {', 'if (on) {\n    } else {').replace('if (!test) {\n    watchFolder(true);\n  }', 'watchFolder(true);').replace('keeperOf(context, folder, look)', 'keeperOf(context, folder, () => 1)'));
+/** What the scan reads of a text, as a list: counts first, then the flags of the sanctioned shape. */
+function flagsOf(text: string): readonly (number | boolean)[] {
+  const found = followScan(text);
+
+  return [found.watches, found.focuses, found.nudgedWatch, found.filtered, found.nudgedAtStart, found.nudgedFocus, found.lookIsChanged, found.offInTest];
+}
+
+/** The several-lines sample with the watch started AFTER the hosts folder is made, as the host starts it. */
+const startedAfterFolder = (sample: string): string => sample.replace('if (!test) {\n    watchFolder(true);\n  }', 'if (!test) {\n    void startAfterFolder(() => hostsFolderMade(folder), () => { if (!disposed) { watchFolder(true); } });\n  }');
+
+/** The several-lines sample wired wrongly, one fault at a time: an unfiltered watch, no nudge at start, a watch started in test mode, a second signal. */
+function wiredWrongly(sample: string): ReturnType<typeof followScan> {
+  const unfiltered = sample.replace(/,\n\s*onFile,/u, ',\n        soon.nudge,').replace('if (touchesRefusals(basename(path), NAMES)) {', 'if (true) {');
+  const quiet = unfiltered.replace('if (on) {\n      soon.nudge();\n    } else {', 'if (on) {\n    } else {');
+  const inTest = quiet.replace('if (!test) {\n    watchFolder(true);\n  }', 'watchFolder(true);');
+
+  return followScan(inTest.replace('keeperOf(context, folder, look)', 'keeperOf(context, folder, () => 1)'));
+}
+
+test('F1-S1 (companion): the scan finds what it scans for over one line and over several, and is red for a host that wires it wrongly', () => {
+  assert.deepEqual(flagsOf(ONE_LINE_SAMPLE), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape on one line');
+  assert.deepEqual(flagsOf(SEVERAL_LINES_SAMPLE), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape over several lines');
+  const after = followScan(startedAfterFolder(SEVERAL_LINES_SAMPLE));
+  assert.deepEqual([after.afterFolder, after.offInTest, followScan(SEVERAL_LINES_SAMPLE).afterFolder], [true, true, false], 'the scan does not tell a watch started after the folder is made from one started at once');
+  const wrong = wiredWrongly(SEVERAL_LINES_SAMPLE);
   assert.deepEqual([wrong.nudgedWatch, wrong.filtered, wrong.nudgedAtStart, wrong.offInTest, wrong.lookIsChanged], [false, false, false, false, false], 'the scan does not see an unfiltered watch, no nudge at start, a watch started in test mode, or a second signal');
 });

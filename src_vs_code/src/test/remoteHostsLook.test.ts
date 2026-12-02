@@ -127,19 +127,24 @@ test('F1-L5: only the refusals file, a marker and a withdrawal file are news; th
   assert.ok(lock.length > 0 && beside.startsWith('refused.json.'), 'the names of the lock and the beside-file were not made, so "not news" proves nothing');
 });
 
-test('F1-L6: the watch starts only after the folder is made, and also when it cannot be made', async () => {
+test('F1-L6: the watch starts only after the folder is made, and also when it cannot be made, and that is said', async () => {
   const order: string[] = [];
   let release: (made: boolean) => void = () => undefined;
-  const pending = startAfterFolder(() => new Promise<boolean>((resolve) => { release = resolve; order.push('making'); }), () => { order.push('start'); });
+  const pending = startAfterFolder(() => new Promise<boolean>((resolve) => { release = resolve; order.push('making'); }), () => { order.push('start'); }, () => { order.push('said'); });
   await Promise.resolve();
   assert.deepEqual(order, ['making'], 'the watch started before the folder was made');
   release(true);
   await pending;
-  assert.deepEqual(order, ['making', 'start']);
+  assert.deepEqual(order, ['making', 'start'], 'a folder that was made was reported, or the watch did not start');
+  const reasons: unknown[] = [];
+  const failure = new Error('read-only disk');
   const refused: string[] = [];
-  await startAfterFolder(() => Promise.reject(new Error('read-only disk')), () => { refused.push('start'); });
-  await startAfterFolder(() => Promise.resolve(false), () => { refused.push('start'); });
-  assert.deepEqual(refused, ['start', 'start'], 'a folder that cannot be made stopped the watch');
+  await startAfterFolder(() => Promise.reject(failure), () => { refused.push('start'); }, (reason) => { reasons.push(reason); });
+  assert.deepEqual(refused, ['start'], 'a folder that cannot be made stopped the watch');
+  assert.equal(reasons.length, 1, 'what the maker threw was not said');
+  assert.equal(reasons[0], failure, 'what was said is not what the maker threw');
+  await startAfterFolder(() => Promise.resolve(false), () => { refused.push('start'); }, (reason) => { reasons.push(reason); });
+  assert.deepEqual([refused.length, reasons.length], [2, 1], 'a folder the maker declined (a named root that is gone) is not an error to say here, and must not stop the watch');
 });
 
 test('F1-L7: the maker of the disk module makes the hosts folder and the storage folder above it, when neither is there (3.6)', async () => {
