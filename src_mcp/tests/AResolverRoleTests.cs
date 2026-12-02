@@ -66,7 +66,7 @@ public sealed partial class AResolverRoleTests
         resolver.NeedsBrief.Should().BeTrue();
         resolver.Check.Should().NotBeNull();
         RoleDescriptors.Resolver.Should().Be("resolver");
-        RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Should().Equal("probe", "ba", "coder", "scout", "judge", "resolver");
+        RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Should().Equal("probe", "ba", "coder", "scout", "judge", "resolver", "work");
     }
 
     private sealed class NothingStarted : IProcessLauncher

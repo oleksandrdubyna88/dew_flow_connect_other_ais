@@ -19,7 +19,7 @@ internal static class RoleRunEnvironment
     /// <summary>The names the host-level heavy slots are found by (epoch 3 E5 section C): the runner of a coder must meet the same folder and the same count as the start that looked at them. <c>XDG_STATE_HOME</c> is where the per-user folder is when no setting names one.</summary>
     private static readonly string[] SlotNames = [CoaiMcp.Core.Work.SlotMath.SettingKey, CoaiMcp.Runners.Slots.SlotDirectory.SettingKey, "XDG_STATE_HOME"];
 
-    private static readonly string[] OwnPrefixes = ["COAI_DATA_", "COAI_ROLE_", "COAI_ROLES_", "COAI_LOG_", "COAI_CODER_", "COAI_KEYS_"];
+    private static readonly string[] OwnPrefixes = ["COAI_DATA_", "COAI_ROLE_", "COAI_ROLES_", "COAI_LOG_", "COAI_CODER_", "COAI_KEYS_", "COAI_WORK_"];
 
     /// <summary>True for a name the runner may be handed.</summary>
     public static bool Allowed(string name) =>

@@ -225,7 +225,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     public void D1_OnlyTheCoderHoldsASlot_AndTheCapCountsEveryRoleButCoderAndWork()
     {
         HeavyRoles.HoldsASlot("coder").Should().BeTrue();
-        foreach (var role in RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Where(role => role != "coder"))
+        foreach (var role in RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Where(role => role is not ("coder" or "work")))
         {
             HeavyRoles.HoldsASlot(role).Should().BeFalse(role);
             HeavyRoles.CountsForTheCap(role).Should().BeTrue(role);

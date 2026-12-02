@@ -72,7 +72,7 @@ internal sealed class WorkRunLoop
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly Dictionary<string, WorkTaskRecord> _records;
     private readonly Dictionary<string, Task> _pipelines = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, TaskContext> _contexts = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskContext> _contexts = new(StringComparer.Ordinal);
     private readonly List<string> _notes = [];
     private readonly Integrator _integrator;
     private readonly LaneGate _laneGate;

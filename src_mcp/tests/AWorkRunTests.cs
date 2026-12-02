@@ -591,6 +591,70 @@ public sealed class AWorkRunTests
         (await rig.MergedAsync()).Should().HaveCount(1);
     }
 
+    // ---------- the work of the role: what it needs before the loop ----------
+
+    private sealed class FakeRun(string folder, string dataDir, RoleJobRequest request) : IRoleRun
+    {
+        public RoleJobRequest Request => request;
+
+        public string Folder => folder;
+
+        public CoaiMcp.Runners.Processes.IProcessTracker Children => throw new NotSupportedException();
+
+        public void Phase(string phase, int attempt)
+        {
+        }
+
+        public RoleJobRecord Job { get; } = new() { JobId = request.JobId, Role = "work" };
+
+        public string DataDir => dataDir;
+
+        public Func<string, string?> Settings => _ => null;
+
+        public Serilog.ILogger Log => Serilog.Core.Logger.None;
+
+        public TimeProvider Clock => TimeProvider.System;
+
+        public bool Notice(ServerNotice notice) => true;
+
+        public bool Trying(string model) => true;
+
+        public bool Attempted(RoleAttempt attempt) => true;
+
+        public bool Repaired(int turns) => true;
+
+        public bool StillWriter() => true;
+
+        public RoleJobWrite Guarded(Action step) => new RoleJobWrite.Busy();
+
+        public Task<RoleJobWrite> GuardedAsync(Func<Task> step) => Task.FromResult<RoleJobWrite>(new RoleJobWrite.Busy());
+    }
+
+    [Fact]
+    public async Task D1_TheWorkOfTheRole_FailsWithAWord_WhenTheFilesTheStartWroteAreNotThere_OrThePlanAtTheStartCommitCannotBeRead()
+    {
+        await using var rig = await WorkRunRig.CreateAsync(WorkRunPlan.OneStory(("t1-a", "[]", true, 3)));
+        var request = new RoleJobRequest { JobId = rig.Job.JobId, Role = "work", RepoPath = rig.Repo, TaskFile = "plan/epoch-1/epoch.yaml" };
+        using var empty = TempDir.For("coai-work-nofiles-");
+
+        var noFiles = await new WorkRunWork().RunAsync(new FakeRun(empty.Path, empty.Path, request), TestContext.Current.CancellationToken);
+        var noPlan = await new WorkRunWork().RunAsync(new FakeRun(rig.Folder, rig.DataDir, request), TestContext.Current.CancellationToken);
+
+        noFiles.Should().BeOfType<RoleWorkOutcome.Failed>().Which.Stop.Should().Be("work-run-record");
+        noPlan.Should().BeOfType<RoleWorkOutcome.Failed>().Which.Stop.Should().Be("work-plan", "the made-up repository holds no plan folder at the start commit");
+    }
+
+    [Fact]
+    public void D1_TheRunnerKeepsTheSettingsOfTheResolverClock_ForTheProcessOfTheRun()
+    {
+        var environment = new System.Collections.Hashtable { ["COAI_WORK_RESOLVER_SECONDS"] = "5", ["COAI_WORK_RESOLVE_GRACE_SECONDS"] = "0", ["SOME_SECRET_TOKEN"] = "x" };
+
+        var captured = RoleRunEnvironment.Capture(environment);
+
+        captured.Variables.Keys.Should().Contain(["COAI_WORK_RESOLVER_SECONDS", "COAI_WORK_RESOLVE_GRACE_SECONDS"]);
+        captured.Variables.Keys.Should().NotContain("SOME_SECRET_TOKEN");
+    }
+
     // ---------- E5-S43 ----------
 
     [Fact]

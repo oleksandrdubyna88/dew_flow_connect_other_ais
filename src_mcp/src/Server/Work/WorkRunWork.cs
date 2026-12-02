@@ -53,12 +53,12 @@ internal sealed class WorkRunWork : IRoleWork
         }
 
         var state = WorkRunStore.Restore(graph, found.Run, found.Tasks);
-        var parts = await ComposedAsync(run, found, graph, state, resolution, store, launcher, git, ct);
+        var loop = await ComposedAsync(run, found, graph, state, resolution, store, launcher, git, ct);
 
-        return await new WorkRunLoop(parts).RunAsync(ct);
+        return await loop.RunAsync(ct);
     }
 
-    private static async Task<WorkRunParts> ComposedAsync(IRoleRun run, WorkRunRead.Found found, WorkGraph graph, WorkRunState state, ResolutionSettings resolution, WorkRunStore store, ProcessLauncher launcher, GitHistory git, CancellationToken ct)
+    private static async Task<WorkRunLoop> ComposedAsync(IRoleRun run, WorkRunRead.Found found, WorkGraph graph, WorkRunState state, ResolutionSettings resolution, WorkRunStore store, ProcessLauncher launcher, GitHistory git, CancellationToken ct)
     {
         var record = found.Run;
         var candidates = new CandidateGit(launcher);
@@ -93,7 +93,7 @@ internal sealed class WorkRunWork : IRoleWork
         };
         loop = new WorkRunLoop(parts);
 
-        return parts with { Resolving = new LoopedSelf(self) };
+        return loop;
     }
 
     /// <summary>The heavy slots that are free now, by the broker of the same settings the coder starts read; a number that cannot be had is "many", and the start of a coder looks at the real slots and says no when there is no room.</summary>
@@ -111,11 +111,5 @@ internal sealed class WorkRunWork : IRoleWork
         var taken = await HeavyRoles.TakeAsync(run.Settings, RoleJobSettings.OnWsl, MemInfo.Current, run.Clock, record.RepoPath, record.StartCommit, run.Request.JobId, RoundSlotWait, ct);
 
         return taken is HeavyTake.Held held ? new SlotHold(held.Lease) : null;
-    }
-
-    /// <summary>The resolution as the loop holds it: the same <see cref="SelfResolution"/>.</summary>
-    private sealed class LoopedSelf(SelfResolution inner) : ISelfResolving
-    {
-        public Task<SelfStep> RunAsync(string task, CancellationToken ct) => inner.RunAsync(task, ct);
     }
 }
