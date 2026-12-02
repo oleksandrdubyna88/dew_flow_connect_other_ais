@@ -177,7 +177,7 @@ public sealed class ANodeStepsAreMeasuredTests
         await bed.SaveFixtureAsync($"node-{tag}-three-tests.txt", failed.Text);
         var names = await bed.StepAsync($"m6-{project}-npm-test-verbose", host: false, ["npm", "test", "--", .. verbose], project, node: true);
         await bed.SaveFixtureAsync($"node-{tag}-verbose.txt", names.Text);
-        var onlyPassing = await bed.StepAsync($"m6-{project}-npm-test-by-name-pass", host: false, ["npm", "test", "--", .. verbose, ..NamePatternFor(project, "passes always")], project, node: true);
+        var onlyPassing = await bed.StepAsync($"m6-{project}-npm-test-by-name-pass", host: false, ["npm", "test", "--", .. verbose, .. NamePatternFor(project, "passes always")], project, node: true);
         await bed.SaveFixtureAsync($"node-{tag}-passing-only.txt", onlyPassing.Text);
         var noFile = await bed.StepAsync($"m6-{project}-given-a-file-no-runner-matches", host: false, ["npm", "test", "--", "helper.js"], project, node: true);
         await bed.SaveFixtureAsync($"node-{tag}-file-not-a-test.txt", noFile.Text);
