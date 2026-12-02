@@ -156,7 +156,7 @@ test('a consultant rule without its marker is refused, with and without delivery
  * nothing about the next.</p>
  */
 test('a pinned mount without the consultant rule fails naming it', async t => {
-  const root = pinnedMountWithout(t, 'coai-consultant.md', 'common.coai-consultant');
+  const root = pinnedMountWithout(t, 'coai-consultant.md');
 
   assert.throws(() => prepareGate(root), (error) => error instanceof Error
     && error.message.includes('.agents/conventions/common/coai-consultant.md') && /consultant/i.test(error.message));
@@ -165,7 +165,7 @@ test('a pinned mount without the consultant rule fails naming it', async t => {
 
 /** The same case for the feature rule, a shared rule since S3.5 of todo/PLAN_feature_review.md. */
 test('a pinned mount without the feature rule fails naming it, and says to move the pin', async t => {
-  const root = pinnedMountWithout(t, 'coai-feature-gate.md', 'common.coai-feature-gate');
+  const root = pinnedMountWithout(t, 'coai-feature-gate.md');
 
   assert.throws(() => prepareGate(root), (error) => error instanceof Error
     && error.message.includes(FEATURE_SOURCE) && /feature/i.test(error.message) && /pin/.test(error.message));
@@ -176,7 +176,7 @@ test('a pinned mount without the feature rule fails naming it, and says to move 
  * A repository whose clean, correctly pinned mount lacks one rule — the case a consumer meets when its pin
  * predates that rule: nothing is dirty and nothing mismatches, the file is simply not there.
  */
-function pinnedMountWithout(t, file, id) {
+function pinnedMountWithout(t, file) {
   // The name is cut to the wrap's 31 characters: the prefix keeps the file's own name without its repeated `coai-`.
   const root = owned.ownedDir(t, `gate-no-${path.parse(file).name.replace(/^coai-/, '')}`);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -192,13 +192,10 @@ function pinnedMountWithout(t, file, id) {
   git(root, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', sourceMount, '.agents/conventions');
   const mount = path.join(root, '.agents/conventions');
   fs.cpSync(path.join(sourceMount, 'node_modules'), path.join(mount, 'node_modules'), { recursive: true });
-  // The rule and its body record leave together, as a conventions commit from before the rule would.
+  // The rule leaves in a commit of the mount's own, as a conventions release from before the rule would carry it:
+  // the mount stays clean and the pin matches, so the only fault is the missing file. (Until the 2026-12 release
+  // the rule's entry in the mount's research/rule-bodies.json had to leave with it; that record is gone.)
   git(mount, 'rm', '-q', `common/${file}`);
-  const bodies = path.join(mount, 'research/rule-bodies.json');
-  const manifest = JSON.parse(fs.readFileSync(bodies, 'utf8'));
-  manifest.rules = manifest.rules.filter((rule) => rule.id !== id);
-  fs.writeFileSync(bodies, JSON.stringify(manifest, null, 2) + '\n');
-  git(mount, 'add', 'research/rule-bodies.json');
   commit(mount, `a conventions pin from before ${file}`);
   fs.copyFileSync(path.join(sourceRoot, 'AGENTS.md'), path.join(root, 'AGENTS.md'));
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), '@AGENTS.md\n');
@@ -227,7 +224,7 @@ test('the feature half is the shared rule without its delivery metadata, refused
 });
 
 test('a pinned mount without the question rule fails naming it, and says to move the pin', async t => {
-  const root = pinnedMountWithout(t, 'coai-question-consultant.md', 'common.coai-question-consultant');
+  const root = pinnedMountWithout(t, 'coai-question-consultant.md');
 
   assert.throws(() => prepareGate(root), (error) => error instanceof Error
     && error.message.includes(QUESTION_SOURCE) && /question/i.test(error.message) && /pin/.test(error.message));

@@ -1,6 +1,6 @@
 # Post-deploy checks — ConnectOtherAIs
 
-Per [`.agents/conventions/common/post-deploy-checks.md`](.agents/conventions/common/post-deploy-checks.md).
+Per [`.agents/conventions/common/release-deploy.md`](.agents/conventions/common/release-deploy.md) (§ Post-deploy checks).
 
 **Two of the three halves have no HTTP surface, and the third is nothing but one.** The MCP server
 speaks JSON-RPC over stdio and the extension speaks to it as a subprocess: neither is a request that

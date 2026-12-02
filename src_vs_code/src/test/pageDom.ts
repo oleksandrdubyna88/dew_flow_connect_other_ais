@@ -10,7 +10,7 @@ import { pageTree, PageNode } from './pageTree';
  * one all looked alike. This one is built from the html the page really rendered (parsed by `pageTree.ts`'s reader):
  * an id that is not in the page is `null`, and a selector finds what is there.</p>
  *
- * <p><b>Stricter than a browser, never more permissive</b> (`generated-code-tests.md`): a selector this DOM does not
+ * <p><b>Stricter than a browser, never more permissive</b> (`testing.md`): a selector this DOM does not
  * understand THROWS rather than matching nothing, so a page that starts using one fails its test instead of passing
  * it on an empty list. What it understands: a tag, `#id`, `.class`, `[attr]` and `[attr="value"]`, compounded, with no
  * combinators. `pageDom.test.ts` holds it to that, and to the null for an absent id.</p>

@@ -232,7 +232,7 @@ function isPrintable(character: string): boolean {
  * One string, made fit to be written down.
  *
  * <p>Applied to EVERY string field of a record rather than to the one somebody remembered.
- * `security.md` names "a measure applied at SOME of its sites" as the defect this family keeps
+ * `one-road-in.md` names "a decision applied at some of its sites" as the defect this family keeps
  * writing, and the plan round found this plan committing it: the first draft redacted `detail` and
  * left `title`, `cure` and six context fields composed from the same exception text.</p>
  *
@@ -283,7 +283,7 @@ function limitFor(field: string): number {
  * rewriting one risks a persisted key that no longer matches the key the suppressor admitted. The
  * exemption was written, and an existing test rejected it — the one that puts a secret-bearing
  * string into EVERY field and asserts none of them reaches the line. It is right and the exemption
- * was wrong: `security.md` names "a measure applied at SOME of its sites" as the defect this family
+ * was wrong: `one-road-in.md` names "a decision applied at some of its sites" as the defect this family
  * keeps writing, and trading a tested invariant for a guarantee about a case that does not occur is
  * how that defect gets written again.</p>
  *
