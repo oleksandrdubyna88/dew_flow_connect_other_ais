@@ -1,0 +1,318 @@
+import { CredsSession, realClock, type Clock } from './credsMcpSession';
+import {
+  CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
+  type CredsOutcome, type Reply, type WaitingCall,
+} from './credsMcpWire';
+import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
+import type { Unsubscribe } from './processLauncher';
+
+/**
+ * The one road from the extension to the creds MCP (epoch 4 E2, story s2, task t2; SPEC section C).
+ *
+ * <p>The creds MCP is started as a program with an argument list (the road of the spike, `credsSpikeFacts.ts`) and spoken to with
+ * `initialize` and `tools/call`. Two deadlines, from the clock the client is given:</p>
+ * <ul>
+ *   <li>a call that never asks the person has 30 seconds;</li>
+ *   <li>a call that can open a consent dialog has 5 minutes, and `waiting()` lists it, with a way to cancel it, after a short grace.</li>
+ * </ul>
+ * <p>Calls are matched by their id, so a call that waits for the person holds no other call. A deadline or a cancel ends THAT call;
+ * the client stays usable. When the spike measured that creds answers no second call while a dialog is open
+ * (`serializesCalls`), the client queues its calls and `waiting()` says which call waits for which.</p>
+ *
+ * <p>The child is started again only when it answers no call: it exited, never started, or did not answer a plain call in time
+ * while no consent call was waiting. Nothing is sent but the tool name and the arguments the caller gives (entry ids and the
+ * checked fields of story s3); no answer body is written to a log.</p>
+ */
+
+/** The arguments of a call: entry ids and checked fields, as text, numbers and flags only. */
+export type CredsArgs = Readonly<Record<string, string | number | boolean>>;
+
+/** A call in flight: how it will end, and the way to give it up. */
+export interface CredsCall {
+  readonly id: number;
+  readonly tool: string;
+  /** Whether the call can open a consent dialog (so it has the long deadline). */
+  readonly consent: boolean;
+  readonly result: Promise<CredsOutcome>;
+  /** Ends this call with the sentence that the person cancelled; the client stays usable. A call that has ended is not changed. */
+  readonly cancel: () => void;
+}
+
+export interface CredsClientOptions {
+  readonly facts?: CredsSpikeFacts;
+  readonly clock?: Clock;
+}
+
+interface Slot {
+  readonly tool: string;
+  readonly settle: (outcome: CredsOutcome) => void;
+  done: boolean;
+  phase: WaitingCall['phase'] | undefined;
+  graceTimer: unknown;
+  queueTimer: unknown;
+  cancelRequest: (() => void) | undefined;
+}
+
+const isTool = (name: string): boolean => (CREDS_TOOLS as readonly string[]).includes(name);
+
+/** How a failed `initialize` is said, by how it ended (a result is not a failure). A child that never started is a creds MCP that is not there. */
+const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (session: CredsSession) => CredsOutcome } = {
+  error: () => failed('protocol'),
+  timeout: () => failed('silent'),
+  closed: (session) => (session.startFailure !== '' ? failed('absent') : failed('closed')),
+  cancelled: () => failed('closed'),
+};
+
+export class CredsMcpClient {
+  private readonly facts: CredsSpikeFacts;
+  private readonly clock: Clock;
+  private session: Promise<CredsSession | CredsOutcome> | undefined;
+  private live: CredsSession | undefined;
+  private tail: Promise<unknown> = Promise.resolve();
+  private nextId = 1;
+  private ahead = 0;
+  private disposed = false;
+  private readonly slots = new Map<number, Slot>();
+  private listeners: readonly (() => void)[] = [];
+
+  public constructor(options: CredsClientOptions = {}) {
+    this.facts = options.facts ?? SPIKE_FACTS;
+    this.clock = options.clock ?? realClock;
+  }
+
+  /** The calls that wait for the person, or for another call: what the view shows. */
+  public waiting(): readonly WaitingCall[] {
+    return [...this.slots.entries()].flatMap(([id, slot]) => (slot.phase === undefined || slot.done ? [] : [{ id, tool: slot.tool, phase: slot.phase }]));
+  }
+
+  /** Tells `listener` whenever `waiting()` changes. */
+  public onWaiting(listener: () => void): Unsubscribe {
+    this.listeners = [...this.listeners, listener];
+
+    return () => { this.listeners = this.listeners.filter((known) => known !== listener); };
+  }
+
+  /** Cancels every call that `waiting()` lists. */
+  public cancelWaiting(): void {
+    for (const waiting of this.waiting()) {
+      this.slots.get(waiting.id)?.cancelRequest?.();
+    }
+  }
+
+  /** Calls one tool. It never throws: every end is an outcome. */
+  public call(tool: string, args: CredsArgs = {}): CredsCall {
+    const id = this.nextId;
+    this.nextId += 1;
+    const consent = this.facts.consentTools.includes(tool);
+    let settle: (outcome: CredsOutcome) => void = () => undefined;
+    const result = new Promise<CredsOutcome>((resolve) => { settle = resolve; });
+    const slot: Slot = { tool, settle, done: false, phase: undefined, graceTimer: undefined, queueTimer: undefined, cancelRequest: undefined };
+    this.slots.set(id, slot);
+    slot.cancelRequest = () => { this.end(id, slot, failed('cancelled')); };
+    this.begin(id, slot, args, consent);
+
+    return { id, tool, consent, result, cancel: () => { slot.cancelRequest?.(); } };
+  }
+
+  /** Ends the child and its tree and every call in flight. Later calls end as `closed`. */
+  public dispose(): void {
+    this.disposed = true;
+    this.live?.kill();
+    this.live = undefined;
+    this.session = undefined;
+    for (const [id, slot] of [...this.slots]) {
+      this.end(id, slot, failed('closed'));
+    }
+  }
+
+  private begin(id: number, slot: Slot, args: CredsArgs, consent: boolean): void {
+    const refused = this.refusalBeforeStart(slot.tool);
+    if (refused !== undefined) {
+      this.end(id, slot, refused);
+
+      return;
+    }
+    this.queueIfBusy(id, slot);
+    this.ahead += 1;
+    const run = this.previousCall().then(() => this.run(id, slot, args, consent));
+    this.tail = run.catch(() => undefined).finally(() => { this.ahead -= 1; });
+    // The unit boundary: whatever goes wrong inside one call ends that call, never the client.
+    run.catch(() => { this.end(id, slot, failed('protocol')); });
+  }
+
+  private refusalBeforeStart(tool: string): CredsOutcome | undefined {
+    return this.disposed ? failed('closed') : isTool(tool) ? undefined : failed('unknown-tool', tool);
+  }
+
+  /** In queue mode the next call starts when the one before it has ended; otherwise at once. */
+  private previousCall(): Promise<unknown> {
+    return this.facts.serializesCalls ? this.tail : Promise.resolve();
+  }
+
+  /** In queue mode a call that waits behind another is shown as queued, and its wait has the consent ceiling. */
+  private queueIfBusy(id: number, slot: Slot): void {
+    if (this.facts.serializesCalls && this.ahead > 0) {
+      this.show(slot, 'queued');
+      slot.queueTimer = this.clock.setTimeout(() => { this.end(id, slot, failed('deadline', spoken(CONSENT_DEADLINE_MS))); }, CONSENT_DEADLINE_MS);
+    }
+  }
+
+  private async run(id: number, slot: Slot, args: CredsArgs, consent: boolean): Promise<void> {
+    if (slot.done) {
+      return;
+    }
+    this.clock.clearTimeout(slot.queueTimer);
+    this.show(slot, undefined);
+    const opened = await this.open();
+    if (slot.done) {
+      return;
+    }
+    const usable = this.usable(opened, slot.tool);
+    if (usable instanceof CredsSession) {
+      await this.send(id, slot, usable, args, consent);
+    } else {
+      this.end(id, slot, usable);
+    }
+  }
+
+  /** The session when it can be asked for `tool`; else the outcome that says why not (no creds MCP, or one too old for the tool). */
+  private usable(opened: CredsSession | CredsOutcome, tool: string): CredsSession | CredsOutcome {
+    if (!(opened instanceof CredsSession)) {
+      return opened;
+    }
+
+    return opened.tools !== undefined && !opened.tools.has(tool) ? failed('too-old', tool) : opened;
+  }
+
+  private async send(id: number, slot: Slot, session: CredsSession, args: CredsArgs, consent: boolean): Promise<void> {
+    const request = session.request('tools/call', { name: slot.tool, arguments: args }, consent ? CONSENT_DEADLINE_MS : PLAIN_DEADLINE_MS);
+    slot.cancelRequest = () => { request.cancel(); this.end(id, slot, failed('cancelled')); };
+    this.armWaiting(slot, consent);
+    const reply = await request.reply;
+    this.end(id, slot, this.outcomeOf(reply, slot.tool, consent, session));
+  }
+
+  /** A consent call is shown as waiting once it has waited a little: a call that creds answers from its policy never flickers in the view. */
+  private armWaiting(slot: Slot, consent: boolean): void {
+    if (consent) {
+      slot.graceTimer = this.clock.setTimeout(() => { this.show(slot, 'consent'); }, WAITING_SHOWN_AFTER_MS);
+    }
+  }
+
+  private outcomeOf(reply: Reply, tool: string, consent: boolean, session: CredsSession): CredsOutcome {
+    if (reply.kind === 'timeout') {
+      this.afterTimeout(consent, session);
+    }
+
+    return outcomeOfReply(reply, { tool, consent });
+  }
+
+  /** A consent call that is not answered is a person who did not answer. A plain call that is not answered, while no consent call waits, is a child that is wedged. */
+  private afterTimeout(consent: boolean, session: CredsSession): void {
+    if (!consent && !this.hasConsentCallInFlight()) {
+      session.kill();
+    }
+  }
+
+  private hasConsentCallInFlight(): boolean {
+    return [...this.slots.values()].some((slot) => !slot.done && this.facts.consentTools.includes(slot.tool));
+  }
+
+  /** The session, started now when there is none or the last one is gone. One start is shared by every call that asks while it runs. */
+  private open(): Promise<CredsSession | CredsOutcome> {
+    this.dropEnded();
+    this.session ??= this.start();
+
+    return this.session;
+  }
+
+  private dropEnded(): void {
+    if (this.live?.isEnded === true) {
+      this.forget(this.live);
+    }
+  }
+
+  private async start(): Promise<CredsSession | CredsOutcome> {
+    const road = this.facts.road;
+    if (road === undefined) {
+      return failed('absent');
+    }
+    const session = new CredsSession(road, this.clock);
+    this.live = session;
+    const outcome = initializeFailure(session, await session.initialize(PLAIN_DEADLINE_MS).reply);
+    if (outcome !== undefined) {
+      this.forget(session);
+
+      return outcome;
+    }
+    session.tools = await this.listTools(session);
+
+    return session;
+  }
+
+  private async listTools(session: CredsSession): Promise<ReadonlySet<string> | undefined> {
+    const listed = await session.request('tools/list', {}, PLAIN_DEADLINE_MS).reply;
+
+    return listed.kind === 'result' ? toolNames(listed.result) : undefined;
+  }
+
+  private forget(session: CredsSession): void {
+    if (this.live === session) {
+      this.live = undefined;
+      this.session = undefined;
+    }
+  }
+
+  private show(slot: Slot, phase: WaitingCall['phase'] | undefined): void {
+    if (slot.phase !== phase) {
+      slot.phase = phase;
+      this.changed();
+    }
+  }
+
+  /** Ends one call, once: its timers stop, it leaves `waiting()`, and its promise is answered. */
+  private end(id: number, slot: Slot, outcome: CredsOutcome): void {
+    if (slot.done) {
+      return;
+    }
+    slot.done = true;
+    this.clock.clearTimeout(slot.graceTimer);
+    this.clock.clearTimeout(slot.queueTimer);
+    const wasShown = slot.phase !== undefined;
+    this.slots.delete(id);
+    slot.settle(outcome);
+    if (wasShown) {
+      this.changed();
+    }
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+}
+
+/** The outcome of an `initialize` that was not answered with a result (the child is ended), or `undefined` when it was. */
+function initializeFailure(session: CredsSession, answered: Reply): CredsOutcome | undefined {
+  if (answered.kind === 'result') {
+    return undefined;
+  }
+  session.kill();
+
+  return INITIALIZE_FAILURES[answered.kind](session);
+}
+
+/** The names in a `tools/list` result, or `undefined` when the result has no list. */
+function toolNames(result: unknown): ReadonlySet<string> | undefined {
+  const tools = (result as { readonly tools?: unknown } | null)?.tools;
+  if (!Array.isArray(tools)) {
+    return undefined;
+  }
+
+  return new Set(tools.flatMap((tool: unknown) => {
+    const name = (tool as { readonly name?: unknown } | null)?.name;
+
+    return typeof name === 'string' ? [name] : [];
+  }));
+}

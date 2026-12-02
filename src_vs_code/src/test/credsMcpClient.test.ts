@@ -1,0 +1,310 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test, type TestContext } from 'node:test';
+import { CredsMcpClient, type CredsCall } from '../credsMcpClient';
+import { type Clock } from '../credsMcpSession';
+import { CONSENT_DEADLINE_MS, failureSentence, PLAIN_DEADLINE_MS, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
+import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
+import { ownedTemp } from './ownedTemp';
+
+/**
+ * The client of the creds MCP, against a REAL child: `fakeCredsMcp.mjs`, a node script that speaks the lines of the creds MCP (epoch 4 E2, s2, t2).
+ *
+ * <p>The deadlines run on a FAKE clock (a test never waits 30 seconds or 5 minutes), and everything else is real: the child is started as an
+ * executable with an argument list, its answers arrive over real pipes, and a call that waits for the person waits on a file that the test
+ * creates (the person's answer). Nothing here touches the real creds MCP, a real home or a real data folder.</p>
+ */
+
+const FAKE = join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs');
+
+/** A clock that moves only when the test says so; a timer fires in the order of its time. */
+class FakeClock implements Clock {
+  private now = 0;
+  private nextHandle = 1;
+  private readonly timers = new Map<number, { at: number; action: () => void }>();
+
+  public setTimeout = (action: () => void, ms: number): unknown => {
+    const handle = this.nextHandle;
+    this.nextHandle += 1;
+    this.timers.set(handle, { at: this.now + ms, action });
+
+    return handle;
+  };
+
+  public clearTimeout = (handle: unknown): void => { this.timers.delete(handle as number); };
+
+  public get pending(): number {
+    return this.timers.size;
+  }
+
+  public advance(ms: number): void {
+    const target = this.now + ms;
+    for (;;) {
+      const due = [...this.timers.entries()].filter(([, timer]) => timer.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+      if (due === undefined) {
+        break;
+      }
+      this.timers.delete(due[0]);
+      this.now = due[1].at;
+      due[1].action();
+    }
+    this.now = target;
+  }
+}
+
+const b64 = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64');
+
+interface Rig {
+  readonly client: CredsMcpClient;
+  readonly clock: FakeClock;
+  readonly record: string;
+  readonly release: string;
+  /** What the child received, one message per element. */
+  readonly received: () => readonly Record<string, unknown>[];
+  readonly tools: () => readonly string[];
+}
+
+/** A client wired to the fake child with `extra` arguments; it is disposed when the test ends. */
+function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}): Rig {
+  const dir = ownedTemp('coai-creds-client');
+  const record = join(dir, 'record.jsonl');
+  const release = join(dir, 'person-answered');
+  const road = { target: process.execPath, args: [FAKE, `--record=${record}`, `--hold=${release}`, ...extra] };
+  const clock = new FakeClock();
+  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts } });
+  t.after(() => { client.dispose(); });
+  const received = (): readonly Record<string, unknown>[] => (existsSync(record)
+    ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>)
+    : []);
+
+  return { client, clock, record, release, received, tools: () => received().filter((one) => one.method === 'tools/call').map((one) => String(one.tool)) };
+}
+
+/** Waits (real time, short) until `condition` holds; a hang names itself. */
+async function until(what: string, condition: () => boolean, ms = 8_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > end) {
+      throw new Error(`${what}: did not happen within ${ms} ms`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+const settled = (call: CredsCall): Promise<'pending' | CredsOutcome> => Promise.race([call.result, new Promise<'pending'>((resolve) => setTimeout(() => { resolve('pending'); }, 150))]);
+
+const ENTRIES = [{ id: 'e-1', name: 'prod', kind: 'ssh', folder: 'vms', host: 'prod.example', user: 'deploy', port: 22, dependsOn: [], can: { use: true } }];
+
+test('creds_list is answered by the fake child, with the body as creds wrote it and no arguments but the ones given', async (t) => {
+  const { client, received } = rig(t, [`--list=${b64(ENTRIES)}`]);
+
+  const outcome = await client.call('creds_list').result;
+
+  assert.deepEqual(outcome, { kind: 'ok', body: ENTRIES });
+  assert.deepEqual(received().filter((one) => one.method === 'tools/call'), [{ method: 'tools/call', tool: 'creds_list', argumentNames: [] }]);
+  assert.deepEqual(received().map((one) => one.method).filter((method) => method !== 'start'), ['initialize', 'notifications/initialized', 'tools/list', 'tools/call'], 'the handshake of the protocol, then the call');
+});
+
+test('a body {error, hint} is a refusal: the person sees both texts as creds wrote them, never an empty list or a success', async (t) => {
+  const { client } = rig(t, ['--refuse=creds_folders']);
+
+  const outcome = await client.call('creds_folders').result;
+
+  assert.deepEqual(outcome, {
+    kind: 'refused',
+    error: 'No CredsForDevs window answered.',
+    hint: 'Open the folder in VS Code with the CredsForDevs extension installed and unlock the vault.',
+  });
+});
+
+test('a plain call has a deadline of 30 seconds: it ends that call with a sentence, and the client answers the next call', async (t) => {
+  const { client, clock, received } = rig(t, ['--hang=creds_list']);
+
+  const call = client.call('creds_list');
+  await until('the list call reached the child', () => received().some((one) => one.tool === 'creds_list'));
+  clock.advance(PLAIN_DEADLINE_MS - 1);
+  assert.equal(await settled(call), 'pending', 'one millisecond before the deadline the call still waits');
+  clock.advance(1);
+  const outcome = await call.result;
+
+  assert.equal(outcome.kind, 'failed');
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'deadline');
+  assert.equal(outcome.kind === 'failed' && outcome.sentence, failureSentence('deadline', '30 seconds'));
+  const next = await client.call('creds_folders').result;
+  assert.deepEqual(next, { kind: 'ok', body: [] }, 'the client is usable after a deadline, and the wedged child was started again');
+  assert.equal(received().filter((one) => one.method === 'start').length, 2, 'a child that answered no plain call is started again');
+});
+
+test('a consent call has 5 minutes, and a list call made while it waits PAST 30 seconds is answered (the calls hold no one another)', async (t) => {
+  const { client, clock, release, received } = rig(t, [`--list=${b64(ENTRIES)}`]);
+
+  const create = client.call('creds_create', { folder: 'f-1' });
+  assert.equal(create.consent, true);
+  await until('the create call reached the child', () => received().some((one) => one.tool === 'creds_create'));
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  assert.deepEqual(client.waiting().map((one) => ({ tool: one.tool, phase: one.phase })), [{ tool: 'creds_create', phase: 'consent' }], 'the view can say that creds waits for the person');
+  clock.advance(PLAIN_DEADLINE_MS + 1_000);
+  assert.equal(await settled(create), 'pending', 'past 30 seconds the consent call still waits');
+
+  const list = await client.call('creds_list').result;
+  assert.deepEqual(list, { kind: 'ok', body: ENTRIES }, 'a list call made in that time is answered');
+  assert.equal(client.waiting().length, 1, 'the consent call still waits, and the list call is not shown as waiting');
+  writeFileSync(release, 'yes');
+  const created = await create.result;
+
+  assert.deepEqual(created, { kind: 'ok', body: { ok: true, tool: 'creds_create' } });
+  assert.deepEqual(client.waiting(), [], 'the answered call leaves the list of waiting calls');
+  assert.equal(received().filter((one) => one.method === 'start').length, 1, 'both calls went through one child');
+});
+
+test('a consent call that nobody answers ends at 5 minutes, and not before; the child is NOT started again', async (t) => {
+  const { client, clock, received } = rig(t);
+
+  const create = client.call('creds_run', { entry: 'e-1' });
+  await until('the run call reached the child', () => received().some((one) => one.tool === 'creds_run'));
+  clock.advance(CONSENT_DEADLINE_MS - 1);
+  assert.equal(await settled(create), 'pending');
+  clock.advance(1);
+  const outcome = await create.result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'deadline');
+  assert.equal(outcome.kind === 'failed' && outcome.sentence, failureSentence('deadline', '5 minutes'));
+  assert.deepEqual(client.waiting(), []);
+  assert.equal((await client.call('creds_folders').result).kind, 'ok');
+  assert.equal(received().filter((one) => one.method === 'start').length, 1, 'a person who did not answer is not a child that is wedged');
+});
+
+test('a cancel ends that one call with a sentence, tells creds, and the client stays usable', async (t) => {
+  const { client, clock, received } = rig(t);
+
+  const create = client.call('creds_exec', { entry: 'e-1' });
+  await until('the exec call reached the child', () => received().some((one) => one.tool === 'creds_exec'));
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  assert.equal(client.waiting().length, 1);
+  client.cancelWaiting();
+  const outcome = await create.result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'cancelled');
+  assert.deepEqual(client.waiting(), []);
+  await until('creds was told of the cancel', () => received().some((one) => one.method === 'notifications/cancelled'));
+  assert.equal((await client.call('creds_folders').result).kind, 'ok');
+});
+
+test('no creds MCP: an unknown road and a road that is not a program both give the sentence that names the cure, not a hang', async (t) => {
+  const noRoad = new CredsMcpClient({ clock: new FakeClock(), facts: { ...SPIKE_FACTS, road: undefined } });
+  t.after(() => { noRoad.dispose(); });
+  const missing = new CredsMcpClient({ clock: new FakeClock(), facts: { ...SPIKE_FACTS, road: { target: join(ownedTemp('coai-creds-client'), 'no-such-program'), args: [] } } });
+  t.after(() => { missing.dispose(); });
+
+  for (const outcome of [await noRoad.call('creds_list').result, await missing.call('creds_list').result]) {
+    assert.equal(outcome.kind, 'failed');
+    assert.equal(outcome.kind === 'failed' && outcome.why, 'absent');
+    assert.match(outcome.kind === 'failed' ? outcome.sentence : '', /Install the CredsForDevs extension in VS Code/u);
+  }
+});
+
+test('a creds MCP that is too old for a tool gives one sentence that names the tool and the update', async (t) => {
+  const { client, received } = rig(t, ['--tools=creds_list,creds_folders']);
+
+  const outcome = await client.call('creds_exec', { entry: 'e-1' }).result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'too-old');
+  assert.match(outcome.kind === 'failed' ? outcome.sentence : '', /no tool “creds_exec”.*Update the CredsForDevs extension/u);
+  assert.equal(received().some((one) => one.tool === 'creds_exec'), false, 'the old creds MCP was not asked for a tool it does not have');
+  assert.equal((await client.call('creds_list').result).kind, 'ok', 'its other tools still work');
+});
+
+test('a creds MCP that answers nothing to initialize gives the silent sentence at 30 seconds, not a spinner', async (t) => {
+  const { client, clock, received } = rig(t, ['--silent']);
+
+  const call = client.call('creds_list');
+  await until('the child started', () => received().some((one) => one.method === 'initialize'));
+  clock.advance(PLAIN_DEADLINE_MS);
+  const outcome = await call.result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'silent');
+  assert.match(outcome.kind === 'failed' ? outcome.sentence : '', /does not answer/u);
+});
+
+test('a child that dies in a call ends that call as closed, and the next call starts a new child', async (t) => {
+  const { client, received } = rig(t, ['--die-on=creds_exec']);
+
+  const outcome = await client.call('creds_exec', { entry: 'e-1' }).result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'closed');
+  assert.equal((await client.call('creds_folders').result).kind, 'ok');
+  assert.equal(received().filter((one) => one.method === 'start').length, 2);
+});
+
+test('a tool that coai does not call is refused with the list of the legal names, and no child is started for it', async (t) => {
+  const { client, received } = rig(t);
+
+  const outcome = await client.call('rm -rf /').result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'unknown-tool');
+  for (const name of CREDS_TOOLS) {
+    assert.match(outcome.kind === 'failed' ? outcome.sentence : '', new RegExp(name, 'u'));
+  }
+  assert.deepEqual(received(), []);
+});
+
+test('dispose ends the child process and every call in flight; a later call ends as closed', async (t) => {
+  const { client, received } = rig(t);
+  const create = client.call('creds_create', { folder: 'f-1' });
+  await until('the create call reached the child', () => received().some((one) => one.tool === 'creds_create'));
+  const pid = Number(received().find((one) => one.method === 'start')?.pid);
+
+  client.dispose();
+
+  const ended = await create.result;
+  assert.equal(ended.kind === 'failed' && ended.why, 'closed');
+  await until('the child process ended', () => { try { process.kill(pid, 0); return false; } catch { return true; } });
+  assert.equal((await client.call('creds_list').result).kind, 'failed');
+  assert.equal(received().filter((one) => one.method === 'start').length, 1, 'a disposed client starts nothing');
+});
+
+test('when the spike says creds answers no second call while a dialog is open, the client queues: the second call is not sent, and the view can say what it waits for', async (t) => {
+  const { client, clock, release, received, tools } = rig(t, ['--serialize'], { serializesCalls: true });
+
+  const create = client.call('creds_create', { folder: 'f-1' });
+  await until('the create call reached the child', () => tools().includes('creds_create'));
+  const list = client.call('creds_list');
+  assert.deepEqual(client.waiting().filter((one) => one.id === list.id).map((one) => one.phase), ['queued']);
+  clock.advance(PLAIN_DEADLINE_MS + 1_000);
+  assert.equal(await settled(list), 'pending', 'the queued call is not ended by the plain deadline: it has not been sent');
+  assert.deepEqual(tools(), ['creds_create'], 'creds is not asked a second call while a dialog is open');
+  writeFileSync(release, 'yes');
+
+  assert.equal((await create.result).kind, 'ok');
+  assert.equal((await list.result).kind, 'ok');
+  assert.deepEqual(tools(), ['creds_create', 'creds_list']);
+  assert.equal(received().filter((one) => one.method === 'start').length, 1);
+});
+
+test('no answer body reaches a log: a marker in the body is not in anything the client writes to the console', async (t) => {
+  const marker = 'BODY-MARKER-4F2A';
+  const { client } = rig(t, [`--list=${b64([{ id: 'e-1', name: marker }])}`, '--refuse=creds_folders']);
+  const written: string[] = [];
+  const names = ['log', 'info', 'warn', 'error', 'debug'] as const;
+  const saved = names.map((name) => console[name]);
+  names.forEach((name) => { console[name] = (...parts: unknown[]) => { written.push(parts.map(String).join(' ')); }; });
+  t.after(() => { names.forEach((name, at) => { console[name] = saved[at] as never; }); });
+
+  const list = await client.call('creds_list').result;
+  await client.call('creds_folders').result;
+
+  assert.equal(JSON.stringify(list).includes(marker), true, 'the marker is in the answer the caller gets');
+  assert.deepEqual(written.filter((line) => line.includes(marker)), []);
+});
+
+test('the client and its session start a program with an argument list and never a shell: a scan of both files finds no shell, no exec and no child_process', () => {
+  const FORBIDDEN = /shell\s*:\s*true|\bexec(?:Sync|File)?\s*\(|child_process/u;
+  const sources = ['credsMcpClient.ts', 'credsMcpSession.ts', 'credsMcpWire.ts'].map((name) => [name, readFileSync(join(process.cwd(), 'src', name), 'utf8')] as const);
+
+  assert.deepEqual(sources.filter(([, text]) => FORBIDDEN.test(text)).map(([name]) => name), []);
+  assert.equal(FORBIDDEN.test("spawn('x', [], { shell: true })"), true, 'the scan finds a known case');
+  assert.equal(FORBIDDEN.test("import { exec } from 'node:child_process'"), true, 'the scan finds a known case');
+  assert.match(readFileSync(join(process.cwd(), 'src', 'credsMcpSession.ts'), 'utf8'), /killTree:\s*true/u, 'the child tree is ended with the child');
+});

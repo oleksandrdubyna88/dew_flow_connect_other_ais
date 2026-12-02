@@ -3,6 +3,7 @@ id: t2-creds-client
 title: "credsMcpClient: the one road from the extension to the creds MCP, with a timeout and with refusals passed on as creds wrote them"
 kind: code
 complexity: 7
+status: partial  # built and tested against a fake creds MCP; the road of the spike (s1) is open: src_vs_code/src/credsSpikeFacts.ts
 dependsOn:
   - t1-sessions-module
 parallel: false
