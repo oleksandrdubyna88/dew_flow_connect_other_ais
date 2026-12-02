@@ -1,0 +1,26 @@
+# Copy ONCE to the consumer's .github/workflows/conventions-autobump.yml. It is only a stub: the logic lives in
+# the conventions repository (.github/workflows/conventions-autobump.yml) and follows `release`, so a fix reaches
+# every consumer with the next promotion. A consumer that copied the older self-contained template replaces it
+# with this stub.
+#
+# The called workflow decides whether Dependabot's conventions bump PR may auto-merge, and turns auto-merge on
+# only when the guard passes. For any other PR — a person's, or another Dependabot bump (NuGet, npm, Cargo,
+# Actions) — it says "not a conventions bump" and passes without touching that PR's auto-merge. The consumer sets
+# up, once:
+#   (a) branch protection requires the check `autobump / decide` (GitHub names a called job "<caller job> / <inner
+#       job>") — a failed or missing decision then blocks the merge;
+#   (b) the repository setting "Allow auto-merge" is on;
+#   (c) branch protection also requires the consumer's own CI checks (without required checks GitHub merges at
+#       once, and a red CI would merge).
+name: conventions-autobump
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  autobump:
+    uses: oleksandrdubyna88/dew_flow_conventions/.github/workflows/conventions-autobump.yml@release
