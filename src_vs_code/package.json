@@ -324,6 +324,18 @@
         "command": "coai.forgetPickedConversation",
         "title": "CoAI: forget the picked conversation",
         "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.refreshSessions",
+        "title": "Refresh the saved sessions",
+        "category": "ConnectOtherAIs",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "coai.cancelSessionsWait",
+        "title": "Cancel the wait for creds",
+        "category": "ConnectOtherAIs",
+        "icon": "$(close)"
       }
     ],
     "configuration": {
@@ -1026,6 +1038,11 @@
           "type": "webview",
           "id": "coai.panel",
           "name": "ConnectOtherAIs"
+        },
+        {
+          "id": "coai.sessions",
+          "name": "Saved sessions",
+          "contextualTitle": "Saved sessions"
         }
       ]
     },
@@ -1100,6 +1117,11 @@
           "command": "coai.terminalHosts",
           "when": "view == coai.panel",
           "group": "remote@1"
+        },
+        {
+          "command": "coai.refreshSessions",
+          "when": "view == coai.sessions",
+          "group": "navigation@0"
         }
       ],
       "commandPalette": [
@@ -1126,6 +1148,10 @@
         {
           "command": "coai.chatWithOtherAi",
           "when": "!terminalFocus"
+        },
+        {
+          "command": "coai.cancelSessionsWait",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -1178,6 +1204,13 @@
           "command": "coai.goToConversation",
           "when": "editorTextFocus",
           "group": "coai@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "coai.cancelSessionsWait",
+          "when": "view == coai.sessions && viewItem == coai.waiting",
+          "group": "inline"
         }
       ]
     },
@@ -1290,7 +1323,8 @@
   "activationEvents": [
     "onView:coai.panel",
     "onWebviewPanel:coaiChat",
-    "onUri"
+    "onUri",
+    "onView:coai.sessions"
   ],
   "icon": "media/icon.png",
   "keywords": [

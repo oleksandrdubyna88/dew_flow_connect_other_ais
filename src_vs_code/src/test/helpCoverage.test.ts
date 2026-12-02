@@ -414,6 +414,8 @@ const ALIAS: Record<string, string> = {
 /** Why a command needs no article. A sentence, on the record — never an empty string. */
 const SELF_EVIDENT: Record<string, string> = {
   'coai.help': 'It opens this help. An article explaining how to open the thing you are reading would be a joke at the reader’s expense.',
+  'coai.refreshSessions': 'It is the refresh button on the title bar of the “Saved sessions” view, which says what it lists in its first row; the view has no article before the real pass of epoch 4 E2 story s4 writes one.',
+  'coai.cancelSessionsWait': 'It is the cancel button on a row that says “Waiting for your answer in creds”; the row itself tells the person to use it, and the command is hidden from the command palette.',
 };
 
 const SETTING_ALIAS: Record<string, string> = {

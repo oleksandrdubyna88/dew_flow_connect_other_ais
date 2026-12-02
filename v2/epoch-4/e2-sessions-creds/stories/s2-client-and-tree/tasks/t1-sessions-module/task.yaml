@@ -3,6 +3,7 @@ id: t1-sessions-module
 title: "The module shell/modules/sessions and the view coai.sessions, loaded only when the view is opened"
 kind: code
 complexity: 5
+status: done
 dependsOn: []
 parallel: false
 security: false

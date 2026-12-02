@@ -39,6 +39,13 @@
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
+      "id": "sessions",
+      "entry": "shell/modules/sessions/index.ts",
+      "out": "dist/modules/sessions.js",
+      "budgetBytes": 40960,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
+    },
+    {
       "id": "runtime",
       "entry": "shell/modules/runtime.ts",
       "out": "dist/modules/runtime.js",

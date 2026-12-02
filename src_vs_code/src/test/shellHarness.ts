@@ -179,6 +179,7 @@ export function recordingEditor(): RecordingEditor {
       tabGroups: { all: [], activeTabGroup: { activeTab: undefined }, onDidChangeTabs: () => disposable },
       registerWebviewPanelSerializer: (type: string, serializer: { deserializeWebviewPanel: (panel: unknown, state: unknown) => Thenable<void> | void }) => { registrations.push(`serializer:${type}`); serializers.set(type, serializer); return disposable; },
       registerWebviewViewProvider: (type: string, provider: unknown) => { registrations.push(`view:${type}`); viewProviders.set(type, provider); return disposable; },
+      registerTreeDataProvider: (id: string) => { registrations.push(`tree:${id}`); return disposable; },
       registerUriHandler: (handler: unknown) => { uriHandlers.push(handler); return disposable; },
     }),
     workspace: section('workspace', {

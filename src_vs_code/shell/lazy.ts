@@ -4,7 +4,7 @@
 import { join } from 'node:path';
 import type * as vscode from 'vscode';
 import { LOADING, mark } from './measure';
-import { MODULE_LEGACY, MODULE_RUNTIME, SHELL_KEY_NAME } from './ids';
+import { MODULE_LEGACY, MODULE_RUNTIME, MODULE_SESSIONS, SHELL_KEY_NAME } from './ids';
 
 /** What the person did on the menu the sidebar module drew first, handed to the old code with the view (v2 E4). */
 export interface SidebarHandOver {
@@ -71,6 +71,38 @@ export interface ChatModule extends Pick<ShellModule, 'command' | 'start' | 'dea
  * `menuReady` or the first command, never inside the cold start's M2 window.
  */
 export type InstallModule = Pick<ShellModule, 'command' | 'start' | 'deactivate'>;
+
+/**
+ * What the sessions module exports (v2 epoch 4 E2): the part of `ShellModule` that the view of the SAVED sessions answers (its two commands), the rows of the
+ * view, and the `TreeItem` of a row. A row is an opaque object here: the module makes it, and the entry only hands it back.
+ */
+export interface SessionsModule extends Pick<ShellModule, 'command' | 'deactivate'> {
+  /** The rows under `element` (the root rows when it is `undefined`). `changed` asks the view to read its rows again; it is the same function every call. */
+  readonly children: (element: object | undefined, changed: () => void) => Thenable<object[]>;
+  /** The `TreeItem` of a row this module made. */
+  readonly item: (element: object) => vscode.TreeItem;
+}
+
+/**
+ * The provider of the saved-sessions view, made by the entry and loaded on its FIRST call: building it reads nothing and starts nothing, and the sessions
+ * module (the creds MCP client, the controller) loads when the view first asks for its rows. `onDidChangeTreeData` only keeps the listeners, so the editor's
+ * subscription at registration loads nothing either; the module fires them through the `changed` it is given.
+ */
+export function sessionsProvider(): vscode.TreeDataProvider<object> {
+  let listeners: readonly ((row: undefined) => void)[] = [];
+  const changed = (): void => { for (const listener of listeners) { listener(undefined); } };
+  const module = (): Promise<SessionsModule> => lazy<SessionsModule>(MODULE_SESSIONS);
+
+  return {
+    onDidChangeTreeData: (listener) => {
+      listeners = [...listeners, listener];
+
+      return { dispose: () => { listeners = listeners.filter((known) => known !== listener); } };
+    },
+    getChildren: (element) => module().then((loaded) => loaded.children(element, changed)),
+    getTreeItem: (element) => module().then((loaded) => loaded.item(element)),
+  };
+}
 
 /** What a `runtime` module exports: the one `HostRuntime` of the host (`src/runtimeState.ts`); this file never names its type. */
 export interface RuntimeModule {

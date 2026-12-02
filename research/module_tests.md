@@ -7089,3 +7089,15 @@ What these tests do not prove: that a later version of npm, jest, vitest, tsc or
 | A shared slot folder with several users (`/var/lib/coai/slots`, group and mode), arm64, Windows and macOS | **not covered** | the install of epoch 2 E2 makes the shared folder; the run needs a Linux or WSL host |
 
 What these tests do not prove: that a real model writes what its task says, answers the resolver's schema or raises the finding a reviewer should; the time of a real round of checks on this repository (about 12 minutes by E4; the acceptance's checks are two shell scripts); that two real coders on a loaded host fit the memory test (the acceptance sets `memoryMb` small, so that two jobs are admitted whatever else the host runs).
+
+## v2 epoch 4 E2 s2 — the sessions client and the tree of saved sessions (2026-12-02, built before the spike s1)
+
+| Flow | State | Test or reason |
+|---|---|---|
+| The client starts a creds MCP child, `initialize`, `tools/list`, `tools/call`; a refusal body `{error, hint}`; the 30 s and 5 min deadlines on a fake clock; a list call answered while a consent call waits past 30 s; a cancel; a dead, silent, absent or too old creds MCP; the queue mode; dispose ends the child | covered | `credsMcpClient.test.ts` against a REAL child, `src/test/fakeCredsMcp.mjs`, which speaks the lines of the creds MCP |
+| The tree VM, user, session from `creds_folders` and `creds_list`, the tmux reading, the refusal of a name that fails `credsSession.ts`, the state "open in this window" or "not known", the empty sentence | covered | `sessionsTree.test.ts` (the pure tree, `readTmux`, and `SessionsController` against the same fake child: one `creds_folders` and one `creds_list` call, no other call) |
+| Activation registers the tree provider and nothing else for the view | covered | `entryPurity.test.ts` |
+| The view `coai.sessions` and the commands `coai.refreshSessions` and `coai.cancelSessionsWait` in a real editor | **not covered** | no `test:host` scenario yet (story s4 runs the real pass); the module is loaded and its rows are drawn by `shell/modules/sessions/index.ts`, which only the editor can run |
+| The REAL creds MCP: the road, the dialogs, the second call while a dialog is open | **not covered** | story s1 (the spike) measures them; `src/credsSpikeFacts.ts` holds each as an open fact |
+
+What these tests do not prove: that the shapes of `creds_list` and `creds_folders` in the fake are the ones of a real creds MCP (they are read from `dew_flow_creds_for_devs` · `src_mcp/src/McpJsonContext.cs`, not measured), and that a terminal entry of a real person names its host in `dependsOn`.
