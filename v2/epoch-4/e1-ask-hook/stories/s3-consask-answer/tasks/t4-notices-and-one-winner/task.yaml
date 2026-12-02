@@ -13,7 +13,7 @@ files:
   - src_mcp/tests/TheAskHookHasOneWinnerTests.cs
 dod:
   - id: d1
-    item: "the notice ask-hook-answered is written one time for an answered call: its class is not failure, and it names each question, the labels that were chosen and the models that agreed, through Redaction; it makes no toast"
+    item: "the notice ask-hook-answered is written one time for an answered call: its class is outcome, and it names each question, the labels that were chosen and the models that agreed, through Redaction; it makes no toast"
   - id: d2
     item: "the notice ask-hook-failed has the class failure and is written at most one time a day for each reason (consask off or no row, the deadline, an output that could not be written); a call with no majority writes ask-hook-not-settled, not a failure"
   - id: d3

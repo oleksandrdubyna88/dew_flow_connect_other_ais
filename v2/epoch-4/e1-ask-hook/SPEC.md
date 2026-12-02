@@ -98,8 +98,8 @@ in the notifications.
 
 | Code | Class | When | Toast |
 |---|---|---|---|
-| `ask-hook-answered` | information | one for each answered call: the questions, the labels, the models that agreed | no |
-| `ask-hook-not-settled` | information | the rows did not agree, the person got the widget | no |
+| `ask-hook-answered` | outcome | one for each answered call: the questions, the labels, the models that agreed | no |
+| `ask-hook-not-settled` | outcome | the rows did not agree, the person got the widget | no |
 | `ask-hook-failed` | failure | consask off or no row, the deadline, an output that could not be written; at most one a day for each reason | by the rules of the page |
 
 Every text passes `Redaction` before it is written.
