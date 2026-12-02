@@ -6,7 +6,7 @@ import { AccountsDriver } from '../remoteAccountsDriver';
 import { FIRST_DELAY_MS, ROUND_GAP_MS, STATE_KEY, accountsHosts } from '../remoteAccountsRound';
 import { TableModel, blockOf, tableModel } from '../remoteAccountsTable';
 import { readableOf } from '../remoteHosts';
-import { LOOK_AFTER_MS, lookSoon } from '../remoteHostsLook';
+import { LOOK_AFTER_MS, LOOK_AGAIN_MS, lookSoon, touchesRefusals } from '../remoteHostsLook';
 import type { LookSoon } from '../remoteHostsLook';
 import type { LiveTerminal } from '../terminalSource';
 import { Backing, FakeDisk, Window, instant, windowOver } from './hostsFakes';
@@ -52,7 +52,6 @@ interface Peer {
 interface Rig {
   readonly backing: Backing;
   readonly disk: FakeDisk;
-  readonly tasks: Task[];
   /** A window that joins now, as `bindTerminalAccounts` binds it: the driver reads once. */
   readonly join: (name: string, hosts: readonly string[]) => Promise<Peer>;
   /** Lets what is queued finish; the fakes do no I/O, so a few macrotasks are enough. */
@@ -66,75 +65,33 @@ interface Rig {
   readonly now: () => number;
 }
 
+/** The names the host half gives the files of the folder: what `touchesRefusals` is asked with, as the host asks it. */
+const NAMES = { file: 'refused.json', markerPrefix: 'unsure-', withdrawnPrefix: 'withdrawn-' };
+
 async function settle(): Promise<void> {
   for (let n = 0; n < 40; n += 1) {
     await instant();
   }
 }
 
-function rig(): Rig {
-  const backing = new Backing();
-  const disk = new FakeDisk();
+/** The fake clock, shared by every window, and the timers on it. */
+interface Clock {
+  readonly tasks: Task[];
+  readonly timerOf: (owner: string, kind: Task['kind']) => (ms: number, run: () => void) => Task;
+  readonly clear: (handle: unknown) => void;
+  readonly advance: (ms: number) => Promise<void>;
+  readonly now: () => number;
+}
+
+function clockOver(): Clock {
   const tasks: Task[] = [];
-  const peers: Peer[] = [];
   const clock = { now: 1_000_000 };
-  const timerOf = (owner: string, kind: Task['kind']) => (ms: number, run: () => void): Task => {
+  const timerOf: Clock['timerOf'] = (owner, kind) => (ms, run) => {
     const task: Task = { at: clock.now + ms, ms, run, owner, kind, cleared: false, fired: false };
     tasks.push(task);
 
     return task;
   };
-  const clearTask = (handle: unknown): void => { (handle as Task).cleared = true; };
-  // What a watch of the folder does: every window is nudged by a change of a file.
-  disk.onChange = () => { for (const one of peers) { one.look.nudge(); } };
-
-  const join = async (name: string, hosts: readonly string[]): Promise<Peer> => {
-    const window = windowOver(backing, disk);
-    const keeper = window.keeper;
-    const terminals = hosts.map((host) => terminal(host));
-    const events: string[] = [];
-    const looks = { count: 0 };
-    const self: { current?: Peer } = {};
-    const peer = (): Peer => self.current as Peer;
-    const driver = new AccountsDriver({
-      test: false,
-      live: () => terminals,
-      permitted: async () => typeof (await keeper.permission()) === 'object',
-      may: (host) => { events.push(`may ${host}`); return keeper.may('round', host); },
-      standings: () => keeper.standings(),
-      call: async (host) => {
-        events.push(`call ${host}`);
-        await peer().hold?.(host);
-
-        return { kind: 'answered', code: 0, stdout: JSON.stringify({ host }) };
-      },
-      parse: (run) => claudeFound(`${(JSON.parse(run.stdout) as { host: string }).host}@example.test`),
-      now: () => clock.now,
-      setTimer: timerOf(name, 'round'),
-      clearTimer: clearTask,
-      landed: () => { void redraw(peer()); },
-      log: () => undefined,
-      agy: agyBlocksInMemory(),
-      readState: () => window.view.get(STATE_KEY),
-      door: keeper,
-      canBeShown: () => undefined,
-    });
-    // The look of the host: the change signal, which calls the driver and draws the page again (`remoteAccountsHost.ts`, `bindTerminalAccounts`).
-    const look = lookSoon({
-      look: () => { peer().looks.count += 1; void driver.changed(); void redraw(peer()); },
-      setTimer: timerOf(name, 'look'),
-      clearTimer: clearTask,
-    });
-    const made: Peer = { name, window, driver, look, terminals, events, looks, page: undefined, hold: undefined };
-    self.current = made;
-    peers.push(made);
-    await driver.changed();
-    await redraw(made);
-    await settle();
-
-    return made;
-  };
-
   const advance = async (ms: number): Promise<void> => {
     const target = clock.now + ms;
     for (;;) {
@@ -151,16 +108,82 @@ function rig(): Rig {
     await settle();
   };
 
+  return { tasks, timerOf, clear: (handle) => { (handle as Task).cleared = true; }, advance, now: () => clock.now };
+}
+
+/** The driver of a window, bound as `remoteAccountsHost.ts` binds it: over the window's own keeper, the fake clock and a call that only records. */
+function driverOf(window: Window, clock: Clock, name: string, peer: () => Peer): AccountsDriver {
+  const keeper = window.keeper;
+
+  return new AccountsDriver({
+    test: false,
+    live: () => peer().terminals,
+    permitted: async () => typeof (await keeper.permission()) === 'object',
+    may: (host) => { peer().events.push(`may ${host}`); return keeper.may('round', host); },
+    standings: () => keeper.standings(),
+    call: async (host) => {
+      peer().events.push(`call ${host}`);
+      await peer().hold?.(host);
+
+      return { kind: 'answered', code: 0, stdout: JSON.stringify({ host }) };
+    },
+    parse: (run) => claudeFound(`${(JSON.parse(run.stdout) as { host: string }).host}@example.test`),
+    now: clock.now,
+    setTimer: clock.timerOf(name, 'round'),
+    clearTimer: clock.clear,
+    landed: () => { void redraw(peer()); },
+    log: () => undefined,
+    agy: agyBlocksInMemory(),
+    readState: () => window.view.get(STATE_KEY),
+    door: keeper,
+    canBeShown: () => undefined,
+  });
+}
+
+/** The look of a window, as the host binds it: the change signal calls the driver and draws the page again (`bindTerminalAccounts`). */
+function lookOf(clock: Clock, name: string, driver: AccountsDriver, peer: () => Peer): LookSoon {
+  return lookSoon({
+    look: () => { peer().looks.count += 1; void driver.changed(); void redraw(peer()); },
+    setTimer: clock.timerOf(name, 'look'),
+    clearTimer: clock.clear,
+  });
+}
+
+/** A window joins, as `bindTerminalAccounts` binds it: its driver reads once, and the page is drawn. */
+async function joinOver(shared: { readonly backing: Backing; readonly disk: FakeDisk; readonly clock: Clock; readonly peers: Peer[] }, name: string, hosts: readonly string[]): Promise<Peer> {
+  const window = windowOver(shared.backing, shared.disk);
+  const self: { current?: Peer } = {};
+  const peer = (): Peer => self.current as Peer;
+  const terminals = hosts.map((host) => terminal(host));
+  const events: string[] = [];
+  const looks = { count: 0 };
+  const driver = driverOf(window, shared.clock, name, peer);
+  const look = lookOf(shared.clock, name, driver, peer);
+  const made: Peer = { name, window, driver, look, terminals, events, looks, page: undefined, hold: undefined };
+  self.current = made;
+  shared.peers.push(made);
+  await driver.changed();
+  await redraw(made);
+  await settle();
+
+  return made;
+}
+
+function rig(): Rig {
+  const shared = { backing: new Backing(), disk: new FakeDisk(), clock: clockOver(), peers: [] as Peer[] };
+  // What a watch of the folder does: a change of a file that carries a decision nudges every window; the lock and the beside-files do not.
+  shared.disk.onChange = (name) => { if (touchesRefusals(name, NAMES)) { for (const one of shared.peers) { one.look.nudge(); } } };
+  const { tasks } = shared.clock;
+
   return {
-    backing,
-    disk,
-    tasks,
-    join,
+    backing: shared.backing,
+    disk: shared.disk,
+    join: (name, hosts) => joinOver(shared, name, hosts),
     settle,
-    advance,
+    advance: shared.clock.advance,
     rounds: (peer) => tasks.filter((one) => one.owner === peer.name && one.kind === 'round' && !one.cleared && !one.fired),
     pendingLooks: () => tasks.filter((one) => one.kind === 'look' && !one.cleared && !one.fired),
-    now: () => clock.now,
+    now: shared.clock.now,
   };
 }
 
@@ -251,7 +274,7 @@ test('F1-W2: a Start in A shows in B after the look; B, which had no timer, arms
   assert.deepEqual(callsOf(a), [], 'A has no terminal and called a host');
 });
 
-test('F1-W2 (residual of 3.3): a Start in A when the copy in the row has not reached B is not shown by B; the door stays closed, B arms nothing and calls nothing', async () => {
+test('F1-W2 (residual of 3.3 and the second look): a Start in A when the copy in the row has not reached B by the first look is not shown then; the door stays closed; when the copy arrives before the second look, B shows it and arms its round', async () => {
   const { r, a } = await allowed();
   await a.driver.stop();
   const b = await r.join('B', ['h1']);
@@ -264,6 +287,12 @@ test('F1-W2 (residual of 3.3): a Start in A when the copy in the row has not rea
   assert.equal(stopped(b), true, 'B showed "running" from a row it had not received: the residual is not what 3.3 says');
   assert.deepEqual(r.rounds(b), []);
   assert.deepEqual(callsOf(b), [], 'B called a host while its copy of the row said "stopped"');
+
+  b.window.view.sync();
+  await r.advance(LOOK_AGAIN_MS);
+
+  assert.equal(stopped(b), false, 'the second look did not show the Start once the copy had arrived');
+  assert.deepEqual(r.rounds(b).map((one) => one.ms), [FIRST_DELAY_MS], 'B did not arm its round after the second look');
 });
 
 test('F1-W3: a withdrawal in A shows in B after the look; B has no readings, no timer and made no call after the first, and its door already says no-permission', async () => {
@@ -362,23 +391,52 @@ test('F1-W6: "Not this host" in A for a host that B is calling now: the block of
   assert.equal(b.driver.memory().get('h1')?.reading, undefined, 'the result that was held open when h1 was refused reached B\'s memory');
 });
 
-test('F1-W7: a look over a quiet folder writes nothing: no replace, no withdrawal file, no marker, no claim; and it arms no second look', async () => {
+/** The writes of a look that found something to save: any of these over a quiet folder would be a window waking the others. */
+const writesOf = (disk: FakeDisk): readonly string[] =>
+  disk.calls.filter((one) => one === 'replace' || one.startsWith('withdrawn:') || one.startsWith('unwithdraw:') || one.startsWith('unmark:') || one.startsWith('claim'));
+
+test('F1-W7: a look over a quiet folder writes nothing: no replace, no withdrawal file, no marker, no claim; its burst is the look and ONE more, and then nothing is pending', async () => {
   const { r } = await allowed();
   const b = await r.join('B', ['h1']);
-  await r.advance(LOOK_AFTER_MS);
+  await r.advance(LOOK_AFTER_MS + LOOK_AGAIN_MS);
   r.disk.calls.length = 0;
   const looks = b.looks.count;
   const listings = r.disk.listings;
 
   b.look.nudge();
   await r.advance(LOOK_AFTER_MS);
-  await r.advance(5000);
-
   assert.equal(b.looks.count, looks + 1, 'the companion: the look did not run, so "nothing was written" proves nothing');
   assert.ok(r.disk.listings > listings, 'the companion: the look read no folder');
-  const writes = r.disk.calls.filter((one) => one === 'replace' || one.startsWith('withdrawn:') || one.startsWith('unwithdraw:') || one.startsWith('unmark:') || one.startsWith('claim'));
-  assert.deepEqual(writes, [], 'a look over a quiet folder wrote to it, so two windows could wake each other for ever');
+  await r.advance(LOOK_AGAIN_MS);
+  await r.advance(20_000);
+
+  assert.equal(b.looks.count, looks + 2, 'the burst was not the first look and ONE more');
+  assert.deepEqual(writesOf(r.disk), [], 'a look over a quiet folder wrote to it, so two windows could wake each other for ever');
   assert.deepEqual(r.pendingLooks(), [], 'the look armed another look');
+});
+
+test('F1-W7b: a change that cannot land (the disk refuses the replace) does not wake the windows for ever: the lock and the beside-files of every read are no news, and a withdrawal file still is', async () => {
+  const { r, a } = await allowed();
+  const b = await r.join('B', ['h1']);
+  await r.advance(LOOK_AFTER_MS + LOOK_AGAIN_MS);
+  r.disk.failReplace = true;
+  await a.window.keeper.commit({ kind: 'person', host: 'h1', answer: 'no' });
+  await r.settle();
+  assert.equal(r.disk.markers().length, 1, 'setup: the refusal is a marker that waits, and the file did not take it');
+
+  // The marker is real news: one burst in each window. What every read of a waiting change then does — claim, replace, release — is not.
+  await r.advance(LOOK_AFTER_MS + LOOK_AGAIN_MS);
+  const looks = [a.looks.count, b.looks.count];
+  const claims = r.disk.called('claim').length;
+  await r.advance(60_000);
+
+  assert.ok(r.disk.called('claim').length > 0 && claims > 0, 'the companion: no read tried to land the waiting change, so the lock was never touched');
+  assert.deepEqual([a.looks.count, b.looks.count], looks, 'the lock of every read woke the windows again: they look for ever');
+  assert.deepEqual(r.pendingLooks(), []);
+
+  r.disk.failReplace = false;
+  await a.window.keeper.withdraw();
+  assert.ok(r.pendingLooks().length > 0, 'a withdrawal file did not nudge the windows');
 });
 
 test('F1-W8: "Read this host again" in A, with B\'s copy current: B\'s page shows it and the look does not carry the refusal back into the file', async () => {

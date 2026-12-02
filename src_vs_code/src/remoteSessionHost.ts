@@ -16,7 +16,7 @@ import { HOSTS_SAID, UnkeptWhy, notKeptSaid } from './remoteHostsSaid';
 import { HostKeeper, failedHostOf, hostKeeper } from './remoteKeeper';
 import { Allowed, Permission, PermissionAsked, SessionAnswer, permissionAsker } from './remotePermission';
 import { PermissionRow } from './remoteKeeperDoor';
-import { lookSoon } from './remoteHostsLook';
+import { lookSoon, touchesRefusals } from './remoteHostsLook';
 import { PickRow, Picked, Purpose, RemoteAnswer, RoadSeams, onePerTerminal, reachOf, readsKey, remoteRoad } from './remoteRead';
 import { refusalsDiskOver } from './remoteRefusalsDisk';
 import { refusalsStore } from './remoteRefusalsStore';
@@ -51,6 +51,7 @@ const BUTTON_LABEL: Readonly<Record<HostButton, string>> = { 'not-this-host': 'N
 const REFUSED_FILE = 'refused.json';
 const MARKER_PREFIX = 'unsure-';
 const WITHDRAWN_PREFIX = 'withdrawn-';
+const DISK_NAMES = { file: REFUSED_FILE, markerPrefix: MARKER_PREFIX, withdrawnPrefix: WITHDRAWN_PREFIX };
 
 /**
  * The ONE question (W14), through the one door every message goes through: raised ONLY by the permission's asker, never by a timer, the keeper or
@@ -466,7 +467,7 @@ const rowOf = (state: vscode.Memento): PermissionRow => ({
 
 /** The keeper of this window over the profile's state and the folder of this side's refusals file. */
 function keeperOf(context: vscode.ExtensionContext, folder: string, changed: () => void): HostKeeper {
-  const store = refusalsStore(refusalsDiskOver(folder, { file: REFUSED_FILE, markerPrefix: MARKER_PREFIX, withdrawnPrefix: WITHDRAWN_PREFIX }, thisMachine), Date.now);
+  const store = refusalsStore(refusalsDiskOver(folder, DISK_NAMES, thisMachine), Date.now);
   const keeperRef: { current?: HostKeeper } = {};
   const keeper = hostKeeper({
     state: context.globalState,
@@ -494,14 +495,22 @@ function keeperOf(context: vscode.ExtensionContext, folder: string, changed: () 
  * What another window wrote is seen by this window as a write of its own is (F1 of `todo/PLAN_accounts_tab_follow_ups_after_r12.md`): a watch of this
  * side's hosts folder and the focus of the window both nudge ONE look (`remoteHostsLook.ts`), and the look is `look`, the change signal the keeper gives
  * for a write of this window. The glob is under the PARENT of the folder, which may not exist until the first write (as `consultantHealthPanel.ts` does).
- * In test mode neither is started: the test door's `watchFolder` turns the watch on for the one scenario that needs the real one.
+ * Only a change of the refusals file, a marker or a withdrawal file nudges (`touchesRefusals`): the lock and the beside-files of an atomic write are made
+ * and removed by every read that has a change waiting, and would wake every window again each second. A write made while the watch was starting can be
+ * missed, so starting the watch nudges once. In test mode neither is started: the test door's `watchFolder` turns the watch on for the one scenario that needs the real one.
  */
 function followOtherWindows(folder: string, look: () => void, test: boolean): readonly vscode.Disposable[] {
   const soon = lookSoon({ look, setTimer: (ms, run) => setTimeout(run, ms), clearTimer: (handle) => { clearTimeout(handle as ReturnType<typeof setTimeout>); } });
   let unwatch: (() => void) | undefined;
+  const onFile = (path: string): void => { if (touchesRefusals(basename(path), DISK_NAMES)) { soon.nudge(); } };
   const watchFolder = (on: boolean): void => {
     unwatch?.();
-    unwatch = on ? watchGlob(dirname(folder), `${basename(folder)}/*`, soon.nudge) : undefined;
+    unwatch = on ? watchGlob(dirname(folder), `${basename(folder)}/*`, onFile) : undefined;
+    if (on) {
+      soon.nudge();
+    } else {
+      soon.cancel();
+    }
   };
   watchSwitch = watchFolder;
   if (!test) {
