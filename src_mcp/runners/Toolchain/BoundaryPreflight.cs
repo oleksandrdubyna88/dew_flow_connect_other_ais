@@ -44,7 +44,7 @@ internal static class BoundaryPreflight
 
     /// <summary>Every item the script must answer, in the order it asks.</summary>
     internal static readonly IReadOnlyList<string> Items =
-        [WorktreeWrite, MainHidden, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, TempIsTheJobs, CoderFolderHidden, OtherJobFolderHidden, KeysHidden, SignInAbsent, NetworkState, NoSocketsNoInterop, CleanEnvironment];
+        [WorktreeWrite, MainHidden, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, TempIsTheJobs, CoderFolderHidden, OtherJobFolderHidden, KeysHidden, SlotsHidden, SignInAbsent, NetworkState, NoSocketsNoInterop, CleanEnvironment];
 
     /// <summary>The items of a check preflight for <paramref name="job"/>: <see cref="Items"/>, and the submodule row when the job has a mount — a job with none is asked exactly what E2 asked.</summary>
     internal static IReadOnlyList<string> ItemsFor(BoundaryJob job) => job.Mounts.Count == 0 ? Items : [.. Items, SubmodulesReadOnly];
@@ -59,9 +59,12 @@ internal static class BoundaryPreflight
 
     internal const string KeysHidden = "keys-folder-hidden";
 
+    /// <summary>The row that proves the host-level slot folder cannot be read, and so cannot be locked, from inside a unit (verify E5-M3).</summary>
+    internal const string SlotsHidden = "slots-folder-hidden";
+
     /// <summary>Every item the coder's script must answer, in the order it asks: the check items that still hold for a launch that needs the network and a home, and three of its own.</summary>
     internal static readonly IReadOnlyList<string> CoderItems =
-        [WorktreeWrite, MainHidden, CoderRootReadOnly, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, SignInReadOnly, ProgramVisible, TempIsTheJobs, NetworkState, NoSocketsNoInterop, CleanEnvironment, SignInAbsent, KeysHidden];
+        [WorktreeWrite, MainHidden, CoderRootReadOnly, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, SignInReadOnly, ProgramVisible, TempIsTheJobs, NetworkState, NoSocketsNoInterop, CleanEnvironment, SignInAbsent, KeysHidden, SlotsHidden];
 
     /// <summary>The items of a coder preflight for <paramref name="job"/>: <see cref="CoderItems"/>, and the submodule row when the job has a mount.</summary>
     internal static IReadOnlyList<string> CoderItemsFor(BoundaryJob job) => job.Mounts.Count == 0 ? CoderItems : [.. CoderItems, SubmodulesReadOnly];
@@ -147,7 +150,17 @@ internal static class BoundaryPreflight
 
     /// <summary>The check script reads the coder's folder as its eighth argument, after the seven of <see cref="Header"/>, and the key folder and keys file (one string, space between, empty when none is named) as its ninth.</summary>
     private const string CheckHeader = """
-        coderdir=$8; keylist=$9; shift 9; otherjob=$1
+        coderdir=$8; keylist=$9; shift 9; otherjob=$1; slots=$2
+        """;
+
+    /// <summary>
+    /// The host-level slot folder (<c>$slots</c>, at its real path; empty when none is named) cannot be read from inside a unit: no listing, and no open of <c>slots.lock</c> or the ledger for reading — a unit that can open the lock file can <c>flock</c> it, a read-only mount notwithstanding, and stop every start of
+    /// every user (verify E5-M3). Shared by the check script and the claude coder's script.
+    /// </summary>
+    internal const string SlotsRow = """
+        if [ -z "$slots" ]; then row slots-folder-hidden ok "no slot folder is named for this job, so there is none to hide"
+        elif ls -A "$slots" >/dev/null 2>&1 || { true < "$slots/slots.lock"; } 2>/dev/null || { true < "$slots/reservations.json"; } 2>/dev/null; then row slots-folder-hidden bad "the host-level slot folder can be read from inside the unit, so the unit could hold its lock"
+        else row slots-folder-hidden ok "the host-level slot folder cannot be read from inside the unit"; fi
         """;
 
     /// <summary>A check unit holds no key material: the key folder and the keys file (the pool's, at their real paths) cannot be read from it. Not named: nothing to hide.</summary>
@@ -188,7 +201,7 @@ internal static class BoundaryPreflight
         """;
 
     private const string CoderHeader = """
-        root=$8; cred=$9; shift 9; prog=$1; mode=$2; keys=$3; inunit=$4
+        root=$8; cred=$9; shift 9; prog=$1; mode=$2; keys=$3; inunit=$4; slots=$5
         """;
 
     private const string CoderRootRow = """
@@ -242,30 +255,30 @@ internal static class BoundaryPreflight
     /// <summary>
     /// <c>$1</c> worktree, <c>$2</c> main checkout, <c>$3</c> real home, <c>$4</c> network (<c>none</c>|<c>host</c>), <c>$5</c> job id, <c>$6</c> the Windows program to try (empty: none), <c>$7</c> the resolver file bound back under <c>/mnt</c> for a host-network step (empty: none), <c>$8</c> the coder's folder, which must not be visible, <c>$9</c> the key folder and keys file, which must not be readable.
     /// </summary>
-    private static readonly string Script = Join(Header, CheckHeader, WorktreeRow, MainRow, GitRow, ManagerRow, ExeRow, HomeRow, TempRow, CoderFolderRow, OtherJobRow, CheckKeysRow, CheckSignInRow, NetworkRow, SocketsRow, EnvironmentRow);
+    private static readonly string Script = Join(Header, CheckHeader, WorktreeRow, MainRow, GitRow, ManagerRow, ExeRow, HomeRow, TempRow, CoderFolderRow, OtherJobRow, CheckKeysRow, SlotsRow, CheckSignInRow, NetworkRow, SocketsRow, EnvironmentRow);
 
     /// <summary>
     /// The coder's script: the same rows over the same fragments, plus <c>$8</c> the coder root (a write beside the worktree must be refused), <c>$9</c> the sign-in file inside the unit (empty: none; read-only) and a tenth, the program of the launch (it must be there) — read after a <c>shift 9</c>, because systemd expands <c>${NAME}</c> in a command line, so no script of this family may spell one. After the program come the launch's mode (<c>keyed</c> when it carries a pool key and so binds no sign-in file,
     /// else <c>bound</c>), the key folder to hide and the path the sign-in file would have inside the unit (epoch 3 E2 s7): the two rows <see cref="SignInAbsent"/> and <see cref="KeysHidden"/> prove, for a keyed launch, that the person's file is not in the unit and the key folder cannot be read from it.
     /// </summary>
-    private static readonly string CoderScript = Join(Header, CoderHeader, WorktreeRow, MainRow, CoderRootRow, GitRow, ManagerRow, ExeRow, HomeRow, SignInRow, ProgramRow, TempRow, NetworkRow, SocketsRow, EnvironmentRow, SignInAbsentRow, KeysHiddenRow);
+    private static readonly string CoderScript = Join(Header, CoderHeader, WorktreeRow, MainRow, CoderRootRow, GitRow, ManagerRow, ExeRow, HomeRow, SignInRow, ProgramRow, TempRow, NetworkRow, SocketsRow, EnvironmentRow, SignInAbsentRow, KeysHiddenRow, SlotsRow);
 
-    private static string ScriptFor(BoundaryJob job) => job.Mounts.Count == 0 ? Script : Join(Script, SubmodulesRow(1));
+    private static string ScriptFor(BoundaryJob job) => job.Mounts.Count == 0 ? Script : Join(Script, SubmodulesRow(2));
 
-    private static string CoderScriptFor(BoundaryJob job) => job.Mounts.Count == 0 ? CoderScript : Join(CoderScript, SubmodulesRow(4));
+    private static string CoderScriptFor(BoundaryJob job) => job.Mounts.Count == 0 ? CoderScript : Join(CoderScript, SubmodulesRow(5));
 
     internal static IReadOnlyList<string> MountArguments(BoundaryJob job) => [.. job.Mounts.SelectMany(mount => new[] { mount.Target, mount.Source })];
 
     /// <summary>The command of the preflight unit.</summary>
     internal static IReadOnlyList<string> Command(BoundaryJob job, BoundaryHost host, CheckNetwork network, string program, string otherJob = "") =>
-        ["/bin/sh", "-c", ScriptFor(job), "coai-preflight", job.Tree.Root, job.Tree.MainCheckout, host.ResolvedHome, network == CheckNetwork.Private ? "none" : "host", job.JobId, program, network == CheckNetwork.Host ? host.ResolverFile : string.Empty, job.CoderFolder, string.Join(' ', new[] { job.KeysFolder, job.KeysFile }.Where(path => path.Length > 0)), otherJob, .. MountArguments(job)];
+        ["/bin/sh", "-c", ScriptFor(job), "coai-preflight", job.Tree.Root, job.Tree.MainCheckout, host.ResolvedHome, network == CheckNetwork.Private ? "none" : "host", job.JobId, program, network == CheckNetwork.Host ? host.ResolverFile : string.Empty, job.CoderFolder, string.Join(' ', new[] { job.KeysFolder, job.KeysFile }.Where(path => path.Length > 0)), otherJob, job.SlotsFolder, .. MountArguments(job)];
 
     /// <summary>
     /// The command of the coder's preflight unit: the program of the launch, the copy of the Windows program to try, the sign-in file as the unit sees it (empty when the launch binds none) and the resolver file, as the launch itself gets them. The network is the host's — the CLI
     /// talks to its vendor — so the network row only says so.
     /// </summary>
     internal static IReadOnlyList<string> CoderCommand(BoundaryJob job, BoundaryHost host, CoderProgram program, string windowsCopy, string signInInUnit) =>
-        ["/bin/sh", "-c", CoderScriptFor(job), "coai-preflight", job.Tree.Root, job.Tree.MainCheckout, host.ResolvedHome, "host", job.JobId, windowsCopy, host.ResolverFile, job.CoderRoot, signInInUnit, program.Real, host.BindSignIn ? "bound" : "keyed", host.BindSignIn ? string.Empty : job.KeysFolder, job.CoderSignInFile, .. MountArguments(job)];
+        ["/bin/sh", "-c", CoderScriptFor(job), "coai-preflight", job.Tree.Root, job.Tree.MainCheckout, host.ResolvedHome, "host", job.JobId, windowsCopy, host.ResolverFile, job.CoderRoot, signInInUnit, program.Real, host.BindSignIn ? "bound" : "keyed", host.BindSignIn ? string.Empty : job.KeysFolder, job.CoderSignInFile, job.SlotsFolder, .. MountArguments(job)];
 
     /// <summary>
     /// The rows of a preflight unit that ran: the client's own answer, then the rows the script printed — or, for a unit that did not run to its end, the one row that says why. A unit that did not start, did not finish in time or could not be stopped has no rows worth reading.

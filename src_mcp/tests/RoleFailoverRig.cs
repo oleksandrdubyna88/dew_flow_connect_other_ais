@@ -182,12 +182,20 @@ internal sealed class RoleFailoverRig : IAsyncDisposable
     internal RoleRunner RunnerFor(TimeSpan attemptTimeout, IReadOnlyList<TimeSpan>? ladder = null, TimeProvider? clock = null) =>
         RunnerWith([new(FailoverProbeWork.Role, "a test-only role that asks its route's models", () => new FailoverProbeWork(attemptTimeout, ladder ?? [TimeSpan.FromMinutes(5)]), RouteAs: "ba")], clock);
 
+    /// <summary>The reading of <c>MemAvailable</c> the runner of a coder job tests its heavy slot with (epoch 3 E5 s2 t5): a fixed one, so no scenario depends on what the machine has free; a test sets another to make the host look full.</summary>
+    internal CoaiMcp.Runners.Slots.MemInfo SlotMemory { get; set; } = CoaiMcp.Runners.Slots.MemInfo.Fixed(100_000);
+
+    /// <summary>How long the runner of a coder job tries for its heavy slot: the product's thirty seconds unless a test shortens it.</summary>
+    internal TimeSpan SlotWait { get; set; } = TimeSpan.FromSeconds(30);
+
     internal RoleRunner RunnerWith(IReadOnlyList<RoleDescriptor> descriptors, TimeProvider? clock = null)
     {
         return new RoleRunner(_world.ProjectedStore(), descriptors, clock ?? TimeProvider.System, _ => { }, _world.Log)
         {
             WatchEvery = Fast,
             HeartbeatEvery = Fast,
+            SlotMemory = SlotMemory,
+            SlotWait = SlotWait,
             SettingsOf = () => name => _settings.GetValueOrDefault(name),
             Notice = notice =>
             {

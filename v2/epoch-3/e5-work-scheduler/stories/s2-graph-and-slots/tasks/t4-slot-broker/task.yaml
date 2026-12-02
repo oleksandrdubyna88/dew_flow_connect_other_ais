@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-slot-broker
+title: "SlotBroker: a slot file and its RAM reservation taken in one step under one lock, across processes and data folders; a dead holder frees both"
+kind: code
+complexity: 6
+dependsOn:
+  - t2-slot-math
+  - t3-slot-directory
+parallel: false
+files:
+  - src_mcp/runners/Slots/SlotBroker.cs
+  - src_mcp/runners/Slots/MemInfo.cs
+  - src_mcp/tests/ASlotBrokerTests.cs
+  - src_mcp/tests/TwoProcessesShareTheSlotsTests.cs
+  - src_mcp/tests_fakecli/SlotHoldVerb.cs
+  - src_mcp/tests_fakecli/Program.cs
+dod:
+  - id: d1
+    item: "red first: ASlotBrokerTests is written first and seen red, and the result names the red run. Take(the estimate, the holder) is one step under slots.lock (HeldFile; a wait of 5 s at most): drop the entries whose slot file is free; take a free slot file with HeldFile; run SlotMath.Admit with MemInfo; write the ledger. An answer of no-slot or no-memory leaves no slot file held and no entry, and names the live holders"
+  - id: d2
+    item: "S4 and S5: two takers at the same instant on one free slot, 100 times: one wins each time, and the ledger never holds two entries for one slot; a holder process that is killed frees its slot and its entry for the next taker with no wait; Release drops the entry and closes the file; nothing is decided from a process number"
+  - id: d3
+    item: "S1, S2 and S10: two real processes with two data folders and one slot folder: the third heavy take is refused; the same passes with no systemd user manager in the environment; fake holders over the limit never give more holders than slots (risk 6 of server.md § 15)"
+  - id: d4
+    item: "Peek(the estimate) answers what Take would, and takes nothing; Others(the holder) answers the count of the other live entries; MemInfo reads MemAvailable of /proc/meminfo and has a seam for a fake reading; on a host with no flock family the broker answers unsupported; the holder process of the tests is one new verb of the fake in a file of its own, and its one line in the fake's Program.cs is the only edit of that file in this epic"

@@ -86,6 +86,7 @@ public sealed class CheckBoundary(IProcessLauncher launcher, BoundaryHost host)
         host.PlatformRefusal() is { Length: > 0 } platform ? platform
         : job.Problem() is { Length: > 0 } problem ? problem
         : job.KeysFolderProblem() is { Length: > 0 } hidden ? hidden
+        : job.SlotsFolderProblem() is { Length: > 0 } slots ? slots
         : job.MountsOnDiskProblem();
 
     private async Task<BoundaryAdmission> AskEveryNetworkAsync(BoundaryJob job, IReadOnlyCollection<CheckNetwork> networks, string program, CancellationToken ct)

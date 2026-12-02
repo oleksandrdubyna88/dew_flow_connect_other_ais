@@ -58,6 +58,7 @@ internal static class AgyCoderUnit
             $"BindPaths={job.CoderTempOf(AgyCoderVendor.VendorId)}:{BoundaryUnit.UnitTemp}",
             $"BindPaths={job.CoderVarTempOf(AgyCoderVendor.VendorId)}:{BoundaryUnit.UnitVarTemp}",
             .. BoundaryUnit.KeysHidden(job),
+            .. BoundaryUnit.SlotsHidden(job),
             // The real sign-in files of the person — claude's and agy's own, at their real paths — are in no unit but as the job's copy (the coordinator's order of 2026-11-26).
             .. BoundaryUnit.SignInHidden(host),
             .. program.BindFolder.Length > 0 ? [$"BindReadOnlyPaths={program.BindFolder}"] : Array.Empty<string>(),

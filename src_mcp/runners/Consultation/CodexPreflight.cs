@@ -86,7 +86,7 @@ internal static class CodexPreflight
             "/bin/sh", "-c", CodexPreflightScript.For(job), "coai-preflight",
             job.Tree.Root, job.Tree.MainCheckout, host.ResolvedHome, job.JobId, windowsCopy, host.ResolverFile, job.CoderRoot, program.Real, folder,
             job.CoderVendorFolder(CodexCoderVendor.VendorId), CodexCoderVendor.CodexHome(job), vendor.Home(job).SignInFile, other, port, SignInCopy.Placeholder, CodexCoderVendor.ConfigText(model, folder), environment, override_.Host,
-            override_.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), CodexCoderVendor.RefreshOverrideUrl, string.Join(' ', new[] { job.KeysFolder, job.KeysFile }.Where(path => path.Length > 0)), string.Join('\n', CodexCoderVendor.ProbeFlags(model)),
+            override_.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), CodexCoderVendor.RefreshOverrideUrl, string.Join(' ', new[] { job.KeysFolder, job.KeysFile, job.SlotsFolder }.Where(path => path.Length > 0)), string.Join('\n', CodexCoderVendor.ProbeFlags(model)),
             .. BoundaryPreflight.MountArguments(job),
         ];
 

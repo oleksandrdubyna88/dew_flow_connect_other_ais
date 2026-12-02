@@ -11,6 +11,9 @@ public sealed record FileStatus(int Type, int Permissions, uint OwnerUid, ulong 
     /// <summary>The mount this file lives on (statx <c>stx_mnt_id</c>, kernel 5.8+); 0 when it was not asked for or not filled (E5's mount-identity rule, DL6).</summary>
     public ulong MountId { get; init; }
 
+    /// <summary>The number of names the file has (statx <c>stx_nlink</c>); 0 when it was not asked for (<c>STATX_NLINK</c>).</summary>
+    public uint LinkCount { get; init; }
+
     public bool IsRegular => Type == 0x8000;
 
     public bool IsDirectory => Type == 0x4000;

@@ -1,3 +1,5 @@
+using CoaiMcp.Runners.Files;
+
 namespace CoaiMcp.Server.RoleJobs;
 
 /// <summary>What a write through a job's lease (or the store) came to — a closed union, so a caller cannot forget the refusals.</summary>
@@ -64,6 +66,64 @@ internal sealed class RoleLease : IDisposable
 
     /// <summary>Writes <c>result.json</c> and the record in ONE step under the lock, after the same comparison: a stale holder publishes nothing.</summary>
     public RoleJobWrite Publish(string resultJson, Func<RoleJobRecord, RoleJobRecord> change) => Apply(resultJson, change);
+
+    /// <summary>
+    /// The guarded step of a protected write (epoch 3 E5 s5 t2, plan gate F2; C11): under <c>job.lock</c> — the lock every change of the generation takes — compare the generation, run <paramref name="step"/>, and let the lock go. A taker, a cancel or a sweep cannot change the generation
+    /// between the compare and the step, and a lease that was taken away before it is refused (<see cref="RoleJobWrite.Stale"/>, <see cref="RoleJobWrite.Over"/>, <see cref="RoleJobWrite.Gone"/>) with the step NOT run. The lock is held for this one step. <c>job.json</c> is not changed:
+    /// <see cref="RoleJobWrite.Written"/> carries the record as it stands.
+    /// </summary>
+    public RoleJobWrite Guarded(Action step)
+    {
+        RoleJobWrite outcome = new RoleJobWrite.Busy();
+        var locked = _folder.UnderLock(() => outcome = GuardLocked(() => { step(); return Task.CompletedTask; }).GetAwaiter().GetResult(), _clock);
+
+        return locked ? outcome : new RoleJobWrite.Busy();
+    }
+
+    /// <summary><see cref="Guarded"/> for a step that awaits (a git command): the lock is held across it, for that one write only — never for a check round or a model call.</summary>
+    public async Task<RoleJobWrite> GuardedAsync(Func<Task> step)
+    {
+        var until = _clock.GetTimestamp() + (long)(RoleJobFolder.LockWait.TotalSeconds * _clock.TimestampFrequency);
+        while (true)
+        {
+            if (HeldFile.TryHold(_folder.LockFile) is { } held)
+            {
+                using (held)
+                {
+                    return await GuardLocked(step);
+                }
+            }
+
+            if (_clock.GetTimestamp() >= until)
+            {
+                return new RoleJobWrite.Busy();
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(2, 8)));
+        }
+    }
+
+    private async Task<RoleJobWrite> GuardLocked(Func<Task> step)
+    {
+        if (_folder.ReadJob() is not { } current)
+        {
+            return new RoleJobWrite.Gone();
+        }
+
+        if (current.Generation != Generation)
+        {
+            return new RoleJobWrite.Stale(current.Generation);
+        }
+
+        if (current.Terminal)
+        {
+            return new RoleJobWrite.Over(current);
+        }
+
+        await step();
+
+        return new RoleJobWrite.Written(current);
+    }
 
     /// <summary>The heartbeat — and false when this lease is no longer the current one, which tells the holder to stop.</summary>
     public bool Beat(string phase, int attempt, int childPid)

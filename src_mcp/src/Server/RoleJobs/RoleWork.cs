@@ -72,6 +72,14 @@ internal interface IRoleRun
     /// nothing there (spec A, "Lease + generation").
     /// </summary>
     bool StillWriter();
+
+    /// <summary>
+    /// A protected write of a run (epoch 3 E5 s5 t2, C11): <paramref name="step"/> runs under <c>job.lock</c> after the generation is compared, as ONE step (<see cref="RoleLease.Guarded"/>). Stale, over or gone: the step did not run.
+    /// </summary>
+    RoleJobWrite Guarded(Action step);
+
+    /// <summary><see cref="Guarded"/> for a step that awaits.</summary>
+    Task<RoleJobWrite> GuardedAsync(Func<Task> step);
 }
 
 /// <summary>

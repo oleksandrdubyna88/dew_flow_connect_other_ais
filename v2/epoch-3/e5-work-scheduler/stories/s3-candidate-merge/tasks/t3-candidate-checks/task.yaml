@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-candidate-checks
+title: "The checks of a candidate: a worktree at the candidate commit and one round through the check boundary, with the unit of a coder job's checks and nothing wider"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-candidate-commit
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/Work/CandidateChecks.cs
+  - src_mcp/runners/Worktrees/CandidateWorktree.cs
+  - src_mcp/tests/ACandidateIsCheckedInTheBoundaryTests.cs
+dod:
+  - id: d1
+    item: "red first: ACandidateIsCheckedInTheBoundaryTests is written first and seen red, and the result names the red run. A worktree at the candidate commit is made under the coder root by the hardened git, detached, with a name of the strict shape coai-cand-<run id>-<n>; it counts in the 20 live worktrees of a repository; C9: it is removed after green, after red and after an exception, and a stranded one is found by the worktree sweep of E2"
+  - id: d2
+    item: "the round is restore, build, typecheck and test with the base B1, on the same road as the checks of a coder job (CheckBoundary.RunAsync; no step starts another way); there is no format step; the logs go to the run's folder; the heavy slot comes through a seam and is held for the whole round"
+  - id: d3
+    item: "C8: the unit of each step has the properties and the environment names of a coder job's check unit, item for item (a compare test against the lists of E2 and E4); before the round the tree is the commit (git clean, an empty status --ignored); the tests use real units and a home of the test"
+  - id: d4
+    item: "red gives the digest of E4; a tree or a HEAD that the checks changed is red (checks-changed-tree) and never green; not_configured and toolchain_refused are never green; green writes the record of t2 with the source candidate"

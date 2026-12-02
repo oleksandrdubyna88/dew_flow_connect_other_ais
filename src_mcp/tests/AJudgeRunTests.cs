@@ -47,7 +47,7 @@ public sealed class AJudgeRunTests
         judge!.RouteAs.Should().Be("important", "the role is judge and its model list is important");
         judge.NeedsBrief.Should().BeTrue();
         judge.Check.Should().NotBeNull();
-        RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Should().Equal("probe", "ba", "coder", "scout", "judge");
+        RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Should().Equal("probe", "ba", "coder", "scout", "judge", "resolver", "work");
     }
 
     // ---------- d1: valid, the envelope ----------

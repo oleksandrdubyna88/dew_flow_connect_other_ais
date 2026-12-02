@@ -68,7 +68,7 @@ public sealed class ACoderVendorSeamTests
         var claude = CoderVendors.Claude;
         string[] e2 =
         [
-            "ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "TemporaryFileSystem=/dev/shm", "InaccessiblePaths=-/run/WSL",
+            "ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "TemporaryFileSystem=/dev/shm", "InaccessiblePaths=-/run/WSL", "InaccessiblePaths=-/var/lib/coai/slots",
             $"TemporaryFileSystem={M}:ro", $"BindReadOnlyPaths={M}/.git", "BindReadOnlyPaths=/w", $"BindPaths={W}", $"BindReadOnlyPaths={W}/.git", $"TemporaryFileSystem={J}:ro", $"BindPaths={J}/coder/claude", $"BindPaths={J}/coder-temp/claude/tmp:{BoundaryUnit.UnitTemp}", $"BindPaths={J}/coder-temp/claude/vartmp:{BoundaryUnit.UnitVarTemp}",
             // C3 item 2: the real sign-in file of codex (whose coder gets a copy) is in no unit, claude's coder unit included.
             "InaccessiblePaths=-/nonexistent/home/.codex/auth.json",

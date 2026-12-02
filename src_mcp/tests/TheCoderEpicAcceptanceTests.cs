@@ -102,6 +102,7 @@ public sealed class TheCoderEpicAcceptanceTests
                 ("COAI_EXE_GEMINI", RoleJobWorld.FakeCli),
                 (CoderWorktree.RootVariable, Root.Path),
                 (CoderOsLayer.JobsVariable, Jobs.Path),
+                (CoaiMcp.Runners.Slots.SlotDirectory.SettingKey, Path.Combine(Home.Path, "slots")),
                 ("HOME", Home.Path),
                 ("FAKECLI_MODE", "vendor"),
                 ("FAKECLI_STDOUT", Clean),

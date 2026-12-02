@@ -1,0 +1,7 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s5-work-run
+title: "The run: the role work and the tools start_work, work_status and work_cancel; the loop from the graph to the merge; a task that does not merge blocks only its dependants, and the run ends partial cleanly"
+dependsOn:
+  - s2-graph-and-slots
+  - s3-candidate-merge
+  - s4-gate-and-resolver
