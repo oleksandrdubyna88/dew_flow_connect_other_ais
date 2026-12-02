@@ -259,3 +259,50 @@ test('A1-T15 (T15, host): the hosts list builds its choices through choicesOf, o
   assert.match(body, /choicesOf\(listedHosts\(keeper\.stored\(\), liveHostsOf\(\)\), standings\)/u, 'the choices are not the listed hosts joined with the standings');
   assert.equal(countIn('const rows = listedHosts(stored, live).map(hostChoice);', /choicesOf\(/gu), 0, 'companion: the scan tells a list built from the profile alone');
 });
+
+/** The reads of F1-S1, over a text: what the scan of `remoteSessionHost.ts` and its sample share. */
+function followScan(text: string): { readonly watches: number; readonly focuses: number; readonly nudgedWatch: boolean; readonly nudgedFocus: boolean; readonly lookIsChanged: boolean; readonly offInTest: boolean } {
+  const follow = text.includes('function followOtherWindows(') ? bodyOf(text, 'function followOtherWindows(') : '';
+
+  return {
+    watches: countIn(text, /\bwatchGlob\(/gu),
+    focuses: countIn(text, /\bonDidChangeWindowState\(/gu),
+    nudgedWatch: /watchGlob\([^\n]*,\s*soon\.nudge\)/u.test(follow),
+    nudgedFocus: /onDidChangeWindowState\(\(state\) => \{ if \(state\.focused\) \{ soon\.nudge\(\); \} \}\)/u.test(follow),
+    // The `look` of the helper and the keeper's `changed` are ONE closure, named once.
+    lookIsChanged: countIn(text, /\bconst look = /gu) === 1 && /lookSoon\(\{ look,/u.test(follow) && /keeperOf\(context, folder, look\)/u.test(text),
+    // Neither is started in test mode: the watch only under `!test`, the focus hook only in the branch of `test ? [] :`.
+    offInTest: /if \(!test\) \{\s*watchFolder\(true\);\s*\}/u.test(follow) && /\.\.\.\(test \? \[\] : \[vscode\.window\.onDidChangeWindowState\(/u.test(follow)
+      && /followOtherWindows\(folder, look, context\.extensionMode === vscode\.ExtensionMode\.Test\)/u.test(text),
+  };
+}
+
+test('F1-S1: the host has one watch of the hosts folder and one focus hook, both nudge the one look, the look is the keeper\'s change signal, and neither runs in test mode', () => {
+  const found = followScan(host);
+  assert.equal(found.watches, 1, 'the host has more or fewer than one watchGlob(');
+  assert.equal(found.focuses, 1, 'the host has more or fewer than one onDidChangeWindowState(');
+  assert.ok(found.nudgedWatch, 'the watch does not call nudge');
+  assert.ok(found.nudgedFocus, 'the focus hook does not call nudge when the window is focused');
+  assert.ok(found.lookIsChanged, 'the look of lookSoon is not the closure the keeper gets as `changed`');
+  assert.ok(found.offInTest, 'the watch or the focus hook is started in test mode');
+  assert.equal(countIn(host, /setInterval\(/gu), 0, 'the look is on a timer that repeats');
+});
+
+test('F1-S1 (companion): the scan finds what it scans for, and is red for a host that wires it wrongly', () => {
+  const right = `function followOtherWindows(folder, look, test) {
+  const soon = lookSoon({ look, setTimer: a });
+  const watchFolder = (on) => { unwatch = on ? watchGlob(dirname(folder), 'x/*', soon.nudge) : undefined; };
+  if (!test) {
+    watchFolder(true);
+  }
+  return [...(test ? [] : [vscode.window.onDidChangeWindowState((state) => { if (state.focused) { soon.nudge(); } })])];
+}
+const look = () => 1;
+const sessions = keeperOf(context, folder, look);
+followOtherWindows(folder, look, context.extensionMode === vscode.ExtensionMode.Test);
+`;
+  const found = followScan(right);
+  assert.deepEqual([found.watches, found.focuses, found.nudgedWatch, found.nudgedFocus, found.lookIsChanged, found.offInTest], [1, 1, true, true, true, true], 'the scan does not find the sanctioned shape');
+  const wrong = followScan(right.replace('soon.nudge)', 'soon.dispose)').replace('if (!test) {\n    watchFolder(true);\n  }', 'watchFolder(true);').replace('keeperOf(context, folder, look)', 'keeperOf(context, folder, () => 1)'));
+  assert.deepEqual([wrong.nudgedWatch, wrong.offInTest, wrong.lookIsChanged], [false, false, false], 'the scan does not see a watch that does not nudge, a watch started in test mode, or a second signal');
+});

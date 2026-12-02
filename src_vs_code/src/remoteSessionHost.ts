@@ -1,11 +1,12 @@
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import * as vscode from 'vscode';
 import { byCodeUnit } from './codeUnitOrder';
 import { thisMachine } from './chatStoreLock';
 import type { ChatPanels } from './chatPanels';
 import { threads } from './chatThread';
 import { notify, notifyAndAsk, notifyThen } from './notify';
+import { watchGlob } from './fileWatch';
 import { askPerson } from './personWait';
 import { thisSideLabel } from './consultantSides';
 import { credsSession } from './credsSession';
@@ -15,6 +16,7 @@ import { HOSTS_SAID, UnkeptWhy, notKeptSaid } from './remoteHostsSaid';
 import { HostKeeper, failedHostOf, hostKeeper } from './remoteKeeper';
 import { Allowed, Permission, PermissionAsked, SessionAnswer, permissionAsker } from './remotePermission';
 import { PermissionRow } from './remoteKeeperDoor';
+import { lookSoon } from './remoteHostsLook';
 import { PickRow, Picked, Purpose, RemoteAnswer, RoadSeams, onePerTerminal, reachOf, readsKey, remoteRoad } from './remoteRead';
 import { refusalsDiskOver } from './remoteRefusalsDisk';
 import { refusalsStore } from './remoteRefusalsStore';
@@ -427,6 +429,9 @@ const READS_KEY = 'coai.terminalReadsSession';
 /** The change signal of the bound road, for the test door's `restore` alone: nothing else calls it. */
 let signalChange: (() => void) | undefined;
 
+/** Turns the watch of the hosts folder on or off, for the test door's `watchFolder` alone: in test mode the watch is not started at activation. */
+let watchSwitch: ((on: boolean) => void) | undefined;
+
 /** The value last given to the key: a context key cannot be read back from the host, so a host scenario reads it here (test door only). */
 let lastKey: boolean | undefined;
 
@@ -483,18 +488,44 @@ function keeperOf(context: vscode.ExtensionContext, folder: string, changed: () 
 }
 
 /**
+ * What another window wrote is seen by this window as a write of its own is (F1 of `todo/PLAN_accounts_tab_follow_ups_after_r12.md`): a watch of this
+ * side's hosts folder and the focus of the window both nudge ONE look (`remoteHostsLook.ts`), and the look is `look`, the change signal the keeper gives
+ * for a write of this window. The glob is under the PARENT of the folder, which may not exist until the first write (as `consultantHealthPanel.ts` does).
+ * In test mode neither is started: the test door's `watchFolder` turns the watch on for the one scenario that needs the real one.
+ */
+function followOtherWindows(folder: string, look: () => void, test: boolean): readonly vscode.Disposable[] {
+  const soon = lookSoon({ look, setTimer: (ms, run) => setTimeout(run, ms), clearTimer: (handle) => { clearTimeout(handle as ReturnType<typeof setTimeout>); } });
+  let unwatch: (() => void) | undefined;
+  const watchFolder = (on: boolean): void => {
+    unwatch?.();
+    unwatch = on ? watchGlob(dirname(folder), `${basename(folder)}/*`, soon.nudge) : undefined;
+  };
+  watchSwitch = watchFolder;
+  if (!test) {
+    watchFolder(true);
+  }
+
+  return [
+    { dispose: () => { watchFolder(false); soon.dispose(); } },
+    ...(test ? [] : [vscode.window.onDidChangeWindowState((state) => { if (state.focused) { soon.nudge(); } })]),
+  ];
+}
+
+/**
  * Activation: the one road of this window, its terminal listener, the context key of the terminal items and the panel's command.
  * `folder` is where this side keeps the refusals file (`globalStorageUri/terminal-hosts`): no other module names it.
  */
 export function bindRemoteSessions(context: vscode.ExtensionContext, folder: string): RemoteSessions {
   // The key is set again whenever a change was written — by the first read of a host, or from the panel's list.
   const changes = new vscode.EventEmitter<void>();
-  const sessions = remoteSessionsOf(keeperOf(context, folder, () => { void setReadsKey(sessions); changes.fire(); }), context.globalState, (host, session, operands, script) => boundRun(host, session, operands, script), changes.event);
+  const look = (): void => { void setReadsKey(sessions); changes.fire(); };
+  const sessions = remoteSessionsOf(keeperOf(context, folder, look), context.globalState, (host, session, operands, script) => boundRun(host, session, operands, script), changes.event);
   bound = sessions;
   signalChange = () => { changes.fire(); };
   void setReadsKey(sessions);
   context.subscriptions.push(
     changes,
+    ...followOtherWindows(folder, look, context.extensionMode === vscode.ExtensionMode.Test),
     vscode.window.onDidChangeActiveTerminal(() => { void setReadsKey(sessions); }),
     vscode.window.onDidCloseTerminal((closed) => { sessions.forget(closed); }),
     registerCommand('coai.terminalHosts', () => sessions.changeHosts()),
@@ -544,6 +575,8 @@ export interface RemoteSessionsTestDoor {
   readonly stopRound: RemoteSessions['stopRound'];
   readonly startRound: RemoteSessions['startRound'];
   readonly roundStop: RemoteSessions['roundStop'];
+  /** TEST ONLY. Turns the watch of the hosts folder on or off: in test mode it is not started, so a scenario that needs the real watch asks for it. */
+  readonly watchFolder: (on: boolean) => void;
 }
 
 export interface StoredBefore {
@@ -641,6 +674,7 @@ export const testDoorOf = (sessions: RemoteSessions, state: vscode.Memento, fold
   stopRound: sessions.stopRound,
   startRound: sessions.startRound,
   roundStop: sessions.roundStop,
+  watchFolder: (on) => { watchSwitch?.(on); },
 });
 
 /** The ONE entry the doors and *Asked* call: read this terminal's remote Claude session for this purpose. */
