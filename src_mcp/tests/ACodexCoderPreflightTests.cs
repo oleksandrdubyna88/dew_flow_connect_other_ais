@@ -524,7 +524,7 @@ public sealed class ACodexCoderPreflightTests
     [Fact]
     public async Task ACodexCoderOnAMachineWithNoUserManager_IsRefused_NamingTheUserManager_BeforeTheCoderStarts()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "a missing user manager is the refusal of a Linux host; macOS and Windows are refused for their platform before it");
         await using var bed = await CodexBed.CreateAsync();
         var request = new ProcessRequest(FakeCliInvocations.Exe, bed.Arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };
 

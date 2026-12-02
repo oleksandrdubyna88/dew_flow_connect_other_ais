@@ -193,6 +193,7 @@ public sealed class AUnitWrittenEntriesTests
     [Fact]
     public async Task AFreshCodexLaunch_WithAFifoInTheSessions_IsRefused_NeverWaitedOn()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the read of an entry a unit can write is the Linux road (O_NONBLOCK | O_NOFOLLOW); the coder runs on Linux only, and a FIFO there is read on the Linux legs");
         using var dir = TempDir.For("cxs-");
         var job = new BoundaryJob("job-x", new CoaiMcp.Runners.Worktrees.CoderTree(Path.Combine(dir.Path, "wt", "coai-coder-job-x"), Path.Combine(dir.Path, "main"), string.Empty), Path.Combine(dir.Path, "jobs", "job-x"), NetworkChoice.None("t"), NetworkChoice.None("t"), 100);
         var home = CodexCoderVendor.CodexHome(job);

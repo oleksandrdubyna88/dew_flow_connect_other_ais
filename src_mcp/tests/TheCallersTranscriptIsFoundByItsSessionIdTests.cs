@@ -467,6 +467,14 @@ public sealed class TheCallersTranscriptIsFoundByItsSessionIdTests
         refused.Session.Source.Should().Be(CallerSessionId.Registry);
     }
 
+    /// <summary>The run's temp folder by its real path: on macOS a folder TempDir makes is named by its real path (`/private/var`), and the run folder is named as the runner's temp root gave it (`/var`).</summary>
+    private static string TheRunFolderByItsRealPath()
+    {
+        var real = CoaiMcp.Runners.Files.RealPath.Resolve(RunTemp.Folder);
+
+        return real.Ok ? real.Path : RunTemp.Folder;
+    }
+
     [Fact]
     public void No_test_reads_the_developers_profile()
     {
@@ -474,7 +482,7 @@ public sealed class TheCallersTranscriptIsFoundByItsSessionIdTests
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var real = Path.Combine(profile, ".claude");
 
-        ClaudeHome.Default.ProjectsDir.Should().NotStartWith(real).And.StartWith(RunTemp.Folder, "the empty home is inside this run's own temp folder");
+        ClaudeHome.Default.ProjectsDir.Should().NotStartWith(real).And.StartWith(TheRunFolderByItsRealPath(), "the empty home is inside this run's own temp folder");
         ClaudeHome.Default.SessionsDir.Should().NotStartWith(real);
         AgentLog.DefaultProjectsDir.Should().Be(ClaudeHome.Default.ProjectsDir, "one default, not two");
 

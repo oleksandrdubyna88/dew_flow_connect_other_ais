@@ -164,7 +164,7 @@ public sealed partial class AScoutAndJudgeScenariosTests
     [InlineData("judge")]
     public async Task S10_OnAnAgyRow_TheRecordedArgvIsAgysReadOnlyOne_AndTheReadOnlyFolderIsPrepared(string role)
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the read-only folder of agy lies under LocalApplicationData, which HOME and XDG_DATA_HOME move on Unix only");
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the read-only folder of agy lies under LocalApplicationData, which HOME and XDG_DATA_HOME move on Linux only (macOS: Library/Application Support of the real home; Windows: AppData)");
         await using var rig = await RigAsync();
         using var home = TempDir.For("coai-agy-home-");
         Directory.CreateDirectory(home.At(".local", "share"));
