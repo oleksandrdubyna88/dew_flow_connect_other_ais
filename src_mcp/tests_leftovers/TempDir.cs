@@ -22,7 +22,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class TempDir : IDisposable
 {
-    private TempDir(string path) => Path = path;
+    private TempDir(string path) => Path = ItsRealPath(path);
 
     /// <summary>Where it is. Also what an implicit conversion to <see cref="string"/> gives you.</summary>
     public string Path { get; }
@@ -55,5 +55,21 @@ public sealed class TempDir : IDisposable
             // Somebody still holds a file in it, or it is already gone. Neither is a test result. A folder a LINK pointed at
             // that lost a file is: it propagates (E4.1 of PLAN_vibe_and_kimi_runtimes_E4.md) — a lost target is a failing test.
         }
+    }
+
+    /// <summary>
+    /// macOS keeps its temp root behind a link (<c>/var</c> is <c>/private/var</c>), so a folder made there is not at its own real path, and a test of the product's real-path rules (a home, a jobs folder) would be refused for the link
+    /// in the CI runner's temp root and not for what it sets out to prove. There the folder is named by its real path; everywhere else the name is as it was made.
+    /// </summary>
+    private static string ItsRealPath(string path)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return path;
+        }
+
+        var real = Runners.Files.RealPath.Resolve(path);
+
+        return real.Ok ? real.Path : path;
     }
 }
