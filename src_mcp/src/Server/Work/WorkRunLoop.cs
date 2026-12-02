@@ -245,9 +245,9 @@ internal sealed class WorkRunLoop
 
         switch (await _p.Coders.StartAsync(_p.Run.RepoPath, taskFile, head.Value, jobId, ct))
         {
-            case CoderStart.RefusedNow:
+            case CoderStart.RefusedNow refusedNow:
                 _retryAt = _p.Clock.GetUtcNow() + _p.PollEvery;
-                await CommitAsync(new WorkEvent.Requeued(task.Node));
+                await CommitAsync(new WorkEvent.Requeued(task.Node, Redaction.SafeText(refusedNow.Sentence, 400)));
 
                 return;
             case CoderStart.Refused refused:

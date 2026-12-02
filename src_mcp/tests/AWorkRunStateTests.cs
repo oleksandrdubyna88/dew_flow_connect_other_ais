@@ -518,12 +518,24 @@ public sealed class AWorkRunStateTests
         var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3));
         var run = Apply(Run(plan), Start("t1-a"));
 
-        var back = Apply(run, new WorkEvent.Requeued(N("t1-a")));
+        var back = Apply(run, new WorkEvent.Requeued(N("t1-a"), "no free heavy slot: 2 of 2 are held"));
 
         StateOf(back, "t1-a").Should().Be(S.Waiting);
         back.Task(N("t1-a"))!.NoSlotRetries.Should().Be(0, "a start that was refused made no job: it is not one of the three tries of R8");
-        Refused(Run(plan), new WorkEvent.Requeued(N("t1-a"))).Event.Should().Be("requeued");
+        Refused(Run(plan), new WorkEvent.Requeued(N("t1-a"), "no free heavy slot: 2 of 2 are held")).Event.Should().Be("requeued");
         Folders(back, 1, 1).Should().Equal("t1-a");
+    }
+
+    [Fact]
+    public void D3_R8_ARequeuedTask_StoresTheRefusalSentenceAsItsReason_AndAStartClearsIt()
+    {
+        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3));
+        var run = Apply(Run(plan), Start("t1-a"));
+
+        var back = Apply(run, new WorkEvent.Requeued(N("t1-a"), "no free heavy slot: 2 of 2 are held"));
+
+        back.Task(N("t1-a"))!.Reason.Should().Be("no free heavy slot: 2 of 2 are held", "a person who polls work_status must see why no coder starts");
+        Apply(back, Start("t1-a")).Task(N("t1-a"))!.Reason.Should().BeEmpty("a started task has no reason of waiting");
     }
 
     [Fact]

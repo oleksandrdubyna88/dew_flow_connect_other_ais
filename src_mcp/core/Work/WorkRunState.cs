@@ -118,8 +118,8 @@ public abstract record WorkEvent
         public override string Task => Node;
     }
 
-    /// <summary>The coder job of the task was REFUSED by the start (no room now: no free heavy slot, or not the memory for it) and no job was made: the task is put back in line, and this is not a try that counts (R8 counts the jobs that ended no-slot).</summary>
-    public sealed record Requeued(string Node) : WorkEvent
+    /// <summary>The coder job of the task was REFUSED by the start (no room now: no free heavy slot, or not the memory for it) and no job was made: the task is put back in line, and this is not a try that counts (R8 counts the jobs that ended no-slot). <see cref="Reason"/> is the sentence of the refusal (no free slot, or not the memory): the waiting task keeps it as its reason, so a person who polls work_status sees why no coder starts; the next start clears it.</summary>
+    public sealed record Requeued(string Node, string Reason) : WorkEvent
     {
         public override string Name => "requeued";
 
@@ -325,7 +325,7 @@ public sealed class WorkRunState
             WorkEvent.Merged merged => Merge(merged),
             WorkEvent.Ended ended => EndOne(ended),
             WorkEvent.NoSlot noSlot => PutBack(noSlot),
-            WorkEvent.Requeued requeued => Move(evt, requeued.Node, [WorkTaskStates.Running], WorkTaskStates.Waiting),
+            WorkEvent.Requeued requeued => Requeue(requeued),
             WorkEvent.Recovered recovered => EndRun("lost", string.Empty, WorkTaskStates.Interrupted, task => Recovered(task, recovered.ChildStates)),
             WorkEvent.Cancelled => EndRun("cancelled", string.Empty, WorkTaskStates.NotStarted, _ => "the run was cancelled before the task was done"),
             WorkEvent.TimedOut => EndRun("timeout", string.Empty, WorkTaskStates.NotStarted, _ => "the run's clock ended before the task was done"),
@@ -376,6 +376,18 @@ public sealed class WorkRunState
         return from.Contains(task.State)
             ? Replace(task with { State = to })
             : Refuse(evt, $"{node} is {task.State}; the event {evt.Name} is legal from {string.Join(" or ", from)}");
+    }
+
+    private WorkTransition Requeue(WorkEvent.Requeued requeued)
+    {
+        if (Task(requeued.Node) is not { } task)
+        {
+            return Refuse(requeued, $"'{requeued.Node}' is no task of this run");
+        }
+
+        return task.State == WorkTaskStates.Running
+            ? Replace(task with { State = WorkTaskStates.Waiting, Reason = requeued.Reason })
+            : Refuse(requeued, $"{requeued.Node} is {task.State}; the event {requeued.Name} is legal from {WorkTaskStates.Running}");
     }
 
     private WorkTransition Merge(WorkEvent.Merged merged)

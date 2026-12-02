@@ -227,6 +227,31 @@ public sealed class AWorkRunTests
     }
 
     [Fact]
+    public async Task D2_AStartThatIsRefusedForWantOfRoom_ShowsItsSentenceAsTheReasonInTheTaskFile_WhichWorkStatusReads()
+    {
+        var plan = WorkRunPlan.OneStory(("t1-a", "[]", false, 3));
+        await using var rig = await WorkRunRig.CreateAsync(plan);
+        rig.Coders.Refusal = (_, _) => new CoderStart.RefusedNow("no free heavy slot: 2 of 2 are held");
+        using var stop = new CancellationTokenSource();
+        var run = rig.RunAsync(stop.Token);
+        var reason = string.Empty;
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (reason.Length == 0 && DateTime.UtcNow < until)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+            if (rig.Read().Tasks.First(task => task.Node == N("t1-a")) is { State: S.Waiting } waiting)
+            {
+                reason = waiting.Reason;
+            }
+        }
+
+        await stop.CancelAsync();
+        await run;
+
+        reason.Should().Be("no free heavy slot: 2 of 2 are held", "while the task waits for room, its file says why: work_status prints exactly this reason");
+    }
+
+    [Fact]
     public async Task D2_AStartThatIsRefusedForAnotherReason_EndsTheTask_WithItsSentence()
     {
         var plan = WorkRunPlan.OneStory(("t1-a", "[]", false, 3));
