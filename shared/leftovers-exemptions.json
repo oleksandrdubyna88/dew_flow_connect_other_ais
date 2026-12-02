@@ -29,7 +29,7 @@
     {"file":"src_bugs/tests/TheAuditTests.cs","line":191,"sha256":"6fc3b5f7e679d41866ce7fabe5557cfe12b0b1331317dbdc8af41e4ca601f6a8","class":"shared-store","guards":["csharp"]},
     {"file":"src_mcp/tests/ABranchClaimIsOneForARepositoryTests.cs","line":103,"sha256":"235e99d70d3b3ec36e31a1b6ba487dfb99526f7a6d03de472cc0eedec14503e0","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/ACallerTranscriptFixtureCarriesNoTextTests.cs","line":713,"sha256":"160247a6fd01d44456437e85212dc0047cf883d86f2eb2dc08dec01d566dcba2","class":"raw-worktree","guards":["csharp"]},
-    {"file":"src_mcp/tests/ACandidateCommitTests.cs","line":71,"sha256":"10e6a18557ea252d95d292f0507621196565bf789675a91f7fe56d6c8cefd017","class":"raw-worktree","guards":["csharp"]},
+    {"file":"src_mcp/tests/ACandidateCommitTests.cs","line":87,"sha256":"10e6a18557ea252d95d292f0507621196565bf789675a91f7fe56d6c8cefd017","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/ACandidateIsCheckedInTheBoundaryTests.cs","line":339,"sha256":"f15b3682e94eac455de01379f760cec9517734e6dc895bbe603425ac609f7478","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/ACandidateShouldFixesTests.cs","line":59,"sha256":"e23126c2e5a53326368757b3689d8f6959e7f1a8d53e8cc0c459116110d7e2d8","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/ACandidateTreeHasNoAttributesTests.cs","line":51,"sha256":"32a425c073b1b15c0ac3cc5840401a73ddcfdaa2dd7ee959815e036f835804e6","class":"raw-worktree","guards":["csharp"]},
