@@ -66,10 +66,22 @@ export type CodexSide =
     readonly unsafePath?: string | null;
   };
 
+/** A validated quota failure of agy's usage record, with the version the vendor line named in its closed form (`null` when it named none): what the per-version block is made of. */
+export interface AgyQuotaFailure {
+  readonly version: string | null;
+  readonly usage: Extract<AgyUsage, { readonly state: 'failed' }>;
+}
+
 export type AgySide =
   | { readonly state: 'absent' }
   | UnsafeSide
-  | { readonly state: 'unreadable'; readonly why: 'credential-shape' }
+  | {
+    readonly state: 'unreadable'; readonly why: 'credential-shape';
+    /** The warning of a vendor that ran as root from a folder another user can write: kept although a value of the reply looked like a credential. */
+    readonly unsafePath?: string | null;
+    /** The quota failure and the version of this reply, validated apart from the values that tripped the net (the round's blocks need them; nothing else of the reply is held). */
+    readonly quotaFailure?: AgyQuotaFailure;
+  }
   | {
     readonly state: 'found'; readonly version: string | null; readonly signInFile: boolean;
     /** `''` = the account is not known: agy's log had no such line. */
@@ -462,7 +474,7 @@ function claudeOf(part: Part, nowMs: number): ClaudeSide {
     return { ...flat, ...warningOf(part.vendor) } as ClaudeSide;
   }
 
-  return credentialIn(part) ? { state: 'unreadable', why: 'credential-shape' } : {
+  return credentialIn(part) ? { state: 'unreadable', why: 'credential-shape', ...warningOf(part.vendor) } : {
     state: 'found',
     version: ruled(part.vendor, 'version', versionOf, null),
     email: ruled(part.vendor, 'email', emailOf, '', EMAIL_PLAIN_MAX),
@@ -500,7 +512,7 @@ function codexOf(part: Part): CodexSide {
     return { ...flat, ...warningOf(part.vendor) } as CodexSide;
   }
 
-  return credentialIn(part) ? { state: 'unreadable', why: 'credential-shape' } : {
+  return credentialIn(part) ? { state: 'unreadable', why: 'credential-shape', ...warningOf(part.vendor) } : {
     state: 'found',
     signInFile: valueOf(part.vendor, 'sign-in-file') === 'present',
     version: ruled(part.vendor, 'version', versionOf, null),
@@ -521,6 +533,27 @@ const AGY_USAGE_FLAT: Readonly<Record<string, AgyUsage>> = {
 
 const agyUsageSide = (rec: Rec, nowMs: number): AgyUsage => AGY_USAGE_FLAT[wordsAfter(rec, 'COAI-USAGE agy ')] ?? agyUsageOf(plainValues(rec, 'quota'), nowMs);
 
+/**
+ * The quota failure of an agy part whose values tripped the credential net, taken apart from the redacted display data: the usage record's own values must pass the net, and the
+ * version is the closed form of the vendor line (digits and dots, so it cannot hold a credential). A reply whose email tripped the net still tells the round what went wrong.
+ */
+function quotaFailureOf(part: Part, nowMs: number): AgyQuotaFailure | undefined {
+  const rec = part.usage;
+  if (rec === undefined || rec.data.some((one) => credentialShaped(netValue(one)))) {
+    return undefined;
+  }
+  const usage = agyUsageSide(rec, nowMs);
+
+  return usage.state === 'failed' ? { version: ruled(part.vendor, 'version', versionOf, null), usage } : undefined;
+}
+
+/** The agy side of a part with a value that looks like a credential: no value of it, the warning of its path, and the quota failure when there is one. */
+function agyUnreadableOf(part: Part, nowMs: number): AgySide {
+  const quotaFailure = quotaFailureOf(part, nowMs);
+
+  return { state: 'unreadable', why: 'credential-shape', ...warningOf(part.vendor), ...(quotaFailure === undefined ? {} : { quotaFailure }) };
+}
+
 function agyOf(part: Part, nowMs: number): AgySide {
   if (part.vendor.head.endsWith(' absent')) {
     return { state: 'absent' };
@@ -529,7 +562,7 @@ function agyOf(part: Part, nowMs: number): AgySide {
     return unsafeOf(part.vendor);
   }
 
-  return credentialIn(part) ? { state: 'unreadable', why: 'credential-shape' } : {
+  return credentialIn(part) ? agyUnreadableOf(part, nowMs) : {
     state: 'found',
     version: ruled(part.vendor, 'version', versionOf, null),
     signInFile: valueOf(part.vendor, 'sign-in-file') === 'present',
