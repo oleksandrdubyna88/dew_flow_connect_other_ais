@@ -182,52 +182,94 @@ public static class DotnetDetector
     private static Planned Plan(Unit unit, List<ProjectFacts> all, StackDefaults stack, bool mtpOptIn, bool hasEditorConfig)
     {
         var owned = unit.IsSolution ? all.Where(project => ProjectGraph.Under(unit.Folder, project.Path)).ToList() : all.Where(project => project.Path == unit.Path).ToList();
+        var (tests, notes, unreadable) = CollectProjectFacts(owned);
+        if (unreadable is not null)
+        {
+            return new Planned(null, unreadable);
+        }
+
+        var runners = tests.Select(test => test.Runner).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (RunnerRefusal(unit, tests, runners, mtpOptIn) is { } refusal)
+        {
+            return new Planned(null, refusal);
+        }
+
+        var steps = BuildSteps(unit, stack, tests, hasEditorConfig);
+        var facts = new List<KeyValuePair<string, string>>
+        {
+            new("kind", unit.IsSolution ? "solution" : "project"),
+            new("projects", string.Join(',', owned.Select(project => project.Path).Order(StringComparer.Ordinal))),
+            new("testProjects", string.Join(',', tests.Select(test => test.Project.Path))),
+            new("runner", runners.Count == 1 ? runners[0] : "none"),
+            new("mtpOptIn", mtpOptIn ? "true" : "false"),
+            new("editorconfig", hasEditorConfig ? "true" : "false"),
+            new("tests", tests.Count == 0 ? "none" : ProjectGraph.Number(tests.Count)),
+        };
+
+        return new Planned(new DetectedProject("dotnet", unit.Path, unit.Folder.Length == 0 ? "." : unit.Folder, steps, facts, notes, TestsNone: tests.Count == 0) { OwnedPaths = [.. owned.Select(project => project.Path).Order(StringComparer.Ordinal)], TestPaths = [.. tests.Select(test => test.Project.Path)] }, string.Empty);
+    }
+
+    /// <summary>Reads the owned projects in path order: the notes about what was not read, and the test projects with their runner. A test project whose runner cannot be told ends the collection with its refusal.</summary>
+    private static (List<(ProjectFacts Project, string Runner)> Tests, List<string> Notes, string? Refusal) CollectProjectFacts(List<ProjectFacts> owned)
+    {
         var tests = new List<(ProjectFacts Project, string Runner)>();
         var notes = new List<string>();
         foreach (var project in owned.OrderBy(project => project.Path, StringComparer.Ordinal))
         {
-            if (project.Outside.Count > 0)
+            notes.AddRange(NotesOf(project));
+            if (RunnerOf(project) is not { } runner)
             {
-                notes.Add($"{PathSpelling.Spell(project.Path)}: {ProjectGraph.Number(project.Outside.Count)} ProjectReference(s) that leave the repository were not read");
+                continue;
             }
 
-            if (project.Unresolved.Count > 0)
+            if (runner.Length == 0)
             {
-                notes.Add($"{PathSpelling.Spell(project.Path)}: {ProjectGraph.Number(project.Unresolved.Count)} ProjectReference(s) that hold a property or a wildcard cannot be resolved");
+                return (tests, notes, $"{PathSpelling.Spell(project.Path)} is a test project (IsTestProject) whose runner coai cannot tell: it neither references {ProjectGraph.VsTestPackage} nor sets an MTP property; {Cure}");
             }
 
-            if (project.Conditioned > 0)
-            {
-                notes.Add($"{PathSpelling.Spell(project.Path)}: {ProjectGraph.Number(project.Conditioned)} element(s) with a condition were not evaluated and were left out");
-            }
-
-            if (RunnerOf(project) is { } runner)
-            {
-                if (runner.Length == 0)
-                {
-                    return new Planned(null, $"{PathSpelling.Spell(project.Path)} is a test project (IsTestProject) whose runner coai cannot tell: it neither references {ProjectGraph.VsTestPackage} nor sets an MTP property; {Cure}");
-                }
-
-                tests.Add((project, runner));
-            }
+            tests.Add((project, runner));
         }
 
-        var runners = tests.Select(test => test.Runner).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        return (tests, notes, null);
+    }
+
+    private static IEnumerable<string> NotesOf(ProjectFacts project)
+    {
+        if (project.Outside.Count > 0)
+        {
+            yield return $"{PathSpelling.Spell(project.Path)}: {ProjectGraph.Number(project.Outside.Count)} ProjectReference(s) that leave the repository were not read";
+        }
+
+        if (project.Unresolved.Count > 0)
+        {
+            yield return $"{PathSpelling.Spell(project.Path)}: {ProjectGraph.Number(project.Unresolved.Count)} ProjectReference(s) that hold a property or a wildcard cannot be resolved";
+        }
+
+        if (project.Conditioned > 0)
+        {
+            yield return $"{PathSpelling.Spell(project.Path)}: {ProjectGraph.Number(project.Conditioned)} element(s) with a condition were not evaluated and were left out";
+        }
+    }
+
+    /// <summary>The refusal for a mix of runners, or for a runner that the global.json opt-in does not match; null when the runners can run.</summary>
+    private static string? RunnerRefusal(Unit unit, List<(ProjectFacts Project, string Runner)> tests, List<string> runners, bool mtpOptIn)
+    {
         if (runners.Count > 1)
         {
-            return new Planned(null, $"the test projects of {PathSpelling.Spell(unit.Path)} have two runners (VSTest: {PathSpelling.SpellMany(tests.Where(t => t.Runner == "vstest").Select(t => t.Project.Path))}; MTP: {PathSpelling.SpellMany(tests.Where(t => t.Runner == "mtp").Select(t => t.Project.Path))}); {Cure}");
+            return $"the test projects of {PathSpelling.Spell(unit.Path)} have two runners (VSTest: {PathSpelling.SpellMany(tests.Where(t => t.Runner == "vstest").Select(t => t.Project.Path))}; MTP: {PathSpelling.SpellMany(tests.Where(t => t.Runner == "mtp").Select(t => t.Project.Path))}); {Cure}";
         }
 
-        if (runners.Count == 1 && runners[0] == "mtp" && !mtpOptIn)
+        var first = tests.Count == 0 ? string.Empty : PathSpelling.Spell(tests[0].Project.Path);
+        return (runners.Count == 1 ? runners[0] : string.Empty, mtpOptIn) switch
         {
-            return new Planned(null, $"{PathSpelling.Spell(tests.First().Project.Path)} is an MTP test project, and 'dotnet test' refuses it unless global.json at the repository root sets \"test\": {{ \"runner\": \"{MtpRunner}\" }}; set it, or {Cure}");
-        }
+            ("mtp", false) => $"{first} is an MTP test project, and 'dotnet test' refuses it unless global.json at the repository root sets \"test\": {{ \"runner\": \"{MtpRunner}\" }}; set it, or {Cure}",
+            ("vstest", true) => $"global.json at the repository root opts in to {MtpRunner}, and 'dotnet test' then refuses the VSTest project {first}; {Cure}",
+            _ => null,
+        };
+    }
 
-        if (runners.Count == 1 && runners[0] == "vstest" && mtpOptIn)
-        {
-            return new Planned(null, $"global.json at the repository root opts in to {MtpRunner}, and 'dotnet test' then refuses the VSTest project {PathSpelling.Spell(tests.First().Project.Path)}; {Cure}");
-        }
-
+    private static List<DetectedStep> BuildSteps(Unit unit, StackDefaults stack, List<(ProjectFacts Project, string Runner)> tests, bool hasEditorConfig)
+    {
         var steps = new List<DetectedStep>();
         void Add(string name, IReadOnlyList<string> argv, string subject)
         {
@@ -242,24 +284,12 @@ public static class DotnetDetector
         }
 
         Add("build", stack.Steps["build"]!.Argv, unit.Path);
-        var runnerName = runners.Count == 1 ? runners[0] : "none";
         foreach (var (project, runner) in tests)
         {
             Add("test", stack.Steps["test"]!.ByRunner[runner], project.Path);
         }
 
-        var facts = new List<KeyValuePair<string, string>>
-        {
-            new("kind", unit.IsSolution ? "solution" : "project"),
-            new("projects", string.Join(',', owned.Select(project => project.Path).Order(StringComparer.Ordinal))),
-            new("testProjects", string.Join(',', tests.Select(test => test.Project.Path))),
-            new("runner", runnerName),
-            new("mtpOptIn", mtpOptIn ? "true" : "false"),
-            new("editorconfig", hasEditorConfig ? "true" : "false"),
-            new("tests", tests.Count == 0 ? "none" : ProjectGraph.Number(tests.Count)),
-        };
-
-        return new Planned(new DetectedProject("dotnet", unit.Path, unit.Folder.Length == 0 ? "." : unit.Folder, steps, facts, notes, TestsNone: tests.Count == 0) { OwnedPaths = [.. owned.Select(project => project.Path).Order(StringComparer.Ordinal)], TestPaths = [.. tests.Select(test => test.Project.Path)] }, string.Empty);
+        return steps;
     }
 
     /// <summary>The runner of a project as the measured facts say: <c>mtp</c>, <c>vstest</c>, empty for a test project whose runner cannot be told, null for a project that is not a test project.</summary>
