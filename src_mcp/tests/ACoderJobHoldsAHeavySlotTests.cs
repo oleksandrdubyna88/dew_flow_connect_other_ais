@@ -131,6 +131,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     [Fact]
     public async Task D1_TheMemoryTestThatRefuses_AlsoEndsTheJobNoSlot_AfterTheWait()
     {
+        NeedLinuxSlots();
         await using var rig = await CoderRig.CreateAsync(needsLayer: false);
         using var folder = TempDir.For("coai-coder-slots-");
         rig.Rig.Setting(SlotDirectory.SettingKey, folder.At("slots")).Setting(SlotMath.SettingKey, "2");
@@ -289,6 +290,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     [Fact]
     public async Task D2_AStartForACoder_WithRoom_Starts_AndTakesNothing_TheRunnerTakesTheSlot()
     {
+        NeedLinuxSlots();
         using var world = new RoleJobWorld();
         using var repo = await RepoAsync();
         using var folder = TempDir.For("coai-coder-slots-");
@@ -304,6 +306,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     [Fact]
     public async Task D2_TheCap_CountsTheLiveJobsOfEveryRoleButCoderAndWork_AndSaysSo()
     {
+        NeedLinuxSlots();
         using var world = new RoleJobWorld();
         using var folder = TempDir.For("coai-coder-slots-");
         var settings = Slots(folder.At("slots"), "2");
@@ -322,6 +325,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     [Fact]
     public async Task D2_ACoderStart_IsNotRefusedByTheCap_ItIsAdmittedBySlots()
     {
+        NeedLinuxSlots();
         using var world = new RoleJobWorld();
         using var repo = await RepoAsync();
         using var folder = TempDir.For("coai-coder-slots-");
@@ -338,6 +342,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     [Fact]
     public async Task D2_AStartOfAnotherRole_AtTheCap_IsRefusedAsBefore()
     {
+        NeedLinuxSlots();
         using var world = new RoleJobWorld();
         using var folder = TempDir.For("coai-coder-slots-");
         var settings = Slots(folder.At("slots"));
