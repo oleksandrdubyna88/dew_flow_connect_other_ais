@@ -440,6 +440,8 @@ public sealed class TheRefusalsAreWrittenDownTests : IDisposable
         // producers really are there, and really do call the helper.
         ProductionSources.FilesMentioning("ServerNotice.Shortened(").Keys.Order().Should().Equal(
             [
+                // Epic 4 E1: the notes of the AskUserQuestion hook.
+                "src_mcp/src/Hooks/AskHookNotices.cs",
                 // Story 3.2's crash record: the exception nothing else caught, written as it leaves.
                 "src_mcp/src/Server/HostCrash.cs",
                 // E1.S4: the notice an answered hold gets when the v2 migration releases it.
