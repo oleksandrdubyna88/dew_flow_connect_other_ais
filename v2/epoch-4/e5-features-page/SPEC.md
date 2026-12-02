@@ -1,6 +1,6 @@
 # Spec — epoch 4, E5 "Plans page: tree of all plans, status, progress, per-item report"
 
-> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the five accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the five accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). Not started: hour 0 is the first code, and it is not set.
 > Scope: one new reader mode and one widened reader mode of `src_mcp`, one page of `src_vs_code`, one measure script.
 > Written by the planner from `v2/` and the code at main `48ff5c60`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §21, [extension.md](../../architecture/extension.md) §3 (row "Features").
@@ -139,13 +139,13 @@ commit exists. BUDGET.md counts it in the merge tail.
 - The columns model and parallel lane of extension.md §3: their data comes from the scheduler of epoch 3 E5.
 - The items 2 to 5 of the speed plan (BUDGET.md, Cut to fit).
 
-## H. Risks, and what only the owner can answer
+## H. Risks, and what the owner decided
 
 1. **Few tasks are done by the rule**, because nobody wrote `status: done` and no coder job ran. Then the page is right
    and looks empty. The lead writes the status into the task files of epoch 4 as tasks end; the page then shows this
    epoch itself.
-2. **The rule is not what the owner means by "done".** Question for the owner: is "declared done AND gated" the right
-   rule for a task that the main AI wrote itself? The plan recommends yes.
+2. **What "done" means.** Decided by the owner on 2026-12-02 (answer 2, «да»): a task is done when it is declared done
+   (or its coder job is green) AND its code gate advanced. Section B is that rule.
 3. **E5 waits for E4 story 1.** The server stories of E5 do not wait. BUDGET.md has the order.
 
 ## I. Build order, test plan, Definition of Done
@@ -161,7 +161,7 @@ done when the `doneWhen` lines of `epic.yaml` hold.
 | 3 | "coai sets item status deterministically (task done when green + gate outcome); a remote-only plan through the hub" | "coai sets item status deterministically (task done when green + gate outcome), computed when the tree is read" | the hub is epoch 2 and is not built, so a plan on another device cannot be shown; the status is computed and not written (section 1, decision 1) |
 
 The cut half, "a remote-only plan through the hub", moves to the hub pages of epoch 2 (BUDGET.md, Cut to fit). Lines 1 and
-2 are kept as they are.
+2 are kept as they are. It is a part of ledger entry 3.1 of [PLAN.md](../../PLAN.md), which the owner approved on 2026-12-02.
 
 ## Plan gate 2026-12-02: the accepted findings, and where each one is
 

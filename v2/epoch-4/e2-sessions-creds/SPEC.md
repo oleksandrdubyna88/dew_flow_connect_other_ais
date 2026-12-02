@@ -1,6 +1,6 @@
 # Spec — epoch 4, E2 "tmux sessions through the creds MCP"
 
-> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). Not started: hour 0 is the first code, and it is not set.
 > Scope: the extension half (`src_vs_code`). No change of the creds repository. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_creds_for_devs` at `origin/main` `e7c6715c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §5, §10 row 2.
@@ -57,8 +57,8 @@ S4 also records if creds answers a second call while a first call waits for the 
 The result file ends with the table "the product may rely on". Every later story reads that table.
 
 **Rule R2, no PNG road.** When no road gives a PNG with an equal hash on the host, `doneWhen` line 1 is not met. "No
-PNG road" is a result of the spike only when the owner approved a change of that line (a ledger candidate). The lead
-asks at once. Without the approval the story is not done.
+PNG road" is a result of the spike only when the owner approved a change of that line. The lead asks at once. Without
+the approval the story is not done. The cost of such a change is in the section "Changes to doneWhen".
 
 ## B. The module and the view
 
@@ -116,7 +116,7 @@ A pure state machine with a timer seam.
 
 **Rule R1, no automatic reconnect.** Two things can remove the automatic reconnect: S2 shows no signal for a dropped
 session, or the budget cut of BUDGET.md section 5 is made. In both cases `doneWhen` line 2 must be changed with the
-approval of the owner (a ledger candidate), from "reconnect backoff; no retry on 0" to "a reattach action on the node;
+approval of the owner (see "Changes to doneWhen" for its cost), from "reconnect backoff; no retry on 0" to "a reattach action on the node;
 no attach by itself". The lead asks at once. With the approval: s3 t2 builds the reattach action only, the host
 scenario checks "no attach by itself, the action attaches", and the real pass shows the same. Without the approval the
 epic is not done. A creds change (ssh as the process of the terminal) is then named in a plan of the creds
@@ -145,13 +145,15 @@ terminal comes back. The creds entries that coai makes are the person's: creds l
 - Any change of the creds repository.
 - The shared VM instance of epoch 2 E2.
 
-## J. Risks, and what only the owner can answer
+## J. Risks, and what the owner decided
 
-1. **The owner is needed** for s1 t2 and s4 t2 (about 30 minutes each). While the owner is away, s2 goes on with the
-   fake creds MCP. BUDGET.md says how the wait is counted.
+1. **The owner is needed** for s1 t2 and s4 t2. The owner said on 2026-12-02 (answer 3, «да») that the creds folder is
+   open to agents before hour 0 and that two slots of 30 minutes at the Windows window are given (BUDGET.md section 7).
+   While the owner is away, s2 t1 goes on. BUDGET.md says how a wait is counted.
 2. **No signal of a drop, or no PNG road.** See rule R1 of section F and rule R2 of section A.
-3. **Many consent dialogs.** creds asks for each `creds_create` and, by default, for each run. Question for the owner:
-   may the sessions folder have the consent setting "once every 12 hours"? The plan recommends yes.
+3. **Many consent dialogs.** creds asks for each `creds_create` and, by default, for each run. The plan uses the consent
+   setting "once every 12 hours" for the sessions folder. This was not among the five questions that the owner answered
+   on 2026-12-02; the owner can change it, and it is no condition of the start.
 4. **A Remote-WSL window.** The creds extension runs on the Windows side. S1 records if the road works from an extension
    host in WSL. When it does not, the view says so and works on a local Windows window only.
 
@@ -164,7 +166,7 @@ the start budget holds and the real pass is recorded.
 ## Changes to doneWhen
 
 None today. Both lines are kept as they are. Two changes are possible later, and each needs the approval of the owner
-before the fallback counts as done:
+before the fallback counts as done. Each is a plan change of its own: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review.
 
 | Rule | Line | When | The line then says |
 |---|---|---|---|

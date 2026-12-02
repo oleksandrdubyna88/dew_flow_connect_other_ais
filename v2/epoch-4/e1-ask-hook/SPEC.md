@@ -1,6 +1,6 @@
 # Spec — epoch 4, E1 "AskUserQuestion hook"
 
-> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the five accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the five accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). Not started: hour 0 is the first code, and it is not set.
 > Scope: the server half (`src_mcp`, `shared/`). Written by the planner from `v2/` and the code at main `48ff5c60`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §3, §6, §17 item 5, §22 item 1.
 > Stories and tasks: the YAML tree under `stories/` (5 stories, 14 tasks, complexity sum 69, no task above complexity 7).
@@ -156,13 +156,13 @@ tests are rewritten to hold the new rule, and still hold the old one when the re
 - A push of the answers to the hub (epoch 2).
 - A setting for the length of the window.
 
-## J. Risks, and what only the owner can answer
+## J. Risks, and what the owner decided
 
 1. **A newer Claude Code changes the behaviour.** The hook fails open by its input check. The record stays `measured`
    until a person records a new spike. Accepted by entry 1.8.
 2. **The answers are wrong.** The consultants see little context. The person sees each answer in the notifications and
-   can turn the hook off with one switch. Question for the owner: is "one toast for each answered question" wanted? The
-   plan says no toast (requirement 6).
+   can turn the hook off with one switch. **Decided by the owner on 2026-12-02 (answer 4, «нет»): no toast for a
+   question that the consultants answered.** Such an answer is shown on the notifications page only (section E).
 3. **The 105 seconds are too short for slow rows.** Then the call is not settled and the person gets the widget. The
    proof run (s5 t2) records the real times.
 
@@ -178,7 +178,7 @@ lines of `epic.yaml` hold and the full suite is green on Linux, Windows and macO
 |---|---|---|---|
 | 4 | "the installer writes the hook only when the spike passed for the installed Claude Code version" | "the installer writes the hook only when the spike of story 1 passed (the answer skips the widget, and an empty output, a timeout and a failure still show it in every supported permission mode) and is recorded as a capability; the measured version is history and gates nothing" | ledger entry 1.8 (the owner, 2026-11-26): no CLI version gates anything; the plan gate (finding 3): the install depends on the fail-open behaviour too |
 
-Lines 1 to 3 are kept as they are. Their exact reading is in sections A to D.
+Lines 1 to 3 are kept as they are. Their exact reading is in sections A to D. It is a part of ledger entry 3.1 of [PLAN.md](../../PLAN.md), which the owner approved on 2026-12-02.
 
 ## Plan gate 2026-12-02: the accepted findings, and where each one is
 

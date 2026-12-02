@@ -1,6 +1,6 @@
 # Claude writes code faster: shorter prompts, lighter rules, no idle waits (for epoch 4)
 
-> Status: **partly planned into epoch 4 on 2026-12-02 (plan only, not approved, nothing built); the rest stays a todo.**
+> Status: **partly planned into epoch 4 on 2026-12-02 (the owner approved that plan on the same day; not started, nothing built); the rest stays a todo.**
 > The owner asked for it on 2026-12-01: «запиши ускорение в todo эпохи 4». It is NOT part of epoch 3.
 >
 > Where each part went (`v2/epoch-4/BUDGET.md`, section 6):

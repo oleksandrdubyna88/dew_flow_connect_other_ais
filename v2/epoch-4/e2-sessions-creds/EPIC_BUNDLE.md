@@ -6,7 +6,7 @@
 
 # Spec — epoch 4, E2 "tmux sessions through the creds MCP"
 
-> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). Not started: hour 0 is the first code, and it is not set.
 > Scope: the extension half (`src_vs_code`). No change of the creds repository. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_creds_for_devs` at `origin/main` `e7c6715c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §5, §10 row 2.
@@ -63,8 +63,8 @@ S4 also records if creds answers a second call while a first call waits for the 
 The result file ends with the table "the product may rely on". Every later story reads that table.
 
 **Rule R2, no PNG road.** When no road gives a PNG with an equal hash on the host, `doneWhen` line 1 is not met. "No
-PNG road" is a result of the spike only when the owner approved a change of that line (a ledger candidate). The lead
-asks at once. Without the approval the story is not done.
+PNG road" is a result of the spike only when the owner approved a change of that line. The lead asks at once. Without
+the approval the story is not done. The cost of such a change is in the section "Changes to doneWhen".
 
 ## B. The module and the view
 
@@ -122,7 +122,7 @@ A pure state machine with a timer seam.
 
 **Rule R1, no automatic reconnect.** Two things can remove the automatic reconnect: S2 shows no signal for a dropped
 session, or the budget cut of BUDGET.md section 5 is made. In both cases `doneWhen` line 2 must be changed with the
-approval of the owner (a ledger candidate), from "reconnect backoff; no retry on 0" to "a reattach action on the node;
+approval of the owner (see "Changes to doneWhen" for its cost), from "reconnect backoff; no retry on 0" to "a reattach action on the node;
 no attach by itself". The lead asks at once. With the approval: s3 t2 builds the reattach action only, the host
 scenario checks "no attach by itself, the action attaches", and the real pass shows the same. Without the approval the
 epic is not done. A creds change (ssh as the process of the terminal) is then named in a plan of the creds
@@ -151,13 +151,15 @@ terminal comes back. The creds entries that coai makes are the person's: creds l
 - Any change of the creds repository.
 - The shared VM instance of epoch 2 E2.
 
-## J. Risks, and what only the owner can answer
+## J. Risks, and what the owner decided
 
-1. **The owner is needed** for s1 t2 and s4 t2 (about 30 minutes each). While the owner is away, s2 goes on with the
-   fake creds MCP. BUDGET.md says how the wait is counted.
+1. **The owner is needed** for s1 t2 and s4 t2. The owner said on 2026-12-02 (answer 3, «да») that the creds folder is
+   open to agents before hour 0 and that two slots of 30 minutes at the Windows window are given (BUDGET.md section 7).
+   While the owner is away, s2 t1 goes on. BUDGET.md says how a wait is counted.
 2. **No signal of a drop, or no PNG road.** See rule R1 of section F and rule R2 of section A.
-3. **Many consent dialogs.** creds asks for each `creds_create` and, by default, for each run. Question for the owner:
-   may the sessions folder have the consent setting "once every 12 hours"? The plan recommends yes.
+3. **Many consent dialogs.** creds asks for each `creds_create` and, by default, for each run. The plan uses the consent
+   setting "once every 12 hours" for the sessions folder. This was not among the five questions that the owner answered
+   on 2026-12-02; the owner can change it, and it is no condition of the start.
 4. **A Remote-WSL window.** The creds extension runs on the Windows side. S1 records if the road works from an extension
    host in WSL. When it does not, the view says so and works on a local Windows window only.
 
@@ -170,7 +172,7 @@ the start budget holds and the real pass is recorded.
 ## Changes to doneWhen
 
 None today. Both lines are kept as they are. Two changes are possible later, and each needs the approval of the owner
-before the fallback counts as done:
+before the fallback counts as done. Each is a plan change of its own: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review.
 
 | Rule | Line | When | The line then says |
 |---|---|---|---|
@@ -541,7 +543,8 @@ dod:
 
 # Budget — coai v2 epoch 4 "Operator": at most 50 hours
 
-> Status: **plan only, 2026-12-02, not approved.** Written by the planner with the five SPECs.
+> Status: **plan only, nothing built. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). NOT
+> started: hour 0 is the first code of epoch 4, and it is not set.** Written by the planner with the five SPECs.
 > Plan gate 2026-12-02: proceed for all five epics (codex only; the agy quota was spent). The accepted findings are in the
 > SPECs and the tasks; section 9 says what they did to the hours.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into main,
@@ -641,8 +644,8 @@ flaky tests named in section 8. It is not for new scope.
 
 The next cuts, in this order. Each one is said to the owner when it is made.
 
-**A cut that takes away a part of a `doneWhen` line is made only with the approval of the owner.** It is a ledger
-candidate. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
+**A cut that takes away a part of a `doneWhen` line is made only with the approval of the owner.** It is a plan
+change: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
 such cuts.
 
 1. E3 s3 (the installer of the mod, 5.5 h): the mod is installed by hand with the lines of the README. `doneWhen` line 1
@@ -692,28 +695,46 @@ Folded in, not cut:
 | Epoch 3 E4 todo: the sentence on `COAI_ROLES_MODELS` | E5 s4 t2 |
 
 No epic was removed. Three `doneWhen` lines were changed (E1 line 4, E3 line 1, E5 line 3) and one epic title (E4); each
-SPEC has the table "Changes to doneWhen". Two more changes are possible later, by the rules R1 and R2 of the E2 SPEC. The
-lead decides how they go into the plan ledger.
+SPEC has the table "Changes to doneWhen". They are ONE ledger entry, 3.1 of `v2/PLAN.md`, which came with the approval
+of the owner on 2026-12-02 (answer 5, «да»). Two more changes are possible later, by the rules R1 and R2 of the E2 SPEC;
+each would be the second change of ledger epoch 3.
 
 ## 7. Before hour 0
 
-The owner:
+The plan is approved. It is not started. Hour 0 is the first code of epoch 4; nobody has set it.
 
-1. gives this repository read access to the package `@oleksandrdubyna88/vscode-webview-kit` on GitHub Packages (E4, E5);
-2. opens in creds one host entry and one sessions folder to agents, with the right to create (E2);
-3. names an hour for the E2 spike and an hour for the E2 real pass, about 30 minutes each at the Windows window;
-4. answers the questions of the SPECs (E1 J2, E2 J3, E3 I2, E4 I2, E5 H2).
+**The checklist of the owner.** The owner said on 2026-12-02 (answer 3, «да») that these actions are done before hour 0.
+The actor of each line is the owner. The lead ticks a line when the action is seen to work.
 
-A wait for the owner is not work time, but it is wall clock. When the owner is not there, E2 does s2 t1 (the module and
-the view, which need no spike fact) and then waits. A wait of more than 2 hours is taken from the reserve and is said in
-the report of the epoch. The same holds for a wait for the answer to rule R1 or R2 of E2.
+- [ ] **owner** — gives this repository read access to the package `@oleksandrdubyna88/vscode-webview-kit` on GitHub
+      Packages (E4 s1, E5 s2). Without it E4 and E5 s2 stop.
+- [ ] **owner** — opens in creds one host entry and one sessions folder to agents, with the right to create (E2).
+- [ ] **owner** — gives a scratch claude sign-in for the three real sessions of E3 (s1 t2, s4 t1), through the
+      environment of the runner. No task copies it from the real config folder.
+- [ ] **owner** — names two slots of 30 minutes at the Windows window: one for the E2 spike (s1 t2), one for the E2
+      real pass (s4 t2).
 
-The lead:
+A line that is open at hour 0 makes its lane wait. A wait for the owner is not work time, but it is wall clock. When the
+owner is not there, E2 does s2 t1 (the module and the view, which need no spike fact) and then waits. A wait of more
+than 2 hours is taken from the reserve and is said in the report of the epoch. The same holds for a wait for the answer
+to rule R1 or R2 of E2.
 
-1. every gate, `cons` and `consask` call of epoch 4 names its `workItem`, and a task that ends gets `status: done` in
-   its `task.yaml`. Without this the Plans page and the baseline of E5 have no data of this epoch;
-2. the three real sessions of E3 run with a scratch config folder and need a sign-in there. It comes from the
-   environment of the runner. No task copies it from the real config folder.
+**The lead.** Every gate, `cons` and `consask` call of epoch 4 names its `workItem`, and a task that ends gets
+`status: done` in its `task.yaml`. Without this the Plans page and the baseline of E5 have no data of this epoch.
+
+**The answers of the owner, 2026-12-02** («1 да, 2 да, 3 да, 4 нет, 5 да», as the lead gave them):
+
+| # | The question | The answer | Where it is |
+|---|---|---|---|
+| 1 | Are "commands" the texts that coai gives the main AI, read-only? | yes | E4 SPEC sections B and I |
+| 2 | Is a task done when it is declared done (or its coder job is green) AND its code gate advanced? | yes | E5 SPEC sections B and H |
+| 3 | Does the owner do the actions of the checklist before hour 0? | yes | the checklist above |
+| 4 | A toast for each question that the consultants answer? | no: the notifications page only | E1 SPEC sections E and J; s3 t4 |
+| 5 | Are the changed `doneWhen` lines one ledger entry, with the approval of the plan? | yes | `v2/PLAN.md`, entry 3.1 |
+
+Two smaller points of the SPECs were not among these questions, and they are no condition of the start: the consent
+setting of the sessions folder (E2 SPEC J3) and the height of the band (E3 SPEC I2). The plan uses its own choice for
+each; the owner can change it.
 
 ## 8. Risks that the budget does not remove
 

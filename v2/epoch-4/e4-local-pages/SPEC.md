@@ -1,6 +1,6 @@
 # Spec — epoch 4, E4 "Local pages: Prompts & Commands, and the notifications tab"
 
-> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the four accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the four accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). Not started: hour 0 is the first code, and it is not set.
 > Scope: the extension half (`src_vs_code`) and two reader modes of `src_mcp`. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_vscode_kit` at `1d2681c` (release 0.2.0), read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §2, §3, §10 rows 7 and 8.
@@ -58,6 +58,9 @@ What is there today:
   chips and the harness for its page.
 
 ## B. What is a prompt, and what is a command (story 2)
+
+The owner decided this reading on 2026-12-02 (answer 1, «да»): a command is a text that coai gives the main AI, and it
+is read-only on the page.
 
 | | Prompt | Command |
 |---|---|---|
@@ -147,11 +150,13 @@ before `menuReady`. The Remote-WSL row needs the owner's script; until the owner
 - Editing a chat preset on this page.
 - A shorter default text for each long prompt (it needs a paid measure; `todo/PLAN_claude_writes_code_faster.md` item 1).
 
-## I. Risks, and what only the owner can answer
+## I. Risks, and what the owner decided
 
-1. **CI cannot read the kit package.** The stop rule of section A. Owner action: read access for this repository.
-2. **The meaning of "commands"** (section B) is the planner's reading, because v2 deleted the operator commands.
-   Question for the owner: is this reading right? The plan recommends yes.
+1. **CI cannot read the kit package.** The stop rule of section A. The owner gives this repository the read access
+   before hour 0 (answer 3 of 2026-12-02, BUDGET.md section 7).
+2. **The meaning of "commands"** (section B) was the planner's reading, because v2 deleted the operator commands. The
+   owner said yes to it on 2026-12-02. The answer names the server instructions, the tool descriptions, the `cons`
+   prompt and the roles hook text; the codex instruction block is listed with them as the same kind of text.
 3. **The start budget fails on Windows CI.** Then the page code is not the cause (it is not loaded); the measure names
    the mark that grew, and the fix is in the entry or the sidebar bundle.
 
@@ -163,7 +168,8 @@ is done when the `doneWhen` lines of `epic.yaml` hold and the measure rows are r
 
 ## Changes to doneWhen
 
-No `doneWhen` line is changed or cut. Two things are made exact:
+No `doneWhen` line is changed or cut. Two things are made exact. The new title is a part of ledger entry 3.1 of
+[PLAN.md](../../PLAN.md), which the owner approved on 2026-12-02:
 
 | What | Was | Now | Reason |
 |---|---|---|---|

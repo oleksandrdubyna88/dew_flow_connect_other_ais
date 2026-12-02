@@ -1,6 +1,6 @@
 # Spec — epoch 4, E3 "Claude mod: phrases, active consults, failures"
 
-> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). Not started: hour 0 is the first code, and it is not set.
 > Scope: a new folder `mods/coai-band`, the installer of `src_mcp`, one reader mode, one small file of the extension.
 > Written by the planner from `v2/`, the code at main `48ff5c60` and `dew_flow_mods` at `origin/main` `9119e1e`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §6, §10 rows 5 and 8.
@@ -102,7 +102,8 @@ A new target of the Claude client, kind `mod`, after the two that exist.
    folder only.
 
 **The stop rule.** When story 1 finds no road that keeps both mods, s3 is not started. The mod is then installed by hand
-with the lines of the README, and the lead records that the install half of the `doneWhen` line is not met.
+with the lines of the README, and the install half of the `doneWhen` line is not met. A change of that line needs the
+approval of the owner: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review.
 
 ## F. Security rules
 
@@ -129,12 +130,15 @@ with the lines of the README, and the lead records that the install half of the 
   when story 1 shows that no local road works, and then the owner decides.
 - A toast in the CLI. The band is the place for failures.
 
-## I. Risks, and what only the owner can answer
+## I. Risks, and what the owner decided
 
 1. **No local road keeps both mods.** See the stop rule of section E.
-2. **Two bands above the prompt** (agent-models and coai) take space. Question for the owner: is a second band wanted, or
-   one line only? The plan builds a short band: one line for the phrases, one line for each active row.
-3. **A new Claude Code changes the mod API.** The validator and the tests run in CI with one exact version. A newer
+2. **Two bands above the prompt** (agent-models and coai) take space. The plan builds a short band: one line for the
+   phrases, one line for each active row. This was not among the five questions that the owner answered on 2026-12-02;
+   the owner can change it, and it is no condition of the start.
+3. **The real sessions need a sign-in in a scratch config folder.** The owner gives it before hour 0 (answer 3 of
+   2026-12-02, BUDGET.md section 7), through the environment of the runner.
+4. **A new Claude Code changes the mod API.** The validator and the tests run in CI with one exact version. A newer
    installed CLI is not a gate (ledger entry 1.8); a band that cannot render shows nothing.
 
 ## J. Build order, test plan, Definition of Done
@@ -148,6 +152,8 @@ for each install order) are recorded.
 | Line | Was | Now | Reason |
 |---|---|---|---|
 | 1 | "mod: phrases, active consults, failures; appends to CLAUDE_CODE_PLUGIN_DIRS in both install orders" | "mod: phrases, active consults, failures; installed by the road that story 1 measured (a plugin entry or CLAUDE_CODE_PLUGIN_DIRS, appended and never replaced); agent-models stays loaded in both install orders" | agent-models is installed through the marketplace `dew-flow-mods` since 2026-11-23, so the variable may not be the road that works |
+
+It is a part of ledger entry 3.1 of [PLAN.md](../../PLAN.md), which the owner approved on 2026-12-02.
 
 ## Plan gate 2026-12-02: the accepted findings, and where each one is
 
