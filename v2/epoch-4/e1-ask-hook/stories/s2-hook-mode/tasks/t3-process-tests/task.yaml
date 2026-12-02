@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-process-tests
+title: "The real binary as a process: exit 0 and an empty stdout for every bad input, and the window read from disk"
+kind: test
+complexity: 4
+dependsOn:
+  - t2-window-store
+parallel: false
+security: false
+files:
+  - src_mcp/tests/TheAskHookModeTests.cs
+dod:
+  - id: d1
+    item: "the test starts the built coai-mcp with --ask-hook for each fixture of s1 and for 8 bad inputs (empty, 300 KiB, not JSON, another tool, no questions, 5 questions, an option with no label, a missing data root): exit 0 and empty stdout each time"
+  - id: d2
+    item: "a state file with a reservation 10 minutes old makes the call print nothing; one with a reservation 31 minutes old lets the call go to the answer road (a stand-in answer through the seam of s3)"
+  - id: d3
+    item: "the mode is in Program.WriterModes or has its own rule for a missing named root, and the test of that rule names --ask-hook"

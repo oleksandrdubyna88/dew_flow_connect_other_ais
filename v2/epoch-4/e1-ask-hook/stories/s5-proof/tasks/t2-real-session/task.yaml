@@ -1,0 +1,16 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-real-session
+title: "One real interactive session: the first question is answered by the real consask rows, the second reaches the widget"
+kind: measure
+complexity: 3
+dependsOn:
+  - t1-epic-acceptance
+parallel: false
+security: false
+files:
+  - v2/epoch-4/e1-ask-hook/RESULTS_e1_proof.md
+dod:
+  - id: d1
+    item: "the run uses a scratch project folder with the hook in its own settings file and the built binary; at most 6 paid model calls; the file records the two questions, what the screen showed and the notice that was written"
+  - id: d2
+    item: "a run with the binary path made wrong shows the native widget: the hook fails open in the real client"

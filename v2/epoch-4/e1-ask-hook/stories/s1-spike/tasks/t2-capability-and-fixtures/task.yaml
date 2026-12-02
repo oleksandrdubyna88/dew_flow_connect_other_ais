@@ -1,0 +1,19 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-capability-and-fixtures
+title: "Record the capability in shared/install-clients.json and keep the recorded hook inputs as test fixtures"
+kind: config
+complexity: 2
+dependsOn:
+  - t1-measure-open-points
+parallel: false
+security: false
+files:
+  - shared/install-clients.json
+  - src_mcp/tests/fixtures/ask-hook
+dod:
+  - id: d1
+    item: "shared/install-clients.json has claude.askHook with status measured or failed, the date, the measured version as history, and the answer format of M1; no code reads the version to decide something (ledger entry 1.8)"
+  - id: d2
+    item: "the fixtures folder holds the recorded stdin payloads of M1 to M4 with the session id, the user name and the paths replaced by stand-ins"
+  - id: d3
+    item: "a test reads the capability record and fails when the status is not one of the two legal words"

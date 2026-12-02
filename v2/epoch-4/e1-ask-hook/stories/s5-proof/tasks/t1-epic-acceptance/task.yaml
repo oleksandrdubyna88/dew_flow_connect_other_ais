@@ -1,0 +1,17 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-epic-acceptance
+title: "The epic acceptance on the real binary with FakeCli rows: answered, then the person, then answered again after the window"
+kind: test
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/tests/TheAskHookEpicAcceptanceTests.cs
+dod:
+  - id: d1
+    item: "call 1 of a session prints the JSON object with an answer for every question; call 2 five minutes later (the state file is written by the test) prints nothing; a call with a reservation 31 minutes old is answered again"
+  - id: d2
+    item: "rows that disagree, rows that all fail and a row that answers with a label that was not offered each give an empty stdout and exit 0"
+  - id: d3
+    item: "the installer part: a scratch home gets the group when the record says measured and stays without it when the record says failed"

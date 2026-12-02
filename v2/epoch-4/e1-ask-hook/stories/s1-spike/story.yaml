@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-spike
+title: "Spike on the installed Claude Code: the open points of the 2026-11-23 spike are measured, and the result is recorded as a capability"
+dependsOn: []

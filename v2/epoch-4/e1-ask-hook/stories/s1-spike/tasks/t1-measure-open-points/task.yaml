@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-measure-open-points
+title: "Measure in a real interactive session: the answer format of multiSelect, a hook that fails, the permission modes and parallel calls"
+kind: measure
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-4/e1-ask-hook/RESULTS_s1_spike.md
+dod:
+  - id: d1
+    item: "the run uses a scratch project folder with its own .claude/settings.json and a tmux session; the real settings of the home folder are not edited; the results file names the CLI version as history only"
+  - id: d2
+    item: "M1: the file has the answer string that makes Claude Code accept two labels of a multiSelect question, and what the model is told for a label that is not one of the options"
+  - id: d3
+    item: "M2: the file has what the person sees and how long it takes when the hook exits non-zero, prints nothing, prints broken JSON, and runs past its timeout; each case says if the native widget is shown"
+  - id: d4
+    item: "M3: the file says for the permission modes default, plan and acceptEdits if allow with updatedInput.answers still skips the widget (auto was measured on 2026-11-23)"
+  - id: d5
+    item: "M4: the file has the stdin fields of two AskUserQuestion calls of one turn and of two sessions at the same time: session_id, tool_use_id and the order of the calls"
+  - id: d6
+    item: "M0 is the gate of the epic: if updatedInput.answers does not skip the widget on the installed Claude Code, the task stops, the file says so, and no later story starts"

@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-docs
+title: "Docs: the hook in ARCHITECTURE.md, README.md and the knowledge base; server.md records what E1 decided differently"
+kind: docs
+complexity: 3
+dependsOn:
+  - t2-real-session
+parallel: false
+security: false
+files:
+  - ARCHITECTURE.md
+  - README.md
+  - research/module_server.md
+  - research/module_tests.md
+  - v2/architecture/server.md
+dod:
+  - id: d1
+    item: "README.md says what the hook does, the 30 minute window, the switch COAI_ASK_HOOK and how to see the answers in the notifications; research/module_tests.md lists the new scenarios"
+  - id: d2
+    item: "server.md gets the section \"What epoch 4 E1 decided differently from sections 3, 6, 17 and 22\": the majority counts the launched rows, the notice is local (no hub), the version is history, and the installer writes the hook from epoch 4"
