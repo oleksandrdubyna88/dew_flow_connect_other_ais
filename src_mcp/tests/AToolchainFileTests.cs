@@ -79,7 +79,7 @@ public sealed class AToolchainFileTests
     {
         var sentence = RefusedBy(OneProject("    buidl:\n      - dotnet\n"));
 
-        sentence.Should().Contain("line 5: a key of 5 characters is not a key of project 1").And.Contain("(the keys are path, adapter, build, test, memoryMb)").And.NotContain("buidl");
+        sentence.Should().Contain("line 5: a key of 5 characters is not a key of project 1").And.Contain("(the keys are path, adapter, build, test, restore, format, testFor, testFiles, memoryMb)").And.NotContain("buidl");
     }
 
     [Fact]
@@ -328,5 +328,134 @@ public sealed class AToolchainFileTests
     public void ARightFile_IsNotRefusedForItsCommentsOrItsLeadingDocumentMarker()
     {
         Right("---\n# the checks of this repository\n" + OneProject("    # the build\n    build:\n      - dotnet\n")).Projects.Single().Build.Argv.Should().Equal("dotnet");
+    }
+
+    // ---- epoch 3 E4 s3 t1: restore, format, testFor, testFiles ----
+
+    private const string FourNames = "    restore:\n      - npm\n      - ci\n    format:\n      - prettier\n      - --write\n      - \"{file}\"\n    testFor:\n      - jest\n      - \"{file}\"\n      - \"{stem}\"\n    testFiles:\n      - tests\n      - src/tests\n";
+
+    [Fact]
+    public void TheFourNames_AreRead_AsArgvListsAndFolderPrefixes()
+    {
+        var project = Right(OneProject(FourNames)).Projects.Single();
+
+        project.Restore.Argv.Should().Equal("npm", "ci");
+        project.Format.Argv.Should().Equal("prettier", "--write", "{file}");
+        project.TestFor.Argv.Should().Equal("jest", "{file}", "{stem}");
+        project.TestFiles.Should().Equal("tests", "src/tests");
+        project.StatesACommand.Should().BeTrue();
+        project.Build.Stated.Should().BeFalse("a name the file does not state stays not stated: only the stated steps run");
+    }
+
+    [Fact]
+    public void AProjectWithOnlyPathAndAdapter_StatesNoCommand_AndOneWithAnyOfTheNamesDoes()
+    {
+        Right(OneProject(string.Empty)).Projects.Single().StatesACommand.Should().BeFalse();
+        foreach (var name in new[] { "build", "test", "restore", "format", "testFor" })
+        {
+            var lines = name == "testFor" ? "    testFor:\n      - x\n    testFiles:\n      - t\n" : $"    {name}:\n      - x\n";
+            Right(OneProject(lines)).Projects.Single().StatesACommand.Should().BeTrue(name);
+        }
+    }
+
+    [Theory]
+    [InlineData("build", "{file}", "build", "{file}")]
+    [InlineData("test", "{stem}", "test", "{stem}")]
+    [InlineData("restore", "{file}", "restore", "{file}")]
+    [InlineData("format", "{stem}", "format", "{stem}")]
+    [InlineData("format", "{unit}", "format", "{unit}")]
+    [InlineData("testFor", "{unit}", "testFor", "{unit}")]
+    [InlineData("build", "{project}", "build", "{project}")]
+    public void APlaceholderTheCommandMayNotHold_IsRefused_NamingTheMemberAndThePlaceholder(string key, string placeholder, string member, string named)
+    {
+        var lines = $"    {key}:\n      - tool\n      - \"{placeholder}\"\n" + (key == "testFor" ? "    testFiles:\n      - t\n" : string.Empty);
+
+        RefusedBy(OneProject(lines)).Should().Contain(member).And.Contain("item 2").And.Contain("{jobs}").And.NotContain(named, "a typed placeholder is never spelled back");
+    }
+
+    [Fact]
+    public void AnInvalidPlaceholder_IsNeverRepeated_TheItemPositionAndTheAllowedOnesAreGiven()
+    {
+        var sentence = RefusedBy(OneProject("    build:\n      - tool\n      - \"--token={MySecretToken}\"\n"));
+
+        sentence.Should().NotContain("MySecretToken").And.Contain("item 2").And.Contain("'build'").And.Contain("{jobs}");
+    }
+
+    [Fact]
+    public void FileInsideAFormatItem_IsRefused_BecauseItIsReplacedByOneItemPerFile()
+    {
+        RefusedBy(OneProject("    format:\n      - tool\n      - \"--path={file}\"\n")).Should().Contain("format").And.Contain("item of its own");
+    }
+
+    [Fact]
+    public void JobsIsAllowedInsideAnItemOfEveryCommand_AndFileAndStemInTestForAreItemsOfTheirOwn()
+    {
+        Right(OneProject("    restore:\n      - tool\n      - \"-j{jobs}\"\n    testFor:\n      - tool\n      - \"-j{jobs}\"\n      - \"{file}\"\n      - \"{stem}\"\n    testFiles:\n      - t\n")).Projects.Single().TestFor.Argv.Should().Equal("tool", "-j{jobs}", "{file}", "{stem}");
+    }
+
+    [Theory]
+    [InlineData("--only={file}")]
+    [InlineData("CoaiMcp.Tests.{stem}")]
+    [InlineData("--only={file}:{stem}")]
+    [InlineData("{stem}.cs")]
+    public void AnItemOfTestForLongerThanAPlaceholderThatHoldsOne_IsRefused_NamingTheItem_AndNeverReachesATool(string item)
+    {
+        // E4 s5 t6 d4 (SPEC section S, finding 3): coai builds no string from a name of the repository, so such an item would reach the tool as a literal placeholder.
+        var sentence = RefusedBy(OneProject($"    testFor:\n      - tool\n      - \"{item}\"\n    testFiles:\n      - t\n"));
+
+        sentence.Should().Contain("testFor").And.Contain("item 2").And.Contain("item of its own").And.NotContain(item, "the item is named by its position, never spelled back");
+    }
+
+    [Fact]
+    public void ATestForWithNoTestFiles_IsRefused_NamingTheMember()
+    {
+        RefusedBy(OneProject("    testFor:\n      - jest\n      - \"{file}\"\n")).Should().Contain("testFor").And.Contain("testFiles");
+    }
+
+    [Theory]
+    [InlineData("../elsewhere")]
+    [InlineData("/etc")]
+    [InlineData("a/../../b")]
+    [InlineData("C:/x")]
+    public void ATestFilesPrefixThatLeavesTheProject_IsRefused_NamingTheMember(string prefix)
+    {
+        RefusedBy(OneProject($"    testFor:\n      - jest\n    testFiles:\n      - \"{prefix}\"\n")).Should().Contain("testFiles").And.Contain("item 1").And.NotContain(prefix);
+    }
+
+    [Theory]
+    [InlineData("restore")]
+    [InlineData("format")]
+    [InlineData("testFor")]
+    [InlineData("testFiles")]
+    public void TheReadersRefusalRuleForArgvText_CoversEachOfTheFourNewLists(string key)
+    {
+        const string Secret = "--token=ghp_0123456789abcdef0123456789abcdef0123";
+        var lines = $"    {key}:\n      - tool\n      - \"{Secret}\"\n" + (key == "testFor" ? "    testFiles:\n      - t\n" : string.Empty);
+
+        var sentence = RefusedBy(OneProject(lines));
+
+        sentence.Should().Contain($"{key}").And.NotContain(Secret, "the refusal must not repeat the secret it refuses");
+    }
+
+    [Fact]
+    public void TheVersionStaysOne_AndThisRepositorysCommittedFile_ReadsToTheSameBuildAndTestAsBefore_AndNamesTheSelectedRun()
+    {
+        ToolchainTables.Version.Should().Be(1);
+        var read = ToolchainFile.Read(new WorkFile.Text(File.ReadAllText(Path.Combine(RepoPaths.Root(), ".coai", "toolchain.yaml"))));
+
+        var project = read.Should().BeOfType<ToolchainRead.Configured>().Subject.Toolchain.Projects.Should().ContainSingle().Subject;
+        // E4 s5 t6: the build and the test are what they were; the file now also names testFor and testFiles (a prefix relative to the project).
+        project.Should().BeEquivalentTo(new ToolchainProject("src_mcp", "dotnet", new ToolchainCommand(true, ["dotnet", "build", "dew_flow_connect_other_ais.slnx", "-c", "Debug", "-m:{jobs}"]), new ToolchainCommand(true, ["./src_mcp/tests/bin/Debug/net10.0/CoaiMcp.Tests"]), 3000), options => options.Excluding(member => member.TestFor).Excluding(member => member.TestFiles).Excluding(member => member.Restore));
+        project.StatesACommand.Should().BeTrue();
+        project.Restore.Argv.Should().Equal("dotnet", "restore", "dew_flow_connect_other_ais.slnx");
+        project.Format.Stated.Should().BeFalse();
+        project.TestFor.Stated.Should().BeTrue();
+        project.TestFiles.Should().Equal("tests");
+    }
+
+    [Fact]
+    public void SkipOfRestoreOrFormat_IsLegal_BecauseItTakesThatStepOutOfADefaultedProject()
+    {
+        Right(OneProject(string.Empty) + "skip:\n  - restore\n  - format\n").Skip.Should().Equal("restore", "format");
     }
 }

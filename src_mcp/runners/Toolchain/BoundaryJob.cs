@@ -119,6 +119,9 @@ public sealed record BoundaryJob(
     /// <summary>The per-job folders a check unit binds at their own path (its <c>HOME</c>, the package and cache folders): every folder of <see cref="Folders"/> but the two temp folders, which are bound at <c>/tmp</c> and <c>/var/tmp</c>. The coder's folder is not one of them.</summary>
     public IReadOnlyList<string> CheckFolders => [HomeFolder, NuGetFolder, NpmFolder, DotnetFolder];
 
+    /// <summary>The package and cache folders of a check unit (M16 of pass 3): writable in a restore step only, read-only in every other step. The home and the two temp folders are emptied before and after every step.</summary>
+    public IReadOnlyList<string> CacheFolders => [NuGetFolder, NpmFolder, DotnetFolder];
+
     /// <summary>Every per-job folder coai makes, in the order they are made.</summary>
     public IReadOnlyList<string> Folders => [HomeFolder, TempFolder, VarTempFolder, NuGetFolder, NpmFolder, DotnetFolder];
 
@@ -239,7 +242,15 @@ public sealed record BoundaryJob(
     public string CoderRoot => Path.GetDirectoryName(Tree.Root) ?? string.Empty;
 
     /// <summary>The network state of a step.</summary>
-    public NetworkChoice NetworkOf(Core.Toolchain.CheckStep step) => step == Core.Toolchain.CheckStep.Build ? BuildNetwork : TestNetwork;
+    public NetworkChoice NetworkOf(Core.Toolchain.CheckStep step) => step switch
+    {
+        Core.Toolchain.CheckStep.Build => BuildNetwork,
+        Core.Toolchain.CheckStep.Restore => RestoreNetwork,
+        _ => TestNetwork,
+    };
+
+    /// <summary>A restore fetches packages: the HOST network, always, whatever a job says of its build (story s1, <c>RESULTS_s1_dotnet.md</c> M1 and <c>RESULTS_s1_node.md</c> M4: it needs the registry, and it is the only step that does).</summary>
+    public static NetworkChoice RestoreNetwork { get; } = NetworkChoice.OnHost("a restore fetches packages and needs the registry; measured in RESULTS_s1_dotnet.md (M1) and RESULTS_s1_node.md (M4)");
 
     /// <summary>
     /// The sentence that says why this job cannot be bounded, or empty. The paths go into <c>BindPaths=</c>, whose value is split at a space and at a colon, so a path with either, a backslash or a control character is refused

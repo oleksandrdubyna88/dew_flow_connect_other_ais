@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "comment": "RULE FOR testsFailed (E4 s5 verify pass 2): a code goes into a row's testsFailed only when a RESULTS line measured it as exclusive to failed tests; a tool whose code for failed tests is also its code for a coverage gate or a crash gets [], and then only a whole-step re-run may excuse a failure. The defaults coai uses for a repository that has no .coai/toolchain.yaml (epoch 3 E4, SPEC section A3). EMBEDDED in coai-mcp (src_mcp/core/Toolchain/ToolchainDefaults.cs): nothing reads this file from a repository or the data folder at run time. Every argv is started WITHOUT a shell. An argv item may hold only {jobs}, {unit} and, in a format step, {file}; no item is ever copied from a manifest. Every argv below is a command that story s1 saw work INSIDE the check unit of E2 (RESULTS_s1_dotnet.md, RESULTS_s1_node.md, RESULTS_s1_format.md); a step with the host network names the heading of the RESULTS file that measured why. There is no default testFor. A step that is null does not exist for the stack. presence names are recorded by name and object id and never read (a changed one is a change of the check definition: CheckDefinition compares them); definitionFiles are read because a change of one is a change of the checks. php, rust, python and java are known and not built: their manifests are refused by name.",
+  "frozen": {
+    "comment": "The CLASSIFIER of the report \"what the head changed in the definitions of the checks\" (E4 s3; owner decision 2026-11-26: a coder job's head is REPORTED, never refused — the head's own definitions run). Before that decision this was the interim gate 'frozen build definitions'. A path the head added, deleted, modified or mode-changed against the base is called a definition or configuration file in the envelope and the job's record unless it is a plain SOURCE file: its extension (the last one, without case) is in allowedSourceExtensions AND its base name does not match configNamePattern (a regular expression, without case) AND it is not on a name list below; a symlink or a submodule is counted apart. A rename is a delete and an add. The three name lists below are the older classifier and the documentation of what the others stand for: a pattern is matched against the file name WITHOUT case at any depth; a pattern with a '/' is matched against the last segments of the path; '*' stands for any run of characters inside one name. This is the one list: no code names these files.",
+    "allowedSourceExtensions": [".cs", ".fs", ".vb", ".razor", ".cshtml", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".css", ".scss", ".html", ".md", ".txt", ".snap"],
+    "configNamePattern": "(^\\.|config|rc$|rc\\.|^setup|^global|^jest|^vite|^vitest|^playwright|^webpack|^rollup|^babel|^eslint|^prettier|^tsup|^esbuild|^karma|^mocha|^ava|^cypress|^nx|^turbo)",
+    "dotnet": ["*.csproj", "*.fsproj", "*.vbproj", "*.props", "*.targets", "*.sln", "*.slnx", "*.slnf", "Directory.Build.*", "Directory.Packages.props", "global.json", "nuget.config", "packages.lock.json", ".config/dotnet-tools.json", "*.runsettings", "xunit.runner.json", "testconfig.json"],
+    "node": ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", ".yarnrc*", "tsconfig*.json", "jest.config.*", "vitest.config.*", "babel.config.*", ".babelrc*", ".mocharc*", ".prettierrc*", "prettier.config.*"],
+    "coai-and-git": [".coai/toolchain.yaml", ".gitmodules", ".gitattributes"]
+  },
+  "stacks": {
+    "dotnet": {
+      "built": true,
+      "manifests": ["*.slnx", "*.sln", "*.csproj", "*.fsproj", "*.vbproj"],
+      "definitionFiles": ["global.json", "*.props", "*.targets"],
+      "presence": [".editorconfig", "nuget.config", "Directory.Build.rsp", "MSBuild.rsp", "*.runsettings", "testconfig.json"],
+      "switches": {
+        "NO_COLOR": "1",
+        "DOTNET_NOLOGO": "1",
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+        "MSBUILDDISABLENODEREUSE": "1"
+      },
+      "steps": {
+        "restore": {
+          "argv": ["dotnet", "restore", "{unit}"],
+          "network": "host",
+          "measuredIn": {
+            "file": "v2/epoch-3/e4-adapters-coder-hardening/RESULTS_s1_dotnet.md",
+            "heading": "M1 — restore on the host network, then build and test with only a loopback device"
+          }
+        },
+        "format": {
+          "argv": ["dotnet", "format", "whitespace", ".", "--folder", "--include", "{file}"],
+          "network": "none",
+          "needs": "an .editorconfig at the repository root",
+          "extensions": [".cs"],
+          "measuredIn": {
+            "file": "v2/epoch-3/e4-adapters-coder-hardening/RESULTS_s1_format.md",
+            "heading": "M7 — `dotnet format`"
+          }
+        },
+        "build": {
+          "argv": ["dotnet", "build", "{unit}", "-c", "Debug", "--no-restore", "-m:{jobs}"],
+          "network": "none"
+        },
+        "typecheck": null,
+        "test": {
+          "network": "none",
+          "byRunner": {
+            "vstest": ["dotnet", "test", "{unit}", "--no-build", "-c", "Debug"],
+            "mtp": ["dotnet", "test", "--project", "{unit}", "--no-build", "-c", "Debug", "--no-launch-profile"]
+          }
+        }
+      },
+      "noTestRan": {
+        "vstest": { "exitCodes": [], "markers": ["No test matches the given testcase filter"], "testsFailed": [], "note": "no code measured as exclusive to failed tests" },
+        "mtp": { "exitCodes": [8], "markers": ["Zero tests ran"], "testsFailed": [2], "note": "2 is the platform runner's own code for failed tests (measured in the s3 verify passes)" }
+      }
+    },
+    "node": {
+      "built": true,
+      "manifests": ["package.json"],
+      "presence": ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "tsconfig.json", ".prettierrc*", "prettier.config.*", ".npmrc", "jest.config.*", "vitest.config.*", "vitest.workspace.*", "vite.config.*", ".mocharc*", "babel.config.*", ".babelrc*"],
+      "switches": {
+        "NO_COLOR": "1",
+        "CI": "true"
+      },
+      "steps": {
+        "restore": {
+          "argv": ["npm", "ci", "--ignore-scripts"],
+          "network": "host",
+          "measuredIn": {
+            "file": "v2/epoch-3/e4-adapters-coder-hardening/RESULTS_s1_node.md",
+            "heading": "M4 — the commands, one row each (private network unless it says host)"
+          }
+        },
+        "format": {
+          "argv": ["npx", "--no-install", "prettier", "--write", "--ignore-unknown", "{file}"],
+          "network": "none",
+          "needs": "prettier as a devDependency and a prettier configuration",
+          "extensions": [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".json"],
+          "measuredIn": {
+            "file": "v2/epoch-3/e4-adapters-coder-hardening/RESULTS_s1_format.md",
+            "heading": "M8 — prettier through `npx --no-install`"
+          }
+        },
+        "build": {
+          "argv": ["npm", "run", "build"],
+          "network": "none",
+          "needs": "scripts.build"
+        },
+        "typecheck": {
+          "argv": ["npm", "run", "typecheck"],
+          "fallback": ["npx", "--no-install", "tsc", "--noEmit"],
+          "network": "none",
+          "needs": "scripts.typecheck, else tsconfig.json and the typescript package"
+        },
+        "test": {
+          "network": "none",
+          "byRunner": {
+            "jest": ["npm", "test"],
+            "vitest": ["npm", "test"],
+            "node-test": ["npm", "test"],
+            "unknown": ["npm", "test"]
+          },
+          "needs": "scripts.test that is not npm's placeholder"
+        }
+      },
+      "noTestRan": {
+        "jest": { "exitCodes": [], "markers": ["No tests found, exiting with code 1"], "testsFailed": [], "note": "no code measured as exclusive to failed tests" },
+        "vitest": { "exitCodes": [], "markers": ["No test files found, exiting with code 1"], "testsFailed": [], "note": "no code measured as exclusive to failed tests" },
+        "node-test": { "exitCodes": [], "markers": [], "testsFailed": [], "note": "node:test exits 1 for a failed test, for an unmet coverage threshold and for a crash (measured, E4 s5 verify pass 2), so no code is exclusive to failed tests. node:test counts a file with no test as one passing test and prints no marker: nothing says that no test ran" },
+        "unknown": { "exitCodes": [], "markers": [] }
+      }
+    },
+    "php": { "built": false, "manifests": ["composer.json"] },
+    "rust": { "built": false, "manifests": ["Cargo.toml"] },
+    "python": { "built": false, "manifests": ["pyproject.toml", "requirements.txt", "setup.py", "setup.cfg", "Pipfile"] },
+    "java": { "built": false, "manifests": ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"] }
+  }
+}

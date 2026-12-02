@@ -197,7 +197,9 @@ public sealed class TheRolesCompleteEpicAcceptanceTests
         internal void Arrange(Kit kit)
         {
             kit.LaySignIn(Home.Path);
-            _steering = FakeCliSteering.Write(new Dictionary<string, string> { ["FAKECLI_MODEL_MAP"] = ".fake/model-map.json", ["FAKECLI_RECORD_DIR"] = ".fake/launches" });
+            // The launch counter and the records live in the unit's own temp folder (FAKECLI_STATE_DIR): the clean before every round of checks (E4 s3, M6) removes every file the worktree ignores, so a counter kept there would start again and a fix turn would be turn 0 again.
+            var state = kit.Id == "codex" ? CoaiMcp.Runners.Toolchain.BoundaryUnit.UnitVarTemp : CoaiMcp.Runners.Toolchain.BoundaryUnit.UnitTemp;
+            _steering = FakeCliSteering.Write(new Dictionary<string, string> { ["FAKECLI_MODEL_MAP"] = ".fake/model-map.json", ["FAKECLI_STATE_DIR"] = state, ["FAKECLI_RECORD_DIR"] = $"{state}/launches" });
         }
 
         /// <summary>A repository on branch <c>feature</c> with the plan and ONE task of the coder fixture, the toolchain file with the step given, and the model map of the fake: turn 0 writes the red state, the fix turn the green one.</summary>
@@ -281,9 +283,10 @@ public sealed class TheRolesCompleteEpicAcceptanceTests
 
         internal IReadOnlyList<string[]> CoderLaunches(string jobId)
         {
-            var folder = Path.Combine(WorktreeOf(jobId), ".fake", "launches");
+            var temp = Path.Combine(Jobs.Path, jobId, "coder-temp");
+            var folder = new[] { Path.Combine(temp, "claude", "tmp", "launches"), Path.Combine(temp, "codex", "vartmp", "launches"), Path.Combine(temp, "agy", "tmp", "launches") }.FirstOrDefault(Directory.Exists);
 
-            return Directory.Exists(folder) ? RoleFailoverRig.LaunchesIn(folder) : [];
+            return folder is null ? [] : RoleFailoverRig.LaunchesIn(folder);
         }
 
         /// <summary>The prompts every reviewer of the server was sent, in order of launch.</summary>

@@ -25,12 +25,20 @@ internal static class ModelMap
         var entry = document.RootElement.TryGetProperty(model, out var named) ? named
             : document.RootElement.TryGetProperty("*", out var any) ? any
             : default;
+        var launchIndex = 0;
         if (entry.ValueKind == JsonValueKind.Array && entry.GetArrayLength() > 0)
         {
-            entry = entry[Math.Min(Launched(path, model), entry.GetArrayLength() - 1)];
+            launchIndex = Launched(path, model, read);
+            entry = entry[Math.Min(launchIndex, entry.GetArrayLength() - 1)];
         }
 
         entry = PoolKey.Choose(entry);
+
+        // A single entry is no list and counts no launch; the placeholder of a lettered writeFiles needs the count all the same (E4 s6 t4).
+        if (launchIndex == 0 && entry.ValueKind == JsonValueKind.Object && entry.GetRawText().Contains(HardeningVerbs.LetterPlaceholder, StringComparison.Ordinal))
+        {
+            launchIndex = Launched(path, model, read);
+        }
 
         if (entry.ValueKind != JsonValueKind.Object)
         {
@@ -42,7 +50,8 @@ internal static class ModelMap
         {
             if (entry.TryGetProperty(field, out var value))
             {
-                values[steering] = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
+                var text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
+                values[steering] = steering == "WRITE_FILES" ? HardeningVerbs.Lettered(text, launchIndex) : text;
             }
         }
 
@@ -50,9 +59,11 @@ internal static class ModelMap
     }
 
     /// <summary>How many times this model was launched before now — a line is added for this launch. Launches of one test are sequential, so a plain append is enough.</summary>
-    private static int Launched(string path, string model)
+    private static int Launched(string path, string model, Func<string, string?> read)
     {
-        var counter = path + "." + string.Concat(model.Select(c => char.IsLetterOrDigit(c) ? c : '_')) + ".count";
+        var name = string.Concat(model.Select(c => char.IsLetterOrDigit(c) ? c : '_')) + ".count";
+        // FAKECLI_STATE_DIR: the counter lives in that folder (the unit's own temp folder), not beside the map in the worktree, where the clean before every round of checks would remove it.
+        var counter = read("FAKECLI_STATE_DIR") is { Length: > 0 } stateDir ? Path.Combine(stateDir, Path.GetFileName(path) + "." + name) : path + "." + name;
         var before = File.Exists(counter) ? File.ReadAllLines(counter).Length : 0;
         File.AppendAllText(counter, "L\n");
 

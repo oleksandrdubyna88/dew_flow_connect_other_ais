@@ -117,7 +117,20 @@ internal sealed partial class ToolchainParse
 
         Keys(map, ToolchainTables.Project, where);
 
-        return new ToolchainProject(Path(map, where), Adapter(map, where), Command(map, "build", where), Command(map, "test", where), Memory(map, where));
+        var path = Path(map, where);
+        var adapter = Adapter(map, where);
+        var build = Command(map, "build", where);
+        var test = Command(map, "test", where);
+        var restore = Command(map, "restore", where);
+        var format = Command(map, "format", where);
+        var testFor = Command(map, "testFor", where);
+        var testFiles = TestFiles(map, where);
+        if (testFor.Stated && map.Find("testFiles") is null)
+        {
+            Fault($"line {map.Find("testFor")!.Line}: 'testFor' of {where} needs 'testFiles': the folder prefixes inside the project that hold test files, so that coai knows which files a turn changed are tests");
+        }
+
+        return new ToolchainProject(path, adapter, build, test, Memory(map, where)) { Restore = restore, Format = format, TestFor = testFor, TestFiles = testFiles };
     }
 
     private string Path(YamlMap map, string where)
@@ -208,9 +221,83 @@ internal sealed partial class ToolchainParse
 
         var argv = ((YamlList)entry.Value).Items.Cast<YamlScalar>().Select(item => item.Text).ToList();
         NoSecret(argv, entry, key, where);
+        Placeholders(argv, entry, key, where);
 
         return new ToolchainCommand(true, argv);
     }
+
+    /// <summary>The placeholders a command may hold: <c>{jobs}</c> anywhere; <c>{file}</c> in <c>format</c> and <c>{stem}</c> and <c>{file}</c> in <c>testFor</c>, each as an item of its own (it becomes one item per file; a longer item that holds one is refused). Any other <c>{name}</c> is refused, so a typo is not started as text.</summary>
+    private void Placeholders(List<string> argv, YamlEntry entry, string key, string where)
+    {
+        var allowed = key switch
+        {
+            "format" => new[] { "{jobs}", "{file}" },
+            "testFor" => new[] { "{jobs}", "{file}", "{stem}" },
+            "perFile" => new[] { "{jobs}", "{file}" },
+            _ => new[] { "{jobs}" },
+        };
+        var position = 0;
+        foreach (var item in argv)
+        {
+            position++;
+            if (PlaceholderShape().Matches(item).Any(match => !allowed.Contains(match.Value)))
+            {
+                // A typed placeholder is never spelled back (it may be a name somebody pasted a secret into): the item's position and what the key may hold.
+                Fault($"line {entry.Line}: item {position.ToString(CultureInfo.InvariantCulture)} of '{key}' of {where} holds a placeholder that '{key}' may not hold (it may hold {string.Join(", ", allowed)})");
+            }
+
+            if (key == "testFor" && item is not ("{file}" or "{stem}") && (item.Contains("{file}", StringComparison.Ordinal) || item.Contains("{stem}", StringComparison.Ordinal)))
+            {
+                // E4 s5 t6 d4 (SPEC section S): coai builds no string from a name of the repository, so an item that holds a placeholder AND more would reach the tool as a literal placeholder. The item is named by its position, never spelled back.
+                Fault($"line {entry.Line}: item {position.ToString(CultureInfo.InvariantCulture)} of 'testFor' of {where} holds {{file}} or {{stem}} inside a longer item; each must be an item of its own, because it is replaced by one item per file (wrap the command in a script that builds the string)");
+            }
+
+            if (key == "format" && item.Contains("{file}", StringComparison.Ordinal) && item != "{file}")
+            {
+                Fault($"line {entry.Line}: 'format' of {where} holds {{file}} inside an item; {{file}} must be an item of its own, because it is replaced by one item per file");
+            }
+        }
+    }
+
+    /// <summary>The folder prefixes of <c>testFiles</c>: each a path inside the project, like <c>path</c>; one that leaves the project (absolute, a drive, <c>..</c>) is refused with the key named.</summary>
+    private List<string> TestFiles(YamlMap map, string where)
+    {
+        if (map.Find("testFiles") is not { } entry)
+        {
+            return [];
+        }
+
+        if (NotStrings(entry.Value) is { Length: > 0 } shown)
+        {
+            Fault($"line {entry.Line}: 'testFiles' of {where} must be a list of strings, one folder prefix to a line, not {shown}");
+
+            return [];
+        }
+
+        var prefixes = new List<string>();
+        var number = 0;
+        foreach (var text in ((YamlList)entry.Value).Items.Cast<YamlScalar>().Select(item => item.Text))
+        {
+            number++;
+            var canonical = RepoPaths.Canonical(text);
+            if (RepoPaths.WhyNotRelative(canonical) is { Length: > 0 })
+            {
+                // The refusal says which item and what is wrong, never the text of the file (E2 follow-up, verify M6).
+                Fault($"line {entry.Line}: item {number} of 'testFiles' of {where} is not a path inside the project (it is absolute, has a drive, or holds '..'); a prefix must name a folder inside the project");
+
+                continue;
+            }
+
+            prefixes.Add(canonical);
+        }
+
+        NoSecret(prefixes, entry, "testFiles", where);
+
+        return prefixes;
+    }
+
+    [GeneratedRegex("\\{[A-Za-z_][A-Za-z0-9_]*\\}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PlaceholderShape();
 
     /// <summary>A secret never goes in argv: it shows in the process list and in every record of the step. The fault names the class and never repeats the text.</summary>
     private void NoSecret(List<string> argv, YamlEntry entry, string key, string where)
