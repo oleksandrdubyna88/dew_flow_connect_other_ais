@@ -85,6 +85,7 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void TheCopy_HoldsOnlyWhatTheRecipeKeeps_ThePlaceholderStandsWhereTheRefreshTokenWas_AndTheModesAre0600In0700()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
@@ -108,6 +109,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public void AnAgyCopy_HasNoRefreshTokenAtAll()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, AgyFile(Now.AddHours(3)));
@@ -125,6 +127,7 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void TheRealFile_IsOnlyRead_ItsHashAndTimeAreTheSameAfterTheCopyIsMade_EvenWhenItIsReadOnly()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
@@ -214,6 +217,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public void TheTokensOfACopy_AreItsTokenFields_NeverThePlaceholder()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, CodexFile(Now.AddHours(3), access: "made-up-access-text"));
@@ -543,6 +547,7 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void AHomeWhoseParentIsALink_IsNotAtItsOwnRealPath_AndIsRefused()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real");
         Directory.CreateDirectory(Path.Combine(real, "home"));

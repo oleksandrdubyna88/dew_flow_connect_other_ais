@@ -554,6 +554,7 @@ public sealed class ACoderFailsOverAcrossVendorsTests
     [Fact]
     public void S21_ACopyOrAFolderThatIsAbsent_IsNothingToDelete_ButALinkOrAnotherTypeIsNeverTakenForAbsent()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a privilege on Windows");
         using var home = TempDir.For("coai-copy-home-");
         using var outside = TempDir.For("coai-copy-outside-");
@@ -573,6 +574,7 @@ public sealed class ACoderFailsOverAcrossVendorsTests
     [Fact]
     public void D3_TheDeletionOfACopy_NeverFollowsALinkOutOfTheJobsHome()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         using var home = TempDir.For("coai-copy-home-");
         using var outside = TempDir.For("coai-copy-outside-");
         File.WriteAllText(Path.Combine(outside.Path, "auth.json"), "THE REAL SIGN-IN");

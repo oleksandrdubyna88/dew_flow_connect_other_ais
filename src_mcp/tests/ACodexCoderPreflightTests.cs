@@ -510,7 +510,7 @@ public sealed class ACodexCoderPreflightTests
     [InlineData(BoundaryPlatform.Other, "operating system")]
     public async Task ACodexCoderOnAPlatformWithNoBoundary_IsRefusedBeforeAnyProcessStarts(BoundaryPlatform platform, string word)
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the bed prepares a Linux launch: a home behind a link (the temp root of macOS) or a Windows path is refused before the case starts");
         await using var bed = await CodexBed.CreateAsync();
         var launches = bed.Coder.Launcher.Requests.Count;
         var request = new ProcessRequest(FakeCliInvocations.Exe, bed.Arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };

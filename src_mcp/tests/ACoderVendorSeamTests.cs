@@ -142,6 +142,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public async Task D1_ALaunchIsRefusedWhereTheVendorDoesNotStart_AndOneThatIsRightGoesOnToTheBoundary()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         var launcher = new WatchedLauncher(new ProcessLauncher(), _ => new ProcessResult(0, string.Empty, string.Empty, false));
         using var worktree = TempDir.For("coai-seam-wt-");
         var mine = new CoderTurns(new CoderBoundary(launcher, NoHome() with { Platform = BoundaryPlatform.Windows }) { Vendor = new SeamProbeVendor { Guard = worktree.Path } }, new FilesystemInvariant(launcher));
