@@ -15,4 +15,6 @@ dod:
   - id: d2
     item: "the file ends with a table \"the product may rely on\": the signal of a dropped session (or \"none\"), the signal of a clean end, the PNG road (or \"none, needs a creds change\"), each with the row that proves it"
   - id: d3
-    item: "when the dropped session gives no signal, the file says so and story s3 builds the reattach action only (SPEC section F); no change of the creds repository is made in this epic"
+    item: "when the dropped session gives no signal, the file says so and the lead asks the owner at once (rule R1 of the SPEC): the automatic reconnect is left out only with the approved change of doneWhen line 2; no change of the creds repository is made in this epic"
+  - id: d4
+    item: "when no road gives a PNG with an equal hash on the host, the file says so and the lead asks the owner at once (rule R2 of the SPEC): \"no PNG road\" is a result of this story only with the approved change of doneWhen line 1; without it the story is not done"

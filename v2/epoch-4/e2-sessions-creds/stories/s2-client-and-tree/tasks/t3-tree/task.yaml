@@ -20,3 +20,5 @@ dod:
     item: "opening the view makes one creds_folders call and one creds_list call and no ssh connection; a refresh command reads again; an empty list shows the sentence of creds about opening entries to agents"
   - id: d4
     item: "the view shows each session with its state as known (open in this window, or not known); a state that was not read is shown as not known, never as stopped"
+  - id: d5
+    item: "the view is named \"Saved sessions\" and its description says that it lists the sessions saved in creds and that a tmux session started in another way is not listed; no text of the view or of a command says \"all sessions\""

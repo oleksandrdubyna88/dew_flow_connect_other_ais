@@ -2,7 +2,7 @@
 id: t2-creds-client
 title: "credsMcpClient: the one road from the extension to the creds MCP, with a timeout and with refusals passed on as creds wrote them"
 kind: code
-complexity: 6
+complexity: 7
 dependsOn:
   - t1-sessions-module
 parallel: false
@@ -13,10 +13,14 @@ files:
   - src_vs_code/src/test/fakeCredsMcp.mjs
 dod:
   - id: d1
-    item: "red first; the client starts the creds MCP by the road of the spike as a program with an argument list, never a shell line; each call has a timeout of 30 seconds and the child tree is ended on a timeout and when the module is disposed"
+    item: "red first; the client starts the creds MCP by the road of the spike as a program with an argument list, never a shell line; a call that never asks the person (creds_list, creds_folders) has a deadline of 30 seconds; a call that can open a consent dialog (the list of the spike: creds_create, creds_run, creds_open_terminal, creds_exec) has a consent deadline of 5 minutes, and the view shows \"waiting for your answer in creds\" with a cancel action"
   - id: d2
-    item: "an answer whose body is {error, hint} is a refusal: the person sees both texts as creds wrote them; it is never shown as an empty list or as a success"
+    item: "calls are matched by their id, so a call that waits for the person holds no other call: the test delays the consent of a create call past 30 seconds on a fake clock, and a list call made in that time is answered; when the spike recorded that creds answers no second call while a dialog is open, the client queues the calls and the view says what it waits for"
   - id: d3
-    item: "a creds MCP that is not installed, is too old for a tool, or does not answer gives one sentence that says what to install or open; the tree shows that sentence, not a spinner"
+    item: "a deadline that passes or a cancel ends that one call with a sentence, and the client stays usable; the child tree is ended when the module is disposed, and it is started again only when it answers no call"
   - id: d4
+    item: "an answer whose body is {error, hint} is a refusal: the person sees both texts as creds wrote them; it is never shown as an empty list or as a success"
+  - id: d5
+    item: "a creds MCP that is not installed, is too old for a tool, or does not answer gives one sentence that says what to install or open; the tree shows that sentence, not a spinner"
+  - id: d6
     item: "the client sends only entry ids and the checked fields of s3; no answer body is written to a log; the fake creds MCP of the test is a node script that speaks the same lines"

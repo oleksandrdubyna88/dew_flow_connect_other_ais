@@ -14,6 +14,6 @@ files:
   - v2/architecture/extension.md
 dod:
   - id: d1
-    item: "README.md says what the view shows, what the person must open in creds first, and the reconnect rule; research/module_tests.md lists the new scenario"
+    item: "README.md says what the view shows (the sessions saved in creds, not a live list of the sessions of a VM), what the person must open in creds first, the consent wait and the reconnect rule; research/module_tests.md lists the new scenario"
   - id: d2
     item: "extension.md gets the section \"What epoch 4 E2 decided differently from section 5\": the road to the creds MCP, the signal of a drop, and that the image paste is not built here"

@@ -20,4 +20,6 @@ dod:
   - id: d3
     item: "resume takes the session id from the existing reader of the Claude session (readRemoteSession of remoteSessionHost.ts) and adds it as the resume id; when no id is read, it attaches without one and says so"
   - id: d4
+    item: "the fallback is tested: with no session id read, the command line has no resume part, the terminal attaches, and the message says that no id was found"
+  - id: d5
     item: "a refusal of creds (the person said no, the folder has no create right) is shown with its hint and changes nothing in the tree"
