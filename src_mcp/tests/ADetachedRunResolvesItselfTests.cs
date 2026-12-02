@@ -278,7 +278,7 @@ public sealed partial class ADetachedRunResolvesItselfTests : IAsyncLifetime
 
         var closed = step.Should().BeOfType<SelfStep.Closed>().Subject;
         closed.Record.By.Should().Be("main");
-        closed.Record.Decisions.Should().BeEmpty("the record says who resolved it; the tool keeps the decisions of the main AI");
+        closed.Record.Decisions.Select(d => (d.Id, d.Decision, d.Reason)).Should().Equal(new[] { ("f1", "accept", string.Empty), ("f2", "reject", "the caller sets the timeout") }, "the record of a round that the main AI resolved holds the decisions that the session shows (E5-M11)");
         closed.Next.Should().BeOfType<TaskGateNext.FindingsAccepted>();
         jobs.Asked.Should().Be(0);
         jobs.Started.Should().BeEmpty("no resolver job is made");
@@ -308,7 +308,7 @@ public sealed partial class ADetachedRunResolvesItselfTests : IAsyncLifetime
 
         var closed = step.Should().BeOfType<SelfStep.Closed>().Subject;
         closed.Record.By.Should().Be("main", "the first valid write wins");
-        closed.Record.Decisions.Should().BeEmpty("the resolver's decisions are not in the record");
+        closed.Record.Decisions.Select(d => d.Reason).Should().NotContain(reason => reason.StartsWith("the reason for", StringComparison.Ordinal), "the resolver's decisions are not in the record: it holds the decisions of the main AI, which the session shows");
         Session().State.Rejections.Select(r => r.Reason).Should().Equal(rejectionsBefore.Select(r => r.Reason), "the resolver's two rejects were not applied");
         closed.Next.Should().BeOfType<TaskGateNext.FindingsAccepted>("the main AI accepted a finding");
         jobs.Cancelled.Should().BeEmpty("the job had ended");
