@@ -15,7 +15,11 @@
     "decision).",
     "`extension · a real editor` is deliberately absent: its own workflow says, in writing, to promote",
     "it to required after twenty consecutive green runs on main. `submit-nuget` is absent because no",
-    "workflow in this repository produces it, so when it runs is not something this file knows."
+    "workflow in this repository produces it, so when it runs is not something this file knows.",
+    "`autobump / decide` (2026-12-02) is the shared conventions workflow's decision, called from",
+    "`conventions-autobump.yml`: GitHub names a called job `<caller job> / <inner job>`. It runs on every",
+    "pull request and passes with `not a conventions bump` for any other one, so requiring it blocks",
+    "only a conventions bump the guard refused."
   ],
   "required_status_checks": {
     "strict": true,
@@ -25,7 +29,8 @@
       "CodeQL",
       "SonarCloud Scan",
       "pr · semantic title",
-      "workflows · actionlint"
+      "workflows · actionlint",
+      "autobump / decide"
     ]
   },
   "enforce_admins": true,
