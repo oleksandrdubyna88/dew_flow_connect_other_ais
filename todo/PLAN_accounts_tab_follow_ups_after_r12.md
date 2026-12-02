@@ -103,6 +103,12 @@ because a focus can also come inside the lag.
 round* after a Start elsewhere until the next file event or focus. The door is not affected: it stays closed
 longer, never open longer.
 
+**Named residual 2 (the plan gate, finding 0).** If the list's copy needs more than 1 s to reach a window, that
+window's look can copy a lifted "no" back into the file (the copy-in, residual 4 of E1, test A1-T6). The look
+makes this more likely than before, because it comes 1 s after the lift and not at the next round. It is on the
+safe side: a refusal comes back, a permission never does, and *Read this host again* lifts it again. Test F1-W9
+pins it. A fix needs an edit of the keeper's copy-in, a cornerstone, so it is an item of F2 (finding 7).
+
 **Windows of another side** (a WSL window and a Windows window) have different folders. A withdrawal reaches
 the other side through the state row, with no file event. There the focus hook is the bound. This plan does
 no more for it.
@@ -185,6 +191,7 @@ look the second assertion is red.
 | F1-W6 | *Not this host* for a host that B is calling now (the call is held open) | the block of that host says "refused" before the round ends; the held result is not in B's memory |
 | F1-W7 | nothing; a look over a quiet folder | `disk.calls` holds no `replace`, `withdrawn:`, `unwithdraw:`, `unmark:` and no `claim` |
 | F1-W8 | *Read this host again*; B's view is synced before the look | the host is not in `disk.refusedHosts()`: the look did not carry the refusal back |
+| F1-W9 | *Read this host again*; B's view stays stale past the 1 000 ms | the residual of 3.3 pinned: whatever B's look does, no host becomes allowed that the file refused, and the door of every window answers `refused` or `yes` only as the file says after B's write |
 
 **Layer 3, the wiring.** `remoteSessionHost.ts` imports `vscode`, so no unit test loads it.
 
@@ -214,8 +221,8 @@ Existing tests that must stay green without an edit: A3-T27, A1-T18's `setInterv
   `helpEs.ts`, `helpRu.ts` and `helpUk.ts`.
 - **CHANGELOG**, a new patch entry (2.2.1): "**The accounts tab of another window follows.** When you stop or
   start the round, withdraw or give the permission, or refuse a host in one window, the tab of every other
-  window of the same side shows it about a second later. Before, it showed the old state until a reload; the
-  reads were already stopped in every window. After *Start the round* or *Allow reading* the other windows
+  window of the same side shows it about a second later, or about a second after you return to that window when the
+  system did not report the change. Before, it showed the old state until a reload; the reads were already stopped in every window. After *Start the round* or *Allow reading* the other windows
   also start to read again by themselves." No sentence of the page changes.
 
 ## 8. Definition of Done (F1)
@@ -272,6 +279,8 @@ sshd journal: the tests show that the result of a call in flight is dropped, not
 
 ## Changes
 
+- 1 · 2026-12-02 · plan gate (codex) · tests, residuals — finding 0 accepted: residual 2 named in 3.3, test F1-W9, finding 7 in F2; finding 2 accepted: the CHANGELOG names the focus fallback; finding 1 (two real windows before the release) rejected: the owner allowed the release tonight, the door is unchanged, R12 proved it
+
 ## Epics
 
 ### F1 — every window's page follows the shared state (build now)
@@ -287,7 +296,10 @@ sshd journal: the tests show that the result of a call in flight is dropped, not
 
 ### F2 — measure first (parked)
 
-- **Goal:** each of the findings 2 to 6 has a measurement or an owner decision, and then its own plan or a
+- **Finding 7 (from the plan gate):** a window whose `globalState` copy is older than its look can copy a lifted
+  refusal back into the file (3.3, residual 2). Measure how long the copy takes in a real editor; a fix is a
+  change of the keeper's copy-in.
+- **Goal:** each of the findings 2 to 7 has a measurement or an owner decision, and then its own plan or a
   "no change" line here.
 - **Scope:** section 9. Nothing is built in F2.
 - **Depends on:** finding 3 needs the owner. Findings 4 and 5 need access to a failing place.
