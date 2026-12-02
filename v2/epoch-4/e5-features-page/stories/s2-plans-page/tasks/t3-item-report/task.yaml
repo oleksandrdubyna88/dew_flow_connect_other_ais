@@ -1,0 +1,19 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-item-report
+title: "The report of an item: gates and rounds, cons and consask counts, role jobs, execution time, sizes, the dod items and the errors"
+kind: code
+complexity: 4
+dependsOn:
+  - t2-tree-view
+parallel: false
+security: false
+files:
+  - src_vs_code/pages/plans.ts
+  - src_vs_code/pages/planReport.ts
+dod:
+  - id: d1
+    item: "a row opens the report of that item alone and, for a parent, the sum over its children: gates run and rounds, the counts of cons and consask, the role jobs, the execution time as hours and minutes"
+  - id: d2
+    item: "a number that is not known is shown as a dash and is left out of a sum; the sum then says that it is partial"
+  - id: d3
+    item: "a task shows its dod items as text; an item with errors of the validator shows them as text"

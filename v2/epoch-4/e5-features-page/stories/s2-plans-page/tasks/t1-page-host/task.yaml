@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-page-host
+title: "The host of the page: it finds the plans of the workspace, runs --plan-tree, and reads again when a plan file changes"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_vs_code/src/plansPageHost.ts
+  - src_vs_code/shell/modules/pages/index.ts
+  - src_vs_code/shell/ids.ts
+  - src_vs_code/package.json
+  - src_vs_code/src/test/plansPageHost.test.ts
+dod:
+  - id: d1
+    item: "red first; the host finds feature.yaml files in the open workspace folders, at most 3 levels deep and at most 20, and never inside node_modules or a folder that git ignores; the page id plans is in the list of the pages module"
+  - id: d2
+    item: "it starts coai-mcp --plan-tree with the folder as one argument of an argument list, with a timeout of 20 seconds; a folder name is never a part of a shell line; exit 64 shows \"update the server\", another failure shows its sentence"
+  - id: d3
+    item: "while the page is visible, a change of a YAML file of the plan reads the tree again after 2 seconds of quiet; a hidden page watches nothing and starts no process"
+  - id: d4
+    item: "a menu entry of the sidebar and one command open the page; nothing is loaded before the first open"

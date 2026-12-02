@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-speed-baseline
+title: "Measure first: the baseline of how long a task of this epoch took and where the time went (todo/PLAN_claude_writes_code_faster.md)"
+dependsOn:
+  - s1-plan-tree

@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-tree-view
+title: "pages/plans.ts: the indented table of feature, epoch, epic, story and task, with the status mark and the progress"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-page-host
+parallel: false
+security: false
+files:
+  - src_vs_code/pages/plans.ts
+  - src_vs_code/scripts/bundle-entries.json
+dod:
+  - id: d1
+    item: "the page uses the kit DataTable and the kit status mark: one row for each item, indented by its level, with the status (open, in progress, done), the progress as done of total, the complexity and the security mark of a task"
+  - id: d2
+    item: "a row with children has a button that folds and unfolds it, by click and by Enter or Space; the focus stays on the button; the epochs start folded except the first that is not done"
+  - id: d3
+    item: "the chips of E4 (pages/facetChips.ts) filter by status and by level; a status that differs from the declared one shows both; \"not gated\" is shown as text"
+  - id: d4
+    item: "a plan chooser is shown when the workspace has more than one plan"

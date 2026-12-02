@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-baseline-record
+title: "The baseline is recorded in research/ and the todo plan says what is measured and what is left"
+kind: measure
+complexity: 2
+dependsOn:
+  - t1-baseline-script
+parallel: false
+security: false
+files:
+  - research/RESULTS_v2_speed_baseline.md
+  - todo/PLAN_claude_writes_code_faster.md
+  - todo/README.md
+dod:
+  - id: d1
+    item: "research/RESULTS_v2_speed_baseline.md has the table for the epics of epoch 4 that were merged when the script ran, the commit, the date, and the list of what was not measured (the queue of the build lock when no log of it exists)"
+  - id: d2
+    item: "todo/PLAN_claude_writes_code_faster.md says that the baseline exists and where, and that its items 2 to 5 are measured against it later; its row in todo/README.md says the same; the plan check of the conventions passes"

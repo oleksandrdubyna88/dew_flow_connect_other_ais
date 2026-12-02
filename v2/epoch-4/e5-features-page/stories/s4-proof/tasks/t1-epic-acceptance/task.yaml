@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-epic-acceptance
+title: "The epic acceptance on the real binary: the tree of v2, and a fixture plan whose status follows the rule"
+kind: test
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/tests/ThePlansEpicAcceptanceTests.cs
+  - src_mcp/tests/fixtures/plan-status
+dod:
+  - id: d1
+    item: "the real coai-mcp gives --plan-tree for the folder v2 of this repository as valid JSON with 5 epochs and the counts of --validate-work"
+  - id: d2
+    item: "for the fixture plan with a database that holds a succeeded coder job and a resolved code round, the tasks have the statuses that the rule table says: done, in progress with \"not gated\", open"
+  - id: d3
+    item: "the page side: the recorded answer of this run is the fixture of the page test of s2 t4, made by one command that the test file names"
