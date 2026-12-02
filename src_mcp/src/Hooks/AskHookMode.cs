@@ -62,7 +62,7 @@ internal static class AskHookMode
     /// <c>Program.Main</c>'s own catch would answer 70 (<c>HostCrash</c>), which this mode never does (security verify, the exit-70 question).
     /// </summary>
     public static async Task<int> StartAsync(
-        Action<string> note, Func<Stream> openStdin, TextWriter stdout, Func<string, string?> env, Func<string> currentDirectory, TimeProvider clock, Func<TimeSpan> processAge,
+        Action<string> note, Func<Stream> openStdin, Func<TextWriter> openStdout, Func<string, string?> env, Func<string> currentDirectory, TimeProvider clock, Func<TimeSpan> processAge,
         Func<AskHookRun, Task<IAskHookRoad>>? roadFor = null)
     {
         var quiet = Quiet(note);
@@ -71,7 +71,7 @@ internal static class AskHookMode
             using var stopping = new CancellationTokenSource();
             using var signals = Runners.Processes.StopSignals.Into(stopping);
 
-            return await RunAsync(openStdin(), stdout, quiet, env, currentDirectory(), clock, processAge(), roadFor, stopping.Token);
+            return await RunAsync(openStdin(), openStdout(), quiet, env, currentDirectory(), clock, processAge(), roadFor, stopping.Token);
         }
         catch (Exception e)
         {

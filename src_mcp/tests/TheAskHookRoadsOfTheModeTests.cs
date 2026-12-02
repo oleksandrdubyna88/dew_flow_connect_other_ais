@@ -142,12 +142,12 @@ public sealed class TheAskHookRoadsOfTheModeTests : IDisposable
 
     // ---------- every road before the mode starts: the exit-70 question ----------
 
-    private async Task<(int Code, string Out)> StartAsync(Func<Stream>? stdin = null, Func<string>? cwd = null, Action<string>? note = null)
+    private async Task<(int Code, string Out)> StartAsync(Func<Stream>? stdin = null, Func<string>? cwd = null, Action<string>? note = null, Func<TextWriter>? stdout = null)
     {
         var buffer = new StringWriter();
         var road = new StandinRoad(Fine, () => Task.FromResult<AskHookAnswer?>(null));
         var code = await AskHookMode.StartAsync(
-            note ?? _notes.Add, stdin ?? (() => Stdin()), buffer, Env, cwd ?? (() => _data.Path), TimeProvider.System, () => TimeSpan.Zero, _ => Task.FromResult<IAskHookRoad>(road));
+            note ?? _notes.Add, stdin ?? (() => Stdin()), stdout ?? (() => buffer), Env, cwd ?? (() => _data.Path), TimeProvider.System, () => TimeSpan.Zero, _ => Task.FromResult<IAskHookRoad>(road));
 
         return (code, buffer.ToString());
     }
@@ -185,7 +185,7 @@ public sealed class TheAskHookRoadsOfTheModeTests : IDisposable
     {
         var buffer = new StringWriter();
 
-        var code = await AskHookMode.StartAsync(_notes.Add, () => Stdin(), buffer, Env, () => _data.Path, TimeProvider.System, () => throw new InvalidOperationException("no clock"));
+        var code = await AskHookMode.StartAsync(_notes.Add, () => Stdin(), () => buffer, Env, () => _data.Path, TimeProvider.System, () => throw new InvalidOperationException("no clock"));
 
         code.Should().Be(0);
         buffer.ToString().Should().BeEmpty();
@@ -205,9 +205,18 @@ public sealed class TheAskHookRoadsOfTheModeTests : IDisposable
         var buffer = new StringWriter();
         var road = new StandinRoad(Fine, () => Task.FromResult<AskHookAnswer?>(new AskHookAnswer("{\"ok\":true}", () => { })));
 
-        var code = await AskHookMode.StartAsync(_notes.Add, () => Stdin(), buffer, Env, () => _data.Path, TimeProvider.System, () => TimeSpan.Zero, _ => Task.FromResult<IAskHookRoad>(road));
+        var code = await AskHookMode.StartAsync(_notes.Add, () => Stdin(), () => buffer, Env, () => _data.Path, TimeProvider.System, () => TimeSpan.Zero, _ => Task.FromResult<IAskHookRoad>(road));
 
         code.Should().Be(0);
         buffer.ToString().Trim().Should().Be("{\"ok\":true}");
+    }
+
+    [Fact]
+    public async Task AStdoutThatCannotBeOpened_ExitsZero_BecauseTheReadIsInsideTheCatch()
+    {
+        var (code, output) = await StartAsync(stdout: () => throw new IOException("stdout is closed"));
+
+        code.Should().Be(0);
+        output.Should().BeEmpty();
     }
 }
