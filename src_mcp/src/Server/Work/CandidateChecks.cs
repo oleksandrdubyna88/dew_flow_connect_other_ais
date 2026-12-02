@@ -17,7 +17,8 @@ namespace CoaiMcp.Server.Work;
 /// <param name="Candidate">The candidate commit: the tree that is checked.</param>
 /// <param name="BaseCommit">The integration head B1 the candidate was made on: the base whose toolchain file and manifests the resolution reads.</param>
 /// <param name="LogFolder">The run's folder for the logs and the unit records of this round.</param>
-internal sealed record CandidateCheckRequest(string RepoPath, string RepositoryId, string RunId, int Number, string Candidate, string BaseCommit, string LogFolder);
+/// <param name="Source">The source the green record is written with: <c>candidate</c> (the default), or <c>base</c> for the check of a run's start commit (epoch 3 E5 s5 t5).</param>
+internal sealed record CandidateCheckRequest(string RepoPath, string RepositoryId, string RunId, int Number, string Candidate, string BaseCommit, string LogFolder, string Source = GreenTrees.SourceCandidate);
 
 /// <summary>
 /// How a round of checks on a candidate ended. Only <see cref="Green"/> is green, and only a green round has a record; everything else is the reason a task does not merge, with the word the task ends with in <see cref="Stop"/>.
@@ -293,7 +294,7 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             return Stopped(CandidateChecksResult.RecordFailed, "record-failed", "The round was green and the id of its checks could not be made, so no record was written and the round does not stand.", steps, result.Steps);
         }
 
-        var written = trees.Record(request.RepositoryId, inputs, request.Candidate, GreenTrees.SourceCandidate);
+        var written = trees.Record(request.RepositoryId, inputs, request.Candidate, request.Source);
 
         return written is GreenWrite.Written
             ? new CandidateChecksResult(CandidateChecksResult.Green, string.Empty, steps, [], result.Note, CheckId.Hash(inputs)) { Records = result.Steps }

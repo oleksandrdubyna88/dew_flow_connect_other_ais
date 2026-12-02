@@ -128,6 +128,16 @@ public static class ServerNoticeCodes
     /// </summary>
     public const string WorkResolverRejectedGating = "work-resolver-rejected-gating";
 
+    /// <summary>
+    /// A run of the work scheduler ended <c>partial</c>: at least one task did not merge (epoch 3 E5 s5 t3, R3). Subject is the run's job id; the detail holds the counts of the end states, one notice for a run.
+    /// </summary>
+    public const string WorkRunPartial = "work-run-partial";
+
+    /// <summary>
+    /// A run of the work scheduler checked its start commit and the checks were red (or not configured, or the toolchain file was refused): no coder job was started (epoch 3 E5 s5 t5, R7). Subject is the run's job id.
+    /// </summary>
+    public const string WorkRunBaseRed = "work-run-base-red";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -161,5 +171,7 @@ public static class ServerNoticeCodes
         SignInFileChanged,
         WorkTaskGoodEnough,
         WorkResolverRejectedGating,
+        WorkRunPartial,
+        WorkRunBaseRed,
     ];
 }

@@ -1,4 +1,5 @@
 using CoaiMcp.Core.Notices;
+using CoaiMcp.Runners.Collecting;
 
 namespace CoaiMcp.Server.Work;
 
@@ -40,5 +41,35 @@ internal static class WorkNotices
         Title = $"Run {runJobId}: the resolver rejected {rejected.Count} finding{(rejected.Count == 1 ? string.Empty : "s")} that gate{(rejected.Count == 1 ? "s" : string.Empty)} in the task {task}",
         Detail = $"No person and no main AI resolved the code round of this task in time, so the resolver did. The resolver REJECTED these findings, which gate: {string.Join("; ", rejected.Select(f => $"{f.Id} ({f.Severity}) {f.Title}"))}. A finding that was rejected and is raised again with the same argument does not gate, so the next round can pass and the task can be merged.",
         Cure = "Read the findings and the reasons of the resolver in the run's resolution record (work_status). If a rejection was wrong, fix the finding in a task of its own.",
+    };
+
+    /// <summary>
+    /// <c>work-run-base-red</c> (epoch 3 E5 s5 t5, R7): the start commit of a run was checked one time before any coder started, and it did not pass. One for a run (the subject is the run's id). The title names the stop word; the detail names the sentence of the checks and the first failures of the digest (already through the redaction pass).
+    /// </summary>
+    public static ServerNotice BaseRed(string runJobId, string stop, string sentence, IReadOnlyList<CoaiMcp.Core.Toolchain.DigestItem> digest, DateTime nowUtc) => new()
+    {
+        Utc = ServerNotice.Iso(nowUtc),
+        Class = "outcome",
+        Source = Source,
+        Code = ServerNoticeCodes.WorkRunBaseRed,
+        Subject = runJobId,
+        Title = $"Run {runJobId}: the start commit did not pass its checks ({stop}), so no task was started",
+        Detail = Redaction.SafeText($"{sentence}{(digest.Count == 0 ? string.Empty : $" First failures: {string.Join("; ", digest.Take(5).Select(item => $"{item.Step} {item.File}:{item.Line} {item.Code} {item.Message}"))}.")}", 1500),
+        Cure = "Fix the failing step on the branch the run started from (or the toolchain file), then start the run again: the start commit is checked one time before any coder starts.",
+    };
+
+    /// <summary>
+    /// <c>work-run-partial</c> (epoch 3 E5 s5 t3, R3): a run ended with a task that did not merge. One for a run; the detail holds the counts of the end states.
+    /// </summary>
+    public static ServerNotice RunPartial(string runJobId, IReadOnlyDictionary<string, int> counts, DateTime nowUtc) => new()
+    {
+        Utc = ServerNotice.Iso(nowUtc),
+        Class = "outcome",
+        Source = Source,
+        Code = ServerNoticeCodes.WorkRunPartial,
+        Subject = runJobId,
+        Title = $"Run {runJobId} ended partial: {counts.Where(c => c.Key != "merged").Sum(c => c.Value)} task(s) did not merge",
+        Detail = string.Join(", ", counts.Where(c => c.Value > 0).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Key} {c.Value}")),
+        Cure = "Read each task's end state and its reason in the result of the run (work_status). A task that did not merge blocks only the tasks that wait for it; fix it in a task of its own and start the run again, which starts only what is not merged.",
     };
 }
