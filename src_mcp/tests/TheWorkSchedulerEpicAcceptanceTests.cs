@@ -290,7 +290,7 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
 
         /// <summary>The launches the fake recorded for the resolver's model (one <c>.argv</c> file each).</summary>
         internal int ResolverLaunches() =>
-            Directory.Exists(Records) ? Directory.GetFiles(Records, "*.argv").Count(file => File.ReadAllText(file).Contains(ResolverModel, StringComparison.Ordinal)) : 0;
+            Directory.Exists(Records) ? Directory.GetFiles(Records, "*.argv").Count(file => LaunchRecords.Read(file).Contains(ResolverModel, StringComparison.Ordinal)) : 0;
 
         /// <summary>Every job of the data folders, by id, as the store has it.</summary>
         internal IEnumerable<RoleJobRecord> AllJobs() =>
