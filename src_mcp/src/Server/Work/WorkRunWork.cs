@@ -82,7 +82,7 @@ internal sealed class WorkRunWork : IRoleWork
             record, graph, state, found.Tasks, store, fence, pending, new CoderJobs(service), resolvers, gate, self, candidates, checks, trees,
             (repo, head, baseSha, token) => checks.InputsOfAsync(repo, head, baseSha, token),
             new BaseCheck(candidates, checks, trees),
-            (baseSha, taskFile) => TaskScope.ReadAtAsync(git, record.RepoPath, baseSha, taskFile),
+            (baseSha, taskFile) => TaskScope.ReadAtAsync(git, record.RepoPath, baseSha, taskFile, ct),
             common.Ok ? new BranchClaim(common.Value, run.Clock) : null,
             run.Notice,
             run.Clock)
