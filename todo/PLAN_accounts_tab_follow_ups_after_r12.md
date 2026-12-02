@@ -232,11 +232,11 @@ Existing tests that must stay green without an edit: A3-T27, A1-T18's `setInterv
 
 - **Help**, article `ai-accounts-and-usage`, field `usage` (`helpContent.ts:627`), one sentence after the
   Stop sentence: "Another window of this side shows a Stop, a Start, a withdrawal or a new permission about a
-  second later, a few seconds later when the editor shares its state late, or when you return to that window." The same sentence goes into `helpDe.ts`,
+  second later, or a few seconds later when the editor shares its state late; when it shares it later still, that window shows it when you return to it." The same sentence goes into `helpDe.ts`,
   `helpEs.ts`, `helpRu.ts` and `helpUk.ts`.
 - **CHANGELOG**, an entry in the release PR (release-please makes it 2.3.0, because main has a feat; this is not a 2.2.1 bump, and `CHANGELOG.md` and `package.json` are not edited by hand): "**The accounts tab of another window follows.** When you stop or
   start the round, withdraw or give the permission, or refuse a host in one window, the tab of every other
-  window of the same side shows it about a second later, a few seconds later when the editor shares its state late, or when you return to that window. Before, it showed the old state until a reload; the reads were already stopped in every window." No sentence of the page changes. After *Start the round* or *Allow reading* in one window, the other windows also start to read again, with the same delay.
+  window of the same side shows it about a second later, or a few seconds later when the editor shares its state late; when it shares it later still, that window shows it when you return to it. Before, it showed the old state until a reload; the reads were already stopped in every window." No sentence of the page changes. After *Start the round* or *Allow reading* in one window, the other windows also start to read again, with the same delay.
 
 ## 8. Definition of Done (F1)
 
