@@ -135,6 +135,7 @@ public sealed class AWorkRunStoreTests
                 }
             }
         }, TestContext.Current.CancellationToken);
+        SpinWait.SpinUntil(() => Volatile.Read(ref reads) > 0, TimeSpan.FromSeconds(30)).Should().BeTrue("the reader is running before the first write, so a busy runner cannot finish the writes before it starts");
 
         for (var step = 0; step < 150; step++)
         {
