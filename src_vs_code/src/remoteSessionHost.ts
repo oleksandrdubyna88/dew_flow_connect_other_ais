@@ -432,6 +432,9 @@ let signalChange: (() => void) | undefined;
 /** Turns the watch of the hosts folder on or off, for the test door's `watchFolder` alone: in test mode the watch is not started at activation. */
 let watchSwitch: ((on: boolean) => void) | undefined;
 
+/** The keeper of "another window" for the test door: made on first use, over the same profile and folder, with a change signal that goes nowhere. */
+let otherWindow: (() => HostKeeper) | undefined;
+
 /** The value last given to the key: a context key cannot be read back from the host, so a host scenario reads it here (test door only). */
 let lastKey: boolean | undefined;
 
@@ -522,6 +525,8 @@ export function bindRemoteSessions(context: vscode.ExtensionContext, folder: str
   const sessions = remoteSessionsOf(keeperOf(context, folder, look), context.globalState, (host, session, operands, script) => boundRun(host, session, operands, script), changes.event);
   bound = sessions;
   signalChange = () => { changes.fire(); };
+  let other: HostKeeper | undefined;
+  otherWindow = () => (other ??= keeperOf(context, folder, () => undefined));
   void setReadsKey(sessions);
   context.subscriptions.push(
     changes,
@@ -577,6 +582,13 @@ export interface RemoteSessionsTestDoor {
   readonly roundStop: RemoteSessions['roundStop'];
   /** TEST ONLY. Turns the watch of the hosts folder on or off: in test mode it is not started, so a scenario that needs the real watch asks for it. */
   readonly watchFolder: (on: boolean) => void;
+  /**
+   * TEST ONLY. Another window of this side: a second keeper over the same profile and the same folder, whose change signal goes to nobody. What it writes
+   * reaches this window as the write of another window does, through the folder, and no listener of this window is told.
+   */
+  readonly anotherWindow: () => Pick<HostKeeper, 'allow' | 'withdraw'>;
+  /** TEST ONLY. Removes the hosts folder and all it holds, and sends no change signal: the folder is absent when a watch starts. The next write of any keeper makes it again. */
+  readonly removeFolder: () => Promise<void>;
 }
 
 export interface StoredBefore {
@@ -675,6 +687,14 @@ export const testDoorOf = (sessions: RemoteSessions, state: vscode.Memento, fold
   startRound: sessions.startRound,
   roundStop: sessions.roundStop,
   watchFolder: (on) => { watchSwitch?.(on); },
+  anotherWindow: () => {
+    if (otherWindow === undefined) {
+      throw new Error('The remote session road is not bound: bindRemoteSessions has not run.');
+    }
+
+    return otherWindow();
+  },
+  removeFolder: () => rm(folder, { recursive: true, force: true }),
 });
 
 /** The ONE entry the doors and *Asked* call: read this terminal's remote Claude session for this purpose. */
