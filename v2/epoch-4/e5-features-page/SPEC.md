@@ -95,8 +95,8 @@ It uses the page host, the chips and the test harness of E4 story 1 (`e4-local-p
   The kit has no tree component in release 0.2.0; the fold is local page code.
 - **Chips** by status and by level.
 - **The report** of an item: gates run and rounds, the counts of `cons` and `consask`, the role jobs, the execution time
-  as hours and minutes, the sizes when they are known, the dod items, the errors. A number that is not known is a dash
-  and is left out of a sum; the sum then says "partial".
+  as hours and minutes, the sizes when they are known, the dod items, the errors. A number that is not known is a dash.
+  A parent number comes from the server (section A); when the server marks it partial, the page shows that word.
 
 ## D. The speed baseline (story 3)
 

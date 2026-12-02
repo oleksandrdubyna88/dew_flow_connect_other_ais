@@ -267,22 +267,25 @@ judgement half — faster, with quality kept.
 | [4 Operator](epoch-4/epoch.yaml) | E1 AskUserQuestion hook (MVP), E2 tmux sessions via creds (MVP), E3 Claude mod, E4 local pages, E5 Features page | the person works through coai |
 | [5 Reach](epoch-5/epoch.yaml) | E1 studio attachments (MVP), E2 studio roles, E3 php/rust/python/java adapters, E4 git/PR/CI takeovers | video review through frames and every listed language |
 
-### The plan of epoch 4 (written 2026-12-02; not approved, no gate yet)
+### The plan of epoch 4 (written 2026-12-02; plan gate proceed; not approved)
 
 Status: **plan only, nothing built.** The stories and tasks of the five epics are written; `validate_work` accepts the
-tree. The owner has not approved it, and it has no ledger entry. The limit of the owner for an epoch is 50 hours of wall
-clock (2026-12-02); the plan ends at hour 32.5 with a reserve of 10 hours.
+tree. The coai plan gate of 2026-12-02 said proceed for all five epics (codex only; the agy quota was spent), and the
+accepted findings are in the SPECs and the tasks. The owner has not approved the plan, and it has no ledger entry. The
+limit of the owner for an epoch is 50 hours of wall clock (2026-12-02); the plan ends at hour 35.75 with a reserve of
+10 hours.
 
 - The budget, the lanes, the critical path and the list "Cut to fit": [epoch-4/BUDGET.md](epoch-4/BUDGET.md).
 - E1 AskUserQuestion hook (MVP): [SPEC](epoch-4/e1-ask-hook/SPEC.md), 5 stories, 14 tasks.
 - E2 tmux sessions through the creds MCP (MVP): [SPEC](epoch-4/e2-sessions-creds/SPEC.md), 4 stories, 11 tasks.
-- E3 Claude mod: [SPEC](epoch-4/e3-claude-mod/SPEC.md), 4 stories, 9 tasks.
-- E4 local pages: [SPEC](epoch-4/e4-local-pages/SPEC.md), 5 stories, 13 tasks.
+- E3 Claude mod: [SPEC](epoch-4/e3-claude-mod/SPEC.md), 4 stories, 10 tasks.
+- E4 local pages: [SPEC](epoch-4/e4-local-pages/SPEC.md), 5 stories, 15 tasks.
 - E5 Plans page and the speed baseline: [SPEC](epoch-4/e5-features-page/SPEC.md), 4 stories, 11 tasks.
 
 Three `doneWhen` lines differ from the approved plan (E1 line 4, E3 line 1, E5 line 3), and the title of E4. Each SPEC
-lists its change and the reason in the section "Changes to doneWhen". They are not in the ledger above: the lead and the
-owner decide how they are recorded.
+lists its change and the reason in the section "Changes to doneWhen". Two more changes are possible later, only with the
+approval of the owner (rules R1 and R2 of the E2 SPEC). None is in the ledger above: the lead and the owner decide how
+they are recorded. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
 
 ## Growth surfaces (named in the architecture)
 

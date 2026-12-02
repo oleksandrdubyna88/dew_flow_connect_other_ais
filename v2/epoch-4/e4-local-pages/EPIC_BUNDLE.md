@@ -6,11 +6,11 @@
 
 # Spec — epoch 4, E4 "Local pages: Prompts & Commands, and the notifications tab"
 
-> Status: **plan only, nothing built, 2026-12-02.** No plan gate yet. The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the four accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
 > Scope: the extension half (`src_vs_code`) and two reader modes of `src_mcp`. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_vscode_kit` at `1d2681c` (release 0.2.0), read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §2, §3, §10 rows 7 and 8.
-> Stories and tasks: the YAML tree under `stories/` (5 stories, 13 tasks, complexity sum 59, no task above complexity 6).
+> Stories and tasks: the YAML tree under `stories/` (5 stories, 15 tasks, complexity sum 70, no task above complexity 6).
 
 ## 0. Goal, and what is there today
 
@@ -50,6 +50,10 @@ What is there today:
   Packages and reads the access value from the environment. Each CI job that runs `npm ci` for the extension reads the
   package with the job's own short-lived access (`packages: read`). **Stop rule:** when CI cannot read the package after
   one fix round, the lead asks the owner to give this repository read access to the package.
+- **A developer install.** README.md says how an authorised developer installs: the access value comes from the GitHub
+  CLI session of that developer into the environment of the one install command, with the read right for packages
+  only. It is never written to `.npmrc`, a shell profile or a script, and never printed. The road is verified one time:
+  a fresh clone with an empty package cache installs with `npm ci`.
 - `shell/modules/pages/index.ts` → `dist/modules/pages.js`. One command `coai.openPage` with a page id from a fixed list.
   One panel for each page id; an open page is shown again. Each page is one browser bundle `dist/pages/<id>.js`. The kit
   stylesheet is emitted one time to `dist/pages/kit.css`.
@@ -68,6 +72,12 @@ What is there today:
 | Mode | `coai-mcp --prompts-json` | `coai-mcp --commands-json` |
 | Override | yes, a file | no, read-only |
 
+**Which prompt can be edited.** A row of `--prompts-json` has the effective text that the resolver gives (`RolePrompts`)
+and `editable` with a reason. `editable` is true only when the REAL invocation of that prompt takes its text from the
+same resolver, by the same id. The resolver owns the one list of such ids. A test (s2 t3) saves an override for every
+editable id, runs the real invocation with a FakeCli row, and finds the override text in the prompt that was sent. An
+id with no such proof is read-only. So the page never offers an edit that the server would not use.
+
 Both modes are readers: they never make the data directory; exit 0 with one JSON object, 65 for a wrong argument, 74 for
 a file that cannot be read, never 64. `.agents/PROJECT.md` gets both names. Each row has `id`, `facet`, `title`, the text,
 `bytes`, a token estimate that is marked as an estimate, and `long: true` above a named constant. This is item 1 of
@@ -83,7 +93,8 @@ chip `overridden` is computed.
   sign of an estimate), a mark for a long text.
 - Chips: `gates`, `review`, `documents`, `cons`, `consask`, `chat`, `roles`, `coder`, `overridden`, each with its count.
   A chip and the text search work together.
-- A row opens the text. A prompt has an editor with Save and Restore. A command and a chat preset are read-only; the chat
+- A row opens the text. An editable prompt has an editor with Save and Restore. A command, a chat preset and a prompt
+  with `editable: false` are read-only, with the reason of the server; the host refuses a Save for such an id. The chat
   preset has a button that opens its setting.
 - Save writes `<dataDir>/prompts/<id>.md` through the existing atomic writer. The id passes the existing id guard before
   it is a part of a path. A text above the prompt cap is refused with the number. An empty text is a restore.
@@ -94,13 +105,21 @@ chip `overridden` is computed.
 
 On the page that exists (`notificationsPage.ts`), in the `legacy` module, which is already loaded lazily:
 
-- **The tab "Secret findings"** lists the notices `instructions-secret`: the job, the class of the secret, the line of the
-  output. Never the value: the page has no field for it. No action on the job. With no such notice the tab says so. The
+- **The redacted-line contract** (s4 t1, the server). Today the notice holds the class and the line NUMBER of a finding
+  (`RoleJobNotices.InstructionsSecret`). It gets an optional field `findings`: for each finding the class, the line
+  number and `context`. The server makes `context` at the notice boundary: the text of that line with every flagged
+  span replaced by the mark `[<class>]`, cut to 160 characters. It fails closed: `context` is written only when a second
+  pass of the redactor finds nothing in it; else the finding says "context withheld". A reader never makes `context`.
+- **The tab "Secret findings"** lists the notices `instructions-secret`: the job and, for each finding, the class, the
+  line number and the context. Never the value: the page reads only the fields of the contract. A notice of an older
+  server (no `findings`) shows the job and says that there is no line context. No action on the job. With no such notice the tab says so. The
   rule that puts a notice code into this tab is one list in one file, so the findings of other job kinds go there later.
 - **The notice `coder-tool-unknown`** is shown with the job, the vendor, the model as asked and as resolved, the
   installed CLI version, the reason, and the tool names as the notice holds them (at most 5, then the count; a name that
   could not be shown is said so). No action on the job.
 - Both are tested by running the shipped bundle against a notice ledger with such records, and against one without.
+  The secret record of the fixture is the one that the server test wrote for an output line with a stand-in value: the
+  tab shows the words around the mark, and the test fails when the stand-in value is anywhere in the page.
 
 ## E. The start budget (story 5)
 
@@ -114,9 +133,9 @@ before `menuReady`. The Remote-WSL row needs the owner's script; until the owner
 2. The page has a content policy with a nonce. It loads its one script and two stylesheets and nothing else.
 3. A message from a page is checked by type and field. A prompt id is checked before it is a part of a path.
 4. The access value for the package registry is never in a file, in argv or in a log.
-5. The secret findings tab can never show a value: the fixture of its test holds a value-like text and the test fails
-   when the page holds it.
-6. Tasks that touch these rules have `security: true` (5 of 13). The validator notes the word "token" in three other
+5. The secret findings tab can never show a value: the server replaces it before the notice is written (section D), and
+   the tests of both sides fail when the stand-in value is found.
+6. Tasks that touch these rules have `security: true` (6 of 15). The validator notes the word "token" in three other
    tasks; there it means the size of a text, not a credential.
 
 ## G. Growth and interruption
@@ -144,7 +163,7 @@ before `menuReady`. The Remote-WSL row needs the owner's script; until the owner
 
 ## J. Build order, test plan, Definition of Done
 
-Order: s1 and s2 and s4 can run side by side; s3 needs s1 and s2; s5 is last. Each code task is red first. Every page
+Order: s1 and s2 and s4 can run side by side; s3 needs s1 and s2; s5 is last. In s4 the server contract (t1) is first. Each code task is red first. Every page
 behaviour is tested by running the shipped bundle; no assertion reads the source text of a page for behaviour. The epic
 is done when the `doneWhen` lines of `epic.yaml` hold and the measure rows are recorded.
 
@@ -155,7 +174,16 @@ No `doneWhen` line is changed or cut. Two things are made exact:
 | What | Was | Now | Reason |
 |---|---|---|---|
 | the title | "… Prompts & Commands, Phrases, Rounds (kit 0.3.0)" | "… Prompts & Commands, and the notifications tab (kit 0.2.0)" | kit 0.3.0 is epoch 2 E5 and is not built; the phrases and rounds pages are not rebuilt (BUDGET.md, Cut to fit) |
-| line 2, how it is read | "prompt overrides and facets (gates, review, documents, cons, consask, chat, roles, coder)" | the same line; an override is for a prompt with an override file; the facet `chat` lists the chat presets read-only | the chat presets have their own setting and editor today |
+| line 2, how it is read | "prompt overrides and facets (gates, review, documents, cons, consask, chat, roles, coder)" | the same line; an override is for a prompt with an override file; the facet `chat` lists the chat presets read-only | the chat presets have their own setting and editor today; a prompt is editable only when its real invocation reads the override (plan gate, finding 2) |
+
+## Plan gate 2026-12-02: the accepted findings, and where each one is
+
+| Finding | Where |
+|---|---|
+| 1. A redacted-line contract at the notice boundary for the secret tab | section D; s4 t1 (new task, the server), s4 t2, s4 t4 |
+| 2. A prompt is editable only when its real invocation reads the override through the same resolver | section B; s2 t1, s2 t3 (new task), s3 t2, s3 t3 |
+| 3. How a developer installs the private kit with no exposed access value | section A; s1 t1 |
+| 4. The budget cut that put "open the file" in place of the override editor is removed | BUDGET.md section 5 |
 
 ## epic.yaml
 
@@ -201,6 +229,7 @@ files:
   - src_vs_code/scripts/bundle.mjs
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
+  - README.md
 dod:
   - id: d1
     item: "the kit @oleksandrdubyna88/vscode-webview-kit is a devDependency at the exact version 0.2.0; the result names its licence (MIT) and its publisher; the extension still has zero runtime dependencies"
@@ -209,8 +238,12 @@ dod:
   - id: d3
     item: "every workflow job that runs npm ci for the extension can read the package with the job's own short-lived access and the smallest permission (packages: read); a job that cannot read it is red, not skipped"
   - id: d4
-    item: "the bundle step writes the kit stylesheet one time to dist/pages/kit.css"
+    item: "README.md (the part for developers) says how an authorised developer installs: the access value comes from the GitHub CLI session of that developer into the environment of the one install command, with the read right for packages only; it is never written to .npmrc, to a shell profile or to a script, and never printed"
   - id: d5
+    item: "this road is verified one time: a fresh clone with an empty package cache installs with npm ci, and the result records the commands with the value left out; without the access the install fails with the refusal of the registry, and the README names the cure"
+  - id: d6
+    item: "the bundle step writes the kit stylesheet one time to dist/pages/kit.css"
+  - id: d7
     item: "stop rule: when CI cannot read the package after one fix round, the task stops and the lead asks the owner to give this repository read access to the package"
 ```
 
@@ -290,7 +323,7 @@ dependsOn: []
 id: t1-prompts-json
 title: "The one-shot mode --prompts-json: each prompt that coai sends to another model, shipped text and override, with sizes"
 kind: code
-complexity: 5
+complexity: 6
 dependsOn: []
 parallel: false
 security: false
@@ -304,12 +337,14 @@ files:
   - src_mcp/tests/AReaderModeNeverMakesTheDataDirectoryTests.cs
 dod:
   - id: d1
-    item: "red first; the mode prints one JSON object: for each prompt its id, facet, title, shipped text, override text when RolePrompts has one, the bytes of each, a token estimate marked as an estimate, and long: true above a named constant"
+    item: "red first; the mode prints one JSON object: for each prompt its id, facet, title, shipped text, the effective text that the resolver gives (RolePrompts), the override text when there is one, editable true or false with a reason, the bytes of each, a token estimate marked as an estimate, and long: true above a named constant"
   - id: d2
-    item: "the facets are gates, review, documents, cons, consask, roles and coder, from shared/prompt-facets.json; a test fails when an embedded prompt has no facet, and names the prompt"
+    item: "editable is true only for a prompt whose real invocation takes its text from the same resolver that this mode asks (RolePrompts.For and its sisters), by the same id; the set of such ids is ONE list that the resolver owns; a prompt that is read in another way (ShippedDefaultFor, a text built in code) is editable false"
   - id: d3
-    item: "the mode is a reader: it never makes the data directory, exits 0 with the object, 65 for a wrong argument, 74 for a file that cannot be read and never 64; .agents/PROJECT.md names the mode"
+    item: "the facets are gates, review, documents, cons, consask, roles and coder, from shared/prompt-facets.json; a test fails when an embedded prompt has no facet, and names the prompt"
   - id: d4
+    item: "the mode is a reader: it never makes the data directory, exits 0 with the object, 65 for a wrong argument, 74 for a file that cannot be read and never 64; .agents/PROJECT.md names the mode"
+  - id: d5
     item: "the coder prompt of each vendor is one row each (decision 40); the hook prompt ask-hook of E1 gets the facet consask when it exists"
 ```
 
@@ -339,6 +374,29 @@ dod:
     item: "the texts are read from the same definitions that the server serves: a test compares the tool rows with the tools of a real initialize and tools/list of the binary"
   - id: d3
     item: "the same exit codes and the same reader rule as --prompts-json; .agents/PROJECT.md names the mode"
+```
+
+## stories/s2-prompts-commands-server/tasks/t3-override-reaches-invocation/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-override-reaches-invocation
+title: "A saved override is seen in the real invocation of every prompt that the server calls editable"
+kind: test
+complexity: 5
+dependsOn:
+  - t1-prompts-json
+parallel: false
+security: false
+files:
+  - src_mcp/tests/ASavedOverrideReachesTheRealInvocationTests.cs
+dod:
+  - id: d1
+    item: "for every editable id the test writes an override file, starts the real invocation of that prompt with a FakeCli row (a review round, a document review, cons, consask, a role job), and finds the override text in the prompt that the FakeCli received; with the override removed it finds the shipped text"
+  - id: d2
+    item: "the list of editable ids of the resolver equals the list of ids that this test covers: an editable id with no row fails the suite and names the id, so an id that is not proven this way stays read-only"
+  - id: d3
+    item: "--prompts-json gives for the same id the same effective text that the invocation sent"
 ```
 
 ## stories/s3-prompts-commands-page/story.yaml
@@ -402,7 +460,7 @@ files:
   - src_vs_code/src/promptCap.ts
 dod:
   - id: d1
-    item: "a row opens the shipped text as text, with a copy button; a command row is read-only"
+    item: "a row opens the shipped text as text, with a copy button; a command row, a chat preset and a prompt that the server calls editable false are read-only, and the page shows the reason of the server; the host refuses a Save or a Restore for such an id, also when a page asks for it"
   - id: d2
     item: "Save writes the override file of that prompt id in the prompts folder of the data directory through the existing atomic writer; the id passes the existing id guard before it is a part of a path; Restore deletes the file"
   - id: d3
@@ -433,6 +491,8 @@ dod:
   - id: d2
     item: "Save posts the id and the text, and the row turns to override after the host answers; Restore turns it back; a text above the cap shows the refusal and posts nothing"
   - id: d3
+    item: "a row with editable false has no Save and no Restore; a Save message with its id is refused by the host and writes no file"
+  - id: d4
     item: "for each behaviour test the result says what the test saw when the behaviour was removed; no assertion reads the source text of the page for behaviour"
 ```
 
@@ -441,19 +501,50 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: s4-notifications-tab
-title: "The notifications page gets the tab for the secret findings of jobs and the row of the notice coder-tool-unknown"
+title: "The server gives each secret finding a redacted line; the notifications page gets the tab for these findings and the row of the notice coder-tool-unknown"
 dependsOn: []
 ```
 
-## stories/s4-notifications-tab/tasks/t1-secret-findings-tab/task.yaml
+## stories/s4-notifications-tab/tasks/t1-notice-line-contract/task.yaml
 
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
-id: t1-secret-findings-tab
-title: "The tab \"Secret findings\": the notices instructions-secret, with the job, the class and the line, never the value, and no action"
+id: t1-notice-line-contract
+title: "The redacted-line contract of the notice instructions-secret: the class, the line number and a context line in which the value is replaced, made by the server"
 kind: code
 complexity: 5
 dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/RoleJobs/RoleJobNotices.cs
+  - src_mcp/src/Server/RoleJobs/CoderInstructions.cs
+  - src_mcp/core/Notices/ServerNotice.cs
+  - src_mcp/core/Notices/Redaction.cs
+  - src_mcp/tests/TheSecretFindingHasARedactedLineTests.cs
+dod:
+  - id: d1
+    item: "red first; the notice gets an optional field findings: for each finding its class, its line number (0 for the output as a whole) and context; the fields that exist today keep their names and their text"
+  - id: d2
+    item: "context is made by the server at the notice boundary: the text of that line with every span that the redactor flags replaced by the mark [<class>], cut to 160 characters around the first mark; a reader never makes or changes it"
+  - id: d3
+    item: "fail closed: the context is written only when a second pass of the redactor over it finds nothing; else the finding has no context and the reason \"context withheld\"; a finding in the output as a whole has no context"
+  - id: d4
+    item: "the test has an output line that holds a stand-in value between other words: the notice record holds the words around it and the mark, and the bytes of the notice file do not hold the stand-in value"
+  - id: d5
+    item: "a notice of an older server has no findings field; the contract says that a reader takes this as \"no line context\""
+```
+
+## stories/s4-notifications-tab/tasks/t2-secret-findings-tab/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-secret-findings-tab
+title: "The tab \"Secret findings\": the notices instructions-secret, with the job and the class, the line number and the redacted context of each finding, never the value, and no action"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-notice-line-contract
 parallel: false
 security: true
 files:
@@ -463,25 +554,27 @@ files:
   - src_vs_code/src/notifications.ts
 dod:
   - id: d1
-    item: "red first (the test of t3); the tab is chosen by the notice code, beside the tabs of the classes; a row shows the job, the class of the secret and the line of the output; the page has no field that could hold the value"
+    item: "red first (the test of t4); the tab is chosen by the notice code, beside the tabs of the classes; a row shows the job and, for each finding, the class, the line number and the context of the contract of t1, as text; the page reads only the fields of the contract and has no field that could hold the value"
   - id: d2
-    item: "the tab offers no action on the job: no button stops, restarts or opens the job; a finding stops nothing"
+    item: "a notice with no findings field (an older server) shows the job and the title and says that this server gives no line context"
   - id: d3
-    item: "with no such notice the tab says that this server wrote no secret finding; it is never a blank table"
+    item: "the tab offers no action on the job: no button stops, restarts or opens the job; a finding stops nothing"
   - id: d4
+    item: "with no such notice the tab says that this server wrote no secret finding; it is never a blank table"
+  - id: d5
     item: "the tab is the place for the secret findings of other job kinds: the rule that puts a code into the tab is one list in one file"
 ```
 
-## stories/s4-notifications-tab/tasks/t2-coder-tool-unknown-row/task.yaml
+## stories/s4-notifications-tab/tasks/t3-coder-tool-unknown-row/task.yaml
 
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
-id: t2-coder-tool-unknown-row
+id: t3-coder-tool-unknown-row
 title: "The notice coder-tool-unknown is shown with all its facts"
 kind: code
 complexity: 4
 dependsOn:
-  - t1-secret-findings-tab
+  - t2-secret-findings-tab
 parallel: false
 security: false
 files:
@@ -496,16 +589,16 @@ dod:
     item: "the row offers no action on the job; every value is escaped"
 ```
 
-## stories/s4-notifications-tab/tasks/t3-tab-tests/task.yaml
+## stories/s4-notifications-tab/tasks/t4-tab-tests/task.yaml
 
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
-id: t3-tab-tests
+id: t4-tab-tests
 title: "The tab and the row are tested by running the shipped bundle against a notice ledger"
 kind: test
 complexity: 4
 dependsOn:
-  - t2-coder-tool-unknown-row
+  - t3-coder-tool-unknown-row
 parallel: false
 security: true
 files:
@@ -516,9 +609,11 @@ dod:
   - id: d1
     item: "the test runs the shipped bundle against a notice ledger that holds one instructions-secret record and one coder-tool-unknown record of each reason: the tab lists the first, the row shows the facts of the second"
   - id: d2
-    item: "against a ledger with no such record the tab is empty and says so"
+    item: "the instructions-secret record of the fixture is the record that the server test of t1 wrote for an output line with a stand-in value: the tab shows the words around the mark and the mark, and the test fails if the stand-in value is anywhere in the page"
   - id: d3
-    item: "the fixture holds a value-like text in a field that the page must not show, and the test fails if that text is in the page"
+    item: "a record with no findings field shows the sentence for an older server; against a ledger with no such record the tab is empty and says so"
+  - id: d4
+    item: "the fixture also holds a value-like text in a field that the page must not show, and the test fails if that text is in the page"
 ```
 
 ## stories/s5-budget-and-docs/story.yaml
@@ -586,6 +681,8 @@ dod:
 # Budget — coai v2 epoch 4 "Operator": at most 50 hours
 
 > Status: **plan only, 2026-12-02, not approved.** Written by the planner with the five SPECs.
+> Plan gate 2026-12-02: proceed for all five epics (codex only; the agy quota was spent). The accepted findings are in the
+> SPECs and the tasks; section 9 says what they did to the hours.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into main,
 > with the coai gates, the CI fixes and the security verifies inside.
 > The hours below are estimates. No hour of this table was measured. Epoch 3 took about 5 days and each of its epics
@@ -595,75 +692,79 @@ dod:
 
 | | Hours |
 |---|---|
-| The longest lane (E4), wall clock | 30.5 |
-| The merge tail (E5 merges after E4) | 2.0 |
-| **Planned end** | **32.5** |
+| The longest lane (E4), wall clock | 33.5 |
+| The merge tail (E5 merges after E4; the baseline step after the last merge) | 2.25 |
+| **Planned end** | **35.75** |
 | Reserve for CI and gates, 20% of 50 | 10.0 |
-| End with the whole reserve used | 42.5 |
-| Not assigned | 7.5 |
+| End with the whole reserve used | 45.75 |
+| Not assigned | 4.25 |
 | **The owner's limit** | **50.0** |
 
-Work of all agents together: 90 h of story work and 43.25 h of gates, CI and merges, in 5 lanes.
+Work of all agents together: 101 h of story work and 43.25 h of gates, CI and merges, in 5 lanes.
 
 ## 2. The hours of each story
 
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
-| [E1 ask hook](e1-ask-hook/SPEC.md) (MVP) | s1-spike 2.5 · s2-hook-mode 4 · s3-consask-answer 6 · s4-install 3.5 · s5-proof 3 | 19.0 | 14 |
-| [E2 sessions](e2-sessions-creds/SPEC.md) (MVP) | s1-spike 3 · s2-client-and-tree 5 · s3-create-attach-reconnect 6 · s4-proof 3 | 17.0 | 11 |
-| [E3 Claude mod](e3-claude-mod/SPEC.md) | s1-road-and-skeleton 3.5 · s2-band 5 · s3-install 4 · s4-proof 2 | 14.5 | 9 |
-| [E4 local pages](e4-local-pages/SPEC.md) | s1-kit-page-host 5 · s2-prompts-commands-server 4 · s3-prompts-commands-page 6 · s4-notifications-tab 4 · s5-budget-and-docs 2.5 | 21.5 | 13 |
-| [E5 Plans page](e5-features-page/SPEC.md) | s1-plan-tree 6 · s2-plans-page 7 · s3-speed-baseline 2.5 · s4-proof 2.5 | 18.0 | 11 |
-| **Sum** | 22 stories | **90.0** | **58** |
+| [E1 ask hook](e1-ask-hook/SPEC.md) (MVP) | s1-spike 3 · s2-hook-mode 5 · s3-consask-answer 6 · s4-install 3.5 · s5-proof 3 | 20.5 | 14 |
+| [E2 sessions](e2-sessions-creds/SPEC.md) (MVP) | s1-spike 3.25 · s2-client-and-tree 5.5 · s3-create-attach-reconnect 6.75 · s4-proof 3.25 | 18.75 | 11 |
+| [E3 Claude mod](e3-claude-mod/SPEC.md) | s1-road-and-skeleton 3.75 · s2-band 5.5 · s3-install 5.5 · s4-proof 2.5 | 17.25 | 10 |
+| [E4 local pages](e4-local-pages/SPEC.md) | s1-kit-page-host 5.25 · s2-prompts-commands-server 5.25 · s3-prompts-commands-page 6.25 · s4-notifications-tab 5.25 · s5-budget-and-docs 2.5 | 24.5 | 15 |
+| [E5 Plans page](e5-features-page/SPEC.md) | s1-plan-tree 7 · s2-plans-page 8 · s3-speed-baseline 2.5 · s4-proof 2.5 | 20.0 | 11 |
+| **Sum** | 22 stories | **101.0** | **61** |
 
 The hours of a lane outside the stories:
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|
-| E1 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **28.5** |
-| E2 | 1 | 1 | 2 | 2 | 1.5 | 0.75 | 8.25 | **25.25** |
-| E3 | 1 | 1 | 2 | 2 | 2 | 0.75 | 8.75 | **23.25** |
-| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **30.5** |
-| E5 | 1 | 0 | 2 | 2 | 2 | 0.75 | 7.75 | **25.75** |
+| E1 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **30.0** |
+| E2 | 1 | 1 | 2 | 2 | 1.5 | 0.75 | 8.25 | **27.0** |
+| E3 | 1 | 1 | 2 | 2 | 2 | 0.75 | 8.75 | **26.0** |
+| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **33.5** |
+| E5 | 1 | 0 | 2 | 2 | 2 | 0.75 | 7.75 | **27.75** |
 
-One plan gate and one code gate for each epic. One security verify for each epic that has security tasks (E1 8 tasks,
-E2 4, E3 2, E4 5); E5 has one such task and the code gate covers it.
+One plan gate and one code gate for each epic. The plan gate ran on 2026-12-02; its hour stays in each lane. When the
+lead counts it as before hour 0, each lane is 1 hour shorter. One security verify for each epic that has security tasks
+(E1 8 tasks, E2 4, E3 3, E4 6); E5 has one such task and the code gate covers it.
 
 ## 3. The parallel lanes
 
 Five lanes, one agent for each epic, all from hour 0. A lane does its stories one after the other.
 
-| Lane | Hour 12 | Hour 22 | Ready to merge |
-|---|---|---|---|
-| E1 | s2 done, s3 in work | all stories done | 27.75 |
-| E2 | s2 done, s3 in work | all stories done | 24.5 |
-| E3 | s2 done, s3 in work | all stories done | 22.5 |
-| E4 | s2 done, s3 in work | s4 done, s5 in work | 29.75 |
-| E5 | s1 done, s2 in work | all stories done | 25.0, then it waits for E4 |
+| Lane | Hour 12 | Hour 23 | Ready to merge | Merged |
+|---|---|---|---|---|
+| E1 | s2 done, s3 in work | all stories done | 29.25 | 30.0 |
+| E2 | s2 done, s3 in work | all stories done | 26.25 | 27.0 |
+| E3 | s2 done, s3 in work | all stories done | 25.25 | 26.0 |
+| E4 | s2 done, s3 in work | s4 done, s5 in work | 32.75 | 33.5 |
+| E5 | s1 done, s2 in work | all stories done | 27.0, then it waits for E4 | 35.5 |
 
 Where the lanes meet:
 
 1. **E5 s2 needs E4 s1** (the pages module, the chips, the test harness). E4 s1 ends at about hour 6; E5 s1 ends at
-   about hour 7, so E5 does not wait. The E5 branch takes the E4 s1 commits from the E4 branch. **E5 merges after E4.**
+   about hour 8, so E5 does not wait. The E5 branch takes the E4 s1 commits from the E4 branch. **E5 merges after E4.**
 2. **Shared files.** `InstallTargets.For` (E1, E3); the mode list of `.agents/PROJECT.md` and `Program.cs` (E1, E4, E5);
-   `package.json`, `shell/ids.ts`, `scripts/bundle-entries.json` (E2, E4, E5); `BandJsonMode.cs` (E3 only). Each lane adds
-   lines and removes none. The later merge takes main and adds its lines again.
-3. **Merges are serial**, in this order: E3, E2, E1, E4, E5. Each merge is at least 2 hours after the one before it, so
-   no merge waits for another, except E5.
-4. **The build lock.** At most 3 planned full runs for each epic: one before the code gate, one after its fixes, one
-   after the last CI fix. 15 runs of about 25 minutes are about 6 hours of lock time in 30 hours. A lane runs the narrow
+   `package.json`, `shell/ids.ts`, `scripts/bundle-entries.json` (E2, E4, E5); `BandJsonMode.cs` (E3 only);
+   `RoleJobNotices.cs` and `RolePrompts.cs` (E4 only). Each lane adds lines and removes none. The later merge takes main
+   and adds its lines again.
+3. **Merges are serial**, in this order: E3, E2, E1, E4, E5. A merge takes 0.75 hour and the next lane is ready 1 hour
+   or more after the one before it, so no merge waits for another, except E5.
+4. **The step after the last merge** (0.25 hour, the lead): the script of E5 s3 runs again on main, and the baseline
+   table gets the rows of E5 and of every epic that merged after the first run, as one docs commit.
+5. **The build lock.** At most 3 planned full runs for each epic: one before the code gate, one after its fixes, one
+   after the last CI fix. 15 runs of about 25 minutes are about 6 hours of lock time in 33 hours. A lane runs the narrow
    tests of its task while it works.
 
 ## 4. The critical path
 
-`E4 plan gate → E4 s1 → s2 → s3 → s4 → s5 → security verify → code gate → CI → merge (hour 30.5) → E5 takes main, one CI run, merge (hour 32.5)`.
+`E4 plan gate → E4 s1 → s2 → s3 → s4 → s5 → security verify → code gate → CI → merge (hour 33.5) → E5 takes main, one CI run, merge (hour 35.5) → the baseline step (hour 35.75)`.
 
 What makes it longer, and what the plan does:
 
 - **CI cannot read the kit package** (E4 s1 t1). It stops E4 and E5 s2. The owner gives the access before hour 0 (section 7).
 - **The start budget fails on Windows CI** (E4 s5). The fix is in the entry or the sidebar bundle; it uses the reserve.
 - **E4 is late.** E5 can merge first when its page does not need a later E4 commit; then E4 s1 goes to main as its own
-  small pull request under the E4 plan gate. The lead decides at hour 22.
+  small pull request under the E4 plan gate. The lead decides at hour 23.
 
 ## 5. The reserve, the checkpoints and the next cuts
 
@@ -673,20 +774,26 @@ flaky tests named in section 8. It is not for new scope.
 | Checkpoint | A lane is late when | Then |
 |---|---|---|
 | Hour 12 | it is behind its row of section 3 | the lead reads why; no cut yet |
-| Hour 22 | its stories are not done (E4: s4 not done) | the next cut of the list below, for that lane |
-| Hour 32 | it is not in the merge queue | the next cut; the reserve starts |
-| Hour 42.5 | it is not merged | it is not merged in this epoch; its branch stays, the lead writes a todo |
+| Hour 23 | its stories are not done (E4: s4 not done) | the next cut of the list below, for that lane |
+| Hour 34 | it is not in the merge queue | the next cut; the reserve starts |
+| Hour 45.75 | it is not merged | it is not merged in this epoch; its branch stays, the lead writes a todo |
 
 The next cuts, in this order. Each one is said to the owner when it is made.
 
-1. E3 s3 (the installer of the mod, 4 h): the mod is installed by hand with the lines of the README.
-2. E5 s3 (the speed baseline, 2.5 h): it goes back to `todo/PLAN_claude_writes_code_faster.md`.
-3. E4 s3 t2 (the override editor): the page shows every text and a button that opens the override file.
-4. E2 s3 t2 (the reconnect backoff): the tree node gets the reattach action only.
-5. E3 whole: epoch 5.
-6. E5 whole: epoch 5.
+**A cut that takes away a part of a `doneWhen` line is made only with the approval of the owner.** It is a ledger
+candidate. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
+such cuts.
 
-Never cut by this list: E1; the tree and the attach of E2; the page and the notifications tab of E4; the start measure.
+1. E3 s3 (the installer of the mod, 5.5 h): the mod is installed by hand with the lines of the README. `doneWhen` line 1
+   of E3 changes.
+2. E5 s3 (the speed baseline, 2.5 h): it goes back to `todo/PLAN_claude_writes_code_faster.md`.
+3. E2 s3 t2 (the automatic reconnect): the tree node gets the reattach action only, by rule R1 of the E2 SPEC.
+   `doneWhen` line 2 of E2 changes.
+4. E3 whole: epoch 5.
+5. E5 whole: epoch 5.
+
+Never cut by this list: E1; the tree and the attach of E2; the page, the override editor and the notifications tab of
+E4; the start measure.
 
 ## 6. Cut to fit: what is not in epoch 4, and why
 
@@ -697,9 +804,10 @@ Never cut by this list: E1; the tree and the attach of E2; the page and the noti
 | Prompt overrides in the device document and their sync | epoch 2 | no device document exists |
 | The override of a command; editing a chat preset on the new page | todo | a command is a tool description in the binary; the presets have their editor |
 | The image paste command `coai.pasteImageToSession` | todo | `doneWhen` asks for the PNG round trip in the spike only |
-| A live `tmux list-sessions` in the tree | todo | one consent dialog for each VM at each open |
+| A live `tmux list-sessions` in the tree | todo | one consent dialog for each VM at each open; the view is named "Saved sessions" |
 | Any change of the creds repository | a plan of that repository, if the spike asks for it | another repository and another release |
 | The mod on native Windows; the mod in the marketplace `dew-flow-mods`; phrase editing in the band | todo | each is a second platform or a second release gate |
+| A real session for every candidate install road of the mod (plan gate, E3 finding 2, the rejected part) | not built | only the chosen road is proven in real sessions, in both install orders |
 | "A remote-only plan through the hub" (E5 `doneWhen` line 3, second half) | the hub pages of epoch 2 | the hub is not built |
 | The status written into the YAML files | not built | computed on read gives the same answer with no second writer |
 | The kit tree component; the columns model and parallel lane of the Plans page | todo | kit 0.3.0; the scheduler of epoch 3 E5 is not on main |
@@ -707,7 +815,7 @@ Never cut by this list: E1; the tree and the attach of E2; the page and the noti
 | Speed plan item 2: rules loaded by need | todo | the loader is the conventions repository; it needs a quality measure over many tasks |
 | Speed plan item 3: prompt cache and lighter models | todo | a paid measure for each role |
 | Speed plan item 4: the end-to-end gain of the scheduler | after epoch 3 E5 is on main | its code is not on main |
-| Speed plan item 5: one global build lock | **recommended to the lead as a step before hour 0, outside the 50 h** | it is our dev setup, not the product; it makes section 3 point 4 cheaper |
+| Speed plan item 5: one global build lock | **recommended to the lead as a step before hour 0, outside the 50 h** | it is our dev setup, not the product; it makes section 3 point 5 cheaper |
 | Epoch 3 E4 todo: a solution owns only the projects it names | epoch 5 E3 (adapters), with a plan entry | detection work of the adapters |
 | Epoch 3 E4 todo: a node project for `src_vs_code` in `.coai/toolchain.yaml` | todo | waits for the owner's answer on this repository's own steps |
 | Epoch 3 E3 s7 todo: the codex and agy main-AI rows | stays there | the owner's answer is missing |
@@ -723,7 +831,8 @@ Folded in, not cut:
 | Epoch 3 E4 todo: the sentence on `COAI_ROLES_MODELS` | E5 s4 t2 |
 
 No epic was removed. Three `doneWhen` lines were changed (E1 line 4, E3 line 1, E5 line 3) and one epic title (E4); each
-SPEC has the table "Changes to doneWhen". The lead decides how they go into the plan ledger.
+SPEC has the table "Changes to doneWhen". Two more changes are possible later, by the rules R1 and R2 of the E2 SPEC. The
+lead decides how they go into the plan ledger.
 
 ## 7. Before hour 0
 
@@ -736,10 +845,14 @@ The owner:
 
 A wait for the owner is not work time, but it is wall clock. When the owner is not there, E2 does s2 t1 (the module and
 the view, which need no spike fact) and then waits. A wait of more than 2 hours is taken from the reserve and is said in
-the report of the epoch.
+the report of the epoch. The same holds for a wait for the answer to rule R1 or R2 of E2.
 
-The lead: every gate, `cons` and `consask` call of epoch 4 names its `workItem`, and a task that ends gets
-`status: done` in its `task.yaml`. Without this the Plans page and the baseline of E5 have no data of this epoch.
+The lead:
+
+1. every gate, `cons` and `consask` call of epoch 4 names its `workItem`, and a task that ends gets `status: done` in
+   its `task.yaml`. Without this the Plans page and the baseline of E5 have no data of this epoch;
+2. the three real sessions of E3 run with a scratch config folder and need a sign-in there. It comes from the
+   environment of the runner. No task copies it from the real config folder.
 
 ## 8. Risks that the budget does not remove
 
@@ -748,4 +861,21 @@ The lead: every gate, `cons` and `consask` call of epoch 4 names its `workItem`,
 2. E1 s5 t2 makes at most 6 paid model calls. Nothing else in the epoch calls a paid model, outside the gates.
 3. Three spikes (E1 s1, E2 s1, E3 s1) can end with "stop". Each SPEC says what is then built and what is reported as
    not met. A stop makes the epoch shorter, not longer.
+4. The not-assigned time went from 7.5 to 4.25 hours with the plan gate. A new finding of a code gate that adds scope
+   has no free hour: it uses the reserve or it is a todo.
+
+## 9. What the plan gate of 2026-12-02 did to the hours
+
+| Epic | Story work before | After | Change | Tasks | The main cost |
+|---|---|---|---|---|---|
+| E1 | 19.0 | 20.5 | +1.5 | 14 → 14 | the fail-open measure in each permission mode; the lock, the input checks and their process tests |
+| E2 | 17.0 | 18.75 | +1.75 | 11 → 11 | the consent deadline; attach failures in the reconnect machine; the resume checks |
+| E3 | 14.5 | 17.25 | +2.75 | 9 → 10 | the install as one transaction with its step tests (new task s3 t3); real sessions in both orders |
+| E4 | 21.5 | 24.5 | +3.0 | 13 → 15 | the redacted-line contract of the server (new task s4 t1); the proof that an override reaches the invocation (new task s2 t3) |
+| E5 | 18.0 | 20.0 | +2.0 | 11 → 11 | the latest-wins rule; the parent numbers over real events; the poll and the search limits |
+| **Sum** | 90.0 | 101.0 | **+11.0** | 58 → 61 | |
+
+The planned end went from hour 32.5 to hour 35.75 (the E4 lane +3.0, the baseline step +0.25). The reserve stays 10
+hours. Nothing was cut to pay for the findings. One cut of the list of section 5 was removed (the override editor of E4
+stays, finding 4 of E4), and two cuts of that list now need the approval of the owner.
 

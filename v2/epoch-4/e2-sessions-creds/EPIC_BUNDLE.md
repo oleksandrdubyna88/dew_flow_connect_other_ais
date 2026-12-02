@@ -6,16 +6,20 @@
 
 # Spec — epoch 4, E2 "tmux sessions through the creds MCP"
 
-> Status: **plan only, nothing built, 2026-12-02.** No plan gate yet. The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
 > Scope: the extension half (`src_vs_code`). No change of the creds repository. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_creds_for_devs` at `origin/main` `e7c6715c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §5, §10 row 2.
-> Stories and tasks: the YAML tree under `stories/` (4 stories, 11 tasks, complexity sum 49, no task above complexity 6).
+> Stories and tasks: the YAML tree under `stories/` (4 stories, 11 tasks, complexity sum 51, no task above complexity 7).
 
 ## 0. Goal, and what is there today
 
-Goal: the person sees every Claude session on every VM in one tree in VS Code and opens one with one click. A session that
-drops comes back by itself.
+Goal: the person sees every SAVED Claude session of every VM in one tree in VS Code and opens one with one click. A
+session that drops comes back by itself.
+
+"Saved" is the limit of the claim: the tree lists the sessions that are saved as creds entries. It does not find a tmux
+session that was started in another way; the live list was cut (section 1, decision 1). The view is named "Saved
+sessions", and its description says this limit.
 
 What is there today:
 
@@ -54,7 +58,13 @@ folder to agents in creds.
 | S3 the PNG | the road for a file of less than 100 KiB to the host, and the two sha256 values |
 | S4 the dialogs | which calls asked the person, and how long each call took |
 
+S4 also records if creds answers a second call while a first call waits for the person, and how long creds waits.
+
 The result file ends with the table "the product may rely on". Every later story reads that table.
+
+**Rule R2, no PNG road.** When no road gives a PNG with an equal hash on the host, `doneWhen` line 1 is not met. "No
+PNG road" is a result of the spike only when the owner approved a change of that line (a ledger candidate). The lead
+asks at once. Without the approval the story is not done.
 
 ## B. The module and the view
 
@@ -65,9 +75,14 @@ firewall hold it. The 2 s budget is measured again in s4.
 
 ## C. The client of the creds MCP (`credsMcpClient.ts`)
 
-One road, used by every call. It starts the creds MCP as a program with an argument list (the road of S1), speaks
-`initialize` and `tools/call`, and has a timeout of 30 seconds for each call. The child tree ends on a timeout and when
-the module is disposed.
+One road, used by every call. It starts the creds MCP as a program with an argument list (the road of S1) and speaks
+`initialize` and `tools/call`. The child tree ends when the module is disposed.
+
+**Two deadlines.** A call that never asks the person (`creds_list`, `creds_folders`) has 30 seconds. A call that can
+open a consent dialog (`creds_create`, `creds_run`, `creds_open_terminal`, `creds_exec`; the list of S4) has a consent
+deadline of 5 minutes, and the view shows "waiting for your answer in creds" with a cancel action. Calls are matched by
+their id, so a call that waits holds no other call. A deadline or a cancel ends that one call; the client stays
+usable. When S4 shows that creds answers no second call while a dialog is open, the client queues and says so.
 
 A refusal of creds comes as a normal result with the body `{error, hint}`. The client reads the body before it believes a
 call. The person sees `error` and `hint` as creds wrote them. A creds MCP that is absent, too old or silent gives one
@@ -91,7 +106,8 @@ shown as text with the reason and has no action. A state that was not read is "n
   reaches the command. creds asks the person.
 - **Attach**: the entry is opened through the tool that the spike chose. The terminal has the creds name, so the existing
   readers work on it.
-- **Resume**: the id of the Claude session comes from `readRemoteSession`. With no id the command attaches and says so.
+- **Resume**: the id of the Claude session comes from `readRemoteSession`. With no id the command attaches and says so;
+  a test holds this fallback. The real pass resumes a session whose id was written down before, and checks that id.
 
 ## F. Reconnect (`sessionReconnect.ts`)
 
@@ -100,13 +116,17 @@ A pure state machine with a timer seam.
 | Event | What it does |
 |---|---|
 | the dropped-session signal of S2 | attach only, after 1, 2, 4, 8, 16, 30, 60 s, then 60 s again; at most 10 tries; then one message |
+| an attach that fails before a terminal opens (a refusal, a deadline, no creds MCP) | it counts as a try; the next try comes by the same backoff and the same limit |
 | the session stayed alive 30 s | the count is reset |
 | exit code 0, a close by the person, a removed session | no try |
 
-**The stop rule.** When S2 shows no signal for a dropped session, the backoff is not built. The tree node gets a
-`reattach` action, the result file says so, and the second `doneWhen` line is reported as not met for "reconnect
-backoff". A creds change (ssh as the process of the terminal) is then named in a plan of the creds repository. It is not
-made here.
+**Rule R1, no automatic reconnect.** Two things can remove the automatic reconnect: S2 shows no signal for a dropped
+session, or the budget cut of BUDGET.md section 5 is made. In both cases `doneWhen` line 2 must be changed with the
+approval of the owner (a ledger candidate), from "reconnect backoff; no retry on 0" to "a reattach action on the node;
+no attach by itself". The lead asks at once. With the approval: s3 t2 builds the reattach action only, the host
+scenario checks "no attach by itself, the action attaches", and the real pass shows the same. Without the approval the
+epic is not done. A creds change (ssh as the process of the terminal) is then named in a plan of the creds
+repository. It is not made here.
 
 ## G. Security rules
 
@@ -135,7 +155,7 @@ terminal comes back. The creds entries that coai makes are the person's: creds l
 
 1. **The owner is needed** for s1 t2 and s4 t2 (about 30 minutes each). While the owner is away, s2 goes on with the
    fake creds MCP. BUDGET.md says how the wait is counted.
-2. **No signal of a drop.** See the stop rule of section F.
+2. **No signal of a drop, or no PNG road.** See rule R1 of section F and rule R2 of section A.
 3. **Many consent dialogs.** creds asks for each `creds_create` and, by default, for each run. Question for the owner:
    may the sessions folder have the consent setting "once every 12 hours"? The plan recommends yes.
 4. **A Remote-WSL window.** The creds extension runs on the Windows side. S1 records if the road works from an extension
@@ -149,8 +169,24 @@ the start budget holds and the real pass is recorded.
 
 ## Changes to doneWhen
 
-None. Both lines are kept as they are. The part "reconnect backoff" of line 2 has the stop rule of section F; when the
-stop rule applies, the lead records the change.
+None today. Both lines are kept as they are. Two changes are possible later, and each needs the approval of the owner
+before the fallback counts as done:
+
+| Rule | Line | When | The line then says |
+|---|---|---|---|
+| R1 | 2 | no signal of a drop in the spike, or the budget cut | "tree VM → user → session; create/attach/resume; a reattach action on the node; no attach by itself" |
+| R2 | 1 | no road gives a PNG with an equal hash | "real Windows/WSL spike: disconnect event recorded; no PNG road through the creds MCP, recorded with the reason" |
+
+## Plan gate 2026-12-02: the accepted findings, and where each one is
+
+| Finding | Where |
+|---|---|
+| 1. A removed reconnect needs an approved `doneWhen` change, with matching checks | rule R1 (section F); s1 t2, s3 t2, s3 t3, s4 t2; BUDGET.md section 5 |
+| 2. The same for "no PNG road" | rule R2 (section A); s1 t2, s4 t2 |
+| 3. An attach that fails before a terminal opens | section F; s3 t2, s3 t3 |
+| 4. The tree shows saved entries only | section 0; s2 t3, s4 t3 |
+| 5. A deadline that knows of the consent dialog | section C; s1 t1, s2 t2 |
+| 6. The real pass resumes a known session; the fallback with no id | section E; s3 t1, s3 t3, s4 t2 |
 
 ## epic.yaml
 
@@ -198,6 +234,8 @@ dod:
   - id: d3
     item: "it sends a PNG of less than 100 KiB to the host through the road it names (creds_exec or another verb) and compares the sha256 of the file on the host with the local one"
   - id: d4
+    item: "it records which calls open a consent dialog in creds, if creds answers a second call while a first call waits for the person, and how long creds itself waits for the person before it gives up"
+  - id: d5
     item: "the driver holds no credential and no command text of its own beyond the fixed lines of the README; every call that creds refuses is recorded with its error and hint as creds wrote them"
 ```
 
@@ -221,7 +259,9 @@ dod:
   - id: d2
     item: "the file ends with a table \"the product may rely on\": the signal of a dropped session (or \"none\"), the signal of a clean end, the PNG road (or \"none, needs a creds change\"), each with the row that proves it"
   - id: d3
-    item: "when the dropped session gives no signal, the file says so and story s3 builds the reattach action only (SPEC section F); no change of the creds repository is made in this epic"
+    item: "when the dropped session gives no signal, the file says so and the lead asks the owner at once (rule R1 of the SPEC): the automatic reconnect is left out only with the approved change of doneWhen line 2; no change of the creds repository is made in this epic"
+  - id: d4
+    item: "when no road gives a PNG with an equal hash on the host, the file says so and the lead asks the owner at once (rule R2 of the SPEC): \"no PNG road\" is a result of this story only with the approved change of doneWhen line 1; without it the story is not done"
 ```
 
 ## stories/s2-client-and-tree/story.yaml
@@ -269,7 +309,7 @@ dod:
 id: t2-creds-client
 title: "credsMcpClient: the one road from the extension to the creds MCP, with a timeout and with refusals passed on as creds wrote them"
 kind: code
-complexity: 6
+complexity: 7
 dependsOn:
   - t1-sessions-module
 parallel: false
@@ -280,12 +320,16 @@ files:
   - src_vs_code/src/test/fakeCredsMcp.mjs
 dod:
   - id: d1
-    item: "red first; the client starts the creds MCP by the road of the spike as a program with an argument list, never a shell line; each call has a timeout of 30 seconds and the child tree is ended on a timeout and when the module is disposed"
+    item: "red first; the client starts the creds MCP by the road of the spike as a program with an argument list, never a shell line; a call that never asks the person (creds_list, creds_folders) has a deadline of 30 seconds; a call that can open a consent dialog (the list of the spike: creds_create, creds_run, creds_open_terminal, creds_exec) has a consent deadline of 5 minutes, and the view shows \"waiting for your answer in creds\" with a cancel action"
   - id: d2
-    item: "an answer whose body is {error, hint} is a refusal: the person sees both texts as creds wrote them; it is never shown as an empty list or as a success"
+    item: "calls are matched by their id, so a call that waits for the person holds no other call: the test delays the consent of a create call past 30 seconds on a fake clock, and a list call made in that time is answered; when the spike recorded that creds answers no second call while a dialog is open, the client queues the calls and the view says what it waits for"
   - id: d3
-    item: "a creds MCP that is not installed, is too old for a tool, or does not answer gives one sentence that says what to install or open; the tree shows that sentence, not a spinner"
+    item: "a deadline that passes or a cancel ends that one call with a sentence, and the client stays usable; the child tree is ended when the module is disposed, and it is started again only when it answers no call"
   - id: d4
+    item: "an answer whose body is {error, hint} is a refusal: the person sees both texts as creds wrote them; it is never shown as an empty list or as a success"
+  - id: d5
+    item: "a creds MCP that is not installed, is too old for a tool, or does not answer gives one sentence that says what to install or open; the tree shows that sentence, not a spinner"
+  - id: d6
     item: "the client sends only entry ids and the checked fields of s3; no answer body is written to a log; the fake creds MCP of the test is a node script that speaks the same lines"
 ```
 
@@ -314,6 +358,8 @@ dod:
     item: "opening the view makes one creds_folders call and one creds_list call and no ssh connection; a refresh command reads again; an empty list shows the sentence of creds about opening entries to agents"
   - id: d4
     item: "the view shows each session with its state as known (open in this window, or not known); a state that was not read is shown as not known, never as stopped"
+  - id: d5
+    item: "the view is named \"Saved sessions\" and its description says that it lists the sessions saved in creds and that a tmux session started in another way is not listed; no text of the view or of a command says \"all sessions\""
 ```
 
 ## stories/s3-create-attach-reconnect/story.yaml
@@ -351,6 +397,8 @@ dod:
   - id: d3
     item: "resume takes the session id from the existing reader of the Claude session (readRemoteSession of remoteSessionHost.ts) and adds it as the resume id; when no id is read, it attaches without one and says so"
   - id: d4
+    item: "the fallback is tested: with no session id read, the command line has no resume part, the terminal attaches, and the message says that no id was found"
+  - id: d5
     item: "a refusal of creds (the person said no, the folder has no create right) is shown with its hint and changes nothing in the tree"
 ```
 
@@ -373,11 +421,13 @@ dod:
   - id: d1
     item: "red first; on the dropped-session signal of the spike the machine asks for an attach after 1 s, then 2, 4, 8, 16, 30 and 60 s, then 60 s again, and stops after 10 tries with one message"
   - id: d2
-    item: "a session that stayed alive 30 seconds resets the count; exit code 0, a terminal the person closed and a session the person removed never start a try"
+    item: "an attach that fails before a terminal opens (creds refused it, the call passed its deadline, the creds MCP is gone) is an event of the machine: it counts as a try, and the next try comes by the same backoff and the same limit of 10; the test has two failed attaches and then one that works"
   - id: d3
-    item: "the reconnect is attach only: it never creates an entry and never sends keys; the test drives the timer seam and waits no real second"
+    item: "a session that stayed alive 30 seconds resets the count; exit code 0, a terminal the person closed and a session the person removed never start a try"
   - id: d4
-    item: "when the spike found no signal of a dropped session, this task builds the reattach command of the tree node only and the result file says that the backoff is not built (SPEC section F)"
+    item: "the reconnect is attach only: it never creates an entry and never sends keys; the test drives the timer seam and waits no real second"
+  - id: d5
+    item: "when the spike found no signal of a dropped session, rule R1 of the SPEC decides: with the approved change of doneWhen line 2 this task builds the reattach action of the tree node only, and the result file says that no automatic reconnect exists; without that approval the task stays open and the epic is not done"
 ```
 
 ## stories/s3-create-attach-reconnect/tasks/t3-host-scenario/task.yaml
@@ -387,7 +437,7 @@ dod:
 id: t3-host-scenario
 title: "The host scenario in a real editor with the fake creds MCP: the tree, create, attach, a drop with code 255 and then a clean end"
 kind: test
-complexity: 5
+complexity: 6
 dependsOn:
   - t2-reconnect
 parallel: false
@@ -401,6 +451,12 @@ dod:
   - id: d2
     item: "the fake terminal ends with code 255: one attach follows after the first delay; it ends with code 0: no attach follows; ten drops in a row end with the one message"
   - id: d3
+    item: "an attach that the fake refuses two times and then accepts ends attached, with the first two delays of the backoff between the tries"
+  - id: d4
+    item: "resume with a known session id opens the entry with that id; resume with no id attaches and shows the message"
+  - id: d5
+    item: "when rule R1 removed the automatic reconnect, the scenario checks that contract in place of the two lines above: after a drop no attach follows by itself, the node shows the reattach action, and the action attaches"
+  - id: d6
     item: "the scenario passes on Linux and on Windows CI"
 ```
 
@@ -450,9 +506,11 @@ files:
   - v2/epoch-4/e2-sessions-creds/RESULTS_e2_proof.md
 dod:
   - id: d1
-    item: "the file records each step with what the owner saw: the tree with a real VM, a session made in the sessions folder, the attach, the cut and the time to the reconnect, and a clean exit with no retry"
+    item: "the file records each step with what the owner saw: the tree with a real VM, a session made in the sessions folder, the attach, a resume of a Claude session whose id was written down before the pass (the session that opens has that id and shows its earlier messages), the cut and the time to the reconnect, and a clean exit with no retry"
   - id: d2
     item: "each consent dialog of creds that appeared is listed; a step that could not be run is said as not run with the reason"
+  - id: d3
+    item: "the proof matches the contract that was built: with rule R1 applied the file shows the approved doneWhen line, the cut with no attach by itself, and the reattach action; with rule R2 applied it shows the approved line for the PNG"
 ```
 
 ## stories/s4-proof/tasks/t3-docs/task.yaml
@@ -474,7 +532,7 @@ files:
   - v2/architecture/extension.md
 dod:
   - id: d1
-    item: "README.md says what the view shows, what the person must open in creds first, and the reconnect rule; research/module_tests.md lists the new scenario"
+    item: "README.md says what the view shows (the sessions saved in creds, not a live list of the sessions of a VM), what the person must open in creds first, the consent wait and the reconnect rule; research/module_tests.md lists the new scenario"
   - id: d2
     item: "extension.md gets the section \"What epoch 4 E2 decided differently from section 5\": the road to the creds MCP, the signal of a drop, and that the image paste is not built here"
 ```
@@ -484,6 +542,8 @@ dod:
 # Budget — coai v2 epoch 4 "Operator": at most 50 hours
 
 > Status: **plan only, 2026-12-02, not approved.** Written by the planner with the five SPECs.
+> Plan gate 2026-12-02: proceed for all five epics (codex only; the agy quota was spent). The accepted findings are in the
+> SPECs and the tasks; section 9 says what they did to the hours.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into main,
 > with the coai gates, the CI fixes and the security verifies inside.
 > The hours below are estimates. No hour of this table was measured. Epoch 3 took about 5 days and each of its epics
@@ -493,75 +553,79 @@ dod:
 
 | | Hours |
 |---|---|
-| The longest lane (E4), wall clock | 30.5 |
-| The merge tail (E5 merges after E4) | 2.0 |
-| **Planned end** | **32.5** |
+| The longest lane (E4), wall clock | 33.5 |
+| The merge tail (E5 merges after E4; the baseline step after the last merge) | 2.25 |
+| **Planned end** | **35.75** |
 | Reserve for CI and gates, 20% of 50 | 10.0 |
-| End with the whole reserve used | 42.5 |
-| Not assigned | 7.5 |
+| End with the whole reserve used | 45.75 |
+| Not assigned | 4.25 |
 | **The owner's limit** | **50.0** |
 
-Work of all agents together: 90 h of story work and 43.25 h of gates, CI and merges, in 5 lanes.
+Work of all agents together: 101 h of story work and 43.25 h of gates, CI and merges, in 5 lanes.
 
 ## 2. The hours of each story
 
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
-| [E1 ask hook](e1-ask-hook/SPEC.md) (MVP) | s1-spike 2.5 · s2-hook-mode 4 · s3-consask-answer 6 · s4-install 3.5 · s5-proof 3 | 19.0 | 14 |
-| [E2 sessions](e2-sessions-creds/SPEC.md) (MVP) | s1-spike 3 · s2-client-and-tree 5 · s3-create-attach-reconnect 6 · s4-proof 3 | 17.0 | 11 |
-| [E3 Claude mod](e3-claude-mod/SPEC.md) | s1-road-and-skeleton 3.5 · s2-band 5 · s3-install 4 · s4-proof 2 | 14.5 | 9 |
-| [E4 local pages](e4-local-pages/SPEC.md) | s1-kit-page-host 5 · s2-prompts-commands-server 4 · s3-prompts-commands-page 6 · s4-notifications-tab 4 · s5-budget-and-docs 2.5 | 21.5 | 13 |
-| [E5 Plans page](e5-features-page/SPEC.md) | s1-plan-tree 6 · s2-plans-page 7 · s3-speed-baseline 2.5 · s4-proof 2.5 | 18.0 | 11 |
-| **Sum** | 22 stories | **90.0** | **58** |
+| [E1 ask hook](e1-ask-hook/SPEC.md) (MVP) | s1-spike 3 · s2-hook-mode 5 · s3-consask-answer 6 · s4-install 3.5 · s5-proof 3 | 20.5 | 14 |
+| [E2 sessions](e2-sessions-creds/SPEC.md) (MVP) | s1-spike 3.25 · s2-client-and-tree 5.5 · s3-create-attach-reconnect 6.75 · s4-proof 3.25 | 18.75 | 11 |
+| [E3 Claude mod](e3-claude-mod/SPEC.md) | s1-road-and-skeleton 3.75 · s2-band 5.5 · s3-install 5.5 · s4-proof 2.5 | 17.25 | 10 |
+| [E4 local pages](e4-local-pages/SPEC.md) | s1-kit-page-host 5.25 · s2-prompts-commands-server 5.25 · s3-prompts-commands-page 6.25 · s4-notifications-tab 5.25 · s5-budget-and-docs 2.5 | 24.5 | 15 |
+| [E5 Plans page](e5-features-page/SPEC.md) | s1-plan-tree 7 · s2-plans-page 8 · s3-speed-baseline 2.5 · s4-proof 2.5 | 20.0 | 11 |
+| **Sum** | 22 stories | **101.0** | **61** |
 
 The hours of a lane outside the stories:
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|
-| E1 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **28.5** |
-| E2 | 1 | 1 | 2 | 2 | 1.5 | 0.75 | 8.25 | **25.25** |
-| E3 | 1 | 1 | 2 | 2 | 2 | 0.75 | 8.75 | **23.25** |
-| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **30.5** |
-| E5 | 1 | 0 | 2 | 2 | 2 | 0.75 | 7.75 | **25.75** |
+| E1 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **30.0** |
+| E2 | 1 | 1 | 2 | 2 | 1.5 | 0.75 | 8.25 | **27.0** |
+| E3 | 1 | 1 | 2 | 2 | 2 | 0.75 | 8.75 | **26.0** |
+| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **33.5** |
+| E5 | 1 | 0 | 2 | 2 | 2 | 0.75 | 7.75 | **27.75** |
 
-One plan gate and one code gate for each epic. One security verify for each epic that has security tasks (E1 8 tasks,
-E2 4, E3 2, E4 5); E5 has one such task and the code gate covers it.
+One plan gate and one code gate for each epic. The plan gate ran on 2026-12-02; its hour stays in each lane. When the
+lead counts it as before hour 0, each lane is 1 hour shorter. One security verify for each epic that has security tasks
+(E1 8 tasks, E2 4, E3 3, E4 6); E5 has one such task and the code gate covers it.
 
 ## 3. The parallel lanes
 
 Five lanes, one agent for each epic, all from hour 0. A lane does its stories one after the other.
 
-| Lane | Hour 12 | Hour 22 | Ready to merge |
-|---|---|---|---|
-| E1 | s2 done, s3 in work | all stories done | 27.75 |
-| E2 | s2 done, s3 in work | all stories done | 24.5 |
-| E3 | s2 done, s3 in work | all stories done | 22.5 |
-| E4 | s2 done, s3 in work | s4 done, s5 in work | 29.75 |
-| E5 | s1 done, s2 in work | all stories done | 25.0, then it waits for E4 |
+| Lane | Hour 12 | Hour 23 | Ready to merge | Merged |
+|---|---|---|---|---|
+| E1 | s2 done, s3 in work | all stories done | 29.25 | 30.0 |
+| E2 | s2 done, s3 in work | all stories done | 26.25 | 27.0 |
+| E3 | s2 done, s3 in work | all stories done | 25.25 | 26.0 |
+| E4 | s2 done, s3 in work | s4 done, s5 in work | 32.75 | 33.5 |
+| E5 | s1 done, s2 in work | all stories done | 27.0, then it waits for E4 | 35.5 |
 
 Where the lanes meet:
 
 1. **E5 s2 needs E4 s1** (the pages module, the chips, the test harness). E4 s1 ends at about hour 6; E5 s1 ends at
-   about hour 7, so E5 does not wait. The E5 branch takes the E4 s1 commits from the E4 branch. **E5 merges after E4.**
+   about hour 8, so E5 does not wait. The E5 branch takes the E4 s1 commits from the E4 branch. **E5 merges after E4.**
 2. **Shared files.** `InstallTargets.For` (E1, E3); the mode list of `.agents/PROJECT.md` and `Program.cs` (E1, E4, E5);
-   `package.json`, `shell/ids.ts`, `scripts/bundle-entries.json` (E2, E4, E5); `BandJsonMode.cs` (E3 only). Each lane adds
-   lines and removes none. The later merge takes main and adds its lines again.
-3. **Merges are serial**, in this order: E3, E2, E1, E4, E5. Each merge is at least 2 hours after the one before it, so
-   no merge waits for another, except E5.
-4. **The build lock.** At most 3 planned full runs for each epic: one before the code gate, one after its fixes, one
-   after the last CI fix. 15 runs of about 25 minutes are about 6 hours of lock time in 30 hours. A lane runs the narrow
+   `package.json`, `shell/ids.ts`, `scripts/bundle-entries.json` (E2, E4, E5); `BandJsonMode.cs` (E3 only);
+   `RoleJobNotices.cs` and `RolePrompts.cs` (E4 only). Each lane adds lines and removes none. The later merge takes main
+   and adds its lines again.
+3. **Merges are serial**, in this order: E3, E2, E1, E4, E5. A merge takes 0.75 hour and the next lane is ready 1 hour
+   or more after the one before it, so no merge waits for another, except E5.
+4. **The step after the last merge** (0.25 hour, the lead): the script of E5 s3 runs again on main, and the baseline
+   table gets the rows of E5 and of every epic that merged after the first run, as one docs commit.
+5. **The build lock.** At most 3 planned full runs for each epic: one before the code gate, one after its fixes, one
+   after the last CI fix. 15 runs of about 25 minutes are about 6 hours of lock time in 33 hours. A lane runs the narrow
    tests of its task while it works.
 
 ## 4. The critical path
 
-`E4 plan gate → E4 s1 → s2 → s3 → s4 → s5 → security verify → code gate → CI → merge (hour 30.5) → E5 takes main, one CI run, merge (hour 32.5)`.
+`E4 plan gate → E4 s1 → s2 → s3 → s4 → s5 → security verify → code gate → CI → merge (hour 33.5) → E5 takes main, one CI run, merge (hour 35.5) → the baseline step (hour 35.75)`.
 
 What makes it longer, and what the plan does:
 
 - **CI cannot read the kit package** (E4 s1 t1). It stops E4 and E5 s2. The owner gives the access before hour 0 (section 7).
 - **The start budget fails on Windows CI** (E4 s5). The fix is in the entry or the sidebar bundle; it uses the reserve.
 - **E4 is late.** E5 can merge first when its page does not need a later E4 commit; then E4 s1 goes to main as its own
-  small pull request under the E4 plan gate. The lead decides at hour 22.
+  small pull request under the E4 plan gate. The lead decides at hour 23.
 
 ## 5. The reserve, the checkpoints and the next cuts
 
@@ -571,20 +635,26 @@ flaky tests named in section 8. It is not for new scope.
 | Checkpoint | A lane is late when | Then |
 |---|---|---|
 | Hour 12 | it is behind its row of section 3 | the lead reads why; no cut yet |
-| Hour 22 | its stories are not done (E4: s4 not done) | the next cut of the list below, for that lane |
-| Hour 32 | it is not in the merge queue | the next cut; the reserve starts |
-| Hour 42.5 | it is not merged | it is not merged in this epoch; its branch stays, the lead writes a todo |
+| Hour 23 | its stories are not done (E4: s4 not done) | the next cut of the list below, for that lane |
+| Hour 34 | it is not in the merge queue | the next cut; the reserve starts |
+| Hour 45.75 | it is not merged | it is not merged in this epoch; its branch stays, the lead writes a todo |
 
 The next cuts, in this order. Each one is said to the owner when it is made.
 
-1. E3 s3 (the installer of the mod, 4 h): the mod is installed by hand with the lines of the README.
-2. E5 s3 (the speed baseline, 2.5 h): it goes back to `todo/PLAN_claude_writes_code_faster.md`.
-3. E4 s3 t2 (the override editor): the page shows every text and a button that opens the override file.
-4. E2 s3 t2 (the reconnect backoff): the tree node gets the reattach action only.
-5. E3 whole: epoch 5.
-6. E5 whole: epoch 5.
+**A cut that takes away a part of a `doneWhen` line is made only with the approval of the owner.** It is a ledger
+candidate. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
+such cuts.
 
-Never cut by this list: E1; the tree and the attach of E2; the page and the notifications tab of E4; the start measure.
+1. E3 s3 (the installer of the mod, 5.5 h): the mod is installed by hand with the lines of the README. `doneWhen` line 1
+   of E3 changes.
+2. E5 s3 (the speed baseline, 2.5 h): it goes back to `todo/PLAN_claude_writes_code_faster.md`.
+3. E2 s3 t2 (the automatic reconnect): the tree node gets the reattach action only, by rule R1 of the E2 SPEC.
+   `doneWhen` line 2 of E2 changes.
+4. E3 whole: epoch 5.
+5. E5 whole: epoch 5.
+
+Never cut by this list: E1; the tree and the attach of E2; the page, the override editor and the notifications tab of
+E4; the start measure.
 
 ## 6. Cut to fit: what is not in epoch 4, and why
 
@@ -595,9 +665,10 @@ Never cut by this list: E1; the tree and the attach of E2; the page and the noti
 | Prompt overrides in the device document and their sync | epoch 2 | no device document exists |
 | The override of a command; editing a chat preset on the new page | todo | a command is a tool description in the binary; the presets have their editor |
 | The image paste command `coai.pasteImageToSession` | todo | `doneWhen` asks for the PNG round trip in the spike only |
-| A live `tmux list-sessions` in the tree | todo | one consent dialog for each VM at each open |
+| A live `tmux list-sessions` in the tree | todo | one consent dialog for each VM at each open; the view is named "Saved sessions" |
 | Any change of the creds repository | a plan of that repository, if the spike asks for it | another repository and another release |
 | The mod on native Windows; the mod in the marketplace `dew-flow-mods`; phrase editing in the band | todo | each is a second platform or a second release gate |
+| A real session for every candidate install road of the mod (plan gate, E3 finding 2, the rejected part) | not built | only the chosen road is proven in real sessions, in both install orders |
 | "A remote-only plan through the hub" (E5 `doneWhen` line 3, second half) | the hub pages of epoch 2 | the hub is not built |
 | The status written into the YAML files | not built | computed on read gives the same answer with no second writer |
 | The kit tree component; the columns model and parallel lane of the Plans page | todo | kit 0.3.0; the scheduler of epoch 3 E5 is not on main |
@@ -605,7 +676,7 @@ Never cut by this list: E1; the tree and the attach of E2; the page and the noti
 | Speed plan item 2: rules loaded by need | todo | the loader is the conventions repository; it needs a quality measure over many tasks |
 | Speed plan item 3: prompt cache and lighter models | todo | a paid measure for each role |
 | Speed plan item 4: the end-to-end gain of the scheduler | after epoch 3 E5 is on main | its code is not on main |
-| Speed plan item 5: one global build lock | **recommended to the lead as a step before hour 0, outside the 50 h** | it is our dev setup, not the product; it makes section 3 point 4 cheaper |
+| Speed plan item 5: one global build lock | **recommended to the lead as a step before hour 0, outside the 50 h** | it is our dev setup, not the product; it makes section 3 point 5 cheaper |
 | Epoch 3 E4 todo: a solution owns only the projects it names | epoch 5 E3 (adapters), with a plan entry | detection work of the adapters |
 | Epoch 3 E4 todo: a node project for `src_vs_code` in `.coai/toolchain.yaml` | todo | waits for the owner's answer on this repository's own steps |
 | Epoch 3 E3 s7 todo: the codex and agy main-AI rows | stays there | the owner's answer is missing |
@@ -621,7 +692,8 @@ Folded in, not cut:
 | Epoch 3 E4 todo: the sentence on `COAI_ROLES_MODELS` | E5 s4 t2 |
 
 No epic was removed. Three `doneWhen` lines were changed (E1 line 4, E3 line 1, E5 line 3) and one epic title (E4); each
-SPEC has the table "Changes to doneWhen". The lead decides how they go into the plan ledger.
+SPEC has the table "Changes to doneWhen". Two more changes are possible later, by the rules R1 and R2 of the E2 SPEC. The
+lead decides how they go into the plan ledger.
 
 ## 7. Before hour 0
 
@@ -634,10 +706,14 @@ The owner:
 
 A wait for the owner is not work time, but it is wall clock. When the owner is not there, E2 does s2 t1 (the module and
 the view, which need no spike fact) and then waits. A wait of more than 2 hours is taken from the reserve and is said in
-the report of the epoch.
+the report of the epoch. The same holds for a wait for the answer to rule R1 or R2 of E2.
 
-The lead: every gate, `cons` and `consask` call of epoch 4 names its `workItem`, and a task that ends gets
-`status: done` in its `task.yaml`. Without this the Plans page and the baseline of E5 have no data of this epoch.
+The lead:
+
+1. every gate, `cons` and `consask` call of epoch 4 names its `workItem`, and a task that ends gets `status: done` in
+   its `task.yaml`. Without this the Plans page and the baseline of E5 have no data of this epoch;
+2. the three real sessions of E3 run with a scratch config folder and need a sign-in there. It comes from the
+   environment of the runner. No task copies it from the real config folder.
 
 ## 8. Risks that the budget does not remove
 
@@ -646,4 +722,21 @@ The lead: every gate, `cons` and `consask` call of epoch 4 names its `workItem`,
 2. E1 s5 t2 makes at most 6 paid model calls. Nothing else in the epoch calls a paid model, outside the gates.
 3. Three spikes (E1 s1, E2 s1, E3 s1) can end with "stop". Each SPEC says what is then built and what is reported as
    not met. A stop makes the epoch shorter, not longer.
+4. The not-assigned time went from 7.5 to 4.25 hours with the plan gate. A new finding of a code gate that adds scope
+   has no free hour: it uses the reserve or it is a todo.
+
+## 9. What the plan gate of 2026-12-02 did to the hours
+
+| Epic | Story work before | After | Change | Tasks | The main cost |
+|---|---|---|---|---|---|
+| E1 | 19.0 | 20.5 | +1.5 | 14 → 14 | the fail-open measure in each permission mode; the lock, the input checks and their process tests |
+| E2 | 17.0 | 18.75 | +1.75 | 11 → 11 | the consent deadline; attach failures in the reconnect machine; the resume checks |
+| E3 | 14.5 | 17.25 | +2.75 | 9 → 10 | the install as one transaction with its step tests (new task s3 t3); real sessions in both orders |
+| E4 | 21.5 | 24.5 | +3.0 | 13 → 15 | the redacted-line contract of the server (new task s4 t1); the proof that an override reaches the invocation (new task s2 t3) |
+| E5 | 18.0 | 20.0 | +2.0 | 11 → 11 | the latest-wins rule; the parent numbers over real events; the poll and the search limits |
+| **Sum** | 90.0 | 101.0 | **+11.0** | 58 → 61 | |
+
+The planned end went from hour 32.5 to hour 35.75 (the E4 lane +3.0, the baseline step +0.25). The reserve stays 10
+hours. Nothing was cut to pay for the findings. One cut of the list of section 5 was removed (the override editor of E4
+stays, finding 4 of E4), and two cuts of that list now need the approval of the owner.
 
