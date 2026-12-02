@@ -94,6 +94,48 @@ public sealed class ThePromptsJsonModeTests : IDisposable
     }
 
     [Fact]
+    public void AnOverrideThatIsASymbolicLink_IsNotRead_TheShippedTextStaysAndTheRowSaysWhy()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a right Windows gives only to some users");
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var prompts = new RolePrompts(_data);
+        var outside = Path.Combine(_data, "outside-the-prompts-folder.txt");
+        File.WriteAllText(outside, "TEXT-BEHIND-THE-LINK");
+        Directory.CreateDirectory(Path.GetDirectoryName(prompts.FileToWrite("plan-critique"))!);
+        File.CreateSymbolicLink(prompts.FileToWrite("plan-critique"), outside);
+
+        var layered = prompts.Layered("plan-critique", () => "the shipped text");
+        var row = Row("plan-critique");
+
+        layered.Should().Be(new PromptText("the shipped text", Overridden: false), "a link is no override");
+        prompts.OverrideRefusal("plan-critique").Should().Contain("symbolic link");
+        row.GetProperty("overrideRefused").GetString().Should().Contain("symbolic link");
+        row.GetProperty("effective").GetString().Should().NotContain("TEXT-BEHIND-THE-LINK");
+        row.TryGetProperty("override", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnOverrideOverTheCap_IsNotRead_AndOneAtTheCapIs()
+    {
+        var prompts = new RolePrompts(_data);
+        var file = prompts.FileToWrite("plan-critique");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+
+        File.WriteAllText(file, new string('a', RolePrompts.OverrideCapBytes));
+        prompts.OverrideRefusal("plan-critique").Should().BeEmpty();
+        prompts.Layered("plan-critique", () => "shipped").Overridden.Should().BeTrue("a file of exactly 64 KiB is read");
+
+        File.WriteAllText(file, new string('a', RolePrompts.OverrideCapBytes + 1));
+        prompts.Layered("plan-critique", () => "shipped").Should().Be(new PromptText("shipped", Overridden: false));
+        prompts.OverrideRefusal("plan-critique").Should().Contain("64 KiB");
+        Row("plan-critique").GetProperty("overrideRefused").GetString().Should().Contain("64 KiB");
+    }
+
+    [Fact]
     public void AnOverrideFileTheDiskWillNotRead_IsAnAnswerOf74()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a file mode that denies reading is a Unix one");

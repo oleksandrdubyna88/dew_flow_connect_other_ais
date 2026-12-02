@@ -397,11 +397,22 @@ public static partial class Redaction
     /// <para><b>Idempotent on its own output</b>: a mark it wrote is replaced by the same mark, so a second call over the result changes nothing, and a result for which a second call changes something is a
     /// result nobody may write down (the fail-closed check of <see cref="NoticeFinding"/>). Fails closed as <see cref="SafeText"/> does: a search the ceiling ended answers false and no text.</para>
     /// </remarks>
-    public static bool TryMarked(string text, out string marked)
+    public static bool TryMarked(string text, out string marked) => TryMarked(text, Search, out marked);
+
+    /// <summary>The search over the characters the detector reads (<see cref="IsSourceCharacter"/>: tab, LF and CR are kept while the passes match), then each of those three becomes a space so the line holds no layout.</summary>
+    private static string Search(string text)
+    {
+        var taken = SecretsTaken(new string([.. text.Where(IsSourceCharacter)]), System.Diagnostics.Stopwatch.StartNew(), Named);
+
+        return taken.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
+    }
+
+    /// <summary>The same, with the search named by the caller — a seam so a test can make it time out and see that no text comes back.</summary>
+    internal static bool TryMarked(string text, Func<string, string> search, out string marked)
     {
         try
         {
-            marked = SecretsTaken(new string([.. text.Where(IsPrintable)]), System.Diagnostics.Stopwatch.StartNew(), Named);
+            marked = search(text);
 
             return true;
         }
@@ -412,6 +423,13 @@ public static partial class Redaction
             return false;
         }
     }
+
+    /// <summary>The mark the passes write for <paramref name="kind"/>.</summary>
+    internal static string MarkOf(string kind) => Named(kind);
+
+    /// <summary>The class of the mark that begins at <paramref name="at"/> in <paramref name="marked"/>, or empty.</summary>
+    internal static string MarkClassAt(string marked, int at) =>
+        at < 0 ? string.Empty : MarkClasses.FirstOrDefault(kind => string.CompareOrdinal(marked, at, Named(kind), 0, Named(kind).Length) == 0) ?? string.Empty;
 
     /// <summary>Where the first mark <see cref="TryMarked"/> wrote begins in <paramref name="marked"/>, or -1 when it holds none.</summary>
     internal static int FirstMarkAt(string marked) =>

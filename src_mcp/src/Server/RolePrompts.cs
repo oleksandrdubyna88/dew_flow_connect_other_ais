@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Reviewers;
 
@@ -68,11 +69,46 @@ public sealed class RolePrompts(string dataDir)
     /// Empty covers both "no file" and "a file that says nothing", which is what the callers mean by
     /// it: the layer below is the shipped default, and nothing is nothing either way.
     /// </remarks>
-    private string Override(string promptId)
-    {
-        var path = Path.Combine(OverrideDir, FileOf(promptId));
+    private string Override(string promptId) => ReadOverride(promptId).Text;
 
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+    /// <summary>The most bytes an override file may hold (the cap the page's Save also keeps): a bigger one is refused, not read.</summary>
+    public const int OverrideCapBytes = 64 * 1024;
+
+    /// <summary>
+    /// Why the override file of <paramref name="promptId"/> is NOT used although it is there — a symbolic link, or a file over <see cref="OverrideCapBytes"/> — or empty when it is used or absent. A refused file is read as no
+    /// override (the shipped text stays in force), and this is the sentence the prompts reader shows beside it.
+    /// </summary>
+    public string OverrideRefusal(string promptId) => ReadOverride(promptId).Refusal;
+
+    private (string Text, string Refusal) ReadOverride(string promptId)
+    {
+        var info = new FileInfo(Path.Combine(OverrideDir, FileOf(promptId)));
+        if (info.LinkTarget is not null)
+        {
+            return (string.Empty, "the override file is a symbolic link, and a link is never read");
+        }
+
+        if (!info.Exists)
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        if (info.Length > OverrideCapBytes)
+        {
+            return (string.Empty, $"the override file is larger than {OverrideCapBytes / 1024} KiB, so it is not read");
+        }
+
+        using var stream = info.OpenRead();
+        var buffer = new byte[OverrideCapBytes + 1];
+        var read = 0;
+        while (read < buffer.Length && stream.Read(buffer, read, buffer.Length - read) is var got and > 0)
+        {
+            read += got;
+        }
+
+        return read > OverrideCapBytes
+            ? (string.Empty, $"the override file is larger than {OverrideCapBytes / 1024} KiB, so it is not read")
+            : (Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF'), string.Empty);
     }
 
     /// <summary>Where a person writes the text for a prompt this build does not ship.</summary>

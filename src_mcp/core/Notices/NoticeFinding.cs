@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace CoaiMcp.Core.Notices;
 
 /// <summary>
@@ -6,14 +8,14 @@ namespace CoaiMcp.Core.Notices;
 /// <remarks>
 /// <para><b>The contract of the optional notice field <c>findings</c></b> (epoch 4 E4 s4 t1): a list of <c>{"class","line","context"}</c> — or <c>{"class","line","note"}</c> when no context may be written. <c>line</c> is the 1-based line
 /// of the output, or 0 when the output as a whole matched and no single line did. <c>context</c> is made HERE, by the server, at the notice boundary: <see cref="Of"/> takes the line, lets
-/// <see cref="Redaction.TryMarked"/> replace every span the redactor flags with <c>[&lt;class&gt;]</c>, cuts the result to <see cref="ContextLimit"/> characters around the first mark, and keeps it only when a SECOND pass finds nothing more in it.
+/// <see cref="Redaction.TryMarked"/> replace every span the redactor flags with <c>[&lt;class&gt;]</c>, and keeps ONLY the text before the first mark (cut from the left to <see cref="ContextLimit"/> characters) and that mark — NOTHING after it, because what follows a flagged span can be the rest of the value (<see cref="Writable"/> says what else withholds it).
 /// <b>A reader never makes or changes <c>context</c></b>: it shows the text it was given, as text.</para>
 /// <para><b>Fails closed.</b> A line the passes could not finish, a second pass that still finds something, and a finding in the output as a whole all have NO context and the note <see cref="Withheld"/>. The line
 /// writer (<see cref="ServerNoticeLine"/>) asks the same question again over every context it is handed (<see cref="Writable"/>), so a finding built by hand cannot put a value on disk either.</para>
 /// <para><b>An older server writes no <c>findings</c> field at all, and a reader takes that as <see cref="NoContextSentence"/></b>: the notice still has its title, its detail and the job, and nothing here is guessed
 /// from them. Absent is not empty: an empty list is never written.</para>
 /// </remarks>
-public sealed record NoticeFinding
+public sealed partial record NoticeFinding
 {
     /// <summary>The most characters of a context line.</summary>
     public const int ContextLimit = 160;
@@ -46,75 +48,77 @@ public sealed record NoticeFinding
     /// </summary>
     public static NoticeFinding Of(string kind, int line, string lineText) => Of(kind, line, lineText, Writable);
 
-    /// <summary>The same, with the second pass named by the caller — a seam so a test can reach the branch that withholds; the shipped pass is <see cref="Writable"/>.</summary>
-    internal static NoticeFinding Of(string kind, int line, string lineText, Func<string, string> secondPass)
+    /// <summary>The same, with the check named by the caller — a seam so a test can reach the branch that withholds; the shipped check is <see cref="Writable"/>.</summary>
+    internal static NoticeFinding Of(string kind, int line, string lineText, Func<string, string, string> check)
     {
-        if (line <= 0 || !Redaction.TryMarked(lineText, out var marked) || Redaction.FirstMarkAt(marked) < 0)
+        if (line <= 0 || !Redaction.TryMarked(lineText, out var marked))
         {
             return Without(kind, line);
         }
 
-        var context = secondPass(Window(marked));
+        var at = Redaction.FirstMarkAt(marked);
+        if (at < 0)
+        {
+            return Without(kind, line);
+        }
+
+        var context = check(Cut(marked[..at], Redaction.MarkClassAt(marked, at)), kind);
 
         return context.Length == 0 ? Without(kind, line) : new NoticeFinding { Class = kind, Line = line, Context = context };
     }
 
     private static NoticeFinding Without(string kind, int line) => new() { Class = kind, Line = line, Note = Withheld };
 
-    /// <summary>
-    /// The context itself when it may be written — at most <see cref="ContextLimit"/> characters, and a second pass of the redactor over it changes nothing — else empty. The ONE check, asked where the context is made
-    /// and again where the line is written.
-    /// </summary>
-    public static string Writable(string context) =>
-        context.Length is > 0 and <= ContextLimit && Redaction.TryMarked(context, out var again) && again == context ? context : string.Empty;
-
-    /// <summary>
-    /// The marked line, cut to <see cref="ContextLimit"/> characters with its first mark inside, and an ellipsis at each end that was cut. A cut never splits a surrogate pair, and never leaves the half of a mark at the end (a half mark
-    /// after a credential's name would read as a value to the second pass).
-    /// </summary>
-    private static string Window(string marked)
+    /// <summary>The text before the first mark, cut from the LEFT to fit with the mark in <see cref="ContextLimit"/> characters, then the mark. Nothing after the mark. A cut never splits a surrogate pair.</summary>
+    private static string Cut(string prefix, string markClass)
     {
-        if (marked.Length <= ContextLimit)
+        var mark = Redaction.MarkOf(markClass);
+        var room = ContextLimit - mark.Length - Ellipsis.Length;
+        if (prefix.Length + mark.Length <= ContextLimit)
         {
-            return marked;
+            return prefix + mark;
         }
 
-        var room = ContextLimit - (2 * Ellipsis.Length);
-        var start = Math.Clamp(Redaction.FirstMarkAt(marked) - (room / 3), 0, marked.Length - room);
-        start = start > 0 && char.IsLowSurrogate(marked[start]) ? start + 1 : start;
-        var end = start + room;
-        var cutEnd = end < marked.Length;
-        end = cutEnd && char.IsHighSurrogate(marked[end - 1]) ? end - 1 : end;
-        var body = marked[start..end];
-        if (cutEnd)
-        {
-            body = WithoutPartialToken(body, atStart: false);
-        }
+        var start = prefix.Length - room;
+        start = char.IsLowSurrogate(prefix[start]) ? start + 1 : start;
 
-        if (start > 0)
-        {
-            body = WithoutPartialToken(body, atStart: true);
-        }
-
-        return (start > 0 ? Ellipsis : string.Empty) + body + (cutEnd ? Ellipsis : string.Empty);
+        return Ellipsis + prefix[start..] + mark;
     }
 
     /// <summary>
-    /// The body without the token the cut went through — back to the last space at the end, on to the first space at the start — when a space is near enough to cost little. The half of a mark, or a credential's name whose value was
-    /// cut away, would read to the second pass as a secret (or as a value) and withhold a context that is fine.
+    /// The context itself when it may be written — else empty. The ONE check, asked where the context is made and again where the line is written. It holds when ALL of these hold: it is at most <see cref="ContextLimit"/>
+    /// characters; it ends with the FIRST mark in it, and that mark is the mark of <paramref name="kind"/> (nothing after a mark: what follows a flagged span can be the rest of the value); the text before the mark holds no run
+    /// of <see cref="LongRun"/> or more characters of a token alphabet and no password flag (<c>-p</c>, <c>--pass…</c>, <c>:secret@</c> in a URL) — a second secret of a shape the redactor does not know, on a line that also
+    /// has one it does; the redactor flags nothing in that text; and a second pass of the marking over the whole context changes nothing.
     /// </summary>
-    private static string WithoutPartialToken(string body, bool atStart)
+    public static string Writable(string context, string kind)
     {
-        const int Near = 40;
-        if (atStart)
+        var at = Redaction.FirstMarkAt(context);
+        if (context.Length is 0 or > ContextLimit || at < 0)
         {
-            var first = body.IndexOf(' ');
-
-            return first is >= 0 and < Near ? body[(first + 1)..] : body;
+            return string.Empty;
         }
 
-        var last = body.LastIndexOf(' ');
+        var markClass = Redaction.MarkClassAt(context, at);
+        var mark = Redaction.MarkOf(markClass);
+        var before = context[..at];
+        var holds = markClass == kind
+            && at + mark.Length == context.Length
+            && !LongTokenRun().IsMatch(before)
+            && !PasswordFlag().IsMatch(before)
+            && Redaction.FirstSecretClass(before).Length == 0
+            && Redaction.TryMarked(context, out var again)
+            && again == context;
 
-        return last >= body.Length - Near && last > 0 ? body[..last] : body;
+        return holds ? context : string.Empty;
     }
+
+    /// <summary>The length of a run of token characters that no context may hold before its mark.</summary>
+    public const int LongRun = 20;
+
+    [GeneratedRegex("[A-Za-z0-9+/=_-]{20,}", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex LongTokenRun();
+
+    [GeneratedRegex(@"(^|\s)-p|--pass|:[^\s:/@]+@", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex PasswordFlag();
 }

@@ -180,7 +180,7 @@ public static class ServerNoticeLine
 
     private static string FindingJson(NoticeFinding finding)
     {
-        var context = NoticeFinding.Writable(finding.Context);
+        var context = NoticeFinding.Writable(finding.Context, finding.Class);
         var tail = context.Length > 0
             ? $"\"context\":{Quoted(context)}"
             : $"\"note\":{Quoted(NoticeFinding.Withheld)}";

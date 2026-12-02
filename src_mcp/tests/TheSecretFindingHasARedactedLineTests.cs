@@ -59,14 +59,14 @@ public sealed class TheSecretFindingHasARedactedLineTests
         finding.Line.Should().Be(2);
         finding.Class.Should().Be(Redaction.FirstSecretClass($"remote: {Token}"));
         finding.Note.Should().BeEmpty();
-        finding.Context.Should().Be("remote: ghp_[vendor-key] was printed here", "the words around the value stay and the value is its class in brackets");
+        finding.Context.Should().Be("remote: ghp_[vendor-key]", "the words before the value stay, the value is its class in brackets, and NOTHING follows the mark");
 
         // The bytes the ledger writer puts on disk: the line, appended to a file of this test's own.
         using var folder = TempDir.For("coai-secret-finding-");
         var file = folder.At("server-notices.jsonl");
         JsonlLedger.AppendLine(file, ServerNoticeLine.Of(notice)).Should().BeTrue("the line was written");
         var bytes = File.ReadAllText(file);
-        bytes.Should().Contain("remote: ghp_[vendor-key] was printed here").And.NotContain(Token).And.NotContain(TokenBody, "no part of the value is in the notice file");
+        bytes.Should().Contain("remote: ghp_[vendor-key]\"").And.NotContain(Token).And.NotContain(TokenBody, "no part of the value is in the notice file");
         var row = JsonDocument.Parse(bytes.TrimEnd('\n')).RootElement;
         var written = row.GetProperty("findings").EnumerateArray().Should().ContainSingle().Subject;
         (written.GetProperty("class").GetString(), written.GetProperty("line").GetInt32(), written.GetProperty("context").GetString())
@@ -78,10 +78,10 @@ public sealed class TheSecretFindingHasARedactedLineTests
     // ---------- d2: the passes, the window ----------
 
     [Theory]
-    [InlineData("login failed password=" + Password + " for user bob", "labelled", "login failed password=[labelled] for user bob")]
-    [InlineData("clone https://bob:" + Password + "@example.com/r.git ok", "url-authority", "clone https://[url-authority]@example.com/r.git ok")]
-    [InlineData("remote: " + Token + " was printed", "vendor-key", "remote: ghp_[vendor-key] was printed")]
-    public void EachKindOfSpanIsReplacedByItsClass_AndTheWordsAroundItStay(string line, string kind, string expected)
+    [InlineData("login failed password=" + Password + " for user bob", "labelled", "login failed password=[labelled]")]
+    [InlineData("clone https://bob:" + Password + "@example.com/r.git ok", "url-authority", "clone https://[url-authority]")]
+    [InlineData("remote: " + Token + " was printed", "vendor-key", "remote: ghp_[vendor-key]")]
+    public void EachKindOfSpanIsReplacedByItsClass_AndOnlyTheWordsBeforeItStay(string line, string kind, string expected)
     {
         Redaction.FirstSecretClass(line).Should().Be(kind, "the fixture is a line the redactor really flags, for the class this row says");
 
@@ -114,41 +114,44 @@ public sealed class TheSecretFindingHasARedactedLineTests
     }
 
     [Fact]
-    public void ALongLineIsCutTo160Characters_WithTheFirstMarkInsideAndAnEllipsisAtEachCutEnd()
+    public void ALongLineIsCutFromTheLeftTo160Characters_WithAnEllipsisAtTheStartAndTheMarkLast()
     {
-        var line = new string('w', 150) + " remote: " + Token + " " + new string('z', 300);
+        var line = string.Concat(Enumerable.Repeat("word ", 40)) + "remote: " + Token + " " + new string('z', 300);
 
         var finding = NoticeFinding.Of("vendor-key", 7, line);
 
         finding.Context.Length.Should().BeLessThanOrEqualTo(NoticeFinding.ContextLimit);
-        finding.Context.Should().Contain("[vendor-key]").And.StartWith("…").And.EndWith("…");
+        finding.Context.Should().StartWith("…").And.EndWith("[vendor-key]");
         finding.Context.Should().NotContain(TokenBody);
         finding.Note.Should().BeEmpty();
     }
 
-    [Fact]
-    public void ACutNeverLeavesTheHalfOfALaterMarkAtTheEnd()
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void ACutNeverSplitsASurrogatePair_AndNeverThrows_WhereTheCutFallsOnEitherHalf(string pad)
     {
-        // The second mark sits where the window ends: a half mark after a credential's name would read as a value to the second pass and withhold a context that is fine.
-        var line = "remote: " + Token + " " + new string('w', 121) + " password=" + Password + " more";
-
-        var finding = NoticeFinding.Of("vendor-key", 3, line);
-
-        finding.Note.Should().BeEmpty("the context is kept: the cut did not leave half of a mark");
-        finding.Context.Length.Should().BeLessThanOrEqualTo(NoticeFinding.ContextLimit);
-        finding.Context.Should().NotContain(Password).And.NotContain(TokenBody);
-    }
-
-    [Fact]
-    public void ACutNeverSplitsASurrogatePair()
-    {
-        var line = string.Concat(Enumerable.Repeat("😀", 100)) + " remote: " + Token + " " + string.Concat(Enumerable.Repeat("😀", 100));
+        // The cut is from the left; the padding moves it from a high to a low surrogate. The mark is at the END of the line's kept part.
+        var line = string.Concat(Enumerable.Repeat("😀", 100)) + pad + "remote: " + Token + " " + string.Concat(Enumerable.Repeat("😀", 100));
 
         var finding = NoticeFinding.Of("vendor-key", 1, line);
 
-        finding.Context.Should().Contain("[vendor-key]");
-        finding.Context.Where(char.IsSurrogate).Should().HaveCount(finding.Context.Count(char.IsHighSurrogate) * 2, "every high surrogate has its low one");
+        finding.Context.Should().EndWith("[vendor-key]").And.StartWith("…");
+        finding.Context.Length.Should().BeLessThanOrEqualTo(NoticeFinding.ContextLimit);
+        finding.Context.Where(char.IsHighSurrogate).Should().HaveCount(finding.Context.Count(char.IsLowSurrogate), "every high surrogate has its low one");
         JsonDocument.Parse(ServerNoticeLine.Of(NoticeWith(finding))).RootElement.GetProperty("findings")[0].GetProperty("context").GetString().Should().Be(finding.Context);
+    }
+
+    [Fact]
+    public void AMarkAtTheVeryEndOfALongLineOfSurrogates_DoesNotThrow()
+    {
+        // The case that threw: a low surrogate where the cut begins, near the end of a long line.
+        var line = string.Concat(Enumerable.Repeat("😀", 100)) + " x remote: " + Token;
+
+        var act = () => NoticeFinding.Of("vendor-key", 1, line);
+
+        act.Should().NotThrow();
+        act().Context.Should().EndWith("[vendor-key]");
     }
 
     // ---------- d3: fail closed ----------
@@ -156,7 +159,7 @@ public sealed class TheSecretFindingHasARedactedLineTests
     [Fact]
     public void WhenTheSecondPassStillFindsSomething_TheFindingHasNoContextAndSaysSo()
     {
-        var finding = NoticeFinding.Of("vendor-key", 2, "remote: " + Token + " was printed", _ => string.Empty);
+        var finding = NoticeFinding.Of("vendor-key", 2, "remote: " + Token + " was printed", (_, _) => string.Empty);
 
         finding.Context.Should().BeEmpty();
         finding.Note.Should().Be("context withheld");
@@ -203,6 +206,142 @@ public sealed class TheSecretFindingHasARedactedLineTests
         var built = new NoticeFinding { Class = "vendor-key", Line = 2, Context = new string('a', NoticeFinding.ContextLimit + 1) };
 
         JsonDocument.Parse(ServerNoticeLine.Of(NoticeWith(built))).RootElement.GetProperty("findings")[0].GetProperty("note").GetString().Should().Be("context withheld");
+    }
+
+    // ---------- the security verify of s4 t1: E4S-1 to E4S-6 ----------
+
+    private static NoticeFinding Real(string line) => NoticeFinding.Of(Redaction.FirstSecretClass(line), 1, line);
+
+    [Theory]
+    [InlineData("token=abc user\t" + Token, TokenBody)]
+    [InlineData("password=abc sent Bearer\t" + Password, Password)]
+    [InlineData("progress\rremote: " + Token, TokenBody)]
+    [InlineData("token=abc user\r\n" + Token, TokenBody)]
+    public void E4S1_TheMarkerReadsTheCharactersTheDetectorReads_ATabOrACrInFrontOfAValueIsNotAWayAround(string line, string value)
+    {
+        Redaction.FirstSecretClass(line).Should().NotBeEmpty("the detector flags the line, tab and CR kept");
+
+        Redaction.TryMarked(line, out var marked).Should().BeTrue();
+        marked.Should().NotContain(value, "the marker flags the same span: no value is left in the marked line");
+        marked.Should().NotContainAny("\t", "\r", "\n");
+
+        var finding = Real(line);
+        (finding.Context + ServerNoticeLine.Of(NoticeWith(finding))).Should().NotContain(value);
+    }
+
+    [Theory]
+    [InlineData("DB_PASSWORD=Xk9;mQ2)vL7pW", "DB_PASSWORD=[labelled]", "mQ2")]
+    [InlineData("password: \"correct horse battery\"", "password: \"[labelled]", "horse")]
+    [InlineData("mysql://root:p@ssw0rd@db.local/app", "mysql://[url-authority]", "ssw0rd")]
+    public void E4S2_NothingFollowsTheMark_SoTheRestOfAValueIsNeverWritten(string line, string expected, string rest)
+    {
+        var finding = Real(line);
+
+        finding.Context.Should().Be(expected);
+        finding.Context.Should().NotContain(rest);
+        ServerNoticeLine.Of(NoticeWith(finding)).Should().NotContain(rest);
+    }
+
+    [Fact]
+    public void E4S2_AValueLongerThanTheRedactorsBound_LeavesNoTailInTheContext()
+    {
+        var line = "client-key-data: " + new string('A', 4200) + "ENDOFTHEKEYTAIL";
+
+        var finding = Real(line);
+
+        finding.Context.Should().Be("client-key-data: [labelled]");
+        ServerNoticeLine.Of(NoticeWith(finding)).Should().NotContain("ENDOFTHEKEYTAIL").And.NotContain("AAAAAAAAAAAAAAAAAAAA");
+    }
+
+    [Theory]
+    [InlineData("cfg Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5 password=" + Password, "a run of 20 or more token characters before the mark")]
+    [InlineData("mysql -u root -p hunter2 password=" + Password, "the password flag -p")]
+    [InlineData("tool --password hunter2 password=" + Password, "the password flag --password")]
+    [InlineData("login user:abc@host password=" + Password, "a user:secret@ form")]
+    public void E4S4_ASecondSecretOfAnUnknownShapeBeforeTheMark_WithholdsTheWholeContext(string line, string because)
+    {
+        var finding = Real(line);
+
+        finding.Context.Should().BeEmpty(because);
+        finding.Note.Should().Be(NoticeFinding.Withheld);
+    }
+
+    [Fact]
+    public void E4S4_AContextWhoseFirstMarkIsNotTheMarkOfTheFindingsClass_IsWithheld()
+    {
+        var line = "login password=" + Password + " then " + Token;
+
+        NoticeFinding.Of("vendor-key", 1, line).Note.Should().Be(NoticeFinding.Withheld, "the first mark is [labelled], and the class of the finding is vendor-key");
+        NoticeFinding.Of("labelled", 1, line).Context.Should().Be("login password=[labelled]");
+    }
+
+    [Fact]
+    public void TheShippedCheckIsWhatWithholds_AHandBuiltContextThatBreaksARuleIsRefusedAtTheWriterToo()
+    {
+        foreach (var (context, kind) in new[]
+        {
+            ("password=[labelled] and the rest of the value", "labelled"),
+            ("ghp_[vendor-key]", "labelled"),
+            ("-p hunter2 password=[labelled]", "labelled"),
+            ("Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5 password=[labelled]", "labelled"),
+        })
+        {
+            NoticeFinding.Writable(context, kind).Should().BeEmpty($"'{context}' breaks a rule of the shape");
+            var written = JsonDocument.Parse(ServerNoticeLine.Of(NoticeWith(new NoticeFinding { Class = kind, Line = 1, Context = context }))).RootElement.GetProperty("findings")[0];
+            written.TryGetProperty("context", out _).Should().BeFalse();
+        }
+
+        NoticeFinding.Writable("login password=[labelled]", "labelled").Should().Be("login password=[labelled]");
+    }
+
+    [Fact]
+    public void WhenTheMarkingTimesOut_NoTextComesBack_NotTheRawLine()
+    {
+        var ok = Redaction.TryMarked("password=" + Password, _ => throw new System.Text.RegularExpressions.RegexMatchTimeoutException("x", "y", TimeSpan.FromSeconds(2)), out var marked);
+
+        ok.Should().BeFalse();
+        marked.Should().BeEmpty("a search that could not finish does not hand back the line it was given");
+    }
+
+    [Fact]
+    public void AQuoteABackslashAndAControlCharacterBeforeTheMark_LeaveOneValidJsonLineWithTheSameText()
+    {
+        var line = "say \"hi\\\" and \u0001 bell then password=" + Password;
+
+        var finding = Real(line);
+
+        finding.Context.Should().Be("say \"hi\\\" and  bell then password=[labelled]");
+        var written = ServerNoticeLine.Of(NoticeWith(finding));
+        written.TrimEnd('\n').Should().NotContain("\n", "one line");
+        JsonDocument.Parse(written).RootElement.GetProperty("findings")[0].GetProperty("context").GetString().Should().Be(finding.Context);
+    }
+
+    [Fact]
+    public void TheClassOfAFindingBuiltByHandIsCleanedLikeEveryOtherString()
+    {
+        var built = new NoticeFinding { Class = "password=" + Password, Line = 1, Context = "x password=[labelled]" };
+
+        var line = ServerNoticeLine.Of(NoticeWith(built));
+
+        line.Should().NotContain(Password);
+        JsonDocument.Parse(line).RootElement.GetProperty("findings")[0].GetProperty("class").GetString().Should().Be("password=[redacted]");
+    }
+
+    [Fact]
+    public async Task AMultiLinePrivateKeyInTheRealFlow_GivesNoContextAndNeverAWordOfTheBody()
+    {
+        // The header and the footer are built by the shell from two pieces: argv of a toolchain step may not hold the whole shape.
+        const string Script = "printf '%s\\n' 'first line'; printf '%s%s\\n' '-----BEGIN PRIV' 'ATE KEY-----'; printf '%s\\n' 'MIIEstandInBodyLineOne' 'standInBodyLineTwo'; printf '%s%s\\n' '-----END PRIV' 'ATE KEY-----'; printf '%s\\n' 'last'";
+        await using var rig = await CoderRig.CreateAsync(toolchain: CoderRig.DefaultToolchain() + InstructionsBlock(Script));
+        rig.Says("sonnet", Green());
+
+        var (_, ended) = await rig.RunAsync(rig.NewJob());
+
+        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
+        var notice = rig.Rig.NoticesOf(ServerNoticeCodes.InstructionsSecret).Should().ContainSingle().Subject;
+        notice.Findings.Should().NotBeNullOrEmpty().And.OnlyContain(finding => finding.Context.Length == 0 && finding.Note == NoticeFinding.Withheld, "a key block has no line that may be shown");
+        var line = ServerNoticeLine.Of(notice);
+        line.Should().NotContain("MIIEstandInBodyLineOne").And.NotContain("standInBodyLineTwo");
     }
 
     // ---------- d5: the older server, the shape of the field ----------

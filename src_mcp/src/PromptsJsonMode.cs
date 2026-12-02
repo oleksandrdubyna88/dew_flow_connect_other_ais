@@ -105,6 +105,12 @@ internal static class PromptsJsonMode
             json.WriteNumber("overrideBytes", TextSizes.Bytes(written));
         }
 
+        var refusal = source.Editable ? prompts.OverrideRefusal(source.Id) : string.Empty;
+        if (refusal.Length > 0)
+        {
+            json.WriteString("overrideRefused", refusal);
+        }
+
         json.WriteNumber("shippedBytes", TextSizes.Bytes(shipped));
         json.WriteNumber("effectiveBytes", bytes);
         json.WriteNumber("tokensEstimate", TextSizes.TokensEstimate(bytes));
