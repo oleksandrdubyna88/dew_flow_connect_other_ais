@@ -43,7 +43,7 @@ public sealed class McpContractTests : IDisposable
         StdioServer.RoundTrip(server, request, timeoutSeconds);
 
     [Fact]
-    public async Task Initialize_ThenToolsList_NamesTheSeventeenTools_AndStdoutStaysPure()
+    public async Task Initialize_ThenToolsList_NamesTheTwentyTools_AndStdoutStaysPure()
     {
         using var server = Start();
         try
@@ -64,8 +64,41 @@ public sealed class McpContractTests : IDisposable
 
             names.Should().BeEquivalentTo(
                 ["providers", "open", "review_plan", "review_code", "review_document", "review_feature", "resolve",
-                 "status", "ask_human", "cons", "cons_close", "consask", "roles", "validate_work", "start_role", "role_status", "role_cancel"],
-                "the seventeen tools, unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
+                 "status", "ask_human", "cons", "cons_close", "consask", "roles", "validate_work", "start_role", "role_status", "role_cancel", "start_work", "work_status", "work_cancel"],
+                "the twenty tools, unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
+        }
+        finally
+        {
+            server.Kill(entireProcessTree: true);
+            await server.WaitForExitAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ToolsList_PublishesTheThreeWorkTools_WithTheirParameters_RequiredAndOptional()
+    {
+        using var server = Start();
+        try
+        {
+            await RoundTrip(server, """
+                {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"contract-test","version":"0"}}}
+                """);
+            await server.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+            await server.StandardInput.FlushAsync();
+
+            var tools = await RoundTrip(server, """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+            var all = tools.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray().ToList();
+            JsonElement Tool(string name) => all.Single(t => t.GetProperty("name").GetString() == name);
+            string[] Required(string name) => [.. Tool(name).GetProperty("inputSchema").GetProperty("required").EnumerateArray().Select(r => r.GetString()!)];
+            string[] Properties(string name) => [.. Tool(name).GetProperty("inputSchema").GetProperty("properties").EnumerateObject().Select(p => p.Name)];
+
+            Required("start_work").Should().BeEquivalentTo(["repoPath", "scopeFile"], "maxParallel and timeoutMinutes are optional");
+            Properties("start_work").Should().BeEquivalentTo(["repoPath", "scopeFile", "maxParallel", "timeoutMinutes"]);
+            Required("work_status").Should().BeEquivalentTo(["workId"], "maxSeconds is optional");
+            Properties("work_status").Should().BeEquivalentTo(["workId", "maxSeconds"]);
+            Required("work_cancel").Should().BeEquivalentTo(["workId"]);
+            Properties("work_cancel").Should().BeEquivalentTo(["workId"]);
+            Tool("start_work").GetProperty("description").GetString().Should().Contain("work_status").And.Contain("work_cancel").And.Contain("partial");
         }
         finally
         {

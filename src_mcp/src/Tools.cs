@@ -4,7 +4,7 @@ using ModelContextProtocol.Server;
 namespace CoaiMcp;
 
 /// <summary>
-/// The thirteen tools, wired to <see cref="PanelService"/>. No prefix of their own: the client
+/// The twenty tools, wired to <see cref="PanelService"/>. No prefix of their own: the client
 /// namespaces by its config key, so these surface as <c>mcp__coai__review_plan</c> and so on.
 /// Every answer is a JSON string — trivial schemas, which is what an AOT binary with
 /// reflection-based JSON turned off wants, and what agents read anyway.
@@ -622,6 +622,61 @@ internal static class Tools
                     Stops `jobId`: asks its runner to stop and waits up to 10 seconds; if the runner does not (it is stopped, hung or dead) the recorded runner process and its CLI child are killed,
                     identified by pid AND start time, and the job's generation is raised first so a runner that is only paused publishes nothing when it is resumed. Answers `{jobId, state, stop,
                     reason, alreadyOver}`. A job that is already over is answered as it is and changed in no way.
+                    """,
+                ReadOnly = false,
+                Idempotent = true,
+                Destructive = true,
+                OpenWorld = false,
+            });
+
+        yield return McpServerTool.Create(
+            // The optional numbers carry C# defaults: without one the SDK publishes an argument as required.
+            async (string repoPath, string scopeFile, int? maxParallel = null, int? timeoutMinutes = null) =>
+                await (await host.CurrentAsync()).Work().StartAsync(repoPath, scopeFile, maxParallel, timeoutMinutes),
+            new McpServerToolCreateOptions
+            {
+                Name = "start_work",
+                Title = "Run the tasks of a plan by itself, as a detached job",
+                Description = """
+                    Starts a RUN of the tasks of a work plan as a DETACHED job of the role `work`, and answers at once with `{workId, state, branch, startCommit, maxParallel, timeoutMinutes, tasks[{node, state, reason}]}` — it never waits for the runner. `scopeFile` is the `epoch.yaml`,
+                    `epic.yaml`, `story.yaml` or `task.yaml` of the scope, written from the top level of `repoPath`; `maxParallel` is 1 to 3 (default: the heavy slots of this host); `timeoutMinutes` is 1 to 1440 (default 480). The run reads the order of the tasks from the YAML files AT the start commit, runs
+                    two tasks at the same time only when both say `parallel: true` and nothing makes one wait for the other, starts a coder job for each (as `start_role` with the role `coder` does), starts the code gate on each green job itself, resolves the findings itself when no main AI does (after a grace, the
+                    resolver; after three failed attempts or ten minutes the task goes on `good_enough` with a notice), and merges each task into the integration branch `work/<feature id>/<epoch id>` only after the checks of the merge candidate were green. A task that does not merge blocks only the tasks that wait for it; the
+                    run ends `partial` cleanly. The start is REFUSED, before any job is made, for a scope file that is not a node file of a plan, a plan that is not valid at the start commit, a task that is not bound to an approved plan, an integration branch that a worktree has checked out, and a run that holds the
+                    same branch (from any data folder). A run that was killed and still holds its claim is recovered first. Read the run with `work_status`, stop it with `work_cancel`.
+                    """,
+                ReadOnly = false,
+                Idempotent = false,
+                Destructive = false,
+                OpenWorld = false,
+            });
+
+        yield return McpServerTool.Create(
+            async (string workId, int maxSeconds = 0) => await (await host.CurrentAsync()).Work().StatusAsync(workId, maxSeconds),
+            new McpServerToolCreateOptions
+            {
+                Name = "work_status",
+                Title = "Where a work run stands",
+                Description = """
+                    Answers, for `workId`, the state of the run's job, the `outcome` (`running`, `done`, `partial`, `cancelled`, `timeout`, `failed` or `lost`), the integration head, the state and the reason of each task (`merged`, `failed`, `blocked`, `merge-conflict`, `candidate-red`, `findings-accepted`,
+                    `gate-refused`, `not-started`, `interrupted`), the PENDING resolutions (the code rounds that await their `resolve`, with their findings: resolve them with the `resolve` tool on the branch `coder/<jobId>`, or leave them to the resolver), the resolution records and the heavy slots the run holds. It reads the
+                    run's own files, so a new client gets the same answer after a restart, also for a run that is lost; for a run that is dead and still holds its claim it runs the recovery first and then shows the interrupted tasks. `maxSeconds` (0 to 50, default 0) waits up to that long for the run to END.
+                    """,
+                ReadOnly = false,
+                Idempotent = true,
+                Destructive = false,
+                OpenWorld = false,
+            });
+
+        yield return McpServerTool.Create(
+            async (string workId) => await (await host.CurrentAsync()).Work().CancelAsync(workId),
+            new McpServerToolCreateOptions
+            {
+                Name = "work_cancel",
+                Title = "Stop a work run",
+                Description = """
+                    Stops the run `workId` with the cancel of `role_cancel`: the run cancels its live coder jobs and its live resolver jobs first, frees its slots and its claim of the integration branch, and ends `cancelled`; the integration branch is where the last merge left it, and the pending resolutions stay
+                    listed. An unknown id, and the id of a job of another role, are refused by name.
                     """,
                 ReadOnly = false,
                 Idempotent = true,
