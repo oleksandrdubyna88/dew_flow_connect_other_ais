@@ -1,6 +1,6 @@
 # PLAN — the accounts tab follows the other window, and the other findings of R12
 
-> Status: **plan only, nothing implemented yet, 2026-12-02.** Scope: `src_vs_code` only. Epic F1 makes the "AI accounts and usage" page of every window follow a Stop, a Start, a withdrawal, an Allow or a refusal given in another window: one new pure module, a few lines in `remoteSessionHost.ts`, tests, one help sentence. Epic F2 records five more findings of R12 for measurement and builds nothing.
+> Status: **In progress, 2026-12-02 — F1 is built on branch fix/accounts-page-sync (PR #1085); F2 is parked.** Scope: `src_vs_code` only. Epic F1 makes the "AI accounts and usage" page of every window follow a Stop, a Start, a withdrawal, an Allow or a refusal given in another window: one new pure module, some lines in `remoteSessionHost.ts`, tests, one help sentence. Epic F2 records more findings of R12 for measurement and builds nothing.
 
 Parent plan: [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
 (IMPLEMENTED). The findings are from R12, the two-window run on extension 2.2.0:
@@ -67,11 +67,11 @@ write of this window gives today.** The listener of that signal exists (`remoteA
 
 | # | Piece | Where |
 |---|---|---|
-| 1 | `lookSoon(seams)`: a pure helper with one timer. `nudge()` arms a timer of `LOOK_AFTER_MS = 1000` when none is armed. More nudges during that time do nothing. When the timer fires, it calls `look()` once. `dispose()` clears the timer | new file `remoteHostsLook.ts`, about 40 lines, no `vscode` import |
-| 2 | A watch on the folder: `watchGlob(<parent of the folder>, '<folder name>/*', look.nudge)` (see 3.6). The helper exists: `fileWatch.ts:9-18` | `bindRemoteSessions`, `remoteSessionHost.ts:489-504` |
+| 1 | `lookSoon(seams)`: a pure helper with one timer. `nudge()` arms a timer of `LOOK_AFTER_MS = 1000` when none is armed. More nudges during that time do nothing. When the timer fires, it calls `look()` once, and arms ONE more look `LOOK_AGAIN_MS = 5000` later for a copy that came after the first (no third look; a nudge while it waits starts the normal look instead). `cancel()` and `dispose()` clear the timer | new file `remoteHostsLook.ts`, about 100 lines with `touchesRefusals`, no `vscode` import |
+| 2 | A watch on the folder: `watchGlob(<parent of the folder>, '<folder name>/*', onFile)` (see 3.6); `onFile` nudges only for `refused.json`, `unsure-*.json` and `withdrawn-*.json` (`touchesRefusals`), never for the lock or the `.tmp` beside-files, which every read of a waiting change makes and removes; the watch starts after the hosts folder is made (`startAfterFolder`, 3.6); starting the watch nudges once. The helper exists, `fileWatch.ts`; its callback now gets the path of the file (the health panel's caller is unchanged) | `bindRemoteSessions`, `remoteSessionHost.ts:489-504` |
 | 3 | A focus hook: `vscode.window.onDidChangeWindowState`, and `look.nudge()` when `focused` is true | the same function |
 | 4 | `look` is the closure that the keeper's `changed` seam already gets: `setReadsKey(sessions)` and `changes.fire()` (`remoteSessionHost.ts:492`) | the same function |
-| 5 | In `ExtensionMode.Test` the watch and the focus hook are off. The test door gets `watchFolder(on)` for the one scenario that needs the real watch | `remoteSessionHost.ts`, the test door (`:510-547`) |
+| 5 | In `ExtensionMode.Test` the watch and the focus hook are off. The test door gets `watchFolder(on)`, `anotherWindow()` (a second keeper over the same profile and folder, its change signal going nowhere) and `removeFolder()` for the scenarios that need the real watch | `remoteSessionHost.ts`, the test door (`:510-547`) |
 
 The driver, the keeper, the door, the round, the panel and the page do not change.
 
@@ -97,11 +97,18 @@ because a focus can also come inside the lag.
 |---|---|---|
 | The normal case: the OS reports the file change | the folder watch | 1 s after the first file write of the press, plus one read of the folder (some tens of ms) |
 | No file event arrives | the focus of the window | 1 s after the window gets the focus |
+| The `globalState` copy needs more than 1 s (up to about 6 s) | the second look, 5 s after the first | about 6 s after the first file write or focus |
 | Neither: the page is seen without focus, and no file event arrives | the window's own round, as today | about 10 minutes after its last round ended, and only while its round runs |
 
-**Named residual.** If the row's copy needs more than 1 s to reach a window, that window can show *Start the
+**Named residual.** If the row's copy needs more than about 6 s (the first look at 1 s and the second at 6 s), that window can show *Start the
 round* after a Start elsewhere until the next file event or focus. The door is not affected: it stays closed
 longer, never open longer.
+
+**Named residual 2 (the plan gate, finding 0).** If the list's copy needs more than 1 s to reach a window, that
+window's look can copy a lifted "no" back into the file (the copy-in, residual 4 of E1, test A1-T6). The look
+makes this more likely than before, because it comes 1 s after the lift and not at the next round. It is on the
+safe side: a refusal comes back, a permission never does, and *Read this host again* lifts it again. Test F1-W9
+pins it. A fix needs an edit of the keeper's copy-in, a cornerstone, so it is an item of F2 (finding 7).
 
 **Windows of another side** (a WSL window and a Windows window) have different folders. A withdrawal reaches
 the other side through the state row, with no file event. There the focus hook is the bound. This plan does
@@ -129,21 +136,29 @@ show readings under "no permission".
 ### 3.5 Cost and growth
 
 Nothing that grows is added: no file, no table, no process. Each window gets one watch and one timer.
-A window looks at most one time each second, and only after a file event or a focus. One look is about 14
-reads of the folder (`setReadsKey`, `changed()` and two `model()` calls). A read that finds nothing to save
-writes nothing to the folder, so two windows cannot wake each other for ever (test F1-W7). A window's own
-press also arrives through the watch, 1 s later. That look draws the same model again.
+A window looks in bursts, and only after a file event of a file that carries a decision, a focus, or the start of the watch (so each window looks twice at activation). A burst is two looks, 1 s and 6 s after its first nudge. One look is about 14
+reads of the folder (`setReadsKey`, `changed()` and two `model()` calls), so a burst is about 28. A read that finds nothing to save
+writes nothing to the folder, so two windows cannot wake each other for ever (test F1-W7). The lock and the beside-files that every read of a waiting change makes and removes do not nudge (`touchesRefusals`, test F1-W7b); without that filter a change that cannot land would wake every window each second for ever. A window's own
+press also arrives through the watch, 1 s later, and gives two looks. They draw the same model again.
 
-### 3.6 One open point, with its rule
+### 3.6 The folder, and the folder above it (decided in the build)
 
-The hosts folder is made at the first write (`remoteRefusalsDisk.ts:21`), so it can be absent when the watch
-starts. The product has this case already: `consultantHealthPanel.ts:208-211` watches the PARENT folder with
+The hosts folder is made at the first write (`remoteRefusalsDisk.ts`), so it can be absent when the watch
+starts. The product has this case already: `consultantHealthPanel.ts` watches the PARENT folder with
 a glob, because its sub-folder "may not exist until the first write". F1 does the same: the base is the
-parent of the hosts folder (the extension's own storage folder) and the glob is `<folder name>/*`. Not known
-here: if that parent is also absent at the start. Story S4 measures it in the real editor (F1-H2). If the
-watch then reports nothing, `bindRemoteSessions` makes the hosts folder first, through a new call of
-`remoteRefusalsDisk.ts` that uses its one maker, so no new directory writer appears in
-`test/dataDirWriters.ts`.
+parent of the hosts folder (the extension's own storage folder) and the glob is `<folder name>/*`.
+
+**The storage folder above it is not guaranteed.** VS Code does not promise that `globalStorageUri` exists, and
+the code does not make it at activation: `register.ts` only joins the path (`terminal-hosts`), and the one
+`createDirectory` of the storage folder is in the installer (`installer.ts`), which runs only when the binary is
+downloaded. So a watch could start over a base that is not there, and what the editor then reports is not known.
+F1-H2 removes only the hosts folder, so it cannot answer this. Chosen: **(b)**. `bindRemoteSessions` makes the hosts
+folder before the real watch starts (`startAfterFolder` in `remoteHostsLook.ts`, with `hostsFolderMade` of
+`remoteRefusalsDisk.ts`, which is its one maker, so no new directory writer appears in `test/dataDirWriters.ts`).
+The maker makes the storage folder above it as well, and a named data root that is gone stays absent (the maker
+answers a value, and the watch starts anyway). Tests F1-L6 (the order, and a folder that cannot be made) and F1-L7 (a
+disk with neither folder). The test door's `watchFolder(true)` still starts the raw watch, so F1-H2 keeps its meaning:
+it measures the watch over a folder made later, which the glob covers.
 
 ## 4. What does not change
 
@@ -161,9 +176,14 @@ Three layers. Each says what would go red if the fix were removed.
 
 | Test | It asserts |
 |---|---|
-| F1-L1 | One `nudge()` arms one timer of 1 000 ms. Ten more nudges arm no second timer. When it fires, `look` ran exactly once. Red if the helper never looks |
-| F1-L2 | A nudge after the look arms a new timer, and `look` runs a second time |
-| F1-L3 | After `dispose()` the timer is cleared, and a later nudge runs no look |
+| F1-L1 | One burst of nudges (one, then ten more) arms one timer of 1 000 ms. When it fires, `look` ran once, and ONE more look is armed 5 000 ms later. When that fires, `look` ran a second time and no timer is armed. Red if the helper never looks |
+| F1-L2 | A nudge after the burst arms a new burst: the look at 1 s and the one more at 6 s again |
+| F1-L2b | A nudge while the second look waits clears it and starts the normal look, which has its own second look |
+| F1-L3 | After `dispose()` the timer is cleared, a later nudge runs no look, and a look in flight arms no second one |
+| F1-L4 | `cancel()` clears what waits, and a later nudge starts a burst again |
+| F1-L5 | `touchesRefusals` (the allow-list): the refusals file, a marker and a withdrawal file are news; the lock and the beside-files are not, with their names made by `lockName` and `besideName` and not typed |
+| F1-L6 | `startAfterFolder`: the watch starts after the folder is made, and also when the folder cannot be made, and what the maker threw is said through the host's `said` seam (3.6) |
+| F1-L7 | `hostsFolderMade` on a disk with neither the storage folder nor the hosts folder makes both (3.6) |
 
 **Layer 2, two windows on fakes** — new `test/remoteAccountsTwoWindows.test.ts`. Two windows over ONE
 `Backing` and ONE `FakeDisk` (`windowOver`, `test/hostsFakes.ts:276-293`). Each window has an
@@ -178,45 +198,45 @@ look the second assertion is red.
 | Test | Press in A | B after 1 000 ms |
 |---|---|---|
 | F1-W1 | Stop; B has a live timer | `toolbar.stopped` is true; B has no live timer; B made 0 calls |
-| F1-W2 | Start; B saw the Stop before and has NO timer (the R12 state); B's view is synced | `toolbar.stopped` is false; B has one timer of 30 000 ms; when it fires, B calls only its own hosts and asked the door before each. A second case with no `sync()` pins the residual of 3.3: B still says "stopped", has no timer and makes 0 calls |
+| F1-W2 | Start; B saw the Stop before and has NO timer (the R12 state); B's view is synced | `toolbar.stopped` is false; B has one timer of 30 000 ms; when it fires, B calls only its own hosts and asked the door before each. A second case with no `sync()` before the first look pins the residual of 3.3: B still says "stopped", has no timer and makes 0 calls; then `sync()` and the second look, 5 s later, make B show running and arm its timer |
 | F1-W3 | Withdraw; B has readings and a live timer | before the look B's door already answers `no-permission`; after it the page says `none`, `memory()` is empty, no live timer, 0 calls |
 | F1-W4 | Withdraw; B is stopped and has no timer (R12 step (d)) | the page says `none`. The test first asserts that B has no timer, so only the look can tell it |
 | F1-W5 | Allow; B has no permission | the page says `given`; B runs one round and asked the door before each call. With B stopped: no round and no timer |
 | F1-W6 | *Not this host* for a host that B is calling now (the call is held open) | the block of that host says "refused" before the round ends; the held result is not in B's memory |
-| F1-W7 | nothing; a look over a quiet folder | `disk.calls` holds no `replace`, `withdrawn:`, `unwithdraw:`, `unmark:` and no `claim` |
+| F1-W7 | nothing; a look over a quiet folder | `disk.calls` holds no `replace`, `withdrawn:`, `unwithdraw:`, `unmark:` and no `claim`; the burst is the look and ONE more, and nothing is pending after it |
+| F1-W7b | A's refusal cannot land (the disk refuses the replace), so it waits as a marker | after the first burst, 60 s of fake time add no look in either window although every read claims and releases the lock; a `withdrawn-*` write still nudges. Red when the lock nudges |
 | F1-W8 | *Read this host again*; B's view is synced before the look | the host is not in `disk.refusedHosts()`: the look did not carry the refusal back |
+| F1-W9 | *Read this host again*; B's view stays stale past the 1 000 ms | the residual of 3.3 pinned: whatever B's look does, no host becomes allowed that the file refused, and the door of every window answers `refused` or `yes` only as the file says after B's write |
 
 **Layer 3, the wiring.** `remoteSessionHost.ts` imports `vscode`, so no unit test loads it.
 
 | Test | It asserts |
 |---|---|
-| F1-S1 (scan, in `test/remoteHostsWiring.test.ts`) | The host has exactly one `watchGlob(` and one `onDidChangeWindowState(`. Both call `nudge`. The `look` of `lookSoon` is the closure given to the keeper as `changed`. Neither is started in test mode. A companion line proves the scan finds what it scans for |
-| F1-H1 (real editor, in `test/host/terminalAccountsScenario.ts`) | The tab is open and the watch is on (`watchFolder(true)`). The scenario writes a `withdrawn-<n>.json` above the grant, as another window does, through a new raw-write member of the test door that sends no change signal (`restore` sends one, `remoteSessionHost.ts:637-639`). Within 5 s `lastModel().permission.kind` is `none` and `armed()` is false. Then the watch is turned off, before the restore. Red without the watch |
-| F1-H2 (the same file) | The measurement of 3.6: the same with the hosts folder removed before the watch started |
+| F1-S1 (scan, in `test/remoteHostsWiring.test.ts`) | The host has exactly one `watchGlob(` and one `onDidChangeWindowState(`. The watch is filtered (`onFile` and `touchesRefusals`), starts after `hostsFolderMade` and nudges once; both call `nudge`. The `look` of `lookSoon` is the closure given to the keeper as `changed`. Neither is started in test mode. A companion proves the scan finds what it scans for, over one line and over several |
+| F1-H1 (real editor, in `test/host/terminalAccountsScenario.ts`) | The tab is open and the watch is on (`watchFolder(true)`). Another window, `anotherWindow()` (a second keeper over the same profile and folder whose change signal goes nowhere), calls `withdraw()`: the product's own code writes the `withdrawn-<n>.json`, so no file format is copied. The watch is turned on and the scenario waits 7.5 s, until both looks of the start have run (the door's counter of looks proves it), so that no look but the one after the file event can show the change; only then the other window writes. Within 3 s `lastModel().permission.kind` is `none`, a look was counted after the write, and `armed()` is false; `armed()` is asserted true before. The watch is turned off before the restore. Red without the watch |
+| F1-H2 (the same file) | The measurement of 3.6: the hosts folder is removed (`removeFolder()`) before the watch starts, and the change is an Allow from the other window (with the folder gone the grant is gone too), which makes the folder again. The same wait for the two looks of the start. Within 3 s the tab says `given` and a look was counted after the write |
 
 Existing tests that must stay green without an edit: A3-T27, A1-T18's `setInterval` line,
 `remoteExportGuard.test.ts`, E2S4-T1 to T8, A3-T29, A3-T30.
 
 ## 6. Build order
 
-1. **S1** — `remoteHostsLook.ts` and F1-L1 to L3.
-2. **S2** — `FakeDisk.onChange`, the two-window rig, F1-W1 to W8. Write them first without the hook wired and
+1. **S1** — `remoteHostsLook.ts` and F1-L1 to L7.
+2. **S2** — `FakeDisk.onChange` (with the file name), the two-window rig, F1-W1 to W9 (W7b with the filter). Write them first without the hook wired and
    see the second assertions red: that is the root cause shown by a test.
 3. **S3** — the wiring in `bindRemoteSessions`, the test door's `watchFolder`, F1-S1.
 4. **S4** — F1-H1 and F1-H2; apply the rule of 3.6.
-5. **S5** — the help sentence, the CHANGELOG, the version; the review gates; the release.
+5. **S5** — the help sentence, the CHANGELOG entry in the release PR; the review gates; the release.
 
 ## 7. Help text and CHANGELOG
 
 - **Help**, article `ai-accounts-and-usage`, field `usage` (`helpContent.ts:627`), one sentence after the
   Stop sentence: "Another window of this side shows a Stop, a Start, a withdrawal or a new permission about a
-  second later, or about a second after you return to it." The same sentence goes into `helpDe.ts`,
+  second later, a few seconds later when the editor shares its state late, or when you return to that window." The same sentence goes into `helpDe.ts`,
   `helpEs.ts`, `helpRu.ts` and `helpUk.ts`.
-- **CHANGELOG**, a new patch entry (2.2.1): "**The accounts tab of another window follows.** When you stop or
+- **CHANGELOG**, an entry in the release PR (release-please makes it 2.3.0, because main has a feat; this is not a 2.2.1 bump, and `CHANGELOG.md` and `package.json` are not edited by hand): "**The accounts tab of another window follows.** When you stop or
   start the round, withdraw or give the permission, or refuse a host in one window, the tab of every other
-  window of the same side shows it about a second later. Before, it showed the old state until a reload; the
-  reads were already stopped in every window. After *Start the round* or *Allow reading* the other windows
-  also start to read again by themselves." No sentence of the page changes.
+  window of the same side shows it about a second later, a few seconds later when the editor shares its state late, or when you return to that window. Before, it showed the old state until a reload; the reads were already stopped in every window." No sentence of the page changes. After *Start the round* or *Allow reading* in one window, the other windows also start to read again, with the same delay.
 
 ## 8. Definition of Done (F1)
 
@@ -224,10 +244,10 @@ Existing tests that must stay green without an edit: A3-T27, A1-T18's `setInterv
   of 3.6 is applied.
 - The existing tests of section 5 are green with no edit.
 - No `.ts` file passes the repository's line limit.
-- The help sentence is in the five help files, and the CHANGELOG entry is there.
+- The help sentence is in the five help files, and the CHANGELOG entry is in the release PR.
 - The plan gate and the code gate are resolved. The release is published.
 - **The owner's check after the release** (by hand, two windows side by side, B not focused): Stop, Start,
-  Withdraw and Allow in A each change B's page within about 2 s. After Stop and after Withdraw the sshd
+  Withdraw and Allow in A each change B's page within about 6 s. After Stop and after Withdraw the sshd
   journal shows 0 logins of the tab, as in R12.
 
 ## 9. Findings 2 to 6 (recorded only, epic F2)
@@ -272,14 +292,20 @@ sshd journal: the tests show that the result of a call in flight is dropped, not
 
 ## Changes
 
+- 1 · 2026-12-02 · plan gate (codex) · tests, residuals — finding 0 accepted: residual 2 named in 3.3, test F1-W9, finding 7 in F2; finding 2 accepted: the CHANGELOG names the focus fallback; finding 1 (two real windows before the release) rejected: the owner allowed the release tonight, the door is unchanged, R12 proved it
+- 2 · 2026-12-02 · code review (Opus, coai) · 3.1, 3.3 — the glob also matched the lock and the beside-files, which every read of a waiting change makes and removes, so the windows would look for ever: only the refusals file, markers and withdrawal files nudge (test F1-W7b); a second look 5 s after the first (the copy can be later than 1 s); starting the watch nudges once; the scan and the rig of the tests made firmer
+- 3 · 2026-12-02 · build · 3.1, 5, Epics — F1-H1 uses `anotherWindow()` (a second keeper over the same folder) and its `withdraw()`, not a raw write; F1-H2 uses an Allow from the other window and `removeFolder()`; `watchGlob`'s callback now gets the path (a shared helper; the health panel's caller is unchanged); the scope also touches `fileWatch.ts`, `test/shellHarness.ts`, `test/host/scenarios.ts` and the chat bundle budget (+10 KiB); `remoteHostsLook.ts` is about 115 lines; 3.6 decided on option (b): the real watch starts after `hostsFolderMade` (`startAfterFolder`, tests F1-L6 and F1-L7), because nothing makes the storage folder at activation (the installer does, only when it downloads the binary), and F1-H2 stays as it is; the help sentence and the CHANGELOG text promise a few seconds when the editor shares its state late, and the CHANGELOG entry goes into the release PR (2.3.0), not a 2.2.1 bump
+- re-reviewed 2026-12-02
+- 4 · 2026-12-02 · code gate · 3.6, 5 — F1-H1 and F1-H2 wait until both looks of the start have run before the other window writes, then expect the change within 3 s with a look counted after the write (the door has `looks()`), so a broken watcher cannot pass on the look of the start; the folder maker's error is said through the host's `tell` (a seam of `startAfterFolder`)
+
 ## Epics
 
 ### F1 — every window's page follows the shared state (build now)
 
 - **Goal:** a Stop, a Start, a withdrawal, an Allow or a refusal given in one window is shown by the tab of
   every other window of the side within the bound of 3.3, and that window's round follows it too.
-- **Scope:** sections 3 to 8. `remoteHostsLook.ts` (new), `remoteSessionHost.ts`, `test/hostsFakes.ts`, three
-  test files, one host scenario, the five help files, the CHANGELOG.
+- **Scope:** sections 3 to 8. `remoteHostsLook.ts` (new), `remoteSessionHost.ts`, `fileWatch.ts`, `test/hostsFakes.ts`,
+  `test/shellHarness.ts`, three test files, `test/host/terminalAccountsScenario.ts` and `test/host/scenarios.ts`, the five help files, the chat bundle budget (+10 KiB in `scripts/bundle-entries.json`), the CHANGELOG entry in the release PR.
 - **Depends on:** nothing. Extension 2.2.0 is released.
 - **Cornerstones:** the door (`remoteKeeperDoor.ts`) and the keeper (`remoteKeeper.ts`). F1 does not edit
   them. A change that needs an edit there is a plan change, with a line in `## Changes`.
@@ -287,7 +313,10 @@ sshd journal: the tests show that the result of a call in flight is dropped, not
 
 ### F2 — measure first (parked)
 
-- **Goal:** each of the findings 2 to 6 has a measurement or an owner decision, and then its own plan or a
+- **Finding 7 (from the plan gate):** a window whose `globalState` copy is older than its look can copy a lifted
+  refusal back into the file (3.3, residual 2). Measure how long the copy takes in a real editor; a fix is a
+  change of the keeper's copy-in.
+- **Goal:** each of the findings 2 to 7 has a measurement or an owner decision, and then its own plan or a
   "no change" line here.
 - **Scope:** section 9. Nothing is built in F2.
 - **Depends on:** finding 3 needs the owner. Findings 4 and 5 need access to a failing place.
