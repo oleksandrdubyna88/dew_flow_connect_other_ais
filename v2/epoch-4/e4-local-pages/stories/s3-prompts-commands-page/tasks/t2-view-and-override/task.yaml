@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-view-and-override
+title: "Open a row: the shipped text, and for a prompt the override editor with Save and Restore"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-page
+parallel: false
+security: true
+files:
+  - src_vs_code/pages/prompts.ts
+  - src_vs_code/pages/promptEditor.ts
+  - src_vs_code/src/promptsPageHost.ts
+  - src_vs_code/src/consultPromptFile.ts
+  - src_vs_code/src/promptCap.ts
+dod:
+  - id: d1
+    item: "a row opens the shipped text as text, with a copy button; a command row is read-only"
+  - id: d2
+    item: "Save writes the override file of that prompt id in the prompts folder of the data directory through the existing atomic writer; the id passes the existing id guard before it is a part of a path; Restore deletes the file"
+  - id: d3
+    item: "a text above the prompt cap is refused with the number; an empty text is a restore; the server stays the reader: after a write the page reads --prompts-json again and shows what the server now uses"
+  - id: d4
+    item: "a prompt text is never put into the page as HTML: the test of t3 saves a text that holds a script tag and reads it back as text"

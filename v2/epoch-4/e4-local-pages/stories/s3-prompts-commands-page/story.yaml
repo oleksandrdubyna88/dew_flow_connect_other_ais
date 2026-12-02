@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-prompts-commands-page
+title: "The page Prompts and Commands on the kit: two tabs, facet filters, a text view, and the override of a prompt"
+dependsOn:
+  - s1-kit-page-host
+  - s2-prompts-commands-server

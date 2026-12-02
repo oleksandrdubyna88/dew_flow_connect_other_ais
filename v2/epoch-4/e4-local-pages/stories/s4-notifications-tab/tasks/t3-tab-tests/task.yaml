@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-tab-tests
+title: "The tab and the row are tested by running the shipped bundle against a notice ledger"
+kind: test
+complexity: 4
+dependsOn:
+  - t2-coder-tool-unknown-row
+parallel: false
+security: true
+files:
+  - src_vs_code/src/test/notificationsPage.test.ts
+  - src_vs_code/src/test/bundledPage.test.ts
+  - src_vs_code/src/test/fixtures/notices-secret-and-tool.jsonl
+dod:
+  - id: d1
+    item: "the test runs the shipped bundle against a notice ledger that holds one instructions-secret record and one coder-tool-unknown record of each reason: the tab lists the first, the row shows the facts of the second"
+  - id: d2
+    item: "against a ledger with no such record the tab is empty and says so"
+  - id: d3
+    item: "the fixture holds a value-like text in a field that the page must not show, and the test fails if that text is in the page"

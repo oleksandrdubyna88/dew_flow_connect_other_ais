@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-prompts-commands-server
+title: "The server lists every prompt and every command with its facet, its size and its token estimate"
+dependsOn: []
