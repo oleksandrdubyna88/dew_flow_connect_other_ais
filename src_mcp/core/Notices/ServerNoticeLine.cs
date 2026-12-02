@@ -81,7 +81,13 @@ public static class ServerNoticeLine
 
     /// <summary>Every JSON name the record owns — what a <c>more</c> key may not be.</summary>
     internal static readonly IReadOnlySet<string> NamedFields =
-        new HashSet<string>(Named.Select(n => n.Field), StringComparer.Ordinal);
+        new HashSet<string>([.. Named.Select(n => n.Field), FindingsField], StringComparer.Ordinal);
+
+    /// <summary>
+    /// The optional list of findings (<see cref="NoticeFinding"/>): written AFTER <c>more</c>, as the last member, and not a member of <see cref="Order"/>. The extension's parser keeps strings and numbers only and DROPS a list, so a
+    /// reader that predates it reads the line without it (the title and the detail are unchanged) and never fails on it, and every byte before it is what it was.
+    /// </summary>
+    internal const string FindingsField = "findings";
 
     /// <summary>The JSON names in the order they are written, for the test that pins it.</summary>
     internal static IReadOnlyList<string> Order => [.. Named.Select(n => n.Field)];
@@ -145,6 +151,11 @@ public static class ServerNoticeLine
         {
             yield return (field, value);
         }
+
+        if (notice.Findings is { Count: > 0 } findings)
+        {
+            yield return (FindingsField, findings);
+        }
     }
 
     /// <summary>One value as JSON text: a string cleaned at its field's limit and quoted, a number as JavaScript would write it.</summary>
@@ -155,9 +166,30 @@ public static class ServerNoticeLine
             int whole => whole.ToString(CultureInfo.InvariantCulture),
             long whole => whole.ToString(CultureInfo.InvariantCulture),
             double real => JsNumber(real),
+            IReadOnlyList<NoticeFinding> findings => FindingsJson(findings),
             _ => throw new InvalidOperationException(
                 $"{field} is a {value.GetType().Name}, which ServerNotice.More was built to refuse"),
         };
+
+    /// <summary>
+    /// The findings as a JSON list of <c>{"class","line","context"}</c> (or <c>{"class","line","note"}</c>): the class cleaned like every other string, the context only when <see cref="NoticeFinding.Writable"/> lets it through — the
+    /// same check that made it, asked again here at the one road onto the disk — and the note <see cref="NoticeFinding.Withheld"/> in its place when it does not.
+    /// </summary>
+    private static string FindingsJson(IReadOnlyList<NoticeFinding> findings) =>
+        "[" + string.Join(',', findings.Select(FindingJson)) + "]";
+
+    private static string FindingJson(NoticeFinding finding)
+    {
+        var context = NoticeFinding.Writable(finding.Context);
+        var tail = context.Length > 0
+            ? $"\"context\":{Quoted(context)}"
+            : $"\"note\":{Quoted(NoticeFinding.Withheld)}";
+
+        return $"{{\"class\":{Quoted(Redaction.SafeText(finding.Class, ClassLimit))},\"line\":{finding.Line.ToString(CultureInfo.InvariantCulture)},{tail}}}";
+    }
+
+    /// <summary>A class is one of the redactor's own words; far more than any of them is already wrong.</summary>
+    private const int ClassLimit = 64;
 
     /// <summary>
     /// ECMA-262 <c>QuoteJSONString</c>: a surrogate pair passes whole, a lone surrogate and every
