@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-run-and-record
+title: "The run on the owner's Windows with a WSL or VM host, recorded as facts and as the rules the product may rely on"
+kind: measure
+complexity: 3
+dependsOn:
+  - t1-spike-driver
+parallel: false
+security: false
+files:
+  - v2/epoch-4/e2-sessions-creds/RESULTS_s1_spike.md
+dod:
+  - id: d1
+    item: "the file has one row for each fact: the road to the creds MCP on a Windows host and on a Remote-WSL host, the tools found, the three close events, the PNG hash pair, the consent dialogs that appeared and how long each call took"
+  - id: d2
+    item: "the file ends with a table \"the product may rely on\": the signal of a dropped session (or \"none\"), the signal of a clean end, the PNG road (or \"none, needs a creds change\"), each with the row that proves it"
+  - id: d3
+    item: "when the dropped session gives no signal, the file says so and the lead asks the owner at once (rule R1 of the SPEC): the automatic reconnect is left out only with the approved change of doneWhen line 2; no change of the creds repository is made in this epic"
+  - id: d4
+    item: "when no road gives a PNG with an equal hash on the host, the file says so and the lead asks the owner at once (rule R2 of the SPEC): \"no PNG road\" is a result of this story only with the approved change of doneWhen line 1; without it the story is not done"

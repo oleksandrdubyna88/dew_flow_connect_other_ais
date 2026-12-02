@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-plans-page
+title: "The Plans page on the kit: every plan as a tree with status and progress, and the report of each item"
+dependsOn:
+  - s1-plan-tree
+  - e4-local-pages/s1-kit-page-host

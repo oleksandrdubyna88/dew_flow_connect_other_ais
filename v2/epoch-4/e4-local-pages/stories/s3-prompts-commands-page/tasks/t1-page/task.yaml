@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-page
+title: "pages/prompts.ts: the tabs Prompts and Commands, the table with sizes, the facet chips and the text search"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_vs_code/pages/prompts.ts
+  - src_vs_code/src/promptsPageHost.ts
+  - src_vs_code/shell/modules/pages/index.ts
+  - src_vs_code/scripts/bundle-entries.json
+  - src_vs_code/package.json
+dod:
+  - id: d1
+    item: "the page uses the kit Tabs and DataTable; the columns are name, facet, source (shipped or override), bytes, tokens (shown with the sign of an estimate) and a mark for a long text; the table sorts by size"
+  - id: d2
+    item: "the chips are gates, review, documents, cons, consask, chat, roles, coder and overridden, each with its count; a chip and the text search work together"
+  - id: d3
+    item: "the host starts coai-mcp --prompts-json and --commands-json as a program with an argument list and a timeout; exit 64 shows \"update the server\", another failure shows its sentence; neither is an empty table"
+  - id: d4
+    item: "the chat presets are rows with the facet chat, read from where the chat reads them, read-only, with a button that opens their setting"
+  - id: d5
+    item: "a menu entry of the sidebar and one command open the page; nothing is loaded before the first open"

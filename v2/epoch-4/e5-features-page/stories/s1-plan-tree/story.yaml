@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-plan-tree
+title: "The server gives the whole tree of a plan with a status for each item, progress counts and the report of each item"
+dependsOn: []

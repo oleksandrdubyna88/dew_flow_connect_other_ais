@@ -1,7 +1,16 @@
 # Claude writes code faster: shorter prompts, lighter rules, no idle waits (for epoch 4)
 
-> Status: TODO, not planned. The owner asked for it on 2026-12-01: «запиши ускорение в todo эпохи 4».
-> Plan it into epoch 4 (Operator) when that epoch is planned. It is NOT part of epoch 3.
+> Status: **partly planned into epoch 4 on 2026-12-02 (the owner approved that plan on the same day; not started, nothing built); the rest stays a todo.**
+> The owner asked for it on 2026-12-01: «запиши ускорение в todo эпохи 4». It is NOT part of epoch 3.
+>
+> Where each part went (`v2/epoch-4/BUDGET.md`, section 6):
+>
+> - "Measure first": planned as `v2/epoch-4/e5-features-page`, story `s3-speed-baseline`.
+> - Item 1, the sizes and the marks: planned in `v2/epoch-4/e4-local-pages`, stories `s2-prompts-commands-server` and
+>   `s3-prompts-commands-page`. Item 1, a shorter default for each prompt: NOT planned, a todo after the baseline.
+> - Items 2, 3 and 4: NOT planned. They do not fit the 50 hours of the epoch and each needs a paid measure; item 4 also
+>   needs the scheduler of epoch 3 E5 on main.
+> - Item 5: NOT planned in the epoch. It is our dev setup; the budget recommends it to the lead as a step before the epoch.
 
 ## Why
 

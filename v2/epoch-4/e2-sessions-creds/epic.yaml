@@ -7,3 +7,4 @@ dependsOn: []
 doneWhen:
   - "real Windows/WSL spike: disconnect event recorded; PNG round-trip hash matches"
   - "tree VM → user → session; create/attach/resume; reconnect backoff; no retry on 0"
+spec: SPEC.md

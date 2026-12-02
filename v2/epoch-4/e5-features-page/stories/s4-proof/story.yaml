@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s4-proof
+title: "Proof: the epic acceptance on the real binary and the documents"
+dependsOn:
+  - s2-plans-page
+  - s3-speed-baseline

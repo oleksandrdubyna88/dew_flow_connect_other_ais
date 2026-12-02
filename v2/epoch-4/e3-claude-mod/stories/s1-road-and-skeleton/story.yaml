@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-road-and-skeleton
+title: "Measure which road loads a local mod on the installed Claude Code beside agent-models, and make the mod skeleton that the vendor validator accepts"
+dependsOn: []

@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-chips-and-harness
+title: "The local facet chips and the harness that runs a shipped page bundle in a test"
+kind: code
+complexity: 4
+dependsOn:
+  - t2-pages-module
+parallel: false
+security: false
+files:
+  - src_vs_code/pages/facetChips.ts
+  - src_vs_code/src/test/runPage.ts
+  - src_vs_code/src/test/facetChips.test.ts
+dod:
+  - id: d1
+    item: "facetChips builds buttons with a count for each facet value with the DOM functions of the kit: OR inside a group, AND between groups; it gives the page a predicate, and the page gives the filtered rows to the kit DataTable"
+  - id: d2
+    item: "runPage loads the minified bundle that npm run bundle made, runs it against a DOM and lets a test click, type and read; it follows the pattern of bundledPage.test.ts"
+  - id: d3
+    item: "the chips test runs the shipped bundle of a small demo page, and it fails when the filter line is removed from the page (the test says how this was checked)"

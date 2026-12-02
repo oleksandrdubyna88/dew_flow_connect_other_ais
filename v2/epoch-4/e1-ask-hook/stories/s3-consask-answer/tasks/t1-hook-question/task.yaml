@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-hook-question
+title: "AskHookQuestion: the consask question and context made from the tool input, with the answer contract"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Hooks/AskHookQuestion.cs
+  - src_mcp/src/Hooks/ask-hook.md
+  - src_mcp/src/CoaiMcp.csproj
+  - src_mcp/src/Server/RolePrompts.cs
+  - src_mcp/tests/TheAskHookQuestionTests.cs
+dod:
+  - id: d1
+    item: "red first; the question text holds each question with its number, its option labels and descriptions and its multiSelect flag; the prompt ask-hook.md is embedded, has the id ask-hook in RolePrompts and asks for one JSON object {answers:[{index,labels,why}]} with labels copied exactly from the options"
+  - id: d2
+    item: "the context holds the options again and the last assistant text of the session transcript, cut to QuestionConsultService.MaxContextBytes; the transcript is read only when its path is inside the Claude projects folder of this user, through the existing transcript reader; a transcript that cannot be read gives the options only"
+  - id: d3
+    item: "the question and the context pass the shared Redaction before they leave the process; the existing admission rule of consask (QuestionAdmission) decides what an internet row gets, and a refused row counts as a failed row"
+  - id: d4
+    item: "a question text or a label that holds a control character or is longer than the measured limit makes the call print nothing"

@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-spike
+title: "Real Windows and WSL spike: the road to the creds MCP, what a dropped session looks like, and a PNG round trip with its hash"
+dependsOn: []

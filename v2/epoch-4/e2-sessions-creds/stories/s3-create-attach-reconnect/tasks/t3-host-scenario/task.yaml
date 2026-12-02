@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-host-scenario
+title: "The host scenario in a real editor with the fake creds MCP: the tree, create, attach, a drop with code 255 and then a clean end"
+kind: test
+complexity: 6
+dependsOn:
+  - t2-reconnect
+parallel: false
+security: false
+files:
+  - src_vs_code/src/test/host/sessionsScenario.ts
+  - src_vs_code/src/test/host/scenarios.ts
+dod:
+  - id: d1
+    item: "the scenario opens the view in a real editor run, finds the VM, the user and the session of the fake, creates a session and attaches to it"
+  - id: d2
+    item: "the fake terminal ends with code 255: one attach follows after the first delay; it ends with code 0: no attach follows; ten drops in a row end with the one message"
+  - id: d3
+    item: "an attach that the fake refuses two times and then accepts ends attached, with the first two delays of the backoff between the tries"
+  - id: d4
+    item: "resume with a known session id opens the entry with that id; resume with no id attaches and shows the message"
+  - id: d5
+    item: "when rule R1 removed the automatic reconnect, the scenario checks that contract in place of the two lines above: after a drop no attach follows by itself, the node shows the reattach action, and the action attaches"
+  - id: d6
+    item: "the scenario passes on Linux and on Windows CI"

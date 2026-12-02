@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-consask-answer
+title: "The winner asks every consask row, takes a strict majority for each question, and answers all questions or none"
+dependsOn:
+  - s2-hook-mode

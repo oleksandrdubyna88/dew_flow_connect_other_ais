@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-measure-again
+title: "M1 and M2 measured again on Linux and Windows CI with the pages module, the kit stylesheet and the new tab in the build"
+kind: measure
+complexity: 3
+dependsOn: []
+parallel: false
+security: false
+files:
+  - research/RESULTS_v2_start.md
+  - src_vs_code/scripts/bundle-entries.json
+dod:
+  - id: d1
+    item: "npm run measure:host gives new rows with the commit: M1 inside its limit, M2 at most 2000 ms on Linux and 3000 ms on Windows, the maximum of 3 cold starts"
+  - id: d2
+    item: "the marks show that no page bundle, no pages module and no kit stylesheet is loaded before menuReady; the new tab adds nothing to activation"
+  - id: d3
+    item: "the Remote-WSL row is added when the owner runs scripts/measure-remote-wsl.ps1; until then the file says that it was not run for this commit"

@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-hook-mode
+title: "The one-shot mode --ask-hook: strict input, the 30 minute window with one winner, exit 0 always, one JSON object or nothing"
+dependsOn:
+  - s1-spike

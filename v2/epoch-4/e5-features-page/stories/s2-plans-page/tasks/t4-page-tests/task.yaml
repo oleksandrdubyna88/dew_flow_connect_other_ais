@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-page-tests
+title: "The page is tested by running its shipped bundle against recorded answers of --plan-tree"
+kind: test
+complexity: 5
+dependsOn:
+  - t3-item-report
+parallel: false
+security: false
+files:
+  - src_vs_code/src/test/plansPage.test.ts
+  - src_vs_code/src/test/fixtures/plan-tree-v2.json
+  - src_vs_code/src/test/fixtures/plan-tree-broken.json
+dod:
+  - id: d1
+    item: "the tests run dist/pages/plans.js through the harness of E4 (src/test/runPage.ts) with the recorded answer for the folder v2: the row counts, the status marks, the progress of an epic"
+  - id: d2
+    item: "fold and unfold by the keyboard keeps the focus; a status chip with a level chip gives the rows that match both"
+  - id: d3
+    item: "a second answer that differs only in the status of one task changes that row and keeps the fold state and the focus"
+  - id: d4
+    item: "an answer that says the search was cut shows the notice with the limit and the action \"open a plan by path\""
+  - id: d5
+    item: "the broken fixture shows the errors of the server as text and no blank table; a report with a number that is not known shows the dash and the word partial"
+  - id: d6
+    item: "for each behaviour test the result says what the test saw when the behaviour was removed"

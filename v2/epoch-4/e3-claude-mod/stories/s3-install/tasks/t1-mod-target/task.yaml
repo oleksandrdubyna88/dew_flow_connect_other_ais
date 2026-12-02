@@ -1,0 +1,29 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-mod-target
+title: "ClaudeMod: the mod files carried in the binary, installed and upgraded as one transaction, and registered by the measured road"
+kind: code
+complexity: 7
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Install/ClaudeMod.cs
+  - src_mcp/src/Install/IInstallTarget.cs
+  - src_mcp/src/Install/InstallHost.cs
+  - src_mcp/src/CoaiMcp.csproj
+  - src_mcp/tests/TheClaudeModTargetTests.cs
+dod:
+  - id: d1
+    item: "red first; the built files of mods/coai-band are embedded in the binary; a first install writes them to a temporary folder beside the target, renames it into place, and writes the full path of coai-mcp into the mod config"
+  - id: d2
+    item: "an upgrade never renames onto the mod folder that is there (a rename over a folder that is not empty fails on Linux): the new files go to a temporary folder beside it, the old folder is moved aside under a name that the install record holds, the new folder is renamed into place, and the aside is deleted last"
+  - id: d3
+    item: "the install is one transaction over the folder and the registration: the old folder and the old registration stay until both updates succeeded; a failure at any step puts back the old folder and the old registration and reports the step"
+  - id: d4
+    item: "a run that finds the marks of a stopped run (an aside with no folder in place, or a temporary folder) first restores the aside or removes the temporary folder and then goes on; only a folder that the install record names is ever moved or deleted"
+  - id: d5
+    item: "the registration uses the road of s1; with the variable road the value of env.CLAUDE_CODE_PLUGIN_DIRS is appended with the delimiter of the platform and an entry that was there stays, byte for byte"
+  - id: d6
+    item: "a second run changes nothing; a new binary replaces the mod files and the path; a remove run takes out our entry and our folder only"
+  - id: d7
+    item: "a settings file that is not a JSON object, or a mods folder that is a link to another place, is refused before anything is written"

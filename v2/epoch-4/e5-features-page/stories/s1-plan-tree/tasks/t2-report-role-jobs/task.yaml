@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-report-role-jobs
+title: "--plan-report also counts the role jobs of an item, and gives the model sizes where the database has them"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-plan-tree-mode
+parallel: false
+security: false
+files:
+  - src_mcp/src/PlanReportMode.cs
+  - src_mcp/src/Store/RoleJobsTable.cs
+  - src_mcp/tests/ThePlanReportCountsRoleJobsTests.cs
+dod:
+  - id: d1
+    item: "red first; each item of the report gets roleJobs: the count, the count that ended succeeded, and their time inside the union that wallSeconds already is; the old keys keep their names and meaning"
+  - id: d2
+    item: "each item gets the sizes in and out of its rounds where the rounds table holds them, with a flag that says if the number is known; an item with no record has no number, not a zero"
+  - id: d3
+    item: "the numbers of a parent are computed from the real events of the parent and of every item below it, the events that name the parent itself included; they are never a sum of the numbers of its children; when a number of an item below is not known, the parent number has the flag partial"
+  - id: d4
+    item: "wallSeconds of every item, a parent too, is the length of the union of the time intervals of its events, so two events that overlap are counted one time; the test has two child events that overlap and one event on the parent itself, and it names the three numbers"
+  - id: d5
+    item: "a database that an older server wrote (no role_jobs table) answers as before: zeros for the counts, not known for the sizes, exit 0"

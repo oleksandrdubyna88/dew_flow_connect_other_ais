@@ -1,0 +1,16 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-install-orders
+title: "Both install orders with agent-models in a scratch home, on Linux and with the Windows delimiter"
+kind: test
+complexity: 4
+dependsOn:
+  - t1-mod-target
+parallel: false
+security: false
+files:
+  - src_mcp/tests/TheClaudeModKeepsOtherModsTests.cs
+dod:
+  - id: d1
+    item: "agent-models first, then coai: both are registered; coai first, then a stand-in of the agent-models install: both are registered; the test names the road of s1 it runs"
+  - id: d2
+    item: "the Windows case uses the Windows delimiter and a path with a space; every test uses a scratch home"
