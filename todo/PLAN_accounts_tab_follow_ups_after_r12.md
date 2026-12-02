@@ -67,8 +67,8 @@ write of this window gives today.** The listener of that signal exists (`remoteA
 
 | # | Piece | Where |
 |---|---|---|
-| 1 | `lookSoon(seams)`: a pure helper with one timer. `nudge()` arms a timer of `LOOK_AFTER_MS = 1000` when none is armed. More nudges during that time do nothing. When the timer fires, it calls `look()` once. `dispose()` clears the timer | new file `remoteHostsLook.ts`, about 40 lines, no `vscode` import |
-| 2 | A watch on the folder: `watchGlob(<parent of the folder>, '<folder name>/*', look.nudge)` (see 3.6). The helper exists: `fileWatch.ts:9-18` | `bindRemoteSessions`, `remoteSessionHost.ts:489-504` |
+| 1 | `lookSoon(seams)`: a pure helper with one timer. `nudge()` arms a timer of `LOOK_AFTER_MS = 1000` when none is armed. More nudges during that time do nothing. When the timer fires, it calls `look()` once, and arms ONE more look `LOOK_AGAIN_MS = 5000` later for a copy that came after the first (no third look; a nudge while it waits starts the normal look instead). `cancel()` and `dispose()` clear the timer | new file `remoteHostsLook.ts`, about 40 lines, no `vscode` import |
+| 2 | A watch on the folder: `watchGlob(<parent of the folder>, '<folder name>/*', onFile)` (see 3.6); `onFile` nudges only for `refused.json`, `unsure-*.json` and `withdrawn-*.json` (`touchesRefusals`), never for the lock or the `.tmp` beside-files, which every read of a waiting change makes and removes; starting the watch nudges once. The helper exists: `fileWatch.ts:9-18` | `bindRemoteSessions`, `remoteSessionHost.ts:489-504` |
 | 3 | A focus hook: `vscode.window.onDidChangeWindowState`, and `look.nudge()` when `focused` is true | the same function |
 | 4 | `look` is the closure that the keeper's `changed` seam already gets: `setReadsKey(sessions)` and `changes.fire()` (`remoteSessionHost.ts:492`) | the same function |
 | 5 | In `ExtensionMode.Test` the watch and the focus hook are off. The test door gets `watchFolder(on)` for the one scenario that needs the real watch | `remoteSessionHost.ts`, the test door (`:510-547`) |
@@ -97,9 +97,10 @@ because a focus can also come inside the lag.
 |---|---|---|
 | The normal case: the OS reports the file change | the folder watch | 1 s after the first file write of the press, plus one read of the folder (some tens of ms) |
 | No file event arrives | the focus of the window | 1 s after the window gets the focus |
+| The `globalState` copy needs more than 1 s (up to about 6 s) | the second look, 5 s after the first |
 | Neither: the page is seen without focus, and no file event arrives | the window's own round, as today | about 10 minutes after its last round ended, and only while its round runs |
 
-**Named residual.** If the row's copy needs more than 1 s to reach a window, that window can show *Start the
+**Named residual.** If the row's copy needs more than about 6 s (the first look at 1 s and the second at 6 s), that window can show *Start the
 round* after a Start elsewhere until the next file event or focus. The door is not affected: it stays closed
 longer, never open longer.
 
@@ -280,6 +281,7 @@ sshd journal: the tests show that the result of a call in flight is dropped, not
 ## Changes
 
 - 1 · 2026-12-02 · plan gate (codex) · tests, residuals — finding 0 accepted: residual 2 named in 3.3, test F1-W9, finding 7 in F2; finding 2 accepted: the CHANGELOG names the focus fallback; finding 1 (two real windows before the release) rejected: the owner allowed the release tonight, the door is unchanged, R12 proved it
+- 2 · 2026-12-02 · code review (Opus, coai) · 3.1, 3.3 — the glob also matched the lock and the beside-files, which every read of a waiting change makes and removes, so the windows would look for ever: only the refusals file, markers and withdrawal files nudge (test F1-W7b); a second look 5 s after the first (the copy can be later than 1 s); starting the watch nudges once; the scan and the rig of the tests made firmer
 
 ## Epics
 
