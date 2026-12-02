@@ -1,0 +1,239 @@
+using System.Text.Json;
+
+namespace CoaiMcp.Hooks;
+
+/// <summary>One option of a question: the label Claude Code takes back as the answer, and its description.</summary>
+internal sealed record AskHookOption(string Label, string Description);
+
+/// <summary>One question of the call. <see cref="Text"/> is also the KEY of the answers map.</summary>
+internal sealed record AskHookQuestionItem(string Text, IReadOnlyList<AskHookOption> Options, bool MultiSelect);
+
+/// <summary>
+/// A call that passed every check. <see cref="ToolInputJson"/> is the tool input exactly as received: the output returns it with
+/// the answers added, so the questions are never rebuilt from the parsed form.
+/// </summary>
+internal sealed record AskHookCall(
+    string SessionId,
+    string PermissionMode,
+    string TranscriptPath,
+    IReadOnlyList<AskHookQuestionItem> Questions,
+    string ToolInputJson);
+
+/// <summary>What the strict parse decided: a call, or a refusal named by a CODE WORD — never by any text of the input.</summary>
+internal abstract record AskHookInputResult
+{
+    public sealed record Accepted(AskHookCall Call) : AskHookInputResult;
+
+    public sealed record Refused(string Why) : AskHookInputResult;
+
+    private AskHookInputResult() { }
+}
+
+/// <summary>The limits of the input, named once (SPEC B). A value past one is a refusal, never a cut.</summary>
+internal static class AskHookLimits
+{
+    /// <summary>The most stdin the mode reads.</summary>
+    public const int MaxStdinBytes = 256 * 1024;
+
+    public const int MaxSessionIdChars = 128;
+
+    public const int MinQuestions = 1;
+
+    public const int MaxQuestions = 4;
+
+    public const int MinOptions = 2;
+
+    public const int MaxOptions = 4;
+
+    /// <summary>Not measured: a limit that no real call came near in the spike. A question past it is a refusal, and the person gets the widget.</summary>
+    public const int MaxQuestionChars = 500;
+
+    public const int MaxLabelChars = 100;
+
+    public const int MaxDescriptionChars = 400;
+}
+
+/// <summary>
+/// The strict reader of the hook's stdin (SPEC B). Pure: no file, no folder, no clock. The first thing that is wrong ends it, and
+/// the answer is a closed code word, so a refusal logs nothing of the input.
+/// </summary>
+/// <remarks>
+/// <para>Accepted only: <c>hook_event_name</c> <c>PreToolUse</c>, <c>tool_name</c> <c>AskUserQuestion</c>, a <c>session_id</c> of 1 to
+/// 128 characters with no control character, a <c>permission_mode</c> from the list given, and <c>tool_input.questions</c>: 1 to 4
+/// questions, each a text and 2 to 4 options with a label. Two questions with one text are refused (the answers map is keyed by
+/// the text), and so are two options of one question with one label.</para>
+/// <para>The value of <c>cwd</c> and of <c>transcript_path</c> is carried as text and is not opened here.</para>
+/// </remarks>
+internal static class AskHookInput
+{
+    public const string Event = "PreToolUse";
+
+    public const string Tool = "AskUserQuestion";
+
+    public static AskHookInputResult Parse(ReadOnlyMemory<byte> utf8, IReadOnlyCollection<string> answerModes)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(utf8);
+
+            return Read(document.RootElement, answerModes);
+        }
+        catch (JsonException)
+        {
+            return Refuse("not-json");
+        }
+    }
+
+    private static AskHookInputResult Read(JsonElement root, IReadOnlyCollection<string> answerModes)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return Refuse("not-an-object");
+        }
+
+        if (Text(root, "hook_event_name") != Event)
+        {
+            return Refuse("another-event");
+        }
+
+        if (Text(root, "tool_name") != Tool)
+        {
+            return Refuse("another-tool");
+        }
+
+        if (Text(root, "session_id") is not { Length: > 0 and <= AskHookLimits.MaxSessionIdChars } session || HasControl(session))
+        {
+            return Refuse("bad-session-id");
+        }
+
+        if (Text(root, "permission_mode") is not { } mode || !answerModes.Contains(mode, StringComparer.Ordinal))
+        {
+            return Refuse("mode-not-listed");
+        }
+
+        if (!root.TryGetProperty("tool_input", out var input) || input.ValueKind != JsonValueKind.Object)
+        {
+            return Refuse("no-tool-input");
+        }
+
+        return Questions(input) switch
+        {
+            (var questions, null) => new AskHookInputResult.Accepted(
+                new AskHookCall(session, mode, Text(root, "transcript_path") ?? string.Empty, questions, input.GetRawText())),
+            (_, var why) => Refuse(why),
+        };
+    }
+
+    private static (IReadOnlyList<AskHookQuestionItem> Questions, string? Why) Questions(JsonElement input)
+    {
+        if (!input.TryGetProperty("questions", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return ([], "no-questions");
+        }
+
+        var count = list.GetArrayLength();
+        if (count < AskHookLimits.MinQuestions || count > AskHookLimits.MaxQuestions)
+        {
+            return ([], "question-count");
+        }
+
+        var questions = new List<AskHookQuestionItem>(count);
+        foreach (var element in list.EnumerateArray())
+        {
+            var (question, why) = Question(element);
+            if (question is null)
+            {
+                return ([], why);
+            }
+
+            questions.Add(question);
+        }
+
+        return questions.Select(q => q.Text).Distinct(StringComparer.Ordinal).Count() == questions.Count
+            ? (questions, null)
+            : ([], "same-question-text");
+    }
+
+    private static (AskHookQuestionItem? Question, string Why) Question(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object || Text(element, "question") is not { Length: > 0 and <= AskHookLimits.MaxQuestionChars } text
+            || HasControl(text) || string.IsNullOrWhiteSpace(text))
+        {
+            return (null, "bad-question-text");
+        }
+
+        if (!OptionalFlag(element, "multiSelect", out var multi))
+        {
+            return (null, "bad-multi-select");
+        }
+
+        if (!element.TryGetProperty("options", out var list) || list.ValueKind != JsonValueKind.Array
+            || list.GetArrayLength() is < AskHookLimits.MinOptions or > AskHookLimits.MaxOptions)
+        {
+            return (null, "option-count");
+        }
+
+        var options = new List<AskHookOption>();
+        foreach (var one in list.EnumerateArray())
+        {
+            if (Option(one, multi) is not { } option)
+            {
+                return (null, "bad-option");
+            }
+
+            options.Add(option);
+        }
+
+        return options.Select(o => o.Label).Distinct(StringComparer.Ordinal).Count() == options.Count
+            ? (new AskHookQuestionItem(text, options, multi), string.Empty)
+            : (null, "same-label");
+    }
+
+    private static AskHookOption? Option(JsonElement element, bool multi)
+    {
+        if (element.ValueKind != JsonValueKind.Object
+            || Text(element, "label") is not { Length: > 0 and <= AskHookLimits.MaxLabelChars } label
+            || HasControl(label) || string.IsNullOrWhiteSpace(label)
+            || (multi && label.Contains(AskHookSpikeFacts.MultiSelectSeparator, StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        return DescriptionOf(element) is { } description ? new AskHookOption(label, description) : null;
+    }
+
+    /// <summary>The description text: absent is empty; present and not a string, too long or holding a control character (a line break and a tab are allowed here) is a fault, which is null.</summary>
+    private static string? DescriptionOf(JsonElement element)
+    {
+        if (!element.TryGetProperty("description", out var written))
+        {
+            return string.Empty;
+        }
+
+        var text = written.ValueKind == JsonValueKind.String ? written.GetString() : null;
+
+        return text is { Length: <= AskHookLimits.MaxDescriptionChars } && !text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')) ? text : null;
+    }
+
+    /// <summary>A string property, or null when the property is absent or not a string.</summary>
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>A boolean property that may be absent (false); present and not a boolean is a fault.</summary>
+    private static bool OptionalFlag(JsonElement element, string name, out bool value)
+    {
+        value = false;
+        if (!element.TryGetProperty(name, out var found))
+        {
+            return true;
+        }
+
+        value = found.ValueKind == JsonValueKind.True;
+
+        return found.ValueKind is JsonValueKind.True or JsonValueKind.False;
+    }
+
+    private static bool HasControl(string text) => text.Any(char.IsControl);
+
+    private static AskHookInputResult.Refused Refuse(string why) => new(why);
+}
