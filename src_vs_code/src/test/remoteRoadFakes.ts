@@ -1,4 +1,3 @@
-import '../../scripts/inRunFolder.cjs';
 import { PickRow, Picked, RemoteAnswer, RoadSeams } from '../remoteRead';
 import type { HostAnswer } from '../remoteHosts';
 import type { PermissionAsked, SessionAnswer } from '../remotePermission';
