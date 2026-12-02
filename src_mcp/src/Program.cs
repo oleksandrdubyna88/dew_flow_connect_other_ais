@@ -172,6 +172,12 @@ internal static class Program
         PlanReport,
 
         /// <summary>
+        /// The whole tree of a plan with the status, the counts and the report of each item, in one JSON object: <c>--plan-tree &lt;feature-dir&gt; --json</c> — reads the working tree and the rounds database read-only, never makes the data directory.
+        /// See <see cref="PlanTreeMode"/> (v2 epoch 4 E5 s1).
+        /// </summary>
+        PlanTree,
+
+        /// <summary>
         /// A work plan (the YAML folder tree of <c>shared/work-method.md</c>) checked against the work-plan contract, in one JSON object: <c>--validate-work &lt;feature-dir&gt;</c> — reads the working tree, never makes the data directory.
         /// See <see cref="ValidateWorkMode"/> (epoch 3 E1 s2).
         /// </summary>
@@ -420,6 +426,7 @@ internal static class Program
                 "--host-facts" => Startup.HostFacts,
                 "--band-json" => Startup.BandJson,
                 "--plan-report" => Startup.PlanReport,
+                "--plan-tree" => Startup.PlanTree,
                 "--validate-work" => Startup.ValidateWork,
                 "--roles" => Startup.Roles,
                 "--setup-clients" => Startup.SetupClients,
@@ -545,6 +552,10 @@ internal static class Program
             case Startup.PlanReport:
                 // One object on stdout, read-only, exit 0; a wrong argument or a folder outside a checkout is 65, never 64.
                 return PlanReportMode.Run(args, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory(), Console.Out, Note);
+
+            case Startup.PlanTree:
+                // One object on stdout, read-only, exit 0 (also for a plan with errors: they are in the answer); a wrong argument, a folder with no feature.yaml or one outside a checkout is 65, a read the disk refuses 74, never 64.
+                return PlanTreeMode.Run(args, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory(), Console.Out, Note);
 
             case Startup.ValidateWork:
                 // One object on stdout, read-only, exit 0 valid or 1 invalid; a wrong argument or a folder with no feature.yaml is 65, a read the disk refuses 74, never 64.
@@ -2721,7 +2732,12 @@ internal static class Program
         `--plan-report <feature-dir> --json` prints ONE JSON object for a plan: one entry per folder of the feature found on disk (the feature folder, then each epoch-N, eN-*, sN-* and tN-*
         folder, by name — no YAML is read), each with the gates run, rounds, cons and consask counts, the first and last event (UTC) and the wall time of the calls that named it in their
         `workItem` argument, read from the rounds database and never creating the data directory. An item with no events reports zeros. 65 for other arguments or a folder not inside a
-        git checkout, 74 when the database cannot be read; a build too old for the mode exits 64.
+        git checkout, 74 when the database cannot be read; a build too old for the mode exits 64. Each item also has roleJobs (count, succeeded), sizeIn and sizeOut ({known, tokens, partial}) and `rollup`:
+        the same numbers computed over the events of the item AND of every item below it (the wall time is the union of the intervals), with `partial` when a number of an event below is not known.
+        `--plan-tree <feature-dir> --json` prints ONE JSON object for a plan: every item the YAML tree holds (read by the loader `--validate-work` uses), each with its path (the workItem spelling), title, parent,
+        the errors and notes of the validator that name it, the computed status (open, in-progress, done; computed when read, never written into a file), the status its file declares, the counts of its tasks,
+        and the report numbers of `--plan-report`. A task also has kind, complexity, security, dependsOn and its dod items. Reads the working tree and the rounds database read-only, never creates the data directory.
+        Exit 0 also for a plan with errors; 65 for other arguments, a folder with no feature.yaml or one not inside a git checkout, 74 when a file or the database cannot be read; a build too old for the mode exits 64.
         `--validate-work <feature-dir>` checks a work plan (feature.yaml, epoch-N/epoch.yaml, eN-*/epic.yaml, stories/sN-*/story.yaml, tasks/tN-*/task.yaml; the rules are in shared/work-method.md) and prints ONE JSON object
         {mode, featureFolder, valid, counts, limits {…, source: device|default, settingsRevision}, errors [{code, path, node, message}], notes, important [{node, reason}], truncated}. The limits are this device's work method
         (`roles`), never constants. Reads the working tree and the settings, writes nothing, never creates the data directory. Exit 0 a valid plan, 1 an invalid one, 65 for a wrong argument or a folder with no
