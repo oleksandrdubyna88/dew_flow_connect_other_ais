@@ -110,7 +110,11 @@ test('RR2-1: an unreadable agy side carries a failure only when the reply HAD on
   assert.ok(skipped.state === 'unreadable' && skipped.quotaFailure === undefined, 'a skip');
   const shapedQuota = parse(agyReply(['COAI-USAGE agy read', `:quota gemini weekly ${'9'.repeat(45)} 1795506120`])).agy;
   assert.ok(shapedQuota.state === 'unreadable' && shapedQuota.quotaFailure === undefined, 'a usage value that looks like a credential is not judged');
-  assert.equal(agyFailureOf(undefined, readAs(agyReply(['COAI-USAGE agy failed no-jq']))), undefined, 'no-jq blocks nothing');
+  const noJqRead = readAs(frame('COAI-JQ missing apt-get', 'COAI-VENDOR claude absent', 'COAI-VENDOR codex absent', 'COAI-VENDOR agy found', ':version 1.5.12', ':sign-in-file present', `:account ${SHAPED_MAIL}`, 'COAI-USAGE agy failed no-jq'));
+  const noJq = readOf(noJqRead).agy;
+  assert.ok(noJq.state === 'unreadable', `the no-jq frame is read, and its agy side is unreadable: ${JSON.stringify(noJq)}`);
+  assert.deepEqual(noJq.quotaFailure, { version: '1.5.12', usage: { state: 'failed', why: 'no-jq' } }, 'the agy side carries the no-jq failure');
+  assert.equal(agyFailureOf(undefined, noJqRead), undefined, 'no-jq blocks nothing');
 });
 
 test('RR2-1: the normal path (agyBlockApplied) and the dropped-reply path (agyFailureOf) both record the block from such a reply, at the version the reply named', () => {

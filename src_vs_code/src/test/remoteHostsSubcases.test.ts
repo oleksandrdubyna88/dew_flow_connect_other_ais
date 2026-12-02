@@ -27,6 +27,10 @@ test('A1-T15: the door of the round never asks, and names no member for damage',
   const withDamaged: KeeperSeams = { ...base, damaged: () => undefined };
   assert.ok(withAsk !== withDamaged);
   assert.ok(!Object.keys(base).some((name) => name.toLowerCase().includes('ask') || name.toLowerCase().includes('raise')), 'a member of the seams holds "ask"');
+  // and at compile time, over every member of KeeperSeams, optional ones too: none is named for asking or raising
+  type AskOrRaise = { [K in keyof KeeperSeams]-?: Lowercase<K & string> extends `${string}ask${string}` | `${string}raise${string}` ? K : never }[keyof KeeperSeams];
+  const noAskOrRaise: [AskOrRaise] extends [never] ? true : false = true;
+  assert.ok(noAskOrRaise);
   const w = windowOver(new Backing(), new FakeDisk());
   for (let n = 0; n < 100; n += 1) {
     const admission = await admit(w, `new${n}`);
@@ -40,14 +44,16 @@ test('A1-T3 (b) and (d): no with a fresh view, and a stale commitKey erases the 
   const disk = new FakeDisk();
   const a = windowOver(backing, disk, { mode: 'whole-state' });
   const b = windowOver(backing, disk, { mode: 'whole-state' });
+  // (d) a window opened before A's write: its view of the SAME state is stale
+  const stale = windowOver(backing, disk, { mode: 'whole-state' });
   await a.keeper.commit({ kind: 'person', host: 'h', answer: 'no' });
   b.view.sync();
   assert.equal((await admit(b, 'h')).kind, 'refused', '(b) no, with a fresh view');
-  // (d) B is stale again (a window opened before A's write) and writes the state row: the whole object goes out
-  const stale = windowOver(new Backing(), disk, { mode: 'whole-state' });
+  const copied = (): boolean => JSON.stringify(backing.values.get(KEY) ?? null).includes('"h"');
+  assert.ok(copied(), '(d) the copy of the refusal is in the shared state before the stale write');
+  // the stale window writes the state row: the whole object goes out, and the copy of the refusal with it
   await stale.keeper.commitKey(SIDE_STATE, { n: 1 }, () => ({ next: { value: { n: 1 } }, result: 1 }));
-  backing.values.clear();
-  backing.values.set(KEY, []);
+  assert.ok(!copied(), '(d) the stale write did not erase the copy, so the check below proves nothing');
   for (const w of [a, b, stale]) {
     w.view.sync();
     assert.equal((await admit(w, 'h')).kind, 'refused', '(d) h was read after a stale write of another key');
