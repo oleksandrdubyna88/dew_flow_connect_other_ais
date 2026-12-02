@@ -146,7 +146,7 @@ public sealed class ACandidateShouldFixesTests
     public async Task S13_TheConflictPaths_AreSpelled_NeverRaw_AndTheirCountIsCapped()
     {
         await using var bed = await CandidateRepoBed.CreateAsync();
-        var odd = "evil‮path.txt";
+        var odd = "evil\u202Epath.txt";
         var many = Enumerable.Range(0, 70).Select(n => ($"c/f{n:00}.txt", (string?)"one\n")).Append((odd, "one\n")).ToArray();
         var b1 = await bed.CommitAsync("b1", bed.Base, "b1", many);
         var h = await bed.CommitAsync("h", bed.Base, "h", [.. many.Select(item => (item.Item1, (string?)"two\n"))]);
@@ -156,7 +156,7 @@ public sealed class ACandidateShouldFixesTests
         var conflict = outcome.Should().BeOfType<CandidateOutcome.Conflict>(outcome.ToString()).Subject;
         conflict.Paths.Count.Should().BeLessThanOrEqualTo(CandidateGit.MostConflictPaths, "the list is capped");
         conflict.Total.Should().Be(71, "the count of all conflicting paths is kept");
-        conflict.Paths.Should().NotContain(path => path.Contains('‮'), "a path with unusual characters is spelled by a fixed phrase, never raw");
+        conflict.Paths.Should().NotContain(path => path.Contains('\u202E'), "a path with unusual characters is spelled by a fixed phrase, never raw");
     }
 
     // ---------- S15: a removal that fails leaves a line ----------
