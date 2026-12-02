@@ -70,6 +70,41 @@ public sealed class ACoderEnvelopeNamesItsToolchainTests
     }
 
     [Fact]
+    public async Task D1_ADetachedJobWhoseServerHasDetectionOff_RunsNoDetection_TheSettingReachesTheRunner()
+    {
+        await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty, extra: new Dictionary<string, string> { ["App.csproj"] = Library, [".gitignore"] = "bin/\nobj/\n" });
+        rig.Says("sonnet", Writes(CoderRig.Green, "notes/state.txt"));
+        var job = rig.NewJob();
+
+        // The way a start writes it: the names of the SERVER's environment that the allow-list passes, into the job folder; the runner restores them.
+        var server = new System.Collections.Hashtable { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin", ["COAI_TOOLCHAIN_DETECT"] = "off" };
+        rig.World.Store.FolderOf(job.JobId)!.WriteEnvironment(RoleRunEnvironment.Capture(server));
+        try
+        {
+            var (_, ended) = await rig.RunAsync(job);
+
+            (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-configured"), "detection is off: a manifest and no toolchain file is not configured");
+            var envelope = rig.Envelope(job);
+            envelope.GetProperty("checksState").GetString().Should().Be("not_configured");
+            envelope.GetProperty("green").GetBoolean().Should().BeFalse();
+            envelope.GetProperty("checks").GetArrayLength().Should().Be(0, "no detected step was run");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("COAI_TOOLCHAIN_DETECT", null);
+        }
+    }
+
+    [Theory]
+    [InlineData("COAI_TOOLCHAIN_DETECT")]
+    [InlineData("COAI_FLAKY_RERUNS")]
+    public void TheE4CheckSettings_AreNamesTheRunnerMayBeHanded(string name)
+    {
+        RoleRunEnvironment.Allowed(name).Should().BeTrue();
+        RoleRunEnvironment.Capture(new System.Collections.Hashtable { [name] = "0", ["COAI_BUGS_KEY"] = "secret" }).Variables.Keys.Should().BeEquivalentTo([name], "a secret next to it is still not handed over");
+    }
+
+    [Fact]
     public async Task D1_AHeadThatAddsAProjectFile_IsRestoredBuiltAndTested_TheEnvelopeNamesItAsDefinedByTheHeadAndFlagsTheChange()
     {
         await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty, extra: new Dictionary<string, string> { ["App.csproj"] = Library, [".gitignore"] = "bin/\nobj/\n" });
