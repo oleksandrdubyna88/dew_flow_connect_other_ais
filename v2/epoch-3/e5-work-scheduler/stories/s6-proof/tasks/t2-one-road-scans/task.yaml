@@ -1,0 +1,17 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-one-road-scans
+title: "The scans that hold the security rules of SPEC section I: one road for a process, one function that writes a ref, the settings road; each with a companion that proves it matches"
+kind: test
+complexity: 3
+dependsOn: []
+parallel: true
+security: true
+files:
+  - src_mcp/tests/TheWorkCodeStartsNothingItselfTests.cs
+dod:
+  - id: d1
+    item: "a scan over src_mcp/src/Server/Work, src_mcp/runners/Slots and the candidate files of src_mcp/runners/Worktrees finds no process start but through RoleJobService.StartAsync, CheckBoundary.RunAsync and the hardened git launcher; it matches across lines; a companion test proves that the scan finds a planted start"
+  - id: d2
+    item: "a scan finds one function that writes a ref (CandidateGit.Advance), and no git push, no force flag and no update-ref outside it in the work code; a companion proves that it matches"
+  - id: d3
+    item: "a scan finds no read of the environment in the work code but through the settings road, and no work type in ServerJsonContext (each story has its own context file); the task result lists the files each scan read"

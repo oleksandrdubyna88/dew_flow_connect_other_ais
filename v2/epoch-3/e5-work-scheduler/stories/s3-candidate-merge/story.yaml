@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-candidate-merge
+title: "The candidate: a merge commit made by coai, its checks in the check boundary, the whole-tree compare, and an integration branch that moves only by a write that names the old head"
+cornerstone: true
+dependsOn:
+  - s1-two-parallel-measure

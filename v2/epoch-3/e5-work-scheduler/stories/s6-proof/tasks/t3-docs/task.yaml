@@ -1,0 +1,27 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-docs
+title: "The documents say what E5 built and what it did not: the proof file, server.md, ARCHITECTURE.md, README.md and the knowledge base"
+kind: docs
+complexity: 3
+dependsOn:
+  - t1-epic-acceptance
+parallel: false
+files:
+  - v2/epoch-3/e5-work-scheduler/RESULTS_e5_proof.md
+  - v2/architecture/server.md
+  - ARCHITECTURE.md
+  - README.md
+  - research/architecture.md
+  - research/module_server.md
+  - research/module_runners.md
+  - research/module_core.md
+  - research/module_tests.md
+dod:
+  - id: d1
+    item: "RESULTS_e5_proof.md has one row for each doneWhen line of the epic: the test that proves it, the commit, and what was seen; a line that is not met is written as a miss with its cause; it says that no real model ran (FakeCli is the model in the measure and in the acceptance)"
+  - id: d2
+    item: "server.md gets one new section: what E5 decided differently from sections 2, 9 and 10 (the nine decisions of SPEC section 1) and what it did not build (SPEC section K); no older section is rewritten"
+  - id: d3
+    item: "ARCHITECTURE.md, README.md and research/ (architecture.md, module_server.md, module_runners.md, module_core.md) say the tools start_work, work_status and work_cancel, the roles work and resolver, the slot folder and its settings, the integration branch and the green records; research/module_tests.md lists the new scenarios as covered or not covered with a reason; every diagram that changed renders"
+  - id: d4
+    item: "validate_work accepts the v2 folder; plan-lifecycle.mjs is clean; the sizes and the retention of SPEC section J are in the knowledge base with who retires each"

@@ -227,6 +227,24 @@ public sealed record BoundaryJob(
             ? $"The key path '{odd}' cannot be hidden from a unit: it must be absolute and hold no space, colon, backslash or control character."
             : string.Empty;
 
+    /// <summary>
+    /// The host-level slot folder (epoch 3 E5 section C), by its real path, resolved once where the job is made: hidden from every unit of the job (<c>InaccessiblePaths=-</c>) as the key folder is. A unit runs with the person's own user and groups, so a slot folder it can see (the shared folder
+    /// <c>/var/lib/coai/slots</c> is not under a tree that <c>ProtectHome</c> hides) is one it can <c>flock</c> — a read-only mount does not stop a lock — and so hold every start of every user for the life of the unit (verify E5-M3). Empty when none is named (a test of the boundary alone).
+    /// </summary>
+    public string SlotsFolder
+    {
+        get => _slotsFolder;
+        init => _slotsFolder = RealOrSpelled(value);
+    }
+
+    private readonly string _slotsFolder = string.Empty;
+
+    /// <summary>The sentence that says the slot folder cannot be hidden from a unit (the same rule as <see cref="KeysFolderProblem"/>: the property's value is split at a space), or empty.</summary>
+    public string SlotsFolderProblem() =>
+        SlotsFolder.Length > 0 && !IsPlain(SlotsFolder)
+            ? $"The slot folder '{SlotsFolder}' cannot be hidden from a unit: it must be absolute and hold no space, colon, backslash or control character."
+            : string.Empty;
+
     /// <summary>Every per-job folder the coder's unit needs, in the order they are made.</summary>
     public IReadOnlyList<string> CoderFolders => CoderFoldersOf(ClaudeVendor);
 

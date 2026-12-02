@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-task-gate
+title: "TaskGate: coai starts the code round of a coder branch through the same service as the review_code tool, with a scope text made from the task file; what follows a resolve is read from the gate"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/src/Server/Work/TaskGate.cs
+  - src_mcp/src/Server/Work/TaskScope.cs
+  - src_mcp/tests/ACodeRoundStartedByCoaiTests.cs
+  - src_mcp/tests/ATaskScopeTextTests.cs
+dod:
+  - id: d1
+    item: "red first: both test files are written first and seen red, and the result names the red run. P4: TaskScope makes the scope text of a task from its file at the base commit: the title, the dod items, the files, and the titles of its story and its epic; golden text; the text goes through the redaction pass, and a value in a dod item that the pass must hide is not in it"
+  - id: d2
+    item: "P1: TaskGate starts a code round for coder/<jobId> against the job's base through the same service method as the review_code tool, with the scope text; a round started so leaves the same session files as a round the tool starts on the same branch (a compare test with FakeCli reviewers); again is passed for a candidate"
+  - id: d3
+    item: "the answer is one record: the session, the round, the commit and its tree, the verdict, the findings (id, severity, title) and whether a resolve is awaited; a refusal of the gate is an answer with the gate's sentence and never an exception; P5: not_reviewed is an answer that says that no reviewer answered"
+  - id: d4
+    item: "the service is built in a process that is not the MCP server, by the factory the server uses, from the settings of the data folder; a test runs a round from a role runner process; what a reviewer row needs and that process does not have is that row's own failure in the round; the task result lists what was seen for each kind of row"
+  - id: d5
+    item: "AfterResolve reads the gate's own answer: the stage advanced; or it did not and no finding was accepted (P7: the next round is asked for, and a refusal of a round on the same commit ends with gate-refused); or it did not and a finding was accepted (P6: findings-accepted, with the findings named)"

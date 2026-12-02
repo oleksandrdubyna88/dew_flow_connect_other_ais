@@ -195,6 +195,9 @@ public sealed class PanelService
     /// <summary>The external-role jobs of this data directory, over this service's log and notice boundary (epoch 3 E1 s1) — the three role tools need nothing else of it.</summary>
     internal RoleJobs.RoleJobService RoleJobs() => new(_settings.DataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), _log, _noticing.Offer) { Sessions = _store };
 
+    /// <summary>The work runs of this data directory (epoch 3 E5 s5 t4): the three work tools need nothing else of the service. It shares the role-job road, the session store and the notice boundary.</summary>
+    internal Work.WorkService Work() => new(_settings.DataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), _log, _noticing.Offer, RoleJobs(), _store);
+
     /// <summary>
     /// The roster this service deals its rounds from — internal so a test can build a round's work
     /// without running it.

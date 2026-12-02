@@ -119,6 +119,26 @@ public static class ServerNoticeCodes
     public const string SignInFileChanged = "sign-in-file-changed";
 
     /// <summary>
+    /// A task of a detached run whose code round nobody resolved in time and whose resolver gave no valid answer was closed good enough, with its findings left OPEN (epoch 3 E5 s4 t5). Subject is the run's job id and the task; ONE for a task.
+    /// </summary>
+    public const string WorkTaskGoodEnough = "work-task-good-enough";
+
+    /// <summary>
+    /// The resolver of a detached run REJECTED a finding that gates (blocking or major) and the round was closed with that reject (epoch 3 E5 s4, verify E5-S25). A reject of the resolver can make the next round pass, so the person is told. Subject is the run's job id and the task; ONE for a task.
+    /// </summary>
+    public const string WorkResolverRejectedGating = "work-resolver-rejected-gating";
+
+    /// <summary>
+    /// A run of the work scheduler ended <c>partial</c>: at least one task did not merge (epoch 3 E5 s5 t3, R3). Subject is the run's job id; the detail holds the counts of the end states, one notice for a run.
+    /// </summary>
+    public const string WorkRunPartial = "work-run-partial";
+
+    /// <summary>
+    /// A run of the work scheduler checked its start commit and the checks were red (or not configured, or the toolchain file was refused): no coder job was started (epoch 3 E5 s5 t5, R7). Subject is the run's job id.
+    /// </summary>
+    public const string WorkRunBaseRed = "work-run-base-red";
+
+    /// <summary>
     /// The preflight of a codex coder found a tool that is not in the known set of 11 (epoch 3 E3 s2 t5; <c>SPEC_CHANGES.md</c> Q3 item 5): the job was refused before the coder started. ONE notice for the job. Subject is the job id. It names the vendor, the model as asked and as resolved, the installed CLI release and the names — a name only when it is
     /// 1 to 64 characters of letters, digits, underscore, dot and hyphen (any other name is said as a name that cannot be shown, with its length), at most 5, then the count. The tab that shows it is epoch 4 <c>e4-local-pages</c>.
     /// </summary>
@@ -155,6 +175,10 @@ public static class ServerNoticeCodes
         ClaudePersonSignInUsed,
         InstructionsSecret,
         SignInFileChanged,
+        WorkTaskGoodEnough,
+        WorkResolverRejectedGating,
+        WorkRunPartial,
+        WorkRunBaseRed,
         CoderToolUnknown,
     ];
 }

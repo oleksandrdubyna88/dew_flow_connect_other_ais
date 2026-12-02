@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-work-graph
+title: "WorkGraph: the tasks of a scope and their edges from the validated plan, the order of ready tasks, and the rule for two tasks that may run together"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/core/Work/WorkGraph.cs
+  - src_mcp/core/Work/WorkParallelRules.cs
+  - src_mcp/tests/AWorkGraphTests.cs
+dod:
+  - id: d1
+    item: "red first: AWorkGraphTests is written first and seen red for the right reason, and the task result names the red run. WorkGraph is pure: it is made from a validated feature, the edges of WorkDependencyRules.Check and a scope node; its nodes are the tasks of the scope; G3: a dependsOn of a story or an epic is one edge to every task of the named story or epic"
+  - id: d2
+    item: "G1 and G2: Ready(the merged tasks) answers the tasks with every edge merged, in this order: the longest path that remains after the task, then the higher complexity, then the id; a chain and a diamond have golden answers"
+  - id: d3
+    item: "G4 and G5: MayRunTogether(a, b) is true only when both tasks say parallel true, no path leads from one to the other, and their files do not overlap; the overlap test is the function of WorkParallelRules, made internal and called, not copied; it holds for two tasks of two stories; a task that says parallel false runs alone"
+  - id: d4
+    item: "G6 and G7: a scope task that waits for a task outside the scope is answered with the node of the outside task (the caller decides merged or blocked); the plan of v2/ at HEAD gives a graph with no cycle and one node for each task of the epoch-3 scope"

@@ -89,7 +89,7 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     }
 
     /// <summary>Every item but the network row (it cannot say no) and the two that only a launch WITH a pool key asks for: those are proved able to say no in <see cref="AKeyCoderBoundaryTests"/>.</summary>
-    public static TheoryData<string> Items => [.. BoundaryPreflight.CoderItems.Where(item => item is not ("network-state" or BoundaryPreflight.SignInAbsent or BoundaryPreflight.KeysHidden))];
+    public static TheoryData<string> Items => [.. BoundaryPreflight.CoderItems.Where(item => item is not ("network-state" or BoundaryPreflight.SignInAbsent or BoundaryPreflight.KeysHidden or BoundaryPreflight.SlotsHidden))];
 
     [Theory]
     [MemberData(nameof(Items))]

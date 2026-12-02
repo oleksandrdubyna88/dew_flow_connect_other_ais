@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t5-self-resolution
+title: "A detached run resolves itself: the grace, three attempts, one clock of 10 minutes, then good_enough with the open findings named and a notice; the main AI can still be first"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-task-gate
+  - t2-pending-resolutions
+  - t4-resolver-role
+parallel: false
+files:
+  - src_mcp/core/Work/ResolutionClock.cs
+  - src_mcp/src/Server/Work/SelfResolution.cs
+  - src_mcp/src/Server/Work/WorkNotices.cs
+  - src_mcp/tests/AResolutionClockTests.cs
+  - src_mcp/tests/ADetachedRunResolvesItselfTests.cs
+dod:
+  - id: d1
+    item: "red first: both test files are written first and seen red, and the result names the red run. ResolutionClock is pure: from the age of the pending resolution, the attempts and their ends it answers wait, ask, apply or good-enough: the first ask at the grace (COAI_WORK_RESOLVE_GRACE_SECONDS, 60, from 0 to 600), three attempts at most, one clock of COAI_WORK_RESOLVER_SECONDS (600) from the first ask; X9: a start that the cap refused is not an attempt and is waited for inside the clock"
+  - id: d2
+    item: "X1: with no client, the resolver job is started, its valid answer is applied through the resolve method of the gate, and the pending file is closed with resolver. X4: a main AI that resolves inside the grace makes no resolver job. X5: an answer that arrives after the round was resolved is not applied"
+  - id: d3
+    item: "X2 and X3: after three failed attempts, or at the end of the clock with a resolver that says nothing, the task is recorded good_enough with each open finding named; the round is closed through resolve with the one fixed sentence for each finding; the record lists the findings as open and never as rejected; the notice work-task-good-enough is written one time for the task (its subject is the run's id and the task)"
+  - id: d4
+    item: "the two settings are refused with the legal values; a resolver job that is still live at the end of the clock is cancelled (the cancel of E1) before the task goes on; the clock has a seam, and no test waits 10 real minutes"

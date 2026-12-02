@@ -75,6 +75,14 @@ internal static class CoderPlanBinding
             return new PlanBindingOutcome.NotACoderJob();
         }
 
+        return await CheckJobAsync(job, sessions, repoPath, ct);
+    }
+
+    /// <summary>
+    /// The binding rule for a job record, the one function <see cref="CheckAsync"/> runs once it has the record: <c>start_work</c> (epoch 3 E5 s5) asks it for the task it would start, with the record the coder job would have, before any job or folder is made.
+    /// </summary>
+    public static async Task<PlanBindingOutcome> CheckJobAsync(RoleJobRecord job, SessionStore sessions, string repoPath, CancellationToken ct = default)
+    {
         var (plan, unproven) = Proven(job, sessions, repoPath);
         if (plan is null)
         {

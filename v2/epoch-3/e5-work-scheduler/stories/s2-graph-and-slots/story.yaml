@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-graph-and-slots
+title: "The graph of a run from the YAML, and the host-level heavy slots with a RAM reservation taken in one step; WSL ceiling 2"
+cornerstone: true
+dependsOn:
+  - s1-two-parallel-measure
