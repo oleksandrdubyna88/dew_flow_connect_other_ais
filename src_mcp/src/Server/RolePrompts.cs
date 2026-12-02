@@ -21,6 +21,12 @@ public sealed class RolePrompts(string dataDir)
 {
     private string OverrideDir => Path.Combine(dataDir, "prompts");
 
+    /// <summary>
+    /// The ids a person may edit: those whose real invocation reads the override through <see cref="Layered"/>, by that id. ONE list, owned here — <see cref="PromptSources"/> builds it, the page of prompts shows it, and
+    /// <c>ASavedOverrideReachesTheRealInvocationTests</c> holds it equal to the ids it proved with a real invocation. Every other prompt is read-only.
+    /// </summary>
+    public static IReadOnlyList<string> EditableIds => PromptSources.EditableIds;
+
     /// <summary>The text of one prompt by its id — override first, then the shipped default.</summary>
     /// <remarks>
     /// Keyed by PROMPT id rather than by role since 2026-09-12. A role used to have exactly one
@@ -93,8 +99,18 @@ public sealed class RolePrompts(string dataDir)
     /// the real text — and for a shipped prompt the way to go back is deleting the file, which this
     /// now treats an empty one as. (Found beside the same defect in <see cref="Has"/>.)
     /// </remarks>
-    private string Text(string promptId, bool optional = false) =>
-        Override(promptId) is var text && !string.IsNullOrWhiteSpace(text) ? text : Embedded(FileOf(promptId), optional);
+    private string Text(string promptId, bool optional = false) => Layered(promptId, () => Embedded(FileOf(promptId), optional)).Text;
+
+    /// <summary>
+    /// THE effective-text resolver (epoch 4 E4 s2): the person's override of <paramref name="promptId"/> when it has text, else <paramref name="shipped"/>. Every invocation of a prompt that a person can edit asks it, and
+    /// <c>--prompts-json</c> asks it for the same id — so what the page shows is what the invocation takes. An override with no text is no override, as in <see cref="Has"/>.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="shipped"/> is a delegate, so a prompt whose shipped text is not in <c>prompts/</c> (a coder's, a scout's, a question's) names its own source and the override layer is still this one. The delegate is called only
+    /// when there is no override, so a missing resource still fails where it always did — at the invocation that needs it.
+    /// </remarks>
+    public PromptText Layered(string promptId, Func<string> shipped) =>
+        Override(promptId) is var written && !string.IsNullOrWhiteSpace(written) ? new PromptText(written, Overridden: true) : new PromptText(shipped(), Overridden: false);
 
     /// <summary>
     /// <see cref="For"/> for a prompt the binary may not ship — a person's own security prompt —
@@ -147,3 +163,6 @@ public sealed class RolePrompts(string dataDir)
         }
     }
 }
+
+/// <summary>The effective text of a prompt and whether it is a person's (<see cref="RolePrompts.Layered"/>).</summary>
+public readonly record struct PromptText(string Text, bool Overridden);

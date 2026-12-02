@@ -68,6 +68,8 @@
     <EmbeddedResource Include="Roles\prompts\judge.md" LogicalName="CoaiMcp.judge-prompt.md" />
     <EmbeddedResource Include="..\..\shared\scout-output.schema.json" LogicalName="CoaiMcp.scout-output.schema.json" />
     <EmbeddedResource Include="..\..\shared\judge-output.schema.json" LogicalName="CoaiMcp.judge-output.schema.json" />
+    <!-- The facet of each prompt and each command text (epoch 4 E4 s2): what the two page readers (prompts and commands, one-shot modes) group their rows by. A shared file, inside the binary like the seeds above. -->
+    <EmbeddedResource Include="..\..\shared\prompt-facets.json" LogicalName="CoaiMcp.prompt-facets.json" />
   </ItemGroup>
 
   <ItemGroup>
