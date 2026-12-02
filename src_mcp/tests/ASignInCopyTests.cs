@@ -85,6 +85,7 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void TheCopy_HoldsOnlyWhatTheRecipeKeeps_ThePlaceholderStandsWhereTheRefreshTokenWas_AndTheModesAre0600In0700()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, CodexFile(Now.AddHours(3)));
@@ -124,6 +125,7 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void TheRealFile_IsOnlyRead_ItsHashAndTimeAreTheSameAfterTheCopyIsMade_EvenWhenItIsReadOnly()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, CodexFile(Now.AddHours(3)));

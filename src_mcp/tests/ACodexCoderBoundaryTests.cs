@@ -249,22 +249,26 @@ public sealed class ACodexCoderBoundaryTests
         var step = "{\"event\":\"step_update\",\"step_update\":{\"conversation_id\":\"c\",\"step_index\":2,\"state\":\"ERROR\",\"step_type\":\"tool\",\"tool_name\":\"run_command\"}}";
         AgyTurnCheck.Check(new ProcessResult(1, init + "\n" + step + "\n", string.Empty, false), string.Empty, string.Empty).Should().BeOfType<CoderTurnVerdict.Boundary>("M11 b");
 
-        // M18 and M19: a FIFO at the guard's records, or at a sign-in copy, is never waited on; the records of such an entry are "cannot be read", the copy gives no tokens.
-        var fifo = Path.Combine(outside, "a-fifo");
-        using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mkfifo", [fifo]) { UseShellExecute = false })!)
+        // The read of an entry a unit can write is the Linux road (O_NONBLOCK | O_NOFOLLOW) and the coder runs on Linux only: a FIFO is read on the Linux legs.
+        if (OperatingSystem.IsLinux())
         {
-            made.WaitForExit();
+            // M18 and M19: a FIFO at the guard's records, or at a sign-in copy, is never waited on; the records of such an entry are "cannot be read", the copy gives no tokens.
+            var fifo = Path.Combine(outside, "a-fifo");
+            using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mkfifo", [fifo]) { UseShellExecute = false })!)
+            {
+                made.WaitForExit();
+            }
+
+            var reading = Task.Run(() => AgyGuardRecords.Read(fifo));
+            (await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(5))) == reading).Should().BeTrue("M18: the records are never opened to wait on");
+            AgyGuardRecords.Read(fifo).Should().BeNull("M18: a FIFO is a records file that cannot be read, and that is a boundary");
+            SignInCopy.TokensOf((CoderSignInRecipe.CopyForJob)vendor.SignIn, fifo).Should().BeEmpty("M19: the copy of a sign-in is read by the one road, which never waits on a FIFO");
+            CoaiMcp.Runners.Files.UnitWrittenFile.Read(fifo, 1024).Should().BeOfType<CoaiMcp.Runners.Files.FileReadResult.Unreadable>("M19, S55");
+            CoderTurnCheck.CheckBudget.Should().Be(TimeSpan.FromSeconds(30), "S61");
+
+            // M20 (and S73): the worktree's toolchain file is read by the same road; a FIFO is a NotRegular entry, an entry the disk refuses is an exception the round turns into a stop word (the rig tests of AToolchainFileOfTheWorktreeTests and APassTenShouldsTests).
+            new CoaiMcp.Work.DiskWorkFolder(outside).Read("a-fifo", 1024).Should().BeOfType<CoaiMcp.Core.Work.WorkFile.NotRegular>("M20: a FIFO is never waited on");
         }
-
-        var reading = Task.Run(() => AgyGuardRecords.Read(fifo));
-        (await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(5))) == reading).Should().BeTrue("M18: the records are never opened to wait on");
-        AgyGuardRecords.Read(fifo).Should().BeNull("M18: a FIFO is a records file that cannot be read, and that is a boundary");
-        SignInCopy.TokensOf((CoderSignInRecipe.CopyForJob)vendor.SignIn, fifo).Should().BeEmpty("M19: the copy of a sign-in is read by the one road, which never waits on a FIFO");
-        CoaiMcp.Runners.Files.UnitWrittenFile.Read(fifo, 1024).Should().BeOfType<CoaiMcp.Runners.Files.FileReadResult.Unreadable>("M19, S55");
-        CoderTurnCheck.CheckBudget.Should().Be(TimeSpan.FromSeconds(30), "S61");
-
-        // M20 (and S73): the worktree's toolchain file is read by the same road; a FIFO is a NotRegular entry, an entry the disk refuses is an exception the round turns into a stop word (the rig tests of AToolchainFileOfTheWorktreeTests and APassTenShouldsTests).
-        new CoaiMcp.Work.DiskWorkFolder(outside).Read("a-fifo", 1024).Should().BeOfType<CoaiMcp.Core.Work.WorkFile.NotRegular>("M20: a FIFO is never waited on");
 
         // R-M15: the temp sources lie beside the coder's folder, never inside it, and a link at one of the names is refused.
         job.CoderTempOf("codex").Should().StartWith(job.CoderTempRoot);

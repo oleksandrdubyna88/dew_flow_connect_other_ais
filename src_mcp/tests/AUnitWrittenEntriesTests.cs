@@ -40,6 +40,7 @@ public sealed class AUnitWrittenEntriesTests
     [Fact]
     public async Task TheSignInCopy_ReadAsAFifo_GivesNoTokens_InsteadOfWaiting()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the read of an entry a unit can write is the Linux road (O_NONBLOCK | O_NOFOLLOW); the coder runs on Linux only, and a FIFO there is read on the Linux legs");
         using var temp = TempDir.For("coai-m19-");
         var copy = Path.Combine(temp.Path, "antigravity-oauth-token");
         MakeFifo(copy);
@@ -81,6 +82,7 @@ public sealed class AUnitWrittenEntriesTests
     [MemberData(nameof(Entries))]
     public async Task TheOneRoad_NeverWaits_NeverFollowsALink_ReadsARegularFileWithinItsLimit(string kind)
     {
+        Assert.SkipUnless(kind != "fifo" || OperatingSystem.IsLinux(), "the read of an entry a unit can write is the Linux road (O_NONBLOCK | O_NOFOLLOW); the coder runs on Linux only, and a FIFO there is read on the Linux legs");
         using var temp = TempDir.For("coai-m19-");
         var path = Path.Combine(temp.Path, "entry");
         var outside = Path.Combine(temp.Path, "outside.txt");
@@ -107,6 +109,7 @@ public sealed class AUnitWrittenEntriesTests
     [Fact]
     public async Task TheWalk_NeverFollowsALink_NeverOpensAFifo_AndLimitsItsDepth()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a FIFO needs a Unix");
         using var temp = TempDir.For("coai-m19-");
         var root = Path.Combine(temp.Path, "sessions");
         MakeFifo(Path.Combine(root, "a", "rollout-fifo.jsonl"));

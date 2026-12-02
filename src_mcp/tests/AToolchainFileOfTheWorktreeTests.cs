@@ -47,6 +47,7 @@ public sealed class AToolchainFileOfTheWorktreeTests
     [Fact]
     public async Task P9_2_TheWorktreesToolchainFile_ReadAsAFifo_GivesAnAnswer_InsteadOfWaiting()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the read of an entry a unit can write is the Linux road (O_NONBLOCK | O_NOFOLLOW); the coder runs on Linux only, and a FIFO there is read on the Linux legs");
         using var temp = TempDir.For("coai-m20-");
         MakeFifo(Path.Combine(temp.Path, ".coai", "toolchain.yaml"));
 

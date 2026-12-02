@@ -164,6 +164,7 @@ public sealed partial class AScoutAndJudgeScenariosTests
     [InlineData("judge")]
     public async Task S10_OnAnAgyRow_TheRecordedArgvIsAgysReadOnlyOne_AndTheReadOnlyFolderIsPrepared(string role)
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the read-only folder of agy lies under LocalApplicationData, which HOME and XDG_DATA_HOME move on Unix only");
         await using var rig = await RigAsync();
         using var home = TempDir.For("coai-agy-home-");
         Directory.CreateDirectory(home.At(".local", "share"));
@@ -184,7 +185,7 @@ public sealed partial class AScoutAndJudgeScenariosTests
             argv[Array.IndexOf(argv, "--mode") + 1].Should().Be("plan");
             argv.Should().Contain("--agent").And.Contain(AntigravityReadOnly.AgentName, "the reader agent and its hook are what make agy read-only");
             argv.Should().NotContain(NeverInAReadOnlyArgv.Where(word => word != "--add-dir"), "agy may be given the checkout through --add-dir, as every read-only consult is");
-            Directory.Exists(Path.Combine(home, ".local", "share", "coai-agy")).Should().BeTrue("the read-only folder of agy was prepared, in the temp home");
+            Directory.Exists(Path.Combine(home, ".local", "share", "coai-agy")).Should().BeTrue($"the read-only folder of agy was prepared, in the temp home (the application-data folder is {Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)})");
         }
         finally
         {

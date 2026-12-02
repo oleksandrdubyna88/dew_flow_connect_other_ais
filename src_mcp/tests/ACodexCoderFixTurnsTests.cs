@@ -261,6 +261,7 @@ public sealed class ACodexCoderFixTurnsTests
     [Fact]
     public void D3_AFreshLaunchClearsTheRolloutsOfAnEarlierThread_AResumedLaunchKeepsThem_SoTheCheckCanHoldNoFileOfAnotherThread()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the unit properties are those of a Linux host: BoundaryHost.Current() and /bin/true are one only on Linux");
         using var dir = TempDir.For("cxs-");
         var job = new BoundaryJob("job-x", new CoderTree(Path.Combine(dir.Path, "wt", "coai-coder-job-x"), Path.Combine(dir.Path, "main"), string.Empty), Path.Combine(dir.Path, "jobs", "job-x"), NetworkChoice.None("t"), NetworkChoice.None("t"), 100);
         var home = CodexCoderVendor.CodexHome(job);

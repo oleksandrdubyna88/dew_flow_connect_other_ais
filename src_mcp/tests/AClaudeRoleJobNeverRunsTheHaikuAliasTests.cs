@@ -123,6 +123,7 @@ public sealed class AClaudeRoleJobNeverRunsTheHaikuAliasTests
     [Fact]
     public void TheConsultantThatBuildsTheCodersLaunch_SendsTheFullId()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         // The worktree of a coder job is named for the job; the launch refuses any other folder.
         var worktree = "/w/coai-coder-job-a";
         var coder = new LaunchConfinement.Coder("job-a", worktree);
