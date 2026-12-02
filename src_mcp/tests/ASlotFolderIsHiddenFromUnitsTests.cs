@@ -67,6 +67,7 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
     public void ASlotFolderSpelledThroughALink_IsHiddenAtItsRealPath_NotItsSpelling()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a privilege on Windows");
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp folder of a macOS runner is behind a link (/var is /private/var), so the folder the test makes is not at its real path before the link is made");
         using var temp = TempDir.For("coai-slots-hidden-");
         var real = Path.Combine(temp.Path, "real-slots");
         Directory.CreateDirectory(real);
@@ -82,6 +83,7 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
     [Fact]
     public void ASlotFolderThatCannotBeSpelledIntoTheProperty_IsAProblem_BeforeAnyUnit()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the default slot folder of the test is a Linux path that a Windows full path turns into a drive path with a colon and backslashes, which the rule refuses; the slots and the units are Linux only");
         foreach (var odd in new[] { "/a folder/slots", "/a:b/slots", "/a\\b", "/a\nb" })
         {
             (Job() with { SlotsFolder = odd }).SlotsFolderProblem().Should().Contain("cannot be hidden", odd);

@@ -1,3 +1,4 @@
+using Xunit;
 using CoaiMcp.Runners.Processes;
 
 namespace CoaiMcp.Tests;
@@ -47,6 +48,7 @@ internal sealed class CandidateScratchGit : IDisposable
     /// </summary>
     public string Program(string name, string tail)
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the marker program is an sh script named in a git configuration by a Windows path (backslashes and a drive colon), which git reads as escapes, so the program could never run and a test that finds no marker would pass without proving anything");
         var path = Path.Combine(Programs, name + ".sh");
         File.WriteAllText(path, $"#!/bin/sh\ntouch '{Marker(name)}'\n{tail}\n");
         if (!OperatingSystem.IsWindows())
