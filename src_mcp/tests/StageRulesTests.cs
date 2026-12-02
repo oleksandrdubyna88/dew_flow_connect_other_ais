@@ -106,11 +106,15 @@ public sealed class StageRulesTests : IDisposable
     /// <para><b>Re-baselined 2026-11-23 (epoch 3 E1 s4: <c>--role-delta</c>).</b> `.agents/PROJECT.md` names the new one-shot mode
     /// (+16, `, \`--role-delta\``), which it must (`ARoleDeltaTests`). The base is 18 069, the tier unchanged at 65 336, the pair
     /// 83 405, leaving 9 896 of 93 301; the tail canaries below ran unchanged and green.</para>
+    /// <para><b>Re-baselined 2026-11-24 (epoch 3 E2 s7: <c>--keys</c>).</b> `.agents/PROJECT.md` names the new one-shot mode
+    /// (+10, `, \`--keys\``), which it must (`AKeysModeTests`). The base is 18 079, the tier unchanged at 65 336, the pair
+    /// 83 415, leaving 9 886 of 93 301; the tail canaries below ran unchanged and green (checked in this change).</para>
     /// <para><b>Re-baselined 2026-12-01 (the conventions pin moved to release <c>a7a08b5</c>: the shared rules were cleaned up).</b> The tier is 24 486, 40 850 fewer than
     /// 65 336: the eight tier rules shrank together; <c>common/testing.md</c> is 11 123 now and the other seven sum to 13 363. The base is unchanged at
     /// 18 069. The pair is 42 555, leaving 50 746 of 93 301 (9 896 until then). The budget is NOT changed here: it stays the owner's 93 301 of 2026-11-06; whether it should now fall is the owner's
     /// decision, noted in <c>research/RESULTS_rules_selection_budget.md</c> (2026-12-01). The tail canaries below were re-measured in the same change with
     /// <c>RuleBudgetMeasurementTests</c> (explicit); they no longer say "at most three", because the tail now holds 11 rules on the canary branch.</para>
+    /// <para><b>Merged 2026-12-02 (the E2 branch meets main's a7a08b5; the pin is release 198fc674, which changed no rule file).</b> The base is 18 079 (E2's `--keys`, +10), the tier 24 486, the pair 42 565, leaving 50 736 of 93 301.</para>
     /// <para>The unit is the one the collector spends: characters of the line-ending-normalised text
     /// (<c>RuleFile.Text.Length</c>), which is what <c>RuleFiles.DefaultBudgetBytes</c> calls bytes. They
     /// differ for the non-ASCII characters in these files, and are equal on every platform.</para>
@@ -128,13 +132,13 @@ public sealed class StageRulesTests : IDisposable
             .Where(file => !file.Path.Equals(file.WithinMount, StringComparison.Ordinal) && RuleOrder.IsTier(file.WithinMount))
             .Sum(file => file.Text.Length);
 
-        var message = $"base {baseBytes} + tier {tierBytes} = {baseBytes + tierBytes} (pinned: 18 069 + 24 486 = 42 555 of 93 301, since the conventions pin moved to a7a08b5 and the shared rules shrank on 2026-12-01; 18 069 + 65 336 = 83 405 of 93 301 until then, since epoch 3 E1 s4 named --role-delta in .agents/PROJECT.md; 18 053 + 65 336 = 83 389, since epoch 3 E1 s1 named --role-run in .agents/PROJECT.md; 18 039 + 65 336 = 83 375, since epoch 3 E1 s2 named --validate-work in .agents/PROJECT.md; 18 020 + 65 336 = 83 356, since coai v2 E3.S8 named --plan-report in .agents/PROJECT.md; 18 003 + 65 336 = 83 339, since coai v2 E3 merged E1 and named --migrate-v2 in .agents/PROJECT.md; 17 987 + 65 336 = 83 323, since coai v2 E3.S7 named --roles in .agents/PROJECT.md; 17 976 + 65 336 = 83 312, since coai v2 E3.S6 named --setup-clients and --install in .agents/PROJECT.md; 17 944 + 65 336 = 83 280, since coai v2 E3.S4 named --band-json in .agents/PROJECT.md; 17 929 + 65 336 = 83 265, since coai v2 E3.S2 removed three one-shot modes from .agents/PROJECT.md; 17 988 + 65 336 = 83 324 of 93 301, since the conventions pin moved to 37b9aa5 and the owner raised the budget on 2026-11-06; 17 988 + 62 035 = 80 023 of 90 000, since E6.S1's --round-counts-merged met the conventions pin 105d53c on 2026-11-05; 17 988 + 62 061 = 80 049 on the E6.S1 branch before the merge; 17 963 + 62 035 = 79 998 since the conventions pin moved to 105d53c on 2026-11-01; 17 963 + 62 061 = 80 024 until then; 17 947 + 62 061 = 80 008 before E1.S2's --host-facts; 17 925 + 62 061 = 79 986 before E7). "
+        var message = $"base {baseBytes} + tier {tierBytes} = {baseBytes + tierBytes} (pinned: 18 079 + 24 486 = 42 565 of 93 301, since the E2 branch (epoch 3 E2 s7 named --keys in .agents/PROJECT.md, +10) met the a7a08b5 pin; 18 069 + 24 486 = 42 555 of 93 301 on main, since the conventions pin moved to a7a08b5 and the shared rules shrank on 2026-12-01; 18 069 + 65 336 = 83 405 of 93 301 until then, since epoch 3 E1 s4 named --role-delta in .agents/PROJECT.md; 18 053 + 65 336 = 83 389, since epoch 3 E1 s1 named --role-run in .agents/PROJECT.md; 18 039 + 65 336 = 83 375, since epoch 3 E1 s2 named --validate-work in .agents/PROJECT.md; 18 020 + 65 336 = 83 356, since coai v2 E3.S8 named --plan-report in .agents/PROJECT.md; 18 003 + 65 336 = 83 339, since coai v2 E3 merged E1 and named --migrate-v2 in .agents/PROJECT.md; 17 987 + 65 336 = 83 323, since coai v2 E3.S7 named --roles in .agents/PROJECT.md; 17 976 + 65 336 = 83 312, since coai v2 E3.S6 named --setup-clients and --install in .agents/PROJECT.md; 17 944 + 65 336 = 83 280, since coai v2 E3.S4 named --band-json in .agents/PROJECT.md; 17 929 + 65 336 = 83 265, since coai v2 E3.S2 removed three one-shot modes from .agents/PROJECT.md; 17 988 + 65 336 = 83 324 of 93 301, since the conventions pin moved to 37b9aa5 and the owner raised the budget on 2026-11-06; 17 988 + 62 035 = 80 023 of 90 000, since E6.S1's --round-counts-merged met the conventions pin 105d53c on 2026-11-05; 17 988 + 62 061 = 80 049 on the E6.S1 branch before the merge; 17 963 + 62 035 = 79 998 since the conventions pin moved to 105d53c on 2026-11-01; 17 963 + 62 061 = 80 024 until then; 17 947 + 62 061 = 80 008 before E1.S2's --host-facts; 17 925 + 62 061 = 79 986 before E7). "
             + "WHEN THIS FAILS the headroom the tail canaries are measured against has moved: re-measure "
             + "research/RESULTS_rules_selection_budget.md, then re-baseline the canaries below in the same change.";
 
         tierBytes.Should().Be(24_486, message);
-        baseBytes.Should().Be(18_069, message);
-        (baseBytes + tierBytes).Should().Be(42_555, message);
+        baseBytes.Should().Be(18_079, message);
+        (baseBytes + tierBytes).Should().Be(42_565, message);
     }
 
     /// <summary>
