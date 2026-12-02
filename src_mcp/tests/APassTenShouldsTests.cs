@@ -22,6 +22,7 @@ public sealed class APassTenShouldsTests
     [Fact]
     public void S26_TheRefreshUnit_HidesTheKeyPool_AndEveryRealSignInFile_AtTheirRealPaths()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         using var dir = TempDir.For("s26-");
         var home = Path.Combine(dir.Path, "home");
         var keys = Path.Combine(dir.Path, "data", "keys");

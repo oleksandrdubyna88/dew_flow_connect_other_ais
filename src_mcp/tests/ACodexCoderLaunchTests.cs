@@ -120,6 +120,7 @@ public sealed class ACodexCoderLaunchTests
     [Fact]
     public void BeforeEveryLaunch_TheConfigIsWrittenAndReadBack_AndAFileNamedEnvironmentsRefusesTheLaunch()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the unit properties are those of a Linux host: BoundaryHost.Current() and /bin/true are one only on Linux");
         using var dir = TempDir.For("cxl-");
         var job = TheJob(dir.Path);
         var home = CodexCoderVendor.CodexHome(job);
@@ -254,6 +255,7 @@ public sealed class ACodexCoderLaunchTests
     [Fact]
     public void TheRealCodexSignInFile_IsHiddenAtItsRealPath_InTheCodexUnit_AndInTheClaudeCodersUnit()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the unit properties are those of a Linux host: BoundaryHost.Current() and /bin/true are one only on Linux");
         using var dir = TempDir.For("cxl-");
         var job = TheJob(dir.Path);
         var host = BoundaryHost.Current() with { RealHome = Path.Combine(dir.Path, "real-home") };

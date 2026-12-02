@@ -179,6 +179,7 @@ public sealed class AAgyCoderLaunchTests
     [Fact]
     public void D3_TheRealAgySignInFile_IsHiddenAtItsRealPathFromEveryUnit()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         // A home that is not under a hidden folder (/home) would show the real file: the property hides it from the check units, the claude coder's unit and the agy unit (the agy unit holds the job's copy at another path).
         var host = NoHome() with { RealHome = Path.Combine(Path.GetFullPath("srv"), "person") };
         var hide = $"InaccessiblePaths=-{Path.Combine(host.RealHome, ".gemini", "antigravity-cli", "antigravity-oauth-token")}";

@@ -64,6 +64,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public void D1_TheClaudeVendor_UnitValues_AreTheListsE2Recorded()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         var claude = CoderVendors.Claude;
         string[] e2 =
         [
@@ -99,6 +100,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public async Task D1_TheClaudeConsultant_BuildsTheArgvFromTheSeam_AndTheProbeIsTheSeams()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         var coder = new LaunchConfinement.Coder(Job, W) { Resume = CoderHandle.Bind(new LaunchConfinement.Coder(Job, W), Session) };
         var launch = new ConsultantLaunch(Path.GetFullPath("main"), "make the change", string.Empty, Path.GetFullPath("answers"), new ReviewerSettings("claude") { Model = "m", ClaudeCli = ClaudeCapability.WithRestricted }) { Confinement = coder };
 
@@ -113,14 +115,15 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public void D1_AVendor_CanHideTheMainCheckoutAndTheCoderRoot_InsteadOfBindingThemReadOnly()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         var hiding = new SeamProbeVendor();
 
-        var properties = new CoderBoundary(new ProcessLauncher(), NoHome()) { Vendor = hiding }.PropertiesFor(TheJob(), "/bin/true", TimeSpan.FromMinutes(5));
+        var properties = new CoderBoundary(new ProcessLauncher(), NoHome()) { Vendor = hiding }.PropertiesFor(TheJob(), "/usr/bin/true", TimeSpan.FromMinutes(5));
 
         properties.Should().Contain($"InaccessiblePaths={M}").And.Contain("InaccessiblePaths=/w");
         properties.Should().NotContain($"BindReadOnlyPaths={M}", "the main checkout is hidden, not read-only, where the vendor says so");
         properties.Should().NotContain("BindReadOnlyPaths=/w");
-        new CoderBoundary(new ProcessLauncher(), NoHome()).PropertiesFor(TheJob(), "/bin/true", TimeSpan.FromMinutes(5)).Should().Contain($"TemporaryFileSystem={M}:ro", "the default vendor is claude's: the main checkout is hidden but for its .git, as the E2 code gate set").And.Contain($"BindReadOnlyPaths={M}/.git");
+        new CoderBoundary(new ProcessLauncher(), NoHome()).PropertiesFor(TheJob(), "/usr/bin/true", TimeSpan.FromMinutes(5)).Should().Contain($"TemporaryFileSystem={M}:ro", "the default vendor is claude's: the main checkout is hidden but for its .git, as the E2 code gate set").And.Contain($"BindReadOnlyPaths={M}/.git");
     }
 
     [Fact]
@@ -139,6 +142,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public async Task D1_ALaunchIsRefusedWhereTheVendorDoesNotStart_AndOneThatIsRightGoesOnToTheBoundary()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         var launcher = new WatchedLauncher(new ProcessLauncher(), _ => new ProcessResult(0, string.Empty, string.Empty, false));
         using var worktree = TempDir.For("coai-seam-wt-");
         var mine = new CoderTurns(new CoderBoundary(launcher, NoHome() with { Platform = BoundaryPlatform.Windows }) { Vendor = new SeamProbeVendor { Guard = worktree.Path } }, new FilesystemInvariant(launcher));
@@ -169,6 +173,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public void D2_AHandleCarriesTheVendorBesideTheJobAndTheWorktree()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         var handle = CoderHandle.Bind(new LaunchConfinement.Coder(Job, W), Session);
         var probes = CoderHandle.Bind(new LaunchConfinement.Coder(Job, W) { Vendor = "probe" }, Session);
 
@@ -180,6 +185,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public async Task D2_AHandleOfAnotherVendor_IsRefusedBeforeAProcessStarts()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         var set = SetWith("ship", OneRelease);
         var theirs = CoderHandle.Bind(new LaunchConfinement.Coder(Job, W) { Vendor = "probe" }, Session);
         var mine = new LaunchConfinement.Coder(Job, W);
@@ -199,6 +205,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public void D2_AHandleOfAnotherJobOrWorktree_IsStillRefused_WhateverTheVendor()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         var set = SetWith("ship", OneRelease);
         var other = CoderHandle.Bind(new LaunchConfinement.Coder("job-b", "/w/coai-coder-job-b") { Vendor = "probe" }, Session);
 
@@ -440,9 +447,9 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public void D4_TheRepositorysTable_AgreesWithTheJudgementFileAndTheResultsFiles()
     {
-        var judgement = File.ReadAllText(Path.Combine(Repo(), CoderBoundaryTable.Shipped.Judgement));
+        var judgement = File.ReadAllText(Path.Combine(Repo(), CoderBoundaryTable.Shipped.Judgement)).ReplaceLineEndings("\n");
 
-        Problems(CoderBoundaryTable.Shipped, vendor => File.ReadAllText(Path.Combine(Repo(), CoderBoundaryTable.Shipped.Row(vendor)!.Results)), judgement).Should().BeEmpty();
+        Problems(CoderBoundaryTable.Shipped, vendor => File.ReadAllText(Path.Combine(Repo(), CoderBoundaryTable.Shipped.Row(vendor)!.Results)).ReplaceLineEndings("\n"), judgement).Should().BeEmpty();
         JudgementIds(judgement).Count.Should().BeGreaterThan(50, "the reading of the judgement's section 8 finds its ids; an empty reading would pass everything");
         CoderBoundaryTable.Shipped.Vendors.SelectMany(row => row.Properties.Select(property => property.Id).Concat(row.Pending)).Concat(CoderBoundaryTable.Shipped.Shared.Select(property => property.Id)).Order()
             .Should().Equal(JudgementIds(judgement).Keys.Order(), "every id the judgement lists is in the table or pending, and nothing else");
@@ -527,6 +534,7 @@ public sealed class ACoderVendorSeamTests
     [Fact]
     public void D5_WithBothVendorsRefused_TheTableRefusesThemByData_AndClaudeStillLaunches()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a systemd unit is given Linux paths: a Windows path (a drive colon, a backslash) cannot be one, and /w/... is not absolute there");
         var table = CoderBoundaryTable.Parse("""
             { "version": 1, "judgement": "j", "shared": [], "vendors": [
               { "id": "codex", "verdict": "refuse", "results": "r" }, { "id": "agy", "verdict": "refuse", "results": "r" } ] }
