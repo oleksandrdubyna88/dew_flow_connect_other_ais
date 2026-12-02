@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-mod-skeleton
+title: "The mod folder mods/coai-band with its manifest, an empty band and its test command in CI"
+kind: code
+complexity: 4
+dependsOn:
+  - t1-install-road-measure
+parallel: false
+security: false
+files:
+  - mods/coai-band/.claude-plugin/plugin.json
+  - mods/coai-band/hooks/register.tsx
+  - mods/coai-band/package.json
+  - mods/coai-band/package-lock.json
+  - mods/coai-band/tests/band.test.tsx
+  - .github/workflows/ci.yml
+dod:
+  - id: d1
+    item: "the folder has the structure of the agent-models mod (dew_flow_mods, plugins/agent-models): the manifest, hooks/register.tsx and tests; the vendor validator accepts it with no finding"
+  - id: d2
+    item: "the Claude Code package is a devDependency of the mod folder only, at one exact version, with its licence and publisher named in the result; the extension and the server get no new dependency"
+  - id: d3
+    item: "one CI job on Linux runs the validator and the mod tests with no sign-in; it runs only when a file under mods/ changed or on main"

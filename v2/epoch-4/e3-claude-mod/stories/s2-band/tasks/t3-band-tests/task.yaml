@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-band-tests
+title: "The mod tests: the three lists, the empty object, the faults, and a phrase press"
+kind: test
+complexity: 4
+dependsOn:
+  - t2-band-render
+parallel: false
+security: false
+files:
+  - mods/coai-band/tests/band.test.tsx
+  - mods/coai-band/tests/coai.test.ts
+  - mods/coai-band/tests/fixtures/band.json
+dod:
+  - id: d1
+    item: "with a fixture that holds 2 phrases, 1 cons, 1 consask and 2 failures the band shows each; with three empty lists the band shows nothing"
+  - id: d2
+    item: "a failure title with an escape sequence and a new line is shown clean; a phrase press fills the prompt and sends nothing"
+  - id: d3
+    item: "a stand-in program that exits 64, one that is missing and one that sleeps 10 seconds each give the one line; the timer does not stack calls"

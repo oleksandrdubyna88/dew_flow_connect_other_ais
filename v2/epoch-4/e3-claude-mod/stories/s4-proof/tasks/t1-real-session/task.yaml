@@ -1,0 +1,15 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-real-session
+title: "One real session in tmux with the installed mod: the phrases, one active consultation and one failure are on the band"
+kind: measure
+complexity: 3
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-4/e3-claude-mod/RESULTS_e3_proof.md
+dod:
+  - id: d1
+    item: "the mod is installed by --setup-clients into a scratch config folder that also holds agent-models; the session is started with that folder; the file has the text of the pane with both bands"
+  - id: d2
+    item: "a phrase press is recorded: the text is in the prompt box and was not sent; the file says the platform (WSL) and that native Windows was not run"

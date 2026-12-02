@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-install
+title: "coai-mcp --setup-clients installs the mod by the measured road and keeps every mod that was there"
+dependsOn:
+  - s2-band
