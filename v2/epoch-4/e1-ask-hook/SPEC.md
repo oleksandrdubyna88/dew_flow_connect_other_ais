@@ -120,7 +120,7 @@ tests are rewritten to hold the new rule, and still hold the old one when the re
 3. Question and context pass `Redaction` and the consask admission before they leave the machine.
 4. No secret value in argv or in a log line. The log holds counts and sizes of stdin, not its text.
 5. A fault never blocks the person: every fault is an empty stdout and exit 0.
-6. Tasks that touch these rules have `security: true` (10 of 14). One security verify runs for the epic.
+6. Tasks that touch these rules have `security: true` (8 of 14). One security verify runs for the epic.
 
 ## H. Growth and interruption
 
