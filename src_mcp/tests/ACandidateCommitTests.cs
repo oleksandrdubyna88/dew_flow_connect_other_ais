@@ -18,6 +18,9 @@ internal sealed class CandidateRepoBed : IAsyncDisposable
 
     private int _builds;
 
+    /// <summary>One commit is made at a time: two fake coders end together in a parallel run, and two linked worktrees made and removed at once in one repository race on its locks (a CI run hung on it; the coder job then never ended).</summary>
+    private readonly SemaphoreSlim _commitOne = new(1, 1);
+
     private CandidateRepoBed(TempGitRepo repo, WatchedLauncher launcher, string baseSha)
     {
         Repo = repo;
@@ -65,7 +68,20 @@ internal sealed class CandidateRepoBed : IAsyncDisposable
 
     private async Task<string> CommitCoreAsync(string branch, string start, string message, (string Name, string? Text)[] files, (string Path, string Oid)? gitlink)
     {
-        var folder = _work.At("build-" + (++_builds).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await _commitOne.WaitAsync();
+        try
+        {
+            return await CommitOneAsync(branch, start, message, files, gitlink);
+        }
+        finally
+        {
+            _commitOne.Release();
+        }
+    }
+
+    private async Task<string> CommitOneAsync(string branch, string start, string message, (string Name, string? Text)[] files, (string Path, string Oid)? gitlink)
+    {
+        var folder = _work.At("build-" + Interlocked.Increment(ref _builds).ToString(System.Globalization.CultureInfo.InvariantCulture));
         var exists = (await RunAsync(Repo.Path, "show-ref", "--verify", "--quiet", "refs/heads/" + branch)).ExitCode == 0;
         // testsToDelete-exempt: raw-worktree — the folder is this bed's own, under its TempDir run folder, and is removed at the end of the call
         await GitOkAsync(Repo.Path, exists ? ["worktree", "add", "-q", folder, branch] : ["worktree", "add", "-q", "-b", branch, folder, start]);

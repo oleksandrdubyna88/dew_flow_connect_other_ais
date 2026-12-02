@@ -78,7 +78,16 @@ internal sealed class FakeCoders(WorkRunRig rig) : ICoderJobs
             _ = Task.Run(async () =>
             {
                 await Task.Delay(Delay, CancellationToken.None);
-                source.TrySetResult(await EndedAsync(node, jobId, baseSha, tries));
+                try
+                {
+                    source.TrySetResult(await EndedAsync(node, jobId, baseSha, tries));
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // A job that could not be made ENDS (failed, with the reason): left unanswered, the run would read it as running for ever and the test would hang instead of failing.
+                    Interlocked.Decrement(ref _live);
+                    source.TrySetResult(new CoderJobView(false, RoleJobStates.Failed, "fake-coder-error", e.GetType().Name + ": " + e.Message, string.Empty, string.Empty, string.Empty, false));
+                }
             }, CancellationToken.None);
         }
 
