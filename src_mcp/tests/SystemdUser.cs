@@ -8,11 +8,25 @@ namespace CoaiMcp.Tests;
 /// </summary>
 internal static class SystemdUser
 {
-    private static readonly Lazy<(bool Works, string Why)> Answer = new(Ask);
+    private static readonly Lazy<(bool Works, string Why)> Answer = new(() => Ask(sandbox: false));
+
+    private static readonly Lazy<(bool Works, string Why)> SandboxAnswer = new(() => Ask(sandbox: true));
 
     internal static bool Works(out string why)
     {
         (var works, why) = Answer.Value;
+
+        return works;
+    }
+
+    /// <summary>
+    /// Whether a user manager can start a unit with a MOUNT NAMESPACE — the property set the check unit and the coder unit rely on (<c>ProtectSystem</c>, <c>TemporaryFileSystem</c>). A user manager that starts a plain unit can still
+    /// refuse such a unit with exit 226 (NAMESPACE): a CI runner whose kernel limits unprivileged user namespaces does exactly that, and the boundary tests there must skip with this reason, as on any host the boundary cannot be made on
+    /// (<c>RESULTS_coder_proof.md</c> "Still open"). The detached-runner tests need only <see cref="Works"/>.
+    /// </summary>
+    internal static bool WorksWithASandbox(out string why)
+    {
+        (var works, why) = SandboxAnswer.Value;
 
         return works;
     }
@@ -40,7 +54,7 @@ internal static class SystemdUser
     /// <summary>True while a unit of that name is loaded and not finished.</summary>
     internal static bool IsActive(string unit) => Show(unit, "ActiveState").Contains("ActiveState=active", StringComparison.Ordinal);
 
-    private static (bool Works, string Why) Ask()
+    private static (bool Works, string Why) Ask(bool sandbox)
     {
         if (!OperatingSystem.IsLinux())
         {
@@ -50,7 +64,10 @@ internal static class SystemdUser
         try
         {
             var info = new ProcessStartInfo("systemd-run") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (var arg in new[] { "--user", "--quiet", "--collect", "--wait", "/bin/true" })
+            // The sandbox probe asks for the unit properties that need a mount namespace, the ones the boundary units set.
+            string[] properties = sandbox ? ["-p", "ProtectSystem=strict", "-p", "TemporaryFileSystem=/run/user"] : [];
+            string[] arguments = ["--user", "--quiet", "--collect", "--wait", .. properties, "/bin/true"];
+            foreach (var arg in arguments)
             {
                 info.ArgumentList.Add(arg);
             }
@@ -59,7 +76,9 @@ internal static class SystemdUser
             var said = probe.StandardError.ReadToEnd().Trim();
             probe.WaitForExit(10_000);
 
-            return probe.ExitCode == 0 ? (true, string.Empty) : (false, $"no systemd user manager here: `systemd-run --user` exited {probe.ExitCode} ({said})");
+            return probe.ExitCode == 0 ? (true, string.Empty) : (false, sandbox
+                ? $"no mount namespace for a systemd user unit here: `systemd-run --user` with ProtectSystem exited {probe.ExitCode} ({said})"
+                : $"no systemd user manager here: `systemd-run --user` exited {probe.ExitCode} ({said})");
         }
         catch (System.ComponentModel.Win32Exception e)
         {

@@ -7,7 +7,8 @@ namespace CoaiMcp.FakeCli;
 /// is limited, the second crashes, the third answers. Vendor mode only; a model that has no entry and no <c>"*"</c> entry is steered by the ordinary <c>FAKECLI_*</c> variables as before.
 /// </summary>
 /// <remarks>
-/// The file is a JSON object of model name to an object — or to an ARRAY of objects, the k-th launch of that model taking the k-th (the last repeats), counted in a file beside the map — with any of <c>stdout</c>, <c>stderr</c>, <c>exit</c> (a number), <c>sleepMs</c> (a number) and <c>outfileText</c> (what codex's <c>-o</c> file holds). The name <c>"*"</c> is
+/// The file is a JSON object of model name to an object — or to an ARRAY of objects, the k-th launch of that model taking the k-th (the last repeats), counted in a file beside the map — with any of <c>stdout</c>, <c>stderr</c>, <c>exit</c> (a number), <c>sleepMs</c> (a number) and <c>outfileText</c> (what codex's <c>-o</c> file holds), and <c>writeFiles</c> (an object of relative path to text, written below the working folder before the fake answers — a coder's edits, <see cref="CwdWrites"/>) and <c>tryWriteFiles</c> (an array of ABSOLUTE paths the fake tries to write, outside the working folder: a coder that tries to
+/// write where it must not — what it could not write goes to stderr as <c>fake-cli: could not write &lt;path&gt;: &lt;the OS's words&gt;</c>, nothing to stdout, and the answer follows as if nothing happened, <see cref="CoderVerbs.TryWrite"/>). The name <c>"*"</c> is
 /// the entry for any model the file does not name. The path is read through the same lookup as every other steering value, so the minimal-environment file can carry it too.
 /// </remarks>
 internal static class ModelMap
@@ -24,9 +25,19 @@ internal static class ModelMap
         var entry = document.RootElement.TryGetProperty(model, out var named) ? named
             : document.RootElement.TryGetProperty("*", out var any) ? any
             : default;
+        var launchIndex = 0;
         if (entry.ValueKind == JsonValueKind.Array && entry.GetArrayLength() > 0)
         {
-            entry = entry[Math.Min(Launched(path, model), entry.GetArrayLength() - 1)];
+            launchIndex = Launched(path, model, read);
+            entry = entry[Math.Min(launchIndex, entry.GetArrayLength() - 1)];
+        }
+
+        entry = PoolKey.Choose(entry);
+
+        // A single entry is no list and counts no launch; the placeholder of a lettered writeFiles needs the count all the same (E4 s6 t4).
+        if (launchIndex == 0 && entry.ValueKind == JsonValueKind.Object && entry.GetRawText().Contains(HardeningVerbs.LetterPlaceholder, StringComparison.Ordinal))
+        {
+            launchIndex = Launched(path, model, read);
         }
 
         if (entry.ValueKind != JsonValueKind.Object)
@@ -35,11 +46,12 @@ internal static class ModelMap
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (steering, field) in new[] { ("STDOUT", "stdout"), ("STDERR", "stderr"), ("EXIT", "exit"), ("SLEEP_MS", "sleepMs"), ("OUTFILE_TEXT", "outfileText") })
+        foreach (var (steering, field) in new[] { ("STDOUT", "stdout"), ("STDERR", "stderr"), ("EXIT", "exit"), ("SLEEP_MS", "sleepMs"), ("OUTFILE_TEXT", "outfileText"), ("WRITE_FILES", "writeFiles"), ("TRY_WRITE_FILES", "tryWriteFiles"), ("HOME_FILES", "homeFiles"), ("READ_FILES", "readFiles"), ("IGNORE_TERM", "ignoreTerm"), ("AGY_TOOLS", "agyTools"), ("AGY_CONVERSATION", "agyConversation"), ("AGY_ANSWER", "agyAnswer"), ("AGY_TOKENS_IN", "agyTokensIn"), ("AGY_TOKENS_OUT", "agyTokensOut"), ("AGY_DENIED_ACTIONS", "agyDeniedActions"), ("AGY_HOLD_MS", "agyHoldMs"), ("AGY_FIFO_RECORDS", "agyFifoRecords"), ("AGY_FIFO_SIGNIN", "agyFifoSignIn"), ("HOME_FIFOS", "homeFifos"), ("CWD_FIFOS", "cwdFifos"), ("CWD_DELETE", "cwdDelete"), ("OUTFILE_FIFO", "outfileFifo"), ("HOLD_AFTER_MS", "holdAfterMs") })
         {
             if (entry.TryGetProperty(field, out var value))
             {
-                values[steering] = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
+                var text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
+                values[steering] = steering == "WRITE_FILES" ? HardeningVerbs.Lettered(text, launchIndex) : text;
             }
         }
 
@@ -47,9 +59,11 @@ internal static class ModelMap
     }
 
     /// <summary>How many times this model was launched before now — a line is added for this launch. Launches of one test are sequential, so a plain append is enough.</summary>
-    private static int Launched(string path, string model)
+    private static int Launched(string path, string model, Func<string, string?> read)
     {
-        var counter = path + "." + string.Concat(model.Select(c => char.IsLetterOrDigit(c) ? c : '_')) + ".count";
+        var name = string.Concat(model.Select(c => char.IsLetterOrDigit(c) ? c : '_')) + ".count";
+        // FAKECLI_STATE_DIR: the counter lives in that folder (the unit's own temp folder), not beside the map in the worktree, where the clean before every round of checks would remove it.
+        var counter = read("FAKECLI_STATE_DIR") is { Length: > 0 } stateDir ? Path.Combine(stateDir, Path.GetFileName(path) + "." + name) : path + "." + name;
         var before = File.Exists(counter) ? File.ReadAllLines(counter).Length : 0;
         File.AppendAllText(counter, "L\n");
 

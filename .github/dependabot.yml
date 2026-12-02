@@ -61,3 +61,23 @@ updates:
     labels: ["dependencies", "ci"]
     commit-message:
       prefix: "ci(deps)"
+
+  # The shared rules mount: Dependabot follows `branch = release` in .gitmodules and opens a bump PR each
+  # time a person promotes a new release. It is merged by a person for now (no autobump workflow here yet).
+  - package-ecosystem: gitsubmodule
+    directory: "/"
+    schedule:
+      interval: daily
+    # Only the conventions mount. A code submodule keeps its own, deliberate bump.
+    allow:
+      - dependency-name: ".agents/conventions"
+    # Keeps the PR title valid for the conventional-commit check.
+    commit-message:
+      prefix: "chore(rules)"
+    # Dependabot waits 3 days after a release by default. A `release` is promoted from green main by a
+    # person, so the mount skips that wait: the bump PR comes with the next daily run, and the weekly strict pin
+    # check does not go red after a weekend promotion.
+    cooldown:
+      default-days: 1
+      exclude:
+        - ".agents/conventions"

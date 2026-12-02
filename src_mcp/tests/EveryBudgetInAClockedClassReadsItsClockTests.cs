@@ -45,6 +45,7 @@ public sealed class EveryBudgetInAClockedClassReadsItsClockTests
     private static readonly NotScanned[] Unscanned =
     [
         new("src_mcp/src/Server/RoleJobs/RoleJobStore.cs", "a wall STAMP on each job record and instants compared with a monotonic reading for its two bounded waits (job.lock, the runner's take window), both on the injected clock; ARoleJobLeaseTests move it by hand (epoch 3 E1 s1)"),
+        new("src_mcp/runners/Slots/SlotBroker.cs", "stamps each ledger entry with its clock; its only wait is for slots.lock, a lock another PROCESS holds, in real time on the monotonic clock (a manual clock cannot advance another process), bounded by the constructor's lockWait argument that ASlotBrokerTests shorten (epoch 3 E5 s2 t4)"),
         new("src_mcp/src/Server/RoleJobs/RoleLease.cs", "a wall STAMP on each write and the heartbeat's instant, from the store's clock; it waits for nothing itself (epoch 3 E1 s1)"),
         new("src_mcp/src/Server/RoleJobs/RoleRunner.cs", "hands its clock to the job's timeout source and the watch loop's PeriodicTimer, both armed ON that clock (ARoleRunnerTests advance a manual one to fire the timeout); the work's own waits take the work's token (epoch 3 E1 s1)"),
         new("src_mcp/src/Server/Backfill/BackfillAttribution.cs", "forwards its clock to the peer lookup (AuthorPeers.Find) as a deadline instant; no timer, no wait — E5/E7's own tests pin it"),
@@ -58,6 +59,14 @@ public sealed class EveryBudgetInAClockedClassReadsItsClockTests
         new("src_mcp/src/Collecting/CollectRun.cs", "a wall STAMP only: the run id is the clock's instant; the run waits for nothing"),
         new("src_mcp/src/Install/SetupDependencies.cs", "carries the installer's clock to name a backup folder by its UTC instant (InstallBackup.Create); no timer, no wait — the vendor commands' deadline is the launcher's own Timeout"),
         new("src_bugs/src/RateLimiter.cs", "a rate window compared as instants (GetUtcNow ticks per subject); no timer, no wait — its own tests move the clock"),
+        new("src_mcp/src/Server/Keys/KeyStoreAccess.cs", "hands the clock's instant to the key pool as a wall STAMP (a key's added, last-used and cooldown times, compared as instants); it waits for nothing and arms no timer — the pool lock's two-second window is a Stopwatch in KeySession, on the monotonic clock (epoch 3 E2 s7)"),
+        new("src_mcp/src/Server/Work/PendingResolutions.cs", "a wall STAMP only: the resolution record's at is the clock's instant; it waits for nothing and arms no timer (epoch 3 E5 s4)"),
+        new("src_mcp/src/Server/Work/SelfResolution.cs", "reads its clock as instants (the age of a pending resolution, the time since the first ask) for the pure ResolutionClock, and its one wait, Task.Delay(.., clock, ..), is armed ON the injected clock (ADetachedRunResolvesItselfTests moves a manual one to run ten minutes in no time)"),
+        new("src_mcp/src/Server/Work/GreenTrees.cs", "a wall STAMP on each record (the time field) and the instants of the sweep compared with a file's own time (30 days); it waits for nothing and arms no timer (epoch 3 E5 s3 t2)"),
+        new("src_mcp/src/Server/Work/WorkRunLoop.cs", "its clock (the parts of the run) is read as instants and for the waits between two looks at a job, which are armed ON that clock (Task.Delay(.., clock, ..)); the run's own budget is the job's timeout, armed by RoleRunner on its clock (AWorkRunTests move the time with a seam, not with a timer) (epoch 3 E5 s5 t3)"),
+        new("src_mcp/src/Server/Work/BranchClaim.cs", "a wall STAMP on each claim, and the instants of its age; its waits are for coai/work.lock, a lock another PROCESS holds, in real time and bounded by LockWait (a manual clock cannot advance another process), as the slot broker's are (epoch 3 E5 s5 t2)"),
+        new("src_mcp/src/Server/Work/WorkRecovery.cs", "reads its clock only to judge a job's silence (the store's observation) and to stamp the end of a closed job; it waits for nothing itself — the cancel of E1 has its own grace (epoch 3 E5 s5 t3)"),
+        new("src_mcp/src/Server/Keys/KeysMode.cs", "only carries the process clock in KeysRuntime to the key store (KeyStoreAccess); it arms no timer and waits for nothing (epoch 3 E2 s7)"),
     ];
 
     /// <summary>A site that is allowed to stay, and why. <paramref name="Snippet"/> must occur in exactly one site's statement of <paramref name="File"/>.</summary>

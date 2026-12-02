@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CoaiMcp.Runners.Processes;
+using CoaiMcp.Runners.Worktrees;
 
 namespace CoaiMcp.Runners.Collecting;
 
@@ -11,12 +12,15 @@ namespace CoaiMcp.Runners.Collecting;
 /// property of somebody's repository and hides for a month. (Plan round, codex.)
 /// </remarks>
 /// <param name="Ran">Whether git ran to completion at all, whatever it then said.</param>
+/// <param name="Refusal">
+/// Why coai did not start git at all (a coder-tree command that was refused before a process was made: the <c>.git</c> pointer changed, a submodule verb, an option that moves git); empty for every other answer. <see cref="Ran"/> is false with it.
+/// </param>
 /// <param name="Truncated">
 /// The launcher cut a stream — its ceiling, or the drain grace after the child ended — so <c>Out</c> is a head and not
 /// the whole. Exit 0 with this set is NOT a complete read; a reader that must be exact refuses it. Additive and
 /// defaulted: no existing caller reads it, so none changes.
 /// </param>
-public readonly record struct GitAnswer(bool Ran, bool Ok, string Out, bool Truncated = false)
+public readonly record struct GitAnswer(bool Ran, bool Ok, string Out, bool Truncated = false, string Refusal = "")
 {
     internal static GitAnswer Broken => new(false, false, string.Empty);
 
@@ -47,6 +51,18 @@ public readonly record struct TouchedAt(string Sha, string Path);
 public sealed partial class GitHistory(IProcessLauncher launcher)
 {
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// True for the reads that DECIDE the checks of a coder job (the toolchain file at the base, the manifests of a commit; epoch 3 E4, S1 of the s2 security verify): git then runs with <c>--no-replace-objects</c> (one ref under <c>refs/replace/</c> would turn a read "at the base" into a read of
+    /// the head), <c>GIT_NO_LAZY_FETCH=1</c> (a missing object in a promisor repository would run the program of its remote), and without the names that move git (<c>GIT_DIR</c>, <c>GIT_WORK_TREE</c>…) — the hardening <see cref="CoderGit"/> gives the coder-tree commands, applied to the reads of the main repository.
+    /// </summary>
+    public bool Hardened { get; init; }
+
+    /// <summary>The same reads, hardened for the checks (<see cref="Hardened"/>).</summary>
+    public GitHistory ForChecks() => Hardened ? this : new GitHistory(launcher) { Hardened = true };
+
+    /// <summary>The environment changes of a hardened read: the names that move git removed, lazy fetching off.</summary>
+    internal static IReadOnlyDictionary<string, string?> HardenedEnvironment { get; } = CoderGit.Moving.ToDictionary(name => name, string? (_) => null, StringComparer.Ordinal).Concat([new KeyValuePair<string, string?>("GIT_NO_LAZY_FETCH", "1")]).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 
     /// <summary>
     /// A git object id and nothing else — never something git could read as a flag.
@@ -213,6 +229,28 @@ public sealed partial class GitHistory(IProcessLauncher launcher)
             ? RunAsync(repoPath, ["cat-file", "blob", oid], ct)
             : Refused;
 
+    /// <summary>
+    /// EVERY entry under a folder at a commit, recursively — <c>mode type oid size\tpath\0</c> like <see cref="EntryAtAsync"/>, with a link and a submodule listed as the entries they are and a directory not listed at all
+    /// (<c>-r</c> without <c>-t</c>). The listing is the one read of a folder (epoch 3 E3 s3): <paramref name="maxChars"/> bounds what is held, and a stream the launcher cut is <see cref="GitAnswer.Truncated"/>.
+    /// </summary>
+    public Task<GitAnswer> TreeUnderAsync(string repoPath, string sha, string folder, int maxChars, CancellationToken ct = default) =>
+        IsCommitish(sha) && IsRepoRelative(folder)
+            ? RunAsync(repoPath, ["--literal-pathspecs", "ls-tree", "-r", "-l", "-z", "--full-tree", sha, "--", folder], ct, maxChars: maxChars)
+            : Refused;
+
+    /// <summary>
+    /// Several blobs in one process — <c>cat-file --batch</c>, the ids on stdin, one per line. The answer is raw: for each id <c>&lt;oid&gt; blob &lt;size&gt;\n</c>, the bytes, then <c>\n</c> (or <c>&lt;oid&gt; missing\n</c>). The caller proves each
+    /// object against its id; every id goes through <see cref="IsCommitish"/> first, as <see cref="BlobAsync"/>'s does.
+    /// </summary>
+    public Task<GitAnswer> BlobsAsync(string repoPath, IReadOnlyList<string> oids, int maxChars, CancellationToken ct = default) =>
+        oids.All(IsCommitish)
+            ? RunAsync(repoPath, ["cat-file", "--batch"], ct, string.Concat(oids.Select(oid => oid + "\n")), maxChars)
+            : Refused;
+
+    /// <summary>The branch HEAD is on, as one line; no output (exit 1) on a detached HEAD.</summary>
+    public Task<GitAnswer> HeadBranchAsync(string repoPath, CancellationToken ct = default) =>
+        RunAsync(repoPath, ["symbolic-ref", "--quiet", "--short", "HEAD"], ct);
+
     /// <summary>The working tree's root and the commit HEAD is on — two lines, in that order.</summary>
     public Task<GitAnswer> RootAndHeadAsync(string repoPath, CancellationToken ct = default) =>
         RunAsync(repoPath, ["rev-parse", "--show-toplevel", "HEAD"], ct);
@@ -232,6 +270,15 @@ public sealed partial class GitHistory(IProcessLauncher launcher)
                 root,
                 ["--no-optional-locks", "--literal-pathspecs", "status", "--porcelain=v1", "-z", "--untracked-files=no", "--", path],
                 ct)
+            : Refused;
+
+    /// <summary>
+    /// The porcelain status of several paths WITH the untracked files named one by one — <c>XY path\0</c>, empty when all are untouched. Run from the ROOT, like <see cref="PathStatusAsync"/>, and read by <c>PorcelainReader</c>;
+    /// <c>--untracked-files=all</c> because a new <c>task.yaml</c> in a new folder is the case a plan folder has.
+    /// </summary>
+    public Task<GitAnswer> FolderStatusAsync(string root, IReadOnlyList<string> paths, CancellationToken ct = default) =>
+        paths.All(IsRepoRelative)
+            ? RunAsync(root, ["--no-optional-locks", "--literal-pathspecs", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", .. paths], ct)
             : Refused;
 
     /// <summary>
@@ -307,6 +354,56 @@ public sealed partial class GitHistory(IProcessLauncher launcher)
         }
     }
 
+    /// <summary>
+    /// A git command on a CODER worktree — the one door for it: refused, with a sentence and no process, when the <c>.git</c> pointer is not the file coai wrote down or the command is a <c>submodule</c> verb or starts with an option that
+    /// moves git; otherwise run with <c>-c core.hooksPath=/dev/null -c core.fsmonitor=false</c> first, the tree's ROOT as the working folder, and the names that move git taken out of the environment (<see cref="CoderGit"/>).
+    /// </summary>
+    /// <remarks>
+    /// The pointer is compared BEFORE each command, not once: a check or a coder can replace the file between two of them. The base toolchain is not read through here — it is read from the MAIN repository path
+    /// (<see cref="Toolchain.ChecksAtBase"/>), so the one file that decides what runs never passes through the tree's pointer.
+    /// </remarks>
+    public async Task<GitAnswer> InCoderTreeAsync(CoderTree tree, IReadOnlyList<string> args, CancellationToken ct = default)
+    {
+        var refusal = CoderGit.Refusal(tree, args);
+        if (refusal.Length > 0)
+        {
+            return new GitAnswer(false, false, string.Empty, Refusal: refusal);
+        }
+
+        var result = await launcher.RunAsync(new ProcessRequest("git", CoderGit.Argv(args), tree.Root) { Timeout = Budget, Environment = CoderGit.Environment }, ct);
+
+        return result.TimedOut || result.Cancelled
+            ? GitAnswer.Broken
+            : new GitAnswer(true, result.ExitCode == 0, result.StdOut, result.Truncated);
+    }
+
+    /// <summary>
+    /// EVERY entry of the tree of a commit, recursively — <c>mode type oid size\tpath\0</c> for each, the output raw (parse it with <c>TreeEntries</c>) — read from the repository at <paramref name="repoPath"/> and never from a working tree (epoch 3 E4 s2 t2).
+    /// </summary>
+    /// <remarks>
+    /// <c>ls-tree -r -l -z --full-tree</c> with <c>--literal-pathspecs</c>; a submodule is one entry of type <c>commit</c> and is never entered. The stream ceiling is <paramref name="maxChars"/>: past it the launcher cuts the output and <see cref="GitAnswer.Truncated"/> says so, and a caller that
+    /// must be exact refuses a cut listing. The sha goes through <see cref="IsCommitish"/>: an option can never be read from it.
+    /// </remarks>
+    public Task<GitAnswer> TreeAtAsync(string repoPath, string sha, int maxChars, CancellationToken ct = default) =>
+        IsCommitish(sha)
+            ? RunAsync(repoPath, ["--literal-pathspecs", "ls-tree", "-r", "-l", "-z", "--full-tree", sha], ct, maxChars: maxChars)
+            : Refused;
+
+    /// <summary>
+    /// What a commit changed against another, as RAW records with both modes and both ids — <c>git diff-tree -r -z --no-renames --raw</c> in the repository at <paramref name="repoPath"/> (the main checkout, through the hardened reads), never through a worktree's pointer (epoch 3 E4 s3, the frozen
+    /// build definitions). Parse it with <c>FrozenDefinitions.ParseRaw</c>. Both ids go through <see cref="IsCommitish"/>.
+    /// </summary>
+    public Task<GitAnswer> RawChangesAsync(string repoPath, string baseSha, string headSha, int maxChars, CancellationToken ct = default) =>
+        IsCommitish(baseSha) && IsCommitish(headSha)
+            ? RunAsync(repoPath, ["diff-tree", "-r", "-z", "--no-renames", "--raw", baseSha, headSha], ct, maxChars: maxChars)
+            : Refused;
+
+    /// <summary>The paths two commits differ in, with the status letter and both sides of a rename: <c>git diff-tree -r -z -M --name-status</c>, a plumbing command that runs no diff program, from the main repository through the hardened reads.</summary>
+    public Task<GitAnswer> NameStatusAsync(string repoPath, string baseSha, string headSha, int maxChars, CancellationToken ct = default) =>
+        IsCommitish(baseSha) && IsCommitish(headSha)
+            ? RunAsync(repoPath, ["diff-tree", "-r", "-z", "-M", "--name-status", baseSha, headSha], ct, maxChars: maxChars)
+            : Refused;
+
     /// <summary>A value git must never be handed: answered as "ran, and said no".</summary>
     /// <remarks>
     /// Not a failure — nothing broke — and not a silent pass. The candidate skips for the reason its
@@ -314,10 +411,13 @@ public sealed partial class GitHistory(IProcessLauncher launcher)
     /// </remarks>
     private static Task<GitAnswer> Refused => Task.FromResult(new GitAnswer(true, false, string.Empty));
 
-    private async Task<GitAnswer> RunAsync(string repoPath, string[] args, CancellationToken ct)
+    private async Task<GitAnswer> RunAsync(string repoPath, string[] args, CancellationToken ct, string stdIn = "", int maxChars = 0)
     {
-        var result = await launcher.RunAsync(
-            new ProcessRequest("git", args, repoPath) { Timeout = Budget }, ct);
+        string[] argv = Hardened ? ["--no-replace-objects", .. args] : args;
+        var request = new ProcessRequest("git", argv, repoPath) { Timeout = Budget, StdIn = stdIn };
+        request = maxChars > 0 ? request with { MaxOutputChars = maxChars } : request;
+        request = Hardened ? request with { Environment = HardenedEnvironment } : request;
+        var result = await launcher.RunAsync(request, ct);
 
         // A timeout or a cancellation is not an answer about the repository — it is us having learned
         // nothing, and the caller must record `failed` rather than a skip.

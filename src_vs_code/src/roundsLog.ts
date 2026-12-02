@@ -462,7 +462,7 @@ const NO_DATABASE: RowContext = {
  * The "asked by" line of an opened row — the function the PAGE runs, not a description of it.
  *
  * <p>Exported and embedded by assignment (`var askedByHtml = ${askedByHtml.toString()}`) for the
- * same reason `compareRows` and `rowMatches` are: `common/generated-code-tests.md` says code the
+ * same reason `compareRows` and `rowMatches` are: `common/testing.md` says code the
  * test generates must be EXECUTED rather than string-matched, and a substring assertion over the
  * page's HTML cannot see whether the line was built correctly, only that its characters are in
  * there somewhere. This way the test calls what the page calls.</p>

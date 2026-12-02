@@ -53,13 +53,15 @@ public sealed class ARunThatDiesIsRecordedTests : IDisposable
 
     private Process Start()
     {
-        var info = new ProcessStartInfo(ServerBinary.Path)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
+        // A child inherits the signals its parent ignores, and the runtime keeps a signal ignored when it was ignored at the start: with SIGHUP ignored (nohup, a detached unit)
+        // the server would never end on 'kill -HUP'. 'env' sets SIGHUP back to its default and then becomes the server (same pid), so the test does not depend on how it was started (S87). That is GNU env: the BSD env of macOS has no --default-signal, so there (and on Windows) the server is started directly.
+        var info = !OperatingSystem.IsLinux()
+            ? new ProcessStartInfo(ServerBinary.Path)
+            : new ProcessStartInfo("env") { ArgumentList = { "--default-signal=HUP", ServerBinary.Path } };
+        info.RedirectStandardInput = true;
+        info.RedirectStandardOutput = true;
+        info.RedirectStandardError = true;
+        info.UseShellExecute = false;
         info.Environment["COAI_DATA_DIR"] = _data;
         info.Environment.Remove("COAI_DATA_SIDE"); // the data dir is exactly this folder
         info.Environment["COAI_TRANSLATOR_PROVIDER"] = "none";

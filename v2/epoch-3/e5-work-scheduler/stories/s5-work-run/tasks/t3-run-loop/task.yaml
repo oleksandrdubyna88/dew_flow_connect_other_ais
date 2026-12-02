@@ -1,0 +1,32 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-run-loop
+title: "The role work and its loop: coder jobs through the one start road, the gate, the resolution and the lane for each green job; the clean partial end; the cancel; the recovery of a run that was killed"
+kind: code
+complexity: 7
+dependsOn:
+  - t1-run-state
+  - t2-run-store-and-request
+parallel: false
+files:
+  - src_mcp/src/Server/Work/WorkRunWork.cs
+  - src_mcp/src/Server/Work/WorkRunLoop.cs
+  - src_mcp/src/Server/Work/WorkTaskJobs.cs
+  - src_mcp/src/Server/Work/WorkRecovery.cs
+  - src_mcp/src/Server/Work/WorkNotices.cs
+  - src_mcp/src/Server/RoleJobs/RoleDescriptors.cs
+  - src_mcp/src/Server/RoleJobs/RoleJobModels.cs
+  - src_mcp/tests/AWorkRunTests.cs
+  - src_mcp/tests/AKilledRunIsRecoveredTests.cs
+dod:
+  - id: d1
+    item: "red first: both test files are written first and seen red, and the result names the red run. The role work has a descriptor with no route (it asks no model) and a default timeoutMinutes of 480 in the one table of role defaults; a work job is not counted by COAI_ROLE_JOBS_MAX"
+  - id: d2
+    item: "R1: the loop starts a coder job for each task that WorkRunState.Next names, only through RoleJobService.StartAsync, with baseSha the integration head at that moment; the id of the child job is in the run's record before the job is started; it reads each job to its end; a green job goes to TaskGate, then to the resolution of s4, then to the Integrator; another end ends the task with the job's stop word; the run writes the green record (source job) for the check id of the head of a job that ended green, from the job's envelope; R8: a job that ends no-slot is started again, three times at most"
+  - id: d3
+    item: "R2 and R3: a task that does not merge blocks only its dependants; at the end there is no live coder job, no slot, no candidate worktree and no claim of the run; the open pending resolutions stay; result.json holds the end state and the reason of each task; a partial run writes one notice work-run-partial with the counts"
+  - id: d4
+    item: "R6: a cancel of the run cancels its live coder jobs and its live resolver jobs first (the cancel of E1), frees its slots and its claim and ends cancelled; the integration branch is where the last advance left it; each start of a child job and each protected write goes through the fence of t2"
+  - id: d5
+    item: "the gate callback of the Integrator runs TaskGate with again on the candidate and the same resolution road; the heavy slot of a candidate round comes from the broker of s2 and is held by the run's process; R9: the run's clock ends the run with timeout"
+  - id: d6
+    item: "R11 and R12 (plan gate F3): WorkRecovery is one function for a run that is dead by E1's rule (the lease free, the job not over, the grace passed) and still holds its claim; it is called under coai/work.lock. Its steps in order: take the dead run's job through E1's one door (the generation goes up); stop each child job of the run's record that is not over with the cancel of E1 (coder jobs and resolver jobs); write interrupted for each task that was not at an end, with the id and the last state of its child job, and close the run's job lost with that list as its result; remove a candidate worktree of the run and ask the slot broker to drop the entries of dead holders; remove the claim. A step that fails stops the recovery with the name of the step, and the claim stays. The test: a run's process is killed with two live coder jobs and one live resolver job; after the recovery no process and no unit of the old run is left, both heavy slots can be taken, the claim is gone, the old run's result lists three interrupted tasks, and its pending resolutions are still listed; a process of the old run that was only stopped and goes on writes no ref and no file"

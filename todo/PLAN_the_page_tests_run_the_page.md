@@ -5,7 +5,7 @@
 > `chatPresetsPage.test.ts` and every other file that asserts over a generated page's SOURCE TEXT.
 >
 > Related docs: [research/module_extension.md](../research/module_extension.md),
-> [.agents/conventions/common/generated-code-tests.md](../.agents/conventions/common/generated-code-tests.md)
+> [.agents/conventions/common/testing.md](../.agents/conventions/common/testing.md)
 > (the rule this exists to satisfy),
 > [research/PLAN_a_round_leaves_as_a_file.md](../research/PLAN_a_round_leaves_as_a_file.md)
 > (where it was raised, and which converted the two controls it added).

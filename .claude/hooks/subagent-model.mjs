@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Refuse a subagent launch that does not name its model as a bare alias, and teach the role table on every
- * launch that passes. It does not judge `effort`: measured 2026-10-14, the hook payload never carries the
- * Agent tool's per-launch `effort`, and the child's effort comes from the settings.
+ * launch that passes. It does not judge `effort`: the hook payload never carries the Agent tool's per-launch
+ * `effort`, and the child's effort comes from the settings.
  *
  * <p>Copied verbatim into each consumer as `.claude/hooks/subagent-model.mjs` and wired by
  * `settings/settings.json` as a `PreToolUse` hook on `Agent|Task`, exactly like `build-flags.mjs`. It
@@ -32,7 +32,7 @@
  */
 
 /** Raise with every behaviour change; it decides whether a session self-install upgrades the user copy. */
-export const GUARD_VERSION = 3;
+export const GUARD_VERSION = 4;
 export const DENY_MARKER = 'subagent-models.md:';
 export const ALLOWED_MODELS = Object.freeze(['sonnet', 'opus', 'fable']);
 export const OPT_OUT_VARIABLE = 'SUBAGENT_MODEL_GUARD';
@@ -44,22 +44,22 @@ export const FREEZE_VARIABLES = Object.freeze([
 export const STDIN_LIMIT = 256 * 1024;
 export const STDIN_DEADLINE_MS = 2000;
 
-/** The hook's ONLY copy of the rule's role table: `role` is the table's first cell verbatim, `model` its second. */
+/** The hook's ONLY copy of the rule's role table: `role` is the table's first cell verbatim, `model` its second, `agentType` its third. */
 export const ROLE_DIGEST = Object.freeze([
-  { role: 'Scout', model: 'sonnet' },
-  { role: 'Coder', model: 'sonnet' },
-  { role: 'Small edit', model: 'main session or sonnet' },
-  { role: 'Judge', model: 'opus' },
-  { role: 'Plan → epics', model: 'fable' },
-  { role: 'Security judgement', model: 'fable' },
-  { role: 'Cornerstone spec', model: 'fable' },
+  { role: 'Scout', model: 'sonnet', agentType: 'Explore' },
+  { role: 'Coder', model: 'sonnet', agentType: 'general-purpose' },
+  { role: 'Small edit', model: 'main session or sonnet', agentType: '' },
+  { role: 'Judge', model: 'opus', agentType: 'Plan' },
+  { role: 'Plan → epics', model: 'fable', agentType: 'Plan' },
+  { role: 'Security judgement', model: 'fable', agentType: 'Plan' },
 ].map(Object.freeze));
 
-/** The digest as one line: roles grouped by model, the allowed models first, in their own order. */
-export function roleLine(digest = ROLE_DIGEST) {
+/** The digest as one line: roles grouped by model, the allowed models first, in their own order; `typed` adds each agent type. */
+export function roleLine(digest = ROLE_DIGEST, typed = false) {
   const groups = new Map();
-  for (const { role, model } of digest) {
-    groups.set(model, [...(groups.get(model) ?? []), role.toLowerCase()]);
+  for (const { role, model, agentType } of digest) {
+    const name = typed && agentType ? `${role.toLowerCase()} (${agentType})` : role.toLowerCase();
+    groups.set(model, [...(groups.get(model) ?? []), name]);
   }
   const rank = model => {
     const index = ALLOWED_MODELS.indexOf(model);
@@ -74,9 +74,9 @@ export function roleLine(digest = ROLE_DIGEST) {
     .join(' · ');
 }
 
-export const TEACH_TEXT = `Subagent models — ${roleLine(ROLE_DIGEST)}. Scouts: ⌈1.5·N⌉, N = count given (2→3). Name the model on every launch as a bare alias; the role table is common/subagent-models.md.`;
+export const TEACH_TEXT = `Subagent models — ${roleLine(ROLE_DIGEST, true)}. Scouts: ⌈1.5·N⌉, N = the count given (2→3). Name the model on every launch as a bare alias; the role table is common/subagent-models.md.`;
 
-export const DENY_TEXT = `${DENY_MARKER} name the model on every Agent call as a bare alias — sonnet, opus or fable. Missing, empty, haiku, inherit, a versioned id or another spelling is refused. Roles — ${roleLine(ROLE_DIGEST)}. Relaunch with the alias of the role.`;
+export const DENY_TEXT = `${DENY_MARKER} name the model on every Agent call as a bare alias. Missing, empty, haiku, inherit, a versioned id or another spelling is refused. Add model: "sonnet" (Explore scout, coder), "opus" (Plan judge) or "fable" (plan → epics, security judgement). Roles — ${roleLine(ROLE_DIGEST)}. Relaunch with the alias of the role.`;
 
 const isPlainObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 

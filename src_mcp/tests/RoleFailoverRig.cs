@@ -40,6 +40,18 @@ internal static class FakeRoleAnswers
     internal static object CodexSays(string result) =>
         new { outfileText = result, stdout = """{"type":"thread.started","thread_id":"00000000-0000-0000-0000-000000000000"}""" + "\n", exit = 0 };
 
+    /// <summary>
+    /// Agy answers: the stream-json it prints with a <c>result</c> event whose <c>response</c> is the role's output, in a conversation it names — the shape of <c>tests/fixtures/antigravity/consult-advice.ndjson</c> without the steps.
+    /// </summary>
+    internal static object AgySays(string result)
+    {
+        const string conversation = "5e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b";
+        var init = new JsonObject { ["event"] = "init", ["conversation_id"] = conversation, ["init"] = new JsonObject { ["model"] = "gemini-3.8-flash-low", ["cwd"] = "/repo" } };
+        var end = new JsonObject { ["event"] = "result", ["result"] = new JsonObject { ["conversation_id"] = conversation, ["status"] = "SUCCESS", ["response"] = result } };
+
+        return new { stdout = init.ToJsonString() + "\n" + end.ToJsonString() + "\n", exit = 0 };
+    }
+
     /// <summary>Any CLI falling over: a line on stderr and exit 1.</summary>
     internal static object Crash(string stderr = "the CLI fell over: boom") => new { stderr, exit = 1 };
 
@@ -95,6 +107,8 @@ internal sealed class RoleFailoverRig : IAsyncDisposable
     {
         _settings["COAI_ROLE_CLAUDE_CLI"] = RoleJobWorld.FakeCli;
         _settings["COAI_ROLE_CODEX_CLI"] = RoleJobWorld.FakeCli;
+        // Role jobs do not use the person's own sign-in unless the device says so (epoch 3 E2 s7): these rigs run claude models with no pool, so the switch is set — the launch is the one they always made. A test of the pool puts keys in the rig's data folder, and then the switch does nothing.
+        _settings["COAI_ROLE_CLAUDE_PERSON_SIGN_IN"] = "1";
     }
 
     internal RoleJobWorld World => _world;
@@ -151,6 +165,12 @@ internal sealed class RoleFailoverRig : IAsyncDisposable
             new RoleJobRequest { JobId = RoleJobIds.New(_world.Clock), Role = role, RepoPath = Repo, TaskFile = taskFile, TimeoutMinutes = timeoutMinutes },
             new RoleJobPlan(route, 0, false));
 
+    /// <summary>A queued job of <paramref name="role"/> over <paramref name="route"/> that asks the question <paramref name="brief"/>, about <paramref name="taskFile"/> when one is given — the scout and the judge.</summary>
+    internal RoleJobRecord NewBriefJob(string role, IReadOnlyList<string> route, string brief, string taskFile = "", int timeoutMinutes = 5) =>
+        _world.Store.Create(
+            new RoleJobRequest { JobId = RoleJobIds.New(_world.Clock), Role = role, RepoPath = Repo, Brief = brief, TaskFile = taskFile, TimeoutMinutes = timeoutMinutes },
+            new RoleJobPlan(route, 0, false));
+
     /// <summary>Runs the job to its end with the real runner and the given descriptors: its exit code and the record it left.</summary>
     internal async Task<(int Exit, RoleJobRecord Job)> RunAsync(RoleJobRecord job, IReadOnlyList<RoleDescriptor> descriptors)
     {
@@ -162,12 +182,20 @@ internal sealed class RoleFailoverRig : IAsyncDisposable
     internal RoleRunner RunnerFor(TimeSpan attemptTimeout, IReadOnlyList<TimeSpan>? ladder = null, TimeProvider? clock = null) =>
         RunnerWith([new(FailoverProbeWork.Role, "a test-only role that asks its route's models", () => new FailoverProbeWork(attemptTimeout, ladder ?? [TimeSpan.FromMinutes(5)]), RouteAs: "ba")], clock);
 
+    /// <summary>The reading of <c>MemAvailable</c> the runner of a coder job tests its heavy slot with (epoch 3 E5 s2 t5): a fixed one, so no scenario depends on what the machine has free; a test sets another to make the host look full.</summary>
+    internal CoaiMcp.Runners.Slots.MemInfo SlotMemory { get; set; } = CoaiMcp.Runners.Slots.MemInfo.Fixed(100_000);
+
+    /// <summary>How long the runner of a coder job tries for its heavy slot: the product's thirty seconds unless a test shortens it.</summary>
+    internal TimeSpan SlotWait { get; set; } = TimeSpan.FromSeconds(30);
+
     internal RoleRunner RunnerWith(IReadOnlyList<RoleDescriptor> descriptors, TimeProvider? clock = null)
     {
         return new RoleRunner(_world.ProjectedStore(), descriptors, clock ?? TimeProvider.System, _ => { }, _world.Log)
         {
             WatchEvery = Fast,
             HeartbeatEvery = Fast,
+            SlotMemory = SlotMemory,
+            SlotWait = SlotWait,
             SettingsOf = () => name => _settings.GetValueOrDefault(name),
             Notice = notice =>
             {
@@ -187,9 +215,12 @@ internal sealed class RoleFailoverRig : IAsyncDisposable
     }
 
     /// <summary>The argv of every launch FakeCli recorded, in the order they were made (the claude capability probe's <c>--help</c> is not a launch and is not recorded).</summary>
-    internal IReadOnlyList<string[]> Launches() =>
+    internal IReadOnlyList<string[]> Launches() => LaunchesIn(RecordFolder);
+
+    /// <summary>The argv of every launch recorded in <paramref name="folder"/>, in the order they were made — a coder's records are in the job's own temp folder, which is where its unit's <c>/tmp</c> is.</summary>
+    internal static IReadOnlyList<string[]> LaunchesIn(string folder) =>
     [
-        .. new DirectoryInfo(RecordFolder).EnumerateFiles("*.argv").OrderBy(file => file.CreationTimeUtc).ThenBy(file => file.LastWriteTimeUtc)
+        .. new DirectoryInfo(folder).EnumerateFiles("*.argv").OrderBy(file => file.CreationTimeUtc).ThenBy(file => file.LastWriteTimeUtc)
             .Select(file => LaunchRecords.Read(file.FullName).Split('\0')),
     ];
 

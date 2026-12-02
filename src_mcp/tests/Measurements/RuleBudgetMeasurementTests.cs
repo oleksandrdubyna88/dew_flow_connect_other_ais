@@ -21,6 +21,9 @@ public sealed class RuleBudgetMeasurementTests
 {
     private const string TestLeftovers = "common/test-leftovers.md";
 
+    /// <summary>Room for the tail sizes counted below; a tail never holds more rules than the mount has.</summary>
+    private const int MostRulesInATail = 64;
+
     [Fact(Explicit = true)]
     public void The_table_the_results_file_quotes_is_printed_from_the_production_collector()
     {
@@ -65,7 +68,7 @@ public sealed class RuleBudgetMeasurementTests
         var narrowest = hundred.MinBy(entry => entry.Tail.Count);
         table.AppendLine($"share over 100: {hundred.Count(entry => entry.Tail.Contains(TestLeftovers))}/100, widest {widest.Tail.Count} ({widest.Branch}), narrowest {narrowest.Tail.Count} ({narrowest.Branch})");
 
-        var sizes = new int[8];
+        var sizes = new int[MostRulesInATail];
         var drawn = 0;
         for (var i = 0; i < 3000; i++)
         {
@@ -74,7 +77,7 @@ public sealed class RuleBudgetMeasurementTests
             drawn += tail.Contains(TestLeftovers) ? 1 : 0;
         }
 
-        table.AppendLine($"over 3000: {TestLeftovers} drawn on {drawn}; tails of size 0..7 = [{string.Join(",", sizes)}]");
+        table.AppendLine($"over 3000: {TestLeftovers} drawn on {drawn}; tails of size 0..{sizes.Length - 1} = [{string.Join(",", sizes)}]");
         table.AppendLine($"omitted on the canary branch: {string.Join(" | ", canary.Omitted)}");
 
         File.WriteAllText(output!, table.ToString());

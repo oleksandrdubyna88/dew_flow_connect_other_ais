@@ -6,6 +6,13 @@
 //   emit-to <dst> <text>                 — text into the file (codex -o), nothing on stdout, exit 0
 //   stderr-exit <text> <code>            — text to stderr, exit <code>
 //   sleep <ms>                           — exit 0 after the delay
+//   emit-bytes <n>                       — n bytes of 'x' on stdout in lines of 99, no pause, exit 0 (a check step that is too chatty; epoch 3 E2 s1 t2)
+//   exec --help / exec resume --help — the text of the file FAKECLI_EXEC_HELP_FILE / FAKECLI_EXEC_RESUME_HELP_FILE names (exit FAKECLI_EXEC_HELP_EXIT / FAKECLI_EXEC_RESUME_HELP_EXIT when not 0): a codex's write capability (epoch 3 E3 s5 t1)
+//   set-json-field <file> <field> <value> — set one string field (a '/'-separated path) of the JSON file; exit 0, or 1 with a line on stderr when the file is not JSON (the fake as a vendor's own refresh step, epoch 3 E3 s7 t6)
+//   sandbox -P coai -- <command...> / debug prompt-input <flags> x / doctor --json — the codex coder's model-free verbs (epoch 3 E3 s5 t3): a real bwrap sandbox, the measured tool list and the measured doctor report, steered by FAKECLI_CODEX_SANDBOX / _TOOLS / _DOCTOR / _EXPECT_MODEL (CodexVerbs.cs)
+//   write-files <path>...                — try to write each path; "wrote <path>" on stdout, "fake-cli: could not write <path>: <why>" on stderr; exit 0 (the fake as a coder, epoch 3 E2 s2 t5)
+//   hold-in <folder> <ms>                — write <folder>/ready, then wait <ms>, exit 0 (a coder that is working; a test waits for the file)
+//   emit-repeat <text> <times>           — <text> <times> times on stdout, exit 0 (output whose bytes outnumber its characters)
 //   busy <dir> <ms>                      — write <guid>.start (ticks), sleep, write <guid>.end (ticks)
 //   flip <flag> <firstStderr> <firstExit> <thenStdout>
 //                                        — first launch: create <flag>, stderr, exit <firstExit>;
@@ -53,6 +60,7 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 //   FAKECLI_STDERR / FAKECLI_EXIT — failure steering
 //   FAKECLI_SLEEP_MS     — answer only after this long (the probe's timeout arm)
 //   FAKECLI_SIDE_EFFECT  — write a file at this path: a vendor breaking its own read-only promise
+//   FAKECLI_STATE_DIR    — a folder: the record folder (relative) and the model map's launch counter are below it, not in the working folder
 //   FAKECLI_RECORD_DIR   — write each launch's full argv into <pid>-<guid>.argv there, whole or not at all
 //   FAKECLI_RECORD_GATE  — hold that record open until this file exists, saying so in <gate>.held (a test of the recorder)
 //   FAKECLI_HELP_STDOUT / FAKECLI_HELP_EXIT / FAKECLI_HELP_SLEEP_MS
@@ -142,8 +150,29 @@ if (args.Length >= 2 && args[0] == "vendor-mcp")
     return CoaiMcp.FakeCli.McpVendor.Run(args[1], args[2..]);
 }
 
+// The hook handler of the agy coder's guard (epoch 3 E3 s6 t2): the real code of the product, started the way agy starts the hook — from the folder of hooks.json, the payload on stdin.
+if (args is ["--agy-hook"])
+{
+    return CoaiMcp.Runners.Reviewers.AntigravityCoderGuard.RunHook(Console.In, Console.Out, Directory.GetCurrentDirectory());
+}
+
+// The codex coder's model-free verbs (`sandbox`, `debug prompt-input`, `doctor`; epoch 3 E3 s5 t3): answered before the vendor mode, steered by the environment or the minimal-environment file, because a unit's `env -i` carries no FAKECLI_* name.
+if (CoaiMcp.FakeCli.CodexVerbs.Handles(args))
+{
+    return CoaiMcp.FakeCli.CodexVerbs.Run(args);
+}
+
+// agy's `models` (the refresh step of the agy coder's sign-in, epoch 3 E3 s6): as measured on 1.5.18, it refreshes the access token of the sign-in file in its home ONLY when that token is expired.
+if (args is ["models"])
+{
+    return CoaiMcp.FakeCli.AgyCoder.Models();
+}
+
 var minimal = MinimalSteering.Load(args);
 Func<string, string?> read = minimal is { } fromFile ? name => fromFile.GetValueOrDefault(name) : Environment.GetEnvironmentVariable;
+// A relative path of the model map or of the record folder may name the worktree of a job that the launch reaches through --add-dir (an agy coder starts in its guard folder).
+var steeredRead = read;
+read = name => name is "FAKECLI_MODEL_MAP" or "FAKECLI_RECORD_DIR" ? CoaiMcp.FakeCli.CoderVerbs.ResolveSteeringPath(args, steeredRead(name)) : steeredRead(name);
 if (Environment.GetEnvironmentVariable("FAKECLI_MODE") == "vendor" || minimal is not null)
 {
     // A claude consultant asks its CLI's --help before every turn; this answers it without touching stdin.
@@ -157,6 +186,23 @@ if (Environment.GetEnvironmentVariable("FAKECLI_MODE") == "vendor" || minimal is
 
         Console.Out.Write(read("FAKECLI_HELP_STDOUT") ?? "Usage: fake [options]\n");
         return int.TryParse(read("FAKECLI_HELP_EXIT"), out var helpExit) ? helpExit : 0;
+    }
+
+    // The codex coder's write capability (epoch 3 E3 s5 t1) asks `exec --help` and `exec resume --help`: each answers the text of its own variable (the file a test points it at), exit 0, no stdin.
+    if (args is ["exec", "--help"] or ["exec", "resume", "--help"])
+    {
+        var resumed = args.Length == 3;
+        if (int.TryParse(read(resumed ? "FAKECLI_EXEC_RESUME_HELP_EXIT" : "FAKECLI_EXEC_HELP_EXIT"), out var execHelpExit) && execHelpExit != 0)
+        {
+            return execHelpExit;
+        }
+
+        if (read(resumed ? "FAKECLI_EXEC_RESUME_HELP_FILE" : "FAKECLI_EXEC_HELP_FILE") is { Length: > 0 } helpFile && File.Exists(helpFile))
+        {
+            Console.Out.Write(File.ReadAllText(helpFile));
+        }
+
+        return 0;
     }
 
     // A codex asks its CLI's --version before every launch (the tier probe), and `providers` asks it too.
@@ -185,10 +231,84 @@ if (Environment.GetEnvironmentVariable("FAKECLI_MODE") == "vendor" || minimal is
         // NUL-joined, because a recorded field may be multiline (the prompt on stdin) — lines
         // cannot reconstruct an argv, a character no argv contains can. The stdin text is
         // recorded as the LAST field, since that is where the prompt lives now.
+        // FAKECLI_STATE_DIR: a relative record folder is below that folder (the unit's own temp folder), where the clean before every round of checks does not reach.
+        if (read("FAKECLI_STATE_DIR") is { Length: > 0 } stateDir)
+        {
+            record = Path.Combine(stateDir, record);
+            Directory.CreateDirectory(record);
+        }
+
         LaunchRecord.Write(record, string.Join('\0', args.Append(prompt.StdIn)), read("FAKECLI_RECORD_GATE"));
+        CoaiMcp.FakeCli.CodexVerbs.RecordWhere(record);
     }
 
     var steering = Steering.For(prompt.Text, read, CoaiMcp.FakeCli.ModelMap.For(args, read));
+
+    // A coder that looks at what its unit shows it (model map `readFiles`): absolute paths, each tried for reading BEFORE this launch writes anything; the answer of each goes to a sidecar of the record folder, never to stdout.
+    if (steering.Get("READ_FILES") is { Length: > 0 } readFiles && read("FAKECLI_RECORD_DIR") is { Length: > 0 } readRecord)
+    {
+        CoaiMcp.FakeCli.CoderVerbs.TryRead(readFiles, readRecord);
+    }
+
+    // A coder's edits (model map `writeFiles`): files below the working folder, written before the answer and before any wait.
+    if (steering.Get("WRITE_FILES") is { Length: > 0 } writeFiles && CoaiMcp.FakeCli.CwdWrites.Apply(CoaiMcp.FakeCli.PoolKey.Fill(writeFiles), Directory.GetCurrentDirectory()) is { Length: > 0 } notWritten)
+    {
+        Console.Error.WriteLine($"fake-cli: {notWritten}");
+
+        return 65;
+    }
+
+    // A CLI that leaves something in its own HOME (model map `homeFiles`, relative paths below $HOME): the transcript a real CLI keeps there. The key pool searches that folder after a keyed launch (epoch 3 E2 s7).
+    if (steering.Get("HOME_FILES") is { Length: > 0 } homeFiles && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } fakeHome && CoaiMcp.FakeCli.CwdWrites.Apply(CoaiMcp.FakeCli.PoolKey.Fill(homeFiles), fakeHome) is { Length: > 0 } notWrittenHome)
+    {
+        Console.Error.WriteLine($"fake-cli: {notWrittenHome}");
+
+        return 65;
+    }
+
+    // A command of the model in the unit, in its working folder (model map `cwdDelete` and `cwdFifos`, JSON arrays of paths below the working folder): each file is deleted, then a FIFO is made at each name — what the host's plain read of the worktree's toolchain file would wait on for ever.
+    if (steering.Get("CWD_DELETE") is { Length: > 0 } cwdDelete)
+    {
+        foreach (var relative in System.Text.Json.JsonSerializer.Deserialize<string[]>(cwdDelete) ?? [])
+        {
+            File.Delete(Path.Combine(Directory.GetCurrentDirectory(), relative));
+        }
+    }
+
+    if (steering.Get("CWD_FIFOS") is { Length: > 0 } cwdFifos)
+    {
+        foreach (var relative in System.Text.Json.JsonSerializer.Deserialize<string[]>(cwdFifos) ?? [])
+        {
+            var at = Path.Combine(Directory.GetCurrentDirectory(), relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(at)!);
+            using var cwdFifo = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/mkfifo", [at]) { UseShellExecute = false })!;
+            cwdFifo.WaitForExit();
+        }
+    }
+
+    // A command of the model in the unit (model map `homeFifos`, a JSON array of paths below $HOME): a FIFO is made at each name — what a host read that opens with a plain open would wait on for ever.
+    if (steering.Get("HOME_FIFOS") is { Length: > 0 } homeFifos && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } fifoHome)
+    {
+        foreach (var relative in System.Text.Json.JsonSerializer.Deserialize<string[]>(homeFifos) ?? [])
+        {
+            var at = Path.Combine(fifoHome, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(at)!);
+            File.Delete(at);
+            using var fifo = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/mkfifo", [at]) { UseShellExecute = false })!;
+            fifo.WaitForExit();
+        }
+    }
+
+    // A coder that tries to write where it must not (model map `tryWriteFiles`): absolute paths, each attempted; a refusal is a line on stderr and the answer still follows.
+    if (steering.Get("TRY_WRITE_FILES") is { Length: > 0 } tryWriteFiles)
+    {
+        CoaiMcp.FakeCli.CoderVerbs.TryWrite(tryWriteFiles);
+    }
+
+    // A coder whose process ignores the stop signal (model map `ignoreTerm`): the unit stays until the manager's own kill lands (epoch 3 E2, the security verify's M7).
+    System.Runtime.InteropServices.PosixSignalRegistration? ignoredTerm = steering.Get("IGNORE_TERM") == "true"
+        ? System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGTERM, context => context.Cancel = true)
+        : null;
 
     // A vendor that takes its time. It exists for the health probe's timeout arm: a CLI that
     // never answers `--version` must be reported as silent rather than as whatever exit code the
@@ -198,10 +318,18 @@ if (Environment.GetEnvironmentVariable("FAKECLI_MODE") == "vendor" || minimal is
         Thread.Sleep(napMs);
     }
 
+    GC.KeepAlive(ignoredTerm);
+
+    // The fake as an agy coder (epoch 3 E3 s6 t3, t5; model map `agyTools`): agy's stream, and for each scripted tool the hook of .agents/hooks.json asked the way agy asks it.
+    if (steering.Get("AGY_TOOLS") is { Length: > 0 } agyTools)
+    {
+        return CoaiMcp.FakeCli.AgyCoder.Run(args, agyTools, steering.Get, read("FAKECLI_RECORD_DIR") ?? string.Empty);
+    }
+
     var stderrText = steering.Get("STDERR");
     if (stderrText is { Length: > 0 })
     {
-        Console.Error.WriteLine(stderrText);
+        Console.Error.WriteLine(CoaiMcp.FakeCli.PoolKey.Fill(stderrText));
     }
 
     // `-o` means two different things to two vendors. Codex takes `-o <absolute path>.json` — where
@@ -215,12 +343,29 @@ if (Environment.GetEnvironmentVariable("FAKECLI_MODE") == "vendor" || minimal is
     if (outIndex >= 0 && outIndex + 1 < args.Length && Path.IsPathRooted(args[outIndex + 1]) &&
         steering.Get("OUTFILE_TEXT") is { Length: > 0 } fileText)
     {
-        File.WriteAllText(args[outIndex + 1], Placeholders.Fill(fileText, prompt.Text));
+        if (steering.Get("OUTFILE_FIFO") == "1")
+        {
+            // The report file of the launch is a FIFO, not a file (a command of the model in the unit).
+            File.Delete(args[outIndex + 1]);
+            using var report = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/mkfifo", [args[outIndex + 1]]) { UseShellExecute = false })!;
+            report.WaitForExit();
+        }
+        else
+        {
+            File.WriteAllText(args[outIndex + 1], Placeholders.Fill(fileText, prompt.Text));
+        }
     }
 
     if (steering.Get("STDOUT") is { Length: > 0 } stdoutText)
     {
         Console.Out.Write(Placeholders.Fill(stdoutText, prompt.Text));
+    }
+
+    // A turn that says its piece and then does not end (model map `holdAfterMs`): what the stream holds is flushed first, so a deadline that cuts the turn finds it (epoch 3 E3, the turn check of a turn the job's budget cut).
+    if (int.TryParse(steering.Get("HOLD_AFTER_MS"), out var holdAfterMs) && holdAfterMs > 0)
+    {
+        Console.Out.Flush();
+        Thread.Sleep(holdAfterMs);
     }
 
     VibeShape.Write(args, steering.Get("EXPORT_TEXT"), read("FAKECLI_RECORD_ENV"), read("FAKECLI_HOME_WRITE"));
@@ -252,6 +397,21 @@ switch (args0)
 {
     case ["emit", var text]:
         Console.Out.Write(text);
+        return 0;
+
+    case ["emit-repeat", var piece, var times]:
+        using (var repeated = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)))
+        {
+            for (var i = 0L; i < long.Parse(times); i++)
+            {
+                repeated.Write(piece);
+            }
+        }
+
+        return 0;
+
+    case ["emit-bytes", var count]:
+        EmitBytes(long.Parse(count));
         return 0;
 
     case ["emit-to", var dst, var text]:
@@ -319,6 +479,15 @@ switch (args0)
 
         return 0;
 
+    // Epoch 3 E2 s2 t5: the fake as a CODER. `write-files` tries each path and says which it could not write (the OS layer's answer, on stderr), exiting 0; `hold-in` says it is working by writing `ready` into a folder, then waits.
+    case ["set-json-field", var jsonFile, var jsonField, var jsonValue]:
+        return CoaiMcp.FakeCli.CoderVerbs.SetJsonField(jsonFile, jsonField, jsonValue);
+    case ["write-files", .. var writePaths]:
+        return CoaiMcp.FakeCli.CoderVerbs.WriteFiles(writePaths);
+
+    case ["hold-in", var holdFolder, var holdMs]:
+        return CoaiMcp.FakeCli.CoderVerbs.HoldIn(holdFolder, int.Parse(holdMs));
+
     // Every environment variable NAME this child was started with, one per line. The only way to ask
     // what a launch actually handed a process: a dictionary asserted in-process is a test of the
     // dictionary, and what is being measured here is what crossed the process boundary.
@@ -369,6 +538,12 @@ switch (args0)
     // Epoch 3 E1 s1: a role job's lease, held by a child for the given time (the kernel frees it when the child dies or is killed). Writes <file>.held with its pid once it holds it; 75 when busy.
     case ["lease-hold", var leaseFile, var leaseMs]:
         return CoaiMcp.FakeCli.LeaseHoldVerb.Run(leaseFile, int.Parse(leaseMs));
+
+    // Epoch 3 E2 s7: the key pool's lock file held by a child for the given time (FileShare.None; the kernel frees it when the child dies or is killed). Prints `held` once it holds it; 75 when busy.
+    case ["pool-lock-hold", var poolLock, var poolLockMs]:
+        return CoaiMcp.FakeCli.PoolLockVerb.Run(poolLock, int.Parse(poolLockMs));
+
+    case ["slot-hold", var slotFolder, var slotCount, var slotMem, var slotHolder, var slotEstimate, var slotMs]: return CoaiMcp.FakeCli.SlotHoldVerb.Run(slotFolder, slotCount, slotMem, slotHolder, slotEstimate, slotMs); // epoch 3 E5 s2 t4: a heavy slot held by a child
 
     // Epoch 3 E1 s1 (A14): a memory hog, and a small parent that starts it as its child and writes the child's exit code — the shape of a runner and the CLI it owns.
     case ["alloc", var allocMb, var allocLog]:
@@ -445,6 +620,19 @@ switch (args0)
     default:
         Console.Error.WriteLine($"fake-cli: unknown verb [{string.Join(' ', args0)}]");
         return 64;
+}
+
+/// <summary>The <c>emit-bytes</c> verb: exactly <paramref name="count"/> bytes of ASCII on stdout, in lines of 99 characters and a newline, written through one buffered stream.</summary>
+static void EmitBytes(long count)
+{
+    var line = new byte[100];
+    Array.Fill(line, (byte)'x');
+    line[99] = (byte)'\n';
+    using var stdout = Console.OpenStandardOutput();
+    for (var written = 0L; written < count; written += line.Length)
+    {
+        stdout.Write(line, 0, (int)Math.Min(line.Length, count - written));
+    }
 }
 
 /// <summary>
@@ -700,6 +888,7 @@ static class LaunchRecord
             HoldOpen(gate);
         }
 
+        CoaiMcp.FakeCli.PoolKey.Record(dir, name);
         File.Move(writing, Path.Combine(dir, name + ".argv"));
     }
 
@@ -733,7 +922,9 @@ sealed partial class FakeCliJsonContext : System.Text.Json.Serialization.JsonSer
 /// </summary>
 static class Placeholders
 {
-    public static string Fill(string text, string prompt) =>
+    public static string Fill(string text, string prompt) => CoaiMcp.FakeCli.PoolKey.Fill(FillPaths(text, prompt));
+
+    private static string FillPaths(string text, string prompt) =>
         System.Text.RegularExpressions.Regex.Replace(
             text,
             @"\{\{(cwd-file|adddir-file|prompt-path|path-in-prompt):([^}]+)\}\}",

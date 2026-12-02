@@ -175,7 +175,8 @@ public sealed class AVibeDiskRowExpandsAParentFolderTests : IDisposable
             if (first)
             {
                 first = false;
-                Thread.Sleep(TimeSpan.FromSeconds(2));
+                // Far over the 1 s budget: the budget's timer fires on a pool thread, and on a loaded runner (a coverage run, every class at once) it can be seconds late, so a 2 s sleep let the walk go on to the git step before the budget was seen.
+                Thread.Sleep(TimeSpan.FromSeconds(8));
             }
 
             return FolderListings.Read(path);

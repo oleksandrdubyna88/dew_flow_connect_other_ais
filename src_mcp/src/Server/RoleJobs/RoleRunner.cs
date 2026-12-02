@@ -1,5 +1,6 @@
 using CoaiMcp.Core.Notices;
 using CoaiMcp.Runners.Processes;
+using CoaiMcp.Runners.Slots;
 
 namespace CoaiMcp.Server.RoleJobs;
 
@@ -35,6 +36,15 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
 
     /// <summary>The settings the work reads — the environment over the data directory's settings file — asked AFTER the job's environment was restored, so it sees what the start captured.</summary>
     internal Func<Func<string, string?>> SettingsOf { get; init; } = () => Environment.GetEnvironmentVariable;
+
+    /// <summary>The reading of <c>MemAvailable</c> the heavy slot's memory test uses (epoch 3 E5): the host's own; a test hands a fake.</summary>
+    internal MemInfo SlotMemory { get; init; } = MemInfo.Current;
+
+    /// <summary>How long a coder's runner tries for its heavy slot before it ends the job <c>no-slot</c>: 30 seconds (<see cref="HeavyRoles.SlotWait"/>).</summary>
+    internal TimeSpan SlotWait { get; init; } = HeavyRoles.SlotWait;
+
+    /// <summary>Whether this host is WSL, where the count of heavy slots is 2 at most (<see cref="RoleJobSettings.OnWsl"/>).</summary>
+    internal bool OnWsl { get; init; } = RoleJobSettings.OnWsl;
 
     public async Task<int> RunAsync(string jobId, CancellationToken stop)
     {
@@ -94,17 +104,40 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
         }
 
         using var watch = new RunWatch(clock, folder, lease, stop, TimeSpan.FromMinutes(Math.Max(1, request.TimeoutMinutes)), WatchEvery, HeartbeatEvery);
-        var outcome = await RunWorkAsync(descriptor, new RunContext(request, running, folder.Location, store.DataDir, SettingsOf(), log, clock, Notice, lease, watch), watch);
+        var settings = SettingsOf();
+
+        // A coder holds ONE heavy slot for its whole life, taken before the worktree is made (epoch 3 E5 section C): no slot is a failed job with the stop `no-slot` — no model call, no failover, no worktree.
+        var slot = HeavyRoles.HoldsASlot(request.Role) ? await TakeSlotAsync(request, settings, watch) : null;
+        using var held = (slot as HeavyTake.Held)?.Lease;
+        var outcome = slot switch
+        {
+            _ when watch.Why != StopWhy.None => new RoleWorkOutcome.Stopped(),
+            HeavyTake.Refused refused => new RoleWorkOutcome.Failed(RoleStopWords.NoSlot, refused.Sentence),
+            _ => await RunWorkAsync(descriptor, new RunContext(request, running, folder.Location, store.DataDir, settings, log, clock, Notice, lease, watch), watch),
+        };
         await watch.EndedAsync();
 
         return Finish(lease, outcome, watch.Why, request);
+    }
+
+    /// <summary>The slot of a coder's runner: tried for <see cref="SlotWait"/> while the heartbeat beats and a cancel is looked for; a cancel that fires during the wait ends the try (the caller then stops the job as cancelled).</summary>
+    private async Task<HeavyTake> TakeSlotAsync(RoleJobRequest request, Func<string, string?> settings, RunWatch watch)
+    {
+        try
+        {
+            return await HeavyRoles.TakeAsync(settings, OnWsl, SlotMemory, clock, request.RepoPath, request.BaseSha, request.JobId, SlotWait, watch.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return new HeavyTake.Refused("the job was stopped while it waited for a heavy slot");
+        }
     }
 
     private static async Task<RoleWorkOutcome> RunWorkAsync(RoleDescriptor descriptor, RunContext run, RunWatch watch)
     {
         try
         {
-            return await descriptor.CreateWork().RunAsync(run, watch.Token);
+            return RoleWarnings.Added(await descriptor.CreateWork().RunAsync(run, watch.Token), run.LastMismatch);
         }
         catch (OperationCanceledException)
         {
@@ -126,7 +159,7 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
         var written = outcome switch
         {
             RoleWorkOutcome.Succeeded done => lease.Publish(done.ResultJson, job => job with { State = RoleJobStates.Succeeded, EndedUtc = now, Child = null }),
-            RoleWorkOutcome.Failed failed => Close(lease, job => job with { State = RoleJobStates.Failed, Stop = failed.Stop, Reason = failed.Reason, EndedUtc = now, Child = null }),
+            RoleWorkOutcome.Failed failed => FailedWrite(lease, failed, now),
             _ => Close(lease, job => Stopped(job, why, request, now)),
         };
 
@@ -136,6 +169,14 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
         }
 
         return Finished(written);
+    }
+
+    /// <summary>A failed job closes with its stop and reason; one that has evidence publishes it in the same step (<see cref="RoleLease.Publish"/>), so a reader never sees the terminal state without it.</summary>
+    private static RoleJobWrite FailedWrite(RoleLease lease, RoleWorkOutcome.Failed failed, DateTime now)
+    {
+        Func<RoleJobRecord, RoleJobRecord> close = job => job with { State = RoleJobStates.Failed, Stop = failed.Stop, Reason = failed.Reason, EndedUtc = now, Child = null };
+
+        return failed.ResultJson is { } result ? lease.Publish(result, close) : Close(lease, close);
     }
 
     private static RoleJobRecord Stopped(RoleJobRecord job, StopWhy why, RoleJobRequest request, DateTime now) => why switch
@@ -196,11 +237,35 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
 
         public bool Trying(string model) => Written(lease.Write(current => current with { Model = model }));
 
-        public bool Attempted(RoleAttempt attempt) => Written(lease.Write(current => current with { Attempts = [.. current.Attempts, attempt] }));
+        public bool Attempted(RoleAttempt attempt)
+        {
+            // The attempt that ENDS the job is the last one recorded: its mismatch (or its absence) is the one the envelope carries.
+            LastMismatch = attempt.Mismatch;
+
+            return Written(lease.Write(current => current with { Attempts = [.. current.Attempts, attempt] }));
+        }
+
+        /// <summary>The family-mismatch sentence of the attempt recorded last, or empty (<see cref="RoleAttempt.Mismatch"/>).</summary>
+        public string LastMismatch { get; private set; } = string.Empty;
 
         public bool Repaired(int turns) => Written(lease.Write(current => current with { RepairTurns = turns }));
 
         public bool StillWriter() => lease.IsCurrent();
+
+        public RoleJobWrite Guarded(Action step) => Fenced(lease.Guarded(step));
+
+        public async Task<RoleJobWrite> GuardedAsync(Func<Task> step) => Fenced(await lease.GuardedAsync(step));
+
+        /// <summary>A step the lease refused as stale or over means somebody took the job over: the work must stop, and the watch is told so.</summary>
+        private RoleJobWrite Fenced(RoleJobWrite written)
+        {
+            if (written is RoleJobWrite.Stale or RoleJobWrite.Over)
+            {
+                watch.Stale();
+            }
+
+            return written;
+        }
 
         /// <summary>A write the lease refused as stale means somebody took the job over: the work must stop, and the watch is told so.</summary>
         private bool Written(RoleJobWrite written)

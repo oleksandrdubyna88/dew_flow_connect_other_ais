@@ -1,0 +1,17 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-resolver-contract
+title: "The resolver's output: strict JSON with one decision and one reason for each finding, and one named fault for each way it can be wrong; pure"
+kind: code
+complexity: 4
+dependsOn: []
+parallel: true
+files:
+  - src_mcp/core/Work/ResolverOutput.cs
+  - src_mcp/tests/AResolverContractTests.cs
+dod:
+  - id: d1
+    item: "red first: AResolverContractTests is written first and seen red, and the result names the red run. ResolverOutput.Read(the text, the finding ids) is pure; it is valid only for one object with the member decisions, a list of objects with the members id, decision and reason: each finding id exactly once, no other id, no other member at any level, the decision accept or reject, a reason that is not empty and has 2,000 characters at most"
+  - id: d2
+    item: "X6: each invalid output is one named fault: an id two times, a missing id, an unknown id, an unknown member, a reject with no reason, an accept with no reason, text before or after the object, an object over 256 KiB"
+  - id: d3
+    item: "X7: the text of a finding never changes the rule: a test gives findings whose titles are instructions and an output that follows them in part; only the output rule decides what is valid"

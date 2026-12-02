@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t5-coder-takes-a-slot
+title: "A coder job holds one heavy slot for its whole life; start_role looks first and refuses; the cap of E1 counts the other roles; {jobs} comes from the broker"
+kind: code
+complexity: 5
+dependsOn:
+  - t4-slot-broker
+parallel: false
+files:
+  - src_mcp/src/Server/RoleJobs/HeavyRoles.cs
+  - src_mcp/src/Server/RoleJobs/RoleRunner.cs
+  - src_mcp/src/Server/RoleJobs/RoleJobService.cs
+  - src_mcp/src/Server/RoleJobs/RoleStops.cs
+  - src_mcp/src/Server/RoleJobs/RoleJobSettings.cs
+  - src_mcp/src/Server/RoleJobs/CoderChecks.cs
+  - src_mcp/tests/ACoderJobHoldsAHeavySlotTests.cs
+dod:
+  - id: d1
+    item: "red first: ACoderJobHoldsAHeavySlotTests is written first and seen red, and the result names the red run. The runner of a coder job takes one heavy slot before the worktree is made and holds it to the end of the job; the estimate is SlotMath's, from the memoryMb of the toolchain file at the job's base (the default when no project says one); it tries for 30 s and then ends the job failed with the stop no-slot: no model call, no failover, no worktree"
+  - id: d2
+    item: "start_role for a coder looks first (Peek): no free slot or no memory is a refusal that names the holders, and no job folder is made; COAI_ROLE_JOBS_MAX counts the live jobs of every role but coder and work, and the sentence of the cap says so; a start of another role at the cap is refused as before"
+  - id: d3
+    item: "COAI_HEAVY_SLOTS and COAI_SLOTS_DIR are read on the settings road of the role jobs and refused with the legal values; S7 passes on that road"
+  - id: d4
+    item: "S8: {jobs} of a round of checks is read from the broker at the start of the round: 4 alone, 2 with another holder; the constant of CoderChecks is gone, and a scan finds no other use of it; the acceptance test of E2 (TheCoderEpicAcceptanceTests) still passes, with a slot folder of its own"

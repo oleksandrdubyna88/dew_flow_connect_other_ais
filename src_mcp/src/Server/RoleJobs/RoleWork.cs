@@ -13,8 +13,11 @@ internal abstract record RoleWorkOutcome
     /// <summary>The role finished and has an answer — a JSON document, written to <c>result.json</c> after the generation is compared.</summary>
     public sealed record Succeeded(string ResultJson) : RoleWorkOutcome;
 
-    /// <summary>The role could not finish. <see cref="Stop"/> is a short word and <see cref="Reason"/> the sentence a person reads.</summary>
-    public sealed record Failed(string Stop, string Reason) : RoleWorkOutcome;
+    /// <summary>
+    /// The role could not finish. <see cref="Stop"/> is a short word and <see cref="Reason"/> the sentence a person reads. <see cref="ResultJson"/>, when the role has one, is written to <c>result.json</c> in the same step as the terminal
+    /// state — the evidence of a failed job that did leave something behind (the coder's branch, its checks and the last failure digest); null for the failures that leave nothing.
+    /// </summary>
+    public sealed record Failed(string Stop, string Reason, string? ResultJson = null) : RoleWorkOutcome;
 
     /// <summary>The work saw its token fire and stopped. The runner knows WHY it fired (a cancel, a timeout, a signal, a lost lease) and writes the matching state.</summary>
     public sealed record Stopped : RoleWorkOutcome;
@@ -69,6 +72,14 @@ internal interface IRoleRun
     /// nothing there (spec A, "Lease + generation").
     /// </summary>
     bool StillWriter();
+
+    /// <summary>
+    /// A protected write of a run (epoch 3 E5 s5 t2, C11): <paramref name="step"/> runs under <c>job.lock</c> after the generation is compared, as ONE step (<see cref="RoleLease.Guarded"/>). Stale, over or gone: the step did not run.
+    /// </summary>
+    RoleJobWrite Guarded(Action step);
+
+    /// <summary><see cref="Guarded"/> for a step that awaits.</summary>
+    Task<RoleJobWrite> GuardedAsync(Func<Task> step);
 }
 
 /// <summary>
@@ -90,8 +101,12 @@ internal interface IRoleWork
 /// A role's own look at a request, made at the start BEFORE the router and before any folder is made: the empty string when the request is fit for the role, else the sentence that refuses it (the BA refuses an epic that already has
 /// a story). Null for a role with nothing to check.
 /// </param>
+/// <param name="NeedsBrief">
+/// True for a role that answers a QUESTION (the scout, the judge): <c>brief</c> is required and <c>taskFile</c> is optional, the file the question is about. False, the default, keeps the rule of the BA and the coder: exactly one of
+/// <c>taskFile</c> and <c>brief</c>.
+/// </param>
 /// <param name="RouteAs">
 /// The role-table name the router reads for this role's models (<c>ba</c>, <c>coder</c>…), or empty for a role that asks no model — the <c>probe</c>, whose route is empty. A start for a role whose list is empty is refused
 /// naming <c>COAI_ROLES_MODELS</c> before any folder is made (epoch 3 E1 s3).
 /// </param>
-internal sealed record RoleDescriptor(string Role, string Summary, Func<IRoleWork> CreateWork, string RouteAs = "", Func<RoleJobRequest, string>? Check = null);
+internal sealed record RoleDescriptor(string Role, string Summary, Func<IRoleWork> CreateWork, string RouteAs = "", Func<RoleJobRequest, string>? Check = null, bool NeedsBrief = false);

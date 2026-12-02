@@ -535,7 +535,7 @@ test('a round from a session file that predates the field reads exactly as it di
 });
 
 /**
- * The line is EXECUTED, not string-matched — `common/generated-code-tests.md`.
+ * The line is EXECUTED, not string-matched — `common/testing.md`.
  *
  * <p>`askedByHtml` is the function the page runs: it is embedded into the page script by assignment
  * (`var askedByHtml = ...toString()`), so calling it here calls what a reader's browser calls. A

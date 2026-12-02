@@ -82,6 +82,68 @@ public static class ServerNoticeCodes
     /// <summary>A role job ended <c>failed</c> — every model of its route stopped, or a stop that allows no failover (<c>tree-changed</c>, <c>output-invalid</c>), or its own timeout. Subject is the job id; one per job (epoch 3 E1 s3).</summary>
     public const string RoleJobFailed = "role-job-failed";
 
+    /// <summary>
+    /// A claude key of the pool was refused by the vendor and is now <c>dead</c> (epoch 3 E2 s7, KEY_POOL_SPEC.md section 5). Subject is the key id; ONE per key. It names the label and the id — never the key.
+    /// </summary>
+    public const string ClaudeKeyDead = "claude-key-dead";
+
+    /// <summary>The exact text of a pool key was found in what its own launch printed or in the coder's changed files: the key is <c>dead (exposed)</c> and must be revoked at the vendor. Subject is the key id; ONE per key.</summary>
+    public const string ClaudeKeyExposed = "claude-key-exposed";
+
+    /// <summary>A failed test passed on the one re-run and was excused (E4 s5 t5; SPEC F): the check counted it as passed and listed it under <c>flaky</c> in the result. Subject is the job id; ONE per job.</summary>
+    public const string CoderTestFlaky = "coder-test-flaky";
+
+    /// <summary>Every claude key of the pool is disabled, dead or cooling: a pick found none. Subject is <c>pool</c>; at most one in 30 minutes.</summary>
+    public const string ClaudeKeysExhausted = "claude-keys-exhausted";
+
+    /// <summary>
+    /// The claude key pool of this device holds no key at all, and a role job that needs one was refused or its claude models were skipped (epoch 3 E2 s7, KEY_POOL_SPEC.md section 6). Subject is the UTC date, so one per day coalesces on the page.
+    /// </summary>
+    public const string ClaudeKeysEmpty = "claude-keys-empty";
+
+    /// <summary>
+    /// A claude role job ran on the PERSON'S OWN sign-in because the device switch <c>COAI_ROLE_CLAUDE_PERSON_SIGN_IN</c> is set and the pool holds no key (epoch 3 E2 s7). Subject is the UTC date, so one per day coalesces on the page.
+    /// </summary>
+    public const string ClaudePersonSignInUsed = "claude-person-sign-in-used";
+
+    /// <summary>
+    /// The instruction step of a coder job printed text that looks like a credential (epoch 3 E3, owner decision of 2026-11-26): the job went on and the output reached the prompt as it was, and this records the finding. Subject is the job id; the title and detail
+    /// name the class of the secret and the line, NEVER the value. Read by the extension's notifications like every notice; a later screen may show the findings in a tab of their own.
+    /// </summary>
+    public const string InstructionsSecret = "instructions-secret";
+
+    /// <summary>
+    /// The real sign-in file of a vendor (codex, agy) was not what it was when a coder job began: its sha256 or its modification time differ at the job's end (epoch 3 E3 s7 t6 d4). coai opens that file for reading only and gives the unit a copy, so something else changed it — usually the person's own CLI.
+    /// Subject is the job id; the notice names the vendor and says the two times, never a hash of a secret as a secret and never any text of the file.
+    /// </summary>
+    public const string SignInFileChanged = "sign-in-file-changed";
+
+    /// <summary>
+    /// A task of a detached run whose code round nobody resolved in time and whose resolver gave no valid answer was closed good enough, with its findings left OPEN (epoch 3 E5 s4 t5). Subject is the run's job id and the task; ONE for a task.
+    /// </summary>
+    public const string WorkTaskGoodEnough = "work-task-good-enough";
+
+    /// <summary>
+    /// The resolver of a detached run REJECTED a finding that gates (blocking or major) and the round was closed with that reject (epoch 3 E5 s4, verify E5-S25). A reject of the resolver can make the next round pass, so the person is told. Subject is the run's job id and the task; ONE for a task.
+    /// </summary>
+    public const string WorkResolverRejectedGating = "work-resolver-rejected-gating";
+
+    /// <summary>
+    /// A run of the work scheduler ended <c>partial</c>: at least one task did not merge (epoch 3 E5 s5 t3, R3). Subject is the run's job id; the detail holds the counts of the end states, one notice for a run.
+    /// </summary>
+    public const string WorkRunPartial = "work-run-partial";
+
+    /// <summary>
+    /// A run of the work scheduler checked its start commit and the checks were red (or not configured, or the toolchain file was refused): no coder job was started (epoch 3 E5 s5 t5, R7). Subject is the run's job id.
+    /// </summary>
+    public const string WorkRunBaseRed = "work-run-base-red";
+
+    /// <summary>
+    /// The preflight of a codex coder found a tool that is not in the known set of 11 (epoch 3 E3 s2 t5; <c>SPEC_CHANGES.md</c> Q3 item 5): the job was refused before the coder started. ONE notice for the job. Subject is the job id. It names the vendor, the model as asked and as resolved, the installed CLI release and the names — a name only when it is
+    /// 1 to 64 characters of letters, digits, underscore, dot and hyphen (any other name is said as a name that cannot be shown, with its length), at most 5, then the count. The tab that shows it is epoch 4 <c>e4-local-pages</c>.
+    /// </summary>
+    public const string CoderToolUnknown = "coder-tool-unknown";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -105,5 +167,18 @@ public static class ServerNoticeCodes
         RoleJobLost,
         RoleModelSwitched,
         RoleJobFailed,
+        CoderTestFlaky,
+        ClaudeKeyDead,
+        ClaudeKeyExposed,
+        ClaudeKeysExhausted,
+        ClaudeKeysEmpty,
+        ClaudePersonSignInUsed,
+        InstructionsSecret,
+        SignInFileChanged,
+        WorkTaskGoodEnough,
+        WorkResolverRejectedGating,
+        WorkRunPartial,
+        WorkRunBaseRed,
+        CoderToolUnknown,
     ];
 }

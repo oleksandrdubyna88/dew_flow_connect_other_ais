@@ -34,7 +34,33 @@ internal sealed record RoleAttempt(int N, string Model, string Vendor, string St
 
     public long TokensOut { get; init; }
 
-    public RoleAttempt Normalised() => this with { Model = Model ?? string.Empty, Vendor = Vendor ?? string.Empty, Stop = Stop ?? string.Empty, Reason = Reason ?? string.Empty, EvidenceRef = EvidenceRef ?? string.Empty };
+    /// <summary>
+    /// The model name the attempt launched with, when it is not the name as asked (<see cref="Model"/>): a codex family (<c>terra</c>) resolved to the newest model the installed CLI lists when the job reached the entry (<c>gpt-6.1-terra</c>, epoch 3 E3 s2 t5). Empty when the name was used as given.
+    /// Resolved once, here; every later turn of the attempt's session uses it.
+    /// </summary>
+    public string ResolvedModel { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The claude key this attempt ran on (epoch 3 E2 s7): the pool key's id, <c>person-sign-in</c> when the device switch ran it on the person's own sign-in, empty when the attempt carried no key (another vendor, or a job from before the pool). Not a secret: a hash prefix.
+    /// </summary>
+    public string KeyId { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The model ids the CLI's own result named as the ones that ANSWERED the attempt, comma-joined, each once, in the order first named (claude's <c>modelUsage</c> keys; the port of PR #1065) — what ran, beside <see cref="Model"/> (what was asked) and
+    /// <see cref="ResolvedModel"/> (what it was launched with). Empty when the vendor names none. A RECORD: it never stops a job.
+    /// </summary>
+    public string AnsweredModel { get; init; } = string.Empty;
+
+    /// <summary>The sentence of the family mismatch the attempt met (<c>asked for haiku (haiku), but the CLI's own result says it ran claude-sonnet-5-5…</c>), or empty. When the attempt is the one that answered, the same sentence is a <c>model-mismatch</c> warning of the result envelope.</summary>
+    public string Mismatch { get; init; } = string.Empty;
+
+    /// <summary>The CLI release the attempt's launch ran with, as its own <c>--version</c> named it; empty when none was asked. A RECORD (owner decision of 2026-11-26): no release ever stops a job.</summary>
+    public string CliVersion { get; init; } = string.Empty;
+
+    /// <summary>The release of that vendor's CLI measured last (<c>shared/coder-boundary-releases.json</c>, or claude's recorded measure), beside <see cref="CliVersion"/>: history, not a condition. Empty when nothing was measured.</summary>
+    public string LastMeasuredVersion { get; init; } = string.Empty;
+
+    public RoleAttempt Normalised() => this with { CliVersion = CliVersion ?? string.Empty, LastMeasuredVersion = LastMeasuredVersion ?? string.Empty, Model = Model ?? string.Empty, Vendor = Vendor ?? string.Empty, Stop = Stop ?? string.Empty, Reason = Reason ?? string.Empty, EvidenceRef = EvidenceRef ?? string.Empty, KeyId = KeyId ?? string.Empty, ResolvedModel = ResolvedModel ?? string.Empty, AnsweredModel = AnsweredModel ?? string.Empty, Mismatch = Mismatch ?? string.Empty };
 }
 
 /// <summary>
@@ -60,6 +86,9 @@ internal sealed record RoleJobRequest
 
     public string WorkItem { get; init; } = string.Empty;
 
+    /// <summary>The commit a coder's worktree starts at (a full 40-character id); empty for "the HEAD of the repository when the coder's work began" (epoch 3 E2 s3 t3). Other roles ignore it.</summary>
+    public string BaseSha { get; init; } = string.Empty;
+
     public DateTime CreatedUtc { get; init; }
 
     /// <summary>Strings a reader may meet as null (a field an older or newer build did not write, doctrine 4a) become empty; the request is read through this.</summary>
@@ -72,6 +101,7 @@ internal sealed record RoleJobRequest
         Brief = Brief ?? string.Empty,
         Model = Model ?? string.Empty,
         WorkItem = WorkItem ?? string.Empty,
+        BaseSha = BaseSha ?? string.Empty,
     };
 }
 
@@ -93,6 +123,15 @@ internal sealed record RoleJobRecord
     public string WorkItem { get; init; } = string.Empty;
 
     public string TaskFile { get; init; } = string.Empty;
+
+    /// <summary>The commit a coder's worktree starts at, settled at the start (<see cref="CoderBase"/>); empty for every other role and for a job written before the field.</summary>
+    public string BaseSha { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The plan a coder job was started under — the branch of the repository when it started, the session of that branch and the plan revision that session had proceeded (<see cref="CoderPlanBinding"/>). Null for every other role
+    /// and for a job written before the field, which the gate then refuses to bind. Read by the gate from here, never from the branch name.
+    /// </summary>
+    public CoderPlanLink? Plan { get; init; }
 
     public string State { get; init; } = RoleJobStates.Queued;
 
@@ -146,6 +185,8 @@ internal sealed record RoleJobRecord
         Repo = Repo ?? string.Empty,
         WorkItem = WorkItem ?? string.Empty,
         TaskFile = TaskFile ?? string.Empty,
+        BaseSha = BaseSha ?? string.Empty,
+        Plan = Plan?.Normalised(),
         State = State ?? RoleJobStates.Queued,
         Launcher = Launcher ?? string.Empty,
         Model = Model ?? string.Empty,
@@ -192,8 +233,6 @@ internal static class RoleJobLimits
 
     /// <summary>The default <c>MemoryMax</c> of a runner's unit, in MiB (<c>COAI_ROLE_MEMORY_MB</c>).</summary>
     public const int DefaultMemoryMegabytes = 4096;
-
-    public const int DefaultTimeoutMinutes = 30;
 }
 
 [JsonSourceGenerationOptions(

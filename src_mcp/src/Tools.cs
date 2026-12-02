@@ -4,7 +4,7 @@ using ModelContextProtocol.Server;
 namespace CoaiMcp;
 
 /// <summary>
-/// The thirteen tools, wired to <see cref="PanelService"/>. No prefix of their own: the client
+/// The twenty tools, wired to <see cref="PanelService"/>. No prefix of their own: the client
 /// namespaces by its config key, so these surface as <c>mcp__coai__review_plan</c> and so on.
 /// Every answer is a JSON string — trivial schemas, which is what an AOT binary with
 /// reflection-based JSON turned off wants, and what agents read anyway.
@@ -84,23 +84,37 @@ internal static class Tools
             });
 
         yield return McpServerTool.Create(
-            // `planText`, `committedPlan` and `expectedCommit` are optional WITH C# defaults — the `resolve` lesson: without
-            // one the SDK publishes an argument as required. Exactly one of the first two is wanted — a refusal says so.
-            async (string repoPath, string branch, string? planText = null, string? committedPlan = null, string? expectedCommit = null, string? workItem = null) =>
+            // `planText`, `committedPlan`, `featureFolder` and `expectedCommit` are optional WITH C# defaults — the `resolve` lesson: without
+            // one the SDK publishes an argument as required. Exactly one of the first three is wanted — a refusal says so.
+            async (string repoPath, string branch, string? planText = null, string? committedPlan = null, string? expectedCommit = null, string? workItem = null, string? featureFolder = null) =>
                 await (await host.CurrentAsync()).ReviewPlanAsync(
-                    repoPath, branch, new PlanInput(planText ?? string.Empty, committedPlan ?? string.Empty, expectedCommit ?? string.Empty) { WorkItem = workItem ?? string.Empty }),
+                    repoPath, branch,
+                    new PlanInput(planText ?? string.Empty, committedPlan ?? string.Empty, expectedCommit ?? string.Empty) { WorkItem = workItem ?? string.Empty, FeatureFolder = featureFolder ?? string.Empty }),
             new McpServerToolCreateOptions
             {
                 Name = "review_plan",
                 Title = "Send the plan to every enabled provider for independent critique",
                 Description = """
                     The plan gate. One reviewer per enabled provider reads the plan and nothing else (no checkout), and
-                    answers findings. Give the plan ONE way: `planText` (the plan document, verbatim) or `committedPlan`
+                    answers findings. Give the plan ONE way: `planText` (the plan document, verbatim), `committedPlan`
                     (the repo-relative path of a plan file that is COMMITTED — the server reads it from git at the
-                    branch's tip, so a large plan never passes through you). `committedPlan` is refused, before any
+                    branch's tip, so a large plan never passes through you) or `featureFolder` (the repo-relative folder
+                    of a COMMITTED work plan, the one that holds feature.yaml, such as `v2`). `committedPlan` is refused, before any
                     round is spent, when the file is not in that commit, is not a regular UTF-8 text file of 1 byte to
                     256 KiB, is a credential-shaped name, or is edited or staged in the checkout (when the checkout is on that commit; otherwise nothing is compared and the round notes it); commit it first.
-                    `expectedCommit` (40 hex, only with `committedPlan`) refuses the round if the branch tip moved.
+                    `expectedCommit` (40 hex, only with `committedPlan` or `featureFolder`) refuses the round if the branch tip moved.
+
+                    With `featureFolder` the server reads the folder from git at the branch tip (never the working tree), validates
+                    the whole feature with this device's work-method limits — an invalid folder is refused with its first 10 errors
+                    (code, node, message), the total and the limits' source, before any reviewer, round or worktree — and packs the
+                    SCOPE for the reviewers in topological order: feature.yaml, the plan file, the ancestors, then each story after the stories it depends
+                    on, with one line for each outside dependency and a line `Not sent` naming what they did not get (the architecture files, free
+                    markdown files, the count of other nodes). The scope is the node `workItem` names (an epoch, epic, story or task folder
+                    inside the feature folder); with no `workItem` it is the whole feature. A file over 64 KiB, a folder over 2 000 entries or a pack over
+                    256 KiB is refused, never cut; an edited, staged or untracked plan file under the scope is refused when the checkout is on that commit.
+                    The approval of such a round is an id over every file the reviewers read and every outside dependency: a coder job is bound only when its
+                    task is inside the scope, and a later change to what the reviewers read — not a new RESULTS file — refuses its start and names the
+                    first path or node that differs; the cure is a new plan round.
                     Every reviewer is told the plan ends at its `END OF PLAN` line; one that did not receive it
                     whole does not count as answering. The reply
                     carries the merged, de-duplicated findings, the honest reviewer count, the
@@ -552,8 +566,8 @@ internal static class Tools
 
         yield return McpServerTool.Create(
             // `timeoutMinutes` and the optional strings carry C# defaults: without one the SDK publishes an argument as required.
-            async (string role, string repoPath, string? taskFile = null, string? brief = null, string? model = null, int? timeoutMinutes = null, string? workItem = null) =>
-                await (await host.CurrentAsync()).RoleJobs().StartAsync(role, repoPath, taskFile, brief, model, timeoutMinutes, workItem),
+            async (string role, string repoPath, string? taskFile = null, string? brief = null, string? model = null, int? timeoutMinutes = null, string? workItem = null, string? baseSha = null) =>
+                await (await host.CurrentAsync()).RoleJobs().StartAsync(role, repoPath, taskFile, brief, model, timeoutMinutes, workItem, baseSha),
             new McpServerToolCreateOptions
             {
                 Name = "start_role",
@@ -561,12 +575,18 @@ internal static class Tools
                 Description = """
                     Starts `role` as a DETACHED job and answers at once with `{jobId, state, route[], launcher}` — it never waits for the role. The job outlives this call, this server and
                     your session: it is run by its own process, which holds the job's lease and writes the result into the job's folder. Read it with `role_status`, stop it with `role_cancel`.
-                    Send exactly one of `taskFile` (a path inside `repoPath`, written from its top level) or `brief` (text, at most 64 KiB). `model` is optional and names one model;
-                    `timeoutMinutes` is 1 to 1440 (default 30); `workItem` is the plan item the job is for. At most `COAI_ROLE_JOBS_MAX` jobs run at once (3, and 2 on WSL): a start past the
+                    Send exactly one of `taskFile` (a path inside `repoPath`, written from its top level) or `brief` (text, at most 64 KiB) — except `scout` and `judge`, which answer a question: they need `brief` (the question) and may add `taskFile`, the file it is about. `model` is optional and names one model;
+                    `timeoutMinutes` is 1 to 1440 (default {TIMEOUT_DEFAULTS}); `workItem` is the plan item the job is for; `baseSha` (the coder only) is the full 40-character commit the coder's worktree starts at — without it, the HEAD of `repoPath` at this call. At most `COAI_ROLE_JOBS_MAX` jobs run at once (3, and 2 on WSL): a start past the
                     cap is REFUSED with the live job ids, never queued. A role with no descriptor in this build is refused naming the roles that can be started (today: `ba`, which plans
-                    the epic named by `taskFile` (an `epic.yaml` with no stories) into stories and tasks and writes them after `validate_work`'s rules pass; and `probe`, a diagnostic
+                    the epic named by `taskFile` (an `epic.yaml` with no stories) into stories and tasks and writes them after `validate_work`'s rules pass; `coder`, which works on ONE task —
+                    `taskFile` is its `task.yaml` — in its own git worktree made at `baseSha` and answers with the branch `coder/<jobId>`, the one commit coai made of its work, the files that
+                    changed (from git) and the coder's report, as `result` of `role_status`; there is no `start_coder` tool, the coder is this case, and it is launched only on a launchable coder vendor — claude, and codex or agy only where the coder boundary table (`shared/coder-boundary-releases.json`) holds the verdict ship AND the mark launchable for them (neither is launchable today); a model of another vendor is dropped from its route with the reason, and one you name on such a vendor is refused naming the launchable vendors; `scout`, which answers the question in `brief` (about
+                    the file `taskFile`, when one is given) READ-ONLY on the `scout` models, as `result` = `{status, facts[{claim, evidence[{file, line, text, verified, why}]}], files[{path, exists}], unknown[], counts, repairTurns, commit}` —
+                    coai checks every evidence item against the file itself (`verified`), and a text that is blank or a path that leaves the repository is an error of the answer; `judge`, which decides or reviews
+                    the question in `brief` READ-ONLY on the `important` models only (a `model` outside that list is refused) and answers `{status, verdict: approve|revise|reject, summary, findings[{id, severity,
+                    title, detail, evidence[], fix}], decision, counts, repairTurns, commit}` with the same checked evidence; it writes no file; and `probe`, a diagnostic
                     that runs a scripted brief — `succeed`, `sleep N`, `fail WHY`, `child N` — and asks no model anything).
-                    """,
+                    """.Replace("{TIMEOUT_DEFAULTS}", Server.RoleJobs.RoleTimeouts.Text(), StringComparison.Ordinal),
                 ReadOnly = false,
                 Idempotent = false,
                 Destructive = false,
@@ -580,10 +600,10 @@ internal static class Tools
                 Name = "role_status",
                 Title = "Where a detached role job stands",
                 Description = """
-                    Answers `{state, generation, attempts[{n, model, vendor, stop, reason, evidenceRef}], stalled, result}` for `jobId`, plus the role, launcher, route, stop and reason, and the
+                    Answers `{state, generation, attempts[{n, model, vendor, stop, reason, evidenceRef, keyId}], stalled, result}` for `jobId` (`keyId`: the claude pool key the attempt ran on — an id, `person-sign-in`, or empty), plus the role, launcher, route, stop and reason, and the
                     times. `maxSeconds` (0 to 50, default 0) waits up to that long for the job to END before answering. States: queued, starting, running, succeeded, failed, cancelled, lost.
                     `lost` means the job's runner died without a result (nothing held its lease any more); `stalled: true` means the runner is alive but has shown no sign of life for two
-                    minutes — it is NOT taken over; wait, or `role_cancel` it. `result` is the role's JSON answer once `succeeded`, else null. A call is also what closes a dead runner's job as
+                    minutes — it is NOT taken over; wait, or `role_cancel` it. `result` is the role's JSON answer once `succeeded` — for the scout and the judge the envelope described under `start_role`, for a coder the envelope `{jobId, baseSha, headSha, branch, schemaValid, fixTurns, filesChanged[], report, mainCheckout}` (`mainCheckout` is evidence only: what changed in the repository while the coder ran, never a failure), the same JSON as the job's `result.json` — else null. A call is also what closes a dead runner's job as
                     `lost` and writes the one notice about a stall.
                     """,
                 ReadOnly = false,
@@ -602,6 +622,61 @@ internal static class Tools
                     Stops `jobId`: asks its runner to stop and waits up to 10 seconds; if the runner does not (it is stopped, hung or dead) the recorded runner process and its CLI child are killed,
                     identified by pid AND start time, and the job's generation is raised first so a runner that is only paused publishes nothing when it is resumed. Answers `{jobId, state, stop,
                     reason, alreadyOver}`. A job that is already over is answered as it is and changed in no way.
+                    """,
+                ReadOnly = false,
+                Idempotent = true,
+                Destructive = true,
+                OpenWorld = false,
+            });
+
+        yield return McpServerTool.Create(
+            // The optional numbers carry C# defaults: without one the SDK publishes an argument as required.
+            async (string repoPath, string scopeFile, int? maxParallel = null, int? timeoutMinutes = null) =>
+                await (await host.CurrentAsync()).Work().StartAsync(repoPath, scopeFile, maxParallel, timeoutMinutes),
+            new McpServerToolCreateOptions
+            {
+                Name = "start_work",
+                Title = "Run the tasks of a plan by itself, as a detached job",
+                Description = """
+                    Starts a RUN of the tasks of a work plan as a DETACHED job of the role `work`, and answers at once with `{workId, state, branch, startCommit, maxParallel, timeoutMinutes, tasks[{node, state, reason}]}` — it never waits for the runner. `scopeFile` is the `epoch.yaml`,
+                    `epic.yaml`, `story.yaml` or `task.yaml` of the scope, written from the top level of `repoPath`; `maxParallel` is 1 to 3 (default: the heavy slots of this host); `timeoutMinutes` is 1 to 1440 (default 480). The run reads the order of the tasks from the YAML files AT the start commit, runs
+                    two tasks at the same time only when both say `parallel: true` and nothing makes one wait for the other, starts a coder job for each (as `start_role` with the role `coder` does), starts the code gate on each green job itself, resolves the findings itself when no main AI does (after a grace, the
+                    resolver; after three failed attempts or ten minutes the task goes on `good_enough` with a notice), and merges each task into the integration branch `work/<feature id>/<epoch id>` only after the checks of the merge candidate were green. A task that does not merge blocks only the tasks that wait for it; the
+                    run ends `partial` cleanly. The start is REFUSED, before any job is made, for a scope file that is not a node file of a plan, a plan that is not valid at the start commit, a task that is not bound to an approved plan, an integration branch that a worktree has checked out, and a run that holds the
+                    same branch (from any data folder). A run that was killed and still holds its claim is recovered first. Read the run with `work_status`, stop it with `work_cancel`.
+                    """,
+                ReadOnly = false,
+                Idempotent = false,
+                Destructive = false,
+                OpenWorld = false,
+            });
+
+        yield return McpServerTool.Create(
+            async (string workId, int maxSeconds = 0) => await (await host.CurrentAsync()).Work().StatusAsync(workId, maxSeconds),
+            new McpServerToolCreateOptions
+            {
+                Name = "work_status",
+                Title = "Where a work run stands",
+                Description = """
+                    Answers, for `workId`, the state of the run's job, the `outcome` (`running`, `done`, `partial`, `cancelled`, `timeout`, `failed` or `lost`), the integration head, the state and the reason of each task (`merged`, `failed`, `blocked`, `merge-conflict`, `candidate-red`, `findings-accepted`,
+                    `gate-refused`, `not-started`, `interrupted`), the PENDING resolutions (the code rounds that await their `resolve`, with their findings: resolve them with the `resolve` tool on the branch `coder/<jobId>`, or leave them to the resolver), the resolution records and the heavy slots the run holds. It reads the
+                    run's own files, so a new client gets the same answer after a restart, also for a run that is lost; for a run that is dead and still holds its claim it runs the recovery first and then shows the interrupted tasks. `maxSeconds` (0 to 50, default 0) waits up to that long for the run to END.
+                    """,
+                ReadOnly = false,
+                Idempotent = true,
+                Destructive = false,
+                OpenWorld = false,
+            });
+
+        yield return McpServerTool.Create(
+            async (string workId) => await (await host.CurrentAsync()).Work().CancelAsync(workId),
+            new McpServerToolCreateOptions
+            {
+                Name = "work_cancel",
+                Title = "Stop a work run",
+                Description = """
+                    Stops the run `workId` with the cancel of `role_cancel`: the run cancels its live coder jobs and its live resolver jobs first, frees its slots and its claim of the integration branch, and ends `cancelled`; the integration branch is where the last merge left it, and the pending resolutions stay
+                    listed. An unknown id, and the id of a job of another role, are refused by name.
                     """,
                 ReadOnly = false,
                 Idempotent = true,

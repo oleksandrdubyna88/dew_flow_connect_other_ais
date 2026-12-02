@@ -41,6 +41,21 @@ public abstract record PlanRead
 /// </remarks>
 public static class CommittedPlanReader
 {
+    /// <summary>
+    /// The committed file at <paramref name="sha"/>, proved against its blob id like <see cref="ReadGuardedAsync"/>, and NOTHING about the working tree: for the reader of a plan that was approved long ago (the plan binding of a coder
+    /// job), which asks what a commit held and has no edit of the caller's to protect. The path is canonicalised and refused exactly as the guarded read refuses it.
+    /// </summary>
+    public static async Task<PlanRead> ReadAtCommitAsync(
+        GitHistory git, string repoPath, string sha, string path, CancellationToken ct)
+    {
+        var check = PlanPath.Check(path);
+        var refusal = check.Refusal.Length > 0 ? check.Refusal : ShaRefusal(sha);
+
+        return refusal.Length > 0
+            ? new PlanRead.Refused(refusal)
+            : await ReadAsync(git, repoPath, sha, check.Path, ct);
+    }
+
     public static async Task<PlanRead> ReadGuardedAsync(
         GitHistory git, string repoPath, string sha, string path, CancellationToken ct)
     {
@@ -112,7 +127,7 @@ public static class CommittedPlanReader
             : new Placement(string.Empty, string.Empty, $"git rev-parse answered {lines.Count} lines for the root and HEAD, not 2 — report it with the git version");
     }
 
-    private static string NotCompared(string head, string sha) =>
+    public static string NotCompared(string head, string sha) =>
         $"the working tree was not compared: HEAD is {GitIds.Short(head)} and the plan was read at {GitIds.Short(sha)}";
 
     private sealed record Placement(string Root, string Head, string Refusal);
@@ -180,7 +195,7 @@ public static class CommittedPlanReader
     /// The sentence for a read that cannot be believed, or empty. In this order: did it finish, did it succeed, was
     /// the capture whole — the flag is refused even when the id would match, because it is evidence the id cannot see.
     /// </summary>
-    private static string CaptureGate(GitAnswer answer, string what)
+    public static string CaptureGate(GitAnswer answer, string what)
     {
         if (!answer.Ran)
         {
