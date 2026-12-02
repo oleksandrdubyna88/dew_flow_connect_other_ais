@@ -38,7 +38,7 @@
     {"file":"src_mcp/tests/AReviewTreeTests.cs","line":222,"sha256":"6fc1459c79d857aab2304b86742aebdf1b152069a5dd0bf5f47ef1475143d793","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/AReviewTreeTests.cs","line":264,"sha256":"acc6c140b82fc19504572c4ed1cbac9c117795d61266f5021aa8c36c7ac1d606","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/AReviewTreeWithALongPathTests.cs","line":133,"sha256":"79308730da2ad7c3ce9718da824028ca8ac21172a27b16b6f584b241f141f877","class":"raw-worktree","guards":["csharp"]},
-    {"file":"src_mcp/tests/AVibeDiskRowExpandsAParentFolderTests.cs","line":432,"sha256":"471974f836d3247ea9813ce13c1902126a7291aba75226dbc3cddf170c10a1be","class":"raw-worktree","guards":["csharp"]},
+    {"file":"src_mcp/tests/AVibeDiskRowExpandsAParentFolderTests.cs","line":433,"sha256":"471974f836d3247ea9813ce13c1902126a7291aba75226dbc3cddf170c10a1be","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/AVibeDiskRowReadsAParentFolderThroughTheServiceTests.cs","line":60,"sha256":"757eac02ac686fd8dd08080da616b9866cb8f7bed35ead27d2d9cb591bdefb5c","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/AVibeDiskRowSaysWhatItSkippedTests.cs","line":117,"sha256":"255e5118b953ba360a904fa220e366583768a51d8578c260d34f9d942ad0965b","class":"raw-worktree","guards":["csharp"]},
     {"file":"src_mcp/tests/AWorkRunRequestTests.cs","line":130,"sha256":"493a90af607d318a3664160fb5871bc3127552c5850990127db09cd3ed918389","class":"raw-worktree","guards":["csharp"]},
