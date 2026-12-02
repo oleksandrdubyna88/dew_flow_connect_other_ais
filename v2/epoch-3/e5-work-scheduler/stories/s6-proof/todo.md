@@ -41,3 +41,8 @@ See `stories/s4-gate-and-resolver/todo.md` for E5-S23, S24 (rest), S25 form (b),
 - [ ] **E5-S45** — a good-enough close that the gate refused as busy is still recorded `good_enough` (a window of about a millisecond).
 - [ ] **E5-S46** — the check of the round and the resolve are not one step (the gate's `resolve` would need to take the round that the caller means).
 - [ ] **E5-S47** — four tests the verify asked for are not written (the two-round fingerprint cases and the busy window).
+
+## From the E5 code gate 2026-12-02
+
+- [ ] **E5-S55** — E5 code gate 2026-12-02, check-id format: tools on the host that the repository does not pin (an SDK without `global.json`, a node without `engines` or a lock) are not part of the id. A host tool upgrade can then reuse an old green record until it expires. A change to the id contract needs a plan entry and a format version bump.
+- [ ] **E5-S56** — E5 code gate 2026-12-02, shared slot folder: a group member can replace the live lock files in `/var/lib/coai/slots` (already E5-S4 and E5-S5). The fix depends on the epoch 2 E2 installer's folder mode (sticky bit, setgid, owner), or on `openat` against a protected folder.
