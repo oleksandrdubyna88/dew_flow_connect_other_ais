@@ -164,6 +164,13 @@ const REDACTED = '[redacted]';
 const TRUNCATED = '…(truncated)';
 
 /**
+ * The vendor key shapes that are unmistakable on sight, named so there is ONE list of key prefixes in this extension (the accounts
+ * parser's credential net builds its own pattern from this one's `source`). It carries the flag `g`, so a `test` call on THIS object keeps
+ * state between two calls: a caller builds a pattern of its own from `source` and never calls `test` on this one.
+ */
+export const VENDOR_KEY_SHAPE = /\b(sk-|ghp_|gho_|ghu_|ghs_|github_pat_|xox[baprs]-)[A-Za-z0-9._-]{8,512}/g;
+
+/**
  * Every pattern that takes a secret out of a string.
  *
  * <p><b>Bounded quantifiers, no nesting, no backreferences.</b> These run over text nobody chose —
@@ -180,7 +187,7 @@ const SECRETS: ReadonlyArray<readonly [RegExp, string]> = [
   // pattern harder to read than it needs to be.
   [/\b(bearer|basic|token)[ \t]+[a-z0-9._~+/=-]{8,4096}/gi, `$1 ${REDACTED}`],
   // Vendor key shapes that are unmistakable on sight.
-  [/\b(sk-|ghp_|gho_|ghu_|ghs_|github_pat_|xox[baprs]-)[A-Za-z0-9._-]{8,512}/g, `$1${REDACTED}`],
+  [VENDOR_KEY_SHAPE, `$1${REDACTED}`],
   // A Moonshot account id (org-… / ak-…): a body of 8–4096 letters, digits, `_` and `-` with at least one digit in its first 128 characters (any run, masked whole: the real shape is not measured), so an ordinary word like
   // `org-settings-panel` stays. Not in the vendor-key row above: that list is unmistakable on sight, and `org-` is not.
   [/\b(org-|ak-)(?=[A-Za-z0-9_-]{0,127}[0-9])[A-Za-z0-9_-]{8,4096}/g, `$1${REDACTED}`],
@@ -225,7 +232,7 @@ function isPrintable(character: string): boolean {
  * One string, made fit to be written down.
  *
  * <p>Applied to EVERY string field of a record rather than to the one somebody remembered.
- * `security.md` names "a measure applied at SOME of its sites" as the defect this family keeps
+ * `one-road-in.md` names "a decision applied at some of its sites" as the defect this family keeps
  * writing, and the plan round found this plan committing it: the first draft redacted `detail` and
  * left `title`, `cure` and six context fields composed from the same exception text.</p>
  *
@@ -276,7 +283,7 @@ function limitFor(field: string): number {
  * rewriting one risks a persisted key that no longer matches the key the suppressor admitted. The
  * exemption was written, and an existing test rejected it — the one that puts a secret-bearing
  * string into EVERY field and asserts none of them reaches the line. It is right and the exemption
- * was wrong: `security.md` names "a measure applied at SOME of its sites" as the defect this family
+ * was wrong: `one-road-in.md` names "a decision applied at some of its sites" as the defect this family
  * keeps writing, and trading a tested invariant for a guarantee about a case that does not occur is
  * how that defect gets written again.</p>
  *

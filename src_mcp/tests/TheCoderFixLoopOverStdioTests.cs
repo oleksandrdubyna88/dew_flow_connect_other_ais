@@ -73,7 +73,7 @@ public sealed class TheCoderFixLoopOverStdioTests
         internal static async Task<World> CreateAsync(IReadOnlyList<CoderRig.Launch> launches, string? toolchain = null)
         {
             Assert.SkipWhen(OperatingSystem.IsWindows(), "the setsid road");
-            Assert.SkipUnless(SystemdUser.Works(out var why), why);
+            Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
             var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-coder-stdio-repo-");
             var map = JsonSerializer.Serialize(new Dictionary<string, object> { ["sonnet"] = launches.Select(CoderRig.Entry).ToArray() });
             var baseSha = await CoderRig.LayFixtureAsync(repo, toolchain, new Dictionary<string, string>

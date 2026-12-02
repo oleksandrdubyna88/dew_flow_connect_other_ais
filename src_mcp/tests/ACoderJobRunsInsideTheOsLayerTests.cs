@@ -115,14 +115,14 @@ public sealed class ACoderJobRunsInsideTheOsLayerTests
     {
         await using var rig = await CoderRig.CreateAsync();
         var main = await rig.GitAsync(rig.Repo, "rev-parse", "--show-toplevel");
-        rig.Degrade = arguments => Drop(arguments, $"BindReadOnlyPaths={main}", $"BindPaths={main}");
+        rig.Degrade = arguments => Drop(arguments, $"TemporaryFileSystem={main}:ro", $"BindReadOnlyPaths={main}");
         rig.Says("sonnet", CoderRig.Edits("src/thing.cs"), CoderRig.Report());
         var job = rig.NewJob();
 
         var (_, ended) = await rig.RunAsync(job);
 
         (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary));
-        ended.Reason.Should().Contain("main-readonly", "the row that said no").And.Contain("refused before the coder was launched");
+        ended.Reason.Should().Contain("main-hidden", "the row that said no").And.Contain("refused before the coder was launched");
         NothingLaunched(rig, job);
         (await rig.GitAsync(rig.Repo, "rev-parse", $"refs/heads/coder/{job.JobId}")).Should().Be(rig.Base, "no commit on the job's branch");
         Directory.Exists(rig.WorktreeOf(job)).Should().BeTrue("CONTROL: the worktree was made — the refusal is the layer's, after it, and before the coder");
@@ -133,8 +133,10 @@ public sealed class ACoderJobRunsInsideTheOsLayerTests
     [InlineData("windows")]
     public async Task AMachineWithNoUserManager_OrNativeWindows_RefusesTheJob_BeforeAnyLaunch(string machine)
     {
+        // A Linux host with no user manager, simulated: the temp folder of a Windows runner is not a Linux path, and on macOS it sits behind a link (/var), so that case runs on Linux.
+        Assert.SkipWhen(machine == "no-user-manager" && !OperatingSystem.IsLinux(), "the simulated Linux host needs the paths of a Linux host");
         await using var rig = await CoderRig.CreateAsync(needsLayer: false);
-        rig.OnHost = host => machine == "windows" ? host with { Platform = BoundaryPlatform.Windows } : host with { SystemdRun = "/bin/false" };
+        rig.OnHost = host => machine == "windows" ? host with { Platform = BoundaryPlatform.Windows } : host with { Platform = BoundaryPlatform.Linux, SystemdRun = "/bin/false" };
         rig.Says("sonnet", CoderRig.Edits("src/thing.cs"), CoderRig.Report());
         var job = rig.NewJob();
 

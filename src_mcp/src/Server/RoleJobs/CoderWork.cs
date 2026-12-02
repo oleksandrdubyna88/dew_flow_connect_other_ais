@@ -15,7 +15,7 @@ namespace CoaiMcp.Server.RoleJobs;
 /// (<see cref="CoderEnvelope"/>).
 /// </summary>
 /// <remarks>
-/// <para><b>The coder runs inside the OS layer — the one road</b> (<see cref="CoderOsLayer"/>, <see cref="CoderTurns"/>): every launch, the repair turn included, is a named unit with the main checkout and the coder root read-only and the worktree the one writable folder; a machine
+/// <para><b>The coder runs inside the OS layer — the one road</b> (<see cref="CoderOsLayer"/>, <see cref="CoderTurns"/>): every launch, the repair turn included, is a named unit with the main checkout hidden (only its .git bound back, read-only), the coder root read-only and the worktree the one writable folder; a machine
 /// that cannot prove that refuses the job before the coder starts. A change of the main checkout during the job is recorded in the envelope (<c>mainCheckout</c>) as evidence and never fails the job (decision 8).</para>
 /// <para><b>The coder writes files; coai does everything else.</b> The coder has no shell (the measured write launch): it cannot commit, build or test. The commit, the base, the branch and the list of changed files are coai's, taken
 /// from git. A report is a claim — <c>met</c> true makes nothing green (green is story s4's, from checks).</para>
@@ -145,7 +145,7 @@ internal sealed class CoderWork : IRoleWork
     }
 
     /// <summary>
-    /// The OS layer of this job: the boundary job (the worktree writable, the main checkout and the coder root read-only, the job's own folders — the coder's home among them — under <see cref="CoderOsLayer.JobFolder"/>), and ONE launcher for
+    /// The OS layer of this job: the boundary job (the worktree writable, the main checkout hidden and the coder root read-only, the job's own folders — the coder's home among them — under <see cref="CoderOsLayer.JobFolder"/>), and ONE launcher for
     /// every process of it, so the systemd-run client of a turn is recorded in <c>job.json</c> like any CLI child. The layer lives as long as the work: the repair turn and the fix turns of the checks run in it too, on the same home.
     /// </summary>
     private async Task<CoderOsLayer> LayerForAsync(IRoleRun run, Prepared prepared, CancellationToken ct)

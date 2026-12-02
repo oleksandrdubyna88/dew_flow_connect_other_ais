@@ -54,7 +54,7 @@ public static class CodexModelShape
         var numbers = new List<int>();
         foreach (var piece in version.Split('.'))
         {
-            if (piece.Length is 0 or > MostDigits || (piece.Length > 1 && piece[0] == '0') || !piece.All(character => character is >= '0' and <= '9'))
+            if (!IsNumber(piece))
             {
                 return null;
             }
@@ -64,4 +64,11 @@ public static class CodexModelShape
 
         return numbers;
     }
+
+    /// <summary>Whether <paramref name="piece"/> is one number of a version: 1 to <see cref="MostDigits"/> digits of 0 to 9 and no leading zero (a lone <c>0</c> is a number).</summary>
+    private static bool IsNumber(string piece) => HasUsableLength(piece) && HasNoLeadingZero(piece) && piece.All(character => character is >= '0' and <= '9');
+
+    private static bool HasUsableLength(string piece) => piece.Length is > 0 and <= MostDigits;
+
+    private static bool HasNoLeadingZero(string piece) => piece.Length == 1 || piece[0] != '0';
 }

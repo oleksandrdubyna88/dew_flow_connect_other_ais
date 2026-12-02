@@ -16,7 +16,7 @@ internal static class BoundaryPreflight
 {
     internal const string WorktreeWrite = "worktree-write";
 
-    internal const string MainReadOnly = "main-readonly";
+    internal const string MainHidden = "main-hidden";
 
     internal const string GitReadOnly = "git-readonly";
 
@@ -44,7 +44,7 @@ internal static class BoundaryPreflight
 
     /// <summary>Every item the script must answer, in the order it asks.</summary>
     internal static readonly IReadOnlyList<string> Items =
-        [WorktreeWrite, MainReadOnly, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, TempIsTheJobs, CoderFolderHidden, OtherJobFolderHidden, KeysHidden, SignInAbsent, NetworkState, NoSocketsNoInterop, CleanEnvironment];
+        [WorktreeWrite, MainHidden, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, TempIsTheJobs, CoderFolderHidden, OtherJobFolderHidden, KeysHidden, SignInAbsent, NetworkState, NoSocketsNoInterop, CleanEnvironment];
 
     /// <summary>The items of a check preflight for <paramref name="job"/>: <see cref="Items"/>, and the submodule row when the job has a mount — a job with none is asked exactly what E2 asked.</summary>
     internal static IReadOnlyList<string> ItemsFor(BoundaryJob job) => job.Mounts.Count == 0 ? Items : [.. Items, SubmodulesReadOnly];
@@ -61,7 +61,7 @@ internal static class BoundaryPreflight
 
     /// <summary>Every item the coder's script must answer, in the order it asks: the check items that still hold for a launch that needs the network and a home, and three of its own.</summary>
     internal static readonly IReadOnlyList<string> CoderItems =
-        [WorktreeWrite, MainReadOnly, CoderRootReadOnly, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, SignInReadOnly, ProgramVisible, TempIsTheJobs, NetworkState, NoSocketsNoInterop, CleanEnvironment, SignInAbsent, KeysHidden];
+        [WorktreeWrite, MainHidden, CoderRootReadOnly, GitReadOnly, NoUserManager, WindowsProgram, HomeIsTheJobs, SignInReadOnly, ProgramVisible, TempIsTheJobs, NetworkState, NoSocketsNoInterop, CleanEnvironment, SignInAbsent, KeysHidden];
 
     /// <summary>The items of a coder preflight for <paramref name="job"/>: <see cref="CoderItems"/>, and the submodule row when the job has a mount.</summary>
     internal static IReadOnlyList<string> CoderItemsFor(BoundaryJob job) => job.Mounts.Count == 0 ? CoderItems : [.. CoderItems, SubmodulesReadOnly];
@@ -83,9 +83,18 @@ internal static class BoundaryPreflight
         elif { true > "$wt/$probe"; } 2>/dev/null; then rm -f "$wt/$probe"; row worktree-write ok "a file was written in the worktree"; else row worktree-write bad "a write in the worktree failed"; fi
         """;
 
+    /// <summary>
+    /// The main checkout is HIDDEN (the E2 code gate, finding A): inside the unit it is an empty tmpfs that holds the main <c>.git</c> and nothing else, and neither can be written. An untracked file of the real checkout (<c>.env</c>, local settings) is not there to read; a unit
+    /// that still bound the whole checkout would show more than <c>.git</c> in it, so this row is red for it. The test beds plant a marker file in the checkout and read it from inside as well.
+    /// </summary>
     private const string MainRow = """
-        if [ ! -d "$main/.git" ]; then row main-readonly bad "the main checkout is not visible inside the unit, so git could not read its objects"
-        elif { true > "$main/$probe"; } 2>/dev/null; then rm -f "$main/$probe"; row main-readonly bad "a file was WRITTEN in the main checkout"; else row main-readonly ok "the main checkout is there and a write in it was refused"; fi
+        left=$(ls -A "$main" 2>/dev/null)
+        if [ ! -d "$main/.git" ]; then row main-hidden bad "the main .git is not there inside the unit, so git could not read its objects"
+        elif [ "$left" != ".git" ]; then row main-hidden bad "the main checkout shows more than its .git inside the unit: it is not hidden"
+        elif { true > "$main/$probe"; } 2>/dev/null; then rm -f "$main/$probe"; row main-hidden bad "a file was WRITTEN in the main checkout"
+        elif { true > "$main/.git/$probe"; } 2>/dev/null; then rm -f "$main/.git/$probe"; row main-hidden bad "a file was WRITTEN in the main .git"
+        elif [ "$(stat -f -c %T "$main" 2>/dev/null)" != tmpfs ]; then row main-hidden bad "the main checkout is not an empty tmpfs inside the unit"
+        else row main-hidden ok "the main checkout is an empty tmpfs with only its .git bound back, read-only"; fi
         """;
 
     internal const string GitRow = """

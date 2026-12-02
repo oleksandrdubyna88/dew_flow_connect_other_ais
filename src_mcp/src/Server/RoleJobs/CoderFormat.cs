@@ -46,7 +46,13 @@ internal sealed class CoderFormat(IRoleRun run, GitHistory git, CoderOsLayer lay
             return new Prepared(FormatResult.NotConfigured, false);
         }
 
-        var changed = await ChangedByTheCommitAsync(head, ct);
+        var (changed, refused) = await ChangedByTheCommitAsync(head, ct);
+        if (refused.Length > 0)
+        {
+            // The door refused the diff-tree (a repository below the root, a moved pointer): that is a refusal with its sentence, never "unchanged".
+            return new Prepared(new FormatResult("failed", 0, string.Empty, refused), false);
+        }
+
         var (work, tooMany) = WorkOf(toolchain, changed);
         if (tooMany)
         {
@@ -84,6 +90,7 @@ internal sealed class CoderFormat(IRoleRun run, GitHistory git, CoderOsLayer lay
             ? "a unit of the formatter turn could not be stopped, so the job ends here"
             : "the boundary refused to start the formatter turn (see the job's reason), so the formatter did not run and the job ends here";
 
+    /// <remarks>The status carries <c>--ignore-submodules=all</c> (the door adds it): a change of a gitlink is not seen here. A tree with a repository below its root never reaches this point — the door refuses it first.</remarks>
     private async Task<Prepared> VerifyAsync(string head, HashSet<string> given, CancellationToken ct)
     {
         var status = await git.InCoderTreeAsync(tree, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"], ct);
@@ -108,12 +115,12 @@ internal sealed class CoderFormat(IRoleRun run, GitHistory git, CoderOsLayer lay
             : new Prepared(new FormatResult("formatted", given.Count, string.Empty, $"the formatter changed {entries.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} of the {given.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} file(s) it was given"), true);
     }
 
-    /// <summary>The paths the turn's commit added or changed (against its parent).</summary>
-    private async Task<IReadOnlyList<string>> ChangedByTheCommitAsync(string head, CancellationToken ct)
+    /// <summary>The paths the turn's commit added or changed (against its parent), or the door's refusal sentence (then the list is empty).</summary>
+    private async Task<(IReadOnlyList<string> Paths, string Refusal)> ChangedByTheCommitAsync(string head, CancellationToken ct)
     {
         var listed = await git.InCoderTreeAsync(tree, ["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", "--diff-filter=AM", head], ct);
 
-        return listed.Ran && listed.Ok ? [.. listed.Out.Split('\0', StringSplitOptions.RemoveEmptyEntries)] : [];
+        return listed.Ran && listed.Ok ? ([.. listed.Out.Split('\0', StringSplitOptions.RemoveEmptyEntries)], string.Empty) : ([], listed.Refusal);
     }
 
     private static bool HasAFormatter(ResolvedToolchain toolchain) => toolchain.Projects.Any(project => (project.Detected?.Steps.Any(step => step.Name == "format") ?? false) || (project.FileProject?.Format.Runs ?? false));

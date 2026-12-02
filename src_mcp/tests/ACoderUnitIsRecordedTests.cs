@@ -92,7 +92,7 @@ public sealed class ACoderUnitIsRecordedTests
     [Fact]
     public async Task ARealCodersLaunch_LeavesItsUnitsPropertiesBehind_WhileTheUnitIsGone()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var bed = await CoderBed.CreateAsync();
         var mount = bed.Inner.Mount(".agents/conventions", ("rules/a.md", "rule one\n"));
         using var folder = TempDir.For("cur-");
@@ -114,7 +114,7 @@ public sealed class ACoderUnitIsRecordedTests
     [Fact]
     public async Task ALaunchTheBoundaryRefuses_StillLeavesTheRecord_WithTheRowThatSaidNo_AndNoUnitStarted()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var bed = await CoderBed.CreateAsync();
         using var folder = TempDir.For("cur-");
         var layer = new CoderOsLayer(bed.Job, bed.Turns(bed.Boundary(arguments => WithoutProperty(arguments, $"BindPaths={bed.Worktree}"))), bed.Launcher);

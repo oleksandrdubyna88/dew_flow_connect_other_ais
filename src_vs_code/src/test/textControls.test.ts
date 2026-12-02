@@ -67,7 +67,7 @@ function bodyRule(html: string): string {
 // E5.1 step 4 of research/PLAN_one_model_catalog.md deleted it; its editor is a place of the Settings page, below.)
 const REDRAWN: readonly (readonly [string, (size: number, tone: number) => string])[] = [
   ['Notifications', (size, tone) => notificationsPageHtml({ rows: [], dataDir: 'd', older: false, loaded: 0, generation: 1, uiScale: size, textTone: tone }, 'n')],
-  ['Review rounds', (size, tone) => roundsLogHtml([], [], 'n', '', '', undefined, { text: { size, tone } })],
+  ['Review rounds', (size, tone) => roundsLogHtml([], 'n', '', '', undefined, { text: { size, tone } })],
   ['Who holds a key', (size, tone) => usersPageHtml({ view: { kind: 'no-key', said: '' } }, 'n', { size, tone })],
 ];
 
@@ -124,11 +124,11 @@ test('every host that opens a page pushes both the size and the tone to it', () 
   assert.deepEqual(missing, [], `these hosts open a page and push it only one setting, or none: ${missing.join(', ')}`);
 });
 
-test('the host scan still finds the eight hosts, so it is not passing on an empty list', () => {
+test('the host scan still finds the nine hosts, so it is not passing on an empty list', () => {
   const found = hosts().map((host) => host.file).sort();
 
   assert.deepEqual(found, [
     'bugsKeysPanel.ts', 'bugzReviewPanel.ts', 'chatPanel.ts', 'helpPanel.ts',
-    'notificationsPanel.ts', 'phrasesPanel.ts', 'roundsLogPanel.ts', 'settingsPanel.ts',
+    'notificationsPanel.ts', 'phrasesPanel.ts', 'remoteAccountsPanel.ts', 'roundsLogPanel.ts', 'settingsPanel.ts',
   ]);
 });

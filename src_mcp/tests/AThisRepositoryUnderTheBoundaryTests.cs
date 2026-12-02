@@ -40,7 +40,7 @@ public sealed class AThisRepositoryUnderTheBoundaryTests
     {
         var folder = Environment.GetEnvironmentVariable(RecordVariable) ?? string.Empty;
         Assert.SkipWhen(folder.Length == 0, $"set {RecordVariable} to a new folder on a real disk with a short path to record the checks of this repository inside the boundary (it builds and runs the whole suite)");
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         Directory.Exists(folder).Should().BeFalse($"{folder} must not exist: the run makes it");
         var launcher = new ProcessLauncher();
         var main = Path.Combine(folder, "m");

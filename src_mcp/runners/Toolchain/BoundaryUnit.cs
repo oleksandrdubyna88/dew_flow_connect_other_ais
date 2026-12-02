@@ -22,9 +22,15 @@ internal static class BoundaryUnit
     internal const string UnitPrefix = "coai-check-";
 
     /// <summary>What a step sees as <c>/tmp</c>: the job's own folder bound there. Named once so a test refers to it without a raw temp path of its own.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Security", "S5443:Using publicly writable directories is security-sensitive",
+        Justification = "This is the name of the folder a step sees, not a folder coai uses: the unit binds the job's own private folder over it (BindPaths), so nothing a step writes there is shared with another process.")]
     internal const string UnitTemp = "/tmp";
 
     /// <summary>What a step sees as <c>/var/tmp</c>.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Security", "S5443:Using publicly writable directories is security-sensitive",
+        Justification = "Same as UnitTemp: the unit's name for a folder the job binds over with its own private one.")]
     internal const string UnitVarTemp = "/var/tmp";
 
     /// <summary>The unit's name for one part of a job (<c>pre-none</c>, <c>pre-host</c>, <c>s1</c>, <c>s2</c>…), without the <c>.service</c> suffix.</summary>
@@ -38,8 +44,8 @@ internal static class BoundaryUnit
         return
         [
             .. Isolation,
+            .. MainHidden(tree),
             $"BindPaths={tree.Root}",
-            $"BindReadOnlyPaths={tree.MainCheckout}",
             $"BindReadOnlyPaths={tree.GitEntry}",
             .. Mounts(job),
             .. JobView(job, writableCaches),
@@ -54,6 +60,13 @@ internal static class BoundaryUnit
             .. Limits(job, runtimeMax),
         ];
     }
+
+    /// <summary>
+    /// What hides the main checkout from a unit (the E2 code gate, finding A): an empty read-only tmpfs over it, and only its <c>.git</c> bound back, read-only. A unit used to see the WHOLE checkout read-only, so a coder — or code it wrote and ran in a step with the network — could read the untracked files of the main checkout (<c>.env</c>, local settings) and send them out.
+    /// The <c>.git</c> is what git needs: the worktree's pointer names a folder in it. The tmpfs comes FIRST, then the bind (a bind under a path is made after the cover of that path). One list for a check unit and a coder's unit.
+    /// </summary>
+    internal static IReadOnlyList<string> MainHidden(Worktrees.CoderTree tree) =>
+        [$"TemporaryFileSystem={tree.MainCheckout}:ro", $"BindReadOnlyPaths={System.IO.Path.Combine(tree.MainCheckout, ".git")}"];
 
     /// <summary>
     /// The submodule mounts of the job, one property each (epoch 3 E2 s6, the recorded change): a folder of coai's own bound READ-ONLY at its path in the worktree (<c>BindReadOnlyPaths=&lt;source&gt;:&lt;target&gt;</c>), after the worktree's own <c>.git</c> entry and

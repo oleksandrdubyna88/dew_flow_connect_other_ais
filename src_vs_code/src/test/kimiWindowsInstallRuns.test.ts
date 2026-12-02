@@ -13,7 +13,7 @@ import { ownedTemp } from './ownedTemp';
  * The Windows ⤓/⟳ line for Kimi Code, RUN — against harmless substitutes, never against winget or Moonshot's installer
  * (S5.15 of todo/PLAN_vibe_and_kimi_runtimes_E4.md; an AST says the line parses, not that it works).
  *
- * <p>The boundary (common/generated-code-tests.md): a temporary folder whose path has SPACES, removed after; a cleared
+ * <p>The boundary (common/testing.md): a temporary folder whose path has SPACES, removed after; a cleared
  * environment naming only what the line reads; a PATH of the stub folder and `System32` alone; and three substitutes the
  * test writes itself. `winget`, `irm` and `iex` are FUNCTIONS defined in the session — PowerShell resolves an alias before
  * a function, so the harness removes the two aliases first — and the harness refuses to run the line at all unless all

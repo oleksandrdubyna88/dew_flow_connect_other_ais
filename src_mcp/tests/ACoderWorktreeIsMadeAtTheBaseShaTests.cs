@@ -29,7 +29,7 @@ public sealed class ACoderWorktreeIsMadeAtTheBaseShaTests
         (await bed.GitIn(started.Path, "rev-parse", "HEAD")).Should().Be(bed.Shas[0], "HEAD of the new tree is the base, not the tip of the main branch");
         (await bed.GitIn(bed.Repo.Path, "rev-parse", $"refs/heads/coder/{id}")).Should().Be(bed.Shas[0]);
         (await bed.GitIn(started.Path, "branch", "--show-current")).Should().Be($"coder/{id}");
-        File.ReadAllText(Path.Combine(started.Path, "a.txt")).Should().Be("one\n", "the files are those of the base commit, not of the dirty checkout");
+        File.ReadAllText(Path.Combine(started.Path, "a.txt")).ReplaceLineEndings("\n").Should().Be("one\n", "the files are those of the base commit, not of the dirty checkout");
         File.Exists(Path.Combine(started.Path, "b.txt")).Should().BeFalse("b.txt arrived after the base");
         (await bed.GitIn(started.Path, "status", "--porcelain")).Should().BeEmpty("the tree is a clean checkout of the base");
     }
@@ -184,6 +184,13 @@ public sealed class ACoderWorktreeIsMadeAtTheBaseShaTests
             .Should().BeOfType<CoderWorktreeOutcome.Refused>().Which.Reason.Should().Be(CoderWorktreeRefusal.NotARepository);
     }
 
+    private static bool OutsideOf(string parent, string child)
+    {
+        var relative = Path.GetRelativePath(parent, child);
+
+        return Path.IsPathRooted(relative) || relative.StartsWith("..", StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheDefaultRoot_IsMachineLocal_OutsideTheCheckoutAndTheTempFolder_AndItsNameIsShort()
     {
@@ -193,8 +200,9 @@ public sealed class ACoderWorktreeIsMadeAtTheBaseShaTests
         Path.IsPathFullyQualified(root).Should().BeTrue();
         Path.GetFileName(root).Should().Be("coder", "one short leaf under the product's machine-local folder");
         root.Should().Be(Runners.Worktrees.ReviewTreeRoot.MachineLocal("coder"));
-        Path.GetRelativePath(RepoPaths.Root(), root).Should().StartWith("..", "never inside this checkout");
-        Path.GetRelativePath(TempDir.Root, root).Should().StartWith("..", "a temp folder may be a RAM disk with too little room for a build");
+        // A relative path starting with ".." is outside; on Windows a folder on another drive has no relative path at all and GetRelativePath answers it whole.
+        OutsideOf(RepoPaths.Root(), root).Should().BeTrue("never inside this checkout");
+        OutsideOf(TempDir.Root, root).Should().BeTrue("a temp folder may be a RAM disk with too little room for a build");
         root.Length.Should().BeLessThan(Path.GetFullPath(RepoPaths.Root()).Length + 80, "a coder tree is built in, and a long root went red");
     }
 

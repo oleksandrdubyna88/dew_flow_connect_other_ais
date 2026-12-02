@@ -373,18 +373,8 @@ internal sealed class CoderChecks(IRoleRun run, GitHistory git, CoderOsLayer lay
             return "the worktree is not equal to the commit the checks were to run on (after git clean -ffdx, git status --ignored still shows changes), so the checks are not trusted and nothing was run";
         }
 
-        // S22 of pass 3: neither the clean nor the status sees a folder named .git inside a tracked folder (git takes it for a nested repository and leaves it alone).
-        return HasANestedGit(tree.Root)
-            ? "the worktree holds a .git entry below its root, which git's clean and status do not look into, so the checks are not trusted and nothing was run"
-            : string.Empty;
-    }
-
-    private static bool HasANestedGit(string root)
-    {
-        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true, MatchType = MatchType.Simple };
-        var own = Path.Combine(root, ".git");
-
-        return Directory.EnumerateFileSystemEntries(root, ".git", options).Any(entry => !string.Equals(entry, own, StringComparison.Ordinal));
+        // S22 of pass 3, now the door's: a .git entry below the root (git's clean and status leave a nested repository alone) is walked by CoderGit.Refusal before the clean above, so a tree that holds one never got this far — one walk, not two.
+        return string.Empty;
     }
 
     /// <summary>The worktree as git sees it — HEAD and the porcelain status — or the sentence that says git could not answer; the same reading before and after anything that must leave the tree as it found it.</summary>

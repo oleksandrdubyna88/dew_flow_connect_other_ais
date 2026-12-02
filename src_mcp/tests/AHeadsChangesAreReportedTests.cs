@@ -320,8 +320,9 @@ public sealed class AHeadsChangesAreReportedTests
         var (_, ended) = await rig.RunAsync(job);
 
         ended.State.Should().Be(RoleJobStates.Failed, ended.Reason);
-        ended.Stop.Should().BeOneOf("checks-changed-tree", "coder-commit");
-        rig.Envelope(job).GetProperty("green").GetBoolean().Should().BeFalse();
+        // One walk, at the first door: the commit (CoderCommits.CommitAsync) sees the repository below the root before any round starts, so no check ran and no envelope was written.
+        ended.Stop.Should().Be("coder-commit");
+        ended.Reason.Should().Contain("a repository of its own");
     }
 
     // ---- S24: a person can tell which files the head changed ----

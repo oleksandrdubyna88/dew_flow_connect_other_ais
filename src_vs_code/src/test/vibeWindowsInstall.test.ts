@@ -13,7 +13,7 @@ import type { Vendor } from '../vendors';
  *
  * <p><b>The command is never RUN here</b>: running it installs software, which a test must not do. It is asserted over
  * its PARSED form, by PowerShell's own parser (`Parser.ParseInput` — it parses and executes nothing), which is what
- * common/generated-code-tests.md allows for an artefact whose execution cannot be bounded: a syntax error, a command
+ * common/testing.md allows for an artefact whose execution cannot be bounded: a syntax error, a command
  * in the wrong order or a missing step shows in the AST, where a substring of the text would not see it.</p>
  */
 

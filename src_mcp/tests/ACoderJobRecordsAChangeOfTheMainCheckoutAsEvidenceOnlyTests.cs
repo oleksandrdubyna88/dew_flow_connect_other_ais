@@ -18,7 +18,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class ACoderJobRecordsAChangeOfTheMainCheckoutAsEvidenceOnlyTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static async Task WaitForAsync(string file)
     {

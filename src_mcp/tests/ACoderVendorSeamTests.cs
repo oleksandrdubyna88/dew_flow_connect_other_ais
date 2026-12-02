@@ -68,7 +68,7 @@ public sealed class ACoderVendorSeamTests
         string[] e2 =
         [
             "ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "TemporaryFileSystem=/dev/shm", "InaccessiblePaths=-/run/WSL",
-            $"BindReadOnlyPaths={M}", "BindReadOnlyPaths=/w", $"BindPaths={W}", $"BindReadOnlyPaths={W}/.git", $"TemporaryFileSystem={J}:ro", $"BindPaths={J}/coder/claude", $"BindPaths={J}/coder-temp/claude/tmp:{BoundaryUnit.UnitTemp}", $"BindPaths={J}/coder-temp/claude/vartmp:{BoundaryUnit.UnitVarTemp}",
+            $"TemporaryFileSystem={M}:ro", $"BindReadOnlyPaths={M}/.git", "BindReadOnlyPaths=/w", $"BindPaths={W}", $"BindReadOnlyPaths={W}/.git", $"TemporaryFileSystem={J}:ro", $"BindPaths={J}/coder/claude", $"BindPaths={J}/coder-temp/claude/tmp:{BoundaryUnit.UnitTemp}", $"BindPaths={J}/coder-temp/claude/vartmp:{BoundaryUnit.UnitVarTemp}",
             // C3 item 2: the real sign-in file of codex (whose coder gets a copy) is in no unit, claude's coder unit included.
             "InaccessiblePaths=-/nonexistent/home/.codex/auth.json",
             "InaccessiblePaths=-/nonexistent/home/.gemini/antigravity-cli/antigravity-oauth-token",
@@ -120,7 +120,7 @@ public sealed class ACoderVendorSeamTests
         properties.Should().Contain($"InaccessiblePaths={M}").And.Contain("InaccessiblePaths=/w");
         properties.Should().NotContain($"BindReadOnlyPaths={M}", "the main checkout is hidden, not read-only, where the vendor says so");
         properties.Should().NotContain("BindReadOnlyPaths=/w");
-        new CoderBoundary(new ProcessLauncher(), NoHome()).PropertiesFor(TheJob(), "/bin/true", TimeSpan.FromMinutes(5)).Should().Contain($"BindReadOnlyPaths={M}", "the default vendor is claude's, unchanged");
+        new CoderBoundary(new ProcessLauncher(), NoHome()).PropertiesFor(TheJob(), "/bin/true", TimeSpan.FromMinutes(5)).Should().Contain($"TemporaryFileSystem={M}:ro", "the default vendor is claude's: the main checkout is hidden but for its .git, as the E2 code gate set").And.Contain($"BindReadOnlyPaths={M}/.git");
     }
 
     [Fact]

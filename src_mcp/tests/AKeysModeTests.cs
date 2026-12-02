@@ -186,6 +186,8 @@ public sealed class AKeysModeTests
     [Fact]
     public void D2_TheRealBinary_TakesTheTextOnStdin_AndPrintsNoPartOfIt()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var data = TempDir.For("coai-keysmode-");
 
         var added = KeysBinary.Run(data.Path, KeyWorld.Token("a") + "\n", "--keys", "add", "--label", "real", "--json");

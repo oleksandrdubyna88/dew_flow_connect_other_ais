@@ -235,8 +235,17 @@ jobs:
       - name: Branch protection selftest
         run: node .github/scripts/branch-protection.mjs --selftest
 
+      # A pull request only REPORTS a lagging pin (`--warn`): a Dependabot bump PR is usually on its way,
+      # and the weekly `conventions-pin-schedule` run is the strict alarm. A push to main stays strict.
       - name: Pin check
-        run: node .agents/conventions/tools/pin-check.mjs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            node .agents/conventions/tools/pin-check.mjs --warn
+          else
+            node .agents/conventions/tools/pin-check.mjs
+          fi
 
       # The Claude host adapter, which nothing else can notice going wrong: a session that never
       # received the rules behaves exactly like one that received them and chose badly.
@@ -559,6 +568,14 @@ jobs:
         working-directory: src_vs_code
         run: npm ci
 
+      # The accounts script is run for real by `remoteAccountsRuns.test.ts`, with false vendor programs and the REAL jq:
+      # its three jq programs are what keeps a credential and the person's activity on the VM. The runner image has
+      # carried jq so far; this step makes that a fact of this job, not of the image, and prints the version it tested.
+      - name: jq for the accounts script tests
+        run: |
+          command -v jq >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends jq; }
+          jq --version
+
       # Before the tests: a lint failure is read in a second and a suite failure in a minute. The
       # config lives in the package, so this step says nothing about which rules are in force and
       # cannot drift from what a developer runs locally.
@@ -644,6 +661,67 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/host-job-streak.mjs
+
+  # THE COLD-START MEASUREMENT (v2 extension.md § 2; epic E2, story S2). REQUIRED — no `continue-on-error`, unlike the job above: a sidebar that
+  # takes more than two seconds (Linux) or three seconds (Windows) to paint, or an entry that spends more than 100 ms in `activate`, is a regression of the one thing the thin
+  # shell is for, and a check that reports and cannot fail would be read as a number nobody has to keep.
+  #
+  # Each of three samples is its OWN launch of a real VS Code with a fresh user-data directory, extensions directory, workspace and data directory
+  # (`scripts/run-host.mjs measure`); the scenario asserts the extension is not active, starts its clock, runs `workbench.view.extension.coai`,
+  # waits for a fresh `menuReady` (the real sidebar menu is shown and usable; owner rule 2026-11-23) and reads the marks through `coai.__measure`. It fails when the MAXIMUM M2 is over 2000 ms on Linux or over
+  # 3000 ms on Windows (owner decision 2026-11-23; `scripts/coldstart-lib.mjs` reads the platform from the run's own records, `host.platform`), M1 over
+  # 100 ms, or an acknowledgement is missing; M3 (first data) is recorded. Linux runs under xvfb exactly like the job above; Windows needs no display.
+  # The numbers are in the log and in the `cold-start-<os>` artifact; the Remote-WSL leg is run by hand (`scripts/measure-remote-wsl.ps1`).
+  measure:
+    name: extension · cold start (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Conventions submodule
+        run: git submodule update --init --depth 1 .agents/conventions
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+
+      - name: Shared instruction dependencies
+        run: npm ci --ignore-scripts --prefix .agents/conventions
+
+      # `--ignore-scripts` (SonarCloud githubactions:S6505): the cold-start run needs `tsc` and the editor download of `@vscode/test-electron`, no dependency postinstall;
+      # the sonarcloud job already builds and tests the extension this way.
+      - name: Install
+        working-directory: src_vs_code
+        run: npm ci --ignore-scripts
+
+      - name: Cold start in a real editor (Linux, under xvfb)
+        if: runner.os == 'Linux'
+        working-directory: src_vs_code
+        shell: bash
+        run: xvfb-run -a npm run measure:host -- --json "$RUNNER_TEMP/cold-start.json" --label "ci ${{ matrix.os }}"
+
+      # The M2 limit of this leg is 3000 ms (owner decision 2026-11-23); the Linux leg above keeps 2000 ms. Both come from the platform in the run's records.
+      - name: Cold start in a real editor (Windows)
+        if: runner.os == 'Windows'
+        working-directory: src_vs_code
+        shell: bash
+        run: npm run measure:host -- --json "$RUNNER_TEMP/cold-start.json" --label "ci ${{ matrix.os }}"
+
+      # `if: always()`: the numbers of a run that failed are the ones worth reading.
+      - name: Keep the numbers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cold-start-${{ matrix.os }}
+          path: ${{ runner.temp }}/cold-start.json
+          if-no-files-found: warn
 
   # ---------------------------------------------------------------------------
   # The workflows themselves are code, and nothing checked them until now.

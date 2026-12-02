@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CoaiMcp.Runners.Processes;
+using CoaiMcp.Runners.Reviewers;
 using CoaiMcp.Server.RoleJobs;
 using FluentAssertions;
 using Xunit;
@@ -142,7 +143,8 @@ public sealed class TheRoleJobsEpicAcceptanceTests
             ["fable"] = FakeRoleAnswers.ClaudeSays(FakeRoleAnswers.Refusal),
             ["opus"] = FakeRoleAnswers.Throttled(),
             ["sonnet"] = FakeRoleAnswers.Crash("sonnet fell over"),
-            ["claude-haiku-5-5"] = FakeRoleAnswers.ClaudeSays(BaScenario.Valid().ToJsonString()),
+            // The CLI is told the full id for the bare alias haiku (ClaudeModels.Sent, #1065), and the fake answers by the model it is told.
+            [ClaudeModels.HaikuId] = FakeRoleAnswers.ClaudeSays(BaScenario.Valid().ToJsonString()),
         });
         var server = world.Server(OneVendorRoute);
         try

@@ -2,12 +2,12 @@ import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
 
 import type { CoaiExports } from '../../extension';
-import { answersOf, consentOf, withAnswer } from '../../remoteRead';
 import type { RemoteRun } from '../../remoteSsh';
-import { until } from './hostHelpers';
+import { until, activated } from './hostHelpers';
+import { closedAll, committedAndHeld, listRowOf, untilAsync } from './hostStoreHelpers';
 
 /**
- * The per-host consent and the picked id of the BOUND road, in a real editor (S3-H1 of the E2 stories document, the chat reads the
+ * The permission, the per-host "no" and the picked id of the BOUND road, in a real editor (S3-H1 of the E2 stories document, the chat reads the
  * remote Claude session).
  *
  * <p>What a value cannot answer: that `bindRemoteSessions` really binds the road of this window to the profile's own `globalState`
@@ -42,7 +42,7 @@ function titleRoad(operands: readonly string[]): RemoteRun {
 export async function theConsentOfAHostIsKeptInTheRealGlobalState(): Promise<void> {
   const extension = vscode.extensions.getExtension<CoaiExports>('remsoftdev.connect-other-ais');
   assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
-  const door = (await extension.activate()).remoteSessions;
+  const door = (await activated(extension)).remoteSessions;
   assert.ok(door !== undefined, 'the extension did not hand out its test door in test mode, so nothing below is about the bound road');
 
   const calls: (readonly string[])[] = [];
@@ -52,21 +52,26 @@ export async function theConsentOfAHostIsKeptInTheRealGlobalState(): Promise<voi
 
     return answer(operands);
   });
-  const before = answersOf(door.answers.read());
+  let questions = 0;
+  door.replaceQuestion(async () => { questions += 1; return false; });
+  const before = await door.found();
   const terminal = vscode.window.createTerminal({ name: `Creds: ${HOST} / ${SESSION}` });
   try {
     terminal.show();
-    await door.answers.write(withAnswer(before, HOST, 'no', new Date().toISOString()));
-    assert.equal(consentOf(door.answers.read(), HOST), 'no', 'a "no" written through globalState was not read back from it');
+    await door.commit({ kind: 'person', host: HOST, answer: 'no' });
+    assert.equal((await door.standings()).find((row) => row.host === HOST)?.answer, 'no', 'a "no" committed through globalState was not read back from it');
 
     const off = await door.read(terminal, 'question');
     assert.equal(calls.length, 0, 'ssh was spawned for a host nobody agreed to');
     assert.equal(off.kind, 'refused', 'a press on a host answered "no" did not refuse');
     assert.ok(off.kind === 'refused' && off.refusal.includes('is turned off'), `the refusal is not the "turned off" sentence: ${JSON.stringify(off)}`);
 
-    await door.answers.write(withAnswer(door.answers.read(), HOST, 'yes', new Date().toISOString()));
-    const fresh = answersOf(door.answers.read());
-    assert.ok(fresh.some((row) => row.host === HOST && row.answer === 'yes'), `the "yes" is not in the list read back from globalState: ${JSON.stringify(fresh)}`);
+    await committedAndHeld(door, { kind: 'forget', host: HOST }, (rows) => !rows.some((row) => row.host === HOST && row.answer === 'no'), 'Read this host again did not lift the "no" in the list read back from globalState');
+    const none = await door.read(terminal, 'question');
+    assert.equal(calls.length, 0, 'ssh was spawned with no permission');
+    assert.ok(none.kind === 'refused' && none.refusal.includes('no permission'), `a press with no permission did not refuse with W15's sentence: ${JSON.stringify(none)}`);
+    assert.equal(questions, 1, 'the press with no permission did not ask the one question exactly once');
+    assert.equal((await door.allow()).kind, 'given', 'the permission was not given through the keeper');
 
     const on = await door.read(terminal, 'question');
     assert.equal(calls.length, 1, `a press on a host answered "yes" did not reach the run seam exactly once (${calls.length} calls)`);
@@ -84,7 +89,91 @@ export async function theConsentOfAHostIsKeptInTheRealGlobalState(): Promise<voi
     await until(() => door.pickedOf(terminal) === undefined, 'the picked id of a closed terminal is still kept');
   } finally {
     door.replaceRun(undefined);
-    await door.answers.write(before);
-    terminal.dispose();
+    door.replaceQuestion(undefined);
+    await closedAll([terminal]);
+    await door.restore(before);
+  }
+}
+
+async function doorOf(): Promise<NonNullable<CoaiExports['remoteSessions']>> {
+  const extension = vscode.extensions.getExtension<CoaiExports>('remsoftdev.connect-other-ais');
+  assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
+  const door = (await activated(extension)).remoteSessions;
+  assert.ok(door !== undefined, 'the extension did not hand out its test door in test mode');
+
+  return door;
+}
+
+/**
+ * A1-H1 of the accounts plan (E1.S1, as the cut leaves it): the store in a real editor. A host with no answer stays `not-asked` and no
+ * automatic row is written; a person's "no" with its copy in the list and its entry in the refusals file on the real disk, the Stop, and a
+ * profile that is put back as it was found — the list and the file's text. It cannot run on a machine without `libnss3`; CI runs it.
+ */
+export async function theHostsStoreWritesTheListAndTheRefusalsFile(): Promise<void> {
+  const door = await doorOf();
+  const before = await door.found();
+  try {
+    const first = await door.may('round', 'h1');
+    assert.equal(first, 'no-permission', `a host with no permission was not left unread: ${JSON.stringify(first)}`);
+    assert.equal((((await door.stored()).list ?? []) as { host: string; how?: string }[]).some((row) => row.host === 'h1'), false, 'the door wrote a row for a host nobody answered');
+    await door.commit({ kind: 'person', host: 'h1', answer: 'no' });
+    assert.equal(await door.may('round', 'h1'), 'no', 'a "no" did not refuse the host');
+    const stored = await door.stored();
+    assert.equal((await listRowOf(door, 'h1')).how, undefined, 'the person\'s row carries `how`');
+    assert.ok(stored.file !== undefined && (JSON.parse(stored.file) as { refused: { host: string }[] }).refused.some((one) => one.host === 'h1'), 'the refusals file on the real disk does not hold the host');
+    await door.stopRound();
+    assert.equal(await door.roundStop(), 'stopped');
+    await door.startRound();
+    assert.equal(await door.roundStop(), 'running');
+  } finally {
+    await door.restore(before);
+    assert.deepEqual(await door.stored(), before, 'the profile was not left as it was found');
+  }
+}
+
+/**
+ * E2S1-H1: the permission through the real `globalState` and the real folder. No permission: the door answers `no-permission`, and a press with a run
+ * that fails the test when called reads nothing. An *Allow* through the keeper: `given`, the door says `yes`. A withdrawal: one
+ * `withdrawn-<n>.json` on the real disk, the row's copy is that `n`, and both doors say `no-permission`. An *Allow* again: `given`, and exactly one
+ * withdrawal file is left, one below the grant's stamp. Everything is put back in a `finally`. CI only: it cannot start here.
+ */
+export async function thePermissionIsGivenAndWithdrawnThroughTheRealStores(): Promise<void> {
+  const door = await doorOf();
+  const before = await door.found();
+  const terminal = vscode.window.createTerminal({ name: `Creds: ${HOST} / ${SESSION}` });
+  door.replaceRun(async () => { assert.fail('a host was read without the permission'); });
+  door.replaceQuestion(async () => false);
+  try {
+    terminal.show();
+    await door.restore({ list: undefined, row: undefined, file: undefined, withdrawn: [] });
+    assert.equal(await door.may('session', HOST), 'no-permission');
+    const refused = await door.read(terminal, 'question');
+    assert.ok(refused.kind === 'refused' && refused.refusal.includes('no permission'), `the press with no permission did not say W15's first sentence: ${JSON.stringify(refused)}`);
+    door.replaceRun(undefined);
+    assert.equal((await door.allow()).kind, 'given');
+    const now = await door.permission();
+    assert.ok(typeof now === 'object', `the permission is not given: ${JSON.stringify(now)}`);
+    assert.equal(await door.may('session', HOST), 'yes');
+    assert.ok(['yes', 'stopped'].includes(await door.may('round', HOST)));
+    assert.equal(await door.withdraw(), 'withdrawn');
+    const files = await door.withdrawnFiles();
+    // At least one file. A window's own listener may read the store while the press is in flight and land the unsaved withdrawal first (`landUnsaved`), so two
+    // files are by design (the lower one is the earlier try); the stamp that counts is the highest, and it is the one the row keeps and the next *Allow* leaves.
+    assert.ok(files.length >= 1, `a withdrawal made no file: ${JSON.stringify(files)}`);
+    const stamp = Math.max(...files.map((one) => Number(/^withdrawn-(\d+)\.json$/u.exec(one)?.[1])));
+    assert.ok(Number.isInteger(stamp) && stamp >= 1, `a withdrawal file is not named by a stamp: ${JSON.stringify(files)}`);
+    // The row is a copy in the real `globalState`: the editor may take its write away, and a read of the door writes the copy out again when it is behind the folder.
+    await untilAsync(async () => ((await door.stored()).row as { withdrawnStamp?: number } | undefined)?.withdrawnStamp === stamp, 'the copy in the state row is not the stamp of the file', () => door.permission());
+    assert.equal(await door.may('session', HOST), 'no-permission');
+    assert.equal(await door.may('round', HOST), 'no-permission');
+    assert.equal((await door.allow()).kind, 'given');
+    const left = await door.withdrawnFiles();
+    assert.deepEqual(left, [`withdrawn-${stamp}.json`], 'the Allow did not leave exactly its floor file');
+    assert.equal(await door.may('session', HOST), 'yes');
+  } finally {
+    door.replaceRun(undefined);
+    door.replaceQuestion(undefined);
+    await closedAll([terminal]);
+    await door.restore(before);
   }
 }

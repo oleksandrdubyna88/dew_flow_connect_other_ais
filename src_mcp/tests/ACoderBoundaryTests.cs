@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Epoch 3 E2 s2 t5, DoD d1: the claude coder process ITSELF runs inside an OS layer of the checks' family — the main checkout, the coder root and the worktree's <c>.git</c> read-only, the worktree writable, no bus, no WSL interop, the coder's own home and
+/// Epoch 3 E2 s2 t5, DoD d1: the claude coder process ITSELF runs inside an OS layer of the checks' family — the main checkout hidden (only its <c>.git</c> bound back, read-only), the coder root and the worktree's <c>.git</c> read-only, the worktree writable, no bus, no WSL interop, the coder's own home and
 /// temp folders — and a fake CLI that writes into the main checkout or beside the worktree is STOPPED by that layer: the outcome names the path and is not green. What the layer lets the CLI have (the host network, ONE file of the real home, read-only) is
 /// read off a real unit too.
 /// </summary>
@@ -18,7 +18,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class ACoderBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     [Fact]
     public async Task TheCodersUnit_CannotSeeAnotherJobsFolder_WhenTheJobFoldersLieInAFolderOfTheirOwn()
@@ -229,9 +229,9 @@ public sealed class ACoderBoundaryTests
         var record = done.Run.Record;
         record.Network.Should().Be("host");
         record.NetworkReason.Should().Contain("vendor");
-        record.Properties.Should().Contain(["ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "InaccessiblePaths=-/run/WSL", $"BindPaths={bed.Worktree}", $"BindReadOnlyPaths={bed.Main}",
+        record.Properties.Should().Contain(["ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "InaccessiblePaths=-/run/WSL", $"BindPaths={bed.Worktree}", $"TemporaryFileSystem={bed.Main}:ro", $"BindReadOnlyPaths={bed.Main}/.git",
             $"BindReadOnlyPaths={bed.CoderRoot}", $"BindReadOnlyPaths={bed.Worktree}/.git", $"BindReadOnlyPaths={bed.SignIn}:{bed.Job.CoderSignInFile}", "NoNewPrivileges=yes", "PrivateUsers=yes", "PrivateNetwork=no", "MemorySwapMax=0", $"MemoryMax={bed.Job.MemoryMegabytes}M"]);
-        record.Properties.Should().NotContain([$"BindPaths={bed.Main}", $"BindPaths={bed.CoderRoot}"], "the main checkout and the coder root are never bound writable");
+        record.Properties.Should().NotContain([$"BindPaths={bed.Main}", $"BindReadOnlyPaths={bed.Main}", $"BindPaths={bed.CoderRoot}"], "the main checkout is never bound whole and the coder root never writable");
         record.Preflight.Select(row => row.Item).Should().Equal(["user-manager", .. BoundaryPreflight.CoderItems]);
         record.Preflight.Should().OnlyContain(row => row.Held);
     }
