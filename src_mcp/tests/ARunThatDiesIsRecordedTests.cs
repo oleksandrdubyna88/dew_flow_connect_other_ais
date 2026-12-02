@@ -54,8 +54,8 @@ public sealed class ARunThatDiesIsRecordedTests : IDisposable
     private Process Start()
     {
         // A child inherits the signals its parent ignores, and the runtime keeps a signal ignored when it was ignored at the start: with SIGHUP ignored (nohup, a detached unit)
-        // the server would never end on 'kill -HUP'. 'env' sets SIGHUP back to its default and then becomes the server (same pid), so the test does not depend on how it was started (S87).
-        var info = OperatingSystem.IsWindows()
+        // the server would never end on 'kill -HUP'. 'env' sets SIGHUP back to its default and then becomes the server (same pid), so the test does not depend on how it was started (S87). That is GNU env: the BSD env of macOS has no --default-signal, so there (and on Windows) the server is started directly.
+        var info = !OperatingSystem.IsLinux()
             ? new ProcessStartInfo(ServerBinary.Path)
             : new ProcessStartInfo("env") { ArgumentList = { "--default-signal=HUP", ServerBinary.Path } };
         info.RedirectStandardInput = true;
