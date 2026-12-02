@@ -1,8 +1,8 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-window-store
-title: "QuestionWindowStore: one state file for each session, an exclusive lock, exactly one winner, and the sweep of old files"
+title: "QuestionWindowStore: one state file for each session, one lock file that is never deleted, exactly one winner, and the sweep of old files"
 kind: code
-complexity: 6
+complexity: 7
 dependsOn:
   - t1-mode-and-input
 parallel: false
@@ -15,12 +15,16 @@ dod:
   - id: d1
     item: "red first; the state is the file ask-hook/<sha256 of session_id>.json in the data directory with state, reservedUtc and windowEndsUtc; the session id is never a part of a path as given"
   - id: d2
-    item: "the first call of a session reserves the window under the exclusive lock (HeldFile) and is the winner; a call that finds a window that has not ended is not a winner and prints nothing, so the native widget reaches the person"
+    item: "the first call of a session reserves the window and is the winner; a call that finds a window that has not ended is not a winner and prints nothing, so the native widget reaches the person"
   - id: d3
-    item: "the window is 30 minutes from the reservation (a named constant, the owner's number); a call after the end reserves a new window and is a winner again"
+    item: "every read, reservation and sweep runs under ONE exclusive lock file of the folder (ask-hook/window.lock, taken through HeldFile); that file is never deleted, so the lock is the same lock when a state file is deleted; the lock is held only for the read and the write of a state file, never while rows run"
   - id: d4
-    item: "the reservation stays when the winner cannot answer (no majority, all rows failed, the deadline): the person has the widget and the next 30 minutes go to the person"
+    item: "the window is 30 minutes from the reservation (a named constant, the owner's number); a call after the end reserves a new window and is a winner again"
   - id: d5
-    item: "a lock that cannot be taken in 2 seconds, a file that cannot be read or a file with unknown content makes the call not a winner: it fails open"
+    item: "the reservation stays when the winner cannot answer (no majority, all rows failed, the deadline): the person has the widget and the next 30 minutes go to the person"
   - id: d6
-    item: "growth: one file of less than 300 bytes for each session; a winner deletes at most 50 state files older than 7 days; the test names the count"
+    item: "a lock that cannot be taken in 2 seconds, a file that cannot be read or a file with unknown content makes the call not a winner: it fails open"
+  - id: d7
+    item: "growth: one file of less than 300 bytes for each session and the one lock file; a winner deletes at most 50 state files older than 7 days, and under the lock, just before each delete, it reads the file again and deletes it only when its window has ended; the test names the count"
+  - id: d8
+    item: "the race is tested: a sweep and a reservation start together on a state file whose window has ended, 50 times in a row: each time the session has exactly one winner, and the reservation of that winner is on disk after both have ended"

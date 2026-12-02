@@ -14,4 +14,6 @@ dod:
   - id: d2
     item: "rows that disagree, rows that all fail and a row that answers with a label that was not offered each give an empty stdout and exit 0"
   - id: d3
+    item: "a call in a permission mode outside answerModes, a call with two equal question texts and a call with no session_id each print nothing and leave no state file"
+  - id: d4
     item: "the installer part: a scratch home gets the group when the record says measured and stays without it when the record says failed"

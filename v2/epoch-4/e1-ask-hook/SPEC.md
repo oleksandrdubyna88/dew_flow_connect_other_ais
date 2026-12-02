@@ -1,9 +1,9 @@
 # Spec — epoch 4, E1 "AskUserQuestion hook"
 
-> Status: **plan only, nothing built, 2026-12-02.** No plan gate yet. The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the five accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
 > Scope: the server half (`src_mcp`, `shared/`). Written by the planner from `v2/` and the code at main `48ff5c60`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §3, §6, §17 item 5, §22 item 1.
-> Stories and tasks: the YAML tree under `stories/` (5 stories, 14 tasks, complexity sum 64, no task above complexity 7).
+> Stories and tasks: the YAML tree under `stories/` (5 stories, 14 tasks, complexity sum 69, no task above complexity 7).
 
 ## 0. Goal, and what is there today
 
@@ -44,8 +44,13 @@ The spike runs on the installed Claude Code, in a scratch project folder with it
 edits no file of the real home. It measures M0 to M4 (task s1 t1). M0 is the gate of the epic: when the widget is not
 skipped, the epic stops after s1, the record says `failed`, and the installer never writes the hook.
 
+**The fail-open rule.** M2 runs in each supported permission mode (`default`, `plan`, `acceptEdits`, `auto`): the hook
+prints nothing, exits non-zero, prints broken JSON, and runs past its timeout. A mode fails open only when all four
+cases show the widget. The record is `measured` only when EVERY mode fails open and at least one mode answers. A mode
+that fails open and does not answer is left out of `answerModes`: the hook prints nothing in that mode.
+
 The result is two things: `RESULTS_s1_spike.md`, and the record `claude.askHook` with `status`, the date, the version as
-history and the `multiSelect` answer format. The recorded stdin payloads become test fixtures with stand-in names.
+history, the `multiSelect` answer format and `answerModes`. The recorded stdin payloads become test fixtures with stand-in names.
 
 ## B. The mode `--ask-hook`
 
@@ -55,14 +60,25 @@ A one-shot mode, chosen by `args[0]` before any transport (`.agents/PROJECT.md` 
   Claude Code then shows its own widget. This is "fails open".
 - **One JSON object or nothing** on stdout. Notes go to the log file and to stderr.
 - **Strict input.** At most 256 KiB. Accepted only: `hook_event_name` `PreToolUse`, `tool_name` `AskUserQuestion`,
-  `tool_input.questions` with 1 to 4 questions, each with a text and 2 to 4 option labels. Anything else prints nothing.
-- **Internal deadline 105 seconds** (the hook timeout of 120 minus 15). At the deadline every child process tree is killed.
+  `session_id` of 1 to 128 characters, `permission_mode` one of `answerModes`, `tool_input.questions` with 1 to 4
+  questions, each with a text and 2 to 4 option labels. Anything else prints nothing.
+- **No two questions with the same text.** The answers map is keyed by the question text, so such a call prints nothing.
+- **Checks first.** Every input check runs before the window store is touched. A call with no legal `session_id` makes
+  no file.
+- **Internal deadline 105 seconds** (the hook timeout of 120 minus 15). It starts with the process and covers the read
+  of stdin; the read of stdin alone has a limit of 5 seconds. At the deadline every child process tree is killed.
 - **The switch** `COAI_ASK_HOOK`: `0` turns the hook off without a new install. It is read like every other setting.
 
 ## C. The window
 
-State: `<dataDir>/ask-hook/<sha256(session_id)>.json` with `state`, `reservedUtc`, `windowEndsUtc`, under an exclusive lock
-(`HeldFile`). The session id is never used as a path.
+State: `<dataDir>/ask-hook/<sha256(session_id)>.json` with `state`, `reservedUtc`, `windowEndsUtc`. The session id is
+never used as a path.
+
+**One lock that is never deleted.** Every read, reservation and sweep runs under the exclusive lock file
+`ask-hook/window.lock` (`HeldFile`). A lock on the state file itself is not safe: the sweep deletes that file, and a
+second process could then lock a new file with the same name. The lock is held only for the read and the write of a
+state file, never while rows run. Before each delete the sweep reads the file again under the lock and deletes it only
+when its window has ended. A test runs a sweep against a reservation on a file whose window has ended, 50 times.
 
 | The call finds | What it does |
 |---|---|
@@ -109,7 +125,8 @@ Every text passes `Redaction` before it is written.
 A new target `ClaudeAskHook` (`IInstallTarget`, kind `ask-hook`) beside `ClaudeHook`. It writes ONE group in
 `hooks.PreToolUse`: matcher `AskUserQuestion`, `type: command`, the path of `coai-mcp`, `args: ["--ask-hook"]`,
 `timeout: 120`. The splice code of `ClaudeHook` is widened and shared (reuse first). A group that is not ours is not
-touched. The target is planned only when the record says `measured`; else it is `skipped` with the reason. The two old
+touched. The target is planned only when the record says `measured`, and that word includes the fail-open rule of
+section A for every permission mode; else it is `skipped` with the reason. The two old
 tests are rewritten to hold the new rule, and still hold the old one when the record says `failed`.
 
 ## G. Security rules
@@ -124,7 +141,7 @@ tests are rewritten to hold the new rule, and still hold the old one when the re
 
 ## H. Growth and interruption
 
-- `ask-hook/*.json`: one file of less than 300 bytes for each session. At 200 sessions a week that is about 60 KB. A winner
+- `ask-hook/*.json`: one file of less than 300 bytes for each session, and the one lock file. At 200 sessions a week that is about 60 KB. A winner
   deletes at most 50 files older than 7 days.
 - `question_consults`: one record for each answered call, at most one for each 30 minutes of a session. It is retired by
   the existing consask retention.
@@ -159,6 +176,16 @@ lines of `epic.yaml` hold and the full suite is green on Linux, Windows and macO
 
 | Line | Was | Now | Reason |
 |---|---|---|---|
-| 4 | "the installer writes the hook only when the spike passed for the installed Claude Code version" | "the installer writes the hook only when the spike of story 1 passed and is recorded as a capability; the measured version is history and gates nothing" | ledger entry 1.8 (the owner, 2026-11-26): no CLI version gates anything |
+| 4 | "the installer writes the hook only when the spike passed for the installed Claude Code version" | "the installer writes the hook only when the spike of story 1 passed (the answer skips the widget, and an empty output, a timeout and a failure still show it in every supported permission mode) and is recorded as a capability; the measured version is history and gates nothing" | ledger entry 1.8 (the owner, 2026-11-26): no CLI version gates anything; the plan gate (finding 3): the install depends on the fail-open behaviour too |
 
 Lines 1 to 3 are kept as they are. Their exact reading is in sections A to D.
+
+## Plan gate 2026-12-02: the accepted findings, and where each one is
+
+| Finding | Where |
+|---|---|
+| 1. The sweep can make the lock of a live reservation invalid | section C; s2 t2 (one lock file that is never deleted, the check before each delete, the race test) |
+| 2. Two questions with the same text break the answers map | section B; s2 t1, s2 t3, s5 t1 |
+| 3. The install must depend on the fail-open behaviour | sections A and F; s1 t1 (M2 in each mode), s1 t2 (`answerModes`, the status rule), s4 t1; `doneWhen` line 4 |
+| 4. A `session_id` that is missing or empty | section B; s2 t1, s2 t3 |
+| 5. The deadline must cover the read of stdin | section B; s2 t1, s2 t3 (a real process with an open stdin) |

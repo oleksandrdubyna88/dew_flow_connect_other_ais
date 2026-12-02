@@ -16,7 +16,7 @@ dod:
   - id: d1
     item: "red first; the target writes ONE group in hooks.PreToolUse: matcher AskUserQuestion, type command, command the path of coai-mcp, args --ask-hook, timeout 120; the splice code of ClaudeHook is widened and shared, not copied"
   - id: d2
-    item: "the target is planned only when claude.askHook.status of the shipped record is measured; with failed or no record the target is reported as skipped with the reason, and nothing is written"
+    item: "the target is planned only when claude.askHook.status of the shipped record is measured, and that word says that every supported permission mode fails open (s1 t2); with failed or no record the target is reported as skipped with the reason, and nothing is written"
   - id: d3
     item: "a group of PreToolUse that is not ours is byte for byte as it was; a second run changes nothing; a new binary path replaces the command in place; the file is read again before the rename as ClaudeHook does"
   - id: d4
