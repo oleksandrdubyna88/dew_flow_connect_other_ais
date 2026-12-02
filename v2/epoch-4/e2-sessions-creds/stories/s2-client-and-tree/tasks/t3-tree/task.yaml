@@ -3,6 +3,7 @@ id: t3-tree
 title: "sessionsTree: VM, then OS user, then session, built from the creds folders and entries; no connection until a node is opened"
 kind: code
 complexity: 5
+status: done
 dependsOn:
   - t2-creds-client
 parallel: false

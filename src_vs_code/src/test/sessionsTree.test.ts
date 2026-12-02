@@ -1,0 +1,260 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test, type TestContext } from 'node:test';
+import { CredsMcpClient } from '../credsMcpClient';
+import { credsSession } from '../credsSession';
+import { SPIKE_FACTS } from '../credsSpikeFacts';
+import { SessionsController } from '../sessionsController';
+import { readTmux } from '../sessionsTmux';
+import { buildSessionsTree, NOTHING_OPENED_SENTENCE, type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type VmNode } from '../sessionsTree';
+import { VIEW_DESCRIPTION, VIEW_NAME, type ViewItem } from '../sessionsView';
+import { ownedTemp } from './ownedTemp';
+
+/**
+ * The tree of the SAVED sessions (epoch 4 E2, s2, t3): a pure function of the answers of `creds_folders` and `creds_list`, and the controller that
+ * reads them once. The controller runs against a REAL child, `fakeCredsMcp.mjs`, which records every call it receives.
+ */
+
+const entry = (over: Record<string, unknown>): Record<string, unknown> => ({ id: 'x', name: 'x', kind: 'terminal', folder: 'sessions', dependsOn: [], can: { use: true }, ...over });
+const HOST = entry({ id: 'h-1', name: 'prod', kind: 'ssh', host: 'prod.example', user: 'deploy', folder: 'vms' });
+const SESSION = entry({ id: 't-1', name: 'claude one', command: 'tmux new -As claude-1', dependsOn: ['prod'] });
+const FOLDERS = [{ id: 'f-1', name: 'sessions' }, { id: 'f-2', name: 'prod-vm', parent: 'f-1' }];
+
+const treeOf = (entries: unknown, folders: unknown = FOLDERS, openTerminals?: readonly string[]): TreeResult => buildSessionsTree({ entries, folders, openTerminals });
+
+function tree(result: TreeResult): { vms: readonly VmNode[]; noVm: readonly TextLeaf[]; unreadable: number } {
+  assert.equal(result.kind, 'tree', JSON.stringify(result));
+
+  return result.kind === 'tree' ? result : { vms: [], noVm: [], unreadable: 0 };
+}
+
+const sessionsOf = (user: UserNode): readonly SessionLeaf[] => user.sessions.filter((one): one is SessionLeaf => one.kind === 'session');
+
+test('a VM is the host entry that the terminal entry depends on, the user is the host user, the session is the tmux name', () => {
+  const result = tree(treeOf([HOST, SESSION]));
+
+  assert.deepEqual(result.vms.map((vm) => vm.label), ['prod']);
+  const [user] = result.vms[0]?.users ?? [];
+  assert.deepEqual([user?.label, user?.known], ['deploy', true]);
+  assert.deepEqual(sessionsOf(user as UserNode).map((one) => ({ name: one.name, vm: one.vm, entry: one.entryId, terminal: one.terminalName })), [
+    { name: 'claude-1', vm: 'prod', entry: 't-1', terminal: 'Creds: prod / claude-1' },
+  ]);
+});
+
+test('a terminal entry in a folder of the sessions folder is grouped by that folder, and its own user wins', () => {
+  const result = tree(treeOf([entry({ id: 't-2', name: 'two', command: 'tmux attach -t work', folder: 'prod-vm', user: 'alice' })]));
+
+  assert.deepEqual(result.vms.map((vm) => vm.label), ['prod-vm']);
+  assert.equal(result.vms[0]?.users[0]?.label, 'alice');
+  assert.equal(sessionsOf(result.vms[0]?.users[0] as UserNode)[0]?.name, 'work');
+});
+
+test('the tree has no host it was not told: a session with no host entry and a top-level folder is text with the reason, and so is one with two hosts', () => {
+  const other = entry({ id: 'h-2', name: 'stage', kind: 'ssh', user: 'deploy' });
+  const result = tree(treeOf([HOST, other, entry({ id: 't-3', name: 'lost', command: 'tmux new -s a' }), entry({ id: 't-4', name: 'both', command: 'tmux new -s b', dependsOn: ['prod', 'stage'] })]));
+
+  assert.deepEqual(result.vms, []);
+  assert.deepEqual(result.noVm.map((one) => one.label).sort(), ['both', 'lost']);
+  assert.match(result.noVm.find((one) => one.label === 'both')?.reason ?? '', /more than one host entry/u);
+  assert.match(result.noVm.find((one) => one.label === 'lost')?.reason ?? '', /does not say which host/u);
+});
+
+test('a host or session name that does not pass the classes of credsSession.ts is text with the reason of that file, and has no action', () => {
+  const badHost = entry({ id: 'h-3', name: '-oProxyCommand=x', kind: 'ssh', user: 'u' });
+  const badSession = entry({ id: 't-5', name: 'bad session', command: 'tmux new -s "a b"', dependsOn: ['prod'] });
+  const badVm = entry({ id: 't-6', name: 'bad vm', command: 'tmux new -s ok', dependsOn: ['-oProxyCommand=x'] });
+  const result = tree(treeOf([HOST, badHost, badSession, badVm, SESSION]));
+
+  const leaves = result.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions));
+  const texts = leaves.filter((one): one is TextLeaf => one.kind === 'text');
+  assert.deepEqual(leaves.filter((one) => one.kind === 'session').map((one) => (one as SessionLeaf).name), ['claude-1'], 'only the legal session is a session');
+  const expected = credsSession('Creds: prod / a b');
+  assert.equal(expected.kind, 'malformed');
+  assert.equal(texts.find((one) => one.label === 'bad session')?.reason, expected.kind === 'malformed' ? expected.refusal : '', 'the reason is the refusal of credsSession.ts, read from it and not copied');
+  const refusedVm = credsSession('Creds: -oProxyCommand=x / ok');
+  assert.equal(refusedVm.kind, 'malformed');
+  assert.equal(texts.find((one) => one.label === 'bad vm')?.reason, refusedVm.kind === 'malformed' ? refusedVm.refusal : '', 'a host name that ssh could take for an option is refused by the same file');
+  assert.deepEqual(texts.map((one) => one.label).sort(), ['bad session', 'bad vm']);
+});
+
+test('a terminal entry whose command starts no tmux session is not listed, and one that starts tmux with no name is text', () => {
+  const result = tree(treeOf([
+    HOST, SESSION,
+    entry({ id: 't-7', name: 'plain', command: 'htop', dependsOn: ['prod'] }),
+    entry({ id: 't-8', name: 'list', command: 'tmux ls', dependsOn: ['prod'] }),
+    entry({ id: 't-9', name: 'no name', command: 'tmux attach', dependsOn: ['prod'] }),
+    entry({ id: 't-10', name: 'a script', kind: 'script', command: 'tmux new -s s', dependsOn: ['prod'] }),
+  ]));
+
+  const leaves = result.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions));
+  assert.deepEqual(leaves.map((one) => (one.kind === 'session' ? one.name : `text:${one.label}`)).sort(), ['claude-1', 'text:no name']);
+});
+
+test('the state is "open in this window" or "not known", and a state that was not read is never "stopped"', () => {
+  const entries = [HOST, SESSION];
+  const open = tree(treeOf(entries, FOLDERS, ['bash', 'Creds: prod / claude-1']));
+  const closed = tree(treeOf(entries, FOLDERS, ['bash']));
+  const unread = tree(treeOf(entries, FOLDERS, undefined));
+
+  const state = (result: ReturnType<typeof tree>): string | undefined => sessionsOf(result.vms[0]?.users[0] as UserNode)[0]?.state;
+  assert.equal(state(open), 'open-here');
+  assert.equal(state(closed), 'not-known');
+  assert.equal(state(unread), 'not-known');
+  for (const result of [open, closed, unread]) {
+    assert.equal(/stopped|dead|ended|closed/iu.test(JSON.stringify(result)), false, 'no node says that a session is stopped');
+  }
+});
+
+test('an empty list gives the sentence about opening entries to agents; entries with no session give another; a shape that is not known is said', () => {
+  assert.deepEqual(treeOf([]), { kind: 'nothing-opened', sentence: NOTHING_OPENED_SENTENCE });
+  assert.match(NOTHING_OPENED_SENTENCE, /open a host entry and a folder for sessions to agents/u);
+  const none = treeOf([HOST]);
+  assert.equal(none.kind, 'no-sessions');
+  assert.match(none.kind === 'no-sessions' ? none.sentence : '', /creds lists 1 entry, and none of them is a saved tmux session/u);
+  assert.equal(treeOf('no').kind, 'unreadable');
+  assert.equal(treeOf({ nope: [] }).kind, 'unreadable');
+});
+
+test('elements without an id, a name or a kind are counted and not guessed; the object forms of both answers are read too', () => {
+  const result = tree(buildSessionsTree({ entries: { entries: [HOST, SESSION, { name: 'no id', kind: 'terminal' }, 7] }, folders: { folders: FOLDERS }, openTerminals: [] }));
+
+  assert.equal(result.unreadable, 2);
+  assert.deepEqual(result.vms.map((vm) => vm.label), ['prod']);
+});
+
+test('the tree is pure: the same answers give the same tree, and the answers are not changed', () => {
+  const entries = Object.freeze([Object.freeze(HOST), Object.freeze(SESSION)]);
+  const folders = Object.freeze(FOLDERS.map((one) => Object.freeze(one)));
+
+  assert.deepEqual(treeOf(entries, folders, ['x']), treeOf(entries, folders, ['x']));
+});
+
+test('what tmux command starts which named session: the name flag is read as tmux reads it, and words after the shell command are not flags', () => {
+  const named = (name: string) => ({ kind: 'named', name });
+  const table: readonly (readonly [string, unknown])[] = [
+    ['tmux new -As claude-1', named('claude-1')],
+    ['tmux new-session -d -s "my-s" claude --resume abc', named('my-s')],
+    ["tmux attach -t 'foo'", named('foo')],
+    ['tmux a -t foo', named('foo')],
+    ['tmux new -sglued', named('glued')],
+    ['cd work && tmux -L sock new -A -s alpha', named('alpha')],
+    ['/usr/bin/tmux attach-session -t beta', named('beta')],
+    ['tmux attach', { kind: 'unnamed' }],
+    ["tmux new 'claude -s evil'", { kind: 'unnamed' }],
+    ['tmux ls', { kind: 'none' }],
+    ['tmux kill-session -t foo', { kind: 'none' }],
+    ['tmux constructor -s x', { kind: 'none' }],
+    ['htop', { kind: 'none' }],
+    ['', { kind: 'none' }],
+  ];
+  for (const [command, reading] of table) {
+    assert.deepEqual(readTmux(command), reading, command);
+  }
+});
+
+// --- the controller, against the fake creds MCP child ---
+
+const b64 = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64');
+
+interface Rig {
+  readonly controller: SessionsController;
+  readonly calls: () => readonly string[];
+  readonly changes: () => number;
+  readonly terminals: string[];
+}
+
+function rig(t: TestContext, extra: readonly string[], facts: { road?: boolean } = {}): Rig {
+  const record = join(ownedTemp('coai-sessions-tree'), 'record.jsonl');
+  const road = facts.road === false ? undefined : { target: process.execPath, args: [join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs'), `--record=${record}`, ...extra] };
+  const client = new CredsMcpClient({ facts: { ...SPIKE_FACTS, road } });
+  t.after(() => { client.dispose(); });
+  const terminals: string[] = [];
+  let changed = 0;
+  const controller = new SessionsController(client, { terminalNames: () => terminals }, () => { changed += 1; });
+  const calls = (): readonly string[] => (existsSync(record)
+    ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; tool?: string }).filter((one) => one.method === 'tools/call').map((one) => String(one.tool))
+    : []);
+
+  return { controller, calls, changes: () => changed, terminals };
+}
+
+const flat = (rows: readonly ViewItem[]): readonly ViewItem[] => rows.flatMap((row) => [row, ...flat(row.children)]);
+
+test('opening the view makes one creds_folders call and one creds_list call and nothing else; a second read of the rows asks creds nothing', async (t) => {
+  const { controller, calls } = rig(t, [`--list=${b64([HOST, SESSION])}`, `--folders=${b64(FOLDERS)}`]);
+
+  const first = await controller.items();
+  const second = await controller.items();
+
+  assert.deepEqual([...calls()].sort(), ['creds_folders', 'creds_list'], 'two calls, and neither of them an exec, a run or a terminal (no ssh connection)');
+  assert.deepEqual(second, first);
+  const names = flat(first).map((row) => row.label);
+  assert.ok(names.includes('prod') && names.includes('deploy') && names.includes('claude-1'), names.join(' | '));
+});
+
+test('a refresh reads again, and a change of the open terminals draws again from what was read, without asking creds', async (t) => {
+  const { controller, calls, changes, terminals } = rig(t, [`--list=${b64([HOST, SESSION])}`, `--folders=${b64(FOLDERS)}`]);
+  await controller.items();
+
+  terminals.push('Creds: prod / claude-1');
+  controller.terminalsChanged();
+  const drawn = flat(await controller.items()).find((row) => row.label === 'claude-1');
+  assert.equal(drawn?.description, 'open in this window');
+  assert.equal(calls().length, 2, 'the terminal change asked creds nothing');
+
+  controller.refresh();
+  await controller.items();
+  assert.equal(calls().length, 4, 'the refresh read both answers again');
+  assert.equal(changes(), 2, 'both asked the view to draw again');
+});
+
+test('an empty list shows the sentence of creds about opening entries; a refusal shows error and hint; a missing creds MCP shows its sentence, not an empty tree', async (t) => {
+  const empty = await rig(t, [`--list=${b64([])}`]).controller.items();
+  assert.ok(flat(empty).some((row) => row.label === NOTHING_OPENED_SENTENCE));
+
+  const refused = await rig(t, ['--refuse=creds_list']).controller.items();
+  const problem = refused.find((row) => row.contextValue === 'coai.problem');
+  assert.equal(problem?.label, 'No CredsForDevs window answered.');
+  assert.match(problem?.description ?? '', /Open the folder in VS Code with the CredsForDevs extension/u);
+
+  const absent = await rig(t, [], { road: false }).controller.items();
+  const sentence = absent.find((row) => row.contextValue === 'coai.problem');
+  assert.match(sentence?.label ?? '', /Install the CredsForDevs extension/u);
+  assert.equal(absent.some((row) => row.contextValue === 'coai.vm'), false);
+});
+
+test('when only the folders cannot be read, the sessions of the host entries are still listed, with a line that says so', async (t) => {
+  const rows = flat(await rig(t, [`--list=${b64([HOST, SESSION])}`, '--refuse=creds_folders']).controller.items());
+
+  assert.ok(rows.some((row) => row.label === 'claude-1'));
+  assert.ok(rows.some((row) => row.contextValue === 'coai.text' && /folders could not be read/u.test(row.label)));
+});
+
+// --- the words of the view ---
+
+test('the view is named "Saved sessions", says that it lists what is saved in creds and that another tmux session is not listed, and no text says "all sessions"', async (t) => {
+  const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { contributes: { views: Record<string, { id: string; name: string }[]>; commands: { title: string }[] } };
+  const view = Object.values(manifest.contributes.views).flat().find((one) => one.id === 'coai.sessions');
+  assert.equal(view?.name, 'Saved sessions');
+  assert.equal(VIEW_NAME, 'Saved sessions');
+  assert.match(VIEW_DESCRIPTION, /sessions saved in creds/u);
+  assert.match(VIEW_DESCRIPTION, /tmux session started in another way is not listed/u);
+
+  const { controller } = rig(t, [`--list=${b64([HOST, SESSION, entry({ id: 't-9', name: 'no name', command: 'tmux attach', dependsOn: ['prod'] })])}`, `--folders=${b64(FOLDERS)}`]);
+  const rows = flat(await controller.items());
+  assert.equal(rows[0]?.tooltip, VIEW_DESCRIPTION, 'the first row is the description');
+  const strings = [JSON.stringify(rows), JSON.stringify(manifest.contributes.views), JSON.stringify(manifest.contributes.commands), readFileSync(join(process.cwd(), 'src', 'sessionsView.ts'), 'utf8')];
+  const ALL = /all\s+(?:the\s+)?(?:tmux\s+)?sessions/iu;
+  assert.deepEqual(strings.filter((text) => ALL.test(text)), []);
+  assert.equal(ALL.test('Lists all sessions'), true, 'the scan finds a known case');
+});
+
+test('a text node has no action: no menu is bound to a text, note, problem or session row, and the one button of the view is on the waiting row', () => {
+  const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { contributes: { menus: Record<string, { command: string; when?: string }[]> } };
+  const onRows = Object.values(manifest.contributes.menus).flat().filter((one) => /viewItem/u.test(one.when ?? '') && /coai\.sessions/u.test(one.when ?? ''));
+
+  assert.deepEqual(onRows.map((one) => [one.command, one.when]), [['coai.cancelSessionsWait', 'view == coai.sessions && viewItem == coai.waiting']]);
+  assert.equal(/viewItem\s*==\s*coai\.(?:text|note|problem)/u.test('viewItem == coai.text'), true, 'the scan finds a known case');
+});

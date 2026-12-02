@@ -61,6 +61,13 @@ function refusalOf(rest: string): string {
   return `The tmux session “${quoted(session)}” in this terminal’s name cannot be read: only letters, digits, \`_\` and \`-\` are allowed (tmux changes a \`.\`).`;
 }
 
+/**
+ * The name creds gives a terminal for `host` and `session`: the one place the prefix and the separator are put together, so the name a tree looks for
+ * is the name {@link credsSession} reads. Nothing is checked here: a caller that builds a name from text it did not write reads it back with
+ * {@link credsSession}, which refuses what is not a legal host or session.
+ */
+export const credsTerminalName = (host: string, session: string): string => `${PREFIX}${host}${SEPARATOR}${session}`;
+
 /** What a terminal's full name says: a session to read, another kind of terminal, or a creds name that cannot be read. */
 export function credsSession(name: string): CredsName {
   const matched = NAME.exec(name);

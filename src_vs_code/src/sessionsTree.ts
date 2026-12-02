@@ -1,0 +1,305 @@
+import { credsSession, credsTerminalName } from './credsSession';
+import { readTmux, type TmuxReading } from './sessionsTmux';
+
+/**
+ * The tree of SAVED sessions: VM, then OS user, then session (epoch 4 E2, story s2, task t3; SPEC section D).
+ *
+ * <p>A PURE function of the two answers that opening the view reads, `creds_folders` and `creds_list`, and of the names of the
+ * terminals that are open in this window. It makes no call and opens no connection. The tree lists what is SAVED as a creds
+ * entry; a tmux session that was started in another way is not in it, and no text here says otherwise.</p>
+ *
+ * <p>The shapes it reads are the creds MCP's own (`dew_flow_creds_for_devs` · `src_mcp/src/McpJsonContext.cs`): `creds_list` answers an
+ * array of entries <code>{id, name, kind, folder, host?, user?, command?, dependsOn}</code> and `creds_folders` an array of folders
+ * <code>{id, name, parent?}</code> (the object forms <code>{entries}</code> and <code>{folders}</code> are read too). An element that
+ * has not the fields it needs is counted, never guessed.</p>
+ *
+ * <ul>
+ *   <li><b>Session</b>: a <code>terminal</code> entry whose saved command starts or attaches a named tmux session (`sessionsTmux.ts`).</li>
+ *   <li><b>VM</b>: the one <code>ssh</code> host entry that the terminal entry depends on (<code>dependsOn</code> holds names); else the
+ *       folder of the terminal entry when that folder is a folder of another one (a folder of the sessions folder). A session whose
+ *       VM is not that clear is shown as text with the reason: the tree does not guess a host.</li>
+ *   <li><b>OS user</b>: the user of the terminal entry, else the user of the host entry, else "user not known".</li>
+ * </ul>
+ *
+ * <p>A session whose VM name or tmux name does not pass the classes of `credsSession.ts` is a text node with the refusal of that
+ * file, and has no action: the classes are reused through {@link credsSession}, not copied. A state that was not read is "not known",
+ * never "stopped": the only state this tree can read is "open in this window".</p>
+ */
+
+/** The sentence of an empty `creds_list`: creds' own meaning (an empty list is nothing opened to agents, not an empty vault). */
+export const NOTHING_OPENED_SENTENCE = 'Nothing is opened to agents in creds yet. In creds, open a host entry and a folder for sessions to agents. An empty list means that nothing was opened, not that the vault is empty.';
+
+/** The sentence of an answer in a shape this reader does not know. */
+export const UNREADABLE_SENTENCE = 'creds answered in a shape that coai cannot read. Update the CredsForDevs extension and coai.';
+
+/** What the tree knows of a session's terminal: it is open in this window, or it is not known. Never "stopped". */
+export type SessionState = 'open-here' | 'not-known';
+
+/** A session that has a legal VM name and a legal tmux name: the only node that may get an action. */
+export interface SessionLeaf {
+  readonly kind: 'session';
+  readonly id: string;
+  /** The tmux session's name. */
+  readonly name: string;
+  /** The name of the creds entry that saves it. */
+  readonly entryName: string;
+  /** The id of the creds entry (what a command sends to creds). */
+  readonly entryId: string;
+  readonly vm: string;
+  /** `Creds: <vm> / <session>`, the name creds gives its terminal. */
+  readonly terminalName: string;
+  readonly state: SessionState;
+}
+
+/** A node that is shown as text, with the reason, and has no action. */
+export interface TextLeaf {
+  readonly kind: 'text';
+  readonly id: string;
+  readonly label: string;
+  readonly reason: string;
+}
+
+export interface UserNode {
+  readonly kind: 'user';
+  readonly id: string;
+  readonly label: string;
+  /** False when neither the entry nor its host says the user. */
+  readonly known: boolean;
+  readonly sessions: readonly (SessionLeaf | TextLeaf)[];
+}
+
+export interface VmNode {
+  readonly kind: 'vm';
+  readonly id: string;
+  readonly label: string;
+  readonly users: readonly UserNode[];
+}
+
+/** What the two answers make. */
+export type TreeResult =
+  | { readonly kind: 'tree'; readonly vms: readonly VmNode[]; readonly noVm: readonly TextLeaf[]; readonly unreadable: number }
+  | { readonly kind: 'nothing-opened'; readonly sentence: string }
+  | { readonly kind: 'no-sessions'; readonly sentence: string }
+  | { readonly kind: 'unreadable'; readonly sentence: string };
+
+export interface TreeInput {
+  /** The body of `creds_list`. */
+  readonly entries: unknown;
+  /** The body of `creds_folders`; `undefined` when it was not read (no folder is then known). */
+  readonly folders: unknown;
+  /** The names of the terminals open in this window; `undefined` when they were not read. */
+  readonly openTerminals: readonly string[] | undefined;
+}
+
+interface Entry {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly folder: string;
+  readonly user: string | undefined;
+  readonly command: string | undefined;
+  readonly dependsOn: readonly string[];
+}
+
+interface Folder {
+  readonly id: string;
+  readonly name: string;
+  readonly parent: string | undefined;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isString = (value: unknown): value is string => typeof value === 'string';
+const text = (value: unknown): string | undefined => (isString(value) && value !== '' ? value : undefined);
+
+/** The array in an answer: the array itself, or the array under `key` of an object. */
+function listIn(body: unknown, key: string): readonly unknown[] | undefined {
+  if (Array.isArray(body)) {
+    return body;
+  }
+
+  return isObject(body) && Array.isArray(body[key]) ? body[key] : undefined;
+}
+
+/** The texts of the `keys` of an object, all of them, or `undefined` when one is missing or empty. */
+function requiredTexts(value: Record<string, unknown>, keys: readonly string[]): readonly string[] | undefined {
+  const found = keys.map((key) => text(value[key])).filter(isString);
+
+  return found.length === keys.length ? found : undefined;
+}
+
+function entryOf(value: Record<string, unknown>): Entry | undefined {
+  const required = requiredTexts(value, ['id', 'name', 'kind']);
+
+  return required === undefined ? undefined : entryFrom(required, value);
+}
+
+const entryFrom = ([id, name, kind]: readonly string[], value: Record<string, unknown>): Entry => ({
+  id, name, kind, folder: text(value.folder) ?? '', user: text(value.user), command: text(value.command),
+  dependsOn: Array.isArray(value.dependsOn) ? value.dependsOn.filter(isString) : [],
+});
+
+function folderOf(value: Record<string, unknown>): Folder | undefined {
+  const required = requiredTexts(value, ['id', 'name']);
+
+  return required === undefined ? undefined : { id: required[0], name: required[1], parent: text(value.parent) };
+}
+
+/** Every element that reads, and how many did not. */
+function readAll<T>(list: readonly unknown[], read: (value: Record<string, unknown>) => T | undefined): { readonly items: readonly T[]; readonly skipped: number } {
+  const items = list.map((one) => (isObject(one) ? read(one) : undefined)).filter((item): item is T => item !== undefined);
+
+  return { items, skipped: list.length - items.length };
+}
+
+type Vm = { readonly kind: 'vm'; readonly key: string; readonly label: string; readonly user: string | undefined };
+
+/** Why a session has no VM, as a text node: it is shown, and nothing is guessed. */
+const AMBIGUOUS_HOSTS = 'This entry depends on more than one host entry, so coai does not know which VM the session runs on.';
+const NO_HOST = 'creds does not say which host this session runs on: the entry depends on no host entry and is not in a folder of the sessions folder.';
+
+/** The VM that a host entry is, or `undefined` when the session depends on no host entry. More than one host entry is `'ambiguous'`. */
+function hostVm(session: Entry, hosts: readonly Entry[]): Vm | 'ambiguous' | undefined {
+  const named = hosts.filter((host) => session.dependsOn.includes(host.name));
+  const [host] = named;
+  if (named.length > 1 || host === undefined) {
+    return named.length > 1 ? 'ambiguous' : undefined;
+  }
+
+  return { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user };
+}
+
+/** The VM that a folder of the sessions folder is: the one folder of that name, when it has a parent. */
+function folderVm(session: Entry, folders: readonly Folder[]): Vm | undefined {
+  const matches = folders.filter((folder) => folder.name === session.folder);
+  const [folder] = matches;
+
+  return matches.length === 1 && folder.parent !== undefined ? { kind: 'vm', key: `folder:${folder.id}`, label: folder.name, user: undefined } : undefined;
+}
+
+/** The VM of a session entry, or the reason it has none; see the file's remark. */
+function vmOf(session: Entry, hosts: readonly Entry[], folders: readonly Folder[]): Vm | string {
+  const host = hostVm(session, hosts);
+
+  return host === 'ambiguous' ? AMBIGUOUS_HOSTS : (host ?? folderVm(session, folders) ?? NO_HOST);
+}
+
+const byLabel = (a: { readonly label: string }, b: { readonly label: string }): number => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
+
+const textLeaf = (entry: Entry, reason: string): TextLeaf => ({ kind: 'text', id: `text:${entry.id}`, label: entry.name, reason });
+
+const UNNAMED = 'The saved command starts tmux without a session name, so coai cannot tell which session it is.';
+const NOT_A_CREDS_NAME = 'This name is not a creds terminal name.';
+
+function sessionLeaf(entry: Entry, read: { readonly host: string; readonly session: string }, open: readonly string[] | undefined): SessionLeaf {
+  const terminalName = credsTerminalName(read.host, read.session);
+
+  return {
+    kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, vm: read.host, terminalName,
+    state: open?.includes(terminalName) === true ? 'open-here' : 'not-known',
+  };
+}
+
+/** The leaf of a session entry whose command starts the tmux session `name`, in the VM `vm`: a session when both names are legal, else text with the refusal. */
+function namedLeaf(entry: Entry, name: string, vm: Vm, open: readonly string[] | undefined): SessionLeaf | TextLeaf {
+  const read = credsSession(credsTerminalName(vm.label, name));
+  if (read.kind === 'session') {
+    return sessionLeaf(entry, read, open);
+  }
+
+  return textLeaf(entry, read.kind === 'malformed' ? read.refusal : NOT_A_CREDS_NAME);
+}
+
+/** The leaf of a session entry whose command starts a tmux session (`reading`), in the VM `vm`. */
+const leafOf = (entry: Entry, reading: TmuxReading, vm: Vm, open: readonly string[] | undefined): SessionLeaf | TextLeaf =>
+  (reading.kind === 'named' ? namedLeaf(entry, reading.name, vm, open) : textLeaf(entry, UNNAMED));
+
+interface UserGroup { readonly label: string; readonly known: boolean; readonly leaves: (SessionLeaf | TextLeaf)[] }
+
+interface Group { readonly label: string; readonly users: Map<string, UserGroup> }
+
+interface Placed { readonly vms: Map<string, Group>; readonly noVm: TextLeaf[] }
+
+/** The value under `key`, made and stored first when there is none. */
+function getOrCreate<K, V>(map: Map<K, V>, key: K, make: () => V): V {
+  let value = map.get(key);
+  if (value === undefined) {
+    value = make();
+    map.set(key, value);
+  }
+
+  return value;
+}
+
+/** Puts a leaf under its VM and its user, making either when it is new. */
+function place(vms: Map<string, Group>, vm: Vm, entry: Entry, leaf: SessionLeaf | TextLeaf): void {
+  const userName = entry.user ?? vm.user;
+  const group = getOrCreate(vms, vm.key, () => ({ label: vm.label, users: new Map() }));
+  const user = getOrCreate(group.users, userName ?? '', () => ({ label: userName ?? 'user not known', known: userName !== undefined, leaves: [] }));
+  user.leaves.push(leaf);
+}
+
+function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readonly Entry[]; readonly folders: readonly Folder[]; readonly open: readonly string[] | undefined }): void {
+  const reading = readTmux(entry.command ?? '');
+  if (reading.kind === 'none') {
+    return;
+  }
+  const vm = vmOf(entry, around.hosts, around.folders);
+  if (typeof vm === 'string') {
+    placed.noVm.push(textLeaf(entry, vm));
+
+    return;
+  }
+  place(placed.vms, vm, entry, leafOf(entry, reading, vm, around.open));
+}
+
+const isTerminalWithCommand = (entry: Entry): boolean => entry.kind === 'terminal' && entry.command !== undefined;
+
+function placeAll(entries: readonly Entry[], folders: readonly Folder[], open: readonly string[] | undefined): Placed {
+  const placed: Placed = { vms: new Map(), noVm: [] };
+  const around = { hosts: entries.filter((entry) => entry.kind === 'ssh'), folders, open };
+  for (const entry of entries.filter(isTerminalWithCommand)) {
+    placeOne(placed, entry, around);
+  }
+
+  return placed;
+}
+
+const leafLabel = (leaf: SessionLeaf | TextLeaf): string => (leaf.kind === 'session' ? leaf.name : leaf.label);
+
+function toUser(vmKey: string, userKey: string, user: UserGroup): UserNode {
+  return {
+    kind: 'user', id: `user:${vmKey}/${userKey}`, label: user.label, known: user.known,
+    sessions: [...user.leaves].sort((a, b) => byLabel({ label: leafLabel(a) }, { label: leafLabel(b) })),
+  };
+}
+
+function toVm(key: string, group: Group): VmNode {
+  const users = [...group.users.entries()].map(([userKey, user]) => toUser(key, userKey, user)).sort(byLabel);
+
+  return { kind: 'vm', id: `vm:${key}`, label: group.label, users };
+}
+
+const noSessions = (count: number): TreeResult => ({
+  kind: 'no-sessions',
+  sentence: `creds lists ${count} ${count === 1 ? 'entry' : 'entries'}, and none of them is a saved tmux session: a terminal entry whose command is tmux new or tmux attach with a session name.`,
+});
+
+function treeOfEntries(entries: { readonly items: readonly Entry[]; readonly skipped: number }, input: TreeInput): TreeResult {
+  const folders = readAll(listIn(input.folders, 'folders') ?? [], folderOf).items;
+  const placed = placeAll(entries.items, folders, input.openTerminals);
+  if (placed.vms.size === 0 && placed.noVm.length === 0) {
+    return noSessions(entries.items.length);
+  }
+
+  return { kind: 'tree', vms: [...placed.vms.entries()].map(([key, group]) => toVm(key, group)).sort(byLabel), noVm: placed.noVm.sort(byLabel), unreadable: entries.skipped };
+}
+
+/** The tree of the saved sessions in `input`; see the file's remark. */
+export function buildSessionsTree(input: TreeInput): TreeResult {
+  const entryList = listIn(input.entries, 'entries');
+  if (entryList === undefined) {
+    return { kind: 'unreadable', sentence: UNREADABLE_SENTENCE };
+  }
+
+  return entryList.length === 0 ? { kind: 'nothing-opened', sentence: NOTHING_OPENED_SENTENCE } : treeOfEntries(readAll(entryList, entryOf), input);
+}
