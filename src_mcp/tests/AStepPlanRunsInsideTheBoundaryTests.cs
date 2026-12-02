@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class AStepPlanRunsInsideTheBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static ToolchainProject FileProject(string path, string adapter, string? restore, string build, string test) =>
         new(path, adapter, new ToolchainCommand(true, ["/bin/sh", "-c", build]), new ToolchainCommand(true, ["/bin/sh", "-c", test]), null)

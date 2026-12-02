@@ -178,7 +178,7 @@ public sealed class TheAdaptersEpicAcceptanceTests
         internal static async Task<World> CreateAsync(IReadOnlyList<Turn> turns, IReadOnlyDictionary<string, string> files, string toolchain = "", bool feature = false, bool node = false)
         {
             Assert.SkipWhen(OperatingSystem.IsWindows(), "the setsid road");
-            Assert.SkipUnless(SystemdUser.Works(out var why), why);
+            Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
             var nodeParent = Environment.GetEnvironmentVariable(NodeHomeVariable) ?? string.Empty;
             Assert.SkipWhen(node && nodeParent.Length == 0, $"set {NodeHomeVariable} to an existing folder under /home to run the detected node steps in real units (the stand-ins for npm and npx are made there)");
             var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-adapters-repo-");

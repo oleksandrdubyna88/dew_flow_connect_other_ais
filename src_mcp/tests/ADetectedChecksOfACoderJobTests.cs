@@ -25,7 +25,7 @@ public sealed class ADetectedChecksOfACoderJobTests
 
     private const string NodeHomeVariable = "COAI_NODE_UNIT_HOME";
 
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static ChecksAtBase Checks(BoundaryBed bed, BoundaryHost? host = null, string? detect = null) =>
         new(new GitHistory(bed.Launcher), new CheckRunner(bed.Launcher, bed.Boundary(host: host))) { Environment = name => name == ToolchainResolve.DetectVariable ? detect : null };
