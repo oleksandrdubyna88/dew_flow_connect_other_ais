@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Plugin } from 'esbuild';
 import { ownedTemp } from './ownedTemp';
+import { reapOurs } from './reapOurs';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeShell } from './shellHarness';
 
 /**
@@ -27,7 +28,7 @@ const roadTo = (record: string): Plugin => ({
       const text = readFileSync(args.path, 'utf8');
       assert.ok(text.includes('road: undefined,'), 'the facts file still says that the road is not measured');
 
-      return { contents: text.replace('road: undefined,', `road: ${JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`] })},`), loader: 'ts' };
+      return { contents: text.replace('road: undefined,', `road: ${JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, '--ignore-term', '--grandchild'] })},`), loader: 'ts' };
     });
   },
 });
@@ -49,7 +50,6 @@ test('the view starts the creds MCP child, and the entry\'s deactivate ends it (
   const editor = recordingEditor();
   const restoreEditor = installEditor(editor);
   const entry = createRequire(__filename)(join(dir, 'extension.js')) as { readonly activate: (context: unknown) => unknown; readonly deactivate: () => Thenable<void> | undefined };
-  let pid = 0;
   try {
     entry.activate(extensionContext(dir, 3));
     assert.equal(existsSync(record), false, 'activate starts no child');
@@ -59,19 +59,19 @@ test('the view starts the creds MCP child, and the entry\'s deactivate ends it (
     const rows = await provider.getChildren(undefined);
 
     assert.ok(rows.length > 0, 'the view answered rows');
-    pid = Number((readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; pid: number }).find((one) => one.method === 'start'))?.pid);
+    const pid = Number((readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; pid: number }).find((one) => one.method === 'start'))?.pid);
     assert.ok(alive(pid), 'the child is running while the window is open');
 
     await entry.deactivate();
 
-    const end = Date.now() + 8_000;
+    const end = Date.now() + 1_000;
     while (alive(pid) && Date.now() < end) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    assert.equal(alive(pid), false, 'the child outlived the end of the window');
+    assert.equal(alive(pid), false, 'the child outlived the answer of deactivate: it ignores SIGTERM, so only the SIGKILL that deactivate waits for ends it');
   } finally {
-    // A broken wiring must fail this test, not leave the child holding the runner: it is ended by pid here.
-    if (pid > 0) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+    // A broken wiring must fail this test, not leave the child holding the runner: what is still ours is ended here.
+    reapOurs(existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
     restoreEditor();
     delete process.env['COAI_DATA_DIR'];
   }

@@ -1,13 +1,14 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
 import { CredsSession, type Clock } from '../credsMcpSession';
 import { CONSENT_DEADLINE_MS, failureSentence, PLAIN_DEADLINE_MS, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { ownedTemp } from './ownedTemp';
+import { reapOurs } from './reapOurs';
 
 /**
  * The client of the creds MCP, against a REAL child: `fakeCredsMcp.mjs`, a node script that speaks the lines of the creds MCP (epoch 4 E2, s2, t2).
@@ -67,30 +68,22 @@ interface Rig {
 }
 
 /** A client wired to the fake child with `extra` arguments; it is disposed when the test ends. */
-function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}, killGraceMs?: number): Rig {
+function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}, killGraceMs?: number, stopBoundMs?: number): Rig {
   const dir = ownedTemp('coai-creds-client');
   const record = join(dir, 'record.jsonl');
   const release = join(dir, 'person-answered');
   const road = { target: process.execPath, args: [FAKE, `--record=${record}`, `--hold=${release}`, ...extra] };
   const clock = new FakeClock();
-  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts }, ...(killGraceMs === undefined ? {} : { killGraceMs }) });
+  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts }, ...(killGraceMs === undefined ? {} : { killGraceMs }), ...(stopBoundMs === undefined ? {} : { stopBoundMs }) });
   const received = (): readonly Record<string, unknown>[] => (existsSync(record)
     ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>)
     : []);
   // A test whose fix is broken must FAIL, not hang: whatever it started is ended by pid when the test is over, so the runner can exit.
-  t.after(() => { client.dispose(); reap(received()); });
+  t.after(() => { client.dispose(); reapOurs(received()); });
 
   return { client, clock, record, release, received, tools: () => received().filter((one) => one.method === 'tools/call').map((one) => String(one.tool)) };
 }
 
-/** Ends by SIGKILL every process that the fake recorded (itself and its grandchild); a process that is already gone is not an error. */
-function reap(recorded: readonly Record<string, unknown>[]): void {
-  for (const one of recorded) {
-    if (typeof one.pid === 'number') {
-      try { process.kill(one.pid, 'SIGKILL'); } catch { /* already gone */ }
-    }
-  }
-}
 
 /** Waits (real time, short) until `condition` holds; a hang names itself. */
 async function until(what: string, condition: () => boolean, ms = 8_000): Promise<void> {
@@ -377,7 +370,7 @@ test('E2S-1: a killed session is not ended until its child has really exited, an
   const record = join(dir, 'record.jsonl');
   const session = new CredsSession({ target: process.execPath, args: [FAKE, '--ignore-term', `--record=${record}`] }, new FakeClock(), { envNames: SPIKE_FACTS.envNames, killGraceMs: 500 });
   const recorded = (): readonly Record<string, unknown>[] => (existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
-  t.after(() => { session.kill(); reap(recorded()); });
+  t.after(() => { session.kill(); reapOurs(recorded()); });
   await until('the child started', () => existsSync(record));
 
   session.kill();
@@ -415,8 +408,11 @@ test('E2S-3: the child gets only the allow-listed names of the environment: a pl
   const names = ((received().find((one) => one.method === 'start')?.env ?? []) as string[]).map((name) => name.toLowerCase());
   assert.equal(names.includes('coai_planted_secret_name_9z'), false);
   assert.equal(names.includes('path'), true, 'the names of the list are passed');
-  const allowed = SPIKE_FACTS.envNames.map((name) => name.toLowerCase());
-  assert.deepEqual(names.filter((name) => !allowed.includes(name)), [], 'nothing outside the list');
+  if (process.platform !== 'win32') {
+    // Windows adds names of its own to a child's environment (HOMEDRIVE, SYSTEMDRIVE and the like); elsewhere the list is the whole of it.
+    const allowed = SPIKE_FACTS.envNames.map((name) => name.toLowerCase());
+    assert.deepEqual(names.filter((name) => !allowed.includes(name)), [], 'nothing outside the list');
+  }
 });
 
 test('E2S-4: a road whose target is not an absolute path starts nothing and says the creds MCP was not found; the child runs in the temp folder', async (t) => {
@@ -431,7 +427,12 @@ test('E2S-4: a road whose target is not an absolute path starts nothing and says
   await client.call('creds_list').result;
   const cwd = realpathSync(String(received().find((one) => one.method === 'start')?.cwd));
   assert.notEqual(cwd, realpathSync(process.cwd()), 'the working directory is not the one of the editor host (the opened workspace)');
-  assert.equal(cwd.startsWith(realpathSync(process.cwd())), false);
+  assert.match(basename(cwd), /^coai-creds-/u, 'a folder of its own, not the shared temp folder itself');
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(cwd).mode & 0o777, 0o700, 'private to this user');
+  }
+  client.dispose();
+  await until('the folder is removed when the child has exited', () => !existsSync(cwd));
 });
 
 test('E2S-7: an argument full of shell characters reaches the child as ONE element, byte for byte, and nothing is executed', async (t) => {
@@ -454,4 +455,21 @@ test('E2S-9: an answer line that never ends ends the child, and the call as an a
   assert.notEqual(outcome, 'no answer', 'the call was never ended: the endless line was kept for ever');
   assert.equal(outcome !== 'no answer' && outcome.kind === 'failed' && outcome.why, 'protocol');
   await gone('the child', tree(received).child);
+});
+
+test('E2S-13: stop() answers only when the tree is gone: a child that ignores SIGTERM has had SIGKILL by then, with no timer left to do it', async (t) => {
+  const { client, received } = rig(t, ['--grandchild', '--ignore-term'], {}, 60_000, 300);
+  await client.call('creds_list').result;
+  await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+  const started = Date.now();
+
+  await client.stop();
+
+  if (process.platform !== 'win32') {
+    assert.ok(Date.now() - started >= 250, 'stop() waited for the bound: both ignore SIGTERM');
+  }
+  await until('the child ended before stop() answered', () => !alive(child), 1_500);
+  await until('the grandchild ended before stop() answered', () => !alive(grandchild), 1_500);
+  assert.equal((await client.call('creds_list').result).kind, 'failed', 'a stopped client starts nothing');
 });

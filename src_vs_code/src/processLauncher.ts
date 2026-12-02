@@ -165,6 +165,16 @@ export interface ProcessHandle {
 }
 
 /**
+ * A handle that can also be ended AND waited for: what a window's end needs, because the process of the editor host may stop before a timer fires.
+ *
+ * <p>`killAndWait` does what `kill` does, and its promise ends when the child's tree has ended — or when `boundMs` is over, after the group that is still
+ * there has been sent SIGKILL, synchronously. A child that ignores SIGTERM is therefore ended before the promise ends, never by a timer that may not run.</p>
+ */
+export interface EndableProcessHandle extends ProcessHandle {
+  killAndWait(boundMs: number): Promise<void>;
+}
+
+/**
  * Where a child runs.
  *
  * <p>Its own function so the rule can be TESTED rather than trusted: a shell that is handed no
@@ -190,7 +200,7 @@ export function workingDirectory(shell: boolean, cwd: string | undefined): strin
  * `codex.cmd`, where the exception escaped `render` and the panel stopped repainting — which is why
  * the try/catch is around the call itself and not only in an `error` handler.</p>
  */
-export function launch(target: string, args: readonly string[], options: LaunchOptions = {}): ProcessHandle {
+export function launch(target: string, args: readonly string[], options: LaunchOptions = {}): EndableProcessHandle {
   const shell = options.shell === true;
   const cwd = workingDirectory(shell, options.cwd);
   const env = childEnvironment(options.env, process.env, options.withoutEnv, options.onlyEnv);
@@ -235,8 +245,9 @@ function killsTree(shell: boolean, options: LaunchOptions): boolean {
  * be read" and nothing else leaves somebody guessing between a missing binary, a denied permission
  * and a rejected argument — three different things to do next. (local and gemini, the code round.)</p>
  */
-function failedHandle(reason: string): ProcessHandle {
+function failedHandle(reason: string): EndableProcessHandle {
   return {
+    killAndWait: () => Promise.resolve(),
     pid: 0,
     writeLine: () => false,
     writeAndEnd: () => false,
@@ -370,7 +381,7 @@ function lineSplitter(deliver: (line: string) => void): { push(text: string): vo
   };
 }
 
-function liveHandle(child: ReturnType<typeof spawn>, shell: boolean, groupGraceMs: number | undefined): ProcessHandle {
+function liveHandle(child: ReturnType<typeof spawn>, shell: boolean, groupGraceMs: number | undefined): EndableProcessHandle {
   const stdout = replayingFan<string>();
   const lines = replayingFan<string>();
   const exited = onceFan<number>();
@@ -410,6 +421,16 @@ function liveHandle(child: ReturnType<typeof spawn>, shell: boolean, groupGraceM
     exited.fire(code ?? -1);
   });
 
+  const kill = (): void => {
+    const failed = killTree(child, shell, groupGraceMs);
+    if (failed.length > 0) {
+      // Not swallowed: a tree kill that could not even start is why a vendor process is still
+      // running, and that sentence belongs where the caller already looks. (codex, the code round.)
+      stderr.tail = `${stderr.tail}\n[coai] tree kill failed: ${failed}`.slice(-STDERR_TAIL_MAX);
+    }
+  };
+  const gone = new Promise<void>((resolve) => { exited.on(() => { resolve(); }); errored.on(() => { resolve(); }); });
+
   return {
     pid: child.pid ?? 0,
     writeLine: (line) => writeLine(child, line),
@@ -419,13 +440,11 @@ function liveHandle(child: ReturnType<typeof spawn>, shell: boolean, groupGraceM
     onExit: exited.on,
     onError: errored.on,
     stderrTail: () => stderr.tail,
-    kill: () => {
-      const failed = killTree(child, shell, groupGraceMs);
-      if (failed.length > 0) {
-        // Not swallowed: a tree kill that could not even start is why a vendor process is still
-        // running, and that sentence belongs where the caller already looks. (codex, the code round.)
-        stderr.tail = `${stderr.tail}\n[coai] tree kill failed: ${failed}`.slice(-STDERR_TAIL_MAX);
-      }
+    kill,
+    killAndWait: (boundMs) => {
+      kill();
+
+      return waitUntilGone(child, groupGraceMs !== undefined, boundMs, gone);
     },
   };
 }
@@ -515,20 +534,76 @@ const hasExited = (child: ReturnType<typeof spawn>): boolean => child.exitCode !
  */
 function killGroup(pid: number, graceMs: number): string {
   const failed = signalGroup(pid, 'SIGTERM');
-  setTimeout(() => { signalGroup(pid, 'SIGKILL'); }, graceMs).unref();
+  // The late SIGKILL goes only to a group that is still there: a group with no member left has an id that may belong to something else by now.
+  setTimeout(() => { if (groupExists(pid)) { signalGroup(pid, 'SIGKILL'); } }, graceMs).unref();
 
   return failed;
 }
 
-function signalGroup(pid: number, signal: NodeJS.Signals): string {
+/** Whether the process group `pid` still has a member. A group id of 1 or less is never one of ours. */
+function groupExists(pid: number): boolean {
+  if (!isGroupId(pid)) {
+    return false;
+  }
+  try {
+    process.kill(-pid, 0);
+
+    return true;
+  } catch (reason) {
+    return (reason as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Resolves when the child's tree has ended, or when `boundMs` is over — after SIGKILL to what is still there. */
+function waitUntilGone(child: ReturnType<typeof spawn>, grouped: boolean, boundMs: number, exited: Promise<void>): Promise<void> {
+  const pid = child.pid;
+  if (pid === undefined) {
+    return Promise.resolve();
+  }
+
+  return grouped ? waitForGroup(pid, boundMs) : waitForExit(child, boundMs, exited);
+}
+
+async function waitForGroup(pid: number, boundMs: number): Promise<void> {
+  const end = Date.now() + boundMs;
+  while (groupExists(pid) && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  if (groupExists(pid)) {
+    signalGroup(pid, 'SIGKILL');
+  }
+}
+
+function waitForExit(child: ReturnType<typeof spawn>, boundMs: number, exited: Promise<void>): Promise<void> {
+  if (hasExited(child)) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { child.kill('SIGKILL'); resolve(); }, boundMs);
+    void exited.then(() => { clearTimeout(timer); resolve(); });
+  });
+}
+
+/** Signals the process group `pid`; a pid of 1 or less (every process, or init) is refused. Exported so a test can see that nothing is sent. */
+export function signalGroup(pid: number, signal: NodeJS.Signals): string {
+  if (!isGroupId(pid)) {
+    return `refused to signal the process group ${pid}`;
+  }
   try {
     process.kill(-pid, signal);
 
     return '';
   } catch (reason) {
-    return (reason as NodeJS.ErrnoException).code === 'ESRCH' ? '' : (reason instanceof Error ? reason.message : String(reason));
+    return signalFailure(reason);
   }
 }
+
+/** A group id that can be one of ours: 1 would be init's, and 0 or a negative number would address every process. */
+const isGroupId = (pid: number): boolean => Number.isInteger(pid) && pid > 1;
+
+/** Why a signal could not be sent; no member left (ESRCH) is not a failure. */
+const signalFailure = (reason: unknown): string => ((reason as NodeJS.ErrnoException).code === 'ESRCH' ? '' : (reason instanceof Error ? reason.message : String(reason)));
 
 /**
  * The second `spawn` in this file, in a function named so an audit can find it.

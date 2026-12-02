@@ -1,5 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { KILL_GRACE_MS, launch, type ProcessHandle } from './processLauncher';
+import { join } from 'node:path';
+import { KILL_GRACE_MS, launch, type EndableProcessHandle } from './processLauncher';
 import { readLine, replyOf, type Reply } from './credsMcpWire';
 import type { CredsRoad } from './credsSpikeFacts';
 
@@ -54,7 +56,9 @@ const PROTOCOL_VERSION = '2025-06-18';
 const CLIENT_INFO = { name: 'coai-extension', version: '1' };
 
 export class CredsSession {
-  private readonly handle: ProcessHandle;
+  private readonly handle: EndableProcessHandle;
+  /** The working directory of the child: a folder of its own, private to this user, and removed when the child has exited. */
+  private readonly workDir = mkdtempSync(join(tmpdir(), 'coai-creds-'));
   private readonly pending = new Map<number, (reply: Reply) => void>();
   private nextId = 1;
   private ended = false;
@@ -66,10 +70,10 @@ export class CredsSession {
   public tools: ReadonlySet<string> | undefined;
 
   public constructor(road: CredsRoad, private readonly clock: Clock, options: SessionOptions) {
-    // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; the temp
-    // folder as the working directory, so the opened workspace is never where a program is searched for.
+    // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; a private
+    // folder as the working directory, so neither the opened workspace nor a shared temp folder is where a program is searched for.
     this.handle = launch(road.target, road.args, {
-      killTree: true, killGroup: true, killGraceMs: options.killGraceMs ?? KILL_GRACE_MS, onlyEnv: options.envNames, cwd: tmpdir(),
+      killTree: true, killGroup: true, killGraceMs: options.killGraceMs ?? KILL_GRACE_MS, onlyEnv: options.envNames, cwd: this.workDir,
     });
     // The raw stream is subscribed at once: the launcher keeps what nobody has read, and the child lives as long as the window. It also measures the line.
     this.handle.onStdout((chunk) => { this.measure(chunk); });
@@ -159,9 +163,22 @@ export class CredsSession {
     this.finishAll({ kind: 'closed' });
   }
 
+  /** Ends the child and its tree, and waits (at most `boundMs`) until they are gone; what is still there then gets SIGKILL before this answers. For the end of the window. */
+  public stop(boundMs: number): Promise<void> {
+    this.killed = true;
+    this.finishAll({ kind: 'closed' });
+
+    return this.ended ? Promise.resolve() : this.handle.killAndWait(boundMs);
+  }
+
   private end(): void {
     this.ended = true;
     this.finishAll({ kind: 'closed' });
+    try {
+      rmSync(this.workDir, { recursive: true, force: true });
+    } catch {
+      // A folder that cannot be removed now (Windows keeps a working directory) is a few bytes in the temp folder, not a failure of the session.
+    }
   }
 
   private finishAll(reply: Reply): void {

@@ -87,11 +87,11 @@ export const children: SessionsModule['children'] = (element, changed) => {
 
 export const item: SessionsModule['item'] = (element) => treeItem(element as ViewItem);
 
+/** The window ends: the subscriptions go, and the answer waits (a few seconds at most) until the child's tree has ended, SIGKILL included. */
 export const deactivate: SessionsModule['deactivate'] = () => {
   const open = window;
   window = undefined;
-  open?.client.dispose();
   open?.subscriptions.forEach((subscription) => { subscription.dispose(); });
 
-  return undefined;
+  return open?.client.stop();
 };

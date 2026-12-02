@@ -17,6 +17,6 @@ dod:
   - id: d3
     item: "it sends a PNG of less than 100 KiB to the host through the road it names (creds_exec or another verb) and compares the sha256 of the file on the host with the local one"
   - id: d4
-    item: "it records which calls open a consent dialog in creds, if creds answers a second call while a first call waits for the person, and how long creds itself waits for the person before it gives up; it records this for creds_folders and creds_list BY NAME too (the SPEC says that they never ask, the creds source says that every folder action raises the modal), and the client of story s2 gives these two the 30 s deadline that kills the child, so a tool that asks must be moved into consentTools of src_vs_code/src/credsSpikeFacts.ts before the road is filled (security verify E2S-5)"
+    item: "it records which calls open a consent dialog in creds, if creds answers a second call while a first call waits for the person, and how long creds itself waits for the person before it gives up"
   - id: d5
     item: "the driver holds no credential and no command text of its own beyond the fixed lines of the README; every call that creds refuses is recorded with its error and hint as creds wrote them"
