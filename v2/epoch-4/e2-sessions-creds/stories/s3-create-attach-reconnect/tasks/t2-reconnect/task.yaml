@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-reconnect
+title: "sessionReconnect: a pure state machine with a timer seam: backoff 1, 2, 4, 8, 16, 30, 60 seconds, at most 10 tries, no try after exit code 0"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-create-attach-resume
+parallel: false
+security: false
+files:
+  - src_vs_code/src/sessionReconnect.ts
+  - src_vs_code/src/test/sessionReconnect.test.ts
+dod:
+  - id: d1
+    item: "red first; on the dropped-session signal of the spike the machine asks for an attach after 1 s, then 2, 4, 8, 16, 30 and 60 s, then 60 s again, and stops after 10 tries with one message"
+  - id: d2
+    item: "a session that stayed alive 30 seconds resets the count; exit code 0, a terminal the person closed and a session the person removed never start a try"
+  - id: d3
+    item: "the reconnect is attach only: it never creates an entry and never sends keys; the test drives the timer seam and waits no real second"
+  - id: d4
+    item: "when the spike found no signal of a dropped session, this task builds the reattach command of the tree node only and the result file says that the backoff is not built (SPEC section F)"

@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-run-and-record
+title: "The run on the owner's Windows with a WSL or VM host, recorded as facts and as the rules the product may rely on"
+kind: measure
+complexity: 3
+dependsOn:
+  - t1-spike-driver
+parallel: false
+security: false
+files:
+  - v2/epoch-4/e2-sessions-creds/RESULTS_s1_spike.md
+dod:
+  - id: d1
+    item: "the file has one row for each fact: the road to the creds MCP on a Windows host and on a Remote-WSL host, the tools found, the three close events, the PNG hash pair, the consent dialogs that appeared and how long each call took"
+  - id: d2
+    item: "the file ends with a table \"the product may rely on\": the signal of a dropped session (or \"none\"), the signal of a clean end, the PNG road (or \"none, needs a creds change\"), each with the row that proves it"
+  - id: d3
+    item: "when the dropped session gives no signal, the file says so and story s3 builds the reattach action only (SPEC section F); no change of the creds repository is made in this epic"

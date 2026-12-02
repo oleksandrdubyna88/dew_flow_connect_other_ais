@@ -1,0 +1,19 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-host-scenario
+title: "The host scenario in a real editor with the fake creds MCP: the tree, create, attach, a drop with code 255 and then a clean end"
+kind: test
+complexity: 5
+dependsOn:
+  - t2-reconnect
+parallel: false
+security: false
+files:
+  - src_vs_code/src/test/host/sessionsScenario.ts
+  - src_vs_code/src/test/host/scenarios.ts
+dod:
+  - id: d1
+    item: "the scenario opens the view in a real editor run, finds the VM, the user and the session of the fake, creates a session and attaches to it"
+  - id: d2
+    item: "the fake terminal ends with code 255: one attach follows after the first delay; it ends with code 0: no attach follows; ten drops in a row end with the one message"
+  - id: d3
+    item: "the scenario passes on Linux and on Windows CI"

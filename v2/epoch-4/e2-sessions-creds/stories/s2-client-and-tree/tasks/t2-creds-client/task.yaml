@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-creds-client
+title: "credsMcpClient: the one road from the extension to the creds MCP, with a timeout and with refusals passed on as creds wrote them"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-sessions-module
+parallel: false
+security: true
+files:
+  - src_vs_code/src/credsMcpClient.ts
+  - src_vs_code/src/test/credsMcpClient.test.ts
+  - src_vs_code/src/test/fakeCredsMcp.mjs
+dod:
+  - id: d1
+    item: "red first; the client starts the creds MCP by the road of the spike as a program with an argument list, never a shell line; each call has a timeout of 30 seconds and the child tree is ended on a timeout and when the module is disposed"
+  - id: d2
+    item: "an answer whose body is {error, hint} is a refusal: the person sees both texts as creds wrote them; it is never shown as an empty list or as a success"
+  - id: d3
+    item: "a creds MCP that is not installed, is too old for a tool, or does not answer gives one sentence that says what to install or open; the tree shows that sentence, not a spinner"
+  - id: d4
+    item: "the client sends only entry ids and the checked fields of s3; no answer body is written to a log; the fake creds MCP of the test is a node script that speaks the same lines"
