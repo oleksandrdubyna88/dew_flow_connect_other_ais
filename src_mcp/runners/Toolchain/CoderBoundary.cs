@@ -7,7 +7,7 @@ namespace CoaiMcp.Runners.Toolchain;
 
 /// <summary>
 /// The OS layer of the claude CODER process itself (epoch 3 E2 s2 t5, option (a) of <c>v2/spikes/RESULTS_coder_write_boundary_judgement.md</c> § 4): the CLI runs inside a NAMED <c>systemd-run --user</c> unit of the same family as the checks'
-/// (<see cref="CheckBoundary"/>) — the main checkout, the coder root and the worktree's <c>.git</c> read-only, the worktree the one writable source folder, no bus, no WSL interop, a home and temp folders of the coder's own — and the launch is
+/// (<see cref="CheckBoundary"/>) — the main checkout HIDDEN (only its <c>.git</c> bound back, read-only), the coder root and the worktree's <c>.git</c> read-only, the worktree the one writable source folder, no bus, no WSL interop, a home and temp folders of the coder's own — and the launch is
 /// REFUSED when a preflight cannot prove that this machine holds it.
 /// </summary>
 /// <remarks>
@@ -236,6 +236,12 @@ public sealed class CoderBoundary(IProcessLauncher launcher, BoundaryHost host)
         var record = new BoundaryRecord(BoundaryRecord.UnitBoundary, Vendor.UnitProperties(launchHost, job, program, PreflightBudget + UnitControl.Backstop), "host", NetworkReason, rows);
         var bad = rows.FirstOrDefault(row => !row.Held);
 
+        // Every red row says "this model cannot be used here now" and none says "the boundary broke" (epoch 3 E3 s2 t5): the entry is refused as a model that is unavailable, and the failover goes on. One boundary row red too, and the boundary row wins.
+        if (bad is not null && rows.Where(row => !row.Held).All(row => row.Unavailable))
+        {
+            return Refuse($"This model cannot be used on this machine now, so the job was refused before the coder was launched: {bad.Item} — {bad.Detail}.", rows);
+        }
+
         return bad is not null
             ? Refuse($"The coder boundary did not hold on this machine, so the job was refused before the coder was launched: {bad.Item} — {bad.Detail}.", rows)
             : new BoundaryAdmission.Admitted(job.JobId, new Dictionary<CheckNetwork, BoundaryRecord> { [CheckNetwork.Host] = record });
@@ -290,6 +296,118 @@ public sealed class CoderBoundary(IProcessLauncher launcher, BoundaryHost host)
             throw new InvalidOperationException($"the preflight of job '{job.JobId}' did not admit a coder launch; the coder may not start before it has");
         }
 
+        return (await RunUnitAsync(job, request, part, seen, ct)).Run;
+    }
+
+    /// <summary>
+    /// A MODEL-FREE program of the vendor — one that makes no model call and so needs no preflight of its own (codex: <c>debug models</c>, the live list of models, epoch 3 E3 s2 t5) — run in the very unit of the launch that follows: the same properties, the same working folder, the same environment allow-list, the job's own home
+    /// and its sign-in copy. The checks that make a unit possible at all are asked first, as the preflight asks them (a platform with no boundary, a folder the job cannot have, a program the unit cannot be given), and the job's folders are made and tidied as the preflight makes and tidies them; a refusal is a sentence, and nothing was started.
+    /// </summary>
+    /// <param name="job">The job.</param>
+    /// <param name="request">The program and its arguments; its working folder is the job's worktree (the unit starts there). No stdin is needed.</param>
+    /// <param name="part">The unit's part name, unique within the job (<c>m1</c>, <c>m2</c>…).</param>
+    /// <param name="ct">The caller's cancel.</param>
+    internal async Task<ModelFreeRun> RunModelFreeAsync(BoundaryJob job, ProcessRequest request, string part, CancellationToken ct = default)
+    {
+        var early = host.PlatformRefusal() is { Length: > 0 } platform ? platform : KeyedLaunch(false) && job.KeysFolderProblem() is { Length: > 0 } hidden ? hidden : job.CoderProblem() is { Length: > 0 } problem ? problem : job.MountsOnDiskProblem() is { Length: > 0 } mounts ? mounts : job.CoderTempOnDiskProblem(Vendor.Id);
+        if (early.Length > 0)
+        {
+            return new ModelFreeRun(null, early);
+        }
+
+        var program = ProgramOf(request.Executable, job);
+        if (program.Problem.Length > 0)
+        {
+            return new ModelFreeRun(null, $"The coder was not launched: {program.Problem}.");
+        }
+
+        var prepared = BoundaryFolders.Prepare(host, job, Vendor.Home(job).Folders, job.CoderTempOf(Vendor.Id), job.CoderVarTempOf(Vendor.Id));
+        if (prepared.Sentence.Length > 0)
+        {
+            return new ModelFreeRun(null, prepared.Sentence);
+        }
+
+        try
+        {
+            if (job.JobRootOnDiskProblem() is { Length: > 0 } linked)
+            {
+                return new ModelFreeRun(null, linked);
+            }
+
+            // The checks that are made before every start of the CLI in the job's home (A4-M3 item 2): a file that sends the CLI's commands elsewhere is a boundary refusal, here too.
+            if (Vendor.BeforeModelFree(job) is { Length: > 0 } looked)
+            {
+                return new ModelFreeRun(null, looked);
+            }
+
+            // The unit starts in a folder that holds NO text of the repository (S4 item 13): an empty folder of the job's own vendor folder, made new for this run — never the worktree, whose AGENTS.md and .codex the run must not sit beside, because it talks to the vendor.
+            if (EmptyWorkFolder(job, request.WorkingDirectory) is { Length: > 0 } notEmpty)
+            {
+                return new ModelFreeRun(null, notEmpty);
+            }
+
+            var (run, notStarted) = await RunUnitAsync(job, request, part, new BoundaryRecord(BoundaryRecord.UnitBoundary, [], "host", NetworkReason, []), ct, request.WorkingDirectory);
+
+            // A unit that could not be started is the boundary's fault (no user manager, a refused property), never the model's: the sentence is the unit control's own.
+            return notStarted.Length > 0 ? new ModelFreeRun(null, $"The unit that reads the list of models could not be started: {notStarted}") : new ModelFreeRun(run, string.Empty);
+        }
+        finally
+        {
+            BoundaryFolders.Tidy(job, prepared.Copy, job.CoderTempOf(Vendor.Id), job.CoderVarTempOf(Vendor.Id));
+        }
+    }
+
+    /// <summary>
+    /// Asks that <paramref name="folder"/> is an EMPTY real folder (and makes it when it is not there yet) inside the vendor's own folder of the job (the one folder of the unit that is bound writable and is not the worktree): a link or a file at its place, or an entry in it, is a refusal (nothing is deleted), and a folder outside the vendor's folder is never used.
+    /// Empty when it is ready, else the sentence.
+    /// </summary>
+    private string EmptyWorkFolder(BoundaryJob job, string folder)
+    {
+        var vendorFolder = Path.TrimEndingDirectorySeparator(job.CoderVendorFolder(Vendor.Id));
+        if (folder.Length == 0 || Path.GetRelativePath(vendorFolder, Path.GetFullPath(folder)) is var way && (Path.IsPathRooted(way) || way == "." || way.Split(Path.DirectorySeparatorChar)[0] == ".."))
+        {
+            return $"the folder the list of models is read in ({folder}) is not inside the vendor's folder of the job, so the list was not read";
+        }
+
+        // No folder above it is a folder of a repository (A4-M3 item 1): a '.git' on the way up would be text the run sits under. The way up is asked as far as the unit SHOWS it: up to and including the folder the unit covers (the one that holds the jobs, or the job folder itself): above that the unit has an
+        // empty tmpfs, so a folder of the host there — a '.git' a person or another process made in a shared temp folder — is nothing the run can sit under.
+        var cover = Path.TrimEndingDirectorySeparator(job.JobCover);
+        for (var above = Path.GetDirectoryName(Path.GetFullPath(folder)); !string.IsNullOrEmpty(above); above = Path.GetDirectoryName(above))
+        {
+            if (new[] { ".git" }.FirstOrDefault(name => RealPath.Lstat(Path.Combine(above, name)).Kind != EntryKind.Missing) is { } found)
+            {
+                return $"a folder above the folder the list of models is read in ({above}) holds {found}, so it is a folder of a repository, and the list was not read";
+            }
+
+            if (string.Equals(Path.TrimEndingDirectorySeparator(above), cover, StringComparison.Ordinal))
+            {
+                break;
+            }
+        }
+
+        // coai asks, and deletes nothing (A4-M3 item 1): the folder is a real folder and no link, and it holds no entry. A folder that does not exist yet is made now; one that an earlier unit of the job wrote into is not used again.
+        try
+        {
+            var kind = RealPath.Lstat(folder).Kind;
+            if (kind == EntryKind.Missing)
+            {
+                Directory.CreateDirectory(folder);
+            }
+            else if (kind != EntryKind.Directory)
+            {
+                return $"what stands at the folder the list of models is read in ({folder}) is a link or a file, not a real folder, so the list was not read";
+            }
+
+            return RealPath.Lstat(folder).Kind == EntryKind.Directory && !Directory.EnumerateFileSystemEntries(folder).Any() ? string.Empty : $"the folder the list of models is read in ({folder}) holds an entry, or is not a real folder, so the list was not read";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"the folder the list of models is read in could not be made ({e.GetType().Name}), so the list was not read";
+        }
+    }
+
+    private async Task<(BoundaryRun Run, string NotStarted)> RunUnitAsync(BoundaryJob job, ProcessRequest request, string part, BoundaryRecord seen, CancellationToken ct, string? workFolder = null)
+    {
         ArgumentException.ThrowIfNullOrEmpty(part);
         if (!CoderUnit.IsPart(part))
         {
@@ -314,7 +432,7 @@ public sealed class CoderBoundary(IProcessLauncher launcher, BoundaryHost host)
         var record = seen with { Properties = properties };
         try
         {
-            var arguments = CoderUnit.Wrapped(unit, Vendor.WorkingDirectory(job), properties, Vendor.Environment(launchHost, job), program, request.Arguments, crossing, Degrade);
+            var arguments = CoderUnit.Wrapped(unit, workFolder ?? Vendor.WorkingDirectory(job), properties, Vendor.Environment(launchHost, job), program, request.Arguments, crossing, Degrade);
             var started = await _units.StartAsync(sent with
             {
                 Executable = host.SystemdRun,
@@ -325,7 +443,7 @@ public sealed class CoderBoundary(IProcessLauncher launcher, BoundaryHost host)
             }, ct);
             var result = started.Problem.Length > 0 ? started.Result with { StdErr = started.Problem } : started.Result;
 
-            return new BoundaryRun(result, unit, await _units.EnsureGoneAsync(unit), record);
+            return (new BoundaryRun(result, unit, await _units.EnsureGoneAsync(unit), record), started.Problem);
         }
         catch
         {
@@ -334,3 +452,6 @@ public sealed class CoderBoundary(IProcessLauncher launcher, BoundaryHost host)
         }
     }
 }
+
+/// <summary>What <see cref="CoderBoundary.RunModelFreeAsync"/> came to: the run of the unit, or — when nothing was started — the sentence that says why.</summary>
+internal sealed record ModelFreeRun(BoundaryRun? Run, string Refusal);

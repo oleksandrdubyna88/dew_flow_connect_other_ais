@@ -5,6 +5,7 @@ import { hostname } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import * as vscode from 'vscode';
 import { adoptionSentence, defaultSideName, FolderReport, sideRefusal, sidesIn } from './dataChoice';
+import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './roleJobsMove';
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
 import { destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
 import { notify, notifyAndAsk, notifyThen } from './notify';
@@ -510,7 +511,7 @@ export async function moveDataDirectory(
       + 'once you have seen your history in the new folder.\n\nOn a network drive this can take '
       + 'minutes: the chat conversations and the sessions are thousands of small files, and the '
       + 'progress names each entry as it starts rather than each file.\n\nWhat is copied: '
-      + `${DATA_TO_MOVE.join(', ')}.${sidecars.length === 0 ? '' : `\n\n${sidecars}`}`
+      + `${DATA_TO_MOVE.join(', ')}. Of roles/jobs/ only the jobs that are over are copied, without their lease and heartbeat.${sidecars.length === 0 ? '' : `\n\n${sidecars}`}`
       + `${stranded.length === 0 ? '' : `\n\n${stranded}`}`,
     action: go,
   });
@@ -742,6 +743,25 @@ export async function deleteTheOldDataFolder(
   });
 }
 
+/** VS Code's reads, shaped for the role jobs' move: the entries of a folder, and a file's text, each empty when it cannot be read. */
+export const vscodeJobReader: JobReader = {
+  list: async (directory) => {
+    try {
+      return (await vscode.workspace.fs.readDirectory(vscode.Uri.file(directory)))
+        .map(([name, kind]) => ({ name, directory: (kind & vscode.FileType.Directory) !== 0 }));
+    } catch {
+      return [];
+    }
+  },
+  text: async (file) => {
+    try {
+      return new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(file)));
+    } catch {
+      return '';
+    }
+  },
+};
+
 /** What the data directory says is running against it right now, and what was left beside it. */
 async function whatIsRunningIn(directory: string): Promise<{ sidecars: string[]; livePids: number }> {
   const root = vscode.Uri.file(directory);
@@ -789,24 +809,53 @@ async function copyInventory(
   progress: vscode.Progress<{ message?: string }>,
 ): Promise<string> {
   for (const entry of DATA_TO_MOVE) {
-    const name = entry.replace(/\/$/u, '');
-    const source = vscode.Uri.joinPath(from, name);
-    if (!await exists(source)) {
-      continue;
-    }
-
-    progress.report({ message: name });
-    try {
-      await vscode.workspace.fs.copy(source, vscode.Uri.joinPath(to, name), { overwrite: false });
-    } catch (error) {
-      // The destination is now PARTLY written, and saying so is the whole of this sentence's job:
-      // the next attempt refuses a folder holding any part of a history, so somebody who is not told
-      // meets a refusal they cannot explain and cannot clear. (local, plan round.)
-      return `${name} could not be copied: ${asText(error)}.\n\nNothing has been deleted and `
-        + `${from.fsPath} is unchanged — it is still your data. ${to.fsPath} now holds a PARTIAL `
-        + 'copy, which is not a history: empty it before trying again, or choose another folder.';
+    const failure = await copyEntry(entry, from, to, progress);
+    if (failure.length > 0) {
+      return failure;
     }
   }
 
   return '';
+}
+
+/** One entry of the inventory: copied whole, or — for the role jobs — only what {@link copyFinishedJobs} says. Empty when it went, or was never there. */
+async function copyEntry(
+  entry: string,
+  from: vscode.Uri,
+  to: vscode.Uri,
+  progress: vscode.Progress<{ message?: string }>,
+): Promise<string> {
+  const name = entry.replace(/\/$/u, '');
+  const source = vscode.Uri.joinPath(from, name);
+  if (!await exists(source)) {
+    return '';
+  }
+
+  progress.report({ message: name });
+  if (entry === ROLE_JOBS) {
+    // Only the jobs that are over, and in them never what a runner holds (roleJobsMove.ts): a whole-folder copy would carry a live lease.
+    return copyFinishedJobs(vscodeJobFiles(), from.fsPath, to.fsPath);
+  }
+
+  try {
+    await vscode.workspace.fs.copy(source, vscode.Uri.joinPath(to, name), { overwrite: false });
+  } catch (error) {
+    // The destination is now PARTLY written, and saying so is the whole of this sentence's job:
+    // the next attempt refuses a folder holding any part of a history, so somebody who is not told
+    // meets a refusal they cannot explain and cannot clear. (local, plan round.)
+    return `${name} could not be copied: ${asText(error)}.\n\nNothing has been deleted and `
+      + `${from.fsPath} is unchanged — it is still your data. ${to.fsPath} now holds a PARTIAL `
+      + 'copy, which is not a history: empty it before trying again, or choose another folder.';
+  }
+
+  return '';
+}
+
+/** VS Code's file operations for {@link copyFinishedJobs}: a folder made with its parents, a file copied and never over another. */
+function vscodeJobFiles(): JobFiles {
+  return {
+    ...vscodeJobReader,
+    makeFolder: (folder) => Promise.resolve(vscode.workspace.fs.createDirectory(vscode.Uri.file(folder))),
+    copy: (file, target) => Promise.resolve(vscode.workspace.fs.copy(vscode.Uri.file(file), vscode.Uri.file(target), { overwrite: false })),
+  };
 }

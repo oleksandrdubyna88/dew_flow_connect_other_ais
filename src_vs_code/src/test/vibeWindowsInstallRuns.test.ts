@@ -13,7 +13,7 @@ import { ownedTemp } from './ownedTemp';
  * The Windows ⤓/⟳ line for Mistral Vibe, RUN — against harmless substitutes, never against Astral's installer or a real
  * uv (the epic 2 risk consultation, 2026-10-13: an AST says the line parses, not that it works).
  *
- * <p>The boundary (common/generated-code-tests.md): a temporary folder whose path has SPACES, removed after; a cleared
+ * <p>The boundary (common/testing.md): a temporary folder whose path has SPACES, removed after; a cleared
  * environment naming only what the line reads; a PATH of `System32` alone — no real uv, and no Windows PowerShell to
  * reach the network through; and two substitutes the test writes itself. `powershell` — the installer step — is a
  * FUNCTION defined in the session, which PowerShell resolves before any program; it records its arguments and copies the

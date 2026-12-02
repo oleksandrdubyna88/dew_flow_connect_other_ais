@@ -39,7 +39,7 @@ public sealed class StageRulesTests : IDisposable
         Write(".gitmodules", "[submodule \"conventions\"]\n path = .agents/conventions\n url = https://example.invalid/rules\n");
 
     /// <summary>
-    /// The base and the eight tier rules spend exactly 80 023 characters of the budget — the number every
+    /// The base and the eight tier rules spend exactly 42 555 characters of the budget — the number every
     /// other pin in this file stands on.
     /// </summary>
     /// <remarks>
@@ -109,6 +109,15 @@ public sealed class StageRulesTests : IDisposable
     /// <para><b>Re-baselined 2026-11-24 (epoch 3 E2 s7: <c>--keys</c>).</b> `.agents/PROJECT.md` names the new one-shot mode
     /// (+10, `, \`--keys\``), which it must (`AKeysModeTests`). The base is 18 079, the tier unchanged at 65 336, the pair
     /// 83 415, leaving 9 886 of 93 301; the tail canaries below ran unchanged and green (checked in this change).</para>
+    /// <para><b>Re-baselined 2026-12-01 (the conventions pin moved to release <c>a7a08b5</c>: the shared rules were cleaned up).</b> The tier is 24 486, 40 850 fewer than
+    /// 65 336: the eight tier rules shrank together; <c>common/testing.md</c> is 11 123 now and the other seven sum to 13 363. The base is unchanged at
+    /// 18 069. The pair is 42 555, leaving 50 746 of 93 301 (9 896 until then). The budget is NOT changed here: it stays the owner's 93 301 of 2026-11-06; whether it should now fall is the owner's
+    /// decision, noted in <c>research/RESULTS_rules_selection_budget.md</c> (2026-12-01). The tail canaries below were re-measured in the same change with
+    /// <c>RuleBudgetMeasurementTests</c> (explicit); they no longer say "at most three", because the tail now holds 11 rules on the canary branch.</para>
+    /// <para><b>Merged 2026-12-02 (the E2 branch meets main's a7a08b5; the pin is release 198fc674, which changed no rule file).</b> The base is 18 079 (E2's `--keys`, +10), the tier 24 486, the pair 42 565, leaving 50 736 of 93 301.</para>
+    /// <para><b>Merged 2026-12-02 (the E3 branch meets the final E2 branch, 45d899bc).</b> `.agents/PROJECT.md` is the same on both sides since their common base 39229214 (neither changed it), so the numbers do not move: measured by running this test, the base is 18 079, the tier 24 486, the pair 42 565, leaving 50 736 of 93 301. The pin is release 198fc674.</para>
+    /// <para><b>Merged 2026-12-02 (the E4 branch meets the E3 branch, a48f59e2, which holds main 82b37bdf and the final E2).</b> E4 named <c>--validate-toolchain</c> in <c>.agents/PROJECT.md</c> (+24, <c>, \`--validate-toolchain\`</c>), which it must (<c>TheValidateToolchainModeTests</c>); the E3 side did not change that file. Measured by running this test: the base is 18 103 (18 079 + 24), the tier 24 486, the pair 42 589, leaving 50 712 of 93 301. The pin is release 198fc674.</para>
+    /// <para><b>Merged 2026-12-02 (the E5 branch meets the E4 branch, ba6fe117).</b> E5 did not change <c>.agents/PROJECT.md</c> (it named no new mode: the scheduler is started by the tool <c>start_work</c> and run by the existing <c>--role-run</c>), so the numbers do not move: measured by running this test, the base is 18 103, the tier 24 486, the pair 42 589, leaving 50 712 of 93 301. The pin is release 198fc674.</para>
     /// <para>The unit is the one the collector spends: characters of the line-ending-normalised text
     /// (<c>RuleFile.Text.Length</c>), which is what <c>RuleFiles.DefaultBudgetBytes</c> calls bytes. They
     /// differ for the non-ASCII characters in these files, and are equal on every platform.</para>
@@ -126,18 +135,18 @@ public sealed class StageRulesTests : IDisposable
             .Where(file => !file.Path.Equals(file.WithinMount, StringComparison.Ordinal) && RuleOrder.IsTier(file.WithinMount))
             .Sum(file => file.Text.Length);
 
-        var message = $"base {baseBytes} + tier {tierBytes} = {baseBytes + tierBytes} (pinned: 18 079 + 65 336 = 83 415 of 93 301, since epoch 3 E2 s7 named --keys in .agents/PROJECT.md; 18 069 + 65 336 = 83 405, since epoch 3 E1 s4 named --role-delta in .agents/PROJECT.md; 18 053 + 65 336 = 83 389, since epoch 3 E1 s1 named --role-run in .agents/PROJECT.md; 18 039 + 65 336 = 83 375, since epoch 3 E1 s2 named --validate-work in .agents/PROJECT.md; 18 020 + 65 336 = 83 356, since coai v2 E3.S8 named --plan-report in .agents/PROJECT.md; 18 003 + 65 336 = 83 339, since coai v2 E3 merged E1 and named --migrate-v2 in .agents/PROJECT.md; 17 987 + 65 336 = 83 323, since coai v2 E3.S7 named --roles in .agents/PROJECT.md; 17 976 + 65 336 = 83 312, since coai v2 E3.S6 named --setup-clients and --install in .agents/PROJECT.md; 17 944 + 65 336 = 83 280, since coai v2 E3.S4 named --band-json in .agents/PROJECT.md; 17 929 + 65 336 = 83 265, since coai v2 E3.S2 removed three one-shot modes from .agents/PROJECT.md; 17 988 + 65 336 = 83 324 of 93 301, since the conventions pin moved to 37b9aa5 and the owner raised the budget on 2026-11-06; 17 988 + 62 035 = 80 023 of 90 000, since E6.S1's --round-counts-merged met the conventions pin 105d53c on 2026-11-05; 17 988 + 62 061 = 80 049 on the E6.S1 branch before the merge; 17 963 + 62 035 = 79 998 since the conventions pin moved to 105d53c on 2026-11-01; 17 963 + 62 061 = 80 024 until then; 17 947 + 62 061 = 80 008 before E1.S2's --host-facts; 17 925 + 62 061 = 79 986 before E7). "
+        var message = $"base {baseBytes} + tier {tierBytes} = {baseBytes + tierBytes} (pinned: 18 103 + 24 486 = 42 589 of 93 301, since the E4 branch (epoch 3 E4 s7 named --validate-toolchain in .agents/PROJECT.md, +24) met the E3 branch; 18 079 + 24 486 = 42 565, since the E2 branch (epoch 3 E2 s7 named --keys in .agents/PROJECT.md, +10) met the a7a08b5 pin; 18 069 + 24 486 = 42 555 of 93 301 on main, since the conventions pin moved to a7a08b5 and the shared rules shrank on 2026-12-01; 18 069 + 65 336 = 83 405 of 93 301 until then, since epoch 3 E1 s4 named --role-delta in .agents/PROJECT.md; 18 053 + 65 336 = 83 389, since epoch 3 E1 s1 named --role-run in .agents/PROJECT.md; 18 039 + 65 336 = 83 375, since epoch 3 E1 s2 named --validate-work in .agents/PROJECT.md; 18 020 + 65 336 = 83 356, since coai v2 E3.S8 named --plan-report in .agents/PROJECT.md; 18 003 + 65 336 = 83 339, since coai v2 E3 merged E1 and named --migrate-v2 in .agents/PROJECT.md; 17 987 + 65 336 = 83 323, since coai v2 E3.S7 named --roles in .agents/PROJECT.md; 17 976 + 65 336 = 83 312, since coai v2 E3.S6 named --setup-clients and --install in .agents/PROJECT.md; 17 944 + 65 336 = 83 280, since coai v2 E3.S4 named --band-json in .agents/PROJECT.md; 17 929 + 65 336 = 83 265, since coai v2 E3.S2 removed three one-shot modes from .agents/PROJECT.md; 17 988 + 65 336 = 83 324 of 93 301, since the conventions pin moved to 37b9aa5 and the owner raised the budget on 2026-11-06; 17 988 + 62 035 = 80 023 of 90 000, since E6.S1's --round-counts-merged met the conventions pin 105d53c on 2026-11-05; 17 988 + 62 061 = 80 049 on the E6.S1 branch before the merge; 17 963 + 62 035 = 79 998 since the conventions pin moved to 105d53c on 2026-11-01; 17 963 + 62 061 = 80 024 until then; 17 947 + 62 061 = 80 008 before E1.S2's --host-facts; 17 925 + 62 061 = 79 986 before E7). "
             + "WHEN THIS FAILS the headroom the tail canaries are measured against has moved: re-measure "
             + "research/RESULTS_rules_selection_budget.md, then re-baseline the canaries below in the same change.";
 
-        tierBytes.Should().Be(65_336, message);
-        baseBytes.Should().Be(18_079, message);
-        (baseBytes + tierBytes).Should().Be(83_415, message);
+        tierBytes.Should().Be(24_486, message);
+        baseBytes.Should().Be(18_103, message);
+        (baseBytes + tierBytes).Should().Be(42_589, message);
     }
 
     /// <summary>
-    /// At the default budget the ROTATED TAIL fits at most three rules — and on the canary branch it is exactly
-    /// these three.
+    /// At the default budget the ROTATED TAIL holds at most nineteen rules — and on the canary branch it is exactly
+    /// these eleven.
     /// </summary>
     /// <remarks>
     /// <para><b>A canary over the real mounted corpus, re-measured 2026-10-16 at the operator's 90 000-byte
@@ -163,20 +172,31 @@ public sealed class StageRulesTests : IDisposable
     /// rules, now 92 047 characters in all with the base and the tier. The smallest rules outside the tier are still 2 197, 3 066, 3 421 and 3 460, so
     /// the three smallest are 8 684 and the fourth adds 3 460 (12 144 together), more than 9 977: never four. Over 3 000 branch names: one rule on 1 102
     /// (36.7 %), two on 1 655 (55.2 %), three on 243 (8.1 %); the widest tail among the hundred is 3.</para>
+    /// <para><b>Re-measured 2026-12-01 (pin a7a08b5): the tail is no longer three rules.</b> The shared rules were cleaned up: the tier is 24 486 (it was 65 336), the pair
+    /// 42 555, and the leftover 50 746 of 93 301. The rules outside the tier are 33 files from 938 to 18 322 characters. On the canary branch the tail is
+    /// <c>common/http-contracts.md</c>, <c>common/planning-docs.md</c>, <c>common/subagent-models.md</c>, <c>common/coai-feature-gate.md</c>, <c>common/dependencies.md</c>,
+    /// <c>csharp/nuget-packages.md</c>, <c>common/coai-consultant.md</c>, <c>common/rule-ownership.md</c>, <c>common/one-road-in.md</c>, <c>common/coai-review-gate.md</c> and
+    /// <c>csharp/dotnet-build.md</c> (24 files and 93 089 characters in all with the base and the tier). Over the hundred fixed names the tail is 7 to 19 rules (narrowest
+    /// <c>fix/issue-91-thing</c>, widest <c>feat/branch-44</c>); over 3 000 names it is 6 to 20 (mean about 13). <c>common/gpu-lease.md</c>, which the old canary
+    /// named, no longer exists in the shared rules. The bound below is the measured maximum, 19, and the floor of the next test is the measured minimum, 7.</para>
     /// <para>The identities are a pure function of (branch, rule name, sizes): the SHA-256 order is the same
     /// on every machine. They move when the budget, a rule's size or this repository's own files move —
     /// which the base-and-tier test above turns red first.</para>
     /// </remarks>
     [Fact]
-    public void AtTheDefaultBudget_TheRotatedTail_FitsAtMostThreeRules()
+    public void AtTheDefaultBudget_TheRotatedTail_IsExactlyTheMeasuredRules()
     {
         var bundle = CollectTheRealCorpus("canary/the-tail", out var corpus);
 
         AssertTheWholeTierWasShown(bundle, corpus);
 
         TailOf(bundle).Should().Equal(
-            ["common/gpu-lease.md", "csharp/nuget-packages.md", "common/durable-status.md"],
-            "measured 2026-10-16 at 90 000 bytes and again 2026-11-06 at 93 301: these three, in the order the branch draws them. "
+            [
+                "common/http-contracts.md", "common/planning-docs.md", "common/subagent-models.md", "common/coai-feature-gate.md",
+                "common/dependencies.md", "csharp/nuget-packages.md", "common/coai-consultant.md", "common/rule-ownership.md",
+                "common/one-road-in.md", "common/coai-review-gate.md", "csharp/dotnet-build.md",
+            ],
+            "measured 2026-10-16 at 90 000 bytes, 2026-11-06 at 93 301 (then three rules) and 2026-12-01 at pin a7a08b5 (these eleven), in the order the branch draws them. "
             + "WHEN THIS FAILS the tail has changed, which is news and not a defect. Re-baseline in the same "
             + "change: (1) re-measure research/RESULTS_rules_selection_budget.md, (2) update the claim in "
             + "RuleOrder.ForBranch, RuleFiles.DefaultBudgetBytes and research/module_runners.md, (3) re-pin "
@@ -184,10 +204,10 @@ public sealed class StageRulesTests : IDisposable
 
         var widest = TailsOfTheFixedBranches.Value.MaxBy(entry => entry.Tail.Count);
 
-        widest.Tail.Should().HaveCountLessThanOrEqualTo(3,
-            $"branch '{widest.Branch}' reached [{string.Join(", ", widest.Tail)}] and at most three rules can "
-            + "fit: the leftover is 9 977 of 93 301 since 2026-11-06 (9 977 of 90 000 from the 2026-11-05 merge until pin 37b9aa5, 10 002 from 2026-11-01, 9 976 before 2026-11-01, 9 992 before 2026-10-21), and the smallest rules outside the tier are 2 197, 3 066, 3 421 "
-            + "and 3 460. That number is the same on every platform since the collector stopped spending the "
+        widest.Tail.Should().HaveCountLessThanOrEqualTo(19,
+            $"branch '{widest.Branch}' reached [{string.Join(", ", widest.Tail)}] and at most nineteen rules fit "
+            + "(measured 2026-12-01, pin a7a08b5): the leftover is 50 746 of 93 301 since 2026-12-01 (9 896 of 93 301 until then, 9 977 of 90 000 from the 2026-11-05 merge until pin 37b9aa5, 10 002 from 2026-11-01, 9 976 before 2026-11-01, 9 992 before 2026-10-21), and the smallest rules outside the tier are 938, 1 180, 1 349 "
+            + "and 1 352. That number is the same on every platform since the collector stopped spending the "
             + "budget on carriage returns.");
     }
 
@@ -196,22 +216,24 @@ public sealed class StageRulesTests : IDisposable
     /// </summary>
     /// <remarks>
     /// The other half of the canary above, and the one that would have caught the budget being
-    /// lowered or the base growing back to the brim: a bound of "at most three" is satisfied by zero,
+    /// lowered or the base growing back to the brim: a bound of "at most N" is satisfied by zero,
     /// which is exactly the state at 80 000 bytes — 56 bytes left, nothing eligible, a new rule that no
     /// reviewer could ever read. Measured 2026-10-16: at least one tail rule on every one of 3 000 branch
     /// names, so every one of these hundred.
+    /// <para><b>Re-measured 2026-12-01 (pin a7a08b5).</b> The floor is now 7 rules, not 1: the narrowest tail among the hundred is 7 (<c>fix/issue-91-thing</c>), with 50 746 free and the
+    /// smallest rule outside the tier at 938. The pin is the measured minimum, so a tier that grows back into the headroom fails here as news.</para>
     /// <para><b>Re-measured 2026-11-06 (pin 37b9aa5, budget 93 301).</b> Unchanged: the narrowest tail among the hundred is still one rule
     /// (<c>feat/branch-0</c>), with 9 977 free and the smallest rule outside the tier at 2 197. At the old 90 000 the free tail would have been 6 676
     /// and the smallest rule would still have fit; what the owner's raise protects is <c>common/test-leftovers.md</c>, pinned below.</para>
     /// </remarks>
     [Fact]
-    public void AtTheDefaultBudget_EveryBranchReachesAtLeastOneTailRule()
+    public void AtTheDefaultBudget_EveryBranchReachesTheMeasuredTailFloor()
     {
         var emptiest = TailsOfTheFixedBranches.Value.MinBy(entry => entry.Tail.Count);
 
-        emptiest.Tail.Should().HaveCountGreaterThanOrEqualTo(1,
-            $"branch '{emptiest.Branch}' reached no tail rule. The tier leaves about 10 KB of the default "
-            + "budget (93 301 since 2026-11-06, 90 000 before) and the smallest rule outside it is 2 197: if nothing fits, the base or the tier grew into "
+        emptiest.Tail.Should().HaveCountGreaterThanOrEqualTo(7,
+            $"branch '{emptiest.Branch}' reached {emptiest.Tail.Count} tail rules, fewer than the 7 measured on 2026-12-01 (pin a7a08b5). The tier leaves about 50 KB of the default "
+            + "budget (93 301 since 2026-11-06, 90 000 before; about 10 KB until the pin of 2026-12-01) and the smallest rule outside it is 938: if too few fit, the base or the tier grew into "
             + "the headroom the operator paid for on 2026-10-16 (it was 56 bytes at 80 000, and a rule added to "
             + "the corpus then reached nobody)");
     }
@@ -234,6 +256,11 @@ public sealed class StageRulesTests : IDisposable
     /// <b>7 of 100 draw it</b> (indexes 0, 9, 21, 34, 36, 42, 95); over 3 000 names of the same shape 147 do (4.9 %). The pinned rows are the
     /// two LOWEST indexes that draw it (<c>feat/branch-0</c>, <c>fix/issue-9-thing</c>) and the two lowest that do not (<c>fix/issue-1-thing</c>,
     /// <c>feat/branch-2</c>). Both halves hold, so the rule is neither a tier rule nor out of reach.</para>
+    /// <para><b>Re-picked 2026-12-01 (pin a7a08b5).</b> The rule is a 2 784-character core now (it was 8 794) and the free tail is 50 746, so it no longer needs to be the first rule a branch
+    /// draws. Measured through the production collector with <c>RuleBudgetMeasurementTests</c>: <b>42 of the 100 fixed branches draw it</b> and 1 194 of 3 000 names (39.8 %). The pinned rows
+    /// are the two LOWEST indexes that draw it (<c>feat/branch-0</c>, <c>fix/issue-1-thing</c>) and the two lowest that do not (<c>feat/branch-2</c>, <c>fix/issue-5-thing</c>); the old rows
+    /// <c>fix/issue-9-thing</c> (true) and <c>fix/issue-1-thing</c> (false) were replaced because the second now draws it. Both halves hold, so the rule is neither a tier rule nor out of reach.
+    /// The branch names and the rule's neighbours are a pure function of (branch, rule), so the answer is the same on every machine.</para>
     /// <para><b>Re-measured 2026-11-06 (pin 37b9aa5, budget 93 301).</b> The core is 8 794 characters (8 403 until 2026-11-02, pin 5863c60), unchanged by this pin, and the owner's raise
     /// to 93 301 leaves 9 977 free, so it still fits only as the first rule a branch draws (9 977 - 8 794 = 1 183, less than the smallest other tail rule,
     /// 2 197). At 90 000 the free tail would have been 6 676 and the core would have fit on no branch: the four rows would have read false. Measured through the
@@ -242,15 +269,15 @@ public sealed class StageRulesTests : IDisposable
     /// </remarks>
     [Theory]
     [InlineData("feat/branch-0", true)]
-    [InlineData("fix/issue-9-thing", true)]
-    [InlineData("fix/issue-1-thing", false)]
+    [InlineData("fix/issue-1-thing", true)]
     [InlineData("feat/branch-2", false)]
+    [InlineData("fix/issue-5-thing", false)]
     public void AtTheDefaultBudget_TheTestLeftoversRule_IsShownOnTheBranchesThatDrawIt(string branch, bool shown)
     {
         var bundle = CollectTheRealCorpus(branch, out _);
 
         TailOf(bundle).Contains("common/test-leftovers.md").Should().Be(shown,
-            $"measured 2026-11-01 at 90 000 bytes (pin 105d53c) and again 2026-11-06 at 93 301 (pin 37b9aa5); 7 of the 100 fixed branches draw it: branch '{branch}' {(shown ? "draws" : "does not draw")} "
+            $"measured 2026-11-01 at 90 000 bytes (pin 105d53c), 2026-11-06 at 93 301 (pin 37b9aa5; 7 of the 100 fixed branches drew it) and 2026-12-01 at pin a7a08b5 (42 of the 100 draw it): branch '{branch}' {(shown ? "draws" : "does not draw")} "
             + "common/test-leftovers.md into the rotated tail");
     }
 
@@ -369,7 +396,7 @@ public sealed class StageRulesTests : IDisposable
     /// </summary>
     /// <remarks>
     /// The other half of the pair a code round asked for. Without this, a green
-    /// <c>AtTheDefaultBudget_TheRotatedTail_FitsAtMostThreeRules</c> is equally consistent with "the tail is out of
+    /// <c>AtTheDefaultBudget_TheRotatedTail_IsExactlyTheMeasuredRules</c> is equally consistent with "the tail is out of
     /// budget" and "the tail is never collected at all", and only the first is true.
     /// </remarks>
     [Fact]

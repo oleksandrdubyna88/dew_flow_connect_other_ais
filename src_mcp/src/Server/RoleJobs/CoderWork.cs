@@ -15,7 +15,7 @@ namespace CoaiMcp.Server.RoleJobs;
 /// (<see cref="CoderEnvelope"/>).
 /// </summary>
 /// <remarks>
-/// <para><b>The coder runs inside the OS layer — the one road</b> (<see cref="CoderOsLayer"/>, <see cref="CoderTurns"/>): every launch, the repair turn included, is a named unit with the main checkout and the coder root read-only and the worktree the one writable folder; a machine
+/// <para><b>The coder runs inside the OS layer — the one road</b> (<see cref="CoderOsLayer"/>, <see cref="CoderTurns"/>): every launch, the repair turn included, is a named unit with the main checkout hidden (only its .git bound back, read-only), the coder root read-only and the worktree the one writable folder; a machine
 /// that cannot prove that refuses the job before the coder starts. A change of the main checkout during the job is recorded in the envelope (<c>mainCheckout</c>) as evidence and never fails the job (decision 8).</para>
 /// <para><b>The coder writes files; coai does everything else.</b> The coder has no shell (the measured write launch): it cannot commit, build or test. The commit, the base, the branch and the list of changed files are coai's, taken
 /// from git. A report is a claim — <c>met</c> true makes nothing green (green is story s4's, from checks).</para>
@@ -121,7 +121,7 @@ internal sealed class CoderWork : IRoleWork
             Ladder = Ladder,
             Coder = confinement,
             OsLayer = layer,
-            Follow = (answered, token) => FollowAsync(run, git, prepared, site, loop, judge.Accepted, new CoderFixSession(answered.Model, answered.Handle, confinement, answered.KeyId, answered.Secret) { Counter = answered.Counter }, ++answers, layer, cap, note, instructions, sent.GetValueOrDefault(RoleRoute.Format(answered.Model)) ?? CoderPromptRecord.None, new CoderCliRecord(answered.Model.Vendor, answered.CliVersion, Vendors.LastMeasured(answered.Model.Vendor)) { NotProved = Vendors.Resolve(answered.Model.Vendor) is CoderVendorResolution.Launchable found ? found.Vendor.NotProvedByPreflight : string.Empty }, token),
+            Follow = (answered, token) => FollowAsync(run, git, prepared, site, loop, judge.Accepted, new CoderFixSession(answered.Model, answered.Handle, confinement, answered.KeyId, answered.Secret) { Counter = answered.Counter, AskedAs = answered.Asked }, ++answers, layer, cap, note, instructions, sent.GetValueOrDefault(RoleRoute.Format(answered.Asked)) ?? CoderPromptRecord.None, new CoderCliRecord(answered.Model.Vendor, answered.CliVersion, Vendors.LastMeasured(answered.Model.Vendor)) { NotProved = Vendors.Resolve(answered.Model.Vendor) is CoderVendorResolution.Launchable found ? found.Vendor.NotProvedByPreflight : string.Empty }, token),
             Restore = token => CoderRestore.RestoreAsync(git, prepared.Tree, loop.LastCommit, token),
             // A job that leaves a vendor for another deletes what that vendor kept in the job's home before the next unit starts (epoch 3 E3 s8 t1).
             VendorLeft = left => Vendors.Resolve(left) is CoderVendorResolution.Launchable found ? layer.LeaveVendor(found.Vendor) : string.Empty,
@@ -145,7 +145,7 @@ internal sealed class CoderWork : IRoleWork
     }
 
     /// <summary>
-    /// The OS layer of this job: the boundary job (the worktree writable, the main checkout and the coder root read-only, the job's own folders — the coder's home among them — under <see cref="CoderOsLayer.JobFolder"/>), and ONE launcher for
+    /// The OS layer of this job: the boundary job (the worktree writable, the main checkout hidden and the coder root read-only, the job's own folders — the coder's home among them — under <see cref="CoderOsLayer.JobFolder"/>), and ONE launcher for
     /// every process of it, so the systemd-run client of a turn is recorded in <c>job.json</c> like any CLI child. The layer lives as long as the work: the repair turn and the fix turns of the checks run in it too, on the same home.
     /// </summary>
     private async Task<CoderOsLayer> LayerForAsync(IRoleRun run, Prepared prepared, CancellationToken ct)
@@ -208,14 +208,14 @@ internal sealed class CoderWork : IRoleWork
 
         return ended switch
         {
-            CoderLoopEnd.Done done => new RoleFollowed.Ended(await EnvelopeAsync(run, git, prepared, layer, done, new CoderChecksReport(done.Rounds, cap, note), instructions, prompt, loop.LastCliVersion.Length > 0 ? cli with { Installed = loop.LastCliVersion } : cli, ct)),
+            CoderLoopEnd.Done done => new RoleFollowed.Ended(await EnvelopeAsync(run, git, prepared, layer, done, new CoderChecksReport(done.Rounds, cap, note) { Caps = new CoderCaps(cap, note, run.Request.TimeoutMinutes, FixProgress.Limit, FlakyReruns.Read(run.Settings).Count, FlakyReruns.Read(run.Settings).Note), Progress = done.Progress, FixTurns = done.FixTurns }, instructions, prompt, loop.LastCliVersion.Length > 0 ? cli with { Installed = loop.LastCliVersion } : cli, new CoderModelRecord(session.Model.Vendor, session.Asked.Model, session.Model.Model, layer.ToolsAbsent) { Present = Vendors.Resolve(session.Model.Vendor) is CoderVendorResolution.Launchable { Vendor.NamesResolvedModel: true } }, ct)),
             CoderLoopEnd.FailOver failOver => new RoleFollowed.FailsOver(failOver.Why),
             _ => new RoleFollowed.Ended(((CoderLoopEnd.Halted)ended).Outcome),
         };
     }
 
     /// <summary>The loop ended with something to show: list the files from git, compare the generation again, and make the envelope — a success when it is green, a failure carrying the same envelope when it is not.</summary>
-    private async Task<RoleWorkOutcome> EnvelopeAsync(IRoleRun run, GitHistory git, Prepared prepared, CoderOsLayer layer, CoderLoopEnd.Done end, CoderChecksReport checks, CoderInstructionsRecord instructions, CoderPromptRecord prompt, CoderCliRecord cli, CancellationToken ct)
+    private async Task<RoleWorkOutcome> EnvelopeAsync(IRoleRun run, GitHistory git, Prepared prepared, CoderOsLayer layer, CoderLoopEnd.Done end, CoderChecksReport checks, CoderInstructionsRecord instructions, CoderPromptRecord prompt, CoderCliRecord cli, CoderModelRecord model, CancellationToken ct)
     {
         // A boundary that a cut turn proved is the job's end even when the job's own token was cancelled by then (M11 leg a): the end is written with a short time of its own, and the budget's word does not replace it.
         var cutBoundary = ct.IsCancellationRequested && end.Stop == RoleStopWords.CoderBoundary;
@@ -239,7 +239,7 @@ internal sealed class CoderWork : IRoleWork
             run.Notice(RoleJobNotices.SignInFileChanged(run.Job, changed, run.Clock.GetUtcNow().UtcDateTime));
         }
 
-        var json = new CoderEnvelope(run.Request.JobId, prepared.BaseSha, end.Head, prepared.Branch, end.Report is not null, end.FixTurns, changes, end.Report, layer.Evidence, checks) { Instructions = instructions, Prompt = prompt, Cli = cli, SignIn = signIn }.ToJson();
+        var json = new CoderEnvelope(run.Request.JobId, prepared.BaseSha, end.Head, prepared.Branch, end.Report is not null, end.FixTurns, changes, end.Report, layer.Evidence, checks) { Instructions = instructions, Prompt = prompt, Cli = cli, Model = model, SignIn = signIn }.ToJson();
 
         return end.Stop.Length == 0 ? new RoleWorkOutcome.Succeeded(json) : new RoleWorkOutcome.Failed(end.Stop, end.Reason, json);
     }

@@ -54,10 +54,10 @@ internal sealed class WorkService(string dataDir, Func<string, string?> settings
             return RoleJobAnswers.Refused(((WorkRunCheck.Refused)checkedRequest).Sentence);
         }
 
-        var minutes = timeoutMinutes ?? RoleJobLimits.DefaultWorkTimeoutMinutes;
+        var minutes = timeoutMinutes ?? RoleTimeouts.WorkMinutes;
         if (minutes is < 1 or > RoleRequestChecks.MostTimeoutMinutes)
         {
-            return RoleJobAnswers.Refused($"timeoutMinutes must be from 1 to {RoleRequestChecks.MostTimeoutMinutes} (the default is {RoleJobLimits.DefaultWorkTimeoutMinutes})");
+            return RoleJobAnswers.Refused($"timeoutMinutes must be from 1 to {RoleRequestChecks.MostTimeoutMinutes} (the default is {RoleTimeouts.WorkMinutes})");
         }
 
         var jobId = RoleJobIds.New(Clock);

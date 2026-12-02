@@ -98,7 +98,7 @@ they are written.
 - **RED 1** and **RED 2** from the build order, each observed red with the real symptom — an offered
   value that matches nothing, and a hidden selection still filtering — before the change.
 - The page is RUN, not asserted over as text, per
-  [generated-code-tests.md](../.agents/conventions/common/generated-code-tests.md) and
+  [testing.md](../.agents/conventions/common/testing.md) (§ Code you GENERATE is executed) and
   [PROJECT.md:102](../.agents/PROJECT.md#L102) — these are behavioural assertions, so the carve-out for
   stylesheets does not apply to them.
 - A fixture where the two views' vendor sets differ in BOTH directions — a vendor only rounds have and a

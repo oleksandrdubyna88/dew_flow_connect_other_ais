@@ -313,7 +313,16 @@ public sealed record UsageEntry(
     /// Empty on a line that is not a pool launch: every kind but a role job's, a role job's launch on another vendor, and every line older than the field. The id is a prefix of a hash of the key (<c>k-</c> and 12 hex
     /// characters) and is not a secret. Trailing and defaulted like the rest.
     /// </remarks>
-    string KeyId = "")
+    string KeyId = "",
+
+    /// <summary>
+    /// The model ids the CLI's own result named as the ones that ANSWERED this launch, comma-joined in its order (claude's <c>modelUsage</c> keys) — or empty.
+    /// </summary>
+    /// <remarks>
+    /// The port of PR #1065 (research/RESULTS_haiku_alias_in_plan_mode.md): <c>--model haiku</c> in plan mode was answered by <c>claude-sonnet-5-5</c> and the line said only <c>haiku</c>. <paramref name="Model"/> stays what was asked; this is what ran, so a
+    /// spend can be read against the model it was priced as. Empty on a line older than the field, on a vendor that names none, and on a launch that printed none. Trailing and defaulted like the rest.
+    /// </remarks>
+    string AnsweredModel = "")
 {
     /// <summary>This line with the fields of what its launch ran with — the ONE place a <see cref="LaunchOptions"/> becomes columns.</summary>
     public UsageEntry RanWith(LaunchOptions ranWith) => this with
@@ -551,8 +560,8 @@ public sealed class UsageLedger(string dataDir)
     /// </param>
     public void RecordJob(
         string email, string provider, string model, string role, string outcome, TimeSpan elapsed, Usage usage, string kind, string stage,
-        LaunchOptions ranWith, string consultation = "", string resetsUtc = "", string keyId = "", string job = "") =>
-        Append(JobEntry(email, provider, model, role, outcome, elapsed, usage, kind, stage, new JobPlace(ranWith, Job: job)) with { ResetsUtc = resetsUtc, Consultation = consultation, KeyId = keyId });
+        LaunchOptions ranWith, string consultation = "", string resetsUtc = "", string keyId = "", string job = "", string answeredModel = "") =>
+        Append(JobEntry(email, provider, model, role, outcome, elapsed, usage, kind, stage, new JobPlace(ranWith, Job: job)) with { ResetsUtc = resetsUtc, Consultation = consultation, KeyId = keyId, AnsweredModel = answeredModel });
 
     /// <summary>One Team-server launch of a job: the overload above, with what the launch ran with and where.</summary>
     /// <remarks>

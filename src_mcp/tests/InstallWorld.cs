@@ -60,6 +60,15 @@ internal sealed class InstallWorld : IDisposable
     /// <summary>The <c>coai-mcp</c> the installer registers (<c>--binary</c>).</summary>
     internal string Binary { get; }
 
+    /// <summary>The registered path as a TOML basic string spells it inside quotes: a backslash is doubled (a Windows path).</summary>
+    internal string BinaryToml => Escaped(Binary);
+
+    /// <summary>The registered path as a JSON string spells it inside quotes: a backslash is doubled (a Windows path).</summary>
+    internal string BinaryJson => Escaped(Binary);
+
+    /// <summary>A path as a TOML or JSON string spells it inside quotes — the two agree on the backslash, and a scratch path holds nothing else to escape.</summary>
+    internal static string Escaped(string path) => path.Replace("\\", "\\\\", StringComparison.Ordinal);
+
     /// <summary>The folder the world lives in — and the only one it may touch.</summary>
     internal string Root => _root.Path;
 
@@ -74,12 +83,10 @@ internal sealed class InstallWorld : IDisposable
 
     internal string CodexToml => Path.Combine(CodexHome.Length > 0 ? CodexHome : Path.Combine(Home, ".codex"), "config.toml");
 
-    /// <summary>Where the installer keeps its state, as the installer itself says it: <c>%LOCALAPPDATA%\coai</c> on Windows, <c>~/.local/state/coai</c> elsewhere.</summary>
-    internal string StateDir => Host.StateDir;
+    /// <summary>Where the installer keeps its state on THIS platform: <c>~/.local/state/coai</c>, or <c>%LOCALAPPDATA%\coai</c> on Windows — asked of the installer's own host, never spelled twice.</summary>
+    internal string StateDir => InstallHost.From(name => Env.GetValueOrDefault(name), OperatingSystem.IsWindows()).StateDir;
 
-    internal string BackupsDir => Host.BackupsDir;
-
-    private InstallHost Host => InstallHost.From(name => Env.GetValueOrDefault(name), OperatingSystem.IsWindows());
+    internal string BackupsDir => InstallHost.From(name => Env.GetValueOrDefault(name), OperatingSystem.IsWindows()).BackupsDir;
 
     /// <summary>The environment the installer is given: the four variables, a PATH of the wrappers' folder alone, and nothing of the real machine's.</summary>
     internal IReadOnlyDictionary<string, string?> Env => new Dictionary<string, string?>
@@ -111,6 +118,9 @@ internal sealed class InstallWorld : IDisposable
 
         return StandIn(folder, "9.9.9");
     }
+
+    /// <summary>Why a scenario that RUNS a stand-in <c>coai-mcp</c> (to ask it <c>--version</c>) is Linux and macOS only: here the stand-in is a shell file, and a Windows <c>.exe</c> cannot be one.</summary>
+    internal const string NoRunnableStandIn = "the stand-in coai-mcp is a shell file, which Windows cannot run as an .exe";
 
     /// <summary>A second <c>coai-mcp</c> in another folder, named for the file the installer recognises as ours.</summary>
     internal string AnotherBinary(params string[] folder) => StandIn(MakeBinaryFolder(folder), "1.0.0");
@@ -152,9 +162,10 @@ internal sealed class InstallWorld : IDisposable
     }
 
     /// <summary>Steers one vendor stand-in: <c>fail: "add-json:1"</c> fails its first <c>add-json</c>; <c>hang</c> sleeps past the installer's timeout. Rewrites the wrapper.</summary>
-    internal void Steer(Client cli, string fail = "", string hang = "", bool echo = false)
+    internal void Steer(Client cli, string fail = "", string hang = "", bool echo = false, bool oldAddJson = false, string version = "")
     {
-        _steering[cli] = $"FAKECLI_MCP_FAIL='{fail}' FAKECLI_MCP_HANG='{hang}' FAKECLI_MCP_ECHO='{(echo ? "1" : "0")}'";
+        // oldAddJson: a claude whose `mcp add-json --help` says nothing of stdin (2.1.310, measured), and which reads a `-` as the JSON text; version: what `--version` answers.
+        _steering[cli] = $"FAKECLI_MCP_FAIL='{fail}' FAKECLI_MCP_HANG='{hang}' FAKECLI_MCP_ECHO='{(echo ? "1" : "0")}' FAKECLI_CLAUDE_ADDJSON='{(oldAddJson ? "argv" : "stdin")}' FAKECLI_CLAUDE_VERSION='{version}'";
         WriteWrappers();
     }
 

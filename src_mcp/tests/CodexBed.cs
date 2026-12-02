@@ -19,7 +19,7 @@ namespace CoaiMcp.Tests;
 internal sealed class CodexBed : IAsyncDisposable
 {
     /// <summary>The model every probe of a bed is asked for.</summary>
-    internal const string Model = "terra";
+    internal const string Model = "gpt-6.1-terra";
 
     /// <summary>A token that is in the copy of a bed: no row, no log line and no record may hold it.</summary>
     internal const string AccessToken = "made-up-access-token-not-a-credential-7f31";
@@ -54,7 +54,10 @@ internal sealed class CodexBed : IAsyncDisposable
     public string Worktree => Coder.Worktree;
 
     /// <summary>The bed, with the steering the fake answers by (the empty list: the fake holds everything).</summary>
-    public static async Task<CodexBed> CreateAsync(params (string Name, string Value)[] steering)
+    public static Task<CodexBed> CreateAsync(params (string Name, string Value)[] steering) => CreateAsync("jobs", steering);
+
+    /// <summary>The bed, with the folder that holds the job named <paramref name="jobsFolderName"/> (a name with a glob character in it, for a test of the pattern of the helper folder).</summary>
+    public static async Task<CodexBed> CreateAsync(string jobsFolderName, params (string Name, string Value)[] steering)
     {
         var coder = await CoderBed.CreateAsync();
         // The real sign-in files of the other two vendors, made up in the stand-in for the real home: no row of a codex unit may find them (S42).
@@ -62,7 +65,7 @@ internal sealed class CodexBed : IAsyncDisposable
         await File.WriteAllTextAsync(Path.Combine(coder.RealHome, ".codex", "auth.json"), "made-up-real-codex-sign-in-line\n");
         Directory.CreateDirectory(Path.Combine(coder.RealHome, ".gemini", "antigravity-cli"));
         await File.WriteAllTextAsync(Path.Combine(coder.RealHome, ".gemini", "antigravity-cli", "antigravity-oauth-token"), "made-up-real-agy-sign-in-line\n");
-        var otherJobFile = coder.Inner.UseJobsFolderWithAnotherJob();
+        var otherJobFile = coder.Inner.UseJobsFolderWithAnotherJob(jobsFolderName);
         var vendor = CodexCoderVendor.Instance;
         Directory.CreateDirectory(CodexCoderVendor.CodexHome(coder.Job));
         WriteCopy(vendor.Home(coder.Job).SignInFile, SignInCopy.Placeholder);

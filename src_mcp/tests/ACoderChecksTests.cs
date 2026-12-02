@@ -125,7 +125,7 @@ public sealed class ACoderChecksTests
         await using var rig = await CoderRig.CreateAsync();
         var main = await rig.GitAsync(rig.Repo, "rev-parse", "--show-toplevel");
         rig.Degrade = arguments => arguments.Any(argument => argument.StartsWith("coai-check-", StringComparison.Ordinal))
-            ? [.. arguments.Select(argument => argument == $"BindReadOnlyPaths={main}" ? $"BindPaths={main}" : argument)]
+            ? [.. arguments.Select(argument => argument == $"TemporaryFileSystem={main}:ro" ? $"BindReadOnlyPaths={main}" : argument)]
             : arguments;
         rig.Says("sonnet", Writes(CoderRig.Green));
         var job = rig.NewJob();

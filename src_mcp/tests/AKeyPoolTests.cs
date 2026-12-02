@@ -98,6 +98,8 @@ public sealed class AKeyPoolTests
     [Fact]
     public void D1_AKeyThatIsDisabled_Dead_Cooling_Missing_OrWideModeIsNotPicked()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         world.AddKey("disabled", "d1");
         world.AddKey("dead", "d2");
@@ -159,6 +161,8 @@ public sealed class AKeyPoolTests
     [Fact]
     public async Task D2_EightCallersPick400TimesAtOnce_EveryPickIsOneWholeKey_TheLaunchesDifferByOne_NoFileIsTorn()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = ThreeKeys();
         var tokens = new HashSet<string>(new[] { "a", "b", "c" }.Select(KeyWorld.Token));
         var results = new ConcurrentBag<string>();
@@ -264,6 +268,8 @@ public sealed class AKeyPoolTests
     [Fact]
     public void D2_UnderASharedFolder_TheFilesStay0660_AndTheFolder2770_AfterPicks()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld(shared: true);
         Assert.SkipUnless(SetgidSupport.Real.TryApply(world.DataDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.SetGroup, out var why), why);
         world.AddKey("A", "a");

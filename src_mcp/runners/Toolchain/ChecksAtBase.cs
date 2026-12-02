@@ -73,6 +73,27 @@ public sealed class ChecksAtBase(GitHistory history, CheckRunner runner)
         return await RunCoderJobCoreAsync(job, baseSha, atBase.File, baseFile, request, ct);
     }
 
+    /// <summary>What <see cref="ResolveCommitsAsync"/> decided: the resolution, and what the head did to the toolchain file of the base.</summary>
+    public sealed record AtCommits(ToolchainResolution Resolution, ToolchainChange Change);
+
+    /// <summary>
+    /// The toolchain a coder job between two commits would run, decided from the OBJECTS of <paramref name="repository"/> alone (E4 s7 t1, <c>--validate-toolchain</c>): the same reads and the same <see cref="ToolchainResolve"/> as the checks of a job, and nothing is run — no worktree, no job, no boundary.
+    /// A file that cannot be read is a refusal naming the trouble, never "no file".
+    /// </summary>
+    public async Task<AtCommits> ResolveCommitsAsync(string repository, string baseSha, string headSha, CancellationToken ct = default)
+    {
+        var atBase = await ReadFileAtAsync(repository, baseSha, ct);
+        var atHead = string.Equals(baseSha, headSha, StringComparison.Ordinal) ? atBase : await ReadFileAtAsync(repository, headSha, ct);
+        if (atBase.Trouble.Length > 0 || atHead.Trouble.Length > 0)
+        {
+            return new AtCommits(new ToolchainResolution.Refused(atBase.Trouble.Length > 0 ? atBase.Trouble : atHead.Trouble), ToolchainChange.Unchanged);
+        }
+
+        var read = await ResolveAsync(ToolchainFile.Read(atHead.File), ToolchainFile.Read(atBase.File), repository, baseSha, headSha, ct);
+
+        return new AtCommits(read.Resolution, Compare(atBase.File, atHead.File));
+    }
+
     /// <summary>
     /// The toolchain the HEAD's definitions resolve to, for the formatter turn (E4 s5 t1): the same reading as the checks of the round — the head commit and its toolchain file from the main repository through the hardened reads — and nothing is run. Null when the head or its file cannot be read.
     /// </summary>
@@ -93,7 +114,7 @@ public sealed class ChecksAtBase(GitHistory history, CheckRunner runner)
             return null;
         }
 
-        return (await ResolveAsync(file, ToolchainFile.Read(atBase.File), job, baseSha, headSha, ct)).Resolution;
+        return (await ResolveAsync(file, ToolchainFile.Read(atBase.File), job.Tree.MainCheckout, baseSha, headSha, ct)).Resolution;
     }
 
     /// <summary>
@@ -139,7 +160,7 @@ public sealed class ChecksAtBase(GitHistory history, CheckRunner runner)
     /// </summary>
     private async Task<CheckResult> RunDetectedAsync(ToolchainRead file, ToolchainRead baseFile, BoundaryJob job, string baseSha, string headSha, CheckRequest request, CancellationToken ct)
     {
-        var read = await ResolveAsync(file, baseFile, job, baseSha, headSha, ct);
+        var read = await ResolveAsync(file, baseFile, job.Tree.MainCheckout, baseSha, headSha, ct);
         AffectedSelection? selection = null;
         if (read.Resolution is ToolchainResolution.Resolved resolved && read.AtBase is not null && read.AtHead is not null)
         {
@@ -153,7 +174,7 @@ public sealed class ChecksAtBase(GitHistory history, CheckRunner runner)
 
     private sealed record Read(ToolchainResolution Resolution, ManifestSet? AtBase, ManifestSet? AtHead, string HeadSha);
 
-    private async Task<Read> ResolveAsync(ToolchainRead file, ToolchainRead baseFile, BoundaryJob job, string baseSha, string headSha, CancellationToken ct)
+    private async Task<Read> ResolveAsync(ToolchainRead file, ToolchainRead baseFile, string mainCheckout, string baseSha, string headSha, CancellationToken ct)
     {
         var setting = Environment(ToolchainResolve.DetectVariable);
         var detect = ToolchainResolve.DetectOn(setting, []);
@@ -163,8 +184,8 @@ public sealed class ChecksAtBase(GitHistory history, CheckRunner runner)
         if (needs)
         {
             var manifests = new ManifestsAtCommit(git);
-            atBase = await manifests.ReadAsync(job.Tree.MainCheckout, baseSha, ToolchainDefaults.Current, ct);
-            atHead = await manifests.ReadAsync(job.Tree.MainCheckout, headSha, ToolchainDefaults.Current, ct);
+            atBase = await manifests.ReadAsync(mainCheckout, baseSha, ToolchainDefaults.Current, ct);
+            atHead = await manifests.ReadAsync(mainCheckout, headSha, ToolchainDefaults.Current, ct);
         }
 
         return new Read(ToolchainResolve.Resolve(file, () => atBase, () => atHead, setting, ToolchainDefaults.Current, baseFile), atBase is ManifestRead.Found foundBase ? foundBase.Set : null, atHead is ManifestRead.Found foundHead ? foundHead.Set : null, headSha);

@@ -31,6 +31,7 @@ public sealed class NoCliVersionGatesALaunchTests
         ["src_mcp/runners/Detach/DetachedLauncher.cs"] = "systemd 254 for --expand-environment=no, not a vendor's CLI: a systemd-run that does not know the option refuses with its own error, and nothing runs without the option",
         ["src_mcp/src/Program.cs"] = "coai's own assembly version, not a vendor's CLI",
         ["src_mcp/src/Collecting/UploadRun.cs"] = "the bugs service's release in a sentence about comments of a batch, not a vendor's CLI",
+        ["src_mcp/src/Install/ClaudeMcp.cs"] = "the cure in the sentence of a refusal the install step makes when the CLI's own --help (mcp add-json) does not say it reads stdin: the capability is READ from the help, never from a release number, and the version is only named in the sentence; the install of an MCP entry is not a launch of a role",
     };
 
     [Fact]

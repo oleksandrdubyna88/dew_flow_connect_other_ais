@@ -97,6 +97,23 @@ sequenceDiagram
 | `ICitedPaths`, `CitedAsWritten`, `ReviewerInvocation.Citations` | `Reviewers/LaunchTurn.cs`, `ReviewerRuntime.cs` | how a reviewer's cited file becomes the repository's: `ReviewSnapshot` maps an absolute path under its root back through its manifest; `ReviewerExecutor.Cited` applies it to every finding after the parse; set by the roster, never by an adapter |
 | `VibeRuntime`, `VibeLaunch`, `VibeModels`, `VibeHome`, `VibePluginStarters`, `VibeHomeManifest`, `VibeHomeTurns`, `VibeExport`, `VibeStdout` | `Vibe/*.cs` | Mistral Vibe as a reviewer (S2, 2026-10-13) — the section *The Vibe reviewer* below |
 
+**The agy hook's own folder, local-only reads and dot rule (2026-11-18, `research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md`; the `AntigravityReadOnly` row above is the state of 2026-11-16).**
+- `Reviewers/HookSite.cs`: `HookSite(CoaiFolder, Read, IsLocal, FoldsDotsAsText)` is what one hook process knows by itself and never takes from
+  the payload. `OfThisProcess()` never throws: its coai folder is `CoaiFolderOf(Directory.GetCurrentDirectory())`, the parent of a working
+  folder named `.agents` (text only), else null; `Read` is `RealPath.Lstat`; `IsLocal` is `Junctions.IsLocal` with this OS's drive table;
+  `FoldsDotsAsText` is `OperatingSystem.IsWindows()`. `AntigravityReadOnly.Decide(payload, site, log)` and `RunHook(..., site)` take it.
+  The payload's `cwd` is validated and names nothing, because agy sorts `workspacePaths` and its first entry is `cwd`. A null or unresolvable
+  coai folder denies every read, with one constant line to standard error.
+- `Reviewers/AgyHookPlaces.cs`: the place check, moved out of `AntigravityReadOnly`. It names no file-system type. Its one
+  `RealPath.Resolve` call gets `Guarded(site.Read, site.IsLocal)`, which throws an `IOException` with a constant message for a path that is
+  not local before it calls the inner reader, and a resolve that is `Ok` counts only when its result is local. `HasDotSegment` is the
+  Windows rule: `Path` has no segment that is exactly `.` or `..`. A `Path` that starts with two separators is denied on every OS.
+- `Files/Junctions.cs`: `IsLocal(target, driveType, windows)`, the overload the hook uses; the one-argument forms pass this OS. The Unix arm is text
+  only (rooted by `/`, not `//`, not under `/net/`, `/misc/`, `/Network/`).
+- `Files/RealPath.cs`: a remark says its `..` rule is the Unix kernel's; Win32 folds `..` as text, so a caller that authorises a spelling for
+  another program to open on Windows refuses dot segments itself. The rule is unchanged.
+
+
 ## The decisions a reader needs
 
 - **Neutral shared instructions are part of the review sample.** `RuleFiles` includes
@@ -126,6 +143,7 @@ sequenceDiagram
   65 336, so the base and the tier spend **83 324**, which would have left 6 676 at 90 000 and put `common/test-leftovers.md` on no branch). That leaves **9 977** again, the
   figure before the pin; the tail takes one rule on 36.7 % of 3 000 branch names (1 102), two on 55.2 % (1 655), three on 8.1 % (243), mean 1.71; `common/test-leftovers.md`
   (8 794 characters) is drawn on 5.1 % (153 of 3 000; 7 of the 100 fixed names, the same seven). The figures above are the 90 000-byte history. Numbers: `research/RESULTS_rules_selection_budget.md` (last section).
+  **Since 2026-12-01 (conventions pin `a7a08b5`, the shared rules cleaned up) the budget is still 93 301 but the tier is 24 486 and the base and the tier spend 42 555, leaving 50 746.** The tail now takes 7 to 19 rules on the hundred fixed names (11 on the canary branch) and `common/test-leftovers.md` (a 2 784-character core) is drawn on 42 of the 100 (1 194 of 3 000); the figures above are history. Whether the budget should fall is the owner's decision.
 
   **That number is the same on every platform only since 2026-09-18.** Until then `RuleFiles.Read`
   handed the collector whatever the disk held, so a CRLF checkout measured **78 855** — one character
@@ -141,10 +159,9 @@ sequenceDiagram
   The 1 145 / 77 562 / 78 855 figures in this paragraph are the 2026-09-18 measurements at 80 000 bytes
   and stay as the history of the CRLF defect. The rotation has room since 2026-10-16;
   `StageRulesTests.AtTheDefaultBudget_TheBaseAndTheTier_SpendExactlyTheirPinnedBytes` (the measuring test and drift
-  guard: 17 988 + 65 336 = 83 324 of 93 301 since 2026-11-06 (the conventions pin at 37b9aa5, `common/testing.md` +3 301, and the owner's raise of the budget; 17 988 + 62 035 = 80 023 of 90 000 before); 17 963 + 62 035 since 2026-11-01 (the conventions pin at 105d53c), re-measured and unchanged on 2026-11-02 (the pin at 5863c60: free tail still 10 002, `common/test-leftovers.md` an 8 794-character core, 8 403 before; the new `common/test-leftovers-baseline.md` is 9 123 characters and a tail rule outside the tier; the same 7 of 100 fixed names draw the core, 142 of 3 000 (4.7 %) against 147); 17 963 + 62 061 before that; 17 947 + 62 061 before E1.S2's --host-facts; 17 925 + 62 061 from 2026-10-19; 17 906 + 62 061 before `.agents/PROJECT.md` named `--round-authors`),
-  `AtTheDefaultBudget_TheRotatedTail_FitsAtMostThreeRules` (the exact three tail rules on the canary branch,
-  the measured maximum elsewhere),
-  `AtTheDefaultBudget_EveryBranchReachesAtLeastOneTailRule` (at least one) and
+  guard: 18 069 + 24 486 = 42 555 of 93 301 since 2026-12-01 (the conventions pin at `a7a08b5`: the shared rules were cleaned up and the tier fell by 40 850; free tail 50 746); 17 988 + 65 336 = 83 324 of 93 301 from 2026-11-06 (the conventions pin at 37b9aa5, `common/testing.md` +3 301, and the owner's raise of the budget; 17 988 + 62 035 = 80 023 of 90 000 before); 17 963 + 62 035 since 2026-11-01 (the conventions pin at 105d53c), re-measured and unchanged on 2026-11-02 (the pin at 5863c60: free tail still 10 002, `common/test-leftovers.md` an 8 794-character core, 8 403 before; the new `common/test-leftovers-baseline.md` is 9 123 characters and a tail rule outside the tier; the same 7 of 100 fixed names draw the core, 142 of 3 000 (4.7 %) against 147); 17 963 + 62 061 before that; 17 947 + 62 061 before E1.S2's --host-facts; 17 925 + 62 061 from 2026-10-19; 17 906 + 62 061 before `.agents/PROJECT.md` named `--round-authors`),
+  `AtTheDefaultBudget_TheRotatedTail_IsExactlyTheMeasuredRules` (the exact tail rules on the canary branch — three until 2026-12-01, eleven at pin `a7a08b5` — and the measured maximum elsewhere, 19),
+  `AtTheDefaultBudget_EveryBranchReachesTheMeasuredTailFloor` (at least the measured minimum, 7; it was "at least one") and
   `AtTheDefaultBudget_TheTestLeftoversRule_IsShownOnTheBranchesThatDrawIt` pin the facts and fail the day they change;
   `RuleFilesTests.TheDefaultBudget_IsTheOperatorsNumber` pins the number itself.
   `string.GetHashCode` is unusable here: .NET randomises it per process,
@@ -4485,6 +4502,35 @@ A command in a coder's unit — or in a check unit, which also writes the worktr
 - Users: `SignInCopy.TokensOf` and `ExpiryOfFile`, `AgyGuardRecords.Read`, `CodexTurnCheck` (rollouts), `CodexSessions.Clear`, `CodexCoderVendor.CollectLaunch` (`report.txt`), `DiskWorkFolder.Read` (the worktree's toolchain file; the new `WorkFile.NotRegular` case).
 - `ICoderVendor.HostReadEntries(job)` names the entries (with a size limit) in the folders the vendor's unit can write and the host reads after a turn (the sign-in copy; for codex also the report file). `CoderTurnCheck.Stop` asks them after the vendor's own check of the stream: a FIFO, a link or a file that is too big is `coder-boundary`. The whole check runs under one fixed limit, `CoderTurnCheck.CheckBudget` (30 s), and a check that does not finish is `coder-boundary`.
 - The worktree's toolchain file is asked in `CoderChecks` twice per round, before (the coder's turn left it) and after (a check of this round left it); a non-regular entry, or one the disk refuses, makes the round `tree_changed`: the job ends `checks-changed-tree`.
+
+*[2026-11-27, epoch 3 E3: the model a claude launch is told, in ONE place — the port of PR #1065 to the v2 branch.]* `Reviewers/ClaudeModels.cs` (static) is where every claude `--model` is built, and every road calls it:
+`ClaudeRuntime.Build` (the reviewer), `ClaudeConsultant.Options` (the stuck consultant and the question consultant, so also the read-only role jobs — scout, judge, BA, which launch through `ClaudeConsultant`) and
+`ClaudeCoderVendor.Model` in `CoderVendors.cs` (the claude coder's fresh and resumed argv; `ClaudeConsultant.Coder` takes its argv from that seam). Why: the scout, judge, BA, reviewer and consultants run
+`--permission-mode plan`, and claude CLI 2.1.332 maps the bare alias `haiku` to Sonnet in plan mode (a full id is not mapped), so a route entry `haiku` ran and was billed as Sonnet (the v2 paid proof s8 t3 of 2026-11-27).
+`ClaudeModels.Sent` rewrites exactly that alias (case-insensitive, trimmed) to `HaikuId = "claude-haiku-5-5"` and sends every other value as written (`opusplan` too: in plan mode it runs Opus, as its name says). The coder runs in
+`acceptEdits`, where the alias was not measured to be mapped; it is rewritten too, for one rule. The id is the model the alias runs OUTSIDE plan mode (the session file of the v2 coder job r20261126012559-2183e184) and the newest Haiku in
+`shared/model-display-vectors.json` (a test fails when a newer one is listed there). It is also in `claude.verifiedIds` of `shared/role-model-names.json` (source: `research/RESULTS_haiku_alias_in_plan_mode.md` and that session),
+so the router accepts it. The measurement is `research/RESULTS_haiku_alias_in_plan_mode.md`; the correction of the cause in the paid proof is the "Cause found" part of `v2/epoch-3/e3-roles-complete/RESULTS_roles_proof.md`.
+
+- **What answered is kept.** `ClaudeRuntime.AnsweredModel` (new on `IReviewerRuntime`, default empty) is the keys of the CLI result's `modelUsage`, comma-joined in the order the CLI wrote them — the keys `Aggregate` sums over and used to drop.
+  `ReviewerExecutor` puts it on `ReviewerLaunch.AnsweredModel` for an answered launch and a failed one (a run billed and then refused names its models too). A role job keeps it as `answeredModel` in the attempt record of `job.json`
+  (`RoleAttempt.AnsweredModel`, each id once over the attempt's turns) and on the usage ledger line (`UsageEntry.AnsweredModel`, trailing and defaulted: an older line has none); the ledger's `model` stays what was asked. A coder's fix turns
+  write their own ledger lines through the same `RoleFailover.RecordLedger`, so they carry it too.
+- **The family-mismatch warning.** `ClaudeRuntime.NotApplied` calls `ClaudeModels.Mismatch(asked, stdOut)`: one sentence only when the asked value is a known family (`ModelFamily.OfRequested`, so `opusplan`, an empty model and a non-claude id
+  say nothing) AND every answering model's family is known AND none is the asked family — so a gateway's own id beside a known helper says nothing, unless the asked family is among the answers. It never throws. A role job keeps the sentence on its
+  attempt (`RoleAttempt.Mismatch`) and, when that attempt is the one that ends the job, `RoleWarnings.Added` (in `RoleRunner.RunWorkAsync`, one place for every role) puts it in the result envelope as
+  `"warnings":[{"code":"model-mismatch","text":"…"}]` — the key is absent when there is nothing to warn about, the job still succeeds (the answer was valid and paid for), and a failed job that leaves a result (a coder's evidence) carries it too.
+  A mismatch of an attempt that failed over stays on that attempt's record and is not on the next model's envelope. A fix turn's mismatch is not in the envelope (its answered model is on its ledger line).
+- **A structural scan keeps it the one place.** `AClaudeModelIsBuiltOnlyInClaudeModelsTests` reads every non-test `.cs` under `src_mcp` that is claude launch code (file name starts with `Claude`, or names `"--permission-mode"`) and fails when
+  one other than `ClaudeModels.cs` holds `"--model"`; a companion finds the sanctioned construction, one writes a violating file in a temp folder and sees it flagged. `src_bench/CoaiBench/Judging/Judge.cs` builds its own plan-mode
+  `--model` (a separate project, no reference to the runners): the one named exception, held to the file by a test, and a follow-up. `ModelFamily` moved from `src_mcp/src/Store/` to `src_mcp/core/Authors/` for this.
+- Tests: `AClaudePlanLaunchNeverSendsTheHaikuAliasTests` (argv for the reviewer, both consultant shapes and the question consultant; the list test; the mismatch cases through `NotApplied` and `ReviewerExecutor`),
+  `AClaudeRoleJobNeverRunsTheHaikuAliasTests` (a scout, a judge and the BA's failover road through FakeCli: argv, `answeredModel` in the attempt and the ledger, the `model-mismatch` warning, the gateway case; the claude coder's fresh and
+  resumed argv), `AClaudeModelIsBuiltOnlyInClaudeModelsTests`.
+
+## `ChecksAtBase.ResolveCommitsAsync` — the toolchain of two commits, with nothing run (2026-12-01, epoch 3 E4 s7 t1)
+
+`runners/Toolchain/ChecksAtBase.cs` gets one public method for `coai-mcp --validate-toolchain`: `ResolveCommitsAsync(repository, baseSha, headSha)` reads the toolchain file at both commits and the manifests of both (`ManifestsAtCommit`) from the objects of `repository` through the hardened reads of `GitHistory.ForChecks()`, decides with `ToolchainResolve`, and answers the resolution and what the head did to the file (`ToolchainChange`). It is the same resolving a coder job's round does — `RunCoderJobCoreAsync`, `ResolveForFormatAsync` and this method share one private `ResolveAsync(file, baseFile, mainCheckout, baseSha, headSha)` — and it starts no step, makes no worktree and needs no `BoundaryJob`. A file or a commit that cannot be read is a refusal that names the trouble, never "no file". `src/ValidateToolchainMode.cs` (internal, a reader; `Program.Startup.ValidateToolchain`) parses the arguments, checks the folder, the repository and both commits (forty hex characters; an id that is not one never reaches git), asks `StepPlan.Of` for the steps and writes ONE JSON object; the only processes it starts are read-only `git` (`rev-parse`, `cat-file -e`, `ls-tree`, `show`, `diff-tree`). Exit 0 resolved, 1 `not_configured` or `toolchain_refused`, 65 a wrong argument, a folder that is not a repository or a commit that is not in it, 74 git did not answer; never 64. Tests: `TheValidateToolchainModeTests` (real git, a launcher that writes down every process, the working tree changed behind the mode's back), `AReaderModeNeverMakesTheDataDirectoryTests` (a row), `StageRulesTests` (`.agents/PROJECT.md` names the mode).
 
 ## What runs now: the slot folder, the broker and the candidate's git (2026-12-02, v2 epoch 3 E5 — `v2/epoch-3/e5-work-scheduler/SPEC.md` sections C and E)
 

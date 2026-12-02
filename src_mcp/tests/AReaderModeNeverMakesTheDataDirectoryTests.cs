@@ -55,6 +55,8 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         new[] { "--validate-work", AppContext.BaseDirectory },
         // How much of a BA job's plan the orchestrator changed (epoch 3 E1 s4): reads the job folder and git; a missing named root has no job, so it answers 65 and makes nothing.
         new[] { "--role-delta", "r20260101000000-aaaaaaaa", "--at", "HEAD" },
+        // The checks a coder job would run in a repository (epoch 3 E4 s7): reads the objects of the repository through read-only git and never opens the data directory; a folder that is not there answers 65 and still makes nothing.
+        new[] { "--validate-toolchain", Path.Combine(AppContext.BaseDirectory, "no-such-repository") },
         new[] { "--version" },
         // Launched on a person's act, but it reads stdin and answers stdout only (research/PLAN_names_and_a_missing_root.md 3.3).
         new[] { "--check-security" },

@@ -18,7 +18,7 @@ import type { SettingProblem } from './providers';
  * <p><b>What is deliberately NOT a finding here.</b> A value spelled for the OTHER operating system is the other side's —
  * decided once, by E1 (`otherSideHere` and `RootExistence` for the roots, `otherSideClis` for a CLI path,
  * `WatchedDir.otherSide`, `ChosenStorage.skippedShared`) and drawn as its quiet note. The plan's model named a third state
- * `otherSide`; producing it here would be a second, lexical copy of a decision that asks the disk (`reuse-first.md`, *a
+ * `otherSide`; producing it here would be a second, lexical copy of a decision that asks the disk (`one-road-in.md`, *a
  * decision applied at SOME of its sites*), so this module skips those values and leaves them to the one rule that owns
  * them. A value that is not an absolute path of this side (a bare CLI name looked up on PATH, a relative root the server
  * refuses by name) is not asked either.</p>

@@ -416,6 +416,13 @@ the item status in the YAML deterministically. The page is epoch 4 E5 (was "Feat
    removes the unit after exit (use `--wait` for the result). **Memory limits need `-p MemorySwapMax=0`** besides
    `MemoryMax` — without it the 4 GB WSL swap absorbs the excess and nothing is killed. The scheduler (epoch 3 E5) uses
    both. Open: survival when the whole client process tree is killed, across `wsl --terminate`.
+3. **Detach facts (v2/spikes/RESULTS_detach.md, epoch-3 E1 s1):** a `systemd-run --user` unit survives a kill of the
+   launcher's process group AND of the client's cgroup (own cgroup under app.slice); `setsid -f` survives a group/session
+   kill but NOT a cgroup kill. Without a user manager, systemd-run fails in < 10 ms ("Failed to connect to user scope
+   bus") → choose the road by trying. **A unit does not inherit the launcher's environment** (no ~/.local/bin, no nvm
+   PATH) → env.json carries PATH explicitly. **With the default `OOMPolicy=stop` an oom-kill of the runner's child stops the
+   whole unit** (job → lost, no result) → the launcher passes `-p OOMPolicy=continue`. A .NET child usually ends with an
+   OutOfMemoryException before the kernel kill (heap capped at 75 % of the cgroup limit).
 
 ## 23. What epoch 3 E2 (coder, one task) decided differently from sections 2, 10 and 12 (2026-11-25)
 
@@ -437,7 +444,78 @@ Built and measured in `v2/epoch-3/e2-coder-one-task/` (`RESULTS_s1_toolchain.md`
 - The file is the strict YAML subset: one argv item to a line; a flow list other than `[]` and every flow map are refused by name (`yaml-forbidden`). `build` and `test` cannot be skipped. `not_configured` (no file, or no command) and `toolchain_refused` (a file that is there and wrong, or a base commit that cannot be read) are never green.
 - The file is read at the BASE commit and run in the worktree, so a coder cannot change its own checks; a change it makes is reported and does not run for that job.
 
-## 24. What epoch 3 E5 (the parallel work scheduler) decided differently from sections 2, 9 and 10 (2026-12-02)
+## 24. What epoch 3 E3 (roles complete) decided differently from sections 2, 8, 10, 19, 20 and 23 (2026-11-27)
+
+Planned in `v2/epoch-3/e3-roles-complete/` (`SPEC.md`, the changes in `SPEC_CHANGES.md`), built and measured with the files `v2/spikes/RESULTS_codex_coder.md`, `v2/spikes/RESULTS_agy_coder.md` and `v2/spikes/RESULTS_codex_agy_write_boundary_judgement.md`. Where this section and §§ 2, 8, 10, 19, 20 or 23 differ, this section is what was built.
+
+**Section 2 (tool surface and coder delegation).**
+- The role is called `judge`. Its model list is still `important`. `start_role` has these roles: `ba`, `coder`, `scout`, `judge` and `probe` (a diagnostic that asks no model). There is no tool of its own for the scout or the judge.
+- `review_plan` takes `workItem` besides `featureFolder`. The scope of the round is the node that `workItem` names (an epoch, an epic or a story); with none it is the whole feature.
+- A coder is launched on a vendor only when `shared/coder-boundary-releases.json` makes it launchable: the verdict is `ship` AND the row has the mark `launchable` (the owner's condition of 2026-11-26). claude is always launchable. codex and agy are launchable. A model that the caller names on a vendor that is not launchable is refused, naming the model and the vendor; the models of such a vendor are dropped from a route, with the reason.
+- The coder envelope has four more members: `instructions {declared, argv, exitCode, bytes, sha256, ms}`, `prompt {id, sha256}`, `cli {vendor, installed, lastMeasured}` and, for a vendor that signs in with a file, `signIn` (hashes and times of the real file, never text). An attempt in `role_status` has `cliVersion` and `lastMeasuredVersion` when they are known.
+- New stop word: `instructions-failed`. `coder-boundary` now also covers a bad preflight row, a failed launch check and a turn check of codex or agy.
+
+**Section 8 (`review_plan(featureFolder)`).**
+- The folder is read from git at the branch tip, validated first with the device limits (an invalid folder is refused with at most 10 errors; no reviewer, no round row, no worktree), and packed in topological order.
+- The pack has a size limit of 256 KiB, a file limit of 64 KiB and a folder limit of 2000 entries. Over a limit the round is refused with the size and the three largest sections; nothing is cut.
+- The pack of every scope (epoch, epic and story) has one line for each node outside the scope that a node of the scope depends on.
+- What is approved is everything the reviewers read: the approval id is the SHA-256 of a line for the pack format, a line (blob id and path) for each packed file, and a line for each outside dependency. It is not the git tree id: a `RESULTS_*.md` is not in it. The pack format has a version in the id; an approval made under an older format binds no coder job.
+- When HEAD is the commit of the round, every file of the pack is compared with the working tree before the round; a difference is a refusal that names the files.
+
+**Section 10 (build and test, the fix loop, session kept).**
+- The same-session fix turn is built for all three vendors: claude `--resume`, codex `exec resume <thread of turn 0>` and agy `--conversation <id of turn 0>`. It was left to E4 in § 23. The codex fix turn does not use `-c sandbox_mode=workspace-write`: the argv of codex is the same measured flag set on every turn, and the commands of the model run in the vendor's sandbox profile `coai`.
+- A session that is lost on a fix turn is a `crash`: the next model starts from the last coai commit. No fix turn starts a new session by itself.
+- The turn of a codex or an agy coder is checked after it ends, on the stream of the CLI and before anything is committed (codex: the item types and the rollout file; agy: the records of the guard and the signs of the mode). A wrong stream ends the job `coder-boundary`.
+- New: the instruction step. A repository may declare one command in `.coai/toolchain.yaml` (`instructions`). coai runs it once before any model and puts its output (at most 64 KiB) after the prompt of turn 0 of every vendor. A step that cannot run ends the job `instructions-failed` with no model launched. A secret-shaped text in the output stops nothing; coai records the class and the line.
+
+**Section 19 (external roles).**
+- The evidence of the scout and of the judge is an object `{file, line, text}`, not a string `file:line`. coai checks it against the file and writes `verified` and `why`; a model's own `verified` is an error of the answer. A blank `text` and a path that leaves the repository are errors of the answer.
+- The judge answers `verdict` (`approve`, `revise`, `reject`), `summary`, `findings` (the four severity words of the gate) and, only when the brief asks to choose, `decision`. A `brief` is required and at most 64 KiB. Both roles are read-only (Read, Glob, Grep), compare the tree around every attempt (`tree-changed` never fails over) and allow at most two repair turns in the same session.
+- Resuming a codex or an agy coder session is built here, for one task. E4 keeps the hardening.
+
+**Section 20 (the important role and the failover of vendors).**
+- The judge runs only on the `important` list. A `model` that the caller names outside that list is refused before any folder, naming `COAI_ROLES_MODELS`.
+- A coder route may cross vendors. When the job leaves a vendor, what that vendor's sign-in left in the job's home is deleted before the next vendor starts. A spent quota, a missing CLI or a lost sign-in skips the other models of that vendor. `cancelled`, `tree-changed`, `output-invalid` and the own stops of the coder (including `coder-boundary` and `instructions-failed`) never fail over.
+
+**Section 23 (epoch 3 E2).**
+- "Only `claude` models stay in a coder route" is gone. The table above decides.
+- The write boundary of codex and agy is not the one of claude. In the unit of codex and of agy the main checkout and the coder root are HIDDEN (an empty tmpfs), not read-only. A sign-in reaches the unit only as a COPY made for the job: for codex with a placeholder in place of the refresh token, for agy with the access token only. For codex the commands of the model are held by the vendor's sandbox. For agy the agent file, the guard and the mode are the rest. The measured limits (the risks C1 to C7 of codex and A1 to A13 of agy) are in the judgement file, and the owner accepted them.
+- No version of a CLI gates anything, for claude, codex and agy alike (the owner, 2026-11-26). The floor of claude is a record. What was measured is history in the key `measured` of the table. What still refuses a coder asks the CLI what it does: the verdict and the mark, a flag the help does not declare, a preflight row, a launch check, a turn check. A new version of a CLI is no reason to change a doc or the table.
+- The coder runs on Linux and WSL only, as in § 23. Native Windows and macOS are still refused before any process starts.
+
+## 25. What epoch 3 E4 decided differently from sections 10, 12 and 23 (2026-12-01)
+
+Planned in `v2/epoch-3/e4-adapters-coder-hardening/` (`SPEC.md`), measured in its `RESULTS_s1_*.md` files, proved in `RESULTS_e4_proof.md`. Where this section and §§ 10, 12 or 23 differ, this section is what was built.
+
+**One clock (§ 10 said 45 minutes and several timers).**
+- The job has one wall clock, `timeoutMinutes`, and the default of a role is one number in one table: 30 for every role, 60 for a coder (the owner, 2026-11-25; the plan had proposed 45). There is no second timer, and a scan test holds this. A step has its own timeout (the file's `timeouts`; restore and typecheck take the build's; format 5 minutes), and a step that runs over it is a failed step.
+- A fix turn that could not be checked is not begun: when less time is left than the last round of checks took, the job ends `timeout` at once and no paid turn starts.
+- The other caps are in the envelope (`caps`): `COAI_FIX_ROUNDS` (3, from 0 to 10), repeats of the same failure (2, no setting), `COAI_FLAKY_RERUNS` (0 or 1, default 1), at most 200 files to a formatter and 50 to a selected run. A setting that is not usable is the default, and `caps.notes` says so.
+
+**Console readers, not machine output (§ 10 and § 12 named JUnit, TRX, cargo JSON and `--findRelatedTests`).**
+- The exit code is the verdict. A reader only shapes what goes to the coder. The readers are pure and read the CONSOLE of the tool, each tested on output recorded from the real tool: `dotnet test` (VSTest and the Microsoft Testing Platform), `dotnet restore`, MSBuild lines, `tsc`, the error block of `npm ci`, jest, vitest and node:test. A reader needs a marker line of its own tool first; no item means the raw tail of E2, so a digest is never empty. Every item has a fingerprint (the no-progress stop reads it), and every test reader also gives the run summary (the tool's own counts and the name of every failure), which the re-run reads and the digest does not.
+- No TRX, JUnit or JSON report is parsed in E4. PHP, Rust, Python and Java have no adapter: a manifest of one of them is `toolchain_refused`, by name.
+
+**Two levels of selection (§ 10 said "tests selected from changed files" and a reverse-graph selection for every stack).**
+- Level one (which projects run) is information only in this version: every detected unit runs, and `toolchain.selection` says what would have been left out. A Node project is never left out, because coai reads manifests, not source files.
+- Level two (which tests run first) exists only where the toolchain FILE names `testFor` and `testFiles`: a detected project has no selected run, so every test run of a detected project is a full run. A red selected run ends the round and the full command does not run; green is only ever the word of a full run.
+- This repository's own file has `testFor` and `testFiles` for `src_mcp` (the owner's answer of 2026-11-27); `src_vs_code` is not a project of it.
+
+**The rule of the re-run (§ 10 said a test failing once is re-run once, then `flaky`).**
+- Only a failed FULL test step is re-run, once, and only from a complete run summary with at most 5 failed tests. It is never a restore, build or typecheck step; never a test of a file the job added or changed; never a third excused test of one job. A test is excused only when the re-run is itself clean and shows that the test ran and passed; a re-run in which no test ran excuses nothing. The re-run uses the file's `testFor` on the failed tests' files, else the whole step when the first run took at most 300 seconds, in a new unit with only a loopback device. The envelope lists it under `flaky` (`rerun: narrowed | whole`), with one `coder-test-flaky` notice.
+- A narrowed re-run can excuse a test that fails only in the whole suite because of the job's change; it is listed, never hidden.
+
+**The head's definitions run (§ 12 said the toolchain file is read at the base and wins).**
+- For a coder job the state of `.coai/toolchain.yaml` at the HEAD wins, and nothing the head changes is refused (the owner, 2026-11-26): a head that adds, changes or deletes the file, replaces a test script or adds a project runs its own definitions, and the envelope reports it (`definitionsChanged`, `definitionSummary`, `toolchain.lostSteps`, `toolchain.changedTestCommands`, `headTestFiles`). A green check means the head's own definitions passed. A manifest of a stack with no adapter at the head still refuses the job.
+- The detection data are `shared/toolchains.json`, compiled into the binary and never read from the repository at run time. `coai-mcp --validate-toolchain` prints the resolution of a commit as one JSON object and runs nothing.
+
+**npm only.** pnpm, yarn and bun lock files are refused by name, as is a `package.json` with no lock file or with two (the owner, 2026-11-25). Another package manager is one more measure and one more line of data.
+
+**`review_code` started by coai is E5's (§ 23 said E4).** It needs the scheduler, the pending resolutions and the resolver of E5. In E4 the main AI still calls `review_code` on `coder/<jobId>`, and the branch inherits the plan of the feature (E2 s5); the E4 acceptance proves that this still works for a job whose checks were detected.
+
+**The paid proof (2026-12-01, `RESULTS_e4_proof.md`).** One real coder job on `claude/haiku` (answered by `claude-haiku-5-5`) on a scratch node repository with no toolchain file and a planted red test: the checks were detected (restore, format and test of a node project; the test run scope `full`), the job was green in 12.3 s with 0 fix turns and a format state `unchanged`, on the pool key `k-48f7cfb0c731`, for 0.002194 USD as the CLI reported it. The first run ran `sonnet` (a task of complexity 3 is routed to the sonnet band first) and is kept in the file; both runs together cost 0.029133 USD of the 0.30 USD the owner allowed. The fix loop and the format commit are shown by the suite with FakeCli, not by the paid run (the model was right at turn 0). The formatter turn, the re-run, the stop on a repeated failure and detection, which § 23 left to E4, are built here.
+
+## 26. What epoch 3 E5 (the parallel work scheduler) decided differently from sections 2, 9 and 10 (2026-12-02)
 
 Built and measured in `v2/epoch-3/e5-work-scheduler/` (`SPEC.md`, `RESULTS_s1_two_parallel.md`, `RESULTS_e5_proof.md`). Where this section and §§ 2, 9 or 10 differ, this section is what was built. The first nine points are the nine decisions of SPEC section 1. No older section is rewritten.
 

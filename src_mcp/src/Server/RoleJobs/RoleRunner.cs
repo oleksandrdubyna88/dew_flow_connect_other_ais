@@ -137,7 +137,7 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
     {
         try
         {
-            return await descriptor.CreateWork().RunAsync(run, watch.Token);
+            return RoleWarnings.Added(await descriptor.CreateWork().RunAsync(run, watch.Token), run.LastMismatch);
         }
         catch (OperationCanceledException)
         {
@@ -237,7 +237,16 @@ internal sealed class RoleRunner(RoleJobStore store, IReadOnlyList<RoleDescripto
 
         public bool Trying(string model) => Written(lease.Write(current => current with { Model = model }));
 
-        public bool Attempted(RoleAttempt attempt) => Written(lease.Write(current => current with { Attempts = [.. current.Attempts, attempt] }));
+        public bool Attempted(RoleAttempt attempt)
+        {
+            // The attempt that ENDS the job is the last one recorded: its mismatch (or its absence) is the one the envelope carries.
+            LastMismatch = attempt.Mismatch;
+
+            return Written(lease.Write(current => current with { Attempts = [.. current.Attempts, attempt] }));
+        }
+
+        /// <summary>The family-mismatch sentence of the attempt recorded last, or empty (<see cref="RoleAttempt.Mismatch"/>).</summary>
+        public string LastMismatch { get; private set; } = string.Empty;
 
         public bool Repaired(int turns) => Written(lease.Write(current => current with { RepairTurns = turns }));
 

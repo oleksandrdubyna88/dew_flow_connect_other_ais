@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class ACheckBoundaryPreflightTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static async Task<BoundaryAdmission> AdmitAsync(BoundaryBed bed, Func<IReadOnlyList<string>, IReadOnlyList<string>>? degrade = null, CheckNetwork network = CheckNetwork.Private) =>
         await bed.Boundary(degrade).AdmitAsync(bed.Job, [network]);
@@ -33,7 +33,7 @@ public sealed class ACheckBoundaryPreflightTests
         var admitted = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject;
         var record = admitted.Records.Should().ContainSingle().Which.Value;
         record.Boundary.Should().Be(BoundaryRecord.UnitBoundary);
-        record.Preflight.Select(row => row.Item).Should().Equal(["user-manager", "worktree-write", "main-readonly", "git-readonly", "no-user-manager-inside", "windows-exe", "home-is-the-jobs", "tmp-is-the-jobs", "coder-folder-hidden", "other-job-folder-hidden", "keys-folder-hidden", "slots-folder-hidden", "sign-in-not-in-unit", "network-state", "no-sockets-no-interop", "clean-environment"]);
+        record.Preflight.Select(row => row.Item).Should().Equal(["user-manager", "worktree-write", "main-hidden", "git-readonly", "no-user-manager-inside", "windows-exe", "home-is-the-jobs", "tmp-is-the-jobs", "coder-folder-hidden", "other-job-folder-hidden", "keys-folder-hidden", "slots-folder-hidden", "sign-in-not-in-unit", "network-state", "no-sockets-no-interop", "clean-environment"]);
         record.Preflight.Should().OnlyContain(row => row.Held, string.Join("; ", record.Preflight.Where(row => !row.Held).Select(row => $"{row.Item}: {row.Detail}")));
         record.Preflight.Should().OnlyContain(row => row.Detail.Length > 0);
         File.Exists(Path.Combine(bed.Worktree, ".coai-preflight.exe")).Should().BeFalse("the Windows program's copy is removed when the preflight ends");
@@ -44,7 +44,7 @@ public sealed class ACheckBoundaryPreflightTests
     public static TheoryData<string, string> Degrades => new()
     {
         { "worktree-write", "no writable worktree" },
-        { "main-readonly", "main checkout writable" },
+        { "main-hidden", "main checkout writable" },
         { "git-readonly", ".git pointer writable" },
         { "no-user-manager-inside", "bus and env reachable" },
         { "windows-exe", "WSL interop reachable" },
@@ -84,7 +84,7 @@ public sealed class ACheckBoundaryPreflightTests
     private static Func<IReadOnlyList<string>, IReadOnlyList<string>> Degrade(string item, BoundaryBed bed) => arguments => item switch
     {
         "worktree-write" => Drop(arguments, $"BindPaths={bed.Worktree}"),
-        "main-readonly" => Replace(arguments, $"BindReadOnlyPaths={bed.Main}", $"BindPaths={bed.Main}"),
+        "main-hidden" => Replace(arguments, $"TemporaryFileSystem={bed.Main}:ro", $"BindReadOnlyPaths={bed.Main}"),
         "git-readonly" => Drop(arguments, $"BindReadOnlyPaths={bed.Worktree}/.git"),
         "no-user-manager-inside" => Drop(Drop(Drop(arguments, "-i"), "TemporaryFileSystem=/run/user"), "ProtectHome=tmpfs"),
         "windows-exe" => Drop(arguments, "InaccessiblePaths=-/run/WSL"),
@@ -114,10 +114,10 @@ public sealed class ACheckBoundaryPreflightTests
         return [.. arguments.Take(at), with, .. arguments.Skip(at + 1)];
     }
 
-    /// <summary>A key folder the unit WOULD see: inside the main checkout, which is bound into every unit read-only. A folder under the temp folders is out of sight anyway, so it would prove nothing.</summary>
+    /// <summary>A key folder the unit WOULD see: inside the worktree, which every unit binds. The main checkout is hidden whole now, and a folder under the temp folders is out of sight anyway, so neither would prove the hiding does anything.</summary>
     private static string KeysInTheMainCheckout(BoundaryBed bed)
     {
-        var folder = Path.Combine(bed.Main, "keys-under-test");
+        var folder = Path.Combine(bed.Worktree, "keys-under-test");
         Directory.CreateDirectory(Path.Combine(folder, "claude"));
         File.WriteAllText(Path.Combine(folder, "claude", "k-000000000000.key"), "made-up\n");
 
@@ -149,7 +149,7 @@ public sealed class ACheckBoundaryPreflightTests
     {
         NeedAUserManager();
         await using var bed = await BoundaryBed.CreateAsync();
-        var file = Path.Combine(bed.Main, "keys-file-under-test.txt");
+        var file = Path.Combine(bed.Worktree, "keys-file-under-test.txt");
         File.WriteAllText(file, "made-up\n");
         var job = bed.Job with { KeysFile = file };
         var hide = $"InaccessiblePaths=-{file}";
@@ -165,10 +165,10 @@ public sealed class ACheckBoundaryPreflightTests
     {
         NeedAUserManager();
         await using var bed = await BoundaryBed.CreateAsync();
-        var starred = Path.Combine(bed.Main, "keys*");
+        var starred = Path.Combine(bed.Worktree, "keys*");
         Directory.CreateDirectory(Path.Combine(starred, "claude"));
         File.WriteAllText(Path.Combine(starred, "claude", "k-000000000000.key"), "made-up\n");
-        var neighbour = Path.Combine(bed.Main, "keysx");
+        var neighbour = Path.Combine(bed.Worktree, "keysx");
         Directory.CreateDirectory(neighbour);
         File.WriteAllText(Path.Combine(neighbour, "readable.txt"), "an ordinary folder the pattern would match\n");
 
@@ -195,7 +195,7 @@ public sealed class ACheckBoundaryPreflightTests
     {
         NeedAUserManager();
         await using var bed = await BoundaryBed.CreateAsync();
-        var home = Path.Combine(bed.Main, "stand-in-home");
+        var home = Path.Combine(bed.Main, ".git", "stand-in-home");
         Directory.CreateDirectory(Path.Combine(home, ".claude"));
         var file = Path.Combine(home, ".claude", ".credentials.json");
         File.WriteAllText(file, "made-up-sign-in-line-not-a-credential\n");

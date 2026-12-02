@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>Real units. The steps are <c>/bin/sh -c</c> scripts, so the toolchain file is the one the real reader accepts. Skipped, with the reason, without a user manager.</remarks>
 public sealed class ACheckRunnerBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static string Toolchain(string build, string test, string tail = "")
     {
@@ -55,7 +55,7 @@ public sealed class ACheckRunnerBoundaryTests
             step.Boundary.Boundary.Should().Be(BoundaryRecord.UnitBoundary);
             step.Boundary.Network.Should().Be("none");
             step.Boundary.NetworkReason.Should().Be("test");
-            step.Boundary.Properties.Should().Contain(["ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "InaccessiblePaths=-/run/WSL", $"BindPaths={bed.Worktree}", $"BindReadOnlyPaths={bed.Main}", $"BindReadOnlyPaths={bed.Worktree}/.git", "NoNewPrivileges=yes", "PrivateUsers=yes", "PrivateNetwork=yes", "MemorySwapMax=0", $"MemoryMax={bed.Job.MemoryMegabytes}M"]);
+            step.Boundary.Properties.Should().Contain(["ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "InaccessiblePaths=-/run/WSL", $"BindPaths={bed.Worktree}", $"TemporaryFileSystem={bed.Main}:ro", $"BindReadOnlyPaths={bed.Main}/.git", $"BindReadOnlyPaths={bed.Worktree}/.git", "NoNewPrivileges=yes", "PrivateUsers=yes", "PrivateNetwork=yes", "MemorySwapMax=0", $"MemoryMax={bed.Job.MemoryMegabytes}M"]);
             step.Boundary.Properties.Should().Contain(property => property.StartsWith("RuntimeMaxSec=", StringComparison.Ordinal));
             step.Boundary.Preflight.Should().NotBeEmpty().And.OnlyContain(row => row.Held);
         }
@@ -124,7 +124,7 @@ public sealed class ACheckRunnerBoundaryTests
     {
         NeedAUserManager();
         await using var bed = await BoundaryBed.CreateAsync();
-        var broken = new CheckRunner(bed.Launcher, bed.Boundary(arguments => [.. arguments.Select(argument => argument == $"BindReadOnlyPaths={bed.Main}" ? $"BindPaths={bed.Main}" : argument)]));
+        var broken = new CheckRunner(bed.Launcher, bed.Boundary(arguments => [.. arguments.Select(argument => argument == $"TemporaryFileSystem={bed.Main}:ro" ? $"BindReadOnlyPaths={bed.Main}" : argument)]));
         var marker = Path.Combine(bed.Worktree, "step-ran");
 
         var run = await RunAsync(bed, $"echo x > {marker}", "echo y", runner: broken);
@@ -134,8 +134,8 @@ public sealed class ACheckRunnerBoundaryTests
         run.Result.State.Wire().Should().Be("boundary_refused");
         run.Result.Green.Should().BeFalse();
         run.Result.Steps.Should().BeEmpty();
-        run.Result.Note.Should().Contain("main-readonly").And.Contain("refused before any check ran");
-        run.Result.Boundary.Preflight.Single(row => row.Item == "main-readonly").Held.Should().BeFalse();
+        run.Result.Note.Should().Contain("main-hidden").And.Contain("refused before any check ran");
+        run.Result.Boundary.Preflight.Single(row => row.Item == "main-hidden").Held.Should().BeFalse();
         File.Exists(marker).Should().BeFalse("the build script never ran");
         Directory.GetFiles(logs.At("run")).Should().BeEmpty("no step, no log");
         bed.Launcher.Requests.Select(request => string.Join(' ', request.Arguments)).Should().NotContain(arguments => arguments.Contains($"coai-check-{bed.JobId}-s1", StringComparison.Ordinal));

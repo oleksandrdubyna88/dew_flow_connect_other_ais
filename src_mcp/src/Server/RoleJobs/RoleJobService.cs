@@ -259,10 +259,10 @@ internal sealed class RoleJobService(string dataDir, Func<string, string?> setti
 
     private static (RoleJobRequest Request, string Refusal) Bounded(RoleJobRequest request, string? model, int? timeoutMinutes, string? workItem)
     {
-        var minutes = timeoutMinutes ?? RoleJobLimits.DefaultTimeoutOf(request.Role);
+        var minutes = timeoutMinutes ?? RoleTimeouts.DefaultMinutes(request.Role);
         if (minutes is < 1 or > RoleRequestChecks.MostTimeoutMinutes)
         {
-            return (request, $"timeoutMinutes must be from 1 to {RoleRequestChecks.MostTimeoutMinutes} (the default is {RoleJobLimits.DefaultTimeoutOf(request.Role)})");
+            return (request, $"timeoutMinutes must be from 1 to {RoleRequestChecks.MostTimeoutMinutes} (the default is {RoleTimeouts.Text()})");
         }
 
         if (RoleRequestChecks.ModelRefusal(model) is { Length: > 0 } modelRefusal)

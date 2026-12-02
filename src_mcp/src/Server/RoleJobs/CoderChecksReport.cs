@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CoaiMcp.Core.Coder;
 using CoaiMcp.Core.Toolchain;
 
 namespace CoaiMcp.Server.RoleJobs;
@@ -12,6 +13,15 @@ namespace CoaiMcp.Server.RoleJobs;
 /// <param name="FixRoundsNote">Empty, or the sentence that says the setting was not a whole number from 0 to 10 and the default was used.</param>
 internal sealed record CoderChecksReport(IReadOnlyList<CoderChecksRound> Rounds, int FixRoundsCap, string FixRoundsNote)
 {
+    /// <summary>The caps this job had (E4 s6 t3): written as <c>caps</c>. Null for a report made without them.</summary>
+    public CoderCaps? Caps { get; init; }
+
+    /// <summary>What the loop had seen of repeated failures when it ended (E4 s6 t2): written as <c>noProgress</c> {repeats, turn}.</summary>
+    public FixProgress Progress { get; init; } = FixProgress.Start;
+
+    /// <summary>The fix turn the loop had reached when it ended: the <c>turn</c> of <c>noProgress</c>.</summary>
+    public int FixTurns { get; init; }
+
     /// <summary>The round that decides.</summary>
     public CoderChecksRound Last => Rounds[^1];
 
@@ -130,6 +140,30 @@ internal sealed record CoderChecksReport(IReadOnlyList<CoderChecksRound> Rounds,
         json.WriteEndObject();
     }
 
+    /// <summary><c>caps</c>: the value each cap had for this job (SPEC H) and, for a setting that was not usable, its note.</summary>
+    private void WriteCaps(Utf8JsonWriter json)
+    {
+        var caps = Caps ?? new CoderCaps(FixRoundsCap, FixRoundsNote, 0, FixProgress.Limit, 0, string.Empty);
+        json.WriteStartObject("caps");
+        json.WriteNumber("fixRounds", caps.FixRounds);
+        json.WriteNumber("timeoutMinutes", caps.TimeoutMinutes);
+        json.WriteNumber("noProgressRepeats", caps.NoProgressRepeats);
+        json.WriteNumber("flakyReruns", caps.FlakyReruns);
+        json.WriteStartObject("notes");
+        if (caps.FixRoundsNote.Length > 0)
+        {
+            json.WriteString("fixRounds", caps.FixRoundsNote);
+        }
+
+        if (caps.FlakyRerunsNote.Length > 0)
+        {
+            json.WriteString("flakyReruns", caps.FlakyRerunsNote);
+        }
+
+        json.WriteEndObject();
+        json.WriteEndObject();
+    }
+
     private static void WriteLines(Utf8JsonWriter json, string name, IReadOnlyList<string> lines)
     {
         json.WriteStartArray(name);
@@ -190,6 +224,7 @@ internal sealed record CoderChecksReport(IReadOnlyList<CoderChecksRound> Rounds,
             json.WriteNumber("turn", round.Turn);
             json.WriteString("headSha", round.HeadSha);
             json.WriteString("state", round.State);
+            WriteFormat(json, round.Format);
             json.WriteEndObject();
         }
 
@@ -198,7 +233,21 @@ internal sealed record CoderChecksReport(IReadOnlyList<CoderChecksRound> Rounds,
         json.WriteNumber("cap", FixRoundsCap);
         json.WriteString("note", FixRoundsNote);
         json.WriteEndObject();
+        WriteCaps(json);
+        json.WriteStartObject("noProgress");
+        json.WriteNumber("repeats", Progress.Repeats);
+        json.WriteNumber("turn", FixTurns);
+        json.WriteEndObject();
         json.WritePropertyName("lastDigest");
         json.WriteRawValue(FailureDigest.Json(last.Digest));
     }
 }
+
+/// <summary>The caps a coder job had (epoch 3 E4 s6 t3, SPEC H): the number each one had for THIS job, and the note of a setting that was not usable and was replaced by its default.</summary>
+/// <param name="FixRounds">COAI_FIX_ROUNDS as used.</param>
+/// <param name="FixRoundsNote">Empty, or why the setting was not usable.</param>
+/// <param name="TimeoutMinutes">The job's wall clock: the one clock.</param>
+/// <param name="NoProgressRepeats">Repeats in a row that end the job with no-progress.</param>
+/// <param name="FlakyReruns">COAI_FLAKY_RERUNS as used (0 or 1).</param>
+/// <param name="FlakyRerunsNote">Empty, or why the setting was not usable.</param>
+internal sealed record CoderCaps(int FixRounds, string FixRoundsNote, int TimeoutMinutes, int NoProgressRepeats, int FlakyReruns, string FlakyRerunsNote);

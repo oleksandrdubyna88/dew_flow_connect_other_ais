@@ -93,6 +93,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void AStartThatHasNothingConfigured_MakesNoFolder_AndOneThatHasASource_SyncsIt()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var log = Serilog.Core.Logger.None;
 
@@ -112,6 +114,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void AKeysFile_InEnvLines_IsSynced_WithAccounts_CommentsAndBlankLines()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var run = new KeysRun(world);
         var file = Path.Combine(world.DataDir, "keys.env");
@@ -132,6 +136,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void AKeyWhoseAccountChanges_LosesTheCooldownAnotherKeyOfTheOldAccountGaveIt_ButTheKeyThatHitTheLimitKeepsItsOwn()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var run = new KeysRun(world);
         var file = Path.Combine(world.DataDir, "keys.env");
@@ -153,6 +159,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void AKeyWhoseAccountOnlyChangesCase_KeepsTheCooldownItWasGiven()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var run = new KeysRun(world);
         var file = Path.Combine(world.DataDir, "keys.env");
@@ -174,6 +182,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void TheDeviceSettingKeysFile_IsReadToo_WhenTheVariableIsNotSet()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var run = new KeysRun(world);
         var file = Path.Combine(world.DataDir, "keys.env");
@@ -192,6 +202,8 @@ public sealed class AKeySourcesTests
     [InlineData(UnixFileMode.GroupWrite)]
     public void AKeysFileThatGroupOrOtherCanTouch_IsRefusedWhole_AndTheKeysItListedBeforeStayAsTheyWere(UnixFileMode extra)
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var run = new KeysRun(world);
         var file = Path.Combine(world.DataDir, "keys.env");
@@ -214,6 +226,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void AKeysFileThatIsNotThere_IsARefusal_NotADisableOfItsKeys()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var run = new KeysRun(world);
         var file = Path.Combine(world.DataDir, "keys.env");
@@ -232,6 +246,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void AnEnvLineThatIsNothingKnown_IsRefusedByItsNumber_AndNeverEchoed()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var file = Path.Combine(world.DataDir, "keys.env");
         File.WriteAllText(file, $"# fine\nexport COAI_CLAUDE_KEY_x={KeyWorld.Token("x")}\nCOAI_CLAUDE_KEY_ok={KeyWorld.Token("a")}\njust some words {KeyWorld.Token("y")}\n");
@@ -249,6 +265,8 @@ public sealed class AKeySourcesTests
     [Fact]
     public void AKeysFile_InTheCredsJsonShape_IsDetected_AndSynced()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var file = Path.Combine(world.DataDir, "keys.json");
         File.WriteAllText(file, Creds(("alpha", "a@example.com", "a"), ("beta", "a@example.com", "b")));

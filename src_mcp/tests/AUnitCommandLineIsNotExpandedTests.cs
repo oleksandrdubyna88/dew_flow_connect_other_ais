@@ -19,7 +19,7 @@ public sealed class AUnitCommandLineIsNotExpandedTests
     [Fact]
     public async Task OnARealUnit_TheArgvItemsArriveLiterally_NothingIsReplacedByTheUserManager()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var bed = await BoundaryBed.CreateAsync();
 
         var run = await bed.CommandAsync(["/bin/sh", "-c", "printf '<%s>\\n' \"$@\"", "sh", .. Items], new Dictionary<string, string?>());
@@ -31,7 +31,7 @@ public sealed class AUnitCommandLineIsNotExpandedTests
     [Fact]
     public async Task OnARealUnit_AnItemThatNamesAVariableOfTheUserManager_IsNotItsValue()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var bed = await BoundaryBed.CreateAsync();
 
         // XDG_RUNTIME_DIR is set in every user manager and is no secret: it stands for a name the manager has (the control of the test above, which names a name it may not have).

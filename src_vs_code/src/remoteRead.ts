@@ -3,8 +3,12 @@ import { namedAmong, projectDirNames } from './claudeSessions';
 import { NOTHING_OF_YOURS, promptsIn } from './sessionPrompts';
 import { CredsName, credsSession } from './credsSession';
 import { oneAtATime } from './oneAtATime';
+import { withoutControls } from './remoteAccountsReply';
 import { RemoteCandidate, RemoteRead, TitledSession, UNREADABLE_SAID, Unreadable, readRemote } from './remoteFrame';
 import { FOLDERS_MAX, REMOTE_SCRIPT, RemoteCall, isFolderName, operandsOf } from './remoteScript';
+import type { HostStanding } from './remoteHosts';
+import { HOSTS_SAID } from './remoteHostsSaid';
+import type { PermissionAsked, SessionAnswer } from './remotePermission';
 import type { RemoteRun } from './remoteSsh';
 import { LiveTerminal, NamedTerminal, oneLiveNamed } from './terminalSource';
 
@@ -15,27 +19,15 @@ import { LiveTerminal, NamedTerminal, oneLiveNamed } from './terminalSource';
  * live name — is a SEAM, so the whole road runs in a unit test. `remoteSessionHost.ts` only supplies the `vscode` seams. Nothing
  * else in the extension spawns ssh or reads the consent.</p>
  *
- * <p><b>The order</b> is fixed: the terminal's name (`credsSession`), then the consent for the host (`ask` writes nothing on
- * Escape), then — just before EACH spawn — a re-check that the terminal is still open and still has the name, then `runRemote`,
- * then `readRemote` over the same `RemoteCall` that made the operands, then `nextStep`. At most three calls in one press, and a
+ * <p><b>The order</b> is fixed: the terminal's name (`credsSession`), then — just before EACH spawn — the one door (`may`, E2.S1; only the FIRST
+ * door of a press may ask the one question, and that press reads nothing), a re-check that the terminal is still open and still has the name,
+ * then `runRemote`, then `readRemote` over the same `RemoteCall` that made the operands, then `nextStep`. At most three calls in one press, and a
  * list whenever more than one session is possible: nothing is chosen by itself. What a cut tail MEANS is decided once, in
  * `answerFrom`, by the purpose.</p>
  *
  * <p>No `console` and no `notify` here, and no sentence holds stdout: the sentences name a host, a tmux session, a session id the
  * person chose, the pane's folder (control characters taken out) and a fixed clause of `UNREADABLE_SAID`.</p>
  */
-
-/** One host's answer, as it is kept in `globalState`. */
-export interface HostAnswer {
-  readonly host: string;
-  readonly answer: 'yes' | 'no';
-  readonly askedUtc: string;
-}
-
-export type Consent = 'yes' | 'no' | 'ask';
-
-/** The most hosts the list keeps: past it the OLDEST answer goes, and that host is simply asked again. */
-export const HOSTS_MAX = 100;
 
 /** What the road is read for: the waiting question, or the prompts a person wrote (the Asked note). */
 export type Purpose = 'question' | 'prompts';
@@ -64,7 +56,7 @@ const refuse = (refusal: string): RemoteAnswer => ({ kind: 'refused', refusal })
 const SHOWN_MAX = 80;
 
 /** Text from the VM with its control and format characters (bidi marks, zero-width space) taken out: what a person reads is what is there. */
-const plainOf = (text: string): string => text.replace(/[\p{Cc}\p{Cf}]/gu, '');
+const plainOf = (text: string): string => withoutControls(text);
 
 /** Text from the VM for a sentence: control and format characters taken out, cut with `…`. */
 function shown(text: string): string {
@@ -78,8 +70,6 @@ const SAID = {
   notCreds: 'This is not a creds terminal, so it has no Claude session to read.',
   turnedOff: (host: string): string =>
     `Reading the Claude session on “${host}” is turned off. Only the text you copied can be sent; turn it on in CoAI: hosts read over ssh.`,
-  noAnswer: (host: string): string =>
-    `The question about reading the Claude session on “${host}” was closed without an answer, so nothing was read.`,
   cancelled: 'No session was chosen, so nothing was read.',
   stillReading: 'The Claude session of this terminal is still being read — the second press was ignored.',
   renamed: 'The terminal’s name changed, or it was closed, so nothing was read. Press again.',
@@ -111,59 +101,17 @@ const SAID = {
 
 // ─────────────────────────────── The consent ───────────────────────────────
 
-const asRecord = (value: unknown): Readonly<Record<string, unknown>> =>
-  (typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>) : {});
-
-const isAnswer = (value: unknown): value is 'yes' | 'no' => value === 'yes' || value === 'no';
-
-/** A row is whole or it is not a row: a host, a yes or a no, and the instant it was asked. */
-function isRow(row: unknown): row is HostAnswer {
-  const one = asRecord(row);
-
-  return typeof one['host'] === 'string' && one['host'].length > 0 && isAnswer(one['answer']) && typeof one['askedUtc'] === 'string';
-}
-
-/** The rows of a list, or none: a list that is not an array of valid rows reads as empty, so it asks again and never says yes. */
-const rowsOf = (list: unknown): readonly HostAnswer[] => (Array.isArray(list) && list.every(isRow) ? list : []);
-
-/** What this host answered: a "no" wins over any other row of the same host, and no row at all is "ask". The host is compared exactly. */
-export function consentOf(list: unknown, host: string): Consent {
-  const mine = rowsOf(list).filter((row) => row.host === host);
-  if (mine.some((row) => row.answer === 'no')) {
-    return 'no';
-  }
-
-  return mine.length > 0 ? 'yes' : 'ask';
-}
-
-const byAsked = (a: HostAnswer, b: HostAnswer): number => Number(a.askedUtc > b.askedUtc) - Number(a.askedUtc < b.askedUtc);
-
-/** A NEW list with this answer: the host's old row replaced, and at the cap the OLDEST answer dropped. */
-export function withAnswer(list: unknown, host: string, answer: 'yes' | 'no', now: string): readonly HostAnswer[] {
-  const kept = rowsOf(list).filter((row) => row.host !== host);
-  const dropped = new Set([...kept].sort(byAsked).slice(0, Math.max(0, kept.length - (HOSTS_MAX - 1))));
-
-  return [...kept.filter((row) => !dropped.has(row)), { host, answer, askedUtc: now }];
-}
-
 /**
  * Whether the terminal's two overflow items are shown (the context key `coai.terminalReadsSession`): a name that starts with
- * `Creds: ` and whose host is not answered "no". A name that is not well made is TRUE on purpose — its press says which part
- * failed — and a name that does not start so is false. A damaged answer list reads as no answer, so the items stay.
+ * `Creds: ` and whose host is not answered "no" — in the refusals file, in the list, or in what waits to be saved (`standings`). A name that is not well made is TRUE on
+ * purpose — its press says which part failed — and a name that does not start so is false. A damaged list reads as no answer, so
+ * the items stay.
  */
-export function readsKey(name: string, list: unknown): boolean {
+export function readsKey(name: string, standings: readonly HostStanding[]): boolean {
   const creds = credsSession(name);
 
-  return creds.kind === 'malformed' || (creds.kind === 'session' && consentOf(list, creds.host) !== 'no');
+  return creds.kind === 'malformed' || (creds.kind === 'session' && !standings.some((one) => one.host === creds.host && one.answer === 'no'));
 }
-
-const byHost = (a: HostAnswer, b: HostAnswer): number => Number(a.host > b.host) - Number(a.host < b.host);
-
-/** The remembered answers, by host name, for the panel's list; a damaged list is none. */
-export const answersOf = (list: unknown): readonly HostAnswer[] => [...rowsOf(list)].sort(byHost);
-
-/** A NEW list without this host: *Forget*. The host is asked again the next time. */
-export const withoutHost = (list: unknown, host: string): readonly HostAnswer[] => rowsOf(list).filter((row) => row.host !== host);
 
 // ─────────────────────────────── The identity ───────────────────────────────
 
@@ -321,12 +269,12 @@ export function promptsSaid(answer: RemoteAnswer): { readonly asked: readonly st
 
 /** The effects of the road. The host supplies the real ones; a test supplies fakes. */
 export interface RoadSeams {
-  /** The answers kept per host: `read()` is whatever the store holds (a damaged value reads as empty), `write` replaces it. */
-  readonly store: { readonly read: () => unknown; readonly write: (rows: readonly HostAnswer[]) => PromiseLike<void> };
-  /** The instant an answer is written under, UTC ISO. */
-  readonly now: () => string;
-  /** The question to the person; `undefined` is Escape. */
-  readonly ask: (host: string) => PromiseLike<'yes' | 'no' | undefined>;
+  readonly store: {
+    /** The one door, asked before EVERY spawn of a press (E2.S1, § P9). It reads the side afresh and never asks a person. */
+    readonly may: (host: string) => PromiseLike<SessionAnswer>;
+  };
+  /** The ONE question. Called only at the first door of a press, and only on `no-permission`; that press then spawns nothing. */
+  readonly askPermission: () => PromiseLike<PermissionAsked>;
   /** The terminal's LIVE name, or `undefined` when it is no longer open. Asked just before EACH spawn. */
   readonly liveName: () => string | undefined;
   /** `runRemote` — S2 owns it, and nothing else here spawns. */
@@ -352,21 +300,31 @@ interface Trip extends Where {
 /** The most spawns in one press: the registry path, the titles of the folders, the tail by id. */
 const CALLS_MAX = 3;
 
-/** The person's answer, asked once for a host that has none; the refusal when the host is not to be read, else nothing. */
-async function asked(seams: RoadSeams, host: string): Promise<string | undefined> {
-  const answer = await seams.ask(host);
-  if (answer === undefined) {
-    return SAID.noAnswer(host);
-  }
-  await seams.store.write(withAnswer(seams.store.read(), host, answer, seams.now()));
+/** What the door's answer says when it is not `yes`: the sentence of that answer, for a host and the press's place (`later`: not the first door). */
+const SENTENCES: Readonly<Record<Exclude<SessionAnswer, 'yes' | 'no-permission'>, (host: string) => string>> = {
+  no: (host) => SAID.turnedOff(host),
+  damaged: () => HOSTS_SAID.cannotRead,
+  waiting: () => HOSTS_SAID.waiting,
+};
 
-  return answer === 'yes' ? undefined : SAID.turnedOff(host);
+/** The first door, `no-permission`: the ONE question, and a sentence whatever it is answered — this press reads nothing (W15). */
+async function questioned(seams: RoadSeams): Promise<string> {
+  const answer = await seams.askPermission();
+
+  return answer === 'given' ? HOSTS_SAID.permissionGiven : answer === 'not-now' ? HOSTS_SAID.notNow : answer.said;
 }
 
-async function consented(seams: RoadSeams, host: string): Promise<string | undefined> {
-  const kept = consentOf(seams.store.read(), host);
+/** The door asked before one spawn: `undefined` on `yes`, else the sentence that ends the press. Only the first door of a press may ask the question. */
+async function doorSaid(trip: Trip): Promise<string | undefined> {
+  const answer = await trip.seams.store.may(trip.host);
+  if (answer === 'yes') {
+    return undefined;
+  }
+  if (answer === 'no-permission') {
+    return trip.calls === 0 ? questioned(trip.seams) : HOSTS_SAID.withdrawnMeanwhile;
+  }
 
-  return kept === 'ask' ? asked(seams, host) : kept === 'no' ? SAID.turnedOff(host) : undefined;
+  return SENTENCES[answer](trip.host);
 }
 
 /** Whether the terminal is still open and its live name still gives this host and session. */
@@ -376,8 +334,15 @@ function stillThere(seams: RoadSeams, where: Where): boolean {
   return live.kind === 'session' && live.host === where.host && live.session === where.session;
 }
 
-/** One spawn: the re-check first, then `runRemote` under the progress line, then the parser over the SAME call. */
+/**
+ * One spawn: the door FIRST (E2.S1: before every spawn, so a "no" or a withdrawal saved during an earlier one stops the next), then the re-check — the
+ * door can take time and the terminal may have been renamed meanwhile — then `runRemote` under the progress line, then the parser over the SAME call.
+ */
 async function readOnce(trip: Trip, call: RemoteCall): Promise<RemoteRead | string> {
+  const refusal = await doorSaid(trip);
+  if (refusal !== undefined) {
+    return refusal;
+  }
   if (!stillThere(trip.seams, trip)) {
     return SAID.renamed;
   }
@@ -459,10 +424,6 @@ export async function remoteRoad(seams: RoadSeams, terminalName: string, purpose
   const name = credsSession(terminalName);
   if (name.kind !== 'session') {
     return refuse(notSession(name));
-  }
-  const refusal = await consented(seams, name.host);
-  if (refusal !== undefined) {
-    return refuse(refusal);
   }
   const trip: Trip = { seams, host: name.host, session: name.session, purpose, picked: pickedFor(picked, name), calls: 0 };
 

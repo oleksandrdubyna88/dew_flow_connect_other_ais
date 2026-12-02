@@ -3,6 +3,7 @@
 > Status: **plan, nothing built, 2026-11-22.** Branch `feat/v2-plan`. Built with the v2 work method itself: a feature
 > folder → epochs (≤ 5 epics each, MVP first) → epics → stories → tasks, each node with a YAML file. Stories and tasks
 > are written for an epic when it starts (now: epoch 1). The split was re-decided by Fable on 2026-11-22: 5 epochs, MVP epics with measurable pass criteria, 10 cornerstone stories (feature.yaml `cornerstones`; 12 since 2026-11-25, when the E3 plan gate added E3 s3 and s4).
+> **Ledger epoch 3 is open since 2026-11-27** (the ledger below): the second change of ledger epoch 2 halted the plan on that day; the whole plan was revised (the record "Re-review for epoch 3" below; sections S and T of the E3 SPEC_CHANGES), its plan round said proceed, and the owner approved the revised plan. The work goes on. Epoch 3 has no change yet: one change is allowed, the second one halts the plan again.
 
 ## Plan changes
 
@@ -82,7 +83,145 @@ Narrowed: yes — the release pin, the agy program store and the refusal of a he
   and 1.7, in that order. By the lead's account the owner ordered each of them in the lead's conversation, and the owner
   accepted the whole plan afterwards. The judge sorted their content with the rest.)
 
-> Epoch 2 · approved 2026-11-26 · by owner · state: open
+> Epoch 2 · approved 2026-11-26 · by owner · state: closed
+
+- 2.1 · 2026-11-27 · owner · contract, approach, dod, epics, stories, build-order — a codex name with no version (`terra`, `astra`) is the newest model of its family that the installed CLI lists, resolved when a job reaches the entry, so a new model needs no hand edit; a name that cannot be used ends the entry with the new stop word `model-unavailable`, which fails over, and not `coder-boundary`; the tool list of a codex coder passes when it holds no tool outside the known set, in place of exactly the 11 measured names (epoch 3 E3, SPEC_CHANGES section Q; new task s2 t5; a new doneWhen line of epoch 4 e4-local-pages)
+  (The owner's words of 2026-11-27, as the lead gave them, in translation: "Default: the latest terra. When 6.2 or 7 comes
+  out, it must pick up the latest available one by itself." The planner has them from the lead, not in the owner's own
+  language. What made the decision needed: the default name `terra` is no model of the codex CLI, so the default codex coder
+  could not be launched, and the row `tool-list` refused every model but `gpt-6.1-terra`; the facts are in
+  epoch-3/e3-roles-complete/RESULTS_e3_real_codex_pass7.md.)
+  (One cause, one entry. The owner's words name the model. The stop word and the tool rule are the lead's reading of what
+  the decision needs: with the rule of exactly 11 names a new model that shows another list is refused, and "by itself" is
+  then not true. If the owner or the lead reads the tool rule as a cause of its own, it is a second entry of this epoch
+  and the plan stops.)
+  (Count: this is the first change of ledger epoch 2. The rule allows one change: it is recorded and the work goes on. The
+  plan is not stopped. The next change of this epoch is the second: it stops the plan for a whole re-review.)
+  (What it changed in E3, and what it did not: section Q of
+  [SPEC_CHANGES.md](epoch-3/e3-roles-complete/SPEC_CHANGES.md). The security reading of "fewer tools pass" there is the
+  planner's, not a judgement addendum. Not counted here, and for the lead to decide: section P of the same file lists
+  changes that the security verify made on 2026-11-27, after the approval of this epoch, and none of them is an entry.)
+- 2.2 · 2026-11-27 · owner · contract, dod — a new codex model that offers a tool outside the known set does not end the job: the entry ends `model-unavailable`, the job goes to the next model, and the notice `coder-tool-unknown` names the tool; this replaces the `coder-boundary` that entry 2.1 wrote for this case; two reads of the tool list that differ stay `coder-boundary` (epoch 3 E3, SPEC_CHANGES sections Q and R; s2 t5 d4 to d6)
+  (The owner's words of 2026-11-27, later the same day, as the lead gave them, in translation: "Move to the next model." It
+  answers a question that the planner put after entry 2.1: a new model with a tool outside the known set ended the job, and
+  the planner asked if it should fail over. The planner has the words from the lead, not in the owner's own language.)
+  (This second entry stopped the plan. It is a change and not a part of entry 2.1: entry 2.1 was accepted and pushed with
+  `coder-boundary` for this case, in commit ae855982, and a later decision changed that contract. An owner's request counts
+  like any other change.)
+  (Three more answers came with it. None is an entry, and the reason is said for each, so that nobody reads it as a way to
+  keep the count low: the count is two with or without them, and the plan is stopped. First: "I accept", for risk 14 of
+  the E3 SPEC. A risk that the owner accepts changes no scope, goal, Definition of Done, merge condition, epic, story, build
+  order, contract or approach: entry 2.1 already launches the newest model, and nothing waited for this word. It is unlike
+  the entries 1.3 and 1.15 of epoch 1, where a vendor could ship only after the owner's word. Second: the turn of an agy coder
+  is cut at 30 minutes, not 45. The plan names no number: s6 t3 d3 of E3 says that the deadline fits under the life of a
+  token, about one hour, and 30 minutes fits as 45 did. The number 45 is in the code, and the security verify left it to the
+  owner as question (b) of its pass 5. So it is an answer inside the plan as written. Third: question 3 of section N of the
+  E4 SPEC, "yes". That question was open in the plan, with the words that s5 t6 of E4 starts after the answer. If the lead
+  or the owner reads one of the three as a change, it is one more entry of this stopped epoch.)
+  (What the re-review must cover, by the rule of plan changes. One consultation with the entries 2.1 and 2.2 quoted. The
+  WHOLE plan read again and revised against what is known now: the goal, the Definition of Done, the merge conditions, the
+  epics and the build order, not a patch of the two entries. An Opus judge sorts every commit made since the approval of
+  this epoch, commit 6125f2ce, on every branch that carries work of this plan, as fits or cut, in the
+  re-review record for epoch 3. What contradicts the revised plan is cut by a new commit, never by a history rewrite. Then a
+  plan round, and the owner's approval if the plan got narrower. The planner's view: it did. The tool list no longer has to
+  be the exact 11 names, and a tool outside the set no longer ends a job. The open points that the re-review must decide
+  are listed in section R of [SPEC_CHANGES.md](epoch-3/e3-roles-complete/SPEC_CHANGES.md).)
+  (During the stop: no new code on any epic of this plan and no merge of a pull request that carries its work. Allowed: the
+  re-review, its reverts, work outside the plan, and an incident fix that the owner orders.)
+
+### Re-review for epoch 3
+
+Narrowed: yes — the tool list of a codex coder no longer has to be the exact 11 names (entry 2.1), and a tool outside the known set no longer ends a job (entry 2.2); the planner's reading of SPEC_CHANGES R2, copied by the judge; the owner approves
+
+| Work | Where | Verdict | Action |
+|---|---|---|---|
+| the work since the approval of epoch 2 on E3: 53 commits (47 and 6 merges), `9157dc94` to `62c6878c`, with `39229214` of feat/v2-ep3-e2-coder and the commits of feat/v2-ep3-e3-agy; one row each in RESULTS_epoch2_done_code_sorting.md | feat/v2-ep3-e3-roles, pushed | fits | kept |
+| the work since the approval of epoch 2 on E4: 12 commits (10 and 2 merges), `c1cbd7c5` to `9897dc2b` | feat/v2-ep3-e4-plan, pushed | fits | kept |
+| `62685e2b`, in part: a codex tool outside the known set ends the job `coder-boundary` (`CodexToolList.UnknownToolFailsOver = false`) with ONE `coder-tool-unknown` notice for the job; that is entry 2.1, which entry 2.2 replaced | feat/v2-ep3-e3-roles, local, never pushed | cut | local: may be dropped; or a new commit on top, before it is pushed, sets the constant to true, gives one notice for each refused entry and adds the tests of s2 t5 d4 to d6 |
+| `62685e2b`, the rest: E3 s2 t5 under entry 2.1 (the families, the shape rule, `model-unavailable`, the known set, the tool name in the notice) | feat/v2-ep3-e3-roles, local, never pushed | fits | kept as local work; it goes on only when epoch 3 is open |
+| `dee4b684`: E4 s5 t6, this repository's `testFiles` and `testFor` (the owner's answer to question 3 of E4 SPEC N) | wip/e4-s5-t6-plan-stop-20261127, local, never pushed | fits | kept as local work; it goes on only when epoch 3 is open |
+  (Step 2 of the rule, the halt: deviation, recorded. Three commits were made after the stop commit `62c6878c` of 16:08:31.
+  On E4, `9897dc2b` at 16:08:44, pushed: plan text only, the owner's answer to question 3 of E4 SPEC N; its message names
+  the stop; it is on a branch that does not hold the stop commit. On E3, `62685e2b` at 16:10:38, local: product code of s2 t5,
+  committed "at the plan stop"; R3 says the rest of s2 t5 waits. On E4, `dee4b684` at 16:18:34, local branch: the file and
+  tests of E4 s5 t6, which R3 names as waiting; the same diff is also uncommitted in the E4 worktree, written at 16:12:25.)
+  (Seen, not sorted, for the planner: `02fb2b36` at 16:18:13 on fix/claude-haiku-alias-in-plan-mode, pushed, one commit on
+  origin/main. It sends the claude alias haiku as its full id in plan mode. It fixes what the paid proof of E3 s8 t3 found
+  (the alias ran Sonnet 5.5). It is on the main line, not on a branch of this plan. The halt allows work outside the plan.
+  If the planner counts it as work of this plan, it is a fourth deviation.)
+  (The security verify fixes are sorted as fits by their must-change or should of the verify. Whether the changes of
+  SPEC_CHANGES section P are ledger entries is an open point of section R; this sorting does not decide it.)
+  (Carried, not cut. First: `src_mcp/src/Tools.cs:583` still says that neither codex nor agy is launchable today; the flips
+  `85134aec` and `b9df00dc` did not change it, and s7 t4 d3 asks the tool text to name the vendors that can be launched; one
+  line, after the stop. Second: `AgyCoderVendor.TurnDeadline` is 45 minutes; the owner's 30 minutes waits for the end of the
+  stop (R3). Third: the default codex name `terra` still cannot be launched; s2 t5 is the fix. Fourth: the proof of E3 s8 t3
+  ran on Sonnet 5.5 and not on haiku, because the CLI maps the alias in plan mode; s8 t3 d1 asks haiku. Fifth: the 5 paid
+  agy turns of `4466732e`: passes 7 and 8 of the verify recommended them and left their number to the owner; the record holds
+  no owner's word on the number; no cap was broken, because the 30 USD of entry 1.11 names s8 t3 and t4 only.)
+  (The Narrowed line, the table and the four notes above are the record of the Opus judge, read only, moved here word for
+  word on 2026-11-27. Its file is [RESULTS_epoch2_done_code_sorting.md](epoch-3/RESULTS_epoch2_done_code_sorting.md),
+  copied unchanged, with one row for each of the 67 commits. Of 67 commits 66 fit and one, local and never pushed, is cut
+  in part. No pushed commit is cut. The judge read the plan at 62c6878c, before the revision.)
+  (The planner on the points that the judge left to the planner or to the owner, with facts that the lead gave on
+  2026-11-27. First: the commit 02fb2b36 is on a branch from main, for the released product, and the owner ordered it. It
+  is work outside the plan, which the halt allows. It is not a deviation. Second: the 5 paid agy turns of 4466732e. The
+  owner's cap for the agy measures is 30 turns (2026-11-26; entry 1.2), 16 of the 30 are used, and the lead chose the
+  number inside that cap. The open point is closed. Third: the three deviations of the halt stand as the judge wrote
+  them. 9897dc2b is plan text. 62685e2b and dee4b684 are local, are not pushed, and go on only when epoch 3 is open.)
+  (The cut. The part of 62685e2b that ends a job coder-boundary for a tool outside the known set, and its text of ONE
+  notice for the job, contradict entry 2.2. Action: fix forward by a new commit on top of it, when epoch 3 is open and
+  before any push. No pushed history is touched. Against the revised plan the same commit also lacks rules that are not
+  built yet, which is not a cut: the tool inventory read whole, the redactor on a tool name, the terminal rule after the
+  first launch of an entry, and the folder of the run that reads the list of models; items 8, 11, 12 and 13 of section S4.)
+  (The revision, step 4 of the rule: commit c59b3a51, in section S of
+  [SPEC_CHANGES.md](epoch-3/e3-roles-complete/SPEC_CHANGES.md). The goal, the Definition of Done, the merge conditions, the
+  epics and the build order were read again; each of the nine open points of section R has its disposition; the three
+  answers of the owner that are no entries are folded in. What the revision changes is the baseline of epoch 3 and is
+  not an entry. The consultation of step 3: id aee9490c9c834b51a284184a36a53427, one turn, advice only; each of its
+  points was checked by reading the code before it was used. The bundle for the plan round: commit c730151a.)
+  (What the whole reading found for the parts of this file. The goal holds. The owner's decisions of 2026-11-22 hold. The
+  five epochs and the 24 epics hold: none is added, removed or moved; one doneWhen line of epoch 4 e4-local-pages came with
+  entry 2.1. The build order of the epochs holds. Inside epoch 3 E3 the build order has one new step, the task s2 t5 after
+  the story s5. The status paragraph of this file still says "plan, nothing built, 2026-11-22": the planner did not read
+  the epochs 1, 2, 4 and 5 against their code, so it is not rewritten.)
+  (A deviation of the count, recorded. Two changes of the security verify of 2026-11-27 are contract changes by the rule,
+  and they were not written as entries on their day: after a turn a host-read entry that is not a plain file, and a turn
+  check that takes more than 30 seconds, end a job coder-boundary; and the stop word checks-changed-tree got a second
+  meaning. They are in section P of the same file. With them counted, the stop was due at entry 2.1. They are part of the
+  baseline of epoch 3. Whether they become entries is the lead's decision. The lead decided on 2026-11-27: they are
+  recorded as this deviation and are not entries, because counting them would only move a stop that has already
+  happened.)
+  (Carried into epoch 3, not cut, from the judge's list and from the lead. The tool text at src_mcp/src/Tools.cs:583
+  still says that codex and agy are not launchable: one line, E3 s7 t4 d3. The turn of an agy coder is still cut at 45
+  minutes in the code: E3 s6 t3 d3 now names 30. The default codex name terra cannot be launched until E3 s2 t5 is built.
+  The proof of E3 s8 t3 ran on Sonnet and not on haiku: the fix of the alias is 02fb2b36 on the main line, and s8 t3 d1
+  is met only by a run after it. Three findings of the local E4 commit dee4b684 on the selection of tests are in
+  section S of the E4 SPEC, on feat/v2-ep3-e4-plan, commit 3995acc6: the revision corrected one task text and added two
+  dod items to E4 s5 t6.)
+  (The plan round, step 8 of the rule: passed. coai session da911775, on the ref plan/v2-ep3-e3-rereview-2, read the
+  bundle of commit cdda0526 and said proceed. Finding F0 is accepted: a tool name that passes the character rule can
+  still have the shape of a secret, so the shared secret redactor runs on the name before it is shown; E3 s2 t5 d6 has
+  the test. Finding F1 is rejected, with the lead's reason: the argv of the instruction step is the repository's own
+  text, its unit holds no secret of coai, and the owner's rule of 2026-11-26 applies. The planner has the round from the
+  lead.)
+  (The lead's own Opus review of the revised plan said revise, with small changes. The lead decided each item, and the
+  decisions are folded in; the list, item by item, is section T of the same file. Added: after the first launch of an
+  entry a red preflight ends the job, with no failover; the run that reads the list of models has a folder with no text
+  of the repository; the grammar of the tool inventory is named; the notice has a second reason; the commit of the tool
+  rows lands only with addendum 4 of the judgement, verdict ship, which is a judge job of its own. Cut from the revision:
+  the look-up of every full codex name in the live list, and the skip of a second launch of the same model. What the
+  round and the review changed is the baseline of epoch 3 and is not an entry, by the rule; the entries 1.9 to 1.14 of
+  epoch 1 were written for such findings by the lead's order, and the same order would make entries of these.)
+  (The lead's decision of 2026-11-27 on the planner's reading of item 13 a of that review: accepted. A full codex name
+  with no family is not looked up in the live list. A full name of the exact shape that the list does not hold still
+  ends its entry model-unavailable, as entry 2.1 wrote it.)
+  (The owner approved the revised plan on 2026-11-27. The owner's word was "approve", in answer to the lead's summary of
+  the plan at commit e23bd404, which holds the bundle that the plan round read and the changes after that round. The
+  planner has this from the lead. The plan got narrower, so the line of epoch 3 says by owner. Epoch 2 is closed with its
+  two entries. Epoch 3 starts with no change. The bundle of e23bd404 is what the approval rests on; it is not made again.
+  Still open and no condition of the approval: addendum 4 of the judgement, which gates one commit of E3 s2 t5.)
+
+> Epoch 3 · approved 2026-11-27 · by owner · state: open
 
 ## Goal
 

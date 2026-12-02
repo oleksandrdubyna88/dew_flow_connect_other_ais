@@ -21,6 +21,8 @@ public sealed partial class AKeyNoLeakTests
     [Fact]
     public void K13_TheCanary_IsInOneFileOnly_ItsOwnKeyFile_AfterEveryVerbAndEveryOutcome()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var data = TempDir.For("coai-keycanary-");
         var canary = KeyWorld.Token("canary");
         var id = KeyWorld.IdOf(canary);
@@ -86,6 +88,8 @@ public sealed partial class AKeyNoLeakTests
     [Fact]
     public void K13_TheLogsOfAStartThatSyncsASourceOfKeys_HoldCountsAndRules_NeverAValue()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         var said = new List<string>();
         var log = new Serilog.LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(new Said(said)).CreateLogger();

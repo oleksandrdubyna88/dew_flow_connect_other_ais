@@ -31,6 +31,8 @@ public sealed record CoderTree(string Root, string MainCheckout, string Expected
 {
     private const string Prefix = "gitdir: ";
 
+    private const string GitName = ".git";
+
     /// <summary>
     /// The names of the worktree a coder's diff may not touch (<see cref="CoderMounts.Protected"/>): <c>.gitmodules</c> and every submodule's path. Empty for a tree that protects nothing — the tree of before the recorded change of epoch 3 E2 s6 — and then no diff is refused for them.
     /// </summary>
@@ -57,7 +59,10 @@ public sealed record CoderTree(string Root, string MainCheckout, string Expected
 
         var worktrees = Path.Combine(main.Path, ".git", "worktrees");
 
-        return RealPath.IsInside(worktrees, pointer.GitDir, StringComparison.Ordinal) && !string.Equals(Path.TrimEndingDirectorySeparator(worktrees), Path.TrimEndingDirectorySeparator(pointer.GitDir), StringComparison.Ordinal)
+        // git writes the pointer with forward slashes on Windows too (`gitdir: C:/Users/...`); the folder it names is compared in the host's own spelling.
+        var gitDir = Path.DirectorySeparatorChar == '\\' ? pointer.GitDir.Replace('/', Path.DirectorySeparatorChar) : pointer.GitDir;
+
+        return RealPath.IsInside(worktrees, gitDir, StringComparison.Ordinal) && !string.Equals(Path.TrimEndingDirectorySeparator(worktrees), Path.TrimEndingDirectorySeparator(gitDir), StringComparison.Ordinal)
             ? new CoderTreeOpening.Opened(new CoderTree(tree.Path, main.Path, pointer.Text))
             : Refuse($"The .git file of {tree.Path} points at '{pointer.GitDir}', which is not a worktree folder of {main.Path}; it was not trusted.");
     }
@@ -76,6 +81,53 @@ public sealed record CoderTree(string Root, string MainCheckout, string Expected
                 ? string.Empty
                 : $"The .git pointer of the coder worktree {Root} changed since coai wrote it down; no git command was run in the tree.";
     }
+
+    /// <summary>
+    /// The sentence that says the tree is not one a git command may run in, or empty: a <c>.git</c> entry BELOW the root — a file, a folder or a link, in any case — is a repository of the coder's own making, and the git of coai, run from the host, reads it with ITS configuration
+    /// (a lazy fetch over <c>ssh://</c> with <c>core.sshCommand</c>, a clean filter) and starts the program it names, as the person, in no unit. The entry of the root itself is the worktree's pointer, which <see cref="Verify"/> compares. A folder that cannot be read ends the walk the same way:
+    /// what cannot be looked at is not trusted. Reads folders only; no process. Links are not followed.
+    /// </summary>
+    public string NestedGit()
+    {
+        var pending = new Stack<(string Folder, string Relative)>();
+        pending.Push((Root, string.Empty));
+        while (pending.Count > 0)
+        {
+            var (folder, relative) = pending.Pop();
+            List<(FileSystemInfo Entry, bool IsFolder)> entries;
+            try
+            {
+                entries = Look(folder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return $"The folder '{(relative.Length == 0 ? "." : relative)}' of the coder worktree could not be looked at ({e.Message}), so it is not trusted; no git command was run in the tree.";
+            }
+
+            foreach (var (entry, isFolder) in entries)
+            {
+                var name = relative.Length == 0 ? entry.Name : relative + "/" + entry.Name;
+                if (relative.Length > 0 && string.Equals(entry.Name, GitName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return $"The coder worktree holds a repository of its own at '{name}' (a .git entry below the root), which coai's git would read with its configuration and could start a program from; no git command was run in the tree.";
+                }
+
+                if (isFolder)
+                {
+                    pending.Push((entry.FullName, name));
+                }
+            }
+        }
+
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// The entries of a folder, each with whether it is a real folder (not a link). The look at EACH entry (<see cref="RealPath.Lstat"/> catches only "not found") is made here too, inside the caller's <c>try</c> (E2G-S2): a child that cannot be looked at — a parent with no search
+    /// right, a path too long — is the refusal sentence, not an exception out of the door.
+    /// </summary>
+    private static List<(FileSystemInfo Entry, bool IsFolder)> Look(string folder) =>
+        [.. new DirectoryInfo(folder).EnumerateFileSystemInfos().Select(entry => (entry, entry is DirectoryInfo && RealPath.Lstat(entry.FullName).Kind == EntryKind.Directory))];
 
     private sealed record Pointer(string Text, string GitDir, string Sentence);
 

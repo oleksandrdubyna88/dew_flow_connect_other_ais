@@ -52,7 +52,7 @@ test('the command the extension registers is the command the manifest declares',
 
   assert.ok(declared.includes(COMMAND), `${COMMAND} is not in contributes.commands`);
   assert.match(
-    read('src/extension.ts'),
+    read(join('shell', 'modules', 'chat', 'register.ts')),
     new RegExp(`registerCommand\\('${COMMAND.replace('.', '\\.')}'`),
     'the manifest declares a command nothing registers — the palette entry would do nothing',
   );
@@ -300,16 +300,19 @@ test('the chat reads no reviewer row, from either side of the machine', () => {
 test('the side is bound before any command can be invoked', () => {
   // `sideRead` falls back to the shared configuration while nothing is bound, which is exactly the
   // behaviour this branch removed. Four reviewers named that window in one round. It is closed by
-  // ORDERING — the binding is the first statement of `activate` — and this is what keeps it closed.
-  const text = read(join('src', 'extension.ts'));
-  const bound = text.indexOf('chatReadsThisSide(context)');
-  const firstCommand = text.indexOf('registerCommand(');
+  // ORDERING — the binding comes before the first registration — and this is what keeps it closed. It holds in BOTH places that
+  // register commands: the old activation, and the chat module's registration (v2 E4), which is where the chat commands are now.
+  for (const file of [join('src', 'extension.ts'), join('shell', 'modules', 'chat', 'register.ts')]) {
+    const text = read(file);
+    const bound = text.indexOf('chatReadsThisSide(context)');
+    const firstCommand = text.indexOf('registerCommand(');
 
-  assert.ok(bound > 0, 'nothing binds this side, so every chat reads the shared settings');
-  assert.ok(
-    firstCommand > bound,
-    'a command is registered before the side is bound — an invocation in that window reads shared settings',
-  );
+    assert.ok(bound > 0, `nothing binds this side in ${file}, so every chat reads the shared settings`);
+    assert.ok(
+      firstCommand > bound,
+      `a command is registered before the side is bound in ${file} — an invocation in that window reads shared settings`,
+    );
+  }
 });
 
 test('the per-side reader is built in exactly one place', () => {
@@ -473,6 +476,13 @@ const actsOnOurPicker = (row: Contribution): boolean => (row.when ?? '').include
  * or not, by a person.</p>
  */
 const ACTS_INSIDE_A_CHAT: readonly string[] = ['coai.backToSource'];
+
+/**
+ * Commands offered from the terminal's title bar that open NO chat (E1.S4 of the accounts plan): the accounts icon lists the AI accounts of the
+ * open `Creds:` terminals. An ALLOW-LIST by name, like the one above, and kept honest by the test after it: each is offered from the terminal
+ * title bar and its registration holds no `noteChatDoor(`.
+ */
+const OPENS_NO_CHAT: readonly string[] = ['coai.terminalAccounts'];
 const OUR_CHAT = "webviewId == 'coaiChat'";
 const OUR_CHAT_ACTIVE = "activeWebviewPanelId == 'coaiChat'";
 // The road back's chord is the SAME chord as go-to from a terminal, so it must never fire under terminal focus (E3.S2, O1).
@@ -487,7 +497,7 @@ function doorCommands(): readonly string[] {
   const fromMenus = [...(menus['webview/context'] ?? []), ...(menus['editor/context'] ?? []), ...fromTerminalTitle];
   const offered = [...fromMenus, ...MANIFEST.contributes.keybindings.filter((one) => !actsOnOurPicker(one))]
     .map((one) => one.command ?? '')
-    .filter((one) => one.length > 0 && !ACTS_INSIDE_A_CHAT.includes(one));
+    .filter((one) => one.length > 0 && !ACTS_INSIDE_A_CHAT.includes(one) && !OPENS_NO_CHAT.includes(one));
 
   return [...new Set(offered)];
 }
@@ -507,7 +517,7 @@ test('a command that acts inside an open chat is scoped to the chat, and everyth
     // The HANDLER'S body, cut out the way the door test below cuts one: `noteChatDoor` takes a door's
     // short name, never a command id, so searching the file for the id could never fail. (Our own code
     // review.)
-    const source = read('src/extension.ts');
+    const source = read(join('shell', 'modules', 'chat', 'register.ts'));
     const at = source.indexOf("registerCommand('" + command + "'");
     assert.notStrictEqual(at, -1, command + ' is allow-listed and registered by nothing');
     const next = source.indexOf('registerCommand(', at + 20);
@@ -519,6 +529,30 @@ test('a command that acts inside an open chat is scoped to the chat, and everyth
     assert.ok(ACTS_INSIDE_A_CHAT.includes(command),
       command + ' is offered from the chat page and is neither allow-listed nor counted — classify it, door or not');
   }
+});
+
+test('A4-T16: the commands that open no chat are offered from the terminal title bar and record no door, and the census does not count them', () => {
+  const titleRows = (MANIFEST.contributes.menus['view/title'] ?? []).filter((one) => /\bview == terminal\b/u.test(one.when ?? ''));
+  const doors = doorCommands();
+  for (const command of OPENS_NO_CHAT) {
+    assert.ok(titleRows.some((one) => one.command === command), command + ' is on the no-chat list and is not offered from the terminal title bar — the list is watching a command that moved');
+    assert.ok(!doors.includes(command), command + ' is still counted as a door');
+    const handler = ['extension.ts', 'remoteAccountsHost.ts', 'remoteSessionHost.ts']
+      .map((file) => read(join('src', file)))
+      .map((source) => ({ source, at: source.indexOf("registerCommand('" + command + "'") }))
+      .find((one) => one.at !== -1);
+    assert.ok(handler !== undefined, command + ' is registered by nothing');
+    const next = handler.source.indexOf('registerCommand(', handler.at + 20);
+    assert.ok(!handler.source.slice(handler.at, next === -1 ? handler.source.length : next).includes('noteChatDoor('), command + ' records itself as a door although it opens no chat');
+  }
+  // What the registration calls is scanned too: the command's handler is one line that opens the tab, and a recorder inside openTab would not be seen above.
+  const hostSource = read(join('src', 'remoteAccountsHost.ts'));
+  const opening = hostSource.indexOf('function openTab(');
+  assert.notStrictEqual(opening, -1, 'the scan does not find openTab, so it looked at nothing');
+  assert.ok(!hostSource.slice(opening, hostSource.indexOf('\n}', opening)).includes('noteChatDoor('), 'openTab records a door although the accounts tab opens no chat');
+  assert.ok(!hostSource.includes('noteChatDoor('), 'the accounts host records a door somewhere');
+  assert.ok(doors.includes('coai.askFromTerminal'), 'the census lost the terminal door, so the filter above may be hiding everything');
+  assert.ok(OPENS_NO_CHAT.every((one) => !ACTS_INSIDE_A_CHAT.includes(one)), 'a command is on both lists');
 });
 
 test('a keybinding scoped to our own picker is not a door, and nothing that is a door hides behind that scope', () => {
@@ -536,7 +570,7 @@ test('a keybinding scoped to our own picker is not a door, and nothing that is a
       command + ' is bound both inside our picker and outside it, so the exclusion hides a real door');
     assert.ok(!inMenus.includes(command),
       command + ' is offered from a right-click menu, where the picker it acts on is not open');
-    assert.ok(!read('src/extension.ts').includes("registerCommand('" + command + "', (...args"),
+    assert.ok(!read(join('shell', 'modules', 'chat', 'register.ts')).includes("registerCommand('" + command + "', (...args"),
       command + ' takes what VS Code hands a menu item, which is not how a command acting on the picker is invoked');
   }
 });
@@ -558,7 +592,7 @@ test('a keybinding scoped to our own picker is not a door, and nothing that is a
  * it recorded nothing. (codex, the code round.)</p>
  */
 test('each door offered by the manifest records itself, once, before it does anything that can refuse', () => {
-  const source = read('src/extension.ts');
+  const source = read(join('shell', 'modules', 'chat', 'register.ts'));
   const CALL = "noteChatDoor('";
   const doors = doorCommands();
 
@@ -582,7 +616,7 @@ test('each door offered by the manifest records itself, once, before it does any
 
 test('S4-T8: the terminal doors are found in the manifest and each records its own short name first', () => {
   const doors = doorCommands();
-  const source = read('src/extension.ts');
+  const source = read(join('shell', 'modules', 'chat', 'register.ts'));
 
   for (const [command, door] of [['coai.takeFromTerminal', 'take'], ['coai.addFromTerminal', 'add'], ['coai.askFromTerminal', 'terminal']] as const) {
     assert.ok(doors.includes(command), command + ' is a door of the terminal title bar and the census does not find it');
@@ -598,7 +632,7 @@ test('S4-T8: the terminal doors are found in the manifest and each records its o
 test('nothing records a door the manifest does not offer', () => {
   // The other direction: a recorder left behind on a command that no longer opens a chat would
   // inflate the count on the page and nothing else would notice.
-  const source = read('src/extension.ts');
+  const source = read(join('shell', 'modules', 'chat', 'register.ts'));
 
   assert.strictEqual(source.split("noteChatDoor('").length - 1, doorCommands().length,
     'the number of recorders and the number of doors the manifest offers have drifted apart');
@@ -621,7 +655,7 @@ test('a prompt button adopts text the person wrote, and a model button leaves it
 });
 
 test('S2-T11: the terminal go-to is found by the census and records its door first', () => {
-  const source = read('src/extension.ts');
+  const source = read(join('shell', 'modules', 'chat', 'register.ts'));
   const command = 'coai.goToFromTerminal';
   const at = source.indexOf("registerCommand('" + command + "'");
 

@@ -16,6 +16,8 @@ public sealed partial class AKeyHardeningTests
     [Fact]
     public void M3_APoolLockThatIsALink_IsRefused_AndItsTargetIsNeitherOpenedNorChanged()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "this key pool test sets Unix file modes, which Windows has none of; the pool runs on Linux, macOS and WSL");
+
         using var world = new KeyWorld();
         world.AddKey("A", "a");
         var target = Path.Combine(world.DataDir, "elsewhere.txt");

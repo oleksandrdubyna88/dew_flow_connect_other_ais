@@ -29,7 +29,7 @@ public sealed record CoderMeasure(string Release, string MeasuredOn, string What
 /// <summary>One vendor of the table: the verdict, the mark <c>launchable</c>, the history of its measures and the ids the verdict relies on.</summary>
 /// <param name="Id">The vendor.</param>
 /// <param name="Verdict"><c>ship</c> or <c>refuse</c>.</param>
-/// <param name="Launchable">The owner's condition of 2026-11-26: the coder of the vendor may be launched only when the must-changes of its judgement are built and green. OFF for codex and agy; ONE commit turns it on (s5 t5 for codex, s8 t6 for agy).</param>
+/// <param name="Launchable">The owner's condition of 2026-11-26: the coder of the vendor may be launched only when the must-changes of its judgement are built and green. ON for codex and agy since the commits that turned it on (s5 t5 for codex, s8 t6 for agy); claude is always launchable.</param>
 /// <param name="Results">The vendor's results file, from the repository's top.</param>
 /// <param name="Measured">The history of the measures, oldest first. Information only: it makes nothing launchable.</param>
 /// <param name="Properties">The ids the verdict relies on today.</param>

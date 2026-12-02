@@ -49,8 +49,9 @@ public sealed class AWorkRunTests
         descriptor.Should().NotBeNull();
         descriptor!.RouteAs.Should().BeEmpty("the work role asks no model");
         descriptor.CreateWork().Should().BeOfType<WorkRunWork>();
-        RoleJobLimits.DefaultTimeoutOf("work").Should().Be(480);
-        new[] { "coder", "ba", "scout", "judge", "resolver", "probe" }.Should().OnlyContain(role => RoleJobLimits.DefaultTimeoutOf(role) == RoleJobLimits.DefaultTimeoutMinutes);
+        RoleTimeouts.DefaultMinutes("work").Should().Be(480);
+        RoleTimeouts.DefaultMinutes("coder").Should().Be(60, "E4 s6 t3: the coder has its own row");
+        new[] { "ba", "scout", "judge", "resolver", "probe" }.Should().OnlyContain(role => RoleTimeouts.DefaultMinutes(role) == RoleTimeouts.Others);
         HeavyRoles.CountsForTheCap("work").Should().BeFalse("a work job is not counted by COAI_ROLE_JOBS_MAX");
         HeavyRoles.HoldsASlot("work").Should().BeFalse("the run holds no slot for its life");
     }

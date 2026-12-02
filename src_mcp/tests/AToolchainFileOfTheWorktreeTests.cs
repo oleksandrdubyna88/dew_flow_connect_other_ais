@@ -154,7 +154,7 @@ public sealed class AToolchainFileOfTheWorktreeTests
                 break;
         }
 
-        rig.SaysRaw("terra", first, second);
+        rig.SaysRaw("gpt-6.1-terra", first, second);
         var job = rig.NewJob(route: ["codex/terra"]);
 
         var (_, ended) = await rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
@@ -175,7 +175,7 @@ public sealed class AToolchainFileOfTheWorktreeTests
         var toolchain = ToolchainFixture.Shell("rm -f package.json && /usr/bin/mkfifo package.json; echo built", "echo tested");
         await using var world = await CodexRigWorld.CreateAsync(toolchain, Package);
         var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
-        world.Rig.SaysRaw("terra", turn, turn);
+        world.Rig.SaysRaw("gpt-6.1-terra", turn, turn);
         var job = world.Rig.NewJob(route: ["codex/terra"]);
 
         var (_, ended) = await world.Rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
@@ -190,7 +190,7 @@ public sealed class AToolchainFileOfTheWorktreeTests
         var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
         turn["cwdDelete"] = new[] { "package.json" };
         turn["cwdFifos"] = new[] { "package.json" };
-        world.Rig.SaysRaw("terra", turn, turn);
+        world.Rig.SaysRaw("gpt-6.1-terra", turn, turn);
         var job = world.Rig.NewJob(route: ["codex/terra"]);
 
         var (_, ended) = await world.Rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
@@ -204,7 +204,7 @@ public sealed class AToolchainFileOfTheWorktreeTests
         await using var world = await CodexRigWorld.CreateAsync(extra: Package);
         var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
         turn["cwdFifos"] = new[] { ".npmrc" };
-        world.Rig.SaysRaw("terra", turn);
+        world.Rig.SaysRaw("gpt-6.1-terra", turn);
         var job = world.Rig.NewJob(route: ["codex/terra"]);
 
         var (_, ended) = await world.Rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
@@ -219,7 +219,7 @@ public sealed class AToolchainFileOfTheWorktreeTests
         var rig = world.Rig;
         var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
         turn["homeFifos"] = new[] { Path.Combine(".codex", "auth.json") };
-        rig.SaysRaw("terra", turn);
+        rig.SaysRaw("gpt-6.1-terra", turn);
         var job = rig.NewJob(route: ["codex/terra"]);
 
         var (_, ended) = await rig.RunAsync(job).WaitAsync(TimeSpan.FromMinutes(2), TestContext.Current.CancellationToken);
