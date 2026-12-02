@@ -13,7 +13,12 @@
 //                             the person has not answered the dialog until then
 //   --serialize               answers no second call while one waits (the fact S4 may record)
 //   --record=<file>           appends one JSON line per message it receives: method, tool name and the NAMES of the arguments only
+//                             (its first line, `start`, holds its pid, its working directory, its argv and the NAMES of its environment — never a value)
+//   --grandchild              starts a child of its own and records its pid (`grandchild`): a tree to end
+//   --ignore-term             ignores SIGTERM (it and its grandchild): only SIGKILL ends it
+//   --overflow=<tool>         answers that tool with two million characters and no newline
 import { appendFileSync, existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 const options = Object.fromEntries(process.argv.slice(2).map((one) => {
@@ -31,7 +36,18 @@ const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0
 const text = (body) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
 const record = (entry) => { if (options.record !== undefined) { appendFileSync(options.record, `${JSON.stringify(entry)}\n`); } };
 
-record({ method: 'start', pid: process.pid });
+record({ method: 'start', pid: process.pid, cwd: process.cwd(), argv: process.argv.slice(2), env: Object.keys(process.env) });
+
+if (options['ignore-term'] === 'true') {
+  process.on('SIGTERM', () => undefined);
+}
+if (options.grandchild === 'true') {
+  // It says when it is ready (its SIGTERM handler is in place), so a test never signals a grandchild that has not started yet.
+  const ready = "require('fs').appendFileSync(process.argv[1],JSON.stringify({method:'grandchild-ready'})+'\\n');setInterval(()=>{},1000)";
+  const script = options['ignore-term'] === 'true' ? `process.on('SIGTERM',()=>{});${ready}` : ready;
+  const child = spawn(process.execPath, ['-e', script, options.record ?? (process.platform === 'win32' ? 'NUL' : '/dev/null')], { stdio: 'ignore' });
+  record({ method: 'grandchild', pid: child.pid });
+}
 
 let busy = false;
 const waiting = [];
@@ -51,6 +67,11 @@ function body(name) {
 }
 
 function answer(id, name) {
+  if (options.overflow === name) {
+    process.stdout.write('x'.repeat(2_000_000));
+
+    return;
+  }
   send({ id, result: text(body(name)) });
   busy = false;
   const next = waiting.shift();

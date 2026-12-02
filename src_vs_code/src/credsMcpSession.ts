@@ -1,4 +1,5 @@
-import { launch, type ProcessHandle } from './processLauncher';
+import { tmpdir } from 'node:os';
+import { KILL_GRACE_MS, launch, type ProcessHandle } from './processLauncher';
 import { readLine, replyOf, type Reply } from './credsMcpWire';
 import type { CredsRoad } from './credsSpikeFacts';
 
@@ -30,6 +31,22 @@ export interface Request {
   readonly cancel: () => void;
 }
 
+/** What the session needs besides the road: the names of the environment the child is given, and the grace between SIGTERM and SIGKILL. */
+export interface SessionOptions {
+  readonly envNames: readonly string[];
+  readonly killGraceMs?: number;
+}
+
+/** One answer line may not be longer than this many characters: a child that sends an endless line is ended, and its calls end as unreadable answers. */
+export const MAX_LINE_CHARS = 1_048_576;
+
+/** The length of the unfinished line after `chunk`, given its length before. */
+const lineLengthAfter = (before: number, chunk: string): number => {
+  const at = chunk.lastIndexOf('\n');
+
+  return at < 0 ? before + chunk.length : chunk.length - at - 1;
+};
+
 /** The protocol version this client speaks. */
 const PROTOCOL_VERSION = '2025-06-18';
 
@@ -41,13 +58,21 @@ export class CredsSession {
   private readonly pending = new Map<number, (reply: Reply) => void>();
   private nextId = 1;
   private ended = false;
+  private killed = false;
+  private lineLength = 0;
   private startError = '';
 
   /** The tools the child lists; `undefined` until it has listed them, or when it cannot say. */
   public tools: ReadonlySet<string> | undefined;
 
-  public constructor(road: CredsRoad, private readonly clock: Clock) {
-    this.handle = launch(road.target, road.args, { killTree: true });
+  public constructor(road: CredsRoad, private readonly clock: Clock, options: SessionOptions) {
+    // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; the temp
+    // folder as the working directory, so the opened workspace is never where a program is searched for.
+    this.handle = launch(road.target, road.args, {
+      killTree: true, killGroup: true, killGraceMs: options.killGraceMs ?? KILL_GRACE_MS, onlyEnv: options.envNames, cwd: tmpdir(),
+    });
+    // The raw stream is subscribed at once: the launcher keeps what nobody has read, and the child lives as long as the window. It also measures the line.
+    this.handle.onStdout((chunk) => { this.measure(chunk); });
     this.handle.onLine((line) => { this.onLine(line); });
     this.handle.onExit(() => { this.end(); });
     this.handle.onError((reason) => {
@@ -56,9 +81,14 @@ export class CredsSession {
     });
   }
 
-  /** Whether the child is gone (it exited, failed to start or was killed): a new session is needed. */
+  /** Whether the child is really gone: it exited or failed to start. A killed child is not ended until it has exited. */
   public get isEnded(): boolean {
     return this.ended;
+  }
+
+  /** Whether this session can take no more requests (the child is gone, or it was killed and is on its way out): a new session is needed. */
+  public get isUnusable(): boolean {
+    return this.ended || this.killed;
   }
 
   /** The reason the child could not be started, or an empty string. */
@@ -68,7 +98,7 @@ export class CredsSession {
 
   /** Sends a request. It ends by an answer, by `ms` on the clock, by `cancel` or by the end of the child — the first of these. */
   public request(method: string, params: unknown, ms: number): Request {
-    if (this.ended) {
+    if (this.isUnusable) {
       return { reply: Promise.resolve({ kind: 'closed' }), cancel: () => undefined };
     }
     const id = this.nextId;
@@ -117,17 +147,36 @@ export class CredsSession {
     return reply;
   }
 
-  /** Ends the child and its tree. Every request in flight ends as `closed`. Safe to call twice. */
+  /**
+   * Ends the child and its tree. Every request in flight ends as `closed` at once; the session is `ended` when the child has really exited, and not
+   * before. A child that has already exited is not signalled (a pid can be reused). Safe to call twice.
+   */
   public kill(): void {
-    this.handle.kill();
-    this.end();
+    if (!this.ended && !this.killed) {
+      this.handle.kill();
+    }
+    this.killed = true;
+    this.finishAll({ kind: 'closed' });
   }
 
   private end(): void {
     this.ended = true;
+    this.finishAll({ kind: 'closed' });
+  }
+
+  private finishAll(reply: Reply): void {
     const open = [...this.pending.values()];
     for (const finish of open) {
-      finish({ kind: 'closed' });
+      finish(reply);
+    }
+  }
+
+  /** An answer line that never ends is a child to end: its requests end as an answer that cannot be read. */
+  private measure(chunk: string): void {
+    this.lineLength = lineLengthAfter(this.lineLength, chunk);
+    if (this.lineLength > MAX_LINE_CHARS && !this.killed) {
+      this.finishAll({ kind: 'error', code: -32700, message: 'The answer line is too long.' });
+      this.kill();
     }
   }
 

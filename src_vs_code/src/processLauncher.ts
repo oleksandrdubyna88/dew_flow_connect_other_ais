@@ -70,7 +70,24 @@ export interface LaunchOptions {
    * spread of `process.env` keeps the case a key was written in. With it the child gets a full copy less those keys, never an empty map.
    */
   readonly withoutEnv?: readonly string[];
+  /**
+   * The ONLY inherited names the child gets (an allow-list), compared without case. Everything else of this process's environment is left out, so a token in the
+   * editor's environment never reaches the child. `env` additions still go on top. Absent: the whole environment, as before.
+   */
+  readonly onlyEnv?: readonly string[];
+  /**
+   * Off win32 and with no shell: start the child in a process group of its own, and make `kill` signal the GROUP — SIGTERM now, SIGKILL after
+   * `killGraceMs` if any member is still there. A child that starts children of its own then ends with all of them, and one that ignores SIGTERM
+   * still ends. On win32 the tree kill is `taskkill /t /f`, as for `killTree`. Absent: the old kill (SIGTERM to the child only, or the
+   * `killTree` rules); only the creds MCP client sets it.
+   */
+  readonly killGroup?: boolean;
+  /** The grace between SIGTERM and SIGKILL of a `killGroup` kill, in milliseconds. */
+  readonly killGraceMs?: number;
 }
+
+/** The grace between SIGTERM and SIGKILL when the caller names none. */
+export const KILL_GRACE_MS = 2000;
 
 /**
  * What a child's environment actually is: this process's, with the caller's additions on top.
@@ -87,13 +104,24 @@ export function childEnvironment(
   additions: Readonly<Record<string, string>> | undefined,
   inherited: NodeJS.ProcessEnv = process.env,
   without: readonly string[] = [],
+  only?: readonly string[],
 ): NodeJS.ProcessEnv | undefined {
-  return changesNothing(additions, without) ? undefined : minus({ ...inherited, ...additions }, without);
+  return changesNothing(additions, without, only) ? undefined : minus({ ...allowed(inherited, only), ...additions }, without);
+}
+
+/** The inherited environment, or — with an allow-list — only the names on it (compared without case). */
+function allowed(inherited: NodeJS.ProcessEnv, only: readonly string[] | undefined): NodeJS.ProcessEnv {
+  if (only === undefined) {
+    return inherited;
+  }
+  const names = new Set(only.map((name) => name.toLowerCase()));
+
+  return Object.fromEntries(Object.entries(inherited).filter(([key]) => names.has(key.toLowerCase())));
 }
 
 /** No addition and no name to take out: the spawn is handed no `env` key at all. */
-const changesNothing = (additions: Readonly<Record<string, string>> | undefined, without: readonly string[]): boolean =>
-  (additions === undefined || Object.keys(additions).length === 0) && without.length === 0;
+const changesNothing = (additions: Readonly<Record<string, string>> | undefined, without: readonly string[], only: readonly string[] | undefined): boolean =>
+  (additions === undefined || Object.keys(additions).length === 0) && without.length === 0 && only === undefined;
 
 /** The environment less the names, compared without case: Windows keys are not case-sensitive. */
 function minus(env: NodeJS.ProcessEnv, without: readonly string[]): NodeJS.ProcessEnv {
@@ -165,7 +193,8 @@ export function workingDirectory(shell: boolean, cwd: string | undefined): strin
 export function launch(target: string, args: readonly string[], options: LaunchOptions = {}): ProcessHandle {
   const shell = options.shell === true;
   const cwd = workingDirectory(shell, options.cwd);
-  const env = childEnvironment(options.env, process.env, options.withoutEnv);
+  const env = childEnvironment(options.env, process.env, options.withoutEnv, options.onlyEnv);
+  const group = ownGroup(shell, options);
 
   let child: ReturnType<typeof spawn> | undefined;
   let failure = '';
@@ -173,6 +202,7 @@ export function launch(target: string, args: readonly string[], options: LaunchO
     child = spawn(target, [...args], {
       shell,
       windowsHide: true,
+      ...(group === undefined ? {} : { detached: true }),
       ...(cwd === undefined ? {} : { cwd }),
       ...(env === undefined ? {} : { env }),
     });
@@ -180,8 +210,18 @@ export function launch(target: string, args: readonly string[], options: LaunchO
     failure = reason instanceof Error ? reason.message : String(reason);
   }
 
-  return child === undefined ? failedHandle(failure) : liveHandle(child, killsTree(shell, options));
+  return child === undefined ? failedHandle(failure) : liveHandle(child, killsTree(shell, options), group);
 }
+
+/** The grace of a group kill when the child gets a process group of its own (off win32, no shell, asked for), else `undefined`. */
+function ownGroup(shell: boolean, options: LaunchOptions): number | undefined {
+  return options.killGroup === true && groupsExist(shell) ? graceOf(options) : undefined;
+}
+
+/** Process groups are a POSIX thing, and a shell is always killed as a tree. */
+const groupsExist = (shell: boolean): boolean => !shell && process.platform !== 'win32';
+
+const graceOf = (options: LaunchOptions): number => options.killGraceMs ?? KILL_GRACE_MS;
 
 /** Whether a kill must take the whole tree: a shell is always in the way, and a caller may ask for it with none. */
 function killsTree(shell: boolean, options: LaunchOptions): boolean {
@@ -330,7 +370,7 @@ function lineSplitter(deliver: (line: string) => void): { push(text: string): vo
   };
 }
 
-function liveHandle(child: ReturnType<typeof spawn>, shell: boolean): ProcessHandle {
+function liveHandle(child: ReturnType<typeof spawn>, shell: boolean, groupGraceMs: number | undefined): ProcessHandle {
   const stdout = replayingFan<string>();
   const lines = replayingFan<string>();
   const exited = onceFan<number>();
@@ -380,7 +420,7 @@ function liveHandle(child: ReturnType<typeof spawn>, shell: boolean): ProcessHan
     onError: errored.on,
     stderrTail: () => stderr.tail,
     kill: () => {
-      const failed = killTree(child, shell);
+      const failed = killTree(child, shell, groupGraceMs);
       if (failed.length > 0) {
         // Not swallowed: a tree kill that could not even start is why a vendor process is still
         // running, and that sentence belongs where the caller already looks. (codex, the code round.)
@@ -436,9 +476,23 @@ function writeLine(child: ReturnType<typeof spawn>, line: string): boolean {
  *
  * @returns why the tree kill could not be started, or an empty string when it was
  */
-function killTree(child: ReturnType<typeof spawn>, shell: boolean): string {
+function killTree(child: ReturnType<typeof spawn>, shell: boolean, groupGraceMs: number | undefined): string {
   const pid = child.pid;
-  if (!shell || process.platform !== 'win32' || pid === undefined) {
+  if (pid === undefined || hasExited(child)) {
+    child.kill();
+
+    return '';
+  }
+  if (groupGraceMs !== undefined) {
+    return killGroup(pid, groupGraceMs);
+  }
+
+  return killOne(child, pid, shell);
+}
+
+/** A child that is still running and has no group of its own: the whole tree through `taskkill` on win32 when asked for, else the child alone. */
+function killOne(child: ReturnType<typeof spawn>, pid: number, shell: boolean): string {
+  if (!shell || process.platform !== 'win32') {
     child.kill();
 
     return '';
@@ -448,6 +502,32 @@ function killTree(child: ReturnType<typeof spawn>, shell: boolean): string {
   child.kill();
 
   return failed;
+}
+
+/** Whether node has seen the child end. Windows reuses pids, so a tree kill by number is not sent to a child that has already gone. */
+const hasExited = (child: ReturnType<typeof spawn>): boolean => child.exitCode !== null || child.signalCode !== null;
+
+/**
+ * SIGTERM to the child's process group now, and SIGKILL to the group after `graceMs` — the timer does not keep the process alive. The group id is
+ * the child's pid, because the child was started as the leader of its own group; a group that has no member left answers ESRCH, which is not a failure.
+ *
+ * @returns why the signal could not be sent, or an empty string
+ */
+function killGroup(pid: number, graceMs: number): string {
+  const failed = signalGroup(pid, 'SIGTERM');
+  setTimeout(() => { signalGroup(pid, 'SIGKILL'); }, graceMs).unref();
+
+  return failed;
+}
+
+function signalGroup(pid: number, signal: NodeJS.Signals): string {
+  try {
+    process.kill(-pid, signal);
+
+    return '';
+  } catch (reason) {
+    return (reason as NodeJS.ErrnoException).code === 'ESRCH' ? '' : (reason instanceof Error ? reason.message : String(reason));
+  }
 }
 
 /**

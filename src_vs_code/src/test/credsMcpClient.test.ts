@@ -1,10 +1,10 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { CredsMcpClient, type CredsCall } from '../credsMcpClient';
-import { type Clock } from '../credsMcpSession';
+import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
+import { CredsSession, type Clock } from '../credsMcpSession';
 import { CONSENT_DEADLINE_MS, failureSentence, PLAIN_DEADLINE_MS, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { ownedTemp } from './ownedTemp';
@@ -67,19 +67,29 @@ interface Rig {
 }
 
 /** A client wired to the fake child with `extra` arguments; it is disposed when the test ends. */
-function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}): Rig {
+function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}, killGraceMs?: number): Rig {
   const dir = ownedTemp('coai-creds-client');
   const record = join(dir, 'record.jsonl');
   const release = join(dir, 'person-answered');
   const road = { target: process.execPath, args: [FAKE, `--record=${record}`, `--hold=${release}`, ...extra] };
   const clock = new FakeClock();
-  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts } });
-  t.after(() => { client.dispose(); });
+  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts }, ...(killGraceMs === undefined ? {} : { killGraceMs }) });
   const received = (): readonly Record<string, unknown>[] => (existsSync(record)
     ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>)
     : []);
+  // A test whose fix is broken must FAIL, not hang: whatever it started is ended by pid when the test is over, so the runner can exit.
+  t.after(() => { client.dispose(); reap(received()); });
 
   return { client, clock, record, release, received, tools: () => received().filter((one) => one.method === 'tools/call').map((one) => String(one.tool)) };
+}
+
+/** Ends by SIGKILL every process that the fake recorded (itself and its grandchild); a process that is already gone is not an error. */
+function reap(recorded: readonly Record<string, unknown>[]): void {
+  for (const one of recorded) {
+    if (typeof one.pid === 'number') {
+      try { process.kill(one.pid, 'SIGKILL'); } catch { /* already gone */ }
+    }
+  }
 }
 
 /** Waits (real time, short) until `condition` holds; a hang names itself. */
@@ -307,4 +317,141 @@ test('the client and its session start a program with an argument list and never
   assert.equal(FORBIDDEN.test("spawn('x', [], { shell: true })"), true, 'the scan finds a known case');
   assert.equal(FORBIDDEN.test("import { exec } from 'node:child_process'"), true, 'the scan finds a known case');
   assert.match(readFileSync(join(process.cwd(), 'src', 'credsMcpSession.ts'), 'utf8'), /killTree:\s*true/u, 'the child tree is ended with the child');
+});
+
+// ---- the security verify of story s2 (E2S-1 to E2S-9) ----
+
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const gone = (what: string, pid: number): Promise<void> => until(`${what} (pid ${pid}) ended`, () => !alive(pid));
+
+/** The pids that the fake child recorded: itself and, with `--grandchild`, its own child. */
+function tree(received: () => readonly Record<string, unknown>[]): { readonly child: number; readonly grandchild: number } {
+  return { child: Number(received().find((one) => one.method === 'start')?.pid), grandchild: Number(received().find((one) => one.method === 'grandchild')?.pid) };
+}
+
+test('E2S-1: dispose ends the WHOLE tree: the child and the child that it started', async (t) => {
+  const { client, received } = rig(t, ['--grandchild']);
+  await client.call('creds_list').result;
+  const { child, grandchild } = tree(received);
+  assert.ok(Number.isInteger(grandchild) && alive(grandchild), 'the grandchild is running before the dispose');
+
+  client.dispose();
+
+  await gone('the child', child);
+  await gone('the grandchild', grandchild);
+});
+
+test('E2S-1: the wedge kill after the plain deadline ends the whole tree, and the next call starts a new child', async (t) => {
+  const { client, clock, received } = rig(t, ['--grandchild', '--hang=creds_list']);
+  const call = client.call('creds_list');
+  await until('the list call reached the child', () => received().some((one) => one.tool === 'creds_list'));
+  const { child, grandchild } = tree(received);
+
+  clock.advance(PLAIN_DEADLINE_MS);
+  await call.result;
+
+  await gone('the child', child);
+  await gone('the grandchild', grandchild);
+  assert.equal((await client.call('creds_folders').result).kind, 'ok');
+  assert.equal(received().filter((one) => one.method === 'start').length, 2);
+});
+
+test('E2S-1: a child that ignores SIGTERM is ended by SIGKILL after the grace, with its child', async (t) => {
+  const { client, received } = rig(t, ['--grandchild', '--ignore-term'], {}, 400);
+  await client.call('creds_list').result;
+  await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+
+  client.dispose();
+
+  if (process.platform !== 'win32') {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(alive(child) && alive(grandchild), true, 'SIGTERM alone does not end them: they ignore it');
+  }
+  await gone('the child', child);
+  await gone('the grandchild', grandchild);
+});
+
+test('E2S-1: a killed session is not ended until its child has really exited, and it takes no request meanwhile', async (t) => {
+  const dir = ownedTemp('coai-creds-session');
+  const record = join(dir, 'record.jsonl');
+  const session = new CredsSession({ target: process.execPath, args: [FAKE, '--ignore-term', `--record=${record}`] }, new FakeClock(), { envNames: SPIKE_FACTS.envNames, killGraceMs: 500 });
+  const recorded = (): readonly Record<string, unknown>[] => (existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
+  t.after(() => { session.kill(); reap(recorded()); });
+  await until('the child started', () => existsSync(record));
+
+  session.kill();
+
+  assert.equal(session.isEnded, false, 'the child is still running: it ignores SIGTERM');
+  assert.equal(session.isUnusable, true);
+  assert.equal((await session.request('tools/list', {}, 1_000).reply).kind, 'closed', 'a killed session takes no request');
+  await until('the child exited', () => session.isEnded);
+});
+
+test('E2S-2: a plain call that is not answered while a consent call waits does NOT kill the child; the consent call keeps its 5 minutes', async (t) => {
+  const { client, clock, release, received, tools } = rig(t, ['--serialize']);
+  const create = client.call('creds_create', { folder: 'f-1' });
+  await until('the create call reached the child', () => tools().includes('creds_create'));
+  const list = client.call('creds_list');
+  await until('the list call reached the child', () => tools().includes('creds_list'));
+
+  clock.advance(PLAIN_DEADLINE_MS + 1_000);
+  const listOutcome = await list.result;
+
+  assert.equal(listOutcome.kind === 'failed' && listOutcome.why, 'deadline', 'the plain call ends at its own deadline');
+  assert.equal(await settled(create), 'pending', 'the consent call is still waiting for the person: the child was not killed under it');
+  writeFileSync(release, 'yes');
+  assert.equal((await create.result).kind, 'ok');
+  assert.equal(received().filter((one) => one.method === 'start').length, 1);
+});
+
+test('E2S-3: the child gets only the allow-listed names of the environment: a planted name is not there, and a name of the list is', async (t) => {
+  process.env['COAI_PLANTED_SECRET_NAME_9Z'] = 'not-a-real-secret';
+  t.after(() => { delete process.env['COAI_PLANTED_SECRET_NAME_9Z']; });
+  const { client, received } = rig(t);
+
+  await client.call('creds_list').result;
+
+  const names = ((received().find((one) => one.method === 'start')?.env ?? []) as string[]).map((name) => name.toLowerCase());
+  assert.equal(names.includes('coai_planted_secret_name_9z'), false);
+  assert.equal(names.includes('path'), true, 'the names of the list are passed');
+  const allowed = SPIKE_FACTS.envNames.map((name) => name.toLowerCase());
+  assert.deepEqual(names.filter((name) => !allowed.includes(name)), [], 'nothing outside the list');
+});
+
+test('E2S-4: a road whose target is not an absolute path starts nothing and says the creds MCP was not found; the child runs in the temp folder', async (t) => {
+  const bare = rig(t, [], { road: { target: 'node', args: [FAKE] } });
+  const outcome = await bare.client.call('creds_list').result;
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'absent');
+  assert.deepEqual(bare.received(), []);
+  assert.deepEqual([['/usr/bin/x', 'linux', true], ['x', 'linux', false], ['./x', 'linux', false], ['C:\\x\\y.exe', 'win32', true], ['C:/x/y.exe', 'win32', true], ['\\\\host\\share\\y.exe', 'win32', true], ['\\x.exe', 'win32', false], ['x.exe', 'win32', false]]
+    .filter(([target, platform, expected]) => isAbsoluteTarget(target as string, platform as NodeJS.Platform) !== expected), []);
+
+  const { client, received } = rig(t);
+  await client.call('creds_list').result;
+  const cwd = realpathSync(String(received().find((one) => one.method === 'start')?.cwd));
+  assert.notEqual(cwd, realpathSync(process.cwd()), 'the working directory is not the one of the editor host (the opened workspace)');
+  assert.equal(cwd.startsWith(realpathSync(process.cwd())), false);
+});
+
+test('E2S-7: an argument full of shell characters reaches the child as ONE element, byte for byte, and nothing is executed', async (t) => {
+  const pwn = join(ownedTemp('coai-creds-argv'), 'pwned');
+  const hostile = `--note=$(touch ${pwn}); echo a | b & "q" 'r' \`x\` > ${pwn}`;
+  const { client, received } = rig(t, [hostile]);
+
+  await client.call('creds_list').result;
+
+  const argv = (received().find((one) => one.method === 'start')?.argv ?? []) as string[];
+  assert.equal(argv.filter((one) => one === hostile).length, 1);
+  assert.equal(existsSync(pwn), false, 'no shell ran the text');
+});
+
+test('E2S-9: an answer line that never ends ends the child, and the call as an answer that cannot be read', async (t) => {
+  const { client, received } = rig(t, ['--overflow=creds_list']);
+
+  const outcome = await Promise.race([client.call('creds_list').result, new Promise<'no answer'>((resolve) => setTimeout(() => { resolve('no answer'); }, 5_000))]);
+
+  assert.notEqual(outcome, 'no answer', 'the call was never ended: the endless line was kept for ever');
+  assert.equal(outcome !== 'no answer' && outcome.kind === 'failed' && outcome.why, 'protocol');
+  await gone('the child', tree(received).child);
 });

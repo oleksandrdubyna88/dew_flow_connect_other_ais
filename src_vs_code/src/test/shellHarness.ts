@@ -125,6 +125,8 @@ export interface RecordingEditor {
   readonly commands: Map<string, Handler>;
   readonly serializers: Map<string, { deserializeWebviewPanel: (panel: unknown, state: unknown) => Thenable<void> | void }>;
   readonly viewProviders: Map<string, unknown>;
+  /** The tree data providers the entry registered, by view id. */
+  readonly treeProviders: Map<string, unknown>;
   readonly uriHandlers: unknown[];
   /** Every registration the editor was asked for, in order, as `command:<id>` / `serializer:<type>` / `view:<type>`: a second one for an id is a defect VS Code would refuse. */
   readonly registrations: string[];
@@ -137,6 +139,7 @@ export function recordingEditor(): RecordingEditor {
   const commands = new Map<string, Handler>();
   const serializers = new Map<string, { deserializeWebviewPanel: (panel: unknown, state: unknown) => Thenable<void> | void }>();
   const viewProviders = new Map<string, unknown>();
+  const treeProviders = new Map<string, unknown>();
   const uriHandlers: unknown[] = [];
   const calls: string[] = [];
   const registrations: string[] = [];
@@ -148,6 +151,8 @@ export function recordingEditor(): RecordingEditor {
   });
   const vscode = {
     ThemeIcon: class { constructor(public readonly id: string) {} },
+    TreeItem: class { constructor(public readonly label: string, public readonly collapsibleState?: number) {} },
+    TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
     ThemeColor: class { constructor(public readonly id: string) {} },
     EventEmitter: class { event = () => disposable; fire(): void { /* nobody listens */ } dispose(): void { /* nothing held */ } },
     Disposable: class { dispose(): void { /* nothing held */ } },
@@ -179,7 +184,7 @@ export function recordingEditor(): RecordingEditor {
       tabGroups: { all: [], activeTabGroup: { activeTab: undefined }, onDidChangeTabs: () => disposable },
       registerWebviewPanelSerializer: (type: string, serializer: { deserializeWebviewPanel: (panel: unknown, state: unknown) => Thenable<void> | void }) => { registrations.push(`serializer:${type}`); serializers.set(type, serializer); return disposable; },
       registerWebviewViewProvider: (type: string, provider: unknown) => { registrations.push(`view:${type}`); viewProviders.set(type, provider); return disposable; },
-      registerTreeDataProvider: (id: string) => { registrations.push(`tree:${id}`); return disposable; },
+      registerTreeDataProvider: (id: string, provider: unknown) => { registrations.push(`tree:${id}`); treeProviders.set(id, provider); return disposable; },
       registerUriHandler: (handler: unknown) => { uriHandlers.push(handler); return disposable; },
     }),
     workspace: section('workspace', {
@@ -189,7 +194,7 @@ export function recordingEditor(): RecordingEditor {
     }),
   };
 
-  return { vscode, commands, serializers, viewProviders, uriHandlers, registrations, calls };
+  return { vscode, commands, serializers, viewProviders, treeProviders, uriHandlers, registrations, calls };
 }
 
 /** Routes `require('vscode')` to `editor` for every module loaded until the returned function is called. */

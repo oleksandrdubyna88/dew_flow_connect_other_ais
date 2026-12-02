@@ -41,6 +41,13 @@ export interface CredsCall {
 export interface CredsClientOptions {
   readonly facts?: CredsSpikeFacts;
   readonly clock?: Clock;
+  /** The grace between SIGTERM and SIGKILL when the child is ended; a test makes it short. */
+  readonly killGraceMs?: number;
+}
+
+/** Whether the road's target is an absolute path of this system: a bare name would be looked for in the working directory and on a search path. */
+export function isAbsoluteTarget(target: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' ? /^(?:[A-Za-z]:[\\/]|\\\\)/u.test(target) : target.startsWith('/');
 }
 
 interface Slot {
@@ -66,6 +73,7 @@ const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (
 export class CredsMcpClient {
   private readonly facts: CredsSpikeFacts;
   private readonly clock: Clock;
+  private readonly killGraceMs: number | undefined;
   private session: Promise<CredsSession | CredsOutcome> | undefined;
   private live: CredsSession | undefined;
   private tail: Promise<unknown> = Promise.resolve();
@@ -78,6 +86,7 @@ export class CredsMcpClient {
   public constructor(options: CredsClientOptions = {}) {
     this.facts = options.facts ?? SPIKE_FACTS;
     this.clock = options.clock ?? realClock;
+    this.killGraceMs = options.killGraceMs;
   }
 
   /** The calls that wait for the person, or for another call: what the view shows. */
@@ -227,17 +236,16 @@ export class CredsMcpClient {
   }
 
   private dropEnded(): void {
-    if (this.live?.isEnded === true) {
+    if (this.live?.isUnusable === true) {
       this.forget(this.live);
     }
   }
 
   private async start(): Promise<CredsSession | CredsOutcome> {
-    const road = this.facts.road;
-    if (road === undefined) {
+    const session = this.newSession();
+    if (session === undefined) {
       return failed('absent');
     }
-    const session = new CredsSession(road, this.clock);
     this.live = session;
     const outcome = initializeFailure(session, await session.initialize(PLAIN_DEADLINE_MS).reply);
     if (outcome !== undefined) {
@@ -248,6 +256,16 @@ export class CredsMcpClient {
     session.tools = await this.listTools(session);
 
     return session;
+  }
+
+  /** A session on the road of the facts, or `undefined` when there is no road or its target is not an absolute path. */
+  private newSession(): CredsSession | undefined {
+    const road = this.facts.road;
+    if (road === undefined || !isAbsoluteTarget(road.target)) {
+      return undefined;
+    }
+
+    return new CredsSession(road, this.clock, { envNames: this.facts.envNames, ...(this.killGraceMs === undefined ? {} : { killGraceMs: this.killGraceMs }) });
   }
 
   private async listTools(session: CredsSession): Promise<ReadonlySet<string> | undefined> {

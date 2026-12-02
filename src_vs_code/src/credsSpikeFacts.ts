@@ -8,6 +8,13 @@
  * <p>Open until the spike: the road (S1), the second call while a dialog is open (S4), the signal of a dropped ssh connection
  * (S2, read by story s3 only) and the road of a file to the host (S3, read by story s4 only). No import, so every module may
  * read it.</p>
+ *
+ * <p>One more measure belongs to S4 and must be recorded BEFORE the road is filled: whether `creds_folders` and `creds_list` ever open a
+ * dialog. The SPEC says that they never ask; the creds source says that every FOLDER action raises the modal. The client gives them the 30 s
+ * deadline, and a plain call that is not answered in time kills the child — so a dialog that stays open longer than that would be cut. A tool
+ * that asks goes into `consentTools`. (Security verify of story s2, E2S-5.)</p>
+ *
+ * <p>`envNames` is a plan value too: the child gets ONLY these names of the editor's environment. S1 confirms what the creds MCP needs.</p>
  */
 
 /** How the extension host starts the creds MCP: an executable and an argument list, never a shell line. */
@@ -30,7 +37,15 @@ export interface CredsSpikeFacts {
   readonly dropSignal: 'unknown';
   /** S3: the road of a file to the host (story s4 reads it). `'unknown'` until measured. */
   readonly fileRoad: 'unknown';
+  /** S1: the names of the editor's environment that the creds MCP child is given — nothing else of it. The plan's list until the spike has measured it. */
+  readonly envNames: readonly string[];
 }
+
+/** What a program needs to start and find its own files, and nothing that can be a credential: the plan's list for the creds MCP child. */
+const PLANNED_ENV_NAMES: readonly string[] = [
+  'PATH', 'PATHEXT', 'SystemRoot', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'USERNAME', 'USER', 'LOGNAME',
+  'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'ProgramFiles', 'LANG', 'LC_ALL', 'XDG_RUNTIME_DIR', 'DOTNET_ROOT',
+];
 
 /** The tools of the creds MCP that coai calls. The client refuses a name that is not here and lists these. */
 export const CREDS_TOOLS = ['creds_list', 'creds_folders', 'creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec'] as const;
@@ -48,4 +63,5 @@ export const SPIKE_FACTS: CredsSpikeFacts = {
   serializesCalls: false,
   dropSignal: 'unknown',
   fileRoad: 'unknown',
+  envNames: PLANNED_ENV_NAMES,
 };
