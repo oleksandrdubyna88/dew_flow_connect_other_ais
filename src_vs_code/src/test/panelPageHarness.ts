@@ -65,7 +65,7 @@ const NO_PARENT: PageParent = {
  * Just enough of a control for the script's `dataset`, `value` and caret reads — and, since the list search box
  * (research/PLAN_model_search_and_busy_marks.md, Epic 2), for a select's options to be moved, removed and re-added.
  *
- * <p>Stricter than a DOM wherever the two can differ, never more permissive (`generated-code-tests.md` §3): a select
+ * <p>Stricter than a DOM wherever the two can differ, never more permissive (`testing.md`): a select
  * refuses a value none of its options carries (a DOM selects nothing and answers `''`), `removeChild` of a node that is
  * not a child throws (a DOM throws `NotFoundError`), and `appendChild` MOVES a node rather than copying it.</p>
  */
@@ -578,7 +578,7 @@ export function runPanel(state: PanelState, options: RunOptions = {}): Page {
 
 /**
  * What the fake document answers for a selector: the setting controls, the command buttons, and nothing
- * for any other selector — stricter than a DOM, never more permissive (`generated-code-tests.md` §3).
+ * for any other selector — stricter than a DOM, never more permissive (`testing.md`).
  */
 export function selected(
   selector: string, controls: readonly Control[], commands: readonly Control[], prompts: readonly Control[],

@@ -361,7 +361,7 @@ test('the redactor rewrites no code this product can emit', () => {
   // redaction, on the ground that a code like `oauth-token-expired` could come back as
   // `oauth-[redacted]-expired` and stop matching the key the suppressor admitted. Exempting them
   // broke the older and better invariant - EVERY string field is redacted, because "a measure
-  // applied at SOME of its sites" is the defect security.md names - and an existing test said so.
+  // applied at SOME of its sites" is the defect one-road-in.md names - and an existing test said so.
   //
   // So the invariant stays whole and the concern becomes this: every `code` literal the product
   // can write is in the generated inventory, and redaction must be a no-op on all of them. A code

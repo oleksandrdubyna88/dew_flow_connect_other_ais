@@ -143,6 +143,7 @@ sequenceDiagram
   65 336, so the base and the tier spend **83 324**, which would have left 6 676 at 90 000 and put `common/test-leftovers.md` on no branch). That leaves **9 977** again, the
   figure before the pin; the tail takes one rule on 36.7 % of 3 000 branch names (1 102), two on 55.2 % (1 655), three on 8.1 % (243), mean 1.71; `common/test-leftovers.md`
   (8 794 characters) is drawn on 5.1 % (153 of 3 000; 7 of the 100 fixed names, the same seven). The figures above are the 90 000-byte history. Numbers: `research/RESULTS_rules_selection_budget.md` (last section).
+  **Since 2026-12-01 (conventions pin `a7a08b5`, the shared rules cleaned up) the budget is still 93 301 but the tier is 24 486 and the base and the tier spend 42 555, leaving 50 746.** The tail now takes 7 to 19 rules on the hundred fixed names (11 on the canary branch) and `common/test-leftovers.md` (a 2 784-character core) is drawn on 42 of the 100 (1 194 of 3 000); the figures above are history. Whether the budget should fall is the owner's decision.
 
   **That number is the same on every platform only since 2026-09-18.** Until then `RuleFiles.Read`
   handed the collector whatever the disk held, so a CRLF checkout measured **78 855** — one character
@@ -158,10 +159,9 @@ sequenceDiagram
   The 1 145 / 77 562 / 78 855 figures in this paragraph are the 2026-09-18 measurements at 80 000 bytes
   and stay as the history of the CRLF defect. The rotation has room since 2026-10-16;
   `StageRulesTests.AtTheDefaultBudget_TheBaseAndTheTier_SpendExactlyTheirPinnedBytes` (the measuring test and drift
-  guard: 17 988 + 65 336 = 83 324 of 93 301 since 2026-11-06 (the conventions pin at 37b9aa5, `common/testing.md` +3 301, and the owner's raise of the budget; 17 988 + 62 035 = 80 023 of 90 000 before); 17 963 + 62 035 since 2026-11-01 (the conventions pin at 105d53c), re-measured and unchanged on 2026-11-02 (the pin at 5863c60: free tail still 10 002, `common/test-leftovers.md` an 8 794-character core, 8 403 before; the new `common/test-leftovers-baseline.md` is 9 123 characters and a tail rule outside the tier; the same 7 of 100 fixed names draw the core, 142 of 3 000 (4.7 %) against 147); 17 963 + 62 061 before that; 17 947 + 62 061 before E1.S2's --host-facts; 17 925 + 62 061 from 2026-10-19; 17 906 + 62 061 before `.agents/PROJECT.md` named `--round-authors`),
-  `AtTheDefaultBudget_TheRotatedTail_FitsAtMostThreeRules` (the exact three tail rules on the canary branch,
-  the measured maximum elsewhere),
-  `AtTheDefaultBudget_EveryBranchReachesAtLeastOneTailRule` (at least one) and
+  guard: 18 069 + 24 486 = 42 555 of 93 301 since 2026-12-01 (the conventions pin at `a7a08b5`: the shared rules were cleaned up and the tier fell by 40 850; free tail 50 746); 17 988 + 65 336 = 83 324 of 93 301 from 2026-11-06 (the conventions pin at 37b9aa5, `common/testing.md` +3 301, and the owner's raise of the budget; 17 988 + 62 035 = 80 023 of 90 000 before); 17 963 + 62 035 since 2026-11-01 (the conventions pin at 105d53c), re-measured and unchanged on 2026-11-02 (the pin at 5863c60: free tail still 10 002, `common/test-leftovers.md` an 8 794-character core, 8 403 before; the new `common/test-leftovers-baseline.md` is 9 123 characters and a tail rule outside the tier; the same 7 of 100 fixed names draw the core, 142 of 3 000 (4.7 %) against 147); 17 963 + 62 061 before that; 17 947 + 62 061 before E1.S2's --host-facts; 17 925 + 62 061 from 2026-10-19; 17 906 + 62 061 before `.agents/PROJECT.md` named `--round-authors`),
+  `AtTheDefaultBudget_TheRotatedTail_IsExactlyTheMeasuredRules` (the exact tail rules on the canary branch — three until 2026-12-01, eleven at pin `a7a08b5` — and the measured maximum elsewhere, 19),
+  `AtTheDefaultBudget_EveryBranchReachesTheMeasuredTailFloor` (at least the measured minimum, 7; it was "at least one") and
   `AtTheDefaultBudget_TheTestLeftoversRule_IsShownOnTheBranchesThatDrawIt` pin the facts and fail the day they change;
   `RuleFilesTests.TheDefaultBudget_IsTheOperatorsNumber` pins the number itself.
   `string.GetHashCode` is unusable here: .NET randomises it per process,
