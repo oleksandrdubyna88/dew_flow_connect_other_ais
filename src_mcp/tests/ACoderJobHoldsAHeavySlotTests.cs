@@ -36,13 +36,29 @@ public sealed class ACoderJobHoldsAHeavySlotTests
 
     // ---------- helpers ----------
 
-    private static SlotBroker BrokerAt(string folder, int slots, long memoryMb = 100_000) =>
+    private static void NeedLinuxSlots() => Assert.SkipUnless(OperatingSystem.IsLinux(), "the host-level slots are flock files and exist on Linux only; a coder holds none elsewhere");
+
+    private static SlotBroker BrokerAt(string folder, int slots, long memoryMb = 100_000)
+    {
+        NeedLinuxSlots();
+
+        return BrokerOf(folder, slots, memoryMb);
+    }
+
+    private static SlotBroker BrokerOf(string folder, int slots, long memoryMb) =>
         new(SlotDirectory.Open(key => key == SlotDirectory.SettingKey ? folder : null, "/nonexistent-home").Should().BeOfType<SlotOpened.Ready>().Subject.Directory, slots, MemInfo.Fixed(memoryMb), TimeProvider.System, HostKind.Linux);
 
     private static SlotLease Hold(SlotBroker broker, string holder = Other, long mb = 3000) =>
         broker.Take(mb, holder).Should().BeOfType<SlotAnswer.Taken>().Subject.Lease;
 
-    private static SlotBook LedgerAt(string folder) =>
+    private static SlotBook LedgerAt(string folder)
+    {
+        NeedLinuxSlots();
+
+        return LedgerOf(folder);
+    }
+
+    private static SlotBook LedgerOf(string folder) =>
         new SlotLedger(SlotDirectory.Open(key => key == SlotDirectory.SettingKey ? folder : null, "/nonexistent-home").Should().BeOfType<SlotOpened.Ready>().Subject.Directory).Read().Should().BeOfType<LedgerRead.Book>().Subject.Value;
 
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
@@ -224,7 +240,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     [Fact]
     public void D1_OnlyTheCoderHoldsASlot_AndTheCapCountsEveryRoleButCoderAndWork()
     {
-        HeavyRoles.HoldsASlot("coder").Should().BeTrue();
+        HeavyRoles.HoldsASlot("coder").Should().Be(OperatingSystem.IsLinux(), "a coder holds a slot where slots exist, and none elsewhere");
         foreach (var role in RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Where(role => role is not ("coder" or "work")))
         {
             HeavyRoles.HoldsASlot(role).Should().BeFalse(role);
@@ -369,6 +385,8 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     [Fact]
     public void D3_TheSlotFolderSetting_IsAnAbsolutePath_OrRefusedWithTheName()
     {
+        NeedLinuxSlots();
+
         var (ok, _) = RoleJobSettings.Read(key => key == SlotDirectory.SettingKey ? "/var/lib/somewhere/slots" : null, false, 8);
         var (none, refusal) = RoleJobSettings.Read(key => key == SlotDirectory.SettingKey ? "relative/slots" : null, false, 8);
 

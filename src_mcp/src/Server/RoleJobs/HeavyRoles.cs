@@ -37,8 +37,8 @@ internal static class HeavyRoles
     /// <summary>How often a runner tries again inside <see cref="SlotWait"/>.</summary>
     public static readonly TimeSpan TryEvery = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>Whether a job of this role holds a heavy slot for its life.</summary>
-    public static bool HoldsASlot(string role) => role == RoleDescriptors.Coder;
+    /// <summary>Whether a job of this role holds a heavy slot for its life. Only on Linux: the slots are flock files that no other host has, and a coder is launched in a Linux unit only (the boundary refuses it on any other host before a model is asked), so there it holds none and the refusal that names the host stays the boundary's.</summary>
+    public static bool HoldsASlot(string role) => role == RoleDescriptors.Coder && OperatingSystem.IsLinux();
 
     /// <summary>Whether a live job of this role counts against <c>COAI_ROLE_JOBS_MAX</c>: every role but <c>coder</c> and <c>work</c>.</summary>
     public static bool CountsForTheCap(string role) => role != RoleDescriptors.Coder && role != Work;
