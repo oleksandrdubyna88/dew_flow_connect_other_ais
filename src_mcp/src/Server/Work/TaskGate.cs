@@ -157,6 +157,12 @@ internal sealed class TaskGate(PanelService service, string dataDir, GitHistory 
         string reply;
         try
         {
+            // The caller of the review_code tool opens the session of the branch first (that is where the coder's branch takes the plan round of its feature); a run is that caller. Idempotent, and only when there is no session yet.
+            if (_sessions.Load(request.RepoPath, branch) is null && ErrorOf(await service.OpenAsync(request.RepoPath, branch, ct: ct)) is { } notOpened)
+            {
+                return Refused(notOpened);
+            }
+
             reply = await service.ReviewCodeAsync(request.RepoPath, branch, request.BaseSha, request.ScopeText, request.Again, request.WorkItem, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)

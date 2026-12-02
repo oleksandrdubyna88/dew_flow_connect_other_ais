@@ -256,7 +256,7 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
         var noRepo = await gate.RunRoundAsync(Request() with { RepoPath = _temp.At("not-a-repo") }, Ct);
 
         noPlan.Refused.Should().BeTrue();
-        noPlan.Sentence.Should().Contain("open");
+        noPlan.Sentence.Should().Contain("plan round", "the gate's own sentence for a branch whose plan has not proceeded (the run opens the branch's session first, as the tool's caller does, so it is no longer the sentence of a missing session)");
         noRepo.Refused.Should().BeTrue();
         noRepo.Sentence.Should().NotBeEmpty();
     }
