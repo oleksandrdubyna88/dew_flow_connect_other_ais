@@ -61,13 +61,13 @@ export const countJqRow = (): void => { jqRows += 1; };
 /** One test for each shell that is there; with none, one skipped test that says why. */
 export function shellTest(name: string, body: (shell: Shell, context: TestContext) => Promise<void>, options: { readonly skip?: string; readonly timeout?: number } = {}): void {
   if (SHELLS.length === 0) {
-    test(name, { skip: NO_SH }, () => undefined);
+    void test(name, { skip: NO_SH }, () => undefined);
 
     return;
   }
   for (const shell of SHELLS) {
     const settings = { timeout: options.timeout ?? 20_000, ...(options.skip === undefined ? {} : { skip: options.skip }) };
-    test(`${name} [${shell.label}]`, settings, (context) => body(shell, context));
+    void test(`${name} [${shell.label}]`, settings, (context) => body(shell, context));
   }
 }
 
