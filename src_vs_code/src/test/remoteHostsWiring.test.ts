@@ -261,7 +261,7 @@ test('A1-T15 (T15, host): the hosts list builds its choices through choicesOf, o
 });
 
 /** The reads of F1-S1, over a text: what the scan of `remoteSessionHost.ts` and its samples share. Each pattern may span lines. */
-function followScan(text: string): Readonly<Record<'watches' | 'focuses', number> & Record<'nudgedWatch' | 'filtered' | 'nudgedAtStart' | 'nudgedFocus' | 'lookIsChanged' | 'offInTest', boolean>> {
+function followScan(text: string): Readonly<Record<'watches' | 'focuses', number> & Record<'nudgedWatch' | 'filtered' | 'nudgedAtStart' | 'nudgedFocus' | 'lookIsChanged' | 'offInTest' | 'afterFolder', boolean>> {
   const follow = text.includes('function followOtherWindows(') ? bodyOf(text, 'function followOtherWindows(') : '';
 
   return {
@@ -277,7 +277,9 @@ function followScan(text: string): Readonly<Record<'watches' | 'focuses', number
     // The `look` of the helper and the keeper's `changed` are ONE closure, named once.
     lookIsChanged: countIn(text, /\bconst look = /gu) === 1 && /lookSoon\(\{\s*look,/u.test(follow) && /keeperOf\(context, folder, look\)/u.test(text),
     // Neither is started in test mode: the watch only under `!test`, the focus hook only in the branch of `test ? [] :`.
-    offInTest: /if \(!test\) \{\s*watchFolder\(true\);\s*\}/u.test(follow) && /\.\.\.\(test \? \[\] : \[\s*vscode\.window\.onDidChangeWindowState\(/u.test(follow)
+    // The real watch starts after the hosts folder (and with it its parent) is made, through the one maker of the disk module (3.6).
+    afterFolder: /if \(!test\) \{[\s\S]{0,200}?startAfterFolder\(\(\) => hostsFolderMade\(folder\), \(\) => \{[^;]*?watchFolder\(true\)/u.test(follow),
+    offInTest: /if \(!test\) \{[\s\S]{0,200}?watchFolder\(true\)/u.test(follow) && /\.\.\.\(test \? \[\] : \[\s*vscode\.window\.onDidChangeWindowState\(/u.test(follow)
       && /followOtherWindows\(folder, look, context\.extensionMode === vscode\.ExtensionMode\.Test\)/u.test(text),
   };
 }
@@ -292,6 +294,7 @@ test('F1-S1: the host has one watch of the hosts folder and one focus hook, the 
   assert.ok(found.nudgedFocus, 'the focus hook does not call nudge when the window is focused');
   assert.ok(found.lookIsChanged, 'the look of lookSoon is not the closure the keeper gets as `changed`');
   assert.ok(found.offInTest, 'the watch or the focus hook is started in test mode');
+  assert.ok(found.afterFolder, 'the watch does not start after the hosts folder is made (the storage folder above it may be absent at activation)');
   assert.equal(countIn(host, /setInterval\(/gu), 0, 'the look is on a timer that repeats');
 });
 
@@ -364,6 +367,8 @@ followOtherWindows(folder, look, context.extensionMode === vscode.ExtensionMode.
   };
   assert.deepEqual(flags(oneLine), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape on one line');
   assert.deepEqual(flags(severalLines), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape over several lines');
+  const after = severalLines.replace('if (!test) {\n    watchFolder(true);\n  }', 'if (!test) {\n    void startAfterFolder(() => hostsFolderMade(folder), () => { if (!disposed) { watchFolder(true); } });\n  }');
+  assert.deepEqual([followScan(after).afterFolder, followScan(after).offInTest, followScan(severalLines).afterFolder], [true, true, false], 'the scan does not tell a watch started after the folder is made from one started at once');
   const wrong = followScan(severalLines.replace(/,\n\s*onFile,/u, ',\n        soon.nudge,').replace('if (touchesRefusals(basename(path), NAMES)) {', 'if (true) {').replace('if (on) {\n      soon.nudge();\n    } else {', 'if (on) {\n    } else {').replace('if (!test) {\n    watchFolder(true);\n  }', 'watchFolder(true);').replace('keeperOf(context, folder, look)', 'keeperOf(context, folder, () => 1)'));
   assert.deepEqual([wrong.nudgedWatch, wrong.filtered, wrong.nudgedAtStart, wrong.offInTest, wrong.lookIsChanged], [false, false, false, false, false], 'the scan does not see an unfiltered watch, no nudge at start, a watch started in test mode, or a second signal');
 });

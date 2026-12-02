@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { besideName } from '../atomicFile';
 import { lockName } from '../chatStoreLock';
-import { LOOK_AFTER_MS, LOOK_AGAIN_MS, lookSoon, touchesRefusals } from '../remoteHostsLook';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import { LOOK_AFTER_MS, LOOK_AGAIN_MS, lookSoon, startAfterFolder, touchesRefusals } from '../remoteHostsLook';
+import { hostsFolderMade } from '../remoteRefusalsDisk';
+import { ownedTemp } from './ownedTemp';
 
 type Timer = { ms: number; run: () => void; cleared: boolean; fired: boolean };
 
@@ -121,4 +125,28 @@ test('F1-L5: only the refusals file, a marker and a withdrawal file are news; th
     assert.equal(touchesRefusals(quiet, names), false, `${quiet} woke every window`);
   }
   assert.ok(lock.length > 0 && beside.startsWith('refused.json.'), 'the names of the lock and the beside-file were not made, so "not news" proves nothing');
+});
+
+test('F1-L6: the watch starts only after the folder is made, and also when it cannot be made', async () => {
+  const order: string[] = [];
+  let release: (made: boolean) => void = () => undefined;
+  const pending = startAfterFolder(() => new Promise<boolean>((resolve) => { release = resolve; order.push('making'); }), () => { order.push('start'); });
+  await Promise.resolve();
+  assert.deepEqual(order, ['making'], 'the watch started before the folder was made');
+  release(true);
+  await pending;
+  assert.deepEqual(order, ['making', 'start']);
+  const refused: string[] = [];
+  await startAfterFolder(() => Promise.reject(new Error('read-only disk')), () => { refused.push('start'); });
+  await startAfterFolder(() => Promise.resolve(false), () => { refused.push('start'); });
+  assert.deepEqual(refused, ['start', 'start'], 'a folder that cannot be made stopped the watch');
+});
+
+test('F1-L7: the maker of the disk module makes the hosts folder and the storage folder above it, when neither is there (3.6)', async () => {
+  const root = ownedTemp('hosts-look');
+  const folder = join(root, 'globalStorage', 'terminal-hosts');
+  assert.throws(() => statSync(join(root, 'globalStorage')), 'the storage folder was there before the maker');
+  assert.equal(await hostsFolderMade(folder), true);
+  assert.ok(statSync(folder).isDirectory(), 'the hosts folder was not made');
+  assert.equal(await hostsFolderMade(folder), true, 'a second call over a folder that is there');
 });

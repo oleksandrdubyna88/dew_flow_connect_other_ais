@@ -21,6 +21,9 @@ const WHAT = 'list of refused hosts';
 /** The folder is made when it is not there: the ONE call of the data directory's maker in this file, for a marker and for a withdrawal alike. */
 const folderMade = async (dir: string): Promise<boolean> => (await makeDataDirectory(dir)).made;
 
+/** The folder (and the storage folder above it, when that is not there either) made before the watch of another window's writes starts (F1, 3.6): through the same maker, so a named root that is gone stays absent. */
+export const hostsFolderMade = folderMade;
+
 const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const codeOf = (reason: unknown): string => String((reason as { code?: unknown } | null)?.code ?? '');

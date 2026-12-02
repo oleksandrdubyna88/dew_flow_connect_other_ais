@@ -60,6 +60,20 @@ export function touchesRefusals(name: string, names: RefusalsNames): boolean {
   return name === names.file || ((name.startsWith(names.markerPrefix) || name.startsWith(names.withdrawnPrefix)) && name.endsWith('.json'));
 }
 
+/**
+ * The watch starts after the folder is made (F1, 3.6): the parent of the hosts folder, the extension's own storage folder, is made by nothing at activation, so a
+ * watch of a folder that is not there may report nothing. A folder that cannot be made (a named root that is gone, a read-only disk) does not stop the watch:
+ * it starts anyway, and the glob still covers a folder made later.
+ */
+export async function startAfterFolder(make: () => Promise<boolean>, start: () => void): Promise<void> {
+  try {
+    await make();
+  } catch {
+    // The watch below is still better than none.
+  }
+  start();
+}
+
 /** One timer, one look, one more look: `nudge` arms the first, which arms the second when it fires; the next nudge starts a burst again. */
 export function lookSoon(seams: LookSeams): LookSoon {
   let timer: unknown;

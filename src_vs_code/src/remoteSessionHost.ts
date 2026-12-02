@@ -16,9 +16,9 @@ import { HOSTS_SAID, UnkeptWhy, notKeptSaid } from './remoteHostsSaid';
 import { HostKeeper, failedHostOf, hostKeeper } from './remoteKeeper';
 import { Allowed, Permission, PermissionAsked, SessionAnswer, permissionAsker } from './remotePermission';
 import { PermissionRow } from './remoteKeeperDoor';
-import { lookSoon, touchesRefusals } from './remoteHostsLook';
+import { lookSoon, startAfterFolder, touchesRefusals } from './remoteHostsLook';
 import { PickRow, Picked, Purpose, RemoteAnswer, RoadSeams, onePerTerminal, reachOf, readsKey, remoteRoad } from './remoteRead';
-import { refusalsDiskOver } from './remoteRefusalsDisk';
+import { hostsFolderMade, refusalsDiskOver } from './remoteRefusalsDisk';
 import { refusalsStore } from './remoteRefusalsStore';
 import { SETTLE, foundQuiet, putBackUntilHeld } from './storeSettle';
 import { runRemote } from './remoteSsh';
@@ -494,7 +494,9 @@ function keeperOf(context: vscode.ExtensionContext, folder: string, changed: () 
 /**
  * What another window wrote is seen by this window as a write of its own is (F1 of `todo/PLAN_accounts_tab_follow_ups_after_r12.md`): a watch of this
  * side's hosts folder and the focus of the window both nudge ONE look (`remoteHostsLook.ts`), and the look is `look`, the change signal the keeper gives
- * for a write of this window. The glob is under the PARENT of the folder, which may not exist until the first write (as `consultantHealthPanel.ts` does).
+ * for a write of this window. The glob is under the PARENT of the folder, which may not exist until the first write (as `consultantHealthPanel.ts` does); and the
+ * extension's storage folder is made by nothing at activation, so the watch starts only after `hostsFolderMade` (the one maker of `remoteRefusalsDisk.ts`) has made
+ * the hosts folder and, with it, its parent. The test door's `watchFolder(true)` starts the raw watch with no such step: scenario F1-H2 measures it.
  * Only a change of the refusals file, a marker or a withdrawal file nudges (`touchesRefusals`): the lock and the beside-files of an atomic write are made
  * and removed by every read that has a change waiting, and would wake every window again each second. A write made while the watch was starting can be
  * missed, so starting the watch nudges once. In test mode neither is started: the test door's `watchFolder` turns the watch on for the one scenario that needs the real one.
@@ -513,12 +515,13 @@ function followOtherWindows(folder: string, look: () => void, test: boolean): re
     }
   };
   watchSwitch = watchFolder;
+  let disposed = false;
   if (!test) {
-    watchFolder(true);
+    void startAfterFolder(() => hostsFolderMade(folder), () => { if (!disposed) { watchFolder(true); } });
   }
 
   return [
-    { dispose: () => { watchFolder(false); soon.dispose(); } },
+    { dispose: () => { disposed = true; watchFolder(false); soon.dispose(); } },
     ...(test ? [] : [vscode.window.onDidChangeWindowState((state) => { if (state.focused) { soon.nudge(); } })]),
   ];
 }
