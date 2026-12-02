@@ -1,0 +1,357 @@
+#!/usr/bin/env node
+// The speed baseline of epoch 4 (E5 s3; `todo/PLAN_claude_writes_code_faster.md` "Measure first"): ONE table for the epics of an epoch, made with no model call.
+//
+//   node scripts/speed-baseline.mjs [--epoch epoch-4] [--feature v2] [--out research/RESULTS_v2_speed_baseline.md] [--bin <coai-mcp>] [--gh gh] [--repo owner/name]
+//
+// What it reads: `coai-mcp --plan-tree <feature> --json` (the items of the epoch, their events, the gate time, the role jobs and the sizes that are known), the pull requests and the CI runs of
+// the epoch from the `gh` command (queued, started, ended), `coai-mcp --prompts-json` and `--commands-json` (the bytes of every prompt and command, when the binary has them) and
+// `rules.mjs explain --task inspect` (the bytes a session start loads). Each source can be a recorded file instead (`--plan-tree-json`, `--prs-json`, `--runs-json`, `--prompts-json-file`,
+// `--commands-json-file`, `--rules-json`): that is how the test runs it. It starts nothing but those programs, as an argument list with a timeout, and writes ONLY its output file (`--out -`
+// prints the table and writes nothing).
+//
+// A value that could not be measured is a dash with its reason, never a zero. The table is one point in time: the lead runs this again on main after the last merge of the epoch (the section
+// "After the merge" at the end of the file).
+import { spawnSync } from 'node:child_process';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { resolved } from '../.github/scripts/lib/resolved.mjs';
+import { compareOrdinal } from './lib/ordinal.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, '..');
+const DEFAULT_BIN = join('src_mcp', 'src', 'bin', 'Debug', 'net10.0', process.platform === 'win32' ? 'coai-mcp.exe' : 'coai-mcp');
+const DEFAULT_OUT = join('research', 'RESULTS_v2_speed_baseline.md');
+const DEFAULT_PATTERN = '^feat/v2-ep4-(e\\d+)(?:[-/]|$)';
+const TIMEOUT_MS = 120_000;
+const MAX_BUFFER = 64 * 1024 * 1024;
+const FLAGS = new Set([
+  '--epoch', '--feature', '--out', '--bin', '--gh', '--repo', '--branch-pattern', '--plan-tree-json', '--prs-json', '--runs-json', '--prompts-json-file', '--commands-json-file', '--rules-json',
+  '--now', '--commit',
+]);
+
+/** The options of a command line, or `{ error }` naming what was wrong. Every flag takes one value. */
+export function parseArgs(argv) {
+  const options = { epoch: 'epoch-4', feature: 'v2', out: DEFAULT_OUT, bin: DEFAULT_BIN, gh: 'gh', repo: '', branchPattern: DEFAULT_PATTERN };
+  for (let at = 0; at < argv.length; at += 2) {
+    const flag = argv[at];
+    const value = argv[at + 1];
+    if (!FLAGS.has(flag)) return { error: `unknown argument '${flag}'` };
+    if (value === undefined) return { error: `${flag} needs a value` };
+    options[flag.slice(2).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase())] = value;
+  }
+  try {
+    new RegExp(options.branchPattern, 'u');
+  } catch {
+    return { error: '--branch-pattern is not a regular expression' };
+  }
+  return { options };
+}
+
+/** The length of the union of intervals `[start, end]` in milliseconds, in seconds; an interval with a missing or reversed end adds nothing. */
+export function unionSeconds(intervals) {
+  const sorted = intervals.filter(([start, end]) => Number.isFinite(start) && Number.isFinite(end) && end > start).sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let current = null;
+  for (const [start, end] of sorted) {
+    if (current === null || start > current[1]) {
+      if (current !== null) total += current[1] - current[0];
+      current = [start, end];
+    } else {
+      current[1] = Math.max(current[1], end);
+    }
+  }
+  return (total + (current === null ? 0 : current[1] - current[0])) / 1000;
+}
+
+/** `2 h 05 min`, `12 min`, `40 s`. */
+export function formatDuration(seconds) {
+  const minutes = Math.round(seconds / 60);
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+}
+
+const instant = (text) => (typeof text === 'string' && text.length > 0 ? Date.parse(text) : Number.NaN);
+
+/** A cell: a value, or a dash with the number of its reason in the list of what was not measured. */
+function makeNotes() {
+  const reasons = [];
+  return {
+    reasons,
+    dash(reason) {
+      let at = reasons.indexOf(reason);
+      if (at < 0) at = reasons.push(reason) - 1;
+      return `— [${at + 1}]`;
+    },
+  };
+}
+
+const cell = (text) => String(text).replace(/[|\r\n]+/gu, ' ').trim().slice(0, 120);
+
+// ---------- the sources ----------
+
+/** One program run as an argument list with a timeout, never throwing: `{ status, stdout, stderr }`; status null means it did not start or timed out. */
+export function runProgram(file, args, cwd) {
+  const done = spawnSync(file, args, { cwd, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER, windowsHide: true });
+  return { status: done.error ? null : done.status, stdout: done.stdout ?? '', stderr: done.error ? String(done.error.message) : (done.stderr ?? '') };
+}
+
+const firstLine = (text) => String(text).split(/\r?\n/u).find((line) => line.trim().length > 0)?.trim().slice(0, 160) ?? '';
+
+/** A JSON answer of a program: `{ value }`, or `{ reason }` — exit 64 is "this binary does not have the mode". */
+function jsonOf(ran, what) {
+  if (ran.status === 64) return { reason: `${what}: exit 64, so the binary does not have this mode (build the branch that adds it)` };
+  if (ran.status !== 0) return { reason: `${what}: ${ran.status === null ? 'did not run' : `exit ${ran.status}`}${firstLine(ran.stderr) ? ` — ${firstLine(ran.stderr)}` : ''}` };
+  try {
+    return { value: JSON.parse(ran.stdout) };
+  } catch {
+    return { reason: `${what}: the answer is not JSON` };
+  }
+}
+
+function recorded(read, file, what) {
+  try {
+    return { value: JSON.parse(read(file)) };
+  } catch (caught) {
+    return { reason: `${what}: the recorded file ${file} could not be read as JSON (${firstLine(caught.message)})` };
+  }
+}
+
+function sources(options, io) {
+  const bin = resolve(io.root, options.bin);
+  const gh = io.resolve(options.gh);
+  const ask = (file, args, what) => jsonOf(io.run(file, args, io.root), what);
+  const given = (name) => options[name] !== undefined;
+  const ghArgs = (args) => [...args, ...(options.repo ? ['-R', options.repo] : [])];
+  return {
+    tree: given('planTreeJson') ? recorded(io.read, options.planTreeJson, '--plan-tree') : ask(bin, ['--plan-tree', options.feature, '--json'], '--plan-tree'),
+    prs: given('prsJson')
+      ? recorded(io.read, options.prsJson, 'gh pr list')
+      : ask(gh, ghArgs(['pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,headRefName,createdAt,mergedAt,state']), 'gh pr list'),
+    runsOf: (branch) => {
+      if (given('runsJson')) {
+        const all = recorded(io.read, options.runsJson, 'gh run list');
+        return all.value === undefined ? all : { value: all.value[branch] ?? [] };
+      }
+      // A branch name from the answer of gh is data: it never starts an option of gh.
+      if (branch.startsWith('-')) return { reason: `gh run list: the branch name '${cell(branch)}' starts with a dash and is not asked for` };
+      return ask(gh, ghArgs(['run', 'list', '--branch', branch, '--limit', '100', '--json', 'databaseId,createdAt,startedAt,updatedAt,status,conclusion,event']), 'gh run list');
+    },
+    prompts: given('promptsJsonFile') ? recorded(io.read, options.promptsJsonFile, '--prompts-json') : ask(bin, ['--prompts-json'], '--prompts-json'),
+    commands: given('commandsJsonFile') ? recorded(io.read, options.commandsJsonFile, '--commands-json') : ask(bin, ['--commands-json'], '--commands-json'),
+    rules: given('rulesJson')
+      ? recorded(io.read, options.rulesJson, 'rules explain')
+      : ask(process.execPath, [join(io.root, '.agents', 'conventions', 'tools', 'rules.mjs'), 'explain', '--repo', io.root, '--task', 'inspect'], 'rules explain'),
+  };
+}
+
+// ---------- the numbers ----------
+
+/** The epics of the epoch: tree items of level `epic` whose parent is the epoch folder. */
+export function epicsOf(tree, epoch) {
+  const parent = `${tree.featureDir}/${epoch}`;
+  return (tree.items ?? []).filter((item) => item.level === 'epic' && item.parent === parent);
+}
+
+/** The pull requests of one epic by the key (`e5`) the branch pattern finds in the head branch. */
+export function pullRequestsOf(epic, prs, pattern) {
+  const key = /^(e\d+)-/u.exec(epic.folder)?.[1];
+  const matcher = new RegExp(pattern, 'u');
+  return key === undefined ? [] : prs.filter((pr) => matcher.exec(pr.headRefName ?? '')?.[1] === key);
+}
+
+/** CI of one epic's runs up to the merge: the union of queue time, of run time and of both. Runs that have not completed are left out and counted. */
+export function ciOf(runs, mergedAt) {
+  const counted = runs.filter((run) => run.status === 'completed' && (Number.isNaN(mergedAt) || instant(run.createdAt) <= mergedAt));
+  const span = (from, to) => counted.map((run) => [instant(run[from]), instant(run[to])]);
+  return {
+    runs: counted.length,
+    skipped: runs.length - counted.length,
+    queued: unionSeconds(span('createdAt', 'startedAt')),
+    running: unionSeconds(span('startedAt', 'updatedAt')),
+    all: unionSeconds(span('createdAt', 'updatedAt')),
+  };
+}
+
+function epicRow(epic, input, note) {
+  const roll = epic.rollup ?? {};
+  const mine = pullRequestsOf(epic, input.prs.value ?? [], input.pattern);
+  const merged = mine.filter((pr) => Number.isFinite(instant(pr.mergedAt)));
+  const mergedAt = merged.length > 0 ? Math.max(...merged.map((pr) => instant(pr.mergedAt))) : Number.NaN;
+  const first = instant(roll.firstUtc);
+  const row = { name: `${epic.folder}`, title: epic.title, tasks: epic.counts ? `${epic.counts.done} of ${epic.counts.total}` : note.dash('the tree has no task counts for this epic') };
+  row.first = Number.isFinite(first) ? roll.firstUtc : note.dash('no gate round, consultation, question or role job names this epic as its workItem');
+  row.merged = Number.isFinite(mergedAt) ? new Date(mergedAt).toISOString() : note.dash(input.prs.value === undefined ? input.prs.reason : mine.length === 0 ? `no pull request has a head branch that matches ${input.pattern} for ${epic.folder}` : `the pull request of ${epic.folder} (#${mine.map((pr) => pr.number).join(', #')}) is not merged yet`);
+  const total = Number.isFinite(first) && Number.isFinite(mergedAt) ? (mergedAt - first) / 1000 : Number.NaN;
+  row.total = total > 0 ? formatDuration(total) : note.dash(Number.isNaN(total) ? 'needs both the first event and the merge' : 'the first event is later than the merge');
+  const gates = roll.rounds > 0 ? roll.gateSeconds : Number.NaN;
+  row.gates = Number.isFinite(gates) ? `${roll.wallPartial ? '≥ ' : ''}${formatDuration(gates)}` : note.dash('no gate round names this epic as its workItem');
+  const ci = ciFor(mine, input, mergedAt, note, row);
+  row.rest = restOf(total, gates, ci, note);
+  row.rounds = roll.rounds ?? 0;
+  row.jobs = `${roll.roleJobs?.count ?? 0} (${roll.roleJobs?.succeeded ?? 0} succeeded)`;
+  row.tokens = tokensOf(roll, note);
+  return row;
+}
+
+function ciFor(mine, input, mergedAt, note, row) {
+  const runs = [];
+  const faults = [];
+  for (const pr of mine) {
+    const got = input.runsOf(pr.headRefName);
+    if (got.value === undefined) faults.push(got.reason);
+    else runs.push(...got.value);
+  }
+  const ci = ciOf(runs, mergedAt);
+  if (mine.length === 0 || faults.length > 0 || ci.runs === 0) {
+    const reason = mine.length === 0 ? 'there is no pull request, so there is no CI run to read' : faults.length > 0 ? faults[0] : 'no completed CI run was found for the branch of the pull request';
+    row.queued = row.running = note.dash(reason);
+    return null;
+  }
+  row.queued = formatDuration(ci.queued);
+  row.running = formatDuration(ci.running);
+  return ci;
+}
+
+function restOf(total, gates, ci, note) {
+  if (Number.isNaN(total) || total <= 0 || Number.isNaN(gates) || ci === null) return note.dash('needs the time to the merge, the gate time and the CI time');
+  const rest = total - gates - ci.all;
+  return rest >= 0 ? formatDuration(rest) : note.dash('the gate time and the CI time overlap, so their sum is longer than the time from the first event to the merge');
+}
+
+function tokensOf(roll, note) {
+  const size = (one) => (one?.known ? `${one.partial ? '≥ ' : ''}${one.tokens}` : note.dash('no round of this epic recorded a size: the writer leaves it zero when a reviewer reports none'));
+  return `${size(roll.sizeIn)} in / ${size(roll.sizeOut)} out`;
+}
+
+/** The rows of a prompt or command answer: an array, or an object with one array in `rows`, `prompts`, `commands` or `items`. */
+function rowsOf(value) {
+  if (Array.isArray(value)) return value;
+  for (const key of ['rows', 'prompts', 'commands', 'items']) if (Array.isArray(value?.[key])) return value[key];
+  return null;
+}
+
+function sizedRows(source, name, note) {
+  const rows = source.value === undefined ? null : rowsOf(source.value);
+  if (rows === null) return { text: note.dash(source.value === undefined ? source.reason : `${name}: the answer holds no list of rows`), bytes: null };
+  const bytes = rows.map((row) => (Number.isFinite(row.bytes) ? row.bytes : typeof row.text === 'string' ? Buffer.byteLength(row.text) : null));
+  const known = bytes.filter((one) => one !== null);
+  const longest = rows.map((row, at) => ({ id: row.id ?? `#${at}`, size: bytes[at] })).filter((one) => one.size !== null).sort((a, b) => b.size - a.size || compareOrdinal(String(a.id), String(b.id))).slice(0, 3);
+  const unknown = rows.length - known.length;
+  const total = known.reduce((sum, one) => sum + one, 0);
+  return { text: `${rows.length} rows, ${total} bytes${unknown > 0 ? ` (${unknown} with no size)` : ''}; longest: ${longest.map((one) => `${cell(one.id)} ${one.size}`).join(', ') || '—'}`, bytes: total };
+}
+
+function rulesShare(source, note) {
+  if (source.value === undefined) return { rules: note.dash(source.reason), instructions: note.dash(source.reason), required: note.dash(source.reason) };
+  const sum = (list) => (list ?? []).reduce((total, one) => total + (Number.isFinite(one.bytes) ? one.bytes : 0), 0);
+  const instructions = source.value.instructions ?? [];
+  const required = instructions.filter((one) => one.path === 'README.md' || one.path.startsWith('research/'));
+  const own = instructions.filter((one) => !required.includes(one));
+  const rules = source.value.rules ?? [];
+  return { rules: `${rules.length} rules, ${sum(rules)} bytes`, instructions: `${own.length} files, ${sum(own)} bytes`, required: `${required.length} files, ${sum(required)} bytes (named by PROJECT.md, not loaded by the hook)` };
+}
+
+// ---------- the table ----------
+
+/** The Markdown of the whole result for the model of `measure`. */
+export function render(model) {
+  const lines = [
+    `# Speed baseline — ${model.epoch} of ${model.feature}`,
+    '',
+    `> Made by \`node scripts/speed-baseline.mjs\` on ${model.date}, commit ${model.commit}. No model call. One point in time: the epics merged when it ran.`,
+    '',
+    '## The epics',
+    '',
+    '| Epic | Tasks done | First event (UTC) | Merged (UTC) | First event to merge | Inside gates | CI queued | CI running | The rest | Rounds | Role jobs | Tokens (gate rounds) |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...model.rows.map((row) => `| ${cell(row.name)} | ${row.tasks} | ${row.first} | ${row.merged} | ${row.total} | ${row.gates} | ${row.queued} | ${row.running} | ${row.rest} | ${row.rounds} | ${row.jobs} | ${row.tokens} |`),
+    '',
+    '"Inside gates" is the union of the gate rounds named for the epic and for everything below it. "The rest" is the time from the first event to the merge less the gate time and the CI time (queued and running). A `≥` says that some event below has no end or no recorded size.',
+    '',
+    '## The fixed share of a task',
+    '',
+    '| What | Size |',
+    '|---|---|',
+    `| Prompts sent to other models | ${model.fixed.prompts} |`,
+    `| Commands given to the main AI | ${model.fixed.commands} |`,
+    `| Rules a session start loads (\`explain --task inspect\`) | ${model.fixed.rules} |`,
+    `| Instruction files a session start loads | ${model.fixed.instructions} |`,
+    `| Required reading of PROJECT.md | ${model.fixed.required} |`,
+    '',
+    '## What was not measured',
+    '',
+    ...model.reasons.map((reason, at) => `${at + 1}. ${cell(reason)}`),
+    `${model.reasons.length + 1}. The queue of the build lock: no log of it exists.`,
+    `${model.reasons.length + 2}. The tokens of the main AI's own sessions: only the gate rounds record tokens.`,
+    '',
+    '## After the merge',
+    '',
+    'The script runs inside the E5 branch, so this table cannot hold E5 itself or an epic that merges later. The lead of the epoch runs it again on main after the last merge of the epoch and commits the table with the rows of E5 and of every epic that merged after the first run, as one docs commit that names the command.',
+    '',
+  ];
+  return lines.join('\n');
+}
+
+/** The model of the result for the sources `input` (`tree`, `prs`, `runsOf`, `prompts`, `commands`, `rules`), without reading or writing anything. */
+export function measure(options, input, meta) {
+  const note = makeNotes();
+  const tree = input.tree.value;
+  const epics = tree === undefined ? [] : epicsOf(tree, options.epoch);
+  const rows = epics.map((epic) => epicRow(epic, { prs: input.prs, pattern: options.branchPattern, runsOf: input.runsOf }, note));
+  if (tree === undefined) rows.push({ name: '—', title: '', tasks: note.dash(input.tree.reason), first: '—', merged: '—', total: '—', gates: '—', queued: '—', running: '—', rest: '—', rounds: '—', jobs: '—', tokens: '—' });
+  else if (epics.length === 0) note.dash(`the tree holds no epic under ${tree.featureDir}/${options.epoch}`);
+  const share = rulesShare(input.rules, note);
+  const fixed = { prompts: sizedRows(input.prompts, '--prompts-json', note).text, commands: sizedRows(input.commands, '--commands-json', note).text, ...share };
+  return { epoch: options.epoch, feature: options.feature, date: meta.date, commit: meta.commit, rows, fixed, reasons: note.reasons };
+}
+
+// ---------- the command ----------
+
+/** The command: answers its exit code. `io` is the seam of its test (`root`, `read`, `write`, `run`, `now`, `commit`, `log`, `error`). */
+export function main(argv, io) {
+  const parsed = parseArgs(argv);
+  if (parsed.error) {
+    io.error(`speed-baseline: ${parsed.error}`);
+    return 65;
+  }
+  const { options } = parsed;
+  const model = measure(options, sources(options, io), { date: options.now ?? io.now(), commit: options.commit ?? io.commit() });
+  const text = render(model);
+  if (options.out === '-') {
+    io.log(text);
+    return 0;
+  }
+  io.write(resolve(io.root, options.out), text);
+  io.log(`speed-baseline: wrote ${options.out} (${model.rows.length} epic rows, ${model.reasons.length + 2} things not measured)`);
+  return 0;
+}
+
+/** A program by its real path, found once on PATH (the decision is visible, as in `.github/scripts`); a name that is not found is left as it is and fails at the spawn with its own sentence. */
+const resolve_ = (name) => {
+  try {
+    return resolved(name);
+  } catch {
+    return name;
+  }
+};
+
+function realIo() {
+  const commit = () => {
+    const ran = runProgram(resolve_('git'), ['rev-parse', '--short=8', 'HEAD'], REPO);
+    return ran.status === 0 ? ran.stdout.trim() : 'unknown';
+  };
+  return { root: REPO, read: (file) => readFileSync(file, 'utf8'), write: writeFileSync, run: runProgram, resolve: resolve_, now: () => new Date().toISOString().slice(0, 10), commit, log: console.log, error: console.error };
+}
+
+const isMain = () => {
+  try {
+    return process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+
+if (isMain()) {
+  process.exitCode = main(process.argv.slice(2), realIo());
+}
