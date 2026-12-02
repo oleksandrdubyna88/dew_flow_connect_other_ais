@@ -11,7 +11,10 @@ namespace CoaiMcp.Tests;
 /// </summary>
 public sealed partial class ARecordedOutputIsCleanTests
 {
-    private static readonly string[] BoxUserNames = ["jinx", "strug", Environment.UserName];
+    private static readonly string[] OrdinaryNames = ["runner", "runneradmin", "root", "user", "ubuntu"];
+
+    /// <summary>The names the recordings must not hold: the two boxes the recordings were made on, and the user of THIS machine unless it is an ordinary word (a CI runner is <c>runner</c>, and "test runner" is in the recordings).</summary>
+    private static readonly string[] BoxUserNames = ["jinx", "strug", .. new[] { Environment.UserName }.Where(user => !OrdinaryNames.Contains(user, StringComparer.OrdinalIgnoreCase))];
 
     /// <summary>What is wrong with a recording, one sentence each; empty when it is clean.</summary>
     private static List<string> Problems(string name, string text)

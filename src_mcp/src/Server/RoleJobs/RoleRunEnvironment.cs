@@ -1,4 +1,5 @@
 using System.Collections;
+using CoaiMcp.Core.Toolchain;
 using CoaiMcp.Runners.Processes;
 
 namespace CoaiMcp.Server.RoleJobs;
@@ -11,7 +12,7 @@ namespace CoaiMcp.Server.RoleJobs;
 /// <remarks>
 /// <para><b>Names, not a copy of everything.</b> The list is <see cref="ProcessEnvironment.Passthrough"/> (what every confined launch here already copies: <c>PATH</c>, <c>HOME</c>, the locale, the
 /// proxy and certificate names, the temporary folder), <c>DOTNET_ROOT</c> (a framework-dependent runner outside the default place cannot start without it), and this product's own folder, role
-/// and log names (<c>COAI_DATA_</c>, <c>COAI_ROLE_</c>, <c>COAI_ROLES_</c>, <c>COAI_LOG_</c>) and the coder's worktree root (<c>COAI_CODER_ROOT</c>, so the folder the person chose is the one the runner uses) and the one setting of a coder job's loop that has no <c>COAI_ROLE_</c> name, <c>COAI_FIX_ROUNDS</c> (<see cref="FixRounds"/>). A vendor key, a token or another program's variable is not on it, so it is never written to disk by
+/// and log names (<c>COAI_DATA_</c>, <c>COAI_ROLE_</c>, <c>COAI_ROLES_</c>, <c>COAI_LOG_</c>) and the coder's worktree root (<c>COAI_CODER_ROOT</c>, so the folder the person chose is the one the runner uses) and the one setting of a coder job's loop that has no <c>COAI_ROLE_</c> name, <c>COAI_FIX_ROUNDS</c> (<see cref="FixRounds"/>) and the two settings the coder's checks read, <c>COAI_TOOLCHAIN_DETECT</c> and <c>COAI_FLAKY_RERUNS</c>. A vendor key, a token or another program's variable is not on it, so it is never written to disk by
 /// a role start; the runner applies the list again on the way in, so a hand-edited file cannot widen it.</para>
 /// </remarks>
 internal static class RoleRunEnvironment
@@ -21,6 +22,9 @@ internal static class RoleRunEnvironment
 
     private static readonly string[] OwnPrefixes = ["COAI_DATA_", "COAI_ROLE_", "COAI_ROLES_", "COAI_LOG_", "COAI_CODER_", "COAI_KEYS_", "COAI_WORK_"];
 
+    /// <summary>The settings the CHECKS of a coder job read (epoch 3 E4): whether detection may name a toolchain, and whether a red test step is run once more. Neither carries a secret; without them a person's <c>COAI_TOOLCHAIN_DETECT=off</c> would stop at the server and detection would stay on in the runner (verify E5-S54).</summary>
+    private static readonly HashSet<string> CheckSettings = new(StringComparer.Ordinal) { ToolchainResolve.DetectVariable, FlakyReruns.Key };
+
     /// <summary>True for a name the runner may be handed.</summary>
     public static bool Allowed(string name) =>
         name.Length > 0
@@ -28,6 +32,7 @@ internal static class RoleRunEnvironment
             || string.Equals(name, "DOTNET_ROOT", StringComparison.Ordinal)
             || string.Equals(name, FixRounds.Key, StringComparison.Ordinal)
             || SlotNames.Contains(name)
+            || CheckSettings.Contains(name)
             || OwnPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
 
     /// <summary>The allowed variables of <paramref name="source"/> (a process environment, <see cref="Environment.GetEnvironmentVariables()"/>), by name.</summary>

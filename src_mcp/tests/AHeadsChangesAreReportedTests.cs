@@ -23,15 +23,24 @@ public sealed class AHeadsChangesAreReportedTests
 
     private static Dictionary<string, string> DotnetBase() => new()
     {
-        ["App.csproj"] = Library, ["Class1.cs"] = "public class Class1 { }\n", [".gitignore"] = Ignore,
-        ["src/App.slnx"] = "<Solution><Project Path=\"App/App.csproj\" /></Solution>", ["src/App/App.csproj"] = Library,
-        ["build/common.targets"] = "<Project />", ["t#1/a.targets"] = "<Project />", ["te,st/T.csproj"] = Library,
+        ["App.csproj"] = Library,
+        ["Class1.cs"] = "public class Class1 { }\n",
+        [".gitignore"] = Ignore,
+        ["src/App.slnx"] = "<Solution><Project Path=\"App/App.csproj\" /></Solution>",
+        ["src/App/App.csproj"] = Library,
+        ["build/common.targets"] = "<Project />",
+        ["t#1/a.targets"] = "<Project />",
+        ["te,st/T.csproj"] = Library,
     };
 
     private static Dictionary<string, string> NodeBase() => new()
     {
-        ["package.json"] = NodePackage, ["package-lock.json"] = NodeLock, [".gitignore"] = Ignore, ["index.js"] = "module.exports = 1;\n",
-        ["tsconfig.json"] = "{ \"compilerOptions\": { } }\n", ["packages/m/package.json"] = "{ \"name\": \"m\", \"scripts\": { } }\n",
+        ["package.json"] = NodePackage,
+        ["package-lock.json"] = NodeLock,
+        [".gitignore"] = Ignore,
+        ["index.js"] = "module.exports = 1;\n",
+        ["tsconfig.json"] = "{ \"compilerOptions\": { } }\n",
+        ["packages/m/package.json"] = "{ \"name\": \"m\", \"scripts\": { } }\n",
     };
 
     public static TheoryData<string, bool, string, string> Exploits => new()
@@ -220,7 +229,11 @@ public sealed class AHeadsChangesAreReportedTests
     {
         var files = new Dictionary<string, string>
         {
-            ["u1/App.csproj"] = Library, ["u1/Class1.cs"] = "public class Class1 { }\n", ["u2/Other.csproj"] = Library, ["u2/Class2.cs"] = "public class Class2 { }\n", [".gitignore"] = Ignore,
+            ["u1/App.csproj"] = Library,
+            ["u1/Class1.cs"] = "public class Class1 { }\n",
+            ["u2/Other.csproj"] = Library,
+            ["u2/Class2.cs"] = "public class Class2 { }\n",
+            [".gitignore"] = Ignore,
         };
         await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty, extra: files);
         rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { ["u1/Class1.cs"] = "public class Class1 { public int X; }\n" }, CoderRig.Report()));

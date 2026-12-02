@@ -329,6 +329,7 @@ public sealed class AManifestsAtACommitTests : IAsyncLifetime
     [Fact]
     public async Task APathWithAControlCharacter_IsARefusalThatNamesIt()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows cannot make a folder with a line feed in its name, so the working tree cannot hold the path this case stages");
         await _repo.StageBlobAsync("odd\nname/package.json", Encoding.UTF8.GetBytes("{}\n"));
         await _repo.CommitAsync("c1");
 

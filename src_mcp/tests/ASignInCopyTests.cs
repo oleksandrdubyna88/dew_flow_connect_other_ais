@@ -35,6 +35,9 @@ public sealed class ASignInCopyTests
 
     private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
 
+    /// <summary>The cases that start a unit with a mount namespace: a CI runner whose kernel refuses one (exit 226) refuses the preflight of every such unit, so they are skipped there, with the reason.</summary>
+    private static void NeedASandbox() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
+
     /// <summary>What a codex-shaped recipe is: the access and id tokens kept, the refresh token a placeholder, the gate on the access token's <c>exp</c> with a margin of an hour, no refresh step.</summary>
     private static CoderSignInRecipe.CopyForJob CodexLike() =>
         new(".probe/auth.json", ["tokens/access_token", "tokens/id_token"], new Dictionary<string, string> { ["tokens/refresh_token"] = SignInCopy.Placeholder }, string.Empty, "CX-R1")
@@ -82,6 +85,8 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void TheCopy_HoldsOnlyWhatTheRecipeKeeps_ThePlaceholderStandsWhereTheRefreshTokenWas_AndTheModesAre0600In0700()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, CodexFile(Now.AddHours(3)));
@@ -104,6 +109,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public void AnAgyCopy_HasNoRefreshTokenAtAll()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, AgyFile(Now.AddHours(3)));
@@ -121,6 +127,8 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void TheRealFile_IsOnlyRead_ItsHashAndTimeAreTheSameAfterTheCopyIsMade_EvenWhenItIsReadOnly()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, CodexFile(Now.AddHours(3)));
@@ -209,6 +217,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public void TheTokensOfACopy_AreItsTokenFields_NeverThePlaceholder()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real.json");
         File.WriteAllText(real, CodexFile(Now.AddHours(3), access: "made-up-access-text"));
@@ -264,7 +273,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public async Task ARealFileWithoutTheMargin_IsRefreshedInAUnitOfItsOwn_OnAScratchHomeThatIsGoneBeforeTheCoderStarts_AndTheRealFileIsNotWritten()
     {
-        NeedAUserManager();
+        NeedASandbox();
         await using var bed = await CoderBed.CreateAsync();
         bed.Inner.UseJobsFolderWithAnotherJob();
         var scratch = bed.Job.RefreshFolder;
@@ -288,7 +297,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public async Task ARefreshThatFails_RefusesTheLaunch_WithTheExitCode_NoCopyIsMade_AndTheScratchHomeIsGone()
     {
-        NeedAUserManager();
+        NeedASandbox();
         await using var bed = await CoderBed.CreateAsync();
         bed.Inner.UseJobsFolderWithAnotherJob();
         var scratch = bed.Job.RefreshFolder;
@@ -349,7 +358,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public async Task TheScratchHome_IsNotInTheCodersUnit_WhateverItHolds()
     {
-        NeedAUserManager();
+        NeedASandbox();
         await using var bed = await CoderBed.CreateAsync();
         var others = bed.Inner.UseJobsFolderWithAnotherJob();
         var scratch = bed.Job.RefreshFolder;
@@ -538,6 +547,7 @@ public sealed class ASignInCopyTests
     [SupportedOSPlatform("linux")]
     public void AHomeWhoseParentIsALink_IsNotAtItsOwnRealPath_AndIsRefused()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
         using var dir = TempDir.For("sic-");
         var real = Path.Combine(dir.Path, "real");
         Directory.CreateDirectory(Path.Combine(real, "home"));

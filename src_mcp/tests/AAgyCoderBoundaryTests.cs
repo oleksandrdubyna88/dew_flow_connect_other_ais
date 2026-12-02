@@ -21,7 +21,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class AAgyCoderBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     // ---------- d1, V7: a write that must not happen ----------
 

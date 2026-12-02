@@ -82,7 +82,7 @@ public sealed class ANodeStepsAreMeasuredTests
     public async Task ARecordedRunOfTheNodeCommandsInsideTheUnit()
     {
         Assert.SkipWhen(Root.Length == 0, $"set {RecordVariable} to a new folder on a real disk with a short path to measure the node commands inside the check unit (needs the network, about 10 minutes)");
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         Directory.Exists(Root).Should().BeFalse($"{Root} must not exist: the run makes it");
 
         await using var bed = await MeasureBed.CreateAsync(Root, main => MeasureBed.WriteAsync(main, Scratch()), withNode: true);
@@ -177,7 +177,7 @@ public sealed class ANodeStepsAreMeasuredTests
         await bed.SaveFixtureAsync($"node-{tag}-three-tests.txt", failed.Text);
         var names = await bed.StepAsync($"m6-{project}-npm-test-verbose", host: false, ["npm", "test", "--", .. verbose], project, node: true);
         await bed.SaveFixtureAsync($"node-{tag}-verbose.txt", names.Text);
-        var onlyPassing = await bed.StepAsync($"m6-{project}-npm-test-by-name-pass", host: false, ["npm", "test", "--", .. verbose, ..NamePatternFor(project, "passes always")], project, node: true);
+        var onlyPassing = await bed.StepAsync($"m6-{project}-npm-test-by-name-pass", host: false, ["npm", "test", "--", .. verbose, .. NamePatternFor(project, "passes always")], project, node: true);
         await bed.SaveFixtureAsync($"node-{tag}-passing-only.txt", onlyPassing.Text);
         var noFile = await bed.StepAsync($"m6-{project}-given-a-file-no-runner-matches", host: false, ["npm", "test", "--", "helper.js"], project, node: true);
         await bed.SaveFixtureAsync($"node-{tag}-file-not-a-test.txt", noFile.Text);

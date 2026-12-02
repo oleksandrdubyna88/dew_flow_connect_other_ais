@@ -20,7 +20,7 @@ public sealed class AAgyCoderPreflightTests
 
     private static async Task<(CoderBed Bed, AgyCoderVendor Vendor)> BedAsync(Action<BoundaryJob>? afterPrepare = null)
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         var bed = await CoderBed.CreateAsync();
         var signIn = Path.Combine(bed.RealHome, AgyCoderUnit.SignInRelative);
         Directory.CreateDirectory(Path.GetDirectoryName(signIn)!);

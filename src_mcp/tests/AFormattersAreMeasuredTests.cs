@@ -46,7 +46,7 @@ public sealed class AFormattersAreMeasuredTests
     public async Task ARecordedRunOfTheFormattersInsideTheUnit()
     {
         Assert.SkipWhen(Root.Length == 0, $"set {RecordVariable} to a new folder on a real disk with a short path to measure the formatters inside the check unit (needs the network, about 10 minutes)");
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         Directory.Exists(Root).Should().BeFalse($"{Root} must not exist: the run makes it");
 
         await DotnetFormatAsync(Path.Combine(Root, "repo"));

@@ -35,6 +35,7 @@ public sealed class ACodexModelNameIsResolvedAtJobStartTests
     [Fact]
     public async Task V30_AFamilyIsResolvedOnce_WhenTheJobReachesTheEntry_AndTheLaunchUsesTheResolvedName_NotTheFamily()
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the fake records its folder by its real path, and the temp root of macOS is behind a link (/var is /private/var)");
         await using var rig = await RoleFailoverRig.CreateAsync();
         rig.Setting("COAI_ROLE_CODEX_CLI", RoleJobWorld.FakeCli).Says("gpt-6.1-terra", FakeRoleAnswers.CodexSays(FakeRoleAnswers.Ok));
         var job = rig.NewJob(["codex/terra"]);

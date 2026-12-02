@@ -227,7 +227,8 @@ public sealed class CheckRunner(IProcessLauncher launcher, CheckBoundary? bounda
         var facts = request.Facts;
         var digest = FailureDigest.Of(step.Step, step.Adapter, ReadLog(first.LogPath), request.Tree, logCut: first.LogCut);
         var input = new RerunInput(step.Step, first.Scope, first.Started, first.TimedOut, first.ExitCode == StepRecord.UnitSurvivedExitCode, first.Duration, digest.Summary,
-            [.. digest.Items.Select(item => new FailedTest(item.Code, item.File))], step.TestFor is not null, new HashSet<string>(facts.ChangedPaths, StringComparer.Ordinal), facts.ExcusedNames.Count, new HashSet<string>(facts.ExcusedNames, StringComparer.Ordinal), facts.FlakyReruns == 1) { FirstExit = first.ExitCode, TestsFailedCodes = TestsFailedCodes(step.Adapter, digest.Summary?.Tool) };
+            [.. digest.Items.Select(item => new FailedTest(item.Code, item.File))], step.TestFor is not null, new HashSet<string>(facts.ChangedPaths, StringComparer.Ordinal), facts.ExcusedNames.Count, new HashSet<string>(facts.ExcusedNames, StringComparer.Ordinal), facts.FlakyReruns == 1)
+        { FirstExit = first.ExitCode, TestsFailedCodes = TestsFailedCodes(step.Adapter, digest.Summary?.Tool) };
         var decision = FlakyRule.Decide(input);
         if (decision.Mode == RerunMode.None || digest.Summary is null)
         {

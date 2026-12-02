@@ -149,6 +149,7 @@
     {"file":"deploy/bugs/deploy-cmd.sh","testFile":"src_mcp/tests_leftovers/template-manifest.json","why":"the manifest's op text holds the frozen list; the file is data read by TheAdaptedCopyTests and never runs a script"},
     {"file":"deploy/bugs/release.sh","testFile":"src_mcp/tests_leftovers/template-manifest.json","why":"the manifest's op text holds the frozen list; the file is data read by TheAdaptedCopyTests and never runs a script"},
     {"file":"deploy/coai-deploy-cmd.sh","testFile":"src_mcp/tests_leftovers/template-manifest.json","why":"the manifest's op text holds the frozen list; the file is data read by TheAdaptedCopyTests and never runs a script"},
-    {"file":"deploy/systemd-release.sh","testFile":"src_mcp/tests_leftovers/template-manifest.json","why":"the manifest's op text holds the frozen list; the file is data read by TheAdaptedCopyTests and never runs a script"}
+    {"file":"deploy/systemd-release.sh","testFile":"src_mcp/tests_leftovers/template-manifest.json","why":"the manifest's op text holds the frozen list; the file is data read by TheAdaptedCopyTests and never runs a script"},
+    {"file":"src_mcp/tests_fakecli/CodexVerbs.cs","testFile":"src_mcp/tests_fakecli/Program.cs","why":"a comment names it and the dispatcher calls its verbs; its two raw /tmp lines are arguments of the fake sandbox for its own empty /tmp, never a path on the host"}
   ]
 }

@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class AStepPlanRunsInsideTheBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static ToolchainProject FileProject(string path, string adapter, string? restore, string build, string test) =>
         new(path, adapter, new ToolchainCommand(true, ["/bin/sh", "-c", build]), new ToolchainCommand(true, ["/bin/sh", "-c", test]), null)
@@ -335,7 +335,11 @@ public sealed class AStepPlanRunsInsideTheBoundaryTests
         File.WriteAllText(Path.Combine(tree.Path, "afile"), "x");
 
         CheckRunner.WorkingFolderOf(tree.Path, ".").Problem.Should().BeEmpty();
-        CheckRunner.WorkingFolderOf(tree.Path, "web/sub").Should().Be((Path.Combine(Path.GetFullPath(tree.Path), "web", "sub"), string.Empty));
+        // The folder is answered by its REAL path: behind the link of a macOS temp root (/var is /private/var) that is the spelling with /private in front.
+        var sub = CheckRunner.WorkingFolderOf(tree.Path, "web/sub");
+        var spelled = Path.Combine(Path.GetFullPath(tree.Path), "web", "sub");
+        sub.Problem.Should().BeEmpty();
+        sub.Path.Should().BeOneOf(spelled, "/private" + spelled);
         CheckRunner.WorkingFolderOf(tree.Path, "afile").Problem.Should().NotBeEmpty();
     }
 

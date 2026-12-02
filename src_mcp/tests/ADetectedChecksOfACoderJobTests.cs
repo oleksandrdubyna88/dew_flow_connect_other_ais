@@ -25,7 +25,7 @@ public sealed class ADetectedChecksOfACoderJobTests
 
     private const string NodeHomeVariable = "COAI_NODE_UNIT_HOME";
 
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static ChecksAtBase Checks(BoundaryBed bed, BoundaryHost? host = null, string? detect = null) =>
         new(new GitHistory(bed.Launcher), new CheckRunner(bed.Launcher, bed.Boundary(host: host))) { Environment = name => name == ToolchainResolve.DetectVariable ? detect : null };
@@ -319,9 +319,12 @@ public sealed class ADetectedChecksOfACoderJobTests
         NeedAUserManager();
         await using var bed = await BoundaryBed.CreateAsync(files: new Dictionary<string, string>
         {
-            ["shared/package.json"] = SharedPackage, ["shared/package-lock.json"] = SharedLock, ["shared/index.js"] = "export const value = 1;\n",
+            ["shared/package.json"] = SharedPackage,
+            ["shared/package-lock.json"] = SharedLock,
+            ["shared/index.js"] = "export const value = 1;\n",
             ["app/package.json"] = "{ \"name\": \"app\", \"version\": \"1.0.0\", \"private\": true, \"type\": \"module\", \"scripts\": { \"test\": \"node --test\" }, \"dependencies\": { \"shared\": \"file:../shared\" } }",
-            ["app/package-lock.json"] = "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"shared\": \"file:../shared\"\n      }\n    },\n    \"../shared\": {\n      \"version\": \"1.0.0\"\n    },\n    \"node_modules/shared\": {\n      \"resolved\": \"../shared\",\n      \"link\": true\n    }\n  }\n}\n", ["app/app.test.js"] = AppTest,
+            ["app/package-lock.json"] = "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"app\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"shared\": \"file:../shared\"\n      }\n    },\n    \"../shared\": {\n      \"version\": \"1.0.0\"\n    },\n    \"node_modules/shared\": {\n      \"resolved\": \"../shared\",\n      \"link\": true\n    }\n  }\n}\n",
+            ["app/app.test.js"] = AppTest,
         });
         var host = await NodeHostAsync(bed, "-s9-file");
         await CommitHeadAsync(bed, new Dictionary<string, string?> { ["shared/index.js"] = "export const value = 2;\n" });
@@ -342,8 +345,10 @@ public sealed class ADetectedChecksOfACoderJobTests
         {
             ["package.json"] = "{ \"name\": \"mono\", \"version\": \"1.0.0\", \"private\": true, \"type\": \"module\", \"workspaces\": [\"shared\", \"app\"], \"scripts\": { \"test\": \"node --test app\" } }",
             ["package-lock.json"] = "{\n  \"name\": \"mono\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"mono\",\n      \"version\": \"1.0.0\",\n      \"workspaces\": [\n        \"shared\",\n        \"app\"\n      ]\n    },\n    \"app\": {\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"shared\": \"1.0.0\"\n      }\n    },\n    \"node_modules/app\": {\n      \"resolved\": \"app\",\n      \"link\": true\n    },\n    \"node_modules/shared\": {\n      \"resolved\": \"shared\",\n      \"link\": true\n    },\n    \"shared\": {\n      \"version\": \"1.0.0\"\n    }\n  }\n}\n",
-            ["shared/package.json"] = SharedPackage, ["shared/index.js"] = "export const value = 1;\n",
-            ["app/package.json"] = "{ \"name\": \"app\", \"version\": \"1.0.0\", \"private\": true, \"type\": \"module\", \"dependencies\": { \"shared\": \"1.0.0\" } }", ["app/app.test.js"] = AppTest,
+            ["shared/package.json"] = SharedPackage,
+            ["shared/index.js"] = "export const value = 1;\n",
+            ["app/package.json"] = "{ \"name\": \"app\", \"version\": \"1.0.0\", \"private\": true, \"type\": \"module\", \"dependencies\": { \"shared\": \"1.0.0\" } }",
+            ["app/app.test.js"] = AppTest,
         });
         var host = await NodeHostAsync(bed, "-s9-workspace");
         await CommitHeadAsync(bed, new Dictionary<string, string?> { ["shared/index.js"] = "export const value = 2;\n" });

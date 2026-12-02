@@ -63,6 +63,7 @@ public sealed class AAgyTurnCheckDoesNotWaitTests
     [MemberData(nameof(Ends))]
     public async Task AnEntryThatIsNotARegularFile_AtTheRecordsName_IsABoundary_EvenWhenTheStreamAloneProvesNothing(string end)
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the read of an entry a unit can write is the Linux road (O_NONBLOCK | O_NOFOLLOW); the coder runs on Linux only, and a FIFO there is read on the Linux legs");
         using var temp = TempDir.For("coai-m18-");
         var job = Job(temp.Path);
         MakeFifo(AgyCoderUnit.RecordsFile(job));
@@ -77,6 +78,7 @@ public sealed class AAgyTurnCheckDoesNotWaitTests
     [Fact]
     public async Task AFifoAtTheRecordsName_IsABoundary_EvenForATurnWithNoToolEventAtAll()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the read of an entry a unit can write is the Linux road (O_NONBLOCK | O_NOFOLLOW); the coder runs on Linux only, and a FIFO there is read on the Linux legs");
         using var temp = TempDir.For("coai-m18-");
         var job = Job(temp.Path);
         MakeFifo(AgyCoderUnit.RecordsFile(job));

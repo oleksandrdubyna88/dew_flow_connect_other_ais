@@ -20,7 +20,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class ACodexCoderPreflightTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static BoundaryAdmission.Refused Refused(BoundaryAdmission admission) =>
         admission.Should().BeOfType<BoundaryAdmission.Refused>($"the preflight must see it: {admission}").Subject;
@@ -510,6 +510,7 @@ public sealed class ACodexCoderPreflightTests
     [InlineData(BoundaryPlatform.Other, "operating system")]
     public async Task ACodexCoderOnAPlatformWithNoBoundary_IsRefusedBeforeAnyProcessStarts(BoundaryPlatform platform, string word)
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the bed prepares a Linux launch: a home behind a link (the temp root of macOS) or a Windows path is refused before the case starts");
         await using var bed = await CodexBed.CreateAsync();
         var launches = bed.Coder.Launcher.Requests.Count;
         var request = new ProcessRequest(FakeCliInvocations.Exe, bed.Arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };
@@ -523,6 +524,7 @@ public sealed class ACodexCoderPreflightTests
     [Fact]
     public async Task ACodexCoderOnAMachineWithNoUserManager_IsRefused_NamingTheUserManager_BeforeTheCoderStarts()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "a missing user manager is the refusal of a Linux host; macOS and Windows are refused for their platform before it");
         await using var bed = await CodexBed.CreateAsync();
         var request = new ProcessRequest(FakeCliInvocations.Exe, bed.Arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };
 
