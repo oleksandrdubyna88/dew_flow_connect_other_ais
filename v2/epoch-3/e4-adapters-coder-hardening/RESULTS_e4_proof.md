@@ -10,7 +10,7 @@ Two paid runs, **0.029133 USD** in all (cap 0.30 USD, cap of runs 2). **Run 1 ra
 
 - At most **2 paid runs** and **0.30 USD** in all, read from the ledger (`usage.jsonl` of the data folder, the lines of the job) after each run; the second run only after a recorded change. Model: claude haiku (sent as `claude-haiku-5-5` by `ClaudeModels`).
 - The CLI has no flag that bounds a call in money and coai passes none. So a run is started only when `cap - spent >= guard + allowance`: the guard cancels the job when the ledger sum of the job reaches **0.12 USD**, and the allowance is **0.10 USD** for the one turn in flight (about four times the dearest coder turn measured so far, 0.0727 USD on sonnet in the E2 proof). Run 1: 0.30 - 0 >= 0.22, started. The refusal road was shown before the first call: with a guard of 0.25 the driver printed `REFUSED … the run could pass the cap; no server started` and exited 3.
-- A scratch repository with no `.coai/toolchain.yaml` and a planted red test; a stand-in HOME inside the scratch folder (a copy of node 26.12.1 under its `.nvm`, so the check units find node; no sign-in file in it); the person's sign-in file is not bound and not read; the key pool is the one of the data folder `/home/jinx/coai-t3/data`, as in the E2 and E3 proofs. The key folder was not opened, listed, copied, hashed or scanned, no `--keys` verb was run, and `COAI_CLAUDE_KEYS_FILE` was not set (the pool is in the data folder, so there is no keys file to name). The person-sign-in switch is not set, so the jobs ran on pool keys.
+- A scratch repository with no `.coai/toolchain.yaml` and a planted red test; a stand-in HOME inside the scratch folder (a copy of node 26.12.1 under its `.nvm`, so the check units find node; no sign-in file in it); the person's sign-in file is not used (the proof is the key id of each attempt and of each ledger line, see *Checks after the runs*); the key pool is the one of the data folder `/home/jinx/coai-t3/data`, as in the E2 and E3 proofs. The key folder was not opened, listed, copied, hashed or scanned, no `--keys` verb was run, and `COAI_CLAUDE_KEYS_FILE` was not set (the pool is in the data folder, so there is no keys file to name). The person-sign-in switch is not set, so the jobs ran on pool keys.
 - The server got a small environment (PATH, the stand-in HOME, the user bus, the data folder, the coder root and the coder-jobs folder inside the scratch folder, `COAI_ROLES_MODELS` with `haiku` as the only coder model, `COAI_FIX_ROUNDS` 2, `COAI_ROLE_LAUNCHER` systemd-run); nothing of any environment was printed.
 
 ## What was run
@@ -71,9 +71,22 @@ Said plainly: the coder fixed the planted bug in turn 0, so the fix loop (a red 
 
 ## Checks after the runs
 
-- The key folder was not opened, listed, copied, hashed or scanned; no `--keys` verb was run; the jobs' own records hold the key id only. The person's sign-in file has a modification time (2026-12-01 23:16 CET) earlier than the first job (23:58 CET): not bound and not read.
+- The key folder was not opened, listed, copied, hashed or scanned; no `--keys` verb was run; the jobs' own records hold the key id only. The person's sign-in file was not used. A file time proves only "not written" (its time, 2026-12-01 23:16 CET, is earlier than the first job, 23:58 CET). The proof of "not used" is the pool key id on both attempts (`k-2b88f1669d85`, `k-48f7cfb0c731`) and on both ledger lines, and the code path: a launch with a pool key binds no sign-in file.
 - No `coai-*` unit of these jobs is left (the one unit the listing showed belongs to another session's test, job id `t4-…`). The server of each run was stopped by the driver.
 - The scratch folders (the repository, the stand-in home with its copy of node, the coder root, the coder-jobs folder, the published binary, the driver and its output) are deleted after this file is committed. The two job folders stay in the data folder `roles/jobs/` under the product's retention (30 days, 200 jobs).
+
+## Deviations
+
+- **The real pool data folder, and no `COAI_CLAUDE_KEYS_FILE`. d1 of t3 is not met as it is written.** d1 asks for a scratch data folder and a claude key named through `COAI_CLAUDE_KEYS_FILE`. The run used the real pool data folder `/home/jinx/coai-t3/data`, as the E2 and E3 proofs did, and did not set `COAI_CLAUDE_KEYS_FILE`. The reason: a keys file would need a copy of key text, and no key text was copied.
+- **Every write into that data folder:**
+  - two ledger lines (`usage.jsonl`), one for each job;
+  - two job folders under `roles/jobs/` (`r20261201225848-6a92db43` and `r20261201225956-a7ea7715`), kept 30 days by the product's retention;
+  - four small log files under `logs/2026-12-01/` (the two servers and the two runners);
+  - `consultations/health/consultants.json` and one claim file, written again at each server start, from the stand-in home;
+  - `coai.db`;
+  - the key records of the two keys (last use, number of launches), written by the product's own bookkeeping at each launch.
+  - `settings*.json` were not changed.
+- **Run 1 ran sonnet, outside the owner's permission.** The owner allowed "haiku". The complexity of the task was 3, so the complexity band put sonnet first in the route, and run 1 was a sonnet call of 0.026939 USD. It was counted, and the cap held (0.029133 USD of 0.30 USD in all).
 
 ## Not proved
 
