@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using CoaiMcp.Core.Toolchain;
 using CoaiMcp.Runners.Processes;
 
 namespace CoaiMcp.Runners.Worktrees;
@@ -6,10 +7,10 @@ namespace CoaiMcp.Runners.Worktrees;
 /// <summary>Which of the two ways the merge was built (epoch 3 E5 s3 t1, scenario C6): the task's result says it.</summary>
 public enum CandidateMergeMode
 {
-    /// <summary>Git was told to read no attributes at all (<c>--attr-source</c> of the empty tree, no global attributes file), so no merge driver, filter or attribute of any file takes part. The wire word is <c>attr-source-empty</c>.</summary>
+    /// <summary>Git was told to read no attributes at all (<c>--attr-source</c> of the empty tree, git 2.41, and no global attributes file), so no merge driver, filter or attribute of any file takes part. The wire word is <c>attr-source-empty</c>.</summary>
     AttributeSourceEmpty,
 
-    /// <summary>Git could not be told so (it is older than 2.40, or a file of the repository's own, <c>info/attributes</c>, names attributes): a head that names a <c>merge</c> attribute on a changed path is refused, and the merge ran only where none applies. The wire word is <c>merge-attributes-refused</c>.</summary>
+    /// <summary>Git could not be told so (it is older than 2.41, or a file of the repository's own, <c>info/attributes</c>, names attributes; <c>check-attr --source</c> is of git 2.40, so on an older git every merge with a changed path is refused, never merged unasked): a head that names a <c>merge</c> attribute on a changed path is refused, and the merge ran only where none applies. The wire word is <c>merge-attributes-refused</c>.</summary>
     NamedAttributesRefused,
 }
 
@@ -39,7 +40,11 @@ public abstract record CandidateOutcome
     public sealed record Made(string Commit, string Tree, CandidateMergeMode Mode) : CandidateOutcome;
 
     /// <summary>The two sides conflict: no commit was made, and these are the paths.</summary>
-    public sealed record Conflict(IReadOnlyList<string> Paths) : CandidateOutcome;
+    public sealed record Conflict(IReadOnlyList<string> Paths) : CandidateOutcome
+    {
+        /// <summary>How many paths conflict in all; <see cref="Paths"/> holds at most <see cref="CandidateGit.MostConflictPaths"/> of them, spelled.</summary>
+        public int Total { get; init; }
+    }
 
     /// <summary>Nothing was made, and the sentence says why.</summary>
     public sealed record Refused(CandidateRefusal Reason, string Sentence) : CandidateOutcome;
@@ -105,6 +110,9 @@ public abstract record MergedTasksOutcome
 /// <summary>One value that git was asked for: the value, or the sentence that says why there is none.</summary>
 public readonly record struct GitValue(bool Ok, string Value, string Sentence);
 
+/// <summary>The gitlinks (submodule entries, mode 160000) of a commit's tree: their paths, or the sentence that says why they could not be listed.</summary>
+public readonly record struct GitlinkList(bool Ok, IReadOnlyList<string> Paths, string Sentence);
+
 /// <summary>
 /// The git of the candidate merge (epoch 3 E5 s3 t1; <c>v2/epoch-3/e5-work-scheduler/SPEC.md</c> section E; security): the merge commit of the integration head and a task's head, made in the object store of the MAIN repository, the reads that follow it, and the ONE function that writes a ref.
 /// </summary>
@@ -114,7 +122,7 @@ public readonly record struct GitValue(bool Ok, string Value, string Sentence);
 /// <para><b>The hardened door.</b> Every command goes out as <see cref="CoderGit.Argv"/> says — <c>-c core.hooksPath=/dev/null -c core.fsmonitor=false</c> first — with <c>--no-replace-objects</c> (one ref under <c>refs/replace/</c> would change what is merged), the names that move git taken out of the environment, lazy fetching off and no
 /// prompt. Identity is coai's, by the environment of the one command that needs it. Nothing of the repository's or the person's configuration is used for the commit: no signing, no template.</para>
 /// <para><b>No merge driver, no hook, no filter takes part (C6, C7).</b> A merge driver is code that the configuration defines and an attribute names; git reads attributes of the checkout's own <c>.gitattributes</c> files, of <c>info/attributes</c> and of the global file (measured on git 2.53: the files of the head's tree are not read by a merge in the object store, those of the main checkout's working tree are). So: git is told to read
-/// attributes from the empty tree (<c>--attr-source</c>, git 2.40) and no global file; what is left is the repository's own <c>info/attributes</c>, which is looked at, and a name there refuses the merge. When git cannot be told (an older git, or the seam of the suite), the merge is built the other way: <c>git check-attr</c> asks, for the paths either side changed, whether the checkout, the integration head or the task's head names
+/// attributes from the empty tree (<c>--attr-source</c>, git 2.41) and no global file; what is left is the repository's own <c>info/attributes</c>, which is looked at, and a name there refuses the merge. <c>merge.default</c> is forced to the built-in <c>text</c> and <c>merge.renormalize</c> to false (a configured default driver, or the filters on both sides, would take part with no attribute at all), and a configured driver that is itself named text, binary or union refuses the merge (git finds a configured driver before the built-in one). When git cannot be told (an older git, or the seam of the suite), the merge is built the other way: <c>git check-attr</c> asks, for the paths either side changed, whether the checkout, the integration head or the task's head names
 /// a <c>merge</c> attribute, and one that does is <see cref="CandidateRefusal.MergeRefused"/>. The result says which was built (<see cref="CandidateMergeMode"/>). A hook cannot run: <c>commit-tree</c> and <c>merge-tree</c> run none, and <c>update-ref</c> would run <c>reference-transaction</c>, which <c>core.hooksPath=/dev/null</c> prevents.</para>
 /// <para><b>One function writes a ref</b> (<see cref="AdvanceAsync"/>, C5, C10): <c>git update-ref --no-deref &lt;ref&gt; &lt;new&gt; &lt;old&gt;</c>, only for <c>refs/heads/work/</c> and <c>refs/heads/coder/</c>, always with the old value (the zero id makes a new ref), never with a force, never a push; a coder ref only forward. A ref that is not at the old value is not moved, and the answer says where it is.</para>
 /// </remarks>
@@ -125,6 +133,9 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     /// <summary>The most commits of a branch's first-parent line that <see cref="MergedTasksAsync"/> reads. More is a refusal with the number.</summary>
     public const int HistoryLimit = 2000;
+
+    /// <summary>The most conflicting paths a <see cref="CandidateOutcome.Conflict"/> lists (the count of all is in <see cref="CandidateOutcome.Conflict.Total"/>).</summary>
+    public const int MostConflictPaths = 50;
 
     /// <summary>The prefixes of the refs coai writes.</summary>
     public const string WorkPrefix = "refs/heads/work/";
@@ -142,7 +153,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(60);
 
-    private static readonly string[] Quiet = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "gc.auto=0", "-c", "core.attributesFile=/dev/null"];
+    private static readonly string[] Quiet = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "gc.auto=0", "-c", "core.attributesFile=/dev/null", "-c", "merge.default=text", "-c", "merge.renormalize=false", "-c", "log.showSignature=false"];
 
     private readonly SemaphoreSlim _probe = new(1, 1);
 
@@ -219,6 +230,33 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         return shown.Answered && shown.Ok && IsFullId(shown.Out.Trim())
             ? new GitValue(true, shown.Out.Trim(), string.Empty)
             : new GitValue(false, string.Empty, shown.Answered ? $"{commit} is not a commit of this repository." : "git did not answer in time.");
+    }
+
+    /// <summary>The paths of every gitlink (mode 160000) in the tree of <paramref name="commit"/>: <c>ls-tree -r</c> in the object store, never a worktree. A listing that is cut is a failure, not a short list.</summary>
+    public async Task<GitlinkList> GitlinksOfAsync(string repoPath, string commit, CancellationToken ct = default)
+    {
+        if (!IsFullId(commit))
+        {
+            return new GitlinkList(false, [], "A commit must be a full 40-character id.");
+        }
+
+        var listed = await RunAsync(repoPath, ["ls-tree", "-r", "-z", "--full-tree", commit], ct: ct);
+        if (!listed.Answered || !listed.Ok || listed.Truncated)
+        {
+            return new GitlinkList(false, [], listed.Answered ? "git could not list the tree of the candidate in full." : "git did not answer in time while the tree of the candidate was listed.");
+        }
+
+        var paths = new List<string>();
+        foreach (var record in listed.Out.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = record.IndexOf('\t', StringComparison.Ordinal);
+            if (tab > 0 && record.StartsWith("160000 ", StringComparison.Ordinal))
+            {
+                paths.Add(record[(tab + 1)..]);
+            }
+        }
+
+        return new GitlinkList(true, paths, string.Empty);
     }
 
     /// <summary>The commit that <paramref name="refName"/> (a ref of the strict shape of <see cref="IsWritableRef"/>) names, or why there is none: it is not there, or git did not answer.</summary>
@@ -320,11 +358,29 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         return await WhyNotAsync(repoPath, refName, old, written, ct);
     }
 
-    /// <summary>What git is asked before a write: the new commit is there, a coder ref moves forward, and the ref is not symbolic. Null when every proof held.</summary>
+    /// <summary>What git is asked before a write: the new commit is there, the ref moves forward, and the ref is not symbolic. Null when every proof held.</summary>
     private async Task<AdvanceOutcome.Refused?> ProofsAsync(string repoPath, string refName, string newCommit, string old, CancellationToken ct) =>
         await CommitIsThereAsync(repoPath, refName, newCommit, ct)
-        ?? (refName.StartsWith(CoderPrefix, StringComparison.Ordinal) ? await IsForwardAsync(repoPath, old, newCommit, ct) : null)
+        ?? await IsForwardAsync(repoPath, refName, old, newCommit, ct)
+        ?? (refName.StartsWith(WorkPrefix, StringComparison.Ordinal) ? await IsNotCheckedOutAsync(repoPath, refName, ct) : null)
         ?? await IsNotSymbolicAsync(repoPath, refName, ct);
+
+    /// <summary>
+    /// E5-S10: a work ref that a worktree has checked out (the main checkout included) is not moved: the write would leave that worktree's index and files behind the branch, and the person's next commit there would take the merged work out again. A coder ref is checked out in its coder's worktree by design;
+    /// after the merge that worktree is behind its branch, so nothing may commit in it (E5 has no later turn; a later epic must know).
+    /// </summary>
+    private async Task<AdvanceOutcome.Refused?> IsNotCheckedOutAsync(string repoPath, string refName, CancellationToken ct)
+    {
+        var listed = await RunAsync(repoPath, ["worktree", "list", "--porcelain"], ct: ct);
+        if (!listed.Answered || !listed.Ok)
+        {
+            return Refuse(AdvanceRefusal.GitFailed, listed.Answered ? "git worktree list failed, so it is not known whether the ref is checked out." : "git did not answer in time while the worktrees were listed.");
+        }
+
+        return listed.Out.Split('\n').Any(line => string.Equals(line.TrimEnd('\r'), "branch " + refName, StringComparison.Ordinal))
+            ? Refuse(AdvanceRefusal.BadRef, $"{refName} is checked out in a worktree of this repository, so it was not moved under it.")
+            : null;
+    }
 
     private async Task<AdvanceOutcome.Refused?> CommitIsThereAsync(string repoPath, string refName, string newCommit, CancellationToken ct)
     {
@@ -339,7 +395,8 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
     {
         var symbolic = await RunAsync(repoPath, ["symbolic-ref", "--quiet", refName], ct: ct);
 
-        return symbolic.Answered && symbolic.ExitCode != 0
+        // Only exit code 1 says "not a symbolic ref": 128 is a broken repository, and goes no further to a write.
+        return symbolic.Answered && symbolic.ExitCode == 1
             ? null
             : Refuse(AdvanceRefusal.BadRef, symbolic.Answered ? $"{refName} is a symbolic ref; writing it would move the ref it points at." : "git did not answer in time while the ref was looked at.");
     }
@@ -355,18 +412,21 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
                         ? Refuse(AdvanceRefusal.MissingOldValue, "A write names the old value of the ref: a full commit id, or the zero id for a ref that is not there yet.")
                         : null;
 
-    private async Task<AdvanceOutcome.Refused?> IsForwardAsync(string repoPath, string old, string newCommit, CancellationToken ct)
+    /// <summary>E5-S9: a ref moves only forward — the old value is an ancestor of the new commit. A work ref may start from the zero id (coai makes it); a coder ref may not.</summary>
+    private async Task<AdvanceOutcome.Refused?> IsForwardAsync(string repoPath, string refName, string old, string newCommit, CancellationToken ct)
     {
         if (old == ZeroId)
         {
-            return Refuse(AdvanceRefusal.NotForward, "A coder ref moves only forward from a commit it already holds; coai makes none here.");
+            return refName.StartsWith(CoderPrefix, StringComparison.Ordinal)
+                ? Refuse(AdvanceRefusal.NotForward, "A coder ref moves only forward from a commit it already holds; coai makes none here.")
+                : null;
         }
 
         var ancestor = await IsAncestorAsync(repoPath, old, newCommit, ct);
 
         return ancestor == true
             ? null
-            : Refuse(AdvanceRefusal.NotForward, ancestor is null ? "git could not say whether the old value is an ancestor of the new commit, so the coder ref was not moved." : "A coder ref moves only forward: its old value is not an ancestor of the new commit.");
+            : Refuse(AdvanceRefusal.NotForward, ancestor is null ? "git could not say whether the old value is an ancestor of the new commit, so the ref was not moved." : "A ref moves only forward: its old value is not an ancestor of the new commit.");
     }
 
     private async Task<AdvanceOutcome> WhyNotAsync(string repoPath, string refName, string old, GitResult written, CancellationToken ct)
@@ -403,6 +463,11 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     private async Task<(CandidateOutcome? Stop, string? Tree, CandidateMergeMode Mode)> MergeAsync(string repoPath, string b1, string h, CancellationToken ct)
     {
+        if (await BuiltInNamedDriverAsync(repoPath, ct) is { } builtIn)
+        {
+            return (builtIn, null, CandidateMergeMode.AttributeSourceEmpty);
+        }
+
         var told = AttributeSource ?? await CanBeToldAsync(repoPath, ct);
         var mode = told ? CandidateMergeMode.AttributeSourceEmpty : CandidateMergeMode.NamedAttributesRefused;
         var named = told ? await InfoAttributesNameMergeAsync(repoPath, b1, h, ct) : await ChangedPathsNameMergeAsync(repoPath, b1, h, ct);
@@ -427,11 +492,33 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         }
 
         return merged.ExitCode == 1
-            ? (new CandidateOutcome.Conflict([.. fields.Skip(1).TakeWhile(path => path.Length > 0).Distinct(StringComparer.Ordinal)]), null, mode)
+            ? (ConflictOf(fields.Skip(1).TakeWhile(path => path.Length > 0).Distinct(StringComparer.Ordinal).ToList()), null, mode)
             : (null, fields[0], mode);
     }
 
-    /// <summary>Whether this git knows <c>--attr-source</c> (2.40): asked once, with a command that reads nothing.</summary>
+    /// <summary>
+    /// E5-M7: git finds a driver of the configuration by its name BEFORE the built-in one, so a <c>merge.text.driver</c>, <c>merge.binary.driver</c> or <c>merge.union.driver</c> of the person's would run for the paths that the built-in merges (<c>merge.default=text</c> and the empty attribute source send every path there). When one is defined, nothing is merged.
+    /// </summary>
+    private async Task<CandidateOutcome?> BuiltInNamedDriverAsync(string repoPath, CancellationToken ct)
+    {
+        var asked = await RunAsync(repoPath, ["config", "--get-regexp", @"^merge\.(text|binary|union)\.driver$"], ct: ct);
+        if (!asked.Answered)
+        {
+            return Bad(CandidateRefusal.GitFailed, "git config did not answer in time while the merge drivers were looked for.");
+        }
+
+        return asked.ExitCode == 1
+            ? null
+            : asked.ExitCode == 0
+                ? Bad(CandidateRefusal.MergeRefused, "The configuration defines a merge driver named text, binary or union, which git would run in place of the built-in merge, so nothing was merged.")
+                : Bad(CandidateRefusal.GitFailed, "git could not say which merge drivers the configuration defines, so nothing was merged.");
+    }
+
+    /// <summary>E5-S13: the paths are the head's text, so each is spelled by <see cref="PathSpelling.Bare"/> (a name with unusual characters is a fixed phrase) and the list is cut at <see cref="MostConflictPaths"/>; the whole count is kept.</summary>
+    private static CandidateOutcome.Conflict ConflictOf(IReadOnlyList<string> paths) =>
+        new([.. paths.Take(MostConflictPaths).Select(path => PathSpelling.Bare(path))]) { Total = paths.Count };
+
+    /// <summary>Whether this git knows <c>--attr-source</c> (git 2.41): asked once, with a command that reads nothing.</summary>
     private async Task<bool> CanBeToldAsync(string repoPath, CancellationToken ct)
     {
         await _probe.WaitAsync(ct);
@@ -512,7 +599,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
             var asked = await RunAsync(repoPath, args, input, ct);
             if (!asked.Answered || !asked.Ok || asked.Truncated)
             {
-                return Bad(CandidateRefusal.MergeRefused, "git could not say which merge attributes apply, so nothing was merged.");
+                return Bad(CandidateRefusal.MergeRefused, "git could not say which merge attributes apply (a git older than 2.40 has no check-attr --source), so nothing was merged.");
             }
 
             var fields = asked.Out.Split('\0', StringSplitOptions.RemoveEmptyEntries);
@@ -520,7 +607,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
             {
                 if (fields[at + 2] != "unspecified")
                 {
-                    return Bad(CandidateRefusal.MergeRefused, $"A merge attribute is named for {Shown(fields[at])}, and this git cannot be told to read no attributes, so nothing was merged.");
+                    return Bad(CandidateRefusal.MergeRefused, $"A merge attribute is named for {PathSpelling.Spell(fields[at])}, and this git cannot be told to read no attributes, so nothing was merged.");
                 }
             }
         }
@@ -552,6 +639,7 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
         {
             ["GIT_NO_LAZY_FETCH"] = "1",
             ["GIT_TERMINAL_PROMPT"] = "0",
+            ["GIT_ATTR_NOSYSTEM"] = "1",
         };
         if (identity)
         {
@@ -575,7 +663,6 @@ public sealed partial class CandidateGit(IProcessLauncher launcher)
 
     private static string LastLine(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "no message";
 
-    private static string Shown(string path) => path.Length > 120 ? path[..120] + "..." : path.Replace('\n', ' ');
 
     private static CandidateOutcome.Refused Bad(CandidateRefusal reason, string sentence) => new(reason, sentence);
 

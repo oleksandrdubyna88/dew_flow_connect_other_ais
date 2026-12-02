@@ -79,26 +79,21 @@ internal interface ICandidateChecker
 /// </summary>
 /// <remarks>
 /// <para><b>The road is a coder job's.</b> The round is <see cref="ChecksAtBase.RunCoderJobAsync"/> over a <see cref="BoundaryJob"/> made the way <c>CoderWork</c> makes a coder's (<see cref="BoundaryJob.ForCoder"/>, the key folder, the submodule mounts of the base): every step is one named <c>systemd-run --user</c> unit of <see cref="CheckBoundary"/>, with that job's
-/// properties, network states and environment; no step starts another way and this file starts no process of its own. There is no format step. The compare test of C8 runs both and holds the two lists of properties and the environment names against each other, item for item.</para>
+/// properties, network states and environment; no step starts another way and this file starts no process of its own. There is no format step. The key folder and the keys file are made by <see cref="CoderKeys"/> from the data folder of <see cref="GreenTrees"/> and the settings — the one function <c>CoderWork</c> uses — so no caller can leave them out, and a round with no data folder is <see cref="CandidateChecksResult.BoundaryRefused"/> before a worktree is made. The compare test of C8 runs both and holds the two lists of properties and the environment names against each other, item for item.</para>
 /// <para><b>The round is the whole tree.</b> The facts say a full test run (<see cref="RoundFacts.FullFailedBefore"/>: a selected run of a few test files is never what stands for a candidate) and no re-run excuses a failing test (<c>FlakyReruns</c> 0): a candidate is green only when every step passed as it ran.</para>
 /// <para><b>The tree is the commit, before and after.</b> Before the round the worktree is proved equal to the commit — <c>git clean -ffdx</c> through the hardened door, an empty <c>status --ignored</c>, no <c>.git</c> entry below the root, no odd toolchain entry — and HEAD is the candidate; after it, status and HEAD are read again and a difference is <see cref="CandidateChecksResult.ChecksChangedTree"/>, never green.
 /// The <c>.git</c> pointer of the tree is compared before every git command and before and after the round.</para>
+    /// <para><b>No git runs in a tree that holds a nested repository (E5-M4 of the security verify).</b> A check step can write a repository under a gitlink that no mount covers, and git would run what that repository's configuration names, on the host. So a candidate whose tree has a gitlink that no mount covers is <see cref="CandidateChecksResult.BoundaryRefused"/>, the walk for a <c>.git</c> entry and for a gitlink folder that is not empty comes BEFORE any git command, before the round and after it (<see cref="CandidateTreeGit"/>), and every git command of the tree goes through that door: no lazy fetch, no prompt, and <c>--ignore-submodules=all</c> on every status.</para>
 /// <para><b>One slot, one worktree, in every case.</b> The heavy slot comes through a seam and is held from before the worktree is made until it is removed; the worktree and the job's folders are removed after green, after red and after an exception (C9). Only green writes the record of <see cref="GreenTrees"/>, with the source <c>candidate</c>.</para>
 /// <para><b>The id is found without a worktree</b> (<see cref="CheckIdOfAsync"/>): the toolchain file of the base and of the candidate and their manifests are read from the object store through the hardened reads and resolved by <see cref="ToolchainResolve"/> — the function the round runs on — and <see cref="CheckId"/> hashes the plan.</para>
 /// </remarks>
-internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktrees, CheckBoundary boundary, IProcessLauncher launcher, GreenTrees trees, string jobsRoot, Func<CancellationToken, Task<IAsyncDisposable?>> takeSlot) : ICandidateChecker
+internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktrees, CheckBoundary boundary, IProcessLauncher launcher, GreenTrees trees, string jobsRoot, Func<CancellationToken, Task<IAsyncDisposable?>> takeSlot, Func<string, string?> settings) : ICandidateChecker
 {
     /// <summary>What <c>{jobs}</c> becomes in an argv: 2, the number a coder job with a sibling gets; the slot broker of s2 gives the real number when s5 wires the heavy-slot seam, and the check id does not depend on it.</summary>
     public const int Jobs = 2;
 
     /// <summary>Reads a setting by name; the process environment unless a test hands in its own. Only <c>COAI_TOOLCHAIN_DETECT</c> is read.</summary>
     public Func<string, string?> Environment { get; init; } = name => System.Environment.GetEnvironmentVariable(name);
-
-    /// <summary>The key pool's folder, hidden from every unit as a coder job's is (empty: none).</summary>
-    public string KeysFolder { get; init; } = string.Empty;
-
-    /// <summary>The keys file, hidden the same way.</summary>
-    public string KeysFile { get; init; } = string.Empty;
 
     /// <summary>A test seam: called with the worktree's path once it is made and opened, before the round. The product never sets it.</summary>
     public Func<string, Task>? AfterWorktree { get; init; }
@@ -152,13 +147,23 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             return Stopped(CandidateChecksResult.WorktreeRefused, "worktree-refused", "The repository id and the commits of the round must be of their strict shapes, so nothing was made.");
         }
 
+        if (CoderKeys.FolderOf(trees.DataDir).Length == 0)
+        {
+            return Stopped(CandidateChecksResult.BoundaryRefused, RoleStopWords.CoderBoundary, "There is no data folder, so the key pool's folder cannot be hidden from the units of the checks; nothing was made and nothing ran.");
+        }
+
+        if (CoderKeys.SlotsOf(settings).Length == 0)
+        {
+            return Stopped(CandidateChecksResult.BoundaryRefused, RoleStopWords.CoderBoundary, "The settings name no slot folder that can be hidden from the units of the checks (set COAI_SLOTS_DIR to a folder with an absolute, plain path); nothing was made and nothing ran.");
+        }
+
         await using var slot = await takeSlot(ct);
         if (slot is null)
         {
             return Stopped(CandidateChecksResult.NoSlot, "no-slot", "No heavy slot was given for the round, so nothing was made and nothing ran.");
         }
 
-        var started = await worktrees.StartAsync(request.RepoPath, request.RunId, request.Number, request.Candidate, ct);
+        var started = await worktrees.StartAsync(request.RepoPath, request.RunId, request.Number, request.Candidate, ct, holdLive: true);
         if (started is not CandidateWorktreeOutcome.Started worktree)
         {
             return Stopped(CandidateChecksResult.WorktreeRefused, "worktree-refused", started is CandidateWorktreeOutcome.Refused refused ? refused.Sentence : "The worktree could not be made.");
@@ -166,16 +171,24 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
 
         var jobId = $"cand-{request.RunId}-{request.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
         var jobRoot = Path.Combine(jobsRoot, jobId);
+        CandidateChecksResult result;
+        CandidateWorktreeOutcome removed;
         try
         {
-            return await RoundAsync(request, worktree, jobId, jobRoot, ct);
+            result = await RoundAsync(request, worktree, jobId, jobRoot, ct);
         }
         finally
         {
             // Cancelled or not, the tree and the folders of a round are coai's to take away: this never takes the caller's token.
-            await worktrees.RemoveAsync(request.RepoPath, request.RunId, request.Number, CancellationToken.None);
+            removed = await worktrees.RemoveAsync(request.RepoPath, request.RunId, request.Number, CancellationToken.None);
             RemoveFolders(jobRoot, jobId);
+            worktree.Live?.Dispose();
         }
+
+        // A tree that could not be removed is said (E5-S15), with the sweep as the way it goes: the answer of the removal is not dropped.
+        return removed is CandidateWorktreeOutcome.Refused notRemoved
+            ? result with { Note = $"{result.Note} The worktree of this round could not be removed and stays for the sweep: {notRemoved.Sentence}" }
+            : result;
     }
 
     private async Task<CandidateChecksResult> RoundAsync(CandidateCheckRequest request, CandidateWorktreeOutcome.Started worktree, string jobId, string jobRoot, CancellationToken ct)
@@ -193,7 +206,7 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
 
         var tree = opened.Tree;
         var logs = request.LogFolder;
-        var unit = BoundaryJob.ForCoder(jobId, tree, jobRoot) with { KeysFolder = KeysFolder, KeysFile = KeysFile };
+        var unit = CoderKeys.Hide(BoundaryJob.ForCoder(jobId, tree, jobRoot), trees.DataDir, settings);
         var mounts = await new CoderSubmodules(launcher).ProvideAsync(tree.MainCheckout, request.BaseCommit, tree.Root, unit.MountsFolder, ct);
         var job = unit with { Tree = tree with { Protected = mounts.Protected }, Mounts = mounts.Binds(tree.Root) };
         tree = job.Tree;
@@ -202,18 +215,36 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             await AfterWorktree(tree.Root);
         }
 
+        var gitlinks = await git.GitlinksOfAsync(request.RepoPath, request.Candidate, ct);
+        if (!gitlinks.Ok)
+        {
+            return Stopped(CandidateChecksResult.WorktreeRefused, "worktree-refused", gitlinks.Sentence);
+        }
+
+        if (gitlinks.Paths.Where(path => !mounts.Declared.Any(mount => mount.Provided && string.Equals(mount.Path, path, StringComparison.Ordinal))).ToList() is { Count: > 0 } uncovered)
+        {
+            return Stopped(CandidateChecksResult.BoundaryRefused, RoleStopWords.CoderBoundary, $"The candidate holds a gitlink that no mount of coai covers ({PathSpelling.SpellMany(uncovered)}); a check step could write a repository into its folder, so nothing ran.");
+        }
+
         if (EntryProblem(tree) is { Length: > 0 } odd)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", odd);
         }
 
+        // The walk comes BEFORE any git command in the tree (E5-M4): git would look into a nested repository and run what its configuration names.
+        if (CandidateTreeGit.Problem(tree, gitlinks.Paths) is { Length: > 0 } nested)
+        {
+            return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", nested);
+        }
+
+        var treeGit = new CandidateTreeGit(launcher);
         var reads = Reads;
-        if (await ProveEqualToTheCommitAsync(reads, tree, ct) is { Length: > 0 } unclean)
+        if (await ProveEqualToTheCommitAsync(treeGit, tree, ct) is { Length: > 0 } unclean)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", unclean);
         }
 
-        var before = await CoderChecks.StateAsync(reads, tree, ct);
+        var before = await StateAsync(treeGit, tree, ct);
         if (before.Sentence.Length > 0 || before.Head != request.Candidate)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", before.Sentence.Length > 0 ? before.Sentence : $"the worktree is at {before.Head}, not at the candidate {request.Candidate}; nothing was run");
@@ -229,7 +260,12 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", $"{made} (a check of this round left it, so what the round said is not trusted)", steps, result.Steps);
         }
 
-        var after = await CoderChecks.StateAsync(reads, tree, ct);
+        if (CandidateTreeGit.Problem(tree, gitlinks.Paths) is { Length: > 0 } leftNested)
+        {
+            return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", $"{leftNested} (a check of this round left it, so what the round said is not trusted)", steps, result.Steps);
+        }
+
+        var after = await StateAsync(treeGit, tree, ct);
         if (CoderChecks.Moved(before, after) is { Length: > 0 } moved)
         {
             return Stopped(CandidateChecksResult.ChecksChangedTree, "checks-changed-tree", moved, steps, result.Steps);
@@ -267,33 +303,41 @@ internal sealed class CandidateChecks(CandidateGit git, CandidateWorktree worktr
     // ---------- the tree is the commit ----------
 
     /// <summary>
-    /// The worktree is proved equal to the commit, ignored files included: <c>git clean -ffdx</c> through the hardened door, then <c>status --porcelain --ignored</c> must be empty, and no <c>.git</c> entry may lie below the root (git's clean and status do not look into one). Empty when the tree is clean.
+    /// The worktree is proved equal to the commit, ignored files included: <c>git clean -ffdx</c> through the candidate door, then <c>status --porcelain --ignored</c> must be empty. The caller has walked the tree first (<see cref="CandidateTreeGit.Problem"/>): git's clean and status do not look into a <c>.git</c> entry, and git must not be run before that is known. Empty when the tree is clean.
     /// </summary>
-    private static async Task<string> ProveEqualToTheCommitAsync(GitHistory git, CoderTree tree, CancellationToken ct)
+    private static async Task<string> ProveEqualToTheCommitAsync(CandidateTreeGit git, CoderTree tree, CancellationToken ct)
     {
-        var cleaned = await git.InCoderTreeAsync(tree, ["clean", "-ffdxq"], ct);
+        var cleaned = await git.RunAsync(tree, ["clean", "-ffdxq"], ct);
         if (!cleaned.Ran || !cleaned.Ok)
         {
             return cleaned.Refusal.Length > 0 ? cleaned.Refusal : "git could not clean the worktree before the checks, so the checks are not trusted and nothing was run";
         }
 
-        var status = await git.InCoderTreeAsync(tree, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored"], ct);
+        var status = await git.RunAsync(tree, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored", "--ignore-submodules=all"], ct);
         if (!status.Ran || !status.Ok)
         {
             return status.Refusal.Length > 0 ? status.Refusal : "git could not read the worktree's status before the checks, so the checks are not trusted and nothing was run";
         }
 
-        if (status.Out.Length != 0)
+        return status.Out.Length != 0
+            ? "the worktree is not equal to the candidate (after git clean -ffdx, git status --ignored still shows changes), so the checks are not trusted and nothing was run"
+            : string.Empty;
+    }
+
+    /// <summary>The worktree as git sees it — HEAD and the porcelain status — through the candidate door, or the sentence that says git could not answer. A gitlink is never entered (<c>--ignore-submodules=all</c>): <see cref="CandidateTreeGit.Problem"/> is what sees a change there.</summary>
+    private static async Task<CoderTreeState> StateAsync(CandidateTreeGit git, CoderTree tree, CancellationToken ct)
+    {
+        var head = await git.RunAsync(tree, ["rev-parse", "HEAD"], ct);
+        if (!head.Ran || !head.Ok || head.Lines.Count == 0 || !GitHistory.IsCommitish(head.Lines[0]))
         {
-            return "the worktree is not equal to the candidate (after git clean -ffdx, git status --ignored still shows changes), so the checks are not trusted and nothing was run";
+            return new CoderTreeState(string.Empty, string.Empty, $"coai could not read the worktree's HEAD, so the checks are not trusted{(head.Refusal.Length > 0 ? ": " + head.Refusal : string.Empty)}");
         }
 
-        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true, MatchType = MatchType.Simple };
-        var own = Path.Combine(tree.Root, ".git");
+        var status = await git.RunAsync(tree, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=all"], ct);
 
-        return Directory.EnumerateFileSystemEntries(tree.Root, ".git", options).Any(entry => !string.Equals(entry, own, StringComparison.Ordinal))
-            ? "the worktree holds a .git entry below its root, which git's clean and status do not look into, so the checks are not trusted and nothing was run"
-            : string.Empty;
+        return status.Ran && status.Ok
+            ? new CoderTreeState(head.Lines[0], status.Out, string.Empty)
+            : new CoderTreeState(head.Lines[0], string.Empty, status.Refusal.Length > 0 ? status.Refusal : "git could not read the worktree's status, so the checks are not trusted");
     }
 
     /// <summary>The sentence that says the worktree's toolchain file is an entry that is not a regular file that can be read, or empty. The read is by the one road for entries a unit can write (<see cref="DiskWorkFolder"/>), so it never waits.</summary>

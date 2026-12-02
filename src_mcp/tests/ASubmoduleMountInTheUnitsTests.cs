@@ -46,7 +46,7 @@ public sealed class ASubmoduleMountInTheUnitsTests
 
     private static readonly string[] E2Isolation =
     [
-        "ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "TemporaryFileSystem=/dev/shm", "InaccessiblePaths=-/run/WSL",
+        "ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "TemporaryFileSystem=/dev/shm", "InaccessiblePaths=-/run/WSL", "InaccessiblePaths=-/var/lib/coai/slots",
     ];
 
     private static readonly string[] E2Hardening =

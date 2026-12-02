@@ -41,14 +41,26 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
         SignInRefresh.Properties(NoHome(), job, job.RefreshFolder, program).Should().Contain(Hide, "the sign-in refresh unit");
     }
 
+    private const string SharedHidden = "InaccessiblePaths=-/var/lib/coai/slots";
+
+    [Fact]
+    public void TheSharedSlotFolder_IsHiddenFromEveryUnit_WhateverTheJobNames()
+    {
+        var job = Job() with { SlotsFolder = string.Empty };
+        var program = new CoderProgram("/usr/bin/true", string.Empty, string.Empty);
+
+        BoundaryUnit.Properties(NoHome(), job, CheckNetwork.Private, TimeSpan.FromMinutes(5)).Should().Contain(SharedHidden);
+        CoderVendors.Claude.UnitProperties(NoHome(), job, program, TimeSpan.FromMinutes(5)).Should().Contain(SharedHidden);
+    }
+
     [Fact]
     public void AJobWithNoSlotFolderNamed_HasNoSuchProperty_ThePropertyListsAreOtherwiseWhatTheyWere()
     {
         var job = Job() with { SlotsFolder = string.Empty };
         var program = new CoderProgram("/usr/bin/true", string.Empty, string.Empty);
 
-        BoundaryUnit.Properties(NoHome(), job, CheckNetwork.Private, TimeSpan.FromMinutes(5)).Should().NotContain(property => property.Contains("slots", StringComparison.Ordinal));
-        CoderVendors.Claude.UnitProperties(NoHome(), job, program, TimeSpan.FromMinutes(5)).Should().NotContain(property => property.Contains("slots", StringComparison.Ordinal));
+        BoundaryUnit.Properties(NoHome(), job, CheckNetwork.Private, TimeSpan.FromMinutes(5)).Should().NotContain(property => property.Contains("slots", StringComparison.Ordinal) && property != SharedHidden, "no property of the job's own field; the shared folder is a constant of the isolation");
+        CoderVendors.Claude.UnitProperties(NoHome(), job, program, TimeSpan.FromMinutes(5)).Should().NotContain(property => property.Contains("slots", StringComparison.Ordinal) && property != SharedHidden);
     }
 
     [Fact]

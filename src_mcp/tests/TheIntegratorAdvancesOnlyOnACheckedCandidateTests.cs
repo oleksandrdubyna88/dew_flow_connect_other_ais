@@ -28,7 +28,7 @@ internal sealed class IntegratorRig : IAsyncDisposable
         Bed = bed;
         B0 = b0;
         Trees = new GreenTrees(_work.At("data"), TimeProvider.System);
-        Ids = new CandidateChecks(bed.Git, new CandidateWorktree(bed.Launcher, _work.At("coder-root")), new CheckBoundary(bed.Launcher, BoundaryHost.Current()), bed.Launcher, Trees, _work.At("jobs"), _ => Task.FromResult<IAsyncDisposable?>(null));
+        Ids = new CandidateChecks(bed.Git, new CandidateWorktree(bed.Launcher, _work.At("coder-root")), new CheckBoundary(bed.Launcher, BoundaryHost.Current()), bed.Launcher, Trees, _work.At("jobs"), _ => Task.FromResult<IAsyncDisposable?>(null), _ => null);
         Checker = new Checking(this);
         Fence = new Fencing(this);
         Gate = new Gating(this);

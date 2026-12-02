@@ -76,7 +76,7 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
 
     public string Folder(string name) => _work.At(name);
 
-    public static async Task<CandidateChecksRig> CreateAsync(string? toolchain = null, Func<string, string?>? environment = null, Func<string, Task>? afterWorktree = null)
+    public static async Task<CandidateChecksRig> CreateAsync(string? toolchain = null, Func<string, string?>? environment = null, Func<string, Task>? afterWorktree = null, Func<IProcessLauncher, IProcessLauncher>? wrap = null)
     {
         Assert.SkipUnless(SystemdUser.Works(out var why), why);
         CandidateChecksRig? rig = null;
@@ -88,7 +88,7 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
             }
 
             return null;
-        });
+        }, wrap);
         var files = new List<(string, string?)> { ("src/ok.txt", "ok\n") };
         if (toolchain is null || toolchain.Length > 0)
         {
@@ -109,7 +109,7 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
     public static string Passing => ToolchainFixture.Shell("echo built", "echo tested");
 
     public CandidateChecks Make(Func<string, string?>? environment = null, Func<string, Task>? afterWorktree = null) =>
-        new(Bed.Git, Worktrees, new CheckBoundary(Bed.Launcher, Host), Bed.Launcher, Trees, JobsRoot, TakeSlotAsync)
+        new(Bed.Git, Worktrees, new CheckBoundary(Bed.Launcher, Host), Bed.Launcher, Trees, JobsRoot, TakeSlotAsync, _ => null)
         {
             Environment = environment ?? (_ => null),
             AfterWorktree = afterWorktree,
@@ -128,8 +128,11 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
         return Task.FromResult<IAsyncDisposable?>(new Slot(this));
     }
 
-    public CandidateCheckRequest Request(string runId = "r1", int number = 1, string? candidate = null) =>
-        new(Bed.Repo.Path, RepositoryId, runId, number, candidate ?? Candidate, B1, Path.Combine(_work.At("logs"), $"{runId}-{number}"));
+    /// <summary>The run id of this bed: random, so the names of its check units are its own and no other bed or session stops them (E5-S20 of the s2 re-check).</summary>
+    public string RunId { get; } = "r" + Guid.NewGuid().ToString("N")[..10];
+
+    public CandidateCheckRequest Request(string? runId = null, int number = 1, string? candidate = null) =>
+        new(Bed.Repo.Path, RepositoryId, runId ?? RunId, number, candidate ?? Candidate, B1, Path.Combine(_work.At("logs"), $"{runId ?? RunId}-{number}"));
 
     /// <summary>The worktrees git lists for the main repository, the main checkout included.</summary>
     public async Task<IReadOnlyList<string>> ListedAsync() =>
@@ -137,7 +140,14 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var unit in (await Bed.Launcher.RunAsync(new ProcessRequest("systemctl", ["--user", "list-units", "coai-check-cand-*", "--all", "--no-legend", "--plain"], _work.Path))).StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        // Only the units of THIS bed: its run id is its own. A listing that did not run is a failure, never "no unit is left".
+        var listed = await Bed.Launcher.RunAsync(new ProcessRequest("systemctl", ["--user", "list-units", $"coai-check-cand-{RunId}-*", "--all", "--no-legend", "--plain"], _work.Path));
+        if (listed.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"systemctl --user list-units did not run (exit {listed.ExitCode}): {listed.StdErr}");
+        }
+
+        foreach (var unit in listed.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             await Bed.Launcher.RunAsync(new ProcessRequest("systemctl", ["--user", "stop", unit.Split(' ')[0]], _work.Path));
         }
@@ -411,19 +421,20 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
         var started = (CoderWorktreeOutcome.Started)await new CoderWorktree(rig.Bed.Launcher, rig.CoderRoot).StartAsync(rig.Bed.Repo.Path, CoderTestBed.JobId(1), rig.B1);
         var tree = ((CoderTreeOpening.Opened)CoderTree.Open(started.Path, rig.Bed.Repo.Path)).Tree;
         var jobId = "c8-" + Guid.NewGuid().ToString("N")[..12];
-        var job = BoundaryJob.ForCoder(jobId, tree, Path.Combine(rig.JobsRoot, jobId)) with { KeysFolder = string.Empty, KeysFile = string.Empty };
+        var job = BoundaryJob.ForCoder(jobId, tree, Path.Combine(rig.JobsRoot, jobId));
+        job = CoaiMcp.Server.RoleJobs.CoderKeys.Hide(job, rig.Data, _ => null) with { SlotsFolder = CoaiMcp.Server.RoleJobs.HeavyRoles.SlotFolderOf(_ => null) };
         var logs = rig.Folder("coder-logs");
         var coderRecords = new List<StepRecord>();
         var coder = await new ChecksAtBase(new GitHistory(rig.Bed.Launcher), new CheckRunner(rig.Bed.Launcher, new CheckBoundary(rig.Bed.Launcher, rig.Host)))
             .RunCoderJobAsync(new CoaiMcp.Work.DiskWorkFolder(tree.Root), rig.B1, job, logs, CandidateChecks.Jobs, default, coderRecords.Add, new RoundFacts { FullFailedBefore = true, FlakyReruns = 0 });
         coder.State.Should().Be(CheckState.Green, coder.Note);
 
-        var candidateJobRoot = Path.Combine(rig.JobsRoot, "cand-r1-1");
-        var candidateTree = CoaiMcp.Runners.Files.RealPath.Resolve(Path.Combine(rig.CoderRoot, "coai-cand-r1-1")).Path;
+        var candidateJobRoot = Path.Combine(rig.JobsRoot, $"cand-{rig.RunId}-1");
+        var candidateTree = CoaiMcp.Runners.Files.RealPath.Resolve(Path.Combine(rig.CoderRoot, CandidateWorktree.FolderOf(rig.RunId, 1))).Path;
         candidate.Records.Should().HaveCount(coderRecords.Count);
         for (var n = 0; n < coderRecords.Count; n++)
         {
-            Normal(candidate.Records[n].Boundary.Properties, candidateJobRoot, candidateTree, "cand-r1-1").Should().Equal(Normal(coderRecords[n].Boundary.Properties, job.JobRoot, tree.Root, jobId), $"step {n + 1}: the properties of the unit, item for item");
+            Normal(candidate.Records[n].Boundary.Properties, candidateJobRoot, candidateTree, $"cand-{rig.RunId}-1").Should().Equal(Normal(coderRecords[n].Boundary.Properties, job.JobRoot, tree.Root, jobId), $"step {n + 1}: the properties of the unit, item for item");
             candidate.Records[n].Boundary.Network.Should().Be(coderRecords[n].Boundary.Network);
             candidate.Records[n].Boundary.Preflight.Select(row => (row.Item, row.Held)).Should().Equal(coderRecords[n].Boundary.Preflight.Select(row => (row.Item, row.Held)), "the same preflight rows, all held");
             Names(candidate.Records[n]).Should().Equal(Names(coderRecords[n]), $"step {n + 1}: the environment names the unit started with");

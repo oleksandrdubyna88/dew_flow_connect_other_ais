@@ -39,8 +39,10 @@ internal abstract record GreenWrite
 /// the one writer is called by a round that ended green and by nothing else.
 /// </summary>
 /// <remarks>
-/// <para><b>Nothing is trusted from the folder.</b> A path is made only from two ids that have been proved to have their strict shapes (<see cref="IsRepositoryId"/>, <see cref="CheckId.IsId"/>). A file is a record only when it is a regular file (a link is not followed, a folder is no file), small (<see cref="MaxBytes"/>), parses strictly, is of this repository,
+/// <para><b>Nothing is trusted from the folder.</b> A path is made only from two ids that have been proved to have their strict shapes (<see cref="IsRepositoryId"/>, <see cref="CheckId.IsId"/>). A file is a record only when it is a regular file (a link is not followed, a folder is no file), small (<see cref="MaxBytes"/>), parses (as the JSON library does: an unknown or a double key passes, and the hash below still decides), is of this repository,
 /// gives its own name again from its inputs (<see cref="CheckId.Hash"/> of the commit tree, the base tree, the plan digest and the version) and names a source, a commit and a time that are facts. Anything else is no record, and the caller checks again.</para>
+/// <para><b>What keeps a record honest (E5-S16 of the security verify).</b> Not a signature: the file's name is a hash of four values that everybody can compute. The only thing that keeps a record true is that no unit can write <c>&lt;data&gt;/work/trees</c> (every unit has a read-only file system but the folders bound writable for the job), and that it is hidden when the data folder is under <c>/home</c>.
+/// The folder of a repository must be a real folder: a link in its place is neither read nor written through. For the caller (s5): a record with the source <c>job</c> may be written only for a round with no excused test (a coder job's round can be green with one re-run, a candidate's cannot).</para>
 /// <para><b>A write is a temporary file and a rename</b> (<see cref="AtomicFile"/>): a reader sees the old record or the new one, never half of one.</para>
 /// <para><b>Retention.</b> <see cref="Sweep"/> keeps <see cref="KeepDays"/> days and the newest <see cref="KeepNewest"/> records of a repository, judged by the file's own time; it removes only regular files whose name is a check id and <c>.json</c>, in that repository's folder. It runs when it is asked (a run asks at its start), never inside a write.</para>
 /// </remarks>
@@ -107,6 +109,11 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
         var path = Path.Combine(folder, id + ".json");
         try
         {
+            if (RealPath.Lstat(folder).Kind is not (CoaiMcp.Runners.Files.EntryKind.Missing or CoaiMcp.Runners.Files.EntryKind.Directory))
+            {
+                return new GreenWrite.Refused("The folder of this repository's records is a link or a file, not a folder, so nothing was written through it.");
+            }
+
             Directory.CreateDirectory(folder);
             AtomicFile.Write(path, JsonSerializer.Serialize(record, IntegrationJsonContext.Default.GreenRecord), AtomicFile.SharingRetry);
         }
@@ -130,7 +137,7 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
         string text;
         try
         {
-            if (RealPath.Lstat(path).Kind != CoaiMcp.Runners.Files.EntryKind.File || new FileInfo(path).Length > MaxBytes)
+            if (RealPath.Lstat(FolderOf(repositoryId)).Kind != CoaiMcp.Runners.Files.EntryKind.Directory || RealPath.Lstat(path).Kind != CoaiMcp.Runners.Files.EntryKind.File || new FileInfo(path).Length > MaxBytes)
             {
                 return null;
             }

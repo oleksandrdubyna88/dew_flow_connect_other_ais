@@ -42,7 +42,11 @@ public enum CandidateWorktreeRefusal
 public abstract record CandidateWorktreeOutcome
 {
     /// <summary>The worktree is made, detached at exactly the commit.</summary>
-    public sealed record Started(string Path, string Commit) : CandidateWorktreeOutcome;
+    public sealed record Started(string Path, string Commit) : CandidateWorktreeOutcome
+    {
+        /// <summary>The hold that says "this run is alive" (E5-S15), when <c>StartAsync</c> was asked for one: the caller disposes it after the removal. Null for a worktree made with no hold.</summary>
+        public LiveHold? Live { get; init; }
+    }
 
     /// <summary>The worktree is gone (or was never there).</summary>
     public sealed record Removed(string Path) : CandidateWorktreeOutcome;
@@ -54,6 +58,27 @@ public abstract record CandidateWorktreeOutcome
 }
 
 /// <summary>
+/// A file held open and exclusively beside a candidate worktree for as long as its round is alive (E5-S15 of the security verify): the kernel lets it go when the process dies, so a sweep that finds the file held knows the run is alive — in this process or another — and leaves its tree alone; a sweep that can take it knows the run is dead.
+/// </summary>
+public sealed class LiveHold(FileStream stream, string path) : IDisposable
+{
+    /// <summary>Lets the hold go and takes the file away.</summary>
+    public void Dispose()
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A file that stays is only an empty file; the next sweep takes it and removes it.
+        }
+
+        stream.Dispose();
+    }
+}
+
+/// <summary>
 /// The worktree a candidate is checked in (epoch 3 E5 s3 t3; SPEC section E and J; security): <c>git worktree add --detach &lt;root&gt;/coai-cand-&lt;run id&gt;-&lt;n&gt; &lt;candidate commit&gt;</c> by the hardened git, removed by coai when its round is over — after green, after red and after an exception — and found and
 /// removed by <see cref="SweepAsync"/> when a run was killed before it could.
 /// </summary>
@@ -61,8 +86,9 @@ public abstract record CandidateWorktreeOutcome
 /// <para><b>The same root and the same cap as a coder's.</b> The folder is under the coder root (<see cref="CoderWorktree.DefaultIn"/>), outside the main checkout (a root inside it is refused), and counts in the <see cref="CoderWorktree.Cap"/> live worktrees of a repository with the coder ones: count and creation are one step under the coder root's one lock file, so a coder start and a candidate start cannot both read nineteen.
 /// A full repository refuses and never evicts.</para>
 /// <para><b>Names.</b> The run id (<see cref="IsRunId"/>) and the number are the only free parts of the folder, each of one strict shape, checked before any process starts. No branch is made: the tree is detached at the commit.</para>
-/// <para><b>The hardened git.</b> Every command goes through <see cref="CoderGit.Argv"/> (hooks off, fsmonitor off, <c>--no-replace-objects</c>, the names that move git taken out of the environment), so a hook of the repository does not run on the checkout. The repository's own filters are those of any checkout of it and are not switched off: the same repository's coder worktrees
-/// are made the same way, and a configuration that a coder cannot write is the person's.</para>
+/// <para><b>The hardened git.</b> Every command goes through <see cref="CoderGit.Argv"/> (hooks off, fsmonitor off, <c>--no-replace-objects</c>, the names that move git taken out of the environment), so a hook of the repository does not run on the checkout. <b>No attribute is read in a candidate's tree (E5-M6 of the security verify)</b>: a candidate is checked out at the CANDIDATE, so its <c>.gitattributes</c> is what the coder's head wrote — unlike a coder's worktree, which is checked out at the base, whose file is the person's — and it must not choose which filter program of the
+/// person's configuration (smudge at the checkout, clean at the status) runs on the host. Every command carries <see cref="CandidateTreeGit.Environment"/> and <see cref="CandidateTreeGit.Flags"/>: the attribute source is the empty tree, the system file is off and the global file is <c>/dev/null</c> (measured for <c>worktree add</c>, <c>clean</c> and <c>status</c>).
+/// A repository that needs filtered content in its tests has a red candidate, which is seen.</para>
 /// <para><b>Only coai's own.</b> A removal is of a folder that git lists as a worktree of this repository, with the strict name; a folder that is there and is not listed is not ours to delete.</para>
 /// </remarks>
 public sealed partial class CandidateWorktree(IProcessLauncher launcher, string root)
@@ -96,7 +122,7 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
     public static string FolderOf(string runId, int number) => $"{FolderPrefix}{runId}-{number.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
     /// <summary>Makes the worktree, detached at <paramref name="commit"/>, or refuses with a sentence and changes nothing.</summary>
-    public async Task<CandidateWorktreeOutcome> StartAsync(string repoPath, string runId, int number, string commit, CancellationToken ct = default)
+    public async Task<CandidateWorktreeOutcome> StartAsync(string repoPath, string runId, int number, string commit, CancellationToken ct = default, bool holdLive = false)
     {
         if (!IsRunId(runId) || number is < 1 or > MostPerRun)
         {
@@ -110,7 +136,7 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
 
         var place = await RepositoryAsync(repoPath, ct);
 
-        return place is not null ? place : await UnderTheLockAsync(repoPath, runId, number, commit, ct);
+        return place is not null ? place : await UnderTheLockAsync(repoPath, runId, number, commit, holdLive, ct);
     }
 
     /// <summary>Removes the worktree of that run and number with whatever the checks left in it. Nothing there is also success; a folder that git does not list as a worktree of this repository is refused.</summary>
@@ -135,12 +161,12 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
             : Refuse(CandidateWorktreeRefusal.NotOurs, $"The folder {path} is not a worktree of this repository, so it was not removed.");
     }
 
-    /// <summary>The paths of the candidate worktrees that git lists for this repository, under this root or an earlier one — what a killed run left (C9). A coder's worktree is never in it.</summary>
+    /// <summary>The paths of the candidate worktrees that git lists for this repository, under this root or an earlier one — what a killed run left (C9); the tree of a run that is alive (its live mark is held) is not. A coder's worktree is never in it.</summary>
     public async Task<IReadOnlyList<string>> StrandedAsync(string repoPath, CancellationToken ct = default)
     {
         var listing = await ListAsync(repoPath, ct);
 
-        return listing.Refusal is not null ? [] : [.. listing.Worktrees.Where(IsOurs).Select(tree => tree.Path)];
+        return listing.Refusal is not null ? [] : [.. listing.Worktrees.Where(IsOurs).Where(tree => !HeldFile.IsHeld(LiveFileOf(tree.Path))).Select(tree => tree.Path)];
     }
 
     /// <summary>The sweep of E2 for candidates: every stranded candidate worktree is removed (and git's registration of a folder that is already gone is pruned). Answers how many were removed.</summary>
@@ -155,6 +181,13 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
         var removed = 0;
         foreach (var tree in listing.Worktrees.Where(IsOurs))
         {
+            // A tree whose live mark is held belongs to a run that is alive (here or in another process): it is not ours to remove (E5-S15).
+            using var live = TakeLive(LiveFileOf(tree.Path));
+            if (live is null)
+            {
+                continue;
+            }
+
             if (await EraseAsync(repoPath, tree.Path, registered: true, ct) is CandidateWorktreeOutcome.Removed)
             {
                 removed++;
@@ -163,6 +196,12 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
 
         return removed;
     }
+
+    /// <summary>The file a live round holds beside its worktree: the folder's name with a leading dot and <c>.live</c>.</summary>
+    private static string LiveFileOf(string treePath) => Path.Combine(Path.GetDirectoryName(treePath) ?? string.Empty, "." + Path.GetFileName(treePath) + ".live");
+
+    /// <summary>The live mark taken, or null when somebody holds it (a run that is alive) or it cannot be opened.</summary>
+    private static LiveHold? TakeLive(string file) => HeldFile.Take(file) is Hold.Taken taken ? new LiveHold(taken.Stream, file) : null;
 
     private static bool IsOurs(ListedWorktree tree) => IsFolderName(Path.GetFileName(tree.Path));
 
@@ -207,7 +246,7 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
         return relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !Path.IsPathRooted(relative);
     }
 
-    private async Task<CandidateWorktreeOutcome> UnderTheLockAsync(string repoPath, string runId, int number, string commit, CancellationToken ct)
+    private async Task<CandidateWorktreeOutcome> UnderTheLockAsync(string repoPath, string runId, int number, string commit, bool holdLive, CancellationToken ct)
     {
         var hold = await Task.Run(TakeTheLock, ct);
         if (hold is not Hold.Taken taken)
@@ -219,7 +258,7 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
 
         using (taken.Stream)
         {
-            return await GuardedAddAsync(repoPath, runId, number, commit, ct);
+            return await GuardedAddAsync(repoPath, runId, number, commit, holdLive, ct);
         }
     }
 
@@ -237,7 +276,7 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
         return HeldFile.TakeWithin(Path.Combine(root, LockName), ForTheLock);
     }
 
-    private async Task<CandidateWorktreeOutcome> GuardedAddAsync(string repoPath, string runId, int number, string commit, CancellationToken ct)
+    private async Task<CandidateWorktreeOutcome> GuardedAddAsync(string repoPath, string runId, int number, string commit, bool holdLive, CancellationToken ct)
     {
         var has = await GitAsync(repoPath, ["cat-file", "-e", $"{commit}^{{commit}}"], ct);
         if (!has.Ran)
@@ -268,14 +307,22 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
             return Refuse(CandidateWorktreeRefusal.Full, $"This repository already has {live} live worktrees, the most allowed ({CoderWorktree.Cap}); remove one before starting another. None was removed to make room.");
         }
 
+        // The hold is taken BEFORE the tree exists, so a sweep never finds a live run's tree with nobody holding it.
+        var hold = holdLive ? TakeLive(LiveFileOf(path)) : null;
+        if (holdLive && hold is null)
+        {
+            return Refuse(CandidateWorktreeRefusal.RootUnusable, $"The live mark of the worktree {path} could not be taken in {root}, so no worktree was made.");
+        }
+
         var added = await GitAsync(repoPath, ["worktree", "add", "--detach", path, commit], ct, ReviewTreeRoot.Checking);
         if (added.Ran && added.Ok)
         {
-            return new CandidateWorktreeOutcome.Started(_at.Real(path) is { Ok: true } real ? real.Path : path, commit);
+            return new CandidateWorktreeOutcome.Started(_at.Real(path) is { Ok: true } real ? real.Path : path, commit) { Live = hold };
         }
 
         // The folder was proved free under the lock a moment ago, so whatever is there now is what this call made.
         await EraseAsync(repoPath, path, registered: true, CancellationToken.None);
+        hold?.Dispose();
 
         return Refuse(CandidateWorktreeRefusal.GitFailed, added.Ran ? $"git worktree add: {WorktreeFailure.Sentence(added.Err, path)}" : "git worktree add did not finish in time; what it had made was removed.");
     }
@@ -326,8 +373,7 @@ public sealed partial class CandidateWorktree(IProcessLauncher launcher, string 
 
     private async Task<GitRun> GitAsync(string repoPath, string[] args, CancellationToken ct, TimeSpan? budget = null)
     {
-        var environment = new Dictionary<string, string?>(CoderGit.Environment, StringComparer.Ordinal) { ["GIT_NO_LAZY_FETCH"] = "1", ["GIT_TERMINAL_PROMPT"] = "0" };
-        var result = await launcher.RunAsync(new ProcessRequest("git", CoderGit.Argv(["--no-replace-objects", .. args]), repoPath) { Timeout = budget ?? Asking, Environment = environment }, ct);
+        var result = await launcher.RunAsync(new ProcessRequest("git", [.. CandidateTreeGit.Flags, .. CoderGit.Argv(["--no-replace-objects", .. args])], repoPath) { Timeout = budget ?? Asking, Environment = CandidateTreeGit.Environment }, ct);
 
         return result.TimedOut || result.Cancelled
             ? new GitRun(false, false, string.Empty, string.Empty)
