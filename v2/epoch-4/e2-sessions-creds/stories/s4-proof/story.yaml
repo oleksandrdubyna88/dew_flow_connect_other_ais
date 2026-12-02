@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s4-proof
+title: "Proof: the start budget measured again, one real pass on the owner's machine, the documents"
+dependsOn:
+  - s3-create-attach-reconnect

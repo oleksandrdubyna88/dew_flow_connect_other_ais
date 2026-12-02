@@ -1,0 +1,15 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-start-budget
+title: "The 2 s start budget measured again with the sessions view registered"
+kind: measure
+complexity: 3
+dependsOn: []
+parallel: false
+security: false
+files:
+  - research/RESULTS_v2_start.md
+dod:
+  - id: d1
+    item: "npm run measure:host gives a new row for Linux and for Windows CI with M1 and M2 inside their limits (M2 at most 2000 ms on Linux, 3000 ms on Windows); the row names the commit"
+  - id: d2
+    item: "the sessions bundle is not loaded in the samples: the marks show no moduleEval of sessions before menuReady"

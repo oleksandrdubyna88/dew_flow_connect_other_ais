@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-plan-tree-mode
+title: "The one-shot mode --plan-tree: the YAML tree of a feature folder as one JSON object, with the errors of the validator"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/src/PlanTreeMode.cs
+  - src_mcp/src/Program.cs
+  - src_mcp/core/Work/WorkPlanLoader.cs
+  - .agents/PROJECT.md
+  - src_mcp/tests/ThePlanTreeModeTests.cs
+  - src_mcp/tests/AReaderModeNeverMakesTheDataDirectoryTests.cs
+dod:
+  - id: d1
+    item: "red first; coai-mcp --plan-tree <feature-dir> --json prints the feature, its epochs, epics, stories and tasks; each item has its path, title and parent; a task has kind, complexity, the security flag, dependsOn, the declared status and its dod items"
+  - id: d2
+    item: "the tree is read by the loader and the strict YAML reader that validate_work uses, not by a second parser; the errors and notes of the validator are in the answer beside the item they name, so a broken plan shows its errors and is not an empty tree"
+  - id: d3
+    item: "the counts of the answer for the folder v2 equal the counts of --validate-work for the same folder"
+  - id: d4
+    item: "the mode is a reader: it never makes the data directory; exit 0 with the object, 65 for wrong arguments or a folder with no feature.yaml, 74 for a file that cannot be read, never 64; .agents/PROJECT.md names the mode"

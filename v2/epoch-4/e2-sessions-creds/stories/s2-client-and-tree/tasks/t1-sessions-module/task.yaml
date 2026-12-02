@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-sessions-module
+title: "The module shell/modules/sessions and the view coai.sessions, loaded only when the view is opened"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_vs_code/shell/modules/sessions/index.ts
+  - src_vs_code/shell/entry.ts
+  - src_vs_code/shell/ids.ts
+  - src_vs_code/shell/lazy.ts
+  - src_vs_code/package.json
+  - src_vs_code/scripts/bundle-entries.json
+  - src_vs_code/src/test/entryPurity.test.ts
+dod:
+  - id: d1
+    item: "package.json has the view coai.sessions and the activation event onView:coai.sessions; the entry registers a tree provider whose first call loads the module, and nothing else"
+  - id: d2
+    item: "the bundle dist/modules/sessions.js is in bundle-entries.json with a byte budget and the rule that it does not hold the runtime state; the entry bundle stays inside its 16 KiB budget"
+  - id: d3
+    item: "entryPurity.test.ts and the entry firewall pass: activation makes no file, process, network or settings call for the new view"

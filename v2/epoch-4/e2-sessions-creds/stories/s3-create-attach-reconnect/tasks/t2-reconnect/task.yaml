@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-reconnect
+title: "sessionReconnect: a pure state machine with a timer seam: backoff 1, 2, 4, 8, 16, 30, 60 seconds, at most 10 tries, no try after exit code 0"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-create-attach-resume
+parallel: false
+security: false
+files:
+  - src_vs_code/src/sessionReconnect.ts
+  - src_vs_code/src/test/sessionReconnect.test.ts
+dod:
+  - id: d1
+    item: "red first; on the dropped-session signal of the spike the machine asks for an attach after 1 s, then 2, 4, 8, 16, 30 and 60 s, then 60 s again, and stops after 10 tries with one message"
+  - id: d2
+    item: "an attach that fails before a terminal opens (creds refused it, the call passed its deadline, the creds MCP is gone) is an event of the machine: it counts as a try, and the next try comes by the same backoff and the same limit of 10; the test has two failed attaches and then one that works"
+  - id: d3
+    item: "a session that stayed alive 30 seconds resets the count; exit code 0, a terminal the person closed and a session the person removed never start a try"
+  - id: d4
+    item: "the reconnect is attach only: it never creates an entry and never sends keys; the test drives the timer seam and waits no real second"
+  - id: d5
+    item: "when the spike found no signal of a dropped session, rule R1 of the SPEC decides: with the approved change of doneWhen line 2 this task builds the reattach action of the tree node only, and the result file says that no automatic reconnect exists; without that approval the task stays open and the epic is not done"

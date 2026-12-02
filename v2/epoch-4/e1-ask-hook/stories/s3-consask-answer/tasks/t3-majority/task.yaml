@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-majority
+title: "AskHookVerdict: strict parse of each row, strict majority for each question, all or none, and the one JSON object"
+kind: code
+complexity: 5
+dependsOn:
+  - t2-rows-in-one-shot
+parallel: false
+security: true
+files:
+  - src_mcp/src/Hooks/AskHookVerdict.cs
+  - src_mcp/tests/TheAskHookVerdictTests.cs
+dod:
+  - id: d1
+    item: "red first; the type is pure; a row answer is valid only when it is one JSON object, has one entry for each question index, and every label is exactly one of the offered labels of that question; one label for a single question, one or more for multiSelect"
+  - id: d2
+    item: "a question is settled when more than half of the launched rows gave the same label set; rows that failed or answered badly count as launched; with one row that row decides, with two rows both must agree"
+  - id: d3
+    item: "when one question is not settled the result is nothing: no partial answers map is ever printed (design rule 1 of server.md section 22)"
+  - id: d4
+    item: "the output is hookSpecificOutput with hookEventName PreToolUse, permissionDecision allow and updatedInput with the questions as received and answers keyed by the question text, in the format that M1 of s1 recorded; no text of a model other than an offered label is in the output"

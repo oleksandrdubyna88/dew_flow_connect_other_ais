@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-tree
+title: "sessionsTree: VM, then OS user, then session, built from the creds folders and entries; no connection until a node is opened"
+kind: code
+complexity: 5
+dependsOn:
+  - t2-creds-client
+parallel: false
+security: true
+files:
+  - src_vs_code/src/sessionsTree.ts
+  - src_vs_code/src/credsSession.ts
+  - src_vs_code/src/test/sessionsTree.test.ts
+dod:
+  - id: d1
+    item: "red first; the tree is a pure function of the answers of creds_folders and creds_list: a VM is a host entry or folder of the sessions folder, a user is the user of the entry, a session is a terminal entry whose saved command starts a tmux session"
+  - id: d2
+    item: "a host or session name that does not pass the classes of credsSession.ts is shown as text with the reason and has no action; the classes are reused, not copied"
+  - id: d3
+    item: "opening the view makes one creds_folders call and one creds_list call and no ssh connection; a refresh command reads again; an empty list shows the sentence of creds about opening entries to agents"
+  - id: d4
+    item: "the view shows each session with its state as known (open in this window, or not known); a state that was not read is shown as not known, never as stopped"
+  - id: d5
+    item: "the view is named \"Saved sessions\" and its description says that it lists the sessions saved in creds and that a tmux session started in another way is not listed; no text of the view or of a command says \"all sessions\""

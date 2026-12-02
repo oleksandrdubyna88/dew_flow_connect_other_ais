@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-create-attach-resume
+title: "The three commands: a session entry made from checked fields only, attach through creds, resume with the id of the Claude session"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_vs_code/src/sessionCommands.ts
+  - src_vs_code/shell/modules/sessions/index.ts
+  - src_vs_code/package.json
+  - src_vs_code/shell/ids.ts
+  - src_vs_code/src/test/sessionCommands.test.ts
+dod:
+  - id: d1
+    item: "red first; create calls creds_create for a terminal entry in the sessions folder; its command is built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID; free text never reaches the command"
+  - id: d2
+    item: "attach opens the entry through the tool that the spike chose; the terminal has the name Creds: <host> / <session>, so the existing readers of credsSession.ts and terminalReattach.ts work on it"
+  - id: d3
+    item: "resume takes the session id from the existing reader of the Claude session (readRemoteSession of remoteSessionHost.ts) and adds it as the resume id; when no id is read, it attaches without one and says so"
+  - id: d4
+    item: "the fallback is tested: with no session id read, the command line has no resume part, the terminal attaches, and the message says that no id was found"
+  - id: d5
+    item: "a refusal of creds (the person said no, the folder has no create right) is shown with its hint and changes nothing in the tree"

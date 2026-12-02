@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-docs
+title: "Docs: the Plans page, the two modes and the status rule in README.md, the knowledge base and server.md"
+kind: docs
+complexity: 3
+dependsOn:
+  - t1-epic-acceptance
+parallel: false
+security: false
+files:
+  - README.md
+  - ARCHITECTURE.md
+  - research/module_server.md
+  - research/module_extension.md
+  - research/module_tests.md
+  - shared/work-method.md
+  - v2/architecture/server.md
+dod:
+  - id: d1
+    item: "README.md and shared/work-method.md say the status rule as a table and that coai computes the status and writes no file; research/module_tests.md lists the new scenarios"
+  - id: d2
+    item: "server.md gets the section \"What epoch 4 E5 decided differently from section 21\": the status is computed when the tree is read, the declared status is one input, and a plan on another device is not shown (the hub is epoch 2)"
+  - id: d3
+    item: "README.md says of the setting COAI_ROLES_MODELS that it is an order of models and not an allow-list: the model of the complexity band can still be first (epoch 3 E4 todo, item 3)"

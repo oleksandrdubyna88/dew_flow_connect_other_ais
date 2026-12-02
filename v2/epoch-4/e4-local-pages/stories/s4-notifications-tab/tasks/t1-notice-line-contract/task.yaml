@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-notice-line-contract
+title: "The redacted-line contract of the notice instructions-secret: the class, the line number and a context line in which the value is replaced, made by the server"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/RoleJobs/RoleJobNotices.cs
+  - src_mcp/src/Server/RoleJobs/CoderInstructions.cs
+  - src_mcp/core/Notices/ServerNotice.cs
+  - src_mcp/core/Notices/Redaction.cs
+  - src_mcp/tests/TheSecretFindingHasARedactedLineTests.cs
+dod:
+  - id: d1
+    item: "red first; the notice gets an optional field findings: for each finding its class, its line number (0 for the output as a whole) and context; the fields that exist today keep their names and their text"
+  - id: d2
+    item: "context is made by the server at the notice boundary: the text of that line with every span that the redactor flags replaced by the mark [<class>], cut to 160 characters around the first mark; a reader never makes or changes it"
+  - id: d3
+    item: "fail closed: the context is written only when a second pass of the redactor over it finds nothing; else the finding has no context and the reason \"context withheld\"; a finding in the output as a whole has no context"
+  - id: d4
+    item: "the test has an output line that holds a stand-in value between other words: the notice record holds the words around it and the mark, and the bytes of the notice file do not hold the stand-in value"
+  - id: d5
+    item: "a notice of an older server has no findings field; the contract says that a reader takes this as \"no line context\""

@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-override-reaches-invocation
+title: "A saved override is seen in the real invocation of every prompt that the server calls editable"
+kind: test
+complexity: 5
+dependsOn:
+  - t1-prompts-json
+parallel: false
+security: false
+files:
+  - src_mcp/tests/ASavedOverrideReachesTheRealInvocationTests.cs
+dod:
+  - id: d1
+    item: "for every editable id the test writes an override file, starts the real invocation of that prompt with a FakeCli row (a review round, a document review, cons, consask, a role job), and finds the override text in the prompt that the FakeCli received; with the override removed it finds the shipped text"
+  - id: d2
+    item: "the list of editable ids of the resolver equals the list of ids that this test covers: an editable id with no row fails the suite and names the id, so an id that is not proven this way stays read-only"
+  - id: d3
+    item: "--prompts-json gives for the same id the same effective text that the invocation sent"

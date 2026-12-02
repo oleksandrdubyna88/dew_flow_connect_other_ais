@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-create-attach-reconnect
+title: "Create, attach and resume a session, and reconnect with a backoff when the session drops; never after a clean end"
+dependsOn:
+  - s2-client-and-tree

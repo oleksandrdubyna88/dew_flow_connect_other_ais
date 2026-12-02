@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s5-proof
+title: "Proof: the epic acceptance on the real binary, one real session with real consask rows, the documents"
+dependsOn:
+  - s3-consask-answer
+  - s4-install

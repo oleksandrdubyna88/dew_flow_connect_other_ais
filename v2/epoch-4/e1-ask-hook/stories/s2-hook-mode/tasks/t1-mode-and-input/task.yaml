@@ -1,0 +1,29 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-mode-and-input
+title: "Startup.AskHook and AskHookMode: read stdin, accept only the measured shape, exit 0 on every road"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Program.cs
+  - src_mcp/src/Hooks/AskHookMode.cs
+  - src_mcp/src/Hooks/AskHookInput.cs
+  - .agents/PROJECT.md
+  - src_mcp/tests/TheAskHookInputTests.cs
+dod:
+  - id: d1
+    item: "red first: the test file is written first and seen red; the mode is chosen by args[0] before any transport is opened, and .agents/PROJECT.md names --ask-hook in its list of one-shot modes"
+  - id: d2
+    item: "stdin is read up to 256 KiB; the input is accepted only when hook_event_name is PreToolUse, tool_name is AskUserQuestion, session_id is a text of 1 to 128 characters with no control character, permission_mode is one of answerModes of the shipped record, and tool_input.questions holds 1 to 4 questions, each with a question text and 2 to 4 option labels; any other input prints nothing"
+  - id: d3
+    item: "two questions with the same text are refused, because the answers map is keyed by the question text: the call prints nothing"
+  - id: d4
+    item: "every input check runs before the window store is touched: a call with a missing, an empty or a too long session_id, or with two equal question texts, reads and makes no file and no folder under ask-hook/"
+  - id: d5
+    item: "the process exits 0 on every road: bad input, an exception, the switch COAI_ASK_HOOK set to 0, a missing data root, and the internal deadline of 105 seconds (the hook timeout of 120 seconds minus 15); the deadline starts when the process starts and covers the read of stdin, and the read of stdin alone has a named limit of 5 seconds"
+  - id: d6
+    item: "stdout holds exactly one JSON object or nothing; notes go to the log file and to stderr only; no value of stdin is written to a log except the count and the sizes"
+  - id: d7
+    item: "the path in transcript_path and the value of cwd are never opened or run by this task"

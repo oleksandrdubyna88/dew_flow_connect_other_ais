@@ -1,0 +1,19 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-install-road-measure
+title: "Measure in a scratch config folder: a plugin entry and CLAUDE_CODE_PLUGIN_DIRS, each with agent-models present, in both install orders"
+kind: measure
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-4/e3-claude-mod/RESULTS_s1_install_road.md
+dod:
+  - id: d1
+    item: "every run uses a scratch HOME and a scratch CLAUDE_CONFIG_DIR; the real config of claude is not read and not written; no model call is made"
+  - id: d2
+    item: "road A: a local marketplace folder added and the mod installed by the vendor commands; road B: the folder appended to env.CLAUDE_CODE_PLUGIN_DIRS in settings.json; the file has for each road the exact commands or file change, the exit codes and what the files hold after"
+  - id: d3
+    item: "for each road, with agent-models installed first and installed second (by its marketplace and by the variable): the file says if both mods are still registered after the second install"
+  - id: d4
+    item: "the file ends with one chosen road and the reason; when no road keeps both mods, the task stops, and story s3 is not started (SPEC section E)"

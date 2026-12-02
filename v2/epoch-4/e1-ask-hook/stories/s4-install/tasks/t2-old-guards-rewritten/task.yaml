@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-old-guards-rewritten
+title: "The two tests that held \"no PreToolUse hook is ever written\" now hold the new rule"
+kind: test
+complexity: 4
+dependsOn:
+  - t1-claude-ask-hook-target
+parallel: false
+security: true
+files:
+  - src_mcp/tests/AClaudeHookIsAddedAsLinesTests.cs
+  - src_mcp/tests/AnUnknownFlagIsSixtyFiveTests.cs
+  - src_mcp/src/Install/SetupClientsMode.cs
+dod:
+  - id: d1
+    item: "with the capability measured, after every kind of run the only PreToolUse group that the installer made is the AskUserQuestion group, and no other event but SessionStart and PreToolUse was touched"
+  - id: d2
+    item: "with the capability failed or absent, the old assertion holds unchanged: no PreToolUse and no AskUserQuestion text in the settings file"
+  - id: d3
+    item: "every test uses a scratch home; the remarks of ClaudeHook.cs and SetupClientsMode.cs say the new rule and name section 17.5 of server.md"
