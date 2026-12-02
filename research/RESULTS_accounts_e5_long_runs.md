@@ -1,6 +1,6 @@
 # E5 — the long runs on extensions 2.1.0 and 2.2.0
 
-Plan: `todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md`, epic E5. The build is the released
+Plan: `research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md`, epic E5. The build is the released
 extension 2.1.0 (tag on `9060cb87`). Before the tag, the owner's VS Code ran VSIX 2.0.904 and then 2.0.905 from the
 same code. R12 ran on 2026-12-02 on the released 2.2.0. This file holds what has run.
 

@@ -1,6 +1,6 @@
 # PLAN — E1.S2 spec: the accounts script, its reply and its parser (CORNERSTONE)
 
-> Status: **plan only, nothing implemented yet, 2026-11-19.** Written by Fable before any code of the story; reviewed
+> Status: **IMPLEMENTED, 2026-12-02.** Built in #1047 (`d0241e45`), extension 2.1.0; its script became revision 2 (E3.S2 spec, 2.1.0) and revision 3 (entries 6.2 and 6.3, 2.2.0). The text below is the spec as written. Written by Fable before any code of the story; reviewed
 > by Opus at gate G2 on 2026-11-19
 > ([PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_G2.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_G2.md)).
 > Its findings on this text (S-1, S-4, S-6, S-7, S-8, C-9, C-11) are applied here: **the script block of § A2.3 was
@@ -1359,7 +1359,7 @@ node scripts/count-notifications.mjs --write                                    
   judge confirmed it as a real defect of shipped code (G2, § 5): a text cut right after `"$@"` runs the function with
   the script's pipe as stdin, and a cut inside `2>/dev/null` opens the cut path for writing. That script starts `tmux`
   and `ps`, not a vendor program, and its hash is in its promoted spec. **Not changed in this plan, and no entry of
-  its ledger:** [PLAN_the_session_script_call_line_cannot_be_cut.md](PLAN_the_session_script_call_line_cannot_be_cut.md)
+  its ledger:** [PLAN_the_session_script_call_line_cannot_be_cut.md](../todo/PLAN_the_session_script_call_line_cannot_be_cut.md)
   is its own todo.
 
 ## A2.15 — What the Opus reviewer checks

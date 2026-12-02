@@ -1,6 +1,6 @@
 # PLAN — E1 stories: the read-only accounts list, end to end
 
-> Status: **plan only, nothing implemented yet, 2026-11-19.** The stories of epic E1 of
+> Status: **IMPLEMENTED, 2026-12-02.** Shipped in extension 2.1.0 (#1047, `d0241e45`); the epoch-3 revision cut S1's automatic "yes" and S4's QuickPick list. The text below is the plan as written. The stories of epic E1 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
 > (its `## Epics` § *E1*, its §§ 1–4, its § *Security*, its § *Test plan* and its DoD items for E1). Written by Opus when
 > the epic started, on `feat/terminal-accounts-e1` at `8494bb0d` (latest `main` merged; extension 0.89.1). A stories
@@ -29,7 +29,7 @@
 The owner has many VS Code terminals called `Creds: <host> / <session>`, one Linux user each, and nothing in VS Code
 says which Claude Code, Codex or Antigravity account each host is signed in to, or how much of its limit is left
 (parent § *The goal*). Step 0 measured how a VM states both with no secret (parent § *What step 0 and W1–W5 measured*;
-[../research/RESULTS_accounts_and_usage_on_a_vm.md](../research/RESULTS_accounts_and_usage_on_a_vm.md)).
+[RESULTS_accounts_and_usage_on_a_vm.md](RESULTS_accounts_and_usage_on_a_vm.md)).
 
 When E1 is done (the parent's E1 *Goal* and DoD items 2–9):
 
@@ -1215,7 +1215,7 @@ entry 1.1; K3 and K6 are fitted to the parent's text, and are not changes.** The
    document, and for the owner, whose go W6 and W7 need.
 8. **The session script's call line** (`src/remoteScript.ts:428`) — a defect of shipped code that gate G2 confirmed
    (its § 5). Not this plan's, and no entry of its ledger:
-   [PLAN_the_session_script_call_line_cannot_be_cut.md](PLAN_the_session_script_call_line_cannot_be_cut.md).
+   [PLAN_the_session_script_call_line_cannot_be_cut.md](../todo/PLAN_the_session_script_call_line_cannot_be_cut.md).
 9. **The owner's approval of epoch 2** — owed before any E1 code. The re-review of the whole plan ran on 2026-11-19
    (coai session `4082dc2c`, `proceed`); its five findings are folded in. For the caller and the owner.
 10. **Two sides.** The refusals file is kept for each side of the machine. A refusal reaches another side as its
