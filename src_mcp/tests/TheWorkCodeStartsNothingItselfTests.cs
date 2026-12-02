@@ -533,7 +533,7 @@ public sealed partial class TheWorkCodeStartsNothingItselfTests
     private static readonly (string File, string Snippet, int Times, string Reason)[] EnvironmentSites =
     [
         (Checks, "System.Environment.GetEnvironmentVariable(name)", 1,
-            "the default of the seam `Environment` of the lane's checks, read for ONE name (COAI_TOOLCHAIN_DETECT: the seam is called once, with that name, and handed on twice), exactly as ChecksAtBase's own default is for a coder job's checks; the lane's settings (the run's, with the data folder's file under them) are the other argument of the class (S6-R3; E5-S54: the name is not handed to a detached runner, an E4 matter)"),
+            "the default of the seam `Environment` of the lane's checks, read for ONE name (COAI_TOOLCHAIN_DETECT: the seam is called once, with that name, and handed on twice), exactly as ChecksAtBase's own default is for a coder job's checks; the lane's settings (the run's, with the data folder's file under them) are the other argument of the class (S6-R3; E5-S54: the name is handed to a detached runner since E4, by RoleRunEnvironment)"),
         (Heavy, "Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)", 2, "the user's folder, where the slot folder is when no setting names one (SlotDirectory.Place)"),
         (Heavy, "Environment.GetEnvironmentVariable;", 1, "the process environment as the fallback of the slot settings of a process that is not a run (a seam a test replaces); the runner reads the settings of the run first"),
     ];
