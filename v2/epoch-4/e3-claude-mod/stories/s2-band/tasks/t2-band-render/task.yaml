@@ -2,7 +2,7 @@
 id: t2-band-render
 title: "register.tsx: the 5 second timer, the call of coai-mcp by its full path, and the three parts of the band"
 kind: code
-complexity: 5
+complexity: 6
 dependsOn:
   - t1-phrases-file
 parallel: false
@@ -15,10 +15,12 @@ dod:
   - id: d1
     item: "the timer starts with the session and runs coai-mcp --band-json by the full path that the installer wrote into the mod config, as a program with an argument list and a timeout of 3 seconds; a name is never looked up in the current folder"
   - id: d2
-    item: "the band shows phrase buttons (a press puts the text into the prompt box and does not send it), one row for each active cons and consask, and each open failure in red with its title cut to 120 characters"
+    item: "on a timeout, and when the session ends or the mod is unloaded, the whole process tree of the call is killed and reaped before the next tick starts: the call runs in its own process group, the group gets the kill signal, and the tick waits for the exit"
   - id: d3
-    item: "every text from the JSON is shown as text: control characters and escape sequences are removed before the render"
+    item: "the band shows phrase buttons (a press puts the text into the prompt box and does not send it), one row for each active cons and consask, and each open failure in red with its title cut to 120 characters"
   - id: d4
-    item: "exit 64 (a binary too old for the mode), a missing binary and a timeout each show one short line one time, and the band stays; every event is passed on to the next handler"
+    item: "every text from the JSON is shown as text: control characters and escape sequences are removed from what is SHOWN; the label of a phrase button is the cleaned first line cut to 40 characters, and the payload of the button is the exact original text of the phrase, with its new lines and tabs"
   - id: d5
+    item: "exit 64 (a binary too old for the mode), a missing binary and a timeout each show one short line one time, and the band stays; every event is passed on to the next handler"
+  - id: d6
     item: "a -p run and a session with COAI_BAND set to 0 show no band and start no timer"

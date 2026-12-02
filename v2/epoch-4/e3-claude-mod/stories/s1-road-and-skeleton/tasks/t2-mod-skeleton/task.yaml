@@ -21,3 +21,5 @@ dod:
     item: "the Claude Code package is a devDependency of the mod folder only, at one exact version, with its licence and publisher named in the result; the extension and the server get no new dependency"
   - id: d3
     item: "one CI job on Linux runs the validator and the mod tests with no sign-in; it runs only when a file under mods/ changed or on main"
+  - id: d4
+    item: "the skeleton, installed by the chosen road in a scratch config folder beside agent-models, is seen loaded in one real session before story s2 starts; the sign-in of that session comes from the environment of the runner and is never copied from the real config folder"

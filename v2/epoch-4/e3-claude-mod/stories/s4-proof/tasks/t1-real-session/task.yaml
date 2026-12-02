@@ -1,8 +1,8 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t1-real-session
-title: "One real session in tmux with the installed mod: the phrases, one active consultation and one failure are on the band"
+title: "Two real sessions in tmux, one for each install order: both mods are loaded, and the phrases, one active consultation and one failure are on the band"
 kind: measure
-complexity: 3
+complexity: 4
 dependsOn: []
 parallel: false
 security: false
@@ -10,6 +10,10 @@ files:
   - v2/epoch-4/e3-claude-mod/RESULTS_e3_proof.md
 dod:
   - id: d1
-    item: "the mod is installed by --setup-clients into a scratch config folder that also holds agent-models; the session is started with that folder; the file has the text of the pane with both bands"
+    item: "two real sessions, each with its own scratch config folder: in the first agent-models is installed first and coai second, in the second coai first and agent-models second, each through --setup-clients by the chosen road of s1; in both sessions both mods are seen loaded, and the file has the list of loaded mods of the client and the text of the pane with both bands"
   - id: d2
+    item: "only the chosen road is proven in real sessions; a road that s1 did not choose is not run this way, and the file says so"
+  - id: d3
+    item: "the sign-in of the sessions comes from the environment of the runner; the task never copies it from the real config folder, and it is in no file of the result"
+  - id: d4
     item: "a phrase press is recorded: the text is in the prompt box and was not sent; the file says the platform (WSL) and that native Windows was not run"

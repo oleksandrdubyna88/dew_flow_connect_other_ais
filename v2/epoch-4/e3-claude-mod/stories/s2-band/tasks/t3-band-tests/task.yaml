@@ -2,7 +2,7 @@
 id: t3-band-tests
 title: "The mod tests: the three lists, the empty object, the faults, and a phrase press"
 kind: test
-complexity: 4
+complexity: 5
 dependsOn:
   - t2-band-render
 parallel: false
@@ -18,3 +18,7 @@ dod:
     item: "a failure title with an escape sequence and a new line is shown clean; a phrase press fills the prompt and sends nothing"
   - id: d3
     item: "a stand-in program that exits 64, one that is missing and one that sleeps 10 seconds each give the one line; the timer does not stack calls"
+  - id: d4
+    item: "a stand-in program that starts a child and then sleeps: after the timeout the program and its child are gone (their process ids do not exist), and the next tick starts only after that"
+  - id: d5
+    item: "a phrase with two lines and a tab: the button shows one clean line, and a press puts the exact original text into the prompt box"
