@@ -1,4 +1,4 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: s4-notifications-tab
-title: "The notifications page gets the tab for the secret findings of jobs and the row of the notice coder-tool-unknown"
+title: "The server gives each secret finding a redacted line; the notifications page gets the tab for these findings and the row of the notice coder-tool-unknown"
 dependsOn: []

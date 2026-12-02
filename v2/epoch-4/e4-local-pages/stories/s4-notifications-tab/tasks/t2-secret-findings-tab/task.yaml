@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-secret-findings-tab
+title: "The tab \"Secret findings\": the notices instructions-secret, with the job and the class, the line number and the redacted context of each finding, never the value, and no action"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-notice-line-contract
+parallel: false
+security: true
+files:
+  - src_vs_code/src/notificationsRead.ts
+  - src_vs_code/src/notificationsRows.ts
+  - src_vs_code/src/notificationsPage.ts
+  - src_vs_code/src/notifications.ts
+dod:
+  - id: d1
+    item: "red first (the test of t4); the tab is chosen by the notice code, beside the tabs of the classes; a row shows the job and, for each finding, the class, the line number and the context of the contract of t1, as text; the page reads only the fields of the contract and has no field that could hold the value"
+  - id: d2
+    item: "a notice with no findings field (an older server) shows the job and the title and says that this server gives no line context"
+  - id: d3
+    item: "the tab offers no action on the job: no button stops, restarts or opens the job; a finding stops nothing"
+  - id: d4
+    item: "with no such notice the tab says that this server wrote no secret finding; it is never a blank table"
+  - id: d5
+    item: "the tab is the place for the secret findings of other job kinds: the rule that puts a code into the tab is one list in one file"

@@ -15,7 +15,7 @@ files:
   - src_vs_code/src/promptCap.ts
 dod:
   - id: d1
-    item: "a row opens the shipped text as text, with a copy button; a command row is read-only"
+    item: "a row opens the shipped text as text, with a copy button; a command row, a chat preset and a prompt that the server calls editable false are read-only, and the page shows the reason of the server; the host refuses a Save or a Restore for such an id, also when a page asks for it"
   - id: d2
     item: "Save writes the override file of that prompt id in the prompts folder of the data directory through the existing atomic writer; the id passes the existing id guard before it is a part of a path; Restore deletes the file"
   - id: d3

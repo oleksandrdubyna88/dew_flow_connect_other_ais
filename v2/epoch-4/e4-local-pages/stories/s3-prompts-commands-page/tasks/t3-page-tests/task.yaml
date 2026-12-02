@@ -17,4 +17,6 @@ dod:
   - id: d2
     item: "Save posts the id and the text, and the row turns to override after the host answers; Restore turns it back; a text above the cap shows the refusal and posts nothing"
   - id: d3
+    item: "a row with editable false has no Save and no Restore; a Save message with its id is refused by the host and writes no file"
+  - id: d4
     item: "for each behaviour test the result says what the test saw when the behaviour was removed; no assertion reads the source text of the page for behaviour"

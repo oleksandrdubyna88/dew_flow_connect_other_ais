@@ -13,6 +13,7 @@ files:
   - src_vs_code/scripts/bundle.mjs
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
+  - README.md
 dod:
   - id: d1
     item: "the kit @oleksandrdubyna88/vscode-webview-kit is a devDependency at the exact version 0.2.0; the result names its licence (MIT) and its publisher; the extension still has zero runtime dependencies"
@@ -21,6 +22,10 @@ dod:
   - id: d3
     item: "every workflow job that runs npm ci for the extension can read the package with the job's own short-lived access and the smallest permission (packages: read); a job that cannot read it is red, not skipped"
   - id: d4
-    item: "the bundle step writes the kit stylesheet one time to dist/pages/kit.css"
+    item: "README.md (the part for developers) says how an authorised developer installs: the access value comes from the GitHub CLI session of that developer into the environment of the one install command, with the read right for packages only; it is never written to .npmrc, to a shell profile or to a script, and never printed"
   - id: d5
+    item: "this road is verified one time: a fresh clone with an empty package cache installs with npm ci, and the result records the commands with the value left out; without the access the install fails with the refusal of the registry, and the README names the cure"
+  - id: d6
+    item: "the bundle step writes the kit stylesheet one time to dist/pages/kit.css"
+  - id: d7
     item: "stop rule: when CI cannot read the package after one fix round, the task stops and the lead asks the owner to give this repository read access to the package"

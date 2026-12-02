@@ -1,10 +1,10 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
-id: t2-coder-tool-unknown-row
+id: t3-coder-tool-unknown-row
 title: "The notice coder-tool-unknown is shown with all its facts"
 kind: code
 complexity: 4
 dependsOn:
-  - t1-secret-findings-tab
+  - t2-secret-findings-tab
 parallel: false
 security: false
 files:

@@ -1,10 +1,10 @@
 # Spec — epoch 4, E4 "Local pages: Prompts & Commands, and the notifications tab"
 
-> Status: **plan only, nothing built, 2026-12-02.** No plan gate yet. The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the four accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
 > Scope: the extension half (`src_vs_code`) and two reader modes of `src_mcp`. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_vscode_kit` at `1d2681c` (release 0.2.0), read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §2, §3, §10 rows 7 and 8.
-> Stories and tasks: the YAML tree under `stories/` (5 stories, 13 tasks, complexity sum 59, no task above complexity 6).
+> Stories and tasks: the YAML tree under `stories/` (5 stories, 15 tasks, complexity sum 70, no task above complexity 6).
 
 ## 0. Goal, and what is there today
 
@@ -44,6 +44,10 @@ What is there today:
   Packages and reads the access value from the environment. Each CI job that runs `npm ci` for the extension reads the
   package with the job's own short-lived access (`packages: read`). **Stop rule:** when CI cannot read the package after
   one fix round, the lead asks the owner to give this repository read access to the package.
+- **A developer install.** README.md says how an authorised developer installs: the access value comes from the GitHub
+  CLI session of that developer into the environment of the one install command, with the read right for packages
+  only. It is never written to `.npmrc`, a shell profile or a script, and never printed. The road is verified one time:
+  a fresh clone with an empty package cache installs with `npm ci`.
 - `shell/modules/pages/index.ts` → `dist/modules/pages.js`. One command `coai.openPage` with a page id from a fixed list.
   One panel for each page id; an open page is shown again. Each page is one browser bundle `dist/pages/<id>.js`. The kit
   stylesheet is emitted one time to `dist/pages/kit.css`.
@@ -62,6 +66,12 @@ What is there today:
 | Mode | `coai-mcp --prompts-json` | `coai-mcp --commands-json` |
 | Override | yes, a file | no, read-only |
 
+**Which prompt can be edited.** A row of `--prompts-json` has the effective text that the resolver gives (`RolePrompts`)
+and `editable` with a reason. `editable` is true only when the REAL invocation of that prompt takes its text from the
+same resolver, by the same id. The resolver owns the one list of such ids. A test (s2 t3) saves an override for every
+editable id, runs the real invocation with a FakeCli row, and finds the override text in the prompt that was sent. An
+id with no such proof is read-only. So the page never offers an edit that the server would not use.
+
 Both modes are readers: they never make the data directory; exit 0 with one JSON object, 65 for a wrong argument, 74 for
 a file that cannot be read, never 64. `.agents/PROJECT.md` gets both names. Each row has `id`, `facet`, `title`, the text,
 `bytes`, a token estimate that is marked as an estimate, and `long: true` above a named constant. This is item 1 of
@@ -77,7 +87,8 @@ chip `overridden` is computed.
   sign of an estimate), a mark for a long text.
 - Chips: `gates`, `review`, `documents`, `cons`, `consask`, `chat`, `roles`, `coder`, `overridden`, each with its count.
   A chip and the text search work together.
-- A row opens the text. A prompt has an editor with Save and Restore. A command and a chat preset are read-only; the chat
+- A row opens the text. An editable prompt has an editor with Save and Restore. A command, a chat preset and a prompt
+  with `editable: false` are read-only, with the reason of the server; the host refuses a Save for such an id. The chat
   preset has a button that opens its setting.
 - Save writes `<dataDir>/prompts/<id>.md` through the existing atomic writer. The id passes the existing id guard before
   it is a part of a path. A text above the prompt cap is refused with the number. An empty text is a restore.
@@ -88,13 +99,21 @@ chip `overridden` is computed.
 
 On the page that exists (`notificationsPage.ts`), in the `legacy` module, which is already loaded lazily:
 
-- **The tab "Secret findings"** lists the notices `instructions-secret`: the job, the class of the secret, the line of the
-  output. Never the value: the page has no field for it. No action on the job. With no such notice the tab says so. The
+- **The redacted-line contract** (s4 t1, the server). Today the notice holds the class and the line NUMBER of a finding
+  (`RoleJobNotices.InstructionsSecret`). It gets an optional field `findings`: for each finding the class, the line
+  number and `context`. The server makes `context` at the notice boundary: the text of that line with every flagged
+  span replaced by the mark `[<class>]`, cut to 160 characters. It fails closed: `context` is written only when a second
+  pass of the redactor finds nothing in it; else the finding says "context withheld". A reader never makes `context`.
+- **The tab "Secret findings"** lists the notices `instructions-secret`: the job and, for each finding, the class, the
+  line number and the context. Never the value: the page reads only the fields of the contract. A notice of an older
+  server (no `findings`) shows the job and says that there is no line context. No action on the job. With no such notice the tab says so. The
   rule that puts a notice code into this tab is one list in one file, so the findings of other job kinds go there later.
 - **The notice `coder-tool-unknown`** is shown with the job, the vendor, the model as asked and as resolved, the
   installed CLI version, the reason, and the tool names as the notice holds them (at most 5, then the count; a name that
   could not be shown is said so). No action on the job.
 - Both are tested by running the shipped bundle against a notice ledger with such records, and against one without.
+  The secret record of the fixture is the one that the server test wrote for an output line with a stand-in value: the
+  tab shows the words around the mark, and the test fails when the stand-in value is anywhere in the page.
 
 ## E. The start budget (story 5)
 
@@ -108,9 +127,9 @@ before `menuReady`. The Remote-WSL row needs the owner's script; until the owner
 2. The page has a content policy with a nonce. It loads its one script and two stylesheets and nothing else.
 3. A message from a page is checked by type and field. A prompt id is checked before it is a part of a path.
 4. The access value for the package registry is never in a file, in argv or in a log.
-5. The secret findings tab can never show a value: the fixture of its test holds a value-like text and the test fails
-   when the page holds it.
-6. Tasks that touch these rules have `security: true` (5 of 13). The validator notes the word "token" in three other
+5. The secret findings tab can never show a value: the server replaces it before the notice is written (section D), and
+   the tests of both sides fail when the stand-in value is found.
+6. Tasks that touch these rules have `security: true` (6 of 15). The validator notes the word "token" in three other
    tasks; there it means the size of a text, not a credential.
 
 ## G. Growth and interruption
@@ -138,7 +157,7 @@ before `menuReady`. The Remote-WSL row needs the owner's script; until the owner
 
 ## J. Build order, test plan, Definition of Done
 
-Order: s1 and s2 and s4 can run side by side; s3 needs s1 and s2; s5 is last. Each code task is red first. Every page
+Order: s1 and s2 and s4 can run side by side; s3 needs s1 and s2; s5 is last. In s4 the server contract (t1) is first. Each code task is red first. Every page
 behaviour is tested by running the shipped bundle; no assertion reads the source text of a page for behaviour. The epic
 is done when the `doneWhen` lines of `epic.yaml` hold and the measure rows are recorded.
 
@@ -149,4 +168,13 @@ No `doneWhen` line is changed or cut. Two things are made exact:
 | What | Was | Now | Reason |
 |---|---|---|---|
 | the title | "… Prompts & Commands, Phrases, Rounds (kit 0.3.0)" | "… Prompts & Commands, and the notifications tab (kit 0.2.0)" | kit 0.3.0 is epoch 2 E5 and is not built; the phrases and rounds pages are not rebuilt (BUDGET.md, Cut to fit) |
-| line 2, how it is read | "prompt overrides and facets (gates, review, documents, cons, consask, chat, roles, coder)" | the same line; an override is for a prompt with an override file; the facet `chat` lists the chat presets read-only | the chat presets have their own setting and editor today |
+| line 2, how it is read | "prompt overrides and facets (gates, review, documents, cons, consask, chat, roles, coder)" | the same line; an override is for a prompt with an override file; the facet `chat` lists the chat presets read-only | the chat presets have their own setting and editor today; a prompt is editable only when its real invocation reads the override (plan gate, finding 2) |
+
+## Plan gate 2026-12-02: the accepted findings, and where each one is
+
+| Finding | Where |
+|---|---|
+| 1. A redacted-line contract at the notice boundary for the secret tab | section D; s4 t1 (new task, the server), s4 t2, s4 t4 |
+| 2. A prompt is editable only when its real invocation reads the override through the same resolver | section B; s2 t1, s2 t3 (new task), s3 t2, s3 t3 |
+| 3. How a developer installs the private kit with no exposed access value | section A; s1 t1 |
+| 4. The budget cut that put "open the file" in place of the override editor is removed | BUDGET.md section 5 |
