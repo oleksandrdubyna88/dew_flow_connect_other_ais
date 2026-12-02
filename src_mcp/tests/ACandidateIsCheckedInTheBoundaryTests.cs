@@ -78,7 +78,7 @@ internal sealed class CandidateChecksRig : IAsyncDisposable
 
     public static async Task<CandidateChecksRig> CreateAsync(string? toolchain = null, Func<string, string?>? environment = null, Func<string, Task>? afterWorktree = null, Func<IProcessLauncher, IProcessLauncher>? wrap = null)
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         CandidateChecksRig? rig = null;
         var bed = await CandidateRepoBed.CreateAsync(request =>
         {

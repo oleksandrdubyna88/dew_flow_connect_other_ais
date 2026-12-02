@@ -19,7 +19,7 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
 
     private static readonly string Hide = $"InaccessiblePaths=-{Slots}";
 
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static BoundaryHost NoHome() => BoundaryHost.Current() with { RealHome = string.Empty, NuGetPackages = string.Empty, Path = string.Empty, ResolverFile = string.Empty };
 

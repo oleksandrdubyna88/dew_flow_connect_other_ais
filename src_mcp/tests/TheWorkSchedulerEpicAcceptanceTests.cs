@@ -142,7 +142,7 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
         internal static async Task<World> CreateAsync(PlanTask[] plan, string toolchain, int coderSleepMs = 0)
         {
             Assert.SkipWhen(OperatingSystem.IsWindows(), "the setsid road");
-            Assert.SkipUnless(SystemdUser.Works(out var why), why);
+            Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
             var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-work-epic-repo-");
             var map = new Dictionary<string, object?>();
             foreach (var task in plan)
