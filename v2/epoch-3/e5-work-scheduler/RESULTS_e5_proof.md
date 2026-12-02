@@ -66,4 +66,16 @@ The two decisions of the security verify of s4 that the lead counts as fixes and
 
 ## Suite totals
 
-The full suite is run once on the final head, through the shared lock, and its numbers are written here by the last commit of s6 (see the end of this file).
+The MCP suite (the MTP executable `./src_mcp/tests/bin/Debug/net10.0/CoaiMcp.Tests`, through the shared lock, no filter), 2026-12-02:
+
+| Run | Head | Total | Passed | Failed | Skipped | Time | Log |
+|---|---|---|---|---|---|---|---|
+| 1 | `85eb08db` (t2, t1, t3) | 19,822 | 19,652 | **2** | 168 | 34 m 58 s | `/home/jinx/coai-t3/e5s6-tests-full1.log` |
+| 2 | the commit `test(work): the acceptance reads a launch record through the one reader of the suite` on top of it (no product line changed after run 1; the docs commit that writes this table changes only this file) | 19,822 | **19,654** | **0** | 168 | 31 m 47 s | `/home/jinx/coai-t3/e5s6-tests-full2.log` |
+
+The 168 skipped are the cases of other systems (Windows, macOS, a recorded run that needs a folder named by a variable). The two failures of run 1, each explained and each run again alone:
+
+1. `ALaunchRecordIsWholeOrAbsentTests.EveryRecordReadInTheSuite_GoesThroughTheOneReader` — a real finding of the guard, in this task's own code: `TheWorkSchedulerEpicAcceptanceTests.ResolverLaunches` read a `.argv` record of the fake with `File.ReadAllText`. It reads it with `LaunchRecords.Read` now (the commit named above). Run again with its class: green, three times in a row.
+2. `ASlotDirectoryTests.D2_ASlotFile_IsHeldExclusively_AndLetGoWhenItsStreamIsClosed` — `directory.Probe("heavy-0")` said `Held` where `Free` was expected, in a run where every other test of the class passed. Not in the list of the known flakes of the brief; it is the documented fork window of the slots (the s2 verify, "the fork window": a slot file can look held for a moment while any process of a holder is between `fork` and `exec`; a slot is never given twice). Run again alone with its class: green, three times in a row (`e5s6-tests-alone1.log` to `alone3.log`), and green in run 2. It is not caused by a line of s6 (the t1 acceptance starts its processes under its own slot folder). If it comes again, it is the test that needs the quiet moment, not the broker.
+
+No known flake of the brief was seen in either run. The suite takes 32 to 35 minutes when no other session holds the lock before it.
