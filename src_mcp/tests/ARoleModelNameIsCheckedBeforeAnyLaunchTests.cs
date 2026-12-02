@@ -185,6 +185,20 @@ public sealed class ARoleModelNameIsCheckedBeforeAnyLaunchTests
         full.GetProperty("route")[0].GetString().Should().Be("claude/claude-opus-5-5");
     }
 
+    [Fact]
+    public async Task AnExplicitRequestForTheHaikuFullId_IsAdmitted_NotRefused()
+    {
+        // The code gate of PR #1037 (2026-11-30): the real v2 job r20261126012559-2183e184 ran with `claude-haiku-5-5`, and research/RESULTS_haiku_alias_in_plan_mode.md measured it answered by that id.
+        using var world = new RoleJobWorld();
+        var service = ServiceFor(world, []);
+
+        var answer = JsonDocument.Parse(await Start(service, world.DataDir, "claude-haiku-5-5")).RootElement;
+
+        answer.TryGetProperty("error", out var error).Should().BeFalse(error.ToString());
+        answer.GetProperty("route")[0].GetString().Should().Be("claude/claude-haiku-5-5");
+        world.Store.JobIds().Should().HaveCount(1, "an admitted start makes its folder");
+    }
+
     // ---- the runner: a route that holds a bad name launches nothing ----
 
     [Theory]

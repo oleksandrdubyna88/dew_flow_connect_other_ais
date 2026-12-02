@@ -19,7 +19,7 @@ import { beating, painters, stylesheet, type Element } from './cssRules';
  * and for the word `Copied`. Both matched. The script they matched contained `/["\]/g` — an
  * unterminated character class — so the WHOLE panel script was a syntax error and every control in
  * the sidebar was dead. Three reviewers found it in the code round; no test could, because none of
- * them ran anything. `common/generated-code-tests.md` requires the artefact to be executed, and this
+ * them ran anything. `common/testing.md` requires the artefact to be executed, and this
  * is that.</p>
  *
  * <p>The context is explicit and small — no ambient environment, no filesystem, no network — and the
@@ -41,7 +41,6 @@ const state = (phrases: readonly Phrase[] = PHRASES): PanelState => ({
   hostKind: 'windows',
   side: '',
   perSide: false,
-  questions: [],
   sessions: [],
   openSections: ['phrases'],
   usage: [],

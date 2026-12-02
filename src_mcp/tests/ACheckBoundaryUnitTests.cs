@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>Real <c>systemd-run --user</c> units on temp folders only. Skipped, with the reason, where there is no user manager.</remarks>
 public sealed class ACheckBoundaryUnitTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     [Fact]
     public async Task AStep_RunsInANamedUnit_OfTheJobsOwnName()

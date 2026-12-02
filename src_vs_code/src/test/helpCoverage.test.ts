@@ -397,8 +397,6 @@ const ALIAS: Record<string, string> = {
   // gone, and the Settings tab's article names the three by their titles as the redirects they are for one release.
   'coai.copyConfigBlock': 'copy the mcp config block',
   'coai.copyClaudeSnippet': 'copy the claude.md snippet',
-  'coai.answerQuestion': 'answer it in the panel',
-  'coai.answerQuestionWaiting': 'the title-bar icon turns green',
   'coai.showRounds': 'show review rounds',
   // Its title is one word that every article uses, so the title alone would pass whether or not the gear
   // was ever explained — the phrase is the article's own.
@@ -438,7 +436,6 @@ const SETTING_ALIAS: Record<string, string> = {
   'coai.maxPerProvider': 'per vendor',
   'coai.reviewerTimeoutMinutes': 'reviewer timeout',
   'coai.roundTimeoutMinutes': 'a whole round',
-  'coai.escalationMinutes': 'wait for you',
   'coai.rounds': 'rounds',
   'coai.thresholds': 'passes at or under',
   'coai.roleEnabled': 'its **active** tick in **reviews › roles & prompts**',
@@ -477,9 +474,9 @@ const SETTING_ALIAS: Record<string, string> = {
   // an operating system, which is the moment these two settings exist for.
   'coai.dataDirectory': 'where your data lives',
   'coai.dataSide': 'a name for this installation',
-  // The one that only bites when two installations share a person: a round running in WSL writes its
-  // question where a Windows window is not looking, and the round blocks on a modal nobody sees.
-  'coai.alsoWatchDataDirectories': 'questions from another installation',
+  // The one that only bites when two installations share a person: the other side's consultants and rounds are in a folder this window
+  // does not read unless it is named.
+  'coai.alsoWatchDataDirectories': 'data folders of other installations',
   // The model catalog's one-time move (PLAN_one_model_catalog.md E1.3): the marker and the backup, both written by
   // the extension, by the words the article uses for them.
   'coai.catalogMigration': 'moved into the catalog',
@@ -866,4 +863,127 @@ test('S3-T11 every language’s chat article says what Add does for the skip lis
     assert.ok(text.includes('`settings.json`') && text.includes('*Preferences: Open User Settings (JSON)*'), `${where}: it does not name the user settings.json for adding the ids by hand`);
     assert.ok(!text.includes(epochOne[language]), `${where}: it still has the E1 sentence that only names coai.askFromTerminal`);
   }
+});
+
+test('A4-T17: the accounts list has an article in all five languages with five sections each, and every language names the command and its two title buttons', () => {
+  const article = HELP_ARTICLES.find((one) => one.id === 'ai-accounts-and-usage');
+  assert.ok(article !== undefined, 'the article ai-accounts-and-usage does not exist');
+  assert.ok(article.en.title.includes('AI accounts and usage'), 'the English title does not name the command');
+
+  for (const language of HELP_LANGUAGES) {
+    const { body, fallback } = bodyFor(article, language);
+    assert.equal(fallback, false, `untranslated: ai-accounts-and-usage/${language}`);
+    for (const [section, text] of Object.entries(body)) {
+      assert.ok(text.trim().length > (section === 'title' ? 10 : 60), `ai-accounts-and-usage/${language}: "${section}" is too short to be an answer`);
+    }
+    const said = Object.values(body).join(' ');
+    for (const word of ['**AI accounts and usage**', '**Refresh now**', '**Stop the round**', '**Allow reading**']) {
+      assert.ok(said.includes(word), `the ${language} article never names ${word}`);
+    }
+  }
+});
+
+// ─────────── E1.S5 of the accounts plan: the documents ───────────
+// The control names are English in every language, so the articles can be asked for them. A sentence that a translation says in its own
+// words is asked for by a phrase of that language, named here: an English phrase would pass a file that was never translated.
+
+const accountsArticleText = (language: (typeof HELP_LANGUAGES)[number], id: string): string => {
+  const article = HELP_ARTICLES.find((one) => one.id === id);
+  assert.ok(article !== undefined, `the article ${id} has been renamed, and this test is now asserting nothing`);
+  const { body, fallback } = bodyFor(article, language);
+  assert.equal(fallback, false, `untranslated: ${id}/${language}`);
+
+  return Object.values(body).join(' ');
+};
+
+/** The sentence of the chat article that said a host is asked once at its first read: gone, in every language. */
+const ASKED_ONCE: Readonly<Record<string, string>> = {
+  en: 'The first time for each host you are asked once',
+  de: 'Beim ersten Mal wird für jeden Host einmal gefragt',
+  es: 'La primera vez que se usa un host se le pregunta una sola vez',
+  ru: 'Для каждого хоста вас спросят один раз при первом чтении',
+  uk: 'Для кожного хоста вас запитають один раз під час першого читання',
+};
+
+/** The sentence that said the reads change nothing on the machine, as every language had it. The usage read of Claude Code writes its own files, so it is no longer said so. */
+const CHANGE_NOTHING: Readonly<Record<string, string>> = {
+  en: 'They only read: they change nothing on that machine',
+  de: 'Sie ändern nichts auf dem anderen Rechner',
+  es: 'no cambian nada en esa máquina',
+  ru: 'ничего не меняют на той машине',
+  uk: 'нічого не змінюють на тій машині',
+};
+
+/** The clause of the parent's entry 1.2 (S1's W3): a "Not this host" is kept on the side of the machine where it was given. */
+const KEPT_ON_ITS_SIDE: Readonly<Record<string, string>> = {
+  en: 'is kept on the side of this machine where you gave it',
+  de: 'wird auf der Seite dieses Rechners gespeichert, auf der Sie es gegeben haben',
+  es: 'se guarda en el lado de esta máquina donde lo dio',
+  ru: 'хранится на той стороне этой машины, где вы его дали',
+  uk: 'зберігається на тому боці цієї машини, де ви його дали',
+};
+
+test('A5-T1: every language’s accounts article names its controls, the setting and jq', () => {
+  for (const language of HELP_LANGUAGES) {
+    const text = accountsArticleText(language, 'ai-accounts-and-usage');
+    for (const word of ['**AI accounts and usage**', '**Refresh now**', '**Stop the round**', '**Not this host**', '**Allow reading**', '**Withdraw the permission**', 'jq']) {
+      assert.ok(text.includes(word), `the ${language} accounts article never names ${word}`);
+    }
+    for (const word of ['**Claude Code**', '**Codex**', '**Antigravity**', '`codex app-server`', '`agy -p /quota`', '`~/.claude`']) {
+      assert.ok(text.includes(word), `the ${language} accounts article does not say what is read on each program, or what Claude Code writes (${word})`);
+    }
+  }
+});
+
+test('A5-T2: every language’s chat article says the answer covers the accounts, what Forget does, and on which side a refusal is kept', () => {
+  for (const language of HELP_LANGUAGES) {
+    const text = accountsArticleText(language, 'chat-with-other-ai');
+    assert.ok(text.includes('**CoAI: hosts read over ssh**'), `the ${language} chat article never names the hosts command`);
+    assert.ok(text.includes('**AI accounts and usage**'), `the ${language} chat article does not say that its answer covers the AI accounts`);
+    assert.ok(text.includes('**Allow reading**') && text.includes('**Withdraw the permission**'), `the ${language} chat article does not name the one permission and its withdrawal`);
+    assert.ok(text.includes('**Forget**'), `the ${language} chat article does not say what Forget does`);
+    assert.ok(text.includes(KEPT_ON_ITS_SIDE[language] as string), `the ${language} chat article does not say that a refusal is kept on the side where it was given, and lifted from any window of that side`);
+    assert.ok(!text.includes(ASKED_ONCE[language] as string), `the ${language} chat article still says a host is asked once, at its first read`);
+  }
+});
+
+test('A5-T3: no language’s chat article still says the reads change nothing on that machine', () => {
+  for (const language of HELP_LANGUAGES) {
+    const text = accountsArticleText(language, 'chat-with-other-ai');
+    assert.ok(!text.includes(CHANGE_NOTHING[language] as string), `the ${language} chat article still has the sentence that the reads change nothing on the machine`);
+  }
+});
+
+/** The clause that says the one permission covers the hosts opened later (E2S5-T3), as each language has it. */
+const OPENED_LATER: Readonly<Record<string, string>> = {
+  en: 'the ones open now and the ones you open later',
+  de: 'die jetzt offenen und die, die Sie später öffnen',
+  es: 'los abiertos ahora y los que abra más tarde',
+  ru: 'открытые сейчас и те, что вы откроете позже',
+  uk: 'відкриті зараз і ті, що ви відкриєте пізніше',
+};
+
+test('E2S5-T3: every language’s chat article says the one permission, that it covers the hosts opened later, and how to withdraw it', () => {
+  for (const language of HELP_LANGUAGES) {
+    const text = accountsArticleText(language, 'chat-with-other-ai');
+    assert.ok(text.includes(OPENED_LATER[language] as string), `the ${language} chat article does not say that the permission covers the hosts opened later`);
+    for (const word of ['**Allow reading**', '**Withdraw the permission**', '**Not this host**', '**Read this host again**', '**Forget**']) {
+      assert.ok(text.includes(word), `the ${language} chat article never names ${word}`);
+    }
+  }
+});
+
+/** What the retired setting and the cut said, which no help text may keep (E2S5-T2). */
+const RETIRED_HELP_WORDS: readonly RegExp[] = [/terminalAccountsAllowNewHosts/u, /Allow new hosts by themselves/u, /Not in this build/u, /accounts reading is off/u];
+
+test('E2S5-T2: no help text in any language names the retired setting, says a host is allowed by itself, or keeps the cut’s "not in this build" sentence', () => {
+  for (const language of HELP_LANGUAGES) {
+    for (const id of ['ai-accounts-and-usage', 'chat-with-other-ai']) {
+      const text = accountsArticleText(language, id);
+      for (const word of RETIRED_HELP_WORDS) {
+        assert.ok(!word.test(text), `the ${language} ${id} article still says ${String(word)}`);
+      }
+    }
+  }
+  assert.ok(RETIRED_HELP_WORDS[0]?.test('x terminalAccountsAllowNewHosts y') === true && RETIRED_HELP_WORDS[2]?.test('Not in this build: x') === true, 'companion: the scan finds a sentence put back');
 });

@@ -51,9 +51,9 @@ internal static class MigrateV2Data
                 {
                     var target = Path.Combine(dataDir, folder, Path.GetFileName(file));
                     File.Copy(file, target, overwrite: true);
-                    if (folder == "sessions" && file.EndsWith(".json", StringComparison.Ordinal))
+                    if (folder == "sessions" && OperatingSystem.IsWindows() && file.EndsWith(".json", StringComparison.Ordinal))
                     {
-                        NameForThisPlatform(dataDir, target);
+                        target = RekeyedForThisFileSystem(dataDir, target);
                     }
 
                     if (folder == "escalations" && file.EndsWith(".json", StringComparison.Ordinal))
@@ -66,26 +66,31 @@ internal static class MigrateV2Data
     }
 
     /// <summary>
+    /// The fixtures were written on Linux, where a session's file is named by a key that keeps the case of the document or plan path (<c>todo/PLAN_the_cart.md</c>). On
+    /// Windows the same key is folded to lower case (<see cref="CoaiMcp.Core.Rounds.DocumentId.KeyOf"/> — one file there), so the store looks for another file name. The file is
+    /// moved to the name THIS platform's store gives that session, which is where a person's own session would be; its content is not touched.
+    /// </summary>
+    private static string RekeyedForThisFileSystem(string dataDir, string file)
+    {
+        var state = JsonNode.Parse(File.ReadAllText(file))!["state"]!.AsObject();
+        var wanted = new SessionStore(dataDir).FileFor(
+            state["repoPath"]?.GetValue<string>() ?? string.Empty,
+            state["branch"]?.GetValue<string>() ?? string.Empty,
+            state["document"]?.GetValue<string>() ?? string.Empty,
+            state["feature"]?.GetValue<string>() ?? string.Empty);
+        if (!string.Equals(wanted, file, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Move(file, wanted, overwrite: true);
+        }
+
+        return wanted;
+    }
+
+    /// <summary>
     /// The moment planted cards carry: the start of the test process, ONE value for every plant in it, because a test plants twice and compares the two folders byte for byte
     /// (<c>MigrateV2RunTests</c>, the kill-at-every-boundary run) — two plants a millisecond apart would differ in their stamps alone.
     /// </summary>
     private static readonly DateTimeOffset PlantedAt = DateTimeOffset.UtcNow;
-
-    /// <summary>
-    /// Renames a planted session to the file THIS platform's store would keep it in. A session's file is named by the hash of its key, and the key folds a document's or a feature's path to lower case
-    /// on Windows (<c>DocumentId.KeyOf</c>) and keeps its case elsewhere; the fixtures were raised on Linux, so on Windows <c>todo/PLAN_the_cart.md</c> would be looked for in a file that is not
-    /// the one that holds it. On Linux and macOS the name is already the right one and nothing moves.
-    /// </summary>
-    private static void NameForThisPlatform(string dataDir, string file)
-    {
-        var state = JsonNode.Parse(File.ReadAllText(file))!["state"]!.AsObject();
-        string Text(string name) => state[name]?.GetValue<string>() ?? string.Empty;
-        var named = new SessionStore(dataDir).FileFor(Text("repoPath"), Text("branch"), Text("document"), Text("feature"));
-        if (!string.Equals(Path.GetFileName(named), Path.GetFileName(file), StringComparison.Ordinal))
-        {
-            File.Move(file, named, overwrite: true);
-        }
-    }
 
     /// <summary>Sets every moment a card or an answer file carries (<c>askedUtc</c>, <c>expiredUtc</c> when it has one, <c>answeredUtc</c>) to <paramref name="at"/>.</summary>
     internal static void Stamp(string file, DateTimeOffset at)

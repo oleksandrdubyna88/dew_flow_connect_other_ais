@@ -395,6 +395,7 @@ The contract and the numbered scenarios: `v2/epoch-1/e1-gate-simplify/stories/s4
 | Reviewer runners (worktrees, scheduler, vendors) | [module_runners.md](module_runners.md) | **shipped 2026-08-31** |
 | `coai-mcp` server | [module_server.md](module_server.md) | **shipped 2026-08-31** |
 | VS Code extension | [module_extension.md](module_extension.md) | **shipped 2026-08-31** (escalation loopback deferred) |
+| The terminal panel's AI accounts list and its hosts (`remoteHosts.ts`, `remoteHostsSaid.ts`, `remoteRefusals.ts`, `remoteRefusalsDisk.ts`, `remoteKeeper.ts`, `remoteAccountsScript.ts`, `remoteFraming.ts`, `remoteAccountsReply.ts`, `remoteAccountsUsage.ts`, `remoteAccountsRound.ts`, `remoteAccountsHost.ts`, `remoteAccountsRows.ts`, `usageWords.ts`) | [module_extension.md](module_extension.md) · [../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md) | **E1 built 2026-11-24; the plan is open (E2 runs it for real, on the owner's hosts).** An icon in the terminal panel's title bar opens a list of the Claude Code, Codex and Antigravity accounts signed in on the hosts of the open `Creds: <host> / <session>` terminals, and of their usage; a round every 10 minutes from the end of the last starts by itself and calls each host that is not refused over `ssh`, one at a time, with one fixed read-only script. A "no" for a host is kept in a file of each side of the machine and always wins. The Claude usage read ships OFF. The new outward edge is in *And one arrow OUT of the machine* above. |
 | The panel ASKS which models exist | [module_extension.md](module_extension.md) · [PLAN_the_models_are_asked_rather_than_listed.md](PLAN_the_models_are_asked_rather_than_listed.md) | **shipped 2026-09-16** (issue #301). The panel now has a fifth discovery, and the first one whose peer is a CLI rather than a file or an HTTP catalogue: `panelProvider` → `claudeCli` (which binary, from reviewer rows AND consultant definitions) → `claudeProbe` → `versionProbe.capture` → the Claude CLI, with the answer kept in `<dataDir>/claude-models.json` for a week and keyed to that CLI's `--version`. It crosses into the CHAT as well: the discovery snapshot under `coai.chatDiscoveredModels` carries the probe, so a conversation's Claude list says what the panel's says. **The boundary is two-sided and the CLI ships on its own clock** — a family this build does not list is not offered, a candidate the CLI has never heard of stays UNVERIFIED rather than absent, and a version it no longer matches is withheld rather than presented as confirmed. The table is in the plan |
 | Team server (`coai-server`) | [module_team_server.md](module_team_server.md) · [PLAN_team_server.md](PLAN_team_server.md) | **epics 1–3 complete, 2026-09-06** — the host, company sign-in, sessions, the vendor catalog, the account slots, `login`, the job queue with the review endpoints, and per-person usage with the admin company view; every route has an `http/` contract. The client runtime (`remote`, `--ask-remote`) and the *Team servers* settings (a tab of the Settings editor tab since 2026-09-28), add-a-reviewer and spending block are in; a sign-in belongs to a SIDE of the machine, and the *MCP server* tab shows the address read-only with the server's version beside it. The container, the host edge and the release are epic 4 — and since 2026-09-08 a `server-v*` tag publishes six Native AOT binaries on a GitHub Release beside the image, with [deploy-server.yml](../.github/workflows/deploy-server.yml) driving `deploy/systemd-release.sh` on the host; the per-PERSON spending view — the admin-only **Team server** tab, `GET /api/people`, `models[]` and `daily` — is being built by [../todo/PLAN_team_usage_by_person.md](../todo/PLAN_team_usage_by_person.md) (epics 1–2 done, 2026-10-10) |
 | Measurement bench (`coai-bench`) | [module_bench.md](module_bench.md) · [../src_bench/README.md](../src_bench/README.md) | **shipped 2026-09-04** — drives the published server over stdio, records whole, judges separately |
@@ -482,6 +483,23 @@ payload. It allows a reader only when the path, resolved by `RealPath` (links an
 the coai folder (`cwd`). A relative path, a missing field or any failure to resolve denies, with its own reason that does not echo the path.
 On the Team server this keeps one job's reviewer out of another job's folder. A link swapped after the check, hard links and bind mounts are
 not closed; `SECURITY.md` lists the limits.
+
+**It knows its own folder, and looks only at local paths (2026-11-18, `research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md`).** Three
+corrections to the paragraph above, which stays as written.
+- *The coai folder is where the hook runs, not the payload's `cwd`.* agy sorts `workspacePaths` and sends its first entry as `cwd`, so a
+  granted root that sorts before the coai folder was taken for the coai folder and every read in it was denied
+  ([RESULTS_agy_read_file.md](RESULTS_agy_read_file.md) §7). The coai folder is now the parent of the hook process's own working folder,
+  the `.agents` folder its relative command starts in (`HookSite.CoaiFolderOf`). The environment plays no part, because the Team server
+  and a question row give the hook another environment than the launcher's. A hook that does not run from `.agents` denies every read.
+  The payload's `cwd` is still validated and names nothing.
+- *The guarded reader (D9).* Every look the hook takes at the disk goes through one reader, `AgyHookPlaces.Guarded`, that refuses a path that
+  is not local before any I/O, and every resolved path must be local (`HookSite.IsLocal`, over `Junctions.IsLocal`). A UNC, device or
+  mapped-network path is never looked up, so no credentials are offered to a share. A network checkout is therefore not supported.
+- *The dot rule (D10).* Where the OS folds `.` and `..` as text, which is Windows (`HookSite.FoldsDotsAsText`), a `Path` with a segment
+  that is exactly `.` or `..` is denied before it is resolved, because `RealPath`'s `..` rule is the Unix one. `RealPath` itself is unchanged.
+
+The hook's decision is `AntigravityReadOnly.Decide(payload, HookSite)`; `HookSite` holds what one hook process knows by itself, and the
+place check is `AgyHookPlaces`.
 
 ### And it is SEEN across the seam, twice (2026-09-13)
 
@@ -580,6 +598,8 @@ vocabulary is a shared catalogue like the failure kinds (`shared/consult-check-w
 
 ## The panel is two surfaces: the sidebar and a Settings tab (2026-09-28)
 
+> **Superseded in part (2026-11-23, v2 E2/E4):** the sidebar's first paint is now the shell's native menu, and this panel provider takes the view only after `menuReady`; see *Activation and module interaction in the extension* below.
+
 The sidebar `coai.panel` shows what is happening now — the open question, **Notifications**, **Active
 rounds** (running rounds and the consultations being had), **Phrases**, **Bugz** — and everything
 configured once moved into a **Settings** editor tab, opened by a `$(gear)` beside the help button
@@ -626,6 +646,37 @@ an old server paired with one that draws a tab, both send the person somewhere t
 *Server* section those messages named has been called *MCP server* since 2026-09-07, and the old
 *Server-section Team-server block* the module-map row above describes was removed the same day.
 
+## Activation and module interaction in the extension (2026-11-23, v2 epoch 1, E2 and E4)
+
+> What runs now. The Containers section and the panel sections above describe the extension as one activation; the code they describe still runs, as the `legacy` module below. Detail and tests: [module_extension.md](module_extension.md) (*The shell and its modules*); design: [../v2/architecture/extension.md](../v2/architecture/extension.md).
+
+The extension host calls `activate` in a 16 KiB entry that only registers (commands, the `coai.panel` view provider, the `coaiChat` serializer, the URI handler). Every registration is a thunk that loads a module on first use. There are six bundles and one rule between them: a module reaches another module or shared state only through the loader's handle, never by importing it.
+
+```mermaid
+flowchart LR
+  Host[Extension host] -->|activate: register only| Entry[entry: shell/entry.ts]
+  Entry -->|view resolved| Sidebar[sidebar: native menu]
+  Entry -->|chat command, coaiChat restore| Chat[chat]
+  Entry -->|coai.installServer| Install[install]
+  Entry -->|every other command, URI, fallback view| Legacy[legacy: old activate]
+  Sidebar -->|after menuReady: same view + opened sections| Legacy
+  Sidebar -->|after menuReady| Chat
+  Sidebar -->|after menuReady| Install
+  Entry -->|after the first command| Install
+  Chat -->|250 ms after a restore| Install
+  Chat -.state.-> Runtime[runtime: once per host]
+  Legacy -.state.-> Runtime
+  Legacy -->|bug Chat button via loader handle| Chat
+```
+
+**Order in time.** A person opens the sidebar: the entry loads `sidebar` only, which paints the real menu and waits for the page's `menuReady` (the end of the cold start, limit 2 s on Linux, 3 s on Windows). After that, off the critical path, it loads `legacy` and gives it the same view (live data replaces "loading..."), starts `chat` (so its context keys exist) and starts `install` (binary check, `--setup-clients`, update offer). A command loads its owner module; the first command to answer also asks for `install`. A window restored with only a chat tab loads `chat` through the serializer and asks for `install` 250 ms after the restore settled. `install.start` is once per activation, so any two askers are one run.
+
+**Failure paths.** A sidebar module that cannot load: `legacy` resolves the view alone, as before. A failed hand-over: the view shows a failed page and the console says why. A module load that throws is not remembered, so the next call retries; a chat or install start that rejects is reported on the console with its context by whoever asked, and never changes what the command answered.
+
+**Shared state.** The `runtime` module holds what must exist once per host (notification suppressor and ledger gap, data root, findings board). The loader memoises it and publishes a handle on `globalThis`; `legacy`, `chat` and the others read the same object by reference. The old code registers through `src/shellBridge.ts`, which gives a registration to the module that owns the id, so VS Code sees each id once.
+
+**Guards.** `entryPurity.test.ts`, `entry-firewall.mjs` (inputs, external imports, byte budgets, files a bundle must not contain) and the cold-start measurement (`research/RESULTS_v2_start.md`) hold this shape: a call in `activate`, a heavy import in the entry, or a second copy of the runtime fails a check.
+
 ## The extension gained two arrows of its own (2026-09-09)
 
 Until the chat, every vendor was reached through `coai-mcp`: the extension configured reviewers and
@@ -660,7 +711,7 @@ refusal naming the session. Nothing else in this extension depends on Claude Cod
 
 A terminal comes forward through VS Code's own `Terminal.show()` (the E1 terminal road of the same command, `chatReturnCommand.ts`); no other extension is called for it.
 
-### And one arrow OUT of the machine: the extension host → the system `ssh` → a VM the person agreed to (2026-11-11, E2.S2 of [PLAN_the_chat_opens_from_a_terminal_E2.md](PLAN_the_chat_opens_from_a_terminal_E2.md))
+### And one arrow OUT of the machine: the extension host → the system `ssh` → a VM the person has not refused (2026-11-11, E2.S2 of [PLAN_the_chat_opens_from_a_terminal_E2.md](PLAN_the_chat_opens_from_a_terminal_E2.md); a second kind of call 2026-11-24, E1 of [../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md))
 
 *Asked* in a `Creds: <host> / <session>` terminal reads the Claude session that runs in that terminal's tmux session — on another machine. The extension reaches it by `ssh`: one call, `sh -s` on the VM,
 the script on stdin, and a typed answer parsed here (`remoteScript.ts` the script and the operands, `remoteFrame.ts` the parser, `remoteSsh.ts` the call; the three import no `vscode`). It is the first edge of this
@@ -676,8 +727,15 @@ extension that crosses to another machine, so its shape is fixed by what can go 
   configuration was seen, the refusal against a real server is owed (M-O3). Connection sharing is not pinned: it stays the person's (residual 9 of the spec), and Windows' OpenSSH has none released.
 - **What comes back is input from another machine.** It is parsed by a strict frame (a data line starts with `:`, so no byte of a transcript can end a section), never run, never used as a local path, never logged and never
   part of an error's text. The log of a call holds the host, the session, how it ended and ssh's own stderr tail — nothing else.
-- **A consent stands before the first call** (S3), and the road re-checks the terminal just before each spawn.
-- **Who reaches it** (S4): the `chat` module depends on the remote reader through ONE entry, `readRemoteSession(terminal, purpose)` of `remoteSessionHost.ts` — from `chatCommand.ts` (*take / add the question* from a terminal) and from `chatHooks.ts` (*Asked* of a terminal conversation). Nothing else spawns `ssh`. The words of the doors are one pure module (`waitingSaid.ts`), shared with the local road.
+- **No host is contacted before the person's ONE permission** (E2 of the accounts plan): the permission is a record of the side in the refusals file, given only by a person's press of *Allow reading*, and withdrawn by a file of its own that reaches every side (`remotePermission.ts`, `remoteKeeper.ts`; `SECURITY.md`). A per-host "yes" row is never an answer.
+- **A host is contacted only under that permission and unless the person refused it.** One door, `HostKeeper.may(who, host)`, answers `no` (the host is refused), `damaged`, `waiting`, `no-permission`, `stopped` (the round only) or `yes`; a "no" always wins, kept in a file of each SIDE of the machine (`remoteRefusals.ts`) and read from the disk before every call; the road re-checks the terminal just before each spawn.
+- **Who reaches it** (S4): the `chat` module depends on the remote reader through ONE entry, `readRemoteSession(terminal, purpose)` of `remoteSessionHost.ts` — from `chatCommand.ts` (*take / add the question* from a terminal) and from `chatHooks.ts` (*Asked* of a terminal conversation). The words of the doors are one pure module (`waitingSaid.ts`), shared with the local road. The only other caller of `ssh` is the accounts round, below.
+
+**The timer call is under the permission.** With no permission no timer is armed and no call is made; after *Allow reading* a round starts at once and then every 10 minutes from the end of the last (`remoteAccountsDriver.ts`). The setting `coai.terminalAccountsAllowNewHosts` is gone; the tab (`remoteAccountsPanel.ts`) replaced the list.
+
+**A second kind of call, started by a TIMER (E1 of the accounts plan).** Every 10 minutes from the END of the last round (the first one 30 s after the window has an eligible terminal), with **no press**, the window's accounts round (`remoteAccountsRound.ts`, bound by `remoteAccountsHost.ts`) calls `runAccounts` (`remoteSsh.ts`) once for each host of its open `Creds: <host> / <session>` terminals that is not refused, one host at a time, through the SAME pinned options, the same one absolute `ssh`, the same host rule and the same `launch` road as the session call; the call differs in its script (`ACCOUNTS_SCRIPT`, fixed, always on stdin; its one operand is one of two closed words), its limits (30 s, 64 KiB) and its log label (`accounts`). It is read-only: the script writes nothing, installs nothing and opens no credential file; what it prints is parsed by a closed vocabulary (`remoteAccountsReply.ts`), shown in a list only after control characters and `$(` are taken out, and kept in the window's memory and nowhere else. The timer asks nobody: before every call the round reads the Stop and the "no" from the refusals file on the disk, and a result that arrives after a Stop, a refusal or a Forget given in this window is dropped (a Forget given in another window is a known limit, `module_extension.md`). **E1 ships the Claude usage read off.**
+
+**And a NEW edge, from a VM to a vendor.** When a build reads the usage of Claude Code (a build with `USAGE_POLICY` other than `off`; E1's does not), our script starts Claude Code on the VM, and Claude Code calls Anthropic with the VM's own login. No secret passes through our code: the script opens no credential file and gives none to any program. We PASS `--no-session-persistence`, `--strict-mcp-config` and `--setting-sources ""`; what Claude Code starts and writes on that call was seen only in part (four cache files of its own under `~/.claude`, and one rewrite of `~/.claude.json` with a backup, by whom is not proven) and is E2's W6 and W7. Every round also starts `agy` on the VM for its version flag (what else it does on a start is not measured, W8). `SECURITY.md`, *The extension's outward ssh calls*, says it in full.
 
 Details: `module_extension.md`, *The remote reader's contract: the script, the frame and the ssh edge (E2.S2)*.
 
@@ -1406,8 +1464,8 @@ card names it, so a card written by an older server (no list) offers the three i
 question is the hold's own notice (`kind: notice`) and applies in `resolve` — the one place the stage advances. The calling AI's
 `humanDecision` argument no longer decides anything: it is a claim the server refuses, with a sentence naming the card, when it
 would have changed the outcome. The claim this makes is the PROTOCOL road: the answer file is writable by any process running as
-the user and nothing verifies who wrote it (follow-up: `todo/PLAN_a_signed_answer_releases_the_gate.md`). `npm run test:seam`
-holds the two halves to each other with a real binary (the leg `scripts/seam-held-gate.mjs` was deleted on 2026-11-24, epoch 3 E1, PR #1037: the v2 server deletes held gates and `call_human`, so no plan round can end in a held gate).
+the user and nothing verifies who wrote it (follow-up: `todo/PLAN_a_signed_answer_releases_the_gate.md`). At the time, `npm run test:seam`
+held the two halves to each other with a real binary. That is history only: the seam leg `scripts/seam-held-gate.mjs` was deleted on 2026-11-24 (epoch 3 E1, PR #1037), because the v2 server deletes held gates and `call_human`, so no plan round can end in a held gate and no seam leg tests one any more.
 
 Both directions of the clock are stated rather than hoped: an older extension draws an expired card until it
 is answered or swept; a newer extension against an older server sees no status and draws every card, as
@@ -1694,7 +1752,7 @@ Plan and verification (V1 trial package, V2 on a SAC machine, V3 after the first
   `src_vs_code/`; central package versions; net10.0; `TreatWarningsAsErrors`.
 - **Tests are MTP executables** (xUnit v3); `dotnet test` aborts here by design of the toolchain.
 - **Logging** per the shared Serilog rule; stdio hosts log console to stderr.
-- **The extension's one outward `ssh` call** (E2.S2, 2026-11-11) reads a Claude session on a VM the person agreed to: read-only, bounded, started through `launch` with `shell` false from ONE absolute executable path, the host checked twice by one rule, the options we pass (including `StrictHostKeyChecking=yes`) first on the command line, what comes back parsed by a strict frame and never run, and a log line that carries the host, the session, how the call ended and ssh's own stderr tail — never stdout, an operand or a caught error. Connection sharing is the person's own configuration (residual 9). See *And one arrow OUT of the machine* above and `module_extension.md`, *The remote reader's contract*.
+- **The extension's outward `ssh` calls** are two kinds: the press (E2.S2, 2026-11-11) reads a Claude session on a VM the person has not refused, and the timer (E1 of the accounts plan, 2026-11-24) reads which AI programs are signed in there, once every 10 minutes with no press, and — in a build that turns it on — makes Claude Code on the VM call Anthropic with the VM's own login (a NEW edge from a VM to a vendor). A host is contacted unless the person refused it (a "no" is kept in a file of each side of the machine). Both kinds are read-only, bounded, started through `launch` with `shell` false from ONE absolute executable path, the host checked twice by one rule, the options we pass (including `StrictHostKeyChecking=yes`) first on the command line, what comes back parsed by a strict frame and never run, and a log line that carries the host, the session, how the call ended and ssh's own stderr tail — never stdout, an operand or a caught error. Connection sharing is the person's own configuration (residual 9). See *And one arrow OUT of the machine* above and `module_extension.md`, *The remote reader's contract*.
 - **The extension appends to ONE VS Code user setting it does not own** (E3.S3, 2026-11-16): `terminal.integrated.commandsToSkipShell`, only after the person presses **Add**, only in the user layer (`ConfigurationTarget.Global`), only the missing ids at the end of a list they already have, from a fresh read taken after the press and checked by a read-back; a workspace or folder list is named once and never written. Held by `skipShellWiring.test.ts`.
 - **Conventions** are the `dew_flow_conventions` submodule at `.agents/conventions`;
   `.claude/settings.json` is a byte-identical copy of its reference.
@@ -1843,7 +1901,7 @@ Added after the v2 sections above; it does not replace them. The older `roles` a
 
 **Two modules now talk across a branch name.** `start_role role: "coder"` (module_server, `RoleJobs/Coder*`) makes a worktree and a branch `coder/<jobId>` of the repository, and records in its `job.json` the plan it was started under (`CoderPlanLink`: the branch the repository was on, the feature session of that branch, the plan's blob hash and commit). The review gate (module_core `Rounds/RoundMachine`, module_server `PanelService`) then meets that branch as a session of its own: when a session is opened for `coder/<jobId>` and the binding holds (the same job, the same plan blob, the plan round of the feature session that PROCEEDED), `RoundMachine.InheritPlan` moves the task session straight to its code stage with `PlanProceeded` true and records what it inherited. A session that has begun its own plan stage, a document session and a feature session never inherit; a branch that is no coder job's is judged exactly as before. Nothing here makes a session proceed without that record: the plan was judged once, on the feature, and the coder's task is its tasks.
 
-**What the coder's work runs in.** Every process of a coder job is a named `systemd-run --user` unit made by one description (`runners/Toolchain`): the coder's unit (the claude CLI, the network of its vendor, the worktree the one writable source folder, the main checkout and the coder root read-only, `/home` and the rest of the host hidden, the person's sign-in bound read-only into its own home, or no sign-in at all and a pool key on stdin), and the units of the CHECKS (the toolchain file's build and test, run as the same user with a private network for the tests and the host's for the build). A check unit sees the worktree writable, the main checkout read-only, the submodules of the base commit as read-only mounts, and of the job folder only the folders the checks use — never the coder's folder, another job's folders, the key pool or the person's sign-in; each unit is proved from inside by a preflight before it is used (a measure that was only requested is a comment). The checks run on a commit coai made, in the coder's worktree, after each turn, and a red run goes back to the same coder session as a fix turn, up to a cap. Details: [module_server.md](module_server.md) (the units, the preflight rows, the retention), [module_runners.md](module_runners.md) (the property lists, the held-file take), [module_core.md](module_core.md) (the toolchain file and the report schema).
+**What the coder's work runs in.** Every process of a coder job is a named `systemd-run --user` unit made by one description (`runners/Toolchain`): the coder's unit (the claude CLI, the network of its vendor, the worktree the one writable source folder, the main checkout HIDDEN (an empty read-only tmpfs; only its `.git` is bound back, read-only, because git reads the objects through it) and the coder root read-only, `/home` and the rest of the host hidden, the person's sign-in bound read-only into its own home, or no sign-in at all and a pool key on stdin), and the units of the CHECKS (the toolchain file's build and test, run as the same user with a private network for the tests and the host's for the build). A check unit sees the worktree writable, the main checkout hidden the same way (the untracked files of the checkout — `.env`, local settings — are in no unit: the E2 code gate, finding A; only its `.git` is bound read-only), the submodules of the base commit as read-only mounts, and of the job folder only the folders the checks use — never the coder's folder, another job's folders, the key pool or the person's sign-in; each unit is proved from inside by a preflight before it is used (a measure that was only requested is a comment). The checks run on a commit coai made, in the coder's worktree, after each turn, and a red run goes back to the same coder session as a fix turn, up to a cap. Details: [module_server.md](module_server.md) (the units, the preflight rows, the retention), [module_runners.md](module_runners.md) (the property lists, the held-file take), [module_core.md](module_core.md) (the toolchain file and the report schema).
 
 **The claude key pool.** A coder job of claude models runs on a key of a pool that lives in the data folder (`<data>/keys`, one file a key, a list file with the ids and the state; the key's text is never in argv, a log, the ledger, a notice or a record). `--keys` is the one-shot mode that manages it; a launch takes a key by a rotation, puts it on the unit's stdin, writes its id into the ledger line and the attempt, and a limit puts that key in a cooldown and the job goes on with the next. A person's own sign-in is used only when a device switch says so. Details: `v2/epoch-3/e2-coder-one-task/KEY_POOL_SPEC.md` and [module_server.md](module_server.md).
 

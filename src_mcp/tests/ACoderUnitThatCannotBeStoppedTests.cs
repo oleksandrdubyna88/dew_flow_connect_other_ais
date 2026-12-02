@@ -46,7 +46,7 @@ public sealed class ACoderUnitThatCannotBeStoppedTests
     [Fact]
     public async Task TheUnitsStopTimeout_IsBelowCoaisWait_SoAProcessThatIgnoresTheStopSignalIsKilledAndTheUnitIsGone()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var bed = await CoderBed.CreateAsync();
 
         var clock = Stopwatch.StartNew();
@@ -63,7 +63,7 @@ public sealed class ACoderUnitThatCannotBeStoppedTests
     [Fact]
     public async Task AUnitThatCannotBeStopped_IsNeverAModelThatCrashed_ItIsItsOwnOutcomeAndEndsTheJob()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var bed = await CoderBed.CreateAsync();
         var unit = $"coai-coder-{bed.Job.JobId}-c1";
         try
@@ -86,7 +86,7 @@ public sealed class ACoderUnitThatCannotBeStoppedTests
     [Fact]
     public async Task AJobWhoseCodersUnitCannotBeStopped_EndsCoderBoundary_AndStartsNoSecondLaunch()
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         await using var rig = await CoderRig.CreateAsync();
         rig.AttemptTimeout = TimeSpan.FromSeconds(3);
         rig.Degrade = arguments => arguments.Any(argument => argument.StartsWith("coai-coder-", StringComparison.Ordinal)) ? WithoutStopTimeout(arguments) : arguments;

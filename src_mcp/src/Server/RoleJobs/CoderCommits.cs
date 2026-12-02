@@ -29,6 +29,12 @@ internal static class CoderCommits
     /// </param>
     public static async Task<(string Head, RoleWorkOutcome.Failed? Failure)> CommitAsync(GitHistory git, CoderTree tree, string message, CancellationToken ct, ClaudeKeySecret? secret = null, IReadOnlyList<ClaudeKeySecret>? tokens = null)
     {
+        // A repository the coder wrote into its worktree is looked for FIRST, on the disk, before any git command of the turn: `git add -A` would make a gitlink of it, and git reads a gitlink's repository with ITS configuration. The door refuses the same way; this is the sentence the turn ends with.
+        if (tree.NestedGit() is { Length: > 0 } nested)
+        {
+            return (string.Empty, new RoleWorkOutcome.Failed("coder-commit", $"{nested} Nothing was committed."));
+        }
+
         if (secret is not null && await SearchWorkingTreeAsync(git, tree, secret, ct) is { } before)
         {
             return (string.Empty, before);

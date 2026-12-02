@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { compound, DomDocument } from './pageDom';
 
 /**
- * The page DOM's own contract (`generated-code-tests.md`: a fake is code under test, and may be stricter than the real
+ * The page DOM's own contract (`testing.md`: a fake is code under test, and may be stricter than the real
  * thing, never more permissive). Each case is a place the older stub answered wrongly in the permissive direction.
  */
 
@@ -101,4 +101,17 @@ test('an input keeps what was typed, and focus is the document\'s', () => {
   input.focus();
   assert.equal(input.value, 'typed');
   assert.equal(doc.activeElement, input);
+});
+
+test('a created element is in no tree until it is appended, and it carries the text and attributes it was given', () => {
+  const doc = new DomDocument(PAGE);
+  const made = doc.createElement('SPAN');
+  made.textContent = 'x < y';
+  made.setAttribute('data-k', 'v');
+
+  assert.equal(made.tag, 'span');
+  assert.equal(doc.querySelectorAll('span').length, 0, 'it is in the page only once appended');
+  doc.getElementById('a')!.appendChild(made);
+  assert.equal(doc.querySelectorAll('span[data-k="v"]').length, 1);
+  assert.equal(made.innerHTML, 'x &lt; y');
 });

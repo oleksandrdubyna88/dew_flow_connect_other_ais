@@ -9,7 +9,8 @@ namespace CoaiMcp.Server.RoleJobs;
 /// </summary>
 /// <remarks>
 /// <para><b>What is dropped:</b> edits of tracked files, staged changes, untracked files and — because the next model must meet exactly the last coai commit and nothing a failed model left — ignored files too (<c>git reset --hard</c>, then <c>git clean -ffdx</c>;
-/// the second <c>-f</c> also removes a folder the model made into a git repository of its own). The worktree is coai's, so nothing of the person's is below it.</para>
+/// the second <c>-f</c> also removes a folder the model made into a git repository of its own).
+/// A repository below the root is the exception: coai's git never cleans it, because the door refuses EVERY command first (<see cref="CoderTree.NestedGit"/>) and this method answers with that sentence — the first git command that read it would have run the program its configuration names. The worktree is coai's, so nothing of the person's is below it.</para>
 /// <para><b>The proof is not the commands' exit code.</b> After them HEAD is read and <c>git status --porcelain --untracked-files=all --ignored</c> must show nothing; a worktree that is not clean is never handed to a model, and the job fails with the sentence.</para>
 /// </remarks>
 internal static class CoderRestore

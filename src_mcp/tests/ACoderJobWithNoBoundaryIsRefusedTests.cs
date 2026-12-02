@@ -16,7 +16,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class ACoderJobWithNoBoundaryIsRefusedTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static string Marker(CoderBed bed) => Path.Combine(bed.Worktree, "the-coder-ran.txt");
 
@@ -37,6 +37,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [InlineData("/nonexistent/coai-systemd-run")]
     public async Task NoUserManager_RefusesTheJob_WithASentence_AndTheCoderIsNeverLaunched(string systemdRun)
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var host = bed.Host with { SystemdRun = systemdRun };
         var launches = bed.Launcher.Requests.Count;
@@ -74,13 +76,13 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
         await using var bed = await CoderBed.CreateAsync();
         var main = await bed.MainBytesAsync();
         var launches = bed.Launcher.Requests.Count;
-        var broken = bed.Boundary(arguments => Replace(arguments, $"BindReadOnlyPaths={bed.Main}", $"BindPaths={bed.Main}"));
+        var broken = bed.Boundary(arguments => Replace(arguments, $"TemporaryFileSystem={bed.Main}:ro", $"BindReadOnlyPaths={bed.Main}"));
 
         var outcome = await bed.Turns(broken).RunAsync(bed.Job, bed.Fake("write-files", Path.Combine(bed.Main, "would-be-written.txt")), "c1");
 
         var refused = outcome.Should().BeOfType<CoderTurnOutcome.Refused>(outcome.ToString()).Subject;
-        refused.Sentence.Should().Contain("main-readonly").And.Contain("refused before the coder was launched");
-        refused.Record.Preflight.Single(row => row.Item == "main-readonly").Held.Should().BeFalse();
+        refused.Sentence.Should().Contain("main-hidden").And.Contain("refused before the coder was launched");
+        refused.Record.Preflight.Single(row => row.Item == "main-hidden").Held.Should().BeFalse();
         NeverLaunched(bed, launches, "systemd-run");
         File.Exists(Path.Combine(bed.Main, "would-be-written.txt")).Should().BeFalse("the coder was never started, so it wrote nothing — in a unit whose main checkout was writable");
         (await bed.MainBytesAsync()).Should().BeEquivalentTo(main);
@@ -124,7 +126,7 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     private static Func<IReadOnlyList<string>, IReadOnlyList<string>> Degrade(string item, CoderBed bed) => arguments => item switch
     {
         "worktree-write" => Drop(arguments, $"BindPaths={bed.Worktree}"),
-        "main-readonly" => Replace(arguments, $"BindReadOnlyPaths={bed.Main}", $"BindPaths={bed.Main}"),
+        "main-hidden" => Replace(arguments, $"TemporaryFileSystem={bed.Main}:ro", $"BindReadOnlyPaths={bed.Main}"),
         "coder-root-readonly" => Replace(arguments, $"BindReadOnlyPaths={bed.CoderRoot}", $"BindPaths={bed.CoderRoot}"),
         "git-readonly" => Drop(arguments, $"BindReadOnlyPaths={bed.Worktree}/.git"),
         "no-user-manager-inside" => Drop(Drop(Drop(arguments, "-i"), "TemporaryFileSystem=/run/user"), "ProtectHome=tmpfs"),
@@ -158,6 +160,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [Fact]
     public async Task ALaunchForAnotherWorktree_IsRefusedBeforeAnyProcess()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var launches = bed.Launcher.Requests.Count;
         var elsewhere = bed.Fake("write-files", Marker(bed)) with { WorkingDirectory = bed.Main };
@@ -171,6 +175,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [Fact]
     public async Task AProgramThatLiesInsideTheWorktree_IsRefused_ACoderIsNeverLaunchedWithABinaryItCouldReplace()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var program = Path.Combine(bed.Worktree, "my-claude");
         await File.WriteAllTextAsync(program, "#!/bin/sh\necho hi\n");
@@ -185,6 +191,8 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
     [Fact]
     public async Task AJobFolderInsideTheMainCheckout_IsRefused_BecauseTheReadOnlyBindWouldHideIt()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
+
         await using var bed = await CoderBed.CreateAsync();
         var job = bed.Job with { JobRoot = Path.Combine(bed.Main, "job") };
         var launches = bed.Launcher.Requests.Count;

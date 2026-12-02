@@ -15,7 +15,7 @@ public sealed class ACheckBoundaryStopTests
 {
     private const string TwoSleepers = "sleep 7311 & echo $! > pids; (sleep 7312 & echo $! >> pids; wait) & wait";
 
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static async Task<IReadOnlyList<int>> PidsAsync(BoundaryBed bed)
     {
