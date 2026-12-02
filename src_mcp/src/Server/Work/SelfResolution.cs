@@ -116,6 +116,7 @@ internal interface ISelfResolving
 /// <remarks>
 /// <para><b>One look is one step.</b> <see cref="StepAsync"/> reads the pending file, the session and the resolver's jobs, asks the pure clock (<see cref="ResolutionClock"/>) what to do and does that ONE thing; <see cref="RunAsync"/> loops it, waiting on the clock's own provider, so a test moves the
 /// time and never waits for it.</para>
+/// <para><b>A round with no finding has no grace and no resolver</b> (S6-R5): the session still awaits its resolve, and the run resolves it at the first look with an empty list of decisions (<see cref="CleanAsync"/>), <c>by: resolver</c> with nothing decided and nothing open — no job, no <c>good_enough</c>, no notice.</para>
 /// <para><b>The first valid write wins.</b> A round that the session shows resolved is never resolved again: a main AI that resolved inside the grace makes no resolver job (X4), and an answer that arrives after it is not applied (X5). The record is written AFTER the gate took the resolve and BEFORE the
 /// pending file goes (<see cref="PendingResolutions.Close"/>); a restart that finds the round resolved and the pending file still there closes it by what the pending file says was being done (an attempt being applied: <c>resolver</c>; the good-enough close: <c>good_enough</c>; else <c>main</c>).</para>
 /// <para><b>good_enough</b> closes the round through <c>resolve</c> with ONE fixed sentence for each finding (<see cref="OpenSentence"/>) — a reasoned reject, because the gate needs a decision for each — and writes the record with the findings as OPEN, never as rejected. The notice
@@ -182,6 +183,12 @@ internal sealed class SelfResolution(
             return await ClosedElsewhereAsync(pending, jobId, ct);
         }
 
+        if (pending.Findings.Count == 0)
+        {
+            // S6-R5: a round with NO finding has nothing to decide. The session still awaits its resolve, so the run resolves it at once with an empty list — no grace for a main AI, no resolver job, no good_enough, no notice.
+            return await CleanAsync(pending, jobId, now, ct);
+        }
+
         var (refreshed, notWritten) = await RefreshedAsync(pending, now, ct);
         if (notWritten.Length > 0)
         {
@@ -238,7 +245,7 @@ internal sealed class SelfResolution(
                 continue;
             }
 
-            var valid = view.Succeeded && ResolverOutput.Read(view.ResultJson, ids) is ResolverRead.Valid;
+            var valid = view.Succeeded && ResolverOutput.ReadResult(view.ResultJson, ids) is ResolverRead.Valid;
             attempts.Add(attempt with { EndedAt = now.ToString("O", CultureInfo.InvariantCulture), Outcome = valid ? Answered : $"failed: {view.Stop}" });
             last = valid ? last : $"{view.Stop}: {view.Reason}";
             changed = true;
@@ -307,6 +314,26 @@ internal sealed class SelfResolution(
         }
     }
 
+    // ---------- a round with no finding ----------
+
+    /// <summary>
+    /// A code round with no finding (S6-R5; the lead decided it is a bug fix): resolved at once with an empty list of decisions, through the round-checked door (<see cref="TaskGate.ResolveOnlyAsync(string, string, IReadOnlyList{ResolvedDecision}, PendingResolution, CancellationToken)"/>: only when the session
+    /// is at THIS round and it awaits). The record is <c>resolver</c> — the nearest of the three words the spec allows: the run resolved it itself, with no decision and no job — and holds no decision and no open finding. What follows is read from the gate as for any resolved round (the stage advances).
+    /// No resolver job is started and no notice is written. A round that is not the one that awaits any more (the main AI was first, or the session moved on) is closed as it is for any pending round (<see cref="ClosedElsewhereAsync"/>).
+    /// </summary>
+    private async Task<SelfStep> CleanAsync(PendingResolution pending, string jobId, DateTimeOffset now, CancellationToken ct)
+    {
+        var resolved = await gate.ResolveOnlyAsync(repoPath, jobId, [], pending, ct);
+        if (resolved is TaskGateResolve.NotApplied notApplied)
+        {
+            return gate.RoundOf(repoPath, jobId, pending) is not TaskGateRoundState.Awaits
+                ? await ClosedElsewhereAsync(pending, jobId, ct)
+                : new SelfStep.Failed($"the round of {pending.Task} has no finding, and the gate did not take its resolve: {Redaction.SafeText(notApplied.Sentence, 300)}");
+        }
+
+        return await SettledAsync(store.Close(pending.Task, ResolvedBy.Resolver, [], []), pending, () => gate.AfterResolveAsync(repoPath, jobId, [], new HashSet<string>(StringComparer.Ordinal), nextRound(pending), ct), string.Empty, now);
+    }
+
     // ---------- applying, and good enough ----------
 
     private async Task<SelfStep> ApplyAsync(PendingResolution pending, string jobId, DateTimeOffset now, CancellationToken ct)
@@ -314,7 +341,7 @@ internal sealed class SelfResolution(
         var attempt = pending.Resolver.Attempts.First(a => StateOf(a) == ResolverAttemptState.Answered);
         var view = await jobs.ReadAsync(attempt.JobId, ct);
         var ids = pending.Findings.Select(f => f.Id).ToList();
-        if (ResolverOutput.Read(view.ResultJson, ids) is not ResolverRead.Valid valid)
+        if (ResolverOutput.ReadResult(view.ResultJson, ids) is not ResolverRead.Valid valid)
         {
             return Mark(pending.Task, attempt.JobId, "failed: the result is not a valid output", "the result of the resolver job is not a valid output") is { Length: > 0 } markFailed ? new SelfStep.Failed(markFailed) : new SelfStep.Waiting(PollEvery);
         }
@@ -434,7 +461,7 @@ internal sealed class SelfResolution(
         var kept = resolved.DecisionsFor(latest.Findings);
         var findings = TaskGate.FindingsOf(latest);
         if (latest.Resolver.Attempts.FirstOrDefault(a => a.Outcome == Applying) is { } applying
-            && ResolverOutput.Read((await jobs.ReadAsync(applying.JobId, ct)).ResultJson, latest.Findings.Select(f => f.Id).ToList()) is ResolverRead.Valid valid)
+            && ResolverOutput.ReadResult((await jobs.ReadAsync(applying.JobId, ct)).ResultJson, latest.Findings.Select(f => f.Id).ToList()) is ResolverRead.Valid valid)
         {
             var decided = valid.Decisions.Select(d => new ResolvedDecision(d.Id, d.Decision, d.Reason)).ToList();
             if (SameDecisions(kept, decided))

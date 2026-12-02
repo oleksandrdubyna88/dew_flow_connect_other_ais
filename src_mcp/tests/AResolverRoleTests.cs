@@ -211,14 +211,14 @@ public sealed partial class AResolverRoleTests
         var (rig, runJob, _) = await RigAsync();
         await using var disposing = rig;
         rig.Says("fable", FakeRoleAnswers.Crash());
-        rig.Says("astra", FakeRoleAnswers.CodexSays(JudgeScenario.Judge().ToJsonString()), FakeRoleAnswers.CodexSays(Valid()));
+        rig.Says("gpt-6.2-astra", FakeRoleAnswers.CodexSays(JudgeScenario.Judge().ToJsonString()), FakeRoleAnswers.CodexSays(Valid()));
 
         var judge = await rig.RunAsync(rig.NewBriefJob(RoleDescriptors.Judge, Route, "Is the router plan sound?", ReadOnlyScenario.Router), [JudgeScenario.JudgeDescriptor()]);
         var resolver = await RunAsync(rig, runJob);
 
         resolver.Job.State.Should().Be(RoleJobStates.Succeeded, resolver.Job.Reason);
         judge.Job.State.Should().Be(RoleJobStates.Succeeded, judge.Job.Reason);
-        var codex = rig.Launches().Where(argv => argv.Contains("astra")).ToList();
+        var codex = rig.Launches().Where(argv => argv.Any(part => part.Contains("astra", StringComparison.Ordinal))).ToList();
         codex.Should().HaveCount(2);
         codex[1][..^1].Select(Shape).Should().Equal(codex[0][..^1].Select(Shape));
         codex[1].Should().NotContain("--dangerously-bypass-approvals-and-sandbox");
@@ -442,7 +442,7 @@ public sealed partial class AResolverRoleTests
         job.RepairTurns.Should().Be(0);
         var decisions = Result(rig, job).GetProperty("decisions").EnumerateArray().Select(d => (d.GetProperty("id").GetString(), d.GetProperty("decision").GetString(), d.GetProperty("reason").GetString())).ToList();
         decisions.Should().Equal(("f1", "accept", "the retry is missing at line 10"), ("f2", "reject", "the timeout is the caller's"));
-        ResolverOutput.Read(rig.World.Store.FolderOf(job.JobId)!.ReadResult(), ["f1", "f2"]).Should().BeOfType<ResolverRead.Valid>("the result is itself a valid output");
+        ResolverOutput.ReadResult(rig.World.Store.FolderOf(job.JobId)!.ReadResult(), ["f1", "f2"]).Should().BeOfType<ResolverRead.Valid>("the result is itself a valid output once coai's own warnings member (E4, model-mismatch) is taken off");
     }
 
     [Theory]
@@ -458,7 +458,7 @@ public sealed partial class AResolverRoleTests
         var (rig, runJob, _) = await RigAsync();
         await using var disposing = rig;
         rig.Says("fable", Says(output));
-        rig.Says("astra", FakeRoleAnswers.CodexSays(Valid()));
+        rig.Says("gpt-6.2-astra", FakeRoleAnswers.CodexSays(Valid()));
 
         var (exit, job) = await RunAsync(rig, runJob);
 

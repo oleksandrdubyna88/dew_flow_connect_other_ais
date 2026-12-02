@@ -168,7 +168,8 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
             var world = new World(repo, baseSha);
             world._steering = FakeCliSteering.Write(new Dictionary<string, string> { ["FAKECLI_MODEL_MAP"] = ".fake/model-map.json", ["FAKECLI_STATE_DIR"] = CoaiMcp.Runners.Toolchain.BoundaryUnit.UnitTemp, ["FAKECLI_RECORD_DIR"] = "launches" });
             Directory.CreateDirectory(world.Slots);
-            world.ResolverSays(NoDecisions);
+            // The resolver has NO answer by default: a clean round (the rounds of this world, unless a test says otherwise) starts no resolver (S6-R5), and a launch of one would find no entry in the map and fail the run.
+            world.ResolverSays();
 
             return world;
         }
@@ -209,7 +210,6 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
                 ("FAKECLI_MODEL_MAP", EnvMap),
                 ("FAKECLI_RECORD_DIR", Records),
             };
-            settings.Add((CoaiMcp.Core.Work.ResolutionSettings.GraceKey, "0"));
             settings.Add((CoaiMcp.Core.Work.ResolutionSettings.ClockKey, "120"));
             settings.AddRange(more);
             var server = StdioServer.Start(data ?? Data.Path, logLevel: "information", alsoInTheEnvironment: [.. settings]);

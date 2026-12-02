@@ -72,6 +72,30 @@ public static class ResolverOutput
     private static readonly string[] RootMembers = ["decisions"];
     private static readonly string[] ItemMembers = ["id", "decision", "reason"];
 
+    /// <summary>
+    /// Reads the RESULT of a finished resolver job — the envelope coai wrote from the valid decisions — as the run reads it: the top-level member <c>warnings</c>, which coai adds after the job ended (E4: <c>model-mismatch</c>, when another model family answered than the one asked for), is taken off first,
+    /// because it is coai's own word and not the model's. The model's own output is still read by <see cref="Read"/> alone, so an unknown member there is still a fault. A result that is not an object, or has no such member, is read as it is.
+    /// </summary>
+    public static ResolverRead ReadResult(string resultJson, IReadOnlyList<string> findingIds)
+    {
+        ArgumentNullException.ThrowIfNull(resultJson);
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(resultJson) is System.Text.Json.Nodes.JsonObject envelope && envelope["warnings"] is System.Text.Json.Nodes.JsonArray)
+            {
+                envelope.Remove("warnings");
+
+                return Read(envelope.ToJsonString(), findingIds);
+            }
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException)
+        {
+            // not JSON at all: Read says which fault it is
+        }
+
+        return Read(resultJson, findingIds);
+    }
+
     public static ResolverRead Read(string text, IReadOnlyList<string> findingIds)
     {
         ArgumentNullException.ThrowIfNull(text);

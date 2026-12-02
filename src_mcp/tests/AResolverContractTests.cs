@@ -62,6 +62,17 @@ public sealed class AResolverContractTests
     }
 
     [Fact]
+    public void D1_TheResultOfAJob_WithCoaisOwnWarningsMember_IsRead_ButTheModelsOutputWithOneIsNot()
+    {
+        const string withWarnings = """{"decisions":[],"warnings":[{"code":"model-mismatch","text":"asked for fable, ran claude-opus-5-5"}]}""";
+
+        ResolverOutput.ReadResult(withWarnings, []).Should().BeOfType<ResolverRead.Valid>("coai adds warnings after the job ended (E4): the run reads the decisions");
+        ResolverOutput.Read(withWarnings, []).Should().BeOfType<ResolverRead.Invalid>().Which.Fault.Should().Be(ResolverFaults.UnknownMember, "the model's own output keeps the strict rule: no other member");
+        ResolverOutput.ReadResult("""{"decisions":[],"warnings":5}""", []).Should().BeOfType<ResolverRead.Invalid>("only an array of warnings is coai's; anything else is read as it is");
+        ResolverOutput.ReadResult("not json", []).Should().BeOfType<ResolverRead.Invalid>();
+    }
+
+    [Fact]
     public void D1_AReasonOf2000Characters_IsValid_And2001IsNot()
     {
         var output = Valid();
