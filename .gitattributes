@@ -86,3 +86,8 @@ src_mcp/tests_leftovers/LeftoversGuardText.cs -text
 src_mcp/tests_leftovers/LeftoversGuardTokens.cs -text
 src_mcp/tests/Leftovers/LeftoversGuardTests.cs -text
 src_mcp/tests/Leftovers/LeftoversGuardScriptsTests.cs -text
+
+# E3 coder prompts: the shipped prompt files are hashed and compared byte for byte (ACoderFixLoopThroughTheSeamTests D5, ACodexCoderFixTurnsTests D4, AAgyCoderLaunchTests D6), and
+# the recorded texts they are compared with are read as they were written. LF in every checkout, so a Windows checkout hashes the same bytes CI does.
+src_mcp/src/Roles/prompts/*.md text eol=lf
+src_mcp/tests/fixtures/coder-prompts/** text eol=lf
