@@ -20,7 +20,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class ACodexCoderPreflightTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static BoundaryAdmission.Refused Refused(BoundaryAdmission admission) =>
         admission.Should().BeOfType<BoundaryAdmission.Refused>($"the preflight must see it: {admission}").Subject;

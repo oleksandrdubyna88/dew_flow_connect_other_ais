@@ -35,6 +35,9 @@ public sealed class ASignInCopyTests
 
     private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
 
+    /// <summary>The cases that start a unit with a mount namespace: a CI runner whose kernel refuses one (exit 226) refuses the preflight of every such unit, so they are skipped there, with the reason.</summary>
+    private static void NeedASandbox() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
+
     /// <summary>What a codex-shaped recipe is: the access and id tokens kept, the refresh token a placeholder, the gate on the access token's <c>exp</c> with a margin of an hour, no refresh step.</summary>
     private static CoderSignInRecipe.CopyForJob CodexLike() =>
         new(".probe/auth.json", ["tokens/access_token", "tokens/id_token"], new Dictionary<string, string> { ["tokens/refresh_token"] = SignInCopy.Placeholder }, string.Empty, "CX-R1")
@@ -264,7 +267,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public async Task ARealFileWithoutTheMargin_IsRefreshedInAUnitOfItsOwn_OnAScratchHomeThatIsGoneBeforeTheCoderStarts_AndTheRealFileIsNotWritten()
     {
-        NeedAUserManager();
+        NeedASandbox();
         await using var bed = await CoderBed.CreateAsync();
         bed.Inner.UseJobsFolderWithAnotherJob();
         var scratch = bed.Job.RefreshFolder;
@@ -288,7 +291,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public async Task ARefreshThatFails_RefusesTheLaunch_WithTheExitCode_NoCopyIsMade_AndTheScratchHomeIsGone()
     {
-        NeedAUserManager();
+        NeedASandbox();
         await using var bed = await CoderBed.CreateAsync();
         bed.Inner.UseJobsFolderWithAnotherJob();
         var scratch = bed.Job.RefreshFolder;
@@ -349,7 +352,7 @@ public sealed class ASignInCopyTests
     [Fact]
     public async Task TheScratchHome_IsNotInTheCodersUnit_WhateverItHolds()
     {
-        NeedAUserManager();
+        NeedASandbox();
         await using var bed = await CoderBed.CreateAsync();
         var others = bed.Inner.UseJobsFolderWithAnotherJob();
         var scratch = bed.Job.RefreshFolder;

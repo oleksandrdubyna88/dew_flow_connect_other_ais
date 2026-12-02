@@ -412,6 +412,8 @@ public sealed class TheRolesCompleteEpicAcceptanceTests
     [MemberData(nameof(ShippedVendors))]
     public async Task D2_ACoderOfEachShippedVendor_GoesRedThenGreenAfterOneFixTurn_AndResumesTheSessionOfTurnZero_WithItsOwnPromptAndTheInstructionBlock(string vendor)
     {
+        // The coder and its instruction step run in units with a mount namespace; a runner whose kernel refuses one (exit 226) refuses both.
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var noSandbox), noSandbox);
         var kit = KitOf(vendor);
         await using var world = new World();
         world.Arrange(kit);

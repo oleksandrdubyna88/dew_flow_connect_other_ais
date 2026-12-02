@@ -161,7 +161,7 @@ internal sealed class AgyUnit : IAsyncDisposable
 
     public static async Task<AgyUnit> CreateAsync(DateTime? realExpiry = null, Func<IReadOnlyList<string>, IReadOnlyList<string>>? degrade = null, AgyCoderVendor? vendor = null, bool realShape = false)
     {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
+        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
         var bed = await CoderBed.CreateAsync();
         var chosen = vendor ?? AgyCoderBed.Vendor();
         var unit = new AgyUnit(bed, chosen, new CoderTurns(new CoderBoundary(bed.Launcher, bed.Host) { Vendor = chosen, Degrade = degrade }, bed.Evidence));

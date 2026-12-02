@@ -23,7 +23,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class ACodexCoderBoundaryTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static ProcessRequest Request(CodexBed bed, params string[] arguments) =>
         new(FakeCliInvocations.Exe, arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60), InheritsEnvironment = false, Passthrough = ProcessEnvironment.Minimal };

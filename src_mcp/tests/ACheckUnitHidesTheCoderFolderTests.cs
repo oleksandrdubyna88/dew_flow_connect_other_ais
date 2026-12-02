@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// </summary>
 public sealed class ACheckUnitHidesTheCoderFolderTests
 {
-    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.Works(out var why), why);
+    private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     private static Func<IReadOnlyList<string>, IReadOnlyList<string>> OldBind(BoundaryBed bed) => arguments => [.. arguments.Select(argument => argument == $"TemporaryFileSystem={bed.Job.JobCover}:ro" ? $"BindPaths={bed.Job.JobCover}" : argument)];
 
