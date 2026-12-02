@@ -2,7 +2,7 @@
 id: t3-status-rule
 title: "WorkStatusRule: the status of each item computed by one pure rule, and the progress counts of its parents"
 kind: code
-complexity: 6
+complexity: 7
 dependsOn:
   - t2-report-role-jobs
 parallel: false
@@ -13,10 +13,12 @@ files:
   - src_mcp/tests/TheWorkStatusRuleTests.cs
 dod:
   - id: d1
-    item: "red first; the rule is pure and is a table in the test: a task is done when it is green (its coder job ended succeeded, or its file declares status done) AND the code gate that covers it ended with an outcome that advances and was resolved; the gate that covers a task is the gate of the task, else of its story, else of its epic"
+    item: "red first; the rule is pure and is a table in the test: a task is done when it is green AND its code gate advanced; green is decided by the LATEST coder job of the task (it ended succeeded) or, when the task has no coder job, by status done in its file; the gate is the LATEST code gate round of the nearest item that has one (the task, else its story, else its epic), and it must have ended with an outcome that advances and be resolved"
   - id: d2
-    item: "a task that is green with no such gate is in progress and is marked \"not gated\"; a task with any event or job, or with the declared status in-progress, is in progress; every other task is open"
+    item: "the latest one wins, by the end time and then by the record id: a later failed coder job, or a later gate round that does not advance, takes done away, and the task is in progress with the reason; the test has the sequence \"job succeeded, gate proceed, job failed\" and the sequence \"gate proceed, gate with findings\""
   - id: d3
-    item: "a story, an epic and an epoch have the counts done, in progress and open of their tasks; such an item is done only when all its tasks are done"
+    item: "a task that is green with no such gate is in progress and is marked \"not gated\"; a task with any event or job, or with the declared status in-progress, is in progress; every other task is open"
   - id: d4
+    item: "a story, an epic and an epoch have the counts done, in progress and open of their tasks; such an item is done only when all its tasks are done"
+  - id: d5
     item: "--plan-tree adds to each item the computed status, the declared status when the file has one, a mark when the two differ, the counts and the report of t2; coai writes no YAML file"

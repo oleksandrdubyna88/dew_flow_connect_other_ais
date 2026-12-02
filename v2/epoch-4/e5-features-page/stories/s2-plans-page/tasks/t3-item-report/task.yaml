@@ -12,8 +12,8 @@ files:
   - src_vs_code/pages/planReport.ts
 dod:
   - id: d1
-    item: "a row opens the report of that item alone and, for a parent, the sum over its children: gates run and rounds, the counts of cons and consask, the role jobs, the execution time as hours and minutes"
+    item: "a row opens the report of that item: gates run and rounds, the counts of cons and consask, the role jobs, the execution time as hours and minutes; for a parent the page shows the numbers that the server computed for the parent (its own events and those of every item below it) and never adds numbers itself"
   - id: d2
-    item: "a number that is not known is shown as a dash and is left out of a sum; the sum then says that it is partial"
+    item: "a number that is not known is shown as a dash; a parent number that the server marks partial is shown with the word partial"
   - id: d3
     item: "a task shows its dod items as text; an item with errors of the validator shows them as text"

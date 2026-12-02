@@ -2,7 +2,7 @@
 id: t2-baseline-record
 title: "The baseline is recorded in research/ and the todo plan says what is measured and what is left"
 kind: measure
-complexity: 2
+complexity: 3
 dependsOn:
   - t1-baseline-script
 parallel: false
@@ -16,3 +16,5 @@ dod:
     item: "research/RESULTS_v2_speed_baseline.md has the table for the epics of epoch 4 that were merged when the script ran, the commit, the date, and the list of what was not measured (the queue of the build lock when no log of it exists)"
   - id: d2
     item: "todo/PLAN_claude_writes_code_faster.md says that the baseline exists and where, and that its items 2 to 5 are measured against it later; its row in todo/README.md says the same; the plan check of the conventions passes"
+  - id: d3
+    item: "the file ends with the step \"After the merge\": the lead of the epoch runs the script again on main after the last merge of the epoch and commits the table with the rows of E5 and of every epic that merged after the first run, as one docs commit that names the command; the row in todo/README.md says that this step is open, and who does it, until that commit exists"

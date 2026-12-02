@@ -13,6 +13,8 @@ dod:
   - id: d1
     item: "the real coai-mcp gives --plan-tree for the folder v2 of this repository as valid JSON with 5 epochs and the counts of --validate-work"
   - id: d2
-    item: "for the fixture plan with a database that holds a succeeded coder job and a resolved code round, the tasks have the statuses that the rule table says: done, in progress with \"not gated\", open"
+    item: "for the fixture plan with a database that holds a succeeded coder job and a resolved code round, the tasks have the statuses that the rule table says: done, in progress with \"not gated\", open; after a later failed job of the done task is added to the database, that task is in progress"
   - id: d3
+    item: "a parent of the fixture has one event on the parent itself and two child events that overlap: its counts hold all three and its wall time is the union"
+  - id: d4
     item: "the page side: the recorded answer of this run is the fixture of the page test of s2 t4, made by one command that the test file names"

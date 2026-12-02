@@ -17,6 +17,10 @@ dod:
   - id: d2
     item: "fold and unfold by the keyboard keeps the focus; a status chip with a level chip gives the rows that match both"
   - id: d3
-    item: "the broken fixture shows the errors of the server as text and no blank table; a report with a number that is not known shows the dash and the word partial"
+    item: "a second answer that differs only in the status of one task changes that row and keeps the fold state and the focus"
   - id: d4
+    item: "an answer that says the search was cut shows the notice with the limit and the action \"open a plan by path\""
+  - id: d5
+    item: "the broken fixture shows the errors of the server as text and no blank table; a report with a number that is not known shows the dash and the word partial"
+  - id: d6
     item: "for each behaviour test the result says what the test saw when the behaviour was removed"

@@ -1,10 +1,10 @@
 # Spec — epoch 4, E5 "Plans page: tree of all plans, status, progress, per-item report"
 
-> Status: **plan only, nothing built, 2026-12-02.** No plan gate yet. The owner has not approved the plan of epoch 4.
+> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the five accepted findings are in the text (the last section). The owner has not approved the plan of epoch 4.
 > Scope: one new reader mode and one widened reader mode of `src_mcp`, one page of `src_vs_code`, one measure script.
 > Written by the planner from `v2/` and the code at main `48ff5c60`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §21, [extension.md](../../architecture/extension.md) §3 (row "Features").
-> Stories and tasks: the YAML tree under `stories/` (4 stories, 11 tasks, complexity sum 50, no task above complexity 6).
+> Stories and tasks: the YAML tree under `stories/` (4 stories, 11 tasks, complexity sum 54, no task above complexity 7).
 
 ## 0. Goal, and what is there today
 
@@ -50,6 +50,11 @@ Each item has its path (the `workItem` spelling), title and parent. A task has k
 `--plan-report` gets, for each item: `roleJobs` (the count, the count that ended `succeeded`) and the sizes in and out of
 its rounds. A size has a flag that says if it is known. An item with no record has no number, not a zero.
 
+**A parent is computed, not added.** The numbers of a story, an epic and an epoch come from the real events of that
+item and of every item below it. An event that names the parent itself (a gate of the epic) is counted. The wall time
+is the length of the union of the time intervals, so two events that overlap are counted one time. When a number of an
+item below is not known, the parent number has the flag `partial`. The page shows these numbers and adds nothing.
+
 ## B. The status rule (`WorkStatusRule`, pure)
 
 | A task is | When |
@@ -58,6 +63,12 @@ its rounds. A size has a flag that says if it is known. An item with no record h
 | `in-progress`, marked "not gated" | it is green, and no such gate exists yet |
 | `in-progress` | it has any round, consultation or job, or its file declares `in-progress` |
 | `open` | every other case |
+
+**The latest one decides.** "Green" is the LATEST coder job of the task; when the task has no coder job, it is
+`status: done` in its file. The gate is the LATEST code gate round of the nearest item that has one. Order: the end
+time, then the record id. So a later failed job, or a later round that does not advance, takes `done` away: the task is
+`in-progress` with the reason. The test has "job succeeded, gate proceed, job failed" and "gate proceed, gate with
+findings".
 
 The gate that covers a task is the gate with the `workItem` of the task, else of its story, else of its epic. A story, an
 epic and an epoch have the counts `done`, `in-progress` and `open` of their tasks. Such an item is done only when all its
@@ -72,8 +83,13 @@ It uses the page host, the chips and the test harness of E4 story 1 (`e4-local-p
 
 - **The host** (`plansPageHost.ts`) finds `feature.yaml` files in the open workspace folders: at most 3 levels deep, at
   most 20, never inside `node_modules` or an ignored folder. It starts `--plan-tree` with the folder as one argument of an
-  argument list, with a timeout of 20 seconds. While the page is visible, a change of a YAML file of the plan reads the
-  tree again after 2 seconds of quiet. A hidden page watches nothing.
+  argument list, with a timeout of 20 seconds.
+- **The limits are said.** When the depth or the count cut the search, the page says so with the limit. The person can
+  always open a plan by its path (the folder dialog of the editor); the workspace keeps that path.
+- **Refresh.** While the page is visible, a change of a YAML file of the plan reads the tree again after 2 seconds of
+  quiet, and a poll reads it again every 30 seconds. So a change that is only in the database (a gate, a job) is seen
+  with no YAML edit. A poll does not start while a read runs; the page draws again only when the answer changed, and
+  keeps the fold state and the focus. A hidden page watches nothing and polls nothing.
 - **The tree** (`pages/plans.ts`) is an indented table on the kit `DataTable` with the kit status mark: status, progress
   as done of total, complexity, the security mark. A row with children folds and unfolds by click and by Enter or Space.
   The kit has no tree component in release 0.2.0; the fold is local page code.
@@ -91,6 +107,11 @@ to the merge, the time inside gates, the time inside CI (from the `gh` command),
 (the bytes of the prompts, the commands and the rules that a session start loads). A value that could not be measured is
 a dash with the reason. The table goes to `research/RESULTS_v2_speed_baseline.md`.
 
+**After the merge.** The script runs inside the E5 branch, so its first table cannot hold E5 itself or an epic that
+merges later. The lead of the epoch runs the script again on main after the last merge of the epoch and commits the
+new rows as one docs commit. The row in `todo/README.md` says that this step is open, and who does it, until that
+commit exists. BUDGET.md counts it in the merge tail.
+
 **A condition for the lead:** the report has data only when each gate, `cons` and `consask` call of epoch 4 names its
 `workItem`. BUDGET.md says this as a rule of the run.
 
@@ -106,7 +127,7 @@ a dash with the reason. The table goes to `research/RESULTS_v2_speed_baseline.md
 
 - Nothing new is stored. The page reads the tree again when it must.
 - One reader process for each read, with a timeout. The watcher has a quiet time of 2 seconds, so a rebase that changes
-  200 files starts one read.
+  200 files starts one read. The poll is one read every 30 seconds for a visible page, and none for a hidden one.
 - The answer for `v2` today (66 stories, 227 tasks) is about 300 KB with the dod items. The page budget and the timeout
   are sized for a plan 5 times larger.
 
@@ -141,3 +162,13 @@ done when the `doneWhen` lines of `epic.yaml` hold.
 
 The cut half, "a remote-only plan through the hub", moves to the hub pages of epoch 2 (BUDGET.md, Cut to fit). Lines 1 and
 2 are kept as they are.
+
+## Plan gate 2026-12-02: the accepted findings, and where each one is
+
+| Finding | Where |
+|---|---|
+| 1. Which gate and which coder job decide: the latest; a later failure wins over an earlier success | section B; s1 t3, s4 t1 |
+| 2. The open page is read again when only the database changed | section C; s2 t1 (the poll), s2 t4 |
+| 3. The limits of the search are said, and a plan opens by path | section C; s2 t1, s2 t2, s2 t4 |
+| 4. A parent is computed over the real events; the wall time is a union | section A; s1 t2, s2 t3, s4 t1 |
+| 5. A step after the merge adds E5 and later epics to the baseline | section D; s3 t2; BUDGET.md section 3 |

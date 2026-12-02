@@ -2,7 +2,7 @@
 id: t1-page-host
 title: "The host of the page: it finds the plans of the workspace, runs --plan-tree, and reads again when a plan file changes"
 kind: code
-complexity: 5
+complexity: 6
 dependsOn: []
 parallel: false
 security: true
@@ -14,10 +14,14 @@ files:
   - src_vs_code/src/test/plansPageHost.test.ts
 dod:
   - id: d1
-    item: "red first; the host finds feature.yaml files in the open workspace folders, at most 3 levels deep and at most 20, and never inside node_modules or a folder that git ignores; the page id plans is in the list of the pages module"
+    item: "red first; the host finds feature.yaml files in the open workspace folders, at most 3 levels deep and at most 20, and never inside node_modules or a folder that git ignores; when a limit cut the search, the answer to the page says so and names the limit; the page id plans is in the list of the pages module"
   - id: d2
-    item: "it starts coai-mcp --plan-tree with the folder as one argument of an argument list, with a timeout of 20 seconds; a folder name is never a part of a shell line; exit 64 shows \"update the server\", another failure shows its sentence"
+    item: "the person can open a plan by its path: a folder that holds feature.yaml, chosen in the folder dialog of the editor; it is given to --plan-tree as one argument, and the workspace keeps it in its list"
   - id: d3
-    item: "while the page is visible, a change of a YAML file of the plan reads the tree again after 2 seconds of quiet; a hidden page watches nothing and starts no process"
+    item: "it starts coai-mcp --plan-tree with the folder as one argument of an argument list, with a timeout of 20 seconds; a folder name is never a part of a shell line; exit 64 shows \"update the server\", another failure shows its sentence"
   - id: d4
+    item: "while the page is visible, a change of a YAML file of the plan reads the tree again after 2 seconds of quiet, and a poll reads it again every 30 seconds, so a change that is only in the database (a gate, a job) is seen with no YAML edit; a poll does not start while a read runs, and the page draws again only when the answer changed; a hidden page watches nothing, polls nothing and starts no process"
+  - id: d5
     item: "a menu entry of the sidebar and one command open the page; nothing is loaded before the first open"
+  - id: d6
+    item: "the tests of the host have a folder tree of 4 levels and one with 25 plans (the plans inside the limits are listed and the cut is said), and two answers that differ only in one status with no file event between them (the page gets the second tree)"
