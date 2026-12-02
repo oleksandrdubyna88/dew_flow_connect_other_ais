@@ -103,6 +103,24 @@ public static class ServerNoticeCodes
     /// </summary>
     public const string ClaudePersonSignInUsed = "claude-person-sign-in-used";
 
+    /// <summary>
+    /// The instruction step of a coder job printed text that looks like a credential (epoch 3 E3, owner decision of 2026-11-26): the job went on and the output reached the prompt as it was, and this records the finding. Subject is the job id; the title and detail
+    /// name the class of the secret and the line, NEVER the value. Read by the extension's notifications like every notice; a later screen may show the findings in a tab of their own.
+    /// </summary>
+    public const string InstructionsSecret = "instructions-secret";
+
+    /// <summary>
+    /// The real sign-in file of a vendor (codex, agy) was not what it was when a coder job began: its sha256 or its modification time differ at the job's end (epoch 3 E3 s7 t6 d4). coai opens that file for reading only and gives the unit a copy, so something else changed it — usually the person's own CLI.
+    /// Subject is the job id; the notice names the vendor and says the two times, never a hash of a secret as a secret and never any text of the file.
+    /// </summary>
+    public const string SignInFileChanged = "sign-in-file-changed";
+
+    /// <summary>
+    /// The preflight of a codex coder found a tool that is not in the known set of 11 (epoch 3 E3 s2 t5; <c>SPEC_CHANGES.md</c> Q3 item 5): the job was refused before the coder started. ONE notice for the job. Subject is the job id. It names the vendor, the model as asked and as resolved, the installed CLI release and the names — a name only when it is
+    /// 1 to 64 characters of letters, digits, underscore, dot and hyphen (any other name is said as a name that cannot be shown, with its length), at most 5, then the count. The tab that shows it is epoch 4 <c>e4-local-pages</c>.
+    /// </summary>
+    public const string CoderToolUnknown = "coder-tool-unknown";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -131,5 +149,8 @@ public static class ServerNoticeCodes
         ClaudeKeysExhausted,
         ClaudeKeysEmpty,
         ClaudePersonSignInUsed,
+        InstructionsSecret,
+        SignInFileChanged,
+        CoderToolUnknown,
     ];
 }

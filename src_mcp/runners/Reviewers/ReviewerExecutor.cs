@@ -1029,12 +1029,18 @@ public sealed class ReviewerExecutor(
                 null,
                 usage,
                 string.Empty,
-                result);
+                result)
+            {
+                AnsweredModel = AnsweredOf(invocation, result),
+            };
         }
 
         var (answer, evidence) = Read(invocation, result);
 
-        return new ReviewerLaunch(null, answer, usage, evidence, result, NotAppliedOf(invocation, result));
+        return new ReviewerLaunch(null, answer, usage, evidence, result, NotAppliedOf(invocation, result))
+        {
+            AnsweredModel = AnsweredOf(invocation, result),
+        };
     }
 
     /// <summary>What the run consumed, as its own adapter reads it; the schema-less scan for a launch with none.</summary>
@@ -1043,6 +1049,10 @@ public sealed class ReviewerExecutor(
 
     private static string NotAppliedOf(ReviewerInvocation invocation, ProcessResult result) =>
         invocation.Adapter?.NotApplied(invocation, result) ?? string.Empty;
+
+    /// <summary>The models the run's own result names as the ones that answered (<see cref="IReviewerRuntime.AnsweredModel"/>) — a run that was billed and then failed names them too.</summary>
+    private static string AnsweredOf(ReviewerInvocation invocation, ProcessResult result) =>
+        invocation.Adapter?.AnsweredModel(invocation, result) ?? string.Empty;
 
     /// <summary>
     /// Why this launch is not an answer, or empty: a non-zero exit, with whatever the adapter can say about it — or an exit
@@ -1128,6 +1138,12 @@ public sealed record ReviewerLaunch(
     ProcessResult? Process = null,
     string NotApplied = "")
 {
+    /// <summary>
+    /// The model ids the vendor's own result named as the ones that ANSWERED this launch, comma-joined in its order — or empty (every vendor but claude, and a result that names none). A role job keeps it as <c>answeredModel</c>
+    /// on its attempt and on its ledger line: what the CLI says ran, beside what was asked.
+    /// </summary>
+    public string AnsweredModel { get; init; } = string.Empty;
+
     /// <summary>What the adapter's launch control warned about this launch (<see cref="LaunchTurn.Warning"/>) — or empty.</summary>
     public string Warning { get; init; } = string.Empty;
 

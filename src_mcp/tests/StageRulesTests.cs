@@ -115,6 +115,7 @@ public sealed class StageRulesTests : IDisposable
     /// decision, noted in <c>research/RESULTS_rules_selection_budget.md</c> (2026-12-01). The tail canaries below were re-measured in the same change with
     /// <c>RuleBudgetMeasurementTests</c> (explicit); they no longer say "at most three", because the tail now holds 11 rules on the canary branch.</para>
     /// <para><b>Merged 2026-12-02 (the E2 branch meets main's a7a08b5; the pin is release 198fc674, which changed no rule file).</b> The base is 18 079 (E2's `--keys`, +10), the tier 24 486, the pair 42 565, leaving 50 736 of 93 301.</para>
+    /// <para><b>Merged 2026-12-02 (the E3 branch meets the final E2 branch, 45d899bc).</b> `.agents/PROJECT.md` is the same on both sides since their common base 39229214 (neither changed it), so the numbers do not move: measured by running this test, the base is 18 079, the tier 24 486, the pair 42 565, leaving 50 736 of 93 301. The pin is release 198fc674.</para>
     /// <para>The unit is the one the collector spends: characters of the line-ending-normalised text
     /// (<c>RuleFile.Text.Length</c>), which is what <c>RuleFiles.DefaultBudgetBytes</c> calls bytes. They
     /// differ for the non-ASCII characters in these files, and are equal on every platform.</para>

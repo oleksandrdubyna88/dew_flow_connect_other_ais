@@ -1,5 +1,6 @@
 using CoaiMcp.Core.Notices;
 using CoaiMcp.Core.Roles;
+using CoaiMcp.Runners.Consultation;
 
 namespace CoaiMcp.Server.RoleJobs;
 
@@ -41,6 +42,68 @@ internal static class RoleJobNotices
         Repo = job.Repo,
         Provider = to.Vendor,
     };
+
+    /// <summary>
+    /// The instruction step of a coder job printed text that looks like a credential: the job went on, and this says what was found — the CLASS and the LINE of each finding, never a part of the value. The subject is the job id, so one job's findings coalesce.
+    /// </summary>
+    public static ServerNotice InstructionsSecret(RoleJobRecord job, IReadOnlyList<InstructionSecret> findings, DateTime nowUtc) => new()
+    {
+        Utc = ServerNotice.Iso(nowUtc),
+        Class = "failure",
+        Source = Source,
+        Code = ServerNoticeCodes.InstructionsSecret,
+        Subject = job.JobId,
+        Title = $"Role job {job.JobId} ({job.Role}): the instruction step printed text the redactor flags ({findings.Count} finding{(findings.Count == 1 ? string.Empty : "s")})",
+        Detail = $"Found: {string.Join("; ", findings.Select(finding => finding.Line > 0 ? $"{finding.Class} at line {finding.Line}" : $"{finding.Class} in the output as a whole"))}. The job went on and the output reached the prompt of every model as it was; only the class and the line are written down, never the value.",
+        Cure = "Change the step so that it prints nothing of the kind, and rotate what it printed if that was real. The output is kept in the job folder (instructions/stdout.txt).",
+        Role = job.Role,
+        Repo = job.Repo,
+    };
+
+    /// <summary>The real sign-in file of a vendor differs between the start and the end of a coder job: coai never writes it, so the person is told that something else did. Names the vendor and the two modification times; no text, no hash.</summary>
+    public static ServerNotice SignInFileChanged(RoleJobRecord job, CoderSignInRecord record, DateTime nowUtc) => new()
+    {
+        Utc = ServerNotice.Iso(nowUtc),
+        Class = "outcome",
+        Source = Source,
+        Code = ServerNoticeCodes.SignInFileChanged,
+        Subject = job.JobId,
+        Title = $"Role job {job.JobId} ({job.Role}): the {record.Vendor} sign-in file changed while the job ran",
+        Detail = $"The file was changed at {(record.BeforeModifiedUtc.Length > 0 ? record.BeforeModifiedUtc : "(absent)")} before the job and at {(record.AfterModifiedUtc.Length > 0 ? record.AfterModifiedUtc : "(absent)")} after it. The job worked on a copy and never wrote the real file; its envelope holds both hashes.",
+        Cure = "Nothing is needed when you used the vendor's own CLI meanwhile. If you did not, look at who wrote the file.",
+        Role = job.Role,
+        Repo = job.Repo,
+    };
+
+    /// <summary>
+    /// The preflight of a codex coder found a tool outside the known set (epoch 3 E3 s2 t5, SPEC_CHANGES Q3 item 5): the job, the vendor, the model as asked and as resolved, the installed CLI release and the names. <paramref name="names"/> is already what
+    /// <see cref="Runners.Consultation.CodexToolList.Shown"/> lets through: a name only when it is 1 to 64 safe characters, at most 5, then the count; any other name is said as a name that cannot be shown, with its length.
+    /// </summary>
+    public static ServerNotice CoderToolUnknown(RoleJobRecord job, string vendor, string asked, string resolved, string cliVersion, string reason, string names, DateTime nowUtc, bool goesOn = true, bool coderRan = false) => new()
+    {
+        Utc = ServerNotice.Iso(nowUtc),
+        Class = "failure",
+        Source = Source,
+        Code = ServerNoticeCodes.CoderToolUnknown,
+        Subject = $"{job.JobId}/{vendor}-{asked}",
+        Title = reason == CodexToolList.ReasonNotWhole
+            ? $"Role job {job.JobId} ({job.Role}): the {vendor} coder {asked} was refused, its tool inventory could not be read whole"
+            : $"Role job {job.JobId} ({job.Role}): the {vendor} coder {asked} was refused, its model has a tool coai does not know",
+        Detail = reason == CodexToolList.ReasonNotWhole
+            ? $"Vendor {vendor}; model as asked {asked}, as resolved {resolved}; installed CLI release {(cliVersion.Length > 0 ? cliVersion : "(not read)")}; the list of tools the CLI printed for the model was not in the one form coai reads, so a shorter list could not be told from a smaller tool set. No name is shown. {NotStarted(coderRan)}"
+            : $"Vendor {vendor}; model as asked {asked}, as resolved {resolved}; installed CLI release {(cliVersion.Length > 0 ? cliVersion : "(not read)")}; tool names outside the known set of 11: {(names.Length > 0 ? names : "none is shown, because the two reads of the list are not the same and a name that only one read holds can be text of the repository")}. {NotStarted(coderRan)} A tool nobody looked at could do more than the boundary was proven for.",
+        Cure = reason == CodexToolList.ReasonNotWhole
+            ? $"Look at the text of the tool list of this CLI release (codex debug prompt-input); if its form changed, the rule of the whole read needs a measure and an addendum of the judgement, not a wider pattern. {Afterwards(goesOn)}"
+            : $"Look at the tool. A name joins the known set only after a measure of that tool (what it reaches and where it runs) and an addendum of the judgement of the codex write boundary, never by one commit alone. {Afterwards(goesOn)}",
+        Role = job.Role,
+        Repo = job.Repo,
+    };
+
+    /// <summary>What the notice says of the coder: on a turn after the first one the coder ran before, so only THIS turn was not started (S82).</summary>
+    private static string NotStarted(bool coderRan) => coderRan ? "The coder ran earlier turns of this job; this turn was not started." : "The coder was not started.";
+
+    /// <summary>What happens next: an entry that fails over goes on with the next model; a boundary stop ends the job and a person looks (S82).</summary>
+    private static string Afterwards(bool goesOn) => goesOn ? "Until then the job goes on with the next model of its route." : "The job ended; a person looks at it before it is started again.";
 
     /// <summary>A job that ended <c>failed</c>: its stop and its reason, the way <c>role_status</c> shows them.</summary>
     public static ServerNotice Failed(RoleJobRecord job, DateTime nowUtc) => new()

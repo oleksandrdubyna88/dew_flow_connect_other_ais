@@ -5,8 +5,9 @@ namespace CoaiMcp.Runners.Reviewers;
 
 /// <summary>
 /// The model a claude launch is told, and the check that the CLI answered on the family it was asked for. ONE place for
-/// every claude launch road — the reviewer, the stuck consultant and the question consultant all build their <c>--model</c>
-/// here — because every one of them runs <c>--permission-mode plan</c>.
+/// every claude launch road — the reviewer, the stuck consultant, the question consultant, the read-only role jobs (scout, judge, BA) and the
+/// claude coder all build their <c>--model</c> here. Every one of them but the coder runs <c>--permission-mode plan</c>; the coder (acceptEdits) is held to
+/// the same rule, so there is ONE rule and one scan that keeps it.
 /// </summary>
 /// <remarks>
 /// <para><b>Measured 2026-11-27</b> (a v2 paid proof): claude CLI 2.1.332 was started with <c>--permission-mode plan --model haiku</c>
@@ -37,8 +38,11 @@ public static class ClaudeModels
         model.Trim().Equals(HaikuAlias, StringComparison.OrdinalIgnoreCase) ? HaikuId : model;
 
     /// <summary><c>--model &lt;value&gt;</c> for a row that names a model, nothing for one that does not (the CLI picks its own).</summary>
-    public static string[] Arguments(ReviewerSettings settings) =>
-        settings.Model.Length > 0 ? ["--model", Sent(settings.Model)] : [];
+    public static string[] Arguments(ReviewerSettings settings) => Arguments(settings.Model);
+
+    /// <summary>The same for a model name that is not on a <see cref="ReviewerSettings"/>: the coder seam builds its argv from the name alone.</summary>
+    public static string[] Arguments(string model) =>
+        model.Length > 0 ? ["--model", Sent(model)] : [];
 
     /// <summary>
     /// One sentence when the CLI's own result says the run was answered by another family than the row asked for — or empty.
@@ -69,8 +73,8 @@ public static class ClaudeModels
 
     private static bool Unnamed(string family) => family is ModelFamily.Other or ModelFamily.Unknown;
 
-    /// <summary>The model ids the result's <c>modelUsage</c> names — none when it is absent or is not an object.</summary>
-    private static List<string> Answered(string stdOut)
+    /// <summary>The model ids the result's <c>modelUsage</c> names, in the order the CLI wrote them — none when it is absent or is not an object. Never throws.</summary>
+    public static List<string> Answered(string stdOut)
     {
         try
         {

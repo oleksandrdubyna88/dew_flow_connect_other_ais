@@ -189,10 +189,16 @@ public sealed class ClaudeRuntime(string id = "claude") : IReviewerRuntime
     /// </summary>
     /// <remarks>
     /// Measured 2026-11-27: <c>--permission-mode plan --model haiku</c> was answered by <c>claude-sonnet-5-5</c>. The launch now sends the full id for
-    /// that alias; this notices the next alias the CLI maps, and the note reaches the round the way a Team server's does.
+    /// that alias; this notices the next alias the CLI maps. A role job puts the sentence in its result envelope as a <c>model-mismatch</c> warning.
     /// </remarks>
     public string NotApplied(ReviewerInvocation invocation, ProcessResult result) =>
         ClaudeModels.Mismatch(invocation.Model, result.StdOut);
+
+    /// <summary>
+    /// The models the CLI's own result names in <c>modelUsage</c> as the ones that ANSWERED, comma-joined in the order it wrote them: the keys <see cref="Aggregate"/> sums over and used to forget. Empty when the result names none.
+    /// </summary>
+    public string AnsweredModel(ReviewerInvocation invocation, ProcessResult result) =>
+        string.Join(',', ClaudeModels.Answered(result.StdOut));
 
     /// <summary>
     /// Claude reports the same run TWICE and the two disagree — this reads the right one.

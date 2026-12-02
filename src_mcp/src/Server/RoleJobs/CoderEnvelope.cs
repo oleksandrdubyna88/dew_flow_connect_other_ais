@@ -5,6 +5,115 @@ using CoaiMcp.Runners.Toolchain;
 
 namespace CoaiMcp.Server.RoleJobs;
 
+/// <summary>Which coder prompt a job's model was sent on turn 0, and its hash: the id of the vendor's prompt (<c>coder</c> is claude's) and the sha256 of the text as rendered — the person's override, the task and the instruction block included. Never the text.</summary>
+internal sealed record CoderPromptRecord(string Id, string Sha256)
+{
+    /// <summary>No turn 0 was sent (a job that ended before any model was launched).</summary>
+    public static CoderPromptRecord None { get; } = new(string.Empty, string.Empty);
+
+    public void Write(Utf8JsonWriter json)
+    {
+        json.WriteStartObject("prompt");
+        json.WriteString("id", Id);
+        json.WriteString("sha256", Sha256);
+        json.WriteEndObject();
+    }
+}
+
+/// <summary>
+/// The CLI release a job's coder ran with, beside the one measured last (owner decision of 2026-11-26): the vendor, the release the CLI's own <c>--version</c> named (empty when none was read), and the last measured release of that vendor (empty when none was). A record for a person to see how far apart
+/// the two are; no release ever refuses or stops a job.
+/// </summary>
+internal sealed record CoderCliRecord(string Vendor, string Installed, string LastMeasured)
+{
+    /// <summary>What the preflight rows of this vendor do not prove (ids of class <c>release</c>: measured on the release named beside the installed one, never probed before the job); empty for a vendor that says nothing.</summary>
+    public string NotProved { get; init; } = string.Empty;
+
+    /// <summary>No CLI was launched (a job that ended before any model).</summary>
+    public static CoderCliRecord None { get; } = new(string.Empty, string.Empty, string.Empty);
+
+    public void Write(Utf8JsonWriter json)
+    {
+        if (Installed.Length == 0 && LastMeasured.Length == 0)
+        {
+            return;
+        }
+
+        json.WriteStartObject("cli");
+        json.WriteString("vendor", Vendor);
+        json.WriteString("installed", Installed);
+        json.WriteString("lastMeasured", LastMeasured);
+        if (NotProved.Length > 0)
+        {
+            json.WriteString("notProvedByPreflight", NotProved);
+        }
+
+        json.WriteEndObject();
+    }
+}
+
+/// <summary>
+/// The model a coder job launched with, for a vendor that resolves family names (epoch 3 E3 s2 t5; SPEC_CHANGES Q1 item 7 and Q3 item 2): the name as asked and as resolved (a family becomes the newest model the installed CLI lists when the job reaches the entry; a name given in full is the same twice), and the known tools the model does not have
+/// (coai's own strings, so they can be shown). Written as <c>model</c>.
+/// </summary>
+internal sealed record CoderModelRecord(string Vendor, string Asked, string Resolved, IReadOnlyList<string> ToolsAbsent)
+{
+    /// <summary>No model was recorded (a job that ended before any launch, or a vendor with nothing to say).</summary>
+    public static CoderModelRecord None { get; } = new(string.Empty, string.Empty, string.Empty, []);
+
+    /// <summary>True when the vendor resolves family names (<see cref="CoaiMcp.Runners.Consultation.ICoderVendor.NamesResolvedModel"/>): only then is the record written, so an envelope of another vendor is what it was.</summary>
+    public bool Present { get; init; }
+
+    public void Write(Utf8JsonWriter json)
+    {
+        if (!Present)
+        {
+            return;
+        }
+
+        json.WriteStartObject("model");
+        json.WriteString("asked", Asked);
+        json.WriteString("resolved", Resolved);
+        json.WriteStartArray("toolsAbsent");
+        foreach (var tool in ToolsAbsent)
+        {
+            json.WriteStringValue(tool);
+        }
+
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+}
+
+/// <summary>The real sign-in file of a vendor that signs in with a file, before and after the job (s7 t6 d4): a sha256 and a modification time each — a hash, never text — and whether they differ. coai opens that file for reading only, so a difference is something else's doing.</summary>
+internal sealed record CoderSignInRecord(string Vendor, string BeforeSha256, string BeforeModifiedUtc, string AfterSha256, string AfterModifiedUtc, bool Changed)
+{
+    /// <summary>How many refresh units the job ran for this vendor: each puts the owner's refresh token for the seconds of one run into a unit of coai's own (risk A12) and is one more refresh on coai's copy (A5).</summary>
+    public int Refreshes { get; init; }
+
+    public static CoderSignInRecord Of(string vendor, RealSignInState before, RealSignInState after) =>
+        new(vendor, before.Sha256, Stamp(before.ModifiedUtc), after.Sha256, Stamp(after.ModifiedUtc), before.Sha256 != after.Sha256 || before.ModifiedUtc != after.ModifiedUtc);
+
+    private static string Stamp(DateTime? time) => time is { } at ? at.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+
+    public void Write(Utf8JsonWriter json)
+    {
+        json.WriteStartObject();
+        json.WriteString("vendor", Vendor);
+        json.WriteStartObject("before");
+        json.WriteString("sha256", BeforeSha256);
+        json.WriteString("modifiedUtc", BeforeModifiedUtc);
+        json.WriteEndObject();
+        json.WriteStartObject("after");
+        json.WriteString("sha256", AfterSha256);
+        json.WriteString("modifiedUtc", AfterModifiedUtc);
+        json.WriteEndObject();
+        json.WriteBoolean("changed", Changed);
+        json.WriteNumber("refreshes", Refreshes);
+        json.WriteEndObject();
+    }
+}
+
 /// <summary>One path of the coder's change, as <c>git diff --name-status</c> says it: <c>A</c> added, <c>M</c> modified, <c>D</c> deleted, <c>T</c> type changed.</summary>
 internal sealed record CoderFileChange(string Status, string Path);
 
@@ -25,6 +134,21 @@ internal sealed record CoderFileChange(string Status, string Path);
 /// </remarks>
 internal sealed record CoderEnvelope(string JobId, string BaseSha, string HeadSha, string Branch, bool SchemaValid, int FixTurns, IReadOnlyList<CoderFileChange> FilesChanged, CoderReport? Report, CoderMainEvidence? MainCheckout = null, CoderChecksReport? Checks = null)
 {
+    /// <summary>What the instruction step of the job came to (SPEC C9 item 8); <see cref="CoderInstructionsRecord.NotDeclared"/> when the base declares none. Written as <c>instructions</c>: its size and hash, never its text.</summary>
+    public CoderInstructionsRecord Instructions { get; init; } = CoderInstructionsRecord.NotDeclared;
+
+    /// <summary>The prompt id and the sha256 of the rendered turn-0 prompt of the model that answered (SPEC C7 item 7): never its text.</summary>
+    public CoderPromptRecord Prompt { get; init; } = CoderPromptRecord.None;
+
+    /// <summary>The CLI release of the model that produced the result, beside the last measured one. Written as <c>cli</c> when there is one.</summary>
+    public CoderCliRecord Cli { get; init; } = CoderCliRecord.None;
+
+    /// <summary>The model a coder launched with, as asked and as resolved, and the known tools it does not have. Written as <c>model</c> for a vendor that resolves family names.</summary>
+    public CoderModelRecord Model { get; init; } = CoderModelRecord.None;
+
+    /// <summary>The real sign-in files of the vendors that were given a copy, before and after the job. Written as <c>signIn</c> when there is one.</summary>
+    public IReadOnlyList<CoderSignInRecord> SignIn { get; init; } = [];
+
     public string ToJson()
     {
         using var buffer = new MemoryStream();
@@ -50,6 +174,20 @@ internal sealed record CoderEnvelope(string JobId, string BaseSha, string HeadSh
             WriteReport(json);
             WriteMainCheckout(json);
             Checks?.Write(json);
+            Instructions.Write(json);
+            Prompt.Write(json);
+            Cli.Write(json);
+            Model.Write(json);
+            if (SignIn.Count > 0)
+            {
+                json.WriteStartArray("signIn");
+                foreach (var record in SignIn)
+                {
+                    record.Write(json);
+                }
+
+                json.WriteEndArray();
+            }
             json.WriteEndObject();
         }
 

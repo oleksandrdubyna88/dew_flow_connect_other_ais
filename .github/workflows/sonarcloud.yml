@@ -26,7 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     # 25, not 15: on 2026-10-11 a passing run on main took ~14.5 min (the .NET tests with coverage alone ~8 min,
     # the scanner's end step ~2.5 min), so the old cap cancelled a main run and a large PR at 15:00 with nothing wrong.
-    timeout-minutes: 25
+    # 40, not 25: on 2026-12-02 a passing run on main took ~22 min (build 2.5, .NET tests 11, the extension's coverage 5.5, end 3.5), and the
+    # epoch-3 E3 branch (more coder tests that run their real timeouts) 14.5 + 6 + 1.5 min of an end step the cap cancelled with nothing wrong.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

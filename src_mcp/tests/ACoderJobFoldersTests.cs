@@ -39,6 +39,20 @@ public sealed class ACoderJobFoldersTests : IDisposable
     private Func<string, string?> Settings => name => name == CoderOsLayer.JobsVariable ? _jobs.Path : null;
 
     [Fact]
+    public void ThePreflightsStandInOfAnotherJob_ALeftoverOfAKilledRunner_IsRemovedWithTheJob_AndAnotherJobsIsNot()
+    {
+        Make(Job);
+        Make("coai-preflight-other-" + Job, "canary.txt");
+        Make("coai-preflight-other-" + Other, "canary.txt");
+
+        CoderJobFolders.RemoveOf(Settings, Job, _failures.AsFailureSink()).Should().BeTrue(string.Join("; ", _failures));
+
+        Directory.Exists(Folder(Job)).Should().BeFalse();
+        Directory.Exists(Folder("coai-preflight-other-" + Job)).Should().BeFalse("the stand-in a killed runner left is litter of this job and goes with it");
+        Directory.Exists(Folder("coai-preflight-other-" + Other)).Should().BeTrue("another job's stand-in is not this job's to remove");
+    }
+
+    [Fact]
     public void TheMountsOfAJob_AreRemoved_ReadOnlyFilesIncluded_AndItsOwnFolderAndAnotherJobsMountsAreNot()
     {
         Make(Job);
@@ -96,7 +110,7 @@ public sealed class ACoderJobFoldersTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a privilege on Windows");
         using var elsewhere = TempDir.For("coai-elsewhere-");
         File.WriteAllText(Path.Combine(elsewhere.Path, "precious.txt"), "keep\n");
-        var home = Path.Combine(Make(Job), "coder", "home");
+        var home = Path.Combine(Make(Job), "coder", "claude", "home");
         Directory.CreateDirectory(home);
         Directory.CreateSymbolicLink(Path.Combine(home, "to-a-folder"), elsewhere.Path);
         Directory.CreateSymbolicLink(Path.Combine(home, "to-proc"), "/proc");
@@ -123,7 +137,7 @@ public sealed class ACoderJobFoldersTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a folder of mode zero is a Unix thing");
 
         Assert.SkipUnless(FolderHolds.CanMakeOneUndeletable, "a privileged Unix process ignores the mode");
-        var locked = Path.Combine(Make(Job), "coder", "home", "locked");
+        var locked = Path.Combine(Make(Job), "coder", "claude", "home", "locked");
         Directory.CreateDirectory(Path.Combine(locked, "inner"));
         File.WriteAllText(Path.Combine(locked, "inner", "f.txt"), "x\n");
         File.SetUnixFileMode(Path.Combine(locked, "inner"), UnixFileMode.None);

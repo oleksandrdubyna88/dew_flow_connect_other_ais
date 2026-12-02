@@ -44,10 +44,32 @@ public sealed class ChecksAtBase(GitHistory git, CheckRunner runner)
             return new CheckResult(CheckState.ToolchainRefused, [], atBase.Trouble);
         }
 
-        var change = Compare(atBase.File, tree.Read(ToolchainTables.FilePath, ToolchainTables.MaxBytes));
+        WorkFile inTree;
+        try
+        {
+            inTree = tree.Read(ToolchainTables.FilePath, ToolchainTables.MaxBytes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A read the disk refuses (a check ran chmod 000 on the file) is an entry that cannot be read — a change, as a FIFO is — not an exception that ends the job with no envelope (pass 10, S73).
+            inTree = new WorkFile.NotRegular($"the disk refused the read, {e.GetType().Name}");
+        }
+
+        var change = Compare(atBase.File, inTree);
         var result = await runner.RunAsync(ToolchainFile.Read(atBase.File), request, ct);
 
         return result with { ToolchainChange = change, Note = result.Note + Reported(change, baseSha) };
+    }
+
+    /// <summary>
+    /// The toolchain file AT THE BASE COMMIT of the main repository, as the reader reads it — the one reading for everything that is declared there, the checks and the instruction step (epoch 3 E3 s7 t3). A base commit that is not there or a file git could not hand over is a
+    /// refusal with the trouble named, never "no file".
+    /// </summary>
+    public async Task<ToolchainRead> ToolchainAtBaseAsync(string repository, string baseSha, CancellationToken ct = default)
+    {
+        var atBase = await ReadAtBaseAsync(repository, baseSha, ct);
+
+        return atBase.Trouble.Length > 0 ? new ToolchainRead.Refused([atBase.Trouble]) : ToolchainFile.Read(atBase.File);
     }
 
     private sealed record BaseFile(WorkFile File, string Trouble);

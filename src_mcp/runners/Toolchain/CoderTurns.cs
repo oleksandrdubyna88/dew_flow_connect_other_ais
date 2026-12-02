@@ -34,45 +34,105 @@ public sealed class CoderTurns(CoderBoundary boundary, FilesystemInvariant invar
     /// <param name="request">The launch as <c>ClaudeConsultant.Build</c> made it for a <c>LaunchConfinement.Coder</c>.</param>
     /// <param name="part">The unit's part name — <c>c1</c>, <c>c2</c> — unique within the job.</param>
     /// <param name="ct">The caller's cancel.</param>
-    public async Task<CoderTurnOutcome> RunAsync(BoundaryJob job, ProcessRequest request, string part, CancellationToken ct = default)
+    public Task<CoderTurnOutcome> RunAsync(BoundaryJob job, ProcessRequest request, string part, CancellationToken ct = default) => RunAsync(job, request, part, null, ct);
+
+    /// <summary>Launches the coder of <paramref name="vendor"/> (the boundary's own vendor when null — claude unless a test says otherwise): its unit properties, working directory and environment are the seam's.</summary>
+    internal async Task<CoderTurnOutcome> RunAsync(BoundaryJob job, ProcessRequest request, string part, ICoderVendor? vendor, CancellationToken ct = default, SignInJobs? signIns = null)
     {
-        if (WrongWorktree(job, request) is { Length: > 0 } wrong)
+        var bound = vendor is null ? boundary : boundary.For(vendor);
+        if (WrongWorktree(bound.Vendor.WorkingDirectory(job), job, request) is { Length: > 0 } wrong)
         {
             return new CoderTurnOutcome.Refused(wrong, new BoundaryRecord(BoundaryRecord.UnitBoundary, [], "host", CoderBoundary.NetworkReason, []));
         }
 
-        var admission = await boundary.AdmitAsync(job, request.Executable, ct, CoderBoundary.CarriesKey(request));
+        // The sign-in copy of a vendor that signs in with a file, made for this launch and gated (s7 t6): a launch that cannot have its margin is refused here, before anything of it starts.
+        if (signIns is not null && await bound.PrepareSignInAsync(job, request.Executable, request.Timeout + UnitControl.Backstop, signIns, DateTime.UtcNow, ct) is { Length: > 0 } unsigned)
+        {
+            return new CoderTurnOutcome.Refused(unsigned, new BoundaryRecord(BoundaryRecord.UnitBoundary, [], "host", CoderBoundary.NetworkReason, []));
+        }
+
+        // The vendor's own files and tripwires, before EVERY launch (s5 t2): a launch that cannot have them is refused here, before the unit's preflight and before anything of it starts.
+        var original = request;
+        var prepared = bound.PrepareLaunch(job, request);
+        if (prepared.Problem.Length > 0)
+        {
+            return new CoderTurnOutcome.Refused(prepared.Problem, new BoundaryRecord(BoundaryRecord.UnitBoundary, [], "host", CoderBoundary.NetworkReason, []));
+        }
+
+        request = prepared.Request;
+        var admission = await bound.AdmitAsync(job, request.Executable, ct, CoderBoundary.CarriesKey(request), request.Timeout + UnitControl.Backstop);
         if (admission is BoundaryAdmission.Refused refused)
         {
             return new CoderTurnOutcome.Refused(refused.Sentence, refused.Record);
         }
 
+        if (bound.Vendor.BeforeStart(job) is { Length: > 0 } notStarted)
+        {
+            return new CoderTurnOutcome.Refused(notStarted, new BoundaryRecord(BoundaryRecord.UnitBoundary, [], "host", CoderBoundary.NetworkReason, []));
+        }
+
         var before = await SnapshotAsync(job.Tree.MainCheckout, ct);
-        var run = await boundary.RunAsync((BoundaryAdmission.Admitted)admission, job, request, part, ct);
-        var after = await SnapshotAsync(job.Tree.MainCheckout, ct);
+        var run = await bound.RunAsync((BoundaryAdmission.Admitted)admission, job, request, part, ct);
+        if (run.Gone)
+        {
+            // Only from a unit that is gone: with a live one a link could be put at the report between the look and the copy (pass 6, S47).
+            bound.CollectLaunch(job, original, request);
+        }
+
+        // A launch that the caller's cancel cut keeps its result: the snapshot after it is taken with a time of its own, never with the cancelled token (a cancelled one throws, and a throw here would replace the stream of the turn by an empty one; pass 5 re-check, M11 leg a).
+        using var own = new CancellationTokenSource(AfterCancelBudget);
+        var after = await SnapshotAsync(job.Tree.MainCheckout, ct.IsCancellationRequested ? own.Token : ct, ct.IsCancellationRequested);
         var evidence = CoderMainEvidence.Of(before.Snapshot, after.Snapshot, before.Why.Length > 0 ? before.Why : after.Why);
 
         return Classify(run, evidence);
     }
 
-    /// <summary>The sentence that says the launch does not stand in the worktree of the job, or empty. The unit starts in the job's worktree whatever the request says, so a request for another folder is refused rather than quietly moved.</summary>
-    private static string WrongWorktree(BoundaryJob job, ProcessRequest request)
+    /// <summary>
+    /// A MODEL-FREE program of the vendor in the unit of its launch (epoch 3 E3 s2 t5: codex <c>debug models</c>, the live list of models, read when a job reaches an entry whose model has no version): the sign-in copy is made first (the list needs the sign-in), the unit is the launch's own
+    /// (<see cref="CoderBoundary.RunModelFreeAsync"/>), and what came of it is named as a launch's is — without the vendor's own files (no <c>config.toml</c> is written: no model is named yet) and without a snapshot of the main checkout (nothing of the job is written). The outcome is read by the same classifier as a launch.
+    /// </summary>
+    internal async Task<CoderTurnOutcome> RunModelFreeAsync(BoundaryJob job, ProcessRequest request, string part, ICoderVendor vendor, SignInJobs signIns, CancellationToken ct)
+    {
+        var bound = boundary.For(vendor);
+        if (await bound.PrepareSignInAsync(job, request.Executable, request.Timeout + UnitControl.Backstop, signIns, DateTime.UtcNow, ct) is { Length: > 0 } unsigned)
+        {
+            return new CoderTurnOutcome.Refused(unsigned, new BoundaryRecord(BoundaryRecord.UnitBoundary, [], "host", CoderBoundary.NetworkReason, []));
+        }
+
+        var listed = await bound.RunModelFreeAsync(job, request, part, ct);
+
+        return listed.Run is { } run
+            ? Classify(run, CoderMainEvidence.None)
+            : new CoderTurnOutcome.Refused(listed.Refusal, new BoundaryRecord(BoundaryRecord.UnitBoundary, [], "host", CoderBoundary.NetworkReason, []));
+    }
+
+    /// <summary>The sentence that says the launch does not stand where the vendor's unit starts (the job's worktree for claude; <see cref="ICoderVendor.WorkingDirectory"/>), or empty. The unit starts there whatever the request says, so a request for another folder is refused rather than quietly moved.</summary>
+    private static string WrongWorktree(string expected, BoundaryJob job, ProcessRequest request)
     {
         var asked = RealPath.Resolve(request.WorkingDirectory);
 
-        return asked.Ok && string.Equals(asked.Path, job.Tree.Root, StringComparison.Ordinal)
+        return asked.Ok && string.Equals(asked.Path, expected, StringComparison.Ordinal)
             ? string.Empty
-            : $"The coder launch stands in '{request.WorkingDirectory}', which is not the worktree of job {job.JobId} ({job.Tree.Root}); it was not started.";
+            : expected == job.Tree.Root
+                ? $"The coder launch stands in '{request.WorkingDirectory}', which is not the worktree of job {job.JobId} ({job.Tree.Root}); it was not started."
+                : $"The coder launch stands in '{request.WorkingDirectory}', which is not where the coder of job {job.JobId} starts ({expected}); it was not started.";
     }
+
+    private static readonly TimeSpan AfterCancelBudget = TimeSpan.FromSeconds(30);
 
     private sealed record Snapped(FilesystemSnapshot? Snapshot, string Why);
 
     /// <summary>A snapshot of the main checkout, or why there is none. Evidence is best effort and never the reason a job fails; only a cancel passes through.</summary>
-    private async Task<Snapped> SnapshotAsync(string main, CancellationToken ct)
+    private async Task<Snapped> SnapshotAsync(string main, CancellationToken ct, bool afterACancel = false)
     {
         try
         {
             return new Snapped(await invariant.SnapshotAsync(main, ct), string.Empty);
+        }
+        catch (OperationCanceledException) when (afterACancel)
+        {
+            // The snapshot of a cancelled launch has only its own time: when that runs out there is no evidence, and the stream of the turn is still kept.
+            return new Snapped(null, "the snapshot after a cancelled launch ran out of its own time");
         }
         catch (ContextException e)
         {

@@ -58,6 +58,10 @@ internal sealed class CoderFixLoop(IRoleRun run, GitHistory git, CoderOsLayer la
     private readonly List<CoderChecksRound> _rounds = [];
     private int _fixes;
     private string _last = string.Empty;
+    private ConsultationBilled? _counter;
+
+    /// <summary>The release the CLI of the last fix turn named (empty before any): a CLI may update itself between two launches of one job, and the envelope names the latest beside the last measured one. A record, never a condition.</summary>
+    public string LastCliVersion { get; private set; } = string.Empty;
 
     /// <summary>How many fix turns the job may make — for the whole job, whatever the number of models that take part.</summary>
     public int Cap { get; init; }
@@ -67,6 +71,9 @@ internal sealed class CoderFixLoop(IRoleRun run, GitHistory git, CoderOsLayer la
 
     /// <summary>A hook at the commit points (<c>before-commit</c>), for the tests; null in the product.</summary>
     public Action<string>? Boundary { get; init; }
+
+    /// <summary>The vendors a coder can be launched on (epoch 3 E3 s7 t2): a fix turn runs on its session's vendor, with that vendor's prompt words, and its stream is checked by that vendor's seam before the turn is committed.</summary>
+    internal CoderVendorSet Vendors { get; init; } = CoderVendors.Shipped;
 
     /// <summary>
     /// The last commit coai made in the worktree — the base commit until it makes one. Where the worktree goes back to when a model stops (<see cref="CoderRestore"/>); moves with every commit of a turn 0 or a fix turn.
@@ -147,21 +154,40 @@ internal sealed class CoderFixLoop(IRoleRun run, GitHistory git, CoderOsLayer la
     {
         run.Phase("fix", turn);
         var folder = Path.Combine(run.Folder, "fix", $"turn-{turn.ToString(CultureInfo.InvariantCulture)}");
-        var prompt = CoderPrompt.Fix(turn, Cap, round.Digest, round.Note);
+        var prompt = CoderPrompt.Fix(turn, Cap, round.Digest, round.Note, VendorOf(session.Model));
         var left = Left();
         var begun = run.Clock.GetUtcNow().UtcDateTime;
-        var launched = await new RoleModelLauncher(run.Settings, run.Children) { Coder = session.Confinement, Layer = layer }
+        var launched = await new RoleModelLauncher(run.Settings, run.Children) { Coder = session.Confinement, Layer = layer, Vendors = Vendors }
             .LaunchAsync(session.Model, prompt, run.Request.RepoPath, folder, left < AttemptTimeout ? left : AttemptTimeout, ct, session.Handle, RoleKeyRoad.For(run).Resume(session.Model, session.KeyId));
         var ended = run.Clock.GetUtcNow().UtcDateTime;
+        RoleFailover.NoticeToolUnknown(run, session.Asked, session.Model, launched, coderRan: true);
         Keep(folder, "prompt.txt", prompt, turn);
         var stop = ct.IsCancellationRequested
-            ? new RoleStop("stopped", "the job was stopped while this model ran", "stopped", false, false)
-            : RoleFailover.StopOfLaunch(session.Model, launched);
-        RoleFailover.RecordLedger(run, session.Model, launched, stop, ended - begun, launched.Launch?.Usage ?? Usage.None);
-        ct.ThrowIfCancellationRequested();
+            ? await CoderTurnCheck.StopOfACutTurnAsync(Vendors, session.Model, launched, session.Handle, layer.Job) ?? new RoleStop("stopped", "the job was stopped while this model ran", "stopped", false, false)
+            : CoderTurnCheck.StopFirst(Vendors, session.Model, launched, session.Handle, layer.Job) ?? RoleFailover.StopOfLaunch(session.Model, launched);
+        if (launched.CliVersion.Length > 0)
+        {
+            LastCliVersion = launched.CliVersion;
+        }
+
+        // The usage line of this turn holds this turn only: a cumulative vendor's report is cut by what the session had reported before (V16).
+        var reported = launched.Launch?.Usage ?? Usage.None;
+        var share = launched.Runtime.UsageIsCumulative ? ConsultationUsage.Less(reported, _counter ?? session.Counter) : reported;
+        if (launched.Runtime.UsageIsCumulative && ConsultationUsage.CarriesACounter(reported))
+        {
+            _counter = ConsultationBilled.Of(reported);
+        }
+
+        RoleFailover.RecordLedger(run, session.Model, launched, stop, ended - begun, share);
+        if (stop is not { Word: RoleStopWords.CoderBoundary })
+        {
+            ct.ThrowIfCancellationRequested();
+        }
+
         if (stop is not null)
         {
-            if (OverBudget())
+            // A boundary outranks the budget's word: it is what the job ends with, as it is on a turn that was not cut (M11 leg a).
+            if (OverBudget() && stop.Word != RoleStopWords.CoderBoundary)
             {
                 return new FixTurn(report, new FixStop("timeout", TimeoutReason(), null));
             }
@@ -184,6 +210,9 @@ internal sealed class CoderFixLoop(IRoleRun run, GitHistory git, CoderOsLayer la
 
         return new FixTurn(judge.Accepted ?? report, null);
     }
+
+    /// <summary>The seam of the model's vendor; a vendor that cannot be launched never has a fix turn, so claude's words are the fallback only for a model this loop was never given.</summary>
+    private ICoderVendor VendorOf(ModelRef model) => Vendors.Resolve(model.Vendor) is CoderVendorResolution.Launchable found ? found.Vendor : CoderVendors.Claude;
 
     private void Keep(string folder, string name, string text, int turn) =>
         EvidenceFile.Keep(folder, name, Redaction.SafeSource(text), e => run.Log.Warning(e, "role job {JobId}: {Name} of fix turn {Turn} could not be kept", run.Request.JobId, name, turn));
@@ -212,7 +241,7 @@ internal sealed class CoderFixLoop(IRoleRun run, GitHistory git, CoderOsLayer la
             return new Committed(string.Empty, new CoderLoopEnd.Halted(new RoleWorkOutcome.Failed("coder-commit", "the claude key of this session cannot be read, so the files the coder wrote could not be searched for it; nothing was committed")));
         }
 
-        var made = await CoderCommits.CommitAsync(git, tree, message, ct, secret);
+        var made = await CoderCommits.CommitAsync(git, tree, message, ct, secret, layer.SignInTokens());
         if (made.Failure is { } failure)
         {
             if (failure.Stop == RoleStopWords.KeyInOutput)
@@ -250,4 +279,14 @@ internal sealed class CoderFixLoop(IRoleRun run, GitHistory git, CoderOsLayer la
 }
 
 /// <summary>The session of a model's turn 0, which every fix turn of that model resumes: the model that answered, the handle it reported, and the confinement that binds the handle to this job and worktree — and the key (<see cref="RoleKey.KeyId"/>) the session runs on: every fix turn resumes with the SAME key.</summary>
-internal sealed record CoderFixSession(ModelRef Model, string Handle, LaunchConfinement.Coder Confinement, string KeyId = "", Server.Keys.ClaudeKeySecret? Secret = null);
+internal sealed record CoderFixSession(ModelRef Model, string Handle, LaunchConfinement.Coder Confinement, string KeyId = "", Server.Keys.ClaudeKeySecret? Secret = null)
+{
+    /// <summary>The model as the route asked for it (epoch 3 E3 s2 t5): a family name where <see cref="Model"/> is the name it resolved to, which every fix turn launches with. Null: the name was used as given.</summary>
+    public ModelRef? AskedAs { get; init; }
+
+    /// <summary>The model as asked: <see cref="AskedAs"/>, else <see cref="Model"/>.</summary>
+    public ModelRef Asked => AskedAs ?? Model;
+
+    /// <summary>The counter of a cumulative vendor after turn 0: the first fix turn's report is measured against it.</summary>
+    public ConsultationBilled Counter { get; init; } = new();
+}
