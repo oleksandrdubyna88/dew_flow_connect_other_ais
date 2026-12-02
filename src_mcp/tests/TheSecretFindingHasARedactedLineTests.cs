@@ -344,6 +344,93 @@ public sealed class TheSecretFindingHasARedactedLineTests
         line.Should().NotContain("MIIEstandInBodyLineOne").And.NotContain("standInBodyLineTwo");
     }
 
+    // ---------- the re-verify of s4 t1: E4S-9, E4S-4 (the rest), E4S-11 ----------
+
+    /// <summary>The finding for the class of the FIRST mark of the line, so a withheld context is withheld by a guard and not by a class that does not match.</summary>
+    private static NoticeFinding RealFirst(string line)
+    {
+        Redaction.TryMarked(line, out var marked).Should().BeTrue();
+        var at = Redaction.FirstMarkAt(marked);
+        at.Should().BeGreaterThanOrEqualTo(0, "the fixture holds a span the redactor marks");
+
+        return NoticeFinding.Of(Redaction.MarkClassAt(marked, at), 1, line);
+    }
+
+    [Fact]
+    public void E4S9_ALongTokenFarBeforeTheMark_IsNotHiddenByTheCut()
+    {
+        var line = "Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MDEyMzQ1Njc4 " + string.Concat(Enumerable.Repeat("ab ", 40)) + "password=" + Password;
+
+        var finding = RealFirst(line);
+
+        finding.Context.Should().BeEmpty("the prefix holds a run of 20 or more token characters, wherever the cut falls");
+        finding.Note.Should().Be(NoticeFinding.Withheld);
+    }
+
+    [Fact]
+    public void E4S9_APasswordFlagThatTheCutWouldRemoveWhileItsValueStays_IsStillSeen()
+    {
+        // 154 characters before the mark: the cut starts right after "-p", so the kept text holds hunter2 and not the flag.
+        var line = "x -p hunter2 " + string.Concat(Enumerable.Repeat("ab ", 44)) + "password=" + Password;
+
+        var finding = RealFirst(line);
+
+        finding.Context.Should().BeEmpty();
+        finding.Note.Should().Be(NoticeFinding.Withheld);
+        ServerNoticeLine.Of(NoticeWith(finding)).Should().NotContain("hunter2");
+    }
+
+    [Fact]
+    public void E4S9_TheCutStartsAtAWord_NeverInsideAToken()
+    {
+        var line = string.Concat(Enumerable.Range(10, 60).Select(n => $"w{n} ")) + "xx password=" + Password;
+
+        var finding = RealFirst(line);
+
+        finding.Context.Length.Should().BeLessThanOrEqualTo(NoticeFinding.ContextLimit);
+        finding.Context.Should().MatchRegex(@"^…(w\d\d )+xx password=\[labelled\]$", "the first kept word is a whole word");
+    }
+
+    [Theory]
+    [InlineData("curl -u admin:hunter2 https://x?token=")]
+    [InlineData("Server=x;Pwd=hunter2;Token=")]
+    [InlineData("passphrase: hunter2 token=")]
+    [InlineData("pwd=hunter2 token=")]
+    [InlineData("password      = hunter2 token=")]
+    [InlineData("https://bob:pa/ss@host x token=")]
+    [InlineData("tool --user admin:hunter2 token=")]
+    public void E4S4_ASecretOfAnUnknownShapeBeforeTheFlaggedSpan_WithholdsTheContext(string before)
+    {
+        var finding = RealFirst(before + Password);
+
+        finding.Context.Should().BeEmpty();
+        finding.Note.Should().Be(NoticeFinding.Withheld);
+        ServerNoticeLine.Of(NoticeWith(finding)).Should().NotContain("hunter2");
+    }
+
+    [Theory]
+    [InlineData("DB_PASSWORD=" + Password, "DB_PASSWORD=[labelled]")]
+    [InlineData("password: \"" + Password + "\"", "password: \"[labelled]")]
+    [InlineData("client-key-data: " + Password, "client-key-data: [labelled]")]
+    public void E4S4_TheUsualContext_ACredentialNameAtTheEndOfThePrefix_IsNotWithheld(string line, string expected) =>
+        RealFirst(line).Context.Should().Be(expected);
+
+    [Fact]
+    public void TheRedactorRuleOfTheCheck_RefusesAHandBuiltContextWithAFlaggedSpanBeforeTheMark()
+    {
+        NoticeFinding.Writable("Bearer abcdefghi password=[labelled]", "labelled").Should().BeEmpty();
+        NoticeFinding.Writable("login password=[labelled]", "labelled").Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void E4S11_AGuardThatTimesOut_WithholdsTheContext_AndNothingThrows()
+    {
+        var act = () => NoticeFinding.Writable("login password=[labelled]", "labelled", _ => throw new System.Text.RegularExpressions.RegexMatchTimeoutException("x", "y", TimeSpan.FromSeconds(1)));
+
+        act.Should().NotThrow();
+        act().Should().BeEmpty();
+    }
+
     // ---------- d5: the older server, the shape of the field ----------
 
     [Fact]

@@ -62,7 +62,14 @@ public sealed partial record NoticeFinding
             return Without(kind, line);
         }
 
-        var context = check(Cut(marked[..at], Redaction.MarkClassAt(marked, at)), kind);
+        // The two guards read the FULL prefix: a cut that goes through a long token or a password flag would hide it from a check that reads only the cut text.
+        var prefix = marked[..at];
+        if (Risky(prefix, Guards))
+        {
+            return Without(kind, line);
+        }
+
+        var context = check(Cut(prefix, Redaction.MarkClassAt(marked, at)), kind);
 
         return context.Length == 0 ? Without(kind, line) : new NoticeFinding { Class = kind, Line = line, Context = context };
     }
@@ -81,6 +88,10 @@ public sealed partial record NoticeFinding
 
         var start = prefix.Length - room;
         start = char.IsLowSurrogate(prefix[start]) ? start + 1 : start;
+        if (prefix[start - 1] != ' ' && prefix.IndexOf(' ', start) is var space and >= 0 && space + 1 < prefix.Length)
+        {
+            start = space + 1; // the kept text starts at a word, never inside a token
+        }
 
         return Ellipsis + prefix[start..] + mark;
     }
@@ -89,9 +100,12 @@ public sealed partial record NoticeFinding
     /// The context itself when it may be written — else empty. The ONE check, asked where the context is made and again where the line is written. It holds when ALL of these hold: it is at most <see cref="ContextLimit"/>
     /// characters; it ends with the FIRST mark in it, and that mark is the mark of <paramref name="kind"/> (nothing after a mark: what follows a flagged span can be the rest of the value); the text before the mark holds no run
     /// of <see cref="LongRun"/> or more characters of a token alphabet and no password flag (<c>-p</c>, <c>--pass…</c>, <c>:secret@</c> in a URL) — a second secret of a shape the redactor does not know, on a line that also
-    /// has one it does; the redactor flags nothing in that text; and a second pass of the marking over the whole context changes nothing.
+    /// has one it does (a short secret with no name and no flag is no shape, and passes); the redactor flags nothing in that text; and a second pass of the marking over the whole context changes nothing.
     /// </summary>
-    public static string Writable(string context, string kind)
+    public static string Writable(string context, string kind) => Writable(context, kind, Guards);
+
+    /// <summary>The same, with the guards over the text before the mark named by the caller — a seam so a test can make them time out; the shipped guards are the three patterns of this type.</summary>
+    internal static string Writable(string context, string kind, Func<string, bool> guards)
     {
         var at = Redaction.FirstMarkAt(context);
         if (context.Length is 0 or > ContextLimit || at < 0)
@@ -104,8 +118,7 @@ public sealed partial record NoticeFinding
         var before = context[..at];
         var holds = markClass == kind
             && at + mark.Length == context.Length
-            && !LongTokenRun().IsMatch(before)
-            && !PasswordFlag().IsMatch(before)
+            && !Risky(before, guards)
             && Redaction.FirstSecretClass(before).Length == 0
             && Redaction.TryMarked(context, out var again)
             && again == context;
@@ -113,12 +126,32 @@ public sealed partial record NoticeFinding
         return holds ? context : string.Empty;
     }
 
+    /// <summary>True when the text before a mark may hold a second secret of a shape the redactor does not know. A guard that times out answers true: the context is withheld, and nothing throws.</summary>
+    private static bool Risky(string before, Func<string, bool> guards)
+    {
+        try
+        {
+            return guards(before);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return true;
+        }
+    }
+
+    private static bool Guards(string before) => LongTokenRun().IsMatch(before) || PasswordFlag().IsMatch(before) || CredentialNamed().IsMatch(before);
+
     /// <summary>The length of a run of token characters that no context may hold before its mark.</summary>
     public const int LongRun = 20;
 
     [GeneratedRegex("[A-Za-z0-9+/=_-]{20,}", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex LongTokenRun();
 
-    [GeneratedRegex(@"(^|\s)-p|--pass|:[^\s:/@]+@", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, 1000)]
+    /// <summary>A password flag (<c>-p</c>, <c>--pass…</c>), a user flag (<c>-u</c>, <c>--user</c>, which takes <c>user:secret</c>), <c>:secret@</c>, or a URL with an at-sign after its scheme.</summary>
+    [GeneratedRegex(@"(^|\s)(-p|-u|--user)|--pass|:[^\s:/@]+@|://\S*@", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, 1000)]
     private static partial Regex PasswordFlag();
+
+    /// <summary>A credential word, then <c>=</c> or <c>:</c>, then a value (the name at the very end, with its value in the mark, is the usual context and is not matched; an opening quote is not a value).</summary>
+    [GeneratedRegex(@"(pass|pwd|secret|token|key|auth|cred)\w*\s*[:=]\s*[""']?[^\s""']", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex CredentialNamed();
 }

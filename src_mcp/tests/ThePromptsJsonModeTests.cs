@@ -119,6 +119,52 @@ public sealed class ThePromptsJsonModeTests : IDisposable
     }
 
     [Fact]
+    public async Task AnOverrideThatIsANamedPipe_IsNeverOpened_TheCallReturnsAndTheShippedTextStays()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a named pipe made with mkfifo is a Unix file");
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var prompts = new RolePrompts(_data);
+        var file = prompts.FileToWrite("plan-critique");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var start = new System.Diagnostics.ProcessStartInfo("mkfifo") { UseShellExecute = false };
+        start.ArgumentList.Add(file);
+        using (var maker = System.Diagnostics.Process.Start(start))
+        {
+            await maker!.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.SkipWhen(maker.ExitCode != 0, "mkfifo is not usable here");
+        }
+
+        var call = Task.Run(() => prompts.Layered("plan-critique", () => "the shipped text"), TestContext.Current.CancellationToken);
+        var done = await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        done.Should().BeSameAs(call, "an open of a pipe would wait for a writer for ever");
+        (await call).Should().Be(new PromptText("the shipped text", Overridden: false));
+    }
+
+    [Fact]
+    public void AnOverrideInAFolderThatIsASymbolicLink_IsNotRead()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a right Windows gives only to some users");
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var prompts = new RolePrompts(_data);
+        var elsewhere = Path.Combine(_data, "another-folder");
+        Directory.CreateDirectory(elsewhere);
+        File.WriteAllText(Path.Combine(elsewhere, Path.GetFileName(prompts.FileToWrite("plan-critique"))), "TEXT-IN-THE-OTHER-FOLDER");
+        Directory.CreateSymbolicLink(Path.GetDirectoryName(prompts.FileToWrite("plan-critique"))!, elsewhere);
+
+        prompts.Layered("plan-critique", () => "the shipped text").Should().Be(new PromptText("the shipped text", Overridden: false));
+        prompts.OverrideRefusal("plan-critique").Should().Contain("symbolic link");
+    }
+
+    [Fact]
     public void AnOverrideOverTheCap_IsNotRead_AndOneAtTheCapIs()
     {
         var prompts = new RolePrompts(_data);

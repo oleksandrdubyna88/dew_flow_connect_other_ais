@@ -83,22 +83,28 @@ public sealed class RolePrompts(string dataDir)
     private (string Text, string Refusal) ReadOverride(string promptId)
     {
         var info = new FileInfo(Path.Combine(OverrideDir, FileOf(promptId)));
-        if (info.LinkTarget is not null)
+        if (info.LinkTarget is not null || new DirectoryInfo(OverrideDir).LinkTarget is not null)
         {
-            return (string.Empty, "the override file is a symbolic link, and a link is never read");
+            return (string.Empty, "the override file or its folder is a symbolic link, and a link is never read");
         }
 
-        if (!info.Exists)
+        // A named pipe, a device and a socket all have length 0, and so has a file with no text: all are no override, and none is OPENED (an open of a pipe waits for a writer).
+        if (!info.Exists || info.Length == 0)
         {
             return (string.Empty, string.Empty);
         }
 
         if (info.Length > OverrideCapBytes)
         {
-            return (string.Empty, $"the override file is larger than {OverrideCapBytes / 1024} KiB, so it is not read");
+            return (string.Empty, TooLarge);
         }
 
         using var stream = info.OpenRead();
+        if (!stream.CanSeek)
+        {
+            return (string.Empty, "the override file is not a regular file, so it is not read");
+        }
+
         var buffer = new byte[OverrideCapBytes + 1];
         var read = 0;
         while (read < buffer.Length && stream.Read(buffer, read, buffer.Length - read) is var got and > 0)
@@ -107,9 +113,11 @@ public sealed class RolePrompts(string dataDir)
         }
 
         return read > OverrideCapBytes
-            ? (string.Empty, $"the override file is larger than {OverrideCapBytes / 1024} KiB, so it is not read")
+            ? (string.Empty, TooLarge)
             : (Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF'), string.Empty);
     }
+
+    private static readonly string TooLarge = $"the override file is larger than {OverrideCapBytes / 1024} KiB, so it is not read";
 
     /// <summary>Where a person writes the text for a prompt this build does not ship.</summary>
     /// <remarks>
