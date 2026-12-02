@@ -50,6 +50,7 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
     /// <summary>The model of each complexity band of this test: a task's coder is the model of its band, and the map has one entry for each, so each task writes its own file.</summary>
     private const string Bands = """[{"min":0,"max":2,"model":"haiku","vendor":"claude"},{"min":3,"max":6,"model":"sonnet","vendor":"claude"},{"min":7,"max":8,"model":"opus","vendor":"claude"},{"min":9,"max":10,"model":"fable","vendor":"claude"}]""";
 
+    // The map is keyed by the model the CLI is SENT: E4 sends the alias haiku as its full id (ClaudeModels.Sent), so the band of complexity 0 to 2 needs that key.
     private static string ModelOf(int complexity) => complexity switch { <= 2 => "haiku", <= 6 => "sonnet", <= 8 => "opus", _ => "fable" };
 
     /// <summary>One task of the plan: its id, what it waits for, whether it is parallel and its complexity. Its file is <c>src/&lt;id&gt;.txt</c>.</summary>
@@ -146,7 +147,7 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
             var map = new Dictionary<string, object?>();
             foreach (var task in plan)
             {
-                map[ModelOf(task.Complexity)] = CoderRig.Entry(new CoderRig.Launch(new Dictionary<string, string> { [task.File] = $"{task.Id} was written by its coder\n" }, CoderRig.Report(), SleepMs: coderSleepMs));
+                map[CoaiMcp.Runners.Reviewers.ClaudeModels.Sent(ModelOf(task.Complexity))] = CoderRig.Entry(new CoderRig.Launch(new Dictionary<string, string> { [task.File] = $"{task.Id} was written by its coder\n" }, CoderRig.Report(), SleepMs: coderSleepMs));
             }
 
             var extra = new Dictionary<string, string>

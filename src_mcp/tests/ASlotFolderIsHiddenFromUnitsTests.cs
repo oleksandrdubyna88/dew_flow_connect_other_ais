@@ -91,10 +91,10 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
         (Job() with { SlotsFolder = string.Empty }).SlotsFolderProblem().Should().BeEmpty("none named: nothing to hide");
     }
 
-    /// <summary>A slot folder the unit WOULD see: inside the main checkout, which is bound into every unit read-only (a folder under the temp folders is out of sight anyway, so it would prove nothing). It holds a lock file and a ledger, as the real one does.</summary>
-    private static string SlotsAt(string main)
+    /// <summary>A slot folder the unit WOULD see: inside the job's worktree, which is bound into every unit (the main checkout is an empty tmpfs in a unit since E4, and a folder under the temp folders is out of sight anyway, so either would prove nothing). It holds a lock file and a ledger, as the real one does.</summary>
+    private static string SlotsAt(string worktree)
     {
-        var folder = Path.Combine(main, "slots-under-test");
+        var folder = Path.Combine(worktree, "slots-under-test");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "slots.lock"), string.Empty);
         File.WriteAllText(Path.Combine(folder, "reservations.json"), "{\"capacityMb\":0,\"entries\":[]}");
@@ -115,7 +115,7 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
     {
         NeedAUserManager();
         await using var bed = await BoundaryBed.CreateAsync();
-        var slots = SlotsAt(bed.Main);
+        var slots = SlotsAt(bed.Worktree);
         var job = bed.Job with { SlotsFolder = slots };
         var hide = $"InaccessiblePaths=-{slots}";
 
@@ -148,7 +148,7 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
     {
         NeedAUserManager();
         await using var bed = await CoderBed.CreateAsync();
-        var slots = SlotsAt(bed.Main);
+        var slots = SlotsAt(bed.Worktree);
         var job = bed.Job with { SlotsFolder = slots };
         var hide = $"InaccessiblePaths=-{slots}";
         var request = bed.Fake("write-files", Path.Combine(bed.Worktree, "the-coder-ran.txt"));
@@ -159,7 +159,7 @@ public sealed class ASlotFolderIsHiddenFromUnitsTests
         bed.Launcher.Requests.SelectMany(rq => rq.Arguments).Should().Contain(hide);
 
         await using var broken = await CoderBed.CreateAsync();
-        var brokenSlots = SlotsAt(broken.Main);
+        var brokenSlots = SlotsAt(broken.Worktree);
         var brokenJob = broken.Job with { SlotsFolder = brokenSlots };
         var degraded = await broken.Turns(broken.Boundary(arguments => Without(arguments, $"InaccessiblePaths=-{brokenSlots}"))).RunAsync(brokenJob, broken.Fake("write-files", Path.Combine(broken.Worktree, "the-coder-ran.txt")), "c1");
 
