@@ -98,6 +98,8 @@ export class FakeDisk implements RefusalsDisk {
   beforeLockNow: ((n: number) => void) | undefined;
   /** Called after a withdrawal file was made. */
   afterWithdrawn: ((name: string) => void) | undefined;
+  /** Called by every call that changes a file of the folder (a write, a lock made or released, a withdrawal file made or removed, a marker): what a watch of the folder reports. Nothing for a read. */
+  onChange: (() => void) | undefined;
   private looks = 0;
   /** Awaited just before the file is replaced: a test holds a writer here. */
   beforeReplace: (() => Promise<void>) | undefined;
@@ -123,8 +125,9 @@ export class FakeDisk implements RefusalsDisk {
     this.sequence += 1;
     const token = `t${this.sequence}`;
     this.lock = { token };
+    this.onChange?.();
 
-    return { kind: 'claimed', token, path: 'lock', release: async () => { if (this.lock?.token === token) { this.lock = undefined; } } } satisfies Claim;
+    return { kind: 'claimed', token, path: 'lock', release: async () => { if (this.lock?.token === token) { this.lock = undefined; this.onChange?.(); } } } satisfies Claim;
   };
 
   stillOurs: RefusalsDisk['stillOurs'] = async (claim) => this.lock?.token === claim.token;
@@ -137,6 +140,7 @@ export class FakeDisk implements RefusalsDisk {
       throw new Error('the disk is full');
     }
     this.files.set('refused.json', text);
+    this.onChange?.();
   };
 
   /** Awaited at the sweep, which comes just before the writer looks at its claim (step 5): a test holds a writer here. */
@@ -155,6 +159,7 @@ export class FakeDisk implements RefusalsDisk {
       name = `unsure-${this.sequence}.json`;
     } while (this.files.has(name));
     this.files.set(name, text);
+    this.onChange?.();
 
     return name;
   };
@@ -162,7 +167,7 @@ export class FakeDisk implements RefusalsDisk {
   marks: RefusalsDisk['marks'] = async () =>
     (this.failMarks ? 'failed' : [...this.files].filter(([name]) => name.startsWith('unsure-')).map(([name, text]) => ({ name, text })));
 
-  unmark: RefusalsDisk['unmark'] = async (name) => { this.calls.push(`unmark:${name}`); this.files.delete(name); };
+  unmark: RefusalsDisk['unmark'] = async (name) => { this.calls.push(`unmark:${name}`); this.files.delete(name); this.onChange?.(); };
 
   withdrawnPrefix = 'withdrawn-';
 
@@ -205,6 +210,7 @@ export class FakeDisk implements RefusalsDisk {
       return 'there';
     }
     this.files.set(name, text);
+    this.onChange?.();
     this.afterWithdrawn?.(name);
 
     return 'made';
@@ -216,6 +222,7 @@ export class FakeDisk implements RefusalsDisk {
       return false;
     }
     this.files.delete(name);
+    this.onChange?.();
 
     return true;
   };
