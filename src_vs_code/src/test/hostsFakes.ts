@@ -18,7 +18,9 @@ import type { KeyValueStore } from '../sideSettings';
  */
 
 export const KEY = 'coai.terminalHosts';
-export const START = Date.parse('2026-11-24T10:00:00.000Z');
+/** The instant the hosts' tests start at, as a UTC text and in milliseconds. */
+export const NOW_UTC = '2026-11-24T10:00:00.000Z';
+export const START = Date.parse(NOW_UTC);
 
 export class Backing {
   readonly values = new Map<string, unknown>();
