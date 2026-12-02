@@ -526,13 +526,9 @@ internal static class Program
 
             case Startup.AskHook:
                 // Started by Claude Code from the project folder, the payload on stdin. SIGTERM and SIGINT reach the deadline's token, so the rows' process trees are killed before this ends.
-                using (var stopping = new CancellationTokenSource())
-                using (Runners.Processes.StopSignals.Into(stopping))
-                {
-                    return await Hooks.AskHookMode.RunAsync(
-                        Console.OpenStandardInput(), Console.Out, Note, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory(),
-                        TimeProvider.System, Hooks.AskHookMode.ProcessAge(), stopping: stopping.Token);
-                }
+                // Every road, also one that fails before the mode starts, ends with exit 0: the mode owns the catch, so Main's crash exit (70) is never reached from here.
+                return await Hooks.AskHookMode.StartAsync(
+                    Note, Console.OpenStandardInput, Console.Out, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory, TimeProvider.System, Hooks.AskHookMode.ProcessAge);
 
             case Startup.AskApi:
                 // The key is read from THIS process's environment inside the mode, never from argv.

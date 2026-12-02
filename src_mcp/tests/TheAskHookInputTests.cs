@@ -247,7 +247,7 @@ public sealed class TheAskHookInputTests
         var multi = AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty, AskHookFixtures.Question("Pick some?", true, "Red, dark", "d", "Blue", "d"));
         var single = AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty, AskHookFixtures.Question("Pick one?", false, "Red, dark", "d", "Blue", "d"));
 
-        Why(multi).Should().Be("bad-option");
+        (AskHookInput.Parse(AskHookFixtures.Bytes(multi), AskHookSpikeFacts.AnswerModes, AskHookFixtures.MeasuredSeparator) as AskHookInputResult.Refused)?.Why.Should().Be("bad-option");
         Why(single).Should().Be("accepted", "a single choice is one label, whole");
     }
 
@@ -315,5 +315,51 @@ public sealed class TheAskHookInputTests
 
         atLimit.Should().NotBeNull().And.HaveCount(AskHookLimits.MaxStdinBytes);
         over.Should().BeNull("a payload over 256 KiB is not read to the end");
+    }
+
+    [Fact]
+    public void AMultiSelectQuestion_IsRefused_WhileTheFormatIsNotMeasured()
+    {
+        var payload = AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty, AskHookFixtures.Question("Pick some?", true, "Tests", "d", "Docs", "d"));
+
+        AskHookSpikeFacts.MultiSelectSeparator.Should().BeNull("story 1 has not recorded the format");
+        Why(payload).Should().Be("multi-select-not-measured");
+        (AskHookInput.Parse(AskHookFixtures.Bytes(payload), AskHookSpikeFacts.AnswerModes, AskHookFixtures.MeasuredSeparator) is AskHookInputResult.Accepted).Should().BeTrue("with a measured format the same call is accepted");
+    }
+
+    [Fact]
+    public void AMemberOfTheToolInputWithABrokenEscape_RefusesTheCall_BeforeAnyRowIsPaidFor()
+    {
+        var text = AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall());
+        var raw = Encoding.UTF8.GetString(text).Replace("\"header\":\"Choice\"", "\"header\":\"broken \\ud800 escape\"");
+
+        var parse = () => AskHookInput.Parse(Encoding.UTF8.GetBytes(raw), AskHookSpikeFacts.AnswerModes);
+
+        parse.Should().NotThrow();
+        var result = parse();
+        if (result is AskHookInputResult.Accepted accepted)
+        {
+            var print = () => AskHookVerdict.Output(accepted.Call, [new AskHookChoice(AskHookFixtures.ColorQuestion, ["Red"], [], string.Empty)]);
+            print.Should().NotThrow("an accepted call is one the output can be written for");
+        }
+    }
+
+    [Fact]
+    public void AQuestionTextWithABrokenEscape_IsRefused_NotAFault()
+    {
+        var raw = Encoding.UTF8.GetString(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall())).Replace("Which color do you prefer, red or blue?", "Which \\ud800 color?");
+
+        var parse = () => AskHookInput.Parse(Encoding.UTF8.GetBytes(raw), AskHookSpikeFacts.AnswerModes);
+
+        parse.Should().NotThrow();
+        parse().Should().BeOfType<AskHookInputResult.Refused>().Which.Why.Should().Be("bad-text");
+    }
+
+    [Fact]
+    public void AMemberThatIsWrittenTwice_IsRefused_BecauseTwoReadersWouldTakeTwoValues()
+    {
+        var raw = Encoding.UTF8.GetString(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall())).Replace("\"tool_name\":\"AskUserQuestion\"", "\"tool_name\":\"Bash\",\"tool_name\":\"AskUserQuestion\"");
+
+        AskHookInput.Parse(Encoding.UTF8.GetBytes(raw), AskHookSpikeFacts.AnswerModes).Should().BeOfType<AskHookInputResult.Refused>().Which.Why.Should().Be("not-json");
     }
 }

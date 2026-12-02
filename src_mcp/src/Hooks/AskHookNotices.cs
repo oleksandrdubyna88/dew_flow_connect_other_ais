@@ -17,7 +17,10 @@ internal static class AskHookFailures
     /// <summary>The one JSON object could not be written to stdout.</summary>
     public const string OutputNotWritten = "output-not-written";
 
-    public static readonly IReadOnlyList<string> All = [ConsaskUnavailable, Deadline, OutputNotWritten];
+    /// <summary>The road stopped on a fault nobody expected (a broken text, a store that failed): the person got the widget.</summary>
+    public const string Unexpected = "unexpected";
+
+    public static readonly IReadOnlyList<string> All = [ConsaskUnavailable, Deadline, OutputNotWritten, Unexpected];
 }
 
 /// <summary>
@@ -113,7 +116,8 @@ internal sealed class AskHookNotices(Func<ServerNotice, bool> write, QuestionWin
     {
         AskHookFailures.ConsaskUnavailable => "The question hook could not ask the consultants: consask is off, has no row, or its quota is spent",
         AskHookFailures.Deadline => "The question hook ran out of time before the consultants answered",
-        _ => "The question hook could not write its answer",
+        AskHookFailures.OutputNotWritten => "The question hook could not write its answer",
+        _ => "The question hook stopped on a fault, so the person was asked",
     };
 
     private static string Line(int number, AskHookChoice choice, IReadOnlyDictionary<string, string> modelOfRow) =>

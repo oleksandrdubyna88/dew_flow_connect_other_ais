@@ -90,8 +90,9 @@ internal static class AskHookVerdict
 
             return Strict(call, document.RootElement);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {
+            // A broken text escape (a lone surrogate) throws when the text is read: the row is invalid, nothing more — one row never stops the others (E1S-2).
             return null;
         }
     }
@@ -167,9 +168,12 @@ internal static class AskHookVerdict
     /// <summary>
     /// The one JSON object the hook prints: <c>hookSpecificOutput</c> with <c>permissionDecision allow</c> and <c>updatedInput</c> — the tool input as
     /// received, plus <c>answers</c> keyed by the question text. A single choice is the label; <c>multiSelect</c> joins the labels with
-    /// <see cref="AskHookSpikeFacts.MultiSelectSeparator"/>.
+    /// <see cref="AskHookSpikeFacts.MultiSelectSeparator"/> (not measured yet: such a call is refused at the input).
     /// </summary>
-    public static string Output(AskHookCall call, IReadOnlyList<AskHookChoice> choices)
+    public static string Output(AskHookCall call, IReadOnlyList<AskHookChoice> choices) => Output(call, choices, AskHookSpikeFacts.MultiSelectSeparator);
+
+    /// <param name="separator">The join text of a multiSelect answer; null (not measured) throws for a multiSelect question — the input check refuses such a call first.</param>
+    public static string Output(AskHookCall call, IReadOnlyList<AskHookChoice> choices, string? separator)
     {
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer))
@@ -190,7 +194,7 @@ internal static class AskHookVerdict
             json.WriteStartObject("answers");
             for (var q = 0; q < call.Questions.Count; q++)
             {
-                json.WriteString(call.Questions[q].Text, string.Join(AskHookSpikeFacts.MultiSelectSeparator, choices[q].Labels));
+                json.WriteString(call.Questions[q].Text, AnswerText(call.Questions[q], choices[q], separator));
             }
 
             json.WriteEndObject();
@@ -201,4 +205,9 @@ internal static class AskHookVerdict
 
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
+
+    private static string AnswerText(AskHookQuestionItem question, AskHookChoice choice, string? separator) =>
+        !question.MultiSelect ? choice.Labels.Single()
+        : separator is null ? throw new InvalidOperationException("the multiSelect format is not measured")
+        : string.Join(separator, choice.Labels);
 }

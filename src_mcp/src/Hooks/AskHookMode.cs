@@ -49,17 +49,57 @@ internal static class AskHookMode
 
             return age < TimeSpan.Zero ? TimeSpan.Zero : age > StdinLimit ? StdinLimit : age;
         }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        catch (Exception)
         {
+            // Any reason: the age is only a way to start the deadline earlier; the process must not end for it.
             return TimeSpan.Zero;
         }
     }
+
+    /// <summary>
+    /// The whole process of the mode, from what <c>Program</c> hands over: EVERY road ends with exit 0 and nothing else on stdout, also a road that fails before
+    /// <see cref="RunAsync"/> starts — the working folder that is gone, a stdin that cannot be opened, a signal that cannot be registered, a stderr that is closed.
+    /// <c>Program.Main</c>'s own catch would answer 70 (<c>HostCrash</c>), which this mode never does (security verify, the exit-70 question).
+    /// </summary>
+    public static async Task<int> StartAsync(
+        Action<string> note, Func<Stream> openStdin, TextWriter stdout, Func<string, string?> env, Func<string> currentDirectory, TimeProvider clock, Func<TimeSpan> processAge,
+        Func<AskHookRun, Task<IAskHookRoad>>? roadFor = null)
+    {
+        var quiet = Quiet(note);
+        try
+        {
+            using var stopping = new CancellationTokenSource();
+            using var signals = Runners.Processes.StopSignals.Into(stopping);
+
+            return await RunAsync(openStdin(), stdout, quiet, env, currentDirectory(), clock, processAge(), roadFor, stopping.Token);
+        }
+        catch (Exception e)
+        {
+            quiet($"ask-hook: nothing printed, {e.GetType().Name}");
+
+            return 0;
+        }
+    }
+
+    /// <summary>A note that can never throw: a closed or full stderr is not a reason to end with another exit code.</summary>
+    private static Action<string> Quiet(Action<string> note) => text =>
+    {
+        try
+        {
+            note(text);
+        }
+        catch (Exception)
+        {
+            // Nothing to say it to.
+        }
+    };
 
     /// <param name="roadFor">How the answer road is made once the call is known to be worth answering; null is the production road.</param>
     public static async Task<int> RunAsync(
         Stream stdin, TextWriter stdout, Action<string> note, Func<string, string?> env, string workingDirectory,
         TimeProvider clock, TimeSpan processAge, Func<AskHookRun, Task<IAskHookRoad>>? roadFor = null, CancellationToken stopping = default)
     {
+        note = Quiet(note);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         deadline.CancelAfter(Deadline - processAge);
         try
@@ -104,7 +144,7 @@ internal static class AskHookMode
         }
 
         var configuration = SettingsFile.Layer(dataDir, env, note);
-        if (!PanelSettings.NotSwitchedOff(configuration, SwitchKey))
+        if (!PanelSettings.NotSwitchedOff(configuration, SwitchKey) || IsSwitchedOffByAnyOtherSpelling(configuration(SwitchKey)))
         {
             return;
         }
@@ -130,7 +170,7 @@ internal static class AskHookMode
             return;
         }
 
-        var answering = road.AnswerAsync(call, question, Deadline, ct);
+        var answering = AnswerSafelyAsync(road, call, question, ct);
         // The deadline fired: the road kills its rows. Wait for that, but never longer than the grace.
         if (await Task.WhenAny(answering, GraceAfterAsync(ct)) != answering)
         {
@@ -144,6 +184,33 @@ internal static class AskHookMode
             Print(stdout, answer, road, note);
         }
     }
+
+    /// <summary>The road, with an exception of its own turned into the failure notice and "nothing printed" (security verify E1S-2, E1S-7).</summary>
+    private static async Task<AskHookAnswer?> AnswerSafelyAsync(IAskHookRoad road, AskHookCall call, AskHookAsk.Question question, CancellationToken ct)
+    {
+        try
+        {
+            return await road.AnswerAsync(call, question, Deadline, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            road.Failed(AskHookFailures.Deadline, "The deadline came while the rows ran; every row was stopped and the person got the widget.");
+
+            return null;
+        }
+        catch (Exception e)
+        {
+            road.Failed(AskHookFailures.Unexpected, $"The hook stopped on a fault ({e.GetType().Name}); the person got the widget.");
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// For THIS switch a typo must not keep the hook on (security verify E1S-8): the value is trimmed, and <c>off</c> and <c>no</c> read as off like <c>0</c> and <c>false</c>.
+    /// </summary>
+    private static bool IsSwitchedOffByAnyOtherSpelling(string? value) =>
+        value?.Trim().ToLowerInvariant() is "0" or "false" or "off" or "no";
 
     /// <summary>Ends <see cref="KillGrace"/> after the deadline token fired — and never before it: until then it waits for the token.</summary>
     private static async Task GraceAfterAsync(CancellationToken deadline)
@@ -168,8 +235,9 @@ internal static class AskHookMode
             stdout.WriteLine(answer.Json);
             stdout.Flush();
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        catch (Exception e)
         {
+            // The outermost edge of the mode: whatever stops the write, the answer was not delivered.
             note($"ask-hook: the output could not be written, {e.GetType().Name}");
             road.Failed(AskHookFailures.OutputNotWritten, "The answer could not be written to the hook's output; the person got the widget.");
 

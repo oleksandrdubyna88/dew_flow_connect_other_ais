@@ -15,7 +15,7 @@ public sealed class TheAskHookVerdictTests
 
     private static readonly AskHookCall Two = AskHookFixtures.Accepted(AskHookFixtures.TwoQuestionCall());
 
-    private static AskHookCall Multi() => AskHookFixtures.Accepted(AskHookFixtures.Call(
+    private static AskHookCall Multi() => AskHookFixtures.AcceptedMulti(AskHookFixtures.Call(
         AskHookFixtures.SessionId, string.Empty,
         AskHookFixtures.Question("Which of these should be done?", true, "Tests", "d", "Docs", "d")));
 
@@ -191,9 +191,9 @@ public sealed class TheAskHookVerdictTests
         var call = Multi();
         var settled = (AskHookVerdictResult.Settled)Decide(call, Row("a", Answer((1, ["Tests", "Docs"]))));
 
-        var answers = JsonNode.Parse(AskHookVerdict.Output(call, settled.Choices))!["hookSpecificOutput"]!["updatedInput"]!["answers"]!.AsObject();
+        var answers = JsonNode.Parse(AskHookVerdict.Output(call, settled.Choices, AskHookFixtures.MeasuredSeparator))!["hookSpecificOutput"]!["updatedInput"]!["answers"]!.AsObject();
 
-        answers["Which of these should be done?"]!.GetValue<string>().Should().Be("Tests" + AskHookSpikeFacts.MultiSelectSeparator + "Docs");
+        answers["Which of these should be done?"]!.GetValue<string>().Should().Be("Tests" + AskHookFixtures.MeasuredSeparator + "Docs");
     }
 
     [Fact]
@@ -220,5 +220,37 @@ public sealed class TheAskHookVerdictTests
         var output = AskHookVerdict.Output(One, settled.Choices);
 
         output.Should().NotContain("because", "the why of a row goes to the notice, not to Claude");
+    }
+
+    [Fact]
+    public void ARowWithABrokenEscapeInItsReason_IsOneInvalidRow_AndNeverStopsTheOthers()
+    {
+        var broken = "{\"answers\":[{\"index\":1,\"labels\":[\"Red\"],\"why\":\"x \\ud800 y\"}]}";
+
+        var verdict = Decide(One, Row("a", Answer((1, ["Red"]))), Row("b", Answer((1, ["Red"]))), Row("c", broken));
+
+        verdict.Should().BeOfType<AskHookVerdictResult.Settled>("two of three launched rows agree; the third is one row that answered badly");
+        Decide(One, Row("a", broken)).Should().BeOfType<AskHookVerdictResult.NotSettled>().Which.Valid.Should().BeLessThanOrEqualTo(1);
+    }
+
+    [Fact]
+    public void RefusedRowsAreInTheCount_SoTwoRefusedAndOneValidIsNoAnswer()
+    {
+        var verdict = Decide(One, Row("web-a", string.Empty), Row("web-b", string.Empty), Row("none-c", Answer((1, ["Red"]))));
+
+        var unsettled = verdict.Should().BeOfType<AskHookVerdictResult.NotSettled>().Subject;
+        unsettled.Launched.Should().Be(3);
+        unsettled.Valid.Should().Be(1);
+    }
+
+    [Fact]
+    public void TheOutputOfAMultiSelectQuestion_NeverGuessesAFormat_WhenItIsNotMeasured()
+    {
+        var call = Multi();
+        var settled = (AskHookVerdictResult.Settled)Decide(call, Row("a", Answer((1, ["Tests", "Docs"]))));
+
+        var print = () => AskHookVerdict.Output(call, settled.Choices, null);
+
+        print.Should().Throw<InvalidOperationException>();
     }
 }

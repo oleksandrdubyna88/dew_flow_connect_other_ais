@@ -70,21 +70,50 @@ internal static class AskHookInput
 
     public const string Tool = "AskUserQuestion";
 
-    public static AskHookInputResult Parse(ReadOnlyMemory<byte> utf8, IReadOnlyCollection<string> answerModes)
+    /// <summary>One member twice in one object is a different text for two readers (the last wins in one, the first in another): refused (security verify E1S-10).</summary>
+    private static readonly JsonDocumentOptions Strictly = new() { AllowDuplicateProperties = false };
+
+    public static AskHookInputResult Parse(ReadOnlyMemory<byte> utf8, IReadOnlyCollection<string> answerModes) =>
+        Parse(utf8, answerModes, AskHookSpikeFacts.MultiSelectSeparator);
+
+    /// <param name="multiSelectSeparator">The measured join text of a multiSelect answer; null (not measured) refuses every call that has a multiSelect question.</param>
+    public static AskHookInputResult Parse(ReadOnlyMemory<byte> utf8, IReadOnlyCollection<string> answerModes, string? multiSelectSeparator)
     {
         try
         {
-            using var document = JsonDocument.Parse(utf8);
+            using var document = JsonDocument.Parse(utf8, Strictly);
 
-            return Read(document.RootElement, answerModes);
+            return Complete(Read(document.RootElement, answerModes, multiSelectSeparator), multiSelectSeparator);
         }
         catch (JsonException)
         {
             return Refuse("not-json");
         }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or FormatException)
+        {
+            // A string with a broken escape (a lone surrogate) throws when it is read as text: refused like any other broken input (E1S-2).
+            return Refuse("bad-text");
+        }
     }
 
-    private static AskHookInputResult Read(JsonElement root, IReadOnlyCollection<string> answerModes)
+    /// <summary>
+    /// An accepted call is proven to print: the output is built once here with the first label of each question, so a member of <c>tool_input</c> that cannot be
+    /// written (a broken escape in a text the parser does not read) refuses the call BEFORE any row is paid for and any window is reserved (E1S-2).
+    /// </summary>
+    private static AskHookInputResult Complete(AskHookInputResult read, string? separator)
+    {
+        if (read is not AskHookInputResult.Accepted accepted)
+        {
+            return read;
+        }
+
+        var sample = accepted.Call.Questions.Select(q => new AskHookChoice(q.Text, [q.Options[0].Label], [], string.Empty)).ToList();
+        _ = AskHookVerdict.Output(accepted.Call, sample, separator);
+
+        return read;
+    }
+
+    private static AskHookInputResult Read(JsonElement root, IReadOnlyCollection<string> answerModes, string? separator)
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
@@ -116,7 +145,7 @@ internal static class AskHookInput
             return Refuse("no-tool-input");
         }
 
-        return Questions(input) switch
+        return Questions(input, separator) switch
         {
             (var questions, null) => new AskHookInputResult.Accepted(
                 new AskHookCall(session, mode, Text(root, "transcript_path") ?? string.Empty, questions, input.GetRawText())),
@@ -124,7 +153,7 @@ internal static class AskHookInput
         };
     }
 
-    private static (IReadOnlyList<AskHookQuestionItem> Questions, string? Why) Questions(JsonElement input)
+    private static (IReadOnlyList<AskHookQuestionItem> Questions, string? Why) Questions(JsonElement input, string? separator)
     {
         if (!input.TryGetProperty("questions", out var list) || list.ValueKind != JsonValueKind.Array)
         {
@@ -140,7 +169,7 @@ internal static class AskHookInput
         var questions = new List<AskHookQuestionItem>(count);
         foreach (var element in list.EnumerateArray())
         {
-            var (question, why) = Question(element);
+            var (question, why) = Question(element, separator);
             if (question is null)
             {
                 return ([], why);
@@ -154,7 +183,7 @@ internal static class AskHookInput
             : ([], "same-question-text");
     }
 
-    private static (AskHookQuestionItem? Question, string Why) Question(JsonElement element)
+    private static (AskHookQuestionItem? Question, string Why) Question(JsonElement element, string? separator)
     {
         if (element.ValueKind != JsonValueKind.Object || Text(element, "question") is not { Length: > 0 and <= AskHookLimits.MaxQuestionChars } text
             || HasControl(text) || string.IsNullOrWhiteSpace(text))
@@ -167,6 +196,11 @@ internal static class AskHookInput
             return (null, "bad-multi-select");
         }
 
+        if (multi && separator is null)
+        {
+            return (null, "multi-select-not-measured");
+        }
+
         if (!element.TryGetProperty("options", out var list) || list.ValueKind != JsonValueKind.Array
             || list.GetArrayLength() is < AskHookLimits.MinOptions or > AskHookLimits.MaxOptions)
         {
@@ -176,7 +210,7 @@ internal static class AskHookInput
         var options = new List<AskHookOption>();
         foreach (var one in list.EnumerateArray())
         {
-            if (Option(one, multi) is not { } option)
+            if (Option(one, multi ? separator : null) is not { } option)
             {
                 return (null, "bad-option");
             }
@@ -189,12 +223,12 @@ internal static class AskHookInput
             : (null, "same-label");
     }
 
-    private static AskHookOption? Option(JsonElement element, bool multi)
+    private static AskHookOption? Option(JsonElement element, string? multiSeparator)
     {
         if (element.ValueKind != JsonValueKind.Object
             || Text(element, "label") is not { Length: > 0 and <= AskHookLimits.MaxLabelChars } label
             || HasControl(label) || string.IsNullOrWhiteSpace(label)
-            || (multi && label.Contains(AskHookSpikeFacts.MultiSelectSeparator, StringComparison.Ordinal)))
+            || (multiSeparator is not null && label.Contains(multiSeparator, StringComparison.Ordinal)))
         {
             return null;
         }

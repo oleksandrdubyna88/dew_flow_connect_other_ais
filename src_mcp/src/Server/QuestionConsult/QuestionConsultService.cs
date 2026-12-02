@@ -265,10 +265,7 @@ public sealed class QuestionConsultService(
     /// </summary>
     public async Task<HookConsulted> ConsultForHookAsync(string repoPath, string question, string contextText, string sessionId, CancellationToken ct)
     {
-        var options = settings.QuestionConsult;
-        var reason = !options.Enabled ? HookConsulted.Off
-            : options.RowsUnreadable ? HookConsulted.RowsUnreadable
-            : options.Rows.Count(r => r.Enabled) == 0 ? HookConsulted.NoRow
+        var reason = HookPrecheck(settings.QuestionConsult) is { Length: > 0 } unready ? unready
             : Arguments(question, contextText).Length > 0 ? HookConsulted.BadArguments
             : string.Empty;
         if (reason.Length > 0)
@@ -292,6 +289,16 @@ public sealed class QuestionConsultService(
             _ => new HookConsulted(string.Empty, consulted.Record),
         };
     }
+
+    /// <summary>
+    /// Why the hook can not ask at all — the switch is off, the rows cannot be read, none is on — or empty. Pure on the settings, so the hook knows it BEFORE it reads the vault
+    /// (security verify E1S-5): a call that no row will answer never starts the key reader.
+    /// </summary>
+    public static string HookPrecheck(QuestionConsultSettings options) =>
+        !options.Enabled ? HookConsulted.Off
+        : options.RowsUnreadable ? HookConsulted.RowsUnreadable
+        : options.Rows.Count(r => r.Enabled) == 0 ? HookConsulted.NoRow
+        : string.Empty;
 
     /// <summary>Writes how a question of the hook ended onto its record (<see cref="QuestionOutcomes.AnsweredByHook"/> or <see cref="QuestionOutcomes.HookNotSettled"/>).</summary>
     public void Ended(QuestionConsultRecord record, string outcome) => _store.Write(record with { Outcome = outcome, UpdatedUtc = QuestionConsultStore.Stamp(DateTime.UtcNow) });

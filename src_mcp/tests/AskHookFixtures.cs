@@ -64,6 +64,14 @@ internal static class AskHookFixtures
             ? accepted.Call
             : throw new InvalidOperationException("the fixture is refused by the strict parse");
 
+    /// <summary>The measured join text of a multiSelect answer, as a hypothetical record of story 1 would give it: the product has NONE (not measured) and refuses multiSelect, so the tests of the multiSelect rules pass it in.</summary>
+    public const string MeasuredSeparator = ", ";
+
+    public static AskHookCall AcceptedMulti(JsonNode payload) =>
+        AskHookInput.Parse(Bytes(payload), AskHookSpikeFacts.AnswerModes, MeasuredSeparator) is AskHookInputResult.Accepted accepted
+            ? accepted.Call
+            : throw new InvalidOperationException("the fixture is refused by the strict parse");
+
     /// <summary>The questions node of a payload, for a test that breaks it.</summary>
     public static JsonObject ToolInput(JsonObject payload) => payload["tool_input"]!.AsObject();
 

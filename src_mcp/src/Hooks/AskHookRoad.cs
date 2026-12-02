@@ -31,11 +31,21 @@ internal sealed class AskHookRoad(
 {
     public AskHookAsk Ask(AskHookCall call) => AskHookQuestion.Ask(call, prompts.For(AskHookQuestion.PromptId));
 
-    public void Failed(string reason, string detail) => notices.Failed(reason, detail);
+    public void Failed(string reason, string detail)
+    {
+        try
+        {
+            notices.Failed(reason, detail);
+        }
+        catch (Exception e)
+        {
+            note($"ask-hook: the failure notice could not be written, {e.GetType().Name}");
+        }
+    }
 
     public async Task<AskHookAnswer?> AnswerAsync(AskHookCall call, AskHookAsk.Question ask, TimeSpan remaining, CancellationToken ct)
     {
-        var context = AskHookQuestion.Context(call, AskHookQuestion.LastAssistantText(call.TranscriptPath, home));
+        var context = AskHookQuestion.Context(call, AskHookQuestion.LastAssistantText(call.TranscriptPath, home, call.SessionId));
         var consulted = await consultants.AskAsync(repoPath, ask.Text, context, call.SessionId, remaining, ct);
         if (consulted.Reason.Length > 0)
         {
@@ -52,6 +62,34 @@ internal sealed class AskHookRoad(
         return Decided(call, consulted, AskHookVerdict.Decide(call, consulted.Launched));
     }
 
+    /// <summary>
+    /// After the answer left the process: the NOTICE first (the person must see every answer given in their place), then the mark on the record; each in its own guard, so one
+    /// that fails never stops the other (security verify E1S-4).
+    /// </summary>
+    private void Delivered(AskHookCall call, AskHookConsulted consulted, AskHookVerdictResult.Settled settled)
+    {
+        Guarded("the answered notice", () =>
+        {
+            if (!notices.Answered(call.SessionId, settled.Choices, consulted.ModelOfRow))
+            {
+                note("ask-hook: the answered notice was not written");
+            }
+        });
+        Guarded("the mark on the record", () => consultants.Ended(consulted, QuestionOutcomes.AnsweredByHook));
+    }
+
+    private void Guarded(string what, Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception e)
+        {
+            note($"ask-hook: {what} failed, {e.GetType().Name}");
+        }
+    }
+
     private AskHookAnswer? Unavailable(string reason)
     {
         note($"ask-hook: no answer, {reason}");
@@ -66,14 +104,10 @@ internal sealed class AskHookRoad(
         switch (verdict)
         {
             case AskHookVerdictResult.Settled settled:
-                return new AskHookAnswer(AskHookVerdict.Output(call, settled.Choices), () =>
-                {
-                    consultants.Ended(consulted, QuestionOutcomes.AnsweredByHook);
-                    notices.Answered(call.SessionId, settled.Choices, consulted.ModelOfRow);
-                });
+                return new AskHookAnswer(AskHookVerdict.Output(call, settled.Choices), () => Delivered(call, consulted, settled));
             case AskHookVerdictResult.NotSettled unsettled:
-                consultants.Ended(consulted, QuestionOutcomes.HookNotSettled);
-                notices.NotSettled(call.SessionId, unsettled.Question, unsettled.Launched, unsettled.Valid);
+                Guarded("the not-settled notice", () => notices.NotSettled(call.SessionId, unsettled.Question, unsettled.Launched, unsettled.Valid));
+                Guarded("the mark on the record", () => consultants.Ended(consulted, QuestionOutcomes.HookNotSettled));
 
                 return null;
             default:

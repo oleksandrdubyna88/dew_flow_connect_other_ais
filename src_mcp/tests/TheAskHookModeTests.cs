@@ -122,6 +122,7 @@ public sealed class TheAskHookModeTests : IAsyncLifetime
             { "no session_id", B(Mutated(p => p.Remove("session_id"))) },
             { "an empty session_id", B(Mutated(p => p["session_id"] = string.Empty)) },
             { "a mode outside answerModes", B(Mutated(p => p["permission_mode"] = "plan")) },
+            { "a multiSelect question (format not measured)", B(AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty, AskHookFixtures.Question("Pick some?", true, "Tests", "d", "Docs", "d"))) },
         };
     }
 

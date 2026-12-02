@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using CoaiMcp.Core.QuestionConsult;
 using CoaiMcp.Hooks;
 using CoaiMcp.Server;
 using CoaiMcp.Store;
@@ -18,6 +19,8 @@ public sealed class TheAskHookQuestionTests : IDisposable
 
     private readonly TempDir _root = TempDir.For("coai-askhook-question-");
 
+    private static readonly string SessionFile = AskHookFixtures.SessionId + ".jsonl";
+
     private ClaudeHome Home => new(_root.At("projects"), _root.At("sessions"));
 
     private static AskHookCall Two => AskHookFixtures.Accepted(AskHookFixtures.TwoQuestionCall());
@@ -29,7 +32,7 @@ public sealed class TheAskHookQuestionTests : IDisposable
     [Fact]
     public void TheQuestion_HoldsTheInstruction_AndEachQuestionWithItsNumberLabelsDescriptionsAndFlag()
     {
-        var multi = AskHookFixtures.Accepted(AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty,
+        var multi = AskHookFixtures.AcceptedMulti(AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty,
             AskHookFixtures.ColorQuestionNode(), AskHookFixtures.Question("Which of these should be done?", true, "Tests", "Write tests.", "Docs", "Write docs.")));
 
         var text = TextOf(AskHookQuestion.Ask(multi, Instruction));
@@ -46,7 +49,7 @@ public sealed class TheAskHookQuestionTests : IDisposable
         var text = RolePrompts.ShippedDefaultFor(AskHookQuestion.PromptId);
 
         text.Should().Contain("\"answers\"").And.Contain("\"index\"").And.Contain("\"labels\"").And.Contain("\"why\"");
-        text.Should().Contain("Copy each label exactly");
+        text.Should().Contain("copy each label exactly");
         new RolePrompts(_root.Path).For(AskHookQuestion.PromptId).Should().Be(text, "no override is on disk, so the shipped text is read");
     }
 
@@ -129,37 +132,37 @@ public sealed class TheAskHookQuestionTests : IDisposable
     [Fact]
     public void ATranscriptInsideTheProjectsFolder_GivesTheLastAssistantText()
     {
-        var path = Transcript("projects/example-project", "session.jsonl",
+        var path = Transcript("projects/example-project", SessionFile,
             UserLine("first"), AssistantLine("early words"), UserLine("second"), AssistantLine("the last words"), "{ torn line");
 
-        AskHookQuestion.LastAssistantText(path, Home).Should().Be("the last words");
+        AskHookQuestion.LastAssistantText(path, Home, AskHookFixtures.SessionId).Should().Be("the last words");
     }
 
     [Fact]
     public void AnAssistantEntryWithOnlyAToolUse_DoesNotReplaceTheLastTextEntry()
     {
         var toolOnly = new JsonObject { ["type"] = "assistant", ["message"] = new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "tool_use", ["name"] = "AskUserQuestion" }) } }.ToJsonString();
-        var path = Transcript("projects/example-project", "session.jsonl", AssistantLine("the text before"), toolOnly);
+        var path = Transcript("projects/example-project", SessionFile, AssistantLine("the text before"), toolOnly);
 
-        AskHookQuestion.LastAssistantText(path, Home).Should().Be("the text before");
+        AskHookQuestion.LastAssistantText(path, Home, AskHookFixtures.SessionId).Should().Be("the text before");
     }
 
     [Fact]
     public void ATranscriptOutsideTheProjectsFolder_IsNeverOpened()
     {
-        var outside = Transcript("elsewhere", "session.jsonl", AssistantLine("must not be read"));
+        var outside = Transcript("elsewhere", SessionFile, AssistantLine("must not be read"));
 
-        AskHookQuestion.LastAssistantText(outside, Home).Should().BeEmpty();
+        AskHookQuestion.LastAssistantText(outside, Home, AskHookFixtures.SessionId).Should().BeEmpty();
     }
 
     [Fact]
     public void ADotDotPathThatLeavesTheProjectsFolder_IsNeverOpened()
     {
-        Transcript("elsewhere", "session.jsonl", AssistantLine("must not be read"));
+        Transcript("elsewhere", SessionFile, AssistantLine("must not be read"));
         Directory.CreateDirectory(Home.ProjectsDir);
         var sneaky = Path.Combine(Home.ProjectsDir, "..", "elsewhere", "session.jsonl");
 
-        AskHookQuestion.LastAssistantText(sneaky, Home).Should().BeEmpty();
+        AskHookQuestion.LastAssistantText(sneaky, Home, AskHookFixtures.SessionId).Should().BeEmpty();
     }
 
     [Fact]
@@ -170,12 +173,12 @@ public sealed class TheAskHookQuestionTests : IDisposable
             return; // a symbolic link needs a privilege on Windows; the real path walk is the same code and runs on the other hosts
         }
 
-        var outside = Transcript("elsewhere", "session.jsonl", AssistantLine("must not be read"));
-        var inside = _root.At("projects/example-project/session.jsonl");
+        var outside = Transcript("elsewhere", SessionFile, AssistantLine("must not be read"));
+        var inside = _root.At("projects/example-project/" + SessionFile);
         Directory.CreateDirectory(Path.GetDirectoryName(inside)!);
         File.CreateSymbolicLink(inside, outside);
 
-        AskHookQuestion.LastAssistantText(inside, Home).Should().BeEmpty("the real path of the link is outside");
+        AskHookQuestion.LastAssistantText(inside, Home, AskHookFixtures.SessionId).Should().BeEmpty("the real path of the link is outside");
     }
 
     [Theory]
@@ -183,16 +186,77 @@ public sealed class TheAskHookQuestionTests : IDisposable
     [InlineData("relative/session.jsonl")]
     public void AnEmptyOrARelativePath_GivesNothing(string path)
     {
-        AskHookQuestion.LastAssistantText(path, Home).Should().BeEmpty();
+        AskHookQuestion.LastAssistantText(path, Home, AskHookFixtures.SessionId).Should().BeEmpty();
     }
 
     [Fact]
     public void AMissingTranscript_OrOneThatIsADirectory_GivesTheOptionsOnly()
     {
         Directory.CreateDirectory(Home.ProjectsDir);
-        Directory.CreateDirectory(_root.At("projects/example-project/dir.jsonl"));
+        Directory.CreateDirectory(_root.At("projects/example-project/" + SessionFile));
 
-        AskHookQuestion.LastAssistantText(Path.Combine(Home.ProjectsDir, "none.jsonl"), Home).Should().BeEmpty();
-        AskHookQuestion.LastAssistantText(_root.At("projects/example-project/dir.jsonl"), Home).Should().BeEmpty();
+        AskHookQuestion.LastAssistantText(Path.Combine(Home.ProjectsDir, SessionFile), Home, AskHookFixtures.SessionId).Should().BeEmpty();
+        AskHookQuestion.LastAssistantText(_root.At("projects/example-project/" + SessionFile), Home, AskHookFixtures.SessionId).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheShippedPrompt_PassesTheWebSanitiser_WithRoomForAQuestion_SoWebRowsCanAnswer()
+    {
+        var prompt = RolePrompts.ShippedDefaultFor(AskHookQuestion.PromptId);
+        var whole = TextOf(AskHookQuestion.Ask(AskHookFixtures.Accepted(AskHookFixtures.OneQuestionCall()), prompt));
+
+        prompt.Trim().Length.Should().BeLessThan(WebQuestionSanitiser.MaxChars / 2, "the whole question — the prompt, the question text, the labels — must fit one web question");
+        WebQuestionSanitiser.Check(prompt.Trim(), WebQuestionContext.None).Should().BeOfType<WebQuestion.Clean>();
+        whole.Length.Should().BeLessThanOrEqualTo(WebQuestionSanitiser.MaxChars);
+        WebQuestionSanitiser.Check(whole, WebQuestionContext.None).Should().BeOfType<WebQuestion.Clean>("a web row of the hook is never refused for the length of the shipped prompt");
+    }
+
+    [Fact]
+    public void ATranscriptOfAnotherSession_IsNeverOpened_EvenInsideTheProjectsFolder()
+    {
+        var other = Transcript("projects/example-project", "another-session.jsonl", AssistantLine("the words of another session"));
+
+        AskHookQuestion.LastAssistantText(other, Home, AskHookFixtures.SessionId).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("projects-evil/", "a folder that only STARTS with the name of the projects folder")]
+    [InlineData("projects/../elsewhere/", "a part that leaves the folder")]
+    public void ThePathIsJudgedAsTextBeforeAnyDiskAccess(string middle, string why)
+    {
+        var path = _root.Path + "/" + middle + SessionFile;
+
+        AskHookQuestion.LooksLikeThisSessionsTranscript(path, Home, AskHookFixtures.SessionId).Should().BeFalse(why);
+        Directory.Exists(_root.At(middle)).Should().BeFalse("the judgement made no folder and the test made none");
+    }
+
+    [Fact]
+    public void AUncOrDeviceStylePath_IsRefusedAsText_OnWindows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // the rule is the Windows one: a UNC path makes the machine connect to that host while the path is walked
+        }
+
+        AskHookQuestion.LooksLikeThisSessionsTranscript(@"\\host\share\" + SessionFile, Home, AskHookFixtures.SessionId).Should().BeFalse();
+        AskHookQuestion.LooksLikeThisSessionsTranscript(@"\\?\UNC\host\share\" + SessionFile, Home, AskHookFixtures.SessionId).Should().BeFalse();
+        AskHookQuestion.LooksLikeThisSessionsTranscript("//host/share/" + SessionFile, Home, AskHookFixtures.SessionId).Should().BeFalse();
+    }
+
+    [Fact]
+    public void APathInsideTheFolderWithTheRightName_IsAccepted_AsText()
+    {
+        AskHookQuestion.LooksLikeThisSessionsTranscript(Path.Combine(Home.ProjectsDir, "example-project", SessionFile), Home, AskHookFixtures.SessionId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ALineWithABrokenTextEscape_GivesTheOptionsOnly_NeverAFault()
+    {
+        var path = Transcript("projects/example-project", SessionFile,
+            "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"broken \\ud800 escape\"}]}}");
+
+        var read = () => AskHookQuestion.LastAssistantText(path, Home, AskHookFixtures.SessionId);
+
+        read.Should().NotThrow("the reader may take the text or give nothing, but a broken escape is never a fault of the hook");
     }
 }

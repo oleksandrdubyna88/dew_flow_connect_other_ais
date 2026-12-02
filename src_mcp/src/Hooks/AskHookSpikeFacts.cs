@@ -18,9 +18,11 @@ internal static class AskHookSpikeFacts
     public static readonly IReadOnlyList<string> AnswerModes = ["auto"];
 
     /// <summary>
-    /// The text that joins the labels of a <c>multiSelect</c> answer. OPEN until story 1 (measurement M1): this is the form the
-    /// tool documents for several labels. A label that holds this text is refused for a multiSelect question, so the string
-    /// can always be split back into the labels.
+    /// The text that joins the labels of a <c>multiSelect</c> answer, or <c>null</c> = NOT MEASURED. OPEN until story 1 (measurement M1).
+    /// While it is <c>null</c> the hook REFUSES every call that holds a <c>multiSelect</c> question (prints nothing, the person gets the widget):
+    /// a join text that Claude Code does not read as several labels is a wrong answers map, and a wrong map hides the widget (security verify E1S-3).
+    /// When story 1 records the format, this is the ONE place that gets its value. A label that holds the text is refused for a multiSelect
+    /// question, so the string can always be split back into the labels.
     /// </summary>
-    public const string MultiSelectSeparator = ", ";
+    public static readonly string? MultiSelectSeparator = null;
 }

@@ -95,9 +95,9 @@ internal static class AskHookQuestion
     /// The last assistant text of the session transcript, or empty: when the path is not inside the projects folder, is no regular file, is too big
     /// or cannot be read. The path is judged by its REAL path (every link followed), and a link as the last name is refused.
     /// </summary>
-    public static string LastAssistantText(string transcriptPath, ClaudeHome home)
+    public static string LastAssistantText(string transcriptPath, ClaudeHome home, string sessionId)
     {
-        if (transcriptPath.Length == 0 || !Path.IsPathRooted(transcriptPath))
+        if (!LooksLikeThisSessionsTranscript(transcriptPath, home, sessionId))
         {
             return string.Empty;
         }
@@ -115,10 +115,43 @@ internal static class AskHookQuestion
 
             return info.Exists && info.Length <= MaxTranscriptBytes ? Last(file.Path) : string.Empty;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
         {
+            // Also a broken text escape in a line (E1S-2): a transcript that cannot be read gives the options only.
             return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// The judgement of the TEXT of the path, before any disk access (security verify E1S-6): rooted, no <c>..</c> part, no UNC or device prefix on Windows (it would make this
+    /// machine connect to another host while the real path is walked), STARTING with the projects folder, and named <c>&lt;session_id&gt;.jsonl</c> — the transcript of this
+    /// session, not of another project or another session.
+    /// </summary>
+    internal static bool LooksLikeThisSessionsTranscript(string transcriptPath, ClaudeHome home, string sessionId)
+    {
+        if (transcriptPath.Length == 0 || sessionId.Length == 0 || !Path.IsPathRooted(transcriptPath))
+        {
+            return false;
+        }
+
+        char[] separators = ['/', '\\'];
+        if (OperatingSystem.IsWindows() && (transcriptPath.StartsWith(@"\\", StringComparison.Ordinal) || transcriptPath.StartsWith("//", StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        if (transcriptPath.Split(separators).Contains(".."))
+        {
+            return false;
+        }
+
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var folder = home.ProjectsDir.TrimEnd(separators);
+
+        return folder.Length > 0
+            && transcriptPath.StartsWith(folder, comparison)
+            && transcriptPath.Length > folder.Length && separators.Contains(transcriptPath[folder.Length])
+            && string.Equals(Path.GetFileName(transcriptPath), sessionId + ".jsonl", StringComparison.Ordinal);
     }
 
     /// <summary>One pass over the lines of the transcript through the shared reader; the last assistant entry that carries text wins.</summary>

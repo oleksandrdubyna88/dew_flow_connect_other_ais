@@ -18,21 +18,34 @@ public sealed class TheAskHookRoadTests : IDisposable
     private readonly AskHookClock _clock = new(new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero));
     private readonly List<ServerNotice> _notices = [];
     private readonly List<string> _ended = [];
+    private readonly List<string> _order = [];
+    private readonly List<string> _notes = [];
+    private bool _endedThrows;
+    private bool _noticeWriterRefuses;
 
     public void Dispose() => _root.Dispose();
 
-    private sealed class Standin(Func<AskHookConsulted> answer, List<string> ended) : IAskHookConsultants
+    private sealed class Standin(Func<AskHookConsulted> answer, TheAskHookRoadTests owner) : IAskHookConsultants
     {
         public Task<AskHookConsulted> AskAsync(string repoPath, string question, string context, string sessionId, TimeSpan remaining, CancellationToken ct) => Task.FromResult(answer());
 
-        public void Ended(AskHookConsulted consulted, string outcome) => ended.Add(outcome);
+        public void Ended(AskHookConsulted consulted, string outcome)
+        {
+            owner._order.Add("ended");
+            if (owner._endedThrows)
+            {
+                throw new IOException("the record could not be written");
+            }
+
+            owner._ended.Add(outcome);
+        }
     }
 
     private AskHookRoad Road(Func<AskHookConsulted> answer)
     {
-        var notices = new AskHookNotices(notice => { _notices.Add(notice); return true; }, new QuestionWindowStore(_root.Path, _clock), _clock);
+        var notices = new AskHookNotices(notice => { _order.Add("notice"); _notices.Add(notice); return !_noticeWriterRefuses; }, new QuestionWindowStore(_root.Path, _clock), _clock);
 
-        return new AskHookRoad(new RolePrompts(_root.Path), new ClaudeHome(_root.At("projects"), _root.At("sessions")), new Standin(answer, _ended), notices, _root.Path, _ => { });
+        return new AskHookRoad(new RolePrompts(_root.Path), new ClaudeHome(_root.At("projects"), _root.At("sessions")), new Standin(answer, this), notices, _root.Path, _notes.Add);
     }
 
     private static AskHookConsulted Rows(params string[] texts) =>
@@ -136,5 +149,50 @@ public sealed class TheAskHookRoadTests : IDisposable
         new RolePrompts(_root.Path).Override(AskHookQuestion.PromptId, "my own instruction");
 
         ((AskHookAsk.Question)road.Ask(One)).Text.Should().StartWith("my own instruction");
+    }
+
+    [Fact]
+    public async Task TheNoticeIsWrittenBeforeTheMarkOnTheRecord()
+    {
+        var answer = await RunAsync(Road(() => Rows(Answer("Red"))), One);
+
+        answer!.Delivered();
+
+        _order.Should().Equal("notice", "ended");
+    }
+
+    [Fact]
+    public async Task ARecordThatCannotBeWritten_NeverLosesTheAnsweredNotice()
+    {
+        _endedThrows = true;
+        var answer = await RunAsync(Road(() => Rows(Answer("Red"))), One);
+
+        var delivered = answer!.Delivered;
+
+        delivered.Should().NotThrow();
+        _notices.Should().ContainSingle().Which.Code.Should().Be(ServerNoticeCodes.AskHookAnswered);
+        _notes.Should().Contain(note => note.Contains("the mark on the record failed"));
+    }
+
+    [Fact]
+    public async Task ANoticeThatTheWriterRefuses_IsSaidOnStderr_AndTheRecordIsStillMarked()
+    {
+        _noticeWriterRefuses = true;
+        var answer = await RunAsync(Road(() => Rows(Answer("Red"))), One);
+
+        answer!.Delivered();
+
+        _notes.Should().Contain("ask-hook: the answered notice was not written");
+        _ended.Should().Equal(QuestionOutcomes.AnsweredByHook);
+    }
+
+    [Fact]
+    public async Task ARecordThatCannotBeWritten_NeverLosesTheNotSettledNotice()
+    {
+        _endedThrows = true;
+
+        (await RunAsync(Road(() => Rows(Answer("Red"), Answer("Blue"))), One)).Should().BeNull();
+
+        _notices.Should().ContainSingle().Which.Code.Should().Be(ServerNoticeCodes.AskHookNotSettled);
     }
 }

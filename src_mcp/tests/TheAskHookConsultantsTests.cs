@@ -22,6 +22,7 @@ public sealed class TheAskHookConsultantsTests : IAsyncLifetime
     }.ToJsonString();
 
     private readonly ProcessLauncher _real = new();
+    private int _keyReads;
     private readonly string _data = TempDir.For("coai-askhook-rows-").Path;
     private TempGitRepo _repo = null!;
 
@@ -58,7 +59,7 @@ public sealed class TheAskHookConsultantsTests : IAsyncLifetime
             QuestionConsult = new QuestionConsultSettings { Enabled = enabled, Rows = rows ?? TwoRows, QuestionsPerSession = perSession, RowBudget = rowBudget ?? TimeSpan.FromMinutes(5) },
         };
 
-        return new AskHookConsultants(settings, launcher, _ => Task.FromResult(keys ?? VaultKeys.None("no vault in tests")), Logger.None, _ => null);
+        return new AskHookConsultants(settings, launcher, _ => { Interlocked.Increment(ref _keyReads); return Task.FromResult(keys ?? VaultKeys.None("no vault in tests")); }, Logger.None, _ => null);
     }
 
     private ScriptedLauncher Scripted(Func<ScriptedLaunch, Task<ScriptedAnswer?>>? script = null) => new(_real, script ?? Agreeing);
@@ -222,5 +223,41 @@ public sealed class TheAskHookConsultantsTests : IAsyncLifetime
 
         launcher.Vendors.Should().NotBeEmpty();
         launcher.Vendors.Should().OnlyContain(v => !v.Request.Arguments.Any(a => a.Contains(secret)) && !v.Prompt.Contains(secret));
+    }
+
+    [Fact]
+    public async Task ARefusedRow_IsAFailedRow_ItCountsAsLaunched_WithNoText()
+    {
+        var launcher = Scripted();
+        var secretShape = "Should I use the key sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA for this?";
+
+        var consulted = await Consultants(launcher).AskAsync(_repo.Path, secretShape, "The options again.", AskHookFixtures.SessionId, TimeSpan.FromSeconds(100), TestContext.Current.CancellationToken);
+
+        consulted.Reason.Should().BeEmpty();
+        consulted.Record!.Rows.Should().OnlyContain(row => row.Status == RowOutcomes.Refused, "the secret check refused every row");
+        consulted.Launched.Should().HaveCount(2, "a refused row is a failed row and is in the count (SPEC decision 2, D3)");
+        consulted.Launched.Should().OnlyContain(row => row.Text.Length == 0);
+        launcher.Vendors.Should().BeEmpty("a refused row is launched by nobody");
+    }
+
+    [Fact]
+    public async Task TheVaultIsReadOnlyWhenARowWillRun()
+    {
+        var offConsask = Scripted();
+        await AskAsync(Consultants(offConsask, enabled: false), ct: TestContext.Current.CancellationToken);
+        await AskAsync(Consultants(offConsask, [Row("off", "claude", "sonnet", enabled: false)]), ct: TestContext.Current.CancellationToken);
+        _keyReads.Should().Be(0, "consask off, or no row on: no key reader starts for nothing");
+
+        await AskAsync(Consultants(Scripted()), ct: TestContext.Current.CancellationToken);
+
+        _keyReads.Should().Be(1);
+    }
+
+    [Fact]
+    public void TheSameRowIdTwice_DoesNotStopTheNoticeOfAnAnsweredCall()
+    {
+        var consulted = new AskHookConsulted(string.Empty, null, [new AskHookRowAnswer("a", "m1", "x"), new AskHookRowAnswer("a", "m2", "y")]);
+
+        consulted.ModelOfRow.Should().ContainSingle().Which.Value.Should().Be("m1");
     }
 }
