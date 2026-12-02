@@ -79,7 +79,7 @@ A round of the tab is easy to tell apart: short sessions, one host after another
 
 | Step | Press | Record | Logins of the tested host after the press | Windows show | Result |
 |---|---|---|---|---|---|
-| (a) | B: Refresh now; while it read, A: *Not this host* on `ai2-dev2` | refusal 18:50:13 | 0 (B had read `ai2-dev2` at 18:49:47–18:50:00, before the press); the next rounds, at 18:59–19:00, read `dev3` and `root` only | — | PASS |
+| (a) | B: Refresh now; while B's round still ran (B showed "reading …"; its read of `ai2-dev2` had ended 13 s before), A: *Not this host* on `ai2-dev2` | refusal 18:50:13 | 0 (B had read `ai2-dev2` at 18:49:47–18:50:00, before the press); the next rounds, at 18:59–19:00, read `dev3` and `root` only | — | PASS for the refusal after the read; the refusal of a host in flight was not caught (finding 6) |
 | (a′) | A: *Not this host* on `ai1-dev2`, by mistake | refusal 18:49:38 | 0 on `ai1-dev2` up to 19:05 | — | PASS (an extra case) |
 | (b) | A: *Not this host* on `ai2-dev2`, A closed at once; B: a terminal to a new host (`ai2-dev3`) | refusal 19:08:30 | 0 from 19:08:30 to 20:12; B's rounds (19:10, 19:20, 19:31, 19:41, 19:52, 20:03) read `dev3` and `root` only | both: "not allowed: your answer for this host is 'Not this host'"; a new window opened later showed it too | PASS |
 | (c) | A: *Stop the round*, A closed at once; B left open | stop 20:15:44 | 0 tab reads on any host of either VM up to 20:46 | both: *Start the round*, "no round has run yet" | PASS |

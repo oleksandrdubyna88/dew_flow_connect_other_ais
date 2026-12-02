@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-page-tests
+title: "The page is tested by running its shipped bundle"
+kind: test
+complexity: 5
+dependsOn:
+  - t2-view-and-override
+parallel: false
+security: false
+files:
+  - src_vs_code/src/test/promptsPage.test.ts
+  - src_vs_code/src/test/fixtures/prompts-json.json
+  - src_vs_code/src/test/fixtures/commands-json.json
+dod:
+  - id: d1
+    item: "the tests run dist/pages/prompts.js through runPage with recorded answers of the two modes: the counts of the chips, a chip with a search text, the sort by size, the long mark"
+  - id: d2
+    item: "Save posts the id and the text, and the row turns to override after the host answers; Restore turns it back; a text above the cap shows the refusal and posts nothing"
+  - id: d3
+    item: "a row with editable false has no Save and no Restore; a Save message with its id is refused by the host and writes no file"
+  - id: d4
+    item: "for each behaviour test the result says what the test saw when the behaviour was removed; no assertion reads the source text of the page for behaviour"

@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-spike-driver
+title: "A spike driver outside the product bundle: it speaks to the creds MCP, opens a session terminal, records the close event and sends a PNG"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_vs_code/scripts/spike-sessions/driver.ts
+  - src_vs_code/scripts/spike-sessions/README.md
+dod:
+  - id: d1
+    item: "the driver is not in scripts/bundle-entries.json and not in the VSIX; it starts the installed creds MCP as a stdio client from the extension host, calls initialize and tools/list, and records the tool names"
+  - id: d2
+    item: "it opens one session terminal through creds_run or creds_open_terminal on an entry the owner opened to agents, and records for onDidCloseTerminal: the terminal name, exitStatus.code and exitStatus.reason, for three cases: the tmux session is ended, the ssh connection is cut, the person closes the terminal"
+  - id: d3
+    item: "it sends a PNG of less than 100 KiB to the host through the road it names (creds_exec or another verb) and compares the sha256 of the file on the host with the local one"
+  - id: d4
+    item: "it records which calls open a consent dialog in creds, if creds answers a second call while a first call waits for the person, and how long creds itself waits for the person before it gives up"
+  - id: d5
+    item: "the driver holds no credential and no command text of its own beyond the fixed lines of the README; every call that creds refuses is recorded with its error and hint as creds wrote them"

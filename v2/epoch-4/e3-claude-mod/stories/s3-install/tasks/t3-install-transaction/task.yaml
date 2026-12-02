@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-install-transaction
+title: "The upgrade and the transaction are tested step by step: a failure and a stop at each step, then a retry"
+kind: test
+complexity: 5
+dependsOn:
+  - t1-mod-target
+parallel: false
+security: true
+files:
+  - src_mcp/tests/TheClaudeModInstallIsATransactionTests.cs
+dod:
+  - id: d1
+    item: "an upgrade over a mod folder that holds files ends with the new files in place, no aside and no temporary folder; the test runs on Linux, where a rename over a folder that is not empty fails"
+  - id: d2
+    item: "a failure is put in at each step in turn (the temporary folder written, the old folder moved aside, the new folder renamed in, the registration written): after each one the old folder is in place byte for byte and the registration is as it was"
+  - id: d3
+    item: "a stop is put in at each step in turn (the run ends there and cleans nothing): the next run recovers and ends with the new mod installed and registered, and with no leftover folder"
+  - id: d4
+    item: "a retry after each failure succeeds; an aside or a temporary folder that the install record does not name is never touched"

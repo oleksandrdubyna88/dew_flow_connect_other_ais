@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-commands-json
+title: "The one-shot mode --commands-json: each text that coai gives to the main AI, read-only, with sizes"
+kind: code
+complexity: 4
+dependsOn:
+  - t1-prompts-json
+parallel: false
+security: false
+files:
+  - src_mcp/src/CommandsJsonMode.cs
+  - src_mcp/src/Program.cs
+  - src_mcp/src/Tools.cs
+  - src_mcp/src/Prompts.cs
+  - .agents/PROJECT.md
+  - src_mcp/tests/TheCommandsJsonModeTests.cs
+dod:
+  - id: d1
+    item: "red first; the mode prints one JSON object with a row for the server instructions, for each MCP tool (name and description), for the MCP prompt cons, for the text of --roles --format claude-hook and for the codex instruction block; each row has its facet, bytes, a token estimate and the long mark"
+  - id: d2
+    item: "the texts are read from the same definitions that the server serves: a test compares the tool rows with the tools of a real initialize and tools/list of the binary"
+  - id: d3
+    item: "the same exit codes and the same reader rule as --prompts-json; .agents/PROJECT.md names the mode"

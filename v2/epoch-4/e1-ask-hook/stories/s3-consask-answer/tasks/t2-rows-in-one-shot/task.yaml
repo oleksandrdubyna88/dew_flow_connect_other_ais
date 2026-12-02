@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-rows-in-one-shot
+title: "AskHookConsultants: the consask rows run from the one-shot process through the same service as the consask tool"
+kind: code
+complexity: 7
+dependsOn:
+  - t1-hook-question
+parallel: false
+security: true
+files:
+  - src_mcp/src/Hooks/AskHookConsultants.cs
+  - src_mcp/src/Server/QuestionConsult/QuestionConsultService.cs
+  - src_mcp/src/Server/QuestionConsult/QuestionFanOut.cs
+  - src_mcp/tests/TheAskHookConsultantsTests.cs
+dod:
+  - id: d1
+    item: "red first; the rows are the enabled rows of COAI_CONSASK_ROWS and run in parallel through QuestionConsultService and QuestionFanOut, not through a second launcher; the record is written to question_consults like a consask call, marked as asked by the hook"
+  - id: d2
+    item: "each row has the time that is left to the internal deadline, never more than its own RowBudget; at the deadline every row process tree is killed before the process exits"
+  - id: d3
+    item: "consask switched off, rows that cannot be read, no row enabled or a spent quota gives no answer and one notice a day; nothing is sent then"
+  - id: d4
+    item: "the secret values of the rows reach the child processes the same way as for the consask tool; no secret value is in argv or in a log line; the test runs with FakeCli rows only"

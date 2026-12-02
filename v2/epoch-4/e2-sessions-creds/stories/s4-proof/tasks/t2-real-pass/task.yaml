@@ -1,0 +1,18 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-real-pass
+title: "One real pass on the owner's Windows: the tree, a new session, attach, a cut connection, the reconnect"
+kind: measure
+complexity: 3
+dependsOn:
+  - t1-start-budget
+parallel: false
+security: false
+files:
+  - v2/epoch-4/e2-sessions-creds/RESULTS_e2_proof.md
+dod:
+  - id: d1
+    item: "the file records each step with what the owner saw: the tree with a real VM, a session made in the sessions folder, the attach, a resume of a Claude session whose id was written down before the pass (the session that opens has that id and shows its earlier messages), the cut and the time to the reconnect, and a clean exit with no retry"
+  - id: d2
+    item: "each consent dialog of creds that appeared is listed; a step that could not be run is said as not run with the reason"
+  - id: d3
+    item: "the proof matches the contract that was built: with rule R1 applied the file shows the approved doneWhen line, the cut with no attach by itself, and the reattach action; with rule R2 applied it shows the approved line for the PNG"

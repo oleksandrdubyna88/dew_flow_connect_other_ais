@@ -1,0 +1,30 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-pages-module
+title: "shell/modules/pages: one panel for each page id, loaded on the first open, with a strict content policy"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-adopt-kit
+parallel: false
+security: true
+files:
+  - src_vs_code/shell/modules/pages/index.ts
+  - src_vs_code/shell/modules/pages/pageHtml.ts
+  - src_vs_code/shell/entry.ts
+  - src_vs_code/shell/ids.ts
+  - src_vs_code/package.json
+  - src_vs_code/scripts/bundle-entries.json
+  - src_vs_code/scripts/bundle-lib.mjs
+  - src_vs_code/src/test/pagesModule.test.ts
+  - src_vs_code/src/test/entryPurity.test.ts
+dod:
+  - id: d1
+    item: "red first; one command coai.openPage with a page id from a fixed list; an unknown id is refused with the legal ids; a page that is open is shown again, not opened a second time"
+  - id: d2
+    item: "the module is dist/modules/pages.js and each page is one browser bundle dist/pages/<id>.js; both kinds are rows of bundle-entries.json with byte budgets; the entry only registers the command and the panel serializer"
+  - id: d3
+    item: "the page HTML has a content policy with a nonce for the one script and the two stylesheets and allows nothing else; it reuses webviewHtml.ts and webviewNonce.ts"
+  - id: d4
+    item: "a message from a page is checked by type and by field before the host acts on it; an unknown message does nothing"
+  - id: d5
+    item: "entryPurity.test.ts and the entry firewall pass; the entry bundle stays inside 16 KiB"

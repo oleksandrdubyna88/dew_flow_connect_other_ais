@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-client-and-tree
+title: "The sessions module: a lazy view, the one client of the creds MCP, and the tree VM, user, session"
+dependsOn:
+  - s1-spike

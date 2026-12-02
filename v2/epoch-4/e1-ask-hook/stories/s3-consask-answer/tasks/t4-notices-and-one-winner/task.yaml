@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-notices-and-one-winner
+title: "The notices of the hook, and the proof that parallel calls have one winner"
+kind: code
+complexity: 4
+dependsOn:
+  - t3-majority
+parallel: false
+security: true
+files:
+  - src_mcp/core/Notices/ServerNoticeCodes.cs
+  - src_mcp/src/Hooks/AskHookNotices.cs
+  - src_mcp/tests/TheAskHookHasOneWinnerTests.cs
+dod:
+  - id: d1
+    item: "the notice ask-hook-answered is written one time for an answered call: its class is outcome, and it names each question, the labels that were chosen and the models that agreed, through Redaction; it makes no toast and is shown on the notifications page only (the owner, 2026-12-02): the server writes it to the notice file and no other place"
+  - id: d2
+    item: "the notice ask-hook-failed has the class failure and is written at most one time a day for each reason (consask off or no row, the deadline, an output that could not be written); a call with no majority writes ask-hook-not-settled, not a failure"
+  - id: d3
+    item: "the test starts 10 processes of the real binary at the same time with one session id and FakeCli rows that agree: exactly one stdout holds the JSON object and 9 are empty; the test passes 10 times in a row"

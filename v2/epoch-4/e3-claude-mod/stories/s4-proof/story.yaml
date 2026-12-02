@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s4-proof
+title: "Proof: one real WSL session shows the band, and the documents"
+dependsOn:
+  - s3-install

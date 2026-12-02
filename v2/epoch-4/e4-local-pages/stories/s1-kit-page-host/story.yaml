@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-kit-page-host
+title: "The existing UI kit (0.2.0) becomes a dependency, and one lazy module hosts every new page; the facet chips and the page test harness come with it"
+dependsOn: []

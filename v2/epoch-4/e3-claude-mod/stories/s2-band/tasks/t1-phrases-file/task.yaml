@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-phrases-file
+title: "The phrases reach the band: the extension keeps a person-level phrase file, and --band-json reads it"
+kind: code
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_vs_code/src/phrasesFile.ts
+  - src_vs_code/src/phrases.ts
+  - src_vs_code/src/test/phrasesFile.test.ts
+  - src_mcp/src/BandJsonMode.cs
+  - src_mcp/tests/BandJsonModeTests.cs
+dod:
+  - id: d1
+    item: "red first; the extension writes phrases.json in the data directory with the atomic writer when the phrases change and one time after the sidebar said menuReady; nothing is written during activation"
+  - id: d2
+    item: "BandJsonMode reads the file into phrases: at most 30 phrases, each text at most 2000 characters; a missing, empty or broken file is an empty list and exit 0; the mode stays a reader and never makes the data directory"
+  - id: d3
+    item: "the phrase text is the same in the settings and in the band: a test sets a phrase with quotes, a new line and non-Latin letters and reads it back equal"

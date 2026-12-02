@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-band
+title: "The band above the prompt: phrase buttons, active consultations and open failures, read from coai-mcp --band-json every 5 seconds"
+dependsOn:
+  - s1-road-and-skeleton

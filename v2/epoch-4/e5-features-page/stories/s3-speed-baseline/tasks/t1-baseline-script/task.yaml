@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-baseline-script
+title: "scripts/speed-baseline.mjs: one table from the plan report, the CI runs and the size of the fixed texts; no model call"
+kind: measure
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files:
+  - scripts/speed-baseline.mjs
+  - scripts/speed-baseline.test.mjs
+dod:
+  - id: d1
+    item: "the script reads --plan-tree of v2 for the items of epoch 4 (the wall time, the gates and rounds, the role jobs, the sizes that are known) and the CI runs of the pull requests of the epoch from the gh command (queued, started, ended)"
+  - id: d2
+    item: "it reads the bytes of every prompt and command from --prompts-json and --commands-json when the binary has them, and the bytes of the rules that a session start loads, as the fixed share of a task"
+  - id: d3
+    item: "for each epic it prints the time from the first event to the merge, the time inside gates, the time inside CI and the rest; a value that could not be measured is a dash with the reason, never a zero"
+  - id: d4
+    item: "the test runs the script on recorded inputs; the script makes no model call and writes only its output file"

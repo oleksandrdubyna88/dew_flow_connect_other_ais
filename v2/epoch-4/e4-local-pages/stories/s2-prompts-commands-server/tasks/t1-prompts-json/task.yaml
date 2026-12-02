@@ -1,0 +1,27 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-prompts-json
+title: "The one-shot mode --prompts-json: each prompt that coai sends to another model, shipped text and override, with sizes"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/src/PromptsJsonMode.cs
+  - src_mcp/src/Program.cs
+  - src_mcp/src/Server/RolePrompts.cs
+  - shared/prompt-facets.json
+  - .agents/PROJECT.md
+  - src_mcp/tests/ThePromptsJsonModeTests.cs
+  - src_mcp/tests/AReaderModeNeverMakesTheDataDirectoryTests.cs
+dod:
+  - id: d1
+    item: "red first; the mode prints one JSON object: for each prompt its id, facet, title, shipped text, the effective text that the resolver gives (RolePrompts), the override text when there is one, editable true or false with a reason, the bytes of each, a token estimate marked as an estimate, and long: true above a named constant"
+  - id: d2
+    item: "editable is true only for a prompt whose real invocation takes its text from the same resolver that this mode asks (RolePrompts.For and its sisters), by the same id; the set of such ids is ONE list that the resolver owns; a prompt that is read in another way (ShippedDefaultFor, a text built in code) is editable false"
+  - id: d3
+    item: "the facets are gates, review, documents, cons, consask, roles and coder, from shared/prompt-facets.json; a test fails when an embedded prompt has no facet, and names the prompt"
+  - id: d4
+    item: "the mode is a reader: it never makes the data directory, exits 0 with the object, 65 for a wrong argument, 74 for a file that cannot be read and never 64; .agents/PROJECT.md names the mode"
+  - id: d5
+    item: "the coder prompt of each vendor is one row each (decision 40); the hook prompt ask-hook of E1 gets the facet consask when it exists"
