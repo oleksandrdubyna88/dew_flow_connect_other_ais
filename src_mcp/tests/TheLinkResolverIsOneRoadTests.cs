@@ -34,6 +34,7 @@ public sealed class TheLinkResolverIsOneRoadTests
         ["src_mcp/src/Server/Keys/KeySourceReader.cs"] = "refuses a keys file that is itself a link and never reads through it; the person names the real file",
         ["src_mcp/runners/Files/BoundedFile.cs"] = "refuses a file that is itself a link, on a path the product owns",
         ["src_mcp/runners/Context/ContextAssembler.cs"] = "names an untracked link git listed, and never follows it; git lists no path through a link",
+        ["src_mcp/src/Install/ClaudeMod.cs"] = "refuses a mods folder, or the mod folder, that is itself a link and never follows it; the folder is under the person's own Claude config folder, and a link there would send the files the installer writes (and deletes) to another place",
     };
 
     [Fact]
