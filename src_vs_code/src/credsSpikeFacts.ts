@@ -25,6 +25,12 @@ export interface CredsRoad {
   readonly args: readonly string[];
 }
 
+/**
+ * S2: what a dropped ssh connection looks like to the extension. `'unknown'` until measured; `'non-zero-code'`: the terminal closes with an exit code that is not 0 (the plan's
+ * assumption, code 255 of ssh); `'none'`: the spike saw no signal, so rule R1 of the SPEC applies and nothing reattaches by itself.
+ */
+export type DropSignal = 'unknown' | 'non-zero-code' | 'none';
+
 /** What the spike records; every field says in its remark which measure (S1 to S4) gives it. */
 export interface CredsSpikeFacts {
   /** S1: the road. `undefined` = not measured: the client then answers that the creds MCP was not found. */
@@ -34,9 +40,19 @@ export interface CredsSpikeFacts {
   /** S4: creds answers no second call while a dialog is open, so the client queues its calls. `false` until measured. */
   readonly serializesCalls: boolean;
   /** S2: the signal of a dropped session (story s3 reads it). `'unknown'` until measured. */
-  readonly dropSignal: 'unknown';
+  readonly dropSignal: DropSignal;
   /** S3: the road of a file to the host (story s4 reads it). `'unknown'` until measured. */
   readonly fileRoad: 'unknown';
+  /**
+   * S2 (the naming probe of the spike): the tool that opens a saved session's terminal. `creds_open_terminal` is the plan's value (its terminal is named `Creds: <host> / <session>`); the spike
+   * confirms it or names `creds_run`. Story s3 reads it; no other file names the tool.
+   */
+  readonly attachTool: 'creds_open_terminal' | 'creds_run';
+  /**
+   * S4 (the `creds_create` probe): the argument of `creds_create` that binds a new terminal entry to its host entry, and the folder the sessions go in. The plan's values until the spike has
+   * measured what creds takes: the host entry id as `host`, in the folder named "coai sessions". A refusal of creds is shown with its own words and changes nothing.
+   */
+  readonly createShape: { readonly hostArg: string; readonly folder: string };
   /** S1: the names of the editor's environment that the creds MCP child is given — nothing else of it. The plan's list until the spike has measured it. */
   readonly envNames: readonly string[];
 }
@@ -62,6 +78,8 @@ export const SPIKE_FACTS: CredsSpikeFacts = {
   consentTools: PLANNED_CONSENT_TOOLS,
   serializesCalls: false,
   dropSignal: 'unknown',
+  attachTool: 'creds_open_terminal',
+  createShape: { hostArg: 'host', folder: 'coai sessions' },
   fileRoad: 'unknown',
   envNames: PLANNED_ENV_NAMES,
 };

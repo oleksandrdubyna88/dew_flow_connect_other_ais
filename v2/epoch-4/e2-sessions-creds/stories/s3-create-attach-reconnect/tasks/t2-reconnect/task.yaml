@@ -3,6 +3,7 @@ id: t2-reconnect
 title: "sessionReconnect: a pure state machine with a timer seam: backoff 1, 2, 4, 8, 16, 30, 60 seconds, at most 10 tries, no try after exit code 0"
 kind: code
 complexity: 6
+status: done  # d5 (rule R1) is an open question for the owner: the machine reads the spike signal from credsSpikeFacts.dropSignal; with "none" nothing reattaches by itself
 dependsOn:
   - t1-create-attach-resume
 parallel: false
