@@ -27,9 +27,13 @@ export interface CredsRoad {
 
 /**
  * S2: what a dropped ssh connection looks like to the extension. `'unknown'` until measured; `'non-zero-code'`: the terminal closes with an exit code that is not 0 (the plan's
- * assumption, code 255 of ssh); `'none'`: the spike saw no signal, so rule R1 of the SPEC applies and nothing reattaches by itself.
+ * assumption, code 255 of ssh); `'none'`: the spike saw no signal, so rule R1 of the SPEC applies and nothing reattaches by itself. `'unknown'` ACTS AS `'none'`: before the spike has
+ * measured a signal, the product reattaches nothing by itself (security verify N-6).
  */
 export type DropSignal = 'unknown' | 'non-zero-code' | 'none';
+
+/** The names that the argument binding a new terminal entry to its host entry may have: a union of literals, so it can never be `name`, `kind`, `folder` or `fields`. The spike may add a literal. */
+export type HostArg = 'host';
 
 /** What the spike records; every field says in its remark which measure (S1 to S4) gives it. */
 export interface CredsSpikeFacts {
@@ -52,7 +56,7 @@ export interface CredsSpikeFacts {
    * S4 (the `creds_create` probe): the argument of `creds_create` that binds a new terminal entry to its host entry, and the folder the sessions go in. The plan's values until the spike has
    * measured what creds takes: the host entry id as `host`, in the folder named "coai sessions". A refusal of creds is shown with its own words and changes nothing.
    */
-  readonly createShape: { readonly hostArg: string; readonly folder: string };
+  readonly createShape: { readonly hostArg: HostArg; readonly folder: string };
   /** S1: the names of the editor's environment that the creds MCP child is given — nothing else of it. The plan's list until the spike has measured it. */
   readonly envNames: readonly string[];
 }

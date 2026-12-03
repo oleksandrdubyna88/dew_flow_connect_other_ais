@@ -43,9 +43,9 @@ export interface CloseInfo {
 export type CloseKind = 'drop' | 'clean' | 'person' | 'removed' | 'no-signal';
 
 /**
- * Reads a close by the spike's signal. A close by the person or of a removed session is never a drop; code 0 is a clean end. With the signal `unknown` (the
- * spike has not run) or `non-zero-code`, a non-zero number is a drop. With `none` the spike saw nothing that tells a drop from a clean end: rule R1, nothing
- * reconnects by itself, and the node shows the reattach action.
+ * Reads a close by the spike's signal. A close by the person or of a removed session is never a drop; code 0 is a clean end. Only with the signal `non-zero-code`
+ * (the spike measured it) is a non-zero number a drop. With `none` the spike saw nothing that tells a drop from a clean end, and with `unknown` it has not run: rule R1,
+ * nothing reconnects by itself, and the node shows the reattach action.
  */
 export function classifyClose(info: CloseInfo, signal: DropSignal): CloseKind {
   return fixedKind(info) ?? (readsAsDrop(info, signal) ? 'drop' : 'no-signal');
@@ -55,7 +55,7 @@ export function classifyClose(info: CloseInfo, signal: DropSignal): CloseKind {
 const fixedKind = (info: CloseInfo): CloseKind | undefined => (info.removed === true ? 'removed' : (info.byPerson ? 'person' : (info.code === 0 ? 'clean' : undefined)));
 
 /** Whether a close with this code is a drop under the spike's signal. */
-const readsAsDrop = (info: CloseInfo, signal: DropSignal): boolean => signal !== 'none' && typeof info.code === 'number';
+const readsAsDrop = (info: CloseInfo, signal: DropSignal): boolean => signal === 'non-zero-code' && typeof info.code === 'number';
 
 /** What `attach` answers: a terminal opened, or it did not (a refusal, a deadline, no creds MCP). */
 export type AttachResult = 'opened' | 'failed';

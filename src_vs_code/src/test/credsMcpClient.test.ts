@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
 import { CredsSession, type Clock } from '../credsMcpSession';
-import { CONSENT_DEADLINE_MS, failureSentence, PLAIN_DEADLINE_MS, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
+import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
@@ -472,4 +472,36 @@ test('E2S-13: stop() answers only when the tree is gone: a child that ignores SI
   await until('the child ended before stop() answered', () => !alive(child), 1_500);
   await until('the grandchild ended before stop() answered', () => !alive(grandchild), 1_500);
   assert.equal((await client.call('creds_list').result).kind, 'failed', 'a stopped client starts nothing');
+});
+
+test('E2S-25: an object is sent only as the "fields" of creds_create; under any other key or tool the call ends as protocol and nothing is sent', async (t) => {
+  const { client, tools, release } = rig(t, []);
+  writeFileSync(release, 'x'); // the person has answered every dialog already: the one valid creds_create below must not wait for a click
+  const nested = { command: 'x' };
+  const wrong = [
+    client.call('creds_exec', { entry: 'h1', command: 'echo', fields: nested }),
+    client.call('creds_exec', { entry: nested as never, command: 'echo' }),
+    client.call('creds_create', { name: nested as never, kind: 'terminal', fields: nested }),
+    client.call('creds_create', { name: 'n', kind: 'terminal', folder: nested as never }),
+  ];
+  for (const call of wrong) {
+    const outcome = await call.result;
+    assert.equal(outcome.kind === 'failed' && outcome.why, 'protocol');
+  }
+  assert.deepEqual(tools(), [], 'nothing reached the child');
+  const right = await client.call('creds_create', { name: 'n', kind: 'terminal', host: 'h1', fields: nested }).result;
+  assert.equal(right.kind, 'ok');
+  assert.deepEqual(tools(), ['creds_create']);
+});
+
+test('E2S-17: a refusal whose error is not text, or a JSON body marked as an error, never becomes the text of the whole answer; a long text is cut', () => {
+  const result = (body: unknown, isError = false): unknown => ({ isError, content: [{ type: 'text', text: JSON.stringify(body) }] });
+  const secret = 'PRIVATE-ANSWER-WORDS';
+  for (const outcome of [outcomeOfToolResult(result({ error: { secret }, hint: 1 })), outcomeOfToolResult(result({ items: [secret] }, true)), outcomeOfToolResult(result({ error: null, secret }))]) {
+    assert.deepEqual(outcome, { kind: 'refused', error: UNREADABLE_REFUSAL, hint: '' });
+  }
+  const long = outcomeOfToolResult({ isError: true, content: [{ type: 'text', text: 'w'.repeat(5_000) }] });
+  assert.equal(long.kind === 'refused' && long.error.length, REFUSAL_TEXT_MAX + 1);
+  const plain = outcomeOfToolResult(result({ error: 'No window.', hint: 'Open one.' }));
+  assert.deepEqual(plain, { kind: 'refused', error: 'No window.', hint: 'Open one.' });
 });

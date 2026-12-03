@@ -130,15 +130,28 @@ function textOf(result: unknown): string | undefined {
 
 const isRefusal = (body: unknown): body is { readonly error: string; readonly hint?: unknown } => isObject(body) && typeof body.error === 'string';
 
-const refusedText = (text: string): CredsOutcome => ({ kind: 'refused', error: text, hint: '' });
+/** The longest text of an answer that is shown as a sentence when it is not a `{error, hint}` of creds. */
+export const REFUSAL_TEXT_MAX = 300;
 
-/** The outcome of a body that parsed. A `{error, hint}` is a refusal whatever `isError` says; `isError` alone is a refusal in the text's own words. */
-function outcomeOfBody(body: unknown, text: string, isError: boolean): CredsOutcome {
+/** What is said when creds refuses and its `error` is not text: never the whole answer (security verify E2S-17). */
+export const UNREADABLE_REFUSAL = 'creds refused the call without a message that coai can read.';
+
+const refusedText = (text: string): CredsOutcome => ({ kind: 'refused', error: text.length > REFUSAL_TEXT_MAX ? `${text.slice(0, REFUSAL_TEXT_MAX)}…` : text, hint: '' });
+
+/** A body that has an `error` member that is not text. */
+const hasOddError = (body: unknown): boolean => isObject(body) && 'error' in body && typeof body.error !== 'string';
+
+/** The outcome of a body that parsed. A `{error, hint}` is a refusal whatever `isError` says; a JSON body that `isError` marks, or whose `error` is not text, is a refusal with a FIXED sentence (never the answer's own text). */
+function outcomeOfBody(body: unknown, isError: boolean): CredsOutcome {
   if (isRefusal(body)) {
     return { kind: 'refused', error: body.error, hint: textOr(body.hint, '') };
   }
 
-  return isError ? refusedText(text) : { kind: 'ok', body };
+  if (hasOddError(body) || isError) {
+    return { kind: 'refused', error: UNREADABLE_REFUSAL, hint: '' };
+  }
+
+  return { kind: 'ok', body };
 }
 
 /**
@@ -155,7 +168,7 @@ export function outcomeOfToolResult(result: unknown): CredsOutcome {
 function outcomeOfText(text: string, isError: boolean): CredsOutcome {
   const body = parse(text);
   if (body !== undefined) {
-    return outcomeOfBody(body.value, text, isError);
+    return outcomeOfBody(body.value, isError);
   }
 
   return isError ? refusedText(text) : failed('protocol');

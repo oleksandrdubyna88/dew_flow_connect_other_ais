@@ -68,6 +68,9 @@ interface Slot {
 
 const isTool = (name: string): boolean => (CREDS_TOOLS as readonly string[]).includes(name);
 
+/** An object is an argument of exactly one call: the `fields` of `creds_create`. Any other object under any key of any tool is not sent (security verify E2S-25). */
+const objectsAllowed = (tool: string, args: CredsArgs): boolean => Object.entries(args).every(([key, value]) => typeof value !== 'object' || (tool === 'creds_create' && key === 'fields'));
+
 /** How a failed `initialize` is said, by how it ended (a result is not a failure). A child that never started is a creds MCP that is not there. */
 const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (session: CredsSession) => CredsOutcome } = {
   error: () => failed('protocol'),
@@ -156,7 +159,7 @@ export class CredsMcpClient {
   }
 
   private begin(id: number, slot: Slot, args: CredsArgs, consent: boolean): void {
-    const refused = this.refusalBeforeStart(slot.tool);
+    const refused = this.refusalBeforeStart(slot.tool, args);
     if (refused !== undefined) {
       this.end(id, slot, refused);
 
@@ -170,8 +173,15 @@ export class CredsMcpClient {
     run.catch(() => { this.end(id, slot, failed('protocol')); });
   }
 
-  private refusalBeforeStart(tool: string): CredsOutcome | undefined {
-    return this.disposed ? failed('closed') : isTool(tool) ? undefined : failed('unknown-tool', tool);
+  private refusalBeforeStart(tool: string, args: CredsArgs): CredsOutcome | undefined {
+    if (this.disposed) {
+      return failed('closed');
+    }
+    if (!isTool(tool)) {
+      return failed('unknown-tool', tool);
+    }
+
+    return objectsAllowed(tool, args) ? undefined : failed('protocol');
   }
 
   /** In queue mode the next call starts when the one before it has ended; otherwise at once. */

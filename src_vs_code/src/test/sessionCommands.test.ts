@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { CredsMcpClient, type CredsArgs } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
 import { SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
-import { attachSession, commandLine, createdId, createRequest, createSession, NO_ID_SENTENCE, OPENED_SENTENCE, resumeSession, type CredsPort } from '../sessionCommands';
+import { attachSession, commandLine, createdId, createRequest, createSession, NO_ID_SENTENCE, OPENED_SENTENCE, resumeSession, rowIdOf, type CredsPort } from '../sessionCommands';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 
@@ -124,4 +124,31 @@ test('the request reaches the creds MCP as one call with the names of the checke
   assert.equal(result.changed, true);
   const calls = readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; tool?: string; argumentNames?: string[] }).filter((one) => one.method === 'tools/call');
   assert.deepEqual(calls.map((one) => [one.tool, [...(one.argumentNames ?? [])].sort()]), [['creds_create', ['fields', 'folder', 'host', 'kind', 'name']]]);
+});
+
+test('E2S-24 e: the row gate: only an object with a text id is a row; anything a forged command argument can be is not', () => {
+  assert.equal(rowIdOf({ id: 'session:e-1' }), 'session:e-1');
+  for (const forged of [undefined, null, 'session:e-1', 7, ['session:e-1'], {}, { id: 7 }, { id: undefined }, { id: null }, () => 'x']) {
+    assert.equal(rowIdOf(forged), undefined, `a forged argument: ${typeof forged}`);
+  }
+});
+
+test('E2S-25: the host argument is a union of literal names: "name", "kind", "folder" and "fields" cannot be it', () => {
+  // @ts-expect-error a name of another argument of creds_create is not a legal hostArg; this line stops compiling without the union
+  const clash: CredsSpikeFacts = { ...SPIKE_FACTS, createShape: { hostArg: 'name', folder: 'coai sessions' } };
+  assert.equal(clash.createShape.hostArg, 'name');
+  const request = createRequest({ hostEntryId: 'h-1', sessionName: 'work_1' }, { ...SPIKE_FACTS, createShape: { hostArg: 'host', folder: 'coai sessions' } });
+  assert.equal(request.kind === 'request' && request.args.name, 'work_1');
+});
+
+test('E2S-17: the module shows creds\' words with the notice field "shown" and keeps a fixed title: the title of every sessions notice that carries them is a literal', () => {
+  const source = readFileSync(join(process.cwd(), 'shell', 'modules', 'sessions', 'index.ts'), 'utf8');
+  assert.ok(!/title:\s*(result\.sentence|message|result\b)/u.test(source), 'no title is built from creds\' text or a sentence of a command');
+  for (const code of ['sessions-command-done', 'sessions-command-refused', 'sessions-reconnect-gave-up']) {
+    const at = source.indexOf(`code: '${code}'`);
+    assert.ok(at > 0, code);
+    const call = source.slice(at, source.indexOf('})', at));
+    assert.match(call, /title: '[^'$]+'/u, `${code}: a fixed title`);
+    assert.match(call, /shown: /u, `${code}: the words go in \`shown\``);
+  }
 });

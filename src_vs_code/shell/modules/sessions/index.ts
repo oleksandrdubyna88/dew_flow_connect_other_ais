@@ -11,7 +11,7 @@ import { realClock } from '../../../src/credsMcpSession';
 import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify } from '../../../src/notify';
-import { attachSession, createSession, resumeSession, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
+import { attachSession, createSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
 import { SessionsController } from '../../../src/sessionsController';
 import { SessionsReconnector } from '../../../src/sessionsReconnector';
 import type { ViewItem } from '../../../src/sessionsView';
@@ -46,7 +46,7 @@ function windowOf(): Window {
         return entryId !== undefined && (await attachSession(client, entryId, SPIKE_FACTS)).opened === true ? 'opened' : 'failed';
       },
       signal: () => SPIKE_FACTS.dropSignal,
-      say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-gave-up', title: message }); },
+      say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-gave-up', title: 'A saved session dropped and was not attached again.', shown: message }); },
     });
     window = {
       client,
@@ -88,12 +88,12 @@ function treeItem(row: ViewItem): vscode.TreeItem {
 /** Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words. */
 function report(result: CommandResult, open: Window): void {
   if (result.changed) {
-    void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-command-done', title: result.sentence });
+    void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-command-done', title: 'Saved sessions:', shown: result.sentence });
     open.controller.refresh();
 
     return;
   }
-  void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-command-refused', title: result.sentence });
+  void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-command-refused', title: 'Saved sessions, not done:', shown: result.sentence });
 }
 
 /** The name and the optional resume id of a new session. A cancel at either question ends it with nothing sent. */
@@ -122,11 +122,12 @@ async function createCommand(open: Window): Promise<void> {
   }
 }
 
-/** A row of the view: an object with a text `id`. */
-const isIdRow = (row: unknown): row is { readonly id: string } => typeof row === 'object' && row !== null && typeof (row as { id?: unknown }).id === 'string';
-
 /** The session of the row that a node's button was pressed on. */
-const sessionOf = (open: Window, row: unknown): ReturnType<SessionsController['sessionOfRow']> => (isIdRow(row) ? open.controller.sessionOfRow(row.id) : undefined);
+const sessionOf = (open: Window, row: unknown): ReturnType<SessionsController['sessionOfRow']> => {
+  const id = rowIdOf(row);
+
+  return id === undefined ? undefined : open.controller.sessionOfRow(id);
+};
 
 /** Resume: the id of the Claude session is read from the session's open terminal. The reader of `remoteSessionHost.ts` lives in the chat module's bundle and is not reachable from here yet, so the id is not read and resume attaches and says so (story s3 task t1, partial). */
 const readNoId = (): Promise<string | undefined> => Promise.resolve(undefined);

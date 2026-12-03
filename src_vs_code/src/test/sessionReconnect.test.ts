@@ -75,7 +75,7 @@ test('the delays are 1, 2, 4, 8, 16, 30 and 60 s, then 60 s again', () => {
 test('a drop asks for an attach after the first delay, and not before', async () => {
   const { clock, machine, calls } = rig([]);
   machine.opened();
-  machine.closed(classifyClose(DROP, 'unknown'));
+  machine.closed(classifyClose(DROP, 'non-zero-code'));
   clock.advance(999);
   await flush();
   assert.equal(calls.length, 0);
@@ -200,7 +200,10 @@ test('a close with no code is no signal; with the spike signal "none" even code 
   assert.equal(classifyClose({ code: undefined, byPerson: false }, 'unknown'), 'no-signal');
   assert.equal(classifyClose({ code: 255, byPerson: false }, 'none'), 'no-signal');
   assert.equal(classifyClose({ code: 255, byPerson: false }, 'non-zero-code'), 'drop');
-  assert.equal(classifyClose({ code: 1, byPerson: false }, 'unknown'), 'drop');
+  assert.equal(classifyClose({ code: 1, byPerson: false }, 'non-zero-code'), 'drop');
+  // Security verify N-6: before the spike has measured a signal (`unknown`) nothing reattaches by itself, as with `none` (rule R1).
+  assert.equal(classifyClose({ code: 255, byPerson: false }, 'unknown'), 'no-signal');
+  assert.equal(classifyClose({ code: 1, byPerson: false }, 'unknown'), 'no-signal');
   assert.equal(classifyClose({ code: 0, byPerson: false }, 'none'), 'clean');
 });
 

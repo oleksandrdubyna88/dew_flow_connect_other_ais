@@ -303,7 +303,9 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // question `read-accounts-permission` (a modal) and the notice of an Allow that the file did not take `accounts-permission-not-kept` (a warning with the action Save now) come.
 // 180 -> 179 on 2026-11-26 (E2.S4 of todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md), three codes: the two notices of E1.S4 go (`accounts-hosts-allowed`, `accounts-read-every-ten-minutes`) and
 // the one notice of the tab comes (`accounts-can-be-shown`, one action Open).
-const PLACES_THIS_SPEAKS = 179;
+// 179 -> 184 on 2026-12-03 (epoch 4 E2 s3 t1, the saved sessions commands), five codes of the sessions module: `sessions-command-done`, `sessions-command-refused`, `sessions-no-host-entry`,
+// `sessions-no-session-row` and `sessions-reconnect-gave-up`. The words of creds are in the field `shown`, which the ledger does not keep.
+const PLACES_THIS_SPEAKS = 184;
 
 test('E2S4-T9: the one notice of the accounts tab is in the inventory by its code, and the two of E1.S4 are not', () => {
   const { codes } = count();

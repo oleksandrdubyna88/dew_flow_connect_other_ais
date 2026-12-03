@@ -57,7 +57,7 @@ function rig(options: { readonly answers?: readonly AttachResult[]; readonly sig
   const messages: string[] = [];
   let saved = options.saved ?? (() => true);
   const reconnector = new SessionsReconnector({
-    window, clock, isSaved: (name) => name === NAME && saved(), signal: () => options.signal ?? 'unknown', say: (message) => { messages.push(message); },
+    window, clock, isSaved: (name) => name === NAME && saved(), signal: () => options.signal ?? 'non-zero-code', say: (message) => { messages.push(message); },
     attach: async (name) => { attaches.push(name); return options.answers?.[attaches.length - 1] ?? 'opened'; },
   });
   const terminal = (name: string, exitStatus?: TerminalLike['exitStatus']): TerminalLike => ({ name, exitStatus });
@@ -155,6 +155,15 @@ test('ten drops in a row end with the one message', async () => {
 
 test('the spike signal "none" (rule R1): a cut connection reattaches nothing by itself', async () => {
   const r = rig({ signal: 'none' });
+  r.open(r.terminal(NAME));
+  r.close(r.terminal(NAME, { code: 255, reason: 2 }));
+  r.clock.advance(10 * 60_000);
+  await flush();
+  assert.deepEqual(r.attaches, []);
+});
+
+test('the spike signal "unknown" (not measured yet) acts as "none": a cut connection reattaches nothing by itself (security verify N-6)', async () => {
+  const r = rig({ signal: 'unknown' });
   r.open(r.terminal(NAME));
   r.close(r.terminal(NAME, { code: 255, reason: 2 }));
   r.clock.advance(10 * 60_000);

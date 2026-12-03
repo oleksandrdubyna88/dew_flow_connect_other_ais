@@ -47,6 +47,11 @@ export interface Notice {
   readonly subject?: string;
   /** What the person sees. */
   readonly title: string;
+  /**
+   * Words that are shown after the title and are NEVER written to the ledger: another program's own text (the creds MCP's error and hint). A presentation field like
+   * `as`, so `given` leaves it out of the record (security verify E2S-17).
+   */
+  readonly shown?: string;
   /** What it says underneath — an exception's text, a server's answer, the long half. */
   readonly detail?: string;
   /** What to do about it, in this product's own words. */
@@ -83,7 +88,7 @@ export interface Notice {
  * API to call; `actions` and `modal` are how it is presented. None of them is a fact about what
  * happened, and a record is a fact about what happened.</p>
  */
-const PRESENTATION: ReadonlySet<string> = new Set<keyof Notice>(['as', 'actions', 'modal']);
+const PRESENTATION: ReadonlySet<string> = new Set<keyof Notice>(['as', 'actions', 'modal', 'shown']);
 
 /**
  * Only the fields that were given, so a record carries no empty strings.

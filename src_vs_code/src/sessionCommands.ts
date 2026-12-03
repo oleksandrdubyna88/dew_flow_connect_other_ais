@@ -88,7 +88,13 @@ function problemOf(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): str
   return outcome.kind === 'refused' ? (outcome.hint === '' ? outcome.error : `${outcome.error} ${outcome.hint}`) : outcome.sentence;
 }
 
+/**
+ * The `id` of a row that a button of the view was pressed on: an object with a text `id`, or nothing. Anything else (a string, a number, an array, an object without a text `id`) is not a row,
+ * and the module says so instead of looking a session up with it.
+ */
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const rowIdOf = (row: unknown): string | undefined => (isObject(row) && typeof row.id === 'string' ? row.id : undefined);
 
 /** The `id` text of a value that is an object with one. */
 const textId = (value: unknown): string | undefined => (isObject(value) && typeof value.id === 'string' ? value.id : undefined);
