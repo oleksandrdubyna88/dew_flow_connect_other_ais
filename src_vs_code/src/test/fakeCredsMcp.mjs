@@ -7,7 +7,11 @@
 //   --list=<base64 JSON>      the body of creds_list           --folders=<base64 JSON>   the body of creds_folders
 //   --tools=a,b               the tools tools/list names (default: the six tools coai calls)
 //   --silent                  never answers `initialize`       --hang=<tool>             never answers that tool
+//   (always)                  creds_exec, creds_open_terminal and creds_run need the argument `entry` (creds-mcp 0.11.1: exec {entry, command}, terminal {entry}, run {entry});
+//                             a call without it fails at once with "An error occurred invoking '<tool>'." and an error result, as the real server did for `id`
 //   --refuse=<tool>           answers that tool with {error, hint}
+//   --refuse-first=<n>        with --refuse: only the first <n> calls of that tool are refused, the next ones are answered
+//   --create-id=<id>          creds_create answers {id: <id>} (the id of the entry it made)
 //   --die-on=<tool>           exits (code 3) when that tool is called
 //   --hold=<file>             a consent tool (creds_create, creds_run, creds_open_terminal, creds_exec) answers only when <file> exists:
 //                             the person has not answered the dialog until then
@@ -57,8 +61,13 @@ const waiting = [];
 
 const argsById = new Map();
 
+let refused = 0;
+
+const NEEDS_ENTRY = new Set(['creds_exec', 'creds_open_terminal', 'creds_run']);
+
 function body(name, args) {
-  if (options.refuse === name) {
+  if (options.refuse === name && (options['refuse-first'] === undefined || refused < Number(options['refuse-first']))) {
+    refused += 1;
     return { error: 'No CredsForDevs window answered.', hint: 'Open the folder in VS Code with the CredsForDevs extension installed and unlock the vault.' };
   }
   if (name === 'creds_list') {
@@ -68,6 +77,9 @@ function body(name, args) {
     return decode(options.folders);
   }
 
+  if (name === 'creds_create' && options['create-id'] !== undefined) {
+    return { id: options['create-id'] };
+  }
   if (name === 'creds_exec' && options['exec-sha'] === 'true') {
     const match = /printf %s '([A-Za-z0-9+/=]*)'/u.exec(String(args?.command));
     if (match !== null) {
@@ -79,6 +91,13 @@ function body(name, args) {
 }
 
 function answer(id, name) {
+  if (NEEDS_ENTRY.has(name) && typeof argsById.get(id)?.entry !== 'string') {
+    send({ id, result: { content: [{ type: 'text', text: `An error occurred invoking '${name}'.` }], isError: true } });
+    busy = false;
+    argsById.delete(id);
+
+    return;
+  }
   if (options.overflow === name) {
     process.stdout.write('x'.repeat(2_000_000));
 

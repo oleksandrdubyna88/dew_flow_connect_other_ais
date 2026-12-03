@@ -122,7 +122,7 @@ test('a cut that closes with code 0 or no code is "no signal": rule R1 applies i
 test('the child gets only the allowed names of the environment and its tree ends when the run ends', async (t) => {
   process.env.COAI_SPIKE_SECRET_PROBE = 'must-not-reach-the-child';
   t.after(() => { delete process.env.COAI_SPIKE_SECRET_PROBE; });
-  const r = rig(t, lists([...HOSTS, TERMINAL, ]), { config: { pngSizes: [] } });
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { config: { pngSizes: [] } });
   await r.run();
   const lines = readFileSync(r.record, 'utf8').split('\n').filter((one) => one !== '').map((one) => JSON.parse(one));
   const start = lines.find((one) => one.method === 'start');
@@ -134,9 +134,14 @@ test('the child gets only the allowed names of the environment and its tree ends
     try { process.kill(start.pid, 0); await SLEEP(100); } catch { gone = true; }
   }
   assert.ok(gone, 'the creds MCP child ended with the run');
-  for (const line of lines.filter((one) => one.method === 'tools/call')) {
+  const calls = lines.filter((one) => one.method === 'tools/call');
+  for (const line of calls) {
     assert.ok(Array.isArray(line.argumentNames));
   }
+  // creds-mcp 0.11.1: exec {entry, command}, terminal {entry}, run {entry}. The id of an entry goes as `entry`; the fake fails a call that sends `id`.
+  const byEntry = calls.filter((one) => ['creds_exec', 'creds_open_terminal', 'creds_run'].includes(one.tool));
+  assert.ok(byEntry.length >= 3, 'the run called the three tools');
+  assert.ok(byEntry.every((one) => one.argumentNames.includes('entry') && !one.argumentNames.includes('id')), 'the entry id is sent as `entry`');
 });
 
 test('a refusal of creds is recorded with its error and hint as creds wrote them, and the step is "not run" with the reason', async (t) => {
@@ -232,4 +237,16 @@ test('the driver is outside the product: no bundle reads it and the VSIX exclude
   assert.ok(ignore.includes('scripts/**'));
   const driver = readFileSync(join(process.cwd(), 'scripts', 'spike-sessions', 'driver.mjs'), 'utf8');
   assert.ok(!/creds_vpn|creds_rotate|creds_delete|creds_export_env|creds_query/u.test(driver), 'the driver calls only the six tools that coai calls, plus none that changes secrets');
+});
+
+test('a call that sends `id` instead of `entry` fails at once, as creds-mcp 0.11.1 did on Windows (the fake refuses it)', async (t) => {
+  const dir = owned.ownedDir(t, 'wrongarg');
+  const mcp = new McpStdio({ target: process.execPath, args: [FAKE, `--record=${join(dir, 'r.jsonl')}`, '--exec-sha'] });
+  t.after(() => mcp.stop());
+  await mcp.initialize();
+  const wrong = await mcp.call('creds_exec', { id: 'h1', command: 'echo x' }, { consent: true });
+  assert.equal(wrong.outcome.kind, 'refused');
+  assert.match(wrong.outcome.error, /An error occurred invoking 'creds_exec'/u);
+  const right = await mcp.call('creds_exec', { entry: 'h1', command: 'echo x' }, { consent: true });
+  assert.equal(right.outcome.kind, 'ok');
 });

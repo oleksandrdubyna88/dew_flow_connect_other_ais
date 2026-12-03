@@ -271,7 +271,7 @@ async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
   const openSub = vscode.window.onDidOpenTerminal((terminal) => { opened.push(terminal); });
   const closeSub = vscode.window.onDidCloseTerminal((terminal) => { closed.set(terminal, { code: terminal.exitStatus?.code, reason: terminal.exitStatus?.reason, at: Date.now() }); });
   try {
-    const call = await mcp.call(tool, { id }, { consent: true });
+    const call = await mcp.call(tool, { entry: id }, { consent: true });
     const result = { case: one.id, tool, call: record(call, { dialog: await dialogAsk(tool, call) }) };
     if (call.outcome.kind !== 'ok') {
       return { ...result, terminal: 'none: the call did not succeed' };
@@ -309,7 +309,7 @@ async function sendPng(mcp, id, size, dialogAsk, record) {
   const local = sha256(png);
   const file = `/tmp/coai-spike-${local.slice(0, 8)}.png`;
   const command = COMMANDS.pngWrite.replaceAll('%B64%', png.toString('base64')).replaceAll('%FILE%', file);
-  const call = await mcp.call('creds_exec', { id, command }, { consent: true });
+  const call = await mcp.call('creds_exec', { entry: id, command }, { consent: true });
   const found = call.outcome.kind === 'ok' ? /\b[0-9a-f]{64}\b/u.exec(JSON.stringify(call.outcome.body)) : null;
   const remote = found === null ? undefined : found[0];
 
@@ -325,7 +325,7 @@ async function waitProbe(ctx, mcp, id, fact, dialogAsk) {
   ui.tell('Next: a creds dialog will appear. Do NOT click it for about 5 seconds.');
   const started = Date.now();
   let firstEnded;
-  const first = mcp.call('creds_exec', { id, command: COMMANDS.dialogProbe }, { consent: true }).then((call) => { firstEnded = Date.now() - started; return call; });
+  const first = mcp.call('creds_exec', { entry: id, command: COMMANDS.dialogProbe }, { consent: true }).then((call) => { firstEnded = Date.now() - started; return call; });
   await sleep(config.probeAfterMs ?? 3_000);
   if (firstEnded !== undefined) {
     const call = await first;
@@ -348,7 +348,7 @@ async function waitProbe(ctx, mcp, id, fact, dialogAsk) {
     return;
   }
   ui.tell('A dialog will appear. Do NOT click it. Do something else for up to 6 minutes. The driver says when it ends.');
-  const long = await mcp.call('creds_exec', { id, command: COMMANDS.dialogProbe }, { consent: true, deadlineMs: config.waitTestMs });
+  const long = await mcp.call('creds_exec', { entry: id, command: COMMANDS.dialogProbe }, { consent: true, deadlineMs: config.waitTestMs });
   fact.credsGivesUpAfter = long.outcome.kind === 'failed' && long.outcome.why === 'timeout' ? `still waiting after ${long.ms} ms (the driver stopped first)` : `creds ended the call after ${long.ms} ms: ${long.outcome.kind}`;
   fact.longTest = record1(long);
   ui.tell('The long test is over. If a dialog is still open, close it.');
