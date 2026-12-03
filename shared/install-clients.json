@@ -13,7 +13,121 @@
       "`claude mcp get` and `claude mcp list` START the server for a health check: never called in product code",
       "inside a Claude Code session `claude mcp add-json` REFUSES a definition on stdin (\"Reading the JSON from stdin is refused inside a Claude Code session…\"): the vendor tests the environment variable CLAUDE_CODE_CHILD_SESSION (read from the 2.1.330 binary and met by a real run), NOT CLAUDECODE — so the installer reports the claude MCP target refused (exit 78) before any lock or backup, and never strips the variable or switches input form",
       "the hook (kind hook) is a direct edit of `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json` — hooks.SessionStart, ONE handler {type:command, command:<coai-mcp>, args:[--roles,--format,claude-hook], timeout:10}; there is no vendor command for hooks"
-    ]
+    ],
+    "askHook": {
+      "status": "measured",
+      "measuredOn": "2026-12-03",
+      "version": "2.1.335",
+      "versionIsHistory": "the version names the build that was measured; no code reads it to decide anything (ledger entry 1.8)",
+      "results": "v2/epoch-4/e1-ask-hook/RESULTS_s1_spike.md",
+      "multiSelect": {
+        "measured": true,
+        "separator": ", ",
+        "note": "M1: a person who picks X and Y gives the string \"X, Y\" (labels in the order of the options, joined by a comma and ONE space). The hook gives the same string and the model gets the same normal result. A string that is not the join of offered labels (\"X,Y\", a JSON array, a word that is not an option) is passed to the model as free text of the person with a warning, with no error and no widget."
+      },
+      "answerModes": [
+        "default",
+        "plan",
+        "acceptEdits",
+        "auto"
+      ],
+      "modes": {
+        "default": {
+          "failsOpen": true,
+          "answers": true,
+          "failOpenCases": {
+            "prints-nothing": {
+              "widget": true,
+              "seconds": 0.14
+            },
+            "exits-non-zero": {
+              "widget": true,
+              "seconds": 0.24
+            },
+            "broken-json": {
+              "widget": true,
+              "seconds": 0.12
+            },
+            "past-timeout": {
+              "widget": true,
+              "seconds": 5.05
+            }
+          }
+        },
+        "plan": {
+          "failsOpen": true,
+          "answers": true,
+          "failOpenCases": {
+            "prints-nothing": {
+              "widget": true,
+              "seconds": 0.08
+            },
+            "exits-non-zero": {
+              "widget": true,
+              "seconds": 0.12
+            },
+            "broken-json": {
+              "widget": true,
+              "seconds": 0.18
+            },
+            "past-timeout": {
+              "widget": true,
+              "seconds": 5.11
+            }
+          }
+        },
+        "acceptEdits": {
+          "failsOpen": true,
+          "answers": true,
+          "failOpenCases": {
+            "prints-nothing": {
+              "widget": true,
+              "seconds": 0.25
+            },
+            "exits-non-zero": {
+              "widget": true,
+              "seconds": 0.15
+            },
+            "broken-json": {
+              "widget": true,
+              "seconds": 0.15
+            },
+            "past-timeout": {
+              "widget": true,
+              "seconds": 5.17
+            }
+          }
+        },
+        "auto": {
+          "failsOpen": true,
+          "answers": true,
+          "failOpenCases": {
+            "prints-nothing": {
+              "widget": true,
+              "seconds": 0.19
+            },
+            "exits-non-zero": {
+              "widget": true,
+              "seconds": 0.34
+            },
+            "broken-json": {
+              "widget": true,
+              "seconds": 0.45
+            },
+            "past-timeout": {
+              "widget": true,
+              "seconds": 5.02
+            }
+          }
+        }
+      },
+      "notes": [
+        "status measured = EVERY permission mode of the table fails open (all four cases show the native widget) AND at least one mode answers (updatedInput.answers skips the widget); else failed, and the installer never writes the hook",
+        "answerModes = the modes that fail open and answer; a mode that fails open and does not answer is left out (the hook prints nothing there)",
+        "M2 used a stand-in hook with a 5 s timeout: the hook process is killed at the timeout and the widget comes up; an exit code 1 shows `PreToolUse:AskUserQuestion hook failed` with the stderr text, then the widget; exit code 2 was not measured (coai never exits non-zero)",
+        "M4: two AskUserQuestion calls of one message are two hook processes at the same time, with the same session_id and prompt_id and different tool_use_id; two sessions are two processes with different session_id"
+      ]
+    }
   },
   "codex": {
     "version": "codex-cli 0.171.0",

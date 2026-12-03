@@ -90,17 +90,30 @@ public sealed class TheAskHookInputTests
     }
 
     [Theory]
-    [InlineData("default")]
-    [InlineData("plan")]
-    [InlineData("acceptEdits")]
     [InlineData("bypassPermissions")]
+    [InlineData("dontAsk")]
+    [InlineData("Auto")]
     [InlineData("")]
     public void APermissionModeOutsideTheListOfAnswerModes_IsRefused(string mode)
     {
         var payload = AskHookFixtures.OneQuestionCall();
         payload["permission_mode"] = mode;
 
-        Why(payload).Should().Be("mode-not-listed", $"the spike measured {string.Join(", ", AskHookSpikeFacts.AnswerModes)} only");
+        Why(payload).Should().Be("mode-not-listed", $"the record lists {string.Join(", ", AskHookSpikeFacts.AnswerModes)} only");
+    }
+
+    [Theory]
+    [InlineData("default")]
+    [InlineData("plan")]
+    [InlineData("acceptEdits")]
+    [InlineData("auto")]
+    public void EveryMeasuredPermissionMode_IsAccepted(string mode)
+    {
+        var payload = AskHookFixtures.OneQuestionCall();
+        payload["permission_mode"] = mode;
+
+        AskHookSpikeFacts.AnswerModes.Should().Contain(mode, "story 1 measured that the hook fails open and answers in this mode");
+        Why(payload).Should().Be("accepted");
     }
 
     [Fact]
@@ -318,13 +331,13 @@ public sealed class TheAskHookInputTests
     }
 
     [Fact]
-    public void AMultiSelectQuestion_IsRefused_WhileTheFormatIsNotMeasured()
+    public void AMultiSelectQuestion_IsAccepted_WithTheMeasuredFormat_AndRefused_WithoutOne()
     {
         var payload = AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty, AskHookFixtures.Question("Pick some?", true, "Tests", "d", "Docs", "d"));
 
-        AskHookSpikeFacts.MultiSelectSeparator.Should().BeNull("story 1 has not recorded the format");
-        Why(payload).Should().Be("multi-select-not-measured");
-        (AskHookInput.Parse(AskHookFixtures.Bytes(payload), AskHookSpikeFacts.AnswerModes, AskHookFixtures.MeasuredSeparator) is AskHookInputResult.Accepted).Should().BeTrue("with a measured format the same call is accepted");
+        AskHookSpikeFacts.MultiSelectSeparator.Should().Be(AskHookFixtures.MeasuredSeparator, "story 1 recorded the format: a comma and one space");
+        Why(payload).Should().Be("accepted");
+        (AskHookInput.Parse(AskHookFixtures.Bytes(payload), AskHookSpikeFacts.AnswerModes, null) as AskHookInputResult.Refused)?.Why.Should().Be("multi-select-not-measured", "a record with no format refuses every multiSelect call");
     }
 
     [Fact]

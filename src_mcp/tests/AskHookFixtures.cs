@@ -8,10 +8,10 @@ namespace CoaiMcp.Tests;
 /// The stdin payloads of the AskUserQuestion hook, built from the recorded spike with stand-in names.
 /// </summary>
 /// <remarks>
-/// <para>FROM THE 2026-11-23 SPIKE; s1 WILL REPLACE IT. The keys and the shape of <c>tool_input</c> are what <c>v2/spikes/RESULTS_spikes_2026-11-23.md</c> recorded on claude 2.1.330
-/// in permission mode <c>auto</c>: <c>session_id, transcript_path, cwd, scratchpad_dir, prompt_id, permission_mode, effort, hook_event_name, tool_name, tool_input,
+/// <para>The keys and the shape of <c>tool_input</c> are what <c>v2/spikes/RESULTS_spikes_2026-11-23.md</c> recorded on claude 2.1.330 and what the real session of story 1 recorded again on 2.1.335
+/// (the payloads themselves are in <c>fixtures/ask-hook</c>, read by <c>TheAskHookFixturesAreRecordedPayloadsTests</c>; <c>effort</c> is an object <c>{level}</c>): <c>session_id, transcript_path, cwd, scratchpad_dir, prompt_id, permission_mode, effort, hook_event_name, tool_name, tool_input,
 /// tool_use_id</c>, and <c>tool_input.questions[]</c> with <c>question, header, options[{label, description}], multiSelect</c>. Every value is a stand-in: the session id is made up,
-/// the paths are examples, no word of a real session is here. Story 1 records a real session and replaces these with its payloads.</para>
+/// the paths are examples, no word of a real session is here.</para>
 /// </remarks>
 internal static class AskHookFixtures
 {
@@ -49,7 +49,7 @@ internal static class AskHookFixtures
         ["scratchpad_dir"] = "/work/scratch-example",
         ["prompt_id"] = "00000000-0000-4000-8000-000000000001",
         ["permission_mode"] = "auto",
-        ["effort"] = "high",
+        ["effort"] = new JsonObject { ["level"] = "medium" },
         ["hook_event_name"] = "PreToolUse",
         ["tool_name"] = "AskUserQuestion",
         ["tool_input"] = new JsonObject { ["questions"] = new JsonArray([.. questions]) },
