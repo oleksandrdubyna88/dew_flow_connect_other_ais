@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// <c>coai-mcp --ask-hook</c> as a real process (epoch 4 E1 s2 t3): exit 0 always, one JSON object or nothing, no file for an input with no legal session id,
-/// the window decides the winner, the data root rules. The rows are the FAKE CLI: no paid call. The payloads are FROM THE 2026-11-23 SPIKE; s1 WILL REPLACE THEM.
+/// the window decides the winner, the data root rules. The rows are the FAKE CLI: no paid call. The payloads have the shape that the real session of story 1 recorded (fixtures/ask-hook).
 /// </summary>
 [Collection("fakecli-env")]
 public sealed class TheAskHookModeTests : IAsyncLifetime
