@@ -13,6 +13,9 @@ internal static class AskHookSpikeFacts
 {
     private static readonly AskHookCapability Record = AskHookCapability.FromBinary();
 
+    /// <summary>The whole record, for the installer: it plans the hook target only when <see cref="AskHookCapability.IsMeasured"/> (s4 t1).</summary>
+    internal static AskHookCapability Capability => Record;
+
     /// <summary><c>measured</c>, <c>failed</c> or <c>missing</c>. The installer plans the hook target only for <c>measured</c> (s4 t1).</summary>
     public static string Status => Record.Status;
 

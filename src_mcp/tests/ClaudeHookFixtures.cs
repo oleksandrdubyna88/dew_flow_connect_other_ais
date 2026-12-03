@@ -56,6 +56,12 @@ internal static class ClaudeHookFixtures
     internal static JsonNode? OurGroup(string settings) =>
         JsonNode.Parse(settings)?["hooks"]?["SessionStart"]?.AsArray().FirstOrDefault(group => Handlers(group).Any(IsOurs));
 
+    /// <summary>A handler of ours in PreToolUse: a <c>coai-mcp</c> command whose first argument is <c>--ask-hook</c>.</summary>
+    internal static bool IsOurAskHandler(JsonNode handler) =>
+        handler["command"]?.GetValue<string>() is { } command
+        && Path.GetFileName(command.Replace('\\', '/')) is "coai-mcp" or "coai-mcp.exe"
+        && handler["args"]?[0]?.GetValue<string>() == "--ask-hook";
+
     internal static IEnumerable<JsonNode> Handlers(JsonNode? group) => group?["hooks"] is JsonArray list ? list.OfType<JsonNode>() : [];
 
     internal static bool IsOurs(JsonNode handler) =>
@@ -71,17 +77,10 @@ internal static class ClaudeHookFixtures
     internal static JsonNode WithoutOurs(string settings)
     {
         var root = JsonNode.Parse(settings)!.AsObject();
-        if (root["hooks"] is JsonObject hooks && hooks["SessionStart"] is JsonArray groups)
+        if (root["hooks"] is JsonObject hooks)
         {
-            foreach (var group in groups.Where(group => Handlers(group).Any(IsOurs)).ToList())
-            {
-                groups.Remove(group);
-            }
-
-            if (groups.Count == 0)
-            {
-                hooks.Remove("SessionStart");
-            }
+            TakeOut(hooks, "SessionStart", IsOurs);
+            TakeOut(hooks, "PreToolUse", IsOurAskHandler);
 
             if (hooks.Count == 0)
             {
@@ -90,6 +89,24 @@ internal static class ClaudeHookFixtures
         }
 
         return root;
+    }
+
+    private static void TakeOut(JsonObject hooks, string eventName, Func<JsonNode, bool> isOurs)
+    {
+        if (hooks[eventName] is not JsonArray groups)
+        {
+            return;
+        }
+
+        foreach (var group in groups.Where(group => Handlers(group).Any(isOurs)).ToList())
+        {
+            groups.Remove(group);
+        }
+
+        if (groups.Count == 0)
+        {
+            hooks.Remove(eventName);
+        }
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+status: done
 id: t1-claude-ask-hook-target
 title: "ClaudeAskHook: one handler in hooks.PreToolUse with the matcher AskUserQuestion, spliced like the SessionStart handler"
 kind: code
