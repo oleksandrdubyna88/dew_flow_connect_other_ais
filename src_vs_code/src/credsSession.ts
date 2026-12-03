@@ -32,6 +32,9 @@ const HOST_CLASS = '[A-Za-z0-9][A-Za-z0-9._-]*';
 const SESSION_CLASS = '[A-Za-z0-9][A-Za-z0-9_-]*';
 const HOST = new RegExp(`^${HOST_CLASS}$`, 'u');
 
+/** Whether `text` is a tmux session name of the session class: the one class, read by the commands of the sessions view before a name goes into a command line. */
+export const isSessionName = (text: string): boolean => new RegExp(`^${SESSION_CLASS}$`, 'u').test(text);
+
 /** The whole name: the plan's pattern, built from the same two classes the refusal tests the parts with. */
 const NAME = new RegExp(`^${PREFIX}(${HOST_CLASS})${SEPARATOR}(${SESSION_CLASS})$`, 'u');
 

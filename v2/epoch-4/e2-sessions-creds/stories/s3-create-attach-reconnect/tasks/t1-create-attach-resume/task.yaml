@@ -3,6 +3,7 @@ id: t1-create-attach-resume
 title: "The three commands: a session entry made from checked fields only, attach through creds, resume with the id of the Claude session"
 kind: code
 complexity: 6
+status: partial  # built behind the seam credsSpikeFacts.ts (attachTool, createShape); resume reads no Claude session id yet (readRemoteSession lives in the chat bundle), so it attaches and says so; the real creds_create shape and the id of the made entry wait for the spike
 dependsOn: []
 parallel: false
 security: true

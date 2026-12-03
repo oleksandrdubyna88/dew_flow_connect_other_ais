@@ -25,8 +25,11 @@ import type { Unsubscribe } from './processLauncher';
  * checked fields of story s3); no answer body is written to a log.</p>
  */
 
-/** The arguments of a call: entry ids and checked fields, as text, numbers and flags only. */
-export type CredsArgs = Readonly<Record<string, string | number | boolean>>;
+/** One argument: text, a number or a flag, or — for the `fields` of `creds_create` only — one flat object of those. */
+export type CredsArgValue = string | number | boolean | Readonly<Record<string, string | number | boolean>>;
+
+/** The arguments of a call: entry ids and checked fields. */
+export type CredsArgs = Readonly<Record<string, CredsArgValue>>;
 
 /** A call in flight: how it will end, and the way to give it up. */
 export interface CredsCall {

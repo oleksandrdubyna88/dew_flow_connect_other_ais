@@ -336,6 +336,24 @@
         "title": "Cancel the wait for creds",
         "category": "ConnectOtherAIs",
         "icon": "$(close)"
+      },
+      {
+        "command": "coai.createSession",
+        "title": "New saved session...",
+        "category": "ConnectOtherAIs",
+        "icon": "$(add)"
+      },
+      {
+        "command": "coai.attachSession",
+        "title": "Attach to the saved session",
+        "category": "ConnectOtherAIs",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "coai.resumeSession",
+        "title": "Resume the Claude session",
+        "category": "ConnectOtherAIs",
+        "icon": "$(debug-continue)"
       }
     ],
     "configuration": {
@@ -1122,6 +1140,11 @@
           "command": "coai.refreshSessions",
           "when": "view == coai.sessions",
           "group": "navigation@0"
+        },
+        {
+          "command": "coai.createSession",
+          "when": "view == coai.sessions",
+          "group": "navigation@1"
         }
       ],
       "commandPalette": [
@@ -1151,6 +1174,14 @@
         },
         {
           "command": "coai.cancelSessionsWait",
+          "when": "false"
+        },
+        {
+          "command": "coai.attachSession",
+          "when": "false"
+        },
+        {
+          "command": "coai.resumeSession",
           "when": "false"
         }
       ],
@@ -1211,6 +1242,16 @@
           "command": "coai.cancelSessionsWait",
           "when": "view == coai.sessions && viewItem == coai.waiting",
           "group": "inline"
+        },
+        {
+          "command": "coai.attachSession",
+          "when": "view == coai.sessions && viewItem == coai.session",
+          "group": "inline@1"
+        },
+        {
+          "command": "coai.resumeSession",
+          "when": "view == coai.sessions && viewItem == coai.session",
+          "group": "inline@2"
         }
       ]
     },

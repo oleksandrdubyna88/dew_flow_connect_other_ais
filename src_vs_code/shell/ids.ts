@@ -74,6 +74,9 @@ export const INSTALL_COMMANDS: readonly string[] = [
 export const SESSIONS_COMMANDS: readonly string[] = [
   'coai.refreshSessions',
   'coai.cancelSessionsWait',
+  'coai.createSession',
+  'coai.attachSession',
+  'coai.resumeSession',
 ];
 
 /** The module that runs a command: chat for the chat commands, install for the install command, sessions for the sessions commands, legacy for everything else. */
@@ -123,4 +126,7 @@ export const COMMANDS: readonly string[] = [
   'coai.forgetPickedConversation',
   'coai.refreshSessions',
   'coai.cancelSessionsWait',
+  'coai.createSession',
+  'coai.attachSession',
+  'coai.resumeSession',
 ];

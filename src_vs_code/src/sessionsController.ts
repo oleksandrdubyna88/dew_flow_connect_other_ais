@@ -1,6 +1,6 @@
 import type { CredsMcpClient } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
-import { buildSessionsTree } from './sessionsTree';
+import { buildSessionsTree, type SessionLeaf, type TreeResult } from './sessionsTree';
 import { viewItems, type Load, type ViewItem } from './sessionsView';
 
 /**
@@ -34,13 +34,33 @@ function problemOf(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): { r
 /** A problem as one text: the sentence, then the hint when there is one. */
 const joined = (problem: { readonly sentence: string; readonly hint: string }): string => (problem.hint === '' ? problem.sentence : `${problem.sentence} ${problem.hint}`);
 
+/** A host entry that a new session can be bound to. */
+export interface HostChoice {
+  readonly id: string;
+  readonly name: string;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The elements of the body of `creds_list` (an array, or an object with `entries`). */
+const listOf = (body: unknown): readonly unknown[] => (Array.isArray(body) ? body : (isObject(body) && Array.isArray(body.entries) ? body.entries : []));
+
+/** The host choice an `ssh` entry makes, when it has an id and a name. */
+const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.kind === 'ssh' ? named(one) : undefined);
+
+const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name } : undefined);
+
 export class SessionsController {
   private loading: Promise<Read> | undefined;
+  private tree: TreeResult | undefined;
+  private entries: unknown;
 
   public constructor(
     private readonly client: Pick<CredsMcpClient, 'call' | 'waiting'>,
     private readonly host: SessionsHost,
     private readonly changed: () => void,
+    /** Called each time the tree is built from what was read: the reconnect machines compare their sessions with the saved ones. */
+    private readonly onTree: () => void = () => undefined,
   ) {}
 
   /** The rows of the view. The first call reads; the next calls answer what was read, until {@link refresh}. */
@@ -62,8 +82,42 @@ export class SessionsController {
     this.changed();
   }
 
+  /** The session of a row of the view (`session:<entry id>`), as the last tree has it. */
+  public sessionOfRow(rowId: string): SessionLeaf | undefined {
+    return this.sessions().find((one) => one.id === rowId);
+  }
+
+  /** Whether `terminalName` is the terminal of a session saved as a creds entry. */
+  public isSaved(terminalName: string): boolean {
+    return this.sessions().some((one) => one.terminalName === terminalName);
+  }
+
+  /** The creds entry of a saved session's terminal. */
+  public entryIdOfTerminal(terminalName: string): string | undefined {
+    return this.sessions().find((one) => one.terminalName === terminalName)?.entryId;
+  }
+
+  /** The `ssh` host entries of the last list: what a new session can be bound to. */
+  public hostChoices(): readonly HostChoice[] {
+    return listOf(this.entries).flatMap((one) => hostOf(one) ?? []);
+  }
+
+  /** The id of the host entry named `name`, when exactly one `ssh` entry has that name. */
+  public hostEntryId(name: string): string | undefined {
+    const found = this.hostChoices().filter((one) => one.name === name);
+
+    return found.length === 1 ? found[0].id : undefined;
+  }
+
+  private sessions(): readonly SessionLeaf[] {
+    return this.tree?.kind === 'tree' ? this.tree.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions.flatMap((one) => (one.kind === 'session' ? [one] : [])))) : [];
+  }
+
   private render(kept: Kept): readonly ViewItem[] {
     const tree = buildSessionsTree({ entries: kept.entries, folders: kept.folders, openTerminals: this.host.terminalNames() });
+    this.tree = tree;
+    this.entries = kept.entries;
+    this.onTree();
 
     return viewItems(this.client.waiting(), { kind: 'ready', tree, foldersNote: kept.foldersNote });
   }

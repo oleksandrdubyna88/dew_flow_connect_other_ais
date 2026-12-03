@@ -251,10 +251,14 @@ test('the view is named "Saved sessions", says that it lists what is saved in cr
   assert.equal(ALL.test('Lists all sessions'), true, 'the scan finds a known case');
 });
 
-test('a text node has no action: no menu is bound to a text, note, problem or session row, and the one button of the view is on the waiting row', () => {
+test('a text node has no action: no menu is bound to a text, note or problem row; the waiting row has the cancel button and a session row has attach and resume', () => {
   const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { contributes: { menus: Record<string, { command: string; when?: string }[]> } };
   const onRows = Object.values(manifest.contributes.menus).flat().filter((one) => /viewItem/u.test(one.when ?? '') && /coai\.sessions/u.test(one.when ?? ''));
 
-  assert.deepEqual(onRows.map((one) => [one.command, one.when]), [['coai.cancelSessionsWait', 'view == coai.sessions && viewItem == coai.waiting']]);
+  assert.deepEqual(onRows.map((one) => [one.command, one.when]), [
+    ['coai.cancelSessionsWait', 'view == coai.sessions && viewItem == coai.waiting'],
+    ['coai.attachSession', 'view == coai.sessions && viewItem == coai.session'],
+    ['coai.resumeSession', 'view == coai.sessions && viewItem == coai.session'],
+  ]);
   assert.equal(/viewItem\s*==\s*coai\.(?:text|note|problem)/u.test('viewItem == coai.text'), true, 'the scan finds a known case');
 });
