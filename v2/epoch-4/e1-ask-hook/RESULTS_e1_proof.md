@@ -1,0 +1,73 @@
+# Results — epoch 4 E1, story 5 task 2: the proof run in a real session
+
+Date: 2026-12-03. Measured by the E1 coder, on the code of the branch `feat/v2-ep4-e1` at `90d9b80d`.
+
+## Short answer
+
+- NOT PROVEN: a question answered by the real consask rows. The one real row (claude, `haiku`) could not start: `exit 1: Not logged in · Please run /login`.
+  The hook then did what it must do. It failed open: the person got the native widget for both questions, one notice was written.
+- PROVEN in the real client: the built binary runs as the hook with `args: ["--ask-hook"]`; the `env` of the project settings reaches it; with the rows unable to
+  answer it prints nothing and exits 0, and the widget is shown; with a binary path that does not exist the widget is shown.
+- The rule "if the CLI asks for a login, stop and report" was followed: no workaround was tried. Another run needs a row that has a credential (see open points).
+
+## What was run (dod d1)
+
+- Claude Code `2.1.335` (history only), model `haiku` for the session, in tmux (a private tmux server), scratch home and scratch config folder, `AGENT_MODELS_MOD=off`,
+  `ANTHROPIC_API_KEY` not set. The sign-in lock of the epoch was held for the run and released after it.
+- Scratch project folder `proof/proj2` (a git repository with one empty commit) with its own `.claude/settings.json`: one `PreToolUse` group, matcher `AskUserQuestion`,
+  `{type:"command", command:<the built coai-mcp of the branch, Debug>, args:["--ask-hook"], timeout:120}`, and an `env` block with a scratch `COAI_DATA_DIR`,
+  `COAI_CONSASK_ROWS` (one row: `claude`, model `haiku`, prompt `question-opinion`) and `COAI_CONSASK_ROW_MINUTES=2`. The real home and the real data folder were not touched.
+- The session was started in permission mode **`default`**. All four modes of the record (`default`, `plan`, `acceptEdits`, `auto`) are in `answerModes`, so no supported
+  mode is outside the list and no start in an unlisted mode was needed (dod d3).
+- Paid model calls: 5 of at most 6. Session 1: 3 calls of the session model (call 1 of the tool, call 2 of the tool, the final text). The row made 0 (it was not logged in). Session 2: 2 calls.
+
+## The two questions (session 1, mode `default`)
+
+The model was asked to call AskUserQuestion twice, one call at a time.
+
+| Question | Text | What the screen showed | Who answered |
+|---|---|---|---|
+| 1 | `P1: Which test style do you prefer?` (Unit tests / Integration tests) | the native widget, 4.6 s after the prompt was sent | the test driver pressed Enter (first option) |
+| 2 | `P2: Which colour should the button be?` (Blue / Green) | the native widget, 1.4 s after the answer to question 1 | the test driver pressed Enter |
+
+Question 1 should have been answered by the rows and was not (below). The widget of question 2 is what the window gives: the first call reserved the window of 30 minutes (it was the winner), and the reservation stays
+when the winner cannot answer (SPEC section 1, decision 3; C). So call 2 found an open window, printed nothing, wrote no notice, and the person got the widget. This part of the design worked as written.
+
+### Why question 1 was not answered
+
+The record of the consask call (`question-consults`, scratch data folder) has one row `haiku`: status `failed`, reason `exit 1: Not logged in · Please run /login`, 0.9 s, 0 tokens in,
+0 out, no cost. A consask row of the runtime `claude` is not started with the sign-in of the session that runs the hook: the child told us it has none. The sign-in folder of this task
+holds the session's sign-in only (task rules). So this run could not have a real answer. The verdict was "not settled" and the output was empty.
+
+### The notice that was written
+
+One line in `server-notices.jsonl` (scratch data folder), class `outcome`, source `ask-hook`, code `ask-hook-not-settled`, no toast:
+
+- title: `The consultants did not agree on an AI question, so you were asked`
+- detail: `Question 1 had no answer that more than half of the 1 launched row(s) gave; 0 row(s) gave a valid answer. Claude Code showed its own question to you.`
+- cure: `Nothing is needed. You can answer the question that is on your screen.`
+
+No notice `ask-hook-failed` was written: a row that fails is a row that gave no answer, and the verdict is not settled (SPEC D).
+(Open point: the title says "did not agree", but here the only row failed. The text is true for the person: they were asked. A more exact title for "no row could answer" is a small change.)
+
+## The binary path made wrong (dod d2)
+
+Scratch project folder `proof/proj3`: the same settings, but `command` is a path that does not exist. One question (`P3: Which test style do you prefer?`), mode `default`.
+
+- The screen showed `PreToolUse:AskUserQuestion hook failed` and `Error occurred while executing hook command: ENOENT: no such file or directory, posix_spawn '<the path>'`, and then the NATIVE WIDGET.
+- No answer was given by any hook, the tool result was a normal answer of the person (the driver pressed Enter).
+
+So the hook fails open in the real client when the command cannot be started.
+
+## What this run adds to the measures of story 1
+
+- The `args` form of a hook handler (`command` + `args`) is run by the client as written. The environment of `settings.json` (`env`) reaches the hook process.
+- With a hook that exits 0 and prints nothing, the widget shows (same as M2, now with the real binary).
+- Time of the hook with a row that fails at once: the widget came 4.6 s after the prompt, and that time includes the first call of the model. The real times of rows that answer were NOT measured (risk 3 of SPEC J stays open).
+
+## Open points
+
+1. Run again with a row that has its own credential (an `ANTHROPIC_API_KEY` or a pool key for the `claude` row, or a codex or agy row with its own sign-in). That run needs a person to
+   supply the credential; the rules of this task do not allow the coder to read or make one. Cost: 4 more calls (2 of the session for question 1, plus the second question and the final text), and one for each row.
+2. Decide if a row that cannot start (not logged in) should say so in the notice. Today it is a "not settled" notice with the text above.
+3. The answered path of the real binary is covered by the tests with the fake CLI (`TheAskHookEpicAcceptanceTests`) and the real client by the spike M0 of story 1 with a stand-in hook; the two have not met in one run.
