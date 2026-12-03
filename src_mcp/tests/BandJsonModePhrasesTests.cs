@@ -175,6 +175,33 @@ public sealed class BandJsonModePhrasesTests : IDisposable
         Phrases().Should().Equal([("ok", "fine")]);
     }
 
+    [Theory]
+    [InlineData("esc \\u001b[31m red")]
+    [InlineData("osc \\u001b]0;title\\u0007 x")]
+    [InlineData("nul \\u0000 x")]
+    [InlineData("lone \\r carriage return")]
+    [InlineData("del \\u007f x")]
+    [InlineData("c1 \\u009b x")]
+    [InlineData("rlo \\u202e evil")]
+    [InlineData("isolate \\u2066 x \\u2069")]
+    [InlineData("mark \\u200f x")]
+    [InlineData("alm \\u061c x")]
+    public void APhraseWithAControlOrABidiCharacter_IsLeftOut_AndTheOthersStay(string unsafeEscaped)
+    {
+        WriteFile($$"""{"phrases":[{"id":"bad","text":"{{unsafeEscaped}}"},{"id":"ok","text":"fine"}]}""");
+
+        Phrases().Should().Equal([("ok", "fine")]);
+    }
+
+    [Fact]
+    public void ATabALineFeedAndACrLfStayInAPhrase()
+    {
+        const string text = "one\ttwo\nthree\r\nfour";
+        WriteFile(FileOf([("phrase-1", text)]));
+
+        Phrases().Should().Equal([("phrase-1", text)]);
+    }
+
     [Fact]
     public void ReadingThePhrases_NeverMakesTheDataDirectory()
     {

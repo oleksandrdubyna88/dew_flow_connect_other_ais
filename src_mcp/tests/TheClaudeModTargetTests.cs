@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The Claude mod as an install target (v2 epoch 4, E3 s3 t1): the mod's files are carried in the binary, written to <c>&lt;claude dir&gt;/mods/coai-band</c> and registered by the road B of the measure
-/// (<c>env.CLAUDE_CODE_PLUGIN_DIRS</c> holds our folder; <c>pluginConfigs["coai-band"].coaiPath</c> holds the full path of <c>coai-mcp</c>). The subject is the real installer over real files in a scratch home;
+/// (<c>env.CLAUDE_CODE_PLUGIN_DIRS</c> holds our folder; <c>pluginConfigs["coai-band"].options.coaiPath</c> holds the full path of <c>coai-mcp</c>). The subject is the real installer over real files in a scratch home;
 /// the vendor CLIs are the only doubles.
 /// </summary>
 public sealed class TheClaudeModTargetTests
@@ -31,7 +31,7 @@ public sealed class TheClaudeModTargetTests
         File.Exists(world.Record()).Should().BeFalse("the install record is removed when the run ends well");
         var settings = Settings(world);
         settings["env"]!["CLAUDE_CODE_PLUGIN_DIRS"]!.GetValue<string>().Should().Be(world.ModDir(), "the road of s1: the variable road");
-        settings["pluginConfigs"]!["coai-band"]!["coaiPath"]!.GetValue<string>().Should().Be(world.Binary);
+        settings["pluginConfigs"]!["coai-band"]!["options"]!["coaiPath"]!.GetValue<string>().Should().Be(world.Binary);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class TheClaudeModTargetTests
 
         code.Should().Be(0, err);
         output.Action("claude", Mod).Should().Be("update");
-        Settings(world)["pluginConfigs"]!["coai-band"]!["coaiPath"]!.GetValue<string>().Should().Be(another);
+        Settings(world)["pluginConfigs"]!["coai-band"]!["options"]!["coaiPath"]!.GetValue<string>().Should().Be(another);
         Settings(world)["env"]!["CLAUDE_CODE_PLUGIN_DIRS"]!.GetValue<string>().Should().Be(world.ModDir(), "the list still holds our folder once");
         ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash());
     }

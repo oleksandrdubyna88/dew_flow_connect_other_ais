@@ -41,10 +41,10 @@ function standIn(name) {
 }
 
 /** Runs the supervisor as the engine would: argv with no shell text of ours. Resolves with the exit code and the time it took. */
-function run(argv, env) {
+function run(argv, env, cwd) {
   const started = Date.now()
   return new Promise(resolve => {
-    const child = spawn(argv[0], argv.slice(1), { env: { PATH: process.env.PATH, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(argv[0], argv.slice(1), { env: { PATH: process.env.PATH, ...env }, cwd, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     child.stdout.on('data', chunk => (stdout += chunk))
     child.on('exit', (code, signal) => resolve({ code: code ?? 128, signal, stdout, ms: Date.now() - started, child }))
@@ -120,4 +120,22 @@ test('the supervisor alone: a TERM to it kills the whole group of the program to
 test('the limit of the mod is 3 seconds', () => {
   assert.equal(CALL_TIMEOUT_S, 3)
   assert.equal(launchArgv('/a/b')[4], '3')
+})
+
+test('a hostile setsid and sleep first on PATH, in "." or in an empty entry, are never run (E3S-5)', async () => {
+  const { dir, program } = standIn('hostile-path')
+  const hostile = join(root, 'hostile-bin')
+  mkdirSync(hostile, { recursive: true })
+  for (const name of ['setsid', 'sleep']) {
+    const path = join(hostile, name)
+    writeFileSync(path, `#!/bin/sh\necho "$0" >> "${join(hostile, 'ran')}"\nexit 0\n`)
+    chmodSync(path, 0o755)
+  }
+  // the three ways a PATH names the current folder: an entry that is a full folder, an entry '.', and an empty entry; the current folder holds the hostile files
+  for (const path of [`${hostile}:/usr/bin:/bin`, `.:/usr/bin:/bin`, `:/usr/bin:/bin`, `/usr/bin::/bin`]) {
+    const r = await run(launchArgv(program, 2), { BAND_DIR: dir, BAND_MODE: 'json', PATH: path }, hostile)
+    assert.equal(r.code, 0, `PATH=${path}`)
+    assert.equal(r.stdout, '{"phrases":[],"consultations":[],"failures":[]}', `the real program ran with PATH=${path}`)
+  }
+  assert.equal(existsSync(join(hostile, 'ran')), false, 'no file named setsid or sleep in the current folder or on the PATH of the session was run')
 })

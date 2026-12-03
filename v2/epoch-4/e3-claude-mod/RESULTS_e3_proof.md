@@ -21,7 +21,7 @@ The vendor `claude plugin list` of the measure (`RESULTS_s1_install_road.md`) sh
 ## What is still open (the whole of d1 to d4)
 
 - Both mods loaded in a real session, in both install orders, with the list of loaded mods and the pane text of both bands.
-- That a real session reads `pluginConfigs["coai-band"].coaiPath` (the plain tests prove the installer writes it, and the mod reads it from its options; the engine side is only
+- That a real session reads `pluginConfigs["coai-band"].options.coaiPath` (the plain tests prove the installer writes it, and the mod reads it from its options; the engine side is only
   checked by the kit's `options`).
 - A real phrase press: the text is in the prompt box and not sent.
 - Platform: WSL (Linux). Native Windows was not run, and the call of `coai-mcp` by `/bin/sh` and `setsid` cannot run there.

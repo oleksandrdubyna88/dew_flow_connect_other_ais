@@ -11,7 +11,7 @@ import { DISCOVERY_KEY } from './chatDiscovery';
 import { chatSettingsFrom, clearedByWriting } from './chatSettings';
 import { userChatPresets } from './modelKeys';
 import { phrasesFrom, type Phrase } from './phrases';
-import { PhrasesFile } from './phrasesFile';
+import { PhrasesFile, userLevelSetting } from './phrasesFile';
 import { writeFileAtomically } from './atomicFile';
 import { chatForgetKey, rememberedChat } from './chatSpendRows';
 import { phraseCopier } from './phraseCopy';
@@ -361,7 +361,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * `menuReady`, never during activation. Built with no write; the ports are read at the moment of a write.
    */
   private readonly phrasesFile = new PhrasesFile({
-    phrases: () => this.phrases(),
+    // The USER-level value only: the file is the person's, read by every Claude session, so a value in a repository's `.vscode/settings.json` must never reach it (E3S-2).
+    phrases: () => phrasesFrom(userLevelSetting(vscode.workspace.getConfiguration('coai').inspect('phrases'))),
     dataDir: () => coaiDataDir(),
     write: writeFileAtomically,
     log: (message, error) => { console.error(message, error); },

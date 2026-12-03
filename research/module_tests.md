@@ -7106,3 +7106,7 @@ What these tests do not prove: that a real model writes what its task says, answ
 | The transaction: a failure and a stop at each of the four steps, a retry, a stray aside or temporary folder is never touched | `TheClaudeModInstallIsATransactionTests` | the same |
 
 What these do not prove: that a real Claude Code session loads the mod, reads `pluginConfigs`, and draws the band (that is the task of the real sessions, `v2/epoch-4/e3-claude-mod/RESULTS_e3_proof.md`); native Windows (the supervisor needs `/bin/sh` and `setsid`).
+
+### E3 security verify tests, 2026-12-03
+
+`TheClaudeModSecurityVerifyTests` (installer; one test or more for E3S-1, 3, 4, 6, 7, 8, 11), `BandJsonModePhrasesTests` (E3S-9, server side), `phrasesFile.test.ts` (E3S-2: a workspace value never reaches the phrase file), and in the mod `process-tree.test.mjs` (E3S-5: a hostile `setsid` and `sleep` first on PATH, in `.` or in an empty entry, are never run) and `coai.test.ts` (E3S-5 and E3S-10: the first line of the supervisor and the trap before the program; E3S-9: unsafe phrases and the 30 / 2000 limits).

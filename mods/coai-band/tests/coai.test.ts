@@ -115,3 +115,25 @@ test('only an absolute path with no control character is a usable path; a name i
   expect(isUsablePath('/opt/a b/c')).toBe(true)
   for (const bad of ['coai-mcp', './coai-mcp', '', '~/coai-mcp', '/a\nb', '/a\u0000b', undefined, 5]) expect(isUsablePath(bad)).toBe(false)
 })
+
+test('a phrase with a control or a bidi character is left out whole, and tab, line feed and CRLF stay (E3S-9)', async () => {
+  const phrase = (text: string) => ({ id: 'p', text })
+  const unsafe = [`a${ESC}[31mred`, `a${ESC}]0;t${BEL}b`, 'nul\u0000here', 'lone\rCR', 'del\u007fx', 'c1\u009bx', 'rlo‮evil', 'lri⁦x⁩', 'mark‏x', 'alm؜x', 'bell\u0007x']
+  const safe = ['plain text', 'tab\there', 'line one\nline two', 'windows\r\nbreaks', 'пример 你好 🙂']
+  const band = parseBand(JSON.stringify({ phrases: [...unsafe, ...safe].map(phrase), consultations: [], failures: [] }))
+  expect(band?.phrases.map(one => one.text)).toEqual(safe)
+})
+
+test('the mod applies the 30 phrase and 2000 character limits again, by characters not UTF-16 units (E3S-9)', async () => {
+  const rows = Array.from({ length: 35 }, (_, n) => ({ id: `p${n}`, text: `text ${n}` }))
+  expect(parseBand(JSON.stringify({ phrases: rows }))?.phrases.length).toBe(30)
+  const longest = '🙂'.repeat(2000)
+  const band = parseBand(JSON.stringify({ phrases: [{ id: 'ok', text: longest }, { id: 'long', text: `${longest}🙂` }, { id: 'last', text: 'short' }] }))
+  expect(band?.phrases.map(one => one.id)).toEqual(['ok', 'last'])
+})
+
+test('the supervisor fixes PATH first and sets its trap before the program starts (E3S-5, E3S-10)', async () => {
+  const lines = SUPERVISOR.split('\n')
+  expect(lines[0]).toBe('PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
+  expect(lines.findIndex(line => line.startsWith('trap '))).toBeLessThan(lines.findIndex(line => line.startsWith('setsid ')))
+})

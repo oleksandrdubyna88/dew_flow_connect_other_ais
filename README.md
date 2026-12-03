@@ -164,9 +164,10 @@ If the server is too old, missing, or too slow, the band shows one short line on
 **Install.** `coai-mcp --setup-clients` carries the mod inside the binary. It writes the files to `<claude config dir>/mods/coai-band`
 in one transaction (an upgrade moves the old folder aside, and a failed or stopped run is put right by the next run). It adds the folder to
 `env.CLAUDE_CODE_PLUGIN_DIRS` of `settings.json` with the delimiter of the platform (the entries that were there stay), and writes the path of
-`coai-mcp` to `pluginConfigs["coai-band"].coaiPath`. A second run changes nothing. `--setup-clients --remove` takes out our entry and our folder only.
+`coai-mcp` to `pluginConfigs["coai-band"].options.coaiPath`. A second run changes nothing. `--setup-clients --remove` takes out our entry and our folder only.
 It works beside agent-models, in either install order. A value that you keep in the shell variable `CLAUDE_CODE_PLUGIN_DIRS` is replaced by the
-value in `settings.json` for sessions that read this file: put your own folders into that value too.
+value in `settings.json` for sessions that read this file: when `settings.json` has no value yet, the installer writes the entries of your shell value first and its own after them;
+a value that `settings.json` already has is never merged with the shell value. A folder `mods/coai-band` that the installer did not make is never replaced or deleted.
 
 **Turn it off.** Set `COAI_BAND=0` in the environment of the session (no band, no timer), or run `--setup-clients --remove`. A `claude -p` run never
 shows the band. Linux and WSL are the platforms that were run; native Windows was not run.

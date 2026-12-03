@@ -25,13 +25,17 @@ export const EXIT_OLD_BINARY = 64
  * it), arms a watchdog that kills that whole group after the limit, waits for the program, kills what the program left behind, and
  * answers the program's exit code, or 124 when the watchdog killed it. A TERM, HUP or INT to the supervisor kills the group too.
  * The call returns only after all of that: the tick waits for the supervisor's exit.
- * Residual race: the group id is the program's pid; a pid reused inside the limit would be killed instead (Linux hands out pids in
+ * Limits that stay (SPEC section F): a SIGKILL of the supervisor's own process group takes the watchdog with it and leaves a program that hangs until it ends by itself; a session that ends in the middle of a call
+ * stops the timer but not the call, which ends within the limit. Residual race: the group id is the program's pid; a pid reused inside the limit would be killed instead (Linux hands out pids in
  * turn, up to `pid_max`, so it needs a wrap in under 3 seconds).
  */
 export const SUPERVISOR = [
+  // The first line fixes PATH: `setsid` and `sleep` are looked up in system folders only, never in the session's folder or in an entry of the person's PATH that is empty, relative or '.' (E3S-5).
+  'PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
   'secs=$1; shift',
-  'setsid "$@" & pid=$!',
+  // The trap is set BEFORE the program starts, so a signal in the first instants cannot leave it running (E3S-10).
   "trap 'kill -KILL -$pid 2>/dev/null; exit 143' TERM HUP INT",
+  'setsid "$@" & pid=$!',
   '( exec >/dev/null 2>&1 </dev/null; sleep "$secs" & sleeper=$!; trap \'kill $sleeper 2>/dev/null; exit 0\' TERM; wait $sleeper; kill -KILL -$pid 2>/dev/null ) & dog=$!',
   'wait $pid; rc=$?',
   'kill $dog 2>/dev/null',
@@ -100,6 +104,23 @@ export function consultationLine(c: Consultation): string {
   return [c.kind, clean(c.status), where, who].filter(Boolean).join(' · ')
 }
 
+/** The same limits the server applies when it reads the phrase file (`BandJsonMode.cs`): the mod does not trust the answer to have kept them. */
+export const MAX_PHRASES = 30
+export const MAX_PHRASE_CHARACTERS = 2000
+/** A control character other than tab, line feed and a CR that is part of CRLF, or a bidirectional control: a phrase with one is left out whole (E3S-9). */
+const UNSAFE_PHRASE = new RegExp('[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]')
+
+/** Whether a phrase may reach the prompt box: not blank, at most 2000 characters (code points), no unsafe character. */
+export function isSafePhrase(value: string): boolean {
+  if (value.trim() === '') return false
+  let count = 0
+  for (const _character of value) {
+    count += 1
+    if (count > MAX_PHRASE_CHARACTERS) return false
+  }
+  return !UNSAFE_PHRASE.test(value.replace(/\r\n/g, '\n'))
+}
+
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 const objects = (value: unknown): Record<string, unknown>[] =>
   Array.isArray(value) ? value.filter((one): one is Record<string, unknown> => typeof one === 'object' && one !== null && !Array.isArray(one)) : []
@@ -118,7 +139,9 @@ export function parseBand(stdout: string): BandData | undefined {
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
   const root = value as Record<string, unknown>
-  const phrases: Phrase[] = objects(root.phrases).flatMap(row => (typeof row.text === 'string' && row.text.trim() !== '' ? [{ id: text(row.id), text: row.text }] : []))
+  const phrases: Phrase[] = objects(root.phrases)
+    .flatMap(row => (typeof row.text === 'string' && isSafePhrase(row.text) ? [{ id: text(row.id), text: row.text }] : []))
+    .slice(0, MAX_PHRASES)
   const consultations: Consultation[] = objects(root.consultations).map(row => ({
     id: text(row.id),
     kind: row.kind === 'consask' ? 'consask' : 'cons',

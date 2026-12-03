@@ -37,7 +37,7 @@ public sealed class TheClaudeModKeepsOtherModsTests
         settings["enabledPlugins"]![AgentModelsKey]!.GetValue<bool>().Should().BeTrue($"agent-models stays enabled ({Road})");
         settings["extraKnownMarketplaces"]!["dew-flow-mods"]!["source"]!["repo"]!.GetValue<string>().Should().Be("owner/dew_flow_mods");
         settings["env"]!["CLAUDE_CODE_PLUGIN_DIRS"]!.GetValue<string>().Split(world.Host().PluginDirsDelimiter).Should().Contain(world.ModDir(), $"coai is registered ({Road})");
-        settings["pluginConfigs"]!["coai-band"]!["coaiPath"]!.GetValue<string>().Should().Be(world.Binary);
+        settings["pluginConfigs"]!["coai-band"]!["options"]!["coaiPath"]!.GetValue<string>().Should().Be(world.Binary);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class TheClaudeModKeepsOtherModsTests
 
         var node = JsonNode.Parse(Encoding.UTF8.GetString(registered))!;
         node["env"]!["CLAUDE_CODE_PLUGIN_DIRS"]!.GetValue<string>().Should().Be(Other + ";" + host.ClaudeModDir);
-        node["pluginConfigs"]!["coai-band"]!["coaiPath"]!.GetValue<string>().Should().Be(Coai);
+        node["pluginConfigs"]!["coai-band"]!["options"]!["coaiPath"]!.GetValue<string>().Should().Be(Coai);
         ClaudeModSettings.Read(Encoding.UTF8.GetString(registered), host).Should().Be(new ClaudeModSettings.State(true, Coai));
 
         var removed = JsonNode.Parse(Encoding.UTF8.GetString(ClaudeModSettings.Unregister(registered, host)))!;

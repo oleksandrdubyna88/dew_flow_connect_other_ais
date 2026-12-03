@@ -25,6 +25,8 @@ public sealed class TheClaudeModInstallIsATransactionTests
         ClaudeMod.Steps.AsideMoved,
         ClaudeMod.Steps.FolderRenamed,
         ClaudeMod.Steps.RegistrationWritten,
+        ClaudeMod.Steps.AsideMovedUnrecorded,
+        ClaudeMod.Steps.FolderRenamedUnrecorded,
     };
 
     private static InstallFaults At(string step, Func<Exception> thrown) => new((cli, kind, state) =>
@@ -100,12 +102,13 @@ public sealed class TheClaudeModInstallIsATransactionTests
     /// <summary>The mod's two keys of a settings text — what a failed install must leave as they were. (The other targets of the same run may add their own lines, which this does not compare.)</summary>
     private static string ModSettingsOf(string text) =>
         System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject root
-            ? $"{root["env"]?["CLAUDE_CODE_PLUGIN_DIRS"]}|{root["pluginConfigs"]?["coai-band"]?["coaiPath"]}"
+            ? $"{root["env"]?["CLAUDE_CODE_PLUGIN_DIRS"]}|{root["pluginConfigs"]?["coai-band"]?["options"]?["coaiPath"]}"
             : string.Empty;
 
     [Theory]
     [InlineData(ClaudeMod.Steps.TempWritten)]
     [InlineData(ClaudeMod.Steps.FolderRenamed)]
+    [InlineData(ClaudeMod.Steps.FolderRenamedUnrecorded)]
     [InlineData(ClaudeMod.Steps.RegistrationWritten)]
     public async Task AFailureAtAStep_OfAFirstInstall_LeavesNoFolderAndNoRegistration(string step)
     {

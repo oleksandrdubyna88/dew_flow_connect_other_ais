@@ -199,7 +199,27 @@ internal static class BandJsonMode
             rest = rest[used..];
         }
 
-        return string.IsNullOrWhiteSpace(body) ? null : body;
+        return string.IsNullOrWhiteSpace(body) || HasUnsafeCharacter(body) ? null : body;
+    }
+
+    /// <summary>
+    /// Whether the text holds a character that must never reach a prompt box (E3S-9): a control character other than a tab, a line feed and a carriage return that is followed by a line feed (so ESC, NUL, a lone CR, DEL and the C1
+    /// controls), or a bidirectional control (the marks, embeddings, overrides and isolates). The mod applies the same rule again when it reads this answer.
+    /// </summary>
+    internal static bool HasUnsafeCharacter(string text)
+    {
+        for (var at = 0; at < text.Length; at++)
+        {
+            var c = text[at];
+            var isControl = (c < ' ' && c != '\t' && c != '\n' && !(c == '\r' && at + 1 < text.Length && text[at + 1] == '\n')) || (c >= '\u007f' && c <= '\u009f');
+            var isBidi = c is '\u061c' or '\u200e' or '\u200f' || (c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069');
+            if (isControl || isBidi)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static List<JsonElement> Consultations(string dataDir)

@@ -37,7 +37,8 @@ internal static class ModWorld
     /// <summary>The hash a folder holding exactly the embedded files has.</summary>
     internal static string EmbeddedHash()
     {
-        var text = string.Concat(ClaudeMod.EmbeddedFiles.OrderBy(one => one.Key, StringComparer.Ordinal)
+        var withMarker = ClaudeMod.EmbeddedFiles.Append(new KeyValuePair<string, byte[]>(ClaudeMod.MarkerName, Encoding.UTF8.GetBytes(ClaudeMod.MarkerText)));
+        var text = string.Concat(withMarker.OrderBy(one => one.Key, StringComparer.Ordinal)
             .Select(one => $"{one.Key}={Convert.ToHexString(SHA256.HashData(one.Value))};"));
 
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
@@ -54,6 +55,7 @@ internal static class ModWorld
             File.WriteAllBytes(path, bytes);
         }
 
+        File.WriteAllText(Path.Combine(folder, ClaudeMod.MarkerName), ClaudeMod.MarkerText);
         File.AppendAllText(Path.Combine(folder, "hooks", "band.ts"), "\n// an older version\n");
         Directory.CreateDirectory(Path.Combine(folder, "old-sub"));
         File.WriteAllText(Path.Combine(folder, "old-sub", "gone.txt"), "this file is not in the new mod");

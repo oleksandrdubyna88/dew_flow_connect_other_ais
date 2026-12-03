@@ -19,6 +19,14 @@ import type { Phrase } from './phrases';
  * again) tries again.</p>
  */
 
+/**
+ * The value a setting has for the PERSON: the user-level value, else the default — never the workspace or the folder value. The phrase file is the person's, one for every Claude session on the machine, and a
+ * repository can carry a `.vscode/settings.json`: its value must not become buttons in a session of another folder (E3S-2). `inspect` of the configuration gives the three layers apart.
+ */
+export function userLevelSetting(inspected: { readonly globalValue?: unknown; readonly defaultValue?: unknown } | undefined): unknown {
+  return inspected?.globalValue ?? inspected?.defaultValue;
+}
+
 /** The file, inside the data directory. */
 export const PHRASES_FILE_NAME = 'phrases.json';
 
