@@ -1,9 +1,9 @@
 # PLAN — E6 stories and spec: the `jq` installer
 
 > Status: **PARKED by the owner, 2026-11-27 (the parent's entry 6.1): as measured, it would install on no place of the owner. Plan only, nothing implemented.** The stories AND the spec of epic E6 of
-> [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
+> [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
 > (its *Epics* § *E6*, decision 17, the answer Q3) and of its
-> [appendix](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_appendix.md) (§ E the design, § B
+> [appendix](../research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_appendix.md) (§ E the design, § B
 > finding F2, § K.38 the epic as approved for epoch 4). Written against `origin/main` at `ec08996e`: extension
 > 2.1.0, which holds E2 to E4. Its line numbers are of that commit; 2.1.1, tagged since, changed lines of
 > `remoteAccountsTable.ts` only. **The parent is at epoch 6, open, with no change.** The owner answered § 11 on

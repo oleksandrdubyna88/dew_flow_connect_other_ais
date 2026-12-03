@@ -6,7 +6,7 @@
 > ([PLAN_the_chat_opens_from_a_terminal_E2_S2_spec.md](../research/PLAN_the_chat_opens_from_a_terminal_E2_S2_spec.md),
 > § S2.3) and in `research/module_extension.md`. A defect of shipped code (extension 0.87.0 and later), found by the
 > E1.S2 spec of the accounts plan (its N2) and confirmed at that plan's gate G2
-> ([PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_G2.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_G2.md),
+> ([PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_G2.md](../research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_G2.md),
 > § 5). **Outside that plan, and no entry of its ledger.** Follow-up of
 > [PLAN_the_chat_opens_from_a_terminal.md](../research/PLAN_the_chat_opens_from_a_terminal.md), whose E2 built the
 > script.
