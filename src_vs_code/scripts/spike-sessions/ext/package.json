@@ -1,0 +1,14 @@
+{
+  "name": "coai-spike-sessions",
+  "displayName": "coai spike: sessions (temporary, never published)",
+  "description": "The spike of epoch 4 E2 story s1. Started by scripts/spike-sessions/start.mjs as a development extension; not part of the product.",
+  "version": "0.0.1",
+  "publisher": "coai-spike",
+  "private": true,
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.cjs",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [{ "command": "coaiSpike.run", "title": "coai spike: run the sessions spike" }]
+  }
+}

@@ -3,11 +3,18 @@ id: t1-spike-driver
 title: "A spike driver outside the product bundle: it speaks to the creds MCP, opens a session terminal, records the close event and sends a PNG"
 kind: code
 complexity: 5
+status: done  # driver and RUNBOOK ready for the owner's run (task t2); it is .mjs, not driver.ts, so it runs with node only on the owner's machine
 dependsOn: []
 parallel: false
 security: true
 files:
-  - src_vs_code/scripts/spike-sessions/driver.ts
+  - src_vs_code/scripts/spike-sessions/driver.mjs
+  - src_vs_code/scripts/spike-sessions/start.mjs
+  - src_vs_code/scripts/spike-sessions/mcpStdio.mjs
+  - src_vs_code/scripts/spike-sessions/results.mjs
+  - src_vs_code/scripts/spike-sessions/ext/extension.cjs
+  - src_vs_code/scripts/spike-sessions/RUNBOOK.md
+  - src_vs_code/src/test/spikeDriver.test.mjs
   - src_vs_code/scripts/spike-sessions/README.md
 dod:
   - id: d1

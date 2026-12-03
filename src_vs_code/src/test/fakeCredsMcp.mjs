@@ -16,8 +16,11 @@
 //                             (its first line, `start`, holds its pid, its working directory, its argv and the NAMES of its environment — never a value)
 //   --grandchild              starts a child of its own and records its pid (`grandchild`): a tree to end
 //   --ignore-term             ignores SIGTERM (it and its grandchild): only SIGKILL ends it
+//   --hold-command=<text>     with --hold: only a call whose `command` argument contains <text> waits (the others answer at once)
+//   --exec-sha                creds_exec answers {stdout: "<sha256 of the PNG in its printf line>  <file>", exitCode: 0} (the spike's PNG road)
 //   --overflow=<tool>         answers that tool with two million characters and no newline
 import { appendFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
@@ -52,7 +55,9 @@ if (options.grandchild === 'true') {
 let busy = false;
 const waiting = [];
 
-function body(name) {
+const argsById = new Map();
+
+function body(name, args) {
   if (options.refuse === name) {
     return { error: 'No CredsForDevs window answered.', hint: 'Open the folder in VS Code with the CredsForDevs extension installed and unlock the vault.' };
   }
@@ -61,6 +66,13 @@ function body(name) {
   }
   if (name === 'creds_folders') {
     return decode(options.folders);
+  }
+
+  if (name === 'creds_exec' && options['exec-sha'] === 'true') {
+    const match = /printf %s '([A-Za-z0-9+/=]*)'/u.exec(String(args?.command));
+    if (match !== null) {
+      return { stdout: `${createHash('sha256').update(Buffer.from(match[1], 'base64')).digest('hex')}  /tmp/fake.png\n`, stderr: '', exitCode: 0 };
+    }
   }
 
   return { ok: true, tool: name };
@@ -72,7 +84,8 @@ function answer(id, name) {
 
     return;
   }
-  send({ id, result: text(body(name)) });
+  send({ id, result: text(body(name, argsById.get(id))) });
+  argsById.delete(id);
   busy = false;
   const next = waiting.shift();
   if (next !== undefined) {
@@ -85,7 +98,8 @@ function run(id, name) {
   if (options.hang === name) {
     return;
   }
-  if (options.hold !== undefined && CONSENT.has(name)) {
+  const held = options['hold-command'] === undefined || String(argsById.get(id)?.command).includes(options['hold-command']);
+  if (options.hold !== undefined && CONSENT.has(name) && held) {
     const timer = setInterval(() => {
       if (existsSync(options.hold)) {
         clearInterval(timer);
@@ -101,6 +115,7 @@ function run(id, name) {
 function onCall(id, params) {
   const name = String(params?.name);
   record({ method: 'tools/call', tool: name, argumentNames: Object.keys(params?.arguments ?? {}) });
+  argsById.set(id, params?.arguments);
   if (options['die-on'] === name) {
     process.exit(3);
   }
