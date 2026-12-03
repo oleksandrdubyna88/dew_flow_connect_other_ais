@@ -109,5 +109,5 @@ test('pr-title.yml runs it on every pull request, with the title passed as data'
   assert.match(workflow, /^ {2}pull_request:$/m,
     'the trigger is pull_request: GitHub blocks pull_request_target in public repositories');
   assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/,
-    'the checkout takes the base commit, so a pull request cannot change the guard that judges it');
+    'the checkout takes the base commit, so the base commit\'s script runs, not the pull request\'s copy');
 });

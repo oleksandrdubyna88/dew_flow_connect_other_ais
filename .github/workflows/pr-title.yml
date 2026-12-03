@@ -53,9 +53,11 @@ jobs:
       # required check — a job of its own would be advisory until branch protection named it.
       #
       # The checkout takes the BASE commit, so the script that runs is main's, never the pull
-      # request's own code: a pull request cannot change the guard that judges it. (`pull_request`
-      # alone would check out the merge commit.) The title reaches the script as an environment
-      # variable, never pasted into the shell.
+      # request's own copy. (`pull_request` alone would check out the merge commit.) This holds
+      # only while the workflow runs as written: under `pull_request` GitHub runs the pull
+      # request's own copy of THIS file, so a pull request that edits this file can drop the
+      # checkout or the guard — read a change to it in review. The title reaches the script as an
+      # environment variable, never pasted into the shell.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
