@@ -170,6 +170,8 @@ It works beside agent-models, in either install order. A value that you keep in 
 value in `settings.json` for sessions that read this file: when `settings.json` has no value yet, the installer writes the entries of your shell value first and its own after them;
 a value that `settings.json` already has is never merged with the shell value. A folder `mods/coai-band` that the installer did not make is never replaced or deleted.
 
+Two notes for a test machine. (1) An install made at commit `afec5f77` (never released) has no `.coai-installed` marker, so a later run refuses that folder and cannot move the old top-level `coaiPath` key: delete `<claude config dir>/mods/coai-band` once by hand, then run `--setup-clients`. (2) When the `env` block of `settings.json` has no `CLAUDE_CODE_PLUGIN_DIRS`, a value that was only in the shell of the installer is written into `settings.json` and stays there, also a value that was meant for one session: check the shell before you run the install.
+
 **Turn it off.** Set `COAI_BAND=0` in the environment of the session (no band, no timer), or run `--setup-clients --remove`. A `claude -p` run never
 shows the band. Linux and WSL are the platforms that were run; native Windows was not run.
 
