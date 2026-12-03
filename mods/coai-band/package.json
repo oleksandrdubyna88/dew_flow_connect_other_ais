@@ -1,0 +1,17 @@
+{
+  "name": "coai-band",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The coai band of Claude Code: phrases, active consultations and open failures above the prompt. The package holds only the pinned Claude Code CLI that validates and tests the mod; the mod itself installs no dependency.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "validate": "node scripts/claude-bin.mjs plugin validate --strict .",
+    "test": "node scripts/claude-bin.mjs plugin test ."
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-code": "2.1.335"
+  }
+}
