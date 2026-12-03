@@ -1,0 +1,46 @@
+{
+  "_what": "The phrase file of the coai band (v2 epoch 4 E3 s2 t1). The extension writes <data dir>/phrases.json (src_vs_code/src/phrasesFile.ts), the server reads it for --band-json (src_mcp/src/BandJsonMode.cs). Both read THIS file: the extension turns each case's `setting` into exactly `file`, and the server turns `file` into exactly `band`. A text is the same in the settings and in the band, byte for byte.",
+  "maxPhrases": 30,
+  "maxPhraseCharacters": 2000,
+  "fileName": "phrases.json",
+  "cases": [
+    {
+      "name": "a phrase with quotes, a new line, a tab, non-Latin letters and an emoji comes back equal",
+      "setting": [
+        { "id": "phrase-a", "name": "greet", "text": "Say \"hi\"\n\tпривіт, 你好, 🙂 and a back\\slash" }
+      ],
+      "file": {
+        "phrases": [
+          { "id": "phrase-a", "text": "Say \"hi\"\n\tпривіт, 你好, 🙂 and a back\\slash" }
+        ]
+      },
+      "band": [
+        { "id": "phrase-a", "text": "Say \"hi\"\n\tпривіт, 你好, 🙂 and a back\\slash" }
+      ]
+    },
+    {
+      "name": "a row with no id gets one, a row with only spaces is dropped, the text keeps its trailing new line",
+      "setting": [
+        { "text": "one" },
+        { "id": "x", "text": "   " },
+        { "text": "two\tthree\n" }
+      ],
+      "file": {
+        "phrases": [
+          { "id": "phrase-1", "text": "one" },
+          { "id": "phrase-3", "text": "two\tthree\n" }
+        ]
+      },
+      "band": [
+        { "id": "phrase-1", "text": "one" },
+        { "id": "phrase-3", "text": "two\tthree\n" }
+      ]
+    },
+    {
+      "name": "no phrases is an empty list",
+      "setting": [],
+      "file": { "phrases": [] },
+      "band": []
+    }
+  ]
+}

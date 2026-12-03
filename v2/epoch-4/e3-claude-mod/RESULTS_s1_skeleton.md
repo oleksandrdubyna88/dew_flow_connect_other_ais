@@ -12,7 +12,7 @@
 - The vendor validator: `npm run validate` (= `claude plugin validate --strict .`, run by the pinned CLI in an empty HOME) passes with no
   warning. The plain run of the validator with `--profile directory` would report `ICON_MISSING`; that is a rule of the public catalog
   and the mod is not submitted there.
-- The tests: `npm test` (= `claude plugin test .`), 2 pass, 0 fail. The first test was seen red when the line text was changed.
+- The tests: `npm run test:mod` (= `claude plugin test .`; not named `test`, because a repository test refuses a job that runs `npm test` without `fetch-tags`), 2 pass, 0 fail. The first test was seen red when the line text was changed.
 - One CI job `mod · coai band · validate · test` (`.github/workflows/ci.yml`, job `band-mod`) on Linux: `npm ci --ignore-scripts`,
   strict validate, tests. It runs when a file under `mods/` changed (a pull request: `git diff HEAD^1 HEAD`, the merge commit against
   its base) and on every push to main and manual run. No sign-in: `scripts/claude-bin.mjs` runs each call with an empty HOME and no

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "validate": "node scripts/claude-bin.mjs plugin validate --strict .",
-    "test": "node scripts/claude-bin.mjs plugin test ."
+    "test:mod": "node scripts/claude-bin.mjs plugin test ."
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.335"

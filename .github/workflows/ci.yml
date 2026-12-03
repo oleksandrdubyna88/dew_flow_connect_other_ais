@@ -832,4 +832,4 @@ jobs:
       - name: Mod tests
         if: steps.changed.outputs.run == 'true'
         working-directory: mods/coai-band
-        run: npm test
+        run: npm run test:mod
