@@ -186,6 +186,14 @@ public sealed class BandJsonModePhrasesTests : IDisposable
     [InlineData("isolate \\u2066 x \\u2069")]
     [InlineData("mark \\u200f x")]
     [InlineData("alm \\u061c x")]
+    [InlineData("zero width space \\u200b x")]
+    [InlineData("zero width joiner \\u200d x")]
+    [InlineData("word joiner \\u2060 x")]
+    [InlineData("invisible plus \\u2064 x")]
+    [InlineData("byte order mark \\ufeff x")]
+    [InlineData("tag letter \\udb40\\udc41 x")]
+    [InlineData("tag cancel \\udb40\\udc7f x")]
+    [InlineData("tag begin \\udb40\\udc00 x")]
     public void APhraseWithAControlOrABidiCharacter_IsLeftOut_AndTheOthersStay(string unsafeEscaped)
     {
         WriteFile($$"""{"phrases":[{"id":"bad","text":"{{unsafeEscaped}}"},{"id":"ok","text":"fine"}]}""");

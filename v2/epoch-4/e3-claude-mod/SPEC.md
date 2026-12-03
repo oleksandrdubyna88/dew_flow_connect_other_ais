@@ -63,16 +63,17 @@ an empty list. The mode stays a reader and never makes the data directory.
   program with an argument list, with a timeout of 3 seconds. The installer wrote the path into the mod option
   `pluginConfigs["coai-band"].options.coaiPath` (Claude Code reads the options of a mod only from `options`; a key one level
   above it is never read, and the next install run moves it). A name is never looked up in the current folder.
-- **The one recorded exception to "no shell".** The call is `/bin/sh -c <fixed text> coai-band <seconds> <path> --band-json`: a
-  fixed script that gives the program its own session (`setsid`) and a watchdog, with the path as an argument. The first line of
+- **The one recorded exception to "no shell".** The call is `/bin/sh -c <fixed text> coai-band <seconds> <pid file> <path> --band-json`: a
+  fixed script that gives the program its own session (`setsid`) and a watchdog, with the path as an argument. The end of the
+  call at a session end is a second fixed script (`/bin/sh -c <fixed text> coai-band-kill <pid file>`), also with its data as
+  an argument. The first line of
   the script fixes `PATH=/usr/sbin:/usr/bin:/sbin:/bin`, so `setsid` and `sleep` are looked up in system folders only, never
   in the current folder and never through an empty, relative or `.` entry of the person's PATH. The trap is set before the
-  program starts. **Limits that stay:** a SIGKILL of the supervisor's own process group takes the watchdog with it and leaves a
-  program that hangs until it ends by itself; a session that ends in the middle of a call stops the timer but not the call,
-  which ends within its 3 seconds.
+  program starts.
 - On a timeout, and when the session ends or the mod is unloaded, the whole process tree of the call is killed and
   reaped before the next tick starts. The call runs in its own process group; the group gets the kill signal; the tick
-  waits for the exit.
+  waits for the exit. At a session end (an unload raises one too) the call writes its supervisor's pid into a file in the mod's
+  data folder, and the second script stops that supervisor, whose trap kills the group; it returns when the supervisor is gone.
 - Three parts: phrase buttons (a press puts the text into the prompt box and does not send it), one row for each active
   `cons` and `consask`, each open failure in red with its title cut to 120 characters.
 - Every text from the JSON is shown as text. Control characters and escape sequences are removed from what is SHOWN.

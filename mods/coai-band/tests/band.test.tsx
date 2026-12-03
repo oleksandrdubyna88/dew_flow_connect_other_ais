@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { KILLER } from '../hooks/coai'
 import { BAND as FIXTURE } from './fixtures/band'
 
 const BAND_VIEW = {
@@ -20,6 +21,7 @@ const BAND_VIEW = {
 
 const SURFACES = ['terminal', 'desktop'] as const
 const PATH = '/opt/coai/coai-mcp'
+const DATA = '/data/coai-band'
 const OPTIONS = { options: { coaiPath: PATH } }
 const EMPTY = { phrases: [], consultations: [], failures: [] }
 
@@ -34,6 +36,7 @@ function engine(on: On, env: Record<string, string>, answer: (n: number, argv: r
   const filled: { text: string; mode?: string }[] = []
   const submitted: string[] = []
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA } }))
   on('process.run', async (_, e) => {
     calls.push(e.argv)
     const r = await answer(calls.length, e.argv)
@@ -68,7 +71,9 @@ test('the band shows 2 phrases, the cons, the consask and 2 failures; the first 
     await ui.unmount()
   }
   expect(e.calls.length).toBe(1)
-  expect(e.calls[0]?.slice(4)).toEqual(['3', PATH, '--band-json'])
+  expect(e.calls[0]?.slice(4, 5)).toEqual(['3'])
+  expect(e.calls[0]?.[5]).toMatch(/^\/data\/coai-band\/call-[0-9a-z]+\.pid$/)
+  expect(e.calls[0]?.slice(6)).toEqual([PATH, '--band-json'])
 })
 
 test('three empty lists draw nothing', OPTIONS, async ($, on) => {
@@ -176,6 +181,7 @@ test('a refused call (the engine rejects it) shows the timeout line, not a crash
   const clock = mock.clock(on)
   mock.env(on, {})
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: DATA } }))
   on('process.run', () => ({ deny: 'timeout after 6000 ms' }))
   await start($)
   await clock.advance(0)
@@ -236,6 +242,30 @@ test('a session that draws before any session start (a resume) still ticks, and 
   await e.clock.advance(20000)
   expect(e.calls.length).toBe(1)
   await ui.unmount()
+})
+
+test('a session end while a call runs ends that call with the killer on the pid file of that call; an end with no call runs no killer (SPEC C, d2)', OPTIONS, async ($, on) => {
+  let release: (() => void) | undefined
+  const e = engine(on, {}, async n => {
+    if (n === 1) await new Promise<void>(resolve => (release = resolve))
+    return n === 2 ? { exitCode: 0, stdout: '' } : json(FIXTURE)
+  })
+  on('session.end', (_, ev) => ({ sessionId: ev.sessionId }))
+  await start($)
+  await e.clock.advance(0)
+  expect(e.calls.length).toBe(1) // the call runs and does not return
+  const pidFile = e.calls[0]?.[5]
+  expect(pidFile).toMatch(/^\/data\/coai-band\/call-/)
+
+  await $.session.end({ reason: 'unload', sessionId: 's1', resume: { id: 's1' } })
+
+  expect(e.calls.length).toBe(2)
+  expect(e.calls[1]?.slice(0, 3)).toEqual(['/bin/sh', '-c', KILLER])
+  expect(e.calls[1]?.slice(4)).toEqual([pidFile]) // the same file the call was started with
+  release?.()
+  await e.clock.advance(0)
+  await $.session.end({ reason: 'other', sessionId: 's1', resume: { id: 's1' } })
+  expect(e.calls.length).toBe(2) // nothing runs now: no killer for a call that is over
 })
 
 test('every event is passed on: the session start still answers with its folder, and what is under the band is drawn', OPTIONS, async ($, on) => {

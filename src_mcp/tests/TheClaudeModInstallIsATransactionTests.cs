@@ -230,4 +230,28 @@ public sealed class TheClaudeModInstallIsATransactionTests
 
         File.ReadAllText(Path.Combine(outside, "keep.txt")).Should().Be("keep");
     }
+
+    [Fact]
+    public async Task AFailedDeleteOfTheAside_AfterAGoodRegistration_IsNotRolledBack_AndTheNextRunFinishesIt()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        var (oldFolder, _, next) = await WorldWithAnOldMod(world);
+
+        var (code, _, err) = await world.RunAsync(world.Deps(faults: At(ClaudeMod.Steps.AsideDeleting, () => new IOException("injected: the aside cannot be deleted"))), "setup-clients", "--binary", next);
+
+        code.Should().Be(0, err);
+        ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash(), "the new folder stays in place");
+        ModWorld.TreeHash(world.ModDir()).Should().NotBe(oldFolder);
+        ModSettingsOf(world.ClaudeSettingsText).Should().Be($"{world.ModDir()}|{next}", "the registration stays");
+        world.ModsFolderNames().Should().Contain(name => name.StartsWith(".coai-band.old-", StringComparison.Ordinal), "positive control: the aside is still there, because its delete failed");
+        File.Exists(world.Record()).Should().BeTrue("the record is kept, so that the next run knows what to finish");
+
+        var (rerunCode, _, rerunErr) = await world.RunAsync("--binary", next);
+
+        rerunCode.Should().Be(0, rerunErr);
+        world.ModsFolderNames().Should().Equal(new[] { "coai-band" }, "the next run deleted the aside");
+        File.Exists(world.Record()).Should().BeFalse();
+        ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash());
+        ModSettingsOf(world.ClaudeSettingsText).Should().Be($"{world.ModDir()}|{next}");
+    }
 }

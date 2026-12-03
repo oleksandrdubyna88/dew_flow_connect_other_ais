@@ -8,12 +8,16 @@ export const TICK_MS = 5000
 export const CALL_TIMEOUT_S = 3
 /** The engine's own ceiling on the call: a backstop only, after the supervisor's kill has had time. */
 export const BACKSTOP_MS = 6000
+/** The killer's own ceiling: the session end has about 1.5 seconds for all of its hooks, and the killer waits one second at most. */
+export const KILL_BACKSTOP_MS = 1300
 /** The longest answer taken (the object is a strip: 20 rows of each list). */
 export const MAX_OUTPUT = 1024 * 1024
 export const LABEL_MAX = 40
 export const TITLE_MAX = 120
 /** The exit the supervisor answers when it had to kill the call (GNU `timeout`'s own number). */
 export const EXIT_TIMEOUT = 124
+/** The exit the supervisor answers when `setsid` is not found under its fixed PATH (the program never started). */
+export const EXIT_NO_SETSID = 125
 /** `--band-json` exits 64 only for a binary that does not know the mode (the rule of PROJECT.md). */
 export const EXIT_OLD_BINARY = 64
 
@@ -25,29 +29,62 @@ export const EXIT_OLD_BINARY = 64
  * it), arms a watchdog that kills that whole group after the limit, waits for the program, kills what the program left behind, and
  * answers the program's exit code, or 124 when the watchdog killed it. A TERM, HUP or INT to the supervisor kills the group too.
  * The call returns only after all of that: the tick waits for the supervisor's exit.
- * Limits that stay (SPEC section F): a SIGKILL of the supervisor's own process group takes the watchdog with it and leaves a program that hangs until it ends by itself; a session that ends in the middle of a call
- * stops the timer but not the call, which ends within the limit. Residual race: the group id is the program's pid; a pid reused inside the limit would be killed instead (Linux hands out pids in
- * turn, up to `pid_max`, so it needs a wrap in under 3 seconds).
+ *
+ * The mod can end a running call at once: a call with a pid file (`$2`) writes the supervisor's pid there, and KILLER (run on `session.end`,
+ * which is also what an unload raises) sends it a TERM, so its trap kills the whole group and the supervisor exits; the killer waits until
+ * the supervisor is gone. A killer that comes before the supervisor has written the file leaves a note, and the supervisor that finds the
+ * note quits before it starts the program. Limit: a SIGKILL of the supervisor's own process group takes the watchdog with it and leaves a
+ * program that hangs until it ends by itself. Residual race: the group id is the program's pid; a pid reused inside the limit would be
+ * killed instead (Linux hands out pids in turn, up to `pid_max`, so it needs a wrap in under 3 seconds).
  */
 export const SUPERVISOR = [
   // The first line fixes PATH: `setsid` and `sleep` are looked up in system folders only, never in the session's folder or in an entry of the person's PATH that is empty, relative or '.' (E3S-5).
   'PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
-  'secs=$1; shift',
+  'secs=$1; pidfile=$2; shift 2',
+  // Without setsid there is no process group to kill: the call does not start, and the exit says so (the program's own 127 means "cannot run").
+  `command -v setsid >/dev/null 2>&1 || exit ${EXIT_NO_SETSID}`,
+  'pid=',
   // The trap is set BEFORE the program starts, so a signal in the first instants cannot leave it running (E3S-10).
-  "trap 'kill -KILL -$pid 2>/dev/null; exit 143' TERM HUP INT",
+  "trap 'kill -KILL -$pid 2>/dev/null; [ -n \"$pidfile\" ] && rm -f \"$pidfile\"; exit 143' TERM HUP INT",
+  // The pid file: made by a hard link, so it appears whole or not at all, and an existing one (the note of a killer that came first) means: quit.
+  'if [ -n "$pidfile" ]; then echo $$ >"$pidfile.$$" 2>/dev/null; ln "$pidfile.$$" "$pidfile" 2>/dev/null; got=$?; rm -f "$pidfile.$$"; [ $got -ne 0 ] && [ -e "$pidfile" ] && { rm -f "$pidfile"; exit 143; }; fi',
   'setsid "$@" & pid=$!',
   '( exec >/dev/null 2>&1 </dev/null; sleep "$secs" & sleeper=$!; trap \'kill $sleeper 2>/dev/null; exit 0\' TERM; wait $sleeper; kill -KILL -$pid 2>/dev/null ) & dog=$!',
   'wait $pid; rc=$?',
   'kill $dog 2>/dev/null',
   'kill -KILL -$pid 2>/dev/null',
+  '[ -n "$pidfile" ] && rm -f "$pidfile"',
   `[ $rc -eq 137 ] && rc=${EXIT_TIMEOUT}`,
   'exit $rc',
 ].join('\n')
 
-/** The argument vector of one call: the supervisor with the program by its full path. No name is looked up in the current folder. */
-export function launchArgv(coaiPath: string, seconds: number = CALL_TIMEOUT_S): string[] {
-  return ['/bin/sh', '-c', SUPERVISOR, 'coai-band', String(seconds), coaiPath, '--band-json']
+/**
+ * The killer: a FIXED script like the supervisor, `$1` the pid file. No file yet: it leaves a note and the supervisor will quit at its start.
+ * A file: its number must be a pid above 1 of a live process that is a supervisor (its command line holds `coai-band`), or nothing happens. It sends
+ * TERM (the supervisor's trap kills the whole group of the program), waits up to one second until the supervisor is gone, then KILL.
+ */
+export const KILLER = [
+  'PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
+  'f=$1',
+  'echo stop >"$f.k$$" 2>/dev/null; ln "$f.k$$" "$f" 2>/dev/null; got=$?; rm -f "$f.k$$"',
+  '[ $got -eq 0 ] && exit 0',
+  'read sup <"$f" 2>/dev/null',
+  'case $sup in \'\'|*[!0-9]*) exit 0;; esac',
+  '[ "$sup" -gt 1 ] || exit 0',
+  'case $(tr "\\0" " " <"/proc/$sup/cmdline" 2>/dev/null) in *" coai-band "*) ;; *) exit 0;; esac',
+  'kill -TERM "$sup" 2>/dev/null',
+  'i=0; while [ $i -lt 20 ] && kill -0 "$sup" 2>/dev/null; do sleep 0.05; i=$((i+1)); done',
+  'kill -KILL "$sup" 2>/dev/null',
+  'exit 0',
+].join('\n')
+
+/** The argument vector of one call: the supervisor with the program by its full path, and the pid file ('' for none). No name is looked up in the current folder. */
+export function launchArgv(coaiPath: string, seconds: number = CALL_TIMEOUT_S, pidFile = ''): string[] {
+  return ['/bin/sh', '-c', SUPERVISOR, 'coai-band', String(seconds), pidFile, coaiPath, '--band-json']
 }
+
+/** The argument vector that ends the call that holds this pid file. */
+export const killArgv = (pidFile: string): string[] => ['/bin/sh', '-c', KILLER, 'coai-band-kill', pidFile]
 
 /** Whether the mod config holds a path the call may use: an absolute path with no control character. A name is never looked up. */
 export function isUsablePath(value: unknown): value is string {
@@ -107,8 +144,11 @@ export function consultationLine(c: Consultation): string {
 /** The same limits the server applies when it reads the phrase file (`BandJsonMode.cs`): the mod does not trust the answer to have kept them. */
 export const MAX_PHRASES = 30
 export const MAX_PHRASE_CHARACTERS = 2000
-/** A control character other than tab, line feed and a CR that is part of CRLF, or a bidirectional control: a phrase with one is left out whole (E3S-9). */
-const UNSAFE_PHRASE = new RegExp('[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]')
+/**
+ * A control character other than tab, line feed and a CR that is part of CRLF, a bidirectional control, or an invisible one (zero-width space, joiners and marks U+200B..U+200F,
+ * the word joiner and invisible operators U+2060..U+2064, the byte order mark U+FEFF, the Unicode tag characters U+E0000..U+E007F): a phrase with one is left out whole (E3S-9).
+ */
+const UNSAFE_PHRASE = new RegExp('[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]', 'u')
 
 /** Whether a phrase may reach the prompt box: not blank, at most 2000 characters (code points), no unsafe character. */
 export function isSafePhrase(value: string): boolean {
@@ -174,6 +214,7 @@ export function judge(outcome: Outcome, coaiPath: string): { data: BandData } | 
   }
   if (outcome.exitCode === EXIT_OLD_BINARY) return { fault: { kind: 'old', line: 'coai band: this coai-mcp is too old for the band; update it (coai-mcp --setup-clients)' } }
   if (outcome.exitCode === EXIT_TIMEOUT) return { fault: TOOK_TOO_LONG }
+  if (outcome.exitCode === EXIT_NO_SETSID) return { fault: { kind: 'missing', line: 'coai band: setsid is missing (install util-linux); the band cannot start coai-mcp without it' } }
   if (outcome.exitCode === 127 || outcome.exitCode === 126) return { fault: { kind: 'missing', line: `coai band: coai-mcp cannot run at ${cut(clean(coaiPath), 60)}` } }
   if (outcome.exitCode !== 0) return { fault: { kind: 'failed', line: `coai band: coai-mcp ended with ${outcome.exitCode}` } }
   const data = outcome.isTruncated ? undefined : parseBand(outcome.stdout)

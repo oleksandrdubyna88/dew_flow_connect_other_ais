@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { CALL_TIMEOUT_S, EXIT_OLD_BINARY, EXIT_TIMEOUT, judge, launchArgv } from '../hooks/coai.ts'
+import { CALL_TIMEOUT_S, EXIT_NO_SETSID, EXIT_OLD_BINARY, EXIT_TIMEOUT, judge, killArgv, launchArgv, SUPERVISOR } from '../hooks/coai.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'coai-band-tree-'))
 after(() => rmSync(root, { recursive: true, force: true }))
@@ -138,4 +138,86 @@ test('a hostile setsid and sleep first on PATH, in "." or in an empty entry, are
     assert.equal(r.stdout, '{"phrases":[],"consultations":[],"failures":[]}', `the real program ran with PATH=${path}`)
   }
   assert.equal(existsSync(join(hostile, 'ran')), false, 'no file named setsid or sleep in the current folder or on the PATH of the session was run')
+})
+
+/** Starts the supervisor and does not wait for it: the call of a session that is still open. */
+function startCall(argv, env) {
+  const child = spawn(argv[0], argv.slice(1), { env: { PATH: process.env.PATH, ...env }, stdio: 'ignore' })
+  const exited = new Promise(resolve => child.on('exit', (code, signal) => resolve({ code, signal })))
+  return { child, exited }
+}
+
+async function until(test, ms = 3000) {
+  const end = Date.now() + ms
+  while (!test() && Date.now() < end) await new Promise(r => setTimeout(r, 20))
+  return test()
+}
+
+test('a call that outlives the session: the session end kills the whole tree and the supervisor, and none of them is left (SPEC C, d2)', async () => {
+  const { dir, program } = standIn('outlives')
+  const pidFile = join(dir, 'call.pid')
+  const { child, exited } = startCall(launchArgv(program, 20, pidFile), { BAND_DIR: dir, BAND_MODE: 'tree' })
+  assert.equal(await until(() => existsSync(join(dir, 'own.pid')) && existsSync(pidFile)), true, 'the tree runs and the pid file is there')
+  assert.equal(pidOf(dir, 'call.pid'), child.pid, 'positive control: the pid file names the supervisor')
+  const tree = ['prog.pid', 'child.pid', 'grand.pid', 'own.pid'].map(file => pidOf(dir, file))
+  for (const pid of [...tree, child.pid]) assert.equal(isGone(pid), false, `positive control: process ${pid} runs before the session ends`)
+
+  const killed = await run(killArgv(pidFile), {})
+  const supervisor = await exited
+
+  assert.equal(killed.code, 0)
+  assert.ok(killed.ms < 1500, `the end of the call took ${killed.ms} ms: it fits in the session end's bound`)
+  assert.equal(supervisor.code, 143, 'the supervisor ended by its trap')
+  for (const pid of [...tree, child.pid]) assert.equal(isGone(pid), true, `process ${pid} is gone when the session end returns`)
+  assert.equal(existsSync(pidFile), false, 'the pid file is removed')
+})
+
+test('a finished call removes its pid file, and an end that finds no call leaves a note that stops a later call (no program starts)', async () => {
+  const { dir, program } = standIn('note')
+  const pidFile = join(dir, 'call.pid')
+  const first = await run(launchArgv(program, 2, pidFile), { BAND_DIR: dir, BAND_MODE: 'json' })
+  assert.equal(first.code, 0)
+  assert.equal(existsSync(pidFile), false, 'the pid file is removed when the call ends')
+
+  rmSync(join(dir, 'prog.pid'), { force: true })
+  assert.equal((await run(killArgv(pidFile), {})).code, 0)
+  assert.equal(existsSync(pidFile), true, 'the end came before the call: it left a note')
+  const late = await run(launchArgv(program, 2, pidFile), { BAND_DIR: dir, BAND_MODE: 'json' })
+  assert.equal(late.code, 143, 'the call that finds the note quits')
+  assert.equal(existsSync(join(dir, 'prog.pid')), false, 'the program never started')
+  assert.equal(existsSync(pidFile), false, 'the note is used up')
+})
+
+test('the killer touches nothing that is not a supervisor: a stale file with the pid of another process, a pid below 2, text', async () => {
+  const { dir } = standIn('stale')
+  const bystander = spawn('/bin/sleep', ['30'], { stdio: 'ignore' })
+  try {
+    for (const content of [String(bystander.pid), '1', '0', 'stop', '', '12abc', '-9']) {
+      const pidFile = join(dir, 'stale.pid')
+      writeFileSync(pidFile, content + '\n')
+      assert.equal((await run(killArgv(pidFile), {})).code, 0, `content ${JSON.stringify(content)}`)
+      assert.equal(isGone(bystander.pid), false, `the bystander lives after a file that holds ${JSON.stringify(content)}`)
+      rmSync(pidFile, { force: true })
+    }
+  } finally {
+    bystander.kill('SIGKILL')
+  }
+})
+
+test('when setsid is not found under the fixed PATH the exit is its own, and the line says that setsid is missing, not that coai-mcp cannot run (low 4)', async () => {
+  const { dir, program } = standIn('no-setsid')
+  const empty = join(root, 'empty-bin')
+  mkdirSync(empty, { recursive: true })
+  const fixed = 'PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH'
+  assert.ok(SUPERVISOR.startsWith(fixed), 'the supervisor starts with the fixed PATH')
+  const argv = ['/bin/sh', '-c', SUPERVISOR.replace(fixed, `PATH=${empty}; export PATH`), 'coai-band', '2', '', program, '--band-json']
+  const r = await run(argv, { BAND_DIR: dir, BAND_MODE: 'json' })
+  assert.equal(r.code, EXIT_NO_SETSID)
+  assert.equal(existsSync(join(dir, 'prog.pid')), false, 'the program never started')
+  const fault = judge({ kind: 'ran', exitCode: r.code, stdout: '', isTruncated: false }, program).fault
+  assert.equal(fault.kind, 'missing')
+  assert.match(fault.line, /setsid is missing/)
+  assert.doesNotMatch(fault.line, /cannot run at/)
+  const other = judge({ kind: 'ran', exitCode: 127, stdout: '', isTruncated: false }, program).fault
+  assert.match(other.line, /cannot run at/, 'positive control: the program\'s own 127 keeps its line')
 })

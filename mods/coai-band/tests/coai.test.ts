@@ -89,6 +89,9 @@ test('every exit and refusal gives its one line, and exit 0 with the band gives 
   expect(kinds(run(124))).toBe('timeout')
   expect(kinds(run(127))).toBe('missing')
   expect(kinds(run(126))).toBe('missing')
+  expect(kinds(run(125))).toBe('missing')
+  const noSetsid = judge(run(125), path)
+  expect('fault' in noSetsid && noSetsid.fault.line.includes('setsid is missing') && !noSetsid.fault.line.includes('cannot run at')).toBe(true)
   expect(kinds(run(1))).toBe('failed')
   expect(kinds(run(0, 'garbage'))).toBe('unreadable')
   expect(kinds(run(0, '{"phrases":[],"consultations":[],"failures":[]}', true))).toBe('unreadable')
@@ -105,7 +108,8 @@ test('the call is a program with an argument list: the supervisor is fixed text,
   const argv = launchArgv('/opt/a b/coai-mcp')
   expect(argv[0]).toBe('/bin/sh')
   expect(argv[2]).toBe(SUPERVISOR)
-  expect(argv.slice(4)).toEqual(['3', '/opt/a b/coai-mcp', '--band-json'])
+  expect(argv.slice(4)).toEqual(['3', '', '/opt/a b/coai-mcp', '--band-json'])
+  expect(launchArgv('/opt/a b/coai-mcp', 3, '/d/call.pid').slice(4)).toEqual(['3', '/d/call.pid', '/opt/a b/coai-mcp', '--band-json'])
   expect(SUPERVISOR.includes('/opt')).toBe(false)
   expect(SUPERVISOR.includes('setsid')).toBe(true)
 })
@@ -118,8 +122,8 @@ test('only an absolute path with no control character is a usable path; a name i
 
 test('a phrase with a control or a bidi character is left out whole, and tab, line feed and CRLF stay (E3S-9)', async () => {
   const phrase = (text: string) => ({ id: 'p', text })
-  const unsafe = [`a${ESC}[31mred`, `a${ESC}]0;t${BEL}b`, 'nul\u0000here', 'lone\rCR', 'del\u007fx', 'c1\u009bx', 'rlo‮evil', 'lri⁦x⁩', 'mark‏x', 'alm؜x', 'bell\u0007x']
-  const safe = ['plain text', 'tab\there', 'line one\nline two', 'windows\r\nbreaks', 'пример 你好 🙂']
+  const unsafe = [`a${ESC}[31mred`, `a${ESC}]0;t${BEL}b`, 'nul\u0000here', 'lone\rCR', 'del\u007fx', 'c1\u009bx', 'rlo‮evil', 'lri⁦x⁩', 'mark‏x', 'alm؜x', 'bell\u0007x', 'zwsp\u200bx', 'zwj\u200dx', 'wj\u2060x', 'inv\u2064x', 'bom\ufeffx', 'tag\u{e0041}x', 'tagcancel\u{e007f}x', 'tagbegin\u{e0000}x']
+  const safe = ['plain text', 'tab\there', 'line one\nline two', 'windows\r\nbreaks', 'пример 你好 🙂', 'flag 🏴', 'edge \u2010 \u2065 \u{e0080}']
   const band = parseBand(JSON.stringify({ phrases: [...unsafe, ...safe].map(phrase), consultations: [], failures: [] }))
   expect(band?.phrases.map(one => one.text)).toEqual(safe)
 })

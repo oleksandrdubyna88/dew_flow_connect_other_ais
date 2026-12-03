@@ -45,6 +45,9 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         /// <summary>The registration step is FileEdit's own <c>written</c> (the bytes are in the file) — named here so a test reads the intent.</summary>
         internal const string RegistrationWritten = ManifestStates.Written;
         internal const string AsideDeleted = "aside-deleted";
+
+        /// <summary>The seam right before the aside is deleted: a failure put in here stands for a delete that fails after a good registration.</summary>
+        internal const string AsideDeleting = "aside-deleting";
     }
 
     private const string ResourcePrefix = "CoaiMcp.claude-mod/";
@@ -344,6 +347,25 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             }
 
             reached = Steps.RegistrationWritten;
+            FinishAfterRegistration(plan, context, host, record);
+
+            return TargetOutcome.Done;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            return RolledBack(plan, context, host, record, write, reached, new TargetOutcome(OutcomeKind.Failed, e.Message), settingsMayBeWritten: true);
+        }
+    }
+
+    /// <summary>
+    /// What is left after a GOOD registration: the aside is deleted and the record is removed. The new folder is in place and registered, so a failure here is never rolled back (an undo would put the OLD folder back under a registration
+    /// that names the new binary): the record is kept, and the next run's <see cref="ModRecord.Recover"/> sees the registration and finishes the delete (the low item of the re-check).
+    /// </summary>
+    private static void FinishAfterRegistration(PlannedTarget plan, ApplyContext context, InstallHost host, ModRecord record)
+    {
+        try
+        {
+            context.Faults.AfterState(plan.Client, plan.Kind, Steps.AsideDeleting);
             if (Directory.Exists(record.AsidePath(host)))
             {
                 GitScratch.DeleteLeavingLinkTargetsUnread(record.AsidePath(host));
@@ -351,12 +373,10 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
             record.Delete(host);
             context.Faults.AfterState(plan.Client, plan.Kind, Steps.AsideDeleted);
-
-            return TargetOutcome.Done;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return RolledBack(plan, context, host, record, write, reached, new TargetOutcome(OutcomeKind.Failed, e.Message), settingsMayBeWritten: true);
+            // Kept on purpose: the record names the aside, and the next run finishes the delete.
         }
     }
 

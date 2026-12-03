@@ -204,7 +204,7 @@ internal static class BandJsonMode
 
     /// <summary>
     /// Whether the text holds a character that must never reach a prompt box (E3S-9): a control character other than a tab, a line feed and a carriage return that is followed by a line feed (so ESC, NUL, a lone CR, DEL and the C1
-    /// controls), or a bidirectional control (the marks, embeddings, overrides and isolates). The mod applies the same rule again when it reads this answer.
+    /// controls), a bidirectional control (the marks, embeddings, overrides and isolates), or an invisible character (U+200B to U+200F, U+2060 to U+2064, U+FEFF and the Unicode tag characters U+E0000 to U+E007F). The mod applies the same rule again when it reads this answer.
     /// </summary>
     internal static bool HasUnsafeCharacter(string text)
     {
@@ -213,7 +213,8 @@ internal static class BandJsonMode
             var c = text[at];
             var isControl = (c < ' ' && c != '\t' && c != '\n' && !(c == '\r' && at + 1 < text.Length && text[at + 1] == '\n')) || (c >= '\u007f' && c <= '\u009f');
             var isBidi = c is '\u061c' or '\u200e' or '\u200f' || (c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069');
-            if (isControl || isBidi)
+            var isInvisible = (c >= '\u200b' && c <= '\u200f') || (c >= '\u2060' && c <= '\u2064') || c == '\ufeff' || IsTagCharacter(text, at);
+            if (isControl || isBidi || isInvisible)
             {
                 return true;
             }
@@ -221,6 +222,10 @@ internal static class BandJsonMode
 
         return false;
     }
+
+    /// <summary>A Unicode tag character U+E0000 to U+E007F is the surrogate pair U+DB40 and U+DC00 to U+DC7F; the first half of the pair is where it is seen.</summary>
+    private static bool IsTagCharacter(string text, int at) =>
+        text[at] == '\udb40' && at + 1 < text.Length && text[at + 1] >= '\udc00' && text[at + 1] <= '\udc7f';
 
     private static List<JsonElement> Consultations(string dataDir)
     {

@@ -158,7 +158,8 @@ and it shows nothing when there is nothing to show:
 - **The consultations that run now**: one row for each `cons` and each `consask`.
 - **The failures that are open** (the last 24 hours), in red.
 
-Every 5 seconds the mod starts `coai-mcp --band-json` by its full path, and kills the call (the whole process group) after 3 seconds.
+Every 5 seconds the mod starts `coai-mcp --band-json` by its full path, and kills the call (the whole process group) after 3 seconds. When the session ends, or the mod is unloaded, a call that still runs is
+ended at once with its whole process group. A phrase with a zero-width, invisible or Unicode tag character is left out.
 If the server is too old, missing, or too slow, the band shows one short line one time and keeps what it showed.
 
 **Install.** `coai-mcp --setup-clients` carries the mod inside the binary. It writes the files to `<claude config dir>/mods/coai-band`
