@@ -13,6 +13,7 @@ import { until, registeredChat, activated } from './hostHelpers';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
+import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
 import { aBugzCollectIsRefusedInARealEditor } from './bugzCollectScenario';
 import { theDefaultPhrasesInARealEditor } from './defaultPhrasesScenario';
 import { theMigrationKeysAreKnownInARealEditor } from './migrationKeysScenario';
@@ -913,6 +914,23 @@ const SCENARIOS: readonly Scenario[] = [
     // drives is in `terminalReattachScenario.ts`.
     name: 'a terminal that opens takes back the conversation of its name, and a second terminal of the name undoes it',
     run: aTerminalTakesBackItsConversationInARealEditor,
+  },
+  {
+    // Epoch 4 E2 s3 t3: the saved sessions against the fake creds MCP. What it drives is in `sessionsScenario.ts`.
+    name: 'the saved sessions: the tree finds the VM, the user and the session; a session is created and attached',
+    run: theSessionsTreeCreateAndAttachInARealEditor,
+  },
+  {
+    name: 'a dropped session (code 255) is attached again after the first delay, a clean end (code 0) is not, and ten drops end with one message',
+    run: aDropAttachesAgainAndACleanEndDoesNotInARealEditor,
+  },
+  {
+    name: 'an attach that creds refuses two times and then accepts ends attached, with the first two delays between the tries',
+    run: anAttachRefusedTwiceEndsAttachedInARealEditor,
+  },
+  {
+    name: 'resume with a known session id opens the entry with that id; with no id it attaches and says so',
+    run: resumeInARealEditor,
   },
   {
     // E5.1's code round, finding 6: a stranded Bugz pick, and none, written to the real settings and refused by the

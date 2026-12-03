@@ -1,0 +1,230 @@
+import * as assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+
+import { CredsMcpClient, type CredsArgs } from '../../credsMcpClient';
+import type { Clock } from '../../credsMcpSession';
+import { SPIKE_FACTS, type CredsSpikeFacts } from '../../credsSpikeFacts';
+import { attachSession, createSession, NO_ID_SENTENCE, resumeSession, type CredsPort } from '../../sessionCommands';
+import { BACKOFF_MS, giveUpMessage, MAX_TRIES } from '../../sessionReconnect';
+import { SessionsController } from '../../sessionsController';
+import { SessionsReconnector } from '../../sessionsReconnector';
+import { until } from './hostHelpers';
+
+/**
+ * The saved sessions in a REAL editor, against the FAKE creds MCP (epoch 4 E2, story s3, task t3).
+ *
+ * <p>What a value cannot answer: the terminal events of a real window and a view that is registered in a real extension host. The scenario runs the REAL
+ * `SessionsController`, `SessionsReconnector` and the three commands over a real `CredsMcpClient` whose road is the fake creds MCP child
+ * (`src/test/fakeCredsMcp.mjs`: it holds no secret and reads no real data). The fake only ANSWERS; "creds opens the terminal" is played by this scenario: when
+ * `creds_open_terminal` succeeds it opens a real editor terminal named like creds names it, whose pseudoterminal ends with the next code of a script (255 for a
+ * dropped ssh connection, 0 for a clean end). The real creds MCP is never called, so no consent dialog can appear.</p>
+ *
+ * <p>The delays run on a SCALED clock: every delay is asked of the clock at its real value (the scenario reads what was asked) and waited at one hundredth of it.
+ * The 30 s of "it held" is switched off here (`aliveMs`), so a slow CI cannot reset the count by a terminal that lives a little longer than planned.</p>
+ *
+ * <p>Runs only in CI's job `extension · a real editor` (Linux and Windows); a real VS Code does not start on a machine without `libnss3`. The owner's real pass is story s4 task t2.</p>
+ */
+
+const FAKE = path.join(__dirname, '..', '..', '..', 'src', 'test', 'fakeCredsMcp.mjs');
+const SCALE = 100;
+
+/** An absolute path of `node`: the editor's own binary is Electron, which is not the fake child's program. `npm run test:host` passes the node that runs npm. */
+function nodeBinary(): string {
+  const named = process.env['npm_node_execpath'];
+  if (named !== undefined && path.isAbsolute(named) && existsSync(named)) {
+    return named;
+  }
+  const wanted = process.platform === 'win32' ? 'node.exe' : 'node';
+  const found = (process.env['PATH'] ?? '').split(path.delimiter).map((folder) => path.join(folder, wanted)).find((file) => path.isAbsolute(file) && existsSync(file));
+  assert.ok(found !== undefined, 'no absolute path of node was found: the fake creds MCP cannot start');
+
+  return found;
+}
+const NAME = 'Creds: vm1 / work';
+const UUID = '123e4567-e89b-12d3-a456-426614174000';
+const HOSTS = [{ id: 'h1', name: 'vm1', kind: 'ssh', folder: 'f0', user: 'dev' }];
+const ENTRIES = [...HOSTS, { id: 't1', name: 'work', kind: 'terminal', folder: 'f1', command: 'tmux new-session -A -s work claude', dependsOn: ['vm1'], user: 'dev' }];
+const FOLDERS = [{ id: 'f1', name: 'coai sessions' }];
+const b64 = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64');
+
+/** What one run of the fake needs: the extra arguments of the child. */
+interface Rig {
+  readonly calls: { readonly tool: string; readonly args: CredsArgs }[];
+  readonly delays: number[];
+  readonly messages: string[];
+  readonly opened: vscode.Terminal[];
+  readonly port: CredsPort;
+  readonly reconnector: SessionsReconnector;
+  readonly controller: SessionsController;
+  readonly client: CredsMcpClient;
+  readonly attach: () => Promise<boolean>;
+  readonly dispose: () => Promise<void>;
+}
+
+const scaled = (delays: number[]): Clock => ({
+  setTimeout: (action, ms) => { delays.push(ms); return setTimeout(action, ms / SCALE); },
+  clearTimeout: (handle) => { clearTimeout(handle as ReturnType<typeof setTimeout>); },
+});
+
+/** A pseudoterminal that is opened and, shortly after, ends with `code` (what the extension host reports as `exitStatus.code`). */
+function endingWith(code: number): vscode.Pseudoterminal {
+  const write = new vscode.EventEmitter<string>();
+  const close = new vscode.EventEmitter<number | void>();
+
+  return {
+    onDidWrite: write.event,
+    onDidClose: close.event,
+    open: () => { setTimeout(() => { close.fire(code); }, 150); },
+    close: () => undefined,
+  };
+}
+
+/** The pieces of one run: a client on the fake child, the real controller and reconnector, and the player of "creds opens the terminal". */
+function rig(extra: readonly string[], codes: readonly number[]): Rig {
+  const facts: CredsSpikeFacts = { ...SPIKE_FACTS, road: { target: nodeBinary(), args: [FAKE, ...extra] } };
+  const client = new CredsMcpClient({ facts });
+  const calls: Rig['calls'][number][] = [];
+  const opened: vscode.Terminal[] = [];
+  let next = 0;
+  const port: CredsPort = {
+    call: (tool, args) => {
+      calls.push({ tool, args });
+      const call = client.call(tool, args);
+      if (tool === 'creds_open_terminal') {
+        void call.result.then((outcome) => {
+          if (outcome.kind === 'ok') {
+            const code = codes[Math.min(next, codes.length - 1)];
+            next += 1;
+            opened.push(vscode.window.createTerminal({ name: NAME, pty: endingWith(code) }));
+          }
+        });
+      }
+
+      return call;
+    },
+  };
+  const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((one) => one.name) }, () => undefined);
+  const delays: number[] = [];
+  const messages: string[] = [];
+  const reconnector = new SessionsReconnector({
+    window: vscode.window,
+    clock: scaled(delays),
+    aliveMs: 3_600_000,
+    isSaved: (name) => controller.isSaved(name),
+    attach: async (name) => ((await attachSession(port, controller.entryIdOfTerminal(name) ?? 'none', facts)).opened === true ? 'opened' : 'failed'),
+    signal: () => 'non-zero-code',
+    say: (message) => { messages.push(message); },
+  });
+
+  return {
+    calls, delays, messages, opened, port, reconnector, controller, client,
+    attach: async () => (await attachSession(port, 't1', facts)).opened === true,
+    dispose: async () => {
+      reconnector.dispose();
+      opened.forEach((one) => { one.dispose(); });
+      await client.stop();
+    },
+  };
+}
+
+const lists = [`--list=${b64(ENTRIES)}`, `--folders=${b64(FOLDERS)}`];
+const attachCount = (run: Rig): number => run.calls.filter((one) => one.tool === 'creds_open_terminal').length;
+const delaysOf = (run: Rig): number[] => run.delays.filter((ms) => ms !== 3_600_000);
+const settle = (ms: number): Promise<void> => new Promise((wake) => { setTimeout(wake, ms); });
+
+/** The view is registered in the real host; the tree has the VM, the user and the session of the fake; a session is created and attached. */
+export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<void> {
+  await vscode.commands.executeCommand('coai.sessions.focus');
+  const run = rig(lists, [0]);
+  try {
+    const rows = await run.controller.items();
+    const flat = (items: readonly { readonly label: string; readonly contextValue: string; readonly children: readonly unknown[] }[]): { readonly label: string; readonly contextValue: string }[] =>
+      items.flatMap((one) => [one, ...flat(one.children as typeof items)]);
+    const all = flat(rows);
+    assert.ok(all.some((one) => one.contextValue === 'coai.vm' && one.label === 'vm1'), 'the tree has the VM of the fake');
+    assert.ok(all.some((one) => one.contextValue === 'coai.user' && one.label === 'dev'), 'the tree has the user of the fake');
+    assert.ok(all.some((one) => one.contextValue === 'coai.session' && one.label === 'work'), 'the tree has the session of the fake');
+
+    const made = await createSession(run.port, { hostEntryId: 'h1', sessionName: 'work2' }, SPIKE_FACTS);
+    assert.equal(made.changed, true, 'create: creds answered, the entry is saved');
+    assert.ok(run.calls.some((one) => one.tool === 'creds_create' && (one.args.fields as { command: string }).command === 'tmux new-session -A -s work2 claude'), 'the command is the fixed line with the checked name');
+
+    assert.equal(await run.attach(), true, 'attach: creds opened a terminal');
+    await until(() => vscode.window.terminals.some((one) => one.name === NAME), 'the attached terminal did not open in the editor', 5000);
+  } finally {
+    await run.dispose();
+  }
+}
+
+/** Drops (code 255) attach once after the first delay; a clean end (code 0) attaches nothing; ten drops end with the one message. */
+export async function aDropAttachesAgainAndACleanEndDoesNotInARealEditor(): Promise<void> {
+  // 255 then 0: one attach by the machine, after the first delay, and none after the clean end.
+  const one = rig(lists, [255, 0]);
+  try {
+    await one.controller.items();
+    assert.equal(await one.attach(), true);
+    await until(() => attachCount(one) === 2, 'the dropped terminal (code 255) was not attached again', 8000);
+    assert.deepEqual(delaysOf(one).slice(0, 1), [BACKOFF_MS[0]], 'the first delay is 1 s');
+    await settle(1500);
+    assert.equal(attachCount(one), 2, 'a clean end (code 0) starts no attach');
+    assert.deepEqual(one.messages, []);
+  } finally {
+    await one.dispose();
+  }
+
+  // Every terminal drops: the first attach is the person's, then ten tries, then one message.
+  const ten = rig(lists, [255]);
+  try {
+    await ten.controller.items();
+    assert.equal(await ten.attach(), true);
+    await until(() => ten.messages.length === 1, 'ten drops in a row did not end with the message', 20_000);
+    await settle(1000);
+    assert.deepEqual(ten.messages, [giveUpMessage('work')], 'one message');
+    assert.equal(attachCount(ten), 1 + MAX_TRIES, 'the first attach and ten tries, no more');
+    assert.deepEqual(delaysOf(ten).slice(0, MAX_TRIES), [1000, 2000, 4000, 8000, 16000, 30000, 60000, 60000, 60000, 60000], 'the backoff, as asked of the clock');
+  } finally {
+    await ten.dispose();
+  }
+}
+
+/** A dropped terminal whose first two tries creds refuses and whose third it accepts ends attached, with the first two delays of the backoff between the tries. */
+export async function anAttachRefusedTwiceEndsAttachedInARealEditor(): Promise<void> {
+  const run = rig([...lists, '--refuse=creds_open_terminal', '--refuse-first=2'], [0]);
+  try {
+    await run.controller.items();
+    // The terminal of a saved session is open (the person opened it through creds), then it drops with code 255.
+    const close = new vscode.EventEmitter<number | void>();
+    const terminal = vscode.window.createTerminal({ name: NAME, pty: { onDidWrite: new vscode.EventEmitter<string>().event, onDidClose: close.event, open: () => undefined, close: () => undefined } });
+    run.opened.push(terminal);
+    await until(() => run.reconnector.tracked().includes(NAME), 'the open terminal of a saved session has no reconnect machine', 5000);
+    close.fire(255);
+    await until(() => attachCount(run) >= 3, 'two refused tries and a third were not made', 8000);
+    assert.deepEqual(delaysOf(run).slice(0, 3), [1000, 2000, 4000], 'the first two delays of the backoff lie between the tries');
+    await until(() => run.reconnector.stateOf(NAME)?.phase === 'alive', 'the machine did not end attached', 5000);
+    assert.deepEqual(run.messages, []);
+  } finally {
+    await run.dispose();
+  }
+}
+
+/** Resume with a known id opens an entry whose command has that id; with no id it attaches and says so. */
+export async function resumeInARealEditor(): Promise<void> {
+  const run = rig([...lists, '--create-id=new-9'], [0]);
+  try {
+    await run.controller.items();
+    const withId = await resumeSession(run.port, { hostEntryId: 'h1', sessionName: 'work', entryId: 't1', readId: () => Promise.resolve(UUID) }, SPIKE_FACTS);
+    assert.equal(withId.opened, true);
+    const created = run.calls.find((one) => one.tool === 'creds_create');
+    assert.equal((created?.args.fields as { command: string } | undefined)?.command, `tmux new-session -A -s work-resume claude --resume ${UUID}`, 'the entry has the id');
+    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'new-9' }], 'the new entry is opened');
+
+    const before = run.calls.length;
+    const withoutId = await resumeSession(run.port, { hostEntryId: 'h1', sessionName: 'work', entryId: 't1', readId: () => Promise.resolve(undefined) }, SPIKE_FACTS);
+    assert.equal(withoutId.sentence, NO_ID_SENTENCE);
+    assert.deepEqual(run.calls.slice(before).map((one) => [one.tool, one.args]), [['creds_open_terminal', { entry: 't1' }]], 'with no id: one attach and no resume part');
+  } finally {
+    await run.dispose();
+  }
+}
