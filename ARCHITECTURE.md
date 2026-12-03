@@ -286,6 +286,35 @@ Role jobs do not run claude on the person’s own sign-in. They run it on a **po
 - **How a key reaches the child.** ONLY as the environment variable `CLAUDE_CODE_OAUTH_TOKEN`: never an argument, never a file the child can list, never a log line. For a read-only role it is in the child’s environment block. For the coder it is the FIRST LINE of the stdin of the `systemd-run --user` unit (see *The write boundary* above): the unit’s own shell reads and exports it, so the key is not a unit property, not in `systemctl --user show` and not in the transient unit file. One road for every secret: every other explicit variable of the launch (for example a row’s own `ANTHROPIC_API_KEY`) is one more line at the head of the same stdin, after the key, and the `systemd-run` client is started with an empty environment; only the proxy, certificate and time-zone names of coai’s own environment still cross by name. With a key the person’s `~/.claude/.credentials.json` is NOT bound into the unit, and the key folder is hidden in it.
 - **No key at all.** `COAI_ROLE_CLAUDE_PERSON_SIGN_IN=1` lets a device whose pool holds no key (a disabled or dead key counts as a key) use the person’s own sign-in; the ledger then says `person-sign-in`.
 
+## The AskUserQuestion hook (v2, epoch 4)
+
+`coai-mcp --ask-hook` is a one-shot mode that Claude Code starts as a `PreToolUse` hook for the tool `AskUserQuestion`. It reads one JSON payload on stdin and prints either nothing or one JSON object. It exits 0 on every road, so a fault is never worse than the native widget.
+
+```mermaid
+flowchart TD
+    CC[Claude Code: AskUserQuestion] -->|stdin payload| Hook["coai-mcp --ask-hook"]
+    Hook --> Input{strict input?<br/>mode in answerModes,<br/>1-4 questions, unique texts}
+    Input -- no --> Nothing[print nothing, exit 0]
+    Input -- yes --> Window{window of the session<br/>under the lock}
+    Window -- open --> Nothing
+    Window -- free --> Reserve[reserve 30 minutes]
+    Reserve --> Rows[consask rows in parallel<br/>QuestionConsultService]
+    Rows --> Verdict{strict majority of the<br/>launched rows, every question}
+    Verdict -- no --> Nothing
+    Verdict -- yes --> Out[hookSpecificOutput allow<br/>updatedInput.answers]
+    Out --> CC
+    Nothing --> Widget[Claude Code shows its widget]
+    Verdict --> Notice[notice ask-hook-answered / not-settled / failed]
+```
+
+- **Strict input.** At most 256 KiB, the event, the tool, a legal `session_id`, a permission mode from the capability record, one to four questions with two to four labels each, no two equal question texts. Every check runs before the window store is touched, so a call that is not legal makes no file.
+- **The window.** `<data>/ask-hook/<sha256(session id)>.json` holds `state`, `reservedUtc` and `windowEndsUtc`, read and written under one lock file that is never deleted. The call that finds no window, or an ended one, is the winner and reserves 30 minutes. The reservation stays when the winner cannot answer, so the person then has the widget for the 30 minutes.
+- **The rows are consask.** The question is the labels and descriptions of each question, with the last assistant text of the transcript as context (read only inside the Claude projects folder). `QuestionConsultService` and `QuestionFanOut` run the rows; there is no second launcher. A row that fails counts as launched, so one valid answer of three rows is not an answer of the person.
+- **The output holds only offered labels.** For a multiSelect question the labels are joined by the separator of the capability record (a comma and one space, measured). The `why` of a row goes to the notice, not to Claude. Question and context pass `Redaction` and the consask admission before they leave the machine.
+- **The capability record** `claude.askHook` in `shared/install-clients.json` is inside the binary (`AskHookCapability`, read through `AskHookSpikeFacts`). It says `measured` only when EVERY permission mode fails open and at least one mode answers; its `answerModes` are the modes that fail open and answer. The Claude Code version is history.
+- **The install** is the target `ClaudeAskHook`: ONE group in `hooks.PreToolUse` with the matcher `AskUserQuestion`, spliced by the code that `ClaudeHook` (SessionStart) shares through `ClaudeSettingsHook`. It is planned only when the record says `measured`; with `failed` or no record it is reported as skipped with the reason. A group that is not ours is never touched, and a removal takes out our group only.
+- **Notices** are local (the hub is epoch 2): `ask-hook-answered` and `ask-hook-not-settled` are outcomes without a toast; `ask-hook-failed` is a failure, at most one a day for each reason.
+
 ## Install
 
 1. **The server**: *ConnectOtherAIs: Install the MCP Server…* downloads the release asset for your

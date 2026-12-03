@@ -552,3 +552,13 @@ Built and measured in `v2/epoch-3/e5-work-scheduler/` (`SPEC.md`, `RESULTS_s1_tw
 - A real run with a paid model: FakeCli is the model in the measure (s1) and in the acceptance (s6 t1). No real model ran in E5.
 
 **Known risks (SPEC section L, and what the proof found).** A candidate round waits up to 30 minutes for a heavy slot and there is no fairness rule: when the run's own coder jobs hold every slot, the lane can wait behind new coder starts (`stories/s6-proof/todo.md`, S6-R1). The estimate of a job is not its use (the unit ceilings of E2 kill it). A runner that is killed frees its slot while its units still run, until the keeper of E1 stops them. A merge driver that `git merge-tree` cannot be told to ignore makes the merge `merge-refused`.
+
+## 27. What epoch 4 E1 (the AskUserQuestion hook) decided differently from sections 17.5 and 22 (2026-12-03)
+
+Built and measured in `v2/epoch-4/e1-ask-hook/` (`SPEC.md`, `RESULTS_s1_spike.md`, `RESULTS_e1_proof.md`). Where this section and §§ 17.5 or 22 differ, this section is what was built.
+
+1. **The spike passed.** In a real session `updatedInput.answers` skips the widget in the modes `default`, `plan`, `acceptEdits` and `auto`, and every road that is not a clean answer (empty output, exit 1, broken JSON, a timeout) shows the widget. The record `claude.askHook` in `shared/install-clients.json` says `measured`.
+2. **The record is embedded in the binary** and read by `AskHookCapability`; a bad record turns the hook and the installer OFF. The Claude Code version is history and gates nothing.
+3. **One install target.** `ClaudeAskHook` writes one `PreToolUse` group (matcher `AskUserQuestion`) and shares the splice code of `ClaudeHook` through `ClaudeSettingsHook`. It is planned only when the record is `measured`.
+4. **The first question of a session is answered; the next ones for 30 minutes go to the person.** The reservation stays when the winner cannot answer.
+5. **Not proven.** A real consask row that answers inside a real session. The proof run had a row that could not log in; the fail-open road and the wrong-binary-path road were shown.
