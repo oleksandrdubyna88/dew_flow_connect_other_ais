@@ -108,7 +108,7 @@ internal sealed class InstallWorld : IDisposable
         {
             var host = InstallHost.From(name => Env.GetValueOrDefault(name), OperatingSystem.IsWindows());
 
-            return [host.ClaudeJson, host.ClaudeSettings, host.CodexToml, host.CodexAgents, host.AgyJson, host.StateDir, host.BackupsDir, host.LockFile, host.LocalBin];
+            return [host.ClaudeJson, host.ClaudeSettings, host.ClaudeModsDir, host.ClaudeModDir, host.CodexToml, host.CodexAgents, host.AgyJson, host.StateDir, host.BackupsDir, host.LockFile, host.LocalBin];
         }
     }
 

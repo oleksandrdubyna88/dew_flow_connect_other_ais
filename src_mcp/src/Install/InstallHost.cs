@@ -30,6 +30,18 @@ internal sealed record InstallHost(
     /// <summary>Claude's settings file: <c>${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json</c> (the hook's file; s7 writes it).</summary>
     internal string ClaudeSettings => Join(ClaudeConfigDir.Length > 0 ? ClaudeConfigDir : Join(Home, ".claude"), "settings.json");
 
+    /// <summary>Claude's config folder: <c>${CLAUDE_CONFIG_DIR:-$HOME/.claude}</c> — the only place the Claude mod is written (E3 s3).</summary>
+    internal string ClaudeDir => ClaudeConfigDir.Length > 0 ? ClaudeConfigDir : Join(Home, ".claude");
+
+    /// <summary>The folder that holds the mods this installer owns: <c>&lt;claude dir&gt;/mods</c>. Refused when it is a link to another place.</summary>
+    internal string ClaudeModsDir => Join(ClaudeDir, "mods");
+
+    /// <summary>The folder of the coai band mod, the entry that <c>env.CLAUDE_CODE_PLUGIN_DIRS</c> names.</summary>
+    internal string ClaudeModDir => Join(ClaudeModsDir, "coai-band");
+
+    /// <summary>The delimiter of <c>CLAUDE_CODE_PLUGIN_DIRS</c> on this side: the platform's path-list separator (measured on Linux; Windows is by the vendor's rule, not run).</summary>
+    internal char PluginDirsDelimiter => IsWindows ? ';' : ':';
+
     /// <summary>Codex's global instruction file: <c>${CODEX_HOME:-$HOME/.codex}/AGENTS.md</c> (measured on codex-cli 0.171.0).</summary>
     internal string CodexAgents => Join(CodexHome.Length > 0 ? CodexHome : Join(Home, ".codex"), "AGENTS.md");
 

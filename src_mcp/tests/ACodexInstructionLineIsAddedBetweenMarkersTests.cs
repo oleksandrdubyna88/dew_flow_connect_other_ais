@@ -130,7 +130,7 @@ public sealed class ACodexInstructionLineIsAddedBetweenMarkersTests
     public void AgyHasNoInstructionTarget_BecauseItsFileCouldNotBeMeasured()
     {
         InstallTargets.For(Client.Agy).Select(target => target.Kind).Should().Equal("mcp");
-        InstallTargets.For(Client.Claude).Select(target => target.Kind).Should().Equal("mcp", "hook");
+        InstallTargets.For(Client.Claude).Select(target => target.Kind).Should().Equal("mcp", "hook", "mod");
         InstallTargets.For(Client.Codex).Select(target => target.Kind).Should().Equal("mcp", "instructions");
     }
 }

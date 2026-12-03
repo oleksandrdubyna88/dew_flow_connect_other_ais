@@ -66,7 +66,7 @@ public sealed class AClaudeHookIsAddedAsLinesTests
         code.Should().Be(0, err + why);
         var after = world.ClaudeSettingsText;
         ClaudeHookFixtures.WithoutOurs(after).ToJsonString().Should().Be(JsonNode.Parse(fixture)!.ToJsonString(), $"deep-equal but for our group — {why}");
-        var added = ClaudeHookFixtures.AddedLines(fixture, after);
+        var added = ClaudeHookFixtures.AddedLines(fixture, ClaudeHookFixtures.WithoutMod(world)); // the mod target of the same run changes its own two keys; this is about the hook
         added.Should().NotBeEmpty();
         string.Join('\n', added).Should().Contain(world.BinaryJson).And.Contain("--roles");
         after.Should().Contain(fixture.Contains("é<1e5>") ? "é<1e5>" : "model", "a non-ASCII letter and a < are not turned into escapes").And.Contain("\"ratio\": 1e5", "a number is not respelled");

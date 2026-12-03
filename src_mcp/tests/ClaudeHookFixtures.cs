@@ -47,7 +47,9 @@ internal static class ClaudeHookFixtures
     internal const string LivedWithoutHooks = """
         {
           "model": "opus",
-          "env": { "NOTE": "é<1e5>" },
+          "env": {
+            "NOTE": "é<1e5>"
+          },
           "ratio": 1e5
         }
         """;
@@ -68,9 +70,54 @@ internal static class ClaudeHookFixtures
         [.. (JsonNode.Parse(settings)?["hooks"]?["SessionStart"] as JsonArray ?? []).SelectMany(Handlers).Where(IsOurs)];
 
     /// <summary>The settings with our handler's group taken out, and the containers that held only it — what the file was before the install, as a document.</summary>
+    /// <summary>The settings text without the Claude mod's two keys (the list entry and the mod config), byte for byte: the third target of the same run shares the file, and these scenarios are about the hook.</summary>
+    internal static string WithoutMod(InstallWorld world)
+    {
+        try
+        {
+            return System.Text.Encoding.UTF8.GetString(CoaiMcp.Install.ClaudeModSettings.Unregister(System.Text.Encoding.UTF8.GetBytes(world.ClaudeSettingsText), world.Host()));
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return world.ClaudeSettingsText; // the mod target refused this file too, so it wrote nothing
+        }
+    }
+
+    private const string ClaudeModKey = "CLAUDE_CODE_PLUGIN_DIRS";
+
     internal static JsonNode WithoutOurs(string settings)
     {
         var root = JsonNode.Parse(settings)!.AsObject();
+        if (root["env"] is JsonObject env && env[ClaudeModKey] is JsonValue dirs && dirs.TryGetValue<string>(out var list))
+        {
+            var rest = list.Split(new[] { ':', ';' }).Where(entry => !entry.EndsWith("/mods/coai-band", StringComparison.Ordinal) && !entry.EndsWith("\\mods\\coai-band", StringComparison.Ordinal)).ToArray();
+            if (rest.Length == 0)
+            {
+                env.Remove(ClaudeModKey);
+                if (env.Count == 0)
+                {
+                    root.Remove("env");
+                }
+            }
+            else
+            {
+                env[ClaudeModKey] = string.Join(list.Contains(';') ? ';' : ':', rest);
+            }
+        }
+
+        if (root["pluginConfigs"] is JsonObject configs)
+        {
+            if (configs["coai-band"] is JsonObject)
+            {
+                configs.Remove("coai-band");
+            }
+
+            if (configs.Count == 0)
+            {
+                root.Remove("pluginConfigs");
+            }
+        }
+
         if (root["hooks"] is JsonObject hooks && hooks["SessionStart"] is JsonArray groups)
         {
             foreach (var group in groups.Where(group => Handlers(group).Any(IsOurs)).ToList())

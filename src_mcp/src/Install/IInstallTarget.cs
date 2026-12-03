@@ -47,6 +47,15 @@ internal interface IInstallTarget
     /// <summary>What the file's text holds — pure; a missing file is <see langword="null"/>.</summary>
     ConfigRead Read(string? text);
 
+    /// <summary>
+    /// What the file's text holds, for a target whose state is also on disk BESIDE the file (the Claude mod's folder): the host says where. Reads the disk, writes nothing.
+    /// The default is the pure read.
+    /// </summary>
+    ConfigRead Read(string? text, InstallHost host) => Read(text);
+
+    /// <summary>Whether a registered entry of ours needs nothing at the binary it names (an entry made of the path alone is always current). The Claude mod marks an entry whose folder is old, or whose run was stopped, as not current.</summary>
+    bool IsCurrent(McpEntry registered) => true;
+
     /// <summary>Carries out <paramref name="plan"/>: preflight, the client's own commands, a read-back, and an undo if a step failed.</summary>
     Task<TargetOutcome> ApplyAsync(PlannedTarget plan, ApplyContext context, CancellationToken ct);
 }
@@ -67,7 +76,7 @@ internal static class InstallTargets
 {
     internal static IReadOnlyList<IInstallTarget> For(Client client) => client switch
     {
-        Client.Claude => [new ClaudeMcp(), new ClaudeHook()],
+        Client.Claude => [new ClaudeMcp(), new ClaudeHook(), new ClaudeMod()],
         Client.Codex => [new CodexMcp(), new CodexInstructions()],
         _ => [new AgyMcp()],
     };

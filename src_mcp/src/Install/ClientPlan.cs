@@ -76,7 +76,7 @@ internal static class ClientPlan
             return PlannedTarget.Refused(target.Cli, target.Kind, file, $"an entry named coai already starts '{(foreign.FileName.Length > 0 ? foreign.FileName : "something that is not coai-mcp")}', not coai-mcp — it is not ours to replace", found.ShadowedBy);
         }
 
-        if (found.Entry is { } ours && SamePath(ours.Command, inputs.Binary, inputs.IsWindows))
+        if (found.Entry is { } ours && SamePath(ours.Command, inputs.Binary, inputs.IsWindows) && target.IsCurrent(ours))
         {
             return PlannedTarget.Nothing(target.Cli, target.Kind, file, "already registered at this path", found.ShadowedBy);
         }
