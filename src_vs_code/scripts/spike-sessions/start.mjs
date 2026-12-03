@@ -11,14 +11,12 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { platform } from 'node:os';
+import { isAbsolutePath } from './mcpStdio.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FILES = ['driver.mjs', 'mcpStdio.mjs', 'results.mjs'];
 /** The name of a run: lower case letters, digits and `-`, at most 20. It becomes part of a file name, so no `/`, `\`, `.` or `..` (security verify E2S-23). */
 export const LABEL = /^[a-z0-9-]{1,20}$/u;
-
-/** A drive letter path, a UNC path or a rooted path. */
-const ABSOLUTE = /^([A-Za-z]:[\\/]|[\\/])/u;
 
 const sleep = (ms) => new Promise((resolve_) => { setTimeout(resolve_, ms); });
 
@@ -43,7 +41,7 @@ export function parseArgs(argv) {
     throw new Error('--label: use lower case letters, digits and -, at most 20 characters.');
   }
   for (const name of ['road', 'code']) {
-    if (options[name] !== undefined && !ABSOLUTE.test(options[name])) {
+    if (options[name] !== undefined && !isAbsolutePath(options[name])) {
       throw new Error(`--${name === 'road' ? 'creds-mcp' : 'code'}: give a full (absolute) path.`);
     }
   }
@@ -93,7 +91,7 @@ function installOf(env, exists) {
  */
 export function editorCommand(options, args, env = process.env, exists = existsSync, system = platform()) {
   if (options.code !== undefined) {
-    if (!ABSOLUTE.test(options.code)) {
+    if (!isAbsolutePath(options.code, system)) {
       throw new Error('--code: give a full (absolute) path.');
     }
 
@@ -102,7 +100,7 @@ export function editorCommand(options, args, env = process.env, exists = existsS
   if (system === 'win32') {
     const install = installOf(env, exists);
     const usual = [win32.join(env.LOCALAPPDATA ?? '', 'Programs', 'Microsoft VS Code', 'Code.exe'), win32.join(env.ProgramFiles ?? '', 'Microsoft VS Code', 'Code.exe'), install === undefined ? '' : win32.join(install, 'Code.exe')];
-    const found = usual.find((one) => ABSOLUTE.test(one) && exists(one));
+    const found = usual.find((one) => isAbsolutePath(one, system) && exists(one));
     if (found === undefined) {
       throw new Error('No Code.exe found. Give its full path with --code, for example --code "C:\\Users\\<you>\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe".');
     }

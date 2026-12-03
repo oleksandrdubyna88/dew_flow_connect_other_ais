@@ -401,9 +401,10 @@ test('E2S-20: only the folder of the creds extension is searched for the binary;
   assert.equal(found.others.length, 1);
   const windows = make(['AppData', 'Roaming', 'Code', 'User'], CREDS_EXTENSION_FOLDER, 'creds-mcp.exe');
   assert.deepEqual(findRoads({ APPDATA: 'relative\\base' }, home, 'win32').roads, [windows], 'a relative APPDATA is not a base');
-  assert.equal(isAbsolutePath('relative/x'), false);
-  assert.equal(isAbsolutePath('C:\\x'), true);
-  assert.equal(isAbsolutePath('/x'), true);
+  assert.equal(isAbsolutePath('relative/x', 'linux'), false);
+  assert.equal(isAbsolutePath('C:\\x', 'win32'), true);
+  assert.equal(isAbsolutePath('/x', 'linux'), true);
+  assert.equal(isAbsolutePath('', 'linux'), false);
   assert.throws(() => parseArgs(['--creds-mcp', 'creds-mcp']), /absolute/u);
 });
 
@@ -535,4 +536,77 @@ test('run 3: the close cases open on the SSH host entry, creds_run probes the te
   assert.equal(configFor({ longTest: true, skipLong: true }, '/run', 's').waitTest, false, '--skip-long wins');
   assert.equal(configFor(parseArgs(['--only-s2']), '/run', 's').onlyS2, true);
   assert.match(readFileSync(join(SPIKE, 'RUNBOOK.md'), 'utf8'), /node start\.mjs --only-s2/u);
+});
+
+test('re-check item 4: the absolute-path test is the one of the running system: C:\\x is refused on Linux, /x on Windows', () => {
+  if (process.platform === 'win32') {
+    assert.equal(isAbsolutePath('relative'), false);
+    assert.equal(isAbsolutePath('C:\\x'), true);
+
+    return;
+  }
+  assert.equal(isAbsolutePath('C:\\x'), false);
+  assert.equal(isAbsolutePath('\\\\server\\share\\x'), false);
+  assert.equal(isAbsolutePath('/x'), true);
+  assert.throws(() => parseArgs(['--code', 'C:\\x\\Code.exe']), /absolute/u);
+  assert.throws(() => parseArgs(['--creds-mcp', 'C:\\x\\creds-mcp.exe']), /absolute/u);
+  assert.throws(() => editorCommand({ code: 'C:\\x\\Code.exe' }, ['a']), /absolute/u);
+});
+
+test('E2S-26: endOfStdin says "not measured" when the child had ended, was stopped or had overflowed before; "no" for a child that ignores the end of stdin; "yes" for one that ends', async (t) => {
+  const make = (name, ...flags) => {
+    const dir = owned.ownedDir(t, name);
+    const mcp = new McpStdio({ target: process.execPath, args: [FAKE, `--record=${join(dir, 'r.jsonl')}`, '--life=60000', ...flags], killGraceMs: 200, workParent: join(dir, 'work') });
+    t.after(() => mcp.stop());
+
+    return mcp;
+  };
+  const ignoring = make('ignore', '--ignore-eof');
+  await ignoring.initialize();
+  assert.equal(await ignoring.endOfStdin(300), 'no', 'a child that ignores the end of stdin');
+  const ending = make('ending');
+  await ending.initialize();
+  assert.equal(await ending.endOfStdin(3_000), 'yes');
+  const died = make('died', '--die-on=creds_list');
+  await died.initialize();
+  await died.call('creds_list', {});
+  assert.equal(await died.endOfStdin(300), 'not measured', 'the child had ended first');
+  const stopped = make('stopped');
+  await stopped.initialize();
+  await stopped.stop();
+  assert.equal(await stopped.endOfStdin(300), 'not measured', 'the child was stopped first');
+  const overflow = make('overflow', '--overflow=creds_list');
+  await overflow.initialize();
+  await overflow.call('creds_list', {});
+  assert.equal(await overflow.endOfStdin(300), 'not measured', 'the child overflowed first');
+});
+
+test('E2S-26: the draft says "not measured" for the end-of-stdin row of a run whose child died, and "yes" when it ended by itself', async (t) => {
+  const died = rig(t, [...lists([...HOSTS, TERMINAL]), '--die-on=creds_exec'], { config: { pngSizes: [2_000] } });
+  await died.run();
+  assert.match(died.results.facts.S1.exitsAtEndOfStdin, /^not measured/u);
+  const fine = rig(t, lists([...HOSTS, TERMINAL]), { config: { pngSizes: [] } });
+  await fine.run();
+  assert.equal(fine.results.facts.S1.exitsAtEndOfStdin, 'yes');
+});
+
+test('E2S-27: versionOf waits for the end of the output (close), not the end of the program (exit)', async (t) => {
+  if (process.platform === 'win32') { t.skip('shell scripts'); return; }
+  const dir = owned.ownedDir(t, 'late');
+  const path = join(dir, 'late.sh');
+  writeFileSync(path, '#!/bin/sh\n( sleep 0.3; echo v-late ) &\nexit 0\n');
+  chmodSync(path, 0o755);
+  assert.equal(await versionOf(path, { workParent: join(dir, 'work'), env: { PATH: process.env.PATH } }), 'v-late', 'the output that arrives after the program has exited is kept');
+});
+
+test('re-check item 3: a "not run" reason is escaped in the draft, and a driver error text shows ~ for the home folder', async (t) => {
+  const draft = render({ label: 'x', startedAt: 'now', host: {}, facts: { S2: { status: 'not run', reason: '<img src=x>[l](u)`c`' }, S3: { status: 'not run', reason: '<b>x</b>' } } });
+  assert.ok(!/(?<!\\)</u.test(draft), 'no raw tag in the draft');
+  assert.ok(!/(?<!\\)\[l/u.test(draft));
+  const home = process.env.HOME ?? '';
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { choose: () => { throw new Error(`failed at ${home}/secret-dir`); } });
+  await r.run();
+  const reason = r.results.facts['S4-plain'].reason;
+  assert.ok(reason.includes('~/secret-dir'), reason);
+  assert.ok(!reason.includes(home) || home === '', 'the home folder path is not in the reason');
 });

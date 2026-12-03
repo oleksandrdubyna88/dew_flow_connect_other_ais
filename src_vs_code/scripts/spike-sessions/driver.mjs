@@ -9,7 +9,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir, platform, arch } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { McpStdio, ENV_NAMES, TEXT_MAX, versionOf } from './mcpStdio.mjs';
+import { McpStdio, ENV_NAMES, TEXT_MAX, isAbsolutePath, versionOf } from './mcpStdio.mjs';
 
 /**
  * The only command lines the driver ever sends. `%B64%` is filled with the base64 of the PNG. The host file is made by `mktemp` (a new name in every run, mode 0600 under `umask 077`) and
@@ -31,6 +31,9 @@ export const CASES = [
 /** `vscode.TerminalExitReason` as words. */
 const REASONS = ['Unknown', 'Shutdown', 'Process', 'User', 'Extension'];
 const reasonName = (reason) => (reason === undefined ? 'undefined' : `${REASONS[reason] ?? 'other'} (${reason})`);
+
+/** What the draft says of the end-of-stdin measure. */
+const EOF_WORDS = { yes: 'yes', no: 'no (the driver had to end it)', 'not measured': 'not measured (the child had ended before its stdin was closed)' };
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -72,8 +75,7 @@ export const sha256 = (buffer) => createHash('sha256').update(buffer).digest('he
 /** The folder name of the creds extension in a VS Code storage folder. Only this folder is searched for the binary (security verify E2S-20). */
 export const CREDS_EXTENSION_FOLDER = 'remsoftdev.creds-for-devs';
 
-/** An absolute path: a drive letter, a UNC path or a rooted path. A relative one is never used as a base or a program. */
-export const isAbsolutePath = (path) => typeof path === 'string' && /^([A-Za-z]:[\\/]|[\\/])/u.test(path);
+export { isAbsolutePath };
 
 /**
  * The creds MCP binaries that an install put in the storage folder of the creds extension. Newest first. `others` lists the binaries that other extensions have in their own
@@ -81,7 +83,7 @@ export const isAbsolutePath = (path) => typeof path === 'string' && /^([A-Za-z]:
  */
 export function findRoads(env = process.env, home = homedir(), system = platform()) {
   const names = system === 'win32' ? ['creds-mcp.exe'] : ['creds-mcp'];
-  const appData = isAbsolutePath(env.APPDATA) ? env.APPDATA : join(home, 'AppData', 'Roaming');
+  const appData = isAbsolutePath(env.APPDATA, system) ? env.APPDATA : join(home, 'AppData', 'Roaming');
   const bases = system === 'win32'
     ? [join(appData, 'Code', 'User', 'globalStorage'), join(appData, 'Code - Insiders', 'User', 'globalStorage')]
     : [join(home, '.config', 'Code', 'User', 'globalStorage'), join(home, '.vscode-server', 'data', 'User', 'globalStorage'), join(home, 'Library', 'Application Support', 'Code', 'User', 'globalStorage')];
@@ -109,11 +111,11 @@ const text = (value) => (typeof value === 'string' ? value : '');
 /** At most {@link TEXT_MAX} characters: what the draft keeps of any text that another program wrote. */
 export const limit = (value) => { const one = String(value ?? ''); return one.length > TEXT_MAX ? `${one.slice(0, TEXT_MAX)}…` : one; };
 
-/** A path with the home folder written as `~`, so the draft holds no OS user name (security verify E2S-22). */
+/** A text with the home folder written as `~` wherever it stands (a path, or an error text that holds one), so the draft holds no OS user name (security verify E2S-22). */
 export function tilde(path, home = homedir()) {
   const one = String(path);
   const user = process.env.USERNAME ?? process.env.USER;
-  const cut = home !== '' && (one === home || one.startsWith(`${home}/`) || one.startsWith(`${home}\\`)) ? `~${one.slice(home.length)}` : one;
+  const cut = home.length > 1 ? one.split(home).join('~') : one;
 
   return user === undefined || user.length < 3 ? cut : cut.replaceAll(user, '<user>');
 }
@@ -157,7 +159,7 @@ export async function runSpike(ctx) {
       if (facts[id].status === 'started') { facts[id].status = 'done'; }
     } catch (reason) {
       facts[id].status = 'not run';
-      facts[id].reason = limit(`driver error: ${reason instanceof Error ? reason.message : String(reason)}`);
+      facts[id].reason = limit(tilde(`driver error: ${reason instanceof Error ? reason.message : String(reason)}`));
     }
     await save();
   };
@@ -178,7 +180,7 @@ export async function runSpike(ctx) {
   // The end of the run: say whether the creds MCP ends by itself at the end of its stdin (a fact of S1), then end its tree and wait for it.
   const stopAll = async () => {
     if (mcp === undefined) { return; }
-    if (facts.S1 !== undefined) { facts.S1.exitsAtEndOfStdin = (await mcp.endOfStdin()) ? 'yes' : 'no (the driver had to end it)'; }
+    if (facts.S1 !== undefined) { facts.S1.exitsAtEndOfStdin = EOF_WORDS[await mcp.endOfStdin()]; }
     await mcp.stop();
   };
 

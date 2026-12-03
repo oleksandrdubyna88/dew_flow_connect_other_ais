@@ -483,6 +483,8 @@ test('E2S-25: an object is sent only as the "fields" of creds_create; under any 
     client.call('creds_exec', { entry: nested as never, command: 'echo' }),
     client.call('creds_create', { name: nested as never, kind: 'terminal', fields: nested }),
     client.call('creds_create', { name: 'n', kind: 'terminal', folder: nested as never }),
+    client.call('creds_create', { name: 'n', kind: 'terminal', fields: null as never }),
+    client.call('creds_create', { name: 'n', kind: 'terminal', fields: ['x'] as never }),
   ];
   for (const call of wrong) {
     const outcome = await call.result;

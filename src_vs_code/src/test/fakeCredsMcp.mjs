@@ -23,6 +23,7 @@
 //   --hold-command=<text>     with --hold: only a call whose `command` argument contains <text> waits (the others answer at once)
 //   --exec-sha                creds_exec answers {stdout: "<sha256 of the PNG in its printf line>  <file>", exitCode: 0} (the spike's PNG road)
 //   --overflow=<tool>         answers that tool with two million characters and no newline
+//   --ignore-eof              does not end when its stdin ends (a child that ignores the end of stdin)
 //   --life=<ms>               exits by itself (code 4) after <ms> milliseconds, so a test that forgets to stop it leaves nothing running
 //                             (the records of a tools/call also hold `commandSha256`, the sha256 of its `command` argument or of `fields.command`, never the text)
 import { appendFileSync, existsSync } from 'node:fs';
@@ -153,6 +154,9 @@ function onCall(id, params) {
   run(id, name);
 }
 
+if (options['ignore-eof'] === 'true') {
+  setInterval(() => undefined, 1000);
+}
 createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line);
   if (message.method !== undefined && message.id === undefined) {

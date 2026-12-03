@@ -68,8 +68,11 @@ interface Slot {
 
 const isTool = (name: string): boolean => (CREDS_TOOLS as readonly string[]).includes(name);
 
+/** A plain object: not `null` (whose `typeof` is `object`) and not an array. */
+const isPlainObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /** An object is an argument of exactly one call: the `fields` of `creds_create`. Any other object under any key of any tool is not sent (security verify E2S-25). */
-const objectsAllowed = (tool: string, args: CredsArgs): boolean => Object.entries(args).every(([key, value]) => typeof value !== 'object' || (tool === 'creds_create' && key === 'fields'));
+const objectsAllowed = (tool: string, args: CredsArgs): boolean => Object.entries(args).every(([key, value]) => typeof value !== 'object' || (tool === 'creds_create' && key === 'fields' && isPlainObject(value)));
 
 /** How a failed `initialize` is said, by how it ended (a result is not a failure). A child that never started is a creds MCP that is not there. */
 const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (session: CredsSession) => CredsOutcome } = {

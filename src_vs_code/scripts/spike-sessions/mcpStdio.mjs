@@ -6,7 +6,7 @@
 import { spawn, execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, win32 } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 
 /** The names of the editor's environment that the child gets. Nothing else of it (no token, no key, no proxy password). */
 export const ENV_NAMES = [
@@ -28,6 +28,12 @@ export const ODD_ERROR = '(creds gave an error that is not text)';
 
 /** The environment of the child: only the allowed names that the parent has. */
 export const onlyEnv = (names, source) => Object.fromEntries(names.filter((name) => source[name] !== undefined).map((name) => [name, source[name]]));
+
+/**
+ * An absolute path of the system that RUNS the driver (`path.isAbsolute`): `C:\x` is not one on Linux, `/x` is not a Windows program path of this machine. A relative base or
+ * program is never used. `system` is a seam for the tests.
+ */
+export const isAbsolutePath = (path, system = process.platform) => typeof path === 'string' && path !== '' && (system === 'win32' ? win32.isAbsolute(path) : posix.isAbsolute(path));
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const cut = (text) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text);
@@ -118,7 +124,8 @@ export function versionOf(target, { workParent, timeoutMs = 10_000, env } = {}) 
     child.stdout.on('data', (chunk) => { out += chunk.toString('utf8'); if (out.length > 4096) { finish(cut(out.split(/\r?\n/u)[0])); } });
     child.stdin.on('error', () => undefined);
     child.on('error', (reason) => { finish(`no answer (${reason.code ?? 'error'})`); });
-    child.on('exit', (code) => { finish(code === 0 ? cut(out.split(/\r?\n/u)[0]) : `no answer (exit code ${code})`); });
+    // `close`, not `exit`: the last of the output may still be in the pipe when the program has ended.
+    child.on('close', (code) => { finish(code === 0 ? cut(out.split(/\r?\n/u)[0]) : `no answer (exit code ${code})`); });
     child.stdin.end();
   });
 }
@@ -134,12 +141,15 @@ export class McpStdio {
     this.pending = new Map();
     this.workDir = privateFolder(options.workParent);
     this.exited = false;
+    this.childEnded = false;
+    this.stopped = false;
+    this.overflowed = false;
     this.startFailure = '';
     this.buffered = '';
     this.exitPromise = new Promise((resolve) => { this.onExited = resolve; });
     this.child = spawn(options.target, options.args ?? [], spawnOptions(this.workDir, options.env));
-    this.child.on('error', (reason) => { this.startFailure = reason.code ?? 'error'; this.#endAll(); this.#removeWorkDir(); this.onExited(); });
-    this.child.on('exit', () => { this.#endAll(); this.#removeWorkDir(); this.onExited(); });
+    this.child.on('error', (reason) => { this.startFailure = reason.code ?? 'error'; this.childEnded = true; this.#endAll(); this.#removeWorkDir(); this.onExited(); });
+    this.child.on('exit', () => { this.childEnded = true; this.#endAll(); this.#removeWorkDir(); this.onExited(); });
     this.child.stdin.on('error', () => undefined);
     this.child.stdout.on('data', (chunk) => { this.#data(chunk.toString('utf8')); });
   }
@@ -246,19 +256,23 @@ export class McpStdio {
     return { outcome, ms: Date.now() - started };
   }
 
-  /** Closes the child's stdin, as a client does, and says whether the child ended by itself within `waitMs` (the fact "the creds MCP exits at the end of stdin"). */
+  /**
+   * Closes the child's stdin, as a client does, and says whether the child ended by itself within `waitMs` (the fact "the creds MCP exits at the end of stdin"):
+   * `'yes'`, `'no'`, or `'not measured'` when the child had already ended, had been stopped, or had overflowed BEFORE stdin was closed (security verify E2S-26).
+   */
   async endOfStdin(waitMs = 2_000) {
-    if (this.exited) {
-      return true;
+    if (this.childEnded || this.stopped || this.overflowed) {
+      return 'not measured';
     }
     this.child.stdin.end();
-    const timer = new Promise((resolve) => { setTimeout(() => { resolve(false); }, waitMs).unref(); });
+    const timer = new Promise((resolve) => { setTimeout(() => { resolve('no'); }, waitMs).unref(); });
 
-    return Promise.race([this.exitPromise.then(() => true), timer]);
+    return Promise.race([this.exitPromise.then(() => 'yes'), timer]);
   }
 
   /** Ends the tree and removes the private folder. The answer comes when the tree has ended, or after `boundMs` (the late SIGKILL has been sent by then). */
   async stop(boundMs = (this.options.killGraceMs ?? KILL_GRACE_MS) + 1_000) {
+    this.stopped = true;
     killTree(this.child, this.options.killGraceMs ?? KILL_GRACE_MS);
     this.#endAll();
     const timer = new Promise((resolve) => { setTimeout(resolve, boundMs).unref(); });

@@ -51,10 +51,10 @@ export function render(results) {
     lines.push(row(one.case, one.tool, one.terminalName ?? one.terminal ?? one.opened ?? '', event?.code ?? one.closeEvent ?? '', event?.reason ?? '', one.afterMs ?? ''));
   }
   if (facts.S2?.credsRun !== undefined) { lines.push(row('creds_run naming probe', 'creds_run', facts.S2.credsRun.terminalName ?? facts.S2.credsRun.terminal ?? facts.S2.credsRun.opened ?? '', '', '', '')); }
-  if (facts.S2?.status === 'not run') { lines.push('', `S2 not run: ${facts.S2.reason}`); }
+  if (facts.S2?.status === 'not run') { lines.push('', `S2 not run: ${cell(facts.S2.reason)}`); }
   lines.push('', '## S3 the PNG', '', row('Bytes', 'Base64 chars', 'Local sha256', 'Host sha256', 'Equal'), row('---', '---', '---', '---', '---'));
   for (const one of (facts.S3?.files ?? [])) { lines.push(row(one.bytes, one.base64Chars, one.localSha256, one.remoteSha256, one.equal)); }
-  if (facts.S3?.status === 'not run') { lines.push('', `S3 not run: ${facts.S3.reason}`); }
+  if (facts.S3?.status === 'not run') { lines.push('', `S3 not run: ${cell(facts.S3.reason)}`); }
   lines.push('', '## The product may rely on (proposed by the driver; the lead checks each row)', '', row('Rely on', 'Value', 'Proof row'), row('---', '---', '---'));
   lines.push(row('the signal of a dropped session', s.dropped, 'S2, case ssh-cut'), row('the signal of a clean end', s.cleanEnd, 'S2, case tmux-ended'), row('a close by the person', s.byPerson, 'S2, case person-closes'), row('the PNG road', s.png, 'S3'));
   lines.push('', `Rule R1 (no automatic reconnect): ${s.dropped.startsWith('none') ? 'APPLIES. The spike shows no signal for a dropped session. The lead asks the owner at once.' : (s.droppedDiffers ? 'does not apply: the cut connection differs from the clean end.' : 'CHECK: the cut connection looks like the clean end.')}`);
