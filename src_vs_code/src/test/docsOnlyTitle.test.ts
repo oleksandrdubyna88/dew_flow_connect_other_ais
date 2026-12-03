@@ -105,5 +105,9 @@ test('pr-title.yml runs it on every pull request, with the title passed as data'
   assert.match(workflow, /PR_TITLE: \$\{\{ github\.event\.pull_request\.title \}\}/,
     'the title reaches the script through the environment, never pasted into the shell');
   assert.doesNotMatch(workflow, /ref: \$\{\{ github\.event\.pull_request\.head/,
-    'pull_request_target must not check out the pull request\'s own code');
+    'the workflow must not check out the pull request\'s own code');
+  assert.match(workflow, /^ {2}pull_request:$/m,
+    'the trigger is pull_request: GitHub blocks pull_request_target in public repositories');
+  assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/,
+    'the checkout takes the base commit, so a pull request cannot change the guard that judges it');
 });
