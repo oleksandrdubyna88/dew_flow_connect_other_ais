@@ -1,7 +1,7 @@
 # RESULTS — what a VM states about its AI accounts and their usage, read with no secret (2026-11-19)
 
 > Status: **record, 2026-11-19.** Step 0 (epic E0) of
-> [../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md),
+> [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md),
 > measured before any code. Read-only on one VM. Nothing was installed. No value of a credential file was read: key
 > names, sizes, modes and times only. This file is public, so it holds no email address, no organization name or id, no
 > address of a machine and no person's name; where a value was one of these it is written as `<email>`, `<org>` or `<ip>`.
