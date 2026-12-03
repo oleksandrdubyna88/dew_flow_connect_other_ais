@@ -7092,3 +7092,17 @@ What these tests do not prove: that a later version of npm, jest, vitest, tsc or
 | A shared slot folder with several users (`/var/lib/coai/slots`, group and mode), arm64, Windows and macOS | **not covered** | the install of epoch 2 E2 makes the shared folder; the run needs a Linux or WSL host |
 
 What these tests do not prove: that a real model writes what its task says, answers the resolver's schema or raises the finding a reviewer should; the time of a real round of checks on this repository (about 12 minutes by E4; the acceptance's checks are two shell scripts); that two real coders on a loaded host fit the memory test (the acceptance sets `memoryMb` small, so that two jobs are admitted whatever else the host runs).
+
+## The Claude mod's tests (v2 epoch 4, E3)
+
+| What | Where | Run by |
+|---|---|---|
+| The band on two surfaces (the fixture: 2 phrases, 1 `cons`, 1 `consask`, 2 failures), the empty band, a failure title with an escape sequence and a new line, a phrase press fills the prompt and sends nothing, the timer period and no stacked calls, exit 64 / missing / timeout each one line one time, `-p` and `COAI_BAND=0`, a draw with no session start, the session end | `mods/coai-band/tests/band.test.tsx` | `npm run test:mod` in `mods/coai-band` (`claude plugin test .`; CI job `band-mod`) |
+| The pure half: the cleaner (CSI, OSC, C1, line breaks, controls, bidi), the cut by characters, the label (first clean line, 40) and the title (120), the rows and `+N more`, the reading of the answer, the line of each exit, the argument vector (fixed script, path as an argument) | `mods/coai-band/tests/coai.test.ts` + `tests/fixtures/band.ts` | the same |
+| Real processes on a real `/bin/sh`: a path with a space, a semicolon and `$(...)` is data; exit 64; a missing program (127); a program that sleeps 10 seconds is cut at the limit (124); the program, its child and its grandchild that ignore TERM are all gone when the call returns; a TERM to the supervisor kills the group. `claude plugin test` has no process, so this is a plain Node test | `mods/coai-band/tests/process-tree.test.mjs`, `tests/fixtures.test.mjs` | `npm run test:process` (CI, same job) |
+| The phrase file: the setting becomes `phrases.json`, the server reads it back (one contract, two implementations, `shared/band-phrases-vectors.json`) | `src_vs_code/src/test/phrasesFile.test.ts`, `src_mcp/tests/BandJsonModePhrasesTests.cs` | `npm test` in `src_vs_code`; the server's test executable |
+| The install: the embedded files, a first install, an upgrade, a second run, a new binary, a remove run, refusals (a bad settings file, a link) | `TheClaudeModTargetTests` | the server's test executable |
+| Both install orders with agent-models (the variable road), the Windows delimiter and a path with a space | `TheClaudeModKeepsOtherModsTests` | the same |
+| The transaction: a failure and a stop at each of the four steps, a retry, a stray aside or temporary folder is never touched | `TheClaudeModInstallIsATransactionTests` | the same |
+
+What these do not prove: that a real Claude Code session loads the mod, reads `pluginConfigs`, and draws the band (that is the task of the real sessions, `v2/epoch-4/e3-claude-mod/RESULTS_e3_proof.md`); native Windows (the supervisor needs `/bin/sh` and `setsid`).

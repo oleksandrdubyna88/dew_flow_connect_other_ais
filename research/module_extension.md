@@ -14153,3 +14153,7 @@ The QuickPick (`AccountsList`, `openList`, `ShownItem`, the test door's `lastIte
 ### Tests (E2)
 
 `remotePermission.test.ts` and the keeper's tests (E2S1-T1…T19), `remoteAccountsDriver.test.ts` (E2S4), `remoteAccountsTable.test.ts`, `remoteAccountsGroups.test.ts` (E2S2), `remoteAccountsPage.test.ts` (the page, run in a DOM shim: E2S3-T1…T8, T14…T19), `remoteAccountsMessages.test.ts` (T9), `remoteAccountsRun.test.ts` (T10), `remoteAccountsHostScan.test.ts` (T11…T13, the host's source), `helpCoverage.test.ts` (E2S5-T1…T3), `remoteHostsWiring.test.ts` (the scans of the retired code and of the key). The host scenarios E2S1-H1, E2S3-H1 and E2S4-H1 (`terminalAccountsScenario.ts`) run only in CI's job *extension · a real editor*.
+
+## The phrase file for the Claude band (v2 epoch 4, E3 s2 t1)
+
+The phrases stay in the VS Code user setting `coai.phrases`. The band is drawn by `coai-mcp --band-json`, a program with no editor, so the extension keeps a copy: `<data dir>/phrases.json`, `{"phrases":[{"id","text"}, ...]}`, replaced whole by the atomic writer, at most about 60 KB (30 phrases of 2000 characters; a longer phrase is left out, not cut). `src/phrasesFile.ts` writes it when the setting changes and one time after `menuReady`, never during activation (the 2 second budget). A failed write is logged, the next change tries again. The shape and the limits are read by both sides from `shared/band-phrases-vectors.json`.
