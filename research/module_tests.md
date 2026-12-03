@@ -1771,7 +1771,10 @@ exact repair that had been applied by hand.
 - Markdown outside every package passes;
 - a Markdown-only `fix:` commit under a `docs:` title is refused;
 - malformed facts are exit 2;
-- `pr-title.yml` runs it with the title passed as data.
+- `pr-title.yml` runs it with the title passed as data, on the `pull_request` trigger, from a
+  checkout of the base commit, so the base commit's script runs, not the pull request's copy.
+  This holds while the workflow runs as written: under `pull_request` GitHub runs the pull
+  request's own copy of `pr-title.yml`, so a pull request that edits it can change the check.
 
 In `--pr` mode it asks for files only for commits of a releasing type, not one request per commit.
 
