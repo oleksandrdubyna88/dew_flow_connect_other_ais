@@ -236,7 +236,9 @@ jobs:
     # the other four platforms uploaded. A timeout is not a test failure; it only ever strands a draft.
     # 30 went the same way: real win-x64 legs took 27:48 and 29:41 of it, and on 2026-11-04 three trials were
     # cancelled at 30, with `Build and test` alone at 27 to 30 minutes. 45, as `server-binaries`.
-    timeout-minutes: 45
+    # 90 since 2026-12-03: the same whole suite took 33 to 43 minutes in CI's macOS and Windows jobs, and was
+    # cancelled at 45 there three times; a timeout here only strands a draft release.
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
