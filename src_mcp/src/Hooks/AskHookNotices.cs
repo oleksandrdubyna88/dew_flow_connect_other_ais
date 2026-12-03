@@ -63,8 +63,12 @@ internal sealed class AskHookNotices(Func<ServerNotice, bool> write, QuestionWin
         Source = Source,
         Code = ServerNoticeCodes.AskHookNotSettled,
         Subject = SubjectOf(sessionId),
-        Title = "The consultants did not agree on an AI question, so you were asked",
-        Detail = $"Question {question} had no answer that more than half of the {launched} launched row(s) gave; {valid} row(s) gave a valid answer. Claude Code showed its own question to you.",
+        Title = valid == 0
+            ? "No consultant could answer an AI question, so you were asked"
+            : "The consultants did not agree on an AI question, so you were asked",
+        Detail = valid == 0
+            ? $"None of the {launched} launched row(s) gave a valid answer to question {question}: each failed, timed out or gave labels that were not offered. Claude Code showed its own question to you."
+            : $"Question {question} had no answer that more than half of the {launched} launched row(s) gave; {valid} row(s) gave a valid answer. Claude Code showed its own question to you.",
         Cure = "Nothing is needed. You can answer the question that is on your screen.",
     });
 

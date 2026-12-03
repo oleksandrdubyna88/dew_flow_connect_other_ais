@@ -51,6 +51,18 @@ public sealed class TheAskHookNoticesTests : IDisposable
     }
 
     [Fact]
+    public void ACallWhereNoRowCouldAnswer_SaysSo_AndIsNotCalledADisagreement()
+    {
+        Notices().NotSettled(AskHookFixtures.SessionId, 1, 1, 0);
+
+        var notice = _written.Should().ContainSingle().Subject;
+        notice.Code.Should().Be(ServerNoticeCodes.AskHookNotSettled, "the code is the same: the person was asked");
+        notice.Class.Should().Be("outcome");
+        notice.Title.Should().Contain("No consultant could answer").And.NotContain("did not agree");
+        notice.Detail.Should().Contain("None of the 1 launched").And.Contain("question 1").And.NotContain("more than half");
+    }
+
+    [Fact]
     public void AFailure_IsWrittenOnceADay_ForEachReason()
     {
         var notices = Notices();
