@@ -833,3 +833,9 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         working-directory: mods/coai-band
         run: npm run test:mod
+
+      # Real processes (/bin/sh, stand-in programs): `claude plugin test` has no process, so this is a plain Node test.
+      - name: Process-tree tests
+        if: steps.changed.outputs.run == 'true'
+        working-directory: mods/coai-band
+        run: npm run test:process

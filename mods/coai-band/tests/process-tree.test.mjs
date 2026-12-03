@@ -1,0 +1,123 @@
+// The process half of the band, on a REAL receiver (E3 s2 t3 d3 and d4): the supervisor of hooks/coai.ts runs under the real /bin/sh with
+// stand-in programs for coai-mcp. `claude plugin test` has no process, so this file is a plain Node test: `node --test tests/`.
+// Every file it makes is in a temp folder. The real coai-mcp, the real HOME and the network are never touched.
+import { spawn } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+
+import { CALL_TIMEOUT_S, EXIT_OLD_BINARY, EXIT_TIMEOUT, judge, launchArgv } from '../hooks/coai.ts'
+
+const root = mkdtempSync(join(tmpdir(), 'coai-band-tree-'))
+after(() => rmSync(root, { recursive: true, force: true }))
+
+/** A stand-in for coai-mcp: its behaviour is chosen by BAND_MODE; it writes the pids it makes into BAND_DIR. */
+const STAND_IN = `#!/bin/sh
+echo $$ > "$BAND_DIR/prog.pid"
+case "$BAND_MODE" in
+  json) printf '%s' '{"phrases":[],"consultations":[],"failures":[]}' ;;
+  old) exit 64 ;;
+  sleep10) sleep 10 ;;
+  tree)
+    # a program that ignores TERM, a child that ignores it too, and a grandchild: the worst case of the SPEC
+    trap '' TERM HUP INT
+    ( trap '' TERM HUP INT; sleep 30 & echo $! > "$BAND_DIR/grand.pid"; wait ) &
+    echo $! > "$BAND_DIR/child.pid"
+    sleep 30 &
+    echo $! > "$BAND_DIR/own.pid"
+    wait ;;
+esac
+`
+
+function standIn(name) {
+  const dir = join(root, name)
+  mkdirSync(dir, { recursive: true })
+  const program = join(dir, 'coai mcp; $(touch injected)')
+  writeFileSync(program, STAND_IN)
+  chmodSync(program, 0o755)
+  return { dir, program }
+}
+
+/** Runs the supervisor as the engine would: argv with no shell text of ours. Resolves with the exit code and the time it took. */
+function run(argv, env) {
+  const started = Date.now()
+  return new Promise(resolve => {
+    const child = spawn(argv[0], argv.slice(1), { env: { PATH: process.env.PATH, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    child.stdout.on('data', chunk => (stdout += chunk))
+    child.on('exit', (code, signal) => resolve({ code: code ?? 128, signal, stdout, ms: Date.now() - started, child }))
+  })
+}
+
+/** Dead: no such process, or a zombie that waits for its parent (a killed process nobody has reaped YET is not running). */
+function isGone(pid) {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) === 'Z'
+  } catch {
+    return true
+  }
+}
+
+const pidOf = (dir, file) => Number(readFileSync(join(dir, file), 'utf8').trim())
+
+test('the stand-in path holds a space, a semicolon and a command substitution, and none of it is run as text', async () => {
+  const { dir, program } = standIn('inject')
+  const r = await run(launchArgv(program, 2), { BAND_DIR: dir, BAND_MODE: 'json' })
+  assert.equal(r.code, 0)
+  assert.equal(r.stdout, '{"phrases":[],"consultations":[],"failures":[]}')
+  assert.equal(existsSync(join(dir, 'injected')), false, 'a file name is data: `$(touch injected)` never ran')
+  assert.equal(existsSync(join(process.cwd(), 'injected')), false)
+})
+
+test('exit 64 reaches the mod as exit 64, and judge turns it into the one line "too old"', async () => {
+  const { dir, program } = standIn('old')
+  const r = await run(launchArgv(program, 2), { BAND_DIR: dir, BAND_MODE: 'old' })
+  assert.equal(r.code, EXIT_OLD_BINARY)
+  const judged = judge({ kind: 'ran', exitCode: r.code, stdout: r.stdout, isTruncated: false }, program)
+  assert.equal(judged.fault.kind, 'old')
+})
+
+test('a program that is missing gives exit 127, and judge gives the line "cannot run"', async () => {
+  const r = await run(launchArgv(join(root, 'does-not-exist'), 2), {})
+  assert.equal(r.code, 127)
+  assert.equal(judge({ kind: 'ran', exitCode: r.code, stdout: '', isTruncated: false }, '/x/y').fault.kind, 'missing')
+})
+
+test('a program that sleeps 10 seconds is cut at the limit: exit 124, and the call is back in about the limit', async () => {
+  const { dir, program } = standIn('sleep10')
+  const r = await run(launchArgv(program, 1), { BAND_DIR: dir, BAND_MODE: 'sleep10' })
+  assert.equal(r.code, EXIT_TIMEOUT)
+  assert.ok(r.ms >= 900 && r.ms < 3500, `the call took ${r.ms} ms for a limit of 1000 ms`)
+  assert.equal(judge({ kind: 'ran', exitCode: r.code, stdout: '', isTruncated: false }, program).fault.kind, 'timeout')
+})
+
+test('after the timeout the program, its child and its grandchild are gone — even when all of them ignore TERM — when the call returns', async () => {
+  const { dir, program } = standIn('tree')
+  const r = await run(launchArgv(program, 1), { BAND_DIR: dir, BAND_MODE: 'tree' })
+  assert.equal(r.code, EXIT_TIMEOUT)
+  const pids = ['prog.pid', 'child.pid', 'grand.pid', 'own.pid'].map(file => pidOf(dir, file))
+  assert.equal(new Set(pids).size, 4, 'four different processes were made')
+  for (const pid of pids) assert.equal(isGone(pid), true, `process ${pid} is gone at the moment the call returned`)
+})
+
+test('the supervisor alone: a TERM to it kills the whole group of the program too (a session that ends)', async () => {
+  const { dir, program } = standIn('term')
+  const argv = launchArgv(program, 20)
+  const child = spawn(argv[0], argv.slice(1), { env: { PATH: process.env.PATH, BAND_DIR: dir, BAND_MODE: 'tree' }, stdio: 'ignore' })
+  const exited = new Promise(resolve => child.on('exit', (code, signal) => resolve({ code, signal })))
+  const until = Date.now() + 3000
+  while (!existsSync(join(dir, 'own.pid')) && Date.now() < until) await new Promise(r => setTimeout(r, 20))
+  await new Promise(r => setTimeout(r, 100))
+  child.kill('SIGTERM')
+  await exited
+  await new Promise(r => setTimeout(r, 100))
+  for (const file of ['prog.pid', 'child.pid', 'grand.pid', 'own.pid']) assert.equal(isGone(pidOf(dir, file)), true, `${file} is gone`)
+})
+
+test('the limit of the mod is 3 seconds', () => {
+  assert.equal(CALL_TIMEOUT_S, 3)
+  assert.equal(launchArgv('/a/b')[4], '3')
+})
