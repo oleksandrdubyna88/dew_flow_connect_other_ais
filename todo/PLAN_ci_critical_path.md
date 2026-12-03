@@ -79,9 +79,11 @@ macOS jobs: that would make them required, which is the owner's separate decisio
 
 **D4. The MCP suite runs in shards on every OS it runs on today.** The job ids `windows` and `macos` stay and get
 `strategy: { fail-fast: false, matrix: { shard: [...] } }`. Start values: Windows 4, macOS 3, Linux 2 (the
-smallest count with a predicted job of 17 min or less, with 20 % imbalance). `timeout-minutes: 40`. Every step of
-today's job that is not the `Test` step runs in shard 1 (`if: matrix.shard == 1`). The steps that state runner
-facts (Step 0, :418; Arm64, :339) run in every shard.
+smallest count with a predicted job of 17 min or less, with 20 % imbalance). `timeout-minutes: 40`. Each shard is
+its own runner, so EVERY shard runs checkout, submodules, the SDK and node setup, dependency install, Build, the
+response-file step and `Test`, and the steps that state runner facts (Step 0, :418; Arm64, :339). Only a check
+that proves something once per run, not per test process, runs in shard 1 (`if: matrix.shard == 1`): bench, Team
+server, the audit self-test and the proof of D5. Step 1 of § 7 lists each step of today's job with its place.
 
 `node scripts/test-shards.mjs rsp --os <os> --shard <i> --out "$RUNNER_TEMP/shard.rsp"` writes a response file:
 
@@ -167,9 +169,14 @@ gh run list -R $R --workflow ci.yml --branch main --event push --limit 40 --json
 Before ids: 47169439927 47164309978 47161267476 47150983850 47093295757 46990553589 46990512238 46932036462
 46928193524 46906790226 46895063414 46841043035 46832010375 46826592061 46806512071.
 
+M4, the share of pull-request `ci` runs (every attempt) that end failed or cancelled for a reason other than a newer
+push (a run cancelled by D1 does not count): measured by the harness on the 30 PR runs before step 3 and on all PR
+runs of the after-window.
+
 **Stop rule**, after 15 successful pull-request runs and 10 merged pull requests on the new workflow. The change
-stays if M1 p50 is 28 min or less, p90 is 36 min or less, and the job-minutes of a successful run are 143 or less
-(+25 %). If not: lower the shard count by one on the OS whose queue grew, and measure 15 more runs. If it is still
+stays if M1 p50 is 28 min or less, p90 is 36 min or less, the job-minutes of a successful run are 143 or less
+(+25 %), M2 for each merged PR (all runs and attempts) is at most +25 % at p50 and p90, and M4 is not higher than
+before by more than 5 points. If not: lower the shard count by one on the OS whose queue grew, and measure 15 more runs. If it is still
 not better, revert the commit of D3–D5 (D1, D2 and the harness stay) and record the numbers here.
 
 ## 7. Build order
