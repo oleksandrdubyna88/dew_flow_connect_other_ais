@@ -6,6 +6,9 @@ const path = require('node:path');
 const vscode = require('vscode');
 
 let running = false;
+/** The creds MCP child of the run, kept here so closing the window can end it (security verify E2S-19). */
+let current;
+let autoTimer;
 
 async function run() {
   if (running) {
@@ -21,6 +24,7 @@ async function run() {
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   const { runSpike } = await import(require('node:url').pathToFileURL(path.join(__dirname, 'driver.mjs')).href);
   const { render } = await import(require('node:url').pathToFileURL(path.join(__dirname, 'results.mjs')).href);
+  const { McpStdio } = await import(require('node:url').pathToFileURL(path.join(__dirname, 'mcpStdio.mjs')).href);
   const out = vscode.window.createOutputChannel('coai spike');
   const results = { label: config.label, startedAt: new Date().toISOString(), host: {}, facts: {} };
   const save = async () => {
@@ -32,7 +36,8 @@ async function run() {
     choose: async (question, options) => vscode.window.showQuickPick(options, { placeHolder: question, ignoreFocusOut: true }),
   };
   try {
-    await runSpike({ vscode, ui, config, results, save });
+    const spawn = (options) => { current = new McpStdio(options); return current; };
+    await runSpike({ vscode, ui, config, results, save, spawn });
     void vscode.window.showInformationMessage(`coai spike finished. Results: ${config.outBase}.md`);
   } catch (reason) {
     results.fatal = reason instanceof Error ? reason.message : String(reason);
@@ -46,9 +51,28 @@ async function run() {
 
 function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand('coaiSpike.run', run));
-  setTimeout(() => { void run(); }, 4000);
+  autoTimer = setTimeout(() => { void auto(); }, 4000);
 }
 
-function deactivate() {}
+/** The run that starts by itself, once. A window reloaded after a run has a results file already: it asks for the command instead of overwriting the draft. */
+async function auto() {
+  const configPath = path.join(__dirname, 'config.json');
+  if (fs.existsSync(configPath)) {
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    const { autoRunAllowed } = await import(require('node:url').pathToFileURL(path.join(__dirname, 'results.mjs')).href);
+    if (!autoRunAllowed(config.outBase, fs.existsSync)) {
+      void vscode.window.showInformationMessage('coai spike: this run folder already has a results file, so nothing starts by itself. Run the command "coai spike: run the sessions spike" to measure again.');
+
+      return;
+    }
+  }
+  await run();
+}
+
+/** Closing the window ends the creds MCP child and its tree, and waits for it. */
+async function deactivate() {
+  clearTimeout(autoTimer);
+  await current?.stop();
+}
 
 module.exports = { activate, deactivate };

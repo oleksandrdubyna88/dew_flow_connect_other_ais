@@ -24,10 +24,16 @@ Its own tests: `src/test/spikeDriver.test.mjs` (the fake creds MCP is `src/test/
 
 - the terminal entry it creates when the folder has none: `tmux new-session -A -s coai-spike`
 - the dialog probe: `echo coai-spike-dialog`
-- the PNG: `printf %s '<base64 of the PNG>' | base64 -d > /tmp/coai-spike-<8 hex>.png && sha256sum /tmp/coai-spike-<8 hex>.png && rm -f /tmp/coai-spike-<8 hex>.png`
+- the PNG: `umask 077; f=$(mktemp) && printf %s '<base64 of the PNG>' | base64 -d > "$f" && sha256sum "$f"; rm -f "$f"` (a new host file in every run; removed even when a step fails; the sha256 is read at the START of the stdout; the data is visible in the host process list, so this line is not for real images)
 
 The driver holds no credential. It calls only `creds_folders`, `creds_list`, `creds_create`, `creds_open_terminal`, `creds_run` and `creds_exec`.
-A call that creds refuses is written with its `error` and `hint` as creds wrote them. No other answer body is written: only counts, entry names, durations and hashes.
+A call that creds refuses is written with its `error` and `hint` as creds wrote them, each cut at 300 characters. No other answer body is written: only counts, entry names, durations and hashes.
+
+## Safety measures and the one exception
+
+The driver has the measures of the product client: an executable with an argument list (no shell, never `cmd.exe`), only the names of `ENV_NAMES` from the environment, a private working folder under the run folder, a deadline for every call, one answer line of at most 1 MiB, the whole tree ended on stop (a late SIGKILL only to a group that still exists, and never to a group id of 1 or less), and `--version` started the same way. Only the binary in the storage folder of the creds extension (`remsoftdev.creds-for-devs`) is started; binaries of other extensions are named in the draft and never started.
+
+**Exception (security verify N-7).** The driver has its own start sites in `mcpStdio.mjs` and `start.mjs`, not the shared launcher of the product (`src/processLauncher.ts`). This is by design: the driver runs with node only, on the owner's PC, outside the bundle and the VSIX, so it cannot import the product launcher. It copies the launcher's measures instead, and its tests hold them.
 
 ## Known limits
 

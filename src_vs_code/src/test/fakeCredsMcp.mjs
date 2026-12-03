@@ -23,6 +23,8 @@
 //   --hold-command=<text>     with --hold: only a call whose `command` argument contains <text> waits (the others answer at once)
 //   --exec-sha                creds_exec answers {stdout: "<sha256 of the PNG in its printf line>  <file>", exitCode: 0} (the spike's PNG road)
 //   --overflow=<tool>         answers that tool with two million characters and no newline
+//   --life=<ms>               exits by itself (code 4) after <ms> milliseconds, so a test that forgets to stop it leaves nothing running
+//                             (the records of a tools/call also hold `commandSha256`, the sha256 of its `command` argument or of `fields.command`, never the text)
 import { appendFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -43,6 +45,9 @@ const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0
 const text = (body) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
 const record = (entry) => { if (options.record !== undefined) { appendFileSync(options.record, `${JSON.stringify(entry)}\n`); } };
 
+if (options.life !== undefined) {
+  setTimeout(() => { process.exit(4); }, Number(options.life)).unref?.();
+}
 record({ method: 'start', pid: process.pid, cwd: process.cwd(), argv: process.argv.slice(2), env: Object.keys(process.env) });
 
 if (options['ignore-term'] === 'true') {
@@ -50,7 +55,7 @@ if (options['ignore-term'] === 'true') {
 }
 if (options.grandchild === 'true') {
   // It says when it is ready (its SIGTERM handler is in place), so a test never signals a grandchild that has not started yet.
-  const ready = "require('fs').appendFileSync(process.argv[1],JSON.stringify({method:'grandchild-ready'})+'\\n');setInterval(()=>{},1000)";
+  const ready = "require('fs').appendFileSync(process.argv[1],JSON.stringify({method:'grandchild-ready'})+'\\n');setInterval(()=>{},1000);setTimeout(()=>process.exit(),120000)";
   const script = options['ignore-term'] === 'true' ? `process.on('SIGTERM',()=>{});${ready}` : ready;
   const child = spawn(process.execPath, ['-e', script, options.record ?? (process.platform === 'win32' ? 'NUL' : '/dev/null')], { stdio: 'ignore' });
   record({ method: 'grandchild', pid: child.pid });
@@ -133,7 +138,9 @@ function run(id, name) {
 
 function onCall(id, params) {
   const name = String(params?.name);
-  record({ method: 'tools/call', tool: name, argumentNames: Object.keys(params?.arguments ?? {}) });
+  const args = params?.arguments ?? {};
+  const command = typeof args.command === 'string' ? args.command : (typeof args.fields?.command === 'string' ? args.fields.command : undefined);
+  record({ method: 'tools/call', tool: name, argumentNames: Object.keys(args), ...(typeof args.entry === 'string' ? { entry: args.entry } : {}), ...(command === undefined ? {} : { commandSha256: createHash('sha256').update(command).digest('hex') }) });
   argsById.set(id, params?.arguments);
   if (options['die-on'] === name) {
     process.exit(3);

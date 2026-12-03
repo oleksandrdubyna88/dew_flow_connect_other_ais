@@ -1,13 +1,15 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { owned } from '../../scripts/owned.mjs';
-import { CASES, COMMANDS, makePng, pick, runSpike, sha256 } from '../../scripts/spike-sessions/driver.mjs';
-import { ENV_NAMES, McpStdio } from '../../scripts/spike-sessions/mcpStdio.mjs';
-import { render, signals } from '../../scripts/spike-sessions/results.mjs';
-import { configFor, editorCommand, parseArgs } from '../../scripts/spike-sessions/start.mjs';
+import { CASES, COMMANDS, CREDS_EXTENSION_FOLDER, findRoads, hashAtStart, isAbsolutePath, limit, makePng, pick, runSpike, sha256, tilde } from '../../scripts/spike-sessions/driver.mjs';
+import { ENV_NAMES, LINE_MAX, McpStdio, ODD_ERROR, TEXT_MAX, groupExists, outcomeOf, versionOf } from '../../scripts/spike-sessions/mcpStdio.mjs';
+import { autoRunAllowed, cell, render, signals } from '../../scripts/spike-sessions/results.mjs';
+import { LABEL, configFor, editorCommand, parseArgs } from '../../scripts/spike-sessions/start.mjs';
 
 /**
  * The spike driver of epoch 4 E2 story s1 (task t1), run against the FAKE creds MCP (`fakeCredsMcp.mjs`): a real child over real pipes, a fake
@@ -16,6 +18,7 @@ import { configFor, editorCommand, parseArgs } from '../../scripts/spike-session
 
 const FAKE = join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs');
 const b64 = (value) => Buffer.from(JSON.stringify(value), 'utf8').toString('base64');
+const SIX = ['creds_list', 'creds_folders', 'creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec'];
 const SLEEP = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const FOLDERS = [{ id: 'f1', name: 'coai sessions' }];
@@ -70,8 +73,10 @@ function rig(t, fakeArgs, { closing = [{ code: 0, reason: 2 }, { code: 255, reas
     choose: async (question, options) => (choose?.(question, options)) ?? (question.startsWith('How did you cut') ? options[0] : (question.startsWith('Long test') ? 'Skip' : 'No dialog')),
   };
   const spawns = [];
-  const spawn = (options) => { const mcp = new McpStdio({ ...options, target: process.execPath, args: [FAKE, `--record=${record}`, ...fakeArgs] }); spawns.push(mcp); return mcp; };
-  const full = { road: process.execPath, folder: 'coai sessions', host: 'ai1-dev2', dialogHost: 'ai2-dev2', openWaitMs: 3_000, closeWaitMs: 3_000, waitTest: false, waitTestMs: 400, pngSizes: [2_000, 48_000], probeAfterMs: 150, probeDeadlineMs: 300, ...config };
+  const spawn = (options) => { const mcp = new McpStdio({ ...options, target: process.execPath, args: [FAKE, `--record=${record}`, '--life=120000', ...fakeArgs] }); spawns.push(mcp); return mcp; };
+  // Whatever a test leaves running ends with the test (security verify E2S-24 d); the fake has a life limit as well.
+  t.after(() => Promise.all(spawns.map((one) => one.stop())));
+  const full = { road: process.execPath, folder: 'coai sessions', host: 'ai1-dev2', dialogHost: 'ai2-dev2', workParent: join(dir, 'work'), openWaitMs: 3_000, closeWaitMs: 3_000, waitTest: false, waitTestMs: 400, pngSizes: [2_000, 48_000], probeAfterMs: 150, probeDeadlineMs: 300, ...config };
 
   return { dir, record, vscode, results, saved, ui, told, spawn, config: full, spawns, run: () => runSpike({ vscode, ui, config: full, results, save: async () => { saved.push(JSON.stringify(results)); }, spawn }) };
 }
@@ -134,6 +139,8 @@ test('the child gets only the allowed names of the environment and its tree ends
     try { process.kill(start.pid, 0); await SLEEP(100); } catch { gone = true; }
   }
   assert.ok(gone, 'the creds MCP child ended with the run');
+  assert.ok(!existsSync(start.cwd), 'its private working folder is removed');
+  assert.ok(start.cwd.startsWith(join(r.dir, 'work')), 'the working folder is inside the run folder, not in the system temp folder');
   const calls = lines.filter((one) => one.method === 'tools/call');
   for (const line of calls) {
     assert.ok(Array.isArray(line.argumentNames));
@@ -151,8 +158,10 @@ test('a refusal of creds is recorded with its error and hint as creds wrote them
   assert.equal(create.outcome, 'refused');
   assert.equal(create.error, 'No CredsForDevs window answered.');
   assert.equal(create.hint, 'Open the folder in VS Code with the CredsForDevs extension installed and unlock the vault.');
-  assert.equal(r.results.facts.S2.status, 'not run');
-  assert.match(r.results.facts.S2.reason, /no terminal entry/u);
+  // Run 3: the close cases use the SSH host entry, so a refused create does not stop S2; only the creds_run probe has no terminal entry to use.
+  assert.equal(r.results.facts.S2.status, 'done');
+  assert.equal(r.results.facts.S2.cases.length, 3);
+  assert.match(r.results.facts.S2.credsRun.terminal, /no terminal entry/u);
   assert.match(render(r.results), /No CredsForDevs window answered\. \/ Open the folder/u);
 });
 
@@ -226,8 +235,7 @@ test('start.mjs: arguments, config, and the editor command are plain data; a typ
   assert.equal(config.dialogHost, 'ai2-dev2');
   assert.equal(config.outBase, join('/run', 'results-wsl'));
   assert.deepEqual(editorCommand({}, ['a'], {}, () => false, 'linux'), { target: 'code', args: ['a'] });
-  assert.deepEqual(editorCommand({}, ['a'], { ComSpec: 'C:\\W\\cmd.exe' }, () => false, 'win32'), { target: 'C:\\W\\cmd.exe', args: ['/d', '/c', 'code', 'a'] });
-  assert.equal(editorCommand({ code: 'X' }, ['a']).target, 'X');
+  assert.equal(editorCommand({ code: '/opt/code' }, ['a']).target, '/opt/code');
 });
 
 test('the driver is outside the product: no bundle reads it and the VSIX excludes scripts/**', () => {
@@ -236,7 +244,8 @@ test('the driver is outside the product: no bundle reads it and the VSIX exclude
   const ignore = readFileSync(join(process.cwd(), '.vscodeignore'), 'utf8').split(/\r?\n/u);
   assert.ok(ignore.includes('scripts/**'));
   const driver = readFileSync(join(process.cwd(), 'scripts', 'spike-sessions', 'driver.mjs'), 'utf8');
-  assert.ok(!/creds_vpn|creds_rotate|creds_delete|creds_export_env|creds_query/u.test(driver), 'the driver calls only the six tools that coai calls, plus none that changes secrets');
+  const tokens = new Set(driver.match(/creds_[a-z_]+/gu));
+  assert.deepEqual([...tokens].filter((name) => !SIX.includes(name)), [], 'every tool name in the driver is one of the six (no folder tool, no secret tool)');
 });
 
 test('a call that sends `id` instead of `entry` fails at once, as creds-mcp 0.11.1 did on Windows (the fake refuses it)', async (t) => {
@@ -249,4 +258,281 @@ test('a call that sends `id` instead of `entry` fails at once, as creds-mcp 0.11
   assert.match(wrong.outcome.error, /An error occurred invoking 'creds_exec'/u);
   const right = await mcp.call('creds_exec', { entry: 'h1', command: 'echo x' }, { consent: true });
   assert.equal(right.outcome.kind, 'ok');
+});
+
+// ---- Security verify of s1 t1 and s3 t1 (E2S-16 to E2S-25, N-7, N-9) ----
+
+const SPIKE = join(process.cwd(), 'scripts', 'spike-sessions');
+const HOSTILE = "x'; id #";
+const aliveNow = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+async function goneWithin(pid, ms = 4_000) {
+  for (let waited = 0; waited < ms; waited += 100) {
+    if (!aliveNow(pid)) { return true; }
+    await SLEEP(100);
+  }
+
+  return !aliveNow(pid);
+}
+const recordLines = (file) => readFileSync(file, 'utf8').split('\n').filter((one) => one !== '').map((one) => JSON.parse(one));
+async function waitForLine(file, method, ms = 6_000) {
+  for (let waited = 0; waited < ms; waited += 50) {
+    if (existsSync(file) && recordLines(file).some((one) => one.method === method)) { return true; }
+    await SLEEP(50);
+  }
+
+  return false;
+}
+
+test('E2S-16: the editor is never started through cmd.exe; a hostile run folder stays one argument; a relative --code is refused', () => {
+  const exists = (known) => (path) => known.includes(path);
+  const hostile = 'C:\\Temp\\a&calc %USERNAME%\\run';
+  const usual = 'C:\\L\\Programs\\Microsoft VS Code\\Code.exe';
+  assert.deepEqual(editorCommand({}, [hostile], { LOCALAPPDATA: 'C:\\L' }, exists([usual]), 'win32'), { target: usual, args: [hostile] });
+  const shim = 'D:\\Tools\\VSC\\bin\\code.cmd';
+  const fromPath = editorCommand({}, ['a'], { PATH: 'C:\\x;D:\\Tools\\VSC\\bin' }, exists([shim, 'D:\\Tools\\VSC\\Code.exe']), 'win32');
+  assert.equal(fromPath.target, 'D:\\Tools\\VSC\\Code.exe');
+  assert.doesNotMatch(`${usual} ${fromPath.target}`, /cmd/iu);
+  assert.throws(() => editorCommand({}, ['a'], { PATH: 'D:\\Tools\\VSC\\bin' }, exists([shim]), 'win32'), /--code/u, 'a code.cmd without a Code.exe next to it is not started');
+  assert.throws(() => editorCommand({}, ['a'], { ComSpec: 'C:\\W\\cmd.exe' }, () => false, 'win32'), /--code/u, 'nothing found: stop and ask for --code, never cmd.exe');
+  assert.throws(() => editorCommand({ code: 'code' }, ['a']), /absolute/u);
+  assert.throws(() => parseArgs(['--code', 'code.cmd']), /absolute/u);
+});
+
+test('E2S-18: the PNG line uses mktemp and removes its file whatever happens; the hash is read at the start of stdout', async (t) => {
+  assert.equal(COMMANDS.pngWrite, "umask 077; f=$(mktemp) && printf %s '%B64%' | base64 -d > \"$f\" && sha256sum \"$f\"; rm -f \"$f\"");
+  assert.ok(!COMMANDS.pngWrite.includes('/tmp/'), 'no fixed host file name');
+  const hash = 'a'.repeat(64);
+  assert.equal(hashAtStart({ stdout: `${hash}  /tmp/tmp.X\n` }), hash);
+  assert.equal(hashAtStart({ stdout: `note ${hash}\n` }), undefined, 'a 64-hex text that is not at the start is not the hash');
+  assert.equal(hashAtStart({ stdout: `${hash}x` }), undefined);
+  assert.equal(hashAtStart({ other: hash }), undefined, 'a hash in another member is not read');
+  assert.equal(hashAtStart({ stdout: 'x', stderr: hash }), undefined);
+  if (process.platform === 'win32') { return; }
+  const png = makePng(2_000);
+  const dir = owned.ownedDir(t, 'mktemp');
+  const env = { PATH: process.env.PATH, TMPDIR: dir };
+  const good = await runShell(COMMANDS.pngWrite.replaceAll('%B64%', png.toString('base64')), env);
+  assert.equal(hashAtStart({ stdout: good }), sha256(png), 'the host hash equals the local one');
+  assert.deepEqual(readdirSync(dir), [], 'the file is removed after a good run');
+  await runShell(COMMANDS.pngWrite.replaceAll('%B64%', '!!!not base64!!!'), env);
+  assert.deepEqual(readdirSync(dir), [], 'the file is removed although a step of the && chain failed');
+});
+
+function runShell(command, env) {
+  return new Promise((resolve) => {
+    execFile('/bin/sh', ['-c', command], { env, timeout: 10_000 }, (_error, stdout) => { resolve(String(stdout)); });
+  });
+}
+
+test('E2S-24 b and c: hostile entry and folder names never reach a command line; only the three fixed lines are sent, and only the six tools', async (t) => {
+  const line = (text) => sha256(Buffer.from(text, 'utf8'));
+  const fixed = new Set([line(COMMANDS.terminalEntry), line(COMMANDS.dialogProbe), ...[2_000, 48_000].map((size) => line(COMMANDS.pngWrite.replaceAll('%B64%', makePng(size).toString('base64'))))]);
+  const folders = [{ id: HOSTILE, name: HOSTILE }];
+  const hosts = [{ id: HOSTILE, name: 'ai1-dev2', kind: 'ssh', folder: 'f0' }, { id: `${HOSTILE}2`, name: 'ai2-dev2', kind: 'ssh', folder: 'f0' }];
+  const withTerminal = rig(t, [`--list=${b64([...hosts, { id: `${HOSTILE}3`, name: 'coai-spike', kind: 'terminal', folder: HOSTILE }])}`, `--folders=${b64(folders)}`, '--exec-sha'], { config: { folder: HOSTILE } });
+  await withTerminal.run();
+  const creating = rig(t, [`--list=${b64(hosts)}`, `--folders=${b64(folders)}`, '--exec-sha'], { config: { folder: HOSTILE, pngSizes: [] } });
+  await creating.run();
+  const seen = [];
+  for (const one of [withTerminal, creating]) {
+    const calls = recordLines(one.record).filter((entry) => entry.method === 'tools/call');
+    assert.ok(calls.every((entry) => SIX.includes(entry.tool)), 'only the six tools');
+    seen.push(...calls);
+  }
+  const commands = seen.filter((entry) => entry.commandSha256 !== undefined);
+  assert.ok(commands.length >= 5, 'the runs sent commands: exec x3, create, ...');
+  assert.deepEqual(commands.filter((entry) => !fixed.has(entry.commandSha256)), [], 'every command is one of the fixed lines');
+  assert.ok(commands.some((entry) => entry.tool === 'creds_create'), 'the create call carried the fixed terminal line');
+  assert.ok(seen.some((entry) => entry.tool === 'creds_open_terminal'), 'the hostile entry id went to a call as an argument');
+  assert.deepEqual([...new Set(seen.map((entry) => entry.tool))].filter((name) => !SIX.includes(name)), []);
+});
+
+test('E2S-19: closing the window (deactivate) ends the creds MCP child; a results file stops the automatic run', async (t) => {
+  assert.equal(autoRunAllowed('/x/results-a', () => false), true);
+  assert.equal(autoRunAllowed('/x/results-a', (path) => path === '/x/results-a.json'), false);
+  if (process.platform === 'win32') { t.skip('the program of the run is a shell script'); return; }
+  const dir = owned.ownedDir(t, 'ext');
+  const ext = join(dir, 'run', 'ext');
+  mkdirSync(ext, { recursive: true });
+  for (const name of ['driver.mjs', 'mcpStdio.mjs', 'results.mjs']) { copyFileSync(join(SPIKE, name), join(ext, name)); }
+  copyFileSync(join(SPIKE, 'ext', 'extension.cjs'), join(ext, 'extension.cjs'));
+  const record = join(dir, 'record.jsonl');
+  const program = join(dir, 'creds-mcp');
+  writeFileSync(program, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" --record="${record}" --life=120000 --list=${b64([...HOSTS, TERMINAL])} --folders=${b64(FOLDERS)} --exec-sha\n`);
+  chmodSync(program, 0o755);
+  const config = { label: 'test', road: program, folder: 'coai sessions', host: 'ai1-dev2', dialogHost: 'ai2-dev2', outBase: join(dir, 'run', 'results-test'), workParent: join(dir, 'work'), openWaitMs: 100, closeWaitMs: 100, waitTest: false, waitTestMs: 100, pngSizes: [] };
+  writeFileSync(join(ext, 'config.json'), JSON.stringify(config));
+  const handlers = new Map();
+  const never = () => new Promise(() => undefined);
+  const fakeEditor = {
+    version: 'fake', env: { remoteName: undefined, uiKind: 1, appHost: 'desktop' },
+    commands: { registerCommand: (id, handler) => { handlers.set(id, handler); return { dispose: () => undefined }; } },
+    window: {
+      terminals: [], onDidOpenTerminal: () => ({ dispose: () => undefined }), onDidCloseTerminal: () => ({ dispose: () => undefined }),
+      createOutputChannel: () => ({ appendLine: () => undefined, show: () => undefined }),
+      showInformationMessage: never, showWarningMessage: never, showErrorMessage: never, showQuickPick: never,
+    },
+  };
+  const loader = createRequire(import.meta.url);
+  const Module = loader('node:module');
+  const realLoad = Module._load;
+  Module._load = function load(request, ...rest) { return request === 'vscode' ? fakeEditor : realLoad.call(this, request, ...rest); };
+  t.after(() => { Module._load = realLoad; });
+  const extension = loader(join(ext, 'extension.cjs'));
+  extension.activate({ subscriptions: [] });
+  void handlers.get('coaiSpike.run')();
+  assert.ok(await waitForLine(record, 'tools/list'), 'the run started the creds MCP');
+  const start = recordLines(record).filter((one) => one.method === 'start').at(-1);
+  assert.ok(aliveNow(start.pid), 'the child of the run (not the short --version one) is alive');
+  await extension.deactivate();
+  assert.ok(await goneWithin(start.pid), 'deactivate ended the creds MCP child');
+});
+
+test('E2S-20: only the folder of the creds extension is searched for the binary; others are named, never started; a relative base or path is refused', (t) => {
+  const home = owned.ownedDir(t, 'home');
+  const make = (base, owner, name) => { const dir = join(home, ...base, 'globalStorage', owner, 'bin'); mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, name), 'x'); return join(dir, name); };
+  const base = ['.config', 'Code', 'User'];
+  make(base, 'someone.else', 'creds-mcp');
+  assert.deepEqual(findRoads({}, home, 'linux').roads, [], 'a binary of another extension is not a road');
+  assert.equal(findRoads({}, home, 'linux').others.length, 1);
+  const own = make(base, CREDS_EXTENSION_FOLDER, 'creds-mcp');
+  const found = findRoads({}, home, 'linux');
+  assert.deepEqual(found.roads, [own]);
+  assert.equal(found.others.length, 1);
+  const windows = make(['AppData', 'Roaming', 'Code', 'User'], CREDS_EXTENSION_FOLDER, 'creds-mcp.exe');
+  assert.deepEqual(findRoads({ APPDATA: 'relative\\base' }, home, 'win32').roads, [windows], 'a relative APPDATA is not a base');
+  assert.equal(isAbsolutePath('relative/x'), false);
+  assert.equal(isAbsolutePath('C:\\x'), true);
+  assert.equal(isAbsolutePath('/x'), true);
+  assert.throws(() => parseArgs(['--creds-mcp', 'creds-mcp']), /absolute/u);
+});
+
+test('E2S-20: a --creds-mcp that is not an absolute path is "not run" and nothing is started', async (t) => {
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { config: { road: 'creds-mcp' } });
+  await r.run();
+  assert.equal(r.results.facts.S1.status, 'not run');
+  assert.match(r.results.facts.S1.reason, /absolute/u);
+  assert.equal(r.spawns.length, 0);
+});
+
+test('E2S-21 and E2S-24 a: the whole tree ends on stop, also a grandchild and a child that ignores SIGTERM; nothing is left behind', async (t) => {
+  const dir = owned.ownedDir(t, 'tree');
+  const record = join(dir, 'record.jsonl');
+  const mcp = new McpStdio({ target: process.execPath, args: [FAKE, `--record=${record}`, '--life=60000', '--grandchild', '--ignore-term'], killGraceMs: 300, workParent: join(dir, 'work') });
+  t.after(() => mcp.stop());
+  assert.ok(await waitForLine(record, 'grandchild-ready'), 'the grandchild has its SIGTERM handler in place');
+  const lines = recordLines(record);
+  const child = lines.find((one) => one.method === 'start').pid;
+  const grandchild = lines.find((one) => one.method === 'grandchild').pid;
+  assert.ok(aliveNow(child) && aliveNow(grandchild));
+  await mcp.stop();
+  assert.ok(await goneWithin(child), 'the child that ignores SIGTERM ended by the late SIGKILL');
+  assert.ok(await goneWithin(grandchild), 'the grandchild ended with the group');
+  assert.equal(groupExists(child), false);
+});
+
+test('E2S-21: the pid guard of the late SIGKILL: a group id of 1 or less, or none at all, is never a group of ours', () => {
+  for (const pid of [1, 0, -1, -7, Number.NaN, undefined, 1.5]) {
+    assert.equal(groupExists(pid), false, `pid ${pid}`);
+  }
+  assert.equal(groupExists(2 ** 22 + 12_345), false, 'a group that does not exist');
+});
+
+test('E2S-21: an answer line past 1 MiB ends the child and the call ends as closed', async (t) => {
+  assert.equal(LINE_MAX, 1024 * 1024);
+  const dir = owned.ownedDir(t, 'overflow');
+  const record = join(dir, 'record.jsonl');
+  const mcp = new McpStdio({ target: process.execPath, args: [FAKE, `--record=${record}`, '--life=60000', '--overflow=creds_list'], killGraceMs: 300, workParent: join(dir, 'work') });
+  t.after(() => mcp.stop());
+  await mcp.initialize();
+  const call = await mcp.call('creds_list', {});
+  assert.equal(call.outcome.kind, 'failed');
+  assert.equal(call.outcome.why, 'closed');
+  const pid = recordLines(record).find((one) => one.method === 'start').pid;
+  assert.ok(await goneWithin(pid), 'the child ended');
+});
+
+test('E2S-21 and N-9: --version has a private folder, the allow-listed environment, a real exit code, and its tree ends on a timeout', async (t) => {
+  if (process.platform === 'win32') { t.skip('shell scripts'); return; }
+  const dir = owned.ownedDir(t, 'version');
+  const script = (name, body) => { const path = join(dir, name); writeFileSync(path, `#!/bin/sh\n${body}\n`); chmodSync(path, 0o755); return path; };
+  const work = join(dir, 'work');
+  const env = { PATH: process.env.PATH, SystemRoot: 'C:\\Win', SECRET_X: 'must-not-pass' };
+  const seen = await versionOf(script('env.sh', 'echo "v1 [${SystemRoot}] [${SECRET_X}] $(pwd)"'), { workParent: work, env });
+  assert.match(seen, /\[C:\\Win\] \[\] /u, 'the allow-listed SystemRoot is kept (an empty environment can stop the binary on Windows); a name outside the list is not');
+  assert.ok(seen.includes(work), 'it runs in a private folder under the given one');
+  assert.equal(await versionOf(script('three.sh', 'echo oops; exit 3'), { workParent: work, env }), 'no answer (exit code 3)', 'a non-zero exit is not a "timeout"');
+  const slow = script('slow.sh', 'sleep 30 &\necho $! > "$0.pid"\nwait');
+  assert.equal(await versionOf(slow, { workParent: work, env, timeoutMs: 400 }), 'no answer (timeout)');
+  const pid = Number(readFileSync(`${slow}.pid`, 'utf8'));
+  assert.ok(await goneWithin(pid), 'the child of the program ended too, not only the program');
+  assert.equal(await versionOf(join(dir, 'missing'), { workParent: work, env }), 'no answer (ENOENT)');
+});
+
+test('E2S-22: what another program wrote is cut, a non-text error is a fixed word, paths show ~, and the draft escapes markup', () => {
+  const text = (body, isError = false) => ({ isError, content: [{ type: 'text', text: JSON.stringify(body) }] });
+  const refused = outcomeOf(text({ error: 'e'.repeat(5_000), hint: 'h'.repeat(5_000) }));
+  assert.ok(refused.error.length <= TEXT_MAX + 1 && refused.hint.length <= TEXT_MAX + 1);
+  assert.equal(outcomeOf(text({ error: { secret: 'abc' } })).error, ODD_ERROR);
+  assert.equal(outcomeOf(text({ not: 'an error' }, true)).error, ODD_ERROR, 'the body of an isError answer is not copied');
+  assert.equal(outcomeOf({ isError: true, content: [{ type: 'text', text: 'x'.repeat(5_000) }] }).error.length, TEXT_MAX + 1);
+  assert.equal(limit('y'.repeat(999)).length, TEXT_MAX + 1);
+  assert.equal(tilde('/home/zed/x/y', '/home/zed'), '~/x/y');
+  assert.equal(tilde('C:\\Users\\zed\\a', 'C:\\Users\\zed'), '~\\a');
+  const named = process.env.USERNAME;
+  process.env.USERNAME = 'zedname';
+  try { assert.equal(tilde('/mnt/c/Users/zedname/x', '/home/other'), '/mnt/c/Users/<user>/x'); } finally { if (named === undefined) { delete process.env.USERNAME; } else { process.env.USERNAME = named; } }
+  assert.equal(cell('a|b<c>[d]`e`\\f\r\ng'), 'a\\|b\\<c\\>\\[d\\]\\`e\\`\\\\f g');
+  const facts = { S2: { cases: [{ case: 'tmux-ended', tool: 'creds_open_terminal', terminalName: '<img src=x onerror=1>[l](u)', closeEvent: { code: 0, reason: 'Process (2)' }, afterMs: 5 }] } };
+  const draft = render({ label: 'x', startedAt: 'now', host: {}, facts });
+  assert.ok(!/(?<!\\)</u.test(draft), 'no raw tag in the draft: every < has a backslash before it');
+  assert.ok(!/(?<!\\)\[l/u.test(draft), 'no raw link in the draft');
+});
+
+test('E2S-22: a terminal that creds did not name ("Creds: ...") is not recorded', async (t) => {
+  const r = rig(t, lists([...HOSTS, TERMINAL]));
+  const real = r.vscode.open;
+  r.vscode.open = (name) => { const terminal = real(name); real('A private terminal with a secret name'); return terminal; };
+  await r.run();
+  for (const one of r.results.facts.S2.cases) { assert.match(one.terminalName, /^Creds: /u); }
+  assert.ok(!JSON.stringify(r.results).includes('private terminal'));
+});
+
+test('E2S-23: the label is a short safe word, the work folder is inside the run folder, and the entry coai-spike is named for deletion', (t) => {
+  assert.throws(() => parseArgs(['--label', '../../x']), /--label/u);
+  assert.throws(() => parseArgs(['--label', 'A']), /--label/u);
+  assert.throws(() => parseArgs(['--label', 'a'.repeat(21)]), /--label/u);
+  assert.deepEqual(parseArgs(['--label', 'wsl-2']), { label: 'wsl-2' });
+  assert.ok(LABEL.test('windows'));
+  assert.equal(configFor({}, '/run', 's').workParent, join('/run', 'work'));
+  const runbook = readFileSync(join(SPIKE, 'RUNBOOK.md'), 'utf8');
+  assert.match(runbook, /Delete the entry `coai-spike` after the run/u);
+  assert.match(runbook, /`error` and `hint` text \(each cut at 300 characters\)/u, 'the RUNBOOK says what the draft really holds (E2S-22)');
+  assert.ok(!/no secret and no answer body\./u.test(runbook), 'the old, wrong sentence is gone');
+  const readme = readFileSync(join(SPIKE, 'README.md'), 'utf8');
+  assert.match(readme, /Exception \(security verify N-7\)/u);
+  assert.ok(owned.ownedDir(t, 'x') !== undefined);
+});
+
+test('run 3: the close cases open on the SSH host entry, creds_run probes the terminal entry and its refusal is recorded; --only-s2 skips the PNG and the wait; the long test is off by default', async (t) => {
+  const r = rig(t, [...lists([...HOSTS, TERMINAL]), '--refuse=creds_run'], { config: { onlyS2: true } });
+  await r.run();
+  const calls = recordLines(r.record).filter((one) => one.method === 'tools/call');
+  const opens = calls.filter((one) => one.tool === 'creds_open_terminal');
+  assert.equal(opens.length, 3);
+  assert.ok(opens.every((one) => one.entry === 'h1'), 'creds_open_terminal gets the id of the SSH host entry, never the terminal entry');
+  assert.deepEqual(calls.filter((one) => one.tool === 'creds_run').map((one) => one.entry), ['t1'], 'creds_run probes the terminal entry');
+  assert.equal(r.results.facts.S2.credsRun.call.outcome, 'refused', 'the refusal is recorded');
+  assert.match(r.results.facts.S2.credsRun.call.error, /No CredsForDevs window answered/u);
+  assert.ok(!calls.some((one) => one.tool === 'creds_exec'), '--only-s2 sends no PNG and no dialog probe');
+  for (const id of ['S3', 'S4-wait']) {
+    assert.equal(r.results.facts[id].status, 'not run');
+    assert.match(r.results.facts[id].reason, /--only-s2/u);
+  }
+  assert.match(CASES[0].how, /exec tmux new-session -A -s coai-spike.*tmux kill-session/u);
+  assert.equal(configFor({}, '/run', 's').waitTest, false, 'the long test is off by default');
+  assert.equal(configFor({ longTest: true }, '/run', 's').waitTest, true);
+  assert.equal(configFor({ longTest: true, skipLong: true }, '/run', 's').waitTest, false, '--skip-long wins');
+  assert.equal(configFor(parseArgs(['--only-s2']), '/run', 's').onlyS2, true);
+  assert.match(readFileSync(join(SPIKE, 'RUNBOOK.md'), 'utf8'), /node start\.mjs --only-s2/u);
 });

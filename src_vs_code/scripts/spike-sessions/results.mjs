@@ -1,7 +1,11 @@
 // The results draft of the spike: the facts S1..S4 as one table each, and the closing table "the product may rely on" in the words of
 // RESULTS_s1_spike.md (story s1, task t2). The draft says what the run measured; the lead decides rules R1 and R2 of the SPEC from it.
 
-const cell = (value) => String(value ?? '').replaceAll('|', '\\|').replaceAll('\n', ' ');
+/**
+ * One table cell. The words come from other programs (creds' error and hint, a terminal name), and the draft is read as Markdown: `|` would end the cell, `<`, `>`, `[`, a backtick and `\` would make
+ * markup or a link, and a line break would end the row (security verify E2S-22).
+ */
+export const cell = (value) => String(value ?? '').replaceAll(/[\\|<>[\]`]/gu, (one) => `\\${one}`).replaceAll(/\r\n|\r|\n/gu, ' ');
 const row = (...cells) => `| ${cells.map(cell).join(' | ')} |`;
 
 /** The signal of a dropped session, read from the three cases: a close event with a code other than 0 for the cut connection. */
@@ -20,7 +24,7 @@ export function signals(facts) {
   const files = Array.isArray(facts.S3?.files) ? facts.S3.files : [];
   const pngOk = files.some((one) => one.equal === true);
 
-  return { dropped, cleanEnd, byPerson, droppedDiffers, pngOk, png: pngOk ? `creds_exec with the fixed line; ${files.filter((one) => one.equal).map((one) => `${one.bytes} bytes`).join(', ')} with an equal sha256` : 'none, needs a creds change (or the spike did not run S3)' };
+  return { dropped, cleanEnd, byPerson, droppedDiffers, pngOk, png: pngOk ? `creds_exec with the fixed line; ${files.filter((one) => one.equal).map((one) => `${one.bytes} bytes`).join(', ')} with an equal sha256. The data is visible in the host process list: not for real images without a stdin road` : 'none, needs a creds change (or the spike did not run S3)' };
 }
 
 /** The markdown of the draft. `results` = { startedAt, finishedAt?, host, facts }. */
@@ -32,7 +36,7 @@ export function render(results) {
   for (const [key, value] of Object.entries(host ?? {})) { lines.push(row(key, Array.isArray(value) ? value.join(', ') : value)); }
   lines.push('', '## S1 the road', '', row('Row', 'Value'), row('---', '---'));
   const s1 = facts.S1 ?? {};
-  lines.push(row('status', `${s1.status ?? 'not started'}${s1.reason === undefined ? '' : `: ${s1.reason}`}`), row('road', s1.road ?? 'none'), row('other binaries found', (s1.candidates ?? []).slice(1).join(', ') || 'none'), row('creds-mcp --version', s1.version ?? ''), row('initialize', s1.initialize ?? ''), row('tools', Array.isArray(s1.tools) ? s1.tools.join(', ') : s1.tools ?? ''));
+  lines.push(row('status', `${s1.status ?? 'not started'}${s1.reason === undefined ? '' : `: ${s1.reason}`}`), row('road', s1.road ?? 'none'), row('more creds-mcp binaries of the creds extension', (s1.candidates ?? []).slice(1).join(', ') || 'none'), row('binaries of other extensions (named, never started)', (s1.others ?? []).join(', ') || 'none'), row('creds-mcp ends at the end of stdin', s1.exitsAtEndOfStdin ?? 'not measured'), row('creds-mcp --version', s1.version ?? ''), row('initialize', s1.initialize ?? ''), row('tools', Array.isArray(s1.tools) ? s1.tools.join(', ') : s1.tools ?? ''));
   lines.push('', '## S4 the dialogs and the times', '', row('Call', 'Outcome', 'ms', 'Dialog (the person said)', 'Error / hint as creds wrote them'), row('---', '---', '---', '---', '---'));
   const calls = [['creds_folders', facts['S4-plain']?.creds_folders], ['creds_list', facts['S4-plain']?.creds_list], ['creds_create', facts['S4-create']]];
   for (const one of (facts.S2?.cases ?? [])) { calls.push([`${one.tool} (${one.case})`, one.call]); }
@@ -58,3 +62,6 @@ export function render(results) {
 
   return lines.join('\n');
 }
+
+/** Whether the extension may start the run by itself: not when this run folder already holds a results file (a window that was reloaded must not overwrite the draft; security verify E2S-19). */
+export const autoRunAllowed = (outBase, exists) => !exists(`${outBase}.json`);

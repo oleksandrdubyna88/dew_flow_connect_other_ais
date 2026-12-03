@@ -5,23 +5,25 @@
 //
 // The editor and the owner are seams (`vscode`, `ui`) so the unit tests run the whole flow against a fake creds MCP with no editor and no person.
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir, platform, arch } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { McpStdio, ENV_NAMES } from './mcpStdio.mjs';
+import { McpStdio, ENV_NAMES, TEXT_MAX, versionOf } from './mcpStdio.mjs';
 
-/** The only command lines the driver ever sends. `%FILE%` and `%B64%` are filled with a fixed temp name and the base64 of the PNG. */
+/**
+ * The only command lines the driver ever sends. `%B64%` is filled with the base64 of the PNG. The host file is made by `mktemp` (a new name in every run, mode 0600 under `umask 077`) and
+ * removed whether or not an earlier step failed (security verify E2S-18).
+ */
 export const COMMANDS = {
   terminalEntry: 'tmux new-session -A -s coai-spike',
   dialogProbe: 'echo coai-spike-dialog',
-  pngWrite: "printf %s '%B64%' | base64 -d > %FILE% && sha256sum %FILE% && rm -f %FILE%",
+  pngWrite: "umask 077; f=$(mktemp) && printf %s '%B64%' | base64 -d > \"$f\" && sha256sum \"$f\"; rm -f \"$f\"",
 };
 
 /** The three cases of S2, with the words the owner reads. */
 export const CASES = [
-  { id: 'tmux-ended', title: 'Case 1 of 3: the tmux session ends', how: 'In the new terminal, type:  tmux kill-session  and press Enter. Then wait: the terminal should close.' },
+  { id: 'tmux-ended', title: 'Case 1 of 3: the tmux session ends', how: 'In the new terminal, type  exec tmux new-session -A -s coai-spike  and press Enter; then type  tmux kill-session  and press Enter; the terminal should close.' },
   { id: 'ssh-cut', title: 'Case 2 of 3: the ssh connection is cut', how: 'In the new terminal press Enter, then type  ~.  (tilde, dot). If the terminal stays open, end the ssh program in Task Manager (ssh.exe) or switch the network off for 10 seconds. The terminal should close.' },
   { id: 'person-closes', title: 'Case 3 of 3: you close the terminal', how: 'Click the trash icon of the new terminal (Kill Terminal).' },
 ];
@@ -67,39 +69,57 @@ export function makePng(bytes) {
 
 export const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
 
-/** The creds MCP binaries that an install put in a VS Code storage folder. Newest first. Nothing is read from them. */
-export function findRoads(env = process.env, home = homedir()) {
-  const names = platform() === 'win32' ? ['creds-mcp.exe'] : ['creds-mcp'];
-  const bases = platform() === 'win32'
-    ? [join(env.APPDATA ?? join(home, 'AppData', 'Roaming'), 'Code', 'User', 'globalStorage'), join(env.APPDATA ?? '', 'Code - Insiders', 'User', 'globalStorage')]
+/** The folder name of the creds extension in a VS Code storage folder. Only this folder is searched for the binary (security verify E2S-20). */
+export const CREDS_EXTENSION_FOLDER = 'remsoftdev.creds-for-devs';
+
+/** An absolute path: a drive letter, a UNC path or a rooted path. A relative one is never used as a base or a program. */
+export const isAbsolutePath = (path) => typeof path === 'string' && /^([A-Za-z]:[\\/]|[\\/])/u.test(path);
+
+/**
+ * The creds MCP binaries that an install put in the storage folder of the creds extension. Newest first. `others` lists the binaries that other extensions have in their own
+ * storage folder: they are named in the draft and NEVER started. Nothing is read from any of them.
+ */
+export function findRoads(env = process.env, home = homedir(), system = platform()) {
+  const names = system === 'win32' ? ['creds-mcp.exe'] : ['creds-mcp'];
+  const appData = isAbsolutePath(env.APPDATA) ? env.APPDATA : join(home, 'AppData', 'Roaming');
+  const bases = system === 'win32'
+    ? [join(appData, 'Code', 'User', 'globalStorage'), join(appData, 'Code - Insiders', 'User', 'globalStorage')]
     : [join(home, '.config', 'Code', 'User', 'globalStorage'), join(home, '.vscode-server', 'data', 'User', 'globalStorage'), join(home, 'Library', 'Application Support', 'Code', 'User', 'globalStorage')];
   const found = [];
+  const others = [];
   for (const base of bases) {
     let owners = [];
     try { owners = readdirSync(base); } catch { /* no such folder */ }
     for (const owner of owners) {
       for (const name of names) {
         const path = join(base, owner, 'bin', name);
-        if (existsSync(path)) { found.push({ path, mtimeMs: statSync(path).mtimeMs }); }
+        if (!existsSync(path)) { continue; }
+        if (owner.toLowerCase() === CREDS_EXTENSION_FOLDER) { found.push({ path, mtimeMs: statSync(path).mtimeMs }); } else { others.push(path); }
       }
     }
   }
 
-  return found.sort((a, b) => b.mtimeMs - a.mtimeMs).map((one) => one.path);
-}
-
-/** The first line of `<road> --version`, or why there is none. */
-function versionOf(road, timeoutMs = 10_000) {
-  return new Promise((resolve) => {
-    execFile(road, ['--version'], { timeout: timeoutMs, windowsHide: true, shell: false, env: {} }, (error, stdout) => {
-      resolve(error === null ? String(stdout).split(/\r?\n/u)[0].slice(0, 200) : `no answer (${error.code ?? error.killed ? 'timeout' : 'error'})`);
-    });
-  });
+  return { roads: found.sort((x, y) => y.mtimeMs - x.mtimeMs).map((one) => one.path), others };
 }
 
 const entriesOf = (body) => (Array.isArray(body) ? body : (isObject(body) && Array.isArray(body.entries) ? body.entries : []));
 const foldersOf = (body) => (Array.isArray(body) ? body : (isObject(body) && Array.isArray(body.folders) ? body.folders : []));
 const text = (value) => (typeof value === 'string' ? value : '');
+
+/** At most {@link TEXT_MAX} characters: what the draft keeps of any text that another program wrote. */
+export const limit = (value) => { const one = String(value ?? ''); return one.length > TEXT_MAX ? `${one.slice(0, TEXT_MAX)}…` : one; };
+
+/** A path with the home folder written as `~`, so the draft holds no OS user name (security verify E2S-22). */
+export function tilde(path, home = homedir()) {
+  const one = String(path);
+  const user = process.env.USERNAME ?? process.env.USER;
+  const cut = home !== '' && (one === home || one.startsWith(`${home}/`) || one.startsWith(`${home}\\`)) ? `~${one.slice(home.length)}` : one;
+
+  return user === undefined || user.length < 3 ? cut : cut.replaceAll(user, '<user>');
+}
+
+/** Only a terminal that creds named (`Creds: ...`) is the one the run opened. Another terminal of the window is not recorded (security verify E2S-22). */
+export const isCredsTerminal = (terminal) => typeof terminal?.name === 'string' && terminal.name.startsWith('Creds: ');
 
 /** The terminal entry and host entries the run uses, found by name in the two answers. Never a guess: a missing one is `undefined`. */
 export function pick(entriesBody, foldersBody, config) {
@@ -121,7 +141,7 @@ export function pick(entriesBody, foldersBody, config) {
  * The whole run. `ctx` = { vscode, ui, config, results, save, spawn }:
  *   vscode  { version, env, window: { terminals, onDidOpenTerminal, onDidCloseTerminal } }
  *   ui      { tell(text), choose(question, options) -> chosen string or undefined }
- *   config  { road?, folder, host, dialogHost, terminal?, openWaitMs, closeWaitMs, waitTest, waitTestMs, pngSizes }
+ *   config  { road?, folder, host, dialogHost, terminal?, openWaitMs, closeWaitMs, waitTest, waitTestMs, pngSizes, onlyS2 }
  *   results the object that `save` writes after every step
  *   spawn   the seam of McpStdio (a test gives its own)
  */
@@ -137,11 +157,11 @@ export async function runSpike(ctx) {
       if (facts[id].status === 'started') { facts[id].status = 'done'; }
     } catch (reason) {
       facts[id].status = 'not run';
-      facts[id].reason = `driver error: ${reason instanceof Error ? reason.message : String(reason)}`.slice(0, 300);
+      facts[id].reason = limit(`driver error: ${reason instanceof Error ? reason.message : String(reason)}`);
     }
     await save();
   };
-  const record = (call, extra = {}) => ({ outcome: call.outcome.kind, ms: call.ms, ...(call.outcome.kind === 'refused' ? { error: call.outcome.error, hint: call.outcome.hint } : {}), ...(call.outcome.kind === 'failed' ? { sentence: call.outcome.sentence } : {}), ...extra });
+  const record = (call, extra = {}) => ({ outcome: call.outcome.kind, ms: call.ms, ...(call.outcome.kind === 'refused' ? { error: limit(call.outcome.error), hint: limit(call.outcome.hint) } : {}), ...(call.outcome.kind === 'failed' ? { sentence: limit(call.outcome.sentence) } : {}), ...extra });
   const dialogAsk = async (tool, call) => {
     const answer = await ui.choose(`Did a creds dialog ask you for "${tool}"? (it took ${call.ms} ms)`, ['Yes, a dialog appeared', 'No dialog']);
 
@@ -155,28 +175,35 @@ export async function runSpike(ctx) {
 
   let mcp;
   let chosen;
-  const stopAll = () => { mcp?.stop(); };
+  // The end of the run: say whether the creds MCP ends by itself at the end of its stdin (a fact of S1), then end its tree and wait for it.
+  const stopAll = async () => {
+    if (mcp === undefined) { return; }
+    if (facts.S1 !== undefined) { facts.S1.exitsAtEndOfStdin = (await mcp.endOfStdin()) ? 'yes' : 'no (the driver had to end it)'; }
+    await mcp.stop();
+  };
 
   try {
     // S1: the road, the version, the tools.
     await step('S1', async (fact) => {
-      const candidates = config.road === undefined ? findRoads() : [config.road];
-      fact.candidates = candidates;
-      if (candidates.length === 0) {
+      const found = config.road === undefined ? findRoads() : { roads: [config.road], others: [] };
+      const candidates = found.roads;
+      fact.candidates = candidates.map((one) => tilde(one));
+      fact.others = found.others.map((one) => tilde(one));
+      if (candidates.length === 0 || !isAbsolutePath(candidates[0])) {
         fact.status = 'not run';
-        fact.reason = 'no creds-mcp binary found; give its path with --creds-mcp';
+        fact.reason = candidates.length === 0 ? 'no creds-mcp binary of the creds extension found; give its full path with --creds-mcp' : 'the path of --creds-mcp is not an absolute path';
 
         return;
       }
-      fact.road = candidates[0];
-      fact.version = await versionOf(candidates[0]);
-      mcp = spawn({ target: candidates[0], args: [] });
+      fact.road = tilde(candidates[0]);
+      fact.version = limit(await versionOf(candidates[0], { workParent: config.workParent }));
+      mcp = spawn({ target: candidates[0], args: [], workParent: config.workParent });
       const started = Date.now();
       const init = await mcp.initialize();
       fact.initialize = init.kind === 'result' ? `ok in ${Date.now() - started} ms` : `failed: ${init.kind}`;
       const tools = await mcp.toolNames();
       fact.tools = tools.kind === 'ok' ? tools.names : `failed: ${tools.kind}`;
-      if (init.kind !== 'result' || tools.kind !== 'ok') { fact.status = 'not run'; fact.reason = 'the creds MCP did not answer initialize or tools/list'; mcp.stop(); mcp = undefined; }
+      if (init.kind !== 'result' || tools.kind !== 'ok') { fact.status = 'not run'; fact.reason = 'the creds MCP did not answer initialize or tools/list'; await mcp.stop(); mcp = undefined; }
     });
     if (mcp === undefined) {
       return;
@@ -213,24 +240,37 @@ export async function runSpike(ctx) {
       });
     }
 
-    // S2: three close events through creds_open_terminal; plus the naming of a creds_run terminal.
+    // S2: three close events through creds_open_terminal on the SSH HOST entry itself (run 3: a "terminal" entry cannot be opened with it);
+    // plus the creds_run naming probe on the terminal entry, where the refusal is recorded as it is.
     await step('S2', async (fact) => {
-      if (chosen.terminal === undefined) {
+      const host = chosen.host ?? chosen.dialogHost;
+      if (host === undefined) {
         fact.status = 'not run';
-        fact.reason = 'no terminal entry in the folder, and creds_create made none (see S4-create)';
+        fact.reason = `no host entry named ${config.host} or ${config.dialogHost} was listed to agents`;
 
         return;
       }
+      fact.hostEntry = text(host.name);
       fact.cases = [];
       for (const one of CASES) {
-        fact.cases.push(await closeCase(ctx, mcp, chosen.terminal.id, 'creds_open_terminal', one, dialogAsk, record));
+        fact.cases.push(await closeCase(ctx, mcp, host.id, 'creds_open_terminal', one, dialogAsk, record));
       }
-      const named = await closeCase(ctx, mcp, chosen.terminal.id, 'creds_run', { id: 'run-naming', title: 'Extra case: creds_run', how: 'Look at the new terminal (if any), then close it with the trash icon. Say nothing else.' }, dialogAsk, record);
-      fact.credsRun = named;
+      if (chosen.terminal === undefined) {
+        fact.credsRun = { case: 'run-naming', tool: 'creds_run', terminal: 'none: no terminal entry in the folder' };
+
+        return;
+      }
+      fact.credsRun = await closeCase(ctx, mcp, chosen.terminal.id, 'creds_run', { id: 'run-naming', title: 'Extra case: creds_run', how: 'Look at the new terminal (if any), then close it with the trash icon. Say nothing else.' }, dialogAsk, record);
     });
 
     // S3: the PNG round trip through creds_exec on the host entry.
     await step('S3', async (fact) => {
+      if (config.onlyS2 === true) {
+        fact.status = 'not run';
+        fact.reason = 'skipped by --only-s2';
+
+        return;
+      }
       const target = chosen.host ?? chosen.dialogHost;
       if (target === undefined) {
         fact.status = 'not run';
@@ -247,6 +287,12 @@ export async function runSpike(ctx) {
 
     // S4 (part 3): a second call while the first waits for the person.
     await step('S4-wait', async (fact) => {
+      if (config.onlyS2 === true) {
+        fact.status = 'not run';
+        fact.reason = 'skipped by --only-s2';
+
+        return;
+      }
       const target = chosen.dialogHost ?? chosen.host;
       if (target === undefined) {
         fact.status = 'not run';
@@ -257,7 +303,7 @@ export async function runSpike(ctx) {
       await waitProbe(ctx, mcp, target.id, fact, dialogAsk);
     });
   } finally {
-    stopAll();
+    await stopAll();
     results.finishedAt = new Date().toISOString();
     await save();
   }
@@ -268,7 +314,7 @@ async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
   const { vscode, ui, config } = ctx;
   const opened = [];
   const closed = new Map();
-  const openSub = vscode.window.onDidOpenTerminal((terminal) => { opened.push(terminal); });
+  const openSub = vscode.window.onDidOpenTerminal((terminal) => { if (isCredsTerminal(terminal)) { opened.push(terminal); } });
   const closeSub = vscode.window.onDidCloseTerminal((terminal) => { closed.set(terminal, { code: terminal.exitStatus?.code, reason: terminal.exitStatus?.reason, at: Date.now() }); });
   try {
     const call = await mcp.call(tool, { entry: id }, { consent: true });
@@ -284,7 +330,7 @@ async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
     if (terminal === undefined) {
       return result;
     }
-    result.terminalName = terminal.name;
+    result.terminalName = limit(terminal.name);
     ui.tell(`${one.title}\n${one.how}`);
     const told = Date.now();
     const deadline = told + config.closeWaitMs;
@@ -303,18 +349,22 @@ async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
   }
 }
 
-/** One PNG of about `size` bytes: the command is the fixed line with the base64 filled in; the answer is searched for a sha256 value. */
+/** The stdout text of a creds_exec answer: the `stdout` member, or the body when it is text. */
+const stdoutOf = (body) => (typeof body === 'string' ? body : (isObject(body) && typeof body.stdout === 'string' ? body.stdout : ''));
+
+/** The sha256 at the START of the stdout (what `sha256sum` prints first), never a 64-hex text found anywhere in the answer (security verify E2S-18). */
+export const hashAtStart = (body) => /^[0-9a-f]{64}(?=\s)/u.exec(stdoutOf(body).trimStart())?.[0];
+
+/** One PNG of about `size` bytes: the command is the fixed line with the base64 filled in; the sha256 is read at the start of the stdout. */
 async function sendPng(mcp, id, size, dialogAsk, record) {
   const png = makePng(size);
   const local = sha256(png);
-  const file = `/tmp/coai-spike-${local.slice(0, 8)}.png`;
-  const command = COMMANDS.pngWrite.replaceAll('%B64%', png.toString('base64')).replaceAll('%FILE%', file);
+  const command = COMMANDS.pngWrite.replaceAll('%B64%', png.toString('base64'));
   const call = await mcp.call('creds_exec', { entry: id, command }, { consent: true });
-  const found = call.outcome.kind === 'ok' ? /\b[0-9a-f]{64}\b/u.exec(JSON.stringify(call.outcome.body)) : null;
-  const remote = found === null ? undefined : found[0];
+  const remote = call.outcome.kind === 'ok' ? hashAtStart(call.outcome.body) : undefined;
 
   return {
-    road: 'creds_exec with the fixed line COMMANDS.pngWrite', bytes: png.length, base64Chars: Math.ceil(png.length / 3) * 4, localSha256: local, remoteSha256: remote ?? 'none',
+    road: 'creds_exec with the fixed line COMMANDS.pngWrite (the data is visible in the host process list)', bytes: png.length, base64Chars: Math.ceil(png.length / 3) * 4, localSha256: local, remoteSha256: remote ?? 'none',
     equal: remote === local, call: record(call, { dialog: await dialogAsk('creds_exec', call) }),
   };
 }
@@ -354,5 +404,5 @@ async function waitProbe(ctx, mcp, id, fact, dialogAsk) {
   ui.tell('The long test is over. If a dialog is still open, close it.');
 }
 
-const record1 = (call) => ({ outcome: call.outcome.kind, ms: call.ms, ...(call.outcome.kind === 'refused' ? { error: call.outcome.error, hint: call.outcome.hint } : {}), ...(call.outcome.kind === 'failed' ? { sentence: call.outcome.sentence } : {}) });
+const record1 = (call) => ({ outcome: call.outcome.kind, ms: call.ms, ...(call.outcome.kind === 'refused' ? { error: limit(call.outcome.error), hint: limit(call.outcome.hint) } : {}), ...(call.outcome.kind === 'failed' ? { sentence: limit(call.outcome.sentence) } : {}) });
 
