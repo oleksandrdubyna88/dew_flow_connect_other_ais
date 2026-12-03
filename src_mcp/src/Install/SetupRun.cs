@@ -203,7 +203,7 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
 
             return line is null
                 ? PlannedTarget.Nothing(target.Cli, target.Kind, target.FileOf(host), "that install did not change this target")
-                : Writable(ClientPlan.Restore(target, host, read, line.Before?.ToEntry(), line.After?.ToEntry(), host.InClaudeSession));
+                : Writable(ClientPlan.Restore(target, host, read, line.Before?.ToEntry(), line.After?.ToEntry(), host.InClaudeSession, inputs.AskHook));
         }
 
         var interrupted = inputs.Wanted == Wanted.Install && read is ConfigRead.Found { Entry: null } ? InstallBackup.InterruptedEntry(host, target.Cli, target.Kind) : null;

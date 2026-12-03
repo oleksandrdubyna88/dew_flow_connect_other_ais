@@ -59,11 +59,17 @@ public sealed class TheAskHookFixturesAreRecordedPayloadsTests
         var text = File.ReadAllText(Path.Combine(Folder, name));
         var payload = Load(name);
 
-        text.Should().NotContainEquivalentOf("jinx");
-        text.Should().NotContain("/home/jinx");
-        text.Should().NotContain("coai-t3");
+        var real = new[] { Environment.UserName, Path.GetFileName(RepoPaths.Root()), Path.GetFileName(Path.GetDirectoryName(RepoPaths.Root()) ?? string.Empty), Path.GetFileName(Environment.GetEnvironmentVariable("HOME") ?? string.Empty) }
+            .Where(word => word.Length >= 3 && word is not ("tmp" or "home" or "git" or "root"));
+        foreach (var word in real)
+        {
+            text.Should().NotContainEquivalentOf(word, "a fixture holds no real user name, folder or worktree name (found at run time, not written in this file)");
+        }
+
         payload["session_id"]!.GetValue<string>().Should().StartWith("00000000-0000-4000-8000-", "the session id is a stand-in");
         payload["tool_use_id"]!.GetValue<string>().Should().StartWith("toolu_STANDIN");
+        payload["prompt_id"]!.GetValue<string>().Should().StartWith("00000000-0000-4000-8000-", "the prompt id is a stand-in");
+        payload["scratchpad_dir"]!.GetValue<string>().Should().StartWith("/tmp/claude-standin/", "the scratchpad path is a stand-in");
         payload["transcript_path"]!.GetValue<string>().Should().StartWith("/home/standin/.claude/projects/");
         payload["cwd"]!.GetValue<string>().Should().StartWith("/home/standin/");
     }

@@ -33,8 +33,8 @@ internal sealed class ClaudeAskHook : ClaudeSettingsHook
     protected override int Timeout => TimeoutSeconds;
 
     /// <summary>The sentence of a target that is not planned because the capability is not measured, or empty when it may be planned.</summary>
-    internal static string SkipReason(AskHookCapability? capability) =>
+    internal static string SkipReason(AskHookCapability? capability, bool groupInFile = false) =>
         capability is { IsMeasured: true }
             ? string.Empty
-            : $"skipped: the capability record claude.askHook is {capability?.Status ?? AskHookCapability.Missing} (shared/install-clients.json); the hook is written only when the spike measured that the answer skips the widget and that an empty output, a timeout and a failure still show it in every permission mode (server.md section 17.5)";
+            : $"skipped: the capability record claude.askHook is {capability?.Status ?? AskHookCapability.Missing} (shared/install-clients.json); the hook is written only when the spike measured that the answer skips the widget and that an empty output, a timeout and a failure still show it in every permission mode (server.md section 17.5){(groupInFile ? "; OUR GROUP IS STILL IN settings.json from an earlier install: this run leaves it as it is, and --remove takes it out" : string.Empty)}";
 }

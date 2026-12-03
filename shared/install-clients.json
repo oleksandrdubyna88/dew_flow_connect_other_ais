@@ -25,6 +25,13 @@
         "separator": ", ",
         "note": "M1: a person who picks X and Y gives the string \"X, Y\" (labels in the order of the options, joined by a comma and ONE space). The hook gives the same string and the model gets the same normal result. A string that is not the join of offered labels (\"X,Y\", a JSON array, a word that is not an option) is passed to the model as free text of the person with a warning, with no error and no widget."
       },
+      "notMeasured": {
+        "readBy": "nothing that gates: no code reads this field to decide anything",
+        "permissionModes": ["bypassPermissions", "dontAsk"],
+        "exitCode2": "not measured: the hook never exits with 2; it exits 0 on every road",
+        "timeout120Seconds": "not measured: the measured timeout case used 5 seconds; the hook ends itself at 105 s and the hook timeout in settings.json is 120 s",
+        "whyAccepted": "In a permission mode outside answerModes the binary prints nothing, and an empty output is the measured fail-open case: the widget shows. The user-level hook does run in bypassPermissions and dontAsk, but no measure shows what the client does there. Measure them in the next real session that runs."
+      },
       "answerModes": [
         "default",
         "plan",

@@ -30,7 +30,7 @@ internal static class ClientPlan
     /// <summary>The target of <paramref name="target"/> for an install or a removal, from what its file holds.</summary>
     internal static PlannedTarget Plan(IInstallTarget target, InstallHost host, ConfigRead read, PlanInputs inputs, McpEntry? interrupted)
     {
-        if (inputs.Wanted == Wanted.Install && target is ClaudeAskHook && ClaudeAskHook.SkipReason(inputs.AskHook) is { Length: > 0 } skipped)
+        if (inputs.Wanted == Wanted.Install && target is ClaudeAskHook && ClaudeAskHook.SkipReason(inputs.AskHook, read is ConfigRead.Found { Entry: not null }) is { Length: > 0 } skipped)
         {
             return PlannedTarget.Nothing(target.Cli, target.Kind, target.FileOf(host), skipped);
         }
@@ -136,9 +136,14 @@ internal static class ClientPlan
     }
 
     /// <summary>The restore of <paramref name="target"/>: the file's entry goes back to <paramref name="before"/>, but only when it is still what the install wrote (<paramref name="after"/>).</summary>
-    internal static PlannedTarget Restore(IInstallTarget target, InstallHost host, ConfigRead read, McpEntry? before, McpEntry? after, bool inClaudeSession = false)
+    internal static PlannedTarget Restore(IInstallTarget target, InstallHost host, ConfigRead read, McpEntry? before, McpEntry? after, bool inClaudeSession = false, AskHookCapability? askHook = null)
     {
         var file = target.FileOf(host);
+        if (target is ClaudeAskHook && before is not null && ClaudeAskHook.SkipReason(askHook) is { Length: > 0 } notMeasured)
+        {
+            return PlannedTarget.Nothing(target.Cli, target.Kind, file, notMeasured + "; a restore would write our group, so it is not put back");
+        }
+
         if (read is not ConfigRead.Found found)
         {
             return PlannedTarget.Refused(target.Cli, target.Kind, file, $"{file} cannot be changed: {((ConfigRead.Unreadable)read).Reason}");

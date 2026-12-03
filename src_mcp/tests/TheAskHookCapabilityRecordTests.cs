@@ -105,13 +105,29 @@ public sealed class TheAskHookCapabilityRecordTests
     }
 
     [Fact]
+    public void TheRecordSaysWhatWasNotMeasured_AndNothingThatGatesReadsIt()
+    {
+        var record = ReadRecord();
+        var notMeasured = record.GetProperty("notMeasured");
+
+        notMeasured.GetProperty("permissionModes").EnumerateArray().Select(e => e.GetString()).Should().BeEquivalentTo(["bypassPermissions", "dontAsk"]);
+        notMeasured.GetProperty("exitCode2").GetString().Should().Contain("not measured");
+        notMeasured.GetProperty("timeout120Seconds").GetString().Should().Contain("not measured");
+        notMeasured.GetProperty("whyAccepted").GetString().Should().Contain("prints nothing").And.Contain("fail-open");
+        record.GetProperty("modes").EnumerateObject().Select(m => m.Name).Should().NotContain(["bypassPermissions", "dontAsk"], "a mode that was not measured has no row in the table");
+        File.ReadAllText(Path.Combine(RepoPaths.Root(), "src_mcp", "src", "Hooks", "AskHookCapability.cs")).Should().NotContain("notMeasured", "no code reads the field (E1S-16)");
+    }
+
+    private static string CodeOf(string text) => string.Join('\n', text.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+
+    [Fact]
     public void NoCodeReadsTheVersionToDecideSomething()
     {
         var root = RepoPaths.Root();
         var readers = new[] { "Hooks/AskHookCapability.cs", "Hooks/AskHookSpikeFacts.cs", "Hooks/AskHookMode.cs", "Hooks/AskHookInput.cs" }
             .Select(f => File.ReadAllText(Path.Combine(root, "src_mcp", "src", f)));
 
-        readers.Should().OnlyContain(text => !text.Contains("GetProperty(\"version\")", StringComparison.Ordinal) && !text.Contains(".Version", StringComparison.Ordinal), "ledger entry 1.8: the measured version is history");
+        readers.Should().OnlyContain(text => !text.Contains("GetProperty(\"version\")", StringComparison.Ordinal) && !text.Contains(".Version", StringComparison.Ordinal) && !CodeOf(text).Contains("version", StringComparison.OrdinalIgnoreCase), "ledger entry 1.8: the measured version is history");
     }
 
     [Fact]

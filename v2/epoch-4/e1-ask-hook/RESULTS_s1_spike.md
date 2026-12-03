@@ -113,8 +113,8 @@ Result by the rule of SPEC A: EVERY mode fails open and at least one mode answer
 
 `src_mcp/tests/fixtures/ask-hook/`: the payloads of M1 (a call with a multiSelect question and a single-select question), M4 (two parallel calls, two sessions).
 Session ids, tool ids, prompt ids, the user name and every path are stand-ins. The raw per-mode files of M2 and M3 were overwritten by the next run of the
-stand-in; the four files `m2-m3-single-question.<mode>.json` are the recorded single-question payload with the `permission_mode` word set to the mode that
-was seen (the key set was identical in all modes).
+stand-in; the four files `m2-m3-single-question.<mode>.json` are MADE FROM the recorded single-question payload with the `permission_mode` word set to the mode that
+was seen (the key set was identical in all modes); three of them (`default`, `plan`, `acceptEdits`) are therefore not separate recordings.
 
 ## Limits
 

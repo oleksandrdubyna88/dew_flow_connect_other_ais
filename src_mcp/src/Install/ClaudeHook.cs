@@ -86,7 +86,7 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
         }
     }
 
-    /// <summary>The handlers of ours in a <c>SessionStart</c> list, each with its group and where it sits: a command whose file is <c>coai-mcp</c> and whose first argument is <c>--roles</c>.</summary>
+    /// <summary>The handlers of ours in the list of this target's event (<c>SessionStart</c> or <c>PreToolUse</c>), each with its group and where it sits: a command whose file is <c>coai-mcp</c> and whose first argument is <c>--roles</c>.</summary>
     private List<(JsonSpan Group, int GroupIndex, JsonSpan Handler, int HandlerIndex)> Ours(JsonSpan? sessionStart)
     {
         var found = new List<(JsonSpan, int, JsonSpan, int)>();
@@ -164,7 +164,7 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
     // ---------- the text ----------
 
     /// <summary>The file's new bytes: <paramref name="original"/> with our handler added, its command replaced, or taken away — whichever the plan wants.</summary>
-    private byte[] Transform(byte[]? original, PlannedTarget plan)
+    internal byte[] Transform(byte[]? original, PlannedTarget plan)
     {
         var after = plan.After;
         if (original is null || original.All(@byte => @byte is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
@@ -203,7 +203,7 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
             return JsonSplice.InsertFirst(text, hooks, $"\"{EventName}\": {Pretty(new JsonArray(Group(after)))}");
         }
 
-        return JsonSplice.InsertFirst(text, root, $"\"hooks\": {Pretty(new JsonObject { ["SessionStart"] = new JsonArray(Group(after)) })}");
+        return JsonSplice.InsertFirst(text, root, $"\"hooks\": {Pretty(new JsonObject { [EventName] = new JsonArray(Group(after)) })}");
     }
 
     private byte[] UpdateOurs(byte[] text, McpEntry after)
@@ -248,7 +248,7 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
         return removed ? WithoutEmptyContainers(text) : text;
     }
 
-    /// <summary>After the last handler of ours went, an emptied <c>SessionStart</c> list and an emptied <c>hooks</c> object go too: a removal leaves the file as it would be had the hook never been added.</summary>
+    /// <summary>After the last handler of ours went, an emptied list of this target's event and an emptied <c>hooks</c> object go too: a removal leaves the file as it would be had the hook never been added.</summary>
     private byte[] WithoutEmptyContainers(byte[] text)
     {
         var root = JsonSpan.Parse(text);
@@ -263,7 +263,7 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
         return hooks is { IsObject: true, Members.Count: 0 } ? JsonSplice.Remove(text, root, root.Members.FindIndex(member => member.Name == "hooks")) : text;
     }
 
-    /// <summary>The group of the contract — the one new element of <c>SessionStart</c>.</summary>
+    /// <summary>The group of the contract — the one new element of the list of this target's event.</summary>
     private JsonObject Group(McpEntry entry)
     {
         var handler = entry.RawJson.Length > 0 && JsonNode.Parse(entry.RawJson) is { } parsed ? parsed : JsonNode.Parse(NewEntryOf(entry.Command).RawJson);

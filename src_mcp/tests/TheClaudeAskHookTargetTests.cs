@@ -253,8 +253,80 @@ public sealed class TheClaudeAskHookTargetTests
 
         lowOut.Action("claude", "ask-hook").Should().Be("add");
         highOut.Action("claude", "ask-hook").Should().Be("add");
-        var source = File.ReadAllText(Path.Combine(RepoPaths.Root(), "src_mcp", "src", "Install", "ClaudeAskHook.cs"));
-        source.Should().NotContain("CliVersion").And.NotContain("Version");
+        ClaudeAskHookCodeWithoutComments().Should().NotContainEquivalentOf("version", "no version of the installed CLI is read by the target, the plan or the run of the ask hook (E1S-17)");
+    }
+
+    /// <summary>The code lines of the ask hook in the three files that plan it: the whole target file, and the lines of the planner and the run that name the ask hook or its record. Comments are left out.</summary>
+    private static string ClaudeAskHookCodeWithoutComments()
+    {
+        var src = Path.Combine(RepoPaths.Root(), "src_mcp", "src");
+        bool Code(string line) => !line.TrimStart().StartsWith("//", StringComparison.Ordinal);
+        var target = File.ReadAllLines(Path.Combine(src, "Install", "ClaudeAskHook.cs")).Where(Code);
+        var named = new[] { Path.Combine("Install", "ClientPlan.cs"), Path.Combine("Install", "SetupRun.cs"), Path.Combine("Hooks", "AskHookCapability.cs") }
+            .SelectMany(file => File.ReadAllLines(Path.Combine(src, file)))
+            .Where(line => Code(line) && (line.Contains("AskHook", StringComparison.Ordinal) || line.Contains("askHook", StringComparison.Ordinal)));
+        var capability = File.ReadAllLines(Path.Combine(src, "Hooks", "AskHookCapability.cs")).Where(Code);
+
+        return string.Join('\n', target.Concat(named).Concat(capability));
+    }
+
+    [Fact]
+    public async Task AnInstallThenARemoveThenARestoreWithTheRecordFailed_DoesNotWriteOurGroupBack()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        world.Put(world.ClaudeSettings, ClaudeHookFixtures.Lived);
+        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+        (await world.RunAsync("--remove")).Code.Should().Be(0);
+        world.ClaudeSettingsText.Should().NotContain("AskUserQuestion");
+
+        var (code, output, err) = await world.RunAsync(WithRecord(world, AskHookCapability.Off("failed")), "setup-clients", "--restore", "latest");
+
+        code.Should().Be(0, err);
+        output.Action("claude", "ask-hook").Should().Be("none", "a restore would write our group back, and the record no longer says the hook is safe (E1S-13)");
+        output.Target("claude", "ask-hook").GetProperty("reason").GetString().Should().StartWith("skipped:").And.Contain("failed");
+        world.ClaudeSettingsText.Should().NotContain("AskUserQuestion").And.NotContain("--ask-hook");
+    }
+
+    [Fact]
+    public async Task AnOldGroupInTheFile_WithTheRecordNowFailed_IsSaidToBeStillThere_AndRemoveIsNamed()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        world.Put(world.ClaudeSettings, ClaudeHookFixtures.Lived);
+        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+        var before = world.ClaudeSettingsText;
+
+        var (code, output, err) = await world.RunAsync(WithRecord(world, AskHookCapability.Off("failed")), "setup-clients", "--binary", world.Binary);
+
+        code.Should().Be(0, err);
+        output.Action("claude", "ask-hook").Should().Be("none");
+        var reason = output.Target("claude", "ask-hook").GetProperty("reason").GetString()!;
+        reason.Should().StartWith("skipped:").And.Contain("OUR GROUP IS STILL IN settings.json").And.Contain("--remove");
+        OurGroups(world.ClaudeSettingsText).Should().HaveCount(1, "the minimum fix tells the person and changes nothing");
+        world.ClaudeSettingsText.Should().Be(before);
+    }
+
+    [Fact]
+    public async Task WithNoOldGroup_TheSkipReasonDoesNotSayAGroupIsInTheFile()
+    {
+        using var world = InstallWorld.Create(codex: false);
+
+        var (_, output, _) = await world.RunAsync(WithRecord(world, AskHookCapability.Off("failed")), "setup-clients", "--binary", world.Binary);
+
+        output.Target("claude", "ask-hook").GetProperty("reason").GetString().Should().NotContain("STILL IN");
+    }
+
+    [Fact]
+    public void TheAskHookAlone_OnAFileWithNoHooks_WritesItsOwnEvent_NotSessionStart()
+    {
+        var target = new ClaudeAskHook();
+        var binary = "/opt/coai/coai-mcp";
+        var plan = new PlannedTarget(Client.Claude, target.Kind, "settings.json", PlanAction.Add, string.Empty, null, target.NewEntry(binary), [], string.Empty);
+
+        var text = System.Text.Encoding.UTF8.GetString(target.Transform("""{"model":"opus"}"""u8.ToArray(), plan));
+
+        var hooks = JsonNode.Parse(text)!["hooks"]!.AsObject();
+        hooks.Select(one => one.Key).Should().Equal(["PreToolUse"], "the ask hook writes under its own event even when no other target made hooks first (E1S-15)");
+        target.Read(text).Should().BeOfType<ConfigRead.Found>().Which.Entry.Should().NotBeNull("the read-back finds our group where it was written");
     }
 
     [Fact]
