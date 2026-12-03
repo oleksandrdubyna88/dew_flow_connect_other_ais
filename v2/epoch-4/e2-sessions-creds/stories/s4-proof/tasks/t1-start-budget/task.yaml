@@ -3,6 +3,7 @@ id: t1-start-budget
 title: "The 2 s start budget measured again with the sessions view registered"
 kind: measure
 complexity: 3
+status: partial  # measure:host cannot run here (no editor); proxy measures in research/RESULTS_v2_start.md; the CI row for Linux and Windows is open
 dependsOn: []
 parallel: false
 security: false
