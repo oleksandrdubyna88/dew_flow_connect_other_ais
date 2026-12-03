@@ -1,6 +1,6 @@
 # Results — epoch 4 E1, story 5 task 2: the proof run in a real session
 
-Date: 2026-12-03. Measured by the E1 coder, on the code of the branch `feat/v2-ep4-e1` at `90d9b80d`.
+Date: 2026-12-03. The `status` of task t2 is `in-progress` (the validator allows open, in-progress, done only): its dod is NOT met. Measured by the E1 coder, on the code of the branch `feat/v2-ep4-e1` at `90d9b80d`.
 
 ## Short answer
 
