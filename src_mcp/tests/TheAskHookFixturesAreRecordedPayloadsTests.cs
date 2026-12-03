@@ -28,6 +28,14 @@ public sealed class TheAskHookFixturesAreRecordedPayloadsTests
         return data;
     }
 
+    private static IEnumerable<string> StringsOf(JsonNode? node) => node switch
+    {
+        JsonObject map => map.SelectMany(pair => StringsOf(pair.Value)),
+        JsonArray list => list.SelectMany(StringsOf),
+        JsonValue value when value.TryGetValue<string>(out var text) => [text],
+        _ => [],
+    };
+
     private static JsonObject Load(string name) => JsonNode.Parse(File.ReadAllText(Path.Combine(Folder, name)))!.AsObject();
 
     [Fact]
@@ -61,10 +69,20 @@ public sealed class TheAskHookFixturesAreRecordedPayloadsTests
 
         var real = new[] { Environment.UserName, Path.GetFileName(RepoPaths.Root()), Path.GetFileName(Path.GetDirectoryName(RepoPaths.Root()) ?? string.Empty), Path.GetFileName(Environment.GetEnvironmentVariable("HOME") ?? string.Empty) }
             .Where(word => word.Length >= 3 && word is not ("tmp" or "home" or "git" or "root"));
+        // Whole path parts only: a bare substring search goes red on a machine whose folder is named like a common word of a fixture ("proj", "claude").
+        var parts = StringsOf(payload).Where(value => value.StartsWith('/')).SelectMany(value => value.Split('/', StringSplitOptions.RemoveEmptyEntries)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var word in real)
         {
-            text.Should().NotContainEquivalentOf(word, "a fixture holds no real user name, folder or worktree name (found at run time, not written in this file)");
+            parts.Should().NotContain(word, "a fixture holds no real user name, folder or worktree name (found at run time, not written in this file)");
         }
+
+        var home = Environment.GetEnvironmentVariable("HOME") ?? string.Empty;
+        if (home.Length > 1)
+        {
+            text.Should().NotContain(home, "a fixture holds no real home path");
+        }
+
+        text.Should().NotContain($"/{Environment.UserName}/", "a fixture holds no real user name as a path part");
 
         payload["session_id"]!.GetValue<string>().Should().StartWith("00000000-0000-4000-8000-", "the session id is a stand-in");
         payload["tool_use_id"]!.GetValue<string>().Should().StartWith("toolu_STANDIN");

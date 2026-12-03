@@ -86,7 +86,7 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
         }
     }
 
-    /// <summary>The handlers of ours in the list of this target's event (<c>SessionStart</c> or <c>PreToolUse</c>), each with its group and where it sits: a command whose file is <c>coai-mcp</c> and whose first argument is <c>--roles</c>.</summary>
+    /// <summary>The handlers of ours in the list of this target's event (<c>SessionStart</c> or <c>PreToolUse</c>), each with its group and where it sits: a command whose file is <c>coai-mcp</c> and whose first argument is this target's flag (<c>--roles</c> or <c>--ask-hook</c>).</summary>
     private List<(JsonSpan Group, int GroupIndex, JsonSpan Handler, int HandlerIndex)> Ours(JsonSpan? sessionStart)
     {
         var found = new List<(JsonSpan, int, JsonSpan, int)>();
