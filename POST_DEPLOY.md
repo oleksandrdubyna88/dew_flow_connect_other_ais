@@ -19,7 +19,19 @@ one of them arriving wrong.
 
 Target: the released **extension** version — `--target 0.33.1`. The MCP binary ships on its own tag and its own number, so item 1 reads `MCP_VERSION` (`mcp-v<version>`) rather than the target.
 
-Last verified: 2026-11-27 · extension **2.2.0** (released: `extension-v2.2.0` on 6a491ad9, cut by a release-please
+Last verified: 2026-12-04 · extension **2.3.0** (released: `extension-v2.3.0` on 373255f9, cut by a release-please
+dispatch after release PR #1073; release run 47304211366 green, Marketplace publish at 09:17:18 UTC) · mcp **2.0.0**
+unchanged · server **0.16.3** served by the box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node
+.agents/conventions/tools/post-deploy-check.mjs --target 2.3.0`. The first run printed `FAIL 2 — marketplace serves
+2.2.0` (the Marketplace's own delay); polled each minute, the Marketplace served 2.3.0 at 09:27 UTC, and at 09:27:52 UTC
+the check printed every automated item PASS: `PASS 1`, `PASS 2`, `PASS 6`, `PASS 9` and `PASS 10`. The released vsix
+(`connect-other-ais-2.3.0.vsix`, sha256 `ecf45ff7625e3ec23746ed7b2df1beaff427d100ab83f3cb70412f59e9483b82`) is installed in
+the owner's VS Code (`remsoftdev.connect-other-ais@2.3.0`): its `package.json` says 2.3.0, `dist/modules/chat.js` holds
+the watch of the hosts folder and the focus nudge of #1085, and `dist/modules/legacy.js` holds the new help sentence. The
+release carries #1085 (another window's accounts tab follows a Stop, Start, withdrawal or Allow), #1072 and #1083. The
+owner's two-window check of #1085 on the released build is still owed. Manual items 3, 4, 5, 7, 8, 11 and 12 were not run.
+
+Previously verified: 2026-11-27 · extension **2.2.0** (released: `extension-v2.2.0` on 6a491ad9, cut by a release-please
 dispatch after release PR #1067; release run 46063446566 green) · mcp **2.0.0** unchanged · server **0.16.3** served by the
 box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node .agents/conventions/tools/post-deploy-check.mjs --target
 2.2.0`, re-run each minute until the Marketplace served 2.2.0; at 20:39:01 UTC it printed every automated item PASS:

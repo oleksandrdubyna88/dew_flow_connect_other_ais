@@ -14156,7 +14156,7 @@ The QuickPick (`AccountsList`, `openList`, `ShownItem`, the test door's `lastIte
 
 ## The accounts tab follows the other window (F1, 2026-12-02)
 
-Plan: `todo/PLAN_accounts_tab_follow_ups_after_r12.md` (F1). Branch `fix/accounts-page-sync`. Before F1 a window drew its accounts tab only on its own events, so a Stop, a Start, a withdrawal, an *Allow* or a refusal given in another window of the same side was not shown until a reload (R12, `research/RESULTS_accounts_e5_long_runs.md`). The reads were already stopped in every window: the door reads the disk at every question. Only the page and the round of the other window were old.
+Plan: `todo/PLAN_accounts_tab_follow_ups_after_r12.md` (F1). Shipped in extension 2.3.0 (#1085). Before F1 a window drew its accounts tab only on its own events, so a Stop, a Start, a withdrawal, an *Allow* or a refusal given in another window of the same side was not shown until a reload (R12, `research/RESULTS_accounts_e5_long_runs.md`). The reads were already stopped in every window: the door reads the disk at every question. Only the page and the round of the other window were old.
 
 **What the code does.** `bindRemoteSessions` (`remoteSessionHost.ts`) gives the keeper's change signal a name, `look`, and hands the same closure to `lookSoon` (`remoteHostsLook.ts`, pure, one timer behind a seam). Two things nudge it: a watch of this side's hosts folder (`watchGlob` under the PARENT of the folder with the glob `terminal-hosts/*`, because the folder may not exist until the first write) and `onDidChangeWindowState` when the window is focused. The look is the signal a write of THIS window gives, so the listeners that exist (`driver.changed()` and the redraw of the tab) do the rest. It makes no ssh call.
 
