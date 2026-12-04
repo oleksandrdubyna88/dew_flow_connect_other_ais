@@ -133,7 +133,8 @@ async function main() {
   if (options.prepareOnly === true) {
     return;
   }
-  const { target, args } = editorCommand(options, ['--new-window', `--extensionDevelopmentPath=${extDir}`, join(runDir, 'workspace')]);
+  // --disable-workspace-trust: each run opens a new folder, so the window starts in Restricted Mode and creds (no untrusted support) stays off; this flag is for this one window only (owner run 4, 2026-12-04).
+  const { target, args } = editorCommand(options, ['--new-window', '--disable-workspace-trust', `--extensionDevelopmentPath=${extDir}`, join(runDir, 'workspace')]);
   const child = spawn(target, args, { stdio: 'ignore', shell: false, windowsHide: false, detached: true });
   child.on('error', (reason) => { console.error(`Could not start the editor (${target}): ${reason.code ?? reason.message}. Give its path with --code.`); process.exitCode = 1; });
   child.unref();
