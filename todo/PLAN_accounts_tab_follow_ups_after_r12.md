@@ -1,6 +1,6 @@
 # PLAN — the accounts tab follows the other window, and the other findings of R12
 
-> Status: **In progress, 2026-12-02 — F1 is built on branch fix/accounts-page-sync (PR #1085); F2 is parked.** Scope: `src_vs_code` only. Epic F1 makes the "AI accounts and usage" page of every window follow a Stop, a Start, a withdrawal, an Allow or a refusal given in another window: one new pure module, some lines in `remoteSessionHost.ts`, tests, one help sentence. Epic F2 records more findings of R12 for measurement and builds nothing.
+> Status: **In progress, 2026-12-04 — F1 is SHIPPED in extension 2.3.0 (PR #1085; post-deploy check PASS, the released vsix installed); the owner's two-window check of the release is owed; F2 is parked.** Scope: `src_vs_code` only. Epic F1 makes the "AI accounts and usage" page of every window follow a Stop, a Start, a withdrawal, an Allow or a refusal given in another window: one new pure module, some lines in `remoteSessionHost.ts`, tests, one help sentence. Epic F2 records more findings of R12 for measurement and builds nothing.
 
 Parent plan: [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
 (IMPLEMENTED). The findings are from R12, the two-window run on extension 2.2.0:
