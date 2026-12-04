@@ -3,6 +3,23 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [2.1.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.0.0...mcp-v2.1.0) (2026-12-04)
+
+
+### Features
+
+* **mcp:** v2 epoch 3 E2 — the coder: one task to green in a boundary unit, its key pool, the nested-repository and main-checkout guards ([#1054](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1054)) ([82b37bd](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/82b37bdf66b3b32212330c35dee70dbbed8deec1))
+* **mcp:** v2 epoch 3 E3 — roles complete: scout, judge, codex and agy coders, failover, sign-in copies ([#1071](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1071)) ([89d1719](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/89d171909238e0dac1986ae5b21659e58b369f26))
+* **mcp:** v2 epoch 3 E4 — adapters dotnet + node, coder hardening ([#1080](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1080)) ([48ff5c6](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/48ff5c604ff3cdd1ece808ac6cb4805cdb78b8e0))
+* **mcp:** v2 epoch 3 E5 — the parallel work scheduler: slots, candidate merge, gate and resolver, work runs ([#1081](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1081)) ([efe589e](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/efe589e46681a4b86be61b13f058354aa064263b))
+* **mcp:** v2 epoch-3 E1 — external-role jobs, router + failover, work-plan schema, BA role (draft) ([#1037](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1037)) ([afa7c81](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/afa7c8190e51e01f99f95125d80ac2610d1e16e9))
+
+
+### Bug Fixes
+
+* **mcp:** the claude alias haiku is sent as its full id in plan mode, where the CLI runs Sonnet for it ([#1065](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1065)) ([7bd713e](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/7bd713e744fe2d4a6cc74172159338ab3b1dcc66))
+* **mcp:** WorktreePaths.Same compares two real paths with the case rule of the operating system (Ordinal on Linux) ([#1053](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1053)) ([401bbf0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/401bbf0a3b3ae399715848008e7dac12964ed721))
+
 ## [2.0.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v0.66.1...mcp-v2.0.0) (2026-11-24)
 
 
