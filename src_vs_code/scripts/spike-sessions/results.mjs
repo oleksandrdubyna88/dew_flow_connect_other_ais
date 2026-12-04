@@ -61,7 +61,7 @@ export function render(results) {
   lines.push('', '## S2 the close events', '', row('Case', 'Tool', 'Terminal name', 'code', 'reason', 'ms after the instruction', 'ssh command ended: exit code', 'shell integration'), row('---', '---', '---', '---', '---', '---', '---', '---'));
   for (const one of (facts.S2?.cases ?? [])) {
     const event = typeof one.closeEvent === 'object' ? one.closeEvent : undefined;
-    lines.push(row(one.doneBy === undefined ? one.case : `${one.case} (${one.doneBy})`, one.tool, one.terminalName ?? one.terminal ?? one.opened ?? '', event?.code ?? one.closeEvent ?? '', event?.reason ?? '', one.afterMs ?? '', sshExitText(one), one.shell?.integration ?? ''));
+    lines.push(row(one.doneBy === undefined ? one.case : `${one.case} (${one.doneBy})`, one.tool, one.terminalName ?? one.terminal ?? one.opened ?? '', event?.code ?? one.closeEvent ?? '', event?.reason ?? '', one.afterMs ?? '', sshExitText(one), one.shell === undefined ? '' : `${one.shell.integration}; remote prompt ${one.shell.remotePrompt ?? 'not measured'}`));
   }
   if (facts.S2?.credsRun !== undefined) { lines.push(row('creds_run naming probe', 'creds_run', facts.S2.credsRun.terminalName ?? facts.S2.credsRun.terminal ?? facts.S2.credsRun.opened ?? '', '', '', '')); }
   if (facts.S2?.status === 'not run') { lines.push('', `S2 not run: ${cell(facts.S2.reason)}`); }

@@ -333,9 +333,33 @@ async function waitFor(done, ms) {
   return done();
 }
 
+/** A remote shell prompt at the end of the output: `$ ` or `# ` after the escape codes are taken out. */
+const PROMPT_END = /[$#] ?$/u;
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/gu;
+
+/** Watches the output of an ssh command for the first remote prompt. Only a 200-character tail is held in memory, and it is never recorded. */
+function watchPrompt(shell, event) {
+  const fact = { startAt: Date.now(), promptAt: undefined };
+  shell.ssh.set(event.terminal, fact);
+  const stream = event.execution?.read?.();
+  if (stream === undefined) { return; }
+  void (async () => {
+    let tail = '';
+    try {
+      for await (const chunk of stream) {
+        tail = (tail + String(chunk)).replace(ANSI, '').slice(-200);
+        if (fact.promptAt === undefined && PROMPT_END.test(tail)) { fact.promptAt = Date.now(); }
+      }
+    } catch { /* the stream ends with the terminal; nothing to record */ }
+  })();
+}
+
 /** The cases that the driver does itself with `--auto-cases`: only the fixed lines of AUTO_LINES, then (after the ssh command ended, at most `autoEndWaitMs`) the terminal is disposed. */
 async function driveCase(config, terminal, one, shell) {
   await waitFor(() => shell.integrated.has(terminal) || terminal.shellIntegration !== undefined, config.autoStartWaitMs ?? 10_000);
+  // Run 7: a line typed before the remote prompt is lost in the ssh login. So wait for the ssh command to start and for a remote prompt in its output (at most autoReadyWaitMs).
+  if ((AUTO_LINES[one.id] ?? []).length > 0) { await waitFor(() => shell.ssh.get(terminal)?.promptAt !== undefined, config.autoReadyWaitMs ?? 25_000); }
   for (const step of AUTO_LINES[one.id] ?? []) {
     await sleep(step.afterMs === 0 ? 0 : (config.autoGapMs ?? step.afterMs));
     terminal.sendText(step.line, true);
@@ -353,13 +377,13 @@ async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
   const opened = [];
   const openedAt = new Map();
   const closed = new Map();
-  const shell = { integrated: new Map(), ends: [], starts: 0 };
+  const shell = { integrated: new Map(), ends: [], starts: 0, ssh: new Map() };
   const on = (name, handler) => vscode.window[name]?.(handler);
   const subs = [
     on('onDidOpenTerminal', (terminal) => { if (isCredsTerminal(terminal)) { opened.push(terminal); openedAt.set(terminal, Date.now()); } }),
     on('onDidCloseTerminal', (terminal) => { closed.set(terminal, { code: terminal.exitStatus?.code, reason: terminal.exitStatus?.reason, at: Date.now() }); }),
     on('onDidChangeTerminalShellIntegration', (event) => { shell.integrated.set(event.terminal, Date.now()); }),
-    on('onDidStartTerminalShellExecution', (event) => { if (event.terminal === opened.at(-1)) { shell.starts += 1; } }),
+    on('onDidStartTerminalShellExecution', (event) => { if (event.terminal === opened.at(-1)) { shell.starts += 1; } if (isSshLine(event.execution)) { watchPrompt(shell, event); } }),
     // Only the yes/no "starts with ssh ", the exit code and the time are kept: never the command line text.
     on('onDidEndTerminalShellExecution', (event) => { shell.ends.push({ terminal: event.terminal, isSsh: isSshLine(event.execution), exitCode: typeof event.exitCode === 'number' ? event.exitCode : undefined, at: Date.now() }); }),
   ];
@@ -403,8 +427,11 @@ function shellOf(shell, terminal, told, openedAt) {
   const at = shell.integrated.get(terminal);
   const integration = at !== undefined ? `yes, after ${at - (openedAt ?? at)} ms` : (terminal.shellIntegration !== undefined ? 'yes (seen when the terminal was found)' : 'no (it did not become available)');
 
+  const ssh = shell.ssh.get(terminal);
+  const remotePrompt = ssh === undefined ? 'no ssh command start seen' : (ssh.promptAt === undefined ? 'not seen' : `seen ${ssh.promptAt - ssh.startAt} ms after the ssh start`);
+
   return {
-    integration, starts: shell.starts,
+    integration, starts: shell.starts, remotePrompt,
     ends: shell.ends.filter((end) => end.terminal === terminal).map((end) => ({ isSsh: end.isSsh, exitCode: end.exitCode, afterMs: end.at - told })),
   };
 }

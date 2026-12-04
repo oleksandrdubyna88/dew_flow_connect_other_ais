@@ -5,6 +5,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSy
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { owned } from '../../scripts/owned.mjs';
 import { AUTO_LINES, AUTO_NOTE, CASES, COMMANDS, CREDS_EXTENSION_FOLDER, findRoads, hashAtStart, isAbsolutePath, isCredsTerminal, limit, makePng, pick, runSpike, sha256, tilde } from '../../scripts/spike-sessions/driver.mjs';
 import { ENV_NAMES, LINE_MAX, McpStdio, ODD_ERROR, TEXT_MAX, groupExists, outcomeOf, versionOf } from '../../scripts/spike-sessions/mcpStdio.mjs';
@@ -49,7 +50,7 @@ function fakeVscode() {
     },
     close: (terminal, exitStatus) => { terminal.exitStatus = exitStatus; for (const handler of sets.close) { handler(terminal); } },
     integrate: (terminal) => { terminal.shellIntegration = {}; for (const handler of sets.integration) { handler({ terminal, shellIntegration: terminal.shellIntegration }); } },
-    shellStart: (terminal, line) => { for (const handler of sets.start) { handler({ terminal, execution: { commandLine: { value: line } } }); } },
+    shellStart: (terminal, line, read) => { for (const handler of sets.start) { handler({ terminal, execution: { commandLine: { value: line }, ...(read === undefined ? {} : { read }) } }); } },
     shellEnd: (terminal, line, exitCode) => { for (const handler of sets.end) { handler({ terminal, execution: { commandLine: { value: line } }, exitCode }); } },
   };
 
@@ -690,7 +691,7 @@ test('--auto-cases: the driver types only the fixed lines, waits for the end of 
   const r = rig(t, lists([...HOSTS, TERMINAL]), {
     sshEnds: [null, null, null], integrate: true,
     choose: (question) => { if (question.startsWith('How did you cut')) { throw new Error('the cut question must not be asked'); } return undefined; },
-    config: { pngSizes: [], autoCases: true, autoGapMs: 20, autoEndWaitMs: 3_000, autoStartWaitMs: 1_000 },
+    config: { pngSizes: [], autoCases: true, autoGapMs: 20, autoEndWaitMs: 3_000, autoStartWaitMs: 1_000, autoReadyWaitMs: 200 },
   });
   r.vscode.onSent = (terminal, text) => {
     if (text === 'tmux kill-session') { r.vscode.shellStart(terminal, SSH_LINE); r.vscode.shellEnd(terminal, SSH_LINE, 0); }
@@ -708,7 +709,7 @@ test('--auto-cases: the driver types only the fixed lines, waits for the end of 
 
 test('--auto-cases: the sent lines are exactly AUTO_LINES and the terminal is disposed once per case', async (t) => {
   const sentBy = [];
-  const r = rig(t, lists([...HOSTS, TERMINAL]), { sshEnds: [null, null, null], config: { pngSizes: [], autoCases: true, autoGapMs: 10, autoEndWaitMs: 300, autoStartWaitMs: 500 } });
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { sshEnds: [null, null, null], config: { pngSizes: [], autoCases: true, autoGapMs: 10, autoEndWaitMs: 300, autoStartWaitMs: 500, autoReadyWaitMs: 200 } });
   const open = r.vscode.open;
   r.vscode.open = (name) => { const terminal = open(name); sentBy.push(terminal); return terminal; };
   await r.run();
@@ -721,4 +722,32 @@ test('--auto-cases: the sent lines are exactly AUTO_LINES and the terminal is di
   assert.ok(creds.slice(0, 3).every((terminal) => terminal.sent.every((one) => one.newline === true)));
   assert.deepEqual(configFor(parseArgs(['--auto-cases']), '/run', 's').autoCases, true);
   assert.equal(configFor({}, '/run', 's').autoCases, false);
+});
+
+test('run 7: --auto-cases types only after the remote prompt came in the ssh output, and the draft says when it came', async (t) => {
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { sshEnds: [null, null, null], integrate: true, config: { pngSizes: [], autoCases: true, autoGapMs: 10, autoEndWaitMs: 300, autoStartWaitMs: 500, autoReadyWaitMs: 3_000 } });
+  const promptAt = new Map();
+  const firstSent = new Map();
+  const open = r.vscode.open;
+  r.vscode.open = (name) => {
+    const terminal = open(name);
+    if (terminal.name.startsWith('Creds: ')) {
+      setTimeout(() => r.vscode.shellStart(terminal, SSH_LINE, async function* read() {
+        yield 'Welcome to the host\r\n';
+        await sleep(150);
+        promptAt.set(terminal, Date.now());
+        yield '\u001b[01;32mdev2@host\u001b[00m:\u001b[01;34m~\u001b[00m$ ';
+        await sleep(5_000);
+      }), 20);
+    }
+    return terminal;
+  };
+  r.vscode.onSent = (terminal) => { if (!firstSent.has(terminal)) { firstSent.set(terminal, Date.now()); } };
+  await r.run();
+  assert.ok(firstSent.size >= 2, 'lines were sent');
+  for (const [terminal, at] of firstSent) { assert.ok(promptAt.has(terminal) && at >= promptAt.get(terminal), 'no line before the remote prompt'); }
+  const cases = r.results.facts.S2.cases;
+  assert.match(cases[0].shell.remotePrompt, /^seen \d+ ms after the ssh start$/u);
+  assert.ok(!JSON.stringify(r.results).includes('Welcome to the host'), 'the ssh output is never recorded');
+  assert.match(render(r.results), /remote prompt seen/u);
 });
