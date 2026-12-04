@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise((resolve_) => { setTimeout(resolve_, ms); });
 /** `--name value` and `--flag` words into an object. An unknown word is an error: a typo must not start a run. */
 export function parseArgs(argv) {
   const known = { '--host': 'host', '--dialog-host': 'dialogHost', '--folder': 'folder', '--creds-mcp': 'road', '--terminal': 'terminal', '--code': 'code', '--label': 'label', '--out': 'out' };
-  const flags = { '--no-wait-test': 'noWaitTest', '--skip-long': 'skipLong', '--long-test': 'longTest', '--only-s2': 'onlyS2', '--prepare-only': 'prepareOnly', '--help': 'help' };
+  const flags = { '--no-wait-test': 'noWaitTest', '--skip-long': 'skipLong', '--long-test': 'longTest', '--only-s2': 'onlyS2', '--auto-cases': 'autoCases', '--prepare-only': 'prepareOnly', '--help': 'help' };
   const options = {};
   for (let at = 0; at < argv.length; at += 1) {
     const word = argv[at];
@@ -59,6 +59,7 @@ export const HELP = `Usage: node start.mjs [options]
   --long-test         offer the 5-minute test of how long creds waits (default: it is skipped)
   --skip-long         skip the long test (this is the default; the flag wins over --long-test)
   --no-wait-test      the same as --skip-long
+  --auto-cases        the driver does the three cases itself (fixed lines typed into the terminal, then the terminal is disposed); you only answer the creds dialogs
   --only-s2           measure only S1, S4-plain and S2 (the close events); skip the PNG step and the dialog-wait step
   --code PATH         the editor program, a full path (default: found by the system)
   --out FOLDER        where the run folder goes                            (default ./out next to this file)
@@ -72,7 +73,7 @@ export function configFor(options, runDir, stamp) {
   return {
     label, runDir, outBase, stamp, workParent: join(runDir, 'work'),
     road: options.road, folder: options.folder ?? 'coai sessions', host: options.host ?? 'ai1-dev2', dialogHost: options.dialogHost ?? 'ai2-dev2', terminal: options.terminal,
-    openWaitMs: 30_000, closeWaitMs: 5 * 60_000, waitTest: options.longTest === true && options.skipLong !== true && options.noWaitTest !== true, onlyS2: options.onlyS2 === true, waitTestMs: 6 * 60_000, pngSizes: [2_000, 48_000],
+    openWaitMs: 30_000, closeWaitMs: 5 * 60_000, waitTest: options.longTest === true && options.skipLong !== true && options.noWaitTest !== true, onlyS2: options.onlyS2 === true, autoCases: options.autoCases === true, waitTestMs: 6 * 60_000, pngSizes: [2_000, 48_000],
   };
 }
 

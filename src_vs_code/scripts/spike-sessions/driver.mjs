@@ -21,12 +21,23 @@ export const COMMANDS = {
   pngWrite: "umask 077; f=$(mktemp) && printf %s '%B64%' | base64 -d > \"$f\" && sha256sum \"$f\"; rm -f \"$f\"",
 };
 
-/** The three cases of S2, with the words the owner reads. */
+/**
+ * The three cases of S2, with the words the owner reads. Run 6 showed that creds opens the SSH entry as a LOCAL PowerShell terminal that types `ssh ...` into it, and that the terminal does not
+ * close when ssh ends: it returns to the PowerShell prompt. So the end of the ssh command (S2b: the shell execution events) is what is measured, and the person closes the terminal at the end.
+ */
 export const CASES = [
-  { id: 'tmux-ended', title: 'Case 1 of 3: the tmux session ends', how: 'In the new terminal, type  exec tmux new-session -A -s coai-spike  and press Enter; then type  tmux kill-session  and press Enter; the terminal should close.' },
-  { id: 'ssh-cut', title: 'Case 2 of 3: the ssh connection is cut', how: 'In the new terminal press Enter, then type  ~.  (tilde, dot). If the terminal stays open, end the ssh program in Task Manager (ssh.exe) or switch the network off for 10 seconds. The terminal should close.' },
+  { id: 'tmux-ended', title: 'Case 1 of 3: the tmux session ends', how: 'In the new terminal, type  exec tmux new-session -A -s coai-spike  and press Enter, then type  tmux kill-session  and press Enter; when the PowerShell prompt is back, click the trash icon.' },
+  { id: 'ssh-cut', title: 'Case 2 of 3: the ssh connection is cut', how: 'In the new terminal, type  kill -9 $PPID  and press Enter; when the PowerShell prompt is back, click the trash icon.' },
   { id: 'person-closes', title: 'Case 3 of 3: you close the terminal', how: 'Click the trash icon of the new terminal (Kill Terminal).' },
 ];
+
+/** What `--auto-cases` types into the terminal: ONLY these lines, with the wait (ms) before each. Case 3 types nothing. */
+export const AUTO_LINES = {
+  'tmux-ended': [{ line: 'exec tmux new-session -A -s coai-spike', afterMs: 0 }, { line: 'tmux kill-session', afterMs: 3_000 }],
+  'ssh-cut': [{ line: 'kill -9 $PPID', afterMs: 0 }],
+  'person-closes': [],
+};
+export const AUTO_NOTE = 'done by the driver (--auto-cases)';
 
 /** `vscode.TerminalExitReason` as words. */
 const REASONS = ['Unknown', 'Shutdown', 'Process', 'User', 'Extension'];
@@ -143,7 +154,7 @@ export function pick(entriesBody, foldersBody, config) {
  * The whole run. `ctx` = { vscode, ui, config, results, save, spawn }:
  *   vscode  { version, env, window: { terminals, onDidOpenTerminal, onDidCloseTerminal } }
  *   ui      { tell(text), choose(question, options) -> chosen string or undefined }
- *   config  { road?, folder, host, dialogHost, terminal?, openWaitMs, closeWaitMs, waitTest, waitTestMs, pngSizes, onlyS2 }
+ *   config  { road?, folder, host, dialogHost, terminal?, openWaitMs, closeWaitMs, waitTest, waitTestMs, pngSizes, onlyS2, autoCases }
  *   results the object that `save` writes after every step
  *   spawn   the seam of McpStdio (a test gives its own)
  */
@@ -311,13 +322,47 @@ export async function runSpike(ctx) {
   }
 }
 
-/** One close case: make the call, find the terminal that opened, tell the person what to do, record the close event. */
+/** Whether a command line is an `ssh ` command. The text itself is NEVER kept: it holds the path of the key file. */
+const isSshLine = (execution) => String(execution?.commandLine?.value ?? '').startsWith('ssh ');
+
+/** Waits until `done()` holds or `ms` has passed. */
+async function waitFor(done, ms) {
+  const until = Date.now() + ms;
+  while (!done() && Date.now() < until) { await sleep(50); }
+
+  return done();
+}
+
+/** The cases that the driver does itself with `--auto-cases`: only the fixed lines of AUTO_LINES, then (after the ssh command ended, at most `autoEndWaitMs`) the terminal is disposed. */
+async function driveCase(config, terminal, one, shell) {
+  await waitFor(() => shell.integrated.has(terminal) || terminal.shellIntegration !== undefined, config.autoStartWaitMs ?? 10_000);
+  for (const step of AUTO_LINES[one.id] ?? []) {
+    await sleep(step.afterMs === 0 ? 0 : (config.autoGapMs ?? step.afterMs));
+    terminal.sendText(step.line, true);
+  }
+  if ((AUTO_LINES[one.id] ?? []).length > 0) {
+    await waitFor(() => shell.ends.some((end) => end.terminal === terminal && end.isSsh), config.autoEndWaitMs ?? 30_000);
+  }
+  terminal.dispose();
+}
+
+/** One close case: make the call, find the terminal that opened, tell the person what to do (or do it with --auto-cases), record the close event and the shell execution events (S2b). */
 async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
   const { vscode, ui, config } = ctx;
+  const auto = config.autoCases === true && one.id in AUTO_LINES;
   const opened = [];
+  const openedAt = new Map();
   const closed = new Map();
-  const openSub = vscode.window.onDidOpenTerminal((terminal) => { if (isCredsTerminal(terminal)) { opened.push(terminal); } });
-  const closeSub = vscode.window.onDidCloseTerminal((terminal) => { closed.set(terminal, { code: terminal.exitStatus?.code, reason: terminal.exitStatus?.reason, at: Date.now() }); });
+  const shell = { integrated: new Map(), ends: [], starts: 0 };
+  const on = (name, handler) => vscode.window[name]?.(handler);
+  const subs = [
+    on('onDidOpenTerminal', (terminal) => { if (isCredsTerminal(terminal)) { opened.push(terminal); openedAt.set(terminal, Date.now()); } }),
+    on('onDidCloseTerminal', (terminal) => { closed.set(terminal, { code: terminal.exitStatus?.code, reason: terminal.exitStatus?.reason, at: Date.now() }); }),
+    on('onDidChangeTerminalShellIntegration', (event) => { shell.integrated.set(event.terminal, Date.now()); }),
+    on('onDidStartTerminalShellExecution', (event) => { if (event.terminal === opened.at(-1)) { shell.starts += 1; } }),
+    // Only the yes/no "starts with ssh ", the exit code and the time are kept: never the command line text.
+    on('onDidEndTerminalShellExecution', (event) => { shell.ends.push({ terminal: event.terminal, isSsh: isSshLine(event.execution), exitCode: typeof event.exitCode === 'number' ? event.exitCode : undefined, at: Date.now() }); }),
+  ];
   try {
     const call = await mcp.call(tool, { entry: id }, { consent: true });
     const result = { case: one.id, tool, call: record(call, { dialog: await dialogAsk(tool, call) }) };
@@ -333,22 +378,35 @@ async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
       return result;
     }
     result.terminalName = limit(terminal.name);
-    ui.tell(`${one.title}\n${one.how}`);
+    if (auto) { result.doneBy = AUTO_NOTE; } else { ui.tell(`${one.title}\n${one.how}`); }
     const told = Date.now();
-    const deadline = told + config.closeWaitMs;
+    const shellFact = () => shellOf(shell, terminal, told, openedAt.get(terminal));
+    if (auto) { await driveCase(config, terminal, one, shell); }
+    const deadline = told + config.closeWaitMs + (auto ? (config.autoEndWaitMs ?? 30_000) + (config.autoStartWaitMs ?? 10_000) : 0);
     while (!closed.has(terminal) && Date.now() < deadline) { await sleep(100); }
     const event = closed.get(terminal);
     if (event === undefined) {
-      return { ...result, closeEvent: 'none within the wait', afterMs: Date.now() - told };
+      return { ...result, closeEvent: 'none within the wait', afterMs: Date.now() - told, shell: shellFact() };
     }
     // In the real editor the exit status is final when the event fires; the terminal object is read again after a short pause as a check.
     await sleep(50);
+    const how = one.id !== 'ssh-cut' ? undefined : (auto ? 'kill -9 $PPID by the driver' : await ui.choose('How did you cut the connection?', ['kill -9 $PPID on the server', '~. in the terminal', 'ended ssh in Task Manager', 'network off', 'other']));
 
-    return { ...result, closeEvent: { code: event.code ?? 'undefined', reason: reasonName(event.reason), exitStatusPresent: terminal.exitStatus !== undefined }, afterMs: event.at - told, how: one.id === 'ssh-cut' ? await ui.choose('How did you cut the connection?', ['~. in the terminal', 'ended ssh in Task Manager', 'network off', 'other']) : undefined };
+    return { ...result, closeEvent: { code: event.code ?? 'undefined', reason: reasonName(event.reason), exitStatusPresent: terminal.exitStatus !== undefined }, afterMs: event.at - told, how, shell: shellFact() };
   } finally {
-    openSub.dispose();
-    closeSub.dispose();
+    for (const sub of subs) { sub?.dispose(); }
   }
+}
+
+/** The S2b facts of one terminal: whether shell integration came and when, and for each ended command ONLY whether it started with `ssh `, its exit code and the time after the instruction. */
+function shellOf(shell, terminal, told, openedAt) {
+  const at = shell.integrated.get(terminal);
+  const integration = at !== undefined ? `yes, after ${at - (openedAt ?? at)} ms` : (terminal.shellIntegration !== undefined ? 'yes (seen when the terminal was found)' : 'no (it did not become available)');
+
+  return {
+    integration, starts: shell.starts,
+    ends: shell.ends.filter((end) => end.terminal === terminal).map((end) => ({ isSsh: end.isSsh, exitCode: end.exitCode, afterMs: end.at - told })),
+  };
 }
 
 /** The stdout text of a creds_exec answer: the `stdout` member, or the body when it is text. */

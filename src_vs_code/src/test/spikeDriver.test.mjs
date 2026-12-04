@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { owned } from '../../scripts/owned.mjs';
-import { CASES, COMMANDS, CREDS_EXTENSION_FOLDER, findRoads, hashAtStart, isAbsolutePath, isCredsTerminal, limit, makePng, pick, runSpike, sha256, tilde } from '../../scripts/spike-sessions/driver.mjs';
+import { AUTO_LINES, AUTO_NOTE, CASES, COMMANDS, CREDS_EXTENSION_FOLDER, findRoads, hashAtStart, isAbsolutePath, isCredsTerminal, limit, makePng, pick, runSpike, sha256, tilde } from '../../scripts/spike-sessions/driver.mjs';
 import { ENV_NAMES, LINE_MAX, McpStdio, ODD_ERROR, TEXT_MAX, groupExists, outcomeOf, versionOf } from '../../scripts/spike-sessions/mcpStdio.mjs';
 import { autoRunAllowed, cell, render, signals } from '../../scripts/spike-sessions/results.mjs';
 import { LABEL, configFor, editorCommand, parseArgs } from '../../scripts/spike-sessions/start.mjs';
@@ -28,23 +28,39 @@ const HOSTS = [
 ];
 const TERMINAL = { id: 't1', name: 'coai-spike', kind: 'terminal', folder: 'f1', command: COMMANDS.terminalEntry, dependsOn: ['ai1-dev2'] };
 
-/** A fake editor: terminals open and close when the fake person (the test) says so. */
+/** A fake editor: terminals open and close when the fake person (the test) says so; shell integration and shell execution events come when the test says so. */
 function fakeVscode() {
-  const opens = new Set();
-  const closes = new Set();
+  const sets = { open: new Set(), close: new Set(), integration: new Set(), start: new Set(), end: new Set() };
   const subscribe = (set) => (handler) => { set.add(handler); return { dispose: () => set.delete(handler) }; };
-
-  return {
+  const editor = {
     version: '1.99.0-fake',
     env: { remoteName: undefined, uiKind: 1, appHost: 'desktop' },
-    window: { terminals: [], onDidOpenTerminal: subscribe(opens), onDidCloseTerminal: subscribe(closes) },
-    open: (name) => { const terminal = { name, exitStatus: undefined }; for (const handler of opens) { handler(terminal); } return terminal; },
-    close: (terminal, exitStatus) => { terminal.exitStatus = exitStatus; for (const handler of closes) { handler(terminal); } },
+    window: {
+      terminals: [], onDidOpenTerminal: subscribe(sets.open), onDidCloseTerminal: subscribe(sets.close),
+      onDidChangeTerminalShellIntegration: subscribe(sets.integration), onDidStartTerminalShellExecution: subscribe(sets.start), onDidEndTerminalShellExecution: subscribe(sets.end),
+    },
+    onSent: undefined,
+    open: (name) => {
+      const terminal = { name, exitStatus: undefined, shellIntegration: undefined, sent: [], disposed: 0 };
+      terminal.sendText = (text, newline) => { terminal.sent.push({ text, newline }); editor.onSent?.(terminal, text); };
+      terminal.dispose = () => { terminal.disposed += 1; editor.close(terminal, { code: undefined, reason: 4 }); };
+      for (const handler of sets.open) { handler(terminal); }
+      return terminal;
+    },
+    close: (terminal, exitStatus) => { terminal.exitStatus = exitStatus; for (const handler of sets.close) { handler(terminal); } },
+    integrate: (terminal) => { terminal.shellIntegration = {}; for (const handler of sets.integration) { handler({ terminal, shellIntegration: terminal.shellIntegration }); } },
+    shellStart: (terminal, line) => { for (const handler of sets.start) { handler({ terminal, execution: { commandLine: { value: line } } }); } },
+    shellEnd: (terminal, line, exitCode) => { for (const handler of sets.end) { handler({ terminal, execution: { commandLine: { value: line } }, exitCode }); } },
   };
+
+  return editor;
 }
 
-/** The fake person: opens a terminal for each creds_open_terminal / creds_run call that the fake MCP recorded, and closes it as the case says. */
-function person(t, vscode, recordFile, closing) {
+/** The command line that creds types into its terminal: it holds the path of a key file, so it must never reach the draft. */
+const SSH_LINE = 'ssh -i C:\\Users\\X\\SECRET-KEY-PATH\\id user@host';
+
+/** The fake person: opens a terminal for each creds_open_terminal / creds_run call that the fake MCP recorded, and closes it as the case says; the shell events (S2b) come as `sshEnds` says. */
+function person(t, vscode, recordFile, closing, { sshEnds, integrate }) {
   const seen = { creds_open_terminal: 0, creds_run: 0 };
   const open = [];
   const timer = setInterval(() => {
@@ -52,21 +68,40 @@ function person(t, vscode, recordFile, closing) {
     const lines = readFileSync(recordFile, 'utf8').split('\n').filter((one) => one.includes('"tools/call"')).map((one) => JSON.parse(one));
     for (const tool of Object.keys(seen)) {
       const count = lines.filter((one) => one.tool === tool).length;
-      while (seen[tool] < count) { seen[tool] += 1; open.push(vscode.open('Creds: ai1-dev2 / coai-spike')); }
+      while (seen[tool] < count) {
+        seen[tool] += 1;
+        const terminal = vscode.open('Creds: ai1-dev2 / coai-spike');
+        open.push(terminal);
+        if (integrate) { setTimeout(() => { vscode.integrate(terminal); }, 20); }
+      }
     }
   }, 15);
   t.after(() => clearInterval(timer));
 
-  return { tell: (text) => { const hit = CASES.findIndex((one) => text.startsWith(one.title)); const last = open.at(-1); const exit = hit >= 0 ? closing[hit] : (text.startsWith('Extra case') ? { code: undefined, reason: 3 } : undefined); if (exit !== undefined && last !== undefined) { setTimeout(() => vscode.close(last, exit), 30); } }, open };
+  return {
+    open,
+    tell: (text) => {
+      const hit = CASES.findIndex((one) => text.startsWith(one.title));
+      const last = open.at(-1);
+      const exit = hit >= 0 ? closing[hit] : (text.startsWith('Extra case') ? { code: undefined, reason: 3 } : undefined);
+      if (exit === undefined || last === undefined) { return; }
+      const sshEnd = hit >= 0 ? sshEnds[hit] : null;
+      if (sshEnd !== null && sshEnd !== undefined) {
+        vscode.shellStart(last, SSH_LINE);
+        vscode.shellEnd(last, SSH_LINE, sshEnd === 'none' ? undefined : sshEnd);
+      }
+      setTimeout(() => vscode.close(last, exit), 30);
+    },
+  };
 }
 
-function rig(t, fakeArgs, { closing = [{ code: 0, reason: 2 }, { code: 255, reason: 2 }, { code: undefined, reason: 3 }], choose, config = {} } = {}) {
+function rig(t, fakeArgs, { closing = [{ code: 0, reason: 2 }, { code: 255, reason: 2 }, { code: undefined, reason: 3 }], sshEnds = [0, 255, null], integrate = true, choose, config = {} } = {}) {
   const dir = owned.ownedDir(t, 'spike');
   const record = join(dir, 'record.jsonl');
   const vscode = fakeVscode();
   const results = { label: 'test', startedAt: 'now', host: {}, facts: {} };
   const saved = [];
-  const simulated = person(t, vscode, record, closing);
+  const simulated = person(t, vscode, record, closing, { sshEnds, integrate });
   const told = [];
   const ui = {
     tell: (text) => { told.push(text); simulated.tell(text); config.onTell?.(text); },
@@ -98,7 +133,7 @@ test('the whole run against the fake: S1 tools, the three close events, the PNG 
   assert.deepEqual(cases.map((one) => one.closeEvent.code), [0, 255, 'undefined']);
   assert.deepEqual(cases.map((one) => one.closeEvent.reason), ['Process (2)', 'Process (2)', 'User (3)']);
   assert.equal(cases[1].terminalName, 'Creds: ai1-dev2 / coai-spike');
-  assert.equal(cases[1].how, '~. in the terminal');
+  assert.equal(cases[1].how, 'kill -9 $PPID on the server');
   assert.equal(facts.S2.credsRun.opened, 'yes');
   assert.equal(facts.S3.files.length, 2);
   for (const file of facts.S3.files) {
@@ -118,7 +153,7 @@ test('the whole run against the fake: S1 tools, the three close events, the PNG 
 });
 
 test('a cut that closes with code 0 or no code is "no signal": rule R1 applies in the draft', async (t) => {
-  const r = rig(t, lists([...HOSTS, TERMINAL]), { closing: [{ code: 0, reason: 2 }, { code: undefined, reason: 2 }, { code: undefined, reason: 3 }] });
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { closing: [{ code: 0, reason: 2 }, { code: undefined, reason: 2 }, { code: undefined, reason: 3 }], sshEnds: [0, 0, null] });
   await r.run();
   assert.match(signals(r.results.facts).dropped, /^none/u);
   assert.match(render(r.results), /Rule R1 \(no automatic reconnect\): APPLIES/u);
@@ -616,4 +651,74 @@ test('owner run 5: a creds SSH terminal ("Creds SSH: ...") is the run terminal; 
   assert.equal(isCredsTerminal({ name: 'Creds: ai1-dev2 / coai-spike' }), true);
   for (const name of ['My Creds SSH: x', 'CredsSSH: x', 'Creds SSH x', 'creds: x', '']) { assert.equal(isCredsTerminal({ name }), false, name); }
   assert.equal(isCredsTerminal({}), false);
+});
+
+test('S2b: the end of the ssh command (exit code, "starts with ssh") and the shell integration time are recorded; the command text never reaches the draft; the draft rows come from S2b', async (t) => {
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { config: { pngSizes: [] } });
+  const other = r.vscode.open;
+  r.vscode.open = (name) => { const terminal = other(name); setTimeout(() => { r.vscode.shellEnd(terminal, 'echo SECRET-ECHO-TEXT', 5); }, 5); return terminal; };
+  await r.run();
+  const cases = r.results.facts.S2.cases;
+  assert.deepEqual(cases.map((one) => one.shell.ends.filter((end) => end.isSsh).map((end) => end.exitCode)), [[0], [255], []], 'the exit code of the ssh command per case; the person case has none');
+  assert.ok(cases.every((one) => one.shell.ends.every((end) => Object.keys(end).sort().join() === 'afterMs,exitCode,isSsh')), 'an ended execution holds only isSsh, exitCode and afterMs');
+  assert.ok(cases[0].shell.ends.some((end) => end.isSsh === false && end.exitCode === 5), 'a command that does not start with "ssh " is recorded as such');
+  assert.match(cases[0].shell.integration, /^yes, after \d+ ms$/u);
+  const text = JSON.stringify(r.results) + render(r.results);
+  assert.ok(!text.includes('SECRET-KEY-PATH') && !text.includes('SECRET-ECHO-TEXT') && !text.includes('user@host'), 'no command line text anywhere in the results or the draft');
+  const s = signals(r.results.facts);
+  assert.match(s.dropped, /^exit code 255 of the ssh command/u);
+  assert.match(s.cleanEnd, /^exit code 0 of the ssh command/u);
+  assert.equal(s.droppedDiffers, true);
+  const draft = render(r.results);
+  assert.match(draft, /ssh command ended: exit code \| shell integration/u);
+  assert.match(draft, /\| ssh-cut \| creds_open_terminal \|[^\n]*\| 255 \| yes, after/u);
+  assert.match(draft, /Rule R1 \(no automatic reconnect\): does not apply/u);
+});
+
+test('S2b: with no shell integration the draft says so, and an ssh end with no exit code or code 0 for the cut is "no signal" (rule R1 applies)', async (t) => {
+  const none = rig(t, lists([...HOSTS, TERMINAL]), { integrate: false, sshEnds: ['none', 0, null], config: { pngSizes: [] } });
+  await none.run();
+  const cases = none.results.facts.S2.cases;
+  assert.match(cases[0].shell.integration, /^no /u);
+  assert.deepEqual(cases[0].shell.ends.map((end) => end.exitCode), [undefined], 'an exit code that is not a number is undefined');
+  assert.match(signals(none.results.facts).dropped, /^none: the cut connection ended the ssh command with exit code 0/u);
+  assert.match(render(none.results), /Rule R1 \(no automatic reconnect\): APPLIES/u);
+  assert.match(render(none.results), /\| undefined \| no /u);
+});
+
+test('--auto-cases: the driver types only the fixed lines, waits for the end of the ssh command, disposes the terminal, and answers no question', async (t) => {
+  const r = rig(t, lists([...HOSTS, TERMINAL]), {
+    sshEnds: [null, null, null], integrate: true,
+    choose: (question) => { if (question.startsWith('How did you cut')) { throw new Error('the cut question must not be asked'); } return undefined; },
+    config: { pngSizes: [], autoCases: true, autoGapMs: 20, autoEndWaitMs: 3_000, autoStartWaitMs: 1_000 },
+  });
+  r.vscode.onSent = (terminal, text) => {
+    if (text === 'tmux kill-session') { r.vscode.shellStart(terminal, SSH_LINE); r.vscode.shellEnd(terminal, SSH_LINE, 0); }
+    if (text === 'kill -9 $PPID') { r.vscode.shellStart(terminal, SSH_LINE); r.vscode.shellEnd(terminal, SSH_LINE, 255); }
+  };
+  await r.run();
+  for (const one of r.told) { assert.ok(!CASES.some((c) => one.startsWith(c.title)), 'no instruction is shown to the person in --auto-cases'); }
+  const cases = r.results.facts.S2.cases;
+  assert.deepEqual(cases.map((one) => one.doneBy), [AUTO_NOTE, AUTO_NOTE, AUTO_NOTE]);
+  assert.equal(cases[1].how, 'kill -9 $PPID by the driver');
+  assert.deepEqual(cases.map((one) => one.closeEvent.reason), ['Extension (4)', 'Extension (4)', 'Extension (4)'], 'the close reason is recorded as it came (not User)');
+  assert.deepEqual(cases.map((one) => one.shell.ends.filter((end) => end.isSsh).map((end) => end.exitCode)), [[0], [255], []]);
+  assert.match(render(r.results), /ssh-cut \(done by the driver \(--auto-cases\)\)/u);
+});
+
+test('--auto-cases: the sent lines are exactly AUTO_LINES and the terminal is disposed once per case', async (t) => {
+  const sentBy = [];
+  const r = rig(t, lists([...HOSTS, TERMINAL]), { sshEnds: [null, null, null], config: { pngSizes: [], autoCases: true, autoGapMs: 10, autoEndWaitMs: 300, autoStartWaitMs: 500 } });
+  const open = r.vscode.open;
+  r.vscode.open = (name) => { const terminal = open(name); sentBy.push(terminal); return terminal; };
+  await r.run();
+  const creds = sentBy.filter((terminal) => terminal.name.startsWith('Creds: '));
+  assert.ok(creds.length >= 3);
+  assert.deepEqual(creds.slice(0, 3).map((terminal) => terminal.sent.map((one) => one.text)), [AUTO_LINES['tmux-ended'].map((one) => one.line), AUTO_LINES['ssh-cut'].map((one) => one.line), []]);
+  assert.deepEqual(AUTO_LINES['tmux-ended'].map((one) => one.line), ['exec tmux new-session -A -s coai-spike', 'tmux kill-session']);
+  assert.deepEqual(AUTO_LINES['ssh-cut'].map((one) => one.line), ['kill -9 $PPID']);
+  assert.ok(creds.slice(0, 3).every((terminal) => terminal.disposed === 1), 'disposed once');
+  assert.ok(creds.slice(0, 3).every((terminal) => terminal.sent.every((one) => one.newline === true)));
+  assert.deepEqual(configFor(parseArgs(['--auto-cases']), '/run', 's').autoCases, true);
+  assert.equal(configFor({}, '/run', 's').autoCases, false);
 });

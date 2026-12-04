@@ -8,6 +8,15 @@
 export const cell = (value) => String(value ?? '').replaceAll(/[\\|<>[\]`]/gu, (one) => `\\${one}`).replaceAll(/\r\n|\r|\n/gu, ' ');
 const row = (...cells) => `| ${cells.map(cell).join(' | ')} |`;
 
+/** The ssh command's own end (S2b): the exit codes of the ended executions that started with `ssh `, or `none`. */
+const sshEnds = (one) => (Array.isArray(one?.shell?.ends) ? one.shell.ends.filter((end) => end.isSsh) : []);
+const exitText = (end) => (typeof end.exitCode === 'number' ? String(end.exitCode) : 'undefined');
+export const sshExitText = (one) => (sshEnds(one).length === 0 ? 'none' : sshEnds(one).map(exitText).join(', '));
+
+/** The drop row from the end of the ssh command of the cut case. */
+const shellDropped = (end) => (end === undefined ? 'none: no end of an ssh command was recorded for the cut connection (shell integration missing?)'
+  : (end.exitCode === 255 ? 'exit code 255 of the ssh command (shell execution end event)' : `none: the cut connection ended the ssh command with exit code ${exitText(end)}`));
+
 /** The signal of a dropped session, read from the three cases: a close event with a code other than 0 for the cut connection. */
 export function signals(facts) {
   const cases = Array.isArray(facts.S2?.cases) ? facts.S2.cases : [];
@@ -16,11 +25,15 @@ export function signals(facts) {
   const cut = event(byId('ssh-cut'));
   const clean = event(byId('tmux-ended'));
   const user = event(byId('person-closes'));
-  const dropped = cut === undefined ? 'none: no close event was recorded for the cut connection'
+  // S2b first: since run 6 the terminal does not close when ssh ends, so the signal is the exit code of the ssh COMMAND (255 for a drop, 0 for a clean end).
+  const cutSsh = sshEnds(byId('ssh-cut'))[0];
+  const cleanSsh = sshEnds(byId('tmux-ended'))[0];
+  const viaShell = cutSsh !== undefined || cleanSsh !== undefined;
+  const dropped = viaShell ? shellDropped(cutSsh) : cut === undefined ? 'none: no close event was recorded for the cut connection'
     : (cut.code === 'undefined' || cut.code === 0 ? `none: the cut connection closed the terminal with code ${cut.code}, reason ${cut.reason}` : `exitStatus.code ${cut.code}, reason ${cut.reason}`);
-  const cleanEnd = clean === undefined ? 'not measured' : `exitStatus.code ${clean.code}, reason ${clean.reason}`;
+  const cleanEnd = viaShell ? (cleanSsh === undefined ? 'not measured' : `exit code ${exitText(cleanSsh)} of the ssh command (shell execution end event)`) : (clean === undefined ? 'not measured' : `exitStatus.code ${clean.code}, reason ${clean.reason}`);
   const byPerson = user === undefined ? 'not measured' : `exitStatus.code ${user.code}, reason ${user.reason}`;
-  const droppedDiffers = cut !== undefined && clean !== undefined && (cut.code !== clean.code || cut.reason !== clean.reason);
+  const droppedDiffers = viaShell ? (cutSsh !== undefined && cleanSsh !== undefined && cutSsh.exitCode !== cleanSsh.exitCode) : (cut !== undefined && clean !== undefined && (cut.code !== clean.code || cut.reason !== clean.reason));
   const files = Array.isArray(facts.S3?.files) ? facts.S3.files : [];
   const pngOk = files.some((one) => one.equal === true);
 
@@ -45,10 +58,10 @@ export function render(results) {
   for (const [name, one] of calls) { if (one !== undefined) { lines.push(row(name, one.outcome, one.ms, one.dialog ?? '', one.error === undefined ? (one.sentence ?? '') : `${one.error} / ${one.hint}`)); } }
   const wait = facts['S4-wait'] ?? {};
   lines.push('', row('Second-call test', 'Value'), row('---', '---'), row('status', `${wait.status ?? 'not started'}${wait.reason === undefined ? '' : `: ${wait.reason}`}`), row('creds answers a second call while a dialog waits', wait.answersSecondCall ?? wait.firstCallEndedBeforeProbe ?? 'not measured'), row('first call waited (ms)', wait.firstWaitedMs ?? ''), row('creds gives up after', wait.credsGivesUpAfter ?? 'not measured'));
-  lines.push('', '## S2 the close events', '', row('Case', 'Tool', 'Terminal name', 'code', 'reason', 'ms after the instruction'), row('---', '---', '---', '---', '---', '---'));
+  lines.push('', '## S2 the close events', '', row('Case', 'Tool', 'Terminal name', 'code', 'reason', 'ms after the instruction', 'ssh command ended: exit code', 'shell integration'), row('---', '---', '---', '---', '---', '---', '---', '---'));
   for (const one of (facts.S2?.cases ?? [])) {
     const event = typeof one.closeEvent === 'object' ? one.closeEvent : undefined;
-    lines.push(row(one.case, one.tool, one.terminalName ?? one.terminal ?? one.opened ?? '', event?.code ?? one.closeEvent ?? '', event?.reason ?? '', one.afterMs ?? ''));
+    lines.push(row(one.doneBy === undefined ? one.case : `${one.case} (${one.doneBy})`, one.tool, one.terminalName ?? one.terminal ?? one.opened ?? '', event?.code ?? one.closeEvent ?? '', event?.reason ?? '', one.afterMs ?? '', sshExitText(one), one.shell?.integration ?? ''));
   }
   if (facts.S2?.credsRun !== undefined) { lines.push(row('creds_run naming probe', 'creds_run', facts.S2.credsRun.terminalName ?? facts.S2.credsRun.terminal ?? facts.S2.credsRun.opened ?? '', '', '', '')); }
   if (facts.S2?.status === 'not run') { lines.push('', `S2 not run: ${cell(facts.S2.reason)}`); }

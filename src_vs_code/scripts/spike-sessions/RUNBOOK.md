@@ -47,7 +47,11 @@ answers into a results draft. You click, and you do three small things in a term
 
 For this re-run use `node start.mjs --only-s2`. It measures the three close events (and the creds_run probe) and skips the PNG step and the dialog-wait step.
 The three terminals now open on the SSH host entry itself (`ai1-dev2`), not on the terminal entry: creds refuses `creds_open_terminal` for a terminal entry.
-Case 1: in the new terminal type `exec tmux new-session -A -s coai-spike` and press Enter; then type `tmux kill-session` and press Enter; the terminal should close.
+Creds opens the SSH entry as a local PowerShell terminal (`Creds SSH: ...`) and types the `ssh` command into it. When ssh ends, the terminal does NOT close: the PowerShell prompt comes back. So the driver measures the end of the ssh command (S2b: shell execution events, with the exit code only, never the command text) and you close the terminal yourself at the end.
+Case 1: in the new terminal type `exec tmux new-session -A -s coai-spike` and press Enter, then `tmux kill-session` and Enter; when the PowerShell prompt is back, click the trash icon.
+Case 2: type `kill -9 $PPID` and press Enter; when the PowerShell prompt is back, click the trash icon.
+Case 3: click the trash icon.
+With `--auto-cases` the driver does the three cases itself (it types only these fixed lines into the terminal, waits at most 30 s for the end of the ssh command, then closes the terminal). You only answer the creds dialogs.
 The long test is skipped by default. To run it, add `--long-test`.
 
 ## When something goes wrong
