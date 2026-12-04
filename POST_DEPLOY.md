@@ -29,7 +29,8 @@ the check printed every automated item PASS: `PASS 1`, `PASS 2`, `PASS 6`, `PASS
 the owner's VS Code (`remsoftdev.connect-other-ais@2.3.0`): its `package.json` says 2.3.0, `dist/modules/chat.js` holds
 the watch of the hosts folder and the focus nudge of #1085, and `dist/modules/legacy.js` holds the new help sentence. The
 release carries #1085 (another window's accounts tab follows a Stop, Start, withdrawal or Allow), #1072 and #1083. The
-owner's two-window check of #1085 on the released build is still owed. Manual items 3, 4, 5, 7, 8, 11 and 12 were not run.
+owner's two-window check of #1085 on the released build is still owed. Manual items 3, 4, 5, 6, 8, 11 and 12 of the table
+were not run (the checker numbers the rows by position, so its `PASS 6` is the table's item 7).
 
 Previously verified: 2026-11-27 · extension **2.2.0** (released: `extension-v2.2.0` on 6a491ad9, cut by a release-please
 dispatch after release PR #1067; release run 46063446566 green) · mcp **2.0.0** unchanged · server **0.16.3** served by the
