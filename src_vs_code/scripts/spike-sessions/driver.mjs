@@ -120,8 +120,8 @@ export function tilde(path, home = homedir()) {
   return user === undefined || user.length < 3 ? cut : cut.replaceAll(user, '<user>');
 }
 
-/** Only a terminal that creds named (`Creds: ...`) is the one the run opened. Another terminal of the window is not recorded (security verify E2S-22). */
-export const isCredsTerminal = (terminal) => typeof terminal?.name === 'string' && terminal.name.startsWith('Creds: ');
+/** Only a terminal that creds named is the one the run opened: `Creds: ...` or, for an SSH entry, `Creds SSH: ...` (owner run 5, 2026-12-04: "Creds SSH: ssh connections / ai1-dev2"). Another terminal of the window is not recorded (security verify E2S-22). */
+export const isCredsTerminal = (terminal) => typeof terminal?.name === 'string' && /^Creds( SSH)?: /u.test(terminal.name);
 
 /** The terminal entry and host entries the run uses, found by name in the two answers. Never a guess: a missing one is `undefined`. */
 export function pick(entriesBody, foldersBody, config) {

@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { owned } from '../../scripts/owned.mjs';
-import { CASES, COMMANDS, CREDS_EXTENSION_FOLDER, findRoads, hashAtStart, isAbsolutePath, limit, makePng, pick, runSpike, sha256, tilde } from '../../scripts/spike-sessions/driver.mjs';
+import { CASES, COMMANDS, CREDS_EXTENSION_FOLDER, findRoads, hashAtStart, isAbsolutePath, isCredsTerminal, limit, makePng, pick, runSpike, sha256, tilde } from '../../scripts/spike-sessions/driver.mjs';
 import { ENV_NAMES, LINE_MAX, McpStdio, ODD_ERROR, TEXT_MAX, groupExists, outcomeOf, versionOf } from '../../scripts/spike-sessions/mcpStdio.mjs';
 import { autoRunAllowed, cell, render, signals } from '../../scripts/spike-sessions/results.mjs';
 import { LABEL, configFor, editorCommand, parseArgs } from '../../scripts/spike-sessions/start.mjs';
@@ -609,4 +609,11 @@ test('re-check item 3: a "not run" reason is escaped in the draft, and a driver 
   const reason = r.results.facts['S4-plain'].reason;
   assert.ok(reason.includes('~/secret-dir'), reason);
   assert.ok(!reason.includes(home) || home === '', 'the home folder path is not in the reason');
+});
+
+test('owner run 5: a creds SSH terminal ("Creds SSH: ...") is the run terminal; a look-alike name is not', () => {
+  assert.equal(isCredsTerminal({ name: 'Creds SSH: ssh connections / ai1-dev2' }), true);
+  assert.equal(isCredsTerminal({ name: 'Creds: ai1-dev2 / coai-spike' }), true);
+  for (const name of ['My Creds SSH: x', 'CredsSSH: x', 'Creds SSH x', 'creds: x', '']) { assert.equal(isCredsTerminal({ name }), false, name); }
+  assert.equal(isCredsTerminal({}), false);
 });
