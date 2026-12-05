@@ -7092,3 +7092,16 @@ What these tests do not prove: that a later version of npm, jest, vitest, tsc or
 | A shared slot folder with several users (`/var/lib/coai/slots`, group and mode), arm64, Windows and macOS | **not covered** | the install of epoch 2 E2 makes the shared folder; the run needs a Linux or WSL host |
 
 What these tests do not prove: that a real model writes what its task says, answers the resolver's schema or raises the finding a reviewer should; the time of a real round of checks on this repository (about 12 minutes by E4; the acceptance's checks are two shell scripts); that two real coders on a loaded host fit the memory test (the acceptance sets `memoryMb` small, so that two jobs are admitted whatever else the host runs).
+
+## The ask hook's suites (2026-12-03, v2 epoch 4 E1)
+
+| What | Class | Covers |
+|---|---|---|
+| The record | `TheAskHookCapabilityRecordTests` | the shipped record reads as measured; a missing, broken or empty-mode record reads as OFF and never throws |
+| The fixtures | `TheAskHookFixturesAreRecordedPayloadsTests` | the files in `src_mcp/tests/fixtures/ask-hook/` have the shape that the real session recorded |
+| Input, mode, verdict, window, notices | `TheAskHookInputTests`, `TheAskHookModeTests` and the other `TheAskHook*` classes | strict input, every fail-open road, the window under the lock, the output holds offered labels only |
+| The install target | `TheClaudeAskHookTargetTests` | one `PreToolUse` group, added once, a group not ours untouched, skipped unless `measured`, removed and restored |
+| The two hook targets together | `AClaudeHookIsAddedAsLinesTests`, `AClaudeHookMeetsTheFileAsItIsTests`, `AnUnknownFlagIsSixtyFiveTests` | the text diff is added lines only; each target judges its own event; a file that changes between read and write is read again for each target |
+| The epic | `TheAskHookEpicAcceptanceTests` | the real binary with FakeCli rows: the install, an answered call, a call inside the window, the switch, each fail-open road |
+
+What these tests do not prove: the time of a real row in general. The proof run of `RESULTS_e1_proof.md` (fourth attempt, 2026-12-05) did show a real codex consask row answering question 1 inside a real Claude Code session in about 5.7 s.

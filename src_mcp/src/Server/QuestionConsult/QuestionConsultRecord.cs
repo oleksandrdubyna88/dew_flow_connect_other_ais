@@ -39,6 +39,12 @@ public static class QuestionOutcomes
     /// <summary>A production risk outside a held gate: the consultants answered FIRST, then the AI asked the person in its conversation (G3).</summary>
     public const string ProductionRiskConsultedFirst = "production_risk_consulted_first";
 
+    /// <summary>Epoch 4 E1: the question was asked by the AskUserQuestion hook and the consultants' answers settled it — Claude Code got them as the person's answer.</summary>
+    public const string AnsweredByHook = "answered_by_hook";
+
+    /// <summary>Epoch 4 E1: asked by the hook; the rows did not settle every question, so the person got Claude Code's own widget.</summary>
+    public const string HookNotSettled = "hook_not_settled";
+
     public const string QuotaSpent = "quota_spent";
 
     public const string NoneAvailable = "none_available";

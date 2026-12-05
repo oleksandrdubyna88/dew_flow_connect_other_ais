@@ -1,0 +1,1 @@
+Answer for a person. Choose only offered labels, never Other; copy each label exactly. One label for single-choice, one or more for many-choice. Reply ONE JSON object: {"answers":[{"index":1,"labels":["x"],"why":"short"}]}. If none fits, abstain: {"answers":[]}. Abstain counts against a majority.

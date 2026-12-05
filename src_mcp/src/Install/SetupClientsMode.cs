@@ -18,7 +18,7 @@ internal sealed record ClientRun(FoundClient Found, IReadOnlyList<TargetRun> Tar
 /// manifest, and the old entry put back if it fails. A run with nothing to change touches nothing: no state folder, no lock, no backup.</para>
 /// <para><b>Exit codes, never 64</b> (64 is "never heard of this mode"): 0 every found CLI in the wanted state; 65 bad arguments or an unknown backup id; 69 no CLI found; 73 the backup could not be
 /// written, nothing changed; 74 a write failed after the backup; 75 another run holds the lock; 78 one or more CLIs refused, the others done. A dry run answers the code the real run would.</para>
-/// <para><b>Never:</b> open a token file; print an environment value; touch another server's entry, a project scope, <c>.mcp.json</c>; write a PreToolUse or AskUserQuestion hook; call
+/// <para><b>Never:</b> open a token file; print an environment value; touch another server's entry, a project scope, <c>.mcp.json</c>; write a PreToolUse hook of any other kind (the ONE group for AskUserQuestion is written only when the capability record <c>claude.askHook</c> says <c>measured</c> — server.md section 17.5, epoch 4 E1); call
 /// <c>claude mcp get</c> or <c>list</c> (they start the server) — the files are READ.</para>
 /// </remarks>
 internal static class SetupClientsMode
