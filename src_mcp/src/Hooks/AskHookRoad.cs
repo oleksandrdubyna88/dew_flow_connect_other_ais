@@ -54,7 +54,8 @@ internal sealed class AskHookRoad(
 
         if (ct.IsCancellationRequested)
         {
-            notices.Failed(AskHookFailures.Deadline, "The deadline came while the rows ran; every row was stopped and the person got the widget.");
+            // The deadline token is already cancelled here, and this notice must still be written: no token.
+            notices.Failed(AskHookFailures.Deadline, "The deadline came while the rows ran; every row was stopped and the person got the widget.", CancellationToken.None);
 
             return null;
         }
