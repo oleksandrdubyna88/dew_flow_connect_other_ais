@@ -159,7 +159,7 @@ internal static class JsonSplice
             : Splice(text, Of(index - 1).End, end, string.Empty);
     }
 
-    private static byte[] Splice(byte[] text, int from, int to, string replacement)
+    internal static byte[] Splice(byte[] text, int from, int to, string replacement)
     {
         var inserted = Encoding.UTF8.GetBytes(replacement);
         var result = new byte[text.Length - (to - from) + inserted.Length];

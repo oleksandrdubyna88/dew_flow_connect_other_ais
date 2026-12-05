@@ -200,3 +200,17 @@ creds UseTools.cs:88-100, notify.ts:45-52).
 
 Sound as written (consultant): lazy command/view activation, registration-only `activate()`, separate host and page
 budgets, running the minified page in tests; E1 first, real host-measurement and creds checks before their gates.
+
+## 11. What epoch 4 E3 decided differently from section 6
+
+Measured and built 2026-12-03 (`v2/epoch-4/e3-claude-mod/`). Section 6 stands except for these points.
+
+| Section 6 said | E3 did | Why |
+|---|---|---|
+| Install "into `~/.claude/mods/coai-band` and APPENDED to `env.CLAUDE_CODE_PLUGIN_DIRS`" (the road was assumed) | The road was **measured** with the vendor CLI in scratch homes (`RESULTS_s1_install_road.md`). Two roads keep agent-models and coai in both orders: A (a local marketplace and `claude plugin install`, which copies the mod into the engine cache and writes four places the vendor owns) and B (our folder as one entry of `env.CLAUDE_CODE_PLUGIN_DIRS`). **B was chosen**: one JSON value changes, the mod is read from its own folder, an upgrade is a folder swap. Facts: the delimiter is the platform's; an absolute path only; a missing folder gives a broken entry; the settings value replaces a value in the shell. | The install is one transaction over a folder and a registration (SPEC E) |
+| The mod calls `coai --band-json` | The path of `coai-mcp` is written by the installer into the mod config (`pluginConfigs["coai-band"].options.coaiPath`, a `userConfig` field), and the call is `/bin/sh -c <fixed supervisor text> coai-band 3 <path> --band-json`. The supervisor runs the program under `setsid`, kills the whole process group after 3 seconds (and on TERM/HUP/INT), and answers 124 for a kill. | A mod has no kill or process-group API; `timeoutMs` alone leaves children (measured: the `timeout` program leaves a TERM-ignoring grandchild). The path is an argument, never shell text. Tested on a real `/bin/sh` |
+| The mod gets phrases "through `--band-json` reading the same source" (the VS Code setting) | The setting stays the source. The **extension writes `<data dir>/phrases.json`** (atomic writer; at most 30 phrases of 2000 characters; written on change and once after `menuReady`, never during activation), and `--band-json` reads that file. The shape and limits are one fact in `shared/band-phrases-vectors.json`, read by both sides' tests. | `--band-json` is a program with no editor and cannot read a VS Code setting |
+| "Windows unverified" | **Linux and WSL only** in this epoch. The installer writes the Windows delimiter and is tested with a path with a space, but the supervisor needs `/bin/sh` and `setsid`, so the band does not run on native Windows. | SPEC section A |
+| Mods folder | `<claude dir>/mods/coai-band`; a mods folder or mod folder that is a link to another place is refused. | SPEC F3 |
+
+Not decided here: the real sessions (`RESULTS_e3_proof.md`: not run, blocked by the managed-settings approval dialog).

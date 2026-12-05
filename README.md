@@ -149,6 +149,32 @@ German and Spanish.
 
 ![The help page, in five languages](assets/help-in-five-languages.png)
 
+## The band in Claude Code (v2)
+
+The Claude Code mod `coai-band` draws a band above the prompt of every interactive Claude Code session. It shows three things,
+and it shows nothing when there is nothing to show:
+
+- **Your phrases** as buttons (the VS Code setting `coai.phrases`). A press puts the exact text into the prompt box. It does not send it.
+- **The consultations that run now**: one row for each `cons` and each `consask`.
+- **The failures that are open** (the last 24 hours), in red.
+
+Every 5 seconds the mod starts `coai-mcp --band-json` by its full path, and kills the call (the whole process group) after 3 seconds. When the session ends, or the mod is unloaded, a call that still runs is
+ended at once with its whole process group. A phrase with a zero-width, invisible or Unicode tag character is left out.
+If the server is too old, missing, or too slow, the band shows one short line one time and keeps what it showed.
+
+**Install.** `coai-mcp --setup-clients` carries the mod inside the binary. It writes the files to `<claude config dir>/mods/coai-band`
+in one transaction (an upgrade moves the old folder aside, and a failed or stopped run is put right by the next run). It adds the folder to
+`env.CLAUDE_CODE_PLUGIN_DIRS` of `settings.json` with the delimiter of the platform (the entries that were there stay), and writes the path of
+`coai-mcp` to `pluginConfigs["coai-band"].options.coaiPath`. A second run changes nothing. `--setup-clients --remove` takes out our entry and our folder only.
+It works beside agent-models, in either install order. A value that you keep in the shell variable `CLAUDE_CODE_PLUGIN_DIRS` is replaced by the
+value in `settings.json` for sessions that read this file: when `settings.json` has no value yet, the installer writes the entries of your shell value first and its own after them;
+a value that `settings.json` already has is never merged with the shell value. A folder `mods/coai-band` that the installer did not make is never replaced or deleted.
+
+Two notes for a test machine. (1) An install made at commit `afec5f77` (never released) has no `.coai-installed` marker, so a later run refuses that folder and cannot move the old top-level `coaiPath` key: delete `<claude config dir>/mods/coai-band` once by hand, then run `--setup-clients`. (2) When the `env` block of `settings.json` has no `CLAUDE_CODE_PLUGIN_DIRS`, a value that was only in the shell of the installer is written into `settings.json` and stays there, also a value that was meant for one session: check the shell before you run the install.
+
+**Turn it off.** Set `COAI_BAND=0` in the environment of the session (no band, no timer), or run `--setup-clients --remove`. A `claude -p` run never
+shows the band. Linux and WSL are the platforms that were run; native Windows was not run.
+
 ## Roles that run as jobs (v2)
 
 Beside the review tools, `coai-mcp` can run a role on another model as a **detached job** that outlives the call, the server and your session:

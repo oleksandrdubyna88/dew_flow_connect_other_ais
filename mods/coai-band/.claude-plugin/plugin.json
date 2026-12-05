@@ -1,0 +1,15 @@
+{
+  "name": "coai-band",
+  "version": "0.1.0",
+  "author": { "name": "coai" },
+  "description": "The coai band above the prompt of Claude Code: your phrases as buttons, the consultations that run now and the failures that are open. It reads `coai-mcp --band-json` every 5 seconds.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "coaiPath": {
+      "type": "string",
+      "title": "Path of coai-mcp",
+      "description": "The full path of the coai-mcp program. The coai installer writes it; a name is never looked up.",
+      "default": ""
+    }
+  }
+}

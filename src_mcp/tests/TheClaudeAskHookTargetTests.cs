@@ -122,7 +122,7 @@ public sealed class TheClaudeAskHookTargetTests
         groups[1]!["matcher"]!.GetValue<string>().Should().Be("Agent|Task");
         const string Foreign = """      { "matcher": "Agent|Task", "hooks": [ { "type": "command", "command": "/home/p/.claude/hooks/guard.mjs", "args": ["--strict"] } ] }""";
         after.Should().Contain(Foreign, "the guard's line is byte for byte as the person wrote it");
-        ClaudeHookFixtures.AddedLines(ClaudeHookFixtures.Lived, after).Should().NotBeEmpty("a diff of added lines only, and it throws if a line of the original is lost");
+        ClaudeHookFixtures.AddedLines(ClaudeHookFixtures.Lived, ClaudeHookFixtures.WithoutMod(world)).Should().NotBeEmpty("a diff of added lines only, and it throws if a line of the original is lost");
         ClaudeHookFixtures.WithoutOurs(after).ToJsonString().Should().Be(JsonNode.Parse(ClaudeHookFixtures.Lived)!.ToJsonString());
     }
 

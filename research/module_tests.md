@@ -7093,6 +7093,26 @@ What these tests do not prove: that a later version of npm, jest, vitest, tsc or
 
 What these tests do not prove: that a real model writes what its task says, answers the resolver's schema or raises the finding a reviewer should; the time of a real round of checks on this repository (about 12 minutes by E4; the acceptance's checks are two shell scripts); that two real coders on a loaded host fit the memory test (the acceptance sets `memoryMb` small, so that two jobs are admitted whatever else the host runs).
 
+## The Claude mod's tests (v2 epoch 4, E3)
+
+| What | Where | Run by |
+|---|---|---|
+| The band on two surfaces (the fixture: 2 phrases, 1 `cons`, 1 `consask`, 2 failures), the empty band, a failure title with an escape sequence and a new line, a phrase press fills the prompt and sends nothing, the timer period and no stacked calls, exit 64 / missing / timeout each one line one time, `-p` and `COAI_BAND=0`, a draw with no session start, the session end | `mods/coai-band/tests/band.test.tsx` | `npm run test:mod` in `mods/coai-band` (`claude plugin test .`; CI job `band-mod`) |
+| The pure half: the cleaner (CSI, OSC, C1, line breaks, controls, bidi), the cut by characters, the label (first clean line, 40) and the title (120), the rows and `+N more`, the reading of the answer, the line of each exit, the argument vector (fixed script, path as an argument) | `mods/coai-band/tests/coai.test.ts` + `tests/fixtures/band.ts` | the same |
+| Real processes on a real `/bin/sh`: a path with a space, a semicolon and `$(...)` is data; exit 64; a missing program (127); a program that sleeps 10 seconds is cut at the limit (124); the program, its child and its grandchild that ignore TERM are all gone when the call returns; a TERM to the supervisor kills the group. `claude plugin test` has no process, so this is a plain Node test | `mods/coai-band/tests/process-tree.test.mjs`, `tests/fixtures.test.mjs` | `npm run test:process` (CI, same job) |
+| The phrase file: the setting becomes `phrases.json`, the server reads it back (one contract, two implementations, `shared/band-phrases-vectors.json`) | `src_vs_code/src/test/phrasesFile.test.ts`, `src_mcp/tests/BandJsonModePhrasesTests.cs` | `npm test` in `src_vs_code`; the server's test executable |
+| The install: the embedded files, a first install, an upgrade, a second run, a new binary, a remove run, refusals (a bad settings file, a link) | `TheClaudeModTargetTests` | the server's test executable |
+| Both install orders with agent-models (the variable road), the Windows delimiter and a path with a space | `TheClaudeModKeepsOtherModsTests` | the same |
+| The transaction: a failure and a stop at each of the four steps, a retry, a stray aside or temporary folder is never touched | `TheClaudeModInstallIsATransactionTests` | the same |
+
+What these do not prove: that a real Claude Code session loads the mod, reads `pluginConfigs`, and draws the band (that is the task of the real sessions, `v2/epoch-4/e3-claude-mod/RESULTS_e3_proof.md`); native Windows (the supervisor needs `/bin/sh` and `setsid`).
+
+### E3 security verify tests, 2026-12-03
+
+`TheClaudeModSecurityVerifyTests` (installer; one test or more for E3S-1, 3, 4, 6, 7, 8, 11), `BandJsonModePhrasesTests` (E3S-9, server side), `phrasesFile.test.ts` (E3S-2: a workspace value never reaches the phrase file), and in the mod `process-tree.test.mjs` (E3S-5: a hostile `setsid` and `sleep` first on PATH, in `.` or in an empty entry, are never run) and `coai.test.ts` (E3S-5 and E3S-10: the first line of the supervisor and the trap before the program; E3S-9: unsafe phrases, with the zero-width, word-joiner, byte-order-mark and tag characters, and the 30 / 2000 limits; exit 125 reads as "setsid is missing").
+
+Re-check of the same day: `process-tree.test.mjs` has a real tree (a program, a child and a grandchild that all ignore TERM) whose call outlives the session: the killer script ends the supervisor and the whole group before it returns, and nothing of the tree is left; a killer that comes before the call leaves a note and the late call never starts its program; the killer touches nothing for a stale file with another process's pid, a pid below 2 or text; a supervisor with no `setsid` under its fixed PATH answers 125. `band.test.tsx` checks that `session.end` runs the killer on the pid file of the call in flight and runs none when no call runs. `TheClaudeModInstallIsATransactionTests` checks that a failed delete of the aside after a good registration is not rolled back and that the next run finishes it. `BandJsonModePhrasesTests` and `coai.test.ts` check the invisible characters at both boundaries.
+
 ## The ask hook's suites (2026-12-03, v2 epoch 4 E1)
 
 | What | Class | Covers |

@@ -438,6 +438,9 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
         // The settings are mirrored to the server: what the page says about the question consultant's roots is asked
         // of the disk again on the next paint, not kept from before (the fourth code round).
         panel.forgetQconsultRootAnswers();
+        if (e.affectsConfiguration('coai.phrases')) {
+          void panel.phrasesChanged(); // the Claude band's phrase file; the write is its own unit and never rejects
+        }
         // Re-read WHERE first: `mirrorSettings` writes the settings file into the data directory, so
         // a changed `coai.dataDirectory` has to be in effect before that write chooses its path.
         storageReadsThisSide(context);

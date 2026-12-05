@@ -18,6 +18,10 @@ import { NAME_LIMIT, freshId, hasWords, nameFor, rawText, record, text, withId }
  * the settings mirrored into `coai-mcp`, and not in `OVERLAID_SETTINGS`. The same two decisions
  * `chatPresets.ts` records, for the same reason: a setting that travels where it is not read is a
  * setting that will one day be read by accident.</p>
+ *
+ * <p><b>One exception, and it is a file, not the setting:</b> `phrasesFile.ts` keeps a copy in
+ * `<data dir>/phrases.json` for the Claude mod's band (`coai-mcp --band-json` reads it). The setting stays the
+ * only source; the file is replaced whole whenever the setting changes and is never read back by the extension.</p>
  */
 
 export interface Phrase {

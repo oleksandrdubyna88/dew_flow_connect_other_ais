@@ -84,7 +84,7 @@ internal static class ClientPlan
             return PlannedTarget.Refused(target.Cli, target.Kind, file, $"an entry named coai already starts '{(foreign.FileName.Length > 0 ? foreign.FileName : "something that is not coai-mcp")}', not coai-mcp — it is not ours to replace", found.ShadowedBy);
         }
 
-        if (found.Entry is { } ours && SamePath(ours.Command, inputs.Binary, inputs.IsWindows))
+        if (found.Entry is { } ours && SamePath(ours.Command, inputs.Binary, inputs.IsWindows) && target.IsCurrent(ours))
         {
             return PlannedTarget.Nothing(target.Cli, target.Kind, file, "already registered at this path", found.ShadowedBy);
         }
@@ -122,7 +122,8 @@ internal static class ClientPlan
 
     private static PlannedTarget Moved(IInstallTarget target, string file, ConfigRead.Found found, McpEntry registered, PlanInputs inputs)
     {
-        if (!inputs.BinaryExplicit && inputs.Exists(registered.Command) && !InSameVersionsFolder(registered.Command, inputs.Binary))
+        // The SAME path that is not current (a mod whose files are old, a run that was stopped) is this binary's own to bring up to date: only ANOTHER binary is left standing (E3S-4).
+        if (!SamePath(registered.Command, inputs.Binary, inputs.IsWindows) && !inputs.BinaryExplicit && inputs.Exists(registered.Command) && !InSameVersionsFolder(registered.Command, inputs.Binary))
         {
             return PlannedTarget.Nothing(
                 target.Cli, target.Kind, file,

@@ -40,7 +40,7 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         handlers[0]["command"]!.GetValue<string>().Should().Be(world.Binary);
         handlers[0]["timeout"]!.GetValue<int>().Should().Be(25, "the person's own timeout stays; only the command is replaced");
         world.ClaudeSettingsText.Should().NotContain(OldPath);
-        var added = string.Join('\n', ClaudeHookFixtures.AddedLines(WithOldHook().Replace(OldPath, world.BinaryJson), world.ClaudeSettingsText));
+        var added = string.Join('\n', ClaudeHookFixtures.AddedLines(WithOldHook().Replace(OldPath, world.BinaryJson), ClaudeHookFixtures.WithoutMod(world)));
         added.Should().NotContain("--roles").And.Contain("AskUserQuestion", "the one changed line is the command, in place; the only lines added are the group of the AskUserQuestion target");
         JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["SessionStart"]![0]!["hooks"]![0]!["command"]!.GetValue<string>().Should().Be("node", "the foreign group did not move");
     }
@@ -75,7 +75,9 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
 
         code.Should().Be(78);
         output.Action("claude", "hook").Should().Be("refuse");
-        world.ClaudeSettingsText.Should().Be(bad);
+        var kept = ClaudeHookFixtures.WithoutMod(world);
+        (kept == bad || System.Text.Json.Nodes.JsonNode.Parse(kept)!.ToJsonString() == System.Text.Json.Nodes.JsonNode.Parse(bad)!.ToJsonString())
+            .Should().BeTrue("the hook wrote nothing (the mod target, a separate target of the same file, may have its own keys)");
     }
 
     [Fact]
@@ -98,7 +100,17 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         InstallFaults.None.AfterState,
         (file, attempt) =>
         {
-            seen.Add(attempt);
+            // The Claude mod target edits the same file after the two hook targets, so its reads call this too: only the first two runs of attempts (the hook's and the ask hook's) are recorded.
+            if (attempt == 1 && seen.Count(recorded => recorded == 1) >= 2 && !seen.Contains(-1))
+            {
+                seen.Add(-1);
+            }
+
+            if (!seen.Contains(-1))
+            {
+                seen.Add(attempt);
+            }
+
             if (attempt <= lastAttempt)
             {
                 File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "\"model\": \"[^\"]*\"", $"\"model\": \"changed-{attempt}\""));
@@ -115,7 +127,7 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         var (code, output, err) = await world.RunAsync(world.Deps(faults: ForeignWriterOnAttempts(2, seen)), "setup-clients", "--binary", world.Binary);
 
         code.Should().Be(0, err);
-        seen.Should().Equal([1, 2, 3, 1, 2, 3], "one read-again cycle for each of the two settings targets");
+        seen.TakeWhile(attempt => attempt > 0).Should().Equal([1, 2, 3, 1, 2, 3], "one read-again cycle for each of the two settings targets");
         output.Action("claude", "hook").Should().Be("add");
         output.Action("claude", "ask-hook").Should().Be("add");
         world.ClaudeSettingsText.Should().Contain("\"model\": \"changed-2\"", "the other writer's last change is not overwritten with the text read first");
@@ -133,7 +145,7 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         var (code, output, _) = await world.RunAsync(world.Deps(faults: ForeignWriterOnAttempts(99, seen)), "setup-clients", "--binary", world.Binary);
 
         code.Should().Be(78);
-        seen.Should().Equal([1, 2, 3, 1, 2, 3], "three tries for each of the two settings targets");
+        seen.TakeWhile(attempt => attempt > 0).Should().Equal([1, 2, 3, 1, 2, 3], "three tries for each of the two settings targets");
         output.Result("claude").Should().Be("refused");
         output.Target("claude", "ask-hook").GetProperty("reason").GetString().Should().Contain("changed between being read and being written");
         output.Target("claude", "hook").GetProperty("reason").GetString().Should().Contain("changed between being read and being written").And.Contain("3 times");

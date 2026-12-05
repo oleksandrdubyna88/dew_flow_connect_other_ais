@@ -222,7 +222,7 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
         var file = target.FileOf(host);
         try
         {
-            return target.Read(File.Exists(file) ? File.ReadAllText(file) : null);
+            return target.Read(File.Exists(file) ? File.ReadAllText(file) : null, host);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

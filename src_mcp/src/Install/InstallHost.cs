@@ -20,7 +20,8 @@ internal sealed record InstallHost(
     string LocalAppData,
     string PathVariable,
     IReadOnlyDictionary<string, string?> VendorEnvironment,
-    bool InClaudeSession = false)
+    bool InClaudeSession = false,
+    string ShellPluginDirs = "")
 {
     private char Separator => IsWindows ? '\\' : '/';
 
@@ -29,6 +30,36 @@ internal sealed record InstallHost(
 
     /// <summary>Claude's settings file: <c>${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json</c> (the hook's file; s7 writes it).</summary>
     internal string ClaudeSettings => Join(ClaudeConfigDir.Length > 0 ? ClaudeConfigDir : Join(Home, ".claude"), "settings.json");
+
+    /// <summary>Claude's config folder: <c>${CLAUDE_CONFIG_DIR:-$HOME/.claude}</c> — the only place the Claude mod is written (E3 s3).</summary>
+    internal string ClaudeDir => ClaudeConfigDir.Length > 0 ? ClaudeConfigDir : Join(Home, ".claude");
+
+    /// <summary>The folder that holds the mods this installer owns: <c>&lt;claude dir&gt;/mods</c>. Refused when it is a link to another place.</summary>
+    internal string ClaudeModsDir => Join(ClaudeDir, "mods");
+
+    /// <summary>The folder of the coai band mod, the entry that <c>env.CLAUDE_CODE_PLUGIN_DIRS</c> names.</summary>
+    internal string ClaudeModDir => Join(ClaudeModsDir, "coai-band");
+
+    /// <summary>The delimiter of <c>CLAUDE_CODE_PLUGIN_DIRS</c> on this side: the platform's path-list separator (measured on Linux; Windows is by the vendor's rule, not run).</summary>
+    internal char PluginDirsDelimiter => IsWindows ? ';' : ':';
+
+    /// <summary>Why the folder of the mod cannot be written into the list <c>CLAUDE_CODE_PLUGIN_DIRS</c>: the list takes absolute paths, and a path that holds the list's own delimiter would be read as two entries. Empty when it can (E3S-8b).</summary>
+    internal string ModDirRefusal
+    {
+        get
+        {
+            if (ClaudeDir.Contains(PluginDirsDelimiter))
+            {
+                return $"the Claude folder {ClaudeDir} holds the character '{PluginDirsDelimiter}', which separates the entries of CLAUDE_CODE_PLUGIN_DIRS, so the mod folder cannot be listed; nothing was changed";
+            }
+
+            var isAbsolute = IsWindows
+                ? ClaudeDir.Length > 2 && (ClaudeDir[1] == ':' || ClaudeDir.StartsWith("\\\\", StringComparison.Ordinal))
+                : ClaudeDir.StartsWith('/');
+
+            return isAbsolute ? string.Empty : $"the Claude folder {ClaudeDir} is not an absolute path (CLAUDE_CONFIG_DIR must be one), so the mod folder cannot be listed; nothing was changed";
+        }
+    }
 
     /// <summary>Codex's global instruction file: <c>${CODEX_HOME:-$HOME/.codex}/AGENTS.md</c> (measured on codex-cli 0.171.0).</summary>
     internal string CodexAgents => Join(CodexHome.Length > 0 ? CodexHome : Join(Home, ".codex"), "AGENTS.md");
@@ -75,7 +106,8 @@ internal sealed record InstallHost(
                 ["CLAUDE_CONFIG_DIR"] = NullIfEmpty(Value("CLAUDE_CONFIG_DIR")),
                 ["CODEX_HOME"] = NullIfEmpty(Value("CODEX_HOME")),
             },
-            InSession(Value("CLAUDE_CODE_CHILD_SESSION")));
+            InSession(Value("CLAUDE_CODE_CHILD_SESSION")),
+            Value("CLAUDE_CODE_PLUGIN_DIRS"));
     }
 
     /// <summary>Claude Code starts every process of a session with <c>CLAUDE_CODE_CHILD_SESSION</c> set, and its own commands that read a server definition from stdin refuse to run when it is (measured in claude 2.1.330's binary and run).</summary>

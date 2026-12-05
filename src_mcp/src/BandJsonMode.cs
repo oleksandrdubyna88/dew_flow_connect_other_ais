@@ -16,10 +16,10 @@ namespace CoaiMcp;
 /// <para><b>A reader, and it never makes the data directory.</b> It opens no home, no lock, no network and no database; it lists the
 /// consultation and question files and reads the tail of the notices file. A folder that is not there answers three empty lists.
 /// <c>Program.WriterModes</c> does not hold it, and <c>AReaderModeNeverMakesTheDataDirectoryTests</c> runs it against a missing named root.</para>
-/// <para><b>Phrases are empty from here, and that is a statement, not a gap.</b> The phrases are a person's own text and live in VS Code's
-/// user settings (<c>coai.phrases</c>, read by the extension's <c>phrases.ts</c>); they are deliberately not mirrored to the server
-/// (<c>phrases.ts</c>: "Person-level, and it does not cross to the server"), so there is no file here to read them from. The list is
-/// kept in the object so the mod's contract is the one in the design; a person-level phrase file, if one ever exists, is read here.</para>
+/// <para><b>Phrases</b> are the person's own text. They live in VS Code's user settings (<c>coai.phrases</c>); the extension keeps a copy
+/// in <c>&lt;data dir&gt;/phrases.json</c> (<c>phrasesFile.ts</c>) and this mode reads it: at most <see cref="MostPhrases"/> phrases, each
+/// text at most <see cref="LongestPhraseCharacters"/> characters. The shape and the limits are in <c>shared/band-phrases-vectors.json</c>,
+/// which both sides read in their tests. A file that is missing, empty, oversized or broken is an empty list, and the mode never makes the folder.</para>
 /// <para><b>Consultations</b> are the ones in flight: a <c>cons</c> record <c>asking</c> or <c>open</c>, a <c>consask</c> record
 /// <c>consulting</c>, most recently touched first. A record the sweep has not yet closed is shown as the disk has it — a reader does
 /// not sweep.</para>
@@ -41,6 +41,17 @@ internal static class BandJsonMode
 
     /// <summary>The most rows each list carries; a band is a strip, not a log.</summary>
     internal const int MostRows = 20;
+
+    /// <summary>The phrase file the extension writes inside the data directory (<c>phrasesFile.ts</c>; <c>shared/band-phrases-vectors.json</c> holds the name).</summary>
+    internal const string PhrasesFileName = "phrases.json";
+
+    /// <summary>The most phrases the band gets, and the longest one in characters (code points). The extension writes the same numbers.</summary>
+    internal const int MostPhrases = 30;
+
+    internal const int LongestPhraseCharacters = 2000;
+
+    /// <summary>A phrase file over this many bytes is broken, not big: 30 phrases of 2000 characters are at most about 360 KB with every character escaped.</summary>
+    internal const long PhrasesFileBytes = 1024 * 1024;
 
     private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -71,6 +82,7 @@ internal static class BandJsonMode
     /// <summary>The object, on one line.</summary>
     internal static string Answer(string dataDir, DateTimeOffset now)
     {
+        var phrases = Phrases(dataDir);
         var consultations = Consultations(dataDir);
         var failures = Failures(dataDir, now);
 
@@ -79,6 +91,14 @@ internal static class BandJsonMode
         {
             json.WriteStartObject();
             json.WriteStartArray("phrases");
+            foreach (var (id, text) in phrases)
+            {
+                json.WriteStartObject();
+                json.WriteString("id", id);
+                json.WriteString("text", text);
+                json.WriteEndObject();
+            }
+
             json.WriteEndArray();
             json.WriteStartArray("consultations");
             foreach (var one in consultations)
@@ -99,6 +119,113 @@ internal static class BandJsonMode
 
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
+
+    /// <summary>
+    /// The phrases the extension keeps in <c>&lt;data dir&gt;/phrases.json</c> (<c>{"phrases":[{"id","text"}]}</c>): the first
+    /// <see cref="MostPhrases"/> rows that are a phrase, in file order. A missing, empty, oversized or broken file is an empty list; a row
+    /// that is not a phrase (not an object, no text, a blank text, a text over <see cref="LongestPhraseCharacters"/> characters or one
+    /// that is not valid text) is left out and never cut — the text is what the person wrote, byte for byte. A row without an id is
+    /// <c>phrase-&lt;its place in the file&gt;</c>.
+    /// </summary>
+    private static List<(string Id, string Text)> Phrases(string dataDir)
+    {
+        var path = Path.Combine(dataDir, PhrasesFileName);
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length is 0 or > PhrasesFileBytes)
+        {
+            return [];
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(stream);
+
+            return document.RootElement is { ValueKind: JsonValueKind.Object } root
+                && root.TryGetProperty("phrases", out var rows)
+                && rows.ValueKind == JsonValueKind.Array
+                    ? [.. PhrasesOf(rows).Take(MostPhrases)]
+                    : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static IEnumerable<(string Id, string Text)> PhrasesOf(JsonElement rows)
+    {
+        var place = 0;
+        foreach (var row in rows.EnumerateArray())
+        {
+            place++;
+            if (row.ValueKind == JsonValueKind.Object
+                && row.TryGetProperty("text", out var text)
+                && text.ValueKind == JsonValueKind.String
+                && IsPhraseText(text) is { } body)
+            {
+                yield return (Text(row, "id") is { Length: > 0 } id ? id : $"phrase-{place}", body);
+            }
+        }
+    }
+
+    /// <summary>The text when it is a phrase: not blank, valid, and at most <see cref="LongestPhraseCharacters"/> characters (code points).</summary>
+    private static string? IsPhraseText(JsonElement element)
+    {
+        string body;
+        try
+        {
+            body = element.GetString() ?? string.Empty;
+        }
+        catch (InvalidOperationException)
+        {
+            return null; // a lone surrogate in an escape: no valid text to hand to the writer
+        }
+
+        var characters = 0;
+        var rest = body.AsSpan();
+        while (!rest.IsEmpty)
+        {
+            if (++characters > LongestPhraseCharacters
+                || Rune.DecodeFromUtf16(rest, out _, out var used) != System.Buffers.OperationStatus.Done)
+            {
+                return null;
+            }
+
+            rest = rest[used..];
+        }
+
+        return string.IsNullOrWhiteSpace(body) || HasUnsafeCharacter(body) ? null : body;
+    }
+
+    /// <summary>
+    /// Whether the text holds a character that must never reach a prompt box (E3S-9): a control character other than a tab, a line feed and a carriage return that is followed by a line feed (so ESC, NUL, a lone CR, DEL and the C1
+    /// controls), a bidirectional control (the marks, embeddings, overrides and isolates), or an invisible character (U+200B to U+200F, U+2060 to U+2064, U+FEFF and the Unicode tag characters U+E0000 to U+E007F). The mod applies the same rule again when it reads this answer.
+    /// </summary>
+    internal static bool HasUnsafeCharacter(string text)
+    {
+        for (var at = 0; at < text.Length; at++)
+        {
+            var c = text[at];
+            var isControl = (c < ' ' && c != '\t' && c != '\n' && !(c == '\r' && at + 1 < text.Length && text[at + 1] == '\n')) || (c >= '\u007f' && c <= '\u009f');
+            var isBidi = c is '\u061c' or '\u200e' or '\u200f' || (c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069');
+            var isInvisible = (c >= '\u200b' && c <= '\u200f') || (c >= '\u2060' && c <= '\u2064') || c == '\ufeff' || IsTagCharacter(text, at);
+            if (isControl || isBidi || isInvisible)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A Unicode tag character U+E0000 to U+E007F is the surrogate pair U+DB40 and U+DC00 to U+DC7F; the first half of the pair is where it is seen.</summary>
+    private static bool IsTagCharacter(string text, int at) =>
+        text[at] == '\udb40' && at + 1 < text.Length && text[at + 1] >= '\udc00' && text[at + 1] <= '\udc7f';
 
     private static List<JsonElement> Consultations(string dataDir)
     {

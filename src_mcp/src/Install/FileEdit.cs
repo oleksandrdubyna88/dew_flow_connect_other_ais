@@ -142,7 +142,24 @@ internal static class FileEdit
         }
     }
 
-    /// <summary>Puts <paramref name="original"/> back (a failed read-back), by the same temporary file and rename.</summary>
+    /// <summary>
+    /// Puts <paramref name="replacement"/> over <paramref name="file"/> — but only while the file still holds exactly <paramref name="expectedNow"/>, the bytes this run wrote. A file another program changed since is left
+    /// as that program made it (the answer is false), and a file that is not there is never made. The mode the file has is kept.
+    /// </summary>
+    internal static bool PutBackIfUnchanged(string file, byte[] expectedNow, byte[] replacement)
+    {
+        var now = File.Exists(file) ? File.ReadAllBytes(file) : null;
+        if (now is null || !now.AsSpan().SequenceEqual(expectedNow))
+        {
+            return false;
+        }
+
+        Put(file, replacement);
+
+        return true;
+    }
+
+    /// <summary>Puts <paramref name="original"/> back (a failed read-back), by a temporary file beside the real one and a rename — the mode of the file kept, so a file that was private stays private.</summary>
     private static void Put(string file, byte[]? original)
     {
         if (original is null)
@@ -155,7 +172,24 @@ internal static class FileEdit
         var temp = $"{file}.coai-{Environment.ProcessId}-{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllBytes(temp, original);
+            var mode = OperatingSystem.IsWindows() || !File.Exists(file) ? UnixFileMode.UserRead | UnixFileMode.UserWrite : File.GetUnixFileMode(file);
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = mode;
+            }
+
+            using (var stream = new FileStream(temp, options))
+            {
+                stream.Write(original);
+                stream.Flush(flushToDisk: true);
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temp, mode);
+            }
+
             File.Move(temp, file, overwrite: true);
         }
         finally
@@ -163,5 +197,4 @@ internal static class FileEdit
             InstallFiles.TryDelete(temp);
         }
     }
-
 }
