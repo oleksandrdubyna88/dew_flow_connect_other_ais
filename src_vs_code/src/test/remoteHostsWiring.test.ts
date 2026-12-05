@@ -259,3 +259,134 @@ test('A1-T15 (T15, host): the hosts list builds its choices through choicesOf, o
   assert.match(body, /choicesOf\(listedHosts\(keeper\.stored\(\), liveHostsOf\(\)\), standings\)/u, 'the choices are not the listed hosts joined with the standings');
   assert.equal(countIn('const rows = listedHosts(stored, live).map(hostChoice);', /choicesOf\(/gu), 0, 'companion: the scan tells a list built from the profile alone');
 });
+
+/** The reads of F1-S1, over a text: what the scan of `remoteSessionHost.ts` and its samples share. Each pattern may span lines. */
+function followScan(text: string): Readonly<Record<'watches' | 'focuses', number> & Record<'nudgedWatch' | 'filtered' | 'nudgedAtStart' | 'nudgedFocus' | 'lookIsChanged' | 'offInTest' | 'afterFolder', boolean>> {
+  const follow = text.includes('function followOtherWindows(') ? bodyOf(text, 'function followOtherWindows(') : '';
+
+  return {
+    watches: countIn(text, /\bwatchGlob\(/gu),
+    focuses: countIn(text, /\bonDidChangeWindowState\(/gu),
+    // The call is read up to its statement's end (no `;` inside it), over line breaks, and its last argument is the filtering callback.
+    nudgedWatch: /watchGlob\([^;]*?,\s*onFile\s*,?\s*\)/u.test(follow),
+    // Only a change of a file that carries a decision nudges: the lock and the beside-files of an atomic write would wake every window each second.
+    filtered: /const onFile = [^;]*?touchesRefusals\([^;]*?\{\s*soon\.nudge\(\)/u.test(follow),
+    // A write made while the watch was starting can be missed: starting it nudges once; stopping it cancels what waits.
+    nudgedAtStart: /if \(on\) \{\s*soon\.nudge\(\);\s*\} else \{\s*soon\.cancel\(\);\s*\}/u.test(follow),
+    nudgedFocus: /onDidChangeWindowState\(\(state\) => \{\s*if \(state\.focused\) \{\s*soon\.nudge\(\);\s*\}\s*\}\)/u.test(follow),
+    // The `look` of the helper and the keeper's `changed` are ONE closure, named once.
+    lookIsChanged: countIn(text, /\bconst look = /gu) === 1 && /lookSoon\(\{\s*look,/u.test(follow) && /keeperOf\(context, folder, look\)/u.test(text),
+    // Neither is started in test mode: the watch only under `!test`, the focus hook only in the branch of `test ? [] :`.
+    // The real watch starts after the hosts folder (and with it its parent) is made, through the one maker of the disk module (3.6).
+    afterFolder: /if \(!test\) \{[\s\S]{0,200}?startAfterFolder\(\(\) => hostsFolderMade\(folder\), \(\) => \{[^;]*?watchFolder\(true\)/u.test(follow),
+    offInTest: /if \(!test\) \{[\s\S]{0,200}?watchFolder\(true\)/u.test(follow) && /\.\.\.\(test \? \[\] : \[\s*vscode\.window\.onDidChangeWindowState\(/u.test(follow)
+      && /followOtherWindows\(folder, look, context\.extensionMode === vscode\.ExtensionMode\.Test\)/u.test(text),
+  };
+}
+
+test('F1-S1: the host has one watch of the hosts folder and one focus hook, the watch is filtered and nudges at start, both nudge the one look, the look is the keeper\'s change signal, and neither runs in test mode', () => {
+  const found = followScan(host);
+  assert.equal(found.watches, 1, 'the host has more or fewer than one watchGlob(');
+  assert.equal(found.focuses, 1, 'the host has more or fewer than one onDidChangeWindowState(');
+  assert.ok(found.nudgedWatch, 'the watch does not call the filtering callback');
+  assert.ok(found.filtered, 'the callback of the watch nudges for a file that carries no decision (the lock, a beside-file)');
+  assert.ok(found.nudgedAtStart, 'starting the watch does not nudge once, or stopping it does not cancel what waits');
+  assert.ok(found.nudgedFocus, 'the focus hook does not call nudge when the window is focused');
+  assert.ok(found.lookIsChanged, 'the look of lookSoon is not the closure the keeper gets as `changed`');
+  assert.ok(found.offInTest, 'the watch or the focus hook is started in test mode');
+  assert.ok(found.afterFolder, 'the watch does not start after the hosts folder is made (the storage folder above it may be absent at activation)');
+  assert.equal(countIn(host, /setInterval\(/gu), 0, 'the look is on a timer that repeats');
+});
+
+/** The sanctioned shape of the follow function, on one line per statement: a sample the scan must find what it scans for in. */
+const ONE_LINE_SAMPLE = `function followOtherWindows(folder, look, test) {
+  const soon = lookSoon({ look, setTimer: a });
+  const onFile = (path) => { if (touchesRefusals(basename(path), NAMES)) { soon.nudge(); } };
+  const watchFolder = (on) => {
+    unwatch = on ? watchGlob(dirname(folder), 'x/*', onFile) : undefined;
+    if (on) {
+      soon.nudge();
+    } else {
+      soon.cancel();
+    }
+  };
+  if (!test) {
+    watchFolder(true);
+  }
+  return [...(test ? [] : [vscode.window.onDidChangeWindowState((state) => { if (state.focused) { soon.nudge(); } })])];
+}
+const look = () => 1;
+const sessions = keeperOf(context, folder, look);
+followOtherWindows(folder, look, context.extensionMode === vscode.ExtensionMode.Test);
+`;
+
+/** The same shape over several lines, as a formatter writes it. */
+const SEVERAL_LINES_SAMPLE = `function followOtherWindows(folder, look, test) {
+  const soon = lookSoon({
+    look,
+    setTimer: a,
+  });
+  const onFile = (path) => {
+    if (touchesRefusals(basename(path), NAMES)) {
+      soon.nudge();
+    }
+  };
+  const watchFolder = (on) => {
+    unwatch = on
+      ? watchGlob(
+        dirname(folder),
+        'x/*',
+        onFile,
+      )
+      : undefined;
+    if (on) {
+      soon.nudge();
+    } else {
+      soon.cancel();
+    }
+  };
+  if (!test) {
+    watchFolder(true);
+  }
+  return [
+    ...(test ? [] : [
+      vscode.window.onDidChangeWindowState((state) => {
+        if (state.focused) {
+          soon.nudge();
+        }
+      }),
+    ]),
+  ];
+}
+const look = () => 1;
+const sessions = keeperOf(context, folder, look);
+followOtherWindows(folder, look, context.extensionMode === vscode.ExtensionMode.Test);
+`;
+
+/** What the scan reads of a text, as a list: counts first, then the flags of the sanctioned shape. */
+function flagsOf(text: string): readonly (number | boolean)[] {
+  const found = followScan(text);
+
+  return [found.watches, found.focuses, found.nudgedWatch, found.filtered, found.nudgedAtStart, found.nudgedFocus, found.lookIsChanged, found.offInTest];
+}
+
+/** The several-lines sample with the watch started AFTER the hosts folder is made, as the host starts it. */
+const startedAfterFolder = (sample: string): string => sample.replace('if (!test) {\n    watchFolder(true);\n  }', 'if (!test) {\n    void startAfterFolder(() => hostsFolderMade(folder), () => { if (!disposed) { watchFolder(true); } });\n  }');
+
+/** The several-lines sample wired wrongly, one fault at a time: an unfiltered watch, no nudge at start, a watch started in test mode, a second signal. */
+function wiredWrongly(sample: string): ReturnType<typeof followScan> {
+  const unfiltered = sample.replace(/,\n\s*onFile,/u, ',\n        soon.nudge,').replace('if (touchesRefusals(basename(path), NAMES)) {', 'if (true) {');
+  const quiet = unfiltered.replace('if (on) {\n      soon.nudge();\n    } else {', 'if (on) {\n    } else {');
+  const inTest = quiet.replace('if (!test) {\n    watchFolder(true);\n  }', 'watchFolder(true);');
+
+  return followScan(inTest.replace('keeperOf(context, folder, look)', 'keeperOf(context, folder, () => 1)'));
+}
+
+test('F1-S1 (companion): the scan finds what it scans for over one line and over several, and is red for a host that wires it wrongly', () => {
+  assert.deepEqual(flagsOf(ONE_LINE_SAMPLE), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape on one line');
+  assert.deepEqual(flagsOf(SEVERAL_LINES_SAMPLE), [1, 1, true, true, true, true, true, true], 'the scan does not find the sanctioned shape over several lines');
+  const after = followScan(startedAfterFolder(SEVERAL_LINES_SAMPLE));
+  assert.deepEqual([after.afterFolder, after.offInTest, followScan(SEVERAL_LINES_SAMPLE).afterFolder], [true, true, false], 'the scan does not tell a watch started after the folder is made from one started at once');
+  const wrong = wiredWrongly(SEVERAL_LINES_SAMPLE);
+  assert.deepEqual([wrong.nudgedWatch, wrong.filtered, wrong.nudgedAtStart, wrong.offInTest, wrong.lookIsChanged], [false, false, false, false, false], 'the scan does not see an unfiltered watch, no nudge at start, a watch started in test mode, or a second signal');
+});

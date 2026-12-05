@@ -1,6 +1,6 @@
 # PLAN — E1.S1 spec: the shared store and the refusals file — a "no" that always wins, the automatic "yes", the setting (SECURITY SPEC)
 
-> Status: **plan only, nothing implemented yet, 2026-11-19.** The security spec of story E1.S1 of
+> Status: **IMPLEMENTED, 2026-12-02.** Built in #1047 (`d0241e45`), extension 2.1.0; the epoch-3 revision retired its automatic "yes" and the permission of the E2.S1 spec replaced it. The text below is the spec as written. The security spec of story E1.S1 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md)
 > (parent [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md),
 > § 3 and § *Security*; its appendix, § G). Written by Fable before any S1 code (the security row of
