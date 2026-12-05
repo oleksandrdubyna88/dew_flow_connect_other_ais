@@ -7112,3 +7112,16 @@ What these do not prove: that a real Claude Code session loads the mod, reads `p
 `TheClaudeModSecurityVerifyTests` (installer; one test or more for E3S-1, 3, 4, 6, 7, 8, 11), `BandJsonModePhrasesTests` (E3S-9, server side), `phrasesFile.test.ts` (E3S-2: a workspace value never reaches the phrase file), and in the mod `process-tree.test.mjs` (E3S-5: a hostile `setsid` and `sleep` first on PATH, in `.` or in an empty entry, are never run) and `coai.test.ts` (E3S-5 and E3S-10: the first line of the supervisor and the trap before the program; E3S-9: unsafe phrases, with the zero-width, word-joiner, byte-order-mark and tag characters, and the 30 / 2000 limits; exit 125 reads as "setsid is missing").
 
 Re-check of the same day: `process-tree.test.mjs` has a real tree (a program, a child and a grandchild that all ignore TERM) whose call outlives the session: the killer script ends the supervisor and the whole group before it returns, and nothing of the tree is left; a killer that comes before the call leaves a note and the late call never starts its program; the killer touches nothing for a stale file with another process's pid, a pid below 2 or text; a supervisor with no `setsid` under its fixed PATH answers 125. `band.test.tsx` checks that `session.end` runs the killer on the pid file of the call in flight and runs none when no call runs. `TheClaudeModInstallIsATransactionTests` checks that a failed delete of the aside after a good registration is not rolled back and that the next run finishes it. `BandJsonModePhrasesTests` and `coai.test.ts` check the invisible characters at both boundaries.
+
+## The ask hook's suites (2026-12-03, v2 epoch 4 E1)
+
+| What | Class | Covers |
+|---|---|---|
+| The record | `TheAskHookCapabilityRecordTests` | the shipped record reads as measured; a missing, broken or empty-mode record reads as OFF and never throws |
+| The fixtures | `TheAskHookFixturesAreRecordedPayloadsTests` | the files in `src_mcp/tests/fixtures/ask-hook/` have the shape that the real session recorded |
+| Input, mode, verdict, window, notices | `TheAskHookInputTests`, `TheAskHookModeTests` and the other `TheAskHook*` classes | strict input, every fail-open road, the window under the lock, the output holds offered labels only |
+| The install target | `TheClaudeAskHookTargetTests` | one `PreToolUse` group, added once, a group not ours untouched, skipped unless `measured`, removed and restored |
+| The two hook targets together | `AClaudeHookIsAddedAsLinesTests`, `AClaudeHookMeetsTheFileAsItIsTests`, `AnUnknownFlagIsSixtyFiveTests` | the text diff is added lines only; each target judges its own event; a file that changes between read and write is read again for each target |
+| The epic | `TheAskHookEpicAcceptanceTests` | the real binary with FakeCli rows: the install, an answered call, a call inside the window, the switch, each fail-open road |
+
+What these tests do not prove: the time of a real row in general. The proof run of `RESULTS_e1_proof.md` (fourth attempt, 2026-12-05) did show a real codex consask row answering question 1 inside a real Claude Code session in about 5.7 s.

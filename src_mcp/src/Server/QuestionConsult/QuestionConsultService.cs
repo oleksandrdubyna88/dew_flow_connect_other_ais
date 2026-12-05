@@ -37,6 +37,17 @@ public sealed record QuestionRowAnswer(
     string Note,
     string Advice);
 
+/// <summary>What the hook's question came to: a reason (empty when the rows ran) and the record as the fan-out settled it.</summary>
+public sealed record HookConsulted(string Reason, QuestionConsultRecord? Record)
+{
+    public const string Off = "consask-off";
+    public const string RowsUnreadable = "rows-unreadable";
+    public const string NoRow = "no-row";
+    public const string BadArguments = "bad-arguments";
+    public const string NoRepository = "no-repository";
+    public const string QuotaSpent = "quota-spent";
+}
+
 /// <summary>
 /// The <c>ask_consultants</c> tool's whole flow (PLAN_question_consultant.md, S2): the switch, the
 /// argument checks, the rows, the per-session quota, the record written before any launch, the fan-out,
@@ -246,6 +257,51 @@ public sealed class QuestionConsultService(
 
         return ended;
     }
+
+    /// <summary>
+    /// Epoch 4 E1: the question of the AskUserQuestion hook, through the SAME flow as <c>ask_consultants</c> — the switch, the argument checks, the quota,
+    /// the record written before any launch, the fan-out — and no second launcher. The record's session is <paramref name="sessionId"/>; the hook marks
+    /// how it ended with <see cref="Ended"/>. A reason is empty when the rows ran, else a code word: nothing was launched.
+    /// </summary>
+    public async Task<HookConsulted> ConsultForHookAsync(string repoPath, string question, string contextText, string sessionId, CancellationToken ct)
+    {
+        var reason = HookPrecheck(settings.QuestionConsult) is { Length: > 0 } unready ? unready
+            : Arguments(question, contextText).Length > 0 ? HookConsulted.BadArguments
+            : string.Empty;
+        if (reason.Length > 0)
+        {
+            return new HookConsulted(reason, null);
+        }
+
+        var (repo, refusal) = await context.TopLevelAsync(repoPath, ct);
+        if (refusal.Length > 0)
+        {
+            return new HookConsulted(HookConsulted.NoRepository, null);
+        }
+
+        var (sha, branch) = await context.HeadAsync(repo, ct);
+        var consulted = await InTheRepositoryAsync(NewRecord(repo, branch, sha, question.Trim(), contextText.Trim(), sessionId), ct);
+
+        return consulted.Record.Outcome switch
+        {
+            QuestionOutcomes.QuotaSpent => new HookConsulted(HookConsulted.QuotaSpent, consulted.Record),
+            QuestionOutcomes.NoneAvailable => new HookConsulted(HookConsulted.NoRow, consulted.Record),
+            _ => new HookConsulted(string.Empty, consulted.Record),
+        };
+    }
+
+    /// <summary>
+    /// Why the hook can not ask at all — the switch is off, the rows cannot be read, none is on — or empty. Pure on the settings, so the hook knows it BEFORE it reads the vault
+    /// (security verify E1S-5): a call that no row will answer never starts the key reader.
+    /// </summary>
+    public static string HookPrecheck(QuestionConsultSettings options) =>
+        !options.Enabled ? HookConsulted.Off
+        : options.RowsUnreadable ? HookConsulted.RowsUnreadable
+        : options.Rows.Count(r => r.Enabled) == 0 ? HookConsulted.NoRow
+        : string.Empty;
+
+    /// <summary>Writes how a question of the hook ended onto its record (<see cref="QuestionOutcomes.AnsweredByHook"/> or <see cref="QuestionOutcomes.HookNotSettled"/>).</summary>
+    public void Ended(QuestionConsultRecord record, string outcome) => _store.Write(record with { Outcome = outcome, UpdatedUtc = QuestionConsultStore.Stamp(DateTime.UtcNow) });
 
     private QuestionConsultRecord NewRecord(string repo, string branch, string sha, string question, string contextText, string sessionId) =>
         new(QuestionConsultStore.NewId(), ConsultationService.CallerOf(env, repo), CallerIdentity.KindFrom(env), sessionId,

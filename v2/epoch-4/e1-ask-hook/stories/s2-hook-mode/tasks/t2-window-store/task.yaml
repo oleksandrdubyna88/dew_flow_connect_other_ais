@@ -1,4 +1,5 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+status: done
 id: t2-window-store
 title: "QuestionWindowStore: one state file for each session, one lock file that is never deleted, exactly one winner, and the sweep of old files"
 kind: code

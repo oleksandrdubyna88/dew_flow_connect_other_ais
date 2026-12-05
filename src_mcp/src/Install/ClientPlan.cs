@@ -1,3 +1,5 @@
+using CoaiMcp.Hooks;
+
 namespace CoaiMcp.Install;
 
 /// <summary>What the run is for: bring the entries to the binary, or take ours away.</summary>
@@ -14,7 +16,8 @@ internal enum Wanted
 /// <param name="IsWindows">Whether this side is Windows: a path with a character <c>cmd.exe</c> reads as an operator is refused there.</param>
 /// <param name="Exists">Whether a file is on this side's disk — how a registered binary is told missing.</param>
 /// <param name="InClaudeSession">Whether the installer runs inside a Claude Code session, where the claude CLI refuses to read a server definition from stdin — so its MCP target cannot add or update, and says so before any lock or backup.</param>
-internal sealed record PlanInputs(Wanted Wanted, string Binary, bool BinaryExplicit, bool IsWindows, Func<string, bool> Exists, bool InClaudeSession = false);
+/// <param name="AskHook">The capability record of the AskUserQuestion hook (<c>claude.askHook</c>); none reads as missing. Only an INSTALL looks at it, and only for <see cref="ClaudeAskHook"/>: a target that is not <c>measured</c> is skipped with the reason.</param>
+internal sealed record PlanInputs(Wanted Wanted, string Binary, bool BinaryExplicit, bool IsWindows, Func<string, bool> Exists, bool InClaudeSession = false, AskHookCapability? AskHook = null);
 
 /// <summary>
 /// The decisions of the installer — PURE: file texts and found CLIs and flags in, one <see cref="PlannedTarget"/> per target out (v2 E3.S6 t2; most of the scenarios are unit tests of this class).
@@ -27,6 +30,11 @@ internal static class ClientPlan
     /// <summary>The target of <paramref name="target"/> for an install or a removal, from what its file holds.</summary>
     internal static PlannedTarget Plan(IInstallTarget target, InstallHost host, ConfigRead read, PlanInputs inputs, McpEntry? interrupted)
     {
+        if (inputs.Wanted == Wanted.Install && target is ClaudeAskHook && ClaudeAskHook.SkipReason(inputs.AskHook, read is ConfigRead.Found { Entry: not null }) is { Length: > 0 } skipped)
+        {
+            return PlannedTarget.Nothing(target.Cli, target.Kind, target.FileOf(host), skipped);
+        }
+
         var file = target.FileOf(host);
         if (read is not ConfigRead.Found found)
         {
@@ -129,9 +137,14 @@ internal static class ClientPlan
     }
 
     /// <summary>The restore of <paramref name="target"/>: the file's entry goes back to <paramref name="before"/>, but only when it is still what the install wrote (<paramref name="after"/>).</summary>
-    internal static PlannedTarget Restore(IInstallTarget target, InstallHost host, ConfigRead read, McpEntry? before, McpEntry? after, bool inClaudeSession = false)
+    internal static PlannedTarget Restore(IInstallTarget target, InstallHost host, ConfigRead read, McpEntry? before, McpEntry? after, bool inClaudeSession = false, AskHookCapability? askHook = null)
     {
         var file = target.FileOf(host);
+        if (target is ClaudeAskHook && before is not null && ClaudeAskHook.SkipReason(askHook) is { Length: > 0 } notMeasured)
+        {
+            return PlannedTarget.Nothing(target.Cli, target.Kind, file, notMeasured + "; a restore would write our group, so it is not put back");
+        }
+
         if (read is not ConfigRead.Found found)
         {
             return PlannedTarget.Refused(target.Cli, target.Kind, file, $"{file} cannot be changed: {((ConfigRead.Unreadable)read).Reason}");

@@ -58,6 +58,12 @@ internal static class ClaudeHookFixtures
     internal static JsonNode? OurGroup(string settings) =>
         JsonNode.Parse(settings)?["hooks"]?["SessionStart"]?.AsArray().FirstOrDefault(group => Handlers(group).Any(IsOurs));
 
+    /// <summary>A handler of ours in PreToolUse: a <c>coai-mcp</c> command whose first argument is <c>--ask-hook</c>.</summary>
+    internal static bool IsOurAskHandler(JsonNode handler) =>
+        handler["command"]?.GetValue<string>() is { } command
+        && Path.GetFileName(command.Replace('\\', '/')) is "coai-mcp" or "coai-mcp.exe"
+        && handler["args"]?[0]?.GetValue<string>() == "--ask-hook";
+
     internal static IEnumerable<JsonNode> Handlers(JsonNode? group) => group?["hooks"] is JsonArray list ? list.OfType<JsonNode>() : [];
 
     internal static bool IsOurs(JsonNode handler) =>
@@ -69,8 +75,7 @@ internal static class ClaudeHookFixtures
     internal static IReadOnlyList<JsonNode> OurHandlers(string settings) =>
         [.. (JsonNode.Parse(settings)?["hooks"]?["SessionStart"] as JsonArray ?? []).SelectMany(Handlers).Where(IsOurs)];
 
-    /// <summary>The settings with our handler's group taken out, and the containers that held only it — what the file was before the install, as a document.</summary>
-    /// <summary>The settings text without the Claude mod's two keys (the list entry and the mod config), byte for byte: the third target of the same run shares the file, and these scenarios are about the hook.</summary>
+    /// <summary>The settings text without the Claude mod's two keys (the list entry and the mod config), byte for byte: the later targets of the same run share the file, and these scenarios are about the hook.</summary>
     internal static string WithoutMod(InstallWorld world)
     {
         try
@@ -92,6 +97,7 @@ internal static class ClaudeHookFixtures
     internal static char ListDelimiter(string list) =>
         list.Contains(';') || System.Text.RegularExpressions.Regex.IsMatch(list, @"^[A-Za-z]:[\\/]") ? ';' : ':';
 
+    /// <summary>The settings with the mod's keys and our handlers' groups (SessionStart and AskUserQuestion) taken out, and the containers that held only them — what the file was before the install, as a document.</summary>
     internal static JsonNode WithoutOurs(string settings)
     {
         var root = JsonNode.Parse(settings)!.AsObject();
@@ -126,17 +132,10 @@ internal static class ClaudeHookFixtures
             }
         }
 
-        if (root["hooks"] is JsonObject hooks && hooks["SessionStart"] is JsonArray groups)
+        if (root["hooks"] is JsonObject hooks)
         {
-            foreach (var group in groups.Where(group => Handlers(group).Any(IsOurs)).ToList())
-            {
-                groups.Remove(group);
-            }
-
-            if (groups.Count == 0)
-            {
-                hooks.Remove("SessionStart");
-            }
+            TakeOut(hooks, "SessionStart", IsOurs);
+            TakeOut(hooks, "PreToolUse", IsOurAskHandler);
 
             if (hooks.Count == 0)
             {
@@ -145,6 +144,24 @@ internal static class ClaudeHookFixtures
         }
 
         return root;
+    }
+
+    private static void TakeOut(JsonObject hooks, string eventName, Func<JsonNode, bool> isOurs)
+    {
+        if (hooks[eventName] is not JsonArray groups)
+        {
+            return;
+        }
+
+        foreach (var group in groups.Where(group => Handlers(group).Any(isOurs)).ToList())
+        {
+            groups.Remove(group);
+        }
+
+        if (groups.Count == 0)
+        {
+            hooks.Remove(eventName);
+        }
     }
 
     /// <summary>

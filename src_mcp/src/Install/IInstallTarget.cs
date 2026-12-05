@@ -19,14 +19,14 @@ internal sealed record TargetOutcome(OutcomeKind Kind, string Reason)
 }
 
 /// <summary>
-/// One thing the installer can change for a client — an MCP entry, and (Claude) the SessionStart hook of s7. A client has an ORDERED list of them, so a new
+/// One thing the installer can change for a client — an MCP entry, and (Claude) the SessionStart hook of s7, the AskUserQuestion hook of epoch 4 E1 and the Claude mod of epoch 4 E3. A client has an ORDERED list of them, so a new
 /// kind is a new element of <see cref="InstallTargets.For"/> and nothing else moves.
 /// </summary>
 internal interface IInstallTarget
 {
     Client Cli { get; }
 
-    /// <summary>The kind word of the output: <c>mcp</c> or <c>hook</c>.</summary>
+    /// <summary>The kind word of the output: <c>mcp</c>, <c>hook</c>, <c>ask-hook</c> or <c>mod</c>.</summary>
     string Kind { get; }
 
     /// <summary>The file this target lives in on this side.</summary>
@@ -76,7 +76,7 @@ internal static class InstallTargets
 {
     internal static IReadOnlyList<IInstallTarget> For(Client client) => client switch
     {
-        Client.Claude => [new ClaudeMcp(), new ClaudeHook(), new ClaudeMod()],
+        Client.Claude => [new ClaudeMcp(), new ClaudeHook(), new ClaudeAskHook(), new ClaudeMod()],
         Client.Codex => [new CodexMcp(), new CodexInstructions()],
         _ => [new AgyMcp()],
     };

@@ -1,4 +1,5 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+status: done
 id: t2-capability-and-fixtures
 title: "Record the capability in shared/install-clients.json and keep the recorded hook inputs as test fixtures"
 kind: config

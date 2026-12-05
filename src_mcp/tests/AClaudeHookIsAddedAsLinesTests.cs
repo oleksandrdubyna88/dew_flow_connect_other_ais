@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using CoaiMcp.Hooks;
 using FluentAssertions;
 using Xunit;
 
@@ -6,7 +7,8 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Scenarios 1, 2 and 3 (hook halves) of the installer, v2 E3.S7 t2: a fresh HOME gets ONE handler of the contract's shape; a second run changes nothing; and another tool's hooks, keys and spellings
-/// are as they were — the text diff is added lines only — and no PreToolUse or AskUserQuestion hook is ever written.
+/// are as they were — the text diff is added lines only. A PreToolUse hook is written by the AskUserQuestion target ONLY (epoch 4 E1 s4 t2, server.md section 17.5): with the capability measured the only
+/// PreToolUse group the installer makes is the AskUserQuestion group, and with it failed or absent none is written and the old assertion holds unchanged.
 /// </summary>
 public sealed class AClaudeHookIsAddedAsLinesTests
 {
@@ -20,7 +22,7 @@ public sealed class AClaudeHookIsAddedAsLinesTests
         code.Should().Be(0, err);
         output.Action("claude", "hook").Should().Be("add");
         var settings = JsonNode.Parse(world.ClaudeSettingsText)!;
-        settings["hooks"]!.AsObject().Select(one => one.Key).Should().Equal("SessionStart");
+        settings["hooks"]!.AsObject().Select(one => one.Key).Should().BeEquivalentTo("SessionStart", "PreToolUse");
         var groups = settings["hooks"]!["SessionStart"]!.AsArray();
         groups.Should().HaveCount(1, "one own group");
         var handlers = ClaudeHookFixtures.Handlers(groups[0]).ToList();
@@ -113,7 +115,7 @@ public sealed class AClaudeHookIsAddedAsLinesTests
     [InlineData(null)]
     [InlineData(ClaudeHookFixtures.Lived)]
     [InlineData(ClaudeHookFixtures.LivedWithoutHooks)]
-    public async Task NoPreToolUseOrAskUserQuestionHook_IsEverWritten(string? fixture)
+    public async Task WithTheCapabilityMeasured_TheOnlyPreToolUseGroupTheInstallerMakes_IsTheAskUserQuestionGroup(string? fixture)
     {
         using var world = InstallWorld.Create();
         if (fixture is not null)
@@ -125,6 +127,37 @@ public sealed class AClaudeHookIsAddedAsLinesTests
 
         await world.RunAsync("--binary", world.Binary);
         await world.RunAsync("--binary", world.AnotherBinary("opt", "second"));
+
+        var hooks = JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!.AsObject();
+        hooks.Select(one => one.Key).Order(StringComparer.Ordinal).Should().Equal(["PreToolUse", "SessionStart"], "no other event was touched");
+        var groups = hooks["PreToolUse"]!.AsArray();
+        var ours = groups.Where(group => ClaudeHookFixtures.Handlers(group).Any(ClaudeHookFixtures.IsOurAskHandler)).ToList();
+        ours.Should().ContainSingle("the one group of the installer");
+        ours[0]!["matcher"]!.GetValue<string>().Should().Be("AskUserQuestion");
+        var rest = new JsonArray([.. groups.Where(group => !ours.Contains(group)).Select(group => group!.DeepClone())]);
+        (rest.Count == 0 ? null : rest.ToJsonString()).Should().Be(before, "a guard that was there is as it was");
+        world.ClaudeSettingsText.Should().Contain("AskUserQuestion");
+    }
+
+    [Theory]
+    [InlineData(null, "failed")]
+    [InlineData(ClaudeHookFixtures.Lived, "failed")]
+    [InlineData(ClaudeHookFixtures.LivedWithoutHooks, "failed")]
+    [InlineData(null, "missing")]
+    [InlineData(ClaudeHookFixtures.Lived, "missing")]
+    public async Task WithTheCapabilityFailedOrAbsent_NoPreToolUseOrAskUserQuestionHook_IsEverWritten(string? fixture, string status)
+    {
+        using var world = InstallWorld.Create();
+        if (fixture is not null)
+        {
+            world.Put(world.ClaudeSettings, fixture);
+        }
+
+        var before = fixture is null ? null : JsonNode.Parse(fixture)!["hooks"]?["PreToolUse"]?.ToJsonString();
+        var deps = world.Deps() with { AskHook = AskHookCapability.Off(status) };
+
+        await world.RunAsync(deps, "setup-clients", "--binary", world.Binary);
+        await world.RunAsync(deps, "setup-clients", "--binary", world.AnotherBinary("opt", "second"));
 
         var hooks = JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!.AsObject();
         hooks["PreToolUse"]?.ToJsonString().Should().Be(before, "a guard that was there is as it was, and none was made");

@@ -1,0 +1,33 @@
+{
+  "session_id": "00000000-0000-4000-8000-00000000000a",
+  "transcript_path": "/home/standin/.claude/projects/-home-standin-proj/00000000-0000-4000-8000-00000000000a.jsonl",
+  "cwd": "/home/standin/proj",
+  "scratchpad_dir": "/tmp/claude-standin/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-0000000000a4",
+  "permission_mode": "acceptEdits",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "AskUserQuestion",
+  "tool_input": {
+    "questions": [
+      {
+        "question": "M4b a: A or B?",
+        "header": "M4b a",
+        "options": [
+          {
+            "label": "A",
+            "description": "Choose option A"
+          },
+          {
+            "label": "B",
+            "description": "Choose option B"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "tool_use_id": "toolu_STANDIN0006"
+}
