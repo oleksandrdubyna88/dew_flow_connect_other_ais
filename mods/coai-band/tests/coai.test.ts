@@ -35,7 +35,7 @@ test('clean removes escape sequences, every break, and the invisible controls', 
   expect(clean(`x${ESC}]0;title${BEL}y`)).toBe('xy')
   expect(clean(`x${ESC}]8;;http://evil${ESC}\\link`)).toBe('xlink')
   expect(clean('one\ntwo\r\nthree\tfour five\u0085six')).toBe('one two three four five six')
-  expect(clean('a\u0000b\u0007c\u007fd‮e​f')).toBe('abcdef')
+  expect(clean('a\u0000b\u0007c\u007fd\u202ee\u200bf')).toBe('abcdef')
   expect(clean('\u009b31mC1 csi \u009d0;t\u009c ok')).toBe('31mC1 csi ok')
   expect(clean(`${ESC}`)).toBe('')
 })
@@ -123,7 +123,7 @@ test('only an absolute path with no control character is a usable path; a name i
 
 test('a phrase with a control or a bidi character is left out whole, and tab, line feed and CRLF stay (E3S-9)', async () => {
   const phrase = (text: string) => ({ id: 'p', text })
-  const unsafe = [`a${ESC}[31mred`, `a${ESC}]0;t${BEL}b`, 'nul\u0000here', 'lone\rCR', 'del\u007fx', 'c1\u009bx', 'rlo‮evil', 'lri⁦x⁩', 'mark‏x', 'alm؜x', 'bell\u0007x', 'zwsp\u200bx', 'zwj\u200dx', 'wj\u2060x', 'inv\u2064x', 'bom\ufeffx', 'tag\u{e0041}x', 'tagcancel\u{e007f}x', 'tagbegin\u{e0000}x']
+  const unsafe = [`a${ESC}[31mred`, `a${ESC}]0;t${BEL}b`, 'nul\u0000here', 'lone\rCR', 'del\u007fx', 'c1\u009bx', 'rlo\u202eevil', 'lri\u2066x\u2069', 'mark\u200fx', 'alm\u061cx', 'bell\u0007x', 'zwsp\u200bx', 'zwj\u200dx', 'wj\u2060x', 'inv\u2064x', 'bom\ufeffx', 'tag\u{e0041}x', 'tagcancel\u{e007f}x', 'tagbegin\u{e0000}x']
   const safe = ['plain text', 'tab\there', 'line one\nline two', 'windows\r\nbreaks', 'пример 你好 🙂', 'flag 🏴', 'edge \u2010 \u2065 \u{e0080}']
   const band = parseBand(JSON.stringify({ phrases: [...unsafe, ...safe].map(phrase), consultations: [], failures: [] }))
   expect(band?.phrases.map(one => one.text)).toEqual(safe)
