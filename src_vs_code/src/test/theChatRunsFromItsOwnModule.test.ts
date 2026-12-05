@@ -79,7 +79,7 @@ test('a cold chat command initialises chat and never loads the legacy module or 
     const stored = join(world.dir, 'data');
     const twice = world.editor.registrations.filter((one, at, all) => all.indexOf(one) !== at);
     assert.deepEqual(twice, [], 'the editor was asked for the same registration twice: VS Code refuses a second one, and the old activation would have thrown');
-    assert.equal(world.editor.serializers.size, 1, 'one coaiChat serializer, the shell\'s');
+    assert.deepEqual([...world.editor.serializers.keys()].sort(), ['coaiChat', 'coaiPage'], 'the shell registers one serializer for the chat and one for the pages, and no other');
     assert.ok(existsSync(stored), 'the data directory vanished');
     // A second command is the same instance: the store, the migration and the housekeeping are not started again.
     await handler();

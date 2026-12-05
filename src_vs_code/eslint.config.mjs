@@ -73,8 +73,9 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    // `shell/` is the thin entry and its modules (v2 E2): held to the same rules as `src/`, with its own tsconfig (`shell/tsconfig.json`).
-    files: ['src/**/*.ts', 'shell/**/*.ts'],
+    // `shell/` is the thin entry and its modules (v2 E2): held to the same rules as `src/`, with its own tsconfig (`shell/tsconfig.json`); `pages/` is the browser code of the pages
+    // built on the kit (v2 epoch 4 E4), with `pages/tsconfig.json`.
+    files: ['src/**/*.ts', 'shell/**/*.ts', 'pages/**/*.ts'],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
