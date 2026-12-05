@@ -222,8 +222,8 @@ public sealed class TheClaudeModTargetTests
     }
 
     [Fact]
-    public void TheTargetsOfClaude_AreTheMcpEntryTheHookAndTheMod_InThatOrder()
+    public void TheTargetsOfClaude_AreTheMcpEntryTheHooksAndTheMod_InThatOrder()
     {
-        InstallTargets.For(Client.Claude).Select(target => target.Kind).Should().Equal("mcp", "hook", "mod");
+        InstallTargets.For(Client.Claude).Select(target => target.Kind).Should().Equal("mcp", "hook", "ask-hook", "mod");
     }
 }
