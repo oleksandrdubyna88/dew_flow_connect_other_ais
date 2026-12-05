@@ -85,12 +85,20 @@ internal static class ClaudeHookFixtures
 
     private const string ClaudeModKey = "CLAUDE_CODE_PLUGIN_DIRS";
 
+    /// <summary>
+    /// The delimiter of a <c>CLAUDE_CODE_PLUGIN_DIRS</c> value as the installer wrote it. A Windows list is cut at <c>;</c>, and a Windows path starts with a drive letter and a colon (<c>C:\...</c>), so a cut at
+    /// <c>:</c> would split the drive from its path and leave <c>C</c> behind. A list that holds a <c>;</c>, or starts with a drive letter, is a Windows list; any other is cut at <c>:</c>.
+    /// </summary>
+    internal static char ListDelimiter(string list) =>
+        list.Contains(';') || System.Text.RegularExpressions.Regex.IsMatch(list, @"^[A-Za-z]:[\\/]") ? ';' : ':';
+
     internal static JsonNode WithoutOurs(string settings)
     {
         var root = JsonNode.Parse(settings)!.AsObject();
         if (root["env"] is JsonObject env && env[ClaudeModKey] is JsonValue dirs && dirs.TryGetValue<string>(out var list))
         {
-            var rest = list.Split(new[] { ':', ';' }).Where(entry => !entry.EndsWith("/mods/coai-band", StringComparison.Ordinal) && !entry.EndsWith("\\mods\\coai-band", StringComparison.Ordinal)).ToArray();
+            var delimiter = ListDelimiter(list);
+            var rest = list.Split(delimiter).Where(entry => !entry.EndsWith("/mods/coai-band", StringComparison.Ordinal) && !entry.EndsWith("\\mods\\coai-band", StringComparison.Ordinal)).ToArray();
             if (rest.Length == 0)
             {
                 env.Remove(ClaudeModKey);
@@ -101,7 +109,7 @@ internal static class ClaudeHookFixtures
             }
             else
             {
-                env[ClaudeModKey] = string.Join(list.Contains(';') ? ';' : ':', rest);
+                env[ClaudeModKey] = string.Join(delimiter, rest);
             }
         }
 

@@ -73,6 +73,28 @@ public sealed class AClaudeHookIsAddedAsLinesTests
         ClaudeHookFixtures.OurHandlers(after).Should().HaveCount(1);
     }
 
+    [Theory]
+    [InlineData(@"C:\Users\p\.claude\mods\coai-band", null)]
+    [InlineData(@"D:\x\mods\agent-models;C:\Users\p\.claude\mods\coai-band", @"D:\x\mods\agent-models")]
+    [InlineData(@"C:\x\mods\agent-models;C:\Users\p\.claude\mods\coai-band", @"C:\x\mods\agent-models")]
+    [InlineData("/home/p/.claude/mods/coai-band", null)]
+    [InlineData("/home/q/mods/agent-models:/home/p/.claude/mods/coai-band", "/home/q/mods/agent-models")]
+    public void TheMarkOfOurModEntry_IsTakenOutOfAWindowsListToo_NotCutAtTheDriveLetter(string list, string? left)
+    {
+        // The Windows run of AnotherToolsHooksAndKeys_… failed because this reading cut "C:\…" at the colon and left "C" in the list. The path is Windows style here, so it runs on every platform.
+        var settings = new JsonObject { ["model"] = "opus", ["env"] = new JsonObject { ["CLAUDE_CODE_PLUGIN_DIRS"] = list } };
+
+        var rest = ClaudeHookFixtures.WithoutOurs(settings.ToJsonString());
+
+        var expected = new JsonObject { ["model"] = "opus" };
+        if (left is not null)
+        {
+            expected["env"] = new JsonObject { ["CLAUDE_CODE_PLUGIN_DIRS"] = left };
+        }
+
+        rest.ToJsonString().Should().Be(expected.ToJsonString());
+    }
+
     [Fact]
     public async Task AGroupAlreadyInSessionStart_IsNotMoved_AndOursComesFirst()
     {
