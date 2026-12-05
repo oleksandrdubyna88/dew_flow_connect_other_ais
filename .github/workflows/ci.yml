@@ -818,6 +818,11 @@ jobs:
         with:
           node-version: 22
 
+      # The process-tree test makes its temp folder through the repository's owned-folder helper, which imports the shared rules.
+      - name: Conventions submodule
+        if: steps.changed.outputs.run == 'true'
+        run: git submodule update --init --depth 1 .agents/conventions
+
       # No install script runs: the native binary is in the optional dependency of the platform.
       - name: Install (no install script)
         if: steps.changed.outputs.run == 'true'

@@ -2,16 +2,17 @@
 // stand-in programs for coai-mcp. `claude plugin test` has no process, so this file is a plain Node test: `node --test tests/`.
 // Every file it makes is in a temp folder. The real coai-mcp, the real HOME and the network are never touched.
 import { spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 
+// The temp folder is the shared rules' owned folder (the repository's one binding of the token); its removal is registered with the test file's own after().
+import { owned } from '../../../src_vs_code/scripts/owned.mjs'
+
 import { CALL_TIMEOUT_S, EXIT_NO_SETSID, EXIT_OLD_BINARY, EXIT_TIMEOUT, judge, killArgv, launchArgv, SUPERVISOR } from '../hooks/coai.ts'
 
-const root = mkdtempSync(join(tmpdir(), 'coai-band-tree-'))
-after(() => rmSync(root, { recursive: true, force: true }))
+const root = owned.ownedDir({ after }, 'band-tree')
 
 /** A stand-in for coai-mcp: its behaviour is chosen by BAND_MODE; it writes the pids it makes into BAND_DIR. */
 const STAND_IN = `#!/bin/sh
