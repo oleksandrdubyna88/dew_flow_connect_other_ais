@@ -7105,3 +7105,17 @@ What these tests do not prove: that a real model writes what its task says, answ
 | The epic | `TheAskHookEpicAcceptanceTests` | the real binary with FakeCli rows: the install, an answered call, a call inside the window, the switch, each fail-open road |
 
 What these tests do not prove: the time of a real row in general. The proof run of `RESULTS_e1_proof.md` (fourth attempt, 2026-12-05) did show a real codex consask row answering question 1 inside a real Claude Code session in about 5.7 s.
+
+## The pages module, the Prompts and Commands page and the notifications tab (2026-12-05, v2 epoch 4 E4)
+
+The page tests run the SHIPPED page: `dist/pages/<page>.js` (minified) through `runPage` (`src/test/runPage.ts`) against a small DOM (`pageDom.ts`) that throws on a selector it does not know. No test reads the page's source text for behaviour, and each behaviour test records what the page did without the behaviour.
+
+| Suite | What it proves |
+|---|---|
+| `pagesModule.test.ts` | the host: one panel for each page id, the CSP and nonce, a message with a wrong field dropped, a handler failure answered as `failed` |
+| `thePagesRunFromTheirOwnModule.test.ts` | the entry loads nothing of pages before the first open; the pages module is its own bundle |
+| `facetChips.test.ts` | OR inside a group, AND between groups, each count with the group's own choice left out, chip and text search together |
+| `promptsPage.test.ts` | recorded answers of the two modes (`fixtures/prompts-json.json`, `fixtures/commands-json.json`): chip counts, a chip with a search text, the sort by size, the long mark; Save posts the id and text and the row turns to override, Restore turns it back, a text over the cap shows the size and posts nothing; a read-only row has no Save or Restore and the host refuses one anyway and writes no file; exit 64 and another failure are sentences, never an empty table; a text with a script tag is read back as text |
+| `notificationsPage.test.ts` | the notifications page bundled and minified, run against `fixtures/notices-secret-and-tool.jsonl`: the tab Secret findings holds the secret notices with class, line and context; an older server's notice says it gives no line context; an empty ledger says the server wrote no secret finding; no stand-in value or value-like text of a non-contract field is anywhere in the page; the `coder-tool-unknown` row shows its facts for each reason, escaped, with no action |
+| `bundledPage.test.ts` (additions) | the minified notifications page still defines the functions it embeds by source text, parses, and lists the new tab |
+| `pagesStylesheets.test.mjs` | the page stylesheets are shipped with the page bundles |

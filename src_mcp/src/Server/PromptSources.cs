@@ -1,5 +1,6 @@
 using CoaiMcp.Core.QuestionConsult;
 using CoaiMcp.Core.Rounds;
+using CoaiMcp.Hooks;
 using CoaiMcp.Runners.Consultation;
 using CoaiMcp.Server.RoleJobs;
 
@@ -31,6 +32,8 @@ internal static class PromptSources
 {
     internal const string NoInvocationSelectsIt = "no invocation selects this lens: a round gives each role its universal prompt only, so a saved text would never be read";
 
+    internal const string NoTestProvesItYet = "the ask hook reads its prompt, but no test yet proves that a saved override reaches the real hook, and a prompt that is not proven stays read-only";
+
     internal const string TheTemplateIsReadAlone = "the BA job reads its shipped template and looks up no override";
 
     /// <summary>Every prompt, in the order the page lists them: the reviewers (by role, universal first), cons, consask, the read-only roles, the coder of each vendor.</summary>
@@ -39,6 +42,7 @@ internal static class PromptSources
         .. Reviewers(),
         new PromptSource("consult", "The consultant (cons)", () => RolePrompts.ShippedDefaultFor("consult"), string.Empty),
         .. QuestionPromptSet.Shipped.Prompts.Select(prompt => new PromptSource(prompt.Id, $"consask: {prompt.Title}", () => prompt.Text, string.Empty)),
+        new PromptSource(AskHookQuestion.PromptId, "The ask hook (a question put to the other models)", () => RolePrompts.ShippedDefaultFor(AskHookQuestion.PromptId), NoTestProvesItYet),
         new PromptSource(ScoutPrompt.PromptId, "The scout", () => PromptTemplate.Embedded(ScoutPrompt.PromptResource), string.Empty),
         new PromptSource(JudgePrompt.PromptId, "The judge", () => PromptTemplate.Embedded(JudgePrompt.PromptResource), string.Empty),
         new PromptSource("ba", "The BA", () => PromptTemplate.Embedded(BaPrompt.PromptResource), TheTemplateIsReadAlone),

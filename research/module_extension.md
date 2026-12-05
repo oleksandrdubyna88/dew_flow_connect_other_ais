@@ -14182,3 +14182,39 @@ flowchart LR
 ### Tests (F1)
 
 `remoteHostsLook.test.ts` (F1-L1…L5: one burst, the second look, no chain, cancel, dispose, the allow-list over the names the product makes), `remoteAccountsTwoWindows.test.ts` (F1-W1…W9: two windows over one backing and one fake disk, each with its driver and the real `lookSoon`; the old page is asserted first, then the page after the look; W7 and W7b: a quiet look and a change that cannot land write and wake nothing), `remoteHostsWiring.test.ts` (F1-S1: one watch, one focus hook, the watch filtered and nudging at start, the look the keeper's signal, neither in test mode, with a companion over one-line and several-line samples). The real-editor scenarios F1-H1 (a withdrawal of another window reaches the open tab through the real watch) and F1-H2 (the same with the hosts folder made after the watch started: the measurement of 3.6 of the plan) are in `terminalAccountsScenario.ts` and run only in CI's job *extension · a real editor*.
+
+## The pages module, the Prompts and Commands page, and the notifications tab (v2 epoch 4 E4)
+
+The extension's new pages share one module and are built on `@oleksandrdubyna88/vscode-webview-kit` 0.2.0 (a devDependency at the exact version, installed from GitHub Packages; the page bundles carry the kit code, the extension has no runtime dependency on it).
+
+```mermaid
+flowchart TD
+    Entry["shell/entry.ts: registers coai.openPage, coai.openPromptsPage"] -->|first command| Lazy["shell/lazy.ts"]
+    Lazy --> Pages["shell/modules/pages/index.ts"]
+    Pages --> Host["host.ts: PageHost, one panel per page id (view type coaiPage)"]
+    Host --> Html["pageHtml.ts: CSP with a nonce, kit.css, pages.css, one script"]
+    Pages --> Registry["registry.ts: pagesFor(context)"]
+    Registry --> PP["promptsPage.ts: the page definition, the real ports"]
+    PP --> PH["src/promptsPageHost.ts: PromptsHost, a handler for each message"]
+    PH -->|"coai-mcp --prompts-json / --commands-json"| Server[server]
+    PH -->|"atomic write / delete prompts/id.md"| Files[(data directory)]
+    Host -->|webview| Bundle["dist/pages/prompts.js: prompts.ts, promptsList.ts, promptDetail.ts, facetChips.ts"]
+```
+
+| Piece | What it holds |
+|---|---|
+| `shell/modules/pages/host.ts` | `PageHost`: one panel for each page id, the nonce CSP, `checkMessage` (a message must have exactly the fields and kinds its page declares; an invalid message is dropped), a handler failure answered as `{type:'failed', text}` |
+| `shell/modules/pages/registry.ts`, `index.ts` | which pages exist (`pagesFor(context)`), and the two commands that open one (`coai.openPage` with a page id, `coai.openPromptsPage`) |
+| `shell/modules/pages/promptsPage.ts` | the Prompts page: its messages `ready`, `save`, `restore`, `copy`, `openSetting`, and the real ports (server path, spawn with a 20 s timeout, chat presets from `coai.chatPromptPresets`, the atomic writer) |
+| `src/promptsPageHost.ts` | the Prompts host on ports (no editor import): reads both modes, builds the chat rows, and refuses a Save or Restore in this order: the id guard, the server's `editable`, the byte cap (`MAX_PROMPT_KIB`); after a write it reads again |
+| `pages/prompts*.ts`, `pages/promptDetail.ts` | the page in the webview: kit Tabs (Prompts, Commands), the table with the columns name, facet, source, bytes, estimated tokens and the long mark, the detail pane (text as text, never HTML) |
+| `pages/facetChips.ts` | the local chip filter: OR inside a group, AND between groups, each count computed with the group's own choice left out |
+| `src/notificationsFacts.ts`, `notificationsRead.ts` (`SECRET_FINDING_CODES`, `tabOf`), `notifications.ts` (`findings`) | the notifications page's tab Secret findings and the facts of `coder-tool-unknown` |
+
+**Cold start.** The entry registers the two commands and nothing else; the module, a page bundle and the kit stylesheet are loaded on the first open of a page, so they are not in the activation (`shell/ids.ts` lists the commands, `entryPurity.test.ts` and `scripts/entry-firewall.mjs` hold the entry to that). The bundles and their byte budgets are in `scripts/bundle-entries.json`.
+
+**The Prompts page.** The two modes are the server's: `--prompts-json` lists each prompt with shipped and effective text, override state, `editable` and its reason, bytes and a token estimate; `--commands-json` lists the texts that coai gives the main AI. The chat presets are rows with the facet `chat` and the source `setting`, read where the chat reads them, read-only; their button opens the setting. A page that gets exit 64 shows "update the server"; another failure shows its sentence; neither is an empty table.
+
+**The notifications tab.** `parseNotificationLine` keeps the `findings` list of a notice (class, line, context, note; at most the server's cap of findings, bounded words) and drops everything else, so the page has no field that could hold a secret value. The tab is chosen by notice code from one list (`SECRET_FINDING_CODES`); a notice with no `findings` shows the sentence "This server gives no line context."; an empty tab says "This server wrote no secret finding."; no row has an action. The row of `coder-tool-unknown` shows the job, vendor, model as asked and as resolved, CLI version, reason and tool names, read from the notice's detail (the form the server writes); a detail in another form shows the title and says the facts could not be read.
+
+**Tests.** `pagesModule.test.ts`, `thePagesRunFromTheirOwnModule.test.ts`, `facetChips.test.ts`, `promptsPage.test.ts`, `notificationsPage.test.ts`, `bundledPage.test.ts` (see `research/module_tests.md`).

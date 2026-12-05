@@ -1,0 +1,141 @@
+// The open row of the Prompts and Commands page (v2 epoch 4 E4 s3 t1, t2): the text the server uses, as TEXT; for a prompt the server calls editable an editor with Save and Restore;
+// for everything else the server's reason and nothing to press but Copy (a chat preset also gets a button to its setting). The page decides nothing about what may be written: it
+// posts the id and the text, and the host asks the server again and refuses what the server did not call editable. The cap is checked here too, so a text that is too large posts nothing.
+import { keyOf, type Row } from './promptsRows';
+
+/** The most a prompt text may be, in KiB: the number of `src/promptCap.ts` (`MAX_PROMPT_KIB`), which a test holds to this one. */
+export const MAX_TEXT_KIB = 4096;
+const BYTES_PER_KIB = 1024;
+
+export type Post = (message: Readonly<Record<string, unknown>>) => void;
+
+export interface Detail {
+  readonly root: HTMLElement;
+  /** Opens a row, or closes the pane for `undefined`. */
+  show(row: Row | undefined): void;
+  /** The key of the open row, or empty. */
+  openKey(): string;
+  /** A line under the buttons: what happened to the last press. */
+  say(text: string): void;
+}
+
+/** The bytes of a text as UTF-8: one to four for each character. */
+export function utf8Length(value: string): number {
+  let bytes = 0;
+  for (const character of value) {
+    bytes += widthOf(character.codePointAt(0));
+  }
+
+  return bytes;
+}
+
+/** The UTF-8 width of a code point: one byte below 0x80, two below 0x800, three below 0x10000, else four. */
+const widthOf = (code: number | undefined): number => 1 + [0x80, 0x800, 0x10000].filter((limit) => (code ?? 0) >= limit).length;
+
+/** The sentence for a text above the cap, naming the size and the cap. */
+export const overCap = (bytes: number): string => `The text is ${(bytes / BYTES_PER_KIB).toFixed(1)} KiB; the cap is ${MAX_TEXT_KIB} KiB. Nothing was saved.`;
+
+function made<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const element = doc.createElement(tag);
+  element.className = className;
+  if (text !== undefined) {
+    element.textContent = text;
+  }
+
+  return element;
+}
+
+function button(doc: Document, label: string, press: () => void): HTMLButtonElement {
+  const one = made(doc, 'button', 'coai-detail__button', label);
+  one.setAttribute('type', 'button');
+  one.addEventListener('click', press);
+
+  return one;
+}
+
+/** The text of the row: a box to edit for an editable prompt, a block to read for the rest. Either way it is set as text, never as markup. */
+function textOf(doc: Document, row: Row): HTMLTextAreaElement | HTMLElement {
+  if (!row.editable) {
+    return made(doc, 'pre', 'coai-detail__text', row.text);
+  }
+  const box = made(doc, 'textarea', 'coai-detail__box');
+  box.setAttribute('aria-label', `Text of ${row.title}`);
+  box.value = row.text;
+
+  return box;
+}
+
+/** What Save does with the text in the box: refuse it above the cap (posting nothing), restore on an empty one, else save. */
+function saveOf(row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void): () => void {
+  return () => {
+    const typed = (box as HTMLTextAreaElement).value;
+    const bytes = utf8Length(typed);
+    if (bytes > MAX_TEXT_KIB * BYTES_PER_KIB) {
+      say(overCap(bytes));
+    } else if (typed.trim() === '') {
+      post({ type: 'restore', id: row.id });
+    } else {
+      post({ type: 'save', id: row.id, text: typed });
+    }
+  };
+}
+
+/** The buttons of a row: Copy for every row, Save and Restore for an editable prompt, the setting for a chat preset. */
+function actionsOf(doc: Document, row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void): HTMLElement {
+  const actions = made(doc, 'div', 'coai-detail__actions');
+  actions.appendChild(button(doc, 'Copy', () => { post({ type: 'copy', kind: row.kind, id: row.id }); }));
+  if (row.editable) {
+    actions.appendChild(button(doc, 'Save', saveOf(row, box, post, say)));
+    actions.appendChild(button(doc, 'Restore', () => { post({ type: 'restore', id: row.id }); }));
+  }
+  if (row.kind === 'chat') {
+    actions.appendChild(button(doc, 'Open the setting', () => { post({ type: 'openSetting' }); }));
+  }
+
+  return actions;
+}
+
+/** The lines that say what the row is and why it may not be edited. */
+function factsOf(doc: Document, row: Row): HTMLElement[] {
+  const facts = [made(doc, 'div', 'coai-detail__title', `${row.title} (${row.id})`)];
+  if (!row.editable) {
+    facts.push(made(doc, 'p', 'coai-detail__reason', `Read-only: ${row.reason}`));
+  }
+  if (row.refused !== '') {
+    facts.push(made(doc, 'p', 'coai-detail__reason', `The server does not use the override file: ${row.refused}`));
+  }
+
+  return facts;
+}
+
+/** Below an override, the shipped text it replaces. */
+function shippedOf(doc: Document, row: Row): HTMLElement[] {
+  return row.source === 'override' ? [made(doc, 'div', 'coai-detail__title', 'Shipped text'), made(doc, 'pre', 'coai-detail__text', row.shipped)] : [];
+}
+
+export function createDetail(doc: Document, post: Post): Detail {
+  const root = made(doc, 'div', 'coai-detail');
+  const note = made(doc, 'p', 'coai-detail__note');
+  note.setAttribute('role', 'status');
+  let open = '';
+  const say = (text: string): void => { note.textContent = text; };
+
+  return {
+    root,
+    show: (row) => {
+      root.textContent = '';
+      open = row === undefined ? '' : keyOf(row);
+      root.hidden = row === undefined;
+      if (row === undefined) {
+        return;
+      }
+      const box = textOf(doc, row);
+      for (const part of [...factsOf(doc, row), box, actionsOf(doc, row, box, post, say), note, ...shippedOf(doc, row)]) {
+        root.appendChild(part);
+      }
+      say('');
+    },
+    openKey: () => open,
+    say,
+  };
+}

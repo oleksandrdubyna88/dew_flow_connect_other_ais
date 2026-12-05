@@ -189,6 +189,16 @@ Claude Code can ask you a question with a widget (the tool `AskUserQuestion`). `
 
 The design is in [ARCHITECTURE.md](ARCHITECTURE.md#the-askuserquestion-hook-v2-epoch-4) and the measures are in `v2/epoch-4/e1-ask-hook/RESULTS_s1_spike.md`.
 
+## The Prompts and Commands page (v2, epoch 4)
+
+One page lists every text that coai gives to a model, so that you can read it and change it in one place. It opens from the entry "CoAI: Prompts and Commands" in the title bar of the coai sidebar, or from the command of that name (`coai.openPromptsPage`). Nothing of the page is loaded until the first time it is opened.
+
+- **Two tabs.** *Prompts* are the texts the server sends to reviewers, consultants and role jobs, plus your chat presets. *Commands* are what coai gives the main AI itself: the server instructions, the description of each tool, the `cons` prompt, the text of the roles hook. The Commands tab is read-only.
+- **What a facet is.** The group a text belongs to: gates, review, documents, cons, consask, chat, roles or coder. The chips above the table show each group with its count; the chip *overridden* shows the prompts you changed. Chips of different groups narrow each other (a prompt must match all of them), chips of the same group add up, and the search box narrows what the chips leave. The count on a chip is what you would see if you pressed it.
+- **The size columns.** *Bytes* is the size of the text that is in force now (UTF-8). *Tokens (estimate)* is the bytes divided by 4, and is marked with `~` because it is an estimate and not what any model counts. A text over 3000 bytes carries the mark *long*. The table opens sorted by size, largest first.
+- **How an override is saved.** Open a row, change the text, press Save. The page writes one file, `<data directory>/prompts/<prompt id>.md`, and the server uses it from the next call. An empty text is a restore. The server stays the one that reads: after every write the page asks it again and shows what it now uses, and under an override it keeps showing the shipped text. A text over 4096 KiB is refused with its size and nothing is written; the server reads an override file only up to 64 KiB and shows the refusal beside the prompt if a file is larger.
+- **How it is restored.** Restore deletes that file; the shipped text is in force again. A command row, a chat preset and a prompt the server calls not editable have no Save and no Restore, and the page shows the server's reason. The chat presets keep their own setting: the button *Open the setting* opens it.
+
 ## Security lane
 
 The optional **Security lane** adds reviewer/prompt pairs beside ordinary code and feature reviews.

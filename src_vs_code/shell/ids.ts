@@ -70,9 +70,14 @@ export const INSTALL_COMMANDS: readonly string[] = [
   'coai.installServer',
 ];
 
-/** The commands that belong to the pages module: the one that opens a page of the kit by its id. `COMMANDS` holds it too, in `package.json` order. */
+/** `coai.openPage` opens the page its argument names (a fixed list); `coai.openPromptsPage` is the sidebar's menu entry for the Prompts and Commands page, which a menu cannot give an argument. */
+export const OPEN_PAGE = 'coai.openPage';
+export const OPEN_PROMPTS_PAGE = 'coai.openPromptsPage';
+
+/** The commands that belong to the pages module: the ones that open a page of the kit. `COMMANDS` holds them too, in `package.json` order. */
 export const PAGE_COMMANDS: readonly string[] = [
   'coai.openPage',
+  'coai.openPromptsPage',
 ];
 
 /** The module that runs a command: chat for the chat commands, install for the install command, pages for the page command, legacy for everything else. */
@@ -119,4 +124,5 @@ export const COMMANDS: readonly string[] = [
   'coai.switchConversations',
   'coai.forgetPickedConversation',
   'coai.openPage',
+  'coai.openPromptsPage',
 ];

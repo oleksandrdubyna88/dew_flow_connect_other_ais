@@ -329,6 +329,11 @@
         "command": "coai.openPage",
         "title": "CoAI: open a page",
         "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.openPromptsPage",
+        "title": "CoAI: Prompts and Commands",
+        "category": "ConnectOtherAIs"
       }
     ],
     "configuration": {
@@ -1075,6 +1080,11 @@
           "command": "coai.showRounds",
           "when": "view == coai.panel",
           "group": "navigation@2"
+        },
+        {
+          "command": "coai.openPromptsPage",
+          "when": "view == coai.panel",
+          "group": "navigation@3"
         },
         {
           "command": "coai.installServer",

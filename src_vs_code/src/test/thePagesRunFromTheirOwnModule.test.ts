@@ -37,9 +37,10 @@ test('activation registers the page command and the coaiPage serializer, and loa
   const world = await shell('pages-activate');
   try {
     const { PAGE_COMMANDS, PANEL_PAGE } = ids();
-    assert.deepEqual([...PAGE_COMMANDS], ['coai.openPage']);
+    assert.deepEqual([...PAGE_COMMANDS], ['coai.openPage', 'coai.openPromptsPage']);
     assert.equal(PANEL_PAGE, 'coaiPage');
     assert.ok(world.editor.commands.has('coai.openPage'), 'the shell registers no coai.openPage');
+    assert.ok(world.editor.commands.has('coai.openPromptsPage'), 'the shell registers no coai.openPromptsPage');
     assert.ok(world.editor.serializers.has('coaiPage'), 'the shell registers no coaiPage serializer');
     assert.deepEqual(world.loaded(), [], 'activation loaded a module');
     assert.deepEqual(world.editor.calls.filter((call) => /createWebviewPanel/.test(call)), [], 'activation made a panel');

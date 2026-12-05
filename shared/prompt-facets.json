@@ -47,6 +47,7 @@
     "question-disk": "consask",
     "question-web": "consask",
     "question-opinion": "consask",
+    "ask-hook": "consask",
     "scout": "roles",
     "judge": "roles",
     "ba": "roles",

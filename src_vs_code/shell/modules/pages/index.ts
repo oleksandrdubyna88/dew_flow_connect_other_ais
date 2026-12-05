@@ -5,10 +5,11 @@
 import { mark } from '../../measure';
 import * as vscode from 'vscode';
 import { webviewNonce } from '../../../src/webviewNonce';
-import { PAGE_COMMANDS, PANEL_PAGE } from '../../ids';
+import { OPEN_PAGE, OPEN_PROMPTS_PAGE, PAGE_COMMANDS, PANEL_PAGE } from '../../ids';
 import type { PagesModule } from '../../lazy';
 import { PageHost, type HostPorts, type PanelLike } from './host';
-import { PAGES } from './registry';
+import { PROMPTS_PAGE } from './promptsPage';
+import { pagesFor } from './registry';
 
 mark('pagesBody');
 
@@ -30,16 +31,19 @@ let host: PageHost | undefined;
 
 /** The window's one host, made on first use. */
 const hostOf = (context: vscode.ExtensionContext): PageHost => {
-  host ??= new PageHost(realPorts(context), PAGES);
+  host ??= new PageHost(realPorts(context), pagesFor(context));
 
   return host;
 };
+
+/** The page a command opens: `coai.openPage` opens the page its argument names, and each of the others is the menu entry of one page. */
+const pageOf = (id: string, args: readonly unknown[]): unknown => (id === OPEN_PAGE ? args[0] : id === OPEN_PROMPTS_PAGE ? PROMPTS_PAGE : undefined);
 
 export const command: PagesModule['command'] = (context, id, args) => {
   if (!PAGE_COMMANDS.includes(id)) {
     throw new Error(`ConnectOtherAIs: the command ${id} is registered by the shell for the pages module, but that module does not run it`);
   }
-  hostOf(context).openPage(args[0]);
+  hostOf(context).openPage(pageOf(id, args));
 };
 
 export const restorePanel: PagesModule['restorePanel'] = (context, panel, state) => {
