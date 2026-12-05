@@ -41,15 +41,19 @@ export interface CredsSpikeFacts {
   readonly road: CredsRoad | undefined;
   /** S4: the calls that can open a consent dialog. The plan's list until the spike has measured it. */
   readonly consentTools: readonly string[];
-  /** S4: creds answers no second call while a dialog is open, so the client queues its calls. `false` until measured. */
+  /** S4: creds answers no second call while a dialog is open, so the client queues its calls. MEASURED `false` (2026-12-05: the second call was answered while a dialog waited; RESULTS_s1_spike.md row 19). */
   readonly serializesCalls: boolean;
-  /** S2: the signal of a dropped session (story s3 reads it). `'unknown'` until measured. */
+  /**
+   * S2: the signal of a dropped session (story s3 reads it). `'unknown'` until measured. The spike (2026-12-05) measured that the terminal of `creds_open_terminal` does NOT close when ssh ends, so a close event is no signal;
+   * the value stays `'unknown'` until the creds change (the terminal runs ssh as its own process) is released and measured.
+   */
   readonly dropSignal: DropSignal;
   /** S3: the road of a file to the host (story s4 reads it). `'unknown'` until measured. */
   readonly fileRoad: 'unknown';
   /**
    * S2 (the naming probe of the spike): the tool that opens a saved session's terminal. `creds_open_terminal` is the plan's value (its terminal is named `Creds: <host> / <session>`); the spike
-   * confirms it or names `creds_run`. Story s3 reads it; no other file names the tool.
+   * confirms it or names `creds_run`. Story s3 reads it; no other file names the tool. MEASURED 2026-12-05: `creds_open_terminal` works on the SSH host entry (its terminal is named `Creds SSH: <folder> / <entry>`);
+   * on a `terminal` entry it is refused, and `creds_run` on a terminal entry is refused ("has no command"). RESULTS_s1_spike.md rows 5, 6 and 14.
    */
   readonly attachTool: 'creds_open_terminal' | 'creds_run';
   /**

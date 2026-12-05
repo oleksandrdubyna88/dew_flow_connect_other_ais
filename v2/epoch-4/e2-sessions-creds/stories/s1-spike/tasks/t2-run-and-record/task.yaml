@@ -1,5 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-run-and-record
+status: partial  # RESULTS_s1_spike.md is written: d1 and d2 done. d3: no drop signal; the owner decided 2026-12-05 "creds change first" (own repo, PR and release), E2 words unchanged, R1 does not apply. d4: 1968 bytes equal, 47832 bytes fails (open for the lead)
 title: "The run on the owner's Windows with a WSL or VM host, recorded as facts and as the rules the product may rely on"
 kind: measure
 complexity: 3
