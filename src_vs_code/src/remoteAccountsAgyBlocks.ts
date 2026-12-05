@@ -17,7 +17,7 @@
  * <p>Pure — no `vscode`: the store is handed a read and a write.</p>
  */
 
-import type { AccountsRead } from './remoteAccountsReply';
+import type { AccountsRead, AgySide } from './remoteAccountsReply';
 import { ACCOUNTS_SKIP_AGY } from './remoteAccountsScript';
 
 /** Why a place is blocked: the outcome of the quota command that was not a read. */
@@ -173,8 +173,19 @@ export const firstOperandOf = (block: AgyBlock | undefined, storeFull = false): 
 /** The memory's flag for a place that was not asked because the store was full: only while it has no block of its own. */
 export const flagStoreFull = (storeFull: boolean, block: AgyBlock | undefined): true | undefined => (storeFull && block === undefined ? true : undefined);
 
-/** The reading of a first reply, as far as the blocks care: its found agy side, or nothing. */
-const agyFoundOf = (read: AccountsRead | undefined): AgyReply | undefined => (read?.kind === 'read' && read.agy.state === 'found' ? read.agy : undefined);
+/**
+ * The reading of a first reply, as far as the blocks care: its found agy side, or the quota failure and the version that an unreadable (credential-shaped) agy side carries apart from
+ * its display data, or nothing. A reply whose email tripped the credential net still tells that the quota command went wrong.
+ */
+function agyReplyOf(agy: AgySide): AgyReply | undefined {
+  if (agy.state === 'found') {
+    return agy;
+  }
+
+  return agy.state === 'unreadable' ? agy.quotaFailure : undefined;
+}
+
+const agyFoundOf = (read: AccountsRead | undefined): AgyReply | undefined => (read?.kind === 'read' ? agyReplyOf(read.agy) : undefined);
 
 /** What a first reply does to the place's block in the store: the quota went wrong, was read, or says nothing (`agyBlockAfter`). Returns the block the store holds after. */
 export function agyBlockApplied(blocks: AgyBlocks, place: string, read: AccountsRead | undefined): AgyBlock | undefined {

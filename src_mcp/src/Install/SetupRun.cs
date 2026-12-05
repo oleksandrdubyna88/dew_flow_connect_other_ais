@@ -1,3 +1,4 @@
+using CoaiMcp.Hooks;
 using CoaiMcp.Runners.Processes;
 
 namespace CoaiMcp.Install;
@@ -176,7 +177,7 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
 
     private IReadOnlyList<ClientRun> Plan(IReadOnlyList<FoundClient> found, BinaryChoice binary, ManifestRecord? restore)
     {
-        var inputs = new PlanInputs(args.Remove ? Wanted.Remove : Wanted.Install, binary.Path, args.Binary.Length > 0, host.IsWindows, File.Exists, host.InClaudeSession);
+        var inputs = new PlanInputs(args.Remove ? Wanted.Remove : Wanted.Install, binary.Path, args.Binary.Length > 0, host.IsWindows, File.Exists, host.InClaudeSession, deps.AskHook ?? AskHookSpikeFacts.Capability);
 
         return [.. found.Select(client => new ClientRun(client, !client.Found ? [] : binary.Missing.Length > 0 && client.Cli != Client.Agy ? RefusedTargets(client.Cli, binary.Missing) : PlanTargets(client.Cli, inputs, restore)))];
     }
@@ -202,7 +203,7 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
 
             return line is null
                 ? PlannedTarget.Nothing(target.Cli, target.Kind, target.FileOf(host), "that install did not change this target")
-                : Writable(ClientPlan.Restore(target, host, read, line.Before?.ToEntry(), line.After?.ToEntry(), host.InClaudeSession));
+                : Writable(ClientPlan.Restore(target, host, read, line.Before?.ToEntry(), line.After?.ToEntry(), host.InClaudeSession, inputs.AskHook));
         }
 
         var interrupted = inputs.Wanted == Wanted.Install && read is ConfigRead.Found { Entry: null } ? InstallBackup.InterruptedEntry(host, target.Cli, target.Kind) : null;

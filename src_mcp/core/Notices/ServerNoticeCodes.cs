@@ -144,6 +144,17 @@ public static class ServerNoticeCodes
     /// </summary>
     public const string CoderToolUnknown = "coder-tool-unknown";
 
+    /// <summary>
+    /// The AskUserQuestion hook answered a call in the place of the person (epoch 4 E1, SPEC E). Class <c>outcome</c>. Subject is the session and the call. It names each question, the labels chosen and the models that agreed. Shown on the notifications page only: the owner decided on 2026-12-02 that no toast shows it.
+    /// </summary>
+    public const string AskHookAnswered = "ask-hook-answered";
+
+    /// <summary>The rows of the hook did not settle every question, so the person got Claude Code's own widget (epoch 4 E1). Class <c>outcome</c>, no toast. Subject is the session and the call.</summary>
+    public const string AskHookNotSettled = "ask-hook-not-settled";
+
+    /// <summary>The hook could not try at all: consask is off or has no row, the deadline came, or the output could not be written (epoch 4 E1). Class <c>failure</c>. Subject is the reason; at most one a day for each reason.</summary>
+    public const string AskHookFailed = "ask-hook-failed";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -180,5 +191,8 @@ public static class ServerNoticeCodes
         WorkRunPartial,
         WorkRunBaseRed,
         CoderToolUnknown,
+        AskHookAnswered,
+        AskHookNotSettled,
+        AskHookFailed,
     ];
 }

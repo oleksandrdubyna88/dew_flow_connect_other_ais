@@ -340,10 +340,11 @@ public sealed class TheReviewerFailuresAreWrittenDownTests : IDisposable
                 + "replacing either would have split the ledger the page reads (codex)");
         ProductionSources.FilesMentioning("Noticing.Through(").Keys.Should()
             .Equal(["src_mcp/src/Program.cs"], "one composition, in one place");
-        ProductionSources.FilesMentioning("Noticing.None").Keys.Should()
-            .Equal(["src_mcp/src/Program.cs"],
+        ProductionSources.FilesMentioning("Noticing.None").Keys.Order().Should()
+            .Equal(["src_mcp/src/Hooks/AskHookConsultants.cs", "src_mcp/src/Program.cs"],
                 "and the only production users of the silent one are the one-shot modes, composed there, which "
-                + "answer on stdout and exit — a writer thread there is one nobody drains");
+                + "answer on stdout and exit — a writer thread there is one nobody drains; the --ask-hook mode composes its consult service in "
+                + "AskHookConsultants (epoch 4 E1) and writes its own notices through AskHookNotices, one synchronous append each");
     }
 
     private static NormalisedReview Reviewed() => new([], []);

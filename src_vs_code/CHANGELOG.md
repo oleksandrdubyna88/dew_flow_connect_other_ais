@@ -1,5 +1,28 @@
 # Changelog
 
+## Extension 2.3.0 — 2026-12-03
+
+**The accounts tab of another window follows.** When you stop or start the round, withdraw or give the permission,
+or refuse a host in one window, the tab of every other window of the same side shows it about a second later, or a
+few seconds later when the editor shares its state late; when it shares it later still, that window shows it when
+you return to it. Before, it showed the old state until a reload; the reads were already stopped in every window.
+After *Start the round* or *Allow reading* in one window, the other windows also start to read again, with the same
+delay.
+
+**The accounts tab, more careful as root and more exact.**
+- As root, the tab finds `id`, `stat` and `readlink` in the system folders only, before any other check.
+- The question for a new permission says that Codex is started (`codex app-server`), that Codex and Antigravity call
+  their own vendor with their own sign-in, and that one line of Antigravity's log is read.
+- The Codex row shows the Codex version, from Codex's own answer.
+- Emails up to 254 bytes are shown.
+- A Claude usage read that comes after the account read keeps the first reading's time and duration. If it cannot
+  be read, the first reading stays and the row says why the usage is missing.
+- When an Antigravity reply is dropped or its email is hidden as a credential, its quota failure is still
+  recorded, so that Antigravity version is not asked for the quota again.
+- A reply hidden as a credential keeps the root warning about a program in a folder others can write.
+
+The permission you gave stays valid. It is not asked again.
+
 ## Extension 2.2.0 — 2026-11-27
 
 **Codex and Antigravity in the accounts tab, as they show themselves.**

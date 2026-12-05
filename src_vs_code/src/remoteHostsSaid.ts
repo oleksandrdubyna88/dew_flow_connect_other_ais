@@ -65,6 +65,9 @@ export interface PermissionRowSaid {
 }
 
 export const HOSTS_SAID = {
+  /** F1, 3.6: the hosts folder could not be made before the watch of other windows started; the watch starts anyway. */
+  folderNotMade: (reason: string, side: string): string =>
+    `CoAI could not make the folder of the refused hosts on ${side} (${reason}). This window still watches for the changes of other windows, but it may miss them. Its tab is up to date again after you return to the window.`,
   /** W1: the title of the change question. */
   title: (host: string): string => `Read the host “${host}” over ssh, or not?`,
   /** W3: how the host stands, an older "yes" row, one sentence for each button that is offered, then the side. */

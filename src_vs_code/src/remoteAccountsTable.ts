@@ -455,7 +455,7 @@ function codexSideRow(shell: Shell, codex: Exclude<Reading['codex'], { state: 'a
     return sentenceRow(shell, unsafeSaid(codex.path));
   }
 
-  return codex.why === 'credential-shape' ? sentenceRow(shell, NOT_SHOWN_SAID) : undefined;
+  return codex.why === 'credential-shape' ? { ...sentenceRow(shell, NOT_SHOWN_SAID), warning: warningOf(codex.unsafePath) } : undefined;
 }
 
 const codexRow = (place: string, codex: Reading['codex'], readAt: number): ToolRow | undefined =>
@@ -521,7 +521,7 @@ function agyRow(place: string, agy: Reading['agy'], readAt: number, block: AgyBl
     return sentenceRow(shell, unsafeSaid(agy.path));
   }
 
-  return agy.state === 'unreadable' ? sentenceRow(shell, NOT_SHOWN_SAID) : agyFoundRow(shell, agy, block, storeFull);
+  return agy.state === 'unreadable' ? { ...sentenceRow(shell, NOT_SHOWN_SAID), warning: warningOf(agy.unsafePath) } : agyFoundRow(shell, agy, block, storeFull);
 }
 
 // ───────────────── a place ─────────────────

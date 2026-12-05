@@ -190,3 +190,102 @@ export async function theWslPlacesAreInTheTabsModel(): Promise<void> {
     await putBack(accounts, sessions, before, [terminal]);
   }
 }
+
+const pauseFor = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/**
+ * THE TIMING THAT MAKES THESE SCENARIOS PROVE THE FILE EVENT. Turning the watch on nudges the one look (`remoteHostsLook.ts`): a look 1 s later and one more
+ * 5 s after that. If another window wrote inside those 6 s, the look of the start could show the change with no file event ever arriving, and a broken
+ * watcher would pass. So a scenario turns the watch on, waits until BOTH looks of the start have run (`START_LOOKS_MS`, then the door's counter of looks is
+ * asked for them), and only then lets the other window write. Nothing is pending after that: the focus hook is off in test mode, no own write is under way,
+ * and a burst ends after its second look. So the one thing that can make the tab change within `LOOK_WITHIN_MS` is the report of the file event, followed by
+ * its look 1 s later; no other look can come in that time. The counter is read again after the change: a look that was counted after the write is the one the
+ * event made.
+ */
+const START_LOOKS_MS = 7_500;
+
+/** After the write: the look 1 s after the event, the editor's own delay of a file event, and a read of the folder. Well under the 6 s of a start. */
+const LOOK_WITHIN_MS = 3_000;
+
+/** Turns the real watch on and waits until the two looks of the start have run. Returns how many looks the window had made by then. */
+async function watchedAndQuiet(sessions: Doors['sessions']): Promise<number> {
+  const first = sessions.looks();
+  sessions.watchFolder(true);
+  await pauseFor(START_LOOKS_MS);
+  const made = sessions.looks();
+  assert.ok(made - first >= 2, `the start of the watch made ${made - first} look(s), not the two of a burst; the scenario would prove nothing`);
+
+  return made;
+}
+
+/**
+ * F1-H1 of `todo/PLAN_accounts_tab_follow_ups_after_r12.md`: the tab of this window follows a withdrawal written by ANOTHER window, with the real watch of
+ * the editor. The permission is given, a round ran, the tab is open and the watch is on (it is off in test mode until a scenario asks). Then another window
+ * (a second keeper over the same folder, whose change signal goes to nobody here) withdraws: within 3 s the model of the tab says `none` and the timer
+ * would no longer be armed. The watch is turned off before the profile is put back. Red without the watch: nothing in this window tells it of the write.
+ * CI's real-editor job runs it; it cannot start on a machine without a display.
+ */
+export async function aWithdrawalOfAnotherWindowReachesTheOpenTab(): Promise<void> {
+  const { accounts, sessions } = await doorsOf();
+  const before = await sessions.found();
+  accounts.replaceCall(async (): Promise<RemoteRun> => ({ kind: 'answered', code: 0, stdout: '' }));
+  const name = `Creds: ${HOST_A} / s1`;
+  const terminal = vscode.window.createTerminal({ name });
+  try {
+    await seesTheStore(accounts);
+    await until(() => vscode.window.terminals.some((one) => one.name === name), 'the terminal did not open');
+    assert.equal((await sessions.allow()).kind, 'given', 'the permission was not given through the keeper');
+    await until(() => accounts.memoryHosts().length === 1, 'the round did not remember its host');
+    await until(() => !accounts.running(), 'the round of the Allow did not end');
+    await vscode.commands.executeCommand('coai.terminalAccounts');
+    await until(() => accounts.lastModel()?.permission.kind === 'given', 'the tab does not show the permission');
+    assert.equal(await accounts.armed(), true, 'with the permission and an eligible terminal the timer would be armed, so "not armed" below proves nothing');
+
+    const quiet = await watchedAndQuiet(sessions);
+    assert.equal(await sessions.anotherWindow().withdraw(), 'withdrawn', 'the other window did not withdraw');
+
+    await until(() => accounts.lastModel()?.permission.kind === 'none', 'the tab did not follow the withdrawal of another window', LOOK_WITHIN_MS);
+    assert.ok(sessions.looks() > quiet, 'the tab changed with no look after the write: the change did not come through the watch');
+    assert.equal(await accounts.armed(), false, 'the round of this window was left armed after the permission was withdrawn in another window');
+  } finally {
+    sessions.watchFolder(false);
+    await putBack(accounts, sessions, before, [terminal]);
+  }
+}
+
+/**
+ * F1-H2: the measurement of 3.6. The same as F1-H1, with the hosts folder REMOVED before the watch starts, and an *Allow* of another window as the change
+ * (with the folder gone the grant is gone too, so there is no withdrawal to give). The window is blank first (`restore`), so no copy of its own can make the
+ * folder again; the tab is open with no permission; the folder goes; the watch starts; another window gives the permission, which makes the folder again
+ * through its one maker. If the tab says `given` within 3 s, a watch under the parent sees a folder that did not exist when it started. If it does not,
+ * the rule of 3.6 applies: `bindRemoteSessions` makes the folder first through `remoteRefusalsDisk.ts`'s maker. CI's real-editor job answers it.
+ */
+export async function aWriteIntoAFolderMadeAfterTheWatchStartedReachesTheOpenTab(): Promise<void> {
+  const { accounts, sessions } = await doorsOf();
+  const before = await sessions.found();
+  accounts.replaceCall(async (): Promise<RemoteRun> => ({ kind: 'answered', code: 0, stdout: '' }));
+  // The first press of the icon asks the one question when there is no permission; nobody can answer a modal here.
+  sessions.replaceQuestion(async () => false);
+  const name = `Creds: ${HOST_A} / s1`;
+  const terminal = vscode.window.createTerminal({ name });
+  try {
+    await sessions.restore({ list: undefined, row: undefined, file: undefined, withdrawn: [] });
+    await until(() => vscode.window.terminals.some((one) => one.name === name), 'the terminal did not open');
+    await vscode.commands.executeCommand('coai.terminalAccounts');
+    await until(() => accounts.lastModel()?.permission.kind === 'none', 'the tab does not show "no permission"');
+    await pauseFor(1_000);
+
+    await sessions.removeFolder();
+    const quiet = await watchedAndQuiet(sessions);
+    assert.equal((await sessions.anotherWindow().allow()).kind, 'given', 'the other window did not give the permission');
+
+    await until(() => accounts.lastModel()?.permission.kind === 'given', 'the tab did not follow a write into a folder that did not exist when the watch started', LOOK_WITHIN_MS);
+    assert.ok(sessions.looks() > quiet, 'the tab changed with no look after the write: the change did not come through the watch');
+  } finally {
+    sessions.watchFolder(false);
+    sessions.replaceQuestion(undefined);
+    // The folder is made again by the one maker, so the restore below finds it.
+    await sessions.anotherWindow().allow().catch(() => undefined);
+    await putBack(accounts, sessions, before, [terminal]);
+  }
+}

@@ -446,17 +446,20 @@ const firstOf = (read: AccountsRead): FirstRead => (read.kind === 'claude-only' 
 const withClaudeTime = (joinedMemory: HostMemory, prev: HostMemory, nowMs: number): HostMemory =>
   (joinedMemory.reading === undefined ? joinedMemory : { ...joinedMemory, reading: { read: joinedMemory.reading.read, atMs: prev.reading?.atMs ?? nowMs, claudeAtMs: nowMs } });
 
-/** The memory and the usage set after a usage call: the reading is the joined one, the miss is kept for the cell, the key is counted when it was READ. */
-function joinedState(state: RoundState, host: string, took: Joined, nowMs: number, tookMs: number): RoundState {
+/**
+ * The memory and the usage set after a usage call: the reading is the joined one, the miss is kept for the cell, the key is counted when it was READ. The duration stays the FIRST call's,
+ * as the time of the place's reading does: the age's hover says how long that call took, and the follow-up's duration beside the first call's time would name a call the time is not of.
+ */
+function joinedState(state: RoundState, host: string, took: Joined, nowMs: number): RoundState {
   const prev = state.memory.get(host) ?? {};
   const base = took.changed ? withClaudeTime(readMemory(prev, host, took.reading, nowMs), prev, nowMs) : prev;
-  const next: HostMemory = { ...base, usageMiss: took.usageMiss, tookMs };
+  const next: HostMemory = { ...base, usageMiss: took.usageMiss };
 
   return { ...state, memory: put(state.memory, host, next), roundUsage: took.counted === undefined ? state.roundUsage : new Set([...state.roundUsage, took.counted]) };
 }
 
 /** The usage call is back: the closed host and the checks are those of any result; then the reply is joined to the first reading. */
-async function settledUsage(context: Context, state: RoundState, host: string, first: Reading, run: RemoteRun, startedMs: number): Promise<Step> {
+async function settledUsage(context: Context, state: RoundState, host: string, first: Reading, run: RemoteRun): Promise<Step> {
   const { seams } = context;
   if (!hostLive(seams, host)) {
     return closedStep(context, state);
@@ -467,7 +470,7 @@ async function settledUsage(context: Context, state: RoundState, host: string, f
   }
   const came: UsageCame = run.kind === 'answered' ? { kind: 'parsed', read: seams.parse(run, 'claude-usage') } : { kind: 'refused', sentence: run.refusal };
   const nowMs = seams.now();
-  const next = joinedState(state, host, joined(first, claudeKeyOf(first, host), came, host), nowMs, Math.max(0, nowMs - startedMs));
+  const next = joinedState(state, host, joined(first, claudeKeyOf(first, host), came, host), nowMs);
   seams.landed(next.memory, host);
 
   return { kind: 'published', state: next, read: undefined };
@@ -614,10 +617,9 @@ async function usageStep(context: Context, state: RoundState, host: string, firs
   if (early !== undefined) {
     return early;
   }
-  const startedMs = context.seams.now();
   const got = await run(modeFor('usage'), digest);
 
-  return aside(context, state, host, got) ?? settledUsage(context, admitted(state, host), host, first, got as RemoteRun, startedMs);
+  return aside(context, state, host, got) ?? settledUsage(context, admitted(state, host), host, first, got as RemoteRun);
 }
 
 /** The first reading of a place with no account lines in its reply: nothing can be asked for, and the cell says so. */

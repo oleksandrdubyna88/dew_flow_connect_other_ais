@@ -70,7 +70,9 @@ export function stdoutOf(host: string, nth: number, read: AccountsRead, noLines 
     : [];
 
   // a found agy whose quota failed says so in the frame too, as the script does: the round looks for that line before it trusts a reply it is not going to publish
-  const agy = read.kind === 'read' && read.agy.state === 'found' && read.agy.usage.state === 'failed' ? ['COAI-VENDOR agy found', agyUsageLine(read.agy.usage.why)] : [];
+  // (an agy that is unreadable because a value looked like a credential still says it in the frame: its failure is carried apart from the redacted values)
+  const failed = read.kind !== 'read' ? undefined : read.agy.state === 'found' ? read.agy.usage : read.agy.state === 'unreadable' ? read.agy.quotaFailure?.usage : undefined;
+  const agy = failed !== undefined && failed.state === 'failed' ? ['COAI-VENDOR agy found', agyUsageLine(failed.why)] : [];
 
   return [JSON.stringify({ host, nth }), 'COAI-ACCOUNTS 1', 'COAI-JQ found', ...found, ...agy, 'COAI-ACCOUNTS-END', ''].join('\n');
 }

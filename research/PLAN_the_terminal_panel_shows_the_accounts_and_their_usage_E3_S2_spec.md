@@ -1,6 +1,6 @@
 # PLAN — E3.S2 spec: revision 2 of the accounts script, its parser by mode and the round's join (CORNERSTONE)
 
-> Status: **plan only, nothing implemented yet, 2026-11-26.** Written by Fable before any code of the story.
+> Status: **IMPLEMENTED, 2026-12-02.** Built in #1055, extension 2.1.0; entries 6.2 and 6.3 made it revision 3 in 2.2.0. The text below is the spec as written. Written by Fable before any code of the story.
 > Cornerstone spec of story E3.S2 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3.md)
 > (parent [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md):
@@ -21,7 +21,7 @@
 
 - **Read:** the parent as named above; its appendix, § K.4, § K.12, § K.29 and § K.31; W9
   (`research/RESULTS_wsl_on_this_pc.md` on the plan's branch) and W6, W7 and W8
-  ([../research/RESULTS_accounts_and_usage_on_a_vm.md](../research/RESULTS_accounts_and_usage_on_a_vm.md), § 13 on
+  ([RESULTS_accounts_and_usage_on_a_vm.md](RESULTS_accounts_and_usage_on_a_vm.md), § 13 on
   the plan's branch); the code on `origin/main` at `401bbf0a`: `src/remoteAccountsScript.ts` (the text of revision
   1: 222 lines, sha256 `e42bae87…`), `src/remoteAccountsReply.ts:132-150` (`ACCOUNTS_GRAMMAR`), `:303`
   (`firstFault`), `:431` (`readAccounts`), `src/remoteAccountsRound.ts:39` (`USAGE_POLICY`), `:108`

@@ -12,7 +12,7 @@ import { NOW, agyOf, claude, codexOf, inputOf, memoryOf, reading, seen } from '.
 
 /**
  * The owner's decision of 2026-11-27: a vendor program (Claude Code, Codex, Antigravity) that runs as root from a path another user can write is READ, and its row says so
- * in one muted line under the account. A TOOL there is still refused (the script's runs: `remoteAccountsRuns.test.ts`, `remoteAccountsUid0.test.ts`). And a row that
+ * in one muted line under the account. A TOOL there is still refused (the script's runs: `remoteAccountsRuns*.test.ts`, `remoteAccountsUid0.test.ts`). And a row that
  * is refused, or only says why its tool was not read, says it ONCE.
  */
 
