@@ -1,6 +1,6 @@
 # PLAN — E1 gate G2: the Opus review of the S1 and S2 specs
 
-> Status: **plan only, a review record — applied 2026-11-19; nothing implemented.** Gate G2 of
+> Status: **IMPLEMENTED, 2026-12-02.** A review record, applied 2026-11-19; the code it judged shipped in extension 2.1.0 (#1047). The text below is the record as written. Gate G2 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md)
 > (§ 6) over [the S1 spec](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_S1_spec.md) and
 > [the S2 spec](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_S2_spec.md), judged against the parent
@@ -225,7 +225,7 @@ security findings fixed in the documents they live in; N1 folded inside E1's fil
 | S-6 — no package manager is run | A scan and a run | S2: A2-T12 (c), A2-T25, B42 |
 | S-7 — a missing `stat` | Said: the closed word `no-stat` | S2: R1, § A2.3, § A2.4, § A2.5, § A2.7 (`statMissing`), A2-T15, A2-T19, B44, X15. Stories: § 4 C2, S4 |
 | S-8 — `timestamp` compared as text | Named | S2: § A2.14 residual 8 |
-| § 5 — N2, the session script's call line | A todo outside this plan | [PLAN_the_session_script_call_line_cannot_be_cut.md](PLAN_the_session_script_call_line_cannot_be_cut.md); S2 § A2.14 N2; Stories § 10 open point 8 |
+| § 5 — N2, the session script's call line | A todo outside this plan | [PLAN_the_session_script_call_line_cannot_be_cut.md](../todo/PLAN_the_session_script_call_line_cannot_be_cut.md); S2 § A2.14 N2; Stories § 10 open point 8 |
 
 **What did not fit cleanly, said so the caller can judge it.**
 

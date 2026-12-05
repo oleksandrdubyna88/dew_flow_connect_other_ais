@@ -155,6 +155,7 @@ export function recordingEditor(): RecordingEditor {
     CancellationTokenSource: class { token = { isCancellationRequested: false }; },
     Position: class { constructor(public readonly line: number, public readonly character: number) {} },
     Range: class { constructor(public readonly start: unknown, public readonly end: unknown) {} },
+    RelativePattern: class { constructor(public readonly base: unknown, public readonly pattern: string) {} },
     Uri: { file: uri, parse: (one: string) => uri(one), joinPath: (base: { fsPath: string }, ...rest: string[]) => uri(join(base.fsPath, ...rest)) },
     ViewColumn: { One: 1, Two: 2, Active: -1, Beside: -2 },
     StatusBarAlignment: { Left: 1, Right: 2 },
@@ -185,6 +186,8 @@ export function recordingEditor(): RecordingEditor {
       workspaceFolders: undefined,
       getConfiguration: () => ({ get: () => undefined, update: async () => undefined, has: () => false, inspect: () => undefined }),
       fs: { readFile: async () => new Uint8Array(), writeFile: async () => undefined, stat: async () => ({}) },
+      // The watch of the hosts folder (`remoteSessionHost.ts`, F1) is started outside test mode; nothing here reports a file change.
+      createFileSystemWatcher: () => ({ dispose: () => undefined, onDidCreate: () => disposable, onDidChange: () => disposable, onDidDelete: () => disposable }),
     }),
   };
 

@@ -1,6 +1,6 @@
 # PLAN — E2 stories: one permission, and a table that can be read
 
-> Status: **plan only, nothing implemented yet, 2026-11-26.** The stories of epic E2 of
+> Status: **IMPLEMENTED, 2026-12-02.** Shipped in extension 2.1.0 (#1055, release #1057). The text below is the plan as written. The stories of epic E2 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
 > (its `## Epics` § *E2*, §§ 1–3 of *The design*, *Security*, *Test plan*, *Definition of Done*, *Merge conditions* and
 > *Re-review for epoch 3*). Written by Opus when the epic started, on `feat/terminal-accounts-e2`, cut from `2df01bb4`
@@ -670,7 +670,7 @@ describes what they built). Serves merge condition 6 and the owner's reading of 
   thing that cannot be read counts as withdrawn, the read caps (16 withdrawal names, 256 bytes each: X12), the tab
   and its CSP, the residuals 1–19 of the S1 spec (§ P14); `research/module_extension.md` (a section for E2 after `:13993`), `research/module_tests.md`,
   `research/architecture.md`; the boundary sentence in
-  [research/PLAN_the_chat_opens_from_a_terminal.md](../research/PLAN_the_chat_opens_from_a_terminal.md) (its per-host
+  [research/PLAN_the_chat_opens_from_a_terminal.md](PLAN_the_chat_opens_from_a_terminal.md) (its per-host
   consent is replaced: the parent's *Boundaries*, Q1); § 12 of this document filled from the code as built.
 - **Not edited.** `src_vs_code/CHANGELOG.md` (the release is one for the whole plan; its prose is written then) and
   `POST_DEPLOY.md` (E1's question stands; § 12).

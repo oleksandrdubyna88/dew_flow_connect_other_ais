@@ -7,8 +7,13 @@ name: pr · title
 #
 # The pull request title becomes the line in main's history (rebase keeps commits, squash uses the
 # title), so it has to say what changed in the family's own shape: `type: what changed`.
+#
+# The trigger is `pull_request`, not `pull_request_target`: since 2026-12-02 GitHub blocks
+# `pull_request_target` in public repositories by default, the run ended in startup_failure and this
+# required check never appeared. The job needs only read access, which `pull_request` gives, also
+# to a pull request from a fork.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -47,11 +52,15 @@ jobs:
       # files under some package are all documentation (`.md` and pictures) is refused. A step of THIS job, because this job is a
       # required check — a job of its own would be advisory until branch protection named it.
       #
-      # `pull_request_target` checks out the BASE branch, so the script that runs is main's, never the
-      # pull request's own code; the title reaches it as an environment variable, never pasted into
-      # the shell.
+      # The checkout takes the BASE commit, so the script that runs is main's, never the pull
+      # request's own copy. (`pull_request` alone would check out the merge commit.) This holds
+      # only while the workflow runs as written: under `pull_request` GitHub runs the pull
+      # request's own copy of THIS file, so a pull request that edits this file can drop the
+      # checkout or the guard — read a change to it in review. The title reaches the script as an
+      # environment variable, never pasted into the shell.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Documentation alone never opens a release

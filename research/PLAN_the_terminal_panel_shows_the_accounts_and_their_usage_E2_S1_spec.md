@@ -1,6 +1,6 @@
 # PLAN — E2.S1 spec: one permission, its withdrawal and the one door (SECURITY SPEC)
 
-> Status: **plan only, nothing implemented yet, 2026-11-26.** The security spec of story E2.S1 of
+> Status: **IMPLEMENTED, 2026-12-02.** Built in #1055, extension 2.1.0. The text below is the spec as written. The security spec of story E2.S1 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md)
 > (parent [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md),
 > § 3, *Security*, *Test plan*, *Owner decisions* 21–23 and Q1). Written by Fable before any S1 code (the security row

@@ -1,6 +1,6 @@
 # PLAN — E3 stories: WSL on this PC, and revision 2 of the script
 
-> Status: **plan only, nothing implemented yet, 2026-11-26 — gate E3-G1 passed with its fixes applied (§ 11).**
+> Status: **IMPLEMENTED, 2026-12-02.** E3 and E4 shipped in extension 2.1.0 (#1055, release #1057); gate E3-G1 passed with its fixes (§ 11). The text below is the plan as written.
 > The stories of epic E3 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
 > (its `## Epics` § *E3* and § *E4*, §§ 2, 4 and 5 of *The design*, *Security*, the *Test plan*, the *Definition of

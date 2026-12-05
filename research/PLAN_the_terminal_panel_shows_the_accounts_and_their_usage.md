@@ -1,26 +1,20 @@
 # PLAN — the terminal panel shows the AI accounts of the open ssh hosts, and their usage
 
-> Status: **In progress, 2026-11-27 — epoch 7 is approved by the owner; E1 to E4 are released as extension 2.1.0; of E5, the gate R12 is not run; E6, the `jq` installer, is parked (6.1); the tab is to read agy's quota and account (6.2) and Codex's account, plan and limits from Codex itself (6.3) — plan only here, the code is a pull request of its own.**
-> How the plan came here is in the ledger below; the status as it said so before: the appendix, § K.24,
-> § K.34, § K.42 and § K.45. **Epoch 6 took three changes on 2026-11-27**, all the owner's — 6.1 (E6 is
-> parked), 6.2 (agy: `agy -p /quota`, and one line of agy's own log for the account) and 6.3 (Codex:
-> `codex app-server` in place of the session files) — **and the owner approved epoch 7 the same day with NO
-> re-review** (*Re-review for epoch 7*; how 6.3 is counted is marked there for the owner). **Epoch 7 has one
-> change**, 7.1 — as root a vendor program in a folder that another user can write is run with a warning,
-> not refused; **one more stops the plan**. Extension 2.1.0 (2026-11-27; #1055, #1057) holds E2 to E4;
-> 2.1.1 is a wording fix. E5: R7 passed in WSL and on the VM, R10 is recorded, R12 is open. No code of E6
-> exists. The script of 6.2 and 6.3 is revision 3 (§ 4), on the branch `fix/accounts-agy-tab`. Scope: `src_vs_code` only — the icon in the terminal panel's title bar; ONE permission to read, asked once; a tab with a table — by host, or by Claude account or by user (4.1) — of the Claude Code, Codex and
+> Status: **IMPLEMENTED, 2026-12-02.** E1 (#1047) and E2 to E4 (#1055; release #1057) shipped as extension 2.1.0, a wording fix as 2.1.1, and entries 6.2, 6.3 and 7.1 as 2.2.0; the round-2 feature-review fixes are merged (#1083, `a7cde76d`), not released.
+> **Deviations:** E6, the `jq` installer, is parked and was never built (entry 6.1; [its document](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md) stays in `todo/`); R12 ran on the released 2.2.0, not on an E6 build (entry 5.2), and PASSED ([RESULTS_accounts_e5_long_runs.md](RESULTS_accounts_e5_long_runs.md), § R12); the follow-ups it found: [PLAN_accounts_tab_follow_ups_after_r12.md](../todo/PLAN_accounts_tab_follow_ups_after_r12.md). Earlier status texts: the appendix, §§ K.24, K.34, K.42, K.45.
+>
+> Scope: `src_vs_code` only — the icon in the terminal panel's title bar; ONE permission to read, asked once; a tab with a table — by host, or by Claude account or by user (4.1) — of the Claude Code, Codex and
 > Antigravity accounts and their limits; a round every 10 minutes over the hosts of the open
 > `Creds: <host> / <session>` terminals, over ssh, and over the Linux users of the WSL distros of this PC, root
 > among them. **2.1.0 only reads**: where `jq` is missing the tab shows the install command with a copy button; the installer, E6, is parked (decision 17; entry 6.1). No change to
 > `src_mcp`, `src_server` or CredsForDevs. The plan as it stood at the stop (138 KB) is in the appendix, § I, word
 > for word: [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_appendix.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_appendix.md).
 
-Related: [../research/RESULTS_accounts_and_usage_on_a_vm.md](../research/RESULTS_accounts_and_usage_on_a_vm.md) (step 0
-and W1–W5, measured 2026-11-19), [PLAN_the_chat_opens_from_a_terminal.md](../research/PLAN_the_chat_opens_from_a_terminal.md)
+Related: [RESULTS_accounts_and_usage_on_a_vm.md](RESULTS_accounts_and_usage_on_a_vm.md) (step 0
+and W1–W5, measured 2026-11-19), [PLAN_the_chat_opens_from_a_terminal.md](PLAN_the_chat_opens_from_a_terminal.md)
 (its E2 built the read-only ssh reader and the per-host answer of the session read),
-[../research/RESULTS_vendor_quota_gauges.md](../research/RESULTS_vendor_quota_gauges.md),
-[../research/PLAN_every_round_is_counted.md](../research/PLAN_every_round_is_counted.md), and the stories document of
+[RESULTS_vendor_quota_gauges.md](RESULTS_vendor_quota_gauges.md),
+[PLAN_every_round_is_counted.md](PLAN_every_round_is_counted.md), and the stories document of
 E1, [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md),
 with its two specs.
 
@@ -732,8 +726,8 @@ from a distro is ever an operand as it is; a distro's and a user's name are argu
 ### 5. What is still to be measured
 
 **All four are run**, on 2026-11-26: W6, W7 and W8 on a VM
-([RESULTS § 13](../research/RESULTS_accounts_and_usage_on_a_vm.md)), W9 on this PC
-([RESULTS_wsl_on_this_pc.md](../research/RESULTS_wsl_on_this_pc.md)). W7 passed, W6 selects "every round",
+([RESULTS § 13](RESULTS_accounts_and_usage_on_a_vm.md)), W9 on this PC
+([RESULTS_wsl_on_this_pc.md](RESULTS_wsl_on_this_pc.md)). W7 passed, W6 selects "every round",
 W8 is a record, and W9 is the gate that E3 stood on. **"Read-only" is promised for WSL only as far as W9
 (c) showed**, and beside it stands the login session of decision 25. The section as it stood — who gave
 which go, what W9 showed part by part, what was not measured: the appendix, § K.50, word for word.
@@ -942,9 +936,9 @@ Steps 1 to 10, as written: the appendix, § K.57, word for word. In short: 1, th
 the approval of epoch 3; 3, E2; 4, the measurements; 5, E3; 6, E4; 7, ONE real-window check on the combined
 build; 8, E5; 9, `review_feature`; 10, the extension release and the promotion.
 
-**Where this order stands, 2026-11-27.** The release of step 10 is cut, as extension 2.1.0 — before R12 of
-step 8 and the VM half of R7 had a result (entry 5.2). Its promotion waits for E6 (entry 5.1).
-**Entries 6.2 and 6.3 are built outside these steps**, in a pull request of their own (`fix/accounts-agy-tab`).
+**Where this order stands, 2026-12-02.** Steps 1 to 10 are done: extension 2.1.0 was cut before R12 and the
+VM half of R7 had a result (entry 5.2); R12 ran on 2.2.0 and passed. Entries 6.2, 6.3 and 7.1 were built outside
+these steps and shipped in 2.2.0. The plan is promoted with E6 parked (entry 6.1).
 
 **E6 — the installer — is parked (entry 6.1).** Its steps 11 to 16 hold as written for the day it comes
 back: the appendix, § K.46, word for word. In short: 11, gate E6-G1 and E6's plan round, before any code;
@@ -973,6 +967,8 @@ gives the install script a legal operand, and no test installs anything on a rea
 at least what its item of the Definition of Done names, and that each new start ends under its limit.
 
 ## Definition of Done
+
+*Promoted 2026-12-02: the open boxes below were not ticked one by one; the three E6 items are parked, not met (entry 6.1).*
 
 - [x] `research/RESULTS_accounts_and_usage_on_a_vm.md` records step 0 and W1–W5 (2026-11-19).
 - [x] **E1** is merged: the read-only round, the script, the parser and the refusals file (#1047, `d0241e45`).
@@ -1028,8 +1024,8 @@ at least what its item of the Definition of Done names, and that each new start 
 - [ ] Nothing of a reading is persisted. Road (b) is not in the code.
 - [ ] The real-window rows of E2, E3 and E4 have the owner's recorded result from ONE check, on a VSIX of the
       combined build, before any of the three merged (entry 4.2). The rows of E5 have a recorded result: R7
-      passed on 2.1.0 — in WSL before its tag, on the VM after it — and **R12 passes on E6's build, which
-      stands for 2.1.0 too** (entry 5.2). W6, W7, W8 and W9 are in the two RESULTS files.
+      passed on 2.1.0 — in WSL before its tag, on the VM after it — and **R12 passed on 2.2.0, 2026-12-02**
+      (entry 5.2). W6, W7, W8 and W9 are in the two RESULTS files.
 - [ ] Docs with each epic: the help in five languages; `research/module_extension.md`, `research/module_tests.md`,
       `research/architecture.md`; `SECURITY.md`; the `POST_DEPLOY.md` question asked.
 - [ ] **Extension 2.1.0 installs nothing** (entry 4.2): a place without `jq` shows the install command with a
@@ -1052,8 +1048,8 @@ at least what its item of the Definition of Done names, and that each new start 
 
 **For the pull request of the code epics E2, E3 and E4** (merged, #1055), **for E4, for the cut**
 (merged, #1051) **and for the release 2.1.0**: the conditions as written: the appendix, § K.56, word for
-word. What did not hold of them: 2.1.0 was released before R12 and the VM half of R7 had a result; R12 is
-a gate of E6's build, and its result there stands for 2.1.0 (entry 5.2).
+word. What did not hold of them: 2.1.0 was released before R12 and the VM half of R7 had a result; R12 then
+ran on 2.2.0 and passed (entry 5.2).
 
 **For the pull request of E6, and for its release** (entries 5.1 and 5.3; parked, entry 6.1): six
 conditions and the release's, which hold as written — the appendix, § K.46, word for word. In short: the
@@ -1063,7 +1059,7 @@ CI; the owner's rows on ONE VSIX, with R18, R12 and R7 passed; `SECURITY.md` and
 
 ## Epics
 
-**Six epics. E1 to E5 are the release 2.1.0 — but for E5's R12, which runs on E6's build (entry 5.2); E6 is the next release (entries 4.2 and 5.1).**
+**Six epics. E1 to E5 are the release 2.1.0 — but for E5's R12, which ran on 2.2.0 (entry 5.2); E6 is parked (entry 6.1).**
 The split is Fable's, after both consultations of the stop (`78e6d44b`, `7315feb0`).
 The consultants' rule of 2026-11-19 holds for each, and it is why the split is as it is (the appendix, § K.3).
 The rows keep the numbers of the stopped plan where their
@@ -1119,9 +1115,8 @@ What is kept, reworked and retired of it: *Re-review for epoch 3*, above.
 - **Scope.** No product code. A row that fails is fixed by a new pull request and run again.
 - **Depends on.** E2, E3 and E4 merged after their one check — or E2 and E3 merged and E4 recorded as off.
 - **Done when.** Each row has a recorded result; **R7 and R12 are gates**, run ONCE, on the release build of
-  E2 to E4 (entry 4.2). **As it went (entry 5.2):** R7 passed on 2.1.0 and R10 is recorded
-  ([RESULTS_accounts_e5_long_runs.md](../research/RESULTS_accounts_e5_long_runs.md)); W8: § 5; R12 runs
-  on E6's build.
+  E2 to E4 (entry 4.2). **As it went (entry 5.2):** R7 passed on 2.1.0, R10 is recorded and R12 passed on 2.2.0
+  ([RESULTS_accounts_e5_long_runs.md](RESULTS_accounts_e5_long_runs.md)); W8: § 5.
 - **The rows R7, R12, R10 and W8, each with its pass**: the appendix, § K.47, word for word. R12 is the
   run with two windows; a "no", a Stop or a withdrawal that is lost there fails the gate.
 
@@ -1133,7 +1128,7 @@ owner. No code of it exists.** It is the sixth epic of THIS plan (entry 5.1), fo
 - **Goal.** Decision 17: where `jq` is missing and needed, it is installed when the login user may; where
   the user may not, the tab shows the command and says why.
 - **Its stories and spec**, ONE document:
-  [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md).
+  [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md).
 - **Its section as it stood** — the consent (Q3; entry 5.4), the five stories with the cornerstone E6.S1,
   what it depends on with the gate of entry 5.3, and done-when: the appendix, § K.46, word for word.
 

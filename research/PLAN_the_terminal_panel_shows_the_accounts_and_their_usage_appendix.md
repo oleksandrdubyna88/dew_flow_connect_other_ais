@@ -1,7 +1,7 @@
 # PLAN — appendix to "the terminal panel shows the AI accounts of the open ssh hosts, and their usage"
 
-> Status: **appendix of an open plan, in two parts (2026-11-19 and 2026-11-25); its plan stopped at entries 2.2
-> and 2.3, was revised for epoch 3, and the owner approved epoch 3 on 2026-11-26.** It belongs to
+> Status: **IMPLEMENTED, 2026-12-02.** The appendix of the implemented plan, promoted with it; it holds moved-out and earlier texts word for word and has no code of its own.
+> It was written in two parts (2026-11-19 and 2026-11-25), and the text below is as written. It belongs to
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
 > and is promoted with it. **Part 1, §§ A–H (2026-11-19).** The plan was 154 KB when the plan gate read it on
 > `653140c3`, and one reviewer could not take it whole. What is here was moved out of it **word for word**, so that
@@ -65,7 +65,7 @@ kept in *Open points for the owner*, with the answer beside each.
 10. **O5 — the passive Codex read is enough.** No live read.
 11. **O6 — the icon is always visible.**
 12. **O7 — step 0 ran on the host `ai2-root`** (Linux user `root`), on 2026-11-19, with the owner approving each exact
-    command. Its record is [../research/RESULTS_accounts_and_usage_on_a_vm.md](../research/RESULTS_accounts_and_usage_on_a_vm.md).
+    command. Its record is [RESULTS_accounts_and_usage_on_a_vm.md](RESULTS_accounts_and_usage_on_a_vm.md).
 
 **The owner's answers to the new questions N1–N5 (2026-11-19; given in Russian, translated here).** The questions are
 kept in *Open points for the owner*, with the answer beside each.
@@ -253,7 +253,7 @@ a leak. The headers that endpoint needs were not measured.
 #### What step 0 measured — 2026-11-19, on `ai2-root`
 
 The record, with every command, file list and timing, is
-[../research/RESULTS_accounts_and_usage_on_a_vm.md](../research/RESULTS_accounts_and_usage_on_a_vm.md). It is one
+[RESULTS_accounts_and_usage_on_a_vm.md](RESULTS_accounts_and_usage_on_a_vm.md). It is one
 host, one Linux user (`root`, Ubuntu), one account for each vendor, Claude Code 2.1.326, codex-cli 0.162.1 and agy
 1.5.12, and one run of each command form. The rows below were this plan's "not verified" list.
 
@@ -349,7 +349,7 @@ with a secret that this plan does not name; a write by the accounts script; road
 
 - **Goal.** Know, from one real VM, what each CLI stores and prints, what can be read with no secret, which Claude usage
   road holds, and what one read costs in time and bytes.
-- **Result.** [../research/RESULTS_accounts_and_usage_on_a_vm.md](../research/RESULTS_accounts_and_usage_on_a_vm.md):
+- **Result.** [RESULTS_accounts_and_usage_on_a_vm.md](RESULTS_accounts_and_usage_on_a_vm.md):
   step 0 on `ai2-root`, four read-only calls and a fifth for W1–W5, each approved by the owner. Road (a) is taken. U1–U6, U8, U9 and U11
   are resolved; U7 is half open and not needed; U10 waits for E2's host scenario; M7 is real-window check R9; M8 was not run. The owner's answers to O1–O7
   are recorded above.
@@ -777,7 +777,7 @@ which of them it keeps.
 > their usage, and a round over those hosts every 10 minutes that starts by itself. **Epics E1 and E2 only read.** The
 > install of `jq` (owner decisions 17, 19 and 20) stands and ships in the same release; it is built after E2, as
 > candidate C1. No change to `src_mcp`, `src_server` or CredsForDevs. Step 0 and the measurements W1–W5 are done
-> ([../research/RESULTS_accounts_and_usage_on_a_vm.md](../research/RESULTS_accounts_and_usage_on_a_vm.md)). The owner
+> ([RESULTS_accounts_and_usage_on_a_vm.md](RESULTS_accounts_and_usage_on_a_vm.md)). The owner
 > answered O1–O7, N1–N5, Q1–Q2 and decision 20; no question for the owner was open before the stop below. This text was cut from 154 KB:
 > the decision history, the findings F1 and F2 in full, the step 0 tables and the installer's design are in
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_appendix.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_appendix.md),
@@ -1775,9 +1775,9 @@ what is whose, so it is read as complete:
 
 | Item | Built by | The other plan's part |
 |---|---|---|
-| The pinned ssh call, the session script, *take*, *add*, *Asked* | [PLAN_the_chat_opens_from_a_terminal.md](../research/PLAN_the_chat_opens_from_a_terminal.md) (shipped in 0.87.0) | This plan widens the runner so a call needs no session operand. The session read itself does not change |
+| The pinned ssh call, the session script, *take*, *add*, *Asked* | [PLAN_the_chat_opens_from_a_terminal.md](PLAN_the_chat_opens_from_a_terminal.md) (shipped in 0.87.0) | This plan widens the runner so a call needs no session operand. The session read itself does not change |
 | The per-host consent: the store `coai.terminalHosts`, the question `read-remote-session`, *CoAI: hosts read over ssh* | the same plan | **This plan changes its meaning (O3, N2, Q1; with candidate C1 also N5 and Q2)**: the same answer also allows the accounts read, by a timer with no press — and, once C1 is built, one install of `jq`; and a host with no answer is allowed by the round itself, for the session read too, so the question is in practice no longer asked first. This plan rewrites the question's title and detail, the rows of the hosts list, the help paragraph — with its sentence that the doors only read and change nothing on that machine — and `SECURITY.md`. The store's key, the question's code and the buttons do not change; a row gains the marker `how`, and the cap gains the rule that an automatic row never pushes out a person's answer, and every write becomes a commit that re-reads and merges. **Since entry 1.2:** a refusal is kept in a file of this plan, `terminal-hosts/refused.json`, one for each side, and the "no" row of that store becomes its copy; the session read asks the file too, so a host refused in the file is not read by a press either |
-| The gauge of coai's own rounds on this machine and on a Team server (`gaugeWords.ts`, the Team server's capture) | [../research/PLAN_every_round_is_counted.md](../research/PLAN_every_round_is_counted.md) and [PLAN_the_round_counter_tail.md](PLAN_the_round_counter_tail.md) | Nothing. That gauge counts coai's rounds; this list shows a person's accounts on other machines. No shared store, no shared reader |
+| The gauge of coai's own rounds on this machine and on a Team server (`gaugeWords.ts`, the Team server's capture) | [PLAN_every_round_is_counted.md](PLAN_every_round_is_counted.md) and [PLAN_the_round_counter_tail.md](../todo/PLAN_the_round_counter_tail.md) | Nothing. That gauge counts coai's rounds; this list shows a person's accounts on other machines. No shared store, no shared reader |
 | The account and limits line inside Claude Code | `dew_flow_conventions · mods/agent-models` | Nothing is changed there. This plan carries its word rules over and tests them against its cases |
 
 Order: this plan starts after the terminal-door plan's last release is cut, so the runner is not widened and the
@@ -2108,7 +2108,7 @@ holds this code: the newest tag is `extension-v2.0.0`, cut before #1047.
 - **The runner.** `runAccounts(host, mode)` (`src/remoteSsh.ts:155`) sends `ACCOUNTS_SCRIPT` on stdin to
   `ssh <pinned options> -- <host> sh -s -- <mode>`, with `SSH_OPTIONS` (`:30`) unchanged, an absolute `ssh` path
   (`:82`), 30 s and 64 KiB (`ACCOUNTS_LIMITS`, `:101`) and `killTree` (`:194`). The tree is killed on Windows only
-  (`src/processLauncher.ts:64`); see [PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md](PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md).
+  (`src/processLauncher.ts:64`); see [PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md](../todo/PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md).
 - **The script.** `ACCOUNTS_SCRIPT` (`src/remoteAccountsScript.ts:72`), 222 lines, pinned by its sha256 in a test.
   It puts `$HOME/.local/bin` IN FRONT of the inherited `PATH` (`:276`). Vendor limits 3, 2, 8 and 4 s (`:35`),
   reader limits (`:38`), the ceiling of 30 s (`:41`). The mode `claude-usage` runs every stage of the other mode
@@ -2301,7 +2301,7 @@ and the specs of E1). Where the plan of today says something else, the plan of t
 ### K.7 — § 5, the row of W9: what is measured, and where
 
 The first cell of the row. W9 was run on 2026-11-26; its record is
-[../research/RESULTS_wsl_on_this_pc.md](../research/RESULTS_wsl_on_this_pc.md), with the same letters (a) to (g).
+[RESULTS_wsl_on_this_pc.md](RESULTS_wsl_on_this_pc.md), with the same letters (a) to (g).
 
 **WSL on this PC, in a disposable distro with two users**, made for the check and removed after it. (a) What `wsl.exe --list --quiet` and `--list --running --quiet` print: the encoding (UTF-16LE, or UTF-8 with `WSL_UTF8=1`), the line ends, the text and exit code with no distro and with none running, and whether a list call starts anything. (b) As each user **and as root**, through the argv of § 2: the effective UID, `HOME`, the working folder, the `PATH` as given, and whether a profile ran (a marker in each one's profile files). (c) **Before and after**: a listing — path, size, time — of both homes and of root's around the users script, around the accounts script as user A, **around it as root**, and around a read with a real Claude Code where one is installed. (d) Whether the users script answers the same as the distro's default user. (e) After `wsl.exe` is killed at the ceiling: which Linux processes are left. (f) A stopped distro: what a call does to it and how long it then stays up. (g) The time of 10 calls
 
@@ -2538,11 +2538,11 @@ the login session.
 
 | Item | Built by | The other plan's part |
 |---|---|---|
-| The pinned ssh call, the session script, the chat doors, the per-host answer `coai.terminalHosts`, the question `read-remote-session` | [PLAN_the_chat_opens_from_a_terminal.md](../research/PLAN_the_chat_opens_from_a_terminal.md) (shipped in 0.87.0; it names this plan at its line 315) | **This revision replaces the per-host consent of that plan** (Q1): a per-host "yes" allows nothing any more, the question `read-remote-session` is retired, and the chat doors read under the one permission and not without it. That changes a released behaviour: a person with per-host answers is asked once more. Kept of it: the store's key, its "no" rows as the copies of refusals, *Not this host*. Added here: the refusals file (E1), the door answer `waiting`, the re-read before every spawn |
+| The pinned ssh call, the session script, the chat doors, the per-host answer `coai.terminalHosts`, the question `read-remote-session` | [PLAN_the_chat_opens_from_a_terminal.md](PLAN_the_chat_opens_from_a_terminal.md) (shipped in 0.87.0; it names this plan at its line 315) | **This revision replaces the per-host consent of that plan** (Q1): a per-host "yes" allows nothing any more, the question `read-remote-session` is retired, and the chat doors read under the one permission and not without it. That changes a released behaviour: a person with per-host answers is asked once more. Kept of it: the store's key, its "no" rows as the copies of refusals, *Not this host*. Added here: the refusals file (E1), the door answer `waiting`, the re-read before every spawn |
 | The todo T46, the 30 s ceiling | this plan, E3.S2 | The todo file is closed by the stories document of E3 |
 | The todos T8 and T9, the session door | this plan, E2.S1 | The todo files are closed by the stories document of E2 |
-| A timed-out ssh call ends its whole tree | [PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md](PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md) | Nothing here: it is the launcher's on Linux and macOS, and older than this plan. The WSL road needs no part of it |
-| The gauge of coai's own rounds | [../research/PLAN_every_round_is_counted.md](../research/PLAN_every_round_is_counted.md) and [PLAN_the_round_counter_tail.md](PLAN_the_round_counter_tail.md) | Nothing: no shared store, no shared reader |
+| A timed-out ssh call ends its whole tree | [PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md](../todo/PLAN_a_timed_out_ssh_call_ends_its_whole_tree.md) | Nothing here: it is the launcher's on Linux and macOS, and older than this plan. The WSL road needs no part of it |
+| The gauge of coai's own rounds | [PLAN_every_round_is_counted.md](PLAN_every_round_is_counted.md) and [PLAN_the_round_counter_tail.md](../todo/PLAN_the_round_counter_tail.md) | Nothing: no shared store, no shared reader |
 | The account and limits line inside Claude Code | the agent-models mod | Nothing is changed there; this plan carries its word rules over and tests them against its cases |
 
 ### K.21 — *Owner decisions*: decisions 1–20, which do not stand as they were, and which are cited
@@ -3306,7 +3306,7 @@ plan or epic of its own"). Plan only: no code of it exists.
   file of the side beside the permission to read; never given by that permission; withdrawn by a press of
   its own, **and by *Withdraw the permission* too** (entry 5.4). No setting.
 - **Scope, stories and spec.** ONE document:
-  [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md).
+  [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E6.md).
   Five stories: E6.S1 — the script and its reply (CORNERSTONE for area (f), `model: fable`); E6.S2 — the
   install "yes" and the record, and E6.S3 — the install in the round (SECURITY SPECS by Fable, outside the
   quota); E6.S4 — the tab; E6.S5 — the documents. The design it starts from: the appendix, § E and § K.38.
@@ -3383,8 +3383,8 @@ Each needs the owner's go for its exact commands. **W9, W6 and W7 have the owner
 with W7; the owner was told.** **W-numbers here are measurements** (the S1 spec uses W-numbers for its sentences). **Run 2026-11-26:** W7
 passed (it started Claude Code's own `rg` and `ps` call; no hook, MCP server or plugin of the person),
 W6 → every round (retirement seen), W8 recorded:
-[RESULTS § 13](../research/RESULTS_accounts_and_usage_on_a_vm.md); **W9:**
-[RESULTS_wsl_on_this_pc.md](../research/RESULTS_wsl_on_this_pc.md).
+[RESULTS § 13](RESULTS_accounts_and_usage_on_a_vm.md); **W9:**
+[RESULTS_wsl_on_this_pc.md](RESULTS_wsl_on_this_pc.md).
 
 **The table of the four as they were set, and what W9 showed part by part: the appendix, § K.17, word for
 word.** What holds of it: W6 is the gate for growth, W7 the gate for the usage read, W8 a record (decision

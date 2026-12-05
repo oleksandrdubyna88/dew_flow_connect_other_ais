@@ -22,7 +22,7 @@ import { aStillMissingPathIsSaidOnceAcrossSettingsChanges } from './missingPathS
 import { activationStampsThisSideInARealEditor } from './sideSeenScenario';
 import { aTerminalPressTakesTheCopiedTextAndLeavesTheClipboard, theSkipListDefaultHoldsTheTerminalDoor } from './terminalCaptureScenario';
 import { aPressOnACredsTerminalReachesTheBoundRoadOnce, theTerminalItemsFollowTheActiveTerminalAndTheAnswer } from './terminalDoorsScenario';
-import { theAccountsRoundRunsOnlyUnderThePermission, theIconOpensOneTabAndItsModelHoldsBothHosts, theWslPlacesAreInTheTabsModel } from './terminalAccountsScenario';
+import { aWithdrawalOfAnotherWindowReachesTheOpenTab, aWriteIntoAFolderMadeAfterTheWatchStartedReachesTheOpenTab, theAccountsRoundRunsOnlyUnderThePermission, theIconOpensOneTabAndItsModelHoldsBothHosts, theWslPlacesAreInTheTabsModel } from './terminalAccountsScenario';
 import { theConsentOfAHostIsKeptInTheRealGlobalState, theHostsStoreWritesTheListAndTheRefusalsFile, thePermissionIsGivenAndWithdrawnThroughTheRealStores } from './terminalHostsScenario';
 import { theSkipListAddAppendsToTheUserSettingOnce } from './skipShellScenario';
 import { twoCliPathFieldsKeepThisSidesValueInARealEditor } from './twoPathFieldsScenario';
@@ -1009,6 +1009,16 @@ const SCENARIOS: readonly Scenario[] = [
     // E3S3-H1 (E3.S3): one `Creds: wsl / s1` terminal with the WSL port replaced through the test door (no wsl.exe starts): two distros of which one is stopped, root and two users — the tab's model holds the wsl block with the stopped distro's line and the three places. CI only: it cannot start here.
     name: 'the tab\'s model holds the wsl block with the stopped distro\'s line and the three WSL places of a replaced port',
     run: theWslPlacesAreInTheTabsModel,
+  },
+  {
+    // F1-H1 (F1 of the follow-ups plan after R12): the real watch of the editor tells this window of a withdrawal written by another window — the open tab says "no permission" within 5 s and the timer would no longer be armed. CI only: it cannot start here.
+    name: 'the open tab follows a withdrawal written by another window, through the real watch of the hosts folder',
+    run: aWithdrawalOfAnotherWindowReachesTheOpenTab,
+  },
+  {
+    // F1-H2 (the measurement of 3.6): the same, with the hosts folder removed before the watch started and an Allow of another window as the change — does a watch under the parent see a folder made after it started? CI answers.
+    name: 'the open tab follows a write of another window into a hosts folder that was made after the watch started',
+    run: aWriteIntoAFolderMadeAfterTheWatchStartedReachesTheOpenTab,
   },
   {
     // S3-H1 of the E3 stories document (the chat opens from a terminal): through the test door of the BOUND skip-shell check, with the offer replaced by a
