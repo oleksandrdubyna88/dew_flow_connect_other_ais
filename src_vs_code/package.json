@@ -1273,6 +1273,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@oleksandrdubyna88/vscode-webview-kit": "0.2.0",
     "@types/node": "^26.6.6",
     "@types/vscode": "^1.85.0",
     "@vscode/test-electron": "^3.1.0",

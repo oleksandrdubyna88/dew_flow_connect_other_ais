@@ -8,3 +8,5 @@ tsconfig.json
 scripts/**
 *.vsix
 shell/**
+.npmrc
+pages/**

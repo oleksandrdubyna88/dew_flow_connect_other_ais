@@ -1,0 +1,69 @@
+/*
+ * The extension's own stylesheet for the pages built on the kit (v2 epoch 4 E4 s1). It is the second of the two stylesheets a page links with the page's
+ * nonce (the first is the kit's, dist/pages/kit.css). Classes only: no url(), no @import, no inline style anywhere in the page.
+ * Colours are VS Code's own variables, so light, dark and high contrast are the editor's to set.
+ */
+
+body {
+  margin: 0;
+  padding: 1em 1.5em;
+  color: var(--vscode-foreground, #cccccc);
+  background: var(--vscode-editor-background, #1f1f1f);
+  font-family: var(--vscode-font-family, sans-serif);
+  font-size: var(--vscode-font-size, 13px);
+}
+
+.coai-page__title {
+  margin: 0 0 0.75em;
+  font-size: 1.4em;
+  font-weight: 600;
+}
+
+.coai-page__failed {
+  margin: 0.5em 0;
+  padding: 0.4em 0.75em;
+  border-left: 0.25em solid var(--vscode-errorForeground, #f48771);
+}
+
+/* ---- facet chips ------------------------------------------------------------------------------------------- */
+
+.coai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin: 0.5em 0;
+}
+
+.coai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.15em 0.7em;
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-panel-border, #808080));
+  border-radius: 1em;
+  color: var(--vscode-foreground, #cccccc);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.coai-chip:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #0078d4);
+  outline-offset: 1px;
+}
+
+/* A pressed chip is told by its fill AND by aria-pressed, never by a colour alone. */
+.coai-chip--on {
+  color: var(--vscode-button-foreground, #ffffff);
+  background: var(--vscode-button-background, #0e639c);
+  border-color: var(--vscode-button-background, #0e639c);
+}
+
+.coai-chip__count {
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+
+.coai-chip--empty {
+  opacity: 0.55;
+}

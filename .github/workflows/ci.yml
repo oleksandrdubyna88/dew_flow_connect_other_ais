@@ -19,6 +19,9 @@ jobs:
     name: build · test · family checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -131,6 +134,8 @@ jobs:
       - name: Install the extension's toolchain
         working-directory: src_vs_code
         run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Contract — the real client against the real server
         working-directory: src_vs_code
@@ -538,6 +543,9 @@ jobs:
     name: extension · typecheck · test · package
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       # `fetch-tags` because one case in `changelogNamesTheRelease.test.ts` asks `git tag --list`:
       # it refuses a changelog baseline naming a version that was never released, which is a defect
@@ -571,6 +579,8 @@ jobs:
       - name: Install
         working-directory: src_vs_code
         run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # The accounts script is run for real by `remoteAccountsRuns.test.ts`, with false vendor programs and the REAL jq:
       # its three jq programs are what keeps a credential and the person's activity on the VM. The runner image has
@@ -624,6 +634,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -642,6 +653,8 @@ jobs:
       - name: Install
         working-directory: src_vs_code
         run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # A headless Linux runner has no display, and VS Code is a desktop application: without this
       # the editor never starts and the failure says nothing about why. Named here because an unnamed
@@ -680,6 +693,9 @@ jobs:
     name: extension · cold start (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -704,6 +720,8 @@ jobs:
       - name: Install
         working-directory: src_vs_code
         run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Cold start in a real editor (Linux, under xvfb)
         if: runner.os == 'Linux'

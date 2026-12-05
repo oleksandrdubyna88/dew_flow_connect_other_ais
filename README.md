@@ -238,9 +238,29 @@ Initialize the committed rules version before building:
 git submodule update --init .agents/conventions
 npm ci --ignore-scripts --prefix .agents/conventions
 node .agents/conventions/tools/rules.mjs check --repo .
-npm ci --prefix src_vs_code
+NODE_AUTH_TOKEN="$(gh auth token)" npm ci --prefix src_vs_code
 npm test --prefix src_vs_code
 ```
+
+### The UI kit package (a private-scope install from GitHub Packages)
+
+The extension's pages are built on `@oleksandrdubyna88/vscode-webview-kit` (a devDependency at the exact version 0.2.0; the extension has no runtime dependency).
+The package is on GitHub Packages, and GitHub Packages answers a reader that has no access with 401 even for a public package. `src_vs_code/.npmrc` is committed and
+sends only the scope `@oleksandrdubyna88` to `https://npm.pkg.github.com`; it reads the access value from the environment variable `NODE_AUTH_TOKEN` and holds none.
+
+An authorised developer gives the value to the ONE install command, from the GitHub CLI session of that developer, and to nothing else:
+
+```sh
+gh auth refresh --scopes read:packages   # once, if `gh auth status` does not list read:packages (or write:packages, which includes it)
+NODE_AUTH_TOKEN="$(gh auth token)" npm ci --prefix src_vs_code
+```
+
+The value never goes into `.npmrc`, a shell profile (`export NODE_AUTH_TOKEN=...`) or a script, and is never printed (no `echo`, no `set -x`, no log of the command with the value expanded).
+Every other `npm` command (`npm test`, `npm run lint`) works without it once the packages are installed. **Without the access** `npm ci` fails with the registry's refusal:
+`npm error code E401 ... 401 Unauthorized - GET https://npm.pkg.github.com/@oleksandrdubyna88%2fvscode-webview-kit - unauthenticated`. The cure is the command above
+with a session that holds the read right for packages (`gh auth login`, or `gh auth refresh --scopes read:packages`). In CI each job that installs the extension has
+`permissions: packages: read` and gives `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` to its install step only; a job that cannot read the package is red, never skipped.
+If the package refuses the repository's own job, the owner grants this repository read access in the package's "Manage Actions access".
 
 Node 22 is used in CI. Claude Code and Codex enter through AGENTS and the shared ENTRY;
 project policy is in `.agents/PROJECT.md` and local rules in `.agents/rules`. Edit shared
