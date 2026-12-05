@@ -54,6 +54,23 @@ export const CLASS_ORDER: readonly NotificationClass[] = [
 
 const CLASSES: ReadonlySet<string> = new Set<NotificationClass>(CLASS_ORDER);
 
+/**
+ * One finding of a secret search, as the server's notice `instructions-secret` carries it (v2 epoch 4 E4 s4 t1): the class of the secret, the line (0 for the output as a whole) and
+ * EITHER a context line the server made — the words around the value with the value replaced by its class in brackets — OR the note `context withheld`. There is no field that could hold the value, and
+ * the reader keeps these four and nothing else of a finding. A reader never makes or changes the context.
+ */
+export interface NoticeFinding {
+  readonly class: string;
+  readonly line: number;
+  readonly context?: string;
+  readonly note?: string;
+}
+
+/** The most findings one notice carries (the server's own cap), the longest context a reader keeps and the longest class and note. */
+export const MOST_FINDINGS = 20;
+export const LONGEST_CONTEXT = 400;
+const LONGEST_FINDING_WORD = 64;
+
 /** Everything a record can carry. Four fields are required; a later field is added optional. */
 export interface NotificationRecord {
   readonly utc: string;
@@ -119,6 +136,11 @@ export interface NotificationRecord {
   readonly session?: string;
   readonly provider?: string;
   readonly role?: string;
+  /**
+   * The findings of a secret search (the notice `instructions-secret`): each its class, its line and the context the server made. Absent for every record that has none, and for every record an older server
+   * wrote — a reader takes that as "no line context". Never holds a value: see {@link NoticeFinding}.
+   */
+  readonly findings?: readonly NoticeFinding[];
   /**
    * Fields this build has never heard of, kept rather than dropped.
    *
@@ -366,6 +388,31 @@ function strangers(row: Record<string, unknown>, known: ReadonlySet<string>): Re
 /** How many unknown fields one record may carry. A bound, because the file is written by others. */
 export const MOST_UNKNOWN_FIELDS = 32;
 
+const wordOf = (value: unknown, longest: number): string | undefined => (typeof value === 'string' && value.length > 0 ? value.slice(0, longest) : undefined);
+
+const objectOf = (raw: unknown): Record<string, unknown> => (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
+const isLine = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const present = (name: 'context' | 'note', value: string | undefined): { context?: string; note?: string } => (value === undefined ? {} : { [name]: value });
+
+/** One finding, read field by field: a finding without a class or a whole line number is not one. */
+function findingOf(raw: unknown): NoticeFinding | undefined {
+  const one = objectOf(raw);
+  const kind = wordOf(one['class'], LONGEST_FINDING_WORD);
+  const line = one['line'];
+  if (kind === undefined || !isLine(line)) {
+    return undefined;
+  }
+
+  return { class: kind, line, ...present('context', wordOf(one['context'], LONGEST_CONTEXT)), ...present('note', wordOf(one['note'], LONGEST_FINDING_WORD)) };
+}
+
+/** The findings of a record: the legal ones of the first few, or nothing when the field is absent or holds none. */
+function findingsOf(raw: unknown): readonly NoticeFinding[] | undefined {
+  const found = Array.isArray(raw) ? raw.slice(0, MOST_FINDINGS).map(findingOf).filter((one): one is NoticeFinding => one !== undefined) : [];
+
+  return found.length > 0 ? found : undefined;
+}
+
 /** Only the optional fields that are present, so a record round-trips as what it was. */
 function optional(row: Record<string, unknown>): Partial<NotificationRecord> {
   const text: Array<keyof NotificationRecord> = [
@@ -385,7 +432,11 @@ function optional(row: Record<string, unknown>): Partial<NotificationRecord> {
       kept[field] = value;
     }
   }
-  const known = new Set<string>([...text, 'class', 'source', 'code', 'utc', 'pid', 'seq', 'bound']);
+  const findings = findingsOf(row['findings']);
+  if (findings !== undefined) {
+    kept['findings'] = findings;
+  }
+  const known = new Set<string>([...text, 'class', 'source', 'code', 'utc', 'pid', 'seq', 'bound', 'findings']);
   const unknown = strangers(row, known);
   if (Object.keys(unknown).length > 0) {
     kept['more'] = unknown;

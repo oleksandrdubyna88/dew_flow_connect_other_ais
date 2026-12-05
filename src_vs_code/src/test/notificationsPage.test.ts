@@ -1,5 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { test } from 'node:test';
 import { Grouped } from '../notificationsRead';
 import {
@@ -12,6 +14,7 @@ import {
 } from '../notificationsPage';
 import { asInstant, compareRows } from '../pageTables';
 import { textOf } from './renderedText';
+import { pageOf } from './notificationsHarness';
 
 /**
  * The notifications page, RUN — because a table that renders is not a table that filters.
@@ -608,4 +611,147 @@ test('the facet is in the order a PERSON reads, not in code-point order', () => 
     sourcesOf([row({ source: 'Zebra' }), row({ source: 'apple' }), row({ source: 'Mango' })]),
     ['apple', 'Mango', 'Zebra'],
   );
+});
+
+// ------------------------------------------------------------------------------------------------------------------------------------------------------
+// v2 epoch 4 E4 s4 t2 to t4: the tab "Secret findings" and the row of the notice coder-tool-unknown, run against a notice ledger.
+//
+// The page is bundled and MINIFIED as the extension bundles it (esbuild, minify, one entry that exports what a test needs), its ledger text is parsed, grouped and rendered by that bundle, and
+// what a person would read is taken out of the html it produced. The ledger is `fixtures/notices-secret-and-tool.jsonl`: two `instructions-secret` records (one with the contract's `findings`, one
+// as an older server wrote it) and two `coder-tool-unknown` records (one for each reason). The secret record holds the words around a stand-in value and the mark the server puts in its place
+// ("remote: ghp_[vendor-key]"), as the server test of t1 writes it (class vendor-key, line 2); it is written out by hand in that test's shape, because that test builds its record in a folder it removes. It
+// also holds a value-like text in a field of no contract (`printed`), which the page must never show.
+
+const FIXTURE = fs.readFileSync(path.join(process.cwd(), 'src', 'test', 'fixtures', 'notices-secret-and-tool.jsonl'), 'utf8');
+const STAND_IN_TEXTS = ['ghp_StandInValueLikeText0123456789abcdef', 'StandInValueLikeText', 'abcdefghijklmnopqrstuvwxyz0123456789', 'StandInSecretValue99'];
+
+/** One tab's section of the page: its markup, and the text of it. */
+function sectionOf(html: string, tab: string): { readonly html: string; readonly text: string } {
+  const start = html.indexOf(`data-section="${tab}"`);
+  assert.ok(start >= 0, `the page has no section for the tab "${tab}"; its tabs are: ${[...html.matchAll(/data-tab="([^"]+)" /g)].map((one) => one[1]).join(', ')}`);
+  const from = html.lastIndexOf('<section', start);
+  const to = html.indexOf('</section>', start) + '</section>'.length;
+
+  return { html: html.slice(from, to), text: textOf(html.slice(from, to)) };
+}
+
+test('the tab "Secret findings" is chosen by the notice code, beside the tabs of the classes, and holds the two instructions-secret records and not the other rows', () => {
+  const html = pageOf(FIXTURE);
+  const tabs = [...html.matchAll(/role="tab" id="tab-([a-z-]+)"/g)].map((one) => one[1]);
+  assert.deepEqual(tabs, ['failure', 'refusal', 'stand-down', 'storm', 'confirmation', 'offer', 'outcome', 'secret-findings', 'other']);
+  assert.match(html, /Secret findings <span class="many">2<\/span>/);
+
+  const tab = sectionOf(html, 'secret-findings');
+  assert.equal([...tab.html.matchAll(/<tr data-tab="secret-findings"/g)].length, 2, 'the tab holds one row for each secret notice');
+  assert.doesNotMatch(tab.text, /coder-tool-unknown|the codex coder/);
+  const failure = sectionOf(html, 'failure');
+  assert.equal([...failure.html.matchAll(/<tr data-tab="failure"/g)].length, 2, 'the failure tab holds the two coder notices and no secret notice');
+  assert.doesNotMatch(failure.text, /instruction step printed/);
+});
+
+test('a finding shows its class, its line and the context as text — the words around the value and the mark; a finding with no context says why and a finding of the whole output says so', () => {
+  const tab = sectionOf(pageOf(FIXTURE), 'secret-findings');
+
+  assert.match(tab.text, /Role job r1 \(coder\): the instruction step printed text the redactor flags \(2 findings\)/, 'the job and the title');
+  assert.match(tab.text, /vendor-key, line 2: remote: ghp_\[vendor-key\]/);
+  assert.match(tab.text, /labelled, the output as a whole: context withheld/);
+  assert.ok(tab.html.includes('<code>remote: ghp_[vendor-key]</code>'), 'the context is text in a code element');
+});
+
+test('a notice with no findings field (an older server) shows the job and the title and says that this server gives no line context', () => {
+  const tab = sectionOf(pageOf(FIXTURE), 'secret-findings');
+
+  assert.match(tab.text, /Role job r0 \(coder\): the instruction step printed text the redactor flags \(1 finding\)/);
+  assert.match(tab.text, /This server gives no line context\./);
+  assert.equal([...tab.text.matchAll(/This server gives no line context\./g)].length, 1, 'said for the older record only, not for the one that has findings');
+});
+
+test('the page never holds the value: not the stand-in value, not a value-like text in a field of no contract, anywhere in the page', () => {
+  const html = pageOf(FIXTURE);
+
+  for (const value of STAND_IN_TEXTS) {
+    assert.ok(!html.includes(value), `the page holds "${value}"`);
+  }
+  // And a record whose finding the server could not write as a context line, or any other field the contract does not name, adds nothing.
+  const odd = JSON.stringify({ utc: '2026-12-02T16:00:00.000Z', class: 'failure', source: 'role-jobs', code: 'instructions-secret', subject: 'r9', title: 'Role job r9 (coder): printed',
+    findings: [{ class: 'labelled', line: 3, context: 'a [labelled]', value: 'ghp_StandInValueLikeText0123456789abcdef', raw: 'StandInSecretValue99' }, 'ghp_StandInValueLikeText0123456789abcdef', { class: 7 }] });
+  const withOdd = pageOf(`${FIXTURE}${odd}\n`);
+  assert.ok(!withOdd.includes('StandInValueLikeText') && !withOdd.includes('StandInSecretValue99'), 'a field outside the contract reached the page');
+  assert.match(sectionOf(withOdd, 'secret-findings').text, /labelled, line 3: a \[labelled\]/);
+});
+
+/** The body of a tab's table: the rows. The header's sort buttons are the table's own and act on no job. */
+const bodyOf = (section: { readonly html: string }): string => section.html.slice(section.html.indexOf('<tbody>'), section.html.indexOf('</tbody>'));
+
+test('the tab offers no action on the job: no button, no link, no form control in any row', () => {
+  const body = bodyOf(sectionOf(pageOf(FIXTURE), 'secret-findings'));
+
+  assert.ok(body.includes('<tr '), 'the rows are there');
+  assert.doesNotMatch(body, /<(button|a|input|select|form|textarea)[ >]/);
+});
+
+test('against a ledger with no secret record the tab says that this server wrote no secret finding; it is never a blank table', () => {
+  const withoutSecrets = FIXTURE.split('\n').filter((line) => line.includes('coder-tool-unknown')).join('\n');
+  const tab = sectionOf(pageOf(withoutSecrets), 'secret-findings');
+
+  assert.match(tab.text, /This server wrote no secret finding\./);
+  assert.doesNotMatch(tab.html, /<table/);
+  const none = sectionOf(pageOf(''), 'secret-findings');
+  assert.match(none.text, /This server wrote no secret finding\./);
+});
+
+test('a value of a notice is escaped in the tab: a payload in the job, the class and the context never becomes markup', () => {
+  const payload = '<img src=x onerror=alert(1)>';
+  const record = JSON.stringify({ utc: '2026-12-02T16:00:00.000Z', class: 'failure', source: 'role-jobs', code: 'instructions-secret', subject: payload, title: payload,
+    findings: [{ class: payload, line: 1, context: payload }] });
+  const tab = sectionOf(pageOf(`${record}\n`), 'secret-findings');
+
+  assert.ok(!tab.html.includes('<img'), 'the payload reached the tab as markup');
+  assert.ok(tab.html.includes('&lt;img'), 'it is there as text');
+});
+
+test('the row of coder-tool-unknown shows the job, the vendor, the model as asked and as resolved, the CLI version, the reason and the names as the notice holds them', () => {
+  const failure = sectionOf(pageOf(FIXTURE), 'failure');
+
+  assert.match(failure.text, /Job: r2/);
+  assert.match(failure.text, /Vendor: codex/);
+  assert.match(failure.text, /Model as asked: gpt-5\.5-codex/);
+  assert.match(failure.text, /Model as resolved: gpt-5\.5-codex-2026-11/);
+  assert.match(failure.text, /Installed CLI version: 0\.171\.0/);
+  assert.match(failure.text, /Reason: a tool outside the known set/);
+  // at most 5 names, then the count; a name the server could not show is said so, with its length, and is never guessed
+  assert.match(failure.text, /Tools: extra\.tool_one, extra-two, a name that cannot be shown \(70 characters\), three\.four, five; and 2 more \(7 in all\)/);
+});
+
+test('the row of coder-tool-unknown for an inventory that was not read whole has no name, says so, and a CLI version that was not read is said as not read', () => {
+  const failure = sectionOf(pageOf(FIXTURE), 'failure');
+
+  assert.match(failure.text, /Job: r3/);
+  assert.match(failure.text, /Reason: the tool inventory could not be read whole/);
+  assert.match(failure.text, /Installed CLI version: not read/);
+  assert.match(failure.text, /Tools: no name is shown/);
+  assert.equal([...failure.text.matchAll(/Tools: /g)].length, 2, 'each of the two rows has its tools line');
+});
+
+test('the row of coder-tool-unknown offers no action on the job and every value is escaped, also a vendor and a name that is markup', () => {
+  const failure = sectionOf(pageOf(FIXTURE), 'failure');
+  assert.doesNotMatch(failure.html, /<(a|input|select|form|textarea)[ >]/);
+  assert.ok(bodyOf(failure).includes('<tr '), 'the rows are there');
+  assert.doesNotMatch(bodyOf(failure), /<(button|a|input|select|form|textarea)[ >]/, 'a control in a row of the failure tab');
+
+  const payload = '<img src=x onerror=alert(1)>';
+  const record = JSON.stringify({ utc: '2026-12-02T16:00:00.000Z', class: 'failure', source: 'role-jobs', code: 'coder-tool-unknown', subject: 'r5/x', title: payload,
+    detail: `Vendor ${payload}; model as asked ${payload}, as resolved ${payload}; installed CLI release ${payload}; tool names outside the known set of 11: ${payload}. The coder was not started.` });
+  const row = sectionOf(pageOf(`${record}\n`), 'failure');
+  assert.ok(!row.html.includes('<img'), 'a value reached the row as markup');
+  assert.ok(row.html.includes('&lt;img'));
+});
+
+test('a coder-tool-unknown notice whose detail is not in the form the server writes still shows its title, and says the facts could not be read; nothing is guessed', () => {
+  const record = JSON.stringify({ utc: '2026-12-02T16:00:00.000Z', class: 'failure', source: 'role-jobs', code: 'coder-tool-unknown', subject: 'r6/x', title: 'Role job r6 (coder): refused', detail: 'some other words' });
+  const row = sectionOf(pageOf(`${record}\n`), 'failure');
+
+  assert.match(row.text, /Role job r6 \(coder\): refused/);
+  assert.match(row.text, /The facts of this notice could not be read from its detail\./);
+  assert.doesNotMatch(row.text, /Vendor: /);
 });
