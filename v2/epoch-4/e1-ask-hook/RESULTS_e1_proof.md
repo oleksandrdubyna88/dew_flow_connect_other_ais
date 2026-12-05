@@ -71,3 +71,14 @@ So the hook fails open in the real client when the command cannot be started.
    supply the credential; the rules of this task do not allow the coder to read or make one. Cost: 4 more calls (2 of the session for question 1, plus the second question and the final text), and one for each row.
 2. Decide if a row that cannot start (not logged in) should say so in the notice. Today it is a "not settled" notice with the text above.
 3. The answered path of the real binary is covered by the tests with the fake CLI (`TheAskHookEpicAcceptanceTests`) and the real client by the spike M0 of story 1 with a stand-in hook; the two have not met in one run.
+
+## Second attempt, 2026-12-05: blocked before the first model call
+
+The plan was: the same scratch project, a codex row (it reads `$HOME/.codex` of the scratch home) as the active consask row, and the claude sign-in in a scratch config folder under the sign-in lock.
+Everything was prepared (binary built from `f956a150`, three project folders with the hook in their own settings file, the codex login of the scratch home checked with `codex login status`, no model call).
+The session started, the folder was trusted (a scratch folder made for this run), and no organization dialog "Managed settings require approval" appeared. The first prompt was refused by Claude Code:
+`You've hit your weekly limit · resets 9am (Europe/Paris)` (screen text; `Usage limit reached`). So:
+
+- Paid model calls made in this attempt: 0 of at most 6. The hook was not started (no file in the scratch data folder). Nothing was measured.
+- By the rules of this task the run stopped there: no other account or key was tried. The sign-in lock was released, the sign-in copy was removed from the scratch config folder, and the scratch sign-in file was refreshed from it.
+- Task t2 stays `in-progress`. The dod is NOT met. Run it again after the limit resets, with the same prepared folders.
