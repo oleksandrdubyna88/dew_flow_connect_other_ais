@@ -173,6 +173,18 @@ internal static class Program
         BandJson,
 
         /// <summary>
+        /// Every prompt coai sends to another model, in one JSON object: shipped text, effective text, override, editable, sizes — read from the data folder's <c>prompts/</c>, read-only, never makes the data directory.
+        /// See <see cref="PromptsJsonMode"/> (epoch 4 E4 s2).
+        /// </summary>
+        PromptsJson,
+
+        /// <summary>
+        /// Every text coai gives to the main AI (server instructions, tool descriptions, the cons prompt, the roles hook text, the codex block), in one JSON object — read-only, never makes the data directory.
+        /// See <see cref="CommandsJsonMode"/> (epoch 4 E4 s2).
+        /// </summary>
+        CommandsJson,
+
+        /// <summary>
         /// What each item of a plan cost the gate and the consultants, in one JSON object: <c>--plan-report &lt;feature-dir&gt; --json</c>, read from the rounds database — read-only, never makes the data directory.
         /// See <see cref="PlanReportMode"/> (v2 E3.S8).
         /// </summary>
@@ -433,6 +445,8 @@ internal static class Program
                 "--kimi-clear-marker" => Startup.KimiClearMarker,
                 "--host-facts" => Startup.HostFacts,
                 "--band-json" => Startup.BandJson,
+                "--prompts-json" => Startup.PromptsJson,
+                "--commands-json" => Startup.CommandsJson,
                 "--plan-report" => Startup.PlanReport,
                 "--plan-tree" => Startup.PlanTree,
                 "--validate-work" => Startup.ValidateWork,
@@ -562,6 +576,14 @@ internal static class Program
             case Startup.BandJson:
                 // One object on stdout, read-only, exit 0; a wrong argument is 65, never 64.
                 return BandJsonMode.Run(args, Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
+
+            case Startup.PromptsJson:
+                // One object on stdout, read-only, exit 0; a wrong argument is 65, never 64.
+                return PromptsJsonMode.Run(args, Environment.GetEnvironmentVariable, Console.Out, Note);
+
+            case Startup.CommandsJson:
+                // One object on stdout, read-only, exit 0; a wrong argument is 65, never 64.
+                return CommandsJsonMode.Run(args, Environment.GetEnvironmentVariable, Console.Out, Note);
 
             case Startup.PlanReport:
                 // One object on stdout, read-only, exit 0; a wrong argument or a folder outside a checkout is 65, never 64.
@@ -2743,6 +2765,11 @@ internal static class Program
         from the data directory and never creating it: the consultations in flight (cons asking or open, consask consulting)
         and the failure notices of the last 24 hours. The phrases live in the editor's settings, so the list is empty here.
         Any other argument is 65; a build too old for the mode exits 64.
+        `--prompts-json` prints ONE JSON object {"prompts":[...]} for the extension's page of prompts: every prompt coai sends to another model with its id, facet, title, shipped text,
+        effective text (the saved override when it has text, else the shipped one), the override, whether it is editable (and why not), its bytes, a token estimate and the mark long. Read from the
+        `prompts` folder of the data directory and never creating it. Any other argument is 65, a file that cannot be read is 74; a build too old for the mode exits 64.
+        `--commands-json` prints ONE JSON object {"commands":[...]} for the same page: every text coai gives to the main AI (the server instructions, each tool's description, the cons prompt, the
+        roles hook text, the codex block), read-only, with its facet, bytes, a token estimate and the mark long. Same exit codes as `--prompts-json`.
         `--plan-report <feature-dir> --json` prints ONE JSON object for a plan: one entry per folder of the feature found on disk (the feature folder, then each epoch-N, eN-*, sN-* and tN-*
         folder, by name — no YAML is read), each with the gates run, rounds, cons and consask counts, the first and last event (UTC) and the wall time of the calls that named it in their
         `workItem` argument, read from the rounds database and never creating the data directory. An item with no events reports zeros. 65 for other arguments or a folder not inside a

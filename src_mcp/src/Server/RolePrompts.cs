@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Reviewers;
 
@@ -20,6 +21,12 @@ namespace CoaiMcp.Server;
 public sealed class RolePrompts(string dataDir)
 {
     private string OverrideDir => Path.Combine(dataDir, "prompts");
+
+    /// <summary>
+    /// The ids a person may edit: those whose real invocation reads the override through <see cref="Layered"/>, by that id. ONE list, owned here — <see cref="PromptSources"/> builds it, the page of prompts shows it, and
+    /// <c>ASavedOverrideReachesTheRealInvocationTests</c> holds it equal to the ids it proved with a real invocation. Every other prompt is read-only.
+    /// </summary>
+    public static IReadOnlyList<string> EditableIds => PromptSources.EditableIds;
 
     /// <summary>The text of one prompt by its id — override first, then the shipped default.</summary>
     /// <remarks>
@@ -62,12 +69,55 @@ public sealed class RolePrompts(string dataDir)
     /// Empty covers both "no file" and "a file that says nothing", which is what the callers mean by
     /// it: the layer below is the shipped default, and nothing is nothing either way.
     /// </remarks>
-    private string Override(string promptId)
-    {
-        var path = Path.Combine(OverrideDir, FileOf(promptId));
+    private string Override(string promptId) => ReadOverride(promptId).Text;
 
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+    /// <summary>The most bytes an override file may hold (the cap the page's Save also keeps): a bigger one is refused, not read.</summary>
+    public const int OverrideCapBytes = 64 * 1024;
+
+    /// <summary>
+    /// Why the override file of <paramref name="promptId"/> is NOT used although it is there — a symbolic link, or a file over <see cref="OverrideCapBytes"/> — or empty when it is used or absent. A refused file is read as no
+    /// override (the shipped text stays in force), and this is the sentence the prompts reader shows beside it.
+    /// </summary>
+    public string OverrideRefusal(string promptId) => ReadOverride(promptId).Refusal;
+
+    private (string Text, string Refusal) ReadOverride(string promptId)
+    {
+        var info = new FileInfo(Path.Combine(OverrideDir, FileOf(promptId)));
+        if (info.LinkTarget is not null || new DirectoryInfo(OverrideDir).LinkTarget is not null)
+        {
+            return (string.Empty, "the override file or its folder is a symbolic link, and a link is never read");
+        }
+
+        // A named pipe, a device and a socket all have length 0, and so has a file with no text: all are no override, and none is OPENED (an open of a pipe waits for a writer).
+        if (!info.Exists || info.Length == 0)
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        if (info.Length > OverrideCapBytes)
+        {
+            return (string.Empty, TooLarge);
+        }
+
+        using var stream = info.OpenRead();
+        if (!stream.CanSeek)
+        {
+            return (string.Empty, "the override file is not a regular file, so it is not read");
+        }
+
+        var buffer = new byte[OverrideCapBytes + 1];
+        var read = 0;
+        while (read < buffer.Length && stream.Read(buffer, read, buffer.Length - read) is var got and > 0)
+        {
+            read += got;
+        }
+
+        return read > OverrideCapBytes
+            ? (string.Empty, TooLarge)
+            : (Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF'), string.Empty);
     }
+
+    private static readonly string TooLarge = $"the override file is larger than {OverrideCapBytes / 1024} KiB, so it is not read";
 
     /// <summary>Where a person writes the text for a prompt this build does not ship.</summary>
     /// <remarks>
@@ -93,8 +143,18 @@ public sealed class RolePrompts(string dataDir)
     /// the real text — and for a shipped prompt the way to go back is deleting the file, which this
     /// now treats an empty one as. (Found beside the same defect in <see cref="Has"/>.)
     /// </remarks>
-    private string Text(string promptId, bool optional = false) =>
-        Override(promptId) is var text && !string.IsNullOrWhiteSpace(text) ? text : Embedded(FileOf(promptId), optional);
+    private string Text(string promptId, bool optional = false) => Layered(promptId, () => Embedded(FileOf(promptId), optional)).Text;
+
+    /// <summary>
+    /// THE effective-text resolver (epoch 4 E4 s2): the person's override of <paramref name="promptId"/> when it has text, else <paramref name="shipped"/>. Every invocation of a prompt that a person can edit asks it, and
+    /// <c>--prompts-json</c> asks it for the same id — so what the page shows is what the invocation takes. An override with no text is no override, as in <see cref="Has"/>.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="shipped"/> is a delegate, so a prompt whose shipped text is not in <c>prompts/</c> (a coder's, a scout's, a question's) names its own source and the override layer is still this one. The delegate is called only
+    /// when there is no override, so a missing resource still fails where it always did — at the invocation that needs it.
+    /// </remarks>
+    public PromptText Layered(string promptId, Func<string> shipped) =>
+        Override(promptId) is var written && !string.IsNullOrWhiteSpace(written) ? new PromptText(written, Overridden: true) : new PromptText(shipped(), Overridden: false);
 
     /// <summary>
     /// <see cref="For"/> for a prompt the binary may not ship — a person's own security prompt —
@@ -147,3 +207,6 @@ public sealed class RolePrompts(string dataDir)
         }
     }
 }
+
+/// <summary>The effective text of a prompt and whether it is a person's (<see cref="RolePrompts.Layered"/>).</summary>
+public readonly record struct PromptText(string Text, bool Overridden);

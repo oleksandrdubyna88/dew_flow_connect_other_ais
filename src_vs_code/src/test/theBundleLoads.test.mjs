@@ -212,8 +212,9 @@ test('the packaged extension lists every bundle: dist/extension.js and every dis
   const listed = execFileSync(process.execPath, [join(ROOT, 'node_modules', '@vscode', 'vsce', 'vsce'), 'ls', '--no-dependencies'], { cwd: ROOT, encoding: 'utf8' })
     .split(/\r?\n/u).map((line) => line.trim()).filter((line) => line !== '');
 
+  // A row with `"ship": false` is a page that exists to be run by a test (the demo page of the facet chips): it is built, and it is NOT in the package.
   for (const bundle of config.bundles) {
-    assert.ok(listed.includes(bundle.out), `the VSIX would not contain ${bundle.out}; it lists: ${listed.join(', ')}`);
+    assert.equal(listed.includes(bundle.out), bundle.ship !== false, `the VSIX ${bundle.ship === false ? 'contains' : 'would not contain'} ${bundle.out}; it lists: ${listed.join(', ')}`);
   }
   assert.ok(listed.some((file) => file.startsWith('dist/modules/')), 'the VSIX contains no dist/modules chunk, so the shell has nothing to load');
   assert.deepEqual(listed.filter((file) => file.startsWith('shell/') || file.startsWith('src/')), [], 'sources are in the VSIX');

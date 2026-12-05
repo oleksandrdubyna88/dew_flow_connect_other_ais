@@ -47,8 +47,8 @@ public static class PrivateKeyBlocks
     /// <summary>How far past a header its footer is looked for — an RSA-16384 key is under 13 K characters in PEM, escaped or not.</summary>
     internal const int BodyLimit = 65_536;
 
-    /// <summary>The text with every private-key block's body replaced, line breaks kept.</summary>
-    public static string Redact(string text)
+    /// <summary>The text with every private-key block's body replaced by <paramref name="mark"/> (<see cref="Redaction.Redacted"/> unless a caller names its own), line breaks kept.</summary>
+    public static string Redact(string text, string mark = Redaction.Redacted)
     {
         var output = new StringBuilder(text.Length);
         var at = 0;
@@ -67,7 +67,7 @@ public static class PrivateKeyBlocks
             var (footer, searchedTo) = FooterAfter(text, headerEnd, noFooterBefore);
             noFooterBefore = searchedTo;
             var bodyEnd = footer >= 0 ? footer : BodyRunEnd(text, headerEnd);
-            AppendRedactedLines(output, text, headerEnd, bodyEnd);
+            AppendRedactedLines(output, text, headerEnd, bodyEnd, mark);
             at = footer >= 0 ? AppendFooter(output, text, footer) : bodyEnd;
         }
 
@@ -152,7 +152,7 @@ public static class PrivateKeyBlocks
         char.IsAsciiLetterOrDigit(c) || c is '+' or '/' or '=' or ' ' or '\t' or '\r' or '\n' or '\\' or ':' or ',' or '-';
 
     /// <summary>Every line of the block: its indentation kept, the rest one placeholder, every CR and LF as it was.</summary>
-    private static void AppendRedactedLines(StringBuilder output, string text, int from, int to)
+    private static void AppendRedactedLines(StringBuilder output, string text, int from, int to, string mark)
     {
         var at = from;
         while (at < to)
@@ -167,7 +167,7 @@ public static class PrivateKeyBlocks
             output.Append(text, at, indent - at);
             if (indent < lineEnd)
             {
-                output.Append(Redaction.Redacted);
+                output.Append(mark);
             }
 
             at = lineEnd;

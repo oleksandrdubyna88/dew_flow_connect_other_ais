@@ -16,3 +16,4 @@ dod:
     item: "the list of editable ids of the resolver equals the list of ids that this test covers: an editable id with no row fails the suite and names the id, so an id that is not proven this way stays read-only"
   - id: d3
     item: "--prompts-json gives for the same id the same effective text that the invocation sent"
+status: done

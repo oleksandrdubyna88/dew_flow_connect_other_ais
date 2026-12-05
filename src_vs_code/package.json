@@ -324,6 +324,11 @@
         "command": "coai.forgetPickedConversation",
         "title": "CoAI: forget the picked conversation",
         "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.openPage",
+        "title": "CoAI: open a page",
+        "category": "ConnectOtherAIs"
       }
     ],
     "configuration": {
@@ -1104,6 +1109,10 @@
       ],
       "commandPalette": [
         {
+          "command": "coai.openPage",
+          "when": "false"
+        },
+        {
           "command": "coai.forgetPickedConversation",
           "when": "false"
         },
@@ -1240,9 +1249,9 @@
     "pretypecheck": "npm run prepare:gate",
     "prebundle": "npm run prepare:gate",
     "clean": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\"",
-    "compile": "npm run clean && tsc -p ./ && tsc -p shell",
-    "typecheck": "tsc -p ./ --noEmit && tsc -p shell",
-    "lint": "eslint src shell",
+    "compile": "npm run clean && tsc -p ./ && tsc -p shell && tsc -p pages",
+    "typecheck": "tsc -p ./ --noEmit && tsc -p shell && tsc -p pages",
+    "lint": "eslint src shell pages",
     "test": "npm run compile && node scripts/run-tests.mjs",
     "test:host": "npm run compile && node scripts/run-host.mjs",
     "measure:host": "npm run compile && node scripts/run-host.mjs measure",
@@ -1273,6 +1282,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@oleksandrdubyna88/vscode-webview-kit": "0.2.0",
     "@types/node": "^26.6.6",
     "@types/vscode": "^1.85.0",
     "@vscode/test-electron": "^3.1.0",
@@ -1290,6 +1300,7 @@
   "activationEvents": [
     "onView:coai.panel",
     "onWebviewPanel:coaiChat",
+    "onWebviewPanel:coaiPage",
     "onUri"
   ],
   "icon": "media/icon.png",

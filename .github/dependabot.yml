@@ -44,6 +44,9 @@ updates:
     ignore:
       - dependency-name: "@types/vscode"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The UI kit is on GitHub Packages and is pinned to one exact version by hand (epoch 4 E4 s1 t1): Dependabot has no access value for that registry,
+      # so it would fail to read it. A new kit release is adopted by a task, never by a bot.
+      - dependency-name: "@oleksandrdubyna88/vscode-webview-kit"
     labels: ["dependencies", "npm"]
     commit-message:
       prefix: "chore(deps)"

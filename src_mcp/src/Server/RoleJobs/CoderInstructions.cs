@@ -197,14 +197,14 @@ internal sealed class CoderInstructions(IRoleRun run, GitHistory git, CoderOsLay
         // A secret in the output stops NOTHING (owner decision 2026-11-26, Q5): the output goes on to the prompt as it is, and the finding is recorded — in the record, in one notice, in one log line — with its class and its line, never its value.
         var record = new CoderInstructionsRecord(true, argv, 0, bytes, hash, ms, []) { Secrets = SecretsIn(text) };
         Keep(text, record);
-        Report(record.Secrets);
+        Report(record.Secrets, text);
         run.Log.Information("role job {JobId}: the instruction step ran: exit 0, {Bytes} bytes, sha256 {Sha256}, {Ms} ms", run.Request.JobId, bytes, hash, ms);
 
         return new CoderInstructionsOutcome.Ran(record, text, baseSha);
     }
 
     /// <summary>The most findings one output records: a step that prints a thousand lines of secrets says the first twenty.</summary>
-    private const int MostFindings = 20;
+    private const int MostFindings = NoticeFinding.MostPerNotice;
 
     /// <summary>The classes and the lines of the credential-looking text in <paramref name="text"/>: each line is asked on its own; when none matches alone and the text as a whole does, one finding with line 0. Never the value.</summary>
     internal static IReadOnlyList<InstructionSecret> SecretsIn(string text)
@@ -227,7 +227,7 @@ internal sealed class CoderInstructions(IRoleRun run, GitHistory git, CoderOsLay
         return found;
     }
 
-    private void Report(IReadOnlyList<InstructionSecret> found)
+    private void Report(IReadOnlyList<InstructionSecret> found, string output)
     {
         if (found.Count == 0)
         {
@@ -236,7 +236,7 @@ internal sealed class CoderInstructions(IRoleRun run, GitHistory git, CoderOsLay
 
         // The log line names the class and the line of each finding and nothing of the text; the words of the scan of the launch road (a log call that takes a key) are not in it on purpose.
         run.Log.Warning("role job {JobId}: the instruction step printed text the redactor flags ({Found}); the job goes on and the output reaches the prompt as it is", run.Request.JobId, string.Join(", ", found.Select(finding => $"{finding.Class} at line {finding.Line}")));
-        run.Notice(RoleJobNotices.InstructionsSecret(run.Job, found, run.Clock.GetUtcNow().UtcDateTime));
+        run.Notice(RoleJobNotices.InstructionsSecret(run.Job, found, output, run.Clock.GetUtcNow().UtcDateTime));
     }
 
     /// <summary>The sentence that says why the step did not run to a clean end, or empty. In the order a person would look: the unit, the clock, the exit, the size, the bytes, the tree.</summary>

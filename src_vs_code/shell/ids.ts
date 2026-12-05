@@ -20,6 +20,12 @@ export const MODULE_CHAT = 'chat';
 export const MODULE_INSTALL = 'install';
 
 /**
+ * The pages built on the UI kit (v2 epoch 4 E4 s1): `coai.openPage` and the `coaiPage` serializer load this module, never the legacy one. It is loaded on the first open
+ * of a page or the first restored page tab — never at activation — and a page's own bundle is read by its webview.
+ */
+export const MODULE_PAGES = 'pages';
+
+/**
  * The state that must exist once per host (notify suppressor, the notification ledger's gap, the data root, the findings board): one module the
  * loader memoises and hands to every bundle by reference, so no bundle carries a copy (`src/runtimeState.ts`).
  */
@@ -33,6 +39,9 @@ export const VIEW_PANEL = 'coai.panel';
 
 /** The chat tab's webview type, restored after a reload by a serializer. */
 export const PANEL_CHAT = 'coaiChat';
+
+/** The webview type of every page built on the kit (one panel for each page id), restored after a reload by a serializer. */
+export const PANEL_PAGE = 'coaiPage';
 
 /**
  * The commands that belong to the chat module: each one is a way to open, find or leave a chat. `COMMANDS` below holds them too, in
@@ -61,8 +70,13 @@ export const INSTALL_COMMANDS: readonly string[] = [
   'coai.installServer',
 ];
 
-/** The module that runs a command: chat for the chat commands, install for the install command, legacy for everything else. */
-export const moduleOf = (command: string): string => (CHAT_COMMANDS.includes(command) ? MODULE_CHAT : INSTALL_COMMANDS.includes(command) ? MODULE_INSTALL : MODULE_LEGACY);
+/** The commands that belong to the pages module: the one that opens a page of the kit by its id. `COMMANDS` holds it too, in `package.json` order. */
+export const PAGE_COMMANDS: readonly string[] = [
+  'coai.openPage',
+];
+
+/** The module that runs a command: chat for the chat commands, install for the install command, pages for the page command, legacy for everything else. */
+export const moduleOf = (command: string): string => (CHAT_COMMANDS.includes(command) ? MODULE_CHAT : INSTALL_COMMANDS.includes(command) ? MODULE_INSTALL : PAGE_COMMANDS.includes(command) ? MODULE_PAGES : MODULE_LEGACY);
 
 /**
  * Every command `contributes.commands` lists, in that order. `shellIds.test.ts` fails when this list and
@@ -104,4 +118,5 @@ export const COMMANDS: readonly string[] = [
   'coai.backToSource',
   'coai.switchConversations',
   'coai.forgetPickedConversation',
+  'coai.openPage',
 ];

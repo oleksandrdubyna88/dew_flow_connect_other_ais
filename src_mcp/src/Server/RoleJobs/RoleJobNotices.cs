@@ -46,8 +46,13 @@ internal static class RoleJobNotices
     /// <summary>
     /// The instruction step of a coder job printed text that looks like a credential: the job went on, and this says what was found — the CLASS and the LINE of each finding, never a part of the value. The subject is the job id, so one job's findings coalesce.
     /// </summary>
-    public static ServerNotice InstructionsSecret(RoleJobRecord job, IReadOnlyList<InstructionSecret> findings, DateTime nowUtc) => new()
+    /// <remarks>
+    /// The notice also carries the optional field <c>findings</c> (<see cref="NoticeFinding"/>, epoch 4 E4 s4 t1): for each finding its class, its line and a CONTEXT line — the words of that line with every span the redactor flags replaced by
+    /// <c>[class]</c>, made HERE from <paramref name="output"/> and kept only when a second pass finds nothing more in it. The value is never in the notice; a finding that cannot have a safe context has the note "context withheld".
+    /// </remarks>
+    public static ServerNotice InstructionsSecret(RoleJobRecord job, IReadOnlyList<InstructionSecret> findings, string output, DateTime nowUtc) => new()
     {
+        Findings = [.. findings.Select(finding => NoticeFinding.Of(finding.Class, finding.Line, LineOf(output, finding.Line)))],
         Utc = ServerNotice.Iso(nowUtc),
         Class = "failure",
         Source = Source,
@@ -59,6 +64,14 @@ internal static class RoleJobNotices
         Role = job.Role,
         Repo = job.Repo,
     };
+
+    /// <summary>The text of the 1-based <paramref name="line"/> of <paramref name="output"/>, split as <c>CoderInstructions.SecretsIn</c> splits it; empty for line 0 (the output as a whole) or a line that is not there.</summary>
+    private static string LineOf(string output, int line)
+    {
+        var lines = output.Split('\n');
+
+        return line >= 1 && line <= lines.Length ? lines[line - 1] : string.Empty;
+    }
 
     /// <summary>The real sign-in file of a vendor differs between the start and the end of a coder job: coai never writes it, so the person is told that something else did. Names the vendor and the two modification times; no text, no hash.</summary>
     public static ServerNotice SignInFileChanged(RoleJobRecord job, CoderSignInRecord record, DateTime nowUtc) => new()

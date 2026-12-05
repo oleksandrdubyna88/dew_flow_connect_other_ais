@@ -694,6 +694,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      packages: read
     defaults:
       run:
         working-directory: src_vs_code
@@ -742,6 +743,8 @@ jobs:
           node .agents/conventions/tools/rules.mjs check --repo .
 
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # The manifest version IS the release version; a tag that disagrees with it would publish
       # a lie. Refuse rather than reconcile.
