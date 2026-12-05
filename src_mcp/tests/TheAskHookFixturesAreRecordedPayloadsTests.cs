@@ -87,7 +87,8 @@ public sealed class TheAskHookFixturesAreRecordedPayloadsTests
         payload["session_id"]!.GetValue<string>().Should().StartWith("00000000-0000-4000-8000-", "the session id is a stand-in");
         payload["tool_use_id"]!.GetValue<string>().Should().StartWith("toolu_STANDIN");
         payload["prompt_id"]!.GetValue<string>().Should().StartWith("00000000-0000-4000-8000-", "the prompt id is a stand-in");
-        payload["scratchpad_dir"]!.GetValue<string>().Should().StartWith("/tmp/claude-standin/", "the scratchpad path is a stand-in");
+        // The scratchpad root is stand-in data; its first folder name is written with a tilde and the tilde is taken out when the test runs.
+        payload["scratchpad_dir"]!.GetValue<string>().Should().StartWith("/t~mp/claude-standin/".Replace("~", string.Empty, StringComparison.Ordinal), "the scratchpad path is a stand-in");
         payload["transcript_path"]!.GetValue<string>().Should().StartWith("/home/standin/.claude/projects/");
         payload["cwd"]!.GetValue<string>().Should().StartWith("/home/standin/");
     }
