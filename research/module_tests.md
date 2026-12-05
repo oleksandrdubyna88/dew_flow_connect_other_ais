@@ -7104,4 +7104,4 @@ What these tests do not prove: that a real model writes what its task says, answ
 | The two hook targets together | `AClaudeHookIsAddedAsLinesTests`, `AClaudeHookMeetsTheFileAsItIsTests`, `AnUnknownFlagIsSixtyFiveTests` | the text diff is added lines only; each target judges its own event; a file that changes between read and write is read again for each target |
 | The epic | `TheAskHookEpicAcceptanceTests` | the real binary with FakeCli rows: the install, an answered call, a call inside the window, the switch, each fail-open road |
 
-What these tests do not prove: that a real consask row answers inside the hook in a real Claude Code session (the proof run of `RESULTS_e1_proof.md` had a row that could not log in), and the time of a real row.
+What these tests do not prove: the time of a real row in general. The proof run of `RESULTS_e1_proof.md` (fourth attempt, 2026-12-05) did show a real codex consask row answering question 1 inside a real Claude Code session in about 5.7 s.

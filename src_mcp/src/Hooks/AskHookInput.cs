@@ -115,43 +115,55 @@ internal static class AskHookInput
 
     private static AskHookInputResult Read(JsonElement root, IReadOnlyCollection<string> answerModes, string? separator)
     {
-        if (root.ValueKind != JsonValueKind.Object)
+        var (header, why) = Envelope(root, answerModes);
+        if (header is not { } found)
         {
-            return Refuse("not-an-object");
+            return Refuse(why);
         }
 
-        if (Text(root, "hook_event_name") != Event)
+        return Questions(found.Input, separator) switch
         {
-            return Refuse("another-event");
-        }
+            (var questions, null) => Accept(root, found, questions),
+            (_, var reason) => Refuse(reason),
+        };
+    }
 
-        if (Text(root, "tool_name") != Tool)
-        {
-            return Refuse("another-tool");
-        }
+    /// <summary>The fields every accepted call has before its questions are read.</summary>
+    private readonly record struct Header(string Session, string Mode, JsonElement Input);
 
-        if (Text(root, "session_id") is not { Length: > 0 and <= AskHookLimits.MaxSessionIdChars } session || HasControl(session))
+    private static (Header? Header, string Why) Envelope(JsonElement root, IReadOnlyCollection<string> answerModes) =>
+        Kind(root) is { } wrong ? (null, wrong) : Fields(root, answerModes);
+
+    /// <summary>The code word for a root that is not an object, or is another event or another tool; null when the root is right.</summary>
+    private static string? Kind(JsonElement root) =>
+        root.ValueKind != JsonValueKind.Object ? "not-an-object"
+        : Text(root, "hook_event_name") != Event ? "another-event"
+        : Text(root, "tool_name") != Tool ? "another-tool"
+        : null;
+
+    private static (Header? Header, string Why) Fields(JsonElement root, IReadOnlyCollection<string> answerModes)
+    {
+        if (Session(root) is not { } session)
         {
-            return Refuse("bad-session-id");
+            return (null, "bad-session-id");
         }
 
         if (Text(root, "permission_mode") is not { } mode || !answerModes.Contains(mode, StringComparer.Ordinal))
         {
-            return Refuse("mode-not-listed");
+            return (null, "mode-not-listed");
         }
 
-        if (!root.TryGetProperty("tool_input", out var input) || input.ValueKind != JsonValueKind.Object)
-        {
-            return Refuse("no-tool-input");
-        }
-
-        return Questions(input, separator) switch
-        {
-            (var questions, null) => new AskHookInputResult.Accepted(
-                new AskHookCall(session, mode, Text(root, "transcript_path") ?? string.Empty, questions, input.GetRawText())),
-            (_, var why) => Refuse(why),
-        };
+        return root.TryGetProperty("tool_input", out var input) && input.ValueKind == JsonValueKind.Object
+            ? (new Header(session, mode, input), string.Empty)
+            : (null, "no-tool-input");
     }
+
+    private static string? Session(JsonElement root) =>
+        Text(root, "session_id") is { Length: > 0 and <= AskHookLimits.MaxSessionIdChars } session && !HasControl(session) ? session : null;
+
+    private static AskHookInputResult Accept(JsonElement root, Header header, IReadOnlyList<AskHookQuestionItem> questions) =>
+        new AskHookInputResult.Accepted(
+            new AskHookCall(header.Session, header.Mode, Text(root, "transcript_path") ?? string.Empty, questions, header.Input.GetRawText()));
 
     private static (IReadOnlyList<AskHookQuestionItem> Questions, string? Why) Questions(JsonElement input, string? separator)
     {

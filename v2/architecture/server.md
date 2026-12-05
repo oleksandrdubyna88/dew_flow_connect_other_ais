@@ -561,4 +561,4 @@ Built and measured in `v2/epoch-4/e1-ask-hook/` (`SPEC.md`, `RESULTS_s1_spike.md
 2. **The record is embedded in the binary** and read by `AskHookCapability`; a bad record turns the hook and the installer OFF. The Claude Code version is history and gates nothing.
 3. **One install target.** `ClaudeAskHook` writes one `PreToolUse` group (matcher `AskUserQuestion`) and shares the splice code of `ClaudeHook` through `ClaudeSettingsHook`. It is planned only when the record is `measured`.
 4. **The first question of a session is answered; the next ones for 30 minutes go to the person.** The reservation stays when the winner cannot answer.
-5. **Not proven.** A real consask row that answers inside a real session. The proof run had a row that could not log in; the fail-open road and the wrong-binary-path road were shown.
+5. **Proven in a real session (fourth attempt, 2026-12-05).** A codex consask row answered question 1 in about 5.7 s with no widget; question 2 got the native widget; a wrong binary path fails open; in `dontAsk` the client denies the tool itself. `bypassPermissions` was not run.

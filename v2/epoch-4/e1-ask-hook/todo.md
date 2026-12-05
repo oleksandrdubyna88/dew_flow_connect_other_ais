@@ -14,3 +14,7 @@ and was not built. Question for the owner: keep the report-only behaviour, or ma
 
 The record `claude.askHook.notMeasured` lists what was never measured: the permission modes `bypassPermissions` and `dontAsk`, exit code 2, and the real 120 s hook timeout.
 If a real session runs again, measure these and move them into the `modes` table.
+
+## Follow-ups
+
+- QuestionConsultService stamps with DateTime.UtcNow; move it to an injected TimeProvider (coai code gate 2026-12-05, finding 0, rejected as out of scope).

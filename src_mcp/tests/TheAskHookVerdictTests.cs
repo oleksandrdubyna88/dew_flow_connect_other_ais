@@ -61,6 +61,17 @@ public sealed class TheAskHookVerdictTests
     }
 
     [Fact]
+    public void AnAbstainingRow_IsAnInvalidRow_SoTwoAbstainingAndOneValidOfThreeIsNoAnswer()
+    {
+        // The prompt (ask-hook.md) lets a consultant abstain with {"answers":[]}: no entry for the question, so the row is invalid and counts against the majority.
+        var verdict = Decide(One, Row("a", "{\"answers\":[]}"), Row("b", "{\"answers\":[]}"), Row("c", Answer((1, ["Red"]))));
+
+        var unsettled = verdict.Should().BeOfType<AskHookVerdictResult.NotSettled>().Subject;
+        unsettled.Launched.Should().Be(3);
+        unsettled.Valid.Should().Be(1);
+    }
+
+    [Fact]
     public void TwoValidAnswersOfThree_AreAMajority()
     {
         var verdict = Decide(One, Row("a", Answer((1, ["Blue"]))), Row("b", Answer((1, ["Blue"]))), Row("c", Answer((1, ["Red"]))));

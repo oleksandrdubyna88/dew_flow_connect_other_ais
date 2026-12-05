@@ -252,6 +252,12 @@ internal static class AskHookMode
     {
         // No token: a read of a pipe cannot be cancelled. A read that never ends is left on its pool thread, and the process ends without it.
         var reading = Task.Run(() => ReadAll(stdin), CancellationToken.None);
+        // When the limit wins, nobody awaits this task. A later fault of the read is observed here, so it is never unobserved.
+        _ = reading.ContinueWith(
+            t => _ = t.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
         try
         {
             return await Task.WhenAny(reading, Task.Delay(StdinLimit, ct)) == reading ? await reading : null;
