@@ -27,3 +27,15 @@ The vendor `claude plugin list` of the measure (`RESULTS_s1_install_road.md`) sh
 - Platform: WSL (Linux). Native Windows was not run, and the call of `coai-mcp` by `/bin/sh` and `setsid` cannot run there.
 
 The owner or the lead must say how a real session may start without that approval (or that it may be given in a scratch config folder).
+
+## Update 2026-12-05 (E3 coder, second attempt): prepared, still NOT run
+
+The owner allowed ("yes E3") the dialog "Managed settings require approval" in a scratch config folder that the coder made. The coder prepared both install orders and
+started session 1; it passed that dialog, the theme picker and the "Security notes" page, and stopped at the next dialog, "Accessing workspace ... Is this a project you created or
+one you trust?" (a rule says: any other dialog stops the work). See `RESULTS_s1_skeleton.md`, section "second attempt", for the whole account. No prompt was typed and no model call was made.
+Lock and sign-in file: released and removed. Platform: WSL; native Windows was not run. d1 to d4 are still open and the task status is not set to done.
+
+Ready for the run (scripts in `/home/jinx/coai-t3/scratch-e3-real/`, outside the repository): `S1` = agent-models first, then coai; `S2` = coai first, then agent-models; both show
+`agent-models@dew-flow-mods` and `coai-band@inline` in `claude plugin list --json`, and `pluginConfigs["coai-band"].options.coaiPath` holds the full path of the built `coai-mcp`.
+Planned for each session (about 6 model turns on `--model haiku`): look at the band, the loaded-mod list from `/plugin`, one press of a phrase button with the mouse (text in the prompt box, not sent),
+and a check that the band shows the stand-in consultation and failure; the coaiPath proof is the band showing its rows (a missing path gives the fault line "no coai-mcp path").
