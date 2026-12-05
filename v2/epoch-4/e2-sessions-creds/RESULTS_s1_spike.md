@@ -53,7 +53,7 @@ Runs used:
 
 The owner decided that the creds repository changes first, in its own repository, pull request and release: `creds_open_terminal` takes an optional tmux session name, runs ssh as the terminal's own process (so the terminal closes with the ssh exit code), and opens the terminal in the window that asked. The words of E2 stay unchanged: there is NO change of `doneWhen`, and rule R1 does NOT apply. The reconnect and the real pass of E2 (s3 t2 and t3, s4 t2) wait for that creds release. See `todo.md`.
 
-Rule R2 (no PNG road): a 1968 byte file has an equal hash, a 47832 byte file has none. The PNG question for real image sizes is not answered by this spike; the lead decides it (row 17).
+Rule R2 (no PNG road): a 1968 byte file has an equal hash, a 47832 byte file has none. Lead decision (2026-12-05): a road gives a PNG with an equal hash (row 16), so rule R2 does NOT apply and doneWhen line 1 holds as written. The road is limited: about 47 KB already fails (row 17), so real screenshots need a stdin or upload road in creds. The image paste is not built in this epic (s4 t3); that road is a todo for the creds change that follows the owner decision.
 
 ## Notes for the lead
 
