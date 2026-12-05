@@ -82,3 +82,9 @@ The session started, the folder was trusted (a scratch folder made for this run)
 - Paid model calls made in this attempt: 0 of at most 6. The hook was not started (no file in the scratch data folder). Nothing was measured.
 - By the rules of this task the run stopped there: no other account or key was tried. The sign-in lock was released, the sign-in copy was removed from the scratch config folder, and the scratch sign-in file was refreshed from it.
 - Task t2 stays `in-progress`. The dod is NOT met. Run it again after the limit resets, with the same prepared folders.
+
+## Third attempt, 2026-12-05 (after the owner said "no limit now"): blocked the same way
+
+The same prepared setup was run again under the sign-in lock. The session started with no dialog. The first prompt was refused again with
+`You've hit your weekly limit · resets 9am (Europe/Paris)`. So: 0 paid model calls in this attempt, the hook did not run, nothing was measured. The run stopped by the rules;
+the lock was released and the sign-in copy removed. Task t2 stays `in-progress`; the dod is NOT met.
