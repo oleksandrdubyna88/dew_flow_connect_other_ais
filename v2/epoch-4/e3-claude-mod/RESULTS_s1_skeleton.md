@@ -30,7 +30,7 @@
 
 The extension (`src_vs_code`) and the server (`src_mcp`) got no new dependency.
 
-## The real session (d4): NOT done
+## The real session (d4): first attempt, stopped (history; the third attempt below ran)
 
 The sign-in lock was taken and the session was started as the rules say (scratch HOME, scratch CLAUDE_CONFIG_DIR, `env -i`, the
 skeleton installed by road B beside agent-models from the marketplace, `--model haiku`, tmux). Before any prompt the CLI showed a
@@ -69,3 +69,52 @@ What was prepared and seen (no model call, no prompt):
 Open: the lead or the owner must say that "Yes, I trust this folder" may be pressed for a scratch project folder that the coder made (or give the way to pre-set it). Then
 sessions S1 and S2 can run at once; everything else is ready. The lead also reported that the scratch sign-in hit its weekly limit (resets 9am Paris); this attempt did not reach a prompt, so it did not meet that limit.
 Status of t2 stays `todo`: d4 is not met.
+
+## The real session (d4): third attempt, 2026-12-05 — both sessions ran
+
+> WSL (Linux), Claude Code 2.1.337 (history only), `--model haiku`, tmux 200x50. Native Windows was not run. Code under test: the head of this branch (build under the heavy lock, 0 warnings, 0 errors).
+> The owner allowed on 2026-12-05 ("yes E3", then "запускай") that the coder accepts, in a scratch config folder that the coder made and in a scratch project folder that the coder made:
+> "Managed settings require approval", the first-run theme picker, the "Security notes" page and "Yes, I trust this folder". The coder did so; no other dialog was accepted.
+> The sign-in: the file of the scratch sign-in folder of the runner, copied with `cp -p` into the scratch config folder under the sign-in lock and removed after the session. Not newer after both sessions, so nothing was copied back. The account name is a stand-in (`<account-1>`, `<account-2>`) in every file here.
+
+**What was seen in session S1** (scratch `S1`: agent-models installed first, then coai by `--setup-clients --only claude --binary <built coai-mcp>`; the same folder as in the attempt above):
+
+- The engine's own list of loaded mods (`/plugin`, tab "Installed"): `2 mods active · coai-band, agent-models`. The list: `agent-models` (plugin, dew-flow-mods), `coai-band` (plugin, inline), `coai` (MCP).
+- Both bands, in the same session, above the prompt (pane text, account replaced):
+```
+[ Check the diff first, ][ Short one ]
+cons · open · alpha@feat/x · codex gpt-x
+Disk is full (stand-in failure)
+[ messages ]  [ <account-1> ]  [ login ▾ ]  [ tasks (0) ]  [ last answer ▾ ]  [ wake in 59m ]  [ restart ▾ ]
+
+────────
+❯ 
+────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
+```
+  The first line is the phrase buttons of coai, the next two lines are the consultation row and the failure row of coai (the failure line is drawn in red; a text capture has no colour), and the line
+  with `messages`, the account, `login`, `tasks`, `last answer`, `wake` and `restart` is agent-models.
+- The band is the full band of story s2, not the one-line skeleton of s1: story s2 was built before this session could run. The skeleton alone was therefore not seen loaded "before story s2 starts" (the words of d4): that order can no longer be met, and the dod words are not changed.
+
+**The coaiPath proof (security finding E3S-1).** The rows of the band come only from `coai-mcp --band-json`, which the mod starts by the path in its options. In `cfg/settings.json` the path is only at
+`pluginConfigs["coai-band"].options.coaiPath` (no other key holds it, and no program of that name is on the PATH of the session: `PATH=/usr/bin:/bin:~/.local/bin:<node>`), and the session drew the stand-in phrases, consultation and failure from the scratch data
+folder. With no readable option the band would show the fault line "no coai-mcp path" and no rows. So a real session reads `options.coaiPath`. Not measured: the same session with the option removed (a negative control).
+
+**Stand-ins.** The data of the band (two phrases, one consultation record with status `open`, one failure notice of class `failure`) are files written by `fixtures.sh` into the scratch data folder; they were not made by a real
+consultation or a real server failure. The phrase of two lines and a tab shows how the button keeps the original text.
+
+**The phrase press (d4 of s4 t1).** The renderer was switched to fullscreen (`/tui fullscreen`) so that the terminal reports mouse clicks. A mouse click (an SGR mouse report sent by tmux) on the button `Check the diff first,` put the exact text into the prompt box and sent nothing:
+[ Check the diff first, ][ Short one ]
+cons · open · alpha@feat/x · codex gpt-x
+Disk is full (stand-in failure)
+[ messages ]  [ <account-1> ]  [ login ▾ ]  [ tasks (0) ]  [ last answer ▾ ]  [ wake in 59m ]  [ restart ▾ ]
+                                                                                                                                                      
+────────
+❯ Check the diff first,
+          then run the tests.
+  No shortcuts.
+────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
+The box shows the two lines and the tab of the original text. A mistake of the coder followed: it tried to clear the box with Ctrl-U (which clears one line only), typed `/plugin` after the text and pressed Enter, so the half-edited text
+`Check the diff first,<newline><tab>then run the test/plugins.` WAS sent as a prompt (haiku, one turn that ran two read-only shell commands in the scratch folder) and was interrupted with Esc. The press itself had been recorded before that. In session S2 the box was emptied with the keys of the line editor and checked before the next step; nothing was sent.
+Model turns: S1 about 2 to 3 (the mistaken prompt, interrupted), S2 none.
