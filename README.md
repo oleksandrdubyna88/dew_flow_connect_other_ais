@@ -176,6 +176,19 @@ No version of the CLI of claude, codex or agy refuses or stops anything, and non
 
 The design is in [ARCHITECTURE.md](ARCHITECTURE.md#role-jobs-and-the-ba-v2-epoch-3), [the coder](ARCHITECTURE.md#the-coder-v2-epoch-3), [the work scheduler](ARCHITECTURE.md#the-work-scheduler-v2-epoch-3) and [the key pool](ARCHITECTURE.md#the-claude-key-pool-v2-epoch-3).
 
+## Questions your AI asks you (v2, the ask hook)
+
+Claude Code can ask you a question with a widget (the tool `AskUserQuestion`). `coai-mcp --setup-clients` (or `--install`) can register a hook for it. Then the **first question of a session is answered by your consultants** (the rows of `COAI_CONSASK_ROWS`) as if you gave the answer, and the AI goes on. For the **next 30 minutes of that session** the hook answers nothing, so the next question reaches **you** in the normal widget.
+
+- **It fails open.** The hook always exits 0 and prints one JSON object or nothing. If the rows do not agree (a strict majority of the launched rows must give the same labels, for every question), all fail, give a label that was not offered, the time is over (105 s), or the input is not the measured shape, Claude Code shows its own widget. A hook that cannot start, runs too long or fails does the same: the widget is shown.
+- **What the AI gets.** A normal answer of a person, made only of the labels that were offered (for several choices: the labels joined by a comma and one space, as the widget does). A model cannot put free text into it.
+- **Where you see the answers.** On the notifications page: `ask-hook-answered` (the questions, the labels, the models that agreed; no toast), `ask-hook-not-settled` and `ask-hook-failed`. The consask record of the call is marked as asked by the hook.
+- **The switch.** `COAI_ASK_HOOK=0` turns the hook off with no new install. It is read like every other setting.
+- **The install.** The group in `hooks.PreToolUse` (matcher `AskUserQuestion`, `args: ["--ask-hook"]`, `timeout: 120`) is written only when the capability record `claude.askHook` in `shared/install-clients.json` says `measured`: the answer skips the widget, and an empty output, a timeout and a failure still show it, in every permission mode of the record (`default`, `plan`, `acceptEdits`, `auto`). A group of yours is never touched. The Claude Code version is history and gates nothing.
+- Codex and agy have no hook of this kind. The window of 30 minutes is not a setting.
+
+The design is in [ARCHITECTURE.md](ARCHITECTURE.md#the-askuserquestion-hook-v2-epoch-4) and the measures are in `v2/epoch-4/e1-ask-hook/RESULTS_s1_spike.md`.
+
 ## Security lane
 
 The optional **Security lane** adds reviewer/prompt pairs beside ordinary code and feature reviews.

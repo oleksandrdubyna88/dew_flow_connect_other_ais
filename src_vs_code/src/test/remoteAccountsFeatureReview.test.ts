@@ -14,7 +14,7 @@ import type { Options } from './roundFakes';
 /**
  * The review of the accounts feature of 2026-12-01 (findings 2 to 5 of the round and its store): a full store of agy blocks does not make the round ask a place again and again;
  * a quota failure of a reply that is dropped is still kept; the follow-up usage call keeps the first read's time for Codex and agy; an unreadable Claude in the follow-up is a
- * failure of the usage call and not a new account. Findings 0, 1, 6 and 7 are in `remoteAccountsUid0.test.ts`, `remoteHostsWiring.test.ts`, `remoteAccountsRuns.test.ts`
+ * failure of the usage call and not a new account. Findings 0, 1, 6 and 7 are in `remoteAccountsUid0.test.ts`, `remoteHostsWiring.test.ts`, `remoteAccountsRuns*.test.ts`
  * and `remoteAccountsReply.test.ts`.
  */
 

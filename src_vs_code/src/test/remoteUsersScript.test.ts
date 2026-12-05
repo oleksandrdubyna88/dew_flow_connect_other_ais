@@ -13,7 +13,7 @@ import { ownedTemp } from './ownedTemp';
  * words replaced by a file of the test, and the reader of the reply.
  */
 
-const SPEC = join(__dirname, '..', '..', '..', 'todo', 'PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3_S1_spec.md');
+const SPEC = join(__dirname, '..', '..', '..', 'research', 'PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3_S1_spec.md');
 const PINNED = 'f3dc140c82526d128f5881def682a17fe074dfb336585230507a7471329e7d30';
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 const SH = (process.env['PATH'] ?? '').split(delimiter).map((dir) => join(dir, 'sh')).find((path) => existsSync(path));

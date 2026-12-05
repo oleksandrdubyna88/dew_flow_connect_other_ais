@@ -301,7 +301,10 @@ jobs:
     # 30 until 2026-11-14: the job took 25.3, 26.9 and 29.8 minutes on #990, #992 and #991, and was cancelled at
     # 30 three times in a row on #993 (its Test step alone ran 26.7 minutes before the cut; it is ~24 when the job
     # passes). Past two thirds of the limit the limit is raised, in a ci: pull request, never during a release.
-    timeout-minutes: 45
+    # 45 until 2026-12-03: with the v2 suites the job took 33 to 43 minutes on passing runs (main 41), and on #1084
+    # it was cancelled at 45 three times in a row, the whole mcp suite still running each time (no test hung: the
+    # runner was about 40% slower). 90 puts a passing run under half the limit and a slow one near two thirds.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -401,7 +404,8 @@ jobs:
   windows:
     name: Windows · mcp
     runs-on: windows-latest
-    timeout-minutes: 45
+    # 90 since 2026-12-03, as the macOS job: passing runs took 33 to 43 minutes of the old 45.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

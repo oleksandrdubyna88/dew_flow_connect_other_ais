@@ -130,6 +130,9 @@ const OUTCOMES: Readonly<Record<string, string>> = {
   production_risk_consulted_first: 'production risk — the consultants first, then sent back to ask in the AI’s chat',
   quota_spent: 'the session’s questions were spent',
   none_available: 'nobody to ask',
+  // Epic 4 E1: the AskUserQuestion hook answered in the person's place, or its consultants did not agree and the person got the widget.
+  answered_by_hook: 'answered for the AI by the question hook',
+  hook_not_settled: 'the consultants did not agree, so the person was asked',
 };
 
 function outcomeOf(question: DbQuestion): string {

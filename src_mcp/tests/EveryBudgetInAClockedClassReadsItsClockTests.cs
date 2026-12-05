@@ -44,6 +44,8 @@ public sealed class EveryBudgetInAClockedClassReadsItsClockTests
     /// </summary>
     private static readonly NotScanned[] Unscanned =
     [
+        new("src_mcp/src/Hooks/QuestionWindowStore.cs", "instants compared with the injected clock: the window end and the age of a state file; its one wait is the 2 second take of window.lock, a lock another PROCESS holds, in real time (epoch 4 E1 s2); TheQuestionWindowStoreTests move the clock by hand"),
+        new("src_mcp/src/Hooks/AskHookNotices.cs", "a wall STAMP on each notice and the UTC day for the once-a-day mark; it waits for nothing and arms no timer (epoch 4 E1 s3)"),
         new("src_mcp/src/Server/RoleJobs/RoleJobStore.cs", "a wall STAMP on each job record and instants compared with a monotonic reading for its two bounded waits (job.lock, the runner's take window), both on the injected clock; ARoleJobLeaseTests move it by hand (epoch 3 E1 s1)"),
         new("src_mcp/runners/Slots/SlotBroker.cs", "stamps each ledger entry with its clock; its only wait is for slots.lock, a lock another PROCESS holds, in real time on the monotonic clock (a manual clock cannot advance another process), bounded by the constructor's lockWait argument that ASlotBrokerTests shorten (epoch 3 E5 s2 t4)"),
         new("src_mcp/src/Server/RoleJobs/RoleLease.cs", "a wall STAMP on each write and the heartbeat's instant, from the store's clock; it waits for nothing itself (epoch 3 E1 s1)"),

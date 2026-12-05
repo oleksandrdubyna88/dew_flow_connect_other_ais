@@ -63,6 +63,13 @@ internal static class Program
         /// reads no settings, opens no vault and writes no log (research/PLAN_agy_cannot_write_its_roots.md).</remarks>
         AgyHook,
 
+        /// <summary>
+        /// Answers one Claude Code <c>PreToolUse</c> hook call of <c>AskUserQuestion</c> (epoch 4 E1): the payload on stdin, one JSON object on stdout or nothing, exit 0 always.
+        /// </summary>
+        /// <remarks>Claude Code starts it from the project folder. It FAILS OPEN — every fault is an empty stdout and exit 0, so the person gets the native widget — and it has its own rule for
+        /// a missing named data root (<c>Hooks.AskHookMode</c>: nothing printed, exit 0), not the writers' 74.</remarks>
+        AskHook,
+
         /// <summary>Sends the pairs a person kept. The only mode that leaves this machine.</summary>
         UploadPairs,
 
@@ -426,6 +433,7 @@ internal static class Program
                 "--ask-local" => Startup.AskLocal,
                 "--ask-remote" => Startup.AskRemote,
                 Runners.Reviewers.AntigravityReadOnly.HookArgument => Startup.AgyHook,
+                Hooks.AskHookMode.Argument => Startup.AskHook,
                 "--ask-api" => Startup.AskApi,
                 "--ask-acp" => Startup.AskAcp,
                 "--kimi-clear-marker" => Startup.KimiClearMarker,
@@ -529,6 +537,12 @@ internal static class Program
             case Startup.AgyHook:
                 // Started by agy from the folder of hooks.json: the guard's own file there says whether this is a coder's guard (epoch 3 E3 s6 t2); without one it is the read-only handler of the consultants, as it was.
                 return Runners.Reviewers.AntigravityCoderGuard.RunHook(Console.In, Console.Out, Directory.GetCurrentDirectory());
+
+            case Startup.AskHook:
+                // Started by Claude Code from the project folder, the payload on stdin. SIGTERM and SIGINT reach the deadline's token, so the rows' process trees are killed before this ends.
+                // Every road, also one that fails before the mode starts, ends with exit 0: the mode owns the catch, so Main's crash exit (70) is never reached from here.
+                return await Hooks.AskHookMode.StartAsync(
+                    Note, Console.OpenStandardInput, () => Console.Out, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory, TimeProvider.System, Hooks.AskHookMode.ProcessAge);
 
             case Startup.AskApi:
                 // The key is read from THIS process's environment inside the mode, never from argv.

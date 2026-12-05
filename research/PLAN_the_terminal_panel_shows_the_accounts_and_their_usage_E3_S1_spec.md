@@ -1,6 +1,6 @@
 # PLAN — E3.S1 spec: the WSL road — who is called, as whom, and what runs as root (SECURITY SPEC)
 
-> Status: **plan only, nothing implemented yet, 2026-11-26.** Written by Fable (the security row of
+> Status: **IMPLEMENTED, 2026-12-02.** Built in #1055, extension 2.1.0; entry 7.1 (root reads vendors from unsafe folders, with a warning) changed it in 2.2.0. The text below is the spec as written. Written by Fable (the security row of
 > `subagent-models.md`, outside the cornerstone quota) before any code of the story. Security spec of story E3.S1 of
 > [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3.md)
 > (parent [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md):

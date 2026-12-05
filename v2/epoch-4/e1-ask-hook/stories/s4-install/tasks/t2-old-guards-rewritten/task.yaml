@@ -1,4 +1,5 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+status: done
 id: t2-old-guards-rewritten
 title: "The two tests that held \"no PreToolUse hook is ever written\" now hold the new rule"
 kind: test

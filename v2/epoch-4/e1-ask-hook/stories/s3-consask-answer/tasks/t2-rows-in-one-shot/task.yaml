@@ -1,4 +1,5 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+status: done
 id: t2-rows-in-one-shot
 title: "AskHookConsultants: the consask rows run from the one-shot process through the same service as the consask tool"
 kind: code

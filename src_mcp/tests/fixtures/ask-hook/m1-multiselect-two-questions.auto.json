@@ -1,0 +1,52 @@
+{
+  "session_id": "00000000-0000-4000-8000-00000000000a",
+  "transcript_path": "/home/standin/.claude/projects/-home-standin-proj/00000000-0000-4000-8000-00000000000a.jsonl",
+  "cwd": "/home/standin/proj",
+  "scratchpad_dir": "/tmp/claude-standin/scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-0000000000a1",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "AskUserQuestion",
+  "tool_input": {
+    "questions": [
+      {
+        "question": "M1f q1: pick any of X, Y, Z?",
+        "header": "M1f q1",
+        "options": [
+          {
+            "label": "X",
+            "description": "Choose option X"
+          },
+          {
+            "label": "Y",
+            "description": "Choose option Y"
+          },
+          {
+            "label": "Z",
+            "description": "Choose option Z"
+          }
+        ],
+        "multiSelect": true
+      },
+      {
+        "question": "M1f q2: A or B?",
+        "header": "M1f q2",
+        "options": [
+          {
+            "label": "A",
+            "description": "Choose option A"
+          },
+          {
+            "label": "B",
+            "description": "Choose option B"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "tool_use_id": "toolu_STANDIN0001"
+}

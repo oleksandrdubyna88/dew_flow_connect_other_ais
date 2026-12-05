@@ -6,9 +6,9 @@ using System.Text.Json.Nodes;
 namespace CoaiMcp.Install;
 
 /// <summary>
-/// Claude Code's SessionStart hook for the roles table (v2 E3.S7 t2): ONE handler of ours inside <c>hooks.SessionStart</c> of
-/// <c>${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json</c> — <c>{type:"command", command:&lt;coai-mcp&gt;, args:["--roles","--format","claude-hook"], timeout:10}</c> — so a new session starts with the
-/// role table in front of the model.
+/// The shared splice code of the hooks the installer writes into Claude Code's <c>${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json</c>: ONE handler of ours inside <c>hooks.&lt;event&gt;</c>. Two targets use it —
+/// <see cref="ClaudeHook"/> (the SessionStart handler of the roles table, v2 E3.S7 t2: <c>{type:"command", command:&lt;coai-mcp&gt;, args:["--roles","--format","claude-hook"], timeout:10}</c>, so a new session
+/// starts with the role table in front of the model) and <see cref="ClaudeAskHook"/> (the PreToolUse handler for <c>AskUserQuestion</c>, epoch 4 E1). What differs is only the event, the matcher, the arguments and the timeout.
 /// </summary>
 /// <remarks>
 /// <para><b>There is no vendor command for hooks</b>, so this file is edited here, and with the care a file another tool rewrites deserves: it is READ and parsed first (a file that is not a JSON object,
@@ -18,13 +18,23 @@ namespace CoaiMcp.Install;
 /// <para><b>The file has a second writer</b> (the conventions' SessionStart hook rewrites it at a session start), so the bytes are compared again just before the rename; a file that changed since
 /// they were read is read again, up to <see cref="FileEdit.Attempts"/> times, and after that the target is <c>refused</c> with nothing written. The window between that comparison and the rename is not closed
 /// (a rename cannot be made conditional); a write in it is lost, and the next run sees the hook missing and puts it back.</para>
-/// <para><b>Never</b> another group, another event, <c>permissions</c> or an effort key — and never a PreToolUse or AskUserQuestion hook (server.md §17.5): the only thing this class can add is the one handler.</para>
+/// <para><b>Never</b> another group, another event, <c>permissions</c> or an effort key. server.md section 17.5 says the same since epoch 4 E1: a PreToolUse hook is written by <see cref="ClaudeAskHook"/> ONLY, ONE group with the matcher
+/// <c>AskUserQuestion</c>, and only when the capability record <c>claude.askHook</c> says <c>measured</c>; a group of PreToolUse that is not ours is never touched. The only thing a subclass can add is the one handler of its event.</para>
 /// </remarks>
-internal sealed class ClaudeHook : IInstallTarget
+internal abstract class ClaudeSettingsHook : IInstallTarget
 {
-    internal const int TimeoutSeconds = 10;
+    /// <summary>The event of <c>hooks</c> this target writes into: <c>SessionStart</c> or <c>PreToolUse</c>.</summary>
+    protected abstract string EventName { get; }
 
-    internal static readonly IReadOnlyList<string> HookArgs = ["--roles", "--format", "claude-hook"];
+    /// <summary>The matcher of the group this target adds, or <see langword="null"/> for a group with none.</summary>
+    protected abstract string? Matcher { get; }
+
+    /// <summary>The arguments of the handler; the first one is what tells our handler from another one of <c>coai-mcp</c>.</summary>
+    protected abstract IReadOnlyList<string> Args { get; }
+
+    protected abstract int Timeout { get; }
+
+    public abstract string Kind { get; }
 
     private static readonly JsonWriterOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -34,21 +44,19 @@ internal sealed class ClaudeHook : IInstallTarget
 
     public Client Cli => Client.Claude;
 
-    public string Kind => "hook";
-
     public bool FollowsBinary => true;
 
     public string FileOf(InstallHost host) => host.ClaudeSettings;
 
-    public string Via(PlanAction action) => action == PlanAction.None ? string.Empty : "edit of settings.json (hooks.SessionStart)";
+    public string Via(PlanAction action) => action == PlanAction.None ? string.Empty : $"edit of settings.json (hooks.{EventName})";
 
     public ConfigRead Read(string? text) => ReadText(text);
 
-    private static ConfigRead ReadText(string? text) => string.IsNullOrWhiteSpace(text) ? ConfigRead.None : ReadBytes(Encoding.UTF8.GetBytes(text));
+    private ConfigRead ReadText(string? text) => string.IsNullOrWhiteSpace(text) ? ConfigRead.None : ReadBytes(Encoding.UTF8.GetBytes(text));
 
     // ---------- reading ----------
 
-    private static ConfigRead ReadBytes(byte[] bytes)
+    private ConfigRead ReadBytes(byte[] bytes)
     {
         try
         {
@@ -64,10 +72,10 @@ internal sealed class ClaudeHook : IInstallTarget
                 return new ConfigRead.Unreadable("hooks is not an object");
             }
 
-            var sessionStart = hooks?.Get("SessionStart");
+            var sessionStart = hooks?.Get(EventName);
             if (sessionStart is not null && !sessionStart.IsArray)
             {
-                return new ConfigRead.Unreadable("hooks.SessionStart is not a list");
+                return new ConfigRead.Unreadable($"hooks.{EventName} is not a list");
             }
 
             return new ConfigRead.Found(Ours(sessionStart).Select(one => EntryOf(one.Handler, bytes)).FirstOrDefault(), []);
@@ -78,8 +86,8 @@ internal sealed class ClaudeHook : IInstallTarget
         }
     }
 
-    /// <summary>The handlers of ours in a <c>SessionStart</c> list, each with its group and where it sits: a command whose file is <c>coai-mcp</c> and whose first argument is <c>--roles</c>.</summary>
-    private static List<(JsonSpan Group, int GroupIndex, JsonSpan Handler, int HandlerIndex)> Ours(JsonSpan? sessionStart)
+    /// <summary>The handlers of ours in the list of this target's event (<c>SessionStart</c> or <c>PreToolUse</c>), each with its group and where it sits: a command whose file is <c>coai-mcp</c> and whose first argument is this target's flag (<c>--roles</c> or <c>--ask-hook</c>).</summary>
+    private List<(JsonSpan Group, int GroupIndex, JsonSpan Handler, int HandlerIndex)> Ours(JsonSpan? sessionStart)
     {
         var found = new List<(JsonSpan, int, JsonSpan, int)>();
         for (var group = 0; sessionStart is not null && group < sessionStart.Items.Count; group++)
@@ -97,13 +105,13 @@ internal sealed class ClaudeHook : IInstallTarget
         return found;
     }
 
-    private static bool IsOurs(JsonSpan handler) =>
+    private bool IsOurs(JsonSpan handler) =>
         handler.IsObject
         && handler.Get("command") is { IsString: true } command
         && new McpEntry(command.Text ?? string.Empty, [], new Dictionary<string, string>()).IsOurs
         && handler.Get("args") is { IsArray: true } args
         && args.Items.Count > 0
-        && args.Items[0].Text == "--roles";
+        && args.Items[0].Text == Args[0];
 
     private static McpEntry EntryOf(JsonSpan handler, byte[] bytes) => new(
         handler.Get("command")?.Text ?? string.Empty,
@@ -115,17 +123,17 @@ internal sealed class ClaudeHook : IInstallTarget
 
     public McpEntry NewEntry(string binary) => NewEntryOf(binary);
 
-    private static McpEntry NewEntryOf(string binary)
+    private McpEntry NewEntryOf(string binary)
     {
         var handler = new JsonObject
         {
             ["type"] = "command",
             ["command"] = binary,
-            ["args"] = new JsonArray([.. HookArgs.Select(arg => (JsonNode)JsonValue.Create(arg)!)]),
-            ["timeout"] = TimeoutSeconds,
+            ["args"] = new JsonArray([.. Args.Select(arg => (JsonNode)JsonValue.Create(arg)!)]),
+            ["timeout"] = Timeout,
         };
 
-        return new McpEntry(binary, HookArgs, new Dictionary<string, string>(), Written(handler, Compact));
+        return new McpEntry(binary, Args, new Dictionary<string, string>(), Written(handler, Compact));
     }
 
     public McpEntry WithCommand(McpEntry before, string binary)
@@ -156,12 +164,12 @@ internal sealed class ClaudeHook : IInstallTarget
     // ---------- the text ----------
 
     /// <summary>The file's new bytes: <paramref name="original"/> with our handler added, its command replaced, or taken away — whichever the plan wants.</summary>
-    private static byte[] Transform(byte[]? original, PlannedTarget plan)
+    internal byte[] Transform(byte[]? original, PlannedTarget plan)
     {
         var after = plan.After;
         if (original is null || original.All(@byte => @byte is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
         {
-            return after is null ? original ?? [] : Encoding.UTF8.GetBytes(Pretty(new JsonObject { ["hooks"] = new JsonObject { ["SessionStart"] = new JsonArray(Group(after)) } }) + "\n");
+            return after is null ? original ?? [] : Encoding.UTF8.GetBytes(Pretty(new JsonObject { ["hooks"] = new JsonObject { [EventName] = new JsonArray(Group(after)) } }) + "\n");
         }
 
         var hasBom = original.AsSpan().StartsWith(Bom);
@@ -171,10 +179,10 @@ internal sealed class ClaudeHook : IInstallTarget
         return hasBom ? [.. Bom, .. text] : text;
     }
 
-    private static List<(JsonSpan Group, int GroupIndex, JsonSpan Handler, int HandlerIndex)> OursIn(JsonSpan root) =>
-        Ours(root.IsObject ? root.Get("hooks")?.Get("SessionStart") : null);
+    private List<(JsonSpan Group, int GroupIndex, JsonSpan Handler, int HandlerIndex)> OursIn(JsonSpan root) =>
+        Ours(root.IsObject ? root.Get("hooks")?.Get(EventName) : null);
 
-    private static byte[] AddOurs(byte[] text, McpEntry after)
+    private byte[] AddOurs(byte[] text, McpEntry after)
     {
         var root = JsonSpan.Parse(text);
         if (!root.IsObject)
@@ -184,7 +192,7 @@ internal sealed class ClaudeHook : IInstallTarget
 
         var group = Pretty(Group(after));
         var hooks = root.Get("hooks");
-        var sessionStart = hooks?.Get("SessionStart");
+        var sessionStart = hooks?.Get(EventName);
         if (sessionStart is { IsArray: true })
         {
             return JsonSplice.InsertFirst(text, sessionStart, group);
@@ -192,13 +200,13 @@ internal sealed class ClaudeHook : IInstallTarget
 
         if (hooks is { IsObject: true })
         {
-            return JsonSplice.InsertFirst(text, hooks, $"\"SessionStart\": {Pretty(new JsonArray(Group(after)))}");
+            return JsonSplice.InsertFirst(text, hooks, $"\"{EventName}\": {Pretty(new JsonArray(Group(after)))}");
         }
 
-        return JsonSplice.InsertFirst(text, root, $"\"hooks\": {Pretty(new JsonObject { ["SessionStart"] = new JsonArray(Group(after)) })}");
+        return JsonSplice.InsertFirst(text, root, $"\"hooks\": {Pretty(new JsonObject { [EventName] = new JsonArray(Group(after)) })}");
     }
 
-    private static byte[] UpdateOurs(byte[] text, McpEntry after)
+    private byte[] UpdateOurs(byte[] text, McpEntry after)
     {
         for (var pass = 0; pass < 50; pass++)
         {
@@ -220,13 +228,13 @@ internal sealed class ClaudeHook : IInstallTarget
         (handler.Get("command")?.Text ?? string.Empty).Equals(after.Command, StringComparison.Ordinal)
         && handler.Get("args")!.Items.Select(item => item.Text ?? string.Empty).SequenceEqual(after.Args, StringComparer.Ordinal);
 
-    private static byte[] RemoveOurs(byte[] text)
+    private byte[] RemoveOurs(byte[] text)
     {
         var removed = false;
         for (var pass = 0; pass < 50; pass++)
         {
             var root = JsonSpan.Parse(text);
-            var sessionStart = root.IsObject ? root.Get("hooks")?.Get("SessionStart") : null;
+            var sessionStart = root.IsObject ? root.Get("hooks")?.Get(EventName) : null;
             if (Ours(sessionStart).FirstOrDefault() is not { Group: { } group } one)
             {
                 break;
@@ -240,14 +248,14 @@ internal sealed class ClaudeHook : IInstallTarget
         return removed ? WithoutEmptyContainers(text) : text;
     }
 
-    /// <summary>After the last handler of ours went, an emptied <c>SessionStart</c> list and an emptied <c>hooks</c> object go too: a removal leaves the file as it would be had the hook never been added.</summary>
-    private static byte[] WithoutEmptyContainers(byte[] text)
+    /// <summary>After the last handler of ours went, an emptied list of this target's event and an emptied <c>hooks</c> object go too: a removal leaves the file as it would be had the hook never been added.</summary>
+    private byte[] WithoutEmptyContainers(byte[] text)
     {
         var root = JsonSpan.Parse(text);
         var hooks = root.Get("hooks");
-        if (hooks is { IsObject: true } && hooks.Get("SessionStart") is { IsArray: true, Items.Count: 0 })
+        if (hooks is { IsObject: true } && hooks.Get(EventName) is { IsArray: true, Items.Count: 0 })
         {
-            text = JsonSplice.Remove(text, hooks, hooks.Members.FindIndex(member => member.Name == "SessionStart"));
+            text = JsonSplice.Remove(text, hooks, hooks.Members.FindIndex(member => member.Name == EventName));
             root = JsonSpan.Parse(text);
             hooks = root.Get("hooks");
         }
@@ -255,9 +263,41 @@ internal sealed class ClaudeHook : IInstallTarget
         return hooks is { IsObject: true, Members.Count: 0 } ? JsonSplice.Remove(text, root, root.Members.FindIndex(member => member.Name == "hooks")) : text;
     }
 
-    /// <summary>The group of the contract — the one new element of <c>SessionStart</c>.</summary>
-    private static JsonObject Group(McpEntry entry) =>
-        new() { ["hooks"] = new JsonArray(entry.RawJson.Length > 0 && JsonNode.Parse(entry.RawJson) is { } handler ? handler : JsonNode.Parse(NewEntryOf(entry.Command).RawJson)) };
+    /// <summary>The group of the contract — the one new element of the list of this target's event.</summary>
+    private JsonObject Group(McpEntry entry)
+    {
+        var handler = entry.RawJson.Length > 0 && JsonNode.Parse(entry.RawJson) is { } parsed ? parsed : JsonNode.Parse(NewEntryOf(entry.Command).RawJson);
+        var group = new JsonObject();
+        if (Matcher is not null)
+        {
+            group["matcher"] = Matcher;
+        }
+
+        group["hooks"] = new JsonArray(handler);
+
+        return group;
+    }
 
     private static string Pretty(JsonNode node) => Written(node, PrettyOptions);
+}
+
+/// <summary>
+/// The SessionStart hook for the roles table (v2 E3.S7 t2): ONE handler of ours inside <c>hooks.SessionStart</c> — <c>{type:"command", command:&lt;coai-mcp&gt;, args:["--roles","--format","claude-hook"], timeout:10}</c>.
+/// The splice code is <see cref="ClaudeSettingsHook"/>'s.
+/// </summary>
+internal sealed class ClaudeHook : ClaudeSettingsHook
+{
+    internal const int TimeoutSeconds = 10;
+
+    internal static readonly IReadOnlyList<string> HookArgs = ["--roles", "--format", "claude-hook"];
+
+    public override string Kind => "hook";
+
+    protected override string EventName => "SessionStart";
+
+    protected override string? Matcher => null;
+
+    protected override IReadOnlyList<string> Args => HookArgs;
+
+    protected override int Timeout => TimeoutSeconds;
 }

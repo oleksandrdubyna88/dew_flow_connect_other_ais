@@ -1,4 +1,5 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+status: done
 id: t1-measure-open-points
 title: "Measure in a real interactive session: the answer format of multiSelect, a hook that fails, the permission modes and parallel calls"
 kind: measure

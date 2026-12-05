@@ -15,7 +15,7 @@ import { SSH_OPTIONS } from '../remoteSsh';
  * The accounts script as a TEXT (E1.S2, spec § A2.3 and § A2.11.2): that it is the spec's block, pinned; that its two operands are a
  * closed list in TypeScript and again in `sh`; that it keeps its own rules (one function, called last by ONE brace group, no write,
  * no package manager); and that every number written into it is a constant of the module. What it DOES when a shell runs it is
- * `remoteAccountsRuns.test.ts`'s.
+ * `remoteAccountsRuns*.test.ts`'s.
  *
  * <p>Every scan here has its companion: the same scanner applied to a text with the one thing it looks for changed, so a scan that
  * stopped matching would be red here and not pass for ever.</p>
