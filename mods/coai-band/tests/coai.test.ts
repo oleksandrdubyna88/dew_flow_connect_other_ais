@@ -70,13 +70,14 @@ test('a consultation line holds the kind, status, folder@branch and the model, e
   expect(line).toBe('cons · asking · alpha@feat/x y · codex gpt-x')
 })
 
-test('the rows are in order: fault, phrases, consultations, failures; and a long list ends in one "+N more" row', async () => {
+test('the rows are in order: fault, phrases, failures, consultations (a failure is never hidden behind consultations); and a long list ends in one "+N more" row', async () => {
   const band = parseBand(JSON.stringify(fixture))
   const rows = bandRows(band ?? null, { kind: 'old', line: 'coai band: old' })
-  expect(rows.map(r => r.kind)).toEqual(['fault', 'phrases', 'consultation', 'consultation', 'failure', 'failure'])
+  expect(rows.map(r => r.kind)).toEqual(['fault', 'phrases', 'failure', 'failure', 'consultation', 'consultation'])
   const short = bandRows(band ?? null, null, 4)
   expect(short.length).toBe(4)
   expect(short[3]).toEqual({ kind: 'more', line: '+2 more' })
+  expect(short.slice(2, 3).map(r => r.kind)).toEqual(['failure'])
 })
 
 test('every exit and refusal gives its one line, and exit 0 with the band gives the data', async () => {
