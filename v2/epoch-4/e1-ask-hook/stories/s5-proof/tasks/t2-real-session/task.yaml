@@ -1,5 +1,5 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
-status: in-progress
+status: done
 id: t2-real-session
 title: "One real interactive session: the first question is answered by the real consask rows, the second reaches the widget"
 kind: measure

@@ -1,6 +1,6 @@
 # Results — epoch 4 E1, story 5 task 2: the proof run in a real session
 
-Date: 2026-12-03. The `status` of task t2 is `in-progress` (the validator allows open, in-progress, done only): its dod is NOT met. Measured by the E1 coder, on the code of the branch `feat/v2-ep4-e1` at `90d9b80d`.
+SUPERSEDED for the short answer below by the section "Fourth attempt, 2026-12-05" at the end of this file: the real consask answer was measured there and the dod is met. Date: 2026-12-03. The `status` of task t2 is `in-progress` (the validator allows open, in-progress, done only): its dod is NOT met. Measured by the E1 coder, on the code of the branch `feat/v2-ep4-e1` at `90d9b80d`.
 
 ## Short answer
 
@@ -88,3 +88,45 @@ The session started, the folder was trusted (a scratch folder made for this run)
 The same prepared setup was run again under the sign-in lock. The session started with no dialog. The first prompt was refused again with
 `You've hit your weekly limit · resets 9am (Europe/Paris)`. So: 0 paid model calls in this attempt, the hook did not run, nothing was measured. The run stopped by the rules;
 the lock was released and the sign-in copy removed. Task t2 stays `in-progress`; the dod is NOT met.
+
+## Fourth attempt, 2026-12-05 (new sign-in, Claude Max): the dod is met
+
+Setup: Claude Code `2.1.337` (history only), model `haiku`, tmux (private server), scratch HOME `ep4-e1-spike/home` (it holds the codex sign-in as `$HOME/.codex`; not read), scratch config folder, `AGENT_MODELS_MOD=off`, no `ANTHROPIC_API_KEY`, sign-in lock held and released.
+Built binary of `f956a150` (Debug) as the hook (`args: ["--ask-hook"]`) in the project's own `.claude/settings.json`. Row (scratch `COAI_CONSASK_ROWS`, the only active row): `codex`, runtime `codex`, no model (the CLI's own default), prompt `question-opinion`, `COAI_CONSASK_ROW_MINUTES=2`.
+No managed-settings dialog and no theme picker appeared; the only dialog was "Yes, I trust this folder" for each scratch project folder made for this run (accepted).
+The permission mode of the session: **`default`** (the screen said "manual mode on"). All supported modes are in `answerModes`, so no start in an unlisted supported mode was needed (d3).
+
+### Run A: two questions (mode `default`, project `proj-ok`)
+
+| Question | What the screen showed | Who answered |
+|---|---|---|
+| 1 `P1: Which test style do you prefer?` (Unit tests / Integration tests) | NO widget. The screen showed `Answered Claude's questions: P1 ... -> Unit tests` | the real consask row `codex` (record status `answered`, 5.7 s, 16310 tokens in, 85 out, no cost field) |
+| 2 `P2: Which colour should the button be?` (Blue / Green) | the NATIVE WIDGET (options Blue, Green, "Type something.", "Chat about this") | nobody: the window (30 minutes) was open, the hook printed nothing; the session was stopped at the widget |
+
+Time from the prompt to widget 2: 11.6 s, including both model calls of the session and the codex row. The row's home was the scratch home: it found its sign-in (the earlier failure "Not logged in" did not repeat).
+
+The notice written (one line, class `outcome`, source `ask-hook`, code `ask-hook-answered`, no other notice):
+- title: `The consultants answered 1 question of an AI session in your place`
+- detail: `Q1 "P1: Which test style do you prefer?": Unit tests; agreed: codex. Reason given: <the row's reason, cut by the hook>`
+- cure: `Nothing is needed. To stop this, set COAI_ASK_HOOK to 0. The AI got these answers as if you gave them.`
+
+This closes open point 3 of the first run: the answered path of the real binary and the real client met in one run.
+
+### Run B: the binary path made wrong (d2, project `proj-bad`, mode `default`)
+
+Question `P3: Which test style do you prefer?`. The native widget was shown 3.3 s after the prompt (options Unit tests, Integration tests). No hook ran, no data folder was made. (The text of the hook-failed line was not on the screen when the pane was read; the first run recorded it: `ENOENT ... posix_spawn`.) The hook fails open in the real client.
+
+### Run C: mode `dontAsk` (project `proj-dontask`; a mode outside `answerModes`, notMeasured in the record)
+
+The model called AskUserQuestion once. The client DENIED the tool itself: `Permission to use AskUserQuestion has been denied because Claude Code is running in don't ask mode.` No widget was shown, and the model said it did not retry. No file was made in the scratch data folder of the run, so it is not known if the hook was started; its output (nothing) did not matter, because the denial is the client's.
+Fact for the record: in `dontAsk` there is no widget for AskUserQuestion; the question is not asked at all. The hook cannot make it worse.
+
+### Not run
+
+- `bypassPermissions`: not run: the owner did not allow the bypass confirmation.
+- exit code 2 of the hook and the 120 s timeout: not run; the hook never exits with 2 and the cap of paid calls did not leave room for a changed hook.
+
+### Paid calls
+
+Model calls of the session as counted by turns: run A 2 (tool call 1, tool call 2; the session was stopped at widget 2, no final text) + 1 codex row call; run B 1; run C 2 (tool call, text). Total 6 of at most 6. Claude Code may also make its own small calls (a suggested next prompt was shown in run C) that are not counted here.
+A first start of run B typed the prompt into the trust dialog and chose "No, exit": no model call was made by that start.
