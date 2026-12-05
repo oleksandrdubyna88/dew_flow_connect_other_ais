@@ -16,3 +16,4 @@ dod:
     item: "the marks show that no page bundle, no pages module and no kit stylesheet is loaded before menuReady; the new tab adds nothing to activation"
   - id: d3
     item: "the Remote-WSL row is added when the owner runs scripts/measure-remote-wsl.ps1; until then the file says that it was not run for this commit"
+status: done

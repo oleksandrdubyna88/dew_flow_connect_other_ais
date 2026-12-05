@@ -19,3 +19,4 @@ dod:
     item: "README.md says where the page is, what a facet is, how an override is saved and restored and what the size columns mean; research/module_tests.md lists the page tests"
   - id: d2
     item: "extension.md gets the section \"What epoch 4 E4 decided differently from section 3\": kit 0.2.0 with local chips and a local text editor, overrides as local files, and which pages were not rebuilt"
+status: done
