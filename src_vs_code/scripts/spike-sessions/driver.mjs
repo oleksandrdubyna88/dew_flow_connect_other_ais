@@ -210,7 +210,8 @@ export async function runSpike(ctx) {
       }
       fact.road = tilde(candidates[0]);
       fact.version = limit(await versionOf(candidates[0], { workParent: config.workParent }));
-      mcp = spawn({ target: candidates[0], args: [], workParent: config.workParent });
+      const env = typeof config.windowsBinary === 'string' && isAbsolutePath(config.windowsBinary) ? { ...process.env, CREDS_MCP_WINDOWS_BINARY: config.windowsBinary } : undefined;
+      mcp = spawn({ target: candidates[0], args: [], workParent: config.workParent, ...(env === undefined ? {} : { env }) });
       const started = Date.now();
       const init = await mcp.initialize();
       fact.initialize = init.kind === 'result' ? `ok in ${Date.now() - started} ms` : `failed: ${init.kind}`;

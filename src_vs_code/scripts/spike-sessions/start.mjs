@@ -22,7 +22,7 @@ const sleep = (ms) => new Promise((resolve_) => { setTimeout(resolve_, ms); });
 
 /** `--name value` and `--flag` words into an object. An unknown word is an error: a typo must not start a run. */
 export function parseArgs(argv) {
-  const known = { '--host': 'host', '--dialog-host': 'dialogHost', '--folder': 'folder', '--creds-mcp': 'road', '--terminal': 'terminal', '--code': 'code', '--label': 'label', '--out': 'out' };
+  const known = { '--host': 'host', '--dialog-host': 'dialogHost', '--folder': 'folder', '--creds-mcp': 'road', '--terminal': 'terminal', '--code': 'code', '--label': 'label', '--out': 'out', '--creds-windows-binary': 'windowsBinary' };
   const flags = { '--no-wait-test': 'noWaitTest', '--skip-long': 'skipLong', '--long-test': 'longTest', '--only-s2': 'onlyS2', '--auto-cases': 'autoCases', '--prepare-only': 'prepareOnly', '--help': 'help' };
   const options = {};
   for (let at = 0; at < argv.length; at += 1) {
@@ -55,6 +55,7 @@ export const HELP = `Usage: node start.mjs [options]
   --folder NAME       the creds folder for sessions                       (default "coai sessions")
   --terminal NAME     use this terminal entry instead of the first one in the folder
   --creds-mcp PATH    the creds-mcp binary, a full path (default: searched in the storage folder of the creds extension)
+  --creds-windows-binary PATH   on WSL: the Windows creds-mcp.exe that the WSL creds-mcp relays to (given to it as CREDS_MCP_WINDOWS_BINARY)
   --label NAME        windows or wsl; names the results file               (default: by this system)
   --long-test         offer the 5-minute test of how long creds waits (default: it is skipped)
   --skip-long         skip the long test (this is the default; the flag wins over --long-test)
@@ -72,7 +73,7 @@ export function configFor(options, runDir, stamp) {
 
   return {
     label, runDir, outBase, stamp, workParent: join(runDir, 'work'),
-    road: options.road, folder: options.folder ?? 'coai sessions', host: options.host ?? 'ai1-dev2', dialogHost: options.dialogHost ?? 'ai2-dev2', terminal: options.terminal,
+    road: options.road, folder: options.folder ?? 'coai sessions', host: options.host ?? 'ai1-dev2', dialogHost: options.dialogHost ?? 'ai2-dev2', terminal: options.terminal, windowsBinary: options.windowsBinary,
     openWaitMs: 30_000, closeWaitMs: 5 * 60_000, waitTest: options.longTest === true && options.skipLong !== true && options.noWaitTest !== true, onlyS2: options.onlyS2 === true, autoCases: options.autoCases === true, waitTestMs: 6 * 60_000, pngSizes: [2_000, 48_000],
   };
 }

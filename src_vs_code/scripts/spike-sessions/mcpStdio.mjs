@@ -12,6 +12,8 @@ import { join, posix, win32 } from 'node:path';
 export const ENV_NAMES = [
   'PATH', 'PATHEXT', 'SystemRoot', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'USERNAME', 'USER', 'LOGNAME',
   'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'ProgramFiles', 'LANG', 'LC_ALL', 'XDG_RUNTIME_DIR', 'DOTNET_ROOT',
+  // The WSL creds-mcp relays to the Windows binary named here (a path, not a secret; run 9, 2026-12-05).
+  'CREDS_MCP_WINDOWS_BINARY',
 ];
 
 export const PLAIN_DEADLINE_MS = 30_000;

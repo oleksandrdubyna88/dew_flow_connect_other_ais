@@ -751,3 +751,10 @@ test('run 7: --auto-cases types only after the remote prompt came in the ssh out
   assert.ok(!JSON.stringify(r.results).includes('Welcome to the host'), 'the ssh output is never recorded');
   assert.match(render(r.results), /remote prompt seen/u);
 });
+
+test('run 9: --creds-windows-binary reaches the config, and CREDS_MCP_WINDOWS_BINARY passes the env allow-list', () => {
+  const path = '/mnt/c/Users/x/AppData/Roaming/Code/User/globalStorage/remsoftdev.creds-for-devs/bin/creds-mcp.exe';
+  assert.equal(configFor(parseArgs(['--creds-windows-binary', path]), '/run', 's').windowsBinary, path);
+  assert.equal(configFor({}, '/run', 's').windowsBinary, undefined);
+  assert.ok(ENV_NAMES.includes('CREDS_MCP_WINDOWS_BINARY'));
+});
