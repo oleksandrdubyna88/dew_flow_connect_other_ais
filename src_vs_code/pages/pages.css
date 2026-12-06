@@ -67,3 +67,59 @@ body {
 .coai-chip--empty {
   opacity: 0.55;
 }
+
+/* ---- the Plans page ---------------------------------------------------------------------------------------- */
+
+.coai-plans__chooser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0.5em 0;
+}
+
+.coai-plans__button {
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-panel-border, #808080));
+  color: var(--vscode-foreground, #cccccc);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.coai-plans__button[aria-pressed="true"] {
+  color: var(--vscode-button-foreground, #ffffff);
+  background: var(--vscode-button-background, #0e639c);
+}
+
+.coai-plans__button:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #0078d4);
+  outline-offset: 1px;
+}
+
+/* The indent of a row by its level: a class for each level, never an inline style. */
+.coai-plans__level-1 { padding-inline-start: 1.5em; }
+.coai-plans__level-2 { padding-inline-start: 3em; }
+.coai-plans__level-3 { padding-inline-start: 4.5em; }
+.coai-plans__level-4 { padding-inline-start: 6em; }
+
+.coai-report {
+  margin: 1em 0;
+  padding: 0.5em 1em;
+  border-left: 0.25em solid var(--vscode-focusBorder, #0078d4);
+}
+
+.coai-report__path {
+  opacity: 0.75;
+  word-break: break-all;
+}
+
+.coai-report__numbers {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2em 1em;
+}
+
+.coai-report__numbers dd {
+  margin: 0;
+}

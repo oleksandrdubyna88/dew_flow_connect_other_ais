@@ -1,0 +1,337 @@
+// The Plans page (v2 epoch 4 E5 s2 t2): every plan as a tree — feature, epoch, epic, story, task — with a status, its progress, its complexity and the security mark, on the kit's DataTable
+// and the facet chips of E4. The host (`src/plansPageHost.ts`) finds the plans and runs `coai-mcp --plan-tree`; this page only shows what it is sent and says three things to it: `ready`,
+// which plan to show, and "open a plan by path". The kit has no tree component in 0.2.0, so the fold is local: the table is given the rows that show, and the first cell of each is made here.
+import { createDataTable, type DataTableView } from '@oleksandrdubyna88/vscode-webview-kit/components';
+import { connect, type Connection } from './connect';
+import { createFacetChips, type FacetChipsView } from './facetChips';
+import { childrenOf, depthOf, LEVELS, nameOf, progressOf, shown, startFolded, statusTone, statusWord, type Item, type Tree } from './planModel';
+import { reportOf } from './planReport';
+
+interface PlanEntry {
+  readonly path: string;
+  readonly label: string;
+  readonly kept: boolean;
+}
+
+interface Cut {
+  readonly kind: string;
+  readonly limit: number;
+}
+
+const KEY = 'data-coai-key';
+const STATUSES = ['open', 'in-progress', 'done'] as const;
+
+function make(tag: string, text = '', className = ''): HTMLElement {
+  const made = document.createElement(tag);
+  made.textContent = text;
+  made.className = className;
+
+  return made;
+}
+
+function button(label: string, key: string): HTMLButtonElement {
+  const made = make('button', label, 'coai-plans__button') as HTMLButtonElement;
+  made.setAttribute('type', 'button');
+  made.setAttribute(KEY, key);
+
+  return made;
+}
+
+/** The kit's status mark (`span.kit-mark`): the glyph, hidden from a screen reader, and the word — colour is never the only signal. */
+function markOf(tone: string, glyph: string, word: string): HTMLElement {
+  const mark = make('span', '', `kit-mark kit-mark--${tone}`);
+  const sign = make('span', glyph, 'kit-mark__glyph');
+  sign.setAttribute('aria-hidden', 'true');
+  mark.appendChild(sign);
+  mark.appendChild(make('span', word, 'kit-mark__word'));
+
+  return mark;
+}
+
+const GLYPHS: Readonly<Record<string, string>> = { neutral: '•', info: 'ℹ', ok: '✓', warning: '⚠' };
+
+/** The key of the button an event came from, or empty. */
+function keyOf(target: HTMLElement | null): string {
+  return target?.closest(`button[${KEY}]`)?.getAttribute(KEY) ?? '';
+}
+
+/** The sentence that says the search was cut, with the limit that was met. */
+export function cutSentence(cut: Cut): string {
+  return cut.kind === 'depth'
+    ? `The search for plans stopped at ${cut.limit} levels below the open folders; a plan deeper than that is not listed.`
+    : `The search for plans stopped at ${cut.limit} plans; the others are not listed.`;
+}
+
+class PlansPage {
+  private plans: PlanEntry[] = [];
+  /** Whether the host has said which plans there are: until then the page does not say that there are none. */
+  private plansHeard = false;
+  private cuts: Cut[] = [];
+  private selected = '';
+  private tree: Tree | undefined;
+  private treeText = '';
+  private folded = new Set<string>();
+  private known = new Set<string>();
+  private reported = '';
+  private filter: ((item: Item) => boolean) | undefined;
+  private visible: Item[] = [];
+  private readonly notice = make('p', '', 'coai-page__failed');
+  private readonly chooser = make('div', '', 'coai-plans__chooser');
+  private readonly report = make('div', '', 'coai-plans__report');
+  private readonly table: DataTableView<HTMLElement, Item>;
+  private readonly chips: FacetChipsView<HTMLElement, Item>;
+
+  constructor(root: HTMLElement, private readonly host: Connection) {
+    this.notice.setAttribute('role', 'status');
+    this.notice.hidden = true;
+    this.table = createDataTable<HTMLElement, Item>(document, {
+      label: 'Plan items',
+      columns: [
+        { key: 'title', header: 'Item', value: (item) => nameOf(item), sortable: false },
+        { key: 'status', header: 'Status', value: (item) => statusWord(item.status), sortable: false },
+        { key: 'progress', header: 'Progress', value: (item) => progressOf(item), sortable: false },
+        { key: 'complexity', header: 'Complexity', value: (item) => item.complexity ?? null, align: 'end', sortable: false },
+        { key: 'security', header: 'Security', value: (item) => (item.security === true ? 'security' : ''), sortable: false },
+      ],
+      rows: [],
+      emptyText: 'No item to show.',
+      stack: 'never',
+    });
+    this.chips = createFacetChips<HTMLElement, Item>({
+      doc: document,
+      label: 'Filter the items',
+      groups: [
+        { id: 'status', label: 'Status', values: STATUSES.map((value) => ({ value, label: statusWord(value) })) },
+        { id: 'level', label: 'Level', values: LEVELS.map((value) => ({ value, label: value })) },
+      ],
+      rows: [],
+      facetsOf: (item) => ({ status: [item.status], level: [item.level] }),
+      onChange: (keep) => { this.filter = Object.keys(this.chips.selected()).length === 0 ? undefined : keep; this.draw(); },
+    });
+    this.table.root.addEventListener('click', (event) => { this.pressed(event.target as HTMLElement | null); });
+    this.chooser.addEventListener('click', (event) => { this.chosen(keyOf(event.target as HTMLElement | null)); });
+    this.table.root.addEventListener('keydown', (event) => { this.keyed(event as KeyboardEvent); });
+    this.table.root.addEventListener('keyup', (event) => { this.quieted(event as KeyboardEvent); });
+    for (const part of [make('h1', 'Plans', 'coai-page__title'), this.notice, this.chooser, this.chips.root, this.table.root, this.report]) {
+      root.appendChild(part);
+    }
+    this.drawChooser();
+    host.onMessage((message) => { this.hear(message); });
+    host.post({ type: 'ready' });
+  }
+
+  /** What the host says: the plans, a tree, or a sentence to show. */
+  private hear(message: unknown): void {
+    const said = message as Record<string, unknown>;
+    const handlers: Readonly<Record<string, () => void>> = {
+      plans: () => { this.gotPlans(said as unknown as { plans: PlanEntry[]; cuts: Cut[]; selected: string }); },
+      tree: () => { this.gotTreeFor(String(said['folder']), said['tree'] as Tree); },
+      problem: () => { this.say(String(said['text'])); },
+      failed: () => { this.say(String(said['text'])); },
+    };
+    handlers[String(said['type'])]?.();
+  }
+
+  /** A tree is for the plan on the page, or it is late and dropped. */
+  private gotTreeFor(folder: string, tree: Tree): void {
+    if (folder === this.selected) {
+      this.gotTree(tree);
+    }
+  }
+
+  private say(text: string): void {
+    this.notice.textContent = text;
+    this.notice.hidden = text.length === 0;
+  }
+
+  private gotPlans(said: { plans: PlanEntry[]; cuts: Cut[]; selected: string }): void {
+    this.plansHeard = true;
+    this.plans = said.plans;
+    this.cuts = said.cuts;
+    if (said.selected !== this.selected) {
+      this.selected = said.selected;
+      this.tree = undefined;
+      this.treeText = '';
+      this.reported = '';
+      this.known = new Set();
+    }
+    this.drawChooser();
+    this.say(this.cuts.map(cutSentence).join(' '));
+    this.draw();
+  }
+
+  /** A new answer: drawn only when it differs from the one on the page. */
+  private gotTree(tree: Tree): void {
+    const text = JSON.stringify(tree);
+    if (text === this.treeText) {
+      return;
+    }
+    this.treeText = text;
+    this.tree = tree;
+    this.foldNew(tree.items);
+    this.chips.setRows(tree.items);
+    this.say(this.cuts.map(cutSentence).join(' '));
+    this.draw();
+  }
+
+  /** An epoch the page has not seen starts folded, except the first that is not done; what the person folded or opened stays. */
+  private foldNew(items: readonly Item[]): void {
+    const fresh = items.filter((one) => !this.known.has(one.path));
+    const start = startFolded(items);
+    for (const one of fresh) {
+      this.known.add(one.path);
+      if (start.has(one.path)) {
+        this.folded.add(one.path);
+      }
+    }
+  }
+
+  private drawChooser(): void {
+    this.chooser.textContent = '';
+    this.chooser.hidden = false;
+    if (this.plans.length > 1) {
+      for (const plan of this.plans) {
+        const choose = button(plan.label, `plan:${plan.path}`);
+        choose.setAttribute('aria-pressed', String(plan.path === this.selected));
+        this.chooser.appendChild(choose);
+      }
+    }
+    this.chooser.appendChild(button('Open a plan by path', 'open'));
+    if (this.plansHeard && this.plans.length === 0) {
+      this.chooser.appendChild(make('p', 'No plan was found in the open folders.'));
+    }
+  }
+
+  private draw(): void {
+    const focused = this.focusedKey();
+    const items = this.items();
+    const byPath = new Map(items.map((one) => [one.path, one]));
+    this.visible = shown(items, this.folded, this.filter);
+    this.table.setRows(this.visible);
+    this.decorate(childrenOf(items), byPath);
+    this.drawReport(byPath);
+    this.focusAgain(focused);
+  }
+
+  private items(): readonly Item[] {
+    return this.tree === undefined ? [] : this.tree.items;
+  }
+
+  /** The key of the button that has the focus, so the new rows can give it back. */
+  private focusedKey(): string | null {
+    return document.activeElement === null ? null : document.activeElement.getAttribute(KEY);
+  }
+
+  private focusAgain(key: string | null): void {
+    const again = [...this.table.root.querySelectorAll(`button[${KEY}]`)].find((one) => one.getAttribute(KEY) === key);
+    (again as HTMLElement | undefined)?.focus();
+  }
+
+  /** A button of the plan chooser: show another plan, or ask the host for the folder dialog. */
+  private chosen(key: string): void {
+    if (key === 'open') {
+      this.host.post({ type: 'openByPath' });
+    } else if (key.startsWith('plan:')) {
+      this.host.post({ type: 'select', folder: key.slice('plan:'.length) });
+    }
+  }
+
+  /** The first and the status cells of every row the table drew: the fold button, the title button and the kit status mark. */
+  private decorate(children: ReadonlyMap<string, Item[]>, byPath: ReadonlyMap<string, Item>): void {
+    for (const row of this.table.root.querySelectorAll('tr[data-kit-row]')) {
+      const item = this.visible[Number(row.getAttribute('data-kit-row'))];
+      if (item !== undefined) {
+        this.decorateRow([...row.querySelectorAll('td')], item, (children.get(item.path) ?? []).length > 0, depthOf(item, byPath));
+      }
+    }
+  }
+
+  private decorateRow(cells: readonly Element[], item: Item, parent: boolean, depth: number): void {
+    const [first, status] = cells;
+    if (first === undefined || status === undefined) {
+      return;
+    }
+    this.firstCell(first, item, parent, depth);
+    status.textContent = '';
+    status.appendChild(markOf(statusTone(item.status), GLYPHS[statusTone(item.status)] ?? '•', statusWord(item.status)));
+    this.securityCell(cells[4], item);
+  }
+
+  /** A task that is marked `security: true` shows the kit's warning mark with its word. */
+  private securityCell(cell: Element | undefined, item: Item): void {
+    if (cell !== undefined && item.security === true) {
+      cell.textContent = '';
+      cell.appendChild(markOf('warning', GLYPHS['warning'] ?? '⚠', 'security'));
+    }
+  }
+
+  private firstCell(cell: Element, item: Item, parent: boolean, depth: number): void {
+    cell.textContent = '';
+    cell.className = `kit-table__cell coai-plans__level-${this.filter === undefined ? depth : 0}`;
+    if (parent && this.filter === undefined) {
+      cell.appendChild(this.foldButton(item));
+    }
+    const title = button(nameOf(item), `item:${item.path}`);
+    title.setAttribute('aria-pressed', String(item.path === this.reported));
+    cell.appendChild(title);
+  }
+
+  private foldButton(item: Item): HTMLElement {
+    const folded = this.folded.has(item.path);
+    const fold = button(folded ? '▸' : '▾', `fold:${item.path}`);
+    fold.setAttribute('aria-label', `${folded ? 'Unfold' : 'Fold'} ${nameOf(item)}`);
+    fold.setAttribute('aria-expanded', String(!folded));
+
+    return fold;
+  }
+
+  private drawReport(byPath: ReadonlyMap<string, Item>): void {
+    this.report.textContent = '';
+    const item = byPath.get(this.reported);
+    if (item !== undefined) {
+      this.report.appendChild(reportOf(document, item));
+    }
+  }
+
+  private pressed(target: HTMLElement | null): void {
+    this.act(keyOf(target));
+  }
+
+  private act(key: string): void {
+    const [what, ...rest] = key.split(':');
+    const path = rest.join(':');
+    if (what === 'fold') {
+      this.toggle(path);
+    } else if (what === 'item') {
+      this.reported = this.reported === path ? '' : path;
+      this.draw();
+    }
+  }
+
+  private toggle(path: string): void {
+    if (!this.folded.delete(path)) {
+      this.folded.add(path);
+    }
+    this.draw();
+  }
+
+  /** Enter and Space on a button of the table act at once and the browser's own press is stopped, so a key never presses twice. */
+  private keyed(event: KeyboardEvent): void {
+    const key = keyOf(event.target as HTMLElement | null);
+    if (key.length > 0 && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      this.act(key);
+    }
+  }
+
+  private quieted(event: KeyboardEvent): void {
+    if (event.key === ' ') {
+      event.preventDefault();
+    }
+  }
+}
+
+const root = document.getElementById('root');
+if (root !== null) {
+  new PlansPage(root, connect(window, document));
+}

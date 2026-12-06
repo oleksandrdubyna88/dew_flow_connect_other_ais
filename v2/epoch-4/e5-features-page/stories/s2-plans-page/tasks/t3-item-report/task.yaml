@@ -17,3 +17,4 @@ dod:
     item: "a number that is not known is shown as a dash; a parent number that the server marks partial is shown with the word partial"
   - id: d3
     item: "a task shows its dod items as text; an item with errors of the validator shows them as text"
+status: done

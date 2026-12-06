@@ -55,6 +55,14 @@
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
+      "id": "page-plans",
+      "entry": "pages/plans.ts",
+      "out": "dist/pages/plans.js",
+      "budgetBytes": 65536,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"],
+      "options": { "platform": "browser", "format": "iife", "external": [] }
+    },
+    {
       "id": "runtime",
       "entry": "shell/modules/runtime.ts",
       "out": "dist/modules/runtime.js",

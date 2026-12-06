@@ -19,3 +19,4 @@ dod:
     item: "the chips of E4 (pages/facetChips.ts) filter by status and by level; a status that differs from the declared one shows both; \"not gated\" is shown as text"
   - id: d4
     item: "a plan chooser is shown when there is more than one plan; when the search was cut, the page says so with the limit that was met, and it always has the action \"open a plan by path\""
+status: done
