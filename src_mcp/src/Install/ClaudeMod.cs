@@ -59,6 +59,9 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         /// <summary>Saved by an undo right before it moves the aside back: from then on the folder in place is the OLD one, never to be deleted as the new one.</summary>
         internal const string Undoing = "undoing";
 
+        /// <summary>Saved by an undo right before it takes the new folder out of the mod folder's place: a later run then knows the folder in place is the new one, and never reads the run as committed.</summary>
+        internal const string UndoingNewFolder = "undoing-new-folder";
+
         /// <summary>The seam right after an undo moved the aside back, before the record goes.</summary>
         internal const string AsideRestored = "aside-restored";
 
@@ -98,8 +101,12 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
     internal static RestoreKind RestoreOf(McpEntry before) =>
         before.Args.Contains("registration") ? RestoreKind.Removal : NamesNoPath(before) ? RestoreKind.NoPath : RestoreKind.ThePath;
 
-    /// <summary>Whether a mod entry names no coai-mcp path: its command is <see cref="NoPathCommand"/>, a placeholder.</summary>
-    internal static bool NamesNoPath(McpEntry entry) => entry.Args.Contains("config") && !entry.Args.Contains("legacy-config");
+    /// <summary>Whether a mod entry names no coai-mcp path: its command is <see cref="NoPathCommand"/>, a placeholder (no <c>options.coaiPath</c>, and no older key or an older key that is empty).</summary>
+    internal static bool NamesNoPath(McpEntry entry) => entry.Args.Contains("config") && (!entry.Args.Contains("legacy-config") || entry.Command == NoPathCommand);
+
+    /// <summary>The marks of the RUN and of the FILES (a stopped run, old files) say nothing about the registration, so a restore compares the registration without them; the marks of a partial registration stay.</summary>
+    internal static McpEntry? WithoutRunMarks(McpEntry? entry) =>
+        entry is null ? null : new McpEntry(entry.Command, [.. entry.Args.Where(mark => mark is not ("stopped-run" or "files"))], entry.Env);
 
     /// <summary>Whether <paramref name="entry"/> is a mod entry that names no binary — so it is never "another coai-mcp that is present", whatever file of that name the current folder holds.</summary>
     internal static bool NamesNoBinary(IInstallTarget target, McpEntry entry) => target is ClaudeMod && NamesNoPath(entry);
@@ -353,7 +360,17 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         var host = context.Host;
         var real = RealPath.Resolve(plan.File).Path;
         var before = File.Exists(real) ? File.ReadAllBytes(real) : null;
-        var stateNow = ClaudeModSettings.Read(before is null ? null : Encoding.UTF8.GetString(before), host);
+        ClaudeModSettings.State stateNow;
+        try
+        {
+            stateNow = ClaudeModSettings.Read(before is null ? null : Encoding.UTF8.GetString(before), host);
+        }
+        catch (JsonException e)
+        {
+            // Another program broke the file after the read in Apply: nothing of the mod has changed yet.
+            return Refused(plan, context, $"{plan.File} cannot be changed: {e.Message}");
+        }
+
         if (FolderIsCurrent(host) && stateNow.InDirs && stateNow.LegacyPath is null && string.Equals(stateNow.ConfigPath, coaiPath, StringComparison.Ordinal))
         {
             return Done(plan, context);
@@ -422,6 +439,15 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         try
         {
             record.Save(host, Steps.Committed);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The aside is NOT deleted then: the record still says the registration step, and the next run reads the settings to tell (they register this binary: committed; they do not: undone, with the aside).
+            return $"the mod is installed and registered, but its install record could not be marked committed ({e.Message}); the old folder stays aside, and the next run finishes the install while the settings still register this binary";
+        }
+
+        try
+        {
             context.Faults.AfterState(plan.Client, plan.Kind, Steps.AsideDeleting);
             if (Directory.Exists(record.AsidePath(host)))
             {

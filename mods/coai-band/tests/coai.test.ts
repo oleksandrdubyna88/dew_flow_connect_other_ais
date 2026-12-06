@@ -167,3 +167,10 @@ test('every control and format character goes from what is shown, and refuses a 
   expect(isSafePhrase('tab\tand\r\nlines')).toBe(true)
   expect(clean('x\u061cy\u{e0041}z\u{e0000}')).toBe('xyz')
 })
+
+test('a phrase with half of a surrogate pair standing alone is left out, a whole pair stays, and the label never shows such a half', async () => {
+  const band = parseBand('{"phrases":[{"id":"a","text":"x\\ud800y"},{"id":"b","text":"x\\udc00y"},{"id":"c","text":"ok \\ud83d\\ude00"}],"consultations":[],"failures":[]}')
+  expect(band?.phrases.map(p => p.id)).toEqual(['c'])
+  expect(band?.phrases[0]?.text).toBe('ok \u{1f600}')
+  expect(clean('a\ud800b')).toBe('ab')
+})

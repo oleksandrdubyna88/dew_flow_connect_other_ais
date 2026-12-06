@@ -70,9 +70,11 @@ an empty list. The mode stays a reader and never makes the data directory.
   the script fixes `PATH=/usr/sbin:/usr/bin:/sbin:/bin`, so `setsid` and `sleep` are looked up in system folders only, never
   in the current folder and never through an empty, relative or `.` entry of the person's PATH. The trap is set before the
   program starts.
-- On a timeout, and when the session ends or the mod is unloaded, the whole process tree of the call is killed and
-  reaped before the next tick starts. The call runs in its own process group; the group gets the kill signal; the tick
-  waits for the exit, and the supervisor waits up to half a second until no member of the group is left, not even a zombie.
+- On a timeout, and when the session ends or the mod is unloaded, the whole process tree of the call is killed. The call
+  runs in its own process group; the group gets the kill signal; the tick waits for the supervisor's exit, and the
+  supervisor waits up to half a second until no member of the group is left, not even a zombie. That wait is the bound: a
+  member whose new parent (init, or a subreaper of the session) has not reaped it within the half second stays a zombie of
+  that parent when the call returns and the next tick may start; it runs nothing and holds nothing but its pid.
   At a session end (an unload raises one too) the call writes its supervisor's pid into a file in the mod's
   data folder, and the second script stops that supervisor, whose trap kills the group; it returns when the supervisor is gone.
   A call that has no pid file (the mod's data folder could not be worked out) cannot be stopped this way: it ends by its own
@@ -109,12 +111,16 @@ A new target of the Claude client, kind `mod`, after the two that exist.
    aside under a name that the install record holds; (c) the new folder is renamed into place; (d) the registration
    is written; (e) the aside is deleted.
 4. **One transaction.** The old folder and the old registration stay until (c) and (d) both succeeded. A failure at any
-   step puts both back and reports the step. A run that finds the marks of a stopped run (an aside with no folder in
+   step up to and including (d) puts both back and reports the step. A failure after a good registration (saving the run as
+   committed, or (e), the delete of the aside) is not undone: the new folder and the registration stay, the answer is
+   "done" with the step that did not end, and the next run finishes it. A run that finds the marks of a stopped run (an aside with no folder in
    place, or a temporary folder) first restores or removes them. Only a folder that the install record names is ever
    moved or deleted. Task s3 t3 tests a failure and a stop at each step, and a retry. The record is written BEFORE each move
    and a later run decides what to undo from what is on the disk, so a run that ends between a move and the next record
    leaves nothing behind. The settings are put back only when the file holds the bytes this run wrote at the moment they are
-   compared, with the mode it has, and a settings file is never deleted by the undo. Residual race: a write by another program
+   compared, with the mode it has, and a settings file that was there before the run is never deleted by the undo; one that
+   this run created, and that still holds only this run's bytes when the read-back fails, is removed again (the state
+   before the run had no file). Residual race: a write by another program
    between that compare and the rename is overwritten (Claude Code takes no lock, so there is no shared one).
    **Only a mod folder this installer made is ever replaced or deleted:** `mods/coai-band` must hold the marker file
    `.coai-installed`. A `mods/coai-band` without it is left as it is and the target is refused with a sentence. The marker
@@ -122,8 +128,13 @@ A new target of the Claude client, kind `mod`, after the two that exist.
    (the shape `ClaudeMod` makes, beside the mod folder), because a stop can come before the marker is written into them.
    The mod folder itself is deleted by first renaming it to the temporary name the record holds, then deleting that: a
    delete goes in directory order, so a stop in it could take the marker first and leave a folder no later run would touch.
+   Each move of an undo is preceded by a saved step ("undoing-new-folder" before the new folder goes, "undoing" before the
+   aside comes back), and an undo whose step cannot be saved stops before its move. A remove run that stopped before its
+   unregistration landed keeps the folder the settings still list.
 5. It registers the mod by the measured road. With the variable road the value is appended with the delimiter of the
-   platform. An entry that was there stays, byte for byte — the raw bytes of the value, escapes included. A value in the
+   platform. An entry that was there stays, byte for byte — the raw bytes of the value, escapes included. One exception:
+   when the raw value cannot be split the way Claude reads it (our entry, or a delimiter, spelled with JSON escapes), the
+   list is written from its decoded value, so every other entry keeps the text Claude reads, not its escapes. A value in the
    shell variable is replaced by the settings value (measured), so when the settings have none, the shell's entries are
    written first and ours after them. A Claude folder that is not an absolute path, or that holds the delimiter, is refused at
    plan time. The same path with files or a registration that are not current is updated by a run with no `--binary`.

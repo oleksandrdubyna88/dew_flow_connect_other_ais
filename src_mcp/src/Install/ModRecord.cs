@@ -73,32 +73,42 @@ internal sealed partial class ModRecord
 
     internal void Delete(InstallHost host) => InstallFiles.TryDelete(FileOf(host));
 
-    /// <summary>Whether the new folder is already the mod folder, as far as the record and the disk say: past the rename, or at the rename with the temporary folder gone.</summary>
+    /// <summary>
+    /// Whether the new folder is already the mod folder, as far as the record and the disk say: past the rename, at the rename with the temporary folder gone, or an undo that said it was about to take the new folder out
+    /// (<see cref="ClaudeMod.Steps.UndoingNewFolder"/>) and did not yet. <see cref="ClaudeMod.Steps.Undoing"/> is NOT here: it is saved after the new folder went, so the folder in place then is the old one.
+    /// </summary>
     private bool NewIsInPlace(InstallHost host) =>
-        Reached is ClaudeMod.Steps.FolderRenamed or Registering or ClaudeMod.Steps.RegistrationWritten
+        Reached is ClaudeMod.Steps.FolderRenamed or Registering or ClaudeMod.Steps.RegistrationWritten or ClaudeMod.Steps.UndoingNewFolder
         || (Reached == ClaudeMod.Steps.RenamingIn && !Directory.Exists(TempPath(host)));
 
     /// <summary>
     /// Puts the folders as they were before the run, deciding from the DISK and not from the last step saved (E3S-6): an aside beside a mod folder means the mod folder is the new one; an aside with no mod folder goes back; a temporary
-    /// folder goes. Only a mod folder that carries the marker of this installer is deleted, and it is deleted crash-safe (<see cref="DeleteModFolder"/>).
+    /// folder goes. Only a mod folder that carries the marker of this installer is deleted, and it is deleted crash-safe (<see cref="DeleteModFolder"/>). Each move is preceded by a saved step
+    /// (<see cref="ClaudeMod.Steps.UndoingNewFolder"/>, then <see cref="ClaudeMod.Steps.Undoing"/>), and a step that cannot be saved stops the undo before its move: the record on the disk then still describes the folders, so a later
+    /// run can never read the old folder for the new one or a run being undone for a committed one.
     /// </summary>
+    /// <exception cref="IOException">A step could not be saved, or a folder could not be moved or deleted; what is on the disk is what the record says.</exception>
     internal void UndoFolders(InstallHost host, Action<string> after)
     {
         var asideThere = Directory.Exists(AsidePath(host));
-        if (Directory.Exists(host.ClaudeModDir) && (asideThere || NewIsInPlace(host)) && ClaudeMod.IsOurs(host.ClaudeModDir))
+        if (ModFolderIsTheNewOne(host, asideThere))
         {
+            Save(host, ClaudeMod.Steps.UndoingNewFolder);
             DeleteModFolder(host, after);
         }
 
         if (asideThere && !Directory.Exists(host.ClaudeModDir))
         {
-            SaveUndoing(host);
+            Save(host, ClaudeMod.Steps.Undoing);
             Directory.Move(AsidePath(host), host.ClaudeModDir);
             after(ClaudeMod.Steps.AsideRestored);
         }
 
         DeleteTemp(host);
     }
+
+    private bool ModFolderIsTheNewOne(InstallHost host, bool asideThere) =>
+        Directory.Exists(host.ClaudeModDir) && (asideThere || NewIsInPlace(host)) && ClaudeMod.IsOurs(host.ClaudeModDir);
 
     /// <summary>
     /// Deletes the mod folder without ever leaving it half deleted under its own name: it is first renamed to this record's temporary name, which a later run deletes by that name, and only then deleted. A delete in place goes
@@ -121,22 +131,6 @@ internal sealed partial class ModRecord
         }
     }
 
-    /// <summary>
-    /// Says <see cref="ClaudeMod.Steps.Undoing"/> before the aside goes back. When the record cannot be written the move still runs: the old folder back in place matters more than the note (a stop right after it is then read
-    /// from the step before, the narrow case this note exists to close).
-    /// </summary>
-    private void SaveUndoing(InstallHost host)
-    {
-        try
-        {
-            Save(host, ClaudeMod.Steps.Undoing);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Reached = ClaudeMod.Steps.Undoing;
-        }
-    }
-
     /// <summary>Deletes the mod folder when it carries our marker (crash-safe, <see cref="DeleteModFolder"/>), what a stopped delete left under the temporary name, then the mods folder when it is left empty.</summary>
     internal void DeleteOurFolder(InstallHost host, Action<string> after)
     {
@@ -146,38 +140,27 @@ internal sealed partial class ModRecord
         }
 
         DeleteTemp(host);
+        DeleteModsFolderWhenEmpty(host);
+    }
+
+    private static void DeleteModsFolderWhenEmpty(InstallHost host)
+    {
         if (Directory.Exists(host.ClaudeModsDir) && !Directory.EnumerateFileSystemEntries(host.ClaudeModsDir).Any())
         {
             Directory.Delete(host.ClaudeModsDir);
         }
     }
 
-    /// <summary>The record of a stopped run, or none: a missing file, a file that is not the shape, and a record that names anything but the folders this class makes are all none.</summary>
+    /// <summary>
+    /// The record of a stopped run, or none: a missing file, a file that is not the shape, and a record that names anything but the folders this class makes are all none. A file that exists but cannot be read is none too: the record
+    /// is written whole (a temporary file and a rename), so such a file was changed by another program, and the most it costs is an aside of our own files that no record names any more.
+    /// </summary>
     internal static ModRecord? Load(InstallHost host)
     {
+        var path = FileOf(host);
         try
         {
-            var path = FileOf(host);
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            string Text(string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
-            var (folder, temp, aside, step) = (Text("folder"), Text("temp"), Text("aside"), Text("step"));
-            if (!folder.Equals(host.ClaudeModDir, StringComparison.Ordinal) || !NewName().IsMatch(temp) || !OldName().IsMatch(aside) || temp[^32..] != aside[^32..] || step.Length == 0)
-            {
-                return null;
-            }
-
-            return new ModRecord(temp, aside, Text("binary"), step);
+            return File.Exists(path) ? FromText(File.ReadAllText(path), host) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
@@ -185,52 +168,119 @@ internal sealed partial class ModRecord
         }
     }
 
+    private static ModRecord? FromText(string text, InstallHost host)
+    {
+        using var document = JsonDocument.Parse(text);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var record = new ModRecord(TextOf(root, "temp"), TextOf(root, "aside"), TextOf(root, "binary"), TextOf(root, "step"));
+
+        return record.IsTheShapeFor(host, TextOf(root, "folder")) ? record : null;
+    }
+
+    private static string TextOf(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
+
+    private bool IsTheShapeFor(InstallHost host, string folder) =>
+        folder.Equals(host.ClaudeModDir, StringComparison.Ordinal) && NamesAreOurs() && Reached.Length > 0;
+
+    /// <summary>Both names are the shape this class makes, with one id: a record can never name a folder anywhere else.</summary>
+    private bool NamesAreOurs() =>
+        NewName().IsMatch(_temp) && OldName().IsMatch(_aside) && _temp[^32..] == _aside[^32..];
+
+    /// <summary>What a later run does with a stopped run's record.</summary>
+    private enum Recovery
+    {
+        /// <summary>Put the folders back as they were before the run.</summary>
+        Undo,
+
+        /// <summary>The registration landed: save the run as committed, then finish it.</summary>
+        Commit,
+
+        /// <summary>A committed install (the aside goes) or an unregistered remove run (our folder goes).</summary>
+        Finish,
+
+        /// <summary>A remove run that stopped before its unregistration landed: the settings still list our folder, so it stays, and only the record goes.</summary>
+        KeepTheListedFolder,
+    }
+
     /// <summary>
-    /// Puts right what a stopped run left, from the record alone. A committed install only finishes the delete of the aside; a stopped remove run deletes our folder. Before the registration step it undoes: the new folder is removed
-    /// when it was already in place, the aside goes back, the temporary folder goes. When the registration step was reached and not committed, the settings say whether it was written: if they hold our entry the run is finished (the
-    /// aside is deleted), if not it is undone as above. Then the record goes.
+    /// Puts right what a stopped run left, from the record alone. A committed install only finishes the delete of the aside. A remove run deletes our folder only when the settings no longer list it (the unregistration landed);
+    /// otherwise the folder stays for the next remove run. Before the registration step it undoes: the new folder is removed when it was already in place, the aside goes back, the temporary folder goes. When the registration step
+    /// was reached and not committed, the settings say whether it was written: if they register this run's binary, list the folder and hold no older key, the run is committed and finished; if not it is undone as above. Then the
+    /// record goes.
     /// </summary>
     internal static void Recover(InstallHost host, string settingsFile, Action<string> after)
     {
-        if (Load(host) is not { } record)
+        Load(host)?.RecoverThis(host, settingsFile, after);
+    }
+
+    private void RecoverThis(InstallHost host, string settingsFile, Action<string> after)
+    {
+        var decision = Decide(host, settingsFile);
+        if (decision == Recovery.Undo)
         {
+            UndoFolders(host, after);
+            Delete(host);
+
             return;
         }
 
-        if (record.Reached is ClaudeMod.Steps.Committed or ClaudeMod.Steps.Removing)
+        if (decision == Recovery.KeepTheListedFolder)
         {
-            record.FinishCommittedOrRemoved(host, after);
+            Delete(host);
 
             return;
         }
 
-        var registered = false;
-        if (record.Reached == Registering || record.Reached == ClaudeMod.Steps.RegistrationWritten)
-        {
-            var text = File.Exists(settingsFile) ? File.ReadAllText(settingsFile) : null;
-            try
-            {
-                var state = ClaudeModSettings.Read(text, host);
-                registered = state.InDirs && string.Equals(state.ConfigPath, record._binary, StringComparison.Ordinal);
-            }
-            catch (JsonException)
-            {
-                registered = false;
-            }
-        }
-
-        if (registered)
+        if (decision == Recovery.Commit)
         {
             // The write landed: from here the run is committed, so a stop in the delete below is finished, never undone, whatever the settings say later.
-            record.Save(host, ClaudeMod.Steps.Committed);
+            Save(host, ClaudeMod.Steps.Committed);
             after(ClaudeMod.Steps.AsideDeleting);
-            record.FinishCommittedOrRemoved(host, after);
-
-            return;
         }
 
-        record.UndoFolders(host, after);
-        record.Delete(host);
+        FinishCommittedOrRemoved(host, after);
+    }
+
+    private Recovery Decide(InstallHost host, string settingsFile)
+    {
+        if (Reached == ClaudeMod.Steps.Committed)
+        {
+            return Recovery.Finish;
+        }
+
+        if (Reached == ClaudeMod.Steps.Removing)
+        {
+            return RemovalDecision(host, settingsFile);
+        }
+
+        return Reached is Registering or ClaudeMod.Steps.RegistrationWritten ? RegistrationDecision(host, settingsFile) : Recovery.Undo;
+    }
+
+    /// <summary>A remove run deletes our folder only once the settings no longer list it (its unregistration landed).</summary>
+    private static Recovery RemovalDecision(InstallHost host, string settingsFile) =>
+        StateIn(settingsFile, host) is { InDirs: true } ? Recovery.KeepTheListedFolder : Recovery.Finish;
+
+    /// <summary>Committed only when the settings hold exactly what this run's write makes: our folder listed, this binary's path where Claude Code reads it, and no older key (the write moves it).</summary>
+    private Recovery RegistrationDecision(InstallHost host, string settingsFile) =>
+        StateIn(settingsFile, host) is { InDirs: true, LegacyPath: null } state && string.Equals(state.ConfigPath, _binary, StringComparison.Ordinal) ? Recovery.Commit : Recovery.Undo;
+
+    /// <summary>The mod's keys in the settings file, or none when it does not parse (then nothing is taken as written).</summary>
+    private static ClaudeModSettings.State? StateIn(string settingsFile, InstallHost host)
+    {
+        try
+        {
+            return ClaudeModSettings.Read(File.Exists(settingsFile) ? File.ReadAllText(settingsFile) : null, host);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The end of a committed install (the aside goes) or of a remove run (our folder goes), and then the record.</summary>

@@ -486,4 +486,128 @@ public sealed class TheClaudeModInstallIsATransactionTests
         Directory.Exists(world.ModDir()).Should().BeTrue("nothing of ours was deleted");
         File.Exists(world.Record()).Should().BeFalse("the refused remove run left no record behind");
     }
+
+    /// <summary>Puts a folder where the record file is, so the next save of the record fails; the text it held is kept to put back.</summary>
+    private static void BlockTheRecord(InstallWorld world, Dictionary<string, string> kept)
+    {
+        kept["record"] = File.ReadAllText(world.Record());
+        File.Delete(world.Record());
+        Directory.CreateDirectory(world.Record());
+    }
+
+    private static void UnblockTheRecord(InstallWorld world, Dictionary<string, string> kept)
+    {
+        Directory.Delete(world.Record(), recursive: true);
+        File.WriteAllText(world.Record(), kept["record"]);
+    }
+
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
+    public async Task AnUndoThatCannotSaveItsStep_NeverMovesTheAsideBack_SoALaterRunNeverDeletesTheOldFolder()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        var (oldFolder, _, next) = await WorldWithAnOldMod(world);
+        var kept = new Dictionary<string, string>();
+
+        // The rename fails; the undo takes the new folder out; then the record can no longer be written, and the run is stopped.
+        var faults = AtEach(
+            (ClaudeMod.Steps.FolderRenamed, () => throw new IOException("injected")),
+            (ModFolderMovedOut, () => BlockTheRecord(world, kept)));
+        var (code, output, _) = await world.RunAsync(world.Deps(faults: faults), "setup-clients", "--binary", next);
+        code.Should().NotBe(0);
+        output.Target("claude", ClaudeMod.KindWord).GetProperty("reason").GetString().Should().Contain("could NOT be fully undone");
+        world.ModsFolderNames().Should().Contain(name => name.StartsWith(".coai-band.old-", StringComparison.Ordinal), "the aside stays where the record finds it");
+        UnblockTheRecord(world, kept);
+
+        var rerun = await world.RunAsync(world.Deps(faults: At(ClaudeMod.Steps.TempWritten, () => new IOException("injected"))), "setup-clients", "--binary", next);
+
+        rerun.Code.Should().NotBe(0, "positive control: the rerun failed at its first step, right after the recovery");
+        ModWorld.TreeHash(world.ModDir()).Should().Be(oldFolder, "the recovery put the old folder back and did not take it for the new one");
+        File.Exists(world.Record()).Should().BeFalse();
+    }
+
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
+    public async Task AStopWhileTheUndoOfASamePathInstallTakesTheNewFolderOut_IsUndoneByTheNextRun_NeverCommitted()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+        Directory.Delete(world.ModDir(), recursive: true);
+        ModWorld.MakeOldFolder(world);
+        var oldFolder = ModWorld.TreeHash(world.ModDir());
+
+        // The same path is registered, with the key of an older install one level up: the run must write the settings (it moves that key).
+        var settings = System.Text.Json.Nodes.JsonNode.Parse(world.ClaudeSettingsText)!.AsObject();
+        settings["pluginConfigs"]!["coai-band"]!["coaiPath"] = "/old/place/coai-mcp";
+        world.Put(world.ClaudeSettings, settings.ToJsonString());
+
+        // The registration step fails, the undo puts the settings back (they register this same path), takes the new folder out, and is stopped there.
+        var faults = AtEach(
+            (ClaudeMod.Steps.RegistrationWritten, () => throw new IOException("injected")),
+            (ModFolderMovedOut, () => throw new Killed()));
+        var dead = async () => await world.RunAsync(world.Deps(faults: faults), "setup-clients", "--binary", world.Binary);
+        await dead.Should().ThrowAsync<Killed>();
+        Directory.Exists(world.ModDir()).Should().BeFalse("positive control: the new folder was taken out");
+
+        var rerun = await world.RunAsync(world.Deps(faults: At(ClaudeMod.Steps.TempWritten, () => new IOException("injected"))), "setup-clients", "--binary", world.Binary);
+
+        rerun.Code.Should().NotBe(0, "positive control: the rerun failed at its first step, right after the recovery");
+        ModWorld.TreeHash(world.ModDir()).Should().Be(oldFolder, "the stopped undo was finished: the old folder is back, the aside was not deleted as if the run had been committed");
+        File.Exists(world.Record()).Should().BeFalse();
+    }
+
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
+    public async Task AStopOfARemoveRun_BeforeItsUnregistrationLanded_KeepsTheFolderTheSettingsStillList()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+
+        var dead = async () => await world.RunAsync(world.Deps(faults: At(ClaudeMod.Steps.Removing, () => new Killed())), "setup-clients", "--remove");
+        await dead.Should().ThrowAsync<Killed>();
+        ModSettingsOf(world.ClaudeSettingsText).Should().Be($"{world.ModDir()}|{world.Binary}", "positive control: the settings still list our folder");
+
+        var rerun = await world.RunAsync(world.Deps(faults: At(ClaudeMod.Steps.TempWritten, () => new IOException("injected"))), "setup-clients", "--binary", world.Binary);
+
+        // With the folder kept the install has nothing to do and the fault never fires; had the recovery deleted the folder, the install would write it again and fail at that fault, leaving none.
+        rerun.Code.Should().Be(0, rerun.Err);
+        ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash(), "the recovery did not delete a folder the settings still list");
+        File.Exists(world.Record()).Should().BeFalse();
+    }
+
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
+    public async Task ASettingsFileThatAnotherProgramBreaksAfterTheRecovery_IsRefused_NotACrash()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        var (oldFolder, _, next) = await WorldWithAnOldMod(world);
+        var dead = async () => await world.RunAsync(world.Deps(faults: At(ClaudeMod.Steps.AsideMoved, () => new Killed())), "setup-clients", "--binary", next);
+        await dead.Should().ThrowAsync<Killed>();
+
+        var faults = AtEach((ClaudeMod.Steps.AsideRestored, () => world.Put(world.ClaudeSettings, "{ not json")));
+        var (_, output, _) = await world.RunAsync(world.Deps(faults: faults), "setup-clients", "--binary", next);
+
+        output.Result("claude").Should().Be("refused", "the install read the file again and refused it");
+        output.Target("claude", ClaudeMod.KindWord).GetProperty("reason").GetString().Should().Contain("cannot be changed");
+        ModWorld.TreeHash(world.ModDir()).Should().Be(oldFolder, "the recovery put the old folder back, and nothing else changed");
+    }
+
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
+    public async Task ACommitThatCannotBeSaved_IsReportedAsSuch_AndTheAsideStaysForTheNextRun()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        var (_, _, next) = await WorldWithAnOldMod(world);
+        var kept = new Dictionary<string, string>();
+
+        var faults = AtEach((ClaudeMod.Steps.RegistrationWritten, () => BlockTheRecord(world, kept)));
+        var (code, output, err) = await world.RunAsync(world.Deps(faults: faults), "setup-clients", "--binary", next);
+
+        code.Should().Be(0, err);
+        output.Target("claude", ClaudeMod.KindWord).GetProperty("reason").GetString().Should().Contain("could not be marked committed", "the answer names the step that did not end, not the delete of the aside");
+        world.ModsFolderNames().Should().Contain(name => name.StartsWith(".coai-band.old-", StringComparison.Ordinal), "the aside was not deleted while the record cannot say committed");
+        UnblockTheRecord(world, kept);
+
+        var (rerunCode, _, rerunErr) = await world.RunAsync("--binary", next);
+
+        rerunCode.Should().Be(0, rerunErr);
+        world.ModsFolderNames().Should().Equal(new[] { "coai-band" }, "the next run read the settings, committed the run and deleted the aside");
+        ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash());
+        File.Exists(world.Record()).Should().BeFalse();
+    }
 }

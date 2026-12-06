@@ -79,11 +79,12 @@ public sealed class TheClaudeModSecurityVerifyTests
         options.Select(one => one.Key).Should().Equal("other");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S1_ARemoveOfAFreshInstall_LeavesNoPluginConfigsAndNoOptionsBehind()
     {
         using var world = InstallWorld.Create(codex: false);
         (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+        Settings(world)["pluginConfigs"]?["coai-band"].Should().NotBeNull("positive control: the install wrote the block the remove must take away");
 
         (await world.RunAsync("--remove")).Code.Should().Be(0);
 

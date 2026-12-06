@@ -384,4 +384,40 @@ public sealed class TheClaudeModTargetTests
         output.Action("claude", Mod).Should().Be("refuse", "JSON white space is space, tab, CR and LF only; the plan and the write use one test of blank");
         world.ClaudeSettingsText.Should().Be("\u00a0\n");
     }
+
+    [Fact]
+    public void ARestoreToAStateWithAnEmptyOlderKey_WritesNoPlaceholder_ItSaysThereIsNoPath()
+    {
+        var host = LinuxHost();
+        var installed = ModEntry("/opt/b/coai-mcp");
+
+        var plan = ClientPlan.Restore(new ClaudeMod(host), host, new ConfigRead.Found(installed, []), ModEntry("coai-mcp", "legacy-config", "config"), installed);
+
+        plan.Action.Should().Be(PlanAction.None);
+        plan.Reason.Should().Be(ClaudeMod.NoPathToRestore, "an older key that is empty names no path; the placeholder is never written as one");
+    }
+
+    [Fact]
+    public void ARestoreAfterAStoppedRun_ComparesTheRegistration_NotTheMarksOfTheRun()
+    {
+        var host = LinuxHost();
+
+        var plan = ClientPlan.Restore(new ClaudeMod(host), host, new ConfigRead.Found(ModEntry("/opt/b/coai-mcp", "stopped-run", "files"), []), ModEntry("/opt/a/coai-mcp"), ModEntry("/opt/b/coai-mcp"));
+
+        plan.Action.Should().Be(PlanAction.Restore, "the file still holds what the install wrote; a stopped run and old files are not a later change of the registration");
+        plan.After!.Command.Should().Be("/opt/a/coai-mcp");
+    }
+
+    [Fact]
+    public void AStoppedRunBesideAnotherLiveCoaiMcp_IsPutRight_AndThatOtherOneStaysRegistered()
+    {
+        var host = LinuxHost();
+        var found = new ConfigRead.Found(ModEntry("/opt/a/coai-mcp", "stopped-run"), []);
+        var inputs = new PlanInputs(Wanted.Install, "/opt/b/coai-mcp", BinaryExplicit: false, IsWindows: false, _ => true);
+
+        var plan = ClientPlan.Plan(new ClaudeMod(host), host, found, inputs, interrupted: null);
+
+        plan.Action.Should().Be(PlanAction.Update, "the apply must run, or its recovery never puts the stopped run right");
+        plan.After!.Command.Should().Be("/opt/a/coai-mcp", "the other live coai-mcp stays registered; only --binary moves it");
+    }
 }

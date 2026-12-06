@@ -105,8 +105,8 @@ const ESC_TWO = new RegExp('\\u001b[@-Z\\\\-_]?', 'g')
 const C1_STRING = new RegExp('[\\u0090\\u0098\\u009d\\u009e\\u009f][^\\u009c]*\\u009c?', 'g')
 const SPACES = new RegExp('[\\t\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]+', 'g')
 // Every control (Cc) and format (Cf) character: the bidirectional marks, embeddings, overrides and isolates, the invisible ones, the Arabic letter mark, U+206A..U+206F, U+FFF9..U+FFFB;
-// and the whole tag block U+E0000..U+E007F (Cf, or not yet assigned). The same rule a phrase is refused by (UNSAFE_PHRASE below) and the server applies (BandJsonMode).
-const CONTROLS = new RegExp('[\\p{Cc}\\p{Cf}\\u{e0000}-\\u{e007f}]', 'gu')
+// a half of a surrogate pair that stands alone (Cs: with `u` a whole pair is one character and never matches); and the whole tag block U+E0000..U+E007F (Cf, or not yet assigned). The same rule a phrase is refused by (UNSAFE_PHRASE below) and the server applies (BandJsonMode).
+const CONTROLS = new RegExp('[\\p{Cc}\\p{Cf}\\p{Cs}\\u{e0000}-\\u{e007f}]', 'gu')
 
 /**
  * A text from the JSON, made safe to SHOW: escape sequences (CSI, OSC, the two-character ones, the C1 string forms) are cut out
@@ -157,9 +157,10 @@ export const MAX_PHRASES = 30
 export const MAX_PHRASE_CHARACTERS = 2000
 /**
  * A control character (Unicode Cc) other than tab, line feed and a CR that is part of CRLF, any format character (Unicode Cf: the bidirectional controls, the zero-width and
- * invisible ones, the byte order mark, U+206A..U+206F, U+FFF9..U+FFFB), or a tag character U+E0000..U+E007F: a phrase with one is left out whole (E3S-9).
+ * invisible ones, the byte order mark, U+206A..U+206F, U+FFF9..U+FFFB), a half of a surrogate pair that stands alone (not valid text), or a tag character U+E0000..U+E007F:
+ * a phrase with one is left out whole (E3S-9).
  */
-const UNSAFE_PHRASE = new RegExp('(?![\\t\\n])[\\p{Cc}\\p{Cf}\\u{e0000}-\\u{e007f}]', 'u')
+const UNSAFE_PHRASE = new RegExp('(?![\\t\\n])[\\p{Cc}\\p{Cf}\\p{Cs}\\u{e0000}-\\u{e007f}]', 'u')
 
 /** Whether a phrase may reach the prompt box: not blank, at most 2000 characters (code points), no unsafe character. */
 export function isSafePhrase(value: string): boolean {

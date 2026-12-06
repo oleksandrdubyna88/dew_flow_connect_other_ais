@@ -129,7 +129,7 @@ internal static class ClientPlan
     {
         if (LeavesAnotherStanding(target, registered, inputs))
         {
-            return PlannedTarget.Nothing(
+            return registered.Args.Contains("stopped-run") ? FinishedForTheOther(target, file, found, registered) : PlannedTarget.Nothing(
                 target.Cli, target.Kind, file,
                 $"another coai-mcp is registered and present ({registered.Command}); it is left standing — name this one with --binary to move it",
                 [.. found.ShadowedBy, $"registered:{registered.Command}"]);
@@ -142,6 +142,14 @@ internal static class ClientPlan
         return new PlannedTarget(
             target.Cli, target.Kind, file, PlanAction.Update, target.Via(PlanAction.Update), registered, target.WithCommand(registered, inputs.Binary), found.ShadowedBy, reason);
     }
+
+    /// <summary>
+    /// A stopped run of the mod beside ANOTHER live coai-mcp that is registered: the run is put right (its record is read and the folders are put back or finished), and that other binary stays registered — what it registered is
+    /// written again with this binary's files. Without this the plan would be "nothing", the apply would never run, and the mod folder could stay moved aside.
+    /// </summary>
+    private static PlannedTarget FinishedForTheOther(IInstallTarget target, string file, ConfigRead.Found found, McpEntry registered) => new(
+        target.Cli, target.Kind, file, PlanAction.Update, target.Via(PlanAction.Update), registered, target.WithCommand(registered, registered.Command), found.ShadowedBy,
+        $"a stopped run of the mod is put right; the other coai-mcp that is registered ({registered.Command}) stays registered — name this one with --binary to move it");
 
     /// <summary>
     /// Whether ANOTHER live coai-mcp is registered and is left standing: an entry that names a binary (a mod entry with no path names none: <see cref="ClaudeMod.NamesNoBinary"/>), and that binary is another live one. The SAME
@@ -185,7 +193,8 @@ internal static class ClientPlan
             before = kind == ClaudeMod.RestoreKind.Removal ? null : new McpEntry(before.Command, [], new Dictionary<string, string>());
         }
 
-        if (before is null ? found.Entry is null : before.Same(found.Entry))
+        var live = target is ClaudeMod ? ClaudeMod.WithoutRunMarks(found.Entry) : found.Entry;
+        if (before is null ? live is null : before.Same(live))
         {
             return PlannedTarget.Nothing(target.Cli, target.Kind, file, "already as it was before the install", found.ShadowedBy);
         }
@@ -195,7 +204,7 @@ internal static class ClientPlan
             return PlannedTarget.Refused(target.Cli, target.Kind, file, ClaudeMcp.SessionRefusal, found.ShadowedBy);
         }
 
-        return (after is null ? found.Entry is null : after.Same(found.Entry))
+        return (after is null ? live is null : after.Same(live))
             ? NoSecretOnACommandLine(new PlannedTarget(target.Cli, target.Kind, file, PlanAction.Restore, target.Via(PlanAction.Restore), found.Entry, before, found.ShadowedBy, "the entry goes back to what it was before the install"), target)
             : PlannedTarget.Refused(target.Cli, target.Kind, file, $"{file} no longer holds what the install wrote, so it is not put back over a later change", found.ShadowedBy);
     }
