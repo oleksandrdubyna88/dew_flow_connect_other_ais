@@ -21,14 +21,19 @@
  * they load the built bundle — and one of them already had to be invoked separately for exactly
  * that reason. Per-file isolation costs a process start and removes the need for anybody to know
  * which file is the special one.</p>
+ *
+ * <p><b>Every test process is heap-capped, and a cap hit is a failure.</b> The children get `testEnv()` — `--max-old-space-size` in NODE_OPTIONS, half the machine shared
+ * by the workers, 1024-4096 MB (`testHeapCap.mjs`) — because one test grew to 13.5 GB on 2026-12-05 and the OOM killer took WSL down twice. A file V8 aborts at the cap is
+ * named by `heapCapReporter.mjs` ("x.test.js: stopped at the 2048 MB heap cap — …"), fails like any failed file, and is never run again. See research/module_tests.md.</p>
  */
 import fs, { readdirSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import guard from './runFolderGuard.cjs';
 import { readRule, readSweepSwitch, startOfRun } from './startOfRun.mjs';
+import { testEnv as testEnvOf } from './testHeapCap.mjs';
 
 /**
  * Every test file under `root`, by extension: compiled ones from `out/test`, source ones from
@@ -83,17 +88,44 @@ export function batches(root) {
  */
 export const TEST_CONCURRENCY = Math.max(1, Math.min(8, availableParallelism() - 1));
 
+/** The reporter that names a test file's death by its heap cap or its timeout (`heapCapReporter.mjs`), as a file URL: node imports it from any working directory, on every platform. */
+const HEAP_REPORTER = pathToFileURL(fileURLToPath(new URL('./heapCapReporter.mjs', import.meta.url))).href;
+
 /**
  * The arguments of every `node --test` this package starts, so the cap is written in one place:
- * `run-contract.mjs` builds its command here too, and `localCpuBudget.test.mjs` pins it.
+ * `run-contract.mjs` and `scripts/run-lib-tests.mjs` build their command here too, and `localCpuBudget.test.mjs` pins it.
+ *
+ * <p>`spec` is named, not left to node's default (which has been `tap` off a terminal on node 22), because naming a reporter takes the default away and the second one
+ * — `heapCapReporter`, on stderr — must run beside it.</p>
  */
 export function nodeTestArgs(files, extra = []) {
-  return ['--test', `--test-concurrency=${TEST_CONCURRENCY}`, ...extra, ...files];
+  return [
+    '--test', `--test-concurrency=${TEST_CONCURRENCY}`,
+    '--test-reporter=spec', '--test-reporter-destination=stdout',
+    `--test-reporter=${HEAP_REPORTER}`, '--test-reporter-destination=stderr',
+    ...extra, ...files,
+  ];
+}
+
+/**
+ * The environment of every test process: `base` (the running process's by default) with the heap cap in NODE_OPTIONS, as a NEW object — `process.env` is not changed.
+ * The cap is `clamp(floor(totalMemoryMB / (2 * TEST_CONCURRENCY)), 1024, 4096)` MB (`testHeapCap.mjs`: one helper, shared by every runner), a smaller one already
+ * in NODE_OPTIONS stays, and `capMb` is an explicit cap for the guarded runaway fixture's test. A file that reaches it fails and is not run again.
+ */
+export function testEnv(base = process.env, options = {}) {
+  return testEnvOf(base, { concurrency: TEST_CONCURRENCY, ...options });
+}
+
+/**
+ * One `node --test` over `files`, every test process of it under the heap cap. `capMb`, `env` (the base environment), `spawn` and `spawnOptions` are the seams of its
+ * test; the default is the runner's own call. The answer is the spawn's: the child ran ONCE, and a file it killed is a failed file in its status, not a retry.
+ */
+export function runNodeTests(files, { capMb, env = process.env, spawn = spawnSync, spawnOptions = {} } = {}) {
+  return spawn(process.execPath, nodeTestArgs(files), { stdio: 'inherit', ...spawnOptions, env: testEnv(env, { capMb }) });
 }
 
 function run(files) {
-  const result = spawnSync(process.execPath, nodeTestArgs(files), { stdio: 'inherit' });
-  return result.status ?? 1;
+  return runNodeTests(files).status ?? 1;
 }
 
 /**
