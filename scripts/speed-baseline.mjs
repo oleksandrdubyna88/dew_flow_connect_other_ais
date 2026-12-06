@@ -7,15 +7,15 @@
 // the epoch from the `gh` command (queued, started, ended), `coai-mcp --prompts-json` and `--commands-json` (the bytes of every prompt and command, when the binary has them) and
 // `rules.mjs explain --task inspect` (the bytes a session start loads). Each source can be a recorded file instead (`--plan-tree-json`, `--prs-json`, `--runs-json`, `--prompts-json-file`,
 // `--commands-json-file`, `--rules-json`): that is how the test runs it. It starts nothing but those programs, as an argument list with a timeout, and writes ONLY its output file (`--out -`
-// prints the table and writes nothing).
+// prints the table and writes nothing). Every program goes through the shared launcher of the scripts (`lib/launch-tree.mjs`), whose timeout ends the program's WHOLE process tree.
 //
 // A value that could not be measured is a dash with its reason, never a zero. The table is one point in time: the lead runs this again on main after the last merge of the epoch (the section
 // "After the merge" at the end of the file).
-import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolved } from '../.github/scripts/lib/resolved.mjs';
+import { runTree } from './lib/launch-tree.mjs';
 import { compareOrdinal } from './lib/ordinal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -90,10 +90,14 @@ const cell = (text) => String(text).replace(/[|\r\n]+/gu, ' ').trim().slice(0, 1
 
 // ---------- the sources ----------
 
-/** One program run as an argument list with a timeout, never throwing: `{ status, stdout, stderr }`; status null means it did not start or timed out. */
-export function runProgram(file, args, cwd) {
-  const done = spawnSync(file, args, { cwd, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER, windowsHide: true });
-  return { status: done.error ? null : done.status, stdout: done.stdout ?? '', stderr: done.error ? String(done.error.message) : (done.stderr ?? '') };
+/**
+ * One program run as an argument list through the shared launcher (`lib/launch-tree.mjs`), never rejecting: `{ status, stdout, stderr }`. Status null means it did not start, ran past
+ * `timeoutMs` (its whole process tree is ended then, a helper it started included) or printed more than the buffer holds; `stderr` then says which.
+ */
+export async function runProgram(file, args, cwd, { timeoutMs = TIMEOUT_MS } = {}) {
+  const done = await runTree(file, args, { cwd, timeoutMs, maxBuffer: MAX_BUFFER });
+  const failed = done.timedOut ? `ran longer than ${timeoutMs} ms and was ended with its process tree` : done.error;
+  return failed ? { status: null, stdout: done.stdout, stderr: `${failed}${done.stderr ? ` — ${done.stderr}` : ''}` } : { status: done.status, stdout: done.stdout, stderr: done.stderr };
 }
 
 const firstLine = (text) => String(text).split(/\r?\n/u).find((line) => line.trim().length > 0)?.trim().slice(0, 160) ?? '';
@@ -117,31 +121,44 @@ function recorded(read, file, what) {
   }
 }
 
-function sources(options, io) {
+/** The CI runs of one branch: recorded, or asked of gh. A branch name from the answer of gh is data: it never starts an option of gh. */
+async function runsOfBranch(branch, options, io, ask) {
+  if (options.runsJson !== undefined) {
+    const all = recorded(io.read, options.runsJson, 'gh run list');
+    return all.value === undefined ? all : { value: all.value[branch] ?? [] };
+  }
+  if (branch.startsWith('-')) return { reason: `gh run list: the branch name '${cell(branch)}' starts with a dash and is not asked for` };
+  return ask(io.resolve(options.gh), ghArgsOf(options, ['run', 'list', '--branch', branch, '--limit', '100', '--json', 'databaseId,createdAt,startedAt,updatedAt,status,conclusion,event']), 'gh run list');
+}
+
+const ghArgsOf = (options, args) => [...args, ...(options.repo ? ['-R', options.repo] : [])];
+
+/**
+ * Every source, read once and one program at a time. The CI runs are read for the head branches of the pull requests of the epics in the tree (the only ones a row asks for), so
+ * `measure` gets them as a lookup and stays a function of what was read.
+ */
+async function sources(options, io) {
   const bin = resolve(io.root, options.bin);
   const gh = io.resolve(options.gh);
-  const ask = (file, args, what) => jsonOf(io.run(file, args, io.root), what);
+  const ask = async (file, args, what) => jsonOf(await io.run(file, args, io.root), what);
   const given = (name) => options[name] !== undefined;
-  const ghArgs = (args) => [...args, ...(options.repo ? ['-R', options.repo] : [])];
+  const tree = given('planTreeJson') ? recorded(io.read, options.planTreeJson, '--plan-tree') : await ask(bin, ['--plan-tree', options.feature, '--json'], '--plan-tree');
+  const prs = given('prsJson')
+    ? recorded(io.read, options.prsJson, 'gh pr list')
+    : await ask(gh, ghArgsOf(options, ['pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,headRefName,createdAt,mergedAt,state']), 'gh pr list');
+  const epics = tree.value === undefined ? [] : epicsOf(tree.value, options.epoch);
+  const branches = [...new Set(epics.flatMap((epic) => pullRequestsOf(epic, Array.isArray(prs.value) ? prs.value : [], options.branchPattern)).map((pr) => pr.headRefName))];
+  const runs = new Map();
+  for (const branch of branches) runs.set(branch, await runsOfBranch(branch, options, io, ask));
   return {
-    tree: given('planTreeJson') ? recorded(io.read, options.planTreeJson, '--plan-tree') : ask(bin, ['--plan-tree', options.feature, '--json'], '--plan-tree'),
-    prs: given('prsJson')
-      ? recorded(io.read, options.prsJson, 'gh pr list')
-      : ask(gh, ghArgs(['pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,headRefName,createdAt,mergedAt,state']), 'gh pr list'),
-    runsOf: (branch) => {
-      if (given('runsJson')) {
-        const all = recorded(io.read, options.runsJson, 'gh run list');
-        return all.value === undefined ? all : { value: all.value[branch] ?? [] };
-      }
-      // A branch name from the answer of gh is data: it never starts an option of gh.
-      if (branch.startsWith('-')) return { reason: `gh run list: the branch name '${cell(branch)}' starts with a dash and is not asked for` };
-      return ask(gh, ghArgs(['run', 'list', '--branch', branch, '--limit', '100', '--json', 'databaseId,createdAt,startedAt,updatedAt,status,conclusion,event']), 'gh run list');
-    },
-    prompts: given('promptsJsonFile') ? recorded(io.read, options.promptsJsonFile, '--prompts-json') : ask(bin, ['--prompts-json'], '--prompts-json'),
-    commands: given('commandsJsonFile') ? recorded(io.read, options.commandsJsonFile, '--commands-json') : ask(bin, ['--commands-json'], '--commands-json'),
+    tree,
+    prs,
+    runsOf: (branch) => runs.get(branch) ?? { reason: `gh run list: the branch '${cell(branch)}' was not read` },
+    prompts: given('promptsJsonFile') ? recorded(io.read, options.promptsJsonFile, '--prompts-json') : await ask(bin, ['--prompts-json'], '--prompts-json'),
+    commands: given('commandsJsonFile') ? recorded(io.read, options.commandsJsonFile, '--commands-json') : await ask(bin, ['--commands-json'], '--commands-json'),
     rules: given('rulesJson')
       ? recorded(io.read, options.rulesJson, 'rules explain')
-      : ask(process.execPath, [join(io.root, '.agents', 'conventions', 'tools', 'rules.mjs'), 'explain', '--repo', io.root, '--task', 'inspect'], 'rules explain'),
+      : await ask(process.execPath, [join(io.root, '.agents', 'conventions', 'tools', 'rules.mjs'), 'explain', '--repo', io.root, '--task', 'inspect'], 'rules explain'),
   };
 }
 
@@ -319,15 +336,15 @@ export function measure(options, input, meta) {
 
 // ---------- the command ----------
 
-/** The command: answers its exit code. `io` is the seam of its test (`root`, `read`, `write`, `run`, `now`, `commit`, `log`, `error`). */
-export function main(argv, io) {
+/** The command: answers a promise of its exit code. `io` is the seam of its test (`root`, `read`, `write`, `run`, `now`, `commit`, `log`, `error`). */
+export async function main(argv, io) {
   const parsed = parseArgs(argv);
   if (parsed.error) {
     io.error(`speed-baseline: ${parsed.error}`);
     return 65;
   }
   const { options } = parsed;
-  const model = measure(options, sources(options, io), { date: options.now ?? io.now(), commit: options.commit ?? io.commit() });
+  const model = measure(options, await sources(options, io), { date: options.now ?? io.now(), commit: options.commit ?? await io.commit() });
   const text = render(model);
   if (options.out === '-') {
     io.log(text);
@@ -348,8 +365,8 @@ const resolve_ = (name) => {
 };
 
 function realIo() {
-  const commit = () => {
-    const ran = runProgram(resolve_('git'), ['rev-parse', '--short=8', 'HEAD'], REPO);
+  const commit = async () => {
+    const ran = await runProgram(resolve_('git'), ['rev-parse', '--short=8', 'HEAD'], REPO);
     return ran.status === 0 ? ran.stdout.trim() : 'unknown';
   };
   return { root: REPO, read: (file) => readFileSync(file, 'utf8'), write: writeFileSync, run: runProgram, resolve: resolve_, now: () => new Date().toISOString().slice(0, 10), commit, log: console.log, error: console.error };
@@ -364,5 +381,5 @@ const isMain = () => {
 };
 
 if (isMain()) {
-  process.exitCode = main(process.argv.slice(2), realIo());
+  process.exitCode = await main(process.argv.slice(2), realIo());
 }

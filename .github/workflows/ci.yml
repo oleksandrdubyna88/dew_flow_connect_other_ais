@@ -227,7 +227,10 @@ jobs:
       # runner (E5 S2-B) sweeps the real temp root FIRST, as every run that creates the kind does (the rule's start-of-run sweep),
       # then starts node's own glob, `node --test "scripts/**/*.test.mjs"`, so a new `scripts/**/*.test.mjs` is picked up without
       # touching this step. On Linux the mode-bit cases run; they skip only on Windows, which has none.
+      # COAI_MCP_BIN: the Release build of the Build step above. The LIVE case of scripts/speed-baseline.test.mjs runs it, and FAILS (never skips) when it is missing.
       - name: Probe script tests
+        env:
+          COAI_MCP_BIN: src_mcp/src/bin/Release/net10.0/coai-mcp
         run: node scripts/run-lib-tests.mjs
       # The protection `main` is supposed to have is a FILE now — `.github/branch-protection.json` —
       # because branch protection is the one part of a repository's CI that is not IN the repository.

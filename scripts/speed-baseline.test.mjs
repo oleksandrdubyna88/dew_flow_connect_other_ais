@@ -1,20 +1,24 @@
 // node scripts/run-lib-tests.mjs scripts/speed-baseline.test.mjs — the speed baseline (E5 s3 t1): ONE table for the epics of an epoch, no model call. Every case runs the script on RECORDED
 // inputs (the tree answer, the pull requests, the CI runs, the prompts, the commands, the rules) or through a fake that records which programs it would start; nothing here reaches GitHub,
-// a model or the real data folder. One case runs the REAL `--plan-tree` binary over a temp repository when the binary is built (the live check of the two halves of the contract).
+// a model or the real data folder. One case runs the REAL `--plan-tree` binary over a temp repository (the live check of the two halves of the contract); it FAILS when the binary is not built.
 import '../src_vs_code/scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { after, before as beforeAll, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { owned as wrap } from '../src_vs_code/scripts/owned.mjs';
-import { ciOf, epicsOf, formatDuration, main, measure, parseArgs, pullRequestsOf, render, unionSeconds } from './speed-baseline.mjs';
+import { ciOf, epicsOf, formatDuration, main, measure, parseArgs, pullRequestsOf, render, runProgram, unionSeconds } from './speed-baseline.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, 'speed-baseline.mjs');
 const REPO = join(HERE, '..');
-const BINARY = join(REPO, 'src_mcp', 'src', 'bin', 'Debug', 'net10.0', process.platform === 'win32' ? 'coai-mcp.exe' : 'coai-mcp');
+const EXE = process.platform === 'win32' ? 'coai-mcp.exe' : 'coai-mcp';
+/** The server binary the LIVE case runs: `COAI_MCP_BIN` when set (CI names its Release build; a relative path is from the repository), else the Debug build, else the Release build. */
+const BINARY = (process.env.COAI_MCP_BIN ? resolve(REPO, process.env.COAI_MCP_BIN) : '')
+  || ['Debug', 'Release'].map((config) => join(REPO, 'src_mcp', 'src', 'bin', config, 'net10.0', EXE)).find((path) => existsSync(path))
+  || join(REPO, 'src_mcp', 'src', 'bin', 'Debug', 'net10.0', EXE);
 // The folder is made in a hook, never at module load (rule §2): an owned folder of the wrap, inside the run folder, removed with its claim by `scope.close()`.
 let base;
 const scope = wrap.cleanupScope();
@@ -199,7 +203,36 @@ test('a binary with no --prompts-json answers exit 64, and that is a dash with i
   assert.equal(io.run('x', []).status, 64);
 });
 
-test('live, the script starts only the binary, gh and the rules tool, each as an argument list, and never a model', () => {
+test('a program that runs past its time is ended with its WHOLE tree: a grandchild it started is gone when runProgram answers', { skip: process.platform === 'win32' ? 'the tree kill is taskkill /T there; this case reads POSIX pids' : false }, async () => {
+  const folder = join(base, 'tree');
+  mkdirSync(folder);
+  const pidFile = join(folder, 'grandchild.pid');
+  const parent = join(folder, 'parent.cjs');
+  // The parent starts a grandchild that would sleep for a minute, writes its pid, and then sleeps itself: only a kill of the whole tree ends both.
+  writeFileSync(parent, [
+    'const { spawn } = require("node:child_process");',
+    'const { writeFileSync } = require("node:fs");',
+    'const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });',
+    'writeFileSync(process.argv[2], String(child.pid));',
+    'setTimeout(() => {}, 20000);',
+  ].join("\n"));
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  let grandchild = 0;
+  try {
+    const started = Date.now();
+    const ran = await runProgram(process.execPath, [parent, pidFile], folder, { timeoutMs: 1_000 });
+    grandchild = Number(readFileSync(pidFile, 'utf8'));
+    assert.equal(ran.status, null, 'a program that timed out has no status');
+    assert.ok(Date.now() - started < 15_000, 'runProgram waited for the program instead of ending it at its time');
+    const deadline = Date.now() + 5_000;
+    while (alive(grandchild) && Date.now() < deadline) await new Promise((done) => { setTimeout(done, 50); });
+    assert.equal(alive(grandchild), false, 'the grandchild outlived the timeout: only the direct child was ended');
+  } finally {
+    if (grandchild > 0 && alive(grandchild)) process.kill(grandchild, 'SIGKILL');
+  }
+});
+
+test('live, the script starts only the binary, gh and the rules tool, each as an argument list, and never a model', async () => {
   const calls = [];
   const out = [];
   const io = {
@@ -215,7 +248,7 @@ test('live, the script starts only the binary, gh and the rules tool, each as an
     },
   };
 
-  assert.equal(main(['--out', 'out.md', '--repo', 'owner/name'], io), 0);
+  assert.equal(await main(['--out', 'out.md', '--repo', 'owner/name'], io), 0);
 
   const programs = new Set(calls.map((call) => call.file.split('/').pop()));
   assert.deepEqual([...programs].sort(), ['coai-mcp', 'gh', process.execPath.split('/').pop()].sort());
@@ -233,7 +266,7 @@ test('live, the script starts only the binary, gh and the rules tool, each as an
   assert.equal(out[0][0], join(REPO, 'out.md'), 'only the file named by --out');
 });
 
-test('the command writes only its output file; --out - writes nothing', () => {
+test('the command writes only its output file; --out - writes nothing', async () => {
   const writes = [];
   const printed = [];
   const files = {
@@ -251,7 +284,7 @@ test('the command writes only its output file; --out - writes nothing', () => {
     now: () => assert.fail('--now was given'), commit: () => assert.fail('--commit was given'), log: (text) => printed.push(text), error: (text) => assert.fail(text),
   };
 
-  assert.equal(main([...args, '--out', 'table.md'], io), 0);
+  assert.equal(await main([...args, '--out', 'table.md'], io), 0);
   assert.equal(writes.length, 1);
   assert.equal(writes[0][0], join(base, 'table.md'));
   assert.match(writes[0][1], /^# Speed baseline — epoch-4 of v2/u);
@@ -259,10 +292,10 @@ test('the command writes only its output file; --out - writes nothing', () => {
   assert.match(writes[0][1], /## After the merge/u, 'the file ends with the step that runs the script again on main');
 
   writes.length = 0;
-  assert.equal(main([...args, '--out', '-'], io), 0);
+  assert.equal(await main([...args, '--out', '-'], io), 0);
   assert.equal(writes.length, 0, 'nothing is written for --out -');
   assert.match(printed.at(-1), /## What was not measured/u);
-  assert.equal(main(['--bogus', 'x'], { ...io, error: (text) => printed.push(text) }), 65, 'a bad request is 65');
+  assert.equal(await main(['--bogus', 'x'], { ...io, error: (text) => printed.push(text) }), 65, 'a bad request is 65');
 });
 
 test('as a program: recorded inputs, no PATH, one output file and nothing else', () => {
@@ -284,7 +317,8 @@ test('as a program: recorded inputs, no PATH, one output file and nothing else',
   assert.equal(readFileSync(out, 'utf8'), render(measured()), 'the program and the library answer the same table');
 });
 
-test('LIVE: the real coai-mcp --plan-tree answer, over a temp repository, is what the script reads', { skip: existsSync(BINARY) ? false : `the binary is not built (${BINARY}): build the solution first` }, () => {
+test('LIVE: the real coai-mcp --plan-tree answer, over a temp repository, is what the script reads; a missing binary FAILS with the build command', () => {
+  assert.ok(existsSync(BINARY), `the server binary is not built (${BINARY}): build it with 'dotnet build src_mcp/src -m:4' (or set COAI_MCP_BIN to a built coai-mcp), then run this test again`);
   const repo = join(base, 'live');
   const plan = join(repo, 'v2');
   const files = {
