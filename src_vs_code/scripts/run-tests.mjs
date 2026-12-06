@@ -23,8 +23,11 @@
  * which file is the special one.</p>
  *
  * <p><b>Every test process is heap-capped, and a cap hit is a failure.</b> The children get `testEnv()` — `--max-old-space-size` in NODE_OPTIONS, half the machine shared
- * by the workers, 1024-4096 MB (`testHeapCap.mjs`) — because one test grew to 13.5 GB on 2026-12-05 and the OOM killer took WSL down twice. A file V8 aborts at the cap is
+ * by the workers, 256-4096 MB (`testHeapCap.mjs`) — because one test grew to 13.5 GB on 2026-12-05 and the OOM killer took WSL down twice. A file V8 aborts at the cap is
  * named by `heapCapReporter.mjs` ("x.test.js: stopped at the 2048 MB heap cap — …"), fails like any failed file, and is never run again. See research/module_tests.md.</p>
+ *
+ * <p><b>Coordination across invocations.</b> The cap is per worker of ONE run; there is no budget shared between runs. On a dev host the shared `flock` (`heavy.lock`) keeps test
+ * commands from running at the same time; in CI each job is its own VM.</p>
  */
 import fs, { readdirSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -109,7 +112,7 @@ export function nodeTestArgs(files, extra = []) {
 
 /**
  * The environment of every test process: `base` (the running process's by default) with the heap cap in NODE_OPTIONS, as a NEW object — `process.env` is not changed.
- * The cap is `clamp(floor(totalMemoryMB / (2 * TEST_CONCURRENCY)), 1024, 4096)` MB (`testHeapCap.mjs`: one helper, shared by every runner), a smaller one already
+ * The cap is `clamp(floor(totalMemoryMB / (2 * TEST_CONCURRENCY)), 256, 4096)` MB (`testHeapCap.mjs`: one helper, shared by every runner), a smaller one already
  * in NODE_OPTIONS stays, and `capMb` is an explicit cap for the guarded runaway fixture's test. A file that reaches it fails and is not run again.
  */
 export function testEnv(base = process.env, options = {}) {

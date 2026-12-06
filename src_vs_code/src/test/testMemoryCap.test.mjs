@@ -33,13 +33,17 @@ after(() => scope.close());
 
 // ---- A. the cap and the environment
 
-test('A1 the cap is half the memory shared among the workers, clamped to 1024..4096 MB at both ends', () => {
+test('A1 the cap is half the memory shared among the workers, clamped to 256..4096 MB at both ends, and never above its share on a small host', () => {
   assert.equal(heapCapMb({ totalMb: 32_000, concurrency: 4 }), 4000, 'in the middle: floor(32000 / (2 * 4))');
   assert.equal(heapCapMb({ totalMb: 24_000, concurrency: 8 }), 1500, 'in the middle: floor(24000 / 16)');
-  assert.equal(heapCapMb({ totalMb: 4000, concurrency: 8 }), MIN_HEAP_MB, 'a small machine still gets the floor');
+  assert.equal(heapCapMb({ totalMb: 4000, concurrency: 8 }), 256, 'floor(4000 / 16) = 250 is below the floor, so the floor');
+  assert.equal(heapCapMb({ totalMb: 4608, concurrency: 8 }), 288, 'above the floor the share itself');
+  assert.equal(heapCapMb({ totalMb: 2048, concurrency: 8 }), 256, 'a low-memory 2 GB host with 8 workers: the share is 128 MB, so the floor of 256 — and never the 1024 an earlier floor would have given (eight times that is the whole machine)');
+  assert.ok(heapCapMb({ totalMb: 8192, concurrency: 8 }) <= 8192 / (2 * 8), 'with a share of 512 the cap is not lifted above it');
   assert.equal(heapCapMb({ totalMb: 1_000_000, concurrency: 1 }), MAX_HEAP_MB, 'a large one stops at the ceiling');
-  assert.equal(heapCapMb({ totalMb: 2048 + 1, concurrency: 1 }), MIN_HEAP_MB, 'one MB over the exact floor still floors');
-  assert.deepEqual([MIN_HEAP_MB, MAX_HEAP_MB], [1024, 4096]);
+  assert.equal(heapCapMb({ totalMb: 512, concurrency: 1 }), 256, 'a share of exactly 256 is the floor');
+  assert.equal(heapCapMb({ totalMb: 100, concurrency: 1 }), MIN_HEAP_MB, 'a share below the floor is lifted to it — the one case where the cap exceeds the share');
+  assert.deepEqual([MIN_HEAP_MB, MAX_HEAP_MB], [256, 4096]);
   assert.throws(() => heapCapMb({ totalMb: 8000 }), /worker count/, 'the worker count is required, never guessed');
   assert.throws(() => heapCapMb({ totalMb: 8000, concurrency: 0 }), /worker count/);
 });
@@ -54,7 +58,7 @@ test('A3 testEnv appends the flag to NODE_OPTIONS and answers a NEW object — p
   const processBefore = JSON.stringify(process.env);
   const base = Object.freeze({ PATH: '/bin', NODE_OPTIONS: '--no-warnings --import ./x.mjs' });
   const made = sharedTestEnv(base, { totalMb: 16_000, concurrency: 8 });
-  assert.equal(made.NODE_OPTIONS, '--no-warnings --import ./x.mjs --max-old-space-size=1024');
+  assert.equal(made.NODE_OPTIONS, '--no-warnings --import ./x.mjs --max-old-space-size=1000');
   assert.equal(made.PATH, '/bin', 'the rest of the environment comes along');
   assert.notEqual(made, base);
   assert.equal(base.NODE_OPTIONS, '--no-warnings --import ./x.mjs');
@@ -67,10 +71,10 @@ test('A3 testEnv appends the flag to NODE_OPTIONS and answers a NEW object — p
 
 test('A4 a smaller cap already in NODE_OPTIONS stays; a larger one is lowered; the flag is written once', () => {
   const smaller = sharedTestEnv({ NODE_OPTIONS: '--max-old-space-size=512 --no-warnings' }, { totalMb: 16_000, concurrency: 8 });
-  assert.equal(capOf(smaller.NODE_OPTIONS), 512, 'the existing 512 is smaller than 1024');
+  assert.equal(capOf(smaller.NODE_OPTIONS), 512, 'the existing 512 is smaller than 1000');
   assert.equal(smaller.NODE_OPTIONS, '--no-warnings --max-old-space-size=512');
   const larger = sharedTestEnv({ NODE_OPTIONS: '--max-old-space-size=8192 --no-warnings' }, { totalMb: 16_000, concurrency: 8 });
-  assert.equal(larger.NODE_OPTIONS, '--no-warnings --max-old-space-size=1024', 'a limit somebody set is only ever LOWERED');
+  assert.equal(larger.NODE_OPTIONS, '--no-warnings --max-old-space-size=1000', 'a limit somebody set is only ever LOWERED');
   const spellings = sharedTestEnv({ NODE_OPTIONS: '--max_old_space_size=9000 --max-old-space-size 700' }, { capMb: 800 });
   assert.equal(spellings.NODE_OPTIONS, '--max-old-space-size=700', 'both spellings are seen, the smallest wins, and one flag is left');
   assert.equal(sharedTestEnv({ NODE_OPTIONS: '--max-old-space-size=700' }, { capMb: 64 }).NODE_OPTIONS, '--max-old-space-size=64', 'an explicit smaller cap lowers it');

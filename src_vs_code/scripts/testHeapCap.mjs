@@ -15,15 +15,19 @@ import { totalmem } from 'node:os';
 
 const MIB = 1024 * 1024;
 
-/** The smallest and the largest cap a run computes: a test needs room to compile and load the suite's bundle, and nothing here needs more than 4 GB. */
-export const MIN_HEAP_MB = 1024;
+/**
+ * The smallest and the largest cap a run computes. The floor is low on purpose: a floor ABOVE a worker's share would lift its cap over what the machine can give it
+ * (8 workers at 1024 MB on a 2 GB host), which is the failure this cap exists to prevent. The highest peak measured across the extension's 624 test files is 158 MB, so
+ * 256 MB leaves every file room; the ceiling is 4 GB.
+ */
+export const MIN_HEAP_MB = 256;
 export const MAX_HEAP_MB = 4096;
 
 /** `--max-old-space-size=N` in either spelling V8 accepts for it (hyphens or underscores, `=` or a space). Global: every occurrence counts. */
 const FLAG = /--max[-_]old[-_]space[-_]size(?:=|[ \t]+)(\d+)/g;
 
 /**
- * What one test process may hold, in MB: half the machine's memory shared among the files that run at once, clamped to [1024, 4096] —
+ * What one test process may hold, in MB: half the machine's memory shared among the files that run at once, clamped to [256, 4096] (the cap is never above the share unless the share is below 256) —
  * `floor(totalMb / (2 * concurrency))`. Half, because the other half is the editor, the other sessions and the page cache.
  */
 export function heapCapMb({ totalMb = totalmem() / MIB, concurrency }) {
