@@ -152,7 +152,7 @@ public sealed class QuestionFanOut(
     /// <summary>What one admitted row is given, by its capability — or the refusal that stops it before any launch.</summary>
     private RowInput RowInputFor(RowAdmission.Admitted row, FanOutInput input)
     {
-        var instruction = prompts.Written(row.Prompt.Id) is { Length: > 0 } written ? written : row.Prompt.Text;
+        var instruction = prompts.Layered(row.Prompt.Id, () => row.Prompt.Text).Text;
 
         // A web row is given strictly the question (A2): the person's instruction is not the sanitiser's to vet, so it
         // reaches every OTHER row only — after the base prompt, before what the row is shown (C2).

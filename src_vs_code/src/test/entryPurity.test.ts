@@ -175,7 +175,7 @@ test('what activate registers is what the manifest declares: every command, the 
   assert.equal(registerCommands.length, declared.length, 'the entry registers a different number of commands than package.json declares');
   assert.deepEqual([...run.commandIds].sort(), [...declared].sort(), 'the entry registers other command ids than package.json declares (shell/ids.ts is out of date)');
   assert.deepEqual(run.calls.filter((call) => call !== 'commands.registerCommand' && call !== 'subscriptions.push').sort(),
-    ['window.registerUriHandler', 'window.registerWebviewPanelSerializer', 'window.registerWebviewViewProvider']);
+    ['window.registerUriHandler', 'window.registerWebviewPanelSerializer', 'window.registerWebviewPanelSerializer', 'window.registerWebviewViewProvider']);
   const returned = run.returned as { readonly legacy?: unknown; readonly chat?: unknown };
   assert.equal(typeof returned.legacy, 'function', 'activate returns no door for the test host to start the old code');
   assert.equal(typeof returned.chat, 'function', 'activate returns no door for the test host to start the chat module');
@@ -195,7 +195,7 @@ test('with COAI_MEASURE=1 activate registers one more command, coai.__measure, a
 });
 
 test('the activation events are the views, panels and uri links this shell registers for, and never onStartupFinished', () => {
-  assert.deepEqual([...manifest.activationEvents].sort(), ['onUri', 'onView:coai.panel', 'onWebviewPanel:coaiChat']);
+  assert.deepEqual([...manifest.activationEvents].sort(), ['onUri', 'onView:coai.panel', 'onWebviewPanel:coaiChat', 'onWebviewPanel:coaiPage']);
   assert.ok(Object.values(manifest.contributes.views).flat().some((view) => view.id === 'coai.panel'), 'onView:coai.panel names a view the manifest does not contribute');
 });
 

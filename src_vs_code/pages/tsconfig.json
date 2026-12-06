@@ -1,0 +1,8 @@
+{
+  // The pages are browser code, bundled by esbuild (scripts/bundle-entries.json, rows `page-<id>`), which does not type-check; this file is how `tsc` and the ESLint
+  // project service see them. DOM types only here — the pages run in a webview, never in the extension host — and the kit's `exports` map needs the bundler resolution.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "rootDir": "..", "module": "preserve", "moduleResolution": "bundler", "lib": ["ES2022", "DOM"], "types": [] },
+  "include": ["./**/*"],
+  "exclude": []
+}

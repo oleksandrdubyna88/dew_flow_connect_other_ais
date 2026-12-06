@@ -72,6 +72,14 @@ export interface ChatModule extends Pick<ShellModule, 'command' | 'start' | 'dea
  */
 export type InstallModule = Pick<ShellModule, 'command' | 'start' | 'deactivate'>;
 
+/**
+ * What the pages module exports (v2 epoch 4 E4 s1): `command` runs `coai.openPage`, and `restorePanel` takes over a `coaiPage` tab after a reload. There is no `start`: nothing of
+ * the pages runs until a person opens one.
+ */
+export interface PagesModule extends Pick<ShellModule, 'command' | 'deactivate'> {
+  readonly restorePanel: (context: vscode.ExtensionContext, panel: vscode.WebviewPanel, state: unknown) => void | Thenable<void>;
+}
+
 /** What a `runtime` module exports: the one `HostRuntime` of the host (`src/runtimeState.ts`); this file never names its type. */
 export interface RuntimeModule {
   readonly runtime: unknown;

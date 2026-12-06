@@ -23,3 +23,4 @@ dod:
     item: "the test has an output line that holds a stand-in value between other words: the notice record holds the words around it and the mark, and the bytes of the notice file do not hold the stand-in value"
   - id: d5
     item: "a notice of an older server has no findings field; the contract says that a reader takes this as \"no line context\""
+status: done

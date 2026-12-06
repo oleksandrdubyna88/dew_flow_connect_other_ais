@@ -107,17 +107,27 @@ public static partial class RegularFiles
     /// for a file of another kind, <see cref="FileNotFoundException"/>, <see cref="UnauthorizedAccessException"/> or <see cref="IOException"/> for
     /// a failed open; none of their messages names the path. Pair it with <see cref="Capped"/>: a length a stream claims is never the limit.
     /// </remarks>
-    public static FileStream OpenRegular(string path)
+    public static FileStream OpenRegular(string path) => OpenWith(path, Native.FollowingReadFlags, linkRefused: false);
+
+    /// <summary>
+    /// <see cref="OpenRegular"/> that does NOT follow a final symbolic link: the same open with <c>O_NOFOLLOW</c> added, so a link at
+    /// <paramref name="path"/> is refused by the kernel at the open itself — never by a look at the path before it — and throws
+    /// <see cref="NotRegularFileException"/> naming a symbolic link. Everything else is <see cref="OpenRegular"/>'s: the open cannot wait, the
+    /// kind is asked of the OPEN descriptor, and the bytes are read from it. A link in a FOLDER above the file is still followed.
+    /// </summary>
+    public static FileStream OpenRegularNoFollow(string path) => OpenWith(path, Native.FollowingReadFlags | Native.NoFollow, linkRefused: true);
+
+    private static FileStream OpenWith(string path, int flags, bool linkRefused)
     {
         if (OperatingSystem.IsWindows())
         {
             throw new PlatformNotSupportedException("a regular file is judged through a descriptor on Linux and macOS");
         }
 
-        var fd = Native.Open(path, Native.FollowingReadFlags, 0);
+        var fd = Native.Open(path, flags, 0);
         if (fd < 0)
         {
-            throw OpenFailure(Marshal.GetLastPInvokeError());
+            throw OpenFailure(Marshal.GetLastPInvokeError(), linkRefused);
         }
 
         return Streamed(new SafeFileHandle(fd, ownsHandle: true));
@@ -159,8 +169,10 @@ public static partial class RegularFiles
     }
 
     /// <summary>What a failed <c>open</c> throws: the errno NUMBER in a sentence of ours, never <c>strerror</c> text and never the path.</summary>
-    private static Exception OpenFailure(int errno) => errno switch
+    private static Exception OpenFailure(int errno, bool linkRefused) => errno switch
     {
+        _ when linkRefused && errno == Native.LinkLoop => new NotRegularFileException($"{NotRegular} (a symbolic link, never followed; errno {errno})"),
+        Native.NoSuchDevice => new NotRegularFileException($"{NotRegular} (a socket; errno {errno})"),
         Native.NoEntry or Native.NotADirectory => new FileNotFoundException($"the file is not there (errno {errno})"),
         Native.AccessDenied or Native.NotPermitted => new UnauthorizedAccessException($"no read permission (errno {errno})"),
         _ => new IOException($"could not be opened (errno {errno})"),
@@ -256,8 +268,17 @@ public static partial class RegularFiles
 
         private const string Libc = "libc";
 
-        /// <summary><c>O_NOFOLLOW</c> differs by architecture: 0x20000 on x86-64, 0x8000 on arm64 (its own uapi fcntl.h).</summary>
-        public static int NoFollow => RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0x8000 : 0x20000;
+        /// <summary>
+        /// <c>O_NOFOLLOW</c>: on Linux it differs by architecture, 0x20000 on x86-64 and 0x8000 on arm64 (its own uapi fcntl.h); macOS spells it
+        /// 0x100 (sys/fcntl.h).
+        /// </summary>
+        public static int NoFollow =>
+            OperatingSystem.IsMacOS() ? 0x100
+            : RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0x8000
+            : 0x20000;
+
+        /// <summary><c>ELOOP</c>, what an <c>O_NOFOLLOW</c> open of a final symbolic link answers: 40 on Linux, 62 on macOS (sys/errno.h).</summary>
+        public static int LinkLoop => OperatingSystem.IsMacOS() ? 62 : TooManyLinks;
 
         [LibraryImport(Libc, EntryPoint = "geteuid")]
         internal static partial uint GetEffectiveUid();

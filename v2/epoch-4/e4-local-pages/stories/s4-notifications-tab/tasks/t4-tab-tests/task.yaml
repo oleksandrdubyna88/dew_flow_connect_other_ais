@@ -20,3 +20,4 @@ dod:
     item: "a record with no findings field shows the sentence for an older server; against a ledger with no such record the tab is empty and says so"
   - id: d4
     item: "the fixture also holds a value-like text in a field that the page must not show, and the test fails if that text is in the page"
+status: done

@@ -229,15 +229,28 @@ public static partial class Redaction
     /// <c>${1}</c> rather than <c>$1</c>: the extension writes <c>$1</c>, and .NET reads the same
     /// two characters the same way here — but .NET also reads <c>$1</c> followed by a digit as
     /// <c>$1x</c> and <c>$</c> before <c>&amp;</c>, <c>'</c>, <c>`</c>, <c>+</c> and <c>_</c> as
-    /// something else, so the braces say exactly one thing.
+    /// something else, so the braces say exactly one thing. Each row also carries the NAME of its pass (the one <see cref="Patterns"/> and <see cref="FirstSecretClass"/> use) and a function from the mark to its
+    /// replacement, so a caller that wants the class in the place of the span (<see cref="TryMarked"/>) gets it from the same list, never from a second one.
     /// </remarks>
-    private static readonly IReadOnlyList<(Regex Pattern, string Replacement)> Secrets =
+    private static readonly IReadOnlyList<(Regex Pattern, string Name, Func<string, string> Replacement)> Secrets =
     [
-        (UrlAuthority(), "${1}" + Redacted + "@"),
-        (Bearer(), "${1} " + Redacted),
-        (Vendor(), "${1}" + Redacted),
-        (MoonshotId(), "${1}" + Redacted),
+        (UrlAuthority(), "url-authority", mark => "${1}" + mark + "@"),
+        (Bearer(), "bearer", mark => "${1} " + mark),
+        (Vendor(), "vendor-key", mark => "${1}" + mark),
+        (MoonshotId(), "moonshot-id", mark => "${1}" + mark),
     ];
+
+    /// <summary>The class of a parameter whose name reads as a credential.</summary>
+    private const string ParameterClass = "parameter";
+
+    /// <summary>The class of a credential named and given in ordinary text.</summary>
+    private const string LabelledClass = "labelled";
+
+    /// <summary>What every pass puts where it took a span out: the one word <see cref="Redacted"/>.</summary>
+    private static readonly Func<string, string> Blank = _ => Redacted;
+
+    /// <summary>What <see cref="TryMarked"/> puts where a pass took a span out: its class in brackets, so a reader sees WHAT was taken and the words around it stay.</summary>
+    private static readonly Func<string, string> Named = kind => "[" + kind + "]";
 
     /// <summary>
     /// Whether a character may be written down at all: code point <c>&gt;= 32</c> and <c>!= 127</c>.
@@ -321,7 +334,7 @@ public static partial class Redaction
     /// </remarks>
     public static string SafeSource(string text) =>
         WhenRedactionTimesOut(() => SecretsTaken(
-            new string([.. text.Where(IsSourceCharacter)]), System.Diagnostics.Stopwatch.StartNew()));
+            new string([.. text.Where(IsSourceCharacter)]), System.Diagnostics.Stopwatch.StartNew(), Blank));
 
     /// <summary>A character that may be served in source: printable, or the layout a file is made of — tab, LF, CR.</summary>
     internal static bool IsSourceCharacter(char unit) => IsPrintable(unit) || unit is '\t' or '\n' or '\r';
@@ -366,29 +379,70 @@ public static partial class Redaction
             return PrivateKeyClass;
         }
 
-        if (Parameter().Replace(text, RedactParameter) != text)
+        if (Parameter().Replace(text, parameter => RedactParameter(parameter, Redacted)) != text)
         {
-            return "parameter";
+            return ParameterClass;
         }
 
-        return Shapes.FirstOrDefault(shape => shape.Pattern.IsMatch(text)).Name
-            ?? (Labelled().Replace(text, RedactLabelled) != text ? "labelled" : string.Empty);
+        return Secrets.FirstOrDefault(shape => shape.Pattern.IsMatch(text)).Name
+            ?? (Labelled().Replace(text, labelled => RedactLabelled(labelled, Redacted)) != text ? LabelledClass : string.Empty);
     }
 
-    /// <summary>The three shapes recognisable on sight, named as <see cref="Patterns"/> names them.</summary>
-    private static readonly IReadOnlyList<(Regex Pattern, string Name)> Shapes =
-    [
-        (UrlAuthority(), "url-authority"),
-        (Bearer(), "bearer"),
-        (Vendor(), "vendor-key"),
-        (MoonshotId(), "moonshot-id"),
-    ];
+    /// <summary>
+    /// A text with every span the passes flag replaced by its CLASS in brackets (<c>[vendor-key]</c>, <c>[labelled]</c>), the words around it kept — and whether the search finished.
+    /// </summary>
+    /// <remarks>
+    /// <para>The same passes in the same order as <see cref="SafeText"/>, over the same printable characters; only the replacement differs. It is for a text a PERSON reads to learn what kind of
+    /// secret was where (the context line of a secret finding), where <c>[redacted]</c> would say that something was taken but not what.</para>
+    /// <para><b>Idempotent on its own output</b>: a mark it wrote is replaced by the same mark, so a second call over the result changes nothing, and a result for which a second call changes something is a
+    /// result nobody may write down (the fail-closed check of <see cref="NoticeFinding"/>). Fails closed as <see cref="SafeText"/> does: a search the ceiling ended answers false and no text.</para>
+    /// </remarks>
+    public static bool TryMarked(string text, out string marked) => TryMarked(text, Search, out marked);
+
+    /// <summary>The search over the characters the detector reads (<see cref="IsSourceCharacter"/>: tab, LF and CR are kept while the passes match), then each of those three becomes a space so the line holds no layout.</summary>
+    private static string Search(string text)
+    {
+        var taken = SecretsTaken(new string([.. text.Where(IsSourceCharacter)]), System.Diagnostics.Stopwatch.StartNew(), Named);
+
+        return taken.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
+    }
+
+    /// <summary>The same, with the search named by the caller — a seam so a test can make it time out and see that no text comes back.</summary>
+    internal static bool TryMarked(string text, Func<string, string> search, out string marked)
+    {
+        try
+        {
+            marked = search(text);
+
+            return true;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            marked = string.Empty;
+
+            return false;
+        }
+    }
+
+    /// <summary>The mark the passes write for <paramref name="kind"/>.</summary>
+    internal static string MarkOf(string kind) => Named(kind);
+
+    /// <summary>The class of the mark that begins at <paramref name="at"/> in <paramref name="marked"/>, or empty.</summary>
+    internal static string MarkClassAt(string marked, int at) =>
+        at < 0 ? string.Empty : MarkClasses.FirstOrDefault(kind => string.CompareOrdinal(marked, at, Named(kind), 0, Named(kind).Length) == 0) ?? string.Empty;
+
+    /// <summary>Where the first mark <see cref="TryMarked"/> wrote begins in <paramref name="marked"/>, or -1 when it holds none.</summary>
+    internal static int FirstMarkAt(string marked) =>
+        MarkClasses.Select(kind => marked.IndexOf(Named(kind), StringComparison.Ordinal)).Where(at => at >= 0).DefaultIfEmpty(-1).Min();
+
+    /// <summary>Every class a mark can carry: the block, the parameter, the three shapes and the labelled credential.</summary>
+    private static IEnumerable<string> MarkClasses => [PrivateKeyClass, ParameterClass, .. Secrets.Select(secret => secret.Name), LabelledClass];
 
     /// <summary>The four passes, in the order the contract fixes, under one deadline — then the cut.</summary>
     private static string Passes(string value, int limit)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var named = SecretsTaken(new string([.. value.Where(IsPrintable)]), clock);
+        var named = SecretsTaken(new string([.. value.Where(IsPrintable)]), clock, Blank);
 
         return named.Length <= limit ? named : named[..limit] + Truncated;
     }
@@ -403,21 +457,21 @@ public static partial class Redaction
     /// the body (<see cref="PrivateKeyBlocks"/>). It is procedural rather than a sixth pattern, so it is not
     /// on <see cref="Patterns"/>; it is under the same deadline as the rest.
     /// </remarks>
-    private static string SecretsTaken(string printable, System.Diagnostics.Stopwatch clock)
+    private static string SecretsTaken(string printable, System.Diagnostics.Stopwatch clock, Func<string, string> mark)
     {
-        var withoutBlocks = PrivateKeyBlocks.Redact(printable);
+        var withoutBlocks = PrivateKeyBlocks.Redact(printable, mark(PrivateKeyClass));
         StopIfOverdue(clock);
-        var withoutParameters = Parameter().Replace(withoutBlocks, RedactParameter);
+        var withoutParameters = Parameter().Replace(withoutBlocks, parameter => RedactParameter(parameter, mark(ParameterClass)));
         StopIfOverdue(clock);
         var redacted = Secrets.Aggregate(withoutParameters, (text, secret) =>
         {
             StopIfOverdue(clock);
 
-            return secret.Pattern.Replace(text, secret.Replacement);
+            return secret.Pattern.Replace(text, secret.Replacement(mark(secret.Name)));
         });
         StopIfOverdue(clock);
 
-        return Labelled().Replace(redacted, RedactLabelled);
+        return Labelled().Replace(redacted, labelled => RedactLabelled(labelled, mark(LabelledClass)));
     }
 
     /// <summary>Gives up between passes when the whole call has run out of time.</summary>
@@ -435,13 +489,13 @@ public static partial class Redaction
         }
     }
 
-    private static string RedactParameter(Match parameter) =>
+    private static string RedactParameter(Match parameter, string mark) =>
         CredentialWords.NamesACredential(parameter.Groups[2].Value)
-            ? parameter.Groups[1].Value + parameter.Groups[2].Value + "=" + Redacted
+            ? parameter.Groups[1].Value + parameter.Groups[2].Value + "=" + mark
             : parameter.Value;
 
-    private static string RedactLabelled(Match labelled) =>
+    private static string RedactLabelled(Match labelled, string mark) =>
         CredentialWords.NamesACredential(labelled.Groups[1].Value)
-            ? labelled.Groups[1].Value + labelled.Groups[2].Value + Redacted
+            ? labelled.Groups[1].Value + labelled.Groups[2].Value + mark
             : labelled.Value;
 }

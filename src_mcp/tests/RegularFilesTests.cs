@@ -268,6 +268,43 @@ public sealed class RegularFilesTests : IDisposable
         RegularFiles.ReadOwned(target, DotenvNames.MaxBytes, Me).Should().BeOfType<FileReadResult.Content>("the positive companion: the same bytes, read by the file's own name");
     }
 
+    [Fact]
+    public void The_no_follow_open_refuses_a_final_link_at_the_open_itself_and_reads_the_file_by_its_own_name()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the descriptor road is Linux and macOS; Windows has no O_NOFOLLOW in .NET");
+        var target = Own("prompt-target", "the override text"u8.ToArray());
+        var link = _root.At("prompt-link");
+        File.CreateSymbolicLink(link, target);
+
+        var refused = () => RegularFiles.OpenRegularNoFollow(link);
+        refused.Should().Throw<NotRegularFileException>().Which.Message.Should().Contain("a symbolic link, never followed");
+
+        using (var followed = RegularFiles.OpenRegular(link))
+        {
+            RegularFiles.Capped(followed, 64).Should().BeOfType<FileReadResult.Content>("the following open of the same link reads the target: the refusal above is O_NOFOLLOW's");
+        }
+
+        using var own = RegularFiles.OpenRegularNoFollow(target);
+        RegularFiles.Capped(own, 64).Should().BeOfType<FileReadResult.Content>().Which.Bytes.Should().Equal("the override text"u8.ToArray());
+    }
+
+    [Fact]
+    public void The_no_follow_open_refuses_a_socket_and_a_directory_as_not_regular_files()
+    {
+        OnLinux();
+        using var socketRoot = Leftovers.OwnedDir.Create("s", RunTemp.Real);
+        var socket = Path.Combine(socketRoot.Path, "prompt.sock");
+        using var bound = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        bound.Bind(new UnixDomainSocketEndPoint(socket));
+        Directory.CreateDirectory(_root.At("a-folder"));
+
+        var fromSocket = () => RegularFiles.OpenRegularNoFollow(socket);
+        var fromFolder = () => RegularFiles.OpenRegularNoFollow(_root.At("a-folder"));
+
+        fromSocket.Should().Throw<NotRegularFileException>().Which.Message.Should().Contain("a socket");
+        fromFolder.Should().Throw<NotRegularFileException>().Which.Message.Should().Contain("a directory");
+    }
+
     [Theory]
     [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupWrite, "writable by group or others (mode 620)")]
     [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.OtherWrite, "writable by group or others (mode 602)")]

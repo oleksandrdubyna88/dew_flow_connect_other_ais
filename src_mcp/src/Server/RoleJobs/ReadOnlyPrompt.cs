@@ -16,12 +16,11 @@ internal static class ReadOnlyPrompt
     /// <summary>The prompt of <paramref name="role"/>: the person's override when it has text, else the shipped text, with <paramref name="values"/> placed.</summary>
     public static string Build(string role, string promptId, string shippedResource, RoleJobRequest request, RolePrompts prompts, Dictionary<string, string> values)
     {
-        var written = prompts.Written(promptId);
-        var custom = !string.IsNullOrWhiteSpace(written);
+        var layered = prompts.Layered(promptId, () => PromptTemplate.Embedded(shippedResource));
         values["brief"] = request.Brief;
         values["taskFileBlock"] = TaskFileBlock(request.TaskFile);
 
-        return PromptTemplate.Fill(role, custom ? written : PromptTemplate.Embedded(shippedResource), values, strict: !custom);
+        return PromptTemplate.Fill(role, layered.Text, values, strict: !layered.Overridden);
     }
 
     /// <summary>What the prompt says of the file the brief is about: its path as the model reads it, or that none was named.</summary>
