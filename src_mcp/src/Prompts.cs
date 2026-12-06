@@ -28,30 +28,37 @@ internal static class Prompts
 {
     internal const string ConsultName = "cons";
 
-    internal static IEnumerable<McpServerPrompt> All()
-    {
-        yield return McpServerPrompt.Create(
+    private const string ConsultTitle = "Ask another vendor's model about what you are stuck on";
+
+    /// <summary>
+    /// Every prompt this server serves, as data: its name, title, description and the function that renders it. ONE list — <see cref="All"/>
+    /// registers it with the server and <c>--commands-json</c> (<see cref="CommandsJsonMode"/>) shows each row's text by asking that row's own
+    /// <see cref="PromptDefinition.Get"/>, so a second prompt shows its own text and never the text of <c>cons</c>.
+    /// </summary>
+    internal static IReadOnlyList<PromptDefinition> Definitions { get; } =
+    [
+        new(ConsultName, ConsultTitle, Described, Ask),
+
+        // The v1 name, for a client that learned it: the same message (hidden from prompts/list by RenamedTools).
+        new(RenamedTools.OldConsult, ConsultTitle, $"{RenamedTools.NoteFor(ConsultName)}. {Described}", Ask),
+    ];
+
+    internal static IEnumerable<McpServerPrompt> All() =>
+        Definitions.Select(definition => McpServerPrompt.Create(
             // A DEFAULT, or the argument is required and the ordinary use — the command typed with no
             // words — comes back as a protocol error. The same rule the tools here follow, and the
             // plan round predicted this one before the wire test caught it.
-            (string problem = "") => Ask(problem),
+            (string problem = "") => definition.Get(problem),
             new McpServerPromptCreateOptions
             {
-                Name = ConsultName,
-                Title = "Ask another vendor's model about what you are stuck on",
-                Description = Described,
-            });
+                Name = definition.Name,
+                Title = definition.Title,
+                Description = definition.Description,
+            }));
 
-        // The v1 name, for a client that learned it: the same message (hidden from prompts/list by RenamedTools).
-        yield return McpServerPrompt.Create(
-            (string problem = "") => Ask(problem),
-            new McpServerPromptCreateOptions
-            {
-                Name = RenamedTools.OldConsult,
-                Title = "Ask another vendor's model about what you are stuck on",
-                Description = $"{RenamedTools.NoteFor(ConsultName)}. {Described}",
-            });
-    }
+    /// <summary>The text a client is handed: every text block of the rendered messages, in order, one per line.</summary>
+    internal static string TextOf(GetPromptResult rendered) =>
+        string.Join('\n', rendered.Messages.Select(message => message.Content).OfType<TextContentBlock>().Select(block => block.Text));
 
     private const string Described = """
         Hand the problem to `cons`, the model the person configured for this kind of caller. Give it the
@@ -146,3 +153,10 @@ internal static class Prompts
             """;
     }
 }
+
+/// <summary>One MCP prompt as data (<see cref="Prompts.Definitions"/>): what <c>prompts/list</c> says of it and the function <c>prompts/get</c> answers with.</summary>
+/// <param name="Name">The name a client types (<c>/mcp__coai__cons</c>).</param>
+/// <param name="Title">What a client shows.</param>
+/// <param name="Description">What <c>prompts/list</c> serves.</param>
+/// <param name="Get">The rendered prompt for the person's words (empty when they gave none).</param>
+internal sealed record PromptDefinition(string Name, string Title, string Description, Func<string, GetPromptResult> Get);

@@ -24,6 +24,8 @@ export function optionsFor(bundle, { write }, config = readEntries()) {
     metafile: true,
     logLevel: 'warning',
     ...config.common,
+    // A page bundle runs in a webview, not in the extension host: its row says so (`options`: platform, format, no externals).
+    ...bundle.options,
   };
 }
 

@@ -7127,6 +7127,26 @@ Re-check of the same day: `process-tree.test.mjs` has a real tree (a program, a 
 
 What these tests do not prove: the time of a real row in general. The proof run of `RESULTS_e1_proof.md` (fourth attempt, 2026-12-05) did show a real codex consask row answering question 1 inside a real Claude Code session in about 5.7 s.
 
+## The pages module, the Prompts and Commands page and the notifications tab (2026-12-05, v2 epoch 4 E4)
+
+The page tests run the SHIPPED page: `dist/pages/<page>.js` (minified) through `runPage` (`src/test/runPage.ts`) against a small DOM (`pageDom.ts`) that throws on a selector it does not know. No test reads the page's source text for behaviour, and each behaviour test records what the page did without the behaviour.
+
+**Coverage reaches the page's own source.** A script run through `new Function` has no url, and c8 skips it, so a page's `.ts` used to arrive at the SonarCloud coverage gate as never run. `runPage` (and the notifications harness) now run the same minified bundle from a file under `dist/test-pages/mapped/` that ends in an inline source map, compiled with `vm.compileFunction` under that file's url (`src/test/mappedScript.ts`); c8 maps the V8 ranges back to `pages/*.ts` and `src/*.ts`. `theMappedBundleIsTheShippedBundle.test.ts` holds that file's code byte for byte equal to the shipped bundle and its map to the page's entry. A defect planted in memory (a plugin) has no file and is not mapped.
+
+**A page hears the host and nothing else.** `aPageHearsOnlyTheHost.test.ts`: `connect` (`pages/connect.ts`) passes a message to the page only when `event.origin` is the page's own origin and the source is neither `null` nor the page's window; the evidence for that shape is written at `connect`. `runPage.deliver` sends the real shape and takes a `from` to send another.
+
+| Suite | What it proves |
+|---|---|
+| `pagesModule.test.ts` | the host: one panel for each page id, the CSP and nonce, a message with a wrong field dropped, a handler failure answered as `failed` |
+| `thePagesRunFromTheirOwnModule.test.ts` | the entry loads nothing of pages before the first open; the pages module is its own bundle |
+| `facetChips.test.ts` | OR inside a group, AND between groups, each count with the group's own choice left out, chip and text search together |
+| `promptsPage.test.ts` | recorded answers of the two modes (`fixtures/prompts-json.json`, `fixtures/commands-json.json`): chip counts, a chip with a search text, the sort by size, the long mark; Save posts the id and text and the row turns to override, Restore turns it back, a text over the cap shows the size and posts nothing; a read-only row has no Save or Restore and the host refuses one anyway and writes no file; exit 64 and another failure are sentences, never an empty table; a text with a script tag is read back as text |
+| `notificationsPage.test.ts` | the notifications page bundled and minified, run against `fixtures/notices-secret-and-tool.jsonl`: the tab Secret findings holds the secret notices with class, line and context; an older server's notice says it gives no line context; an empty ledger says the server wrote no secret finding; no stand-in value or value-like text of a non-contract field is anywhere in the page; the `coder-tool-unknown` row shows its facts for each reason, escaped, with no action |
+| `bundledPage.test.ts` (additions) | the minified notifications page still defines the functions it embeds by source text, parses, and lists the new tab |
+| `aPageHearsOnlyTheHost.test.ts` | a message of another origin, with no source, from the page itself, or heard in an opaque-origin frame is not passed to the page's listener; the host's is; the Prompts page does not change on a message that is not the host's |
+| `theMappedBundleIsTheShippedBundle.test.ts` | the file the page tests run is the shipped bundle plus an inline source map that names the page's entry |
+| `pagesStylesheets.test.mjs` | the page stylesheets are shipped with the page bundles |
+
 ## Every test process has a heap cap, and a cap hit is a failure (2026-12-06)
 
 **The day.** On 2026-12-05 one node test grew to 13.5 GB, the kernel's OOM killer ran, and WSL went down twice. Nothing bounded a test file, so the machine was the bound. The owner's rule: "such code simply counts as a failure".

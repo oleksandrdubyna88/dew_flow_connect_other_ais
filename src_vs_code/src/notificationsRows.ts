@@ -1,6 +1,7 @@
 import { escapeHtml } from './escapeHtml';
 import { CLASS_ORDER } from './notifications';
-import { Grouped, UNKNOWN_TAB, repeatsSaid, tabOf } from './notificationsRead';
+import { extrasHtml } from './notificationsFacts';
+import { Grouped, SECRET_TAB, UNKNOWN_TAB, repeatsSaid, tabOf } from './notificationsRead';
 
 /**
  * The notifications page's table and tab strip, as markup.
@@ -47,7 +48,16 @@ export const COLUMNS: readonly Column[] = [
  * to `other` — and have no tab of its own either: its rows would simply not appear, with nothing
  * red. (codex, the S5 code round, from two roles.)</p>
  */
-export const TABS: readonly string[] = [...CLASS_ORDER, UNKNOWN_TAB];
+export const TABS: readonly string[] = [...CLASS_ORDER, SECRET_TAB, UNKNOWN_TAB];
+
+/** What a tab says on its button, where that is not its id (the id is also what the markup and the page script key on, so it has no space). */
+const LABELS: Readonly<Record<string, string>> = { [SECRET_TAB]: 'Secret findings' };
+
+/** What a tab with nothing in it says: the secret tab says what the absence means, the others only that they are empty. */
+const EMPTY_SAID: Readonly<Record<string, string>> = { [SECRET_TAB]: 'This server wrote no secret finding.' };
+
+const labelOf = (tab: string): string => LABELS[tab] ?? tab;
+const emptyOf = (tab: string): string => EMPTY_SAID[tab] ?? `Nothing in ${tab}.`;
 
 /**
  * What the page is sorted by before anybody clicks anything.
@@ -96,7 +106,7 @@ export function rowHtml(row: Grouped): string {
     `<td data-sort="${escapeHtml(row.when)}">${whenCell(row.when)}</td>`,
     `<td data-sort="${escapeHtml(row.class)}">${escapeHtml(row.class)}</td>`,
     `<td data-sort="${escapeHtml(row.source)}">${escapeHtml(row.source)}</td>`,
-    `<td data-sort="${escapeHtml(row.title)}">${escapeHtml(row.title)}</td>`,
+    `<td data-sort="${escapeHtml(row.title)}">${escapeHtml(row.title)}${extrasHtml(row)}</td>`,
     `<td data-sort="${escapeHtml(row.cure)}">${escapeHtml(row.cure)}</td>`,
     `<td class="figure" data-sort="${row.repeats}">${escapeHtml(repeatsSaid(row))}</td>`,
     `<td class="figure" data-sort="${row.ratePerMin ?? ''}">${escapeHtml(rateSaid(row))}</td>`,
@@ -144,7 +154,7 @@ export function tabStrip(rows: readonly Grouped[], openTab: string): string {
     return `<button type="button" role="tab" id="tab-${escapeHtml(tab)}"`
       + ` aria-controls="section-${escapeHtml(tab)}" aria-selected="${chosen ? 'true' : 'false'}"`
       + ` data-tab="${escapeHtml(tab)}"${many === 0 ? ' class="empty"' : ''}>`
-      + `${escapeHtml(tab)} <span class="many">${many}</span></button>`;
+      + `${escapeHtml(labelOf(tab))} <span class="many">${many}</span></button>`;
   });
 
   return `<div class="tabs" role="tablist" aria-label="Which notifications to read">${buttons.join('')}</div>`;
@@ -161,7 +171,7 @@ export function firstTab(rows: readonly Grouped[]): string {
 export function tableHtml(rows: readonly Grouped[], tab: string): string {
   const mine = rows.filter((row) => tabOf(row) === tab);
   const body = mine.length === 0
-    ? `<p class="empty-note">Nothing in ${escapeHtml(tab)}.</p>`
+    ? `<p class="empty-note">${escapeHtml(emptyOf(tab))}</p>`
     : `<table><${''}caption class="sr-only">Notifications of class ${escapeHtml(tab)}</caption>`
       + `${headHtml()}<tbody>${mine.map((row) => rowHtml(row)).join('')}</tbody></table>`;
 

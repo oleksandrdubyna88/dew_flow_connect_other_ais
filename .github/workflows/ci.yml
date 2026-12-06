@@ -19,6 +19,9 @@ jobs:
     name: build · test · family checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,11 +129,13 @@ jobs:
       # container is still the better LOCAL story, and the script takes COAI_CONTRACT_URL for it.
       # `--ignore-scripts`: this step needs `tsc` and `node` and nothing else, so no dependency's
       # postinstall has any business running here — and a lifecycle script is where a compromised
-      # package gets its code executed. (The extension job's own `npm ci` keeps them, because
-      # `npm run package` needs esbuild's platform binary linked.) Raised by SonarCloud as S6505.
+      # package gets its code executed. (The extension job runs them after its install, with `npm rebuild` and no token,
+      # because `npm run package` needs esbuild's platform binary linked.) Raised by SonarCloud as S6505.
       - name: Install the extension's toolchain
         working-directory: src_vs_code
         run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Contract — the real client against the real server
         working-directory: src_vs_code
@@ -538,6 +543,9 @@ jobs:
     name: extension · typecheck · test · package
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       # `fetch-tags` because one case in `changelogNamesTheRelease.test.ts` asks `git tag --list`:
       # it refuses a changelog baseline naming a version that was never released, which is a defect
@@ -567,10 +575,17 @@ jobs:
           node .agents/conventions/tools/rules.mjs check --repo .
 
       # `npm ci` needs the lockfile to match; the extension has zero runtime dependencies,
-      # so this installs only the build/test toolchain.
+      # so this installs only the build/test toolchain. The token-bearing install runs no lifecycle script (SonarCloud
+      # githubactions:S6505); the install scripts `npm run package` needs (esbuild's) run in the next step, with no token.
       - name: Install
         working-directory: src_vs_code
-        run: npm ci
+        run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The dependencies' install scripts, without the token
+        working-directory: src_vs_code
+        run: npm rebuild
 
       # The accounts script is run for real by `remoteAccountsRuns.test.ts`, with false vendor programs and the REAL jq:
       # its three jq programs are what keeps a credential and the person's activity on the VM. The runner image has
@@ -624,6 +639,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -639,9 +655,16 @@ jobs:
       - name: Shared instruction dependencies
         run: npm ci --ignore-scripts --prefix .agents/conventions
 
+      # No lifecycle script while the token is in the environment (S6505); they run in the next step, without it.
       - name: Install
         working-directory: src_vs_code
-        run: npm ci
+        run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The dependencies' install scripts, without the token
+        working-directory: src_vs_code
+        run: npm rebuild
 
       # A headless Linux runner has no display, and VS Code is a desktop application: without this
       # the editor never starts and the failure says nothing about why. Named here because an unnamed
@@ -680,6 +703,9 @@ jobs:
     name: extension · cold start (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -704,6 +730,8 @@ jobs:
       - name: Install
         working-directory: src_vs_code
         run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Cold start in a real editor (Linux, under xvfb)
         if: runner.os == 'Linux'

@@ -22,3 +22,4 @@ dod:
     item: "a text above the prompt cap is refused with the number; an empty text is a restore; the server stays the reader: after a write the page reads --prompts-json again and shows what the server now uses"
   - id: d4
     item: "a prompt text is never put into the page as HTML: the test of t3 saves a text that holds a script tag and reads it back as text"
+status: done

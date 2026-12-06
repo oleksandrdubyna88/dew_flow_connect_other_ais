@@ -84,6 +84,22 @@ public sealed record ServerNotice
     public int? Bound { get; init; }
 
     /// <summary>
+    /// The findings of a secret search, each with its class, its line and a redacted context line (<see cref="NoticeFinding"/> says the contract). Absent when there are none, and absent from every notice an older server
+    /// wrote: a reader takes that as <see cref="NoticeFinding.NoContextSentence"/>.
+    /// </summary>
+    /// <remarks>An empty list is the same as none and is never written. More than <see cref="NoticeFinding.MostPerNotice"/> is a programming error at the call site, refused here like a bad <see cref="More"/> key.</remarks>
+    public IReadOnlyList<NoticeFinding>? Findings
+    {
+        get;
+        init => field = value switch
+        {
+            { Count: > NoticeFinding.MostPerNotice } => throw new ArgumentException($"Findings: {value.Count} findings, and a notice carries at most {NoticeFinding.MostPerNotice}", nameof(value)),
+            { Count: > 0 } => Array.AsReadOnly(value.ToArray()),
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// Fields this build has a value for and no name for — strings and finite numbers only.
     /// </summary>
     /// <remarks>

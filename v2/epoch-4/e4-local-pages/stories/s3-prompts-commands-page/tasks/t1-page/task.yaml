@@ -23,3 +23,4 @@ dod:
     item: "the chat presets are rows with the facet chat, read from where the chat reads them, read-only, with a button that opens their setting"
   - id: d5
     item: "a menu entry of the sidebar and one command open the page; nothing is loaded before the first open"
+status: done

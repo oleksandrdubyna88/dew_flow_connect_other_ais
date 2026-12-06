@@ -25,3 +25,4 @@ dod:
     item: "the mode is a reader: it never makes the data directory, exits 0 with the object, 65 for a wrong argument, 74 for a file that cannot be read and never 64; .agents/PROJECT.md names the mode"
   - id: d5
     item: "the coder prompt of each vendor is one row each (decision 40); the hook prompt ask-hook of E1 gets the facet consask when it exists"
+status: done
