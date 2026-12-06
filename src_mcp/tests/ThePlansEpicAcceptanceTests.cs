@@ -137,6 +137,7 @@ public sealed class ThePlansEpicAcceptanceTests : IDisposable
     [Fact]
     public void TheRecordedAnswerOfThePageTest_IsMadeByOneNamedCommand_AndHasTheShapeOfThisBinarysAnswer()
     {
+        // reads-another-program: d4 of s4 t1 is that the page test NAMES the command that made its fixture; the file is searched for that one line of text and nothing in it is parsed.
         var pageTest = File.ReadAllText(Path.Combine(RepoRoot, "src_vs_code", "src", "test", "plansPage.test.ts"));
         pageTest.Should().Contain(RecordCommand.Replace("coai-mcp --plan-tree v2 --json >", "coai-mcp --plan-tree v2 --json &gt;"), "the page test names the command that made its fixture");
 
