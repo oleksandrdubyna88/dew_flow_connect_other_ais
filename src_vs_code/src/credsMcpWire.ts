@@ -1,3 +1,4 @@
+import { UPDATE_CREDS_SENTENCE } from './credsSessionContract';
 import { CREDS_TOOLS } from './credsSpikeFacts';
 
 /**
@@ -8,7 +9,7 @@ import { CREDS_TOOLS } from './credsSpikeFacts';
  */
 
 /** Why a call ended without an answer from creds. */
-export type CredsFailureKind = 'absent' | 'too-old' | 'silent' | 'deadline' | 'cancelled' | 'closed' | 'protocol' | 'unknown-tool';
+export type CredsFailureKind = 'absent' | 'too-old' | 'too-old-argument' | 'silent' | 'deadline' | 'cancelled' | 'closed' | 'protocol' | 'unknown-tool';
 
 /** How a call ended. Every end is a value: an expected failure is never thrown at the person. */
 export type CredsOutcome =
@@ -44,6 +45,7 @@ const CURE_INSTALL = 'Install the CredsForDevs extension in VS Code, open its va
 const SENTENCES: { readonly [K in CredsFailureKind]: (detail: string) => string } = {
   'absent': () => `The creds MCP was not found. ${CURE_INSTALL}`,
   'too-old': (detail) => `The creds MCP is too old: it has no tool “${detail}”. Update the CredsForDevs extension in VS Code, reload its window, and try again.`,
+  'too-old-argument': () => UPDATE_CREDS_SENTENCE,
   'silent': () => 'The creds MCP does not answer. Open the CredsForDevs window, unlock the vault, and refresh.',
   'deadline': (detail) => `No answer came from creds in ${detail}. If a dialog is open in creds, answer it, then try again.`,
   'cancelled': () => 'You cancelled the wait. A dialog in creds may still be open: close it there.',

@@ -4,6 +4,7 @@ import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
+import { SESSION_ARGS } from './credsSessionContract';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
 import type { Unsubscribe } from './processLauncher';
 
@@ -210,7 +211,7 @@ export class CredsMcpClient {
     if (slot.done) {
       return;
     }
-    const usable = this.usable(opened, slot.tool);
+    const usable = this.usable(opened, slot.tool, args);
     if (usable instanceof CredsSession) {
       await this.send(id, slot, usable, args, consent);
     } else {
@@ -218,13 +219,9 @@ export class CredsMcpClient {
     }
   }
 
-  /** The session when it can be asked for `tool`; else the outcome that says why not (no creds MCP, or one too old for the tool). */
-  private usable(opened: CredsSession | CredsOutcome, tool: string): CredsSession | CredsOutcome {
-    if (!(opened instanceof CredsSession)) {
-      return opened;
-    }
-
-    return opened.tools !== undefined && !opened.tools.has(tool) ? failed('too-old', tool) : opened;
+  /** The session when it can be asked for `tool` with `args`; else the outcome that says why not (no creds MCP, or one too old for the tool or for one of its arguments). */
+  private usable(opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): CredsSession | CredsOutcome {
+    return opened instanceof CredsSession ? (toolProblem(opened, tool, args) ?? opened) : opened;
   }
 
   private async send(id: number, slot: Slot, session: CredsSession, args: CredsArgs, consent: boolean): Promise<void> {
@@ -287,7 +284,15 @@ export class CredsMcpClient {
 
       return outcome;
     }
-    session.tools = await this.listTools(session);
+
+    return this.withTools(session);
+  }
+
+  /** The session, with the tools and the arguments that the child lists (when it can say). */
+  private async withTools(session: CredsSession): Promise<CredsSession> {
+    const listed = await this.listTools(session);
+    session.tools = listed?.names;
+    session.toolArguments = listed?.arguments ?? new Map();
 
     return session;
   }
@@ -302,10 +307,11 @@ export class CredsMcpClient {
     return new CredsSession(road, this.clock, { envNames: this.facts.envNames, ...(this.timing.killGraceMs === undefined ? {} : { killGraceMs: this.timing.killGraceMs }) });
   }
 
-  private async listTools(session: CredsSession): Promise<ReadonlySet<string> | undefined> {
+  private async listTools(session: CredsSession): Promise<{ readonly names: ReadonlySet<string>; readonly arguments: ReadonlyMap<string, ReadonlySet<string>> } | undefined> {
     const listed = await session.request('tools/list', {}, PLAIN_DEADLINE_MS).reply;
+    const names = listed.kind === 'result' ? toolNames(listed.result) : undefined;
 
-    return listed.kind === 'result' ? toolNames(listed.result) : undefined;
+    return names === undefined || listed.kind !== 'result' ? undefined : { names, arguments: toolArgumentNames(listed.result) };
   }
 
   private forget(session: CredsSession): void {
@@ -353,6 +359,48 @@ function initializeFailure(session: CredsSession, answered: Reply): CredsOutcome
   session.kill();
 
   return INITIALIZE_FAILURES[answered.kind](session);
+}
+
+/** Why `tool` cannot be asked with `args` of this creds MCP: it lacks the tool, or one of its arguments. `undefined` when it can. */
+function toolProblem(session: CredsSession, tool: string, args: CredsArgs): CredsOutcome | undefined {
+  if (session.tools?.has(tool) === false) {
+    return failed('too-old', tool);
+  }
+
+  return takesArguments(session, tool, args) ? undefined : failed('too-old-argument', tool);
+}
+
+/**
+ * Whether the creds MCP's own list of arguments for `tool` has every argument of the session road that `args` carries (`session`, `sessionMode` of `creds_open_terminal`). An older creds does not list them
+ * and ignores them, so it would open a plain shell and say nothing: the call is ended here, before any dialog is raised. A tool that lists no arguments is not judged.
+ */
+function takesArguments(session: CredsSession, tool: string, args: CredsArgs): boolean {
+  const known = session.toolArguments.get(tool);
+
+  return tool !== 'creds_open_terminal' || known === undefined || SESSION_ARGS.every((name) => !(name in args) || known.has(name));
+}
+
+const asRecord = (value: unknown): Record<string, unknown> | undefined => (isPlainObject(value) ? (value as Record<string, unknown>) : undefined);
+
+/** The property names of a tool's `inputSchema.properties`, or `undefined` when the tool does not declare them. */
+const schemaProperties = (tool: Record<string, unknown>): Record<string, unknown> | undefined => asRecord(asRecord(tool.inputSchema)?.properties);
+
+/** One listed tool as its name and the names of its properties, or `undefined` when it is no tool or declares none. */
+function propertyNames(listed: unknown): readonly [string, ReadonlySet<string>] | undefined {
+  const tool = asRecord(listed);
+  if (tool === undefined || typeof tool.name !== 'string') {
+    return undefined;
+  }
+  const properties = schemaProperties(tool);
+
+  return properties === undefined ? undefined : [tool.name, new Set(Object.keys(properties))];
+}
+
+/** For each tool of a `tools/list` result that has an `inputSchema.properties` object: the names of its properties. */
+function toolArgumentNames(result: unknown): ReadonlyMap<string, ReadonlySet<string>> {
+  const tools = asRecord(result)?.tools;
+
+  return new Map((Array.isArray(tools) ? tools : []).flatMap((one: unknown) => { const found = propertyNames(one); return found === undefined ? [] : [found]; }));
 }
 
 /** The names in a `tools/list` result, or `undefined` when the result has no list. */

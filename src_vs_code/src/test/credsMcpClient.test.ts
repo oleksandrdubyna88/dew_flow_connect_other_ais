@@ -7,6 +7,7 @@ import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpCli
 import { CredsSession, type Clock } from '../credsMcpSession';
 import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
+import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 
@@ -506,4 +507,29 @@ test('E2S-17: a refusal whose error is not text, or a JSON body marked as an err
   assert.equal(long.kind === 'refused' && long.error.length, REFUSAL_TEXT_MAX + 1);
   const plain = outcomeOfToolResult(result({ error: 'No window.', hint: 'Open one.' }));
   assert.deepEqual(plain, { kind: 'refused', error: 'No window.', hint: 'Open one.' });
+});
+
+test('E2 s2 t2: a creds whose creds_open_terminal does not list `session` ends a session call BEFORE it is sent, with the "update creds" sentence; a call without a session still goes', async (t) => {
+  const { client, received, release } = rig(t, ['--old-creds']);
+  writeFileSync(release, '');
+
+  const refused = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach' }).result;
+
+  assert.equal(refused.kind === 'failed' && refused.why, 'too-old-argument');
+  assert.equal(refused.kind === 'failed' && refused.sentence, UPDATE_CREDS_SENTENCE);
+  assert.equal(received().some((one) => one.tool === 'creds_open_terminal'), false, 'nothing was sent, so no consent dialog was raised for a call that cannot work');
+
+  const plain = await client.call('creds_open_terminal', { entry: 'e-1' }).result;
+  assert.deepEqual(plain, { kind: 'ok', body: { opened: true } }, 'the old creds still opens its plain terminal for a call with no session');
+});
+
+test('E2 s2 t2: a creds that lists `session` receives the three arguments and answers the shape of the contract; the list of the tool is read from tools/list', async (t) => {
+  const { client, received, release } = rig(t);
+  writeFileSync(release, '');
+
+  const outcome = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'attach-only' }).result;
+
+  assert.deepEqual(outcome, { kind: 'ok', body: { opened: true, session: 'work', sessionMode: 'attach-only', reused: false, terminal: 'e-1 [work]', window: { pid: 4242, remote: 'wsl' } } });
+  const call = received().find((one) => one.tool === 'creds_open_terminal');
+  assert.deepEqual(call?.argumentNames, ['entry', 'session', 'sessionMode']);
 });

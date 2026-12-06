@@ -10,3 +10,14 @@
 ## Follow-up for the creds change (lead, 2026-12-05)
 
 A PNG of about 47 KB fails through `creds_exec` (RESULTS_s1_spike.md row 17). The image paste needs a stdin or upload road in creds; add it to the creds plan or to a later one.
+
+## 2026-12-06: the creds contract is in (creds PR 445, not released)
+
+- credsSpikeFacts.ts lost `attachTool` and `dropSignal`; `credsSessionContract.ts` holds the contract: `creds_open_terminal` of the host entry with `session` / `sessionMode`, the strict answer, the "update creds" state (expected versions extension 1.26.0, creds-mcp 0.13.0: confirm them against the real release), the match of the editor's terminal (`Creds SSH: [folder / ]entry [session]`) with the `terminal` of the answer.
+- The reconnect reads the exit code of the session terminal: 255 drop (backoff, attach-only), 0 never, other codes no retry and the reason is said.
+- OPEN, needs a decision: the creds contract runs `tmux new-session -A -s <name>` and nothing else, so neither the saved command `... claude [--resume <id>]` nor the Claude session id of resume reaches the session. Today resume attaches and gives the line to run. Options: the person types it; a later creds change carries a command; coai sends keys through creds_exec (not built: the reconnect must never send keys).
+- OPEN: the road to the creds MCP (credsSpikeFacts.road is undefined; RESULTS_s1_spike.md rows 1-2).
+- OPEN: the chat readers (credsSession.ts, terminalReattach.ts, remoteRead.ts) read `Creds: <host> / <session>`; the new terminals are named `Creds SSH: ...` and hold an entry name, not an ssh host, so a chat is not joined to a session attached here.
+- OPEN: the tree shows "not known" for every session (its state looked for the old terminal name).
+- A terminal entry as the saved record is no longer needed by attach; whether create should still make one (creds_create shape unmeasured) is part of the first decision.
+- Real pass (s4 t2) waits for the creds release and for the owner.

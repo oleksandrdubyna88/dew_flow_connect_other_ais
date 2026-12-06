@@ -3,7 +3,7 @@ id: t2-reconnect
 title: "sessionReconnect: a pure state machine with a timer seam: backoff 1, 2, 4, 8, 16, 30, 60 seconds, at most 10 tries, no try after exit code 0"
 kind: code
 complexity: 6
-status: done  # d5 (rule R1) is an open question for the owner: the machine reads the spike signal from credsSpikeFacts.dropSignal; with "none" nothing reattaches by itself
+status: done  # 2026-12-06: the drop signal is the exit code of the transient session terminal (creds contract): 255 = drop, 0 = never reconnect, any other code = no retry and the reason is said; matched by the `terminal` of creds' answer; the reconnect asks attach-only. d5 (rule R1) does not apply (owner decision 2026-12-05). Proven by unit tests with a fake window and clock; that a REAL creds closes the tab with these codes is checked by the real pass (s4 t2) after the creds release
 dependsOn:
   - t1-create-attach-resume
 parallel: false

@@ -1,6 +1,7 @@
 import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { isSessionName } from './credsSession';
+import { isOldWindowRefusal, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode } from './credsSessionContract';
 import type { CredsSpikeFacts } from './credsSpikeFacts';
 
 /**
@@ -11,10 +12,9 @@ import type { CredsSpikeFacts } from './credsSpikeFacts';
  * alphabet), a session name of the session class of `credsSession.ts`, and an optional resume id that is a UUID. Everything else in the command line is fixed
  * here. A field that fails its class is refused with a sentence BEFORE any call is made. No tree label, no terminal name and no text from the VM is a field.</p>
  *
- * <p><b>What waits for the spike.</b> The tool that attaches (`attachTool`) and the argument that binds the new entry to its host entry (`createShape`) are
- * read from {@link CredsSpikeFacts}, which every function is given: they are the plan's values until the spike has measured what creds takes, and a refusal of
- * creds is shown in creds' own words and changes nothing. The id that `creds_create` answers for the new entry is read tolerantly; when it cannot be read, the
- * entry is made and the person is told to attach it from the tree.</p>
+ * <p><b>Attach and resume</b> use the contract of the creds repository (`credsSessionContract.ts`): `creds_open_terminal` of the HOST entry with `session` and `sessionMode`. What is still
+ * the plan's value is the shape of `creds_create` for the saved record (`createShape` of `credsSpikeFacts.ts`): the spike was refused there ("not open to agents for creating"), so a refusal of
+ * creds is shown in creds' own words and changes nothing. The id that `creds_create` answers for the new entry is read tolerantly.</p>
  */
 
 /** A host entry id: creds' ids are short names or GUIDs; no space, quote, slash or shell character is in the class. */
@@ -76,6 +76,10 @@ export interface CommandResult {
   readonly changed: boolean;
   /** True when creds opened a terminal (attach and resume): the reconnect machine counts it as an attach that worked. */
   readonly opened?: boolean | undefined;
+  /** The `terminal` of creds' answer (the last part of the tab's title) when it opened one: the editor's terminal is matched with it. */
+  readonly terminal?: string | undefined;
+  /** True when the creds is older than the session road: the person is told to update it, in a notice of its own. */
+  readonly update?: boolean | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -121,56 +125,95 @@ export async function createSession(port: CredsPort, input: CreateInput, facts: 
 /** What attach says when creds opened the terminal. */
 export const OPENED_SENTENCE = 'Opened in a terminal.';
 
-/** Opens the entry through the tool of the spike. The terminal has the name creds gives it, so the readers of `credsSession.ts` work on it. */
-export async function attachSession(port: CredsPort, entryId: string, facts: CredsSpikeFacts): Promise<CommandResult> {
-  if (!ENTRY_ID.test(entryId)) {
-    return { sentence: 'The entry of this session is not one that creds can name safely, so it is not opened.', changed: false };
-  }
-  const outcome = await port.call(facts.attachTool, { entry: entryId }).result;
+/** What attach says when creds showed a tab that was already open and opened nothing. */
+export const REUSED_SENTENCE = 'The terminal of this session is already open: it was shown.';
 
-  return outcome.kind === 'ok' ? { sentence: OPENED_SENTENCE, changed: false, opened: true } : { sentence: problemOf(outcome), changed: false };
+/** What attach says when the host entry of a session is not one entry of creds: the tool takes the host entry, and the tree does not guess one. */
+export const NO_HOST_SENTENCE = 'The host entry of this session is not one entry of creds, so it is not opened. Open the host entry in creds, then refresh the view.';
+
+/** What a session call needs: the host entry (it holds the ssh connection) and the name of the tmux session on it. Both are checked before any call. */
+export interface SessionTarget {
+  readonly hostEntryId: string;
+  readonly session: string;
+}
+
+/**
+ * Opens the tmux session of `target` through `creds_open_terminal` of the host entry, with the contract of the creds repository (`credsSessionContract.ts`): the terminal's own process is ssh, so
+ * it closes with ssh's exit code. `create-or-attach` is what a PERSON asks for (attach, and make the session when the host has none); `attach-only` is what the reconnect asks for
+ * (it never makes a session: a host that was restarted ends the terminal with a code, and the person is told). The answer is read strictly: an old creds (no echo of the session) is the
+ * "update creds" state and never a success.
+ */
+export async function attachSession(port: CredsPort, target: SessionTarget, mode: SessionMode): Promise<CommandResult> {
+  const built = argsOf(target, mode);
+  if (built.kind === 'refused') {
+    return { sentence: built.sentence, changed: false };
+  }
+  const outcome = await port.call('creds_open_terminal', built.args).result;
+
+  return outcome.kind === 'ok' ? answered(readOpenAnswer(outcome.body, { session: target.session, sessionMode: mode })) : problem(outcome);
+}
+
+/** The arguments of the call, or the sentence that refuses the host entry or the name. */
+const argsOf = (target: SessionTarget, mode: SessionMode): SessionArgs => (ENTRY_ID.test(target.hostEntryId)
+  ? sessionArgs(target.hostEntryId, target.session, mode)
+  : { kind: 'refused', sentence: 'The host entry of this session is not one that creds can name safely, so it is not opened.' });
+
+/** What a read answer comes to: an opened terminal, or the sentence of why not (the "update creds" flag for an older creds). */
+function answered(answer: OpenAnswer): CommandResult {
+  return answer.kind === 'opened'
+    ? { sentence: answer.reused ? REUSED_SENTENCE : OPENED_SENTENCE, changed: false, opened: true, terminal: answer.terminal }
+    : { sentence: answer.sentence, changed: false, ...(answer.kind === 'old-creds' ? { update: true } : {}) };
+}
+
+/** What the reconnect asks of the attach: a terminal that creds named, or none. The same shape as `AttachAnswer` of `sessionsReconnector.ts`. */
+export type ReconnectAttach = { readonly kind: 'opened'; readonly terminal: string } | { readonly kind: 'failed' };
+
+/** The attach of the reconnect: attach only, so a host that was restarted ends the terminal with a code (which is said) and never gets a new, empty session. No target (the session is gone or its host is not one entry) is a failed try with no call. */
+export async function reconnectAttach(port: CredsPort, target: SessionTarget | undefined): Promise<ReconnectAttach> {
+  if (target === undefined) {
+    return { kind: 'failed' };
+  }
+  const attached = await attachSession(port, target, 'attach-only');
+
+  return attached.opened === true && attached.terminal !== undefined ? { kind: 'opened', terminal: attached.terminal } : { kind: 'failed' };
+}
+
+/** An outcome that is not a success as a result: its sentence, and the "update creds" flag when the creds is older than the session road. */
+function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult {
+  const update = outcome.kind === 'failed' ? outcome.why === 'too-old-argument' : isOldWindowRefusal(outcome.error);
+
+  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}) };
 }
 
 /** The sentence when no Claude session id was found: the command attaches and says so. */
 export const NO_ID_SENTENCE = 'No Claude session id was found for this session, so it was attached without “--resume”.';
 
+/** The sentence when an id was found: creds starts no command in the session, so the person is given the one line to run in it. */
+export const resumeLine = (id: string): string => `claude --resume ${id}`;
+export const RESUME_SENTENCE = (id: string): string => `Opened in a terminal. Creds does not start Claude in it: run “${resumeLine(id)}” in the terminal to resume the Claude session.`;
+
 /** What resume needs: the session as the tree knows it, and the reader of the Claude session id of its open terminal. */
 export interface ResumeInput {
-  readonly hostEntryId: string | undefined;
-  readonly sessionName: string;
-  /** The creds entry that saves this session (attach with no id goes through it). */
-  readonly entryId: string;
+  /** The host entry and the session name; `undefined` when the host entry is not one entry of creds. */
+  readonly target: SessionTarget | undefined;
   /** The id of the Claude session that runs in the session's terminal; `undefined` when none is read (the reader of `remoteSessionHost.ts`). */
   readonly readId: () => Promise<string | undefined>;
 }
 
-/** No id: the saved entry is attached, and the sentence says that no id was found. */
-async function resumeWithoutId(port: CredsPort, entryId: string, facts: CredsSpikeFacts): Promise<CommandResult> {
-  const attached = await attachSession(port, entryId, facts);
-
-  return attached.opened === true ? { sentence: NO_ID_SENTENCE, changed: false, opened: true } : attached;
-}
-
-/** An id: a new entry whose command has `--resume <id>` is made, and opened when creds says which entry it made. */
-async function resumeWithId(port: CredsPort, input: ResumeInput & { readonly hostEntryId: string }, id: string, facts: CredsSpikeFacts): Promise<CommandResult> {
-  const made = await createSession(port, { hostEntryId: input.hostEntryId, sessionName: `${input.sessionName}-resume`, resumeId: id }, facts);
-  if (!made.changed) {
-    return made;
-  }
-  if (made.entryId === undefined) {
-    return { sentence: `${made.sentence} Attach it from the tree after a refresh.`, changed: true };
-  }
-  const attached = await attachSession(port, made.entryId, facts);
-
-  return { sentence: attached.sentence, changed: true, opened: attached.opened };
-}
+/** The id that a reader read, when it is a UUID (lower case); anything else is no id. */
+const claudeIdOf = (read: string | undefined): string | undefined => (read !== undefined && UUID.test(read) ? read.toLowerCase() : undefined);
 
 /**
- * Resume: with the id of the Claude session, a new entry is made whose command has `--resume <id>` and it is opened; with no id, the saved entry is attached and
- * the sentence says so. The fallback is the tested path: its command line has no resume part.
+ * Resume: the session is attached (`create-or-attach`), with the id of the Claude session when one is read. An id is only a UUID (anything else is "no id"): it goes
+ * into a sentence and nowhere else. The creds contract has no command to run in the session (creds plan section 6.1: nothing but the checked name reaches the remote command), so with an id the
+ * person gets the line to run; with no id the sentence says that none was found. The fallback is the tested path: no resume part is written anywhere.
  */
-export async function resumeSession(port: CredsPort, input: ResumeInput, facts: CredsSpikeFacts): Promise<CommandResult> {
-  const id = await input.readId().catch(() => undefined);
+export async function resumeSession(port: CredsPort, input: ResumeInput): Promise<CommandResult> {
+  if (input.target === undefined) {
+    return { sentence: NO_HOST_SENTENCE, changed: false };
+  }
+  const id = claudeIdOf(await input.readId().catch(() => undefined));
+  const attached = await attachSession(port, input.target, 'create-or-attach');
 
-  return id === undefined || input.hostEntryId === undefined ? resumeWithoutId(port, input.entryId, facts) : resumeWithId(port, { ...input, hostEntryId: input.hostEntryId }, id, facts);
+  return attached.opened === true ? { ...attached, sentence: id === undefined ? NO_ID_SENTENCE : RESUME_SENTENCE(id) } : attached;
 }

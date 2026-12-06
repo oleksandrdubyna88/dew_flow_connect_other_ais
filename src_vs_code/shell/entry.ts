@@ -23,9 +23,11 @@ function registerCommands(
   startInstall: () => Promise<unknown>,
 ): vscode.Disposable[] {
   const moduleFor = (id: string) => {
-    const owner = moduleOf(id);
+    const load = new Map<string, () => Promise<ShellModule | ChatModule | InstallModule | PagesModule | SessionsModule>>([
+      [MODULE_CHAT, loaders.chat], [MODULE_INSTALL, loaders.install], [MODULE_PAGES, loaders.pages], [MODULE_SESSIONS, loaders.sessions],
+    ]);
 
-    return owner === MODULE_CHAT ? loaders.chat() : owner === MODULE_INSTALL ? loaders.install() : owner === MODULE_PAGES ? loaders.pages() : owner === MODULE_SESSIONS ? loaders.sessions() : loaders.legacy();
+    return (load.get(moduleOf(id)) ?? loaders.legacy)();
   };
   let installAsked = false;
   const afterFirstCommand = (): void => {

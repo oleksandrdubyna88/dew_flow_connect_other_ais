@@ -3,7 +3,7 @@ id: t2-creds-client
 title: "credsMcpClient: the one road from the extension to the creds MCP, with a timeout and with refusals passed on as creds wrote them"
 kind: code
 complexity: 7
-status: partial  # built and tested against a fake creds MCP; the road of the spike (s1) is open: src_vs_code/src/credsSpikeFacts.ts
+status: partial  # 2026-12-06: built and tested against a fake creds MCP that now speaks the creds contract (session, sessionMode, the answer {opened, session, sessionMode, reused, terminal, window}): the answer is read strictly, a creds that does not list `session` (tools/list), answers with no echo, or sits behind an older window is the state "update creds" (versions 1.26.0 / 0.13.0, which the creds plan expects and no release holds yet). Still open for d1: the ROAD (credsSpikeFacts.road is undefined, so the real client says "not found"; RESULTS_s1_spike.md rows 1-2 give the Windows and WSL roads, a resolver for them is not built) and the real creds release for the real answer
 dependsOn:
   - t1-sessions-module
 parallel: false

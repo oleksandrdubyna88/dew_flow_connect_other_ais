@@ -1,5 +1,4 @@
 import type { Clock } from './credsMcpSession';
-import type { DropSignal } from './credsSpikeFacts';
 
 /**
  * The reconnect of a dropped session: a PURE state machine with a timer seam (epoch 4 E2, story s3, task t2; SPEC section F).
@@ -10,12 +9,12 @@ import type { DropSignal } from './credsSpikeFacts';
  * drives the delays by hand and waits no real second.</p>
  *
  * <ul>
- *   <li><b>A drop</b> (a close that {@link classifyClose} calls `drop`) asks for an attach after 1, 2, 4, 8, 16, 30 and 60 s, then 60 s again; at most
+ *   <li><b>A drop</b> (a close with exit code {@link DROP_CODE}, which {@link classifyClose} calls `drop`) asks for an attach after 1, 2, 4, 8, 16, 30 and 60 s, then 60 s again; at most
  *       {@link MAX_TRIES} tries; after the last one fails there is ONE message ({@link giveUpMessage}) and no more tries.</li>
  *   <li><b>An attach that fails before a terminal opens</b> (a refusal, a deadline, no creds MCP) counts as a try, and the next try comes by the same backoff and
  *       the same limit.</li>
  *   <li><b>A session that stayed alive {@link ALIVE_RESET_MS}</b> resets the count. A terminal that closes earlier does not.</li>
- *   <li><b>No try</b> after exit code 0, after a close by the person, after a session the person removed.</li>
+ *   <li><b>No try</b> after exit code 0 (the person detached, or tmux ended), after any other code (it says why: {@link endedMessage}), after a close by the person, after a session the person removed.</li>
  *   <li>Nothing is stored: a window reload starts from zero when the terminal comes back (SPEC section H).</li>
  * </ul>
  */
@@ -29,6 +28,9 @@ export const MAX_TRIES = 10;
 /** A session that stayed alive this long has held: the count of tries is reset. */
 export const ALIVE_RESET_MS = 30_000;
 
+/** ssh's own exit code for a connection that could not be made or was lost; the one number that is a drop. */
+export const DROP_CODE = 255;
+
 /** What a close of the session's terminal looks like to the caller (`vscode.TerminalExitStatus`, read by the caller; no editor type here). */
 export interface CloseInfo {
   /** `exitStatus.code`; `undefined` when the editor gave none. */
@@ -39,23 +41,31 @@ export interface CloseInfo {
   readonly removed?: boolean;
 }
 
-/** How a close is read. */
-export type CloseKind = 'drop' | 'clean' | 'person' | 'removed' | 'no-signal';
+/** How a close is read: `failed` is a number that is neither 0 nor 255 (ssh or tmux ended with an error that a retry would not mend). */
+export type CloseKind = 'drop' | 'clean' | 'person' | 'removed' | 'failed' | 'no-signal';
 
 /**
- * Reads a close by the spike's signal. A close by the person or of a removed session is never a drop; code 0 is a clean end. Only with the signal `non-zero-code`
- * (the spike measured it) is a non-zero number a drop. With `none` the spike saw nothing that tells a drop from a clean end, and with `unknown` it has not run: rule R1,
- * nothing reconnects by itself, and the node shows the reattach action.
+ * Reads a close by the exit code of the session terminal, whose process is ssh (creds plan sections 1 and 6.2). A close by the person or of a removed session is never a drop; code 0 is a
+ * clean end (tmux detached or exited); code 255 is a lost connection, the only drop; any other number is a failure, and no retry is made for it (attach-only on a session the host
+ * does not have ends with tmux's 1: trying again would end the same way). A close that carries no number is no signal.
  */
-export function classifyClose(info: CloseInfo, signal: DropSignal): CloseKind {
-  return fixedKind(info) ?? (readsAsDrop(info, signal) ? 'drop' : 'no-signal');
+export function classifyClose(info: CloseInfo): CloseKind {
+  return fixedKind(info) ?? codeKind(info.code);
 }
 
-/** The closes that no signal can change: a removed session, a close by the person, and a clean end. */
+/** The closes that no code can change: a removed session, a close by the person, and a clean end. */
 const fixedKind = (info: CloseInfo): CloseKind | undefined => (info.removed === true ? 'removed' : (info.byPerson ? 'person' : (info.code === 0 ? 'clean' : undefined)));
 
-/** Whether a close with this code is a drop under the spike's signal. */
-const readsAsDrop = (info: CloseInfo, signal: DropSignal): boolean => signal === 'non-zero-code' && typeof info.code === 'number';
+const codeKind = (code: number | undefined): CloseKind => (typeof code !== 'number' ? 'no-signal' : (code === DROP_CODE ? 'drop' : 'failed'));
+
+/** The reason that is said for a code that is not a drop: the one number whose meaning is known, and a plain line for the rest. */
+const reasonOf = (code: number): string => (code === 1
+  ? 'tmux answers 1 when the host has no such session (it may have been restarted), and ssh answers 1 for some of its own errors.'
+  : 'ssh or tmux ended with an error that is not a lost connection (that is 255).');
+
+/** The ONE message after a close with a code that is neither 0 nor 255: no try is made, and the way out is named. */
+export const endedMessage = (label: string, code: number): string =>
+  `The session “${label}” ended with exit code ${code}, so it is not attached again by itself. ${reasonOf(code)} Use “Attach” on its node when the cause is gone.`;
 
 /** What `attach` answers: a terminal opened, or it did not (a refusal, a deadline, no creds MCP). */
 export type AttachResult = 'opened' | 'failed';

@@ -5,9 +5,9 @@
  * consent dialog, from SPEC section C) or "not known". The spike's result file fills this file, and no other file reads a fact
  * from anywhere else: a client or a tree that needs a fact asks for {@link CredsSpikeFacts}.</p>
  *
- * <p>Open until the spike: the road (S1), the second call while a dialog is open (S4), the signal of a dropped ssh connection
- * (S2, read by story s3 only) and the road of a file to the host (S3, read by story s4 only). No import, so every module may
- * read it.</p>
+ * <p>Open until the spike: the road (S1) and the road of a file to the host (S3, read by story s4 only). The signal of a dropped connection and the tool that attaches are NO LONGER facts of this
+ * file: the creds change that the owner asked for (2026-12-05, "creds change first") fixed them as a CONTRACT, which `credsSessionContract.ts` holds (`creds_open_terminal` with `session` runs ssh as the
+ * terminal's own process, so the editor reports ssh's exit code when the tab closes; `sessionReconnect.ts` reads it). No import, so every module may read it.</p>
  *
  * <p>One more measure belongs to S4 and must be recorded BEFORE the road is filled: whether `creds_folders` and `creds_list` ever open a
  * dialog. The SPEC says that they never ask; the creds source says that every FOLDER action raises the modal. The client gives them the 30 s
@@ -25,13 +25,6 @@ export interface CredsRoad {
   readonly args: readonly string[];
 }
 
-/**
- * S2: what a dropped ssh connection looks like to the extension. `'unknown'` until measured; `'non-zero-code'`: the terminal closes with an exit code that is not 0 (the plan's
- * assumption, code 255 of ssh); `'none'`: the spike saw no signal, so rule R1 of the SPEC applies and nothing reattaches by itself. `'unknown'` ACTS AS `'none'`: before the spike has
- * measured a signal, the product reattaches nothing by itself (security verify N-6).
- */
-export type DropSignal = 'unknown' | 'non-zero-code' | 'none';
-
 /** The names that the argument binding a new terminal entry to its host entry may have: a union of literals, so it can never be `name`, `kind`, `folder` or `fields`. The spike may add a literal. */
 export type HostArg = 'host';
 
@@ -43,19 +36,8 @@ export interface CredsSpikeFacts {
   readonly consentTools: readonly string[];
   /** S4: creds answers no second call while a dialog is open, so the client queues its calls. MEASURED `false` (2026-12-05: the second call was answered while a dialog waited; RESULTS_s1_spike.md row 19). */
   readonly serializesCalls: boolean;
-  /**
-   * S2: the signal of a dropped session (story s3 reads it). `'unknown'` until measured. The spike (2026-12-05) measured that the terminal of `creds_open_terminal` does NOT close when ssh ends, so a close event is no signal;
-   * the value stays `'unknown'` until the creds change (the terminal runs ssh as its own process) is released and measured.
-   */
-  readonly dropSignal: DropSignal;
   /** S3: the road of a file to the host (story s4 reads it). `'unknown'` until measured. */
   readonly fileRoad: 'unknown';
-  /**
-   * S2 (the naming probe of the spike): the tool that opens a saved session's terminal. `creds_open_terminal` is the plan's value (its terminal is named `Creds: <host> / <session>`); the spike
-   * confirms it or names `creds_run`. Story s3 reads it; no other file names the tool. MEASURED 2026-12-05: `creds_open_terminal` works on the SSH host entry (its terminal is named `Creds SSH: <folder> / <entry>`);
-   * on a `terminal` entry it is refused, and `creds_run` on a terminal entry is refused ("has no command"). RESULTS_s1_spike.md rows 5, 6 and 14.
-   */
-  readonly attachTool: 'creds_open_terminal' | 'creds_run';
   /**
    * S4 (the `creds_create` probe): the argument of `creds_create` that binds a new terminal entry to its host entry, and the folder the sessions go in. The plan's values until the spike has
    * measured what creds takes: the host entry id as `host`, in the folder named "coai sessions". A refusal of creds is shown with its own words and changes nothing.
@@ -85,8 +67,6 @@ export const SPIKE_FACTS: CredsSpikeFacts = {
   road: undefined,
   consentTools: PLANNED_CONSENT_TOOLS,
   serializesCalls: false,
-  dropSignal: 'unknown',
-  attachTool: 'creds_open_terminal',
   createShape: { hostArg: 'host', folder: 'coai sessions' },
   fileRoad: 'unknown',
   envNames: PLANNED_ENV_NAMES,

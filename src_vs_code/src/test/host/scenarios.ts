@@ -13,7 +13,7 @@ import { until, registeredChat, activated } from './hostHelpers';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
-import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
+import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, anOldCredsIsTheUpdateStateInARealEditor, anotherNonZeroCodeAttachesNothingInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
 import { aBugzCollectIsRefusedInARealEditor } from './bugzCollectScenario';
 import { theDefaultPhrasesInARealEditor } from './defaultPhrasesScenario';
 import { theMigrationKeysAreKnownInARealEditor } from './migrationKeysScenario';
@@ -919,11 +919,11 @@ const SCENARIOS: readonly Scenario[] = [
   },
   {
     // Epoch 4 E2 s3 t3: the saved sessions against the fake creds MCP. What it drives is in `sessionsScenario.ts`.
-    name: 'the saved sessions: the tree finds the VM, the user and the session; a session is created and attached',
+    name: 'the saved sessions: the tree finds the VM, the user and the session; a session is created and attached with the host entry, the session name and the mode of the creds contract',
     run: theSessionsTreeCreateAndAttachInARealEditor,
   },
   {
-    name: 'a dropped session (code 255) is attached again after the first delay, a clean end (code 0) is not, and ten drops end with one message',
+    name: 'a dropped session (code 255) is attached again (attach only) after the first delay, a clean end (code 0) is not, and ten drops end with one message',
     run: aDropAttachesAgainAndACleanEndDoesNotInARealEditor,
   },
   {
@@ -931,8 +931,16 @@ const SCENARIOS: readonly Scenario[] = [
     run: anAttachRefusedTwiceEndsAttachedInARealEditor,
   },
   {
-    name: 'resume with a known session id opens the entry with that id; with no id it attaches and says so',
+    name: 'a close with a code that is neither 0 nor 255 attaches nothing by itself and says why',
+    run: anotherNonZeroCodeAttachesNothingInARealEditor,
+  },
+  {
+    name: 'resume with a known session id attaches the session and gives the line to run; with no id it attaches and says so',
     run: resumeInARealEditor,
+  },
+  {
+    name: 'an older creds is the update state: its call ends before it is sent, and no terminal opens',
+    run: anOldCredsIsTheUpdateStateInARealEditor,
   },
   {
     // E5.1's code round, finding 6: a stranded Bugz pick, and none, written to the real settings and refused by the

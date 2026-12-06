@@ -75,7 +75,7 @@ test('the delays are 1, 2, 4, 8, 16, 30 and 60 s, then 60 s again', () => {
 test('a drop asks for an attach after the first delay, and not before', async () => {
   const { clock, machine, calls } = rig([]);
   machine.opened();
-  machine.closed(classifyClose(DROP, 'non-zero-code'));
+  machine.closed(classifyClose(DROP));
   clock.advance(999);
   await flush();
   assert.equal(calls.length, 0);
@@ -186,8 +186,8 @@ test('exit code 0, a close by the person and a removed session never start a try
   ] as const) {
     const { clock, machine, calls } = rig([]);
     machine.opened();
-    assert.equal(classifyClose(info, 'unknown'), kind);
-    machine.closed(classifyClose(info, 'unknown'));
+    assert.equal(classifyClose(info), kind);
+    machine.closed(classifyClose(info));
     assert.deepEqual(machine.state(), { phase: 'idle' });
     assert.equal(clock.pending, 0, 'no timer is left');
     clock.advance(10 * 60_000);
@@ -196,15 +196,17 @@ test('exit code 0, a close by the person and a removed session never start a try
   }
 });
 
-test('a close with no code is no signal; with the spike signal "none" even code 255 is not a drop', () => {
-  assert.equal(classifyClose({ code: undefined, byPerson: false }, 'unknown'), 'no-signal');
-  assert.equal(classifyClose({ code: 255, byPerson: false }, 'none'), 'no-signal');
-  assert.equal(classifyClose({ code: 255, byPerson: false }, 'non-zero-code'), 'drop');
-  assert.equal(classifyClose({ code: 1, byPerson: false }, 'non-zero-code'), 'drop');
-  // Security verify N-6: before the spike has measured a signal (`unknown`) nothing reattaches by itself, as with `none` (rule R1).
-  assert.equal(classifyClose({ code: 255, byPerson: false }, 'unknown'), 'no-signal');
-  assert.equal(classifyClose({ code: 1, byPerson: false }, 'unknown'), 'no-signal');
-  assert.equal(classifyClose({ code: 0, byPerson: false }, 'none'), 'clean');
+test('the exit code of ssh is the signal (creds plan: the terminal of a session call is ssh itself): 255 is a drop, 0 a clean end, any other number a failure with no try, no number no signal', () => {
+  assert.equal(classifyClose({ code: 255, byPerson: false }), 'drop');
+  assert.equal(classifyClose({ code: 0, byPerson: false }), 'clean');
+  for (const code of [1, 2, 127, 130, 254, 256]) {
+    assert.equal(classifyClose({ code, byPerson: false }), 'failed', `code ${code}`);
+  }
+  assert.equal(classifyClose({ code: undefined, byPerson: false }), 'no-signal');
+  // The person and the removed session win over any code.
+  assert.equal(classifyClose({ code: 255, byPerson: true }), 'person');
+  assert.equal(classifyClose({ code: 0, byPerson: true }), 'person');
+  assert.equal(classifyClose({ code: 255, byPerson: false, removed: true }), 'removed');
 });
 
 test('the person closes or removes the session while a try waits: the try is cancelled and the count forgotten', async () => {

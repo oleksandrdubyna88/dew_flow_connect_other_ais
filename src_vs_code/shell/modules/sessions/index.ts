@@ -11,9 +11,10 @@ import { realClock } from '../../../src/credsMcpSession';
 import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify } from '../../../src/notify';
-import { attachSession, createSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
+import { attachSession, createSession, NO_HOST_SENTENCE, reconnectAttach, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
 import { SessionsController } from '../../../src/sessionsController';
 import { SessionsReconnector } from '../../../src/sessionsReconnector';
+import type { SessionLeaf } from '../../../src/sessionsTree';
 import type { ViewItem } from '../../../src/sessionsView';
 import type { SessionsModule } from '../../lazy';
 
@@ -35,18 +36,18 @@ function windowOf(): Window {
   if (window === undefined) {
     const client = new CredsMcpClient();
     const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); });
-    // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). What the spike found about a drop is read from the facts file.
+    // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). The signal is the close of the session terminal with ssh's exit code (255 = lost
+    // connection; `sessionReconnect.ts`); the attach asks for `attach-only`, so a reconnect never makes a session that the host no longer has.
     const reconnector = new SessionsReconnector({
       window: vscode.window,
       clock: realClock,
-      isSaved: (name) => controller.isSaved(name),
-      attach: async (name) => {
-        const entryId = controller.entryIdOfTerminal(name);
-
-        return entryId !== undefined && (await attachSession(client, entryId, SPIKE_FACTS)).opened === true ? 'opened' : 'failed';
+      isSaved: (key) => controller.isSaved(key),
+      attach: (key) => reconnectAttach(client, controller.targetOf(key)),
+      say: (message, why) => {
+        void notify(why === 'gave-up'
+          ? { as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-gave-up', title: 'A saved session dropped and was not attached again.', shown: message }
+          : { as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-ended', title: 'A saved session ended and was not attached again.', shown: message });
       },
-      signal: () => SPIKE_FACTS.dropSignal,
-      say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-gave-up', title: 'A saved session dropped and was not attached again.', shown: message }); },
     });
     window = {
       client,
@@ -85,16 +86,30 @@ function treeItem(row: ViewItem): vscode.TreeItem {
   return item;
 }
 
-/** Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words. */
-function report(result: CommandResult, open: Window): void {
-  if (result.changed) {
-    void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-command-done', title: 'Saved sessions:', shown: result.sentence });
-    open.controller.refresh();
+/** How a command ended, for the notice: a creds older than the session road, something done (a terminal opened, or creds changed something), or a refusal. */
+const endOf = (result: CommandResult): 'update' | 'done' | 'refused' => (result.update === true ? 'update' : (result.changed || result.opened === true ? 'done' : 'refused'));
 
-    return;
+/**
+ * Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words; a creds that is older than
+ * the session road is a notice of its own ("update creds"), and a terminal that opened is an outcome, not a refusal.
+ */
+function report(result: CommandResult, open: Window): void {
+  const end = endOf(result);
+  if (end === 'update') {
+    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-creds-update', title: 'Saved sessions need a newer creds:', shown: result.sentence });
+  } else if (end === 'done') {
+    void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-command-done', title: 'Saved sessions:', shown: result.sentence });
+    refreshIfChanged(result, open);
+  } else {
+    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-command-refused', title: 'Saved sessions, not done:', shown: result.sentence });
   }
-  void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-command-refused', title: 'Saved sessions, not done:', shown: result.sentence });
 }
+
+const refreshIfChanged = (result: CommandResult, open: Window): void => {
+  if (result.changed) {
+    open.controller.refresh();
+  }
+};
 
 /** The name and the optional resume id of a new session. A cancel at either question ends it with nothing sent. */
 async function askNameAndResume(host: { readonly id: string }): Promise<CreateInput | undefined> {
@@ -132,6 +147,16 @@ const sessionOf = (open: Window, row: unknown): ReturnType<SessionsController['s
 /** Resume: the id of the Claude session is read from the session's open terminal. The reader of `remoteSessionHost.ts` lives in the chat module's bundle and is not reachable from here yet, so the id is not read and resume attaches and says so (story s3 task t1, partial). */
 const readNoId = (): Promise<string | undefined> => Promise.resolve(undefined);
 
+/** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
+function runNode(open: Window, id: string, session: SessionLeaf): Promise<CommandResult> {
+  const target = open.controller.targetOf(session.id);
+  if (id !== 'coai.attachSession') {
+    return resumeSession(open.client, { target, readId: readNoId });
+  }
+
+  return target === undefined ? Promise.resolve({ sentence: NO_HOST_SENTENCE, changed: false }) : attachSession(open.client, target, 'create-or-attach');
+}
+
 async function nodeCommand(open: Window, id: string, row: unknown): Promise<void> {
   const session = sessionOf(open, row);
   if (session === undefined) {
@@ -139,9 +164,11 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
 
     return;
   }
-  report(id === 'coai.attachSession'
-    ? await attachSession(open.client, session.entryId, SPIKE_FACTS)
-    : await resumeSession(open.client, { hostEntryId: open.controller.hostEntryId(session.vm), sessionName: session.name, entryId: session.entryId, readId: readNoId }, SPIKE_FACTS), open);
+  const result = await runNode(open, id, session);
+  if (result.opened === true && result.terminal !== undefined) {
+    open.reconnector.attached(session.id, session.name, result.terminal);
+  }
+  report(result, open);
 }
 
 /** What each command of the module does, by its id. A Map: an id like `constructor` is no command. */

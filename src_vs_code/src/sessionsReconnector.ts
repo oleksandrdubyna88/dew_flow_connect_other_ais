@@ -1,15 +1,19 @@
-import { credsSession } from './credsSession';
 import type { Clock } from './credsMcpSession';
-import type { DropSignal } from './credsSpikeFacts';
-import { classifyClose, SessionReconnect, type AttachResult, type CloseKind } from './sessionReconnect';
+import { terminalMatches } from './credsSessionContract';
+import { classifyClose, endedMessage, SessionReconnect, type AttachResult, type CloseKind } from './sessionReconnect';
 
 /**
- * The wiring of the reconnect machines to the terminals of a window (epoch 4 E2, story s3, tasks t2 and t3): one {@link SessionReconnect} for each SAVED session whose
- * terminal is open. No import of `vscode`: the window is a seam (`onDidOpenTerminal`, `onDidCloseTerminal`), so the module gives the real one and a test a fake.
+ * The wiring of the reconnect machines to the terminals of a window (epoch 4 E2, story s3, tasks t2 and t3): one {@link SessionReconnect} for each SAVED session that has been
+ * attached. No import of `vscode`: the window is a seam (`onDidCloseTerminal`), so the module gives the real one and a test a fake.
  *
- * <p>A terminal that is not named `Creds: <host> / <session>`, or whose session is not saved as a creds entry, gets no machine. The attach of a machine is
- * the attach of the node (`attach(name)`): nothing else can be started from here. A close by the person (`TerminalExitReason.User`), exit code 0 and a session that is
- * no longer saved start no try; what the spike found about a dropped session is read through {@link ReconnectDeps.signal}.</p>
+ * <p><b>The signal is the close of the session terminal.</b> A call of `creds_open_terminal` with `session` opens a TRANSIENT terminal whose process is ssh itself, so the tab closes
+ * when ssh ends and `exitStatus.code` is ssh's exit code (creds plan section 1; `classifyClose`): 255 is a lost connection and the only drop, 0 means the person detached (or tmux
+ * ended), and any other code is a failure that a retry would not mend. The terminal is found by the `terminal` of creds' answer (the last part of its title: `terminalMatches`), never by
+ * a name that coai made up, and a terminal that no answer named has no machine.</p>
+ *
+ * <p>The attach of a machine is the attach of the node (`attach(key)`, `attach-only` in the module): nothing else can be started from here. A close by the person
+ * (`TerminalExitReason.User`), exit code 0, a close with no code and a session that is no longer saved start no try; a code that is neither 0 nor 255 starts none either and
+ * says why ({@link ReconnectDeps.say}).</p>
  */
 
 /** `vscode.TerminalExitReason.User`, as a number: this file imports no editor type. */
@@ -26,96 +30,139 @@ export interface Subscription {
 
 /** What the wiring needs of the editor's window. */
 export interface TerminalWindow {
-  readonly onDidOpenTerminal: (listener: (terminal: TerminalLike) => void) => Subscription;
   readonly onDidCloseTerminal: (listener: (terminal: TerminalLike) => void) => Subscription;
 }
+
+/** What an attach of a machine answers: a terminal that creds named, or no terminal (a refusal, a deadline, no creds MCP). */
+export type AttachAnswer = { readonly kind: 'opened'; readonly terminal: string } | { readonly kind: 'failed' };
+
+/** Why a message is said: the tries ran out, or the session ended with a code that no retry would mend. */
+export type SayWhy = 'gave-up' | 'ended';
 
 export interface ReconnectDeps {
   readonly window: TerminalWindow;
   readonly clock: Clock;
-  /** Whether `terminalName` is the terminal of a session that is saved as a creds entry (the tree's own answer). */
-  readonly isSaved: (terminalName: string) => boolean;
-  /** The attach of the node for this terminal's session: `opened` when creds opened a terminal, `failed` for a refusal, a deadline or no creds MCP. */
-  readonly attach: (terminalName: string) => Promise<AttachResult>;
-  /** What the spike found about a dropped session. */
-  readonly signal: () => DropSignal;
-  /** The one message after the last try. */
-  readonly say: (message: string) => void;
+  /** Whether the session of `key` is still saved as a creds entry (the tree's own answer). */
+  readonly isSaved: (key: string) => boolean;
+  /** The attach of the node for the session of `key`, as the reconnect asks it (attach only). */
+  readonly attach: (key: string) => Promise<AttachAnswer>;
+  /** The one message after the last try, or after a close that is not a drop. */
+  readonly say: (message: string, why: SayWhy) => void;
   /** See `ReconnectOptions.aliveMs`. */
   readonly aliveMs?: number;
 }
 
+interface Tracked {
+  readonly machine: SessionReconnect;
+  readonly label: string;
+  /** The `terminal` of creds' last answer for this session. */
+  terminal: string;
+}
+
+/** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
+const codeOf = (terminal: TerminalLike): number => terminal.exitStatus?.code ?? 0;
+
 export class SessionsReconnector {
-  private readonly machines = new Map<string, SessionReconnect>();
-  private readonly subscriptions: readonly Subscription[];
+  private readonly machines = new Map<string, Tracked>();
+  private readonly subscription: Subscription;
 
   public constructor(private readonly deps: ReconnectDeps) {
-    this.subscriptions = [
-      deps.window.onDidOpenTerminal((terminal) => { this.opened(terminal); }),
-      deps.window.onDidCloseTerminal((terminal) => { this.closed(terminal); }),
-    ];
+    this.subscription = deps.window.onDidCloseTerminal((terminal) => { this.closed(terminal); });
   }
 
-  /** The names of the terminals that have a machine; a test reads it. */
+  /** The keys of the sessions that have a machine; a test reads it. */
   public tracked(): readonly string[] {
     return [...this.machines.keys()];
   }
 
   /** The state of a session's machine, or `undefined` when it has none. */
-  public stateOf(terminalName: string): ReturnType<SessionReconnect['state']> | undefined {
-    return this.machines.get(terminalName)?.state();
+  public stateOf(key: string): ReturnType<SessionReconnect['state']> | undefined {
+    return this.machines.get(key)?.machine.state();
+  }
+
+  /** The person attached the session (creds opened a terminal and named it): its machine starts, and the 30 s clock of "it held" with it. */
+  public attached(key: string, session: string, terminal: string): void {
+    const tracked = this.trackedFor(key, session, terminal);
+    tracked.terminal = terminal;
+    tracked.machine.openedByPerson();
   }
 
   /** The tree was read again: a session that is no longer saved stops its tries. */
   public sessionsChanged(): void {
-    for (const [name, machine] of this.machines) {
-      if (!this.deps.isSaved(name)) {
-        machine.dispose();
-        this.machines.delete(name);
+    for (const [key, tracked] of this.machines) {
+      if (!this.deps.isSaved(key)) {
+        this.forget(key, tracked);
       }
     }
   }
 
   /** The window ends: every timer is cleared and no try is made again. */
   public dispose(): void {
-    this.subscriptions.forEach((one) => { one.dispose(); });
-    this.machines.forEach((machine) => { machine.dispose(); });
+    this.subscription.dispose();
+    this.machines.forEach((tracked) => { tracked.machine.dispose(); });
     this.machines.clear();
   }
 
-  private machineFor(name: string, session: string): SessionReconnect {
-    let machine = this.machines.get(name);
-    if (machine === undefined) {
-      machine = new SessionReconnect({ clock: this.deps.clock, label: session, attach: () => this.deps.attach(name), onGiveUp: (message) => { this.deps.say(message); }, ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }) });
-      this.machines.set(name, machine);
+  private trackedFor(key: string, session: string, terminal: string): Tracked {
+    const known = this.machines.get(key);
+    if (known !== undefined) {
+      return known;
     }
+    const machine = new SessionReconnect({
+      clock: this.deps.clock, label: session, attach: () => this.attemptOf(key), onGiveUp: (message) => { this.deps.say(message, 'gave-up'); },
+      ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
+    });
+    const tracked: Tracked = { label: session, terminal, machine };
+    this.machines.set(key, tracked);
 
-    return machine;
+    return tracked;
   }
 
-  private opened(terminal: TerminalLike): void {
-    const read = credsSession(terminal.name);
-    if (read.kind === 'session' && this.deps.isSaved(terminal.name)) {
-      this.machineFor(terminal.name, read.session).opened();
+  /** The attach of a machine: its terminal's name is kept from the answer, so the next close is found under the name creds gave this time. */
+  private async attemptOf(key: string): Promise<AttachResult> {
+    const answer = await this.deps.attach(key);
+    const tracked = this.machines.get(key);
+    if (answer.kind !== 'opened' || tracked === undefined) {
+      return 'failed';
     }
+    tracked.terminal = answer.terminal;
+
+    return 'opened';
   }
 
-  private kindOf(terminal: TerminalLike): CloseKind {
+  private forget(key: string, tracked: Tracked): void {
+    tracked.machine.dispose();
+    this.machines.delete(key);
+  }
+
+  /** The session whose terminal this is: of the names that fit, the longest (an entry named like the end of another's). */
+  private find(name: string): [string, Tracked] | undefined {
+    const fits = [...this.machines.entries()].filter(([, tracked]) => terminalMatches(name, tracked.terminal));
+
+    return fits.sort((left, right) => right[1].terminal.length - left[1].terminal.length)[0];
+  }
+
+  private kindOf(key: string, terminal: TerminalLike): CloseKind {
     const status = terminal.exitStatus;
 
-    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER, removed: !this.deps.isSaved(terminal.name) }, this.deps.signal());
+    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER, removed: !this.deps.isSaved(key) });
   }
 
   private closed(terminal: TerminalLike): void {
-    const machine = this.machines.get(terminal.name);
-    if (machine === undefined) {
-      return;
+    const found = this.find(terminal.name);
+    if (found !== undefined) {
+      this.closedSession(found[0], found[1], terminal);
     }
-    const kind = this.kindOf(terminal);
-    machine.closed(kind);
+  }
+
+  private closedSession(key: string, tracked: Tracked, terminal: TerminalLike): void {
+    const kind = this.kindOf(key, terminal);
+    tracked.machine.closed(kind);
+    if (kind === 'failed') {
+      this.deps.say(endedMessage(tracked.label, codeOf(terminal)), 'ended');
+    }
     if (kind !== 'drop') {
-      machine.dispose();
-      this.machines.delete(terminal.name);
+      this.forget(key, tracked);
     }
   }
 }

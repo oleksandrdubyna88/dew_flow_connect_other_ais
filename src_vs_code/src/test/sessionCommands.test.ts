@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { CredsMcpClient, type CredsArgs } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
+import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
 import { SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
-import { attachSession, commandLine, createdId, createRequest, createSession, NO_ID_SENTENCE, OPENED_SENTENCE, resumeSession, rowIdOf, type CredsPort } from '../sessionCommands';
+import { attachSession, commandLine, createdId, createRequest, createSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 
@@ -20,13 +21,18 @@ const FAKE = join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs');
 
 interface Sent { readonly tool: string; readonly args: CredsArgs }
 
+/** The answer of a creds that knows the session road (the shape of the creds repository's plan section 6.3), made from the arguments it was sent. */
+function opened(args: CredsArgs, reused = false): Record<string, unknown> {
+  return { opened: true, session: args.session, sessionMode: args.sessionMode, reused, terminal: `${String(args.entry)} [${String(args.session)}]`, window: { pid: 4242, remote: 'wsl' } };
+}
+
 /** A port that answers from a script and records what it was sent. */
 function port(answers: Readonly<Record<string, CredsOutcome>>): { readonly port: CredsPort; readonly sent: Sent[] } {
   const sent: Sent[] = [];
 
   return {
     sent,
-    port: { call: (tool, args) => { sent.push({ tool, args }); return { result: Promise.resolve(answers[tool] ?? { kind: 'ok', body: { ok: true } }) }; } },
+    port: { call: (tool, args) => { sent.push({ tool, args }); return { result: Promise.resolve(answers[tool] ?? { kind: 'ok', body: tool === 'creds_open_terminal' ? opened(args) : { ok: true } }) }; } },
   };
 }
 
@@ -70,46 +76,94 @@ test('create: a refusal of creds is shown with its error and hint and changes no
   assert.equal(createdId('text'), undefined);
 });
 
-test('attach: opens the entry through the tool of the spike, and only that tool', async () => {
-  const viaOpen = port({});
-  assert.deepEqual(await attachSession(viaOpen.port, 'e-1', SPIKE_FACTS), { sentence: OPENED_SENTENCE, changed: false, opened: true });
-  assert.deepEqual(viaOpen.sent, [{ tool: 'creds_open_terminal', args: { entry: 'e-1' } }]);
-  const facts: CredsSpikeFacts = { ...SPIKE_FACTS, attachTool: 'creds_run' };
-  const viaRun = port({});
-  await attachSession(viaRun.port, 'e-1', facts);
-  assert.deepEqual(viaRun.sent.map((one) => one.tool), ['creds_run']);
-  const bad = port({});
-  assert.equal((await attachSession(bad.port, 'e 1; x', SPIKE_FACTS)).opened, undefined);
-  assert.deepEqual(bad.sent, []);
-  const refused = port({ creds_open_terminal: { kind: 'refused', error: 'You said no.', hint: 'Try again.' } });
-  assert.deepEqual(await attachSession(refused.port, 'e-1', SPIKE_FACTS), { sentence: 'You said no. Try again.', changed: false });
+test('attach: the host entry is opened with the session and its mode, and the answer names the terminal (E2 s3 t1 d2)', async () => {
+  const create = port({});
+  assert.deepEqual(await attachSession(create.port, { hostEntryId: 'h-1', session: 'work' }, 'create-or-attach'), { sentence: OPENED_SENTENCE, changed: false, opened: true, terminal: 'h-1 [work]' });
+  assert.deepEqual(create.sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' } }]);
+  const only = port({});
+  await attachSession(only.port, { hostEntryId: 'h-1', session: 'work' }, 'attach-only');
+  assert.deepEqual(only.sent[0].args, { entry: 'h-1', session: 'work', sessionMode: 'attach-only' }, 'the reconnect asks for attach-only: it never makes a session');
+  const shown = port({ creds_open_terminal: { kind: 'ok', body: opened({ entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' }, true) } });
+  assert.equal((await attachSession(shown.port, { hostEntryId: 'h-1', session: 'work' }, 'create-or-attach')).sentence, REUSED_SENTENCE);
 });
 
-test('resume with no id read: the saved entry is attached, nothing is created, and the message says that no id was found', async () => {
+test('attach: a host entry or a session name that fails its class is refused before any call', async () => {
+  const stub = port({});
+  for (const target of [{ hostEntryId: 'e 1; x', session: 'work' }, { hostEntryId: '', session: 'work' }, { hostEntryId: 'h-1', session: '-oProxyCommand=x' }, { hostEntryId: 'h-1', session: 'a.b' }, { hostEntryId: 'h-1', session: '' }, { hostEntryId: 'h-1', session: 'a'.repeat(65) }]) {
+    const result = await attachSession(stub.port, target, 'attach-only');
+    assert.equal(result.opened, undefined, JSON.stringify(target));
+    assert.equal(result.changed, false);
+  }
+  assert.deepEqual(stub.sent, []);
+});
+
+test('attach: a refusal of creds is shown in its own words; an old creds is the update state and never an opened terminal', async () => {
+  const target = { hostEntryId: 'h-1', session: 'work' };
+  const refused = port({ creds_open_terminal: { kind: 'refused', error: 'You said no.', hint: 'Try again.' } });
+  assert.deepEqual(await attachSession(refused.port, target, 'attach-only'), { sentence: 'You said no. Try again.', changed: false });
+  // An old creds-mcp ignores `session` and answers {opened: true}: a plain shell was opened, no tmux session.
+  const oldMcp = port({ creds_open_terminal: { kind: 'ok', body: { opened: true } } });
+  assert.deepEqual(await attachSession(oldMcp.port, target, 'attach-only'), { sentence: UPDATE_CREDS_SENTENCE, changed: false, update: true });
+  // A new creds-mcp that reached an older window says so itself.
+  const oldWindow = port({ creds_open_terminal: { kind: 'refused', error: "A terminal opened, but it is a plain shell and not the tmux session: that window's CredsForDevs is older than the session argument.", hint: 'Ask the person to update the CredsForDevs extension and to close that terminal, then call again.' } });
+  const window = await attachSession(oldWindow.port, target, 'attach-only');
+  assert.equal(window.update, true);
+  assert.match(window.sentence, /older than the session argument\. Ask the person to update the CredsForDevs extension/u, 'creds\' words are kept');
+  // The client's own end for a creds that does not list the argument.
+  const tooOld = port({ creds_open_terminal: { kind: 'failed', why: 'too-old-argument', sentence: UPDATE_CREDS_SENTENCE } });
+  assert.deepEqual(await attachSession(tooOld.port, target, 'attach-only'), { sentence: UPDATE_CREDS_SENTENCE, changed: false, update: true });
+  // An answer with the echo that is wrong in a field is not "opened".
+  const wrong = port({ creds_open_terminal: { kind: 'ok', body: { opened: true, session: 'work', sessionMode: 'attach-only', reused: false, window: { pid: 1, remote: '' } } } });
+  const unreadable = await attachSession(wrong.port, target, 'attach-only');
+  assert.equal(unreadable.opened, undefined);
+  assert.equal(unreadable.update, undefined);
+  assert.match(unreadable.sentence, /cannot read/u);
+});
+
+test('the reconnect asks attach-only and nothing else: it never makes a session; no target or a refusal is a failed try', async () => {
+  const stub = port({});
+  assert.deepEqual(await reconnectAttach(stub.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'opened', terminal: 'h-1 [work]' });
+  assert.deepEqual(stub.sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'attach-only' } }]);
+  const none = port({});
+  assert.deepEqual(await reconnectAttach(none.port, undefined), { kind: 'failed' });
+  assert.deepEqual(none.sent, [], 'no call without a target');
+  const refused = port({ creds_open_terminal: { kind: 'refused', error: 'No.', hint: '' } });
+  assert.deepEqual(await reconnectAttach(refused.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'failed' });
+  const old = port({ creds_open_terminal: { kind: 'ok', body: { opened: true } } });
+  assert.deepEqual(await reconnectAttach(old.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'failed' }, 'an old creds opened a plain shell: not an attach');
+});
+
+test('resume with no id read: the session is attached, nothing is created, and the message says that no id was found', async () => {
   const { port: stub, sent } = port({});
-  const result = await resumeSession(stub, { hostEntryId: 'h-1', sessionName: 'work', entryId: 'e-1', readId: () => Promise.resolve(undefined) }, SPIKE_FACTS);
-  assert.deepEqual(result, { sentence: NO_ID_SENTENCE, changed: false, opened: true });
-  assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'e-1' } }], 'one attach, no creds_create, no resume part anywhere');
+  const result = await resumeSession(stub, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(undefined) });
+  assert.deepEqual(result, { sentence: NO_ID_SENTENCE, changed: false, opened: true, terminal: 'h-1 [work]' });
+  assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' } }], 'one attach, no creds_create, no resume part anywhere');
   assert.ok(!JSON.stringify(sent).includes('--resume'));
   const broken = port({});
-  const second = await resumeSession(broken.port, { hostEntryId: 'h-1', sessionName: 'work', entryId: 'e-1', readId: () => Promise.reject(new Error('ssh failed')) }, SPIKE_FACTS);
+  const second = await resumeSession(broken.port, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.reject(new Error('ssh failed')) });
   assert.equal(second.sentence, NO_ID_SENTENCE, 'a reader that throws is "no id"');
 });
 
-test('resume with a known id: a new entry whose command has --resume <id> is made and opened', async () => {
-  const { port: stub, sent } = port({ creds_create: { kind: 'ok', body: { id: 'new-9' } } });
-  const result = await resumeSession(stub, { hostEntryId: 'h-1', sessionName: 'work', entryId: 'e-1', readId: () => Promise.resolve(UUID) }, SPIKE_FACTS);
-  assert.equal(result.changed, true);
-  assert.equal(result.opened, true);
-  assert.deepEqual(sent.map((one) => one.tool), ['creds_create', 'creds_open_terminal']);
-  assert.deepEqual(sent[1].args, { entry: 'new-9' });
-  assert.equal((sent[0].args.fields as { command: string }).command, `tmux new-session -A -s work-resume claude --resume ${UUID}`);
-  const unread = port({ creds_create: { kind: 'ok', body: { ok: true } } });
-  const second = await resumeSession(unread.port, { hostEntryId: 'h-1', sessionName: 'work', entryId: 'e-1', readId: () => Promise.resolve(UUID) }, SPIKE_FACTS);
-  assert.match(second.sentence, /Attach it from the tree after a refresh/u);
-  assert.deepEqual(unread.sent.map((one) => one.tool), ['creds_create']);
-  const refused = port({ creds_create: { kind: 'refused', error: 'No.', hint: 'Open a folder.' } });
-  assert.deepEqual(await resumeSession(refused.port, { hostEntryId: 'h-1', sessionName: 'work', entryId: 'e-1', readId: () => Promise.resolve(UUID) }, SPIKE_FACTS), { sentence: 'No. Open a folder.', changed: false });
+test('resume with a known id: the session is attached with no entry made and no command sent; the person is given the one line to run', async () => {
+  const { port: stub, sent } = port({});
+  const result = await resumeSession(stub, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(UUID.toUpperCase()) });
+  assert.deepEqual(result, { sentence: RESUME_SENTENCE(UUID), changed: false, opened: true, terminal: 'h-1 [work]' });
+  assert.match(result.sentence, new RegExp(`claude --resume ${UUID}`, 'u'));
+  assert.deepEqual(sent.map((one) => one.tool), ['creds_open_terminal'], 'no creds_create: creds runs no saved command, so a new entry would run nothing');
+  assert.ok(!JSON.stringify(sent).includes('--resume'), 'the id never reaches a call');
+});
+
+test('resume: a "session id" that is not a UUID is no id (the reader reads text from a VM), and a creds refusal or a missing host entry changes nothing', async () => {
+  for (const hostile of ['$(id)', `${UUID}; id`, 'x', `${UUID}\n--dangerous`]) {
+    const stub = port({});
+    const result = await resumeSession(stub.port, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(hostile) });
+    assert.equal(result.sentence, NO_ID_SENTENCE, JSON.stringify(hostile));
+  }
+  const refused = port({ creds_open_terminal: { kind: 'refused', error: 'No.', hint: 'Open a folder.' } });
+  assert.deepEqual(await resumeSession(refused.port, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(UUID) }), { sentence: 'No. Open a folder.', changed: false });
+  const none = port({});
+  assert.deepEqual(await resumeSession(none.port, { target: undefined, readId: () => Promise.resolve(UUID) }), { sentence: NO_HOST_SENTENCE, changed: false });
+  assert.deepEqual(none.sent, []);
 });
 
 test('the request reaches the creds MCP as one call with the names of the checked fields only', async (t) => {
@@ -144,7 +198,7 @@ test('E2S-25: the host argument is a union of literal names: "name", "kind", "fo
 test('E2S-17: the module shows creds\' words with the notice field "shown" and keeps a fixed title: the title of every sessions notice that carries them is a literal', () => {
   const source = readFileSync(join(process.cwd(), 'shell', 'modules', 'sessions', 'index.ts'), 'utf8');
   assert.ok(!/title:\s*(result\.sentence|message|result\b)/u.test(source), 'no title is built from creds\' text or a sentence of a command');
-  for (const code of ['sessions-command-done', 'sessions-command-refused', 'sessions-reconnect-gave-up']) {
+  for (const code of ['sessions-command-done', 'sessions-command-refused', 'sessions-creds-update', 'sessions-reconnect-gave-up', 'sessions-reconnect-ended']) {
     const at = source.indexOf(`code: '${code}'`);
     assert.ok(at > 0, code);
     const call = source.slice(at, source.indexOf('})', at));

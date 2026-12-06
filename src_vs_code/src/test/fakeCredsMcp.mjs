@@ -11,6 +11,10 @@
 //                             a call without it fails at once with "An error occurred invoking '<tool>'." and an error result, as the real server did for `id`
 //   --refuse=<tool>           answers that tool with {error, hint}
 //   --refuse-first=<n>        with --refuse: only the first <n> calls of that tool are refused, the next ones are answered
+//   --old-creds               a creds-mcp from before the tmux session road: tools/list lists no `session` argument of creds_open_terminal, and the tool ignores it and answers {opened: true}
+//   --old-window              a NEW creds-mcp that reached a window older than the argument: a call with `session` is refused with the sentence of creds plan section 6.5
+//   --reused                  a session call answers `reused: true` (a tab for the same entry and session was already open)
+//   --window-pid=<n>          the `window.pid` of the answer of a session call (default 4242); --window-remote=<text> its `remote` (default wsl)
 //   --create-id=<id>          creds_create answers {id: <id>} (the id of the entry it made)
 //   --die-on=<tool>           exits (code 3) when that tool is called
 //   --hold=<file>             a consent tool (creds_create, creds_run, creds_open_terminal, creds_exec) answers only when <file> exists:
@@ -42,6 +46,11 @@ const TOOLS = options.tools === undefined
   ? ['creds_list', 'creds_folders', 'creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec']
   : options.tools.split(',').filter((name) => name !== '');
 
+// The arguments of creds_open_terminal as tools/list names them (contract/mcp-tools-v1.json): `entry`, and — from the session road on — `session` and `sessionMode`.
+const schemaOf = (name) => (name !== 'creds_open_terminal'
+  ? { type: 'object' }
+  : { type: 'object', properties: { entry: { type: 'string' }, ...(options['old-creds'] === 'true' ? {} : { session: { type: ['string', 'null'], default: null }, sessionMode: { type: ['string', 'null'], default: null } }) }, required: ['entry'] });
+
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 const text = (body) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
 const record = (entry) => { if (options.record !== undefined) { appendFileSync(options.record, `${JSON.stringify(entry)}\n`); } };
@@ -71,6 +80,40 @@ let refused = 0;
 
 const NEEDS_ENTRY = new Set(['creds_exec', 'creds_open_terminal', 'creds_run']);
 
+// The three argument sentences and the old-window sentence are word for word those of creds-mcp (`SessionRule.cs` of the creds repository, creds plan sections 6.1 and 6.5).
+const BAD_NAME = 'session must be 1 to 64 characters: letters, digits, "_" and "-", and it must not start with "-".';
+const BAD_MODE = 'sessionMode must be "create-or-attach" or "attach-only".';
+const MODE_NEEDS_SESSION = 'sessionMode needs session.';
+const OLD_WINDOW = "A terminal opened, but it is a plain shell and not the tmux session: that window's CredsForDevs is older than the session argument.";
+const OLD_WINDOW_HINT = 'Ask the person to update the CredsForDevs extension and to close that terminal, then call again.';
+const NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/u;
+
+/** The answer of creds_open_terminal: what the creds repository's contract says, or a plain {opened: true} for a call with no session or an older creds. */
+function openAnswer(args) {
+  const session = args?.session ?? null;
+  const mode = args?.sessionMode ?? null;
+  if (options['old-creds'] === 'true' || (session === null && mode === null)) {
+    return { opened: true };
+  }
+  if (session !== null && (typeof session !== 'string' || !NAME.test(session))) {
+    return { error: BAD_NAME, hint: 'Fix the argument and call again.' };
+  }
+  if (mode !== null && mode !== 'create-or-attach' && mode !== 'attach-only') {
+    return { error: BAD_MODE, hint: 'Fix the argument and call again.' };
+  }
+  if (session === null) {
+    return { error: MODE_NEEDS_SESSION, hint: 'Fix the argument and call again.' };
+  }
+  if (options['old-window'] === 'true') {
+    return { error: OLD_WINDOW, hint: OLD_WINDOW_HINT };
+  }
+
+  return {
+    opened: true, session, sessionMode: mode ?? 'create-or-attach', reused: options.reused === 'true',
+    terminal: `${String(args.entry)} [${session}]`, window: { pid: Number(options['window-pid'] ?? 4242), remote: options['window-remote'] ?? 'wsl' },
+  };
+}
+
 function body(name, args) {
   if (options.refuse === name && (options['refuse-first'] === undefined || refused < Number(options['refuse-first']))) {
     refused += 1;
@@ -85,6 +128,9 @@ function body(name, args) {
 
   if (name === 'creds_create' && options['create-id'] !== undefined) {
     return { id: options['create-id'] };
+  }
+  if (name === 'creds_open_terminal') {
+    return openAnswer(args);
   }
   if (name === 'creds_exec' && options['exec-sha'] === 'true') {
     const match = /printf %s '([A-Za-z0-9+/=]*)'/u.exec(String(args?.command));
@@ -175,7 +221,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       send({ id: message.id, result: { protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake-creds-mcp', version: '0' } } });
     }
   } else if (message.method === 'tools/list') {
-    send({ id: message.id, result: { tools: TOOLS.map((name) => ({ name, description: name, inputSchema: { type: 'object' } })) } });
+    send({ id: message.id, result: { tools: TOOLS.map((name) => ({ name, description: name, inputSchema: schemaOf(name) })) } });
   } else if (message.method === 'tools/call') {
     onCall(message.id, message.params);
   } else {

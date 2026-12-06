@@ -2,13 +2,14 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clock } from '../credsMcpSession';
-import type { DropSignal } from '../credsSpikeFacts';
-import { ALIVE_RESET_MS, BACKOFF_MS, giveUpMessage, MAX_TRIES, type AttachResult } from '../sessionReconnect';
-import { EXIT_REASON_USER, SessionsReconnector, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
+import { ALIVE_RESET_MS, BACKOFF_MS, endedMessage, giveUpMessage, MAX_TRIES } from '../sessionReconnect';
+import { EXIT_REASON_USER, SessionsReconnector, type AttachAnswer, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
 
 /**
- * The wiring of the reconnect machines to a window's terminals (epoch 4 E2, story s3, tasks t2 and t3), with a fake window and a fake clock: a drop (code 255)
- * of a saved session attaches once after the first delay; code 0, a close by the person and a session that is no longer saved never do; ten drops end with one message.
+ * The wiring of the reconnect machines to a window's terminals (epoch 4 E2, story s3, tasks t2 and t3), with a fake window and a fake clock, for the contract of the creds
+ * repository: a session call opens a TRANSIENT terminal whose process is ssh, so the terminal closes with ssh's exit code. 255 (the connection was lost) attaches once after the
+ * first delay; 0 (the person detached, or tmux ended) never attaches; any other code attaches nothing by itself and says why; a close by the person, a terminal of no saved session and
+ * a session that is no longer saved never attach; ten drops end with one message. The terminal is matched by the `terminal` of creds' answer.
  */
 
 class FakeClock implements Clock {
@@ -43,80 +44,105 @@ class FakeClock implements Clock {
 
 const flush = async (): Promise<void> => { for (let turn = 0; turn < 6; turn += 1) { await Promise.resolve(); } };
 
-const NAME = 'Creds: vm1 / work';
+const KEY = 'session:t1';
+const ANSWER = 'vm1 [work]';
+const TITLE = 'Creds SSH: vms / vm1 [work]';
 
-function rig(options: { readonly answers?: readonly AttachResult[]; readonly signal?: DropSignal; readonly saved?: () => boolean } = {}) {
+function rig(options: { readonly answers?: readonly AttachAnswer[]; readonly saved?: () => boolean } = {}) {
   const clock = new FakeClock();
-  const opens = new Set<(terminal: TerminalLike) => void>();
   const closes = new Set<(terminal: TerminalLike) => void>();
   const window: TerminalWindow = {
-    onDidOpenTerminal: (listener) => { opens.add(listener); return { dispose: () => opens.delete(listener) }; },
     onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; },
   };
   const attaches: string[] = [];
-  const messages: string[] = [];
-  let saved = options.saved ?? (() => true);
+  const messages: [string, string][] = [];
+  const saved = options.saved ?? (() => true);
+  let isSaved = saved;
   const reconnector = new SessionsReconnector({
-    window, clock, isSaved: (name) => name === NAME && saved(), signal: () => options.signal ?? 'non-zero-code', say: (message) => { messages.push(message); },
-    attach: async (name) => { attaches.push(name); return options.answers?.[attaches.length - 1] ?? 'opened'; },
+    window, clock, isSaved: (key) => key === KEY && isSaved(), say: (message, why) => { messages.push([why, message]); },
+    attach: (key) => { attaches.push(key); return Promise.resolve(options.answers?.[attaches.length - 1] ?? { kind: 'opened', terminal: ANSWER }); },
   });
   const terminal = (name: string, exitStatus?: TerminalLike['exitStatus']): TerminalLike => ({ name, exitStatus });
-  const open = (one: TerminalLike): void => { opens.forEach((listener) => { listener(one); }); };
   const close = (one: TerminalLike): void => { closes.forEach((listener) => { listener(one); }); };
 
-  return { clock, reconnector, attaches, messages, open, close, terminal, setSaved: (next: () => boolean) => { saved = next; }, listeners: () => opens.size + closes.size };
+  return { clock, reconnector, attaches, messages, close, terminal, setSaved: (next: () => boolean) => { isSaved = next; }, listeners: () => closes.size };
 }
 
-test('a drop (code 255) of a saved session attaches once after the first delay; the attach opens a terminal and the machine is alive', async () => {
+/** A session that the person attached: the machine has its terminal name from creds' answer. */
+function attached() {
   const r = rig();
-  const first = r.terminal(NAME);
-  r.open(first);
-  r.close(r.terminal(NAME, { code: 255, reason: 2 }));
+  r.reconnector.attached(KEY, 'work', ANSWER);
+
+  return r;
+}
+
+test('a drop (code 255) of an attached session attaches once after the first delay, attach only; a later clean end (code 0) attaches nothing and forgets the session', async () => {
+  const r = attached();
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
   r.clock.advance(BACKOFF_MS[0] - 1);
   await flush();
   assert.deepEqual(r.attaches, []);
   r.clock.advance(1);
   await flush();
-  assert.deepEqual(r.attaches, [NAME], 'one attach, through the one action');
-  assert.equal(r.reconnector.stateOf(NAME)?.phase, 'alive');
-  r.open(r.terminal(NAME));
-  r.close(r.terminal(NAME, { code: 0, reason: 2 }));
+  assert.deepEqual(r.attaches, [KEY], 'one attach, through the one action');
+  assert.equal(r.reconnector.stateOf(KEY)?.phase, 'alive');
+  r.close(r.terminal(TITLE, { code: 0, reason: 2 }));
   r.clock.advance(10 * 60_000);
   await flush();
-  assert.deepEqual(r.attaches, [NAME], 'code 0: no attach follows');
+  assert.deepEqual(r.attaches, [KEY], 'code 0: the person detached or tmux ended, so no attach follows, however long we wait');
   assert.deepEqual(r.reconnector.tracked(), []);
+  assert.deepEqual(r.messages, [], 'a clean end says nothing');
 });
 
-test('a close by the person, a terminal that is not a saved session, and a session that is no longer saved start no try', async () => {
-  const person = rig();
-  person.open(person.terminal(NAME));
-  person.close(person.terminal(NAME, { code: 255, reason: EXIT_REASON_USER }));
+test('any other non-zero code attaches nothing by itself and says why, with the code and the way out', async () => {
+  for (const code of [1, 2, 127, 130]) {
+    const r = attached();
+    r.close(r.terminal(TITLE, { code, reason: 2 }));
+    r.clock.advance(10 * 60_000);
+    await flush();
+    assert.deepEqual(r.attaches, [], `code ${code}`);
+    assert.deepEqual(r.messages, [['ended', endedMessage('work', code)]]);
+    assert.match(endedMessage('work', code), new RegExp(`exit code ${code}\\b`, 'u'));
+    assert.deepEqual(r.reconnector.tracked(), []);
+  }
+  assert.match(endedMessage('work', 1), /no such session|restarted/u, 'the usual meaning of tmux code 1 is said');
+  assert.doesNotMatch(endedMessage('work', 2), /no such session/u, 'it is said only for the code that has that meaning');
+});
+
+test('a close by the person, a close with no code, a terminal of another session or of no creds, and a session that is no longer saved start no try', async () => {
+  const person = attached();
+  person.close(person.terminal(TITLE, { code: 255, reason: EXIT_REASON_USER }));
   person.clock.advance(10 * 60_000);
   await flush();
   assert.deepEqual(person.attaches, []);
+  assert.deepEqual(person.messages, []);
 
-  const other = rig();
-  other.open(other.terminal('bash'));
-  other.open(other.terminal('Creds: vm1 / other'));
-  assert.deepEqual(other.reconnector.tracked(), []);
-  other.close(other.terminal('Creds: vm1 / other', { code: 255, reason: 2 }));
+  const none = attached();
+  none.close(none.terminal(TITLE, { code: undefined, reason: 2 }));
+  none.clock.advance(10 * 60_000);
+  await flush();
+  assert.deepEqual([none.attaches, none.messages], [[], []], 'no code is no signal');
+
+  const other = attached();
+  for (const name of ['bash', 'Creds SSH: vms / vm1 [other]', 'Creds SSH: vms / xvm1 [work]', 'Creds: vm1 / work']) {
+    other.close(other.terminal(name, { code: 255, reason: 2 }));
+  }
   other.clock.advance(10 * 60_000);
   await flush();
-  assert.deepEqual(other.attaches, []);
+  assert.deepEqual(other.attaches, [], 'only the terminal that creds answered for is the session\'s');
+  assert.deepEqual(other.reconnector.tracked(), [KEY], 'and the machine of the session is untouched');
 
-  const removed = rig();
-  removed.open(removed.terminal(NAME));
+  const removed = attached();
   removed.setSaved(() => false);
-  removed.close(removed.terminal(NAME, { code: 255, reason: 2 }));
+  removed.close(removed.terminal(TITLE, { code: 255, reason: 2 }));
   removed.clock.advance(10 * 60_000);
   await flush();
   assert.deepEqual(removed.attaches, [], 'a session removed in creds is not attached again');
 });
 
 test('a session removed while its try waits: the tree read again cancels the try', async () => {
-  const r = rig();
-  r.open(r.terminal(NAME));
-  r.close(r.terminal(NAME, { code: 255, reason: 2 }));
+  const r = attached();
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
   r.setSaved(() => false);
   r.reconnector.sessionsChanged();
   r.clock.advance(10 * 60_000);
@@ -126,55 +152,55 @@ test('a session removed while its try waits: the tree read again cancels the try
 });
 
 test('two failed attaches and one that works: the delays are 1, 2 and 4 seconds', async () => {
-  const r = rig({ answers: ['failed', 'failed', 'opened'] });
-  r.open(r.terminal(NAME));
-  r.close(r.terminal(NAME, { code: 255, reason: 2 }));
+  const r = rig({ answers: [{ kind: 'failed' }, { kind: 'failed' }, { kind: 'opened', terminal: ANSWER }] });
+  r.reconnector.attached(KEY, 'work', ANSWER);
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
   for (const wait of [1000, 2000, 4000]) {
     r.clock.advance(wait);
     await flush();
   }
   assert.equal(r.attaches.length, 3);
   assert.deepEqual(r.clock.requested.filter((ms) => ms !== ALIVE_RESET_MS).slice(0, 3), [1000, 2000, 4000], 'the delays asked of the clock, apart from the 30 s of "it held"');
-  assert.equal(r.reconnector.stateOf(NAME)?.phase, 'alive');
+  assert.equal(r.reconnector.stateOf(KEY)?.phase, 'alive');
   assert.deepEqual(r.messages, []);
 });
 
 test('ten drops in a row end with the one message', async () => {
-  const r = rig();
-  r.open(r.terminal(NAME));
+  const r = attached();
   for (let drop = 1; drop <= MAX_TRIES + 1; drop += 1) {
-    r.close(r.terminal(NAME, { code: 255, reason: 2 }));
+    r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
     // Exactly the delay of this try: a longer wait would let the 30 s of "it held" pass and reset the count.
     r.clock.advance(BACKOFF_MS[Math.min(drop, BACKOFF_MS.length) - 1]);
     await flush();
-    r.open(r.terminal(NAME));
   }
   assert.equal(r.attaches.length, MAX_TRIES);
-  assert.deepEqual(r.messages, [giveUpMessage('work')]);
+  assert.deepEqual(r.messages, [['gave-up', giveUpMessage('work')]]);
 });
 
-test('the spike signal "none" (rule R1): a cut connection reattaches nothing by itself', async () => {
-  const r = rig({ signal: 'none' });
-  r.open(r.terminal(NAME));
-  r.close(r.terminal(NAME, { code: 255, reason: 2 }));
-  r.clock.advance(10 * 60_000);
+test('the terminal name of the answer of an attach that the machine made is the one it watches next (a rename of the entry does not lose the session)', async () => {
+  const r = rig({ answers: [{ kind: 'opened', terminal: 'vm1-renamed [work]' }] });
+  r.reconnector.attached(KEY, 'work', ANSWER);
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
+  r.clock.advance(1000);
   await flush();
-  assert.deepEqual(r.attaches, []);
+  r.close(r.terminal('Creds SSH: vms / vm1-renamed [work]', { code: 255, reason: 2 }));
+  r.clock.advance(2000);
+  await flush();
+  assert.equal(r.attaches.length, 2, 'the second drop, seen under the new name, starts the next try');
 });
 
-test('the spike signal "unknown" (not measured yet) acts as "none": a cut connection reattaches nothing by itself (security verify N-6)', async () => {
-  const r = rig({ signal: 'unknown' });
-  r.open(r.terminal(NAME));
-  r.close(r.terminal(NAME, { code: 255, reason: 2 }));
-  r.clock.advance(10 * 60_000);
-  await flush();
-  assert.deepEqual(r.attaches, []);
+test('two sessions of one host: a close is matched to its own session, by the longest name that fits', async () => {
+  const r = rig();
+  r.reconnector.attached(KEY, 'work', ANSWER);
+  r.reconnector.attached('session:t2', 'a / vm1 [work]', 'a / vm1 [work]');
+  assert.deepEqual([...r.reconnector.tracked()].sort(), [KEY, 'session:t2'].sort());
+  r.close(r.terminal('Creds SSH: x / a / vm1 [work]', { code: 0, reason: 2 }));
+  assert.deepEqual(r.reconnector.tracked(), [KEY], 'the longer name took the close, the other session is untouched');
 });
 
 test('dispose removes the listeners and the timers', async () => {
-  const r = rig();
-  r.open(r.terminal(NAME));
-  r.close(r.terminal(NAME, { code: 255, reason: 2 }));
+  const r = attached();
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
   r.reconnector.dispose();
   assert.equal(r.listeners(), 0);
   r.clock.advance(10 * 60_000);

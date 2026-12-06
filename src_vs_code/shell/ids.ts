@@ -99,9 +99,15 @@ export const SESSIONS_COMMANDS: readonly string[] = [
 ];
 
 /** The module that runs a command: chat for the chat commands, install for the install command, pages for the page command, sessions for the sessions commands, legacy for everything else. */
-export const moduleOf = (command: string): string => (CHAT_COMMANDS.includes(command)
-  ? MODULE_CHAT
-  : INSTALL_COMMANDS.includes(command) ? MODULE_INSTALL : PAGE_COMMANDS.includes(command) ? MODULE_PAGES : SESSIONS_COMMANDS.includes(command) ? MODULE_SESSIONS : MODULE_LEGACY);
+export const moduleOf = (command: string): string => OWNERS.find(([commands]) => commands.includes(command))?.[1] ?? MODULE_LEGACY;
+
+/** Which module owns which commands, in the order they are asked; a command in none of them is the legacy module's. */
+const OWNERS: readonly (readonly [readonly string[], string])[] = [
+  [CHAT_COMMANDS, MODULE_CHAT],
+  [INSTALL_COMMANDS, MODULE_INSTALL],
+  [PAGE_COMMANDS, MODULE_PAGES],
+  [SESSIONS_COMMANDS, MODULE_SESSIONS],
+];
 
 /**
  * Every command `contributes.commands` lists, in that order. `shellIds.test.ts` fails when this list and

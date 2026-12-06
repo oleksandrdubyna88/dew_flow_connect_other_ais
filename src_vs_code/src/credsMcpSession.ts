@@ -68,6 +68,8 @@ export class CredsSession {
 
   /** The tools the child lists; `undefined` until it has listed them, or when it cannot say. */
   public tools: ReadonlySet<string> | undefined;
+  /** For each listed tool that declares its arguments (`inputSchema.properties`): the names of the arguments it takes. A tool that does not say is not in the map. */
+  public toolArguments: ReadonlyMap<string, ReadonlySet<string>> = new Map();
 
   public constructor(road: CredsRoad, private readonly clock: Clock, options: SessionOptions) {
     // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; a private

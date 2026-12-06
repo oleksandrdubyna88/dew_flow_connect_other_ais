@@ -1,5 +1,6 @@
 import type { CredsMcpClient } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
+import type { SessionTarget } from './sessionCommands';
 import { buildSessionsTree, type SessionLeaf, type TreeResult } from './sessionsTree';
 import { viewItems, type Load, type ViewItem } from './sessionsView';
 
@@ -87,14 +88,17 @@ export class SessionsController {
     return this.sessions().find((one) => one.id === rowId);
   }
 
-  /** Whether `terminalName` is the terminal of a session saved as a creds entry. */
-  public isSaved(terminalName: string): boolean {
-    return this.sessions().some((one) => one.terminalName === terminalName);
+  /** Whether the session with this key (the id of its row, `session:<entry id>`) is still saved as a creds entry. */
+  public isSaved(key: string): boolean {
+    return this.sessionOfRow(key) !== undefined;
   }
 
-  /** The creds entry of a saved session's terminal. */
-  public entryIdOfTerminal(terminalName: string): string | undefined {
-    return this.sessions().find((one) => one.terminalName === terminalName)?.entryId;
+  /** What `creds_open_terminal` takes for the session with this key: the host entry and the tmux session name. `undefined` when the session is gone or its host is not ONE ssh entry. */
+  public targetOf(key: string): SessionTarget | undefined {
+    const session = this.sessionOfRow(key);
+    const hostEntryId = session === undefined ? undefined : this.hostEntryId(session.vm);
+
+    return session === undefined || hostEntryId === undefined ? undefined : { hostEntryId, session: session.name };
   }
 
   /** The `ssh` host entries of the last list: what a new session can be bound to. */
