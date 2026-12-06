@@ -76,6 +76,8 @@ class PlansPage {
   private filter: ((item: Item) => boolean) | undefined;
   private visible: Item[] = [];
   private readonly notice = make('p', '', 'coai-page__failed');
+  /** Above a tree that a later read could not refresh: it says that the tree may be out of date, and why. */
+  private readonly stale = make('p', '', 'coai-plans__stale');
   private readonly chooser = make('div', '', 'coai-plans__chooser');
   private readonly report = make('div', '', 'coai-plans__report');
   private readonly table: DataTableView<HTMLElement, Item>;
@@ -84,6 +86,8 @@ class PlansPage {
   constructor(root: HTMLElement, private readonly host: Connection) {
     this.notice.setAttribute('role', 'status');
     this.notice.hidden = true;
+    this.stale.setAttribute('role', 'alert');
+    this.stale.hidden = true;
     this.table = createDataTable<HTMLElement, Item>(document, {
       label: 'Plan items',
       columns: [
@@ -112,7 +116,7 @@ class PlansPage {
     this.chooser.addEventListener('click', (event) => { this.chosen(keyOf(event.target as HTMLElement | null)); });
     this.table.root.addEventListener('keydown', (event) => { this.keyed(event as KeyboardEvent); });
     this.table.root.addEventListener('keyup', (event) => { this.quieted(event as KeyboardEvent); });
-    for (const part of [make('h1', 'Plans', 'coai-page__title'), this.notice, this.chooser, this.chips.root, this.table.root, this.report]) {
+    for (const part of [make('h1', 'Plans', 'coai-page__title'), this.notice, this.stale, this.chooser, this.chips.root, this.table.root, this.report]) {
       root.appendChild(part);
     }
     this.drawChooser();
@@ -126,7 +130,7 @@ class PlansPage {
     const handlers: Readonly<Record<string, () => void>> = {
       plans: () => { this.gotPlans(said as unknown as { plans: PlanEntry[]; cuts: Cut[]; selected: string }); },
       tree: () => { this.gotTreeFor(String(said['folder']), said['tree'] as Tree); },
-      problem: () => { this.say(String(said['text'])); },
+      problem: () => { this.problem(String(said['folder'] ?? ''), String(said['text'])); },
       failed: () => { this.say(String(said['text'])); },
     };
     handlers[String(said['type'])]?.();
@@ -137,6 +141,30 @@ class PlansPage {
     if (folder === this.selected) {
       this.gotTree(tree);
     }
+  }
+
+  /**
+   * A read that failed (a timeout, an exit code, a server too old for --plan-tree). When it is about the plan on the page and the page has a tree of it, the tree STAYS and is marked
+   * stale with the reason; with no tree yet, the reason is the notice.
+   */
+  private problem(folder: string, text: string): void {
+    if (folder.length > 0 && folder === this.selected && this.tree !== undefined) {
+      this.markStale(text);
+    } else {
+      this.say(text);
+    }
+  }
+
+  private markStale(text: string): void {
+    this.stale.textContent = `This plan may be out of date: the last read failed, so the table shows the plan as it was read before. ${text}`;
+    this.stale.hidden = false;
+    this.table.root.setAttribute('data-coai-stale', 'true');
+  }
+
+  private markFresh(): void {
+    this.stale.textContent = '';
+    this.stale.hidden = true;
+    this.table.root.removeAttribute('data-coai-stale');
   }
 
   private say(text: string): void {
@@ -152,6 +180,7 @@ class PlansPage {
       this.selected = said.selected;
       this.tree = undefined;
       this.treeText = '';
+      this.markFresh();
       this.reported = '';
       this.known = new Set();
     }
@@ -163,6 +192,8 @@ class PlansPage {
   /** A new answer: drawn only when it differs from the one on the page. */
   private gotTree(tree: Tree): void {
     const text = JSON.stringify(tree);
+    // A good answer after a failed read is fresh again, also when it is the same tree as before.
+    this.markFresh();
     if (text === this.treeText) {
       return;
     }

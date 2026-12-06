@@ -70,6 +70,17 @@ body {
 
 /* ---- the Plans page ---------------------------------------------------------------------------------------- */
 
+/* A tree that a later read could not refresh: the banner says why, and the table is dimmed but still read. */
+.coai-plans__stale {
+  margin: 0.5em 0;
+  padding: 0.4em 0.75em;
+  border-left: 0.25em solid var(--vscode-editorWarning-foreground, #cca700);
+}
+
+[data-coai-stale="true"] {
+  opacity: 0.75;
+}
+
 .coai-plans__chooser {
   display: flex;
   flex-wrap: wrap;

@@ -29,7 +29,7 @@ const FEATURE_FILE = 'feature.yaml';
 /** Folders the search never enters, whatever git says. */
 const SKIPPED = new Set(['node_modules', '.git']);
 
-export const UPDATE_THE_SERVER = 'Update the server: this coai-mcp does not know the mode --plan-tree. Install the newer one from the ConnectOtherAIs menu, then read the plan again.';
+export const UPDATE_THE_SERVER = 'The server is too old for the Plans page: this coai-mcp does not know the mode --plan-tree (exit 64). Update the server: install the newer coai from the ConnectOtherAIs menu, then read the plan again.';
 export const NO_SERVER = 'The server (coai-mcp) is not installed here, so the plan cannot be read. Install it from the ConnectOtherAIs menu, then open this page again.';
 export const TIMED_OUT = `The server did not answer within ${READ_TIMEOUT_MS / 1000} seconds. The plan may be very large or the machine busy; the page asks again at the next poll.`;
 

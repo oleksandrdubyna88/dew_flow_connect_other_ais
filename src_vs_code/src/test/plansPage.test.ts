@@ -257,6 +257,57 @@ test('the broken fixture shows the errors of the server as text and no blank tab
   assert.equal(page.one('.coai-page__failed').textContent, 'This page could not finish that request.');
 });
 
+test('a failed read after a good one keeps the last tree, marks it stale and says why in a banner; the next good answer clears the mark, also when it is the same tree', async (t) => {
+  const tree = load('plan-tree-v2.json');
+  const timedOut = 'The server did not answer within 20 seconds. The plan may be very large or the machine busy; the page asks again at the next poll.';
+  const exit65 = 'The server says this folder is not a work plan it can read (exit 65): it needs a feature.yaml inside a git checkout.';
+  const stale = (page: PageRun): boolean => page.one('table').closest('[data-coai-stale="true"]') !== null;
+  const scenario = (page: PageRun): void => {
+    show(page, tree);
+    const before = snapshot(page);
+    assert.equal(page.one('.coai-plans__stale').hidden, true, 'a fresh tree has a stale banner');
+    assert.equal(stale(page), false);
+
+    page.deliver({ type: 'problem', folder: V2, text: timedOut });
+    assert.deepEqual(snapshot(page), before, 'a timeout took the last tree away');
+    const banner = page.one('.coai-plans__stale');
+    assert.equal(banner.hidden, false, 'a timeout after a good tree shows no stale banner');
+    assert.ok(banner.textContent.includes(timedOut), 'the banner does not say why');
+    assert.match(banner.textContent, /out of date/);
+    assert.equal(stale(page), true, 'the table is not marked stale');
+
+    page.deliver({ type: 'problem', folder: V2, text: exit65 });
+    assert.deepEqual(snapshot(page), before, 'exit 65 took the last tree away');
+    assert.ok(page.one('.coai-plans__stale').textContent.includes(exit65));
+
+    page.deliver({ type: 'tree', folder: V2, tree });
+    assert.equal(page.one('.coai-plans__stale').hidden, true, 'the same good tree again left the stale banner');
+    assert.equal(stale(page), false, 'the same good tree again left the table marked stale');
+  };
+  await behaviour(t, 'plans', 'the stale mark', without(/pages[/\\]plans\.ts$/, 'this.markStale(text);', 'this.say(text);'), scenario);
+  await behaviour(t, 'plans', 'clearing the stale mark on the same tree', without(/pages[/\\]plans\.ts$/, 'this.markFresh();\n    if (text === this.treeText) {', 'if (text === this.treeText) {'), scenario);
+
+  const first = await runPage('plans');
+  first.deliver({ type: 'plans', plans: [{ path: V2, label: 'v2', kept: false }], cuts: [], selected: V2 });
+  first.deliver({ type: 'problem', folder: V2, text: exit65 });
+  assert.equal(first.one('.coai-plans__stale').hidden, true, 'with no tree yet there is nothing stale to mark');
+  assert.equal(first.one('.coai-page__failed').textContent, exit65, 'a failure with no tree yet is said in the notice');
+});
+
+test('exit 64 (a coai-mcp older than --plan-tree) says that the server is too old for the Plans page and how to update coai, above the last tree', async () => {
+  const { UPDATE_THE_SERVER } = await import('../plansPageHost');
+  assert.match(UPDATE_THE_SERVER, /too old for the Plans page/);
+  assert.match(UPDATE_THE_SERVER, /update the server/i, 'the words of t1 d3');
+  assert.match(UPDATE_THE_SERVER, /ConnectOtherAIs menu/, 'the sentence does not say where to update');
+  const page = await runPage('plans');
+  show(page, load('plan-tree-v2.json'));
+
+  page.deliver({ type: 'problem', folder: V2, text: UPDATE_THE_SERVER });
+
+  assert.ok(rowsOf(page).length > 0, 'the last tree is gone');
+  assert.ok(page.one('.coai-plans__stale').textContent.includes(UPDATE_THE_SERVER));
+});
+
 test('the report of a parent shows the numbers the server computed for it; a number that is not known is a dash and a partial one says partial; the time is hours and minutes', async (t) => {
   const tree = clone(load('plan-tree-v2.json'));
   const epoch = tree.items.find((one) => one.level === 'epoch') as Item;
