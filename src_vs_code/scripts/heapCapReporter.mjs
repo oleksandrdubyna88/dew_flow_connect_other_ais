@@ -14,7 +14,7 @@ import { capOf } from './testHeapCap.mjs';
 /** What V8 writes to stderr as it gives up (both spellings it has had). */
 const HEAP_DEATH = /JavaScript heap out of memory|Reached heap limit/;
 
-/** The signal and the exit code a V8 abort ends a process with, on Linux and macOS (Windows has the text above). */
+/** The signal and the exit code ANY abort ends a process with, on Linux and macOS: V8's heap exhaustion among them, which only the text above tells from the rest. */
 const ABORT_SIGNAL = 'SIGABRT';
 const ABORT_EXIT_CODE = 134;
 
@@ -30,10 +30,13 @@ export function lineFor(data, { seenHeapText = false, cap } = {}) {
   }
   const processLevel = 'exitCode' in error || 'signal' in error;
   if (!processLevel) return null;
-  if (error.signal === ABORT_SIGNAL || error.exitCode === ABORT_EXIT_CODE || seenHeapText) {
+  // The heap-cap line is for V8's own words and nothing else: SIGABRT and exit 134 are what ANY abort looks like (an assertion in a native addon, `process.abort()`).
+  if (seenHeapText) {
     const where = cap === undefined ? 'its heap cap' : `the ${cap} MB heap cap`;
     return `${file}: stopped at ${where} — a test that grows without bound fails`;
   }
+  if (error.signal === ABORT_SIGNAL) return `${file}: aborted (${ABORT_SIGNAL}) without a heap-limit message`;
+  if (error.exitCode === ABORT_EXIT_CODE) return `${file}: aborted (exit code ${ABORT_EXIT_CODE}) without a heap-limit message`;
   if (error.signal === 'SIGKILL') {
     return `${file}: killed (SIGKILL) beyond the heap cap — memory the cap does not bound, or a limit outside the runner; a test that outgrows its machine fails`;
   }

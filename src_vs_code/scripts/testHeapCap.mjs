@@ -23,8 +23,55 @@ const MIB = 1024 * 1024;
 export const MIN_HEAP_MB = 256;
 export const MAX_HEAP_MB = 4096;
 
-/** `--max-old-space-size=N` in either spelling V8 accepts for it (hyphens or underscores, `=` or a space). Global: every occurrence counts. */
-const FLAG = /--max[-_]old[-_]space[-_]size(?:=|[ \t]+)(\d+)/g;
+/**
+ * NODE_OPTIONS as node itself splits it (`ParseNodeOptionsEnvVar`): a SPACE outside double quotes ends a token; a double quote opens or closes a quoted stretch and is
+ * dropped from the token; inside quotes a backslash makes the next character literal. Each token comes with its place in the original text, so what is not ours is left
+ * byte for byte. An unterminated quote or a trailing backslash is an error in node; here the token just ends with the text.
+ */
+function tokens(text) {
+  const found = [];
+  let inString = false;
+  let current = '';
+  let start = -1;
+  for (let i = 0; i < text.length; i += 1) {
+    let c = text[i];
+    if (c === ' ' && !inString) {
+      if (start >= 0) found.push({ start, end: i, text: current });
+      start = -1;
+      current = '';
+      continue;
+    }
+    if (start < 0) start = i;
+    if (c === '\\' && inString && i + 1 < text.length) {
+      i += 1;
+      c = text[i];
+    } else if (c === '"') {
+      inString = !inString;
+      continue;
+    }
+    current += c;
+  }
+  if (start >= 0) found.push({ start, end: text.length, text: current });
+  return found;
+}
+
+/**
+ * `--max-old-space-size=N`, either spelling V8 accepts for it (hyphens or underscores). Node refuses a SEPARATE value for it ("illegal value for flag"), so
+ * `--max-old-space-size 700` is not a cap and is left alone. A token only counts when it is the whole token: a quoted value that merely contains the text is a value.
+ */
+const CAP_TOKEN = /^--max[-_]old[-_]space[-_]size=(\d+)$/;
+
+/** The tokens of `nodeOptions` that are the cap flag, with their value. */
+const capTokens = (nodeOptions) => tokens(String(nodeOptions ?? '')).flatMap((one) => {
+  const match = CAP_TOKEN.exec(one.text);
+  return match === null ? [] : [{ ...one, mb: Number(match[1]) }];
+});
+
+/** The smallest cap a NODE_OPTIONS string names, in MB, or `undefined` when it names none. `=0` is V8's default (no limit): it is not a cap. */
+export function capOf(nodeOptions) {
+  const found = capTokens(nodeOptions).map((one) => one.mb).filter((mb) => mb > 0);
+  return found.length === 0 ? undefined : Math.min(...found);
+}
 
 /**
  * What one test process may hold, in MB: half the machine's memory shared among the files that run at once, clamped to [256, 4096] (the cap is never above the share unless the share is below 256) —
@@ -37,26 +84,30 @@ export function heapCapMb({ totalMb = totalmem() / MIB, concurrency }) {
   return Math.min(MAX_HEAP_MB, Math.max(MIN_HEAP_MB, Math.floor(totalMb / (2 * concurrency))));
 }
 
-/** The smallest `--max-old-space-size` a NODE_OPTIONS string names, in MB, or `undefined` when it names none. */
-export function capOf(nodeOptions) {
-  const found = [...String(nodeOptions ?? '').matchAll(FLAG)].map((one) => Number(one[1]));
-  return found.length === 0 ? undefined : Math.min(...found);
-}
-
 /**
  * A NEW environment for a test process: `base` with the heap cap in NODE_OPTIONS. `base` is not changed.
  *
  * <p>`capMb` is the explicit cap (the guarded runaway fixture's test passes a small one); without it the cap is {@link heapCapMb} of `totalMb` and `concurrency`.
- * A cap the environment already names stays when it is the smaller: the cap only ever LOWERS a limit someone set. The flag is written once, at the end, with the
- * smaller value, and any earlier spelling of it is taken out so that nothing depends on which of two flags V8 reads last.</p>
+ * A cap the environment already names stays when it is the smaller: the cap only ever LOWERS a limit someone set (a `=0`, V8's default, is no limit and is replaced).
+ * Every earlier cap flag is taken out — with the spaces after it, or before it when it ends the text — and the flag is written once, at the end, with the smaller value,
+ * so that nothing depends on which of two flags V8 reads last. Every other byte of NODE_OPTIONS, a quoted path's double spaces included, is kept.</p>
  */
 export function testEnv(base, { capMb, totalMb, concurrency } = {}) {
   const wanted = capMb ?? heapCapMb({ totalMb, concurrency });
   if (!Number.isInteger(wanted) || wanted < 1) {
     throw new TypeError(`the heap cap must be a whole number of MB of at least 1, not ${wanted}`);
   }
-  const existing = capOf(base.NODE_OPTIONS);
+  const text = String(base.NODE_OPTIONS ?? '');
+  const existing = capOf(text);
   const effective = existing === undefined ? wanted : Math.min(existing, wanted);
-  const others = String(base.NODE_OPTIONS ?? '').replace(FLAG, ' ').trim().replace(/\s+/g, ' ');
-  return { ...base, NODE_OPTIONS: `${others} --max-old-space-size=${effective}`.trim() };
+  let others = text;
+  for (const one of capTokens(text).reverse()) {
+    let from = one.start;
+    let to = one.end;
+    while (others[to] === ' ') to += 1;
+    if (to === others.length) while (from > 0 && others[from - 1] === ' ') from -= 1;
+    others = others.slice(0, from) + others.slice(to);
+  }
+  const flag = `--max-old-space-size=${effective}`;
+  return { ...base, NODE_OPTIONS: others === '' || others.endsWith(' ') ? `${others}${flag}` : `${others} ${flag}` };
 }

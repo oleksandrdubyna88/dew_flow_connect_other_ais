@@ -4,10 +4,9 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { totalmem } from 'node:os';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { owned } from '../../scripts/owned.mjs';
 import { discover, nodeTestArgs, runNodeTests, TEST_CONCURRENCY, testEnv } from '../../scripts/run-tests.mjs';
 import heapCapReporter, { lineFor, report } from '../../scripts/heapCapReporter.mjs';
 import { capOf, heapCapMb, MAX_HEAP_MB, MIN_HEAP_MB, testEnv as sharedTestEnv } from '../../scripts/testHeapCap.mjs';
@@ -24,12 +23,9 @@ import { capOf, heapCapMb, MAX_HEAP_MB, MIN_HEAP_MB, testEnv as sharedTestEnv } 
 
 const pkg = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const fixture = path.join(pkg, 'src', 'test', 'fixtures', 'heapRunaway.test.mjs');
+const plainFixture = path.join(pkg, 'src', 'test', 'fixtures', 'plainFailure.test.mjs');
 const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8').replace(/\r\n/g, '\n');
 const MB = 1024 * 1024;
-
-// The file's ONE scope: the folder C2 makes is an owned folder of the wrap inside the run folder, removed when the file ends; none is made at module load.
-const scope = owned.cleanupScope();
-after(() => scope.close());
 
 // ---- A. the cap and the environment
 
@@ -75,11 +71,34 @@ test('A4 a smaller cap already in NODE_OPTIONS stays; a larger one is lowered; t
   assert.equal(smaller.NODE_OPTIONS, '--no-warnings --max-old-space-size=512');
   const larger = sharedTestEnv({ NODE_OPTIONS: '--max-old-space-size=8192 --no-warnings' }, { totalMb: 16_000, concurrency: 8 });
   assert.equal(larger.NODE_OPTIONS, '--no-warnings --max-old-space-size=1000', 'a limit somebody set is only ever LOWERED');
-  const spellings = sharedTestEnv({ NODE_OPTIONS: '--max_old_space_size=9000 --max-old-space-size 700' }, { capMb: 800 });
+  const spellings = sharedTestEnv({ NODE_OPTIONS: '--max_old_space_size=9000 --max-old-space-size=700' }, { capMb: 800 });
   assert.equal(spellings.NODE_OPTIONS, '--max-old-space-size=700', 'both spellings are seen, the smallest wins, and one flag is left');
+  const separate = sharedTestEnv({ NODE_OPTIONS: '--no-warnings --max-old-space-size 700' }, { capMb: 800 });
+  assert.equal(separate.NODE_OPTIONS, '--no-warnings --max-old-space-size 700 --max-old-space-size=800', 'node refuses a SEPARATE value for this flag ("illegal value"), so it is not a cap and its bytes are not ours to change');
   assert.equal(sharedTestEnv({ NODE_OPTIONS: '--max-old-space-size=700' }, { capMb: 64 }).NODE_OPTIONS, '--max-old-space-size=64', 'an explicit smaller cap lowers it');
   assert.equal(capOf('--max-old-space-size=abc'), undefined, 'a value that is not a number names no cap');
   assert.equal(capOf(undefined), undefined);
+});
+
+test('A4b NODE_OPTIONS keeps every other byte, and follows node\'s own quoting: a quoted value is a value, never a flag', () => {
+  const spaced = '--require "/tmp/my  setup.cjs" --no-warnings';
+  assert.equal(sharedTestEnv({ NODE_OPTIONS: spaced }, { capMb: 300 }).NODE_OPTIONS, `${spaced} --max-old-space-size=300`, 'a quoted path with two spaces survives exactly');
+  const inside = '--require "/tmp/a --max-old-space-size=1 b.cjs"';
+  assert.equal(sharedTestEnv({ NODE_OPTIONS: inside }, { capMb: 300 }).NODE_OPTIONS, `${inside} --max-old-space-size=300`, 'flag-like text inside a quoted value is not a flag: not removed, not counted');
+  assert.equal(capOf(inside), undefined);
+  const escaped = '--require "/tmp/q\\" --max-old-space-size=1 x"';
+  assert.equal(capOf(escaped), undefined, 'a backslash-escaped quote does not end the string (node\'s rule)');
+  assert.equal(sharedTestEnv({ NODE_OPTIONS: escaped }, { capMb: 300 }).NODE_OPTIONS, `${escaped} --max-old-space-size=300`);
+  assert.equal(capOf('--max-old-space-size="100"'), 100, 'node strips the quotes of a token: a quoted flag is still the flag');
+  assert.equal(sharedTestEnv({ NODE_OPTIONS: '--a  --max-old-space-size=900   --b' }, { capMb: 300 }).NODE_OPTIONS, '--a  --b --max-old-space-size=300', 'the spacing of what stays is kept');
+  assert.equal(sharedTestEnv({ NODE_OPTIONS: '--a --max-old-space-size=900' }, { capMb: 300 }).NODE_OPTIONS, '--a --max-old-space-size=300', 'a flag at the end takes its leading space with it');
+});
+
+test('A4c an existing --max-old-space-size=0 is V8\'s default, not a cap: it is replaced, never kept as the "smaller"', () => {
+  assert.equal(capOf('--max-old-space-size=0'), undefined);
+  assert.equal(sharedTestEnv({ NODE_OPTIONS: '--max-old-space-size=0 --no-warnings' }, { capMb: 300 }).NODE_OPTIONS, '--no-warnings --max-old-space-size=300');
+  assert.equal(capOf('--max-old-space-size=0 --max-old-space-size=500'), 500, 'a zero beside a real cap leaves the real cap');
+  assert.equal(sharedTestEnv({ NODE_OPTIONS: '--max-old-space-size=0 --max-old-space-size=500' }, { capMb: 300 }).NODE_OPTIONS, '--max-old-space-size=300');
 });
 
 test('A5 an explicit cap must be a whole number of at least 1 MB', () => {
@@ -98,24 +117,30 @@ async function collect(events, env) {
   return out.join('');
 }
 
-test('B1 a file V8 aborted names the file and the cap, from the signal, from the exit code, or from V8\'s own words', async () => {
+test('B1 a file V8 aborted names the file and the cap only when V8 said it ran out of heap', async () => {
   const env = { NODE_OPTIONS: '--max-old-space-size=2048' };
   const expected = 'plansPage.test.js: stopped at the 2048 MB heap cap — a test that grows without bound fails';
-  const bySignal = await collect([fileFail('plansPage.test.js', { failureType: 'testCodeFailure', exitCode: undefined, signal: 'SIGABRT' })], env);
-  assert.ok(bySignal.startsWith(`${expected}\n`), bySignal);
-  const byCode = await collect([fileFail('plansPage.test.js', { failureType: 'testCodeFailure', exitCode: 134, signal: undefined })], env);
-  assert.ok(byCode.startsWith(`${expected}\n`), byCode);
-  const byText = await collect([
-    stderrOf('plansPage.test.js', 'FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\n'),
-    fileFail('plansPage.test.js', { failureType: 'testCodeFailure', exitCode: 1, signal: undefined }),
-  ], env);
-  assert.ok(byText.startsWith(`${expected}\n`), 'on a platform whose abort has another code, V8\'s words are enough');
+  const heapWords = stderrOf('plansPage.test.js', 'FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\\n');
+  for (const [how, error] of [['by signal', { failureType: 'testCodeFailure', exitCode: undefined, signal: 'SIGABRT' }], ['by exit code', { failureType: 'testCodeFailure', exitCode: 134, signal: undefined }], ['with another code (Windows)', { failureType: 'testCodeFailure', exitCode: 1, signal: undefined }]]) {
+    const said = await collect([heapWords, fileFail('plansPage.test.js', error)], env);
+    assert.ok(said.startsWith(`${expected}\n`), `${how}: ${said}`);
+  }
+});
+
+test('B1b an abort WITHOUT V8\'s heap words is not called a heap cap — it gets a line of its own', async () => {
+  const env = { NODE_OPTIONS: '--max-old-space-size=2048' };
+  const bySignal = await collect([fileFail('crash.test.js', { failureType: 'testCodeFailure', exitCode: undefined, signal: 'SIGABRT' })], env);
+  assert.ok(bySignal.startsWith('crash.test.js: aborted (SIGABRT) without a heap-limit message\n'), bySignal);
+  const byCode = await collect([fileFail('crash.test.js', { failureType: 'testCodeFailure', exitCode: 134, signal: undefined })], env);
+  assert.ok(byCode.startsWith('crash.test.js: aborted (exit code 134) without a heap-limit message\n'), byCode);
+  assert.doesNotMatch(bySignal + byCode, /heap cap/, 'neither names a cap');
+  assert.equal(lineFor(fileFail('crash.test.js', { signal: 'SIGABRT', exitCode: undefined }).data, { cap: 64 }), 'crash.test.js: aborted (SIGABRT) without a heap-limit message');
 });
 
 test('B2 the lines are said again at the end, where the reader of a long log looks', async () => {
   const said = await collect([
-    fileFail('a.test.js', { signal: 'SIGABRT', exitCode: undefined }),
-    fileFail('b.test.js', { signal: 'SIGABRT', exitCode: undefined }),
+    stderrOf('a.test.js', 'JavaScript heap out of memory\n'), fileFail('a.test.js', { signal: 'SIGABRT', exitCode: undefined }),
+    stderrOf('b.test.js', 'JavaScript heap out of memory\n'), fileFail('b.test.js', { signal: 'SIGABRT', exitCode: undefined }),
   ], { NODE_OPTIONS: '--max-old-space-size=64' });
   const lines = said.split('\n').filter((line) => line.includes('heap cap'));
   assert.equal(lines.length, 4, said);
@@ -144,8 +169,8 @@ test('B4 a failure that is NOT a limit says nothing — an ordinary failing file
 
 test('B5 the cap in the line is the one this process was started with, and the reporter is a node reporter', async () => {
   assert.equal(typeof heapCapReporter, 'function');
-  assert.match(lineFor(fileFail('c.test.js', { signal: 'SIGABRT', exitCode: undefined }).data, { cap: 4096 }), /stopped at the 4096 MB heap cap/);
-  assert.match(lineFor(fileFail('c.test.js', { signal: 'SIGABRT', exitCode: undefined }).data), /stopped at its heap cap/, 'with no cap known it does not invent a number');
+  assert.match(lineFor(fileFail('c.test.js', { signal: 'SIGABRT', exitCode: undefined }).data, { cap: 4096, seenHeapText: true }), /stopped at the 4096 MB heap cap/);
+  assert.match(lineFor(fileFail('c.test.js', { signal: 'SIGABRT', exitCode: undefined }).data, { seenHeapText: true }), /stopped at its heap cap/, 'with no cap known it does not invent a number');
   const args = nodeTestArgs(['a.test.js'], ['--test-timeout=5']);
   const index = args.findIndex((arg) => arg.startsWith('--test-reporter=file:'));
   assert.ok(index > 0, JSON.stringify(args));
@@ -184,13 +209,11 @@ test('C1 a runaway file stops at a SMALL cap through the real runner path: one f
 });
 
 
-test('C2 a file that dies of something else is not called a heap death', () => {
-  const dir = owned.ownedDir(scope, 'coai-heapcap');
-  const plain = path.join(dir, 'plainFailure.test.mjs');
-  fs.writeFileSync(plain, `import '${path.join(pkg, 'scripts', 'inRunFolder.cjs').replace(/\\/g, '/')}';\nimport { test } from 'node:test';\ntest('fails', () => { throw new Error('plain'); });\n`);
-  const result = runNodeTests([plain], { capMb: 64, env: nestedBase(), spawnOptions: bounded });
+test('C2 a file that dies of something else is not called a heap death — a COMMITTED fixture that just throws, no code is generated', () => {
+  assert.ok(fs.existsSync(plainFixture), 'the committed fixture is there to be run');
+  const result = runNodeTests([plainFixture], { capMb: 64, env: nestedBase(), spawnOptions: bounded });
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.doesNotMatch(result.stderr, /heap cap/, 'a thrown error is a failure of a test, not a cap hit');
+  assert.doesNotMatch(result.stderr, /heap cap|aborted/, 'a thrown error is a failure of a test, not a cap hit');
   assert.match(result.stdout, /✖ fails/);
 });
 
