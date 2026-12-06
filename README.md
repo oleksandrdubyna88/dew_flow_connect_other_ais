@@ -208,8 +208,8 @@ The Plans page shows every plan (a folder with `feature.yaml`) of your open work
 
 | A task is | When |
 |---|---|
-| `done` | it is green (its latest coder job ended `succeeded`, or, with no coder job, its file says `status: done`) and the latest code gate that covers it ended with `proceed`, `good_enough` or `not_reviewed` and was resolved |
-| `in-progress`, marked "not gated" | it is green and no such gate exists yet |
+| `done` | it is green (its latest coder job ended `succeeded`, or, with no coder job, its file says `status: done`) and the latest code gate that covers it ended with `proceed`, `good_enough` or `not_reviewed` and was resolved. A gate covers the task only when it was resolved after the task's last coder job ended and after every other event of the task ended (a job, a consultation, a question, a round of another stage) |
+| `in-progress`, marked "not gated" | it is green and no such gate exists yet: there is no code gate, or the latest one was resolved before the last work on the task ended |
 | `in-progress` | it has any round, consultation or job, or its file says `in-progress` |
 | `open` | every other case |
 

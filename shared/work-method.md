@@ -91,8 +91,8 @@ The answer lists every task that must run on the `important` model list, with th
 
 | A task is | When |
 |---|---|
-| `done` | it is green (its latest coder job ended `succeeded`, or, with no coder job, the file says `status: done`) and the latest code gate that covers it (its own `workItem`, else its story's, else its epic's) ended with `proceed`, `good_enough` or `not_reviewed` and was resolved |
-| `in-progress`, "not gated" | it is green and no such gate exists |
+| `done` | it is green (its latest coder job ended `succeeded`, or, with no coder job, the file says `status: done`) and the latest code gate that covers it (its own `workItem`, else its story's, else its epic's) ended with `proceed`, `good_enough` or `not_reviewed` and was resolved. A gate covers the task only when it was resolved AFTER the task's last coder job ended and after every other event of the task ended (a job of another role, a consultation, a question, a round of another stage) |
+| `in-progress`, "not gated" | it is green and no such gate exists: there is no code gate, or the latest one was resolved before the last work on the task ended |
 | `in-progress` | it has any round, consultation or role job, or the file says `in-progress` |
 | `open` | every other case |
 
