@@ -18,3 +18,4 @@ dod:
     item: "a parent of the fixture has one event on the parent itself and two child events that overlap: its counts hold all three and its wall time is the union"
   - id: d4
     item: "the page side: the recorded answer of this run is the fixture of the page test of s2 t4, made by one command that the test file names"
+status: done
