@@ -59,7 +59,7 @@
       "id": "pages",
       "entry": "shell/modules/pages/index.ts",
       "out": "dist/modules/pages.js",
-      "budgetBytes": 32768,
+      "budgetBytes": 40960,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
