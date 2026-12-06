@@ -147,6 +147,14 @@ item alone. An item with no events reports zeros and empty instants; an item rec
 outside a git checkout, 74 for a database the disk will not read, never 64. `AWorkItemIsRecordedAndReportedTests` drives a review and a `cons` through the service and reads the report from the
 real binary.
 
+### `--plan-tree`, the status rule and the parent numbers (epoch 4 E5 s1)
+
+`coai-mcp --plan-tree <feature-dir> --json` is a second READER (read-only open of `coai.db`; never makes the data directory; listed in `.agents/PROJECT.md`). It prints ONE JSON object: the feature, its epochs, epics, stories and tasks from the loader of `validate_work` (`WorkPlanLoader`, the strict YAML reader; no second parser), each with its path (the `workItem` spelling), title, parent, the validator's errors and notes beside the item they name, and for a task its kind, complexity, security flag, `dependsOn`, declared status and dod items. A broken plan is shown with its errors. Exit 0, 65 for other arguments or a folder with no `feature.yaml`, 74 for a file or database that cannot be read, never 64.
+
+**The status is computed here (`WorkStatusRule`, pure) and no file is written.** A task is `done` when it is green (its latest coder job `succeeded`, or, with no coder job, `status: done` in its file) and the latest code gate that covers it (its own `workItem`, else its story's, else its epic's) ended `proceed`, `good_enough` or `not_reviewed` and was resolved; green with no such gate is `in-progress` with `notGated`; any round, consultation or job (or a declared `in-progress`) is `in-progress`; else `open`. The latest event decides (end time, then record id). `statusMismatch` is true when the file and the rule disagree; `greenBy` says `coder-job` or `declared`. A parent holds the counts `done`, `inProgress`, `open`, `total` of its tasks and is `done` only when all are.
+
+Each item has `report` (events that name the item itself) and `rollup` (those and everything below it). The rollup's wall time is the length of the UNION of the intervals, so overlapping events count once; a size has `known`, and a parent number is `partial` when a number below it is not known. `--plan-report` gained `roleJobs` (the count and the count that `succeeded`) and the sizes in and out. The tests are `ThePlanTreeModeTests`, `TheWorkStatusRuleTests`, `ThePlanReportCountsRoleJobsTests` and the epic's `ThePlansEpicAcceptanceTests`, which runs the real binary.
+
 **The data folder and the extension's move.** `migrations/v1-archive/` is the ONLY copy of the archived cadence and question-phase history, so it has its own entry in `shared/data-inventory.json`
 (`move: true`, `clash: true`) and in the extension's `DATA_TO_MOVE`; its parent `migrations/` stays behind — the marker, the journal and `claims/` describe THIS folder, and a marker carried to
 a folder that was never migrated would say it was.

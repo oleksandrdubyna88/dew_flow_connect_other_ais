@@ -315,6 +315,20 @@ flowchart TD
 - **The install** is the target `ClaudeAskHook`: ONE group in `hooks.PreToolUse` with the matcher `AskUserQuestion`, spliced by the code that `ClaudeHook` (SessionStart) shares through `ClaudeSettingsHook`. It is planned only when the record says `measured`; with `failed` or no record it is reported as skipped with the reason. A group that is not ours is never touched, and a removal takes out our group only.
 - **Notices** are local (the hub is epoch 2): `ask-hook-answered` and `ask-hook-not-settled` are outcomes without a toast; `ask-hook-failed` is a failure, at most one a day for each reason.
 
+## The Plans page (v2, epoch 4)
+
+```mermaid
+flowchart LR
+    Page["Plans page<br/>(dist/pages/plans.js)"] <-->|messages, checked field by field| Host["plansPageHost<br/>(extension host)"]
+    Host -->|exe + argv, 20 s| Tree["coai-mcp --plan-tree folder --json"]
+    Tree --> Loader["WorkPlanLoader<br/>(validate_work's loader)"]
+    Tree --> Db[("coai.db<br/>rounds, role_jobs, consultations")]
+    Tree --> Rule["WorkStatusRule (pure)"]
+    Host --- Watch["YAML watcher 2 s quiet<br/>+ poll 30 s, only while visible"]
+```
+
+The page lists the plans of the open workspace as a tree with a status, a progress and a report per item. The status is **computed when the tree is read, from the task file, the coder jobs and the gate rounds; coai writes no file** (the table is in [shared/work-method.md](shared/work-method.md)). The extension never parses YAML: `--plan-tree` is the only reader. The design record is `v2/architecture/server.md` section 28.
+
 ## Install
 
 1. **The server**: *ConnectOtherAIs: Install the MCP Server…* downloads the release asset for your

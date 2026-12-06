@@ -7105,3 +7105,29 @@ What these tests do not prove: that a real model writes what its task says, answ
 | The epic | `TheAskHookEpicAcceptanceTests` | the real binary with FakeCli rows: the install, an answered call, a call inside the window, the switch, each fail-open road |
 
 What these tests do not prove: the time of a real row in general. The proof run of `RESULTS_e1_proof.md` (fourth attempt, 2026-12-05) did show a real codex consask row answering question 1 inside a real Claude Code session in about 5.7 s.
+
+## The Plans page's suites (2026-12-05, v2 epoch 4 E5)
+
+| What | Class | Covers |
+|---|---|---|
+| The status rule | `TheWorkStatusRuleTests` | every row of the rule table as a value, the SEQUENCE cases (job succeeded, gate proceed, job failed; gate proceed, gate with findings), the same-end-time tie, and the rule over the real tables through `--plan-tree` |
+| The tree mode | `ThePlanTreeModeTests` | the shape, errors beside their item, exit codes 0, 65, 74 and never 64, the reader never making the data directory |
+| The report numbers | `ThePlanReportCountsRoleJobsTests` | role jobs and sizes, an item with no record having no number, the union of overlapping intervals |
+| The epic | `ThePlansEpicAcceptanceTests` | the real binary: the tree of `v2` has 5 epochs and the counts of `--validate-work`; the fixture plan `fixtures/plan-status` has done, in progress "not gated" and open, and a later failed job takes `done` away; a parent with one own event and two overlapping child events counts all three and its wall time is the union; the recorded page answer is made by one named command and has the live answer's keys |
+| The host | `plansPageHost.test.ts` | the limits of the search and their words, argv with the folder as one argument, the 20 s timeout, exit 64, a folder that was not listed refused, the watcher, the poll, the hidden page, no overlapping reads, the module and the command end to end |
+| The page | `plansPage.test.ts` | the shipped `dist/pages/plans.js` through the harness with recorded answers: fold by click, Enter and Space with the focus kept, status and level chips together, a second answer that keeps the fold state and focus, the cut notice, the broken fixture (errors as text, no blank table), the dash and the word partial; each behaviour is run again with its line taken out and the result says what the test saw |
+
+Fixtures: `src_vs_code/src/test/fixtures/plan-tree-v2.json` (one command, named in `plansPage.test.ts` and checked by `ThePlansEpicAcceptanceTests`), `plan-tree-broken.json` and its source `plan-broken-source/`.
+
+What these tests do not prove: the page in a real editor window (a visible page redrawing on a real file change, the folder dialog), and a plan in a repository with a long history of real events (the recorded answer is made with an empty data folder).
+
+### The page harness has bounds that throw (2026-12-05)
+
+On 2026-12-05 `plansPage.test.js` grew to 13.5 GB in 4.5 minutes, twice, and the out-of-memory killer took WSL down. The cause was not the page: a behaviour test's assertion `assert.equal(rowA, rowB, message)` failed on its planted page, as it should, and Node 26 then printed both values for a diff (also beside a message of the test's own) at depth 1000 and ran a Myers diff that keeps a copy of its work array for every step. An element of `pageDom.ts` listed its `parent`, `document` and children, so it printed the whole page, and the diff grew with the square of the page: 560 MB for one compare on a page of 261 nodes.
+
+| What | Where | Covers |
+|---|---|---|
+| An element prints only itself | `pageDom.ts` (`unlisted`), `pageDom.test.ts` | the way up and down is not enumerable; an element lists its `outerHTML`, so a failing compare of two rows is 469 characters on a page of 21 or 8,197 nodes; two elements that differ only below them are still not deeply equal |
+| Every page step has a ceiling of time that throws | `runPage.ts` (`bounded`, `PAGE_STEP_MS`, `SCENARIO_MS`), `aRunawayPageIsStopped.test.ts` | the start of a page, a message, a click, typing and a key each stop at the ceiling with a message that names the step and the ceiling (a `vm` watchdog: it stops a loop that never gives the event loop back, which no test runner timeout can); a scenario of `behaviour()` that runs into its ceiling on the PLANTED page counts as the defect caught, and on the real page it is a failure; a scenario that passes on the planted page still fails the test |
+
+What these bounds do not prove: a ceiling of TIME is not a ceiling of memory. A page that allocates fast can take gigabytes before its ceiling, so a test run still needs a memory cap on its process (the runner's, or `systemd-run --scope -p MemoryMax=…` around one file).
