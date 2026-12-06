@@ -26,7 +26,7 @@ beforeAll(() => { base = wrap.ownedDir(scope, 'speed-baseline', { parent: realpa
 after(() => scope.close());
 
 const at = (hour, minute = 0) => `2026-12-02T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00.000Z`;
-const OPTIONS = { epoch: 'epoch-4', feature: 'v2', branchPattern: '^feat/v2-ep4-(e\\d+)(?:[-/]|$)' };
+const OPTIONS = { epoch: 'epoch-4', feature: 'v2', branchPrefix: 'feat/v2-ep4-' };
 
 const numbers = (extra) => ({
   gates: 0, rounds: 0, cons: 0, consask: 0, roleJobs: { count: 0, succeeded: 0 }, firstUtc: '', lastUtc: '', wallSeconds: 0, gateSeconds: 0, wallPartial: false,
@@ -77,7 +77,7 @@ const input = (overrides = {}) => ({
 const measured = (overrides, meta = { date: '2026-12-02', commit: 'abc12345' }) => measure(OPTIONS, input(overrides), meta);
 const rowOf = (model, name) => model.rows.find((row) => row.name.startsWith(name));
 
-test('the options: defaults, every flag has a value, an unknown one is refused, a bad pattern is refused', () => {
+test('the options: defaults, every flag has a value, an unknown one is refused, a branch prefix outside its plain shape is refused', () => {
   const { options } = parseArgs([]);
   assert.equal(options.epoch, 'epoch-4');
   assert.equal(options.feature, 'v2');
@@ -85,7 +85,12 @@ test('the options: defaults, every flag has a value, an unknown one is refused, 
   assert.equal(parseArgs(['--plan-tree-json', 'a.json', '--commit', 'x']).options.planTreeJson, 'a.json');
   assert.match(parseArgs(['--nope', '1']).error, /unknown argument '--nope'/u);
   assert.match(parseArgs(['--epoch']).error, /--epoch needs a value/u);
-  assert.match(parseArgs(['--branch-pattern', '(']).error, /not a regular expression/u);
+  assert.equal(parseArgs([]).options.branchPrefix, 'feat/v2-ep4-');
+  assert.match(parseArgs(['--branch-pattern', '(']).error, /unknown argument '--branch-pattern'/u, 'no free regular expression is taken from the command line');
+  for (const bad of ['feat/(x', 'a.*', '', '-x', 'x'.repeat(101), 'feat/v2 ep4-']) {
+    assert.match(parseArgs(['--branch-prefix', bad]).error ?? '', /--branch-prefix/u, `the prefix ${JSON.stringify(bad)} is refused`);
+  }
+  assert.equal(parseArgs(['--branch-prefix', 'feat/v3_ep1.']).options.branchPrefix, 'feat/v3_ep1.');
 });
 
 test('the union of intervals counts an overlap once and a missing end as nothing', () => {
@@ -103,9 +108,11 @@ test('the union of intervals counts an overlap once and a missing end as nothing
 test('the epics of the epoch are the epic items under it, and a pull request belongs to the epic its branch names', () => {
   const epics = epicsOf(TREE, 'epoch-4');
   assert.deepEqual(epics.map((one) => one.folder), ['e1-ask-hook', 'e2-sessions-creds', 'e3-claude-mod', 'e4-local-pages', 'e5-features-page'], 'the epic of epoch-3 is not one');
-  assert.deepEqual(pullRequestsOf(epics[0], PRS, OPTIONS.branchPattern).map((pr) => pr.number), [11]);
-  assert.deepEqual(pullRequestsOf(epics[1], PRS, OPTIONS.branchPattern).map((pr) => pr.number), [12]);
-  assert.deepEqual(pullRequestsOf(epics[4], PRS, OPTIONS.branchPattern), [], 'no branch, no pull request');
+  assert.deepEqual(pullRequestsOf(epics[0], PRS, OPTIONS.branchPrefix).map((pr) => pr.number), [11]);
+  assert.deepEqual(pullRequestsOf(epics[1], PRS, OPTIONS.branchPrefix).map((pr) => pr.number), [12]);
+  assert.deepEqual(pullRequestsOf(epics[4], PRS, OPTIONS.branchPrefix), [], 'no branch, no pull request');
+  const more = [{ number: 1, headRefName: 'feat/v2-ep4-e12-x' }, { number: 2, headRefName: 'feat/v2-ep4-e1/x' }, { number: 3, headRefName: 'feat/v2-ep4-e1x' }, { number: 4, headRefName: 'xfeat/v2-ep4-e1' }];
+  assert.deepEqual(pullRequestsOf(epics[0], more, OPTIONS.branchPrefix).map((pr) => pr.number), [2], 'the key ends at a dash, a slash or the end: e12 and e1x are not e1, and the prefix starts the branch');
 });
 
 test('CI of an epic is the union of the completed runs up to the merge: queued, running and both', () => {
@@ -151,7 +158,7 @@ test('a value that could not be measured is a dash with its reason, never a zero
   }
   const reasons = model.reasons.join('\n');
   assert.match(reasons, /\(#12\) is not merged yet/u);
-  assert.match(reasons, /no pull request has a head branch that matches .* for e5-features-page/u);
+  assert.match(reasons, /no pull request has a head branch feat\/v2-ep4-<key> for e5-features-page/u);
   assert.match(reasons, /no gate round, consultation, question or role job names this epic as its workItem/u);
   assert.match(reasons, /no round of this epic recorded a size/u);
   const text = render(model);
@@ -348,5 +355,5 @@ test('LIVE: the real coai-mcp --plan-tree answer, over a temp repository, is wha
   const table = readFileSync(out, 'utf8');
   // The task is declared done and no code gate covered it: it is in-progress and not gated (the owner's rule), so the epic counts 0 of 1 done.
   assert.match(table, /\| e1-live \| 0 of 1 \|/u, 'the epic and its task counts came from the real answer');
-  assert.match(table, /no pull request has a head branch that matches/u, 'a recorded answer of no pull request is a reason, not a crash');
+  assert.match(table, /no pull request has a head branch feat\/v2-ep4-<key>/u, 'a recorded answer of no pull request is a reason, not a crash');
 });

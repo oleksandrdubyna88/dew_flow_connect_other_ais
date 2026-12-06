@@ -22,17 +22,21 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 const DEFAULT_BIN = join('src_mcp', 'src', 'bin', 'Debug', 'net10.0', process.platform === 'win32' ? 'coai-mcp.exe' : 'coai-mcp');
 const DEFAULT_OUT = join('research', 'RESULTS_v2_speed_baseline.md');
-const DEFAULT_PATTERN = '^feat/v2-ep4-(e\\d+)(?:[-/]|$)';
+const DEFAULT_PREFIX = 'feat/v2-ep4-';
+/** A branch prefix is plain text of letters, digits and `/._-`, starts with a letter or digit, and is at most 100 characters: never a pattern. */
+const PREFIX_SHAPE = /^[A-Za-z0-9][A-Za-z0-9/._-]{0,99}$/u;
+/** What follows the prefix: the epic key (`e5`), then a dash, a slash or the end of the branch name. A fixed pattern, never built from input. */
+const KEY_AFTER_PREFIX = /^(e\d+)(?:[-/]|$)/u;
 const TIMEOUT_MS = 120_000;
 const MAX_BUFFER = 64 * 1024 * 1024;
 const FLAGS = new Set([
-  '--epoch', '--feature', '--out', '--bin', '--gh', '--repo', '--branch-pattern', '--plan-tree-json', '--prs-json', '--runs-json', '--prompts-json-file', '--commands-json-file', '--rules-json',
+  '--epoch', '--feature', '--out', '--bin', '--gh', '--repo', '--branch-prefix', '--plan-tree-json', '--prs-json', '--runs-json', '--prompts-json-file', '--commands-json-file', '--rules-json',
   '--now', '--commit',
 ]);
 
 /** The options of a command line, or `{ error }` naming what was wrong. Every flag takes one value. */
 export function parseArgs(argv) {
-  const options = { epoch: 'epoch-4', feature: 'v2', out: DEFAULT_OUT, bin: DEFAULT_BIN, gh: 'gh', repo: '', branchPattern: DEFAULT_PATTERN };
+  const options = { epoch: 'epoch-4', feature: 'v2', out: DEFAULT_OUT, bin: DEFAULT_BIN, gh: 'gh', repo: '', branchPrefix: DEFAULT_PREFIX };
   for (let at = 0; at < argv.length; at += 2) {
     const flag = argv[at];
     const value = argv[at + 1];
@@ -40,10 +44,8 @@ export function parseArgs(argv) {
     if (value === undefined) return { error: `${flag} needs a value` };
     options[flag.slice(2).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase())] = value;
   }
-  try {
-    new RegExp(options.branchPattern, 'u');
-  } catch {
-    return { error: '--branch-pattern is not a regular expression' };
+  if (!PREFIX_SHAPE.test(options.branchPrefix)) {
+    return { error: `--branch-prefix must be plain text: letters, digits and / . _ -, starting with a letter or digit, at most 100 characters (got ${JSON.stringify(options.branchPrefix)})` };
   }
   return { options };
 }
@@ -147,7 +149,7 @@ async function sources(options, io) {
     ? recorded(io.read, options.prsJson, 'gh pr list')
     : await ask(gh, ghArgsOf(options, ['pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,headRefName,createdAt,mergedAt,state']), 'gh pr list');
   const epics = tree.value === undefined ? [] : epicsOf(tree.value, options.epoch);
-  const branches = [...new Set(epics.flatMap((epic) => pullRequestsOf(epic, Array.isArray(prs.value) ? prs.value : [], options.branchPattern)).map((pr) => pr.headRefName))];
+  const branches = [...new Set(epics.flatMap((epic) => pullRequestsOf(epic, Array.isArray(prs.value) ? prs.value : [], options.branchPrefix)).map((pr) => pr.headRefName))];
   const runs = new Map();
   for (const branch of branches) runs.set(branch, await runsOfBranch(branch, options, io, ask));
   return {
@@ -170,11 +172,11 @@ export function epicsOf(tree, epoch) {
   return (tree.items ?? []).filter((item) => item.level === 'epic' && item.parent === parent);
 }
 
-/** The pull requests of one epic by the key (`e5`) the branch pattern finds in the head branch. */
-export function pullRequestsOf(epic, prs, pattern) {
+/** The pull requests of one epic: a head branch that starts with `prefix` and goes on with the epic's key (`e5`) and a dash, a slash or its end. */
+export function pullRequestsOf(epic, prs, prefix) {
   const key = /^(e\d+)-/u.exec(epic.folder)?.[1];
-  const matcher = new RegExp(pattern, 'u');
-  return key === undefined ? [] : prs.filter((pr) => matcher.exec(pr.headRefName ?? '')?.[1] === key);
+  const keyOf = (branch) => (branch.startsWith(prefix) ? KEY_AFTER_PREFIX.exec(branch.slice(prefix.length))?.[1] : undefined);
+  return key === undefined ? [] : prs.filter((pr) => keyOf(pr.headRefName ?? '') === key);
 }
 
 /** CI of one epic's runs up to the merge: the union of queue time, of run time and of both, and the intervals of both (`spans`). Runs that have not completed are left out and counted. */
@@ -193,13 +195,13 @@ export function ciOf(runs, mergedAt) {
 
 function epicRow(epic, input, note) {
   const roll = epic.rollup ?? {};
-  const mine = pullRequestsOf(epic, input.prs.value ?? [], input.pattern);
+  const mine = pullRequestsOf(epic, input.prs.value ?? [], input.prefix);
   const merged = mine.filter((pr) => Number.isFinite(instant(pr.mergedAt)));
   const mergedAt = merged.length > 0 ? Math.max(...merged.map((pr) => instant(pr.mergedAt))) : Number.NaN;
   const first = instant(roll.firstUtc);
   const row = { name: `${epic.folder}`, title: epic.title, tasks: epic.counts ? `${epic.counts.done} of ${epic.counts.total}` : note.dash('the tree has no task counts for this epic') };
   row.first = Number.isFinite(first) ? roll.firstUtc : note.dash('no gate round, consultation, question or role job names this epic as its workItem');
-  row.merged = Number.isFinite(mergedAt) ? new Date(mergedAt).toISOString() : note.dash(input.prs.value === undefined ? input.prs.reason : mine.length === 0 ? `no pull request has a head branch that matches ${input.pattern} for ${epic.folder}` : `the pull request of ${epic.folder} (#${mine.map((pr) => pr.number).join(', #')}) is not merged yet`);
+  row.merged = Number.isFinite(mergedAt) ? new Date(mergedAt).toISOString() : note.dash(input.prs.value === undefined ? input.prs.reason : mine.length === 0 ? `no pull request has a head branch ${input.prefix}<key> for ${epic.folder}` : `the pull request of ${epic.folder} (#${mine.map((pr) => pr.number).join(', #')}) is not merged yet`);
   const total = Number.isFinite(first) && Number.isFinite(mergedAt) ? (mergedAt - first) / 1000 : Number.NaN;
   row.total = total > 0 ? formatDuration(total) : note.dash(Number.isNaN(total) ? 'needs both the first event and the merge' : 'the first event is later than the merge');
   const gates = roll.rounds > 0 ? roll.gateSeconds : Number.NaN;
@@ -326,7 +328,7 @@ export function measure(options, input, meta) {
   const note = makeNotes();
   const tree = input.tree.value;
   const epics = tree === undefined ? [] : epicsOf(tree, options.epoch);
-  const rows = epics.map((epic) => epicRow(epic, { prs: input.prs, pattern: options.branchPattern, runsOf: input.runsOf }, note));
+  const rows = epics.map((epic) => epicRow(epic, { prs: input.prs, prefix: options.branchPrefix, runsOf: input.runsOf }, note));
   if (tree === undefined) rows.push({ name: '—', title: '', tasks: note.dash(input.tree.reason), first: '—', merged: '—', total: '—', gates: '—', queued: '—', running: '—', rest: '—', rounds: '—', jobs: '—', tokens: '—' });
   else if (epics.length === 0) note.dash(`the tree holds no epic under ${tree.featureDir}/${options.epoch}`);
   const share = rulesShare(input.rules, note);
