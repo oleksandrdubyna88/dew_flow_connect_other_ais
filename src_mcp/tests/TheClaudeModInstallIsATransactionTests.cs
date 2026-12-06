@@ -64,7 +64,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         await Task.CompletedTask;
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AnUpgrade_OverAFolderThatHoldsFiles_EndsWithTheNewFilesInPlace_NoAsideAndNoTemporaryFolder()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -80,7 +80,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         File.Exists(world.Record()).Should().BeFalse();
     }
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [MemberData(nameof(AllSteps))]
     public async Task AFailureAtAStep_PutsTheOldFolderAndTheOldRegistrationBack_ByteForByte_AndSaysTheStep(string step)
     {
@@ -105,7 +105,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
             ? $"{root["env"]?["CLAUDE_CODE_PLUGIN_DIRS"]}|{root["pluginConfigs"]?["coai-band"]?["options"]?["coaiPath"]}"
             : string.Empty;
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [InlineData(ClaudeMod.Steps.TempWritten)]
     [InlineData(ClaudeMod.Steps.FolderRenamed)]
     [InlineData(ClaudeMod.Steps.FolderRenamedUnrecorded)]
@@ -123,7 +123,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         ModSettingsOf(world.ClaudeSettingsText).Should().Be("|", "the mod's keys are not in the file");
     }
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [MemberData(nameof(AllSteps))]
     public async Task ARetryAfterAFailure_Succeeds(string step)
     {
@@ -140,7 +140,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         ModSettingsOf(world.ClaudeSettingsText).Should().Be($"{world.ModDir()}|{next}");
     }
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [MemberData(nameof(AllSteps))]
     public async Task AStopAtAStep_IsPutRightByTheNextRun_WhichEndsWithTheNewModInstalledAndRegistered_AndNoLeftover(string step)
     {
@@ -161,7 +161,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         (await world.RunAsync("--binary", next)).Out.Action("claude", "mod").Should().Be("none", "and the run after that has nothing to do");
     }
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [InlineData(ClaudeMod.Steps.TempWritten)]
     [InlineData(ClaudeMod.Steps.AsideMoved)]
     public async Task AStopThatLeftTheOldFolderMovedAside_GetsItBack_BeforeTheRunGoesOn(string step)
@@ -184,7 +184,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         File.Exists(world.Record()).Should().BeFalse();
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AnAsideOrATemporaryFolderTheRecordDoesNotName_IsNeverTouched()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -215,7 +215,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash());
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ARecordThatNamesAFolderOutsideTheModsFolder_IsIgnored_AndThatFolderIsKept()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -231,7 +231,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         File.ReadAllText(Path.Combine(outside, "keep.txt")).Should().Be("keep");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AFailedDeleteOfTheAside_AfterAGoodRegistration_IsNotRolledBack_AndTheNextRunFinishesIt()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -264,7 +264,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         }
     });
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AFailedDeleteOfTheAside_IsReportedOnTheDoneTarget_AndTheNextRunFinishesIt_EvenAfterThePersonChangedTheSettings()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -286,7 +286,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         File.Exists(world.Record()).Should().BeFalse();
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AStopRightBeforeTheAsideIsDeleted_IsFinishedByTheNextRun()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -305,7 +305,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         ModSettingsOf(world.ClaudeSettingsText).Should().Be($"{world.ModDir()}|{next}");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AStopRightAfterAnUndoMovedTheOldFolderBack_NeverLetsTheNextRunDeleteThatOldFolder()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -325,7 +325,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         File.Exists(world.Record()).Should().BeFalse();
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AStopOfARemoveRun_AfterTheSettingsWereChanged_IsFinishedByTheNextRemoveRun()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -345,7 +345,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         (await world.RunAsync("--remove")).Out.Action("claude", ClaudeMod.KindWord).Should().Be("none", "and the run after that has nothing to do");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task TwoClaudeFolders_OfOneHome_KeepARecordEach_SoARunInOneNeverLosesTheStoppedRunOfTheOther()
     {
         using var world = InstallWorld.Create(codex: false, claudeConfigDir: true);
@@ -366,7 +366,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         world.ModsFolderNames().Should().Equal(new[] { "coai-band" }, "the first folder's own record was still there, so its next run put the aside back");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AFailedReadBack_NeverOverwritesAnEditAnotherProgramMadeAfterTheWrite()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -402,7 +402,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         throw new Killed();
     };
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AStopWhileAnUndoDeletesTheNewFolder_RightAfterItWasMovedOut_OrHalfWayThroughTheDelete_IsFinishedByTheNextRun_WithTheOldFolderBack(bool halfWay)
@@ -425,7 +425,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         File.Exists(world.Record()).Should().BeFalse();
     }
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AStopWhileARemoveRunDeletesOurFolder_RightAfterItWasMovedOut_OrHalfWayThroughTheDelete_IsFinishedByTheNextRemoveRun(bool halfWay)
@@ -446,7 +446,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0, "and an install after that is not refused as 'not made by this installer'");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ARecoveryThatFindsTheRegistrationWritten_SavesTheRunAsCommitted_BeforeItDeletesTheAside()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -471,7 +471,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         File.Exists(world.Record()).Should().BeFalse();
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ASettingsFileThatAnotherProgramBreaksDuringARemoveRun_IsRefused_NotACrash_AndTheRecordGoes()
     {
         using var world = InstallWorld.Create(codex: false);

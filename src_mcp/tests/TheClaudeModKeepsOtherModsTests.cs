@@ -40,7 +40,7 @@ public sealed class TheClaudeModKeepsOtherModsTests
         settings["pluginConfigs"]!["coai-band"]!["options"]!["coaiPath"]!.GetValue<string>().Should().Be(world.Binary);
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AgentModelsFirst_ThenCoai_BothAreRegistered_OnTheVariableRoad()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -54,7 +54,7 @@ public sealed class TheClaudeModKeepsOtherModsTests
         enabled.Should().BeGreaterThan(-1, "the lines of the other mod are as its installer wrote them, byte for byte");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task CoaiFirst_ThenAStandInOfTheAgentModelsInstall_BothAreRegistered_AndASecondCoaiRunChangesNothing()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -75,7 +75,7 @@ public sealed class TheClaudeModKeepsOtherModsTests
         BothAreRegistered(world);
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AnEntryThatWasInTheList_StaysByteForByte_WhateverItLooksLike()
     {
         using var world = InstallWorld.Create(codex: false);

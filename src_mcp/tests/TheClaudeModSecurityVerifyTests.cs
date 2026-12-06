@@ -28,7 +28,7 @@ public sealed class TheClaudeModSecurityVerifyTests
 
     // ---------- E3S-1 ----------
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S1_ThePathIsWrittenWhereClaudeCodeReadsAModsOptions_PluginConfigsNameOptionsCoaiPath_AndNowhereElse()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -42,7 +42,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         ClaudeModSettings.Read(world.ClaudeSettingsText, world.Host()).Should().Be(new ClaudeModSettings.State(true, world.Binary));
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S1_AnOlderInstallsKeyOneLevelUp_IsMovedIntoOptions_AndEveryOtherKeyStays()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -64,7 +64,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         Settings(world)["pluginConfigs"]!["z-mod"]!["a"]!.GetValue<int>().Should().Be(1);
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S1_ARemove_TakesOnlyOurOption_AndKeepsTheOtherOptionsOfTheBlock()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -92,7 +92,7 @@ public sealed class TheClaudeModSecurityVerifyTests
 
     // ---------- E3S-4 ----------
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S4_TheSamePathThatIsNotCurrent_IsUpdated_WithoutBinary()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -107,7 +107,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash());
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S4_AStoppedRunOfTheSamePath_IsFinishedByAPlainRun()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -128,7 +128,7 @@ public sealed class TheClaudeModSecurityVerifyTests
 
     // ---------- E3S-3 ----------
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S3_AFileAnotherProgramWroteAfterOurWrite_IsNotOverwrittenByTheUndo()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -189,7 +189,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         }
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S3_AFailedStepLeavesTheSettingsBytesAsTheyWere_ByteForByte()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -221,7 +221,7 @@ public sealed class TheClaudeModSecurityVerifyTests
 
     // ---------- E3S-6 ----------
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [InlineData(ClaudeMod.Steps.AsideMovedUnrecorded)]
     [InlineData(ClaudeMod.Steps.FolderRenamedUnrecorded)]
     public async Task E3S6_AStopBetweenAMoveAndTheRecord_LeavesNothingForEver(string window)
@@ -246,7 +246,7 @@ public sealed class TheClaudeModSecurityVerifyTests
 
     // ---------- E3S-7 ----------
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S7_AModFolderThatIsNotOurs_IsNeverReplacedMovedOrDeleted()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -263,7 +263,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         ClaudeModSettings.Read(world.ClaudeSettingsText, world.Host()).InDirs.Should().BeFalse("nothing was registered");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S7_ARemoveDoesNotDeleteAFolderWithoutOurMarker_AndLeavesTheRegistrationAsItWas()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -278,7 +278,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         ClaudeModSettings.Read(world.ClaudeSettingsText, world.Host()).Should().Be(new ClaudeModSettings.State(true, world.Binary), "the mod's registration is as it was (the hook and the MCP entry of the same run are removed)");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S7_TheMarkerIsInOurFolder_AndARemoveTakesTheFolderAway()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -292,7 +292,7 @@ public sealed class TheClaudeModSecurityVerifyTests
 
     // ---------- E3S-8 ----------
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S8a_AListOfFoldersInTheShell_IsWrittenBeforeOurs_SoItIsNotLostWhenTheBlockReplacesIt()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -306,7 +306,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         Settings(world)["env"]!["CLAUDE_CODE_PLUGIN_DIRS"]!.GetValue<string>().Should().Be($"/shell/one{delimiter}/shell/two", "the entries the person listed stay");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task E3S8a_AValueTheBlockAlreadyHolds_IsNeverMergedWithTheShells()
     {
         using var world = InstallWorld.Create(codex: false);

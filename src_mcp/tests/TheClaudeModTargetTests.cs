@@ -17,7 +17,7 @@ public sealed class TheClaudeModTargetTests
 
     private static JsonNode Settings(InstallWorld world) => JsonNode.Parse(world.ClaudeSettingsText)!;
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AFirstInstall_WritesTheEmbeddedFiles_RegistersTheRoad_AndLeavesNoTraceOfTheSteps()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -51,7 +51,7 @@ public sealed class TheClaudeModTargetTests
         modules.Should().OnlyContain(module => ClaudeMod.EmbeddedFiles.ContainsKey("hooks/" + module.TrimStart('.', '/')), "the module the plugin names is carried");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AnUpgrade_OverAFolderThatHoldsFiles_ReplacesItWhole_NoAsideNoTemporaryFolder()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -83,7 +83,7 @@ public sealed class TheClaudeModTargetTests
         world.HomeHash().Should().Be(before);
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ANewBinary_ReplacesThePathInTheModConfig_AndTheFiles()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -99,7 +99,7 @@ public sealed class TheClaudeModTargetTests
         ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash());
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ARemoveRun_TakesOutOurEntryAndOurFolderOnly()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -143,7 +143,7 @@ public sealed class TheClaudeModTargetTests
         settings["pluginConfigs"].Should().BeNull();
     }
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [InlineData("[]")]
     [InlineData("\"text\"")]
     [InlineData("{\"env\": []}")]
@@ -208,7 +208,7 @@ public sealed class TheClaudeModTargetTests
         Directory.GetFileSystemEntries(elsewhere).Should().BeEmpty();
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task TheOtherTargetsOfTheSameRun_AreNotHeldBackByTheMod()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -227,7 +227,7 @@ public sealed class TheClaudeModTargetTests
         InstallTargets.For(Client.Claude).Select(target => target.Kind).Should().Equal("mcp", "hook", "ask-hook", "mod");
     }
 
-    [Theory]
+    [Theory(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     [InlineData("{\"env\": {}, \"env\": {}}", "env")]
     [InlineData("{\"env\": {\"CLAUDE_CODE_PLUGIN_DIRS\": \"/a\", \"CLAUDE_CODE_PLUGIN_DIRS\": \"/b\"}}", "env.CLAUDE_CODE_PLUGIN_DIRS")]
     [InlineData("{\"pluginConfigs\": {}, \"pluginConfigs\": {}}", "pluginConfigs")]
@@ -246,7 +246,7 @@ public sealed class TheClaudeModTargetTests
         Directory.Exists(world.ModsDir()).Should().BeFalse("no folder was made");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ASettingsFileThatHoldsOnlyAByteOrderMarkAndWhiteSpace_IsTakenAsBlank_AndKeepsItsMark()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -262,7 +262,7 @@ public sealed class TheClaudeModTargetTests
         Directory.Exists(world.ModDir()).Should().BeTrue(err);
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task AShellListOfPluginFolders_IsKeptAsItIs_AnEntryThatEndsInASpaceIncluded()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -288,7 +288,7 @@ public sealed class TheClaudeModTargetTests
         restore.Reason.Should().Be(ClaudeMod.WindowsSkip);
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ARestore_OfAnInstallThatReplacedOldFiles_WritesBackTheEarlierPath_WithTheCurrentFiles()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -360,7 +360,7 @@ public sealed class TheClaudeModTargetTests
         plan.After.Args.Should().BeEmpty("the marks describe the disk then, never the entry to write");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ASettingsFileWithAnEscapedLoneSurrogateAnywhere_IsRefusedByTheMod_AndTheRunDoesNotCrash()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -373,7 +373,7 @@ public sealed class TheClaudeModTargetTests
         Directory.Exists(world.ModsDir()).Should().BeFalse("no folder was made");
     }
 
-    [Fact]
+    [Fact(Skip = NativeWindows.Reason, SkipType = typeof(NativeWindows), SkipWhen = nameof(NativeWindows.Is))]
     public async Task ASettingsFileOfOnlyANonBreakingSpace_IsNotBlank_ItIsRefusedAsNotJson()
     {
         using var world = InstallWorld.Create(codex: false);

@@ -61,3 +61,14 @@ internal static class ModWorld
         File.WriteAllText(Path.Combine(folder, "old-sub", "gone.txt"), "this file is not in the new mod");
     }
 }
+
+/// <summary>
+/// The skip of a mod scenario on native Windows: the mod target plans nothing there (SPEC decision 3, <see cref="ClaudeMod.WindowsSkip"/>), so a test that installs, stops or removes the mod has nothing to run. The skip itself is
+/// tested on every OS (<c>TheClaudeModTargetTests.OnNativeWindows_TheModIsSkipped_AndSaysWhy_AndARestorePutsNothingThere</c>).
+/// </summary>
+public static class NativeWindows
+{
+    public const string Reason = "the coai band mod is not installed on native Windows (the target plans nothing there); this scenario runs on Linux and macOS";
+
+    public static bool Is => OperatingSystem.IsWindows();
+}
