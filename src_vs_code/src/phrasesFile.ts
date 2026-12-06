@@ -10,13 +10,15 @@ import type { Phrase } from './phrases';
  * most: 30 phrases of 2000 characters). The server reads it (`BandJsonMode.cs`) and never writes it. The shape and the
  * limits are one fact written down twice, so both sides read `shared/band-phrases-vectors.json` in their tests.</p>
  *
- * <p><b>When it is written.</b> When the phrases change, and one time after the sidebar said `menuReady`. NEVER during
+ * <p><b>When it is written.</b> When the phrases change, when the data directory changes (the new directory has no copy
+ * yet), and one time after the sidebar said `menuReady`. NEVER during
  * activation: the activation has a 2 second budget, and a disk write is not part of it — building a {@link PhrasesFile}
  * touches nothing, and the two entry points are called by the editor's own events.</p>
  *
  * <p><b>Nothing here throws.</b> The writes run one after another on a chain, each its own unit: one that fails is logged
- * and the next one still runs. A failed write leaves the "last written" text unset, so the next change (or the same list
- * again) tries again.</p>
+ * and the next one still runs. That holds for the data directory too: one that cannot be worked out (a setting written
+ * by hand) is logged like a failed write. A failed write leaves the "last written" path and text as they were, so the
+ * next change (or the same list again) tries again.</p>
  */
 
 /**
@@ -80,13 +82,13 @@ export interface PhrasesFilePorts {
 export class PhrasesFile {
   /** Writes follow one another: two never overlap, and the last request leaves its list in the file. */
   private chain: Promise<void> = Promise.resolve();
-  /** The text the file holds now, as far as this activation knows; `undefined` until a write succeeded. */
-  private written: string | undefined;
+  /** The file and the text it holds now, as far as this activation knows; `undefined` until a write succeeded. The same text in another directory is a new write. */
+  private written: { readonly path: string; readonly text: string } | undefined;
   private isReady = false;
 
   constructor(private readonly ports: PhrasesFilePorts) {}
 
-  /** The setting changed. Writes the list unless the file already holds exactly that text. */
+  /** The phrases or the data directory changed. Writes the list unless that file already holds exactly that text. */
   changed(): Promise<void> {
     return this.queue(false);
   }
@@ -102,22 +104,26 @@ export class PhrasesFile {
   }
 
   private queue(isForced: boolean): Promise<void> {
-    this.chain = this.chain.then(() => this.write(isForced));
+    // Both branches run the write: a link that rejected must never make every later write skip.
+    const run = (): Promise<void> => this.write(isForced);
+    this.chain = this.chain.then(run, run);
 
     return this.chain;
   }
 
   private async write(isForced: boolean): Promise<void> {
-    const path = join(this.ports.dataDir(), PHRASES_FILE_NAME);
+    // The path is worked out INSIDE the try: `dataDir` throws for a setting written by hand, and a throw here would reject the chain.
+    let path: string | undefined;
     try {
+      path = join(this.ports.dataDir(), PHRASES_FILE_NAME);
       const text = phrasesFileText(this.ports.phrases());
-      if (!isForced && text === this.written) {
+      if (!isForced && text === this.written?.text && path === this.written.path) {
         return;
       }
       await this.ports.write(path, text);
-      this.written = text;
+      this.written = { path, text };
     } catch (error) {
-      this.ports.log(`coai: the phrase file ${path} could not be written`, error);
+      this.ports.log(`coai: the phrase file ${path ?? PHRASES_FILE_NAME} could not be written`, error);
     }
   }
 }

@@ -98,40 +98,66 @@ internal static class ClaudeHookFixtures
         list.Contains(';') || System.Text.RegularExpressions.Regex.IsMatch(list, @"^[A-Za-z]:[\\/]") ? ';' : ':';
 
     /// <summary>The settings with the mod's keys and our handlers' groups (SessionStart and AskUserQuestion) taken out, and the containers that held only them — what the file was before the install, as a document.</summary>
-    internal static JsonNode WithoutOurs(string settings)
+    internal static JsonNode WithoutOurs(string settings) => WithoutOurHooks(WithoutModKeys(JsonNode.Parse(settings)!.AsObject()));
+
+    /// <summary>
+    /// The settings with only our handlers' groups taken out — the mod's keys stay. What a file must equal when the MOD target refused it: the hook targets may still add their groups, but a mod key there would be a write the
+    /// refusal let through.
+    /// </summary>
+    internal static JsonNode WithoutOurHooks(string settings) => WithoutOurHooks(JsonNode.Parse(settings)!.AsObject());
+
+    private static JsonObject WithoutModKeys(JsonObject root) => WithoutModConfig(WithoutModDirsEntry(root));
+
+    /// <summary>Our entry taken out of <c>env.CLAUDE_CODE_PLUGIN_DIRS</c>; the variable, then <c>env</c>, go when nothing else is left in them.</summary>
+    private static JsonObject WithoutModDirsEntry(JsonObject root)
     {
-        var root = JsonNode.Parse(settings)!.AsObject();
-        if (root["env"] is JsonObject env && env[ClaudeModKey] is JsonValue dirs && dirs.TryGetValue<string>(out var list))
+        if (root["env"] is not JsonObject env || env[ClaudeModKey] is not JsonValue dirs || !dirs.TryGetValue<string>(out var list))
         {
-            var delimiter = ListDelimiter(list);
-            var rest = list.Split(delimiter).Where(entry => !entry.EndsWith("/mods/coai-band", StringComparison.Ordinal) && !entry.EndsWith("\\mods\\coai-band", StringComparison.Ordinal)).ToArray();
-            if (rest.Length == 0)
-            {
-                env.Remove(ClaudeModKey);
-                if (env.Count == 0)
-                {
-                    root.Remove("env");
-                }
-            }
-            else
-            {
-                env[ClaudeModKey] = string.Join(delimiter, rest);
-            }
+            return root;
         }
 
-        if (root["pluginConfigs"] is JsonObject configs)
+        var delimiter = ListDelimiter(list);
+        var rest = list.Split(delimiter).Where(entry => !IsOurDirsEntry(entry)).ToArray();
+        if (rest.Length > 0)
         {
-            if (configs["coai-band"] is JsonObject)
-            {
-                configs.Remove("coai-band");
-            }
+            env[ClaudeModKey] = string.Join(delimiter, rest);
 
-            if (configs.Count == 0)
-            {
-                root.Remove("pluginConfigs");
-            }
+            return root;
         }
 
+        env.Remove(ClaudeModKey);
+
+        return env.Count == 0 ? Without(root, "env") : root;
+    }
+
+    private static bool IsOurDirsEntry(string entry) =>
+        entry.EndsWith("/mods/coai-band", StringComparison.Ordinal) || entry.EndsWith("\\mods\\coai-band", StringComparison.Ordinal);
+
+    /// <summary><c>pluginConfigs["coai-band"]</c> taken out; <c>pluginConfigs</c> goes when nothing else is left in it.</summary>
+    private static JsonObject WithoutModConfig(JsonObject root)
+    {
+        if (root["pluginConfigs"] is not JsonObject configs)
+        {
+            return root;
+        }
+
+        if (configs["coai-band"] is JsonObject)
+        {
+            configs.Remove("coai-band");
+        }
+
+        return configs.Count == 0 ? Without(root, "pluginConfigs") : root;
+    }
+
+    private static JsonObject Without(JsonObject root, string key)
+    {
+        root.Remove(key);
+
+        return root;
+    }
+
+    private static JsonObject WithoutOurHooks(JsonObject root)
+    {
         if (root["hooks"] is JsonObject hooks)
         {
             TakeOut(hooks, "SessionStart", IsOurs);

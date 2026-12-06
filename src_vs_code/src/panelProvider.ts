@@ -357,7 +357,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /**
-   * The phrase file the Claude mod's band reads (`phrasesFile.ts`): written when `coai.phrases` changes and once after the sidebar's
+   * The phrase file the Claude mod's band reads (`phrasesFile.ts`): written when `coai.phrases` or the data directory changes, and once after the sidebar's
    * `menuReady`, never during activation. Built with no write; the ports are read at the moment of a write.
    */
   private readonly phrasesFile = new PhrasesFile({

@@ -341,11 +341,17 @@ public sealed class TheClaudeModSecurityVerifyTests
         var drive = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"D:\config\claude", _ => null }, isWindows: true);
         var share = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"\\server\share\claude", _ => null }, isWindows: true);
         var relative = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"config\claude", _ => null }, isWindows: true);
+        var driveRelative = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"C:config\claude", _ => null }, isWindows: true);
+        var rootOfCurrentDrive = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"\config\claude", _ => null }, isWindows: true);
+        var forwardSlash = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => "D:/config/claude", _ => null }, isWindows: true);
 
         withSemicolon.ModDirRefusal.Should().Contain(";");
         drive.ModDirRefusal.Should().BeEmpty("a colon after the drive letter is not the delimiter on Windows");
         share.ModDirRefusal.Should().BeEmpty();
         relative.ModDirRefusal.Should().Contain("absolute");
+        driveRelative.ModDirRefusal.Should().Contain("absolute", "C:config is relative to the current folder of drive C");
+        rootOfCurrentDrive.ModDirRefusal.Should().Contain("absolute", "a path from the root of the current drive depends on that drive");
+        forwardSlash.ModDirRefusal.Should().BeEmpty("a drive letter, a colon and a forward slash is absolute too");
     }
 
     // ---------- E3S-11 ----------

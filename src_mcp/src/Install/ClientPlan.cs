@@ -35,6 +35,11 @@ internal static class ClientPlan
             return PlannedTarget.Nothing(target.Cli, target.Kind, target.FileOf(host), skipped);
         }
 
+        if (target is ClaudeMod && host.IsWindows)
+        {
+            return PlannedTarget.Nothing(target.Cli, target.Kind, target.FileOf(host), ClaudeMod.WindowsSkip);
+        }
+
         var file = target.FileOf(host);
         if (read is not ConfigRead.Found found)
         {
@@ -122,8 +127,7 @@ internal static class ClientPlan
 
     private static PlannedTarget Moved(IInstallTarget target, string file, ConfigRead.Found found, McpEntry registered, PlanInputs inputs)
     {
-        // The SAME path that is not current (a mod whose files are old, a run that was stopped) is this binary's own to bring up to date: only ANOTHER binary is left standing (E3S-4).
-        if (!SamePath(registered.Command, inputs.Binary, inputs.IsWindows) && !inputs.BinaryExplicit && inputs.Exists(registered.Command) && !InSameVersionsFolder(registered.Command, inputs.Binary))
+        if (LeavesAnotherStanding(registered.Command, inputs))
         {
             return PlannedTarget.Nothing(
                 target.Cli, target.Kind, file,
@@ -131,10 +135,20 @@ internal static class ClientPlan
                 [.. found.ShadowedBy, $"registered:{registered.Command}"]);
         }
 
+        var reason = SamePath(registered.Command, inputs.Binary, inputs.IsWindows)
+            ? "this binary is registered, but what it registered is not current (old files, a partial registration or a stopped run); it is brought up to date"
+            : "the registered binary is not this one; the command is replaced and its environment and arguments are kept";
+
         return new PlannedTarget(
-            target.Cli, target.Kind, file, PlanAction.Update, target.Via(PlanAction.Update), registered, target.WithCommand(registered, inputs.Binary), found.ShadowedBy,
-            "the registered binary is not this one; the command is replaced and its environment and arguments are kept");
+            target.Cli, target.Kind, file, PlanAction.Update, target.Via(PlanAction.Update), registered, target.WithCommand(registered, inputs.Binary), found.ShadowedBy, reason);
     }
+
+    /// <summary>
+    /// Whether ANOTHER live coai-mcp is registered and is left standing: not this path, not named with <c>--binary</c>, present on the disk, and not an older place of this one. The SAME path that is not current (a mod whose files are
+    /// old, a run that was stopped) is this binary's own to bring up to date (E3S-4).
+    /// </summary>
+    private static bool LeavesAnotherStanding(string registered, PlanInputs inputs) =>
+        !SamePath(registered, inputs.Binary, inputs.IsWindows) && !inputs.BinaryExplicit && inputs.Exists(registered) && !InSameVersionsFolder(registered, inputs.Binary);
 
     /// <summary>The restore of <paramref name="target"/>: the file's entry goes back to <paramref name="before"/>, but only when it is still what the install wrote (<paramref name="after"/>).</summary>
     internal static PlannedTarget Restore(IInstallTarget target, InstallHost host, ConfigRead read, McpEntry? before, McpEntry? after, bool inClaudeSession = false, AskHookCapability? askHook = null)
@@ -145,9 +159,25 @@ internal static class ClientPlan
             return PlannedTarget.Nothing(target.Cli, target.Kind, file, notMeasured + "; a restore would write our group, so it is not put back");
         }
 
+        if (target is ClaudeMod && host.IsWindows)
+        {
+            return PlannedTarget.Nothing(target.Cli, target.Kind, file, ClaudeMod.WindowsSkip);
+        }
+
         if (read is not ConfigRead.Found found)
         {
             return PlannedTarget.Refused(target.Cli, target.Kind, file, $"{file} cannot be changed: {((ConfigRead.Unreadable)read).Reason}");
+        }
+
+        // The mod's saved entry carries marks of the disk as it was (old files, a stopped run): a restore writes back the registration of that path with the current files, or nothing when it named no path.
+        if (target is ClaudeMod && before is not null)
+        {
+            if (ClaudeMod.Restorable(before) is not { } restorable)
+            {
+                return PlannedTarget.Nothing(target.Cli, target.Kind, file, ClaudeMod.NoPathToRestore, found.ShadowedBy);
+            }
+
+            before = restorable;
         }
 
         if (before is null ? found.Entry is null : before.Same(found.Entry))

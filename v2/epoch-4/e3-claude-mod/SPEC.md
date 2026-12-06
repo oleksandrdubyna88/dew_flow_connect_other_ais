@@ -72,8 +72,11 @@ an empty list. The mode stays a reader and never makes the data directory.
   program starts.
 - On a timeout, and when the session ends or the mod is unloaded, the whole process tree of the call is killed and
   reaped before the next tick starts. The call runs in its own process group; the group gets the kill signal; the tick
-  waits for the exit. At a session end (an unload raises one too) the call writes its supervisor's pid into a file in the mod's
+  waits for the exit, and the supervisor waits up to half a second until no member of the group is left, not even a zombie.
+  At a session end (an unload raises one too) the call writes its supervisor's pid into a file in the mod's
   data folder, and the second script stops that supervisor, whose trap kills the group; it returns when the supervisor is gone.
+  A call that has no pid file (the mod's data folder could not be worked out) cannot be stopped this way: it ends by its own
+  3 second watchdog.
 - Three parts: phrase buttons (a press puts the text into the prompt box and does not send it), one row for each active
   `cons` and `consask`, each open failure in red with its title cut to 120 characters.
 - Every text from the JSON is shown as text. Control characters and escape sequences are removed from what is SHOWN.
@@ -109,10 +112,13 @@ A new target of the Claude client, kind `mod`, after the two that exist.
    place, or a temporary folder) first restores or removes them. Only a folder that the install record names is ever
    moved or deleted. Task s3 t3 tests a failure and a stop at each step, and a retry. The record is written BEFORE each move
    and a later run decides what to undo from what is on the disk, so a run that ends between a move and the next record
-   leaves nothing behind. The settings are put back only while the file still holds the bytes this run wrote, with the mode
-   it has, and a settings file is never deleted by the undo.
-   **Only a folder this installer made is ever replaced or deleted:** it holds the marker file `.coai-installed`. A
-   `mods/coai-band` without it is left as it is and the target is refused with a sentence.
+   leaves nothing behind. The settings are put back only when the file holds the bytes this run wrote at the moment they are
+   compared, with the mode it has, and a settings file is never deleted by the undo. Residual race: a write by another program
+   between that compare and the rename is overwritten (Claude Code takes no lock, so there is no shared one).
+   **Only a mod folder this installer made is ever replaced or deleted:** `mods/coai-band` must hold the marker file
+   `.coai-installed`. A `mods/coai-band` without it is left as it is and the target is refused with a sentence. The marker
+   rule is for the mod folder only: the temporary folder and the aside are deleted by the name the install record holds
+   (the shape `ClaudeMod` makes, beside the mod folder), because a stop can come before the marker is written into them.
 5. It registers the mod by the measured road. With the variable road the value is appended with the delimiter of the
    platform. An entry that was there stays, byte for byte — the raw bytes of the value, escapes included. A value in the
    shell variable is replaced by the settings value (measured), so when the settings have none, the shell's entries are

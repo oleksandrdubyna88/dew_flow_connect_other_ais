@@ -41,25 +41,20 @@ function standIn(name) {
   return { dir, program }
 }
 
-/** Runs the supervisor as the engine would: argv with no shell text of ours. Resolves with the exit code and the time it took. */
+/** Runs the supervisor as the engine would: argv with no shell text of ours. Resolves with the exit code and the time it took, after its stdout and stderr have closed (so the stdout is whole). */
 function run(argv, env, cwd) {
   const started = Date.now()
   return new Promise(resolve => {
     const child = spawn(argv[0], argv.slice(1), { env: { PATH: process.env.PATH, ...env }, cwd, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     child.stdout.on('data', chunk => (stdout += chunk))
-    child.on('exit', (code, signal) => resolve({ code: code ?? 128, signal, stdout, ms: Date.now() - started, child }))
+    child.on('close', (code, signal) => resolve({ code: code ?? 128, signal, stdout, ms: Date.now() - started, child }))
   })
 }
 
-/** Dead: no such process, or a zombie that waits for its parent (a killed process nobody has reaped YET is not running). */
+/** Gone: no such process at all. A zombie is NOT gone: the SPEC wants the tree killed AND reaped when the call returns, so a member left unreaped fails the test. */
 function isGone(pid) {
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
-    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) === 'Z'
-  } catch {
-    return true
-  }
+  return !existsSync(`/proc/${pid}`)
 }
 
 const pidOf = (dir, file) => Number(readFileSync(join(dir, file), 'utf8').trim())
@@ -102,6 +97,33 @@ test('after the timeout the program, its child and its grandchild are gone — e
   const pids = ['prog.pid', 'child.pid', 'grand.pid', 'own.pid'].map(file => pidOf(dir, file))
   assert.equal(new Set(pids).size, 4, 'four different processes were made')
   for (const pid of pids) assert.equal(isGone(pid), true, `process ${pid} is gone at the moment the call returned`)
+})
+
+/**
+ * A reaper that is SLOW. A perl process makes itself the child subreaper (prctl PR_SET_CHILD_SUBREAPER = 36, by the x86-64 syscall number 157), starts the
+ * supervisor, and reaps the orphans of the killed group only every 300 ms. It looks at the supervisor every 10 ms, and at the moment the supervisor has exited it
+ * prints which processes of the stand-in still exist, running or as a zombie: `rc=<exit> left=<pids>`. The real reaper of the orphans (init, or a subreaper of
+ * the session) can be as late as this one, so a supervisor that returns as soon as it has sent the kill leaves its group unreaped here.
+ */
+const SLOW_REAPER = `
+use POSIX ":sys_wait_h";
+syscall(157, 36, 1, 0, 0, 0) == 0 or exit 90;
+my $kid = fork() // exit 91;
+if ($kid == 0) { exec @ARGV; exit 127 }
+sub done { my @left; for my $f (qw(prog.pid child.pid grand.pid own.pid)) { open(my $h, "<", "$ENV{BAND_DIR}/$f") or next; my $p = <$h>; chomp $p; push @left, $p if -e "/proc/$p" } print "rc=", $? >> 8, " left=@left\\n"; exit 0 }
+my $tick = 0;
+while (1) {
+  done() if waitpid($kid, WNOHANG) == $kid;
+  if (++$tick % 30 == 0) { while ((my $p = waitpid(-1, WNOHANG)) > 0) { done() if $p == $kid } }
+  select(undef, undef, undef, 0.01);
+}
+`
+
+test('the call returns only after its killed group is reaped too: with a slow reaper of the orphans, no process of the tree is left, not even a zombie', { skip: process.platform === 'linux' && process.arch === 'x64' && existsSync('/usr/bin/perl') ? false : 'the slow reaper is perl calling prctl by the x86-64 syscall number' }, async () => {
+  const { dir, program } = standIn('slow-reaper')
+  const r = await run(['/usr/bin/perl', '-e', SLOW_REAPER, '--', ...launchArgv(program, 1)], { BAND_DIR: dir, BAND_MODE: 'tree' })
+  assert.equal(r.code, 0, 'the slow reaper ran (90: prctl refused, 91: fork failed)')
+  assert.equal(r.stdout, `rc=${EXIT_TIMEOUT} left=\n`, 'the supervisor ended by its watchdog, and every process of the tree was gone and reaped when it returned')
 })
 
 test('the supervisor alone: a TERM to it kills the whole group of the program too (a session that ends)', async () => {

@@ -53,13 +53,18 @@ internal sealed record InstallHost(
                 return $"the Claude folder {ClaudeDir} holds the character '{PluginDirsDelimiter}', which separates the entries of CLAUDE_CODE_PLUGIN_DIRS, so the mod folder cannot be listed; nothing was changed";
             }
 
-            var isAbsolute = IsWindows
-                ? ClaudeDir.Length > 2 && (ClaudeDir[1] == ':' || ClaudeDir.StartsWith("\\\\", StringComparison.Ordinal))
-                : ClaudeDir.StartsWith('/');
+            var isAbsolute = IsWindows ? IsWindowsAbsolute(ClaudeDir) : ClaudeDir.StartsWith('/');
 
             return isAbsolute ? string.Empty : $"the Claude folder {ClaudeDir} is not an absolute path (CLAUDE_CONFIG_DIR must be one), so the mod folder cannot be listed; nothing was changed";
         }
     }
+
+    /// <summary>
+    /// A Windows path that names one folder whatever the current folder is: a drive letter, a colon and a separator (<c>C:\x</c>, <c>C:/x</c>), or a share (<c>\\server\share</c>). <c>C:config</c> is relative to the current folder
+    /// of drive C, and <c>\x</c> to the current drive: neither is absolute.
+    /// </summary>
+    private static bool IsWindowsAbsolute(string path) =>
+        (path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/') || (path.Length > 2 && path.StartsWith("\\\\", StringComparison.Ordinal));
 
     /// <summary>Codex's global instruction file: <c>${CODEX_HOME:-$HOME/.codex}/AGENTS.md</c> (measured on codex-cli 0.171.0).</summary>
     internal string CodexAgents => Join(CodexHome.Length > 0 ? CodexHome : Join(Home, ".codex"), "AGENTS.md");
@@ -107,7 +112,7 @@ internal sealed record InstallHost(
                 ["CODEX_HOME"] = NullIfEmpty(Value("CODEX_HOME")),
             },
             InSession(Value("CLAUDE_CODE_CHILD_SESSION")),
-            Value("CLAUDE_CODE_PLUGIN_DIRS"));
+            env("CLAUDE_CODE_PLUGIN_DIRS") ?? string.Empty); // as the shell has it, never trimmed: an entry may end in a space, and the list is written back with every entry it held
     }
 
     /// <summary>Claude Code starts every process of a session with <c>CLAUDE_CODE_CHILD_SESSION</c> set, and its own commands that read a server definition from stdin refuse to run when it is (measured in claude 2.1.330's binary and run).</summary>

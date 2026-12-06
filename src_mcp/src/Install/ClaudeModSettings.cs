@@ -16,6 +16,8 @@ namespace CoaiMcp.Install;
 /// byte for byte, escapes and all (E3S-11): our entry is inserted before the closing quote of the value as it stands, or cut out of the raw text of the value together with one delimiter.</para>
 /// <para><b>A value in the process environment is replaced</b> by the value of this block (measured: the settings value wins). So when the block has no value yet and the shell has one when the installer runs
 /// (<see cref="InstallHost.ShellPluginDirs"/>), the shell's entries are written first and ours after them (E3S-8a): nothing the person listed is lost. A value the block already holds is never merged with the shell's.</para>
+/// <para><b>A key the mod reads that appears twice in its object is refused</b> (<c>env</c>, <c>CLAUDE_CODE_PLUGIN_DIRS</c>, <c>pluginConfigs</c>, <c>coai-band</c>, <c>options</c>, <c>coaiPath</c>): Claude Code's JSON reader keeps the
+/// LAST of two equal keys and the splice would edit the first, so a read-back of the first would report a registration Claude does not see. A file that is blank but for a byte order mark is blank.</para>
 /// </remarks>
 internal static class ClaudeModSettings
 {
@@ -26,6 +28,9 @@ internal static class ClaudeModSettings
     internal const string PathKey = "coaiPath";
 
     private static readonly byte[] Bom = [0xEF, 0xBB, 0xBF];
+
+    /// <summary>The byte order mark as a decoded character: <c>Encoding.UTF8.GetString</c> keeps it at the start of the text.</summary>
+    private const char ByteOrderMark = (char)0xFEFF;
 
     private static readonly JsonWriterOptions PrettyOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, Indented = true, IndentSize = 2, NewLine = "\n" };
 
@@ -38,7 +43,7 @@ internal static class ClaudeModSettings
     /// <exception cref="JsonException">The text is not a JSON object, or a key the mod uses holds a value of the wrong type — nothing may be written then.</exception>
     internal static State Read(string? text, InstallHost host)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (string.IsNullOrWhiteSpace(text?.TrimStart(ByteOrderMark)))
         {
             return new State(false, null, null);
         }
@@ -66,15 +71,32 @@ internal static class ClaudeModSettings
         return root;
     }
 
+    /// <summary>The member <paramref name="name"/> of <paramref name="parent"/>, or none. Two members of that name refuse the file: Claude Code reads the last, the splice would edit the first.</summary>
+    /// <exception cref="JsonException">The name appears more than once.</exception>
+    private static JsonSpan? Single(JsonSpan? parent, string name, string where)
+    {
+        if (parent is null)
+        {
+            return null;
+        }
+
+        if (parent.Members.Count(member => member.Name == name) > 1)
+        {
+            throw new JsonException($"{where} appears twice; Claude Code reads the last one and the installer would change the first, so remove one of them");
+        }
+
+        return parent.Get(name);
+    }
+
     private static JsonSpan? DirsValue(JsonSpan root)
     {
-        var env = root.Get("env");
+        var env = Single(root, "env", "env");
         if (env is not null && !env.IsObject)
         {
             throw new JsonException("env is not an object");
         }
 
-        var value = env?.Get(DirsVariable);
+        var value = Single(env, DirsVariable, $"env.{DirsVariable}");
         if (value is not null && !value.IsString)
         {
             throw new JsonException($"env.{DirsVariable} is not a string");
@@ -86,31 +108,31 @@ internal static class ClaudeModSettings
     /// <summary>The option's path, and the older key's path. A key the mod uses with a value of the wrong type refuses the file.</summary>
     private static (string? Path, string? Legacy) ConfigPathOf(JsonSpan root)
     {
-        var configs = root.Get("pluginConfigs");
+        var configs = Single(root, "pluginConfigs", "pluginConfigs");
         if (configs is not null && !configs.IsObject)
         {
             throw new JsonException("pluginConfigs is not an object");
         }
 
-        var mod = configs?.Get(Name);
+        var mod = Single(configs, Name, $"pluginConfigs.{Name}");
         if (mod is not null && !mod.IsObject)
         {
             throw new JsonException($"pluginConfigs.{Name} is not an object");
         }
 
-        var options = mod?.Get(OptionsKey);
+        var options = Single(mod, OptionsKey, $"pluginConfigs.{Name}.{OptionsKey}");
         if (options is not null && !options.IsObject)
         {
             throw new JsonException($"pluginConfigs.{Name}.{OptionsKey} is not an object");
         }
 
-        var path = options?.Get(PathKey);
+        var path = Single(options, PathKey, $"pluginConfigs.{Name}.{OptionsKey}.{PathKey}");
         if (path is not null && !path.IsString)
         {
             throw new JsonException($"pluginConfigs.{Name}.{OptionsKey}.{PathKey} is not a string");
         }
 
-        var legacy = mod?.Get(PathKey);
+        var legacy = Single(mod, PathKey, $"pluginConfigs.{Name}.{PathKey}");
 
         return (path?.Text, legacy is { IsString: true } ? legacy.Text : null);
     }
@@ -146,7 +168,8 @@ internal static class ClaudeModSettings
     /// <exception cref="JsonException">The file is not the shape the mod needs.</exception>
     internal static byte[] Register(byte[]? original, InstallHost host, string coaiPath)
     {
-        if (original is null || original.All(@byte => @byte is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
+        var hasBom = original is not null && original.AsSpan().StartsWith(Bom);
+        if (IsBlank(original))
         {
             var fresh = new JsonObject
             {
@@ -154,11 +177,12 @@ internal static class ClaudeModSettings
                 ["pluginConfigs"] = new JsonObject { [Name] = FreshOptions(coaiPath) },
             };
 
-            return Encoding.UTF8.GetBytes(Written(fresh) + "\n");
+            byte[] written = Encoding.UTF8.GetBytes(Written(fresh) + "\n");
+
+            return hasBom ? [.. Bom, .. written] : written;
         }
 
-        var hasBom = original.AsSpan().StartsWith(Bom);
-        var text = hasBom ? original[Bom.Length..] : original;
+        var text = hasBom ? original![Bom.Length..] : original!;
         text = RegisterDirs(text, host);
         text = RegisterConfig(text, coaiPath);
 
@@ -245,13 +269,17 @@ internal static class ClaudeModSettings
         return path.Text!.Equals(coaiPath, StringComparison.Ordinal) ? text : JsonSplice.Replace(text, path, JsonSplice.StringLiteral(coaiPath));
     }
 
+    /// <summary>A missing file, or one that holds only white space, after a byte order mark or not.</summary>
+    private static bool IsBlank(byte[]? bytes) =>
+        bytes is null || bytes.AsSpan(bytes.AsSpan().StartsWith(Bom) ? Bom.Length : 0).IndexOfAnyExcept(" \t\r\n"u8) < 0;
+
     // ---------- the change: unregister ----------
 
     /// <summary><paramref name="original"/> without our folder in the list and without our mod option. The other entries of the list stay as written; a list that held only ours, and a config block that held only ours, go too.</summary>
     /// <exception cref="JsonException">The file is not the shape the mod needs.</exception>
     internal static byte[] Unregister(byte[]? original, InstallHost host)
     {
-        if (original is null || original.All(@byte => @byte is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
+        if (original is null || IsBlank(original))
         {
             return original ?? [];
         }

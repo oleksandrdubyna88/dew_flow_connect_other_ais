@@ -28,7 +28,9 @@ export const EXIT_OLD_BINARY = 64
  * It starts the program in a session of its own (`setsid`, so the program is the leader of a process group and its children are in
  * it), arms a watchdog that kills that whole group after the limit, waits for the program, kills what the program left behind, and
  * answers the program's exit code, or 124 when the watchdog killed it. A TERM, HUP or INT to the supervisor kills the group too.
- * The call returns only after all of that: the tick waits for the supervisor's exit.
+ * After the kill it waits up to half a second until no member of the group is left, killed AND reaped (the orphans are reaped by their
+ * new parent, init or a subreaper). The call returns only after all of that: the tick waits for the supervisor's exit. Limit: a member
+ * whose new parent does not reap it within that half second stays a zombie of that parent; it runs nothing and holds no resource but its pid.
  *
  * The mod can end a running call at once: a call with a pid file (`$2`) writes the supervisor's pid there, and KILLER (run on `session.end`,
  * which is also what an unload raises) sends it a TERM, so its trap kills the whole group and the supervisor exits; the killer waits until
@@ -44,15 +46,18 @@ export const SUPERVISOR = [
   // Without setsid there is no process group to kill: the call does not start, and the exit says so (the program's own 127 means "cannot run").
   `command -v setsid >/dev/null 2>&1 || exit ${EXIT_NO_SETSID}`,
   'pid=',
+  // reap: kill the whole group, reap the program (our own child), then wait up to half a second until no member of the group is left, not even a zombie: the orphans are reaped by their new parent, and the call
+  // must not return before that (SPEC C). Half a second keeps inside the killer's one second.
+  'reap() { [ -n "$pid" ] || return 0; kill -KILL -$pid 2>/dev/null; wait $pid 2>/dev/null; i=0; while [ $i -lt 10 ] && kill -0 -$pid 2>/dev/null; do sleep 0.05; i=$((i+1)); done; }',
   // The trap is set BEFORE the program starts, so a signal in the first instants cannot leave it running (E3S-10).
-  "trap 'kill -KILL -$pid 2>/dev/null; [ -n \"$pidfile\" ] && rm -f \"$pidfile\"; exit 143' TERM HUP INT",
+  "trap 'reap; [ -n \"$pidfile\" ] && rm -f \"$pidfile\"; exit 143' TERM HUP INT",
   // The pid file: made by a hard link, so it appears whole or not at all, and an existing one (the note of a killer that came first) means: quit.
   'if [ -n "$pidfile" ]; then echo $$ >"$pidfile.$$" 2>/dev/null; ln "$pidfile.$$" "$pidfile" 2>/dev/null; got=$?; rm -f "$pidfile.$$"; [ $got -ne 0 ] && [ -e "$pidfile" ] && { rm -f "$pidfile"; exit 143; }; fi',
   'setsid "$@" & pid=$!',
   '( exec >/dev/null 2>&1 </dev/null; sleep "$secs" & sleeper=$!; trap \'kill $sleeper 2>/dev/null; exit 0\' TERM; wait $sleeper; kill -KILL -$pid 2>/dev/null ) & dog=$!',
   'wait $pid; rc=$?',
   'kill $dog 2>/dev/null',
-  'kill -KILL -$pid 2>/dev/null',
+  'reap',
   '[ -n "$pidfile" ] && rm -f "$pidfile"',
   `[ $rc -eq 137 ] && rc=${EXIT_TIMEOUT}`,
   'exit $rc',
@@ -96,11 +101,13 @@ const CSI = new RegExp('\\u001b\\[[0-?]*[ -/]*[@-~]?', 'g')
 const ESC_TWO = new RegExp('\\u001b[@-Z\\\\-_]?', 'g')
 const C1_STRING = new RegExp('[\\u0090\\u0098\\u009d\\u009e\\u009f][^\\u009c]*\\u009c?', 'g')
 const SPACES = new RegExp('[\\t\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]+', 'g')
-const CONTROLS = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff]', 'g')
+// The same bidirectional and invisible characters a phrase is refused for (UNSAFE_PHRASE below), the Arabic letter mark and the tag characters included; `u` reads the astral range.
+const CONTROLS = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]', 'gu')
 
 /**
  * A text from the JSON, made safe to SHOW: escape sequences (CSI, OSC, the two-character ones, the C1 string forms) are cut out
- * whole, every kind of line break and tab becomes one space, and every other control, bidirectional or invisible character goes.
+ * whole, every kind of line break and tab becomes one space, and every other control, bidirectional or invisible character goes
+ * (the Arabic letter mark U+061C and the tag characters U+E0000..U+E007F too).
  * What comes back has no byte that a terminal would act on. It is for the screen only; a phrase's payload never goes through it.
  */
 export function clean(text: string): string {

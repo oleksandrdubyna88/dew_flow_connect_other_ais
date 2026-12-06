@@ -20,8 +20,12 @@ namespace CoaiMcp.Install;
 /// anything else is ignored whole, so a folder that merely looks like ours is never touched.</para>
 /// <para><b>Refused before anything is written:</b> a <c>settings.json</c> that is not a JSON object (or whose keys the mod uses have the wrong type), a mods folder, or a mod folder, that is a link to another place, a Claude folder that is
 /// not an absolute path or holds the list's delimiter, and a <c>mods/coai-band</c> that this installer did not make (it holds no marker file of ours — E3S-7): such a folder is never moved, replaced or deleted.</para>
-/// <para><b>The record is written BEFORE each move</b> (E3S-6), and a later run decides what to undo from what is on the disk, so a run that ends between a move and the next record leaves nothing behind. <b>The settings are put back
-/// only when they still hold exactly what this run wrote</b> (E3S-3), with the mode they had, and are never deleted.</para>
+/// <para><b>The record is written BEFORE each move</b> (E3S-6), and a later run decides what to undo from what is on the disk, so a run that ends between a move and the next record leaves nothing behind. Once the registration
+/// is read back, the record says <c>committed</c> before the aside is deleted, so a later run only finishes that delete and never reads later settings as a sign that the write did not land. An undo says <c>undoing</c> before it moves
+/// the aside back, so a run that stops after that move never takes the folder it put back for the new one. A remove run says <c>removing</c> before it unregisters, so a stop before the folder is deleted is finished by the next run.
+/// There is one record for each Claude folder. <b>The settings are put back only when they hold exactly what this run wrote</b> at the moment they are compared (E3S-3; the residual race is
+/// <see cref="FileEdit.PutBackIfUnchanged"/>'s), with the mode they had, and are never deleted.</para>
+/// <para><b>Native Windows is skipped</b> (SPEC section H): the band needs <c>/bin/sh</c> and <c>setsid</c>, so the target plans nothing there and says why.</para>
 /// </remarks>
 internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarget
 {
@@ -48,7 +52,31 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
         /// <summary>The seam right before the aside is deleted: a failure put in here stands for a delete that fails after a good registration.</summary>
         internal const string AsideDeleting = "aside-deleting";
+
+        /// <summary>Saved once the registration was read back: the transaction is done, and what is left is the delete of the aside. A later run only finishes that delete.</summary>
+        internal const string Committed = "committed";
+
+        /// <summary>Saved by an undo right before it moves the aside back: from then on the folder in place is the OLD one, never to be deleted as the new one.</summary>
+        internal const string Undoing = "undoing";
+
+        /// <summary>The seam right after an undo moved the aside back, before the record goes.</summary>
+        internal const string AsideRestored = "aside-restored";
+
+        /// <summary>Saved by a remove run before it unregisters: a later run deletes our folder if this one stopped before it could.</summary>
+        internal const string Removing = "removing";
     }
+
+    /// <summary>Why the target plans nothing on native Windows (SPEC section H): the band's call needs <c>/bin/sh</c> and <c>setsid</c>.</summary>
+    internal const string WindowsSkip = "the coai band mod runs on Linux and WSL only (its call needs /bin/sh and setsid); native Windows is skipped, and the MCP entry and the hooks are set up as usual";
+
+    /// <summary>Why a restore cannot put back a registration that had no coai-mcp path (a folder listed with no <c>coaiPath</c>): there is no path to write back.</summary>
+    internal const string NoPathToRestore = "before that install the mod was listed with no coai-mcp path, and a restore cannot write back a registration without one; the mod is left as it is";
+
+    /// <summary>
+    /// The entry a restore writes back for an entry the backup saved. The marks in its <c>Args</c> describe the folder and the run as they were on the disk then (old files, a stopped run, a partial registration); the binary
+    /// carries only the current files, so a restore brings back the registration of that path with the current files, and the marks are dropped. None when the saved entry names no path (<see cref="NoPathToRestore"/>).
+    /// </summary>
+    internal static McpEntry? Restorable(McpEntry before) => before.Args.Contains("config") ? null : new McpEntry(before.Command, [], new Dictionary<string, string>());
 
     private const string ResourcePrefix = "CoaiMcp.claude-mod/";
 
@@ -265,6 +293,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             return Refused(plan, context, $"{plan.File} cannot be changed: {real.Why}");
         }
 
+        void After(string step) => context.Faults.AfterState(plan.Client, plan.Kind, step);
         byte[]? original;
         try
         {
@@ -278,7 +307,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
         try
         {
-            ModRecord.Recover(host, real.Path);
+            ModRecord.Recover(host, real.Path, After);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -347,9 +376,9 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             }
 
             reached = Steps.RegistrationWritten;
-            FinishAfterRegistration(plan, context, host, record);
+            var unfinished = FinishAfterRegistration(plan, context, host, record);
 
-            return TargetOutcome.Done;
+            return unfinished.Length == 0 ? TargetOutcome.Done : new TargetOutcome(OutcomeKind.Done, unfinished);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
@@ -358,13 +387,15 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
     }
 
     /// <summary>
-    /// What is left after a GOOD registration: the aside is deleted and the record is removed. The new folder is in place and registered, so a failure here is never rolled back (an undo would put the OLD folder back under a registration
-    /// that names the new binary): the record is kept, and the next run's <see cref="ModRecord.Recover"/> sees the registration and finishes the delete (the low item of the re-check).
+    /// What is left after a GOOD registration: the record says <see cref="Steps.Committed"/>, the aside is deleted and the record is removed. The new folder is in place and registered, so a failure here is never rolled back (an undo
+    /// would put the OLD folder back under a registration that names the new binary): the record is kept, the next run's <see cref="ModRecord.Recover"/> finishes the delete, and the answer says so — the install is done, and the
+    /// step that did not end is reported. Empty when everything ended.
     /// </summary>
-    private static void FinishAfterRegistration(PlannedTarget plan, ApplyContext context, InstallHost host, ModRecord record)
+    private static string FinishAfterRegistration(PlannedTarget plan, ApplyContext context, InstallHost host, ModRecord record)
     {
         try
         {
+            record.Save(host, Steps.Committed);
             context.Faults.AfterState(plan.Client, plan.Kind, Steps.AsideDeleting);
             if (Directory.Exists(record.AsidePath(host)))
             {
@@ -373,10 +404,12 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
             record.Delete(host);
             context.Faults.AfterState(plan.Client, plan.Kind, Steps.AsideDeleted);
+
+            return string.Empty;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Kept on purpose: the record names the aside, and the next run finishes the delete.
+            return $"the mod is installed and registered, but the step '{Steps.AsideDeleting}' failed ({e.Message}); the old folder stays aside until the next run deletes it";
         }
     }
 
@@ -434,7 +467,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             });
         }
 
-        Try("the folders could not be put back", () => record.UndoFolders(host));
+        Try("the folders could not be put back", () => record.UndoFolders(host, step => context.Faults.AfterState(plan.Client, plan.Kind, step)));
         if (problems.Count == 0)
         {
             Try("the install record could not be removed", () => record.Delete(host));
@@ -448,26 +481,38 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         return new TargetOutcome(problems.Count == 0 && cause.Kind == OutcomeKind.Refused ? OutcomeKind.Refused : OutcomeKind.Failed, reason);
     }
 
+    /// <summary>
+    /// Takes out our entry, then our folder. The record says <see cref="Steps.Removing"/> first, so a run that stops after the settings were changed and before the folder went is finished by the next run (<see cref="ModRecord.Recover"/>).
+    /// A file that holds nothing of ours (the stop came after the unregistration) is not edited again.
+    /// </summary>
     private static TargetOutcome Remove(PlannedTarget plan, ApplyContext context, CancellationToken ct)
     {
         var host = context.Host;
-        var outcome = FileEdit.ApplyAsync(new ClaudeMod(host), plan, context, (bytes, _) => ClaudeModSettings.Unregister(bytes, host), ct).GetAwaiter().GetResult();
-        if (outcome.Kind != OutcomeKind.Done)
+        var record = ModRecord.Fresh(host, string.Empty);
+        try
         {
-            return outcome;
+            record.Save(host, Steps.Removing);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Failed(plan, context, "writing the install record", e.Message);
+        }
+
+        if (HoldsOurs(plan.File, host))
+        {
+            var outcome = FileEdit.ApplyAsync(new ClaudeMod(host), plan, context, (bytes, _) => ClaudeModSettings.Unregister(bytes, host), ct).GetAwaiter().GetResult();
+            if (outcome.Kind != OutcomeKind.Done)
+            {
+                record.Delete(host);
+
+                return outcome;
+            }
         }
 
         try
         {
-            if (Directory.Exists(host.ClaudeModDir) && IsOurs(host.ClaudeModDir))
-            {
-                GitScratch.DeleteLeavingLinkTargetsUnread(host.ClaudeModDir);
-            }
-
-            if (Directory.Exists(host.ClaudeModsDir) && !Directory.EnumerateFileSystemEntries(host.ClaudeModsDir).Any())
-            {
-                Directory.Delete(host.ClaudeModsDir);
-            }
+            ModRecord.DeleteOurFolder(host);
+            record.Delete(host);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -475,6 +520,15 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         }
 
         return TargetOutcome.Done;
+    }
+
+    /// <summary>Whether the settings file holds any key of ours (the plan read it already, so it parses).</summary>
+    private static bool HoldsOurs(string file, InstallHost host)
+    {
+        var real = RealPath.Resolve(file).Path;
+        var state = ClaudeModSettings.Read(File.Exists(real) ? File.ReadAllText(real) : null, host);
+
+        return state.InDirs || state.ConfigPath is not null || state.LegacyPath is not null;
     }
 
     private static TargetOutcome Done(PlannedTarget plan, ApplyContext context)
@@ -497,174 +551,4 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
         return new TargetOutcome(OutcomeKind.Failed, $"the mod install failed at '{step}': {message}");
     }
-}
-
-/// <summary>
-/// The install record of the mod (<c>&lt;state&gt;/claude-mod.json</c>): the names of the temporary folder and of the aside, written BEFORE either is made, and the step the run reached. It is what a later run reads
-/// to finish or undo a stopped run, and the only thing that lets a folder be moved or deleted: a name in it must be the shape <see cref="ClaudeMod"/> makes, beside the mod folder.
-/// </summary>
-internal sealed partial class ModRecord
-{
-    /// <summary>The step between writing the new folder in place and the registration being in the file: the registration may or may not be written, so a later run reads the settings to tell.</summary>
-    internal const string Registering = "registering";
-
-    private const string FileName = "claude-mod.json";
-
-    private readonly string _temp;
-    private readonly string _aside;
-    private readonly string _binary;
-
-    private ModRecord(string temp, string aside, string binary, string step)
-    {
-        _temp = temp;
-        _aside = aside;
-        _binary = binary;
-        Reached = step;
-    }
-
-    /// <summary>The step the run reached (the last one saved).</summary>
-    internal string Reached { get; private set; }
-
-    internal static ModRecord Fresh(InstallHost host, string binary)
-    {
-        _ = host;
-        var id = Guid.NewGuid().ToString("N");
-
-        return new ModRecord($".coai-band.new-{id}", $".coai-band.old-{id}", binary, "nothing");
-    }
-
-    internal string TempPath(InstallHost host) => host.Join(host.ClaudeModsDir, _temp);
-
-    internal string AsidePath(InstallHost host) => host.Join(host.ClaudeModsDir, _aside);
-
-    private static string FileOf(InstallHost host) => host.Join(host.StateDir, FileName);
-
-    internal void Save(InstallHost host, string step)
-    {
-        Reached = step;
-        using var buffer = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("folder", host.ClaudeModDir);
-            writer.WriteString("temp", _temp);
-            writer.WriteString("aside", _aside);
-            writer.WriteString("binary", _binary);
-            writer.WriteString("step", step);
-            writer.WriteEndObject();
-        }
-
-        InstallFiles.PrivateDirectory(host.StateDir);
-        InstallFiles.WritePrivateAtomically(FileOf(host), Encoding.UTF8.GetString(buffer.ToArray()));
-    }
-
-    internal void Delete(InstallHost host) => InstallFiles.TryDelete(FileOf(host));
-
-    /// <summary>Whether the new folder is already the mod folder, as far as the record and the disk say: past the rename, or at the rename with the temporary folder gone.</summary>
-    private bool NewIsInPlace(InstallHost host) =>
-        Reached is ClaudeMod.Steps.FolderRenamed or Registering or ClaudeMod.Steps.RegistrationWritten
-        || (Reached == ClaudeMod.Steps.RenamingIn && !Directory.Exists(TempPath(host)));
-
-    /// <summary>
-    /// Puts the folders as they were before the run, deciding from the DISK and not from the last step saved (E3S-6): an aside beside a mod folder means the mod folder is the new one; an aside with no mod folder goes back; a temporary
-    /// folder goes. Only a mod folder that carries the marker of this installer is deleted.
-    /// </summary>
-    internal void UndoFolders(InstallHost host)
-    {
-        var asideThere = Directory.Exists(AsidePath(host));
-        if (Directory.Exists(host.ClaudeModDir) && (asideThere || NewIsInPlace(host)) && ClaudeMod.IsOurs(host.ClaudeModDir))
-        {
-            GitScratch.DeleteLeavingLinkTargetsUnread(host.ClaudeModDir);
-        }
-
-        if (asideThere && !Directory.Exists(host.ClaudeModDir))
-        {
-            Directory.Move(AsidePath(host), host.ClaudeModDir);
-        }
-
-        if (Directory.Exists(TempPath(host)))
-        {
-            GitScratch.DeleteLeavingLinkTargetsUnread(TempPath(host));
-        }
-    }
-
-    /// <summary>The record of a stopped run, or none: a missing file, a file that is not the shape, and a record that names anything but the folders this class makes are all none.</summary>
-    internal static ModRecord? Load(InstallHost host)
-    {
-        try
-        {
-            var path = FileOf(host);
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            string Text(string name) => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
-            var (folder, temp, aside, step) = (Text("folder"), Text("temp"), Text("aside"), Text("step"));
-            if (!folder.Equals(host.ClaudeModDir, StringComparison.Ordinal) || !NewName().IsMatch(temp) || !OldName().IsMatch(aside) || temp[^32..] != aside[^32..] || step.Length == 0)
-            {
-                return null;
-            }
-
-            return new ModRecord(temp, aside, Text("binary"), step);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Puts right what a stopped run left, from the record alone. Before the registration step it undoes: the new folder is removed when it was already in place, the aside goes back, the temporary folder goes. When the registration
-    /// step was reached, the settings say whether it was written: if they hold our entry the run is finished (the aside is deleted), if not it is undone as above. Then the record goes.
-    /// </summary>
-    internal static void Recover(InstallHost host, string settingsFile)
-    {
-        if (Load(host) is not { } record)
-        {
-            return;
-        }
-
-        var registered = false;
-        if (record.Reached == Registering || record.Reached == ClaudeMod.Steps.RegistrationWritten)
-        {
-            var text = File.Exists(settingsFile) ? File.ReadAllText(settingsFile) : null;
-            try
-            {
-                var state = ClaudeModSettings.Read(text, host);
-                registered = state.InDirs && string.Equals(state.ConfigPath, record._binary, StringComparison.Ordinal);
-            }
-            catch (JsonException)
-            {
-                registered = false;
-            }
-        }
-
-        if (registered)
-        {
-            if (Directory.Exists(record.AsidePath(host)))
-            {
-                GitScratch.DeleteLeavingLinkTargetsUnread(record.AsidePath(host));
-            }
-        }
-        else
-        {
-            record.UndoFolders(host);
-        }
-
-        record.Delete(host);
-    }
-
-    [GeneratedRegex("^\\.coai-band\\.new-[0-9a-f]{32}$")]
-    private static partial Regex NewName();
-
-    [GeneratedRegex("^\\.coai-band\\.old-[0-9a-f]{32}$")]
-    private static partial Regex OldName();
 }

@@ -14,7 +14,7 @@ internal static class ModWorld
     internal static string ModDir(this InstallWorld world) => world.Host().ClaudeModDir;
 
     /// <summary>The install record of a run: present only while a run is open or was stopped.</summary>
-    internal static string Record(this InstallWorld world) => Path.Combine(world.StateDir, "claude-mod.json");
+    internal static string Record(this InstallWorld world) => ModRecord.FileOf(world.Host());
 
     /// <summary>Everything in the mods folder (names only), one level: the mod folder, and any aside or temporary folder.</summary>
     internal static IReadOnlyList<string> ModsFolderNames(this InstallWorld world) =>

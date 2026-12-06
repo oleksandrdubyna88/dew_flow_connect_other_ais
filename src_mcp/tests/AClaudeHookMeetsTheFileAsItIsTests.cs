@@ -100,22 +100,26 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         InstallFaults.None.AfterState,
         (file, attempt) =>
         {
-            // The Claude mod target edits the same file after the two hook targets, so its reads call this too: only the first two runs of attempts (the hook's and the ask hook's) are recorded.
-            if (attempt == 1 && seen.Count(recorded => recorded == 1) >= 2 && !seen.Contains(-1))
-            {
-                seen.Add(-1);
-            }
-
-            if (!seen.Contains(-1))
-            {
-                seen.Add(attempt);
-            }
-
+            Record(seen, attempt);
             if (attempt <= lastAttempt)
             {
                 File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), "\"model\": \"[^\"]*\"", $"\"model\": \"changed-{attempt}\""));
             }
         });
+
+    /// <summary>
+    /// Records an attempt of the first two runs of attempts (the hook's and the ask hook's) only. The Claude mod target edits the same file after them, so its reads come here too: the third run that starts (a first attempt after two
+    /// first attempts) leaves the sentinel -1, and nothing is recorded after it.
+    /// </summary>
+    private static void Record(List<int> seen, int attempt)
+    {
+        if (seen.Contains(-1))
+        {
+            return;
+        }
+
+        seen.Add(attempt == 1 && seen.Count(recorded => recorded == 1) >= 2 ? -1 : attempt);
+    }
 
     [Fact]
     public async Task Scenario10_AFileThatChangesBetweenReadAndWrite_IsReadAgain_AndTheOtherWritersChangeSurvives()

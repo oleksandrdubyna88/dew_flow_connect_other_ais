@@ -31,7 +31,7 @@ test('an answer that is not the band object is refused, and a wrong field is emp
 })
 
 test('clean removes escape sequences, every break, and the invisible controls', async () => {
-  expect(clean(`a${ESC}[31mred${ESC}[0m b`)).toBe('ared b'.replace('ared', 'ared'))
+  expect(clean(`a${ESC}[31mred${ESC}[0m b`)).toBe('ared b')
   expect(clean(`x${ESC}]0;title${BEL}y`)).toBe('xy')
   expect(clean(`x${ESC}]8;;http://evil${ESC}\\link`)).toBe('xlink')
   expect(clean('one\ntwo\r\nthree\tfour five\u0085six')).toBe('one two three four five six')
@@ -63,6 +63,13 @@ test('a failure title is clean and at most 120 characters', async () => {
   expect(Array.from(title).length).toBe(120)
   expect(title.startsWith('ab c yyy')).toBe(true)
   expect(failureTitle({ ...f, title: '' })).toBe('C')
+})
+
+test('a failure title loses the Arabic letter mark and the Unicode tag characters too, the same set a phrase is refused for (E3S-9)', async () => {
+  const f = { utc: '', code: 'C', detail: '', cure: '', title: 'bad\u061c\u{e0041}\u{e0000}\u{e007f} title' }
+  expect(failureTitle(f)).toBe('bad title')
+  expect(clean('x\u061cy\u{e0041}z')).toBe('xyz')
+  expect(clean('edge \u{e0080} kept')).toBe('edge \u{e0080} kept')
 })
 
 test('a consultation line holds the kind, status, folder@branch and the model, every part clean', async () => {

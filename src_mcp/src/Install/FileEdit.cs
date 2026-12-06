@@ -60,9 +60,10 @@ internal static class FileEdit
             Step(plan, context, ManifestStates.Written);
             if (!Matches(target.Read(File.ReadAllText(file)), plan.After))
             {
-                Put(file, original);
-
-                return new TargetOutcome(OutcomeKind.Failed, $"{plan.File} does not hold the wanted change after it was written; the file was put back");
+                // Put back only while the file still holds what this run wrote: an edit another program made since is left as it made it.
+                return PutBackIfUnchanged(file, next, original)
+                    ? new TargetOutcome(OutcomeKind.Failed, $"{plan.File} does not hold the wanted change after it was written; the file was put back")
+                    : new TargetOutcome(OutcomeKind.Failed, $"{plan.File} does not hold the wanted change after it was written, and another program changed it since, so it was left as that program made it");
             }
 
             return Done(plan, context);
@@ -108,24 +109,7 @@ internal static class FileEdit
         var temp = Path.Combine(folder, $".{Path.GetFileName(file)}.coai-{Environment.ProcessId}-{Guid.NewGuid():N}.tmp");
         try
         {
-            var mode = original is null || OperatingSystem.IsWindows() ? UnixFileMode.UserRead | UnixFileMode.UserWrite : File.GetUnixFileMode(file);
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-            if (!OperatingSystem.IsWindows())
-            {
-                options.UnixCreateMode = mode;
-            }
-
-            using (var stream = new FileStream(temp, options))
-            {
-                stream.Write(next);
-                stream.Flush(flushToDisk: true);
-            }
-
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temp, mode);
-            }
-
+            WriteBeside(temp, next, original is null ? PrivateMode : ModeOf(file));
             var now = File.Exists(file) ? File.ReadAllBytes(file) : null;
             if (original is null ? now is not null : now is null || !now.AsSpan().SequenceEqual(original))
             {
@@ -143,10 +127,14 @@ internal static class FileEdit
     }
 
     /// <summary>
-    /// Puts <paramref name="replacement"/> over <paramref name="file"/> — but only while the file still holds exactly <paramref name="expectedNow"/>, the bytes this run wrote. A file another program changed since is left
-    /// as that program made it (the answer is false), and a file that is not there is never made. The mode the file has is kept.
+    /// Puts <paramref name="replacement"/> over <paramref name="file"/> — or, when it is none, deletes the file — but only when the file holds exactly <paramref name="expectedNow"/>, the bytes this run wrote, at the moment it
+    /// is compared. A file another program changed before that moment is left as that program made it (the answer is false), and a file that is not there is never made. The mode the file has is kept.
     /// </summary>
-    internal static bool PutBackIfUnchanged(string file, byte[] expectedNow, byte[] replacement)
+    /// <remarks>
+    /// <b>Residual race:</b> the comparison and the rename (or delete) are two steps, and no lock closes the gap between them — Claude Code takes none, so there is no shared one, and a rename cannot be made conditional. A write by
+    /// another program inside that gap is overwritten, and the answer is still true. The gap is a few instructions long, and this runs only to undo this run's own write after a failure.
+    /// </remarks>
+    internal static bool PutBackIfUnchanged(string file, byte[] expectedNow, byte[]? replacement)
     {
         var now = File.Exists(file) ? File.ReadAllBytes(file) : null;
         if (now is null || !now.AsSpan().SequenceEqual(expectedNow))
@@ -159,7 +147,7 @@ internal static class FileEdit
         return true;
     }
 
-    /// <summary>Puts <paramref name="original"/> back (a failed read-back), by a temporary file beside the real one and a rename — the mode of the file kept, so a file that was private stays private.</summary>
+    /// <summary>Puts <paramref name="original"/> back, or deletes the file when there was none, by a temporary file beside the real one and a rename — the mode of the file kept, so a file that was private stays private.</summary>
     private static void Put(string file, byte[]? original)
     {
         if (original is null)
@@ -172,29 +160,37 @@ internal static class FileEdit
         var temp = $"{file}.coai-{Environment.ProcessId}-{Guid.NewGuid():N}.tmp";
         try
         {
-            var mode = OperatingSystem.IsWindows() || !File.Exists(file) ? UnixFileMode.UserRead | UnixFileMode.UserWrite : File.GetUnixFileMode(file);
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-            if (!OperatingSystem.IsWindows())
-            {
-                options.UnixCreateMode = mode;
-            }
-
-            using (var stream = new FileStream(temp, options))
-            {
-                stream.Write(original);
-                stream.Flush(flushToDisk: true);
-            }
-
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temp, mode);
-            }
-
+            WriteBeside(temp, original, File.Exists(file) ? ModeOf(file) : PrivateMode);
             File.Move(temp, file, overwrite: true);
         }
         finally
         {
             InstallFiles.TryDelete(temp);
+        }
+    }
+
+    private const UnixFileMode PrivateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+    private static UnixFileMode ModeOf(string file) => OperatingSystem.IsWindows() ? PrivateMode : File.GetUnixFileMode(file);
+
+    /// <summary>The one temporary-file write of this class, for a forward write and an undo alike: made new (never over a file that is there), written and flushed to the disk, with <paramref name="mode"/> on Unix.</summary>
+    private static void WriteBeside(string temp, byte[] bytes, UnixFileMode mode)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = mode;
+        }
+
+        using (var stream = new FileStream(temp, options))
+        {
+            stream.Write(bytes);
+            stream.Flush(flushToDisk: true);
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(temp, mode);
         }
     }
 }

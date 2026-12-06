@@ -73,6 +73,10 @@ interface World {
   readonly logged: string[];
   setting: Phrase[];
   failWith: Error | undefined;
+  /** The data directory now; an Error makes the port throw, as `coaiDataDir()` does for a setting written by hand. */
+  dataDir: string | Error;
+  /** Makes the log itself throw once, to prove one rejected link cannot stop the chain. */
+  logFailsOnce: boolean;
 }
 
 function world(dataDir = join('data', 'dir')): World {
@@ -82,10 +86,18 @@ function world(dataDir = join('data', 'dir')): World {
     logged: [],
     setting: [phrase('phrase-1', 'first')],
     failWith: undefined,
+    dataDir,
+    logFailsOnce: false,
   };
   const ports: PhrasesFilePorts = {
     phrases: () => w.setting,
-    dataDir: () => dataDir,
+    dataDir: () => {
+      if (w.dataDir instanceof Error) {
+        throw w.dataDir;
+      }
+
+      return w.dataDir;
+    },
     write: (path, text) => {
       if (w.failWith !== undefined) {
         return Promise.reject(w.failWith);
@@ -94,7 +106,13 @@ function world(dataDir = join('data', 'dir')): World {
 
       return Promise.resolve();
     },
-    log: (message) => { w.logged.push(message); },
+    log: (message) => {
+      w.logged.push(message);
+      if (w.logFailsOnce) {
+        w.logFailsOnce = false;
+        throw new Error('the log is broken');
+      }
+    },
   };
 
   return Object.assign(w, { file: new PhrasesFile(ports) });
@@ -161,6 +179,61 @@ test('a write that fails is logged and never thrown, and the next change tries a
   await w.file.changed();
 
   assert.deepEqual(texts(w), ['first']);
+});
+
+test('a data directory that cannot be resolved is logged and never thrown, and the next change writes once the setting is fixed', async () => {
+  const w = world();
+  w.dataDir = new Error('coai.dataSide must be a plain name');
+
+  const first = await w.file.changed().then(() => 'resolved', () => 'rejected');
+  assert.equal(first, 'resolved', 'a bad data directory must not reject the write');
+  assert.equal(w.logged.length, 1);
+  assert.match(w.logged[0] ?? '', /phrases\.json/);
+  assert.equal(w.writes.length, 0);
+
+  w.dataDir = join('fixed', 'data');
+  await w.file.changed();
+
+  assert.deepEqual(w.writes.map((one) => one.path), [join('fixed', 'data', PHRASES_FILE_NAME)]);
+  assert.deepEqual(texts(w), ['first']);
+});
+
+test('one link of the chain that rejects does not stop the writes after it', async () => {
+  const w = world();
+  w.dataDir = new Error('bad');
+  w.logFailsOnce = true; // out of contract on purpose: the chain must survive even this
+
+  await w.file.changed().catch(() => undefined);
+  w.dataDir = join('fixed', 'data');
+  await w.file.changed();
+
+  assert.deepEqual(texts(w), ['first'], 'a rejected earlier link must not skip every later write');
+});
+
+test('the same phrases are written again when the data directory changed, and not again while it stays', async () => {
+  const w = world(join('old', 'data'));
+  await w.file.ready();
+  await w.file.changed();
+
+  w.dataDir = join('new', 'data');
+  await w.file.changed();
+  await w.file.changed();
+
+  assert.deepEqual(w.writes.map((one) => one.path), [join('old', 'data', PHRASES_FILE_NAME), join('new', 'data', PHRASES_FILE_NAME)]);
+  assert.deepEqual(texts(w), ['first', 'first']);
+});
+
+test('a failed write into the new directory leaves the old one remembered, so the next change tries the new one again', async () => {
+  const w = world(join('old', 'data'));
+  await w.file.ready();
+
+  w.dataDir = join('new', 'data');
+  w.failWith = new Error('read-only');
+  await w.file.changed();
+  w.failWith = undefined;
+  await w.file.changed();
+
+  assert.deepEqual(w.writes.map((one) => one.path), [join('old', 'data', PHRASES_FILE_NAME), join('new', 'data', PHRASES_FILE_NAME)]);
 });
 
 test('writes follow one another: a change during a write waits for it, and the last list is the one in the file', async () => {

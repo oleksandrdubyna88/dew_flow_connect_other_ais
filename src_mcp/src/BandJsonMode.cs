@@ -91,11 +91,11 @@ internal static class BandJsonMode
         {
             json.WriteStartObject();
             json.WriteStartArray("phrases");
-            foreach (var (id, text) in phrases)
+            foreach (var phrase in phrases)
             {
                 json.WriteStartObject();
-                json.WriteString("id", id);
-                json.WriteString("text", text);
+                json.WriteString("id", phrase.Id);
+                json.WriteString("text", phrase.Text);
                 json.WriteEndObject();
             }
 
@@ -120,14 +120,17 @@ internal static class BandJsonMode
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
+    /// <summary>One phrase of the band: its id and the exact text the person wrote.</summary>
+    internal sealed record Phrase(string Id, string Text);
+
     /// <summary>
     /// The phrases the extension keeps in <c>&lt;data dir&gt;/phrases.json</c> (<c>{"phrases":[{"id","text"}]}</c>): the first
     /// <see cref="MostPhrases"/> rows that are a phrase, in file order. A missing, empty, oversized or broken file is an empty list; a row
     /// that is not a phrase (not an object, no text, a blank text, a text over <see cref="LongestPhraseCharacters"/> characters or one
-    /// that is not valid text) is left out and never cut — the text is what the person wrote, byte for byte. A row without an id is
-    /// <c>phrase-&lt;its place in the file&gt;</c>.
+    /// that is not valid text) is left out and never cut — the text is what the person wrote, byte for byte. A row without an id, or with an id
+    /// that is not valid text, is <c>phrase-&lt;its place in the file&gt;</c>.
     /// </summary>
-    private static List<(string Id, string Text)> Phrases(string dataDir)
+    private static List<Phrase> Phrases(string dataDir)
     {
         var path = Path.Combine(dataDir, PhrasesFileName);
         if (!File.Exists(path))
@@ -136,20 +139,17 @@ internal static class BandJsonMode
         }
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        if (stream.Length is 0 or > PhrasesFileBytes)
-        {
-            return [];
-        }
 
+        return stream.Length is 0 or > PhrasesFileBytes ? [] : PhrasesIn(stream);
+    }
+
+    private static List<Phrase> PhrasesIn(Stream stream)
+    {
         try
         {
             using var document = JsonDocument.Parse(stream);
 
-            return document.RootElement is { ValueKind: JsonValueKind.Object } root
-                && root.TryGetProperty("phrases", out var rows)
-                && rows.ValueKind == JsonValueKind.Array
-                    ? [.. PhrasesOf(rows).Take(MostPhrases)]
-                    : [];
+            return HasPhraseList(document.RootElement, out var rows) ? [.. PhrasesOf(rows).Take(MostPhrases)] : [];
         }
         catch (JsonException)
         {
@@ -157,49 +157,71 @@ internal static class BandJsonMode
         }
     }
 
-    private static IEnumerable<(string Id, string Text)> PhrasesOf(JsonElement rows)
+    private static bool HasPhraseList(JsonElement root, out JsonElement rows)
+    {
+        rows = default;
+
+        return root.ValueKind == JsonValueKind.Object && root.TryGetProperty("phrases", out rows) && rows.ValueKind == JsonValueKind.Array;
+    }
+
+    private static IEnumerable<Phrase> PhrasesOf(JsonElement rows)
     {
         var place = 0;
         foreach (var row in rows.EnumerateArray())
         {
             place++;
-            if (row.ValueKind == JsonValueKind.Object
-                && row.TryGetProperty("text", out var text)
-                && text.ValueKind == JsonValueKind.String
-                && IsPhraseText(text) is { } body)
+            var body = PhraseTextOf(row);
+            if (body.Length > 0)
             {
-                yield return (Text(row, "id") is { Length: > 0 } id ? id : $"phrase-{place}", body);
+                yield return new Phrase(Text(row, "id") is { Length: > 0 } id ? id : $"phrase-{place}", body);
             }
         }
     }
 
-    /// <summary>The text when it is a phrase: not blank, valid, and at most <see cref="LongestPhraseCharacters"/> characters (code points).</summary>
-    private static string? IsPhraseText(JsonElement element)
-    {
-        string body;
-        try
-        {
-            body = element.GetString() ?? string.Empty;
-        }
-        catch (InvalidOperationException)
-        {
-            return null; // a lone surrogate in an escape: no valid text to hand to the writer
-        }
+    /// <summary>The text of a row when it is a phrase; empty when the row is not one.</summary>
+    private static string PhraseTextOf(JsonElement row) =>
+        row.ValueKind == JsonValueKind.Object && row.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? PhraseText(text) : string.Empty;
 
+    /// <summary>The text when it is a phrase: not blank, valid, at most <see cref="LongestPhraseCharacters"/> characters (code points), and no unsafe character. Empty otherwise.</summary>
+    private static string PhraseText(JsonElement element)
+    {
+        var body = Decoded(element);
+
+        return IsShortValidText(body) && !string.IsNullOrWhiteSpace(body) && !HasUnsafeCharacter(body) ? body : string.Empty;
+    }
+
+    /// <summary>Whether the text is valid UTF-16 (no lone surrogate) of at most <see cref="LongestPhraseCharacters"/> characters (code points).</summary>
+    private static bool IsShortValidText(string body)
+    {
         var characters = 0;
         var rest = body.AsSpan();
         while (!rest.IsEmpty)
         {
-            if (++characters > LongestPhraseCharacters
-                || Rune.DecodeFromUtf16(rest, out _, out var used) != System.Buffers.OperationStatus.Done)
+            if (++characters > LongestPhraseCharacters || Rune.DecodeFromUtf16(rest, out _, out var used) != System.Buffers.OperationStatus.Done)
             {
-                return null;
+                return false;
             }
 
             rest = rest[used..];
         }
 
-        return string.IsNullOrWhiteSpace(body) || HasUnsafeCharacter(body) ? null : body;
+        return true;
+    }
+
+    /// <summary>
+    /// A JSON string as text, or empty when it is not valid text: an escape of a lone surrogate (<c>"\ud800"</c>) parses as JSON, but <see cref="JsonElement.GetString"/> throws on it. Every string
+    /// this mode reads from a file goes through here, so one such value costs its field, never the whole answer.
+    /// </summary>
+    private static string Decoded(JsonElement element)
+    {
+        try
+        {
+            return element.GetString() ?? string.Empty;
+        }
+        catch (InvalidOperationException)
+        {
+            return string.Empty; // a lone surrogate in an escape: no valid text to hand to the writer
+        }
     }
 
     /// <summary>
@@ -210,11 +232,7 @@ internal static class BandJsonMode
     {
         for (var at = 0; at < text.Length; at++)
         {
-            var c = text[at];
-            var isControl = (c < ' ' && c != '\t' && c != '\n' && !(c == '\r' && at + 1 < text.Length && text[at + 1] == '\n')) || (c >= '\u007f' && c <= '\u009f');
-            var isBidi = c is '\u061c' or '\u200e' or '\u200f' || (c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069');
-            var isInvisible = (c >= '\u200b' && c <= '\u200f') || (c >= '\u2060' && c <= '\u2064') || c == '\ufeff' || IsTagCharacter(text, at);
-            if (isControl || isBidi || isInvisible)
+            if (IsControlAt(text, at) || IsBidi(text[at]) || IsInvisibleAt(text, at))
             {
                 return true;
             }
@@ -222,6 +240,18 @@ internal static class BandJsonMode
 
         return false;
     }
+
+    /// <summary>A C0 or C1 control, but not a tab, a line feed, or a carriage return that is part of CRLF.</summary>
+    private static bool IsControlAt(string text, int at) =>
+        text[at] is >= '\u007f' and <= '\u009f' || (text[at] < ' ' && !IsAllowedControlAt(text, at));
+
+    private static bool IsAllowedControlAt(string text, int at) =>
+        text[at] is '\t' or '\n' || (text[at] == '\r' && at + 1 < text.Length && text[at + 1] == '\n');
+
+    private static bool IsBidi(char c) => c is '\u061c' or '\u200e' or '\u200f' or (>= '\u202a' and <= '\u202e') or (>= '\u2066' and <= '\u2069');
+
+    private static bool IsInvisibleAt(string text, int at) =>
+        text[at] is (>= '\u200b' and <= '\u200f') or (>= '\u2060' and <= '\u2064') or '\ufeff' || IsTagCharacter(text, at);
 
     /// <summary>A Unicode tag character U+E0000 to U+E007F is the surrogate pair U+DB40 and U+DC00 to U+DC7F; the first half of the pair is where it is seen.</summary>
     private static bool IsTagCharacter(string text, int at) =>
@@ -326,8 +356,9 @@ internal static class BandJsonMode
         }
     }
 
+    /// <summary>A string field as text; empty when it is absent, not a string, or not valid text (<see cref="Decoded"/>).</summary>
     private static string Text(JsonElement root, string name) =>
-        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Decoded(value) : string.Empty;
 
     private static DateTimeOffset? Instant(string text) =>
         DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at) ? at : null;

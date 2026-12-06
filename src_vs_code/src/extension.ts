@@ -438,12 +438,13 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
         // The settings are mirrored to the server: what the page says about the question consultant's roots is asked
         // of the disk again on the next paint, not kept from before (the fourth code round).
         panel.forgetQconsultRootAnswers();
-        if (e.affectsConfiguration('coai.phrases')) {
-          void panel.phrasesChanged(); // the Claude band's phrase file; the write is its own unit and never rejects
-        }
         // Re-read WHERE first: `mirrorSettings` writes the settings file into the data directory, so
         // a changed `coai.dataDirectory` has to be in effect before that write chooses its path.
         storageReadsThisSide(context);
+        if (e.affectsConfiguration('coai.phrases') || e.affectsConfiguration('coai.dataDirectory') || e.affectsConfiguration('coai.dataSide')) {
+          // The Claude band's phrase file follows the phrases AND the data directory, so it is asked after the new directory is in effect.
+          void panel.phrasesChanged(); // its write is its own unit and never rejects
+        }
         // And the paths are asked of the disk again, the data root among them, before the mirror decides (E5.3).
         pathWatch.forget();
         void cliPathKeep.check();
@@ -494,6 +495,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // of asking it would be two ways of answering it differently.
     bridge.registerCommand('coai.changeDataDirectory', async () => {
       await askWhereDataLives(context);
+      void panel.phrasesChanged(); // an overlay answer raises no configuration event; the band's phrase file follows the new directory
       await panel.render();
     }),
     bridge.registerCommand('coai.moveDataDirectory', async () => {
@@ -501,6 +503,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       // needs a process: rounds are counted in SQL by the server binary, and counting them at the
       // DESTINATION means running that binary against a directory this window is not pointed at yet.
       await moveDataDirectory(context, (directory) => countStorage(context, directory));
+      void panel.phrasesChanged(); // the directory moved: the band's phrase file is written into the new one
       await panel.render();
     }),
     bridge.registerCommand('coai.deleteOldDataFolder', async () => {

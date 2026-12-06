@@ -160,8 +160,8 @@ public sealed class TheClaudeModTargetTests
 
         output.Action("claude", Mod).Should().Be("refuse");
         output.Target("claude", Mod).GetProperty("reason").GetString().Should().Contain("settings.json");
-        (world.ClaudeSettingsText == settings || ClaudeHookFixtures.WithoutOurs(world.ClaudeSettingsText).ToJsonString() == System.Text.Json.Nodes.JsonNode.Parse(settings)!.ToJsonString())
-            .Should().BeTrue("the file is as it was, but for the hook group the hook target may add to a file that is an object");
+        (world.ClaudeSettingsText == settings || ClaudeHookFixtures.WithoutOurHooks(world.ClaudeSettingsText).ToJsonString() == System.Text.Json.Nodes.JsonNode.Parse(settings)!.ToJsonString())
+            .Should().BeTrue("the file is as it was, but for the hook group the hook target may add to a file that is an object; a mod key would be a write the refusal let through");
         Directory.Exists(world.ModsDir()).Should().BeFalse("no folder was made");
         File.Exists(world.Record()).Should().BeFalse();
     }
@@ -225,5 +225,84 @@ public sealed class TheClaudeModTargetTests
     public void TheTargetsOfClaude_AreTheMcpEntryTheHooksAndTheMod_InThatOrder()
     {
         InstallTargets.For(Client.Claude).Select(target => target.Kind).Should().Equal("mcp", "hook", "ask-hook", "mod");
+    }
+
+    [Theory]
+    [InlineData("{\"env\": {}, \"env\": {}}", "env")]
+    [InlineData("{\"env\": {\"CLAUDE_CODE_PLUGIN_DIRS\": \"/a\", \"CLAUDE_CODE_PLUGIN_DIRS\": \"/b\"}}", "env.CLAUDE_CODE_PLUGIN_DIRS")]
+    [InlineData("{\"pluginConfigs\": {}, \"pluginConfigs\": {}}", "pluginConfigs")]
+    [InlineData("{\"pluginConfigs\": {\"coai-band\": {}, \"coai-band\": {}}}", "pluginConfigs.coai-band")]
+    [InlineData("{\"pluginConfigs\": {\"coai-band\": {\"options\": {\"coaiPath\": \"/a\", \"coaiPath\": \"/b\"}}}}", "pluginConfigs.coai-band.options.coaiPath")]
+    public async Task ASettingsFileWithAKeyTheModReadsTwice_IsRefused_BecauseClaudeReadsTheLastAndTheInstallerWouldChangeTheFirst(string settings, string key)
+    {
+        using var world = InstallWorld.Create(codex: false);
+        world.Put(world.ClaudeSettings, settings);
+
+        var (_, output, _) = await world.RunAsync("--binary", world.Binary);
+
+        output.Action("claude", Mod).Should().Be("refuse");
+        output.Target("claude", Mod).GetProperty("reason").GetString().Should().Contain($"{key} appears twice");
+        world.ClaudeSettingsText.Should().NotContain(world.ModDir(), "the mod folder was never listed");
+        Directory.Exists(world.ModsDir()).Should().BeFalse("no folder was made");
+    }
+
+    [Fact]
+    public async Task ASettingsFileThatHoldsOnlyAByteOrderMarkAndWhiteSpace_IsTakenAsBlank_AndKeepsItsMark()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        Directory.CreateDirectory(Path.GetDirectoryName(world.ClaudeSettings)!);
+        File.WriteAllBytes(world.ClaudeSettings, [0xEF, 0xBB, 0xBF, (byte)' ', (byte)'\n']);
+
+        var (_, output, err) = await world.RunAsync("--binary", world.Binary);
+
+        // Only the mod target is judged here: the two hook targets read the file with their own reader, which refuses such a file without a write (a follow-up in the E3 todo).
+        output.Action("claude", Mod).Should().Be("add", "a file with nothing of ours gets the registration added");
+        File.ReadAllBytes(world.ClaudeSettings).Take(3).Should().Equal(new byte[] { 0xEF, 0xBB, 0xBF }, "the mark the file had is kept");
+        Settings(world)["env"]!["CLAUDE_CODE_PLUGIN_DIRS"]!.GetValue<string>().Should().Be(world.ModDir(), err);
+        Directory.Exists(world.ModDir()).Should().BeTrue(err);
+    }
+
+    [Fact]
+    public async Task AShellListOfPluginFolders_IsKeptAsItIs_AnEntryThatEndsInASpaceIncluded()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        world.ShellPluginDirs = "/opt/mods/with-space ";
+
+        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+
+        Settings(world)["env"]!["CLAUDE_CODE_PLUGIN_DIRS"]!.GetValue<string>().Should().Be($"/opt/mods/with-space :{world.ModDir()}", "the shell's entry is written back byte for byte, then ours");
+    }
+
+    [Fact]
+    public void OnNativeWindows_TheModIsSkipped_AndSaysWhy_AndARestorePutsNothingThere()
+    {
+        var host = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", _ => null }, isWindows: true);
+        const string Binary = @"C:\Users\p\AppData\Local\coai\coai-mcp.exe";
+
+        var plan = ClientPlan.Plan(new ClaudeMod(host), host, ConfigRead.None, new PlanInputs(Wanted.Install, Binary, BinaryExplicit: true, IsWindows: true, _ => true), interrupted: null);
+        var restore = ClientPlan.Restore(new ClaudeMod(host), host, ConfigRead.None, new McpEntry(Binary, [], new Dictionary<string, string>()), after: null);
+
+        plan.Action.Should().Be(PlanAction.None);
+        plan.Reason.Should().Be(ClaudeMod.WindowsSkip, "SPEC decision 3: native Windows is not run, and is said as not run");
+        restore.Action.Should().Be(PlanAction.None);
+        restore.Reason.Should().Be(ClaudeMod.WindowsSkip);
+    }
+
+    [Fact]
+    public async Task ARestore_OfAnInstallThatReplacedOldFiles_WritesBackTheEarlierPath_WithTheCurrentFiles()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+        Directory.Delete(world.ModDir(), recursive: true);
+        ModWorld.MakeOldFolder(world);
+        var next = world.AnotherBinary("opt", "coai2");
+        (await world.RunAsync("--binary", next)).Code.Should().Be(0, "positive control: the install over the old files went through, and its backup holds the entry it found (with the files mark)");
+
+        var (code, output, err) = await world.RunAsync("--restore", "latest");
+
+        code.Should().Be(0, err);
+        output.Action("claude", Mod).Should().Be("restore");
+        Settings(world)["pluginConfigs"]!["coai-band"]!["options"]!["coaiPath"]!.GetValue<string>().Should().Be(world.Binary, "the path the backup saved is registered again");
+        ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash(), "the files are the current ones; a restore never writes old files back");
     }
 }

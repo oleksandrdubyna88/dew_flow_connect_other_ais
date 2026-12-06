@@ -222,4 +222,13 @@ public sealed class BandJsonModePhrasesTests : IDisposable
         Directory.Exists(missing).Should().BeFalse("a reader never makes the folder it reads");
         JsonDocument.Parse(output.ToString()).RootElement.GetProperty("phrases").GetArrayLength().Should().Be(0);
     }
+
+    [Fact]
+    public void ARowWhoseIdOrTextIsAnEscapedLoneSurrogate_CostsOnlyThatField_NeverTheBand()
+    {
+        // Valid JSON, but not valid text: JsonElement.GetString throws on it. The id falls back to the place; a text that is not valid text is no phrase.
+        WriteFile("""{"phrases":[{"id":"\ud800","text":"ok"},{"id":"b","text":"two"},{"id":"c","text":"bad \udc00 text"}]}""");
+
+        Phrases().Should().Equal(("phrase-1", "ok"), ("b", "two"));
+    }
 }
