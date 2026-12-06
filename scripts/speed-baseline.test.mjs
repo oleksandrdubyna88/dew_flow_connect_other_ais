@@ -36,12 +36,12 @@ const TREE = {
   items: [
     { path: 'v2/epoch-3/e9-other', parent: 'v2/epoch-3', level: 'epic', folder: 'e9-other', title: 'another epoch', rollup: numbers({}) },
     epic('e1-ask-hook', { done: 3, total: 3 }, {
-      gates: 2, rounds: 4, firstUtc: at(10), lastUtc: at(13), wallSeconds: 4000, gateSeconds: 3600, roleJobs: { count: 2, succeeded: 1 },
+      gates: 2, rounds: 4, firstUtc: at(10), lastUtc: at(13), wallSeconds: 4000, gateSeconds: 3600, gateSpans: [{ from: at(10), to: at(11) }], roleJobs: { count: 2, succeeded: 1 },
       sizeIn: { known: true, tokens: 1500, partial: true }, sizeOut: { known: true, tokens: 700, partial: false }, partial: true,
     }),
     epic('e2-sessions-creds', { done: 1, total: 4 }, { gates: 1, rounds: 1, firstUtc: at(9), lastUtc: at(12), wallSeconds: 600, gateSeconds: 600 }),
     epic('e3-claude-mod', { done: 0, total: 2 }, {}),
-    epic('e4-local-pages', { done: 2, total: 2 }, { gates: 1, rounds: 1, firstUtc: at(10), lastUtc: at(12), wallSeconds: 5400, gateSeconds: 5400 }),
+    epic('e4-local-pages', { done: 2, total: 2 }, { gates: 2, rounds: 2, firstUtc: at(10), lastUtc: at(12), wallSeconds: 5400, gateSeconds: 3600, gateSpans: [{ from: at(10), to: at(10, 50) }, { from: at(11), to: at(11, 10) }] }),
     epic('e5-features-page', { done: 0, total: 3 }, { gates: 1, rounds: 2, firstUtc: at(11), lastUtc: at(12), wallSeconds: 300, gateSeconds: 300 }),
   ],
 };
@@ -123,7 +123,7 @@ test('a merged and measured epic gets every number, and a total that is only par
   assert.equal(row.gates, '1 h 00 min');
   assert.equal(row.queued, '20 min');
   assert.equal(row.running, '1 h 05 min');
-  assert.equal(row.rest, formatDuration(3.5 * 3600 - 3600 - 75 * 60), 'the time to the merge less the gates less the CI (queued and running)');
+  assert.equal(row.rest, formatDuration(3.5 * 3600 - 105 * 60), 'the time to the merge less the UNION of the gate time (10:00-11:00) and the CI time (10:30-11:45): 10:00-11:45');
   assert.equal(row.rounds, 4);
   assert.equal(row.jobs, '2 (1 succeeded)');
   assert.equal(row.tokens, '≥ 1500 in / 700 out', 'a size that is partial is "at least"');
@@ -155,14 +155,25 @@ test('a value that could not be measured is a dash with its reason, never a zero
   assert.match(text, /The queue of the build lock: no log of it exists\./u, 'what the script cannot measure is always said');
 });
 
-test('when the gate time and the CI time overlap, the rest is a dash with that reason and not a negative time', () => {
+test('when the gate time and the CI time overlap, the overlap counts once: the rest is the time to the merge outside the union of both', () => {
   const model = measured();
   const row = rowOf(model, 'e4');
 
+  // gates 10:00-10:50 and 11:00-11:10 (60 min), CI 10:05-11:20 (75 min): their sum (135 min) is longer than the 90 min to the merge, and their union is 10:00-11:20 (80 min).
   assert.equal(row.total, '1 h 30 min');
-  assert.equal(row.gates, '1 h 30 min');
+  assert.equal(row.gates, '1 h 00 min');
+  assert.equal(row.rest, '10 min', 'the overlap of the gates and CI was counted twice');
+  assert.doesNotMatch(model.reasons.join('\n'), /overlap/u, 'an overlap is counted once, not a reason for a dash');
+});
+
+test('a tree answer with no gate spans (a coai-mcp older than gateSpans) gives no rest: a dash that says why, never a sum that counts an overlap twice', () => {
+  const old = { ...TREE, items: TREE.items.map((item) => (item.folder === 'e1-ask-hook' ? { ...item, rollup: { ...item.rollup, gateSpans: undefined } } : item)) };
+  const model = measured({ tree: { value: old } });
+  const row = rowOf(model, 'e1');
+
+  assert.equal(row.gates, '1 h 00 min', 'the gate time itself is still known');
   assert.match(row.rest, /^— \[\d+\]$/u);
-  assert.match(model.reasons.join('\n'), /the gate time and the CI time overlap/u);
+  assert.match(model.reasons.join('\n'), /gateSpans/u);
 });
 
 test('the fixed share: the bytes of the prompts, the commands and the rules a session start loads', () => {

@@ -160,7 +160,7 @@ export function pullRequestsOf(epic, prs, pattern) {
   return key === undefined ? [] : prs.filter((pr) => matcher.exec(pr.headRefName ?? '')?.[1] === key);
 }
 
-/** CI of one epic's runs up to the merge: the union of queue time, of run time and of both. Runs that have not completed are left out and counted. */
+/** CI of one epic's runs up to the merge: the union of queue time, of run time and of both, and the intervals of both (`spans`). Runs that have not completed are left out and counted. */
 export function ciOf(runs, mergedAt) {
   const counted = runs.filter((run) => run.status === 'completed' && (Number.isNaN(mergedAt) || instant(run.createdAt) <= mergedAt));
   const span = (from, to) => counted.map((run) => [instant(run[from]), instant(run[to])]);
@@ -170,6 +170,7 @@ export function ciOf(runs, mergedAt) {
     queued: unionSeconds(span('createdAt', 'startedAt')),
     running: unionSeconds(span('startedAt', 'updatedAt')),
     all: unionSeconds(span('createdAt', 'updatedAt')),
+    spans: span('createdAt', 'updatedAt'),
   };
 }
 
@@ -187,7 +188,7 @@ function epicRow(epic, input, note) {
   const gates = roll.rounds > 0 ? roll.gateSeconds : Number.NaN;
   row.gates = Number.isFinite(gates) ? `${roll.wallPartial ? '≥ ' : ''}${formatDuration(gates)}` : note.dash('no gate round names this epic as its workItem');
   const ci = ciFor(mine, input, mergedAt, note, row);
-  row.rest = restOf(total, gates, ci, note);
+  row.rest = restOf({ first, mergedAt, total, gates, gateSpans: gateSpansOf(roll), ci }, note);
   row.rounds = roll.rounds ?? 0;
   row.jobs = `${roll.roleJobs?.count ?? 0} (${roll.roleJobs?.succeeded ?? 0} succeeded)`;
   row.tokens = tokensOf(roll, note);
@@ -213,10 +214,20 @@ function ciFor(mine, input, mergedAt, note, row) {
   return ci;
 }
 
-function restOf(total, gates, ci, note) {
+/** The gate rounds' intervals the server gives (`gateSpans`, already a union) in milliseconds; undefined for an answer without them (a coai-mcp older than the key). */
+function gateSpansOf(roll) {
+  return Array.isArray(roll.gateSpans) ? roll.gateSpans.map((span) => [instant(span?.from), instant(span?.to)]) : undefined;
+}
+
+/**
+ * The time from the first event to the merge that is neither inside a gate nor inside CI. The gate time and the CI time can overlap (a CI run while a gate round runs), so the rest is the
+ * time to the merge less the UNION of the gate spans and the CI spans, each cut to the first event and the merge: an overlap counts once, never twice.
+ */
+function restOf({ first, mergedAt, total, gates, gateSpans, ci }, note) {
   if (Number.isNaN(total) || total <= 0 || Number.isNaN(gates) || ci === null) return note.dash('needs the time to the merge, the gate time and the CI time');
-  const rest = total - gates - ci.all;
-  return rest >= 0 ? formatDuration(rest) : note.dash('the gate time and the CI time overlap, so their sum is longer than the time from the first event to the merge');
+  if (gateSpans === undefined) return note.dash('the tree answer has no gateSpans (a coai-mcp older than that key), so the overlap of the gate time and the CI time cannot be counted once');
+  const inside = [...gateSpans, ...ci.spans].map(([start, end]) => [Math.max(start, first), Math.min(end, mergedAt)]);
+  return formatDuration(total - unionSeconds(inside));
 }
 
 function tokensOf(roll, note) {
