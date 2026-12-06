@@ -109,11 +109,14 @@ interface Found {
 
 const hasFeature = (entries: readonly Entry[]): boolean => entries.some((one) => one.name === FEATURE_FILE && !one.directory);
 
+/** Code-unit order, the same on every machine and locale. */
+const ordinal = (left: string, right: string): number => Number(left > right) - Number(left < right);
+
 /** The folders below `dir` a search may enter: not a file, not `node_modules` or `.git`, in a fixed order. */
 const subfolders = (dir: string, entries: readonly Entry[]): string[] => entries
   .filter((one) => one.directory && !SKIPPED.has(one.name))
   .map((one) => join(dir, one.name))
-  .sort();
+  .sort(ordinal);
 
 async function listAll(ports: PlansPorts, folders: readonly string[]): Promise<(readonly Entry[])[]> {
   return Promise.all(folders.map((folder) => ports.list(folder).catch(() => [] as readonly Entry[])));
