@@ -49,6 +49,7 @@ public sealed class ThePlanTreeReadsOneRepositoryTests
         Directory.CreateDirectory(admin);
         File.WriteAllText(Path.Combine(admin, "commondir"), "../..\n");
         File.WriteAllText(Path.Combine(worktree.Path, ".git"), $"gitdir: {admin}\n");
+        Directory.CreateDirectory(Path.Combine(worktree.Path, "sub"));
         a.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5), checkout: worktree.Path);
         a.Round(PlanTreeRig.TaskOne, CodeGate, "proceed", PlanTreeRig.Stamp(6), PlanTreeRig.Stamp(8), session: "in-wt", checkout: Path.Combine(worktree.Path, "sub", ".."));
 
@@ -56,6 +57,41 @@ public sealed class ThePlanTreeReadsOneRepositoryTests
 
         Status(answer, PlanTreeRig.TaskOne).Should().Be("done", "a worktree's .git file leads to the repository's own git folder");
         LeftOut(answer, "anotherRepository").Should().Be(0);
+    }
+
+    /// <summary>A checkout reached through a symbolic link is that checkout: folders are compared at their real paths (RealPath), never as spelled.</summary>
+    [Fact]
+    public void AnEventRecordedThroughALinkToTheCheckout_CountsForItsRepository()
+    {
+        using var a = new PlanTreeRig();
+        using var elsewhere = TempDir.For("coai-plan-tree-link-");
+        var link = Path.Combine(elsewhere.Path, "via-link");
+        Directory.CreateSymbolicLink(link, a.Root);
+        a.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5), checkout: link);
+        a.Round(PlanTreeRig.TaskOne, CodeGate, "proceed", PlanTreeRig.Stamp(6), PlanTreeRig.Stamp(8), session: "via-link", checkout: link);
+
+        var answer = a.Tree().Answer;
+
+        Status(answer, PlanTreeRig.TaskOne).Should().Be("done", "the link leads to this repository's own checkout");
+        LeftOut(answer, "anotherRepository").Should().Be(0, "a link to the checkout is not another repository");
+    }
+
+    /// <summary>Events whose checkout names no folder are placed one by one: the commit of one never places another.</summary>
+    [Fact]
+    public void EventsWithNoFolder_ArePlacedEachByItsOwnCommit()
+    {
+        using var a = new PlanTreeRig();
+        const string loose = "0123456789abcdef0123456789abcdef01234567";
+        var objects = Path.Combine(a.Root, ".git", "objects");
+        Directory.CreateDirectory(Path.Combine(objects, loose[..2]));
+        File.WriteAllText(Path.Combine(objects, loose[..2], loose[2..]), "x");
+        a.Cons(PlanTreeRig.TaskThree, PlanTreeRig.Stamp(1), PlanTreeRig.Stamp(2), checkout: string.Empty, commit: loose);
+        a.Job(PlanTreeRig.TaskTwo, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5), checkout: string.Empty);
+
+        var answer = a.Tree().Answer;
+
+        Status(answer, PlanTreeRig.TaskThree).Should().Be("in-progress", "its own commit is an object of this repository");
+        LeftOut(answer, "notPlaced").Should().Be(1, "the job names no folder and no commit; the consultation's commit is not its commit");
     }
 
     [Fact]

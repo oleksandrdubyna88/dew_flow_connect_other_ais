@@ -1,3 +1,5 @@
+using CoaiMcp.Runners.Files;
+
 namespace CoaiMcp;
 
 /// <summary>
@@ -9,8 +11,10 @@ namespace CoaiMcp;
 /// (<see cref="GitObjectNames"/>);</item>
 /// <item>anything else is not this repository's, and is counted as left out.</item>
 /// </list>
-/// Two checkout strings that name the same folder (<c>a/b/..</c> and <c>a</c>) are one checkout. What this does not see: a symbolic link to a checkout counts as a different folder, objects in an
-/// alternate object store (<c>objects/info/alternates</c>) are not looked for, and a commit that git has pruned no longer places a gone checkout.
+/// Every folder is compared at its real path (<see cref="RealPath"/>, the one road through links): two checkout strings that name the same folder (<c>a/b/..</c> and <c>a</c>, or a symbolic link
+/// to <c>a</c>) are one checkout, and a <c>.git</c> or <c>commondir</c> pointer is followed the way the disk follows it. A checkout string that cannot be resolved (<c>missing/..</c>, a link loop)
+/// is placed by its commit alone, one event at a time. What this does not see: objects in an alternate object store (<c>objects/info/alternates</c>) are not looked for, and a commit that git
+/// has pruned no longer places a gone checkout.
 /// </summary>
 internal sealed class PlanRepository
 {
@@ -40,7 +44,7 @@ internal sealed class PlanRepository
     {
         var kept = new List<PlanReportMode.Event>();
         var (another, notPlaced) = (0, 0);
-        foreach (var checkout in events.GroupBy(e => Normal(e.Checkout), PathComparer))
+        foreach (var checkout in Checkouts(events))
         {
             switch (PlaceOf(checkout.Key, checkout))
             {
@@ -57,6 +61,15 @@ internal sealed class PlanRepository
         }
 
         return new PlanEvents.Read(kept, new PlanEvents.LeftOut(another, notPlaced));
+    }
+
+    /// <summary>The events by the real folder they were recorded in; an event with no folder that resolves is its own group, so one commit never places another event's checkout.</summary>
+    private static IEnumerable<IGrouping<string, PlanReportMode.Event>> Checkouts(IReadOnlyList<PlanReportMode.Event> events)
+    {
+        var byFolder = events.Select(e => (Folder: Real(e.Checkout), Event: e)).ToList();
+
+        return byFolder.Where(one => one.Folder.Length > 0).GroupBy(one => one.Folder, one => one.Event, PathComparer)
+            .Concat(byFolder.Where(one => one.Folder.Length == 0).Select(one => new[] { one.Event }.GroupBy(_ => string.Empty).Single()));
     }
 
     private Place PlaceOf(string checkout, IEnumerable<PlanReportMode.Event> recorded)
@@ -78,16 +91,9 @@ internal sealed class PlanRepository
         return recorded.Select(e => e.Commit).Where(commit => commit.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Any(_objects!.Has) ? Place.Here : Place.Gone;
     }
 
-    /// <summary>A recorded checkout as one spelling: the full path with no trailing separator; empty when none was recorded or it is not a full path.</summary>
-    private static string Normal(string checkout)
-    {
-        if (checkout.Length == 0 || checkout.Contains('\0') || !Path.IsPathFullyQualified(checkout))
-        {
-            return string.Empty;
-        }
-
-        return GitFolders.Normal(checkout);
-    }
+    /// <summary>A recorded checkout at its real path; empty when none was recorded, it is not a full path, or it cannot be resolved.</summary>
+    private static string Real(string checkout) =>
+        checkout.Length == 0 || checkout.Contains('\0') || !Path.IsPathFullyQualified(checkout) ? string.Empty : GitFolders.Real(checkout) ?? string.Empty;
 }
 
 /// <summary>The common git folder of a checkout, read from the files git keeps.</summary>
@@ -105,7 +111,7 @@ internal static class GitFolders
         var git = Path.Combine(root, ".git");
         if (Directory.Exists(git))
         {
-            return Normal(git);
+            return Real(git);
         }
 
         var line = Small(git)?.Split('\n').Select(one => one.Trim()).FirstOrDefault(one => one.StartsWith("gitdir:", StringComparison.Ordinal));
@@ -114,13 +120,18 @@ internal static class GitFolders
             return null;
         }
 
-        var gitDir = Normal(Path.Combine(root, pointer));
+        if (Real(Path.Combine(root, pointer)) is not { } gitDir)
+        {
+            return null;
+        }
+
         var common = Small(Path.Combine(gitDir, "commondir"))?.Trim();
 
-        return string.IsNullOrEmpty(common) ? gitDir : Normal(Path.Combine(gitDir, common));
+        return string.IsNullOrEmpty(common) ? gitDir : Real(Path.Combine(gitDir, common));
     }
 
-    internal static string Normal(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    /// <summary>The real path of <paramref name="path"/> with no trailing separator (<see cref="RealPath"/>), or null when it cannot be resolved; never the spelling as a fallback.</summary>
+    internal static string? Real(string path) => RealPath.Resolve(path) is { Ok: true } real ? Path.TrimEndingDirectorySeparator(real.Path) : null;
 
     /// <summary>The text of a small file, or null when it is not a file, is larger than a pointer file can be, or cannot be read.</summary>
     private static string? Small(string file)
