@@ -64,6 +64,9 @@ internal static class PlanReportMode
 
         internal bool Resolved { get; init; }
 
+        /// <summary>For a round: the latest time a finding of it was decided (<c>findings.resolved_utc</c>), or null when no finding of it has one.</summary>
+        internal DateTimeOffset? DecidedAt { get; init; }
+
         internal string Role { get; init; } = string.Empty;
 
         internal string State { get; init; } = string.Empty;
@@ -217,10 +220,14 @@ internal static class PlanReportMode
         var events = new List<Event>();
         if (RoundsQuery.HasColumn(db, "rounds", "work_item"))
         {
+            // When the caller resolved a round is the latest time one of its findings was decided; a round with no decided finding has only its end (the status rule's lower bound).
+            var decided = RoundsQuery.HasColumn(db, "findings", "resolved_utc")
+                ? "(SELECT COALESCE(MAX(f.resolved_utc), '') FROM findings f WHERE f.round_id = rounds.id AND f.resolved_utc <> '')"
+                : "''";
             events.AddRange(Read(
                 db, RoundKind,
-                "SELECT work_item, session_id || '/' || stage AS grp, started_utc AS started, completed_utc AS ended, id, stage, verdict, accepted, tokens_in, tokens_out "
-                + "FROM rounds WHERE work_item <> '' AND verdict <> 'skipped'",
+                "SELECT work_item, session_id || '/' || stage AS grp, started_utc AS started, completed_utc AS ended, id, stage, verdict, accepted, tokens_in, tokens_out, "
+                + decided + " AS decided FROM rounds WHERE work_item <> '' AND verdict <> 'skipped'",
                 WithRound));
         }
 
@@ -278,6 +285,7 @@ internal static class PlanReportMode
             Stage = Columns.Text(rows, "stage"),
             Verdict = Columns.Text(rows, "verdict"),
             Resolved = Columns.Number(rows, "accepted") >= 0,
+            DecidedAt = Instant(Columns.Text(rows, "decided")),
             TokensIn = sized ? tokensIn : null,
             TokensOut = sized ? tokensOut : null,
         };
@@ -303,33 +311,32 @@ internal static class PlanReportMode
     }
 
     /// <summary>The length of the union of the events' intervals: an event with no end, or an end before its start, is a point and adds nothing.</summary>
-    internal static double WallSeconds(IEnumerable<Event> events)
+    internal static double WallSeconds(IEnumerable<Event> events) => Spans(events).Sum(span => (span.To - span.From).TotalSeconds);
+
+    /// <summary>
+    /// The union of the events' intervals, as spans in time order that do not touch: two events that overlap are one span. An event with no end, or an end before its start, is a point; a point
+    /// inside a span adds nothing, and a point alone is no span.
+    /// </summary>
+    internal static List<(DateTimeOffset From, DateTimeOffset To)> Spans(IEnumerable<Event> events)
     {
         var intervals = events
             .Where(e => e.Start is not null)
             .Select(e => (Start: e.Start!.Value, End: e.End is { } end && end > e.Start ? end : e.Start.Value))
             .OrderBy(i => i.Start)
             .ToList();
-        var total = TimeSpan.Zero;
-        DateTimeOffset? from = null;
-        DateTimeOffset to = default;
+        var spans = new List<(DateTimeOffset From, DateTimeOffset To)>();
         foreach (var (start, end) in intervals)
         {
-            if (from is null)
+            if (spans.Count > 0 && start <= spans[^1].To)
             {
-                (from, to) = (start, end);
-            }
-            else if (start <= to)
-            {
-                to = end > to ? end : to;
+                spans[^1] = (spans[^1].From, end > spans[^1].To ? end : spans[^1].To);
             }
             else
             {
-                total += to - from.Value;
-                (from, to) = (start, end);
+                spans.Add((start, end));
             }
         }
 
-        return (from is null ? total : total + (to - from.Value)).TotalSeconds;
+        return [.. spans.Where(span => span.To > span.From)];
     }
 }

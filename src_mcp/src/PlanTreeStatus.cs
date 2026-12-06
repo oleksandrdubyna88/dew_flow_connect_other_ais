@@ -48,11 +48,21 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
         List<CoderJobFact> jobs =
             [.. own.Where(e => e.Kind == PlanReportMode.JobKind && e.Role == RoleDescriptors.Coder).Select(e => new CoderJobFact(e.RecordId, e.State, e.End))];
 
-        return new TaskFacts(task.Status, jobs, Gates(byItem, path), Gates(byItem, story), Gates(byItem, epic), own.Count > 0);
+        return new TaskFacts(task.Status, jobs, Gates(byItem, path), Gates(byItem, story), Gates(byItem, epic), own.Count > 0) { LastWork = LastWork(own) };
     }
+
+    /// <summary>The latest end (or, with no end, the start) of an event of the task itself that is not a code-gate round: the time it was last worked on.</summary>
+    private static DateTimeOffset? LastWork(List<PlanReportMode.Event> own) =>
+        own.Where(e => !IsCodeGate(e)).Select(e => e.End ?? e.Start).OfType<DateTimeOffset>().Select(at => (DateTimeOffset?)at).Max();
+
+    private static bool IsCodeGate(PlanReportMode.Event e) => e.Kind == PlanReportMode.RoundKind && e.Stage == nameof(Stage.CodeReview);
 
     private static List<GateRoundFact> Gates(ILookup<string, PlanReportMode.Event> byItem, string item) =>
         item.Length == 0
             ? []
-            : [.. byItem[item].Where(e => e.Kind == PlanReportMode.RoundKind && e.Stage == nameof(Stage.CodeReview)).Select(e => new GateRoundFact(e.RecordId, e.Verdict, e.Resolved, e.End))];
+            : [.. byItem[item].Where(IsCodeGate).Select(e => new GateRoundFact(e.RecordId, e.Verdict, e.Resolved, e.End) { ResolvedAt = ResolvedAt(e) })];
+
+    /// <summary>When the round was resolved: the latest decision on one of its findings, never before its end; with no decision, its end.</summary>
+    private static DateTimeOffset? ResolvedAt(PlanReportMode.Event round) =>
+        round.DecidedAt is { } decided && (round.End is not { } end || decided > end) ? decided : round.End;
 }

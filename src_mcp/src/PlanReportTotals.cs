@@ -24,6 +24,9 @@ internal sealed record PlanTotals(
 {
     public bool Partial => SizeIn.Partial || SizeOut.Partial || WallPartial;
 
+    /// <summary>The union of the gate rounds' intervals as spans (two rounds that overlap are one span), so a reader can join them with other time, such as CI, and count an overlap once.</summary>
+    internal IReadOnlyList<(DateTimeOffset From, DateTimeOffset To)> GateSpans { get; init; } = [];
+
     /// <summary>The events that name <paramref name="path"/> itself or any item below it.</summary>
     internal static List<PlanReportMode.Event> Under(IEnumerable<PlanReportMode.Event> events, string path) =>
         [.. events.Where(e => path.Length == 0 || e.WorkItem == path || e.WorkItem.StartsWith(path + "/", StringComparison.Ordinal))];
@@ -40,7 +43,10 @@ internal sealed record PlanTotals(
             jobs.Count, jobs.Count(e => e.State == RoleJobStates.Succeeded),
             instants.Count == 0 ? null : instants.Min(), instants.Count == 0 ? null : instants.Max(),
             Math.Round(PlanReportMode.WallSeconds(events), 3), Math.Round(PlanReportMode.WallSeconds(rounds), 3), events.Any(UnknownLength),
-            Size(rounds, e => e.TokensIn), Size(rounds, e => e.TokensOut));
+            Size(rounds, e => e.TokensIn), Size(rounds, e => e.TokensOut))
+        {
+            GateSpans = PlanReportMode.Spans(rounds),
+        };
     }
 
     private static bool UnknownLength(PlanReportMode.Event e) => e.Start is not { } start || e.End is not { } end || end < start;
@@ -67,6 +73,7 @@ internal sealed record PlanTotals(
         json.WriteString("lastUtc", Last is { } last ? Stamp(last) : string.Empty);
         json.WriteNumber("wallSeconds", WallSeconds);
         json.WriteNumber("gateSeconds", GateSeconds);
+        WriteSpans(json, "gateSpans", GateSpans);
         json.WriteBoolean("wallPartial", WallPartial);
         WriteSize(json, "sizeIn", SizeIn);
         WriteSize(json, "sizeOut", SizeOut);
@@ -77,6 +84,27 @@ internal sealed record PlanTotals(
     {
         json.WriteStartObject(name);
         json.WriteBoolean("known", size.Known);
+        WriteSizeTokens(json, size);
+        json.WriteBoolean("partial", size.Partial);
+        json.WriteEndObject();
+    }
+
+    private static void WriteSpans(Utf8JsonWriter json, string name, IReadOnlyList<(DateTimeOffset From, DateTimeOffset To)> spans)
+    {
+        json.WriteStartArray(name);
+        foreach (var (from, to) in spans)
+        {
+            json.WriteStartObject();
+            json.WriteString("from", Stamp(from));
+            json.WriteString("to", Stamp(to));
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    private static void WriteSizeTokens(Utf8JsonWriter json, SizeTotal size)
+    {
         if (size.Known)
         {
             json.WriteNumber("tokens", size.Tokens);
@@ -85,9 +113,6 @@ internal sealed record PlanTotals(
         {
             json.WriteNull("tokens");
         }
-
-        json.WriteBoolean("partial", size.Partial);
-        json.WriteEndObject();
     }
 
     internal static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);

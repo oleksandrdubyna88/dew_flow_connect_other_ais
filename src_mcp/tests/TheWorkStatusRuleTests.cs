@@ -19,11 +19,15 @@ public sealed class TheWorkStatusRuleTests : IDisposable
 
     private static CoderJobFact Job(string id, string state, int? end) => new(id, state, end is { } minute ? At(minute) : null);
 
-    private static GateRoundFact Gate(string id, string verdict, int? end, bool resolved = true) => new(id, verdict, resolved, end is { } minute ? At(minute) : null);
+    private static GateRoundFact Gate(string id, string verdict, int? end, bool resolved = true, int? resolvedAt = null) =>
+        new(id, verdict, resolved, end is { } minute ? At(minute) : null) { ResolvedAt = resolvedAt is { } at ? At(at) : null };
 
     private static TaskFacts Facts(
-        string declared = "", CoderJobFact[]? jobs = null, GateRoundFact[]? task = null, GateRoundFact[]? story = null, GateRoundFact[]? epic = null, bool events = false) =>
-        new(declared, jobs ?? [], task ?? [], story ?? [], epic ?? [], events || jobs is { Length: > 0 } || task is { Length: > 0 });
+        string declared = "", CoderJobFact[]? jobs = null, GateRoundFact[]? task = null, GateRoundFact[]? story = null, GateRoundFact[]? epic = null, bool events = false, int? lastWork = null) =>
+        new(declared, jobs ?? [], task ?? [], story ?? [], epic ?? [], events || lastWork is not null || jobs is { Length: > 0 } || task is { Length: > 0 })
+        {
+            LastWork = lastWork is { } at ? At(at) : null,
+        };
 
     public sealed record Row(string Name, TaskFacts Facts, WorkStatus Status, bool NotGated, string ReasonHas)
     {
@@ -59,6 +63,12 @@ public sealed class TheWorkStatusRuleTests : IDisposable
         new Row("no gate on the task or the story: the epic's gate covers it", Facts("done", epic: [Gate("2", "proceed", 3)]), WorkStatus.Done, false, string.Empty),
         new Row("the task's own gate beats the story's: revise on the task, proceed on the story", Facts("done", task: [Gate("1", "revise", 2)], story: [Gate("2", "proceed", 3)]), WorkStatus.InProgress, false, "revise"),
         new Row("a story gate covers a task that has none", Facts("done", story: [Gate("1", "proceed", 3)]), WorkStatus.Done, false, string.Empty),
+        new Row("WORK AFTER AN OLDER GATE: a coder job that succeeded after the gate proceed is in progress, not gated", Facts(jobs: [Job("a", "succeeded", 5)], task: [Gate("1", "proceed", 2)]), WorkStatus.InProgress, true, "before"),
+        new Row("WORK AFTER AN OLDER GATE: declared done, and the task was worked on after its epic's gate proceed", Facts("done", epic: [Gate("1", "proceed", 3)], lastWork: 6), WorkStatus.InProgress, true, "before"),
+        new Row("WORK AFTER AN OLDER GATE: an older gate with findings does not cover newer work either", Facts(jobs: [Job("a", "succeeded", 5)], task: [Gate("1", "revise", 2)]), WorkStatus.InProgress, true, "before"),
+        new Row("a gate resolved at the instant the work ended does not cover it: resolved AFTER is the rule", Facts(jobs: [Job("a", "succeeded", 4)], task: [Gate("1", "proceed", 4)]), WorkStatus.InProgress, true, "before"),
+        new Row("a gate that ended before the job but was RESOLVED after it covers it", Facts(jobs: [Job("a", "succeeded", 4)], task: [Gate("1", "proceed", 3, resolvedAt: 5)]), WorkStatus.Done, false, string.Empty),
+        new Row("the last work on the task is later than its job: the gate must be later than both", Facts(jobs: [Job("a", "succeeded", 2)], task: [Gate("1", "proceed", 3)], lastWork: 4), WorkStatus.InProgress, true, "before"),
     ];
 
     [Theory]
@@ -207,6 +217,38 @@ public sealed class TheWorkStatusRuleTests : IDisposable
         two.GetProperty("status").GetString().Should().Be("done");
         two.GetProperty("notReviewed").GetBoolean().Should().BeTrue("a gate that advanced without a review is never shown as a pass");
         two.GetProperty("gateOutcome").GetString().Should().Be("not_reviewed");
+    }
+
+    [Fact]
+    public void WorkThatFinishesAfterAnOlderGate_LeavesTheTaskNotGated_UntilAGateIsResolvedAfterIt()
+    {
+        _rig.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5), id: "r-a");
+        _rig.Round(PlanTreeRig.TaskOne, "CodeReview", "proceed", PlanTreeRig.Stamp(6), PlanTreeRig.Stamp(8));
+        Tree(PlanTreeRig.TaskOne).GetProperty("status").GetString().Should().Be("done", "the gate was resolved after the work");
+
+        _rig.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(10), PlanTreeRig.Stamp(20), id: "r-b");
+        var after = Tree(PlanTreeRig.TaskOne);
+
+        after.GetProperty("status").GetString().Should().Be("in-progress", "the work ended after the only gate, so no gate has covered it");
+        after.GetProperty("notGated").GetBoolean().Should().BeTrue("the page says \"not gated\"");
+        after.GetProperty("statusReason").GetString().Should().Contain("before");
+
+        _rig.Round(PlanTreeRig.TaskOne, "CodeReview", "proceed", PlanTreeRig.Stamp(15), PlanTreeRig.Stamp(18), decided: PlanTreeRig.Stamp(25));
+        Tree(PlanTreeRig.TaskOne).GetProperty("status").GetString().Should().Be("done", "a round that ended before the work but was resolved after it covers it");
+    }
+
+    [Fact]
+    public void ATaskDeclaredDone_ThatWasWorkedOnAfterItsStorysGate_IsNotGated()
+    {
+        _rig.WriteTask(WorkPlan.Story, "t1-one", "status: done\n");
+        _rig.Round(PlanTreeRig.Story, "CodeReview", "proceed", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5));
+        Tree(PlanTreeRig.TaskOne).GetProperty("status").GetString().Should().Be("done", "no work on the task is recorded after the story's gate");
+
+        _rig.Cons(PlanTreeRig.TaskOne, PlanTreeRig.Stamp(10), PlanTreeRig.Stamp(12));
+        var after = Tree(PlanTreeRig.TaskOne);
+
+        after.GetProperty("status").GetString().Should().Be("in-progress");
+        after.GetProperty("notGated").GetBoolean().Should().BeTrue();
     }
 
     [Fact]

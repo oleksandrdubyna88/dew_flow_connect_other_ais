@@ -87,9 +87,25 @@ internal sealed class PlanTreeRig : IDisposable
 
     internal static string Stamp(int minute, int second = 0) => new DateTimeOffset(2026, 12, 2, 10, minute, second, TimeSpan.Zero).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
-    /// <summary>One round of a gate. <paramref name="resolved"/> false leaves <c>accepted</c> at -1, the value the writer leaves until <c>resolve</c> counts it.</summary>
+    /// <summary>
+    /// One round of a gate. <paramref name="resolved"/> false leaves <c>accepted</c> at -1, the value the writer leaves until <c>resolve</c> counts it. <paramref name="decided"/>, when given, is the
+    /// <c>resolved_utc</c> of one accepted finding of the round, as <c>resolve</c> writes it.
+    /// </summary>
     internal void Round(
-        string workItem, string stage, string verdict, string started, string ended, bool resolved = true, long tokensIn = 0, long tokensOut = 0, string session = "s1")
+        string workItem, string stage, string verdict, string started, string ended, bool resolved = true, long tokensIn = 0, long tokensOut = 0, string session = "s1", string decided = "")
+    {
+        RoundRow(workItem, stage, verdict, started, ended, resolved, tokensIn, tokensOut, session);
+        if (decided.Length > 0)
+        {
+            using var db = Raw();
+            Run(
+                db,
+                "INSERT INTO findings (round_id, ordinal, title, resolution, resolved_utc) VALUES ((SELECT MAX(id) FROM rounds), 1, 'a finding', 'accept', $at)",
+                ("$at", decided));
+        }
+    }
+
+    private void RoundRow(string workItem, string stage, string verdict, string started, string ended, bool resolved, long tokensIn, long tokensOut, string session)
     {
         using var warm = RoundsDb.Open(Data, Serilog.Core.Logger.None)!;
         using var db = Raw();

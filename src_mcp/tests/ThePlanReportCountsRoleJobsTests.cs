@@ -103,6 +103,25 @@ public sealed class ThePlanReportCountsRoleJobsTests : IDisposable
     }
 
     [Fact]
+    public void TheGateSpans_AreTheUnionOfTheGateRounds_SoAnOverlapIsOneSpan_AndAJobIsNoGate()
+    {
+        // two gate rounds that overlap (10:00-10:10 and 10:05-10:15), one apart (10:20-10:25), and a coder job inside the gap, which is no gate.
+        _rig.Round(PlanTreeRig.TaskOne, "CodeReview", "proceed", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(10));
+        _rig.Round(PlanTreeRig.TaskTwo, "CodeReview", "proceed", PlanTreeRig.Stamp(5), PlanTreeRig.Stamp(15), session: "other");
+        _rig.Round(PlanTreeRig.Story, "PlanReview", "proceed", PlanTreeRig.Stamp(20), PlanTreeRig.Stamp(25), session: "third");
+        _rig.Job(PlanTreeRig.TaskTwo, "succeeded", PlanTreeRig.Stamp(16), PlanTreeRig.Stamp(19));
+
+        var (code, answer, err) = _rig.Report();
+
+        code.Should().Be(0, err);
+        var rollup = PlanTreeRig.Item(answer, PlanTreeRig.Story).GetProperty("rollup");
+        var spans = rollup.GetProperty("gateSpans").EnumerateArray().Select(span => (span.GetProperty("from").GetString(), span.GetProperty("to").GetString())).ToList();
+        spans.Should().Equal([(PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(15)), (PlanTreeRig.Stamp(20), PlanTreeRig.Stamp(25))], "two overlapping rounds are one span; a job is not a gate");
+        rollup.GetProperty("gateSeconds").GetDouble().Should().Be(20 * 60, "the gate time is the length of the spans");
+        PlanTreeRig.Item(answer, PlanTreeRig.TaskThree).GetProperty("gateSpans").GetArrayLength().Should().Be(0, "an item with no gate has no span");
+    }
+
+    [Fact]
     public void ACons_OnAChild_IsInTheParentsRollup_AndNotInItsOwnKeys()
     {
         _rig.Cons(PlanTreeRig.TaskOne, PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(2));
