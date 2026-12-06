@@ -113,17 +113,21 @@ export class PhrasesFile {
 
   private async write(isForced: boolean): Promise<void> {
     // The path is worked out INSIDE the try: `dataDir` throws for a setting written by hand, and a throw here would reject the chain.
-    let path: string | undefined;
+    let path = PHRASES_FILE_NAME;
     try {
       path = join(this.ports.dataDir(), PHRASES_FILE_NAME);
       const text = phrasesFileText(this.ports.phrases());
-      if (!isForced && text === this.written?.text && path === this.written.path) {
-        return;
+      if (isForced || !this.holds(path, text)) {
+        await this.ports.write(path, text);
+        this.written = { path, text };
       }
-      await this.ports.write(path, text);
-      this.written = { path, text };
     } catch (error) {
-      this.ports.log(`coai: the phrase file ${path ?? PHRASES_FILE_NAME} could not be written`, error);
+      this.ports.log(`coai: the phrase file ${path} could not be written`, error);
     }
+  }
+
+  /** Whether the file at `path` holds exactly `text`, as far as this activation knows. */
+  private holds(path: string, text: string): boolean {
+    return this.written !== undefined && this.written.path === path && this.written.text === text;
   }
 }

@@ -60,11 +60,26 @@ internal sealed record InstallHost(
     }
 
     /// <summary>
-    /// A Windows path that names one folder whatever the current folder is: a drive letter, a colon and a separator (<c>C:\x</c>, <c>C:/x</c>), or a share (<c>\\server\share</c>). <c>C:config</c> is relative to the current folder
-    /// of drive C, and <c>\x</c> to the current drive: neither is absolute.
+    /// A Windows path that names one folder whatever the current folder is: a drive letter, a colon and a separator (<c>C:\x</c>, <c>C:/x</c>), or a whole share root (<c>\\server\share</c>, a server and a share name). <c>C:config</c> is relative to the current folder
+    /// of drive C, <c>\x</c> to the current drive, and <c>\\server</c> names no share: none of them is absolute.
     /// </summary>
-    private static bool IsWindowsAbsolute(string path) =>
-        (path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/') || (path.Length > 2 && path.StartsWith("\\\\", StringComparison.Ordinal));
+    private static bool IsWindowsAbsolute(string path) => IsDriveRooted(path) || IsUncShareRoot(path);
+
+    /// <summary>A drive letter, a colon and a separator: <c>C:\x</c> or <c>C:/x</c>.</summary>
+    private static bool IsDriveRooted(string path) => path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1..3] is ":\\" or ":/";
+
+    /// <summary>Two backslashes, a server name and a share name: <c>\\server\share</c>, with or without more after it.</summary>
+    private static bool IsUncShareRoot(string path)
+    {
+        if (!path.StartsWith("\\\\", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var parts = path[2..].Split('\\', '/');
+
+        return parts.Length >= 2 && parts[0].Length > 0 && parts[1].Length > 0;
+    }
 
     /// <summary>Codex's global instruction file: <c>${CODEX_HOME:-$HOME/.codex}/AGENTS.md</c> (measured on codex-cli 0.171.0).</summary>
     internal string CodexAgents => Join(CodexHome.Length > 0 ? CodexHome : Join(Home, ".codex"), "AGENTS.md");

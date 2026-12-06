@@ -343,6 +343,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         var relative = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"config\claude", _ => null }, isWindows: true);
         var driveRelative = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"C:config\claude", _ => null }, isWindows: true);
         var rootOfCurrentDrive = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"\config\claude", _ => null }, isWindows: true);
+        var serverOnly = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => @"\\server", _ => null }, isWindows: true);
         var forwardSlash = InstallHost.From(name => name switch { "USERPROFILE" => @"C:\Users\p", "CLAUDE_CONFIG_DIR" => "D:/config/claude", _ => null }, isWindows: true);
 
         withSemicolon.ModDirRefusal.Should().Contain(";");
@@ -351,6 +352,7 @@ public sealed class TheClaudeModSecurityVerifyTests
         relative.ModDirRefusal.Should().Contain("absolute");
         driveRelative.ModDirRefusal.Should().Contain("absolute", "C:config is relative to the current folder of drive C");
         rootOfCurrentDrive.ModDirRefusal.Should().Contain("absolute", "a path from the root of the current drive depends on that drive");
+        serverOnly.ModDirRefusal.Should().Contain("absolute", "a server with no share is not a whole UNC root");
         forwardSlash.ModDirRefusal.Should().BeEmpty("a drive letter, a colon and a forward slash is absolute too");
     }
 

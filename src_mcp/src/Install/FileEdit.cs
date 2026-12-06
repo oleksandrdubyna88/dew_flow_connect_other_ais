@@ -132,7 +132,7 @@ internal static class FileEdit
     /// </summary>
     /// <remarks>
     /// <b>Residual race:</b> the comparison and the rename (or delete) are two steps, and no lock closes the gap between them — Claude Code takes none, so there is no shared one, and a rename cannot be made conditional. A write by
-    /// another program inside that gap is overwritten, and the answer is still true. The gap is a few instructions long, and this runs only to undo this run's own write after a failure.
+    /// another program inside that gap is overwritten, and the answer is still true. The gap holds the write of a temporary file and its flush to the disk, and this runs only to undo this run's own write after a failure.
     /// </remarks>
     internal static bool PutBackIfUnchanged(string file, byte[] expectedNow, byte[]? replacement)
     {

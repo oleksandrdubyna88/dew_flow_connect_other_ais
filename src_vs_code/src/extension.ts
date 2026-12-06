@@ -112,6 +112,9 @@ export interface CoaiExports {
  * storage, never onto the `PATH`. (The escalation, consultation and question watchers are gone with the
  * held gates they watched — v2 E4, story s6-dead-v1-out — so nothing here polls a directory for a question.)</p>
  */
+/** The settings the Claude band's phrase file follows: the phrases themselves, and where the data directory is. */
+const PHRASES_FILE_TRIGGERS = ['coai.phrases', 'coai.dataDirectory', 'coai.dataSide'] as const;
+
 export function activate(context: vscode.ExtensionContext): CoaiExports {
   measureMark('oldActivateStart');
   // One per window, kept for the window's life: the page is cheap to redraw and expensive to
@@ -441,7 +444,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
         // Re-read WHERE first: `mirrorSettings` writes the settings file into the data directory, so
         // a changed `coai.dataDirectory` has to be in effect before that write chooses its path.
         storageReadsThisSide(context);
-        if (e.affectsConfiguration('coai.phrases') || e.affectsConfiguration('coai.dataDirectory') || e.affectsConfiguration('coai.dataSide')) {
+        if (PHRASES_FILE_TRIGGERS.some((key) => e.affectsConfiguration(key))) {
           // The Claude band's phrase file follows the phrases AND the data directory, so it is asked after the new directory is in effect.
           void panel.phrasesChanged(); // its write is its own unit and never rejects
         }
