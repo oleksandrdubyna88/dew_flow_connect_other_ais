@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
+
+import { compileScript, MAPPED_FOLDER, mappedBundle, writeWhole } from './mappedScript';
 
 /**
  * The notifications page module as it ships: bundled and MINIFIED the way `npm run bundle` does, then run through its exported names. Shared by the tab tests and the bundle test, so both look at
@@ -14,20 +15,24 @@ export interface BundledNotifications {
   readonly notificationsPageHtml: (state: unknown, nonce: string) => string;
 }
 
-function bundledNotifications(): BundledNotifications {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coai-notices-'));
-  const entry = path.join(dir, 'entry.mjs');
-  const out = path.join(dir, 'bundle.cjs');
-  const src = (file: string): string => JSON.stringify(path.join(process.cwd(), 'src', file));
-  fs.writeFileSync(entry, `export { parseNotifications } from ${src('notifications.ts')};\nexport { group, NOTHING_READ } from ${src('notificationsRead.ts')};\nexport { notificationsPageHtml } from ${src('notificationsPage.ts')};\n`);
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const esbuild = require('esbuild') as { buildSync: (options: Record<string, unknown>) => void };
-  esbuild.buildSync({ entryPoints: [entry], outfile: out, bundle: true, format: 'cjs', platform: 'node', minify: true, external: ['vscode'] });
-  const shim = { exports: {} as Record<string, unknown> };
-  new Function('module', 'exports', fs.readFileSync(out, 'utf8'))(shim, shim.exports);
-  fs.rmSync(dir, { recursive: true, force: true });
+let bundled: BundledNotifications | undefined;
 
-  return shim.exports as unknown as BundledNotifications;
+/** Built once for the process: the bundle is the same for every ledger, and `mappedScript.ts` writes it where the coverage tool can map it back to `src/*.ts`. */
+function bundledNotifications(): BundledNotifications {
+  if (bundled !== undefined) {
+    return bundled;
+  }
+  const root = process.cwd();
+  const src = (file: string): string => JSON.stringify(path.join(root, 'src', file));
+  fs.mkdirSync(path.join(root, MAPPED_FOLDER), { recursive: true });
+  const entry = path.join(MAPPED_FOLDER, 'notifications-entry.mjs');
+  writeWhole(path.join(root, entry), `export { parseNotifications } from ${src('notifications.ts')};\nexport { group, NOTHING_READ } from ${src('notificationsRead.ts')};\nexport { notificationsPageHtml } from ${src('notificationsPage.ts')};\n`);
+  const bundle = mappedBundle(root, 'notifications', entry, { format: 'cjs', platform: 'node', minify: true, external: ['vscode'] });
+  const shim = { exports: {} as Record<string, unknown> };
+  compileScript(bundle.text, ['module', 'exports'], bundle.url)(shim, shim.exports);
+  bundled = shim.exports as unknown as BundledNotifications;
+
+  return bundled;
 }
 
 /** The whole page, as the bundle renders a ledger. */
