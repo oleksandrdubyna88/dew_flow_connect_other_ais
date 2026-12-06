@@ -187,27 +187,38 @@ function nestedBase(extra = {}) {
   delete env.NODE_TEST_CONTEXT;
   return env;
 }
+/** The cap the child will really have: the explicit one, or a smaller one `env` already carries (the helper only ever lowers a limit). */
+const effectiveCap = (env, capMb) => Math.min(capMb, capOf(env.NODE_OPTIONS) ?? capMb);
 const bounded = { encoding: 'utf8', stdio: 'pipe', timeout: 60_000, killSignal: 'SIGKILL', maxBuffer: 16 * MB };
 
 test('C1 a runaway file stops at a SMALL cap through the real runner path: one failed file, the message names it and the cap, no retry, quickly', () => {
   const calls = [];
   const started = Date.now();
+  const base = nestedBase({ COAI_HEAP_RUNAWAY_FIXTURE: '1' });
+  const cap = effectiveCap(base, 64);
   const result = runNodeTests([fixture], {
-    capMb: 64, env: nestedBase({ COAI_HEAP_RUNAWAY_FIXTURE: '1' }), spawnOptions: bounded,
+    capMb: 64, env: base, spawnOptions: bounded,
     spawn: (...args) => { calls.push(args); return spawnSync(...args); },
   });
   const seconds = (Date.now() - started) / 1000;
   const said = `${result.stdout}\n${result.stderr}`;
 
   assert.equal(result.status, 1, `the run FAILS (status ${result.status}, signal ${result.signal}):\n${said.slice(-1500)}`);
-  assert.match(result.stderr, /heapRunaway\.test\.mjs: stopped at the 64 MB heap cap — a test that grows without bound fails/, said.slice(-1800));
+  assert.match(result.stderr, new RegExp(`heapRunaway\\.test\\.mjs: stopped at the ${cap} MB heap cap — a test that grows without bound fails`), said.slice(-1800));
   assert.match(said, /JavaScript heap out of memory/, 'V8 itself gave up: the cap, not a thrown error, ended the file');
   assert.match(result.stdout, /✖ \S*heapRunaway\.test\.mjs/, 'spec still reports the file as failed beside the line');
   assert.equal(calls.length, 1, 'the child was started once — a cap hit is never retried');
-  assert.equal(calls[0][2].env.NODE_OPTIONS.match(/--max-old-space-size=(\d+)/)[1], '64', 'the child had the cap in its environment');
+  assert.equal(capOf(calls[0][2].env.NODE_OPTIONS), cap, 'the child had the effective cap in its environment (64, or a smaller one the parent already carried)');
   assert.ok(seconds < 30, `it ended in ${seconds} s`);
 });
 
+
+test('C1b a smaller cap the parent already carries is the one the child has and the line names — the helper only lowers', () => {
+  const base = nestedBase({ COAI_HEAP_RUNAWAY_FIXTURE: '1', NODE_OPTIONS: '--max-old-space-size=48' });
+  const result = runNodeTests([fixture], { capMb: 64, env: base, spawnOptions: bounded });
+  assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`.slice(-1500));
+  assert.match(result.stderr, /heapRunaway\.test\.mjs: stopped at the 48 MB heap cap — a test that grows without bound fails/, result.stderr.slice(-1500));
+});
 
 test('C2 a file that dies of something else is not called a heap death — a COMMITTED fixture that just throws, no code is generated', () => {
   assert.ok(fs.existsSync(plainFixture), 'the committed fixture is there to be run');
