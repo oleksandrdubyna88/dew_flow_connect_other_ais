@@ -1,12 +1,13 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { ownedTemp } from './ownedTemp';
 import { fakeEditor, fakePanel, loadPagesModule, pagesContext, type FakeEditor, type FakePanel } from './pagesHarness';
 import { createRuntime } from '../runtimeState';
+import { runPlanTree, type Capture } from '../plansServerRun';
 import { MAX_DEPTH, MAX_PLANS, PlansHost, POLL_MS, QUIET_MS, READ_TIMEOUT_MS, type Disposable, type Entry, type PlansPorts, type RunResult, type Tracked } from '../plansPageHost';
 
 /**
@@ -336,6 +337,78 @@ test('a poll that finds the same answer sends nothing, and a poll does not start
   assert.equal(w.runs.length, 3, 'a poll started while a read was running');
   release(ok(planAnswer('open')));
   await settle();
+});
+
+/** Whether a process with this pid is still there (signal 0 only asks). */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function until(done: () => boolean, ms: number): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!done() && Date.now() < deadline) {
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+  }
+}
+
+test('the reader runs through the shared launcher with the tree kill, as an argument list and with no shell', async () => {
+  const calls: unknown[][] = [];
+  const spy = (async (...args: unknown[]) => { calls.push(args); return { code: 0, output: '' }; }) as unknown as Capture;
+
+  await runPlanTree('/srv/coai-mcp', ['--plan-tree', '/work/my plan', '--json'], READ_TIMEOUT_MS, { COAI_DATA_DIR: '/d' }, spy);
+
+  const [executable, args, shell, ms, , env, , options] = calls[0] ?? [];
+  assert.equal(executable, '/srv/coai-mcp');
+  assert.deepEqual(args, ['--plan-tree', '/work/my plan', '--json'], 'the folder is one argument');
+  assert.equal(shell, false, 'a shell line');
+  assert.equal(ms, READ_TIMEOUT_MS);
+  assert.deepEqual(env, { COAI_DATA_DIR: '/d' });
+  assert.equal((options as { killTree?: boolean } | undefined)?.killTree, true, 'a reader that hangs would be killed without its tree');
+});
+
+test('a reader that hangs is killed at its limit by the real launcher, and it is gone before the next poll starts another', async () => {
+  const folder = ownedTemp('plans-hung-reader');
+  const reader = join(folder, 'hung-reader.js');
+  // It writes its pid and then waits for ever: a coai-mcp stuck on a locked database looks like this from outside.
+  writeFileSync(reader, 'require("node:fs").writeFileSync(process.env.PID_FILE, String(process.pid)); setInterval(() => {}, 1000);\n');
+  const pids: number[] = [];
+  const aliveAtStart: number[] = [];
+  const LIMIT_MS = 400;
+  const w = world({ work: { v2: plan() } });
+  w.answers.next = async () => {
+    aliveAtStart.push(...pids.filter(alive));
+    const pidFile = join(folder, `pid-${pids.length}`);
+    const answer = runPlanTree(process.execPath, [reader, '--plan-tree', '/work/v2', '--json'], LIMIT_MS, { PID_FILE: pidFile });
+    await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8').length > 0, 5_000);
+    pids.push(Number(readFileSync(pidFile, 'utf8')));
+
+    return answer;
+  };
+  try {
+    await w.say({ type: 'ready' });
+    assert.equal(pids.length, 1, 'the reader did not start');
+    assert.match(problemsOf(w).at(-1) ?? '', /did not answer within/, 'a reader past its limit is not said to have timed out');
+    const killedAt = Date.now();
+    await until(() => !alive(pids[0] ?? 0), 5_000);
+    assert.equal(alive(pids[0] ?? 0), false, 'the hung reader outlived its limit');
+    assert.ok(Date.now() - killedAt < POLL_MS, 'the hung reader was gone only after the time of a poll');
+
+    w.clock.intervals.find((one) => one.live)?.fire();
+    await until(() => pids.length === 2 && w.runs.length === 2, 5_000);
+    await until(() => !alive(pids[1] ?? 0), 5_000);
+    assert.equal(pids.length, 2, 'the poll did not read again');
+    assert.deepEqual(aliveAtStart, [], 'a poll started a reader while the one before was still running');
+  } finally {
+    for (const pid of pids.filter(alive)) {
+      process.kill(pid, 'SIGKILL');
+    }
+  }
 });
 
 test('a hidden page watches nothing, polls nothing and starts no process; shown again it reads once and watches again', async () => {

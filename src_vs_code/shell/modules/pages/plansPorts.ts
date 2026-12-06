@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import { serverEnv } from '../../../src/dataDir';
 import { serverPath } from '../../../src/installer';
 import type { Entry, PlansPorts } from '../../../src/plansPageHost';
+import { runPlanTree } from '../../../src/plansServerRun';
 import { capture } from '../../../src/versionProbe';
 
 const KEPT_KEY = 'coai.plans.kept';
@@ -43,7 +44,7 @@ export function realPlansPorts(context: vscode.ExtensionContext): PlansPorts {
     list: listFolder,
     ignored: ignoredBy,
     executable: () => serverPath(context.globalStorageUri)?.fsPath ?? '',
-    run: (executable, args, ms) => capture(executable, args, false, ms, undefined, serverEnv()),
+    run: (executable, args, ms) => runPlanTree(executable, args, ms, serverEnv()),
     kept: () => keptOf(context),
     keep: async (folders) => { await context.workspaceState.update(KEPT_KEY, [...folders]); },
     chooseFolder: async () => (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: 'Open this plan' }))?.[0]?.fsPath,
