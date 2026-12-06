@@ -391,6 +391,17 @@ public sealed class TheClaudeModInstallIsATransactionTests
         Directory.EnumerateFileSystemEntries(moved).Should().NotBeEmpty("positive control: the delete was only half done");
     }
 
+    /// <summary>The run is stopped right after the move out, or (half way) after a delete in directory order took the marker first.</summary>
+    private static Action StopAfterTheMoveOut(InstallWorld world, bool halfWay) => () =>
+    {
+        if (halfWay)
+        {
+            HalfDeleted(world);
+        }
+
+        throw new Killed();
+    };
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -401,7 +412,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
 
         var faults = AtEach(
             (ClaudeMod.Steps.FolderRenamed, () => throw new IOException("injected")),
-            (ModFolderMovedOut, () => { if (halfWay) { HalfDeleted(world); } throw new Killed(); }));
+            (ModFolderMovedOut, StopAfterTheMoveOut(world, halfWay)));
         var dead = async () => await world.RunAsync(world.Deps(faults: faults), "setup-clients", "--binary", next);
         await dead.Should().ThrowAsync<Killed>();
         Directory.Exists(world.ModDir()).Should().BeFalse("positive control: the new folder was moved out under the temporary name before any of it was deleted");
@@ -422,7 +433,7 @@ public sealed class TheClaudeModInstallIsATransactionTests
         using var world = InstallWorld.Create(codex: false);
         (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
 
-        var faults = AtEach((ModFolderMovedOut, () => { if (halfWay) { HalfDeleted(world); } throw new Killed(); }));
+        var faults = AtEach((ModFolderMovedOut, StopAfterTheMoveOut(world, halfWay)));
         var dead = async () => await world.RunAsync(world.Deps(faults: faults), "setup-clients", "--remove");
         await dead.Should().ThrowAsync<Killed>();
         Directory.Exists(world.ModDir()).Should().BeFalse("positive control: our folder was moved out before any of it was deleted");
