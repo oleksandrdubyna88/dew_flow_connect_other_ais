@@ -252,19 +252,22 @@ export class PlansHost {
   /** What the page posts. */
   async handle(message: Readonly<Record<string, unknown>>, say: Say): Promise<void> {
     this.say = say;
-    switch (message['type']) {
-      case 'ready':
-        return this.start();
-      case 'select':
-        return this.select(String(message['folder']));
-      case 'rescan':
-        return this.rescan();
-      case 'openByPath':
-        return this.openByPath();
-      default:
-        // The pages module lets only the messages of PLANS_MESSAGES through; one that is not there is a defect, never a press of "open a plan by path".
-        throw new Error(`the Plans host has no message ${JSON.stringify(message['type'])}; it takes ${Object.keys(PLANS_MESSAGES).join(', ')}`);
+    const act = this.actions(message)[String(message['type'])];
+    if (act === undefined) {
+      // The pages module lets only the messages of PLANS_MESSAGES through; one that is not there is a defect, never a press of "open a plan by path".
+      throw new Error(`the Plans host has no message ${JSON.stringify(message['type'])}; it takes ${Object.keys(PLANS_MESSAGES).join(', ')}`);
     }
+    await act();
+  }
+
+  /** What each message of the page does. An own-property lookup: a type such as 'toString' is no message. */
+  private actions(message: Readonly<Record<string, unknown>>): Readonly<Record<string, (() => Promise<void>) | undefined>> {
+    return Object.assign(Object.create(null) as Record<string, () => Promise<void>>, {
+      ready: () => this.start(),
+      select: () => this.select(String(message['folder'])),
+      rescan: () => this.rescan(),
+      openByPath: () => this.openByPath(),
+    });
   }
 
   private async start(): Promise<void> {

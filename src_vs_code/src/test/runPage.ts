@@ -46,7 +46,7 @@ export function bounded<T>(what: string, ms: number, work: () => T): T {
     return CALL.runInContext(holder, { timeout: ms }) as T;
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
-      throw new Error(`${what} ran longer than ${ms} ms and was stopped (a bound of runPage.ts): a loop that does not end, or an assertion that prints a whole page`);
+      throw new Error(`${what} ran longer than ${ms} ms and was stopped (a bound of runPage.ts): a loop that does not end, or an assertion that prints a whole page`, { cause: error });
     }
     throw error;
   } finally {

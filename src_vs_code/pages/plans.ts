@@ -220,17 +220,26 @@ class PlansPage {
   private drawChooser(): void {
     this.chooser.textContent = '';
     this.chooser.hidden = false;
-    if (this.plans.length > 1) {
-      for (const plan of this.plans) {
-        const choose = button(plan.label, `plan:${plan.path}`);
-        choose.setAttribute('aria-pressed', String(plan.path === this.selected));
-        this.chooser.appendChild(choose);
-      }
+    for (const choose of this.planButtons()) {
+      this.chooser.appendChild(choose);
     }
     this.chooser.appendChild(button('Open a plan by path', 'open'));
     if (this.plansHeard && this.plans.length === 0) {
       this.chooser.appendChild(make('p', 'No plan was found in the open folders.'));
     }
+  }
+
+  /** One button per plan when there is more than one to choose from; none for one plan. */
+  private planButtons(): readonly HTMLElement[] {
+    if (this.plans.length < 2) {
+      return [];
+    }
+
+    return this.plans.map((plan) => {
+      const choose = button(plan.label, `plan:${plan.path}`);
+      choose.setAttribute('aria-pressed', String(plan.path === this.selected));
+      return choose;
+    });
   }
 
   private draw(): void {
