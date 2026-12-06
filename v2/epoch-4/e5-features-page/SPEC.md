@@ -74,6 +74,13 @@ The gate that covers a task is the gate with the `workItem` of the task, else of
 epic and an epoch have the counts `done`, `in-progress` and `open` of their tasks. Such an item is done only when all its
 tasks are done. When the declared status and the computed status differ, the answer holds both and a mark.
 
+**A gate covers only the work before it** (plan gate 2026-12-06, finding 1). The gate covers the task only when it was
+resolved AFTER the end of the task's last coder job and after the end of the last other event that names the task
+itself (the earliest time the task can have been marked done). A round is resolved at the latest time one of its
+findings was decided, and never before its end. A gate that is not later than that work does not cover it, whatever it
+said: the task is `in-progress`, marked "not gated". A file that declares done with no event of the task has no time,
+so the gate covers it.
+
 A gate that ended `not_reviewed` advances the stage, and the report of the item says that it was not reviewed. The page
 shows that word. It is never shown as a pass.
 
@@ -172,3 +179,14 @@ The cut half, "a remote-only plan through the hub", moves to the hub pages of ep
 | 3. The limits of the search are said, and a plan opens by path | section C; s2 t1, s2 t2, s2 t4 |
 | 4. A parent is computed over the real events; the wall time is a union | section A; s1 t2, s2 t3, s4 t1 |
 | 5. A step after the merge adds E5 and later epics to the baseline | section D; s3 t2; BUDGET.md section 3 |
+
+## Plan gate 2026-12-06 (E5): the accepted findings, and where each one is
+
+| Finding | Where |
+|---|---|
+| 1. A gate covers a task only when it was resolved after the task's last coder job ended and after the task was marked done; otherwise the task is "not gated" | section B; `WorkStatusRule`, `TheWorkStatusRuleTests` |
+| 2. The `--plan-tree` reader runs through the shared process launcher, which kills the tree at the time limit; a hung reader is gone before the next poll | s2 t1; `src_vs_code/src/plansServerRun.ts`, `plansPageHost.test.ts` |
+| 3. A timeout or exit 65/74 keeps the last tree, marks it stale and says why; exit 64 says the server is too old for the Plans page and how to update coai | section C; s2 t2, `plansPage.test.ts` |
+| 4. One live contract test runs the built `coai-mcp --plan-tree` on a fixture plan through the host and the page | s4 t1; `plansLiveContract.test.ts` |
+| 5. The baseline counts the gate time and the CI time as the union of their intervals, so an overlap counts once | section D; s3 t1 (`gateSpans` of the tree answer, `scripts/speed-baseline.mjs`); s3 t2 stays open |
+| 6. A remove action for a manually opened plan path | [todo.md](todo.md) |
