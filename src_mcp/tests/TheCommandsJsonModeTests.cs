@@ -164,6 +164,38 @@ public sealed class TheCommandsJsonModeTests : IDisposable
         Row("mcp-prompt:cons").GetProperty("description").GetString().Should().NotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public void EveryPromptRowShowsTheTextOfItsOwnDefinition_NeverTheTextOfCons()
+    {
+        // A second prompt beside `cons`, as a later build may add one: its row must carry ITS text, which a row filled from the cons function would not.
+        var other = new PromptDefinition("summarise", "Summarise the session", "Hands the session to a summariser.",
+            problem => new ModelContextProtocol.Protocol.GetPromptResult
+            {
+                Messages = [new ModelContextProtocol.Protocol.PromptMessage { Role = ModelContextProtocol.Protocol.Role.User, Content = new ModelContextProtocol.Protocol.TextContentBlock { Text = $"SUMMARISE-TEXT {problem}".TrimEnd() } }],
+            });
+        var cons = Prompts.Definitions.Single(prompt => prompt.Name == Prompts.ConsultName);
+
+        var rows = CommandsJsonMode.Sources(Env, [cons, other]).Where(source => source.Kind == "prompt").ToList();
+
+        rows.Select(row => row.Id).Should().Equal("mcp-prompt:cons", "mcp-prompt:summarise");
+        rows.Single(row => row.Name == "summarise").Text.Should().Be("SUMMARISE-TEXT");
+        rows.Single(row => row.Name == "cons").Text.Should().Be(Prompts.TextOf(cons.Get(string.Empty)));
+        rows.Select(row => row.Text).Should().OnlyHaveUniqueItems("two prompts with two definitions show two texts");
+    }
+
+    [Fact]
+    public void ThePromptRowsAreTheRegisteredPrompts_EachWithTheTextItsOwnDefinitionHandsOut()
+    {
+        var registered = Prompts.All().Select(prompt => prompt.ProtocolPrompt.Name).Where(name => !RenamedTools.Prompts.ContainsKey(name)).ToList();
+        var rows = CommandsJsonMode.Sources(Env).Where(source => source.Kind == "prompt").ToList();
+
+        rows.Select(row => row.Name).Should().Equal(registered);
+        foreach (var row in rows)
+        {
+            row.Text.Should().Be(Prompts.TextOf(Prompts.Definitions.Single(prompt => prompt.Name == row.Name).Get(string.Empty)), $"the text of '{row.Name}'");
+        }
+    }
+
     // ---------- d2: the same definitions the server serves ----------
 
     [Fact]

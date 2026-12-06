@@ -21,7 +21,7 @@ internal sealed record CommandSource(string Id, string Kind, string Name, string
 /// <c>--roles --format claude-hook</c> and the codex instruction block — each with its facet, its bytes, a token estimate and the mark <c>long</c>. READ-ONLY by the owner's decision: these texts are the product's, and a page shows them.
 /// </summary>
 /// <remarks>
-/// <para><b>The same definitions the server serves.</b> The tool rows come from <see cref="Tools.All"/> and the prompt row from <see cref="Prompts.All"/> — the collections the server registers — minus the v1 names
+/// <para><b>The same definitions the server serves.</b> The tool rows come from <see cref="Tools.All"/> and the prompt rows from <see cref="Prompts.Definitions"/> (which <see cref="Prompts.All"/> registers), each with the text ITS OWN definition renders for no words — the collections the server registers — minus the v1 names
 /// <see cref="RenamedTools"/> hides from <c>tools/list</c>, so the rows are the tools a client sees; <c>TheCommandsJsonModeTests</c> compares them with a real <c>initialize</c> and <c>tools/list</c> of the binary. The hook text is
 /// asked of <see cref="RolesAnswer"/> for the person's own settings (the table the hook would print today).</para>
 /// <para><b>A reader</b>, like <c>--prompts-json</c> (<see cref="PromptsJsonMode"/>): it opens no home, lock or network, never makes the data directory, answers 0, 65 for any argument after the mode, 74 for a settings file the disk
@@ -60,15 +60,18 @@ internal static class CommandsJsonMode
     }
 
     /// <summary>Every text, in the order the page lists them: the instructions, the tools as the server lists them, the prompt, the hook, the codex block.</summary>
-    internal static IReadOnlyList<CommandSource> Sources(Func<string, string?> env) =>
+    internal static IReadOnlyList<CommandSource> Sources(Func<string, string?> env) => Sources(env, Prompts.Definitions);
+
+    /// <summary><see cref="Sources(Func{string, string?})"/> over a given list of prompts — a seam, so a test can add a second prompt beside <c>cons</c>.</summary>
+    internal static IReadOnlyList<CommandSource> Sources(Func<string, string?> env, IReadOnlyList<PromptDefinition> prompts) =>
     [
         new CommandSource("server-instructions", "instructions", string.Empty, "Server instructions", Program.Instructions),
         .. Tools.All(new RefusingServiceSource(ListingOnly))
             .Where(tool => !RenamedTools.Tools.ContainsKey(tool.ProtocolTool.Name))
             .Select(tool => new CommandSource($"tool:{tool.ProtocolTool.Name}", "tool", tool.ProtocolTool.Name, tool.ProtocolTool.Title ?? tool.ProtocolTool.Name, tool.ProtocolTool.Description ?? string.Empty)),
-        .. Prompts.All()
-            .Where(prompt => !RenamedTools.Prompts.ContainsKey(prompt.ProtocolPrompt.Name))
-            .Select(prompt => new CommandSource($"mcp-prompt:{prompt.ProtocolPrompt.Name}", "prompt", prompt.ProtocolPrompt.Name, prompt.ProtocolPrompt.Title ?? prompt.ProtocolPrompt.Name, Prompts.Text(string.Empty), prompt.ProtocolPrompt.Description ?? string.Empty)),
+        .. prompts
+            .Where(prompt => !RenamedTools.Prompts.ContainsKey(prompt.Name))
+            .Select(prompt => new CommandSource($"mcp-prompt:{prompt.Name}", "prompt", prompt.Name, prompt.Title, Prompts.TextOf(prompt.Get(string.Empty)), prompt.Description)),
         new CommandSource("hook:roles-claude", "hook", string.Empty, "The roles hook text (claude)", RolesAnswer.HookText(RolesAnswer.Compute(RolesMode.Layered(env), string.Empty, string.Empty, claudeHook: true))),
         new CommandSource("block:codex-roles", "block", string.Empty, "The codex instruction block", $"{CodexInstructions.Start}\n{CodexInstructions.Line}\n{CodexInstructions.End}"),
     ];
