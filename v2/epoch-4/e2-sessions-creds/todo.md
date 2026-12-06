@@ -22,3 +22,4 @@ A PNG of about 47 KB fails through `creds_exec` (RESULTS_s1_spike.md row 17). Th
 - OPEN: the saved record. A terminal entry as the saved record is no longer needed by attach; whether create should still make one, and with which folder (the new `-c` of the saved command is read but create has no folder field yet), is part of s3 t1 d1 and the unmeasured creds_create shape.
 - OPEN, measured only after the creds release: tmux versions other than 3.6, a folder that does not exist (tmux makes the session and starts elsewhere), `claude` on the PATH of the login shell (127), the exit codes of a real tab.
 - Real pass (s4 t2) waits for the creds release and for the owner.
+- The chat cannot yet read the Claude session of a `Creds SSH:` terminal: it needs a road from the entry to the host (for example `creds_exec`).
