@@ -35,7 +35,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 // Lowers this runner, the server it starts and the tests it runs (common.local-cpu-budget).
 import './lower-priority.mjs';
-import { nodeTestArgs } from './run-tests.mjs';
+import { nodeTestArgs, testEnv } from './run-tests.mjs';
 // How the real server is started, waited for and stopped — shared with the seam's usage-counts leg.
 import { kill, startTeamServer } from './team-server-child.mjs';
 import { startOwnedRun } from './ownedRun.mjs';
@@ -189,7 +189,7 @@ async function runTests(env) {
     const child = spawn(
       process.execPath,
       nodeTestArgs(files, [`--test-timeout=${TEST_TIMEOUT_MS}`]),
-      { stdio: 'inherit', env: { ...process.env, ...env } });
+      { stdio: 'inherit', env: testEnv({ ...process.env, ...env }) });
 
     // A whole-run deadline as well as --test-timeout: a child that hangs before any test starts —
     // resolving an import, say — never reaches the per-test one, and the job would sit there.
