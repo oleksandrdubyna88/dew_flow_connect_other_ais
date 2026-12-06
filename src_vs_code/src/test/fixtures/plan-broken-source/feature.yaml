@@ -1,0 +1,6 @@
+id: broken-plan
+title: "A plan with mistakes"
+status: planned
+plan: PLAN.md
+epochs:
+  - epoch-1

@@ -1,0 +1,314 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import type { DomElement } from './pageDom';
+import { behaviour, runPage, without, type PageRun } from './runPage';
+
+/**
+ * The Plans page, as it SHIPS (v2 epoch 4 E5 s2 t4): `pages/plans.ts` bundled and minified by its row of `scripts/bundle-entries.json`, run through the harness of E4 (`runPage.ts`) against
+ * RECORDED answers of the real `coai-mcp --plan-tree`. The tests click, press keys, deliver the host's messages and read what a person would read; none reads the page's source.
+ *
+ * <p><b>The recorded answers</b> are made by ONE command each, run at the top of the repository (the data folder is an empty one, so no event of the machine is in them):
+ * <br><code>COAI_DATA_DIR=&lt;an empty folder&gt; coai-mcp --plan-tree v2 --json &gt; src_vs_code/src/test/fixtures/plan-tree-v2.json</code>
+ * <br><code>COAI_DATA_DIR=&lt;an empty folder&gt; coai-mcp --plan-tree src_vs_code/src/test/fixtures/plan-broken-source --json &gt; src_vs_code/src/test/fixtures/plan-tree-broken.json</code>
+ * <br>`ThePlansEpicAcceptanceTests` (src_mcp) runs the real binary and holds the shape of the first one to the live answer.</p>
+ *
+ * <p><b>WHAT EACH TEST SAW WITHOUT ITS BEHAVIOUR (d6).</b> A behaviour test is a SCENARIO run twice: on the real bundle, which must pass, and on the same page built again with the
+ * one line of that behaviour taken out in memory (a plugin of this file; nothing is written), which must FAIL. The failure is written into the result as a diagnostic, "without X the test
+ * saw: ...", so the result of a run says what each check sees when its behaviour is gone.</p>
+ */
+
+const FIXTURES = join(process.cwd(), 'src', 'test', 'fixtures');
+const load = (name: string): Tree => JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as Tree;
+
+interface Totals { [key: string]: unknown }
+interface Item { path: string; parent: string; level: string; title: string; status: string; counts?: { done: number; total: number }; errors: { code: string; message: string }[]; rollup: Totals; report: Totals; [key: string]: unknown }
+interface Tree { featureDir: string; valid: boolean; items: Item[]; [key: string]: unknown }
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const V2 = '/work/v2';
+
+const rowsOf = (page: PageRun): DomElement[] => page.all('tr').filter((row) => row.getAttribute('data-kit-row') !== null);
+const cellOf = (row: DomElement, at: number): string => row.querySelectorAll('td')[at]?.textContent ?? '';
+const titleOf = (row: DomElement): string => row.querySelectorAll('button').find((one) => (one.getAttribute('data-coai-key') ?? '').startsWith('item:'))?.textContent ?? '';
+const foldOf = (page: PageRun, path: string): DomElement => page.one(`button[data-coai-key="fold:${path}"]`);
+const itemButton = (page: PageRun, path: string): DomElement => page.one(`button[data-coai-key="item:${path}"]`);
+/** The key of the button that has the focus, only while that button is IN the page: a button the page drew over keeps its key, but a person's focus is not on it any more. */
+const focusKey = (page: PageRun): string | null => {
+  const focused = page.document.activeElement;
+
+  return focused !== null && page.all('button[data-coai-key]').includes(focused) ? focused.getAttribute('data-coai-key') : null;
+};
+const chip = (page: PageRun, group: string, value: string): DomElement => page.one(`button[data-kit-group="${group}"][data-kit-value="${value}"]`);
+const snapshot = (page: PageRun): string[] => rowsOf(page).map((row) => row.querySelectorAll('td').map((one) => one.textContent).join(' | '));
+
+const show = (page: PageRun, tree: Tree, plans = [{ path: V2, label: 'v2', kept: false }], cuts: { kind: string; limit: number }[] = []): void => {
+  page.deliver({ type: 'plans', plans, cuts, selected: plans[0]?.path ?? '' });
+  page.deliver({ type: 'tree', folder: plans[0]?.path ?? '', tree });
+};
+
+/** The rows a person sees at first: the feature, its epochs, and everything under the first epoch that is not done. */
+const firstRows = (tree: Tree): Item[] => {
+  const open = tree.items.find((one) => one.level === 'epoch' && one.status !== 'done');
+
+  return tree.items.filter((one) => one.level === 'feature' || one.level === 'epoch' || (open !== undefined && one.path.startsWith(`${open.path}/`)));
+};
+
+test('the page says ready once, keeps its id as its state, and shows no table body of its own before the host answers', async () => {
+  const page = await runPage('plans');
+
+  assert.deepEqual(page.posted, [{ type: 'ready' }]);
+  assert.deepEqual(page.states, [{ page: 'plans' }]);
+  assert.equal(rowsOf(page).length, 0);
+  assert.ok(page.button('Open a plan by path'));
+  assert.equal(page.text().includes('No plan was found'), false, 'the page says there is no plan before the host said which plans there are');
+  page.deliver({ type: 'plans', plans: [], cuts: [], selected: '' });
+  assert.equal(page.text().includes('No plan was found in the open folders.'), true, 'an answer with no plan is not said');
+});
+
+test('the recorded answer for v2: the rows, the status marks, the progress of an epoch, the complexity and the security mark', async () => {
+  const tree = load('plan-tree-v2.json');
+  const page = await runPage('plans');
+  show(page, tree);
+
+  const expected = firstRows(tree);
+  const rows = rowsOf(page);
+  assert.equal(rows.length, expected.length, 'the rows at first are the feature, its epochs and the first epoch that is not done, opened');
+  assert.deepEqual(rows.map(titleOf), expected.map((one) => one.title.length > 0 ? one.title : one['folder'] as string));
+
+  const feature = expected[0] as Item;
+  assert.equal(cellOf(rows[0] as DomElement, 2), `${feature.counts?.done} of ${feature.counts?.total}`);
+  const epochs = expected.filter((one) => one.level === 'epoch');
+  assert.equal(epochs.length, 5);
+  const fourth = rows.find((row) => titleOf(row) === (epochs[3] as Item).title) as DomElement;
+  assert.equal(cellOf(fourth, 2), `${epochs[3]?.counts?.done} of ${epochs[3]?.counts?.total}`, 'the progress of an epoch is its done of its total');
+  assert.match(cellOf(fourth, 1), /in progress/);
+  const epic = expected.find((one) => one.level === 'epic' && one.counts !== undefined) as Item;
+  const epicRow = rows.find((row) => row.querySelectorAll('button').some((one) => one.getAttribute('data-coai-key') === `item:${epic.path}`)) as DomElement;
+  assert.equal(cellOf(epicRow, 2), `${epic.counts?.done} of ${epic.counts?.total}`, 'the progress of an epic is its done of its total');
+  assert.deepEqual([rows[0], fourth, epicRow].map((row) => row?.querySelectorAll('td')[0]?.className), ['kit-table__cell coai-plans__level-0', 'kit-table__cell coai-plans__level-1', 'kit-table__cell coai-plans__level-2'], 'a row is not indented by its level');
+  assert.equal(page.all('.kit-mark--info').length > 0, true, 'a status has no kit mark');
+  assert.ok(page.all('.kit-mark__word').some((one) => one.textContent === 'open'));
+
+  const task = expected.find((one) => one.level === 'task' && one['complexity'] !== undefined) as Item;
+  const taskRow = rows.find((row) => row.querySelectorAll('button').some((one) => one.getAttribute('data-coai-key') === `item:${task.path}`)) as DomElement;
+  assert.equal(cellOf(taskRow, 3), String(task['complexity']));
+  assert.equal(cellOf(taskRow, 2), '—', 'a task has no progress and says so with the dash');
+  const security = tree.items.find((one) => one.level === 'task' && one['security'] === true && expected.includes(one));
+  assert.ok(security === undefined || rows.some((row) => cellOf(row, 4) === '⚠security'), 'a security task has no mark');
+});
+
+test('fold and unfold by the keyboard keep the focus on the button; a click folds too; the epochs start folded except the first that is not done', async (t) => {
+  const tree = load('plan-tree-v2.json');
+  const epochs = tree.items.filter((one) => one.level === 'epoch');
+  const first = epochs[0] as Item;
+
+  const scenario = (page: PageRun): void => {
+    show(page, tree);
+    assert.ok(foldOf(page, first.path).getAttribute('aria-label')?.startsWith('Fold '), 'the first epoch that is not done does not start open');
+    assert.equal(page.all('button[data-coai-key]').filter((one) => (one.getAttribute('data-coai-key') ?? '') === `fold:${(epochs[1] as Item).path}`)[0]?.getAttribute('aria-expanded'), 'false', 'a later epoch does not start folded');
+    const open = rowsOf(page).length;
+
+    foldOf(page, first.path).focus();
+    page.key(foldOf(page, first.path), 'Enter');
+    assert.equal(rowsOf(page).length, 1 + epochs.length, 'Enter did not fold the epoch');
+    assert.equal(focusKey(page), `fold:${first.path}`, 'the focus left the button after Enter');
+    page.key(foldOf(page, first.path), ' ');
+    assert.equal(rowsOf(page).length, open, 'Space did not unfold the epoch');
+    assert.equal(focusKey(page), `fold:${first.path}`, 'the focus left the button after Space');
+    page.click(foldOf(page, first.path));
+    assert.equal(rowsOf(page).length, 1 + epochs.length, 'a click did not fold');
+    page.key(foldOf(page, first.path), 'a');
+    assert.equal(rowsOf(page).length, 1 + epochs.length, 'another key folded or unfolded');
+  };
+  await behaviour(t, 'plans', 'the fold', without(/pages[/\\]plans\.ts$/, 'if (!this.folded.delete(path)) {\n      this.folded.add(path);\n    }', ''), scenario);
+});
+
+test('the key press is the page\'s own and the browser\'s press of the button is stopped, so one key presses once; the focus comes back after the rows are drawn again', async (t) => {
+  const tree = load('plan-tree-v2.json');
+  const first = tree.items.find((one) => one.level === 'epoch') as Item;
+  const scenario = (page: PageRun): void => {
+    show(page, tree);
+    const button = foldOf(page, first.path);
+    button.focus();
+    const space = page.key(button, ' ');
+    assert.equal(space.defaultPrevented, true, 'the key was not taken: the browser would press the button a second time');
+    assert.equal(focusKey(page), `fold:${first.path}`, 'the focus was lost when the rows were drawn again');
+  };
+  await behaviour(t, 'plans', 'the focus given back', without(/pages[/\\]plans\.ts$/, '(again as HTMLElement | undefined)?.focus();', ''), scenario);
+});
+
+test('a status chip with a level chip gives the rows that match both, folds ignored; releasing the chips gives the tree back', async (t) => {
+  const tree = load('plan-tree-v2.json');
+  const matching = tree.items.filter((one) => one.status === 'in-progress' && one.level === 'task');
+  assert.ok(matching.length > 0, 'the recorded answer has no task in progress');
+  const scenario = (page: PageRun): void => {
+    show(page, tree);
+    const start = snapshot(page);
+    page.click(chip(page, 'status', 'in-progress'));
+    page.click(chip(page, 'level', 'task'));
+    assert.equal(rowsOf(page).length, matching.length, 'the rows are not the tasks that are in progress');
+    assert.deepEqual(rowsOf(page).map((row) => cellOf(row, 1)), matching.map(() => 'ℹin progress'));
+    assert.equal(page.all('button[data-coai-key]').filter((one) => (one.getAttribute('data-coai-key') ?? '').startsWith('fold:')).length, 0, 'a filtered list has fold buttons');
+    page.click(chip(page, 'status', 'in-progress'));
+    page.click(chip(page, 'level', 'task'));
+    assert.deepEqual(snapshot(page), start, 'the tree did not come back');
+  };
+  await behaviour(t, 'plans', 'the chips filtering the table', without(/pages[/\\]plans\.ts$/, 'this.filter = Object.keys(this.chips.selected()).length === 0 ? undefined : keep;', 'this.filter = undefined;'), scenario);
+});
+
+test('a second answer that differs only in the status of one task changes that row and keeps the fold state and the focus; the same answer again draws nothing', async (t) => {
+  const tree = load('plan-tree-v2.json');
+  const epoch = tree.items.find((one) => one.level === 'epoch') as Item;
+  const epic = tree.items.find((one) => one.level === 'epic' && one.parent === epoch.path) as Item;
+  const task = tree.items.find((one) => one.level === 'task' && one.status === 'open' && one.path.startsWith(`${epoch.path}/`) && !one.path.startsWith(`${epic.path}/`)) as Item;
+  const second = clone(tree);
+  (second.items.find((one) => one.path === task.path) as Item).status = 'done';
+
+  const scenario = (page: PageRun): void => {
+    show(page, tree);
+    page.click(foldOf(page, epic.path));
+    const folded = rowsOf(page).length;
+    foldOf(page, epic.path).focus();
+    const before = snapshot(page);
+    const one = rowsOf(page)[2] as DomElement;
+
+    page.deliver({ type: 'tree', folder: V2, tree: clone(tree) });
+    assert.equal(rowsOf(page)[2], one, 'the same answer was drawn again');
+
+    page.deliver({ type: 'tree', folder: V2, tree: second });
+    const after = snapshot(page);
+    assert.equal(rowsOf(page).length, folded, 'the fold state was lost');
+    assert.equal(focusKey(page), `fold:${epic.path}`, 'the focus was lost');
+    const changed = after.map((line, at) => (line === before[at] ? -1 : at)).filter((at) => at >= 0);
+    assert.equal(changed.length, 1, `${changed.length} rows changed, not one`);
+    assert.match(after[changed[0] ?? 0] ?? '', /done/);
+  };
+  await behaviour(t, 'plans', 'the page drawing only an answer that changed', without(/pages[/\\]plans\.ts$/, 'if (text === this.treeText) {\n      return;\n    }', ''), scenario);
+});
+
+test('an answer for a plan that is no longer the one shown is dropped', async () => {
+  const tree = load('plan-tree-v2.json');
+  const page = await runPage('plans');
+  show(page, tree, [{ path: V2, label: 'v2', kept: false }, { path: '/work/other', label: 'other', kept: false }]);
+  const before = snapshot(page);
+
+  page.deliver({ type: 'tree', folder: '/work/other', tree: load('plan-tree-broken.json') });
+  assert.deepEqual(snapshot(page), before);
+  page.click(page.button('other'));
+  assert.deepEqual(page.posted.at(-1), { type: 'select', folder: '/work/other' });
+});
+
+test('an answer that says the search was cut shows the notice with the limit and the action "open a plan by path", which asks the host for the folder dialog', async (t) => {
+  const tree = load('plan-tree-v2.json');
+  const scenario = (page: PageRun): void => {
+    show(page, tree, [{ path: V2, label: 'v2', kept: false }], [{ kind: 'depth', limit: 3 }, { kind: 'count', limit: 20 }]);
+    const notice = page.one('.coai-page__failed');
+    assert.equal(notice.hidden, false, 'the notice is hidden');
+    assert.match(notice.textContent, /3 levels/);
+    assert.match(notice.textContent, /20 plans/);
+    page.click(page.button('Open a plan by path'));
+    assert.deepEqual(page.posted.at(-1), { type: 'openByPath' });
+  };
+  await behaviour(t, 'plans', 'the cut being said with its limit', without(/pages[/\\]plans\.ts$/, '`The search for plans stopped at ${cut.limit} levels below the open folders; a plan deeper than that is not listed.`', "'The search stopped.'"), scenario);
+
+  const clean = await runPage('plans');
+  show(clean, tree);
+  assert.equal(clean.one('.coai-page__failed').hidden, true, 'a search that met no limit says it did');
+});
+
+test('the plan chooser is shown when there is more than one plan, and not for one', async () => {
+  const tree = load('plan-tree-v2.json');
+  const one = await runPage('plans');
+  show(one, tree);
+  assert.equal(one.all('button[aria-pressed]').filter((b) => b.textContent === 'v2').length, 0, 'a chooser for a single plan');
+
+  const many = await runPage('plans');
+  show(many, tree, [{ path: V2, label: 'v2', kept: false }, { path: '/elsewhere/plan', label: '/elsewhere/plan', kept: true }]);
+  assert.equal(many.button('v2').getAttribute('aria-pressed'), 'true');
+  assert.equal(many.button('/elsewhere/plan').getAttribute('aria-pressed'), 'false');
+  many.click(many.button('/elsewhere/plan'));
+  assert.deepEqual(many.posted.at(-1), { type: 'select', folder: '/elsewhere/plan' });
+});
+
+test('the broken fixture shows the errors of the server as text and no blank table; a problem sentence of the host and the failed sentence are shown as text', async (t) => {
+  const broken = load('plan-tree-broken.json');
+  const epoch = broken.items.find((one) => one.level === 'epoch') as Item;
+  const scenario = (page: PageRun): void => {
+    show(page, broken, [{ path: V2, label: 'broken', kept: false }]);
+    assert.ok(rowsOf(page).length >= 2, 'a broken plan is a blank table');
+    assert.equal(titleOf(rowsOf(page)[1] as DomElement), epoch['folder'], 'an item with no title shows its folder name');
+    page.click(itemButton(page, epoch.path));
+    const text = page.one('.coai-report').textContent;
+    for (const error of epoch.errors) {
+      assert.ok(text.includes(error.message), `the report does not show the error: ${error.message}`);
+      assert.ok(text.includes(error.code));
+    }
+  };
+  await behaviour(t, 'plans', 'the errors being shown', without(/pages[/\\]planReport\.ts$/, "...listOf(doc, 'Errors of the validator', item.errors.map((one) => `${one.code}: ${one.message}`)),", ''), scenario);
+
+  const page = await runPage('plans');
+  page.deliver({ type: 'problem', folder: '', text: 'Update the server: <b>old</b>' });
+  assert.equal(page.one('.coai-page__failed').textContent, 'Update the server: <b>old</b>', 'a sentence is text, never markup');
+  page.deliver({ type: 'failed', text: 'This page could not finish that request.' });
+  assert.equal(page.one('.coai-page__failed').textContent, 'This page could not finish that request.');
+});
+
+test('the report of a parent shows the numbers the server computed for it; a number that is not known is a dash and a partial one says partial; the time is hours and minutes', async (t) => {
+  const tree = clone(load('plan-tree-v2.json'));
+  const epoch = tree.items.find((one) => one.level === 'epoch') as Item;
+  epoch.rollup = { ...epoch.rollup, gates: 4, rounds: 9, cons: 2, consask: 3, roleJobs: { count: 5, succeeded: 4 }, firstUtc: '2026-12-02T10:00:00.000Z', wallSeconds: 3900, wallPartial: true, sizeIn: { known: true, tokens: 1234, partial: false }, sizeOut: { known: true, tokens: 5, partial: true }, partial: true };
+  epoch.report = { ...epoch.report, gates: 99 };
+  const task = tree.items.find((one) => one.level === 'task') as Item;
+
+  const dd = (page: PageRun, name: string): string => {
+    const terms = page.all('dt');
+    const at = terms.findIndex((one) => one.textContent === name);
+    assert.ok(at >= 0, `the report has no "${name}"`);
+
+    return page.all('dd')[at]?.textContent ?? '';
+  };
+  const scenario = (page: PageRun): void => {
+    show(page, tree);
+    page.click(itemButton(page, epoch.path));
+    assert.equal(dd(page, 'Gates run'), '4', 'a parent shows its own events and everything below, not its own alone');
+    assert.equal(dd(page, 'Rounds'), '9');
+    assert.equal(dd(page, 'Consultations (cons)'), '2');
+    assert.equal(dd(page, 'Questions (consask)'), '3');
+    assert.equal(dd(page, 'Role jobs'), '5, 4 succeeded');
+    assert.equal(dd(page, 'Execution time'), '1 h 5 min (partial)');
+    assert.equal(dd(page, 'Tokens in'), '1234');
+    assert.equal(dd(page, 'Tokens out'), '5 (partial)');
+    assert.match(page.one('h3').textContent, /partial/, 'a parent number that the server marks partial is not marked');
+
+    page.click(itemButton(page, task.path));
+    assert.equal(dd(page, 'Tokens in'), '—', 'a size nobody recorded is a dash');
+    assert.equal(dd(page, 'Execution time'), '—', 'a task with no event has no time');
+    assert.match(page.one('.coai-report').textContent, /Definition of done/);
+    for (const item of (task['dod'] as { id: string; item: string }[])) {
+      assert.ok(page.one('.coai-report').textContent.includes(`${item.id}: ${item.item}`));
+    }
+  };
+  await behaviour(t, 'plans', 'the dash for a size that is not known', without(/pages[/\\]planReport\.ts$/, 'size.known && size.tokens !== null ? String(size.tokens) : DASH', 'String(size.tokens)'), scenario);
+  await behaviour(t, 'plans', 'the word partial', without(/pages[/\\]planReport\.ts$/, "flag ? PARTIAL : ''", "''"), scenario);
+});
+
+test('a status that differs from the declared one shows both, and "not gated" and "not reviewed" are shown as text', async () => {
+  const tree = clone(load('plan-tree-v2.json'));
+  const task = tree.items.find((one) => one.level === 'task' && one['declaredStatus'] === 'done') as Item;
+  assert.ok(task !== undefined, 'the recorded answer has no task that declares done');
+  task['notReviewed'] = true;
+  const page = await runPage('plans');
+  show(page, tree);
+  const epochPath = task.path.split('/').slice(0, 2).join('/');
+  if (foldOf(page, epochPath).getAttribute('aria-expanded') === 'false') {
+    page.click(foldOf(page, epochPath));
+  }
+  page.click(itemButton(page, task.path));
+
+  const text = page.one('.coai-report').textContent;
+  assert.match(text, /Status: in progress, declared done, not gated, not reviewed/);
+});
