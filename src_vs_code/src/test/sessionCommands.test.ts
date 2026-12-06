@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { CredsMcpClient, type CredsArgs } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
-import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
+import { START_FOLDER_SENTENCE, UPDATE_CREDS_SENTENCE, UPDATE_CREDS_START_SENTENCE } from '../credsSessionContract';
 import { SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
-import { attachSession, commandLine, createdId, createRequest, createSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
+import { attachSession, commandLine, createdId, createRequest, createSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_OTHER_SENTENCE, OPENED_SENTENCE, OPENED_STARTS_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 
@@ -23,7 +23,7 @@ interface Sent { readonly tool: string; readonly args: CredsArgs }
 
 /** The answer of a creds that knows the session road (the shape of the creds repository's plan section 6.3), made from the arguments it was sent. */
 function opened(args: CredsArgs, reused = false): Record<string, unknown> {
-  return { opened: true, session: args.session, sessionMode: args.sessionMode, reused, terminal: `${String(args.entry)} [${String(args.session)}]`, window: { pid: 4242, remote: 'wsl' } };
+  return { opened: true, session: args.session, sessionMode: args.sessionMode, reused, terminal: `${String(args.entry)} [${String(args.session)}]`, window: { pid: 4242, remote: 'wsl' }, ...(args.start === undefined ? {} : { start: args.start }) };
 }
 
 /** A port that answers from a script and records what it was sent. */
@@ -133,37 +133,107 @@ test('the reconnect asks attach-only and nothing else: it never makes a session;
   assert.deepEqual(await reconnectAttach(old.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'failed' }, 'an old creds opened a plain shell: not an attach');
 });
 
-test('resume with no id read: the session is attached, nothing is created, and the message says that no id was found', async () => {
+const SAVED_CLAUDE = { kind: 'claude', folder: '/srv/my app' } as const;
+const TARGET = { hostEntryId: 'h-1', session: 'work', saved: SAVED_CLAUDE } as const;
+
+test('attach by a person: a new session starts what the saved command says, as the structured start; the folder and the saved id are fields, never a command', async () => {
+  const stub = port({});
+  const result = await attachSession(stub.port, { ...TARGET, saved: { kind: 'claude', folder: '/srv/my app', resume: UUID } }, 'create-or-attach');
+  assert.deepEqual(stub.sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', resume: UUID, folder: '/srv/my app' } } }]);
+  assert.deepEqual(result, { sentence: OPENED_STARTS_SENTENCE, changed: false, opened: true, terminal: 'h-1 [work]', started: true });
+  const bare = port({});
+  await attachSession(bare.port, { hostEntryId: 'h-1', session: 'work', saved: { kind: 'claude' } }, 'create-or-attach');
+  assert.deepEqual(bare.sent[0].args, { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude' } });
+  for (const saved of [{ kind: 'none' }, undefined] as const) {
+    const plain = port({});
+    assert.equal((await attachSession(plain.port, { hostEntryId: 'h-1', session: 'work', ...(saved === undefined ? {} : { saved }) }, 'create-or-attach')).sentence, OPENED_SENTENCE);
+    assert.deepEqual(plain.sent[0].args, { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' }, 'a saved command that starts nothing sends no start');
+  }
+  const other = port({});
+  const said = await attachSession(other.port, { hostEntryId: 'h-1', session: 'work', saved: { kind: 'other' } }, 'create-or-attach');
+  assert.deepEqual(other.sent[0].args, { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' }, 'a saved command that is not claude is not sent in any form');
+  assert.equal(said.sentence, OPENED_OTHER_SENTENCE);
+  assert.equal(said.started, undefined, 'no start was sent, so none is said to have been');
+});
+
+test('attach-only never carries a start, whatever the saved command says', async () => {
+  const stub = port({});
+  await attachSession(stub.port, TARGET, 'attach-only');
+  assert.deepEqual(stub.sent[0].args, { entry: 'h-1', session: 'work', sessionMode: 'attach-only' });
+  const again = port({});
+  await reconnectAttach(again.port, TARGET);
+  assert.deepEqual(again.sent[0].args, { entry: 'h-1', session: 'work', sessionMode: 'attach-only' });
+});
+
+test('attach: a saved folder outside the alphabet is refused before any call, with the sentence that names the characters, and the folder is never put into it', async () => {
+  for (const folder of ["/srv/a'b", '/srv/$(id)', '/srv/a#b', 'relative', '/srv/a;b', '/srv/a\nb']) {
+    const stub = port({});
+    const result = await attachSession(stub.port, { hostEntryId: 'h-1', session: 'work', saved: { kind: 'claude', folder } }, 'create-or-attach');
+    assert.deepEqual(result, { sentence: START_FOLDER_SENTENCE, changed: false }, JSON.stringify(folder));
+    assert.deepEqual(stub.sent, [], 'no call');
+  }
+});
+
+test('attach with a start: an older creds that did not start Claude is the update state with its own sentence, and a refusal of an older window is the update state too', async () => {
+  const noEcho = port({ creds_open_terminal: { kind: 'ok', body: { ...opened({ entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' }) } } });
+  assert.deepEqual(await attachSession(noEcho.port, TARGET, 'create-or-attach'), { sentence: UPDATE_CREDS_START_SENTENCE, changed: false, update: true });
+  const window = port({ creds_open_terminal: { kind: 'refused', error: "A terminal opened and attached the tmux session, but that window's CredsForDevs is older than the start argument, so Claude Code was not started.", hint: 'Ask the person to update the CredsForDevs extension and to close that terminal, then call again.' } });
+  const refused = await attachSession(window.port, TARGET, 'create-or-attach');
+  assert.equal(refused.update, true);
+  assert.match(refused.sentence, /older than the start argument/u, 'creds words are kept');
+  const different = port({ creds_open_terminal: { kind: 'ok', body: { ...opened({ entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' }), start: { program: 'claude' } } } });
+  const wrong = await attachSession(different.port, TARGET, 'create-or-attach');
+  assert.equal(wrong.opened, undefined, 'an echo that is not what was sent is never "opened"');
+  assert.equal(wrong.update, undefined);
+});
+
+test('resume with no id read: the session is attached with a start with no id, nothing is created, and the message says that no id was found', async () => {
   const { port: stub, sent } = port({});
-  const result = await resumeSession(stub, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(undefined) });
-  assert.deepEqual(result, { sentence: NO_ID_SENTENCE, changed: false, opened: true, terminal: 'h-1 [work]' });
-  assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' } }], 'one attach, no creds_create, no resume part anywhere');
-  assert.ok(!JSON.stringify(sent).includes('--resume'));
+  const result = await resumeSession(stub, { target: TARGET, readId: () => Promise.resolve(undefined) });
+  assert.deepEqual(result, { sentence: NO_ID_SENTENCE, changed: false, opened: true, terminal: 'h-1 [work]', started: true });
+  assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', folder: '/srv/my app' } } }], 'one attach, no creds_create, no resume field');
   const broken = port({});
-  const second = await resumeSession(broken.port, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.reject(new Error('ssh failed')) });
+  const second = await resumeSession(broken.port, { target: TARGET, readId: () => Promise.reject(new Error('ssh failed')) });
   assert.equal(second.sentence, NO_ID_SENTENCE, 'a reader that throws is "no id"');
 });
 
-test('resume with a known id: the session is attached with no entry made and no command sent; the person is given the one line to run', async () => {
+test('resume with a known id: the id is the resume field of the start, in lower case, with the saved folder; no creds_create and no command string', async () => {
   const { port: stub, sent } = port({});
-  const result = await resumeSession(stub, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(UUID.toUpperCase()) });
-  assert.deepEqual(result, { sentence: RESUME_SENTENCE(UUID), changed: false, opened: true, terminal: 'h-1 [work]' });
-  assert.match(result.sentence, new RegExp(`claude --resume ${UUID}`, 'u'));
-  assert.deepEqual(sent.map((one) => one.tool), ['creds_open_terminal'], 'no creds_create: creds runs no saved command, so a new entry would run nothing');
-  assert.ok(!JSON.stringify(sent).includes('--resume'), 'the id never reaches a call');
+  const result = await resumeSession(stub, { target: TARGET, readId: () => Promise.resolve(UUID.toUpperCase()) });
+  assert.deepEqual(result, { sentence: RESUME_SENTENCE(UUID), changed: false, opened: true, terminal: 'h-1 [work]', started: true });
+  assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', resume: UUID, folder: '/srv/my app' } } }]);
+  assert.ok(!JSON.stringify(sent).includes('--resume'), 'no command line is sent');
+  const none = port({});
+  await resumeSession(none.port, { target: { hostEntryId: 'h-1', session: 'work', saved: { kind: 'none' } }, readId: () => Promise.resolve(UUID) });
+  assert.deepEqual(none.sent[0].args.start, { program: 'claude', resume: UUID }, 'a saved command with no program has no folder to give');
+});
+
+test('resume with no id read but an id in the saved command: the saved id is the resume field, and it is said to be an id found', async () => {
+  const stub = port({});
+  const result = await resumeSession(stub.port, { target: { hostEntryId: 'h-1', session: 'work', saved: { kind: 'claude', resume: UUID } }, readId: () => Promise.resolve(undefined) });
+  assert.deepEqual(stub.sent[0].args.start, { program: 'claude', resume: UUID });
+  assert.equal(result.sentence, RESUME_SENTENCE(UUID));
+  const read = port({});
+  const OTHER = '00000000-0000-4000-8000-000000000000';
+  await resumeSession(read.port, { target: { hostEntryId: 'h-1', session: 'work', saved: { kind: 'claude', resume: UUID } }, readId: () => Promise.resolve(OTHER) });
+  assert.deepEqual(read.sent[0].args.start, { program: 'claude', resume: OTHER }, 'an id that was read wins over the saved one');
 });
 
 test('resume: a "session id" that is not a UUID is no id (the reader reads text from a VM), and a creds refusal or a missing host entry changes nothing', async () => {
   for (const hostile of ['$(id)', `${UUID}; id`, 'x', `${UUID}\n--dangerous`]) {
     const stub = port({});
-    const result = await resumeSession(stub.port, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(hostile) });
+    const result = await resumeSession(stub.port, { target: TARGET, readId: () => Promise.resolve(hostile) });
     assert.equal(result.sentence, NO_ID_SENTENCE, JSON.stringify(hostile));
+    assert.deepEqual(stub.sent[0].args.start, { program: 'claude', folder: '/srv/my app' }, 'the text never became a field');
   }
   const refused = port({ creds_open_terminal: { kind: 'refused', error: 'No.', hint: 'Open a folder.' } });
-  assert.deepEqual(await resumeSession(refused.port, { target: { hostEntryId: 'h-1', session: 'work' }, readId: () => Promise.resolve(UUID) }), { sentence: 'No. Open a folder.', changed: false });
+  assert.deepEqual(await resumeSession(refused.port, { target: TARGET, readId: () => Promise.resolve(UUID) }), { sentence: 'No. Open a folder.', changed: false });
   const none = port({});
   assert.deepEqual(await resumeSession(none.port, { target: undefined, readId: () => Promise.resolve(UUID) }), { sentence: NO_HOST_SENTENCE, changed: false });
   assert.deepEqual(none.sent, []);
+  const folder = port({});
+  assert.deepEqual(await resumeSession(folder.port, { target: { ...TARGET, saved: { kind: 'claude', folder: "/x'y" } }, readId: () => Promise.resolve(UUID) }), { sentence: START_FOLDER_SENTENCE, changed: false });
+  assert.deepEqual(folder.sent, []);
 });
 
 test('the request reaches the creds MCP as one call with the names of the checked fields only', async (t) => {

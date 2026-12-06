@@ -533,3 +533,48 @@ test('E2 s2 t2: a creds that lists `session` receives the three arguments and an
   const call = received().find((one) => one.tool === 'creds_open_terminal');
   assert.deepEqual(call?.argumentNames, ['entry', 'session', 'sessionMode']);
 });
+
+const START_ARG = { program: 'claude', resume: '123e4567-e89b-12d3-a456-426614174000', folder: '/home/dev/work' } as const;
+
+test('E2 s2 t2 start: an object is an argument of creds_open_terminal under `start` only; under any other key or tool it is not sent', async (t) => {
+  const { client, tools, release } = rig(t);
+  writeFileSync(release, '');
+  const wrong = [
+    client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', other: START_ARG }),
+    client.call('creds_open_terminal', { entry: 'e-1', session: 'work', start: null as never }),
+    client.call('creds_open_terminal', { entry: 'e-1', session: 'work', start: ['claude'] as never }),
+    client.call('creds_exec', { entry: 'h1', command: 'echo', start: START_ARG }),
+  ];
+  for (const call of wrong) {
+    const outcome = await call.result;
+    assert.equal(outcome.kind === 'failed' && outcome.why, 'protocol');
+  }
+  assert.deepEqual(tools(), [], 'nothing reached the child');
+
+  const right = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', start: START_ARG }).result;
+  assert.equal(right.kind, 'ok');
+  assert.deepEqual(tools(), ['creds_open_terminal']);
+});
+
+test('E2 s2 t2 start: the start reaches the child as one object, and a creds that knows it echoes it', async (t) => {
+  const { client, received, release } = rig(t);
+  writeFileSync(release, '');
+
+  const outcome = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', start: START_ARG }).result;
+
+  assert.equal(outcome.kind === 'ok' && JSON.stringify((outcome.body as { start?: unknown }).start), JSON.stringify(START_ARG));
+  assert.deepEqual(received().find((one) => one.tool === 'creds_open_terminal')?.argumentNames, ['entry', 'session', 'sessionMode', 'start']);
+});
+
+test('E2 s2 t2 start: a creds that lists `session` and not `start` ends a call with a start BEFORE it is sent; a session call with no start still goes', async (t) => {
+  const { client, received, release } = rig(t, ['--no-start']);
+  writeFileSync(release, '');
+
+  const refused = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', start: START_ARG }).result;
+
+  assert.equal(refused.kind === 'failed' && refused.why, 'too-old-argument');
+  assert.equal(refused.kind === 'failed' && refused.sentence, UPDATE_CREDS_SENTENCE);
+  assert.equal(received().some((one) => one.tool === 'creds_open_terminal'), false, 'nothing was sent');
+  const plain = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'attach-only' }).result;
+  assert.equal(plain.kind, 'ok');
+});

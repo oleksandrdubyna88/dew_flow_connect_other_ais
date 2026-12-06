@@ -57,6 +57,8 @@ interface Tracked {
   readonly label: string;
   /** The `terminal` of creds' last answer for this session. */
   terminal: string;
+  /** Whether the open that made this terminal asked for Claude Code (a `start`); a reconnect never does. */
+  started: boolean;
 }
 
 /** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
@@ -81,9 +83,10 @@ export class SessionsReconnector {
   }
 
   /** The person attached the session (creds opened a terminal and named it): its machine starts, and the 30 s clock of "it held" with it. */
-  public attached(key: string, session: string, terminal: string): void {
+  public attached(key: string, session: string, terminal: string, started = false): void {
     const tracked = this.trackedFor(key, session, terminal);
     tracked.terminal = terminal;
+    tracked.started = started;
     tracked.machine.openedByPerson();
   }
 
@@ -112,7 +115,7 @@ export class SessionsReconnector {
       clock: this.deps.clock, label: session, attach: () => this.attemptOf(key), onGiveUp: (message) => { this.deps.say(message, 'gave-up'); },
       ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
     });
-    const tracked: Tracked = { label: session, terminal, machine };
+    const tracked: Tracked = { label: session, terminal, machine, started: false };
     this.machines.set(key, tracked);
 
     return tracked;
@@ -126,6 +129,7 @@ export class SessionsReconnector {
       return 'failed';
     }
     tracked.terminal = answer.terminal;
+    tracked.started = false;
 
     return 'opened';
   }
@@ -159,7 +163,7 @@ export class SessionsReconnector {
     const kind = this.kindOf(key, terminal);
     tracked.machine.closed(kind);
     if (kind === 'failed') {
-      this.deps.say(endedMessage(tracked.label, codeOf(terminal)), 'ended');
+      this.deps.say(endedMessage(tracked.label, codeOf(terminal), tracked.started), 'ended');
     }
     if (kind !== 'drop') {
       this.forget(key, tracked);

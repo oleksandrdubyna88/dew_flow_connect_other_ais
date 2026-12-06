@@ -68,6 +68,7 @@ function shown(text: string): string {
 /** Every sentence of the road. A function of what it names; none holds stdout. */
 const SAID = {
   notCreds: 'This is not a creds terminal, so it has no Claude session to read.',
+  credsSsh: 'This terminal was opened by creds over its own connection, and coai has no road to the Claude session on its host yet, so it is not read. Only the text you copied can be sent.',
   turnedOff: (host: string): string =>
     `Reading the Claude session on “${host}” is turned off. Only the text you copied can be sent; turn it on in CoAI: hosts read over ssh.`,
   cancelled: 'No session was chosen, so nothing was read.',
@@ -405,7 +406,7 @@ async function leg(trip: Trip, call: RemoteCall): Promise<RemoteAnswer> {
 
 /** The sentence for a name that is not a session: the malformed name's own, or "not a creds terminal". */
 const notSession = (name: Exclude<CredsName, { readonly kind: 'session' }>): string =>
-  (name.kind === 'malformed' ? name.refusal : SAID.notCreds);
+  (name.kind === 'malformed' ? name.refusal : (name.kind === 'creds-ssh' ? SAID.credsSsh : SAID.notCreds));
 
 /** The kept id, only when it was picked for THIS host and session. Another one is not sent and not dropped: it stays for the terminal it belongs to. */
 const pickedFor = (picked: Picked | undefined, where: Where): Picked | undefined =>

@@ -112,3 +112,58 @@ export function readTmux(command: string): TmuxReading {
 
   return readingOf(named.at(-1)?.[1]);
 }
+
+/**
+ * What the saved command starts in a NEW tmux session, as the fields of creds' `start` request (creds plan section 16): `claude` with the id it resumes and the folder it starts in,
+ * `none` when nothing is started (an attach, or a session with no program), or `other` when the command runs anything else. The command is only READ: no word of it is sent, and a
+ * word that is not exactly `claude` or `--resume <id>` makes it `other`. The folder is the text of `-c` as it stands; its alphabet is judged where it is sent.
+ */
+export type SavedStart =
+  | { readonly kind: 'claude'; readonly resume?: string; readonly folder?: string }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'other' };
+
+const RESUME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** The words after the flags of `new-session`, without a leading `--`. */
+const programWords = (words: readonly string[], from: number): readonly string[] => (words[from] === '--' ? words.slice(from + 1) : words.slice(from));
+
+const isClaudeAlone = (program: readonly string[]): boolean => program.length === 1 && program[0] === 'claude';
+
+const isClaudeResume = (program: readonly string[]): boolean => program.length === 3 && program[0] === 'claude' && program[1] === '--resume' && RESUME_ID.test(program[2]);
+
+/** `claude` alone, or `claude --resume <id>`: the id in lower case. `undefined` when the words are anything else. */
+function claudeOf(program: readonly string[]): { readonly resume?: string } | undefined {
+  if (isClaudeAlone(program)) {
+    return {};
+  }
+
+  return isClaudeResume(program) ? { resume: program[2].toLowerCase() } : undefined;
+}
+
+/** The folder of the last `-c` of the flags, as a field that is there only when the flag is. */
+function folderField(flags: readonly Flag[]): { readonly folder?: string } {
+  const folder = flags.filter(([flag]) => flag === 'c').at(-1)?.[1];
+
+  return folder === undefined ? {} : { folder };
+}
+
+/** What `new-session` with its flags and the words after them starts. */
+function startOfNew(words: readonly string[], sub: Subcommand): SavedStart {
+  const scanned = scanFlags(words, sub.flagsFrom, sub.spec.valued);
+  const program = programWords(words, scanned.next);
+  const claude = claudeOf(program);
+  if (program.length === 0) {
+    return { kind: 'none' };
+  }
+
+  return claude === undefined ? { kind: 'other' } : { kind: 'claude', ...claude, ...folderField(scanned.flags) };
+}
+
+/** What the saved command starts; see {@link SavedStart}. */
+export function readSavedStart(command: string): SavedStart {
+  const words = wordsOf(command);
+  const sub = subcommandOf(words);
+
+  return sub === undefined || sub.spec !== NEW_FLAGS ? { kind: 'none' } : startOfNew(words, sub);
+}

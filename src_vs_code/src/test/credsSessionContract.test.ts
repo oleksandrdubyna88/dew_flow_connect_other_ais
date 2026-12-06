@@ -2,8 +2,9 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CREDS_SESSION_SINCE, isOldWindowRefusal, readOpenAnswer, sessionArgs, terminalMatches, UPDATE_CREDS_SENTENCE,
-  type OpenAnswer,
+  CREDS_SESSION_SINCE, isOldWindowRefusal, readOpenAnswer, sessionArgs, START_ATTACH_ONLY_SENTENCE, START_FOLDER_SENTENCE, START_RESUME_SENTENCE, terminalMatches, UPDATE_CREDS_SENTENCE,
+  UPDATE_CREDS_START_SENTENCE,
+  type OpenAnswer, type SessionStart,
 } from '../credsSessionContract';
 
 /**
@@ -77,4 +78,71 @@ test('a terminal of the editor is matched with the `terminal` of the answer by t
   assert.equal(terminalMatches('bash', 'vm-1 [work]'), false, 'not a creds terminal');
   assert.equal(terminalMatches('Creds: vm-1 / work', 'vm-1 [work]'), false, 'the old name shape is not this one');
   assert.equal(terminalMatches('Creds SSH: vms / vm-1 [work]', ''), false, 'an empty answer name matches nothing');
+});
+
+// ───────────────────────── the `start` request (creds plan section 16) ─────────────────────────
+
+const ID = '123e4567-e89b-12d3-a456-426614174000';
+const START: SessionStart = { program: 'claude', resume: ID, folder: '/home/dev/my project' };
+
+test('start: the arguments carry the checked start as a structured object, the id in lower case, and nothing else', () => {
+  assert.deepEqual(sessionArgs('e-1', 'work', 'create-or-attach', START), { kind: 'args', args: { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', start: START } });
+  assert.deepEqual(sessionArgs('e-1', 'work', 'create-or-attach', { program: 'claude' }), { kind: 'args', args: { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude' } } });
+  assert.deepEqual(sessionArgs('e-1', 'work', 'create-or-attach', { program: 'claude', resume: ID.toUpperCase() }), { kind: 'args', args: { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', resume: ID } } }, 'upper case is changed to lower case');
+  assert.deepEqual(sessionArgs('e-1', 'work', 'create-or-attach'), { kind: 'args', args: { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach' } }, 'no start is no field');
+});
+
+test('start: a reconnect never starts anything — attach-only with a start is refused before any call', () => {
+  assert.deepEqual(sessionArgs('e-1', 'work', 'attach-only', START), { kind: 'refused', sentence: START_ATTACH_ONLY_SENTENCE });
+});
+
+test('start: a folder outside the alphabet is refused with a sentence that names the characters, and is never quoted around', () => {
+  const legal = ['/', '/home/dev', '/home/dev/my project/x-1_2.3+4@5', `/${'a'.repeat(1023)}`];
+  for (const folder of legal) {
+    assert.equal(sessionArgs('e-1', 'work', 'create-or-attach', { program: 'claude', folder }).kind, 'args', `legal: ${folder.slice(0, 40)}`);
+  }
+  const illegal = ['', 'relative/x', '-x', '/tmp/a#b', "/tmp/a'b", '/tmp/a"b', '/tmp/$(id)', '/tmp/a`b', '/tmp/a\\b', '/tmp/a;b', '/tmp/a\nb', '/tmp/a\0b', '/tmp/é', `/${'a'.repeat(1024)}`];
+  for (const folder of illegal) {
+    assert.deepEqual(sessionArgs('e-1', 'work', 'create-or-attach', { program: 'claude', folder }), { kind: 'refused', sentence: START_FOLDER_SENTENCE }, `illegal: ${JSON.stringify(folder).slice(0, 40)}`);
+  }
+  assert.match(START_FOLDER_SENTENCE, /letters, digits, spaces/u);
+  assert.match(START_FOLDER_SENTENCE, /\/ \. _ - \+ @/u, 'the sentence lists the characters');
+  assert.equal(START_FOLDER_SENTENCE.includes('“/”'), false, 'no folder text is put into the sentence');
+});
+
+test('start: an id that is not 8-4-4-4-12 hexadecimal digits, and a program that is not claude, are refused', () => {
+  for (const resume of ['', 'x', ID.slice(1), `${ID} `, `${ID}\n`, ID.replace('e', 'g'), '../../etc']) {
+    assert.deepEqual(sessionArgs('e-1', 'work', 'create-or-attach', { program: 'claude', resume }), { kind: 'refused', sentence: START_RESUME_SENTENCE }, JSON.stringify(resume));
+  }
+  const other = { program: 'bash' } as unknown as SessionStart;
+  assert.equal(sessionArgs('e-1', 'work', 'create-or-attach', other).kind, 'refused');
+});
+
+test('start: an answer echoes the start exactly as it was sent; no echo is an older creds that did not start Claude; another echo is unreadable', () => {
+  const asked = { ...ASKED, start: START };
+  assert.equal(readOpenAnswer({ ...GOOD, start: START }, asked).kind, 'opened');
+  assert.equal(readOpenAnswer({ ...GOOD, start: { program: 'claude', folder: '/home/dev/my project', resume: ID } }, asked).kind, 'opened', 'the order of the fields is no matter');
+  assert.equal(readOpenAnswer({ ...GOOD, start: START }, { ...asked, start: { ...START, resume: ID.toUpperCase() } }).kind, 'opened', 'creds lower-cases the id on both sides, and so is it read');
+  assert.equal(readOpenAnswer({ ...GOOD, start: { ...START, resume: ID.toUpperCase() } }, asked).kind, 'unreadable', 'an echo with an upper-case id is not what creds says');
+  for (const body of [GOOD, { ...GOOD, start: null }, { ...GOOD, start: 'claude' }, { ...GOOD, start: [START] }]) {
+    const answer = readOpenAnswer(body, asked);
+    assert.equal(answer.kind, 'old-creds', JSON.stringify(body));
+    assert.equal(answer.kind === 'old-creds' && answer.sentence, UPDATE_CREDS_START_SENTENCE);
+  }
+  const wrong: readonly unknown[] = [
+    { program: 'claude' }, { ...START, folder: '/other' }, { ...START, resume: undefined }, { ...START, extra: 'x' }, { program: 'bash', resume: ID, folder: '/home/dev/my project' }, { ...START, resume: 3 },
+  ];
+  for (const echoed of wrong) {
+    assert.equal(readOpenAnswer({ ...GOOD, start: echoed }, asked).kind, 'unreadable', JSON.stringify(echoed));
+  }
+});
+
+test('start: a call that sent no start does not judge an echo of one, and a start with no session echo is the plain old creds', () => {
+  assert.equal(readOpenAnswer({ ...GOOD, start: START }, ASKED).kind, 'opened', 'an echo that nobody asked for is a field coai does not know');
+  assert.equal(readOpenAnswer({ opened: true, start: START }, { ...ASKED, start: START }).kind, 'old-creds');
+  assert.equal(readOpenAnswer({ opened: true }, { ...ASKED, start: START }).kind === 'old-creds' && (readOpenAnswer({ opened: true }, { ...ASKED, start: START }) as { sentence: string }).sentence, UPDATE_CREDS_SENTENCE);
+});
+
+test('start: the window that knows session and not start is told by its own refusal, and it is the update state', () => {
+  assert.equal(isOldWindowRefusal("A terminal opened and attached the tmux session, but that window's CredsForDevs is older than the start argument, so Claude Code was not started."), true);
 });

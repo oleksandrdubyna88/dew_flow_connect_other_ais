@@ -1,8 +1,9 @@
 import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { isSessionName } from './credsSession';
-import { isOldWindowRefusal, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode } from './credsSessionContract';
+import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode, type SessionStart } from './credsSessionContract';
 import type { CredsSpikeFacts } from './credsSpikeFacts';
+import type { SavedStart } from './sessionsTmux';
 
 /**
  * The three commands of the saved sessions: create, attach and resume (epoch 4 E2, story s3, task t1; SPEC section E). No import of `vscode`: the module gives the
@@ -78,6 +79,8 @@ export interface CommandResult {
   readonly opened?: boolean | undefined;
   /** The `terminal` of creds' answer (the last part of the tab's title) when it opened one: the editor's terminal is matched with it. */
   readonly terminal?: string | undefined;
+  /** True when the call that opened the terminal sent a `start` (Claude Code is asked for): an exit code 127 of it means that `claude` was not found. */
+  readonly started?: boolean | undefined;
   /** True when the creds is older than the session road: the person is told to update it, in a notice of its own. */
   readonly update?: boolean | undefined;
 }
@@ -131,10 +134,17 @@ export const REUSED_SENTENCE = 'The terminal of this session is already open: it
 /** What attach says when the host entry of a session is not one entry of creds: the tool takes the host entry, and the tree does not guess one. */
 export const NO_HOST_SENTENCE = 'The host entry of this session is not one entry of creds, so it is not opened. Open the host entry in creds, then refresh the view.';
 
-/** What a session call needs: the host entry (it holds the ssh connection) and the name of the tmux session on it. Both are checked before any call. */
+/** What attach says when a new session starts Claude Code (and an existing one is only attached). */
+export const OPENED_STARTS_SENTENCE = 'Opened in a terminal. A new session starts Claude Code there; an existing session is only attached.';
+
+/** What attach says when the saved command runs something coai does not start: it is not sent in any form. */
+export const OPENED_OTHER_SENTENCE = 'Opened in a terminal. The saved command of this session is not “claude” or “claude --resume <id>”, so a new session starts no program.';
+
+/** What a session call needs: the host entry (it holds the ssh connection), the name of the tmux session on it, and what its saved command starts in a NEW session. All are checked before any call. */
 export interface SessionTarget {
   readonly hostEntryId: string;
   readonly session: string;
+  readonly saved?: SavedStart | undefined;
 }
 
 /**
@@ -143,27 +153,43 @@ export interface SessionTarget {
  * (it never makes a session: a host that was restarted ends the terminal with a code, and the person is told). The answer is read strictly: an old creds (no echo of the session) is the
  * "update creds" state and never a success.
  */
-export async function attachSession(port: CredsPort, target: SessionTarget, mode: SessionMode): Promise<CommandResult> {
-  const built = argsOf(target, mode);
+export async function attachSession(port: CredsPort, target: SessionTarget, mode: SessionMode, start: SessionStart | undefined = savedStartOf(target, mode)): Promise<CommandResult> {
+  const built = argsOf(target, mode, start);
   if (built.kind === 'refused') {
     return { sentence: built.sentence, changed: false };
   }
   const outcome = await port.call('creds_open_terminal', built.args).result;
 
-  return outcome.kind === 'ok' ? answered(readOpenAnswer(outcome.body, { session: target.session, sessionMode: mode })) : problem(outcome);
+  return outcome.kind === 'ok' ? answered(readOpenAnswer(outcome.body, { session: target.session, sessionMode: mode, start }), target.saved, start !== undefined) : problem(outcome);
 }
 
-/** The arguments of the call, or the sentence that refuses the host entry or the name. */
-const argsOf = (target: SessionTarget, mode: SessionMode): SessionArgs => (ENTRY_ID.test(target.hostEntryId)
-  ? sessionArgs(target.hostEntryId, target.session, mode)
+/** The saved command when it starts Claude Code, else `undefined`. */
+const savedClaude = (target: SessionTarget): Extract<SavedStart, { readonly kind: 'claude' }> | undefined => (target.saved?.kind === 'claude' ? target.saved : undefined);
+
+/** The start of a PERSON's attach: what the saved command starts, as structured fields. A reconnect, and a saved command that starts nothing or runs another program, have none. */
+function savedStartOf(target: SessionTarget, mode: SessionMode): SessionStart | undefined {
+  const saved = savedClaude(target);
+
+  return mode === 'create-or-attach' && saved !== undefined ? { program: 'claude', ...optional('resume', saved.resume), ...optional('folder', saved.folder) } : undefined;
+}
+
+/** The arguments of the call, or the sentence that refuses the host entry, the name or the start. */
+const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): SessionArgs => (ENTRY_ID.test(target.hostEntryId)
+  ? sessionArgs(target.hostEntryId, target.session, mode, start)
   : { kind: 'refused', sentence: 'The host entry of this session is not one that creds can name safely, so it is not opened.' });
 
 /** What a read answer comes to: an opened terminal, or the sentence of why not (the "update creds" flag for an older creds). */
-function answered(answer: OpenAnswer): CommandResult {
+function answered(answer: OpenAnswer, saved: SavedStart | undefined, started: boolean): CommandResult {
   return answer.kind === 'opened'
-    ? { sentence: answer.reused ? REUSED_SENTENCE : OPENED_SENTENCE, changed: false, opened: true, terminal: answer.terminal }
+    ? { sentence: openedSentence(answer.reused, saved), changed: false, opened: true, terminal: answer.terminal, ...(started ? { started } : {}) }
     : { sentence: answer.sentence, changed: false, ...(answer.kind === 'old-creds' ? { update: true } : {}) };
 }
+
+/** What attach says by what the saved command starts (a person's attach, when the terminal opened and was not already open). */
+const OPENED_BY_SAVED: Readonly<Record<SavedStart['kind'], string>> = { claude: OPENED_STARTS_SENTENCE, other: OPENED_OTHER_SENTENCE, none: OPENED_SENTENCE };
+
+/** What a person is told when creds opened the terminal: it was shown, or what the saved command starts in a new session. */
+const openedSentence = (reused: boolean, saved: SavedStart | undefined): string => (reused ? REUSED_SENTENCE : OPENED_BY_SAVED[saved?.kind ?? 'none']);
 
 /** What the reconnect asks of the attach: a terminal that creds named, or none. The same shape as `AttachAnswer` of `sessionsReconnector.ts`. */
 export type ReconnectAttach = { readonly kind: 'opened'; readonly terminal: string } | { readonly kind: 'failed' };
@@ -188,9 +214,10 @@ function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): Comma
 /** The sentence when no Claude session id was found: the command attaches and says so. */
 export const NO_ID_SENTENCE = 'No Claude session id was found for this session, so it was attached without “--resume”.';
 
-/** The sentence when an id was found: creds starts no command in the session, so the person is given the one line to run in it. */
+/** The sentence when an id was found: a new session resumes it; an existing session is only attached, so the person is given the line to run in it. */
 export const resumeLine = (id: string): string => `claude --resume ${id}`;
-export const RESUME_SENTENCE = (id: string): string => `Opened in a terminal. Creds does not start Claude in it: run “${resumeLine(id)}” in the terminal to resume the Claude session.`;
+export const RESUME_SENTENCE = (id: string): string =>
+  `Opened in a terminal. A new session resumes the Claude session ${id}; an existing session is only attached, so run “${resumeLine(id)}” in it if Claude is not running.`;
 
 /** What resume needs: the session as the tree knows it, and the reader of the Claude session id of its open terminal. */
 export interface ResumeInput {
@@ -204,16 +231,23 @@ export interface ResumeInput {
 const claudeIdOf = (read: string | undefined): string | undefined => (read !== undefined && UUID.test(read) ? read.toLowerCase() : undefined);
 
 /**
- * Resume: the session is attached (`create-or-attach`), with the id of the Claude session when one is read. An id is only a UUID (anything else is "no id"): it goes
- * into a sentence and nowhere else. The creds contract has no command to run in the session (creds plan section 6.1: nothing but the checked name reaches the remote command), so with an id the
- * person gets the line to run; with no id the sentence says that none was found. The fallback is the tested path: no resume part is written anywhere.
+ * Resume: the session is attached (`create-or-attach`) with a `start` of Claude Code: the id of the Claude session when one is read, else the one the saved command has (anything that is not a UUID is "no id": it goes into a field only after
+ * the check, and never into a command), and the folder of the saved command. A NEW session runs `claude --resume <id>`; an existing session is only attached, which the sentence says, with the one line to run.
+ * With no id the session is attached with a start with no id and the sentence says that none was found: no resume part is written anywhere. Nothing is created in creds, and no command string is sent.
  */
 export async function resumeSession(port: CredsPort, input: ResumeInput): Promise<CommandResult> {
   if (input.target === undefined) {
     return { sentence: NO_HOST_SENTENCE, changed: false };
   }
-  const id = claudeIdOf(await input.readId().catch(() => undefined));
-  const attached = await attachSession(port, input.target, 'create-or-attach');
+  const id = await resumeIdOf(input.target, input.readId);
+  const attached = await attachSession(port, input.target, 'create-or-attach', resumeStart(input.target, id));
 
   return attached.opened === true ? { ...attached, sentence: id === undefined ? NO_ID_SENTENCE : RESUME_SENTENCE(id) } : attached;
 }
+
+/** The start of a resume: claude with the id (when there is one) and the folder of the saved command. */
+const resumeStart = (target: SessionTarget, id: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', id), ...optional('folder', savedClaude(target)?.folder) });
+
+/** The id to resume: the one the reader read, else the one the saved command has; anything that is not a UUID is no id. */
+const resumeIdOf = async (target: SessionTarget, readId: () => Promise<string | undefined>): Promise<string | undefined> =>
+  claudeIdOf(await readId().catch(() => undefined)) ?? claudeIdOf(savedClaude(target)?.resume);

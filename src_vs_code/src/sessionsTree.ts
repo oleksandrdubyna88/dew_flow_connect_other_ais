@@ -1,5 +1,6 @@
 import { credsSession, credsTerminalName } from './credsSession';
-import { readTmux, type TmuxReading } from './sessionsTmux';
+import { terminalMatches } from './credsSessionContract';
+import { readSavedStart, readTmux, type SavedStart, type TmuxReading } from './sessionsTmux';
 
 /**
  * The tree of SAVED sessions: VM, then OS user, then session (epoch 4 E2, story s2, task t3; SPEC section D).
@@ -46,8 +47,10 @@ export interface SessionLeaf {
   /** The id of the creds entry (what a command sends to creds). */
   readonly entryId: string;
   readonly vm: string;
-  /** `Creds: <vm> / <session>`, the name creds gives its terminal. */
-  readonly terminalName: string;
+  /** `<vm> [<session>]`: what creds answers as the `terminal` of the call, the last part of the editor terminal's title (`Creds SSH: [folder / ]<vm> [<session>]`). */
+  readonly terminal: string;
+  /** What the saved command starts in a NEW session (creds plan section 16). */
+  readonly saved: SavedStart;
   readonly state: SessionState;
 }
 
@@ -191,11 +194,12 @@ const UNNAMED = 'The saved command starts tmux without a session name, so coai c
 const NOT_A_CREDS_NAME = 'This name is not a creds terminal name.';
 
 function sessionLeaf(entry: Entry, read: { readonly host: string; readonly session: string }, open: readonly string[] | undefined): SessionLeaf {
-  const terminalName = credsTerminalName(read.host, read.session);
+  const terminal = `${read.host} [${read.session}]`;
 
   return {
-    kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, vm: read.host, terminalName,
-    state: open?.includes(terminalName) === true ? 'open-here' : 'not-known',
+    kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, vm: read.host, terminal,
+    saved: readSavedStart(entry.command ?? ''),
+    state: open?.some((name) => terminalMatches(name, terminal)) === true ? 'open-here' : 'not-known',
   };
 }
 

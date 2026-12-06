@@ -26,7 +26,7 @@ test('a saved session has a key, an attach target (its host entry and its tmux n
   await one.items();
   assert.equal(one.isSaved('session:t1'), true);
   assert.equal(one.isSaved('session:other'), false);
-  assert.deepEqual(one.targetOf('session:t1'), { hostEntryId: 'h1', session: 'work' });
+  assert.deepEqual(one.targetOf('session:t1'), { hostEntryId: 'h1', session: 'work', saved: { kind: 'claude' } }, 'the saved command is read into what a new session starts');
   assert.equal(one.targetOf('session:other'), undefined);
 });
 

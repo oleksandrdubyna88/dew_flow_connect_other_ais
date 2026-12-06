@@ -129,3 +129,13 @@ test('the Asked fallback never walks for a terminal, and says why', () => {
   assert.ok(guard < resolve.indexOf('await findSessionIn('), 'the name walk comes before the check');
   assert.ok(resolve.indexOf('refusal: NO_LOCAL_SESSION') < resolve.indexOf('await findSessionById('), 'the refusal comes after a walk');
 });
+
+test('a Creds SSH name (the title of a terminal that creds opens over its own ssh) gives its title and its session, and is no host for any ssh of coai', () => {
+  assert.deepEqual(credsSession('Creds SSH: vm1 [work]'), { kind: 'creds-ssh', title: 'vm1', session: 'work' });
+  assert.deepEqual(credsSession('Creds SSH: vms / vm 1 [_a-1]'), { kind: 'creds-ssh', title: 'vms / vm 1', session: '_a-1' }, 'a folder, a space in the entry name and the creds session class');
+  assert.deepEqual(credsSession('Creds SSH: a [b] / c [d]'), { kind: 'creds-ssh', title: 'a [b] / c', session: 'd' }, 'the session is the last bracket');
+  for (const name of ['Creds SSH: ', 'Creds SSH: [work]', 'Creds SSH: vm1', 'Creds SSH: vm1 [work', 'Creds SSH: vm1 [a.b]', 'Creds SSH: vm1 [-x]', 'Creds SSH: vm1 []', 'Creds SSH: vm1 [work] ', 'Creds SSH: vm1\n[work]', `Creds SSH: ${'x'.repeat(301)} [work]`, 'creds ssh: vm1 [work]', 'Creds SSH:vm1 [work]', 'bash']) {
+    assert.equal(credsSession(name).kind, 'other', JSON.stringify(name).slice(0, 60));
+  }
+  assert.equal(credsSession('Creds SSH: vm1 [work]').kind === 'session', false, 'the kind of a host that coai may ssh to is only that of a Creds: name');
+});

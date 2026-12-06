@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { projectDirNames } from '../claudeSessions';
-import { Picked, RoadSeams, remoteRoad } from '../remoteRead';
+import { Picked, RoadSeams, readsKey, remoteRoad } from '../remoteRead';
 import { HOSTS_SAID } from '../remoteHostsSaid';
 import { KEY } from './hostsFakes';
 import { RemoteCall } from '../remoteScript';
@@ -143,6 +143,15 @@ test('E2S1-T13 (T9): the door is asked before EVERY spawn; a "no" or a withdrawa
   pickHolder.w = picking.w;
   await remoteRoad(picking.seams, NAME, 'prompts');
   assert.equal(picking.w.runs.length, 2, 'a "no" saved while the pick was open did not stop the spawn after it');
+});
+
+test('a Creds SSH terminal is refused with its own sentence before any consent or ssh: coai has no road to the host behind its entry name, and the entry name is never an ssh host', async () => {
+  const titled = world({ list: [] });
+  const said = refusal(await remoteRoad(titled.seams, 'Creds SSH: vms / vm1 [work]', 'question'));
+  assert.match(said, /opened by creds over its own connection/u);
+  assert.match(said, /Only the text you copied can be sent/u);
+  assert.equal(titled.w.asks.length + titled.w.runs.length + titled.w.view.updates.length, 0, 'it asked, wrote or spawned');
+  assert.equal(readsKey('Creds SSH: vms / vm1 [work]', []), false, 'the overflow items are not shown for it');
 });
 
 test('S3-T3b: a name that is not a creds name is refused before any consent or ssh', async () => {

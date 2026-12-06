@@ -183,3 +183,12 @@ before the fallback counts as done. Each is a plan change of its own: ledger epo
 | 4. The tree shows saved entries only | section 0; s2 t3, s4 t3 |
 | 5. A deadline that knows of the consent dialog | section C; s1 t1, s2 t2 |
 | 6. The real pass resumes a known session; the fallback with no id | section E; s3 t1, s3 t3, s4 t2 |
+
+## Notes of 2026-12-06: the creds contract and the `start` request
+
+These notes follow the creds change (creds repository PR 445, `PLAN_open_terminal_attaches_a_session.md` sections 5, 6, 15 and 16, not released). They do not change a line above.
+
+- Attach (section E) is `creds_open_terminal` of the HOST entry with `session` and `sessionMode`; the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]`, and the editor's terminal is found by the `terminal` of the answer. The terminal is transient: its process is ssh and it closes with ssh's exit code.
+- Resume (section E): the id of the Claude session is the `resume` field of the structured `start` of the call (a new session runs `claude --resume <id>`; an existing session is only attached). The id is the one read, else the one in the saved command, else none, and the message says so. Nothing is sent as a command string.
+- Reconnect (section F): the signal is the exit code of the session terminal (255 a drop; 0 a clean end; 127 after a start: claude was not found, said and not retried; any other code is said and not retried). The reconnect is `attach-only` and sends no start. Rule R1 does not apply (owner decision 2026-12-05).
+- An older creds (no `session`, no `start`, or a window that did not start Claude) is the state "update creds" and never a half-working attach.

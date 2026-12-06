@@ -13,7 +13,7 @@ import { until, registeredChat, activated } from './hostHelpers';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
-import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, anOldCredsIsTheUpdateStateInARealEditor, anotherNonZeroCodeAttachesNothingInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
+import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, anOldCredsIsTheUpdateStateInARealEditor, anotherNonZeroCodeAttachesNothingInARealEditor, exit127AfterAStartSaysClaudeWasNotFoundInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
 import { aBugzCollectIsRefusedInARealEditor } from './bugzCollectScenario';
 import { theDefaultPhrasesInARealEditor } from './defaultPhrasesScenario';
 import { theMigrationKeysAreKnownInARealEditor } from './migrationKeysScenario';
@@ -935,11 +935,15 @@ const SCENARIOS: readonly Scenario[] = [
     run: anotherNonZeroCodeAttachesNothingInARealEditor,
   },
   {
-    name: 'resume with a known session id attaches the session and gives the line to run; with no id it attaches and says so',
+    name: 'exit 127 of a session that was opened with a start says that claude was not found on the host, and is never retried',
+    run: exit127AfterAStartSaysClaudeWasNotFoundInARealEditor,
+  },
+  {
+    name: 'resume with a known session id starts Claude with that id in a new session; with no id it attaches and says so',
     run: resumeInARealEditor,
   },
   {
-    name: 'an older creds is the update state: its call ends before it is sent, and no terminal opens',
+    name: 'an older creds (no session, no start, or a window that did not start Claude) is the update state, and no terminal opens for a plain shell',
     run: anOldCredsIsTheUpdateStateInARealEditor,
   },
   {

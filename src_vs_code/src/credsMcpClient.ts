@@ -26,7 +26,7 @@ import type { Unsubscribe } from './processLauncher';
  * checked fields of story s3); no answer body is written to a log.</p>
  */
 
-/** One argument: text, a number or a flag, or — for the `fields` of `creds_create` only — one flat object of those. */
+/** One argument: text, a number or a flag, or — for the `fields` of `creds_create` and the `start` of `creds_open_terminal` only — one flat object of those. */
 export type CredsArgValue = string | number | boolean | Readonly<Record<string, string | number | boolean>>;
 
 /** The arguments of a call: entry ids and checked fields. */
@@ -72,8 +72,11 @@ const isTool = (name: string): boolean => (CREDS_TOOLS as readonly string[]).inc
 /** A plain object: not `null` (whose `typeof` is `object`) and not an array. */
 const isPlainObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** An object is an argument of exactly one call: the `fields` of `creds_create`. Any other object under any key of any tool is not sent (security verify E2S-25). */
-const objectsAllowed = (tool: string, args: CredsArgs): boolean => Object.entries(args).every(([key, value]) => typeof value !== 'object' || (tool === 'creds_create' && key === 'fields' && isPlainObject(value)));
+/** The two objects that a call may carry: the tool and the key. */
+const OBJECT_ARGUMENTS: ReadonlyMap<string, string> = new Map([['creds_create', 'fields'], ['creds_open_terminal', 'start']]);
+
+/** An object is an argument of exactly two calls: the `fields` of `creds_create` and the `start` of `creds_open_terminal`. Any other object under any key of any tool is not sent (security verify E2S-25). */
+const objectsAllowed = (tool: string, args: CredsArgs): boolean => Object.entries(args).every(([key, value]) => typeof value !== 'object' || (OBJECT_ARGUMENTS.get(tool) === key && isPlainObject(value)));
 
 /** How a failed `initialize` is said, by how it ended (a result is not a failure). A child that never started is a creds MCP that is not there. */
 const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (session: CredsSession) => CredsOutcome } = {

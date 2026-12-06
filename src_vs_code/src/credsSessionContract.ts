@@ -7,6 +7,10 @@
  * `tmux attach-session -t '=<name>'` with `attach-only`), so the tab closes when ssh ends and the editor reports ssh's exit code:
  * 0 = tmux detached or exited, 255 = the connection was lost, any other code = a failure (attach-only on a session that is not there ends with tmux's 1).</p>
  *
+ * <p>A call may also say what a NEW session runs: `start` (creds plan section 16, owner decision 2026-12-06), a structured request `{program: "claude", resume?, folder?}` and never a command line. creds runs
+ * `tmux new-session -A -s <name> [-c '<folder>'] -- claude [--resume <id>]`: a new session starts Claude Code, an existing one is only attached, and a host without `claude` on the PATH of its
+ * login shell closes the tab with 127. It is accepted only with `create-or-attach`; a reconnect never starts anything.</p>
+ *
  * <p>Nothing here starts a process or imports the editor, and it imports nothing (the client and the wire import it, so an import back would be a cycle).</p>
  */
 
@@ -16,7 +20,7 @@ export const SESSION_MODES = ['create-or-attach', 'attach-only'] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
 
 /** The arguments of `creds_open_terminal` that an older creds does not know. */
-export const SESSION_ARGS = ['session', 'sessionMode'] as const;
+export const SESSION_ARGS = ['session', 'sessionMode', 'start'] as const;
 
 /**
  * The versions of creds that know `session`: the extension and the `creds-mcp` binary ship on their own lines. These are the versions that release-please is expected to cut for the feature
@@ -28,27 +32,84 @@ export const CREDS_SESSION_SINCE = { extension: '1.26.0', mcp: '0.13.0' } as con
 export const UPDATE_CREDS_SENTENCE =
   `Update creds: this CredsForDevs cannot open a saved tmux session. Install the CredsForDevs extension ${CREDS_SESSION_SINCE.extension} or newer (its creds-mcp ${CREDS_SESSION_SINCE.mcp} or newer), reload its window, and try again.`;
 
+/** The sentence when the session was opened and Claude Code was not started: a creds that knows `session` and not `start` (its answer has no echo of the start). The terminal is open as a plain tmux session. */
+export const UPDATE_CREDS_START_SENTENCE =
+  `Update creds: this CredsForDevs opened the tmux session but did not start Claude Code in it, because it does not know the start request. Install the CredsForDevs extension ${CREDS_SESSION_SINCE.extension} or newer (its creds-mcp ${CREDS_SESSION_SINCE.mcp} or newer), reload its window, close that terminal and try again.`;
+
 /** The name rule of creds: 1 to 64 letters, digits, `_` and `-`, never a leading `-` (no `.` and no `:`: tmux changes them). */
 const NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/u;
 
 /** The longest `terminal` text that is believed: a title is an entry name plus a session, and a long text is not one. */
 const TERMINAL_MAX = 300;
 
-/** The arguments of one session call: texts only (assignable to the client's `CredsArgs`). */
-export type SessionCallArgs = Readonly<Record<string, string>>;
+/** What a new session runs: the one program `claude`, the id of a Claude session to resume, the folder to start in. The shape of creds' `start` argument; a field that was not sent is left out. */
+export interface SessionStart {
+  readonly program: 'claude';
+  readonly resume?: string | undefined;
+  readonly folder?: string | undefined;
+}
+
+/** The arguments of one session call: texts, and the flat `start` object (assignable to the client's `CredsArgs`). */
+export type SessionCallArgs = Readonly<Record<string, string | Readonly<Record<string, string>>>>;
+
+/** The sentence when a reconnect (or any attach-only call) is given a start: it never starts anything. */
+export const START_ATTACH_ONLY_SENTENCE = 'A start cannot be sent with attach-only: a reconnect never starts anything.';
+
+/** The longest folder of a start, in characters (creds' limit). */
+const FOLDER_MAX = 1024;
+
+/** The sentence when the saved folder of a session cannot be sent: it names the characters that are allowed and quotes nothing of the folder. */
+export const START_FOLDER_SENTENCE =
+  `The saved folder of this session cannot be sent to creds. A folder is an absolute path on the host of 1 to ${FOLDER_MAX} characters, and it uses only letters, digits, spaces and these characters: / . _ - + @ . Change the folder in the saved entry.`;
+
+/** The sentence when the program of a start is not claude. */
+export const START_PROGRAM_SENTENCE = 'A start runs claude and nothing else.';
+
+/** The sentence when the id to resume is not a Claude session id. */
+export const START_RESUME_SENTENCE = 'A resume id is the id of a Claude session: 8-4-4-4-12 hexadecimal digits, like 123e4567-e89b-12d3-a456-426614174000.';
+
+/** The folder rule of creds: an absolute path of letters, digits, a space and `/ . _ - + @`, 1 to 1024 characters. No `#`, quote, `$`, backtick, backslash or control character. */
+const FOLDER = /^\/[A-Za-z0-9 ._+@/-]{0,1023}$/u;
+
+/** The id of a Claude session, in either case. */
+const RESUME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 /** The arguments of one session call, or the sentence that says which field is wrong. Nothing is sent from here. */
 export type SessionArgs =
   | { readonly kind: 'args'; readonly args: SessionCallArgs }
   | { readonly kind: 'refused'; readonly sentence: string };
 
-/** Builds the arguments: the entry id, the session name and the mode, and nothing else. The name is checked against the rule of creds (a JavaScript `$` without the `m` flag matches only at the very end, so a final newline is refused; creds' own check is character by character for the same reason). */
-export function sessionArgs(entry: string, session: string, mode: SessionMode): SessionArgs {
+/** A field of an object that is there only when it has a value (a field that was not sent is left out, never `undefined`). */
+export const optional = (key: string, value: string | undefined): Readonly<Record<string, string>> => (value === undefined ? {} : { [key]: value });
+
+/** The `start` as it goes on the wire and as the window must echo it: the program, the id in lower case, the folder, each only when it was given. */
+const wireStart = (start: SessionStart): Readonly<Record<string, string>> => ({
+  program: start.program, ...optional('resume', start.resume?.toLowerCase()), ...optional('folder', start.folder),
+});
+
+/** The checks of a start, in order; the first that fails gives its sentence. A reconnect never starts anything, the program is the one word `claude`, the id and the folder have their alphabets. */
+const START_CHECKS: readonly ((start: SessionStart, mode: SessionMode) => string | undefined)[] = [
+  (_start, mode) => (mode === 'attach-only' ? START_ATTACH_ONLY_SENTENCE : undefined),
+  (start) => ((start.program as string) === 'claude' ? undefined : START_PROGRAM_SENTENCE),
+  (start) => (start.resume === undefined || RESUME_ID.test(start.resume) ? undefined : START_RESUME_SENTENCE),
+  (start) => (start.folder === undefined || FOLDER.test(start.folder) ? undefined : START_FOLDER_SENTENCE),
+];
+
+/** The sentence that refuses a start, or `undefined` when it may be sent. */
+const startRefusal = (mode: SessionMode, start: SessionStart | undefined): string | undefined =>
+  (start === undefined ? undefined : START_CHECKS.map((check) => check(start, mode)).find((sentence) => sentence !== undefined));
+
+/** The `start` field of the arguments: there only when a start is sent. */
+const startField = (start: SessionStart | undefined): Readonly<Record<string, Readonly<Record<string, string>>>> => (start === undefined ? {} : { start: wireStart(start) });
+
+/** Builds the arguments: the entry id, the session name, the mode and the start when there is one, and nothing else. The name is checked against the rule of creds (a JavaScript `$` without the `m` flag matches only at the very end, so a final newline is refused; creds' own check is character by character for the same reason). */
+export function sessionArgs(entry: string, session: string, mode: SessionMode, start?: SessionStart): SessionArgs {
   if (!NAME.test(session)) {
     return { kind: 'refused', sentence: 'A session name has 1 to 64 letters, digits, “_” and “-”, and it does not start with “-”.' };
   }
+  const refusal = startRefusal(mode, start);
 
-  return { kind: 'args', args: { entry, session, sessionMode: mode } };
+  return refusal === undefined ? { kind: 'args', args: { entry, session, sessionMode: mode, ...startField(start) } } : { kind: 'refused', sentence: refusal };
 }
 
 /** What a session call that creds accepted tells: the process started, which tab, which window. */
@@ -83,20 +144,46 @@ const isPid = (value: unknown): value is number => typeof value === 'number' && 
 const isWindow = (value: unknown): value is { readonly pid: number; readonly remote: string } => isObject(value) && isPid(value.pid) && typeof value.remote === 'string';
 
 /** The answer that echoes the session and the mode that were sent, and says that the process started. */
-const isEchoOf = (answer: Record<string, unknown>, asked: { readonly session: string; readonly sessionMode: SessionMode }): boolean =>
+const isEchoOf = (answer: Record<string, unknown>, asked: Asked): boolean =>
   answer.opened === true && answer.session === asked.session && answer.sessionMode === asked.sessionMode;
 
 /** The rest of the answer: a flag, one line of text, and a window. */
-const hasShape = (answer: Record<string, unknown>): answer is Record<string, unknown> & { readonly reused: boolean; readonly terminal: string; readonly window: { readonly pid: number; readonly remote: string } } =>
+const hasShape = (answer: Record<string, unknown>): answer is ShapedAnswer =>
   typeof answer.reused === 'boolean' && isTerminal(answer.terminal) && isWindow(answer.window);
+
+/** What a session call asked: the session, the mode, and the start when one was sent. */
+export interface Asked {
+  readonly session: string;
+  readonly sessionMode: SessionMode;
+  readonly start?: SessionStart | undefined;
+}
+
+/** How the answer's `start` stands against the one that was sent: the same, absent (a window that does not know it), or different. */
+type StartEcho = 'same' | 'absent' | 'different';
+
+/** Whether an echoed start is the sent one: an object with exactly the fields that were sent and the same texts. */
+const sameStart = (echoed: Record<string, unknown>, sent: Readonly<Record<string, string>>): boolean =>
+  Object.keys(echoed).sort().join() === Object.keys(sent).sort().join() && Object.entries(sent).every(([key, value]) => echoed[key] === value);
+
+function startEcho(answer: Record<string, unknown>, sent: SessionStart | undefined): StartEcho {
+  if (sent === undefined) {
+    return 'same';
+  }
+  const echoed = answer.start;
+  if (!isObject(echoed)) {
+    return 'absent';
+  }
+
+  return sameStart(echoed, wireStart(sent)) ? 'same' : 'different';
+}
 
 /**
  * Reads the answer of `creds_open_terminal` for a call that sent `asked`. Strictly: `opened` is `true`, the echo of the session and the mode is the one that was sent, `reused` is
- * a flag, `terminal` is one line of text, `window` has a whole `pid` and a text `remote`. A field that coai does not know is ignored (a later creds may add one).
- * An OBJECT with no echo of the session is an OLD creds ("update creds"), never a success: an older creds-mcp ignores `session` and answers `{opened: true}` after it opened a plain shell.
- * A body that is not an object is no answer of this tool.
+ * a flag, `terminal` is one line of text, `window` has a whole `pid` and a text `remote`, and a `start` that was sent comes back exactly as it was sent. A field that coai does not know is ignored (a later creds may add one).
+ * An OBJECT with no echo of the session is an OLD creds ("update creds"), never a success: an older creds-mcp ignores `session` and answers `{opened: true}` after it opened a plain shell. An answer with no echo of a
+ * start that was sent is an older window too: the session is open and Claude Code was not started in it. A body that is not an object is no answer of this tool.
  */
-export function readOpenAnswer(body: unknown, asked: { readonly session: string; readonly sessionMode: SessionMode }): OpenAnswer {
+export function readOpenAnswer(body: unknown, asked: Asked): OpenAnswer {
   if (!isObject(body)) {
     return { kind: 'unreadable', sentence: UNREADABLE };
   }
@@ -104,17 +191,36 @@ export function readOpenAnswer(body: unknown, asked: { readonly session: string;
   return typeof body.session === 'string' ? readEchoed(body, asked) : { kind: 'old-creds', sentence: UPDATE_CREDS_SENTENCE };
 }
 
-function readEchoed(answer: Record<string, unknown>, asked: { readonly session: string; readonly sessionMode: SessionMode }): OpenAnswer {
-  return isEchoOf(answer, asked) && hasShape(answer)
+/** An answer that has the echo of the session and the mode, and the whole shape. */
+type ShapedAnswer = Record<string, unknown> & { readonly reused: boolean; readonly terminal: string; readonly window: { readonly pid: number; readonly remote: string } };
+
+function readEchoed(answer: Record<string, unknown>, asked: Asked): OpenAnswer {
+  if (!(isEchoOf(answer, asked) && hasShape(answer))) {
+    return { kind: 'unreadable', sentence: UNREADABLE };
+  }
+
+  return openedWith(answer, startEcho(answer, asked.start));
+}
+
+/** The answer that has the whole shape, judged by how its `start` stands: the same (opened), absent (a window that did not start Claude), or different (unreadable). */
+function openedWith(answer: ShapedAnswer, echo: StartEcho): OpenAnswer {
+  if (echo === 'absent') {
+    return { kind: 'old-creds', sentence: UPDATE_CREDS_START_SENTENCE };
+  }
+
+  return echo === 'same'
     ? { kind: 'opened', terminal: answer.terminal, reused: answer.reused, window: { pid: answer.window.pid, remote: answer.window.remote } }
     : { kind: 'unreadable', sentence: UNREADABLE };
 }
+
+/** The starts of the two sentences of an old window: one that opened a plain shell (it ignores `session`) and one that attached the tmux session without `start`. */
+const OLD_WINDOW_STARTS = ['A terminal opened, but it is a plain shell', 'A terminal opened and attached the tmux session, but that window'] as const;
 
 /**
  * Whether the error of a refusal is the one that a NEW `creds-mcp` gives when the window it reached is older than the argument (creds plan section 6.5): a terminal opened, but it is a
  * plain shell. It is the "update creds" state too; the person is shown creds' own words. Only the start of the sentence is read, so a rewording of its end changes nothing.
  */
-export const isOldWindowRefusal = (error: string): boolean => error.startsWith('A terminal opened, but it is a plain shell');
+export const isOldWindowRefusal = (error: string): boolean => OLD_WINDOW_STARTS.some((start) => error.startsWith(start));
 
 /** The part of a terminal's title that creds puts before the folder and the entry. */
 const TITLE_PREFIX = 'Creds SSH: ';

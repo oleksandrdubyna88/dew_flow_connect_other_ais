@@ -13,6 +13,10 @@
 //   --refuse-first=<n>        with --refuse: only the first <n> calls of that tool are refused, the next ones are answered
 //   --old-creds               a creds-mcp from before the tmux session road: tools/list lists no `session` argument of creds_open_terminal, and the tool ignores it and answers {opened: true}
 //   --old-window              a NEW creds-mcp that reached a window older than the argument: a call with `session` is refused with the sentence of creds plan section 6.5
+//   --no-start                a creds-mcp that knows `session` and not `start` (creds plan section 16): tools/list lists no `start` argument
+//   --no-start-echo           a window that knows `session` and not `start`: it opens the session and its answer has no `start`
+//   --old-window-start        a NEW creds-mcp that reached such a window: a call with `start` is refused with the sentence of creds plan section 16
+//   --wrong-start-echo        an answer whose `start` is not the one that was sent
 //   --reused                  a session call answers `reused: true` (a tab for the same entry and session was already open)
 //   --window-pid=<n>          the `window.pid` of the answer of a session call (default 4242); --window-remote=<text> its `remote` (default wsl)
 //   --create-id=<id>          creds_create answers {id: <id>} (the id of the entry it made)
@@ -49,7 +53,7 @@ const TOOLS = options.tools === undefined
 // The arguments of creds_open_terminal as tools/list names them (contract/mcp-tools-v1.json): `entry`, and — from the session road on — `session` and `sessionMode`.
 const schemaOf = (name) => (name !== 'creds_open_terminal'
   ? { type: 'object' }
-  : { type: 'object', properties: { entry: { type: 'string' }, ...(options['old-creds'] === 'true' ? {} : { session: { type: ['string', 'null'], default: null }, sessionMode: { type: ['string', 'null'], default: null } }) }, required: ['entry'] });
+  : { type: 'object', properties: { entry: { type: 'string' }, ...(options['old-creds'] === 'true' ? {} : { session: { type: ['string', 'null'], default: null }, sessionMode: { type: ['string', 'null'], default: null } }), ...(options['old-creds'] === 'true' || options['no-start'] === 'true' ? {} : { start: { default: null } }) }, required: ['entry'] });
 
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 const text = (body) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
@@ -87,6 +91,43 @@ const MODE_NEEDS_SESSION = 'sessionMode needs session.';
 const OLD_WINDOW = "A terminal opened, but it is a plain shell and not the tmux session: that window's CredsForDevs is older than the session argument.";
 const OLD_WINDOW_HINT = 'Ask the person to update the CredsForDevs extension and to close that terminal, then call again.';
 const NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/u;
+// The start sentences of creds plan section 16, word for word those of `SessionRule.cs`.
+const START_NEEDS_SESSION = 'start needs session.';
+const START_ATTACH_ONLY = 'start cannot be used with sessionMode "attach-only": a reconnect never starts anything.';
+const START_BAD_SHAPE = 'start must be an object with the fields program, resume and folder only.';
+const START_BAD_PROGRAM = 'start.program must be "claude".';
+const START_BAD_RESUME = 'start.resume must be a session id: 8-4-4-4-12 hexadecimal digits.';
+const START_BAD_FOLDER = 'start.folder must be an absolute path on the host: it starts with "/", has 1 to 1024 characters, and uses only letters, digits, spaces and these characters: / . _ - + @';
+const OLD_WINDOW_START = "A terminal opened and attached the tmux session, but that window's CredsForDevs is older than the start argument, so Claude Code was not started.";
+const RESUME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const FOLDER = /^\/[A-Za-z0-9 ._+@/-]{0,1023}$/u;
+
+/** The sentence that refuses `start`, or undefined: the order of creds-mcp (a session, a mode that starts, the shape, the program, the id, the folder). */
+function startRefusal(session, mode, start) {
+  if (start === undefined || start === null) {
+    return undefined;
+  }
+  if (session === null) {
+    return START_NEEDS_SESSION;
+  }
+  if (mode === 'attach-only') {
+    return START_ATTACH_ONLY;
+  }
+  if (typeof start !== 'object' || Array.isArray(start) || !Object.keys(start).every((key) => ['program', 'resume', 'folder'].includes(key))) {
+    return START_BAD_SHAPE;
+  }
+  if (start.program !== 'claude') {
+    return START_BAD_PROGRAM;
+  }
+  if ('resume' in start && !(typeof start.resume === 'string' && RESUME_ID.test(start.resume))) {
+    return START_BAD_RESUME;
+  }
+
+  return 'folder' in start && !(typeof start.folder === 'string' && FOLDER.test(start.folder)) ? START_BAD_FOLDER : undefined;
+}
+
+/** The start as creds-mcp puts it on the wire and a window echoes it: the id in lower case. */
+const wireStart = (start) => ({ program: 'claude', ...(start.resume === undefined ? {} : { resume: start.resume.toLowerCase() }), ...(start.folder === undefined ? {} : { folder: start.folder }) });
 
 /** The answer of creds_open_terminal: what the creds repository's contract says, or a plain {opened: true} for a call with no session or an older creds. */
 function openAnswer(args) {
@@ -104,12 +145,21 @@ function openAnswer(args) {
   if (session === null) {
     return { error: MODE_NEEDS_SESSION, hint: 'Fix the argument and call again.' };
   }
+  const start = args?.start ?? null;
+  const refusal = startRefusal(session, mode, start === null ? undefined : start);
+  if (refusal !== undefined) {
+    return { error: refusal, hint: 'Fix the argument and call again.' };
+  }
   if (options['old-window'] === 'true') {
     return { error: OLD_WINDOW, hint: OLD_WINDOW_HINT };
   }
+  if (start !== null && options['old-window-start'] === 'true') {
+    return { error: OLD_WINDOW_START, hint: OLD_WINDOW_HINT };
+  }
+  const echo = start === null || options['no-start-echo'] === 'true' ? {} : { start: options['wrong-start-echo'] === 'true' ? { program: 'claude' } : wireStart(start) };
 
   return {
-    opened: true, session, sessionMode: mode ?? 'create-or-attach', reused: options.reused === 'true',
+    opened: true, ...echo, session, sessionMode: mode ?? 'create-or-attach', reused: options.reused === 'true',
     terminal: `${String(args.entry)} [${session}]`, window: { pid: Number(options['window-pid'] ?? 4242), remote: options['window-remote'] ?? 'wsl' },
   };
 }

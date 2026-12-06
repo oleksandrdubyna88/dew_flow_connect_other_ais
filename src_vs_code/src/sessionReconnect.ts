@@ -63,9 +63,18 @@ const reasonOf = (code: number): string => (code === 1
   ? 'tmux answers 1 when the host has no such session (it may have been restarted), and ssh answers 1 for some of its own errors.'
   : 'ssh or tmux ended with an error that is not a lost connection (that is 255).');
 
-/** The ONE message after a close with a code that is neither 0 nor 255: no try is made, and the way out is named. */
-export const endedMessage = (label: string, code: number): string =>
-  `The session “${label}” ended with exit code ${code}, so it is not attached again by itself. ${reasonOf(code)} Use “Attach” on its node when the cause is gone.`;
+/** The reason for 127 when the open sent a `start`: creds ran `claude` and the login shell of the host did not find it. */
+const NO_CLAUDE = 'Claude Code (“claude”) was not found on the host: it is not on the PATH of the host\'s login shell. Install it there, or put it on that PATH, and try again.';
+
+/** The reason for 127 when no start was sent: a program that the session needs (tmux) was not found on the host. */
+const NO_PROGRAM = 'A program was not found on the host: tmux, or one that the session runs, is not on the PATH of the host\'s login shell.';
+
+/** The reason for a code, said after "exit code N": a start of Claude makes 127 mean "claude was not found". */
+const reasonFor = (code: number, started: boolean): string => (code === 127 ? (started ? NO_CLAUDE : NO_PROGRAM) : reasonOf(code));
+
+/** The ONE message after a close with a code that is neither 0 nor 255: no try is made, and the way out is named. `started` is whether the open asked for Claude Code. */
+export const endedMessage = (label: string, code: number, started = false): string =>
+  `The session “${label}” ended with exit code ${code}, so it is not attached again by itself. ${reasonFor(code, started)} Use “Attach” on its node when the cause is gone.`;
 
 /** What `attach` answers: a terminal opened, or it did not (a refusal, a deadline, no creds MCP). */
 export type AttachResult = 'opened' | 'failed';

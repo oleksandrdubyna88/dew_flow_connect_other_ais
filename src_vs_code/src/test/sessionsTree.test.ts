@@ -38,8 +38,8 @@ test('a VM is the host entry that the terminal entry depends on, the user is the
   assert.deepEqual(result.vms.map((vm) => vm.label), ['prod']);
   const [user] = result.vms[0]?.users ?? [];
   assert.deepEqual([user?.label, user?.known], ['deploy', true]);
-  assert.deepEqual(sessionsOf(user as UserNode).map((one) => ({ name: one.name, vm: one.vm, entry: one.entryId, terminal: one.terminalName })), [
-    { name: 'claude-1', vm: 'prod', entry: 't-1', terminal: 'Creds: prod / claude-1' },
+  assert.deepEqual(sessionsOf(user as UserNode).map((one) => ({ name: one.name, vm: one.vm, entry: one.entryId, terminal: one.terminal })), [
+    { name: 'claude-1', vm: 'prod', entry: 't-1', terminal: 'prod [claude-1]' },
   ]);
 });
 
@@ -94,7 +94,7 @@ test('a terminal entry whose command starts no tmux session is not listed, and o
 
 test('the state is "open in this window" or "not known", and a state that was not read is never "stopped"', () => {
   const entries = [HOST, SESSION];
-  const open = tree(treeOf(entries, FOLDERS, ['bash', 'Creds: prod / claude-1']));
+  const open = tree(treeOf(entries, FOLDERS, ['bash', 'Creds SSH: prod [claude-1]']));
   const closed = tree(treeOf(entries, FOLDERS, ['bash']));
   const unread = tree(treeOf(entries, FOLDERS, undefined));
 
@@ -198,7 +198,7 @@ test('a refresh reads again, and a change of the open terminals draws again from
   const { controller, calls, changes, terminals } = rig(t, [`--list=${b64([HOST, SESSION])}`, `--folders=${b64(FOLDERS)}`]);
   await controller.items();
 
-  terminals.push('Creds: prod / claude-1');
+  terminals.push('Creds SSH: sessions host / prod [claude-1]');
   controller.terminalsChanged();
   const drawn = flat(await controller.items()).find((row) => row.label === 'claude-1');
   assert.equal(drawn?.description, 'open in this window');
@@ -261,4 +261,33 @@ test('a text node has no action: no menu is bound to a text, note or problem row
     ['coai.resumeSession', 'view == coai.sessions && viewItem == coai.session'],
   ]);
   assert.equal(/viewItem\s*==\s*coai\.(?:text|note|problem)/u.test('viewItem == coai.text'), true, 'the scan finds a known case');
+});
+
+test('a saved command is read into the start of the session: claude with its folder and id, none for an attach, other for any other program', () => {
+  const claude = entry({ id: 't-5', name: 'five', command: "tmux new-session -A -s five -c '/srv/app' -- claude --resume 123e4567-e89b-12d3-a456-426614174000", dependsOn: ['prod'] });
+  const plain = entry({ id: 't-6', name: 'six', command: 'tmux attach -t six', dependsOn: ['prod'] });
+  const other = entry({ id: 't-7', name: 'seven', command: 'tmux new-session -A -s seven bash', dependsOn: ['prod'] });
+  const [user] = tree(treeOf([HOST, claude, plain, other])).vms[0]?.users ?? [];
+  const byName = Object.fromEntries(sessionsOf(user as UserNode).map((one) => [one.name, one.saved]));
+
+  assert.deepEqual(byName, {
+    five: { kind: 'claude', folder: '/srv/app', resume: '123e4567-e89b-12d3-a456-426614174000' },
+    six: { kind: 'none' },
+    seven: { kind: 'other' },
+  });
+});
+
+test('"open in this window" is the terminal that creds titled for the host entry and the session: the answer\'s name, with or without a folder in the title', () => {
+  const open = (names: readonly string[]): string | undefined => {
+    const [user] = tree(treeOf([HOST, SESSION], FOLDERS, names)).vms[0]?.users ?? [];
+
+    return sessionsOf(user as UserNode)[0]?.state;
+  };
+
+  assert.equal(open(['Creds SSH: vms / prod [claude-1]']), 'open-here');
+  assert.equal(open(['Creds SSH: prod [claude-1]']), 'open-here');
+  assert.equal(open(['Creds SSH: vms / prod [other]']), 'not-known');
+  assert.equal(open(['Creds SSH: vms / xprod [claude-1]']), 'not-known', 'an entry whose name only ends like the host');
+  assert.equal(open(['Creds: prod / claude-1']), 'not-known', 'the old name shape is no creds terminal any more');
+  assert.equal(open(['bash']), 'not-known');
 });

@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 
 import { CredsMcpClient, type CredsArgs } from '../../credsMcpClient';
 import type { Clock } from '../../credsMcpSession';
-import { terminalMatches, UPDATE_CREDS_SENTENCE } from '../../credsSessionContract';
+import { terminalMatches, UPDATE_CREDS_SENTENCE, UPDATE_CREDS_START_SENTENCE } from '../../credsSessionContract';
 import { SPIKE_FACTS, type CredsSpikeFacts } from '../../credsSpikeFacts';
 import { attachSession, createSession, NO_ID_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, type CredsPort } from '../../sessionCommands';
 import { BACKOFF_MS, endedMessage, giveUpMessage, MAX_TRIES } from '../../sessionReconnect';
@@ -53,7 +53,7 @@ const titleOf = (terminal: string): string => `Creds SSH: ssh connections / ${te
 const NAME = titleOf(ANSWER);
 const UUID = '123e4567-e89b-12d3-a456-426614174000';
 const HOSTS = [{ id: 'h1', name: 'vm1', kind: 'ssh', folder: 'f0', user: 'dev' }];
-const ENTRIES = [...HOSTS, { id: 't1', name: 'work', kind: 'terminal', folder: 'f1', command: 'tmux new-session -A -s work claude', dependsOn: ['vm1'], user: 'dev' }];
+const ENTRIES = [...HOSTS, { id: 't1', name: 'work', kind: 'terminal', folder: 'f1', command: 'tmux new-session -A -s work -c /srv/app -- claude', dependsOn: ['vm1'], user: 'dev' }];
 const FOLDERS = [{ id: 'f1', name: 'coai sessions' }];
 const b64 = (value: unknown): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64');
 
@@ -133,7 +133,7 @@ function rig(extra: readonly string[], codes: readonly number[]): Rig {
       const target = controller.targetOf(KEY);
       const result = target === undefined ? undefined : await attachSession(port, target, 'create-or-attach');
       if (result?.opened === true && result.terminal !== undefined) {
-        reconnector.attached(KEY, 'work', result.terminal);
+        reconnector.attached(KEY, 'work', result.terminal, result.started === true);
       }
 
       return result?.opened === true;
@@ -145,6 +145,9 @@ function rig(extra: readonly string[], codes: readonly number[]): Rig {
     },
   };
 }
+
+/** What a new session starts, as the saved command says it: the structured `start` of the call, and nothing else. */
+const START = { program: 'claude', folder: '/srv/app' } as const;
 
 const lists = [`--list=${b64(ENTRIES)}`, `--folders=${b64(FOLDERS)}`];
 const attachCount = (run: Rig): number => run.calls.filter((one) => one.tool === 'creds_open_terminal').length;
@@ -169,8 +172,11 @@ export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<voi
     assert.ok(run.calls.some((one) => one.tool === 'creds_create' && (one.args.fields as { command: string }).command === 'tmux new-session -A -s work2 claude'), 'the command is the fixed line with the checked name');
 
     assert.equal(await run.attach(), true, 'attach: creds opened a terminal');
-    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach' }], 'the host entry, the session and the mode of a person\'s attach');
+    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: START }], 'the host entry, the session, the mode and the start of a person\'s attach');
     await until(() => vscode.window.terminals.some((one) => terminalMatches(one.name, ANSWER)), 'the attached terminal did not open in the editor under the title of the contract', 5000);
+    run.controller.terminalsChanged();
+    const drawn = flat(await run.controller.items()).find((one) => one.contextValue === 'coai.session');
+    assert.equal((drawn as { readonly description?: string } | undefined)?.description, 'open in this window', 'the tree knows the terminal by the title that creds gave it');
   } finally {
     await run.dispose();
   }
@@ -186,6 +192,7 @@ export async function aDropAttachesAgainAndACleanEndDoesNotInARealEditor(): Prom
     await until(() => attachCount(one) === 2, 'the dropped terminal (code 255) was not attached again', 8000);
     assert.deepEqual(delaysOf(one).slice(0, 1), [BACKOFF_MS[0]], 'the first delay is 1 s');
     assert.deepEqual(one.calls.filter((call) => call.tool === 'creds_open_terminal').map((call) => call.args.sessionMode), ['create-or-attach', 'attach-only'], 'the reconnect never makes a session');
+    assert.equal(one.calls.filter((call) => call.tool === 'creds_open_terminal').map((call) => call.args.start !== undefined).join(), 'true,false', 'the reconnect never starts anything');
     await settle(1500);
     assert.equal(attachCount(one), 2, 'a clean end (code 0) starts no attach');
     assert.deepEqual(one.messages, []);
@@ -224,6 +231,22 @@ export async function anotherNonZeroCodeAttachesNothingInARealEditor(): Promise<
   }
 }
 
+/** Exit 127 of a terminal that was opened with a start means that claude was not found on the host: it is said, and nothing is attached again. */
+export async function exit127AfterAStartSaysClaudeWasNotFoundInARealEditor(): Promise<void> {
+  const run = rig(lists, [127]);
+  try {
+    await run.controller.items();
+    assert.equal(await run.attach(), true);
+    await until(() => run.messages.length === 1, 'a close with code 127 did not say why', 8000);
+    assert.deepEqual(run.messages, [endedMessage('work', 127, true)]);
+    assert.match(run.messages[0] ?? '', /claude/u);
+    await settle(1500);
+    assert.equal(attachCount(run), 1, 'a 127 is never retried');
+  } finally {
+    await run.dispose();
+  }
+}
+
 /** A dropped terminal whose first two tries creds refuses and whose third it accepts ends attached, with the first two delays of the backoff between the tries. */
 export async function anAttachRefusedTwiceEndsAttachedInARealEditor(): Promise<void> {
   const run = rig([...lists, '--refuse=creds_open_terminal', '--refuse-first=2'], [0]);
@@ -245,7 +268,7 @@ export async function anAttachRefusedTwiceEndsAttachedInARealEditor(): Promise<v
   }
 }
 
-/** Resume with a known id attaches the session and gives the line to run (creds starts no command); with no id it attaches and says so. */
+/** Resume with a known id starts Claude with that id in a new session (the id is a field of `start`, no command line); with no id it attaches, starts claude with no id and says so. */
 export async function resumeInARealEditor(): Promise<void> {
   const run = rig(lists, [0]);
   try {
@@ -254,13 +277,13 @@ export async function resumeInARealEditor(): Promise<void> {
     const withId = await resumeSession(run.port, { target, readId: () => Promise.resolve(UUID) });
     assert.equal(withId.opened, true);
     assert.equal(withId.sentence, RESUME_SENTENCE(UUID));
-    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach' }], 'one attach, and the id is in no call');
-    assert.equal(run.calls.some((one) => one.tool === 'creds_create'), false, 'no entry is made: creds runs no saved command');
+    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: { ...START, resume: UUID } }], 'one attach, and the id is a field of the start, in no command');
+    assert.equal(run.calls.some((one) => one.tool === 'creds_create'), false, 'no entry is made');
 
     const before = run.calls.length;
     const withoutId = await resumeSession(run.port, { target, readId: () => Promise.resolve(undefined) });
     assert.equal(withoutId.sentence, NO_ID_SENTENCE);
-    assert.deepEqual(run.calls.slice(before).map((one) => [one.tool, one.args]), [['creds_open_terminal', { entry: 'h1', session: 'work', sessionMode: 'create-or-attach' }]], 'with no id: one attach and no resume part');
+    assert.deepEqual(run.calls.slice(before).map((one) => [one.tool, one.args]), [['creds_open_terminal', { entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: START }]], 'with no id: one attach and no resume field');
   } finally {
     await run.dispose();
   }
@@ -279,5 +302,24 @@ export async function anOldCredsIsTheUpdateStateInARealEditor(): Promise<void> {
     assert.equal(vscode.window.terminals.some((one) => terminalMatches(one.name, ANSWER)), false, 'no terminal was opened for a plain shell');
   } finally {
     await run.dispose();
+  }
+
+  // A creds that knows the session and not the start: it says so before anything is sent, and a window that opened the session without it is told apart.
+  const noStart = rig([...lists, '--no-start'], [0]);
+  try {
+    await noStart.controller.items();
+    const result = await attachSession(noStart.port, noStart.controller.targetOf(KEY) ?? { hostEntryId: 'none', session: 'none' }, 'create-or-attach');
+    assert.deepEqual([result.update, result.opened, result.sentence], [true, undefined, UPDATE_CREDS_SENTENCE]);
+    assert.equal(noStart.calls.length, 1, 'one call, ended by the client');
+  } finally {
+    await noStart.dispose();
+  }
+  const noEcho = rig([...lists, '--no-start-echo'], [0]);
+  try {
+    await noEcho.controller.items();
+    const result = await attachSession(noEcho.port, noEcho.controller.targetOf(KEY) ?? { hostEntryId: 'none', session: 'none' }, 'create-or-attach');
+    assert.deepEqual([result.update, result.opened, result.sentence], [true, undefined, UPDATE_CREDS_START_SENTENCE]);
+  } finally {
+    await noEcho.dispose();
   }
 }

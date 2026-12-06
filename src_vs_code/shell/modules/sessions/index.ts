@@ -166,7 +166,7 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
   }
   const result = await runNode(open, id, session);
   if (result.opened === true && result.terminal !== undefined) {
-    open.reconnector.attached(session.id, session.name, result.terminal);
+    open.reconnector.attached(session.id, session.name, result.terminal, result.started === true);
   }
   report(result, open);
 }

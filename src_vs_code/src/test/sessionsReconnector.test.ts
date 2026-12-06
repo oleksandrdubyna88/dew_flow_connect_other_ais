@@ -69,9 +69,9 @@ function rig(options: { readonly answers?: readonly AttachAnswer[]; readonly sav
 }
 
 /** A session that the person attached: the machine has its terminal name from creds' answer. */
-function attached() {
+function attached(started = false) {
   const r = rig();
-  r.reconnector.attached(KEY, 'work', ANSWER);
+  r.reconnector.attached(KEY, 'work', ANSWER, started);
 
   return r;
 }
@@ -107,6 +107,32 @@ test('any other non-zero code attaches nothing by itself and says why, with the 
   }
   assert.match(endedMessage('work', 1), /no such session|restarted/u, 'the usual meaning of tmux code 1 is said');
   assert.doesNotMatch(endedMessage('work', 2), /no such session/u, 'it is said only for the code that has that meaning');
+});
+
+test('exit 127 of a session that was opened with a start says that claude was not found on the host, and never tries again; without a start it says only that a program was not found', async () => {
+  const first = attached(true);
+  first.close(first.terminal(TITLE, { code: 127, reason: 2 }));
+  first.clock.advance(10 * 60_000);
+  await flush();
+  assert.deepEqual(first.attaches, [], 'never retried');
+  assert.deepEqual(first.messages, [['ended', endedMessage('work', 127, true)]]);
+  assert.match(endedMessage('work', 127, true), /claude/u);
+  assert.match(endedMessage('work', 127, true), /not found/u);
+  assert.match(endedMessage('work', 127, true), /PATH/u);
+  assert.doesNotMatch(endedMessage('work', 127, false), /Claude Code/u, 'with no start nothing says that claude was asked for');
+  assert.match(endedMessage('work', 127, false), /not found/u);
+  assert.deepEqual(endedMessage('work', 2, true), endedMessage('work', 2, false), 'the start changes the words of 127 only');
+});
+
+test('a reconnect makes the machine forget that a start was sent: the terminal it attaches is a plain attach', async () => {
+  const r = attached(true);
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+  assert.deepEqual(r.attaches, [KEY]);
+  r.close(r.terminal(TITLE, { code: 127, reason: 2 }));
+  await flush();
+  assert.deepEqual(r.messages, [['ended', endedMessage('work', 127, false)]]);
 });
 
 test('a close by the person, a close with no code, a terminal of another session or of no creds, and a session that is no longer saved start no try', async () => {

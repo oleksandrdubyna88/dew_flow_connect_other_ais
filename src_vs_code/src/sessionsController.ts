@@ -93,12 +93,12 @@ export class SessionsController {
     return this.sessionOfRow(key) !== undefined;
   }
 
-  /** What `creds_open_terminal` takes for the session with this key: the host entry and the tmux session name. `undefined` when the session is gone or its host is not ONE ssh entry. */
+  /** What `creds_open_terminal` takes for the session with this key: the host entry, the tmux session name, and what its saved command starts in a new session. `undefined` when the session is gone or its host is not ONE ssh entry. */
   public targetOf(key: string): SessionTarget | undefined {
     const session = this.sessionOfRow(key);
     const hostEntryId = session === undefined ? undefined : this.hostEntryId(session.vm);
 
-    return session === undefined || hostEntryId === undefined ? undefined : { hostEntryId, session: session.name };
+    return session === undefined || hostEntryId === undefined ? undefined : { hostEntryId, session: session.name, saved: session.saved };
   }
 
   /** The `ssh` host entries of the last list: what a new session can be bound to. */

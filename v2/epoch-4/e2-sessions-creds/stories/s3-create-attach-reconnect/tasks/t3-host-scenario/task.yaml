@@ -3,7 +3,7 @@ id: t3-host-scenario
 title: "The host scenario in a real editor with the fake creds MCP: the tree, create, attach, a drop with code 255 and then a clean end"
 kind: test
 complexity: 6
-status: partial  # 2026-12-06: the scenario is updated to the creds contract against a fake creds MCP that speaks it (attach arguments, 255 / 0 / other codes, refusals then attach, resume, an older creds), typechecked, NOT run: no real editor here (no libnss3); the CI job "extension - a real editor" on Linux and Windows is the proof (d6). d1 and d4 hold only as far as t1 does (the saved entry is still made by creds_create; resume with an id gives the line to run). d5 is not built because rule R1 does not apply
+status: partial  # 2026-12-06: the scenario is updated to the creds contract (with the `start` request) against a fake creds MCP that speaks it (attach arguments with the structured start, 255 / 0 / 127 / other codes, refusals then attach, resume with the id as a field, an older creds in its three forms, the tree's open-here state), typechecked, NOT run: no real editor here (no libnss3); the CI job "extension - a real editor" on Linux and Windows is the proof (d6). d1 and d4 hold only as far as t1 does (the saved entry is still made by creds_create). d5 is not built because rule R1 does not apply
 dependsOn:
   - t2-reconnect
 parallel: false
