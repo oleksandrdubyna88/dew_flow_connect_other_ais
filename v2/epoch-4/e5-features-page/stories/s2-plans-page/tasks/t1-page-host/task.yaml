@@ -25,3 +25,4 @@ dod:
     item: "a menu entry of the sidebar and one command open the page; nothing is loaded before the first open"
   - id: d6
     item: "the tests of the host have a folder tree of 4 levels and one with 25 plans (the plans inside the limits are listed and the cut is said), and two answers that differ only in one status with no file event between them (the page gets the second tree)"
+status: done

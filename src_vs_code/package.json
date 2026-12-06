@@ -329,6 +329,11 @@
         "command": "coai.openPage",
         "title": "CoAI: open a page",
         "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.showPlans",
+        "title": "CoAI: show the plans",
+        "category": "ConnectOtherAIs"
       }
     ],
     "configuration": {
@@ -1075,6 +1080,11 @@
           "command": "coai.showRounds",
           "when": "view == coai.panel",
           "group": "navigation@2"
+        },
+        {
+          "command": "coai.showPlans",
+          "when": "view == coai.panel",
+          "group": "navigation@3"
         },
         {
           "command": "coai.installServer",

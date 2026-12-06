@@ -5,20 +5,30 @@
 import { mark } from '../../measure';
 import * as vscode from 'vscode';
 import { webviewNonce } from '../../../src/webviewNonce';
-import { PAGE_COMMANDS, PANEL_PAGE } from '../../ids';
+import { PlansHost, PLANS_PAGE_ID, PLANS_TITLE, type Tracked } from '../../../src/plansPageHost';
+import { PAGE_COMMANDS, PANEL_PAGE, SHOW_PLANS } from '../../ids';
 import type { PagesModule } from '../../lazy';
 import { PageHost, type HostPorts, type PanelLike } from './host';
+import { realPlansPorts } from './plansPorts';
+import { bindPlans } from './plansPage';
 import { PAGES } from './registry';
 
 mark('pagesBody');
 
 /** The editor, as one window has it: the folder of the pages is `<extension>/dist/pages`, the only place a page panel may read from. */
-function realPorts(context: vscode.ExtensionContext): HostPorts {
+function realPorts(context: vscode.ExtensionContext, plansPanel: (panel: vscode.WebviewPanel) => void): HostPorts {
   const root = vscode.Uri.joinPath(context.extensionUri, 'dist', 'pages');
   const options = { enableScripts: true, localResourceRoots: [root] };
 
   return {
-    createPanel: (title) => vscode.window.createWebviewPanel(PANEL_PAGE, title, vscode.ViewColumn.Active, options) as unknown as PanelLike,
+    createPanel: (title) => {
+      const panel = vscode.window.createWebviewPanel(PANEL_PAGE, title, vscode.ViewColumn.Active, options);
+      if (title === PLANS_TITLE) {
+        plansPanel(panel);
+      }
+
+      return panel as unknown as PanelLike;
+    },
     options: () => options,
     inPages: (name) => vscode.Uri.joinPath(root, name),
     nonce: webviewNonce,
@@ -27,10 +37,22 @@ function realPorts(context: vscode.ExtensionContext): HostPorts {
 }
 
 let host: PageHost | undefined;
+let plans: PlansHost | undefined;
 
-/** The window's one host, made on first use. */
+/** The Plans page's host: it hears when its panel is shown, hidden or closed, which a page cannot say for itself (a hidden page is gone). Made with the page host, once. */
+const plansOf = (context: vscode.ExtensionContext): PlansHost => {
+  if (plans === undefined) {
+    plans = new PlansHost(realPlansPorts(context));
+    bindPlans(plans);
+  }
+
+  return plans;
+};
+
+/** The window's one host, made on first use. A panel of the Plans page is told to its host before the page host adopts it. */
 const hostOf = (context: vscode.ExtensionContext): PageHost => {
-  host ??= new PageHost(realPorts(context), PAGES);
+  const own = plansOf(context);
+  host ??= new PageHost(realPorts(context, (panel) => { own.track(panel as unknown as Tracked); }), PAGES);
 
   return host;
 };
@@ -39,11 +61,16 @@ export const command: PagesModule['command'] = (context, id, args) => {
   if (!PAGE_COMMANDS.includes(id)) {
     throw new Error(`ConnectOtherAIs: the command ${id} is registered by the shell for the pages module, but that module does not run it`);
   }
-  hostOf(context).openPage(args[0]);
+  // `coai.showPlans` is the menu's own entry for one page; `coai.openPage` names the page by its id.
+  hostOf(context).openPage(id === SHOW_PLANS ? PLANS_PAGE_ID : args[0]);
 };
 
 export const restorePanel: PagesModule['restorePanel'] = (context, panel, state) => {
-  hostOf(context).restore(panel as unknown as PanelLike, state);
+  const page = hostOf(context);
+  if ((state as { page?: unknown } | null)?.page === PLANS_PAGE_ID) {
+    plansOf(context).track(panel as unknown as Tracked);
+  }
+  page.restore(panel as unknown as PanelLike, state);
 };
 
 export const deactivate: PagesModule['deactivate'] = () => undefined;

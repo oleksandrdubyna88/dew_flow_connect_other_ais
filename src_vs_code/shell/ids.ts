@@ -71,8 +71,12 @@ export const INSTALL_COMMANDS: readonly string[] = [
 ];
 
 /** The commands that belong to the pages module: the one that opens a page of the kit by its id. `COMMANDS` holds it too, in `package.json` order. */
+/** The sidebar menu's entry for the Plans page (v2 epoch 4 E5 s2 t1): a command with no argument, which a menu entry needs. */
+export const SHOW_PLANS = 'coai.showPlans';
+
 export const PAGE_COMMANDS: readonly string[] = [
   'coai.openPage',
+  'coai.showPlans',
 ];
 
 /** The module that runs a command: chat for the chat commands, install for the install command, pages for the page command, legacy for everything else. */
@@ -119,4 +123,5 @@ export const COMMANDS: readonly string[] = [
   'coai.switchConversations',
   'coai.forgetPickedConversation',
   'coai.openPage',
+  'coai.showPlans',
 ];

@@ -414,6 +414,9 @@ const ALIAS: Record<string, string> = {
 /** Why a command needs no article. A sentence, on the record — never an empty string. */
 const SELF_EVIDENT: Record<string, string> = {
   'coai.help': 'It opens this help. An article explaining how to open the thing you are reading would be a joke at the reader’s expense.',
+  // The pages built on the kit (v2 epoch 4 E4): the command of a page needs no article, because the page says what it is for in its own title and its buttons say what they do.
+  'coai.openPage': 'It is hidden from the palette: it takes the id of a page as its argument, and a menu entry or another command gives it one, so there is nothing for a reader to type.',
+  'coai.showPlans': 'It opens the page called Plans, which shows every plan of the open folders as a tree with a status and a progress, and says on the page itself what each chip and button does.',
 };
 
 const SETTING_ALIAS: Record<string, string> = {
