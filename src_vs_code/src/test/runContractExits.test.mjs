@@ -19,7 +19,7 @@ import { owned } from '../../scripts/owned.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.join(here, '..', '..');
 const repoRoot = path.join(pkg, '..');
-const SCRIPTS = ['run-contract.mjs', 'team-server-child.mjs', 'lower-priority.mjs', 'run-tests.mjs', 'owned.mjs', 'ownedRun.mjs', 'runFolderGuard.cjs', 'startOfRun.mjs'];
+const SCRIPTS = ['run-contract.mjs', 'team-server-child.mjs', 'lower-priority.mjs', 'run-tests.mjs', 'testHeapCap.mjs', 'heapCapReporter.mjs', 'owned.mjs', 'ownedRun.mjs', 'runFolderGuard.cjs', 'startOfRun.mjs'];
 
 const FAKE_DOTNET = `#!/usr/bin/env node
 const http = require('node:http');
