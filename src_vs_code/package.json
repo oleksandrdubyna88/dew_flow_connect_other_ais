@@ -331,6 +331,11 @@
         "category": "ConnectOtherAIs"
       },
       {
+        "command": "coai.openPromptsPage",
+        "title": "CoAI: Prompts and Commands",
+        "category": "ConnectOtherAIs"
+      },
+      {
         "command": "coai.showPlans",
         "title": "CoAI: show the plans",
         "category": "ConnectOtherAIs"
@@ -1072,6 +1077,11 @@
           "group": "navigation@0"
         },
         {
+          "command": "coai.showPlans",
+          "when": "view == coai.panel",
+          "group": "navigation@4"
+        },
+        {
           "command": "coai.openSettings",
           "when": "view == coai.panel",
           "group": "navigation@1"
@@ -1082,7 +1092,7 @@
           "group": "navigation@2"
         },
         {
-          "command": "coai.showPlans",
+          "command": "coai.openPromptsPage",
           "when": "view == coai.panel",
           "group": "navigation@3"
         },

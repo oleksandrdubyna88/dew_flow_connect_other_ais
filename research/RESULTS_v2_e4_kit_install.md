@@ -68,3 +68,10 @@ The first CI run of the branch with this change: see the end of this file (secti
 
 (written after the run; the stop rule of the task is: when CI cannot read the package after one fix round, the task stops and the lead asks
 the owner to give this repository read access to the package)
+
+The first run that reached the install steps was the `ci` workflow run 47559275626 (workflow_dispatch on the branch head, 2026-12-05; the run before it, 47557968688, was cancelled). In that run the
+`npm ci` step passed in every job that installs the extension (extension tests, cold start on Linux and on Windows, the real-editor job, the host jobs) with `packages: read` and
+`NODE_AUTH_TOKEN` taken from the job token: **CI can read the package; no access has to be given to this repository, and the stop rule did not fire.** The run was red for other reasons, all of
+them tests and not the install: the help-coverage test and the adopted-commands host scenario (both did not know the two new page commands), the pinned size of the always-loaded rules (the two
+reader modes named in `.agents/PROJECT.md`), the ask-hook facet of the prompts reader and the list of readers of a link's stored text (the override reader), and one Windows cold-start reading of
+the entry activation just over its 100 ms mark. They are fixed in the commits that follow; section 5 is not rewritten when they are.

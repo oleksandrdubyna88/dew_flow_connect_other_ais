@@ -69,11 +69,11 @@ test('the page html has a content policy with one nonce for the one script and t
   assert.equal(policy, `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'`);
   assert.ok(!/unsafe-inline|unsafe-eval|\*|https?:|data:/.test(policy), `the policy allows too much: ${policy}`);
 
-  const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map((one) => one[1] ?? '');
+  const scripts = [...html.matchAll(/<script\b([^>]*)>/gi)].map((one) => one[1] ?? '');
   assert.equal(scripts.length, 1, 'the page has more than one script');
   assert.match(scripts[0] ?? '', new RegExp(`nonce="${nonce}"`));
   assert.match(scripts[0] ?? '', /src="https:\/\/webview\.test\/ext\/dist\/pages\/demo\.js"/);
-  const links = [...html.matchAll(/<link\b([^>]*)>/g)].map((one) => one[1] ?? '');
+  const links = [...html.matchAll(/<link\b([^>]*)>/gi)].map((one) => one[1] ?? '');
   assert.equal(links.length, 2, 'the page does not link exactly two stylesheets');
   assert.deepEqual(links.map((one) => /href="([^"]*)"/.exec(one)?.[1]).sort(), ['https://webview.test/ext/dist/pages/kit.css', 'https://webview.test/ext/dist/pages/pages.css']);
   for (const link of links) {

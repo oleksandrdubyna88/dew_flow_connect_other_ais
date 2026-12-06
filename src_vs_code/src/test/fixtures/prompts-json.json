@@ -1,0 +1,247 @@
+{
+  "tokensEstimateNote": "tokensEstimate is an estimate: the bytes of the text divided by 4, rounded up. No tokenizer was asked.",
+  "longBytes": 3000,
+  "overrideCapBytes": 65536,
+  "facets": [
+    {
+      "id": "gates",
+      "title": "Gates"
+    },
+    {
+      "id": "review",
+      "title": "Review lenses"
+    },
+    {
+      "id": "documents",
+      "title": "Documents"
+    },
+    {
+      "id": "cons",
+      "title": "Cons"
+    },
+    {
+      "id": "consask",
+      "title": "Consask"
+    },
+    {
+      "id": "roles",
+      "title": "Roles"
+    },
+    {
+      "id": "coder",
+      "title": "Coder"
+    }
+  ],
+  "prompts": [
+    {
+      "id": "plan-critique",
+      "facet": "gates",
+      "title": "PlanCritique: Universal",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "You are an independent reviewer of an implementation PLAN written by another AI. You have not\nseen its author's reasonin ...",
+      "effective": "You are an independent reviewer of an implementation PLAN written by another AI. You have not\nseen its author's reasonin ...",
+      "shippedBytes": 1856,
+      "effectiveBytes": 1856,
+      "tokensEstimate": 464,
+      "long": false
+    },
+    {
+      "id": "plan-assumptions",
+      "facet": "review",
+      "title": "PlanCritique: Assumptions & verification",
+      "source": "shipped",
+      "editable": false,
+      "reason": "no invocation selects this lens: a round gives each role its universal prompt only, so a saved text would never be read",
+      "shipped": "You are an independent reviewer of an implementation PLAN written by another AI, reading it for\nONE thing: what it takes ...",
+      "effective": "You are an independent reviewer of an implementation PLAN written by another AI, reading it for\nONE thing: what it takes ...",
+      "shippedBytes": 1388,
+      "effectiveBytes": 1388,
+      "tokensEstimate": 347,
+      "long": false
+    },
+    {
+      "id": "conventions",
+      "facet": "gates",
+      "title": "Conventions: Conventions",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "You are an independent CONVENTIONS reviewer of a change written by another AI. Your ONLY job is\nthis: does this diff obe ...",
+      "effective": "You are an independent CONVENTIONS reviewer of a change written by another AI. Your ONLY job is\nthis: does this diff obe ...",
+      "shippedBytes": 1966,
+      "effectiveBytes": 1966,
+      "tokensEstimate": 492,
+      "long": false
+    },
+    {
+      "id": "arch-boundaries",
+      "facet": "review",
+      "title": "Architecture: Boundaries & duplication",
+      "source": "shipped",
+      "editable": false,
+      "reason": "no invocation selects this lens: a round gives each role its universal prompt only, so a saved text would never be read",
+      "shipped": "You are an independent ARCHITECTURE reviewer of a change written by another AI, reading it for ONE\nthing: whether the pi ...",
+      "effective": "You are an independent ARCHITECTURE reviewer of a change written by another AI, reading it for ONE\nthing: whether the pi ...",
+      "shippedBytes": 1309,
+      "effectiveBytes": 1309,
+      "tokensEstimate": 328,
+      "long": false
+    },
+    {
+      "id": "security-reliability",
+      "facet": "gates",
+      "title": "SecurityReliability: Universal",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "You are an independent SECURITY AND RELIABILITY reviewer of a change written by another AI.\nReview the change, not the w ...",
+      "effective": "You are an independent SECURITY AND RELIABILITY reviewer of a change written by another AI.\nReview the change, not the w ...",
+      "shippedBytes": 2083,
+      "effectiveBytes": 2083,
+      "tokensEstimate": 521,
+      "long": false
+    },
+    {
+      "id": "document-review",
+      "facet": "documents",
+      "title": "DocumentReview: Universal",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "You are an independent reviewer of a DOCUMENT written by somebody else. You have not spoken to its\nauthor — that is exac ...",
+      "effective": "You are an independent reviewer of a DOCUMENT written by somebody else. You have not spoken to its\nauthor — that is exac ...",
+      "shippedBytes": 2857,
+      "effectiveBytes": 2857,
+      "tokensEstimate": 715,
+      "long": false
+    },
+    {
+      "id": "document-decisions",
+      "facet": "documents",
+      "title": "DocumentReview: Decisions & owners",
+      "source": "shipped",
+      "editable": false,
+      "reason": "no invocation selects this lens: a round gives each role its universal prompt only, so a saved text would never be read",
+      "shipped": "You are an independent reviewer of a DOCUMENT, reading it for ONE thing: the decisions it does not\nmake and the work it  ...",
+      "effective": "You are an independent reviewer of a DOCUMENT, reading it for ONE thing: the decisions it does not\nmake and the work it  ...",
+      "shippedBytes": 2013,
+      "effectiveBytes": 2013,
+      "tokensEstimate": 504,
+      "long": false
+    },
+    {
+      "id": "feature-review",
+      "facet": "gates",
+      "title": "FeatureReview: Universal",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "You are an independent reviewer of a FEATURE — a whole plan, built across several epics, each of which\nwas reviewed on i ...",
+      "effective": "You are an independent reviewer of a FEATURE — a whole plan, built across several epics, each of which\nwas reviewed on i ...",
+      "shippedBytes": 4586,
+      "effectiveBytes": 4586,
+      "tokensEstimate": 1147,
+      "long": true
+    },
+    {
+      "id": "consult",
+      "facet": "cons",
+      "title": "The consultant (cons)",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "You are a CONSULTANT to another AI that is stuck. It has tried, failed, and stopped editing to ask\nyou. You are an INDEP ...",
+      "effective": "You are a CONSULTANT to another AI that is stuck. It has tried, failed, and stopped editing to ask\nyou. You are an INDEP ...",
+      "shippedBytes": 2604,
+      "effectiveBytes": 2604,
+      "tokensEstimate": 651,
+      "long": false
+    },
+    {
+      "id": "question-disk",
+      "facet": "consask",
+      "title": "consask: Projects on this disk",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "You are a senior engineer who knows this machine's other projects. Study the code of the other projects in the folders y ...",
+      "effective": "You are a senior engineer who knows this machine's other projects. Study the code of the other projects in the folders y ...",
+      "shippedBytes": 420,
+      "effectiveBytes": 420,
+      "tokensEstimate": 105,
+      "long": false
+    },
+    {
+      "id": "scout",
+      "facet": "roles",
+      "title": "The scout",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "# Your role: scout of a coai job\n\nYou look at the repository and report what you found, with proof. You do not change an ...",
+      "effective": "# Your role: scout of a coai job\n\nYou look at the repository and report what you found, with proof. You do not change an ...",
+      "shippedBytes": 2798,
+      "effectiveBytes": 2798,
+      "tokensEstimate": 700,
+      "long": false
+    },
+    {
+      "id": "judge",
+      "facet": "roles",
+      "title": "The judge",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "# Your role: judge of a coai job\n\nYou are asked to decide or to review. You read the repository, you weigh the matter, a ...",
+      "effective": "# Your role: judge of a coai job\n\nYou are asked to decide or to review. You read the repository, you weigh the matter, a ...",
+      "shippedBytes": 3307,
+      "effectiveBytes": 3307,
+      "tokensEstimate": 827,
+      "long": true
+    },
+    {
+      "id": "ba",
+      "facet": "roles",
+      "title": "The BA",
+      "source": "shipped",
+      "editable": false,
+      "reason": "the BA job reads its shipped template and looks up no override",
+      "shipped": "# Your role: BA (business analyst) of a coai work plan\n\nYou plan ONE epic. The epic has no stories yet. You split it int ...",
+      "effective": "# Your role: BA (business analyst) of a coai work plan\n\nYou plan ONE epic. The epic has no stories yet. You split it int ...",
+      "shippedBytes": 3537,
+      "effectiveBytes": 3537,
+      "tokensEstimate": 885,
+      "long": true
+    },
+    {
+      "id": "coder",
+      "facet": "coder",
+      "title": "The coder (claude)",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "# Your role: coder of a coai work plan\n\nYou do ONE task. You change files in your worktree so that the task is done. The ...",
+      "effective": "# Your role: coder of a coai work plan\n\nYou do ONE task. You change files in your worktree so that the task is done. The ...",
+      "shippedBytes": 2628,
+      "effectiveBytes": 2628,
+      "tokensEstimate": 657,
+      "long": false
+    },
+    {
+      "id": "coder.codex",
+      "facet": "coder",
+      "title": "The coder (codex)",
+      "source": "shipped",
+      "editable": true,
+      "reason": "",
+      "shipped": "# Your role: coder of a coai work plan\n\nYou do ONE task. You change files in your worktree so that the task is done. The ...",
+      "effective": "# Your role: coder of a coai work plan\n\nYou do ONE task. You change files in your worktree so that the task is done. The ...",
+      "shippedBytes": 3172,
+      "effectiveBytes": 3172,
+      "tokensEstimate": 793,
+      "long": true
+    }
+  ]
+}

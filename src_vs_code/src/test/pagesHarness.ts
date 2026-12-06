@@ -17,7 +17,7 @@ const FIXTURE = `
 import type { PageDefinition } from './host';
 export const heard: Record<string, unknown>[] = [];
 (globalThis as Record<symbol, unknown>)[Symbol.for('coai.test.heard')] = heard;
-export const PAGES: readonly PageDefinition[] = [
+const PAGES: readonly PageDefinition[] = [
   {
     id: 'demo',
     title: 'Demo page',
@@ -34,6 +34,7 @@ export const PAGES: readonly PageDefinition[] = [
   },
   { id: 'second', title: 'Second page', messages: { ready: {} }, handle: () => undefined },
 ];
+export const pagesFor = (_context: unknown): readonly PageDefinition[] => PAGES;
 `;
 
 export const fixtureRegistry = (): Plugin => ({

@@ -134,3 +134,73 @@ body {
 .coai-report__numbers dd {
   margin: 0;
 }
+
+/* ---- the Prompts and Commands page ------------------------------------------------------------------------- */
+
+.coai-page__status {
+  margin: 0.5em 0;
+  opacity: 0.85;
+}
+
+.coai-detail {
+  margin: 1em 0;
+  padding: 0.75em 1em;
+  border: 1px solid var(--vscode-panel-border, #808080);
+}
+
+.coai-detail__title {
+  margin: 0.25em 0;
+  font-weight: 600;
+}
+
+.coai-detail__reason {
+  margin: 0.4em 0;
+  opacity: 0.85;
+}
+
+.coai-detail__text,
+.coai-detail__box {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 24em;
+  margin: 0.4em 0;
+  padding: 0.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  color: var(--vscode-input-foreground, inherit);
+  background: var(--vscode-input-background, transparent);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, #808080));
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+
+.coai-detail__box {
+  min-height: 12em;
+  resize: vertical;
+}
+
+.coai-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin: 0.5em 0;
+}
+
+.coai-detail__button {
+  padding: 0.25em 0.9em;
+  color: var(--vscode-button-foreground, #ffffff);
+  background: var(--vscode-button-background, #0e639c);
+  border: 1px solid transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.coai-detail__button:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, #0078d4);
+  outline-offset: 1px;
+}
+
+.coai-detail__note {
+  min-height: 1.4em;
+  margin: 0.25em 0;
+}

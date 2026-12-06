@@ -215,23 +215,25 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
         private const string Clean = """{"findings": [], "notes": "Nothing to add.", "sourceRequests": []}""";
 
         private readonly ProcessLauncher _launcher = new();
-        private readonly string _record = TempDir.For("coai-override-record-").Path;
+        private readonly TempDir _repo = TempDir.For("coai-override-repo-");
+        private readonly TempDir _data = TempDir.For("coai-override-data-");
+        private readonly TempDir _records = TempDir.For("coai-override-record-");
 
-        private ReviewerBed(string repo, string data)
+        private ReviewerBed()
         {
-            Repo = repo;
-            Data = data;
         }
 
-        internal string Repo { get; }
+        internal string Repo => _repo.Path;
 
-        internal string Data { get; }
+        internal string Data => _data.Path;
+
+        private string RecordDir => _records.Path;
 
         internal string Document => Path.Combine(Repo, "docs", "spec.md");
 
         internal static async Task<ReviewerBed> CreateAsync()
         {
-            var bed = new ReviewerBed(TempDir.For("coai-override-repo-").Path, TempDir.For("coai-override-data-").Path);
+            var bed = new ReviewerBed();
             await bed.GitAsync("init", "-b", "main");
             bed.Write("AGENTS.md", "# Rules\n\nEvery change is small and says why.\n");
             bed.Write(PlanPath, "# PLAN — the cart\n\nThree epics: prices at the till, the cart, the checkout.\n");
@@ -247,7 +249,7 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
             bed.Write("docs/spec.md", "# Payments integration\n\nPayments must be fast. The team will migrate the existing records before launch.\n");
 
             Environment.SetEnvironmentVariable("FAKECLI_MODE", "vendor");
-            Environment.SetEnvironmentVariable("FAKECLI_RECORD_DIR", bed._record);
+            Environment.SetEnvironmentVariable("FAKECLI_RECORD_DIR", bed.RecordDir);
             Environment.SetEnvironmentVariable("FAKECLI_STDOUT", Clean);
             Environment.SetEnvironmentVariable("FAKECLI_OUTFILE_TEXT", Clean);
             Environment.SetEnvironmentVariable("FAKECLI_EXIT", "0");
@@ -272,7 +274,7 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
             Logger.None, Noticing.None);
 
         /// <summary>Every launch the fake CLI recorded, whole.</summary>
-        internal IReadOnlyList<string> Sent() => [.. Directory.GetFiles(_record, "*.argv").Select(LaunchRecords.Read)];
+        internal IReadOnlyList<string> Sent() => [.. Directory.GetFiles(RecordDir, "*.argv").Select(LaunchRecords.Read)];
 
         private void Write(string path, string text)
         {
@@ -297,15 +299,11 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
 
             Environment.SetEnvironmentVariable("COAI_CALLER_SESSION", null);
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            foreach (var dir in (string[])[Repo, Data, _record])
-            {
-                try
-                {
-                    Directory.Delete(dir, recursive: true);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
+            // The suite's one owned-folder helper removes them: read-only git objects included, and what a held handle keeps is
+            // left to TempDirsAreSwept, which runs once per assembly — never a catch of our own that drops the failure.
+            _repo.Dispose();
+            _data.Dispose();
+            _records.Dispose();
 
             return ValueTask.CompletedTask;
         }

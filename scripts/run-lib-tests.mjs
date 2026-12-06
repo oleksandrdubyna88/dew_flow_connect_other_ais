@@ -15,7 +15,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { beginGated, filesRefusal, isMain, mountMissingLine, nodeTestArgs, reportLeftoversFirst, startOfRunSweep } from '../src_vs_code/scripts/run-tests.mjs';
+import { beginGated, filesRefusal, isMain, mountMissingLine, nodeTestArgs, reportLeftoversFirst, startOfRunSweep, testEnv } from '../src_vs_code/scripts/run-tests.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PREFIX = 'run-lib-tests';
@@ -53,7 +53,7 @@ export async function runLibTests({
   try {
     // The glob is node's own, quoted for no shell: a new `scripts/**/*.test.mjs` is picked up without touching this runner or the CI step.
     // Capped at min(8, CPUs - 1) workers through the one list of `nodeTestArgs` (common.local-cpu-budget §1): S4 closed the only capped recipe, so this runner carries it itself.
-    const result = spawn(process.execPath, nodeTestArgs(given.length > 0 ? given : ['scripts/**/*.test.mjs']), { cwd: repoRoot, stdio: 'inherit' });
+    const result = spawn(process.execPath, nodeTestArgs(given.length > 0 ? given : ['scripts/**/*.test.mjs']), { cwd: repoRoot, stdio: 'inherit', env: testEnv() });
     return result.status ?? 1;
   } finally {
     begun.run.end();

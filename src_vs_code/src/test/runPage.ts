@@ -5,6 +5,7 @@ import { createContext, Script } from 'node:vm';
 import { build, type Plugin } from 'esbuild';
 
 import { DomDocument, type DomElement } from './pageDom';
+import { compileScript, mappedBundle } from './mappedScript';
 
 /**
  * Runs a page of the kit as it SHIPS (v2 epoch 4 E4 s1 t3): the minified browser bundle of its row in `scripts/bundle-entries.json` — built with the options of that row, the
@@ -13,7 +14,7 @@ import { DomDocument, type DomElement } from './pageDom';
  * `pageHtml.ts` (bundled and called), so the body, the root and the page id are what the webview gets. It follows `bundledPage.test.ts`: bundled and minified, not compiled.
  *
  * <p>E5 uses this for its page. The page is given three names, `document`, `window` and `acquireVsCodeApi`, and models nothing else of a browser. It runs in the test's own
- * process and realm (`new Function`), so a global of Node is still reachable from it: that is not a sandbox, and a page script is the repository's own code.</p>
+ * process and realm (`new Function`, or `vm.compileFunction` for the mapped bundle: `mappedScript.ts`), so a global of Node is still reachable from it: that is not a sandbox, and a page script is the repository's own code.</p>
  *
  * <p><b>Every step has a ceiling of time that THROWS</b> ({@link bounded}): starting the page, a message, a click, a text typed, a key — and every scenario that
  * {@link behaviour} runs. A page that loops does not give the event loop back, so no timeout of the test runner can stop it, and a loop that allocates takes the machine's
@@ -101,6 +102,25 @@ export async function pageBundle(id: string, plugins: readonly Plugin[] = []): P
   return file.text;
 }
 
+/** The bundle of a page as `npm run bundle` makes it, written (with an inline source map) where the coverage tool can map it back to the page's sources; see `mappedScript.ts`. */
+export function pageBundleMapped(id: string): { readonly text: string; readonly url: string } {
+  const row = pageRow(id);
+
+  return mappedBundle(ROOT, row.id, row.entry, optionsOf(row, config()));
+}
+
+/** The origin the editor's webview host gives a page, and so what a genuine host message carries as `event.origin` (`pages/connect.ts` says where this is read from). */
+export const PAGE_ORIGIN = 'https://3f6a1c52-9b1e-4a07-8d2c-5e7b0a4d9c31.vscode-cdn.net';
+
+/** Who a message is from, as an event of the `message` type carries it; a delivery names only what differs from the host's. */
+export interface MessageFrom {
+  readonly origin?: string;
+  readonly source?: unknown;
+}
+
+/** The outer frame of the webview: what `event.source` is for a message the editor forwarded. A page cannot reach it (the editor sets `window.parent = window`). */
+const OUTER_FRAME = { name: 'the webview host\'s outer frame' };
+
 /** The html the webview gets for a page, from the real `pageHtml.ts`. */
 async function htmlOf(id: string): Promise<string> {
   const result = await build({ absWorkingDir: ROOT, entryPoints: ['shell/modules/pages/pageHtml.ts'], outfile: 'unused.js', bundle: true, write: false, logLevel: 'silent', platform: 'node', format: 'cjs' });
@@ -119,8 +139,8 @@ export interface PageRun {
   readonly posted: Record<string, unknown>[];
   /** What the page gave `setState`, in order. */
   readonly states: unknown[];
-  /** The host says something to the page, as `postMessage` delivers it. */
-  deliver: (message: unknown) => void;
+  /** The host says something to the page, as `postMessage` delivers it: from the webview's own origin, by the outer frame. `from` changes who it is from, to see a page refuse a message that is not the host's. */
+  deliver: (message: unknown, from?: MessageFrom) => void;
   /** A press, as a browser delivers it: the element, every ancestor, then the document. */
   click: (element: DomElement) => void;
   /** Sets the value of an input and fires `input`. */
@@ -142,12 +162,14 @@ export interface PageRun {
  * ({@link PAGE_STEP_MS} when not given; a test of the bound gives a short one).
  */
 export async function runPage(id: string, options: { readonly plugins?: readonly Plugin[]; readonly script?: string; readonly stepMs?: number } = {}): Promise<PageRun> {
-  const script = options.script ?? await pageBundle(id, options.plugins ?? []);
+  // The bundle `npm run bundle` makes runs from a file with a source map, so the coverage reaches the page's sources; a defect planted in memory, or a script handed in, has no file.
+  const mapped = options.script === undefined && (options.plugins ?? []).length === 0 ? pageBundleMapped(id) : undefined;
+  const script = options.script ?? mapped?.text ?? await pageBundle(id, options.plugins ?? []);
   const document = new DomDocument(await htmlOf(id));
   const posted: Record<string, unknown>[] = [];
   const states: unknown[] = [];
   const windowListeners = new Map<string, Listener[]>();
-  const win = { addEventListener: (type: string, listener: Listener): void => { windowListeners.set(type, [...(windowListeners.get(type) ?? []), listener]); } };
+  const win = { origin: PAGE_ORIGIN, addEventListener: (type: string, listener: Listener): void => { windowListeners.set(type, [...(windowListeners.get(type) ?? []), listener]); } };
   const api = { postMessage: (message: Record<string, unknown>): void => { posted.push(message); }, setState: (state: unknown): void => { states.push(state); }, getState: (): unknown => states.at(-1) };
   let acquired = 0;
   const acquireVsCodeApi = (): typeof api => {
@@ -159,7 +181,7 @@ export async function runPage(id: string, options: { readonly plugins?: readonly
 
   const stepMs = options.stepMs ?? PAGE_STEP_MS;
   const step = <T>(what: string, work: () => T): T => bounded(what, stepMs, work);
-  step('starting the page', () => new Function('document', 'window', 'acquireVsCodeApi', script)(document, win, acquireVsCodeApi));
+  step('starting the page', () => compileScript(script, ['document', 'window', 'acquireVsCodeApi'], mapped?.url)(document, win, acquireVsCodeApi));
 
   const all = (selector: string): DomElement[] => document.querySelectorAll(selector);
   const one = (selector: string): DomElement => {
@@ -179,7 +201,10 @@ export async function runPage(id: string, options: { readonly plugins?: readonly
 
   return {
     document, posted, states,
-    deliver: (message) => { step('delivering a message to the page', () => { for (const listener of windowListeners.get('message') ?? []) { listener({ data: message }); } }); },
+    deliver: (message, from = {}) => {
+      const event = { data: message, origin: from.origin ?? PAGE_ORIGIN, source: 'source' in from ? from.source : OUTER_FRAME };
+      step('delivering a message to the page', () => { for (const listener of windowListeners.get('message') ?? []) { listener(event); } });
+    },
     click: (element) => { step('a click on the page', () => { element.click(); }); },
     type: (element, text) => { step('typing into the page', () => { element.value = text; document.dispatch('input', element); }); },
     key: (element, key) => step('a key press on the page', () => press(element, { type: 'keydown', key })),

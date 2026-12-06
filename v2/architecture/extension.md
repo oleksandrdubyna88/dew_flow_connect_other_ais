@@ -200,3 +200,14 @@ creds UseTools.cs:88-100, notify.ts:45-52).
 
 Sound as written (consultant): lazy command/view activation, registration-only `activate()`, separate host and page
 budgets, running the minified page in tests; E1 first, real host-measurement and creds checks before their gates.
+
+## 11. What epoch 4 E4 decided differently from section 3
+
+Section 3 plans the Prompts & Commands page on kit 0.3.0 and a device document. Epoch 4 E4 built it before either exists, with these differences (the plan is `v2/epoch-4/e4-local-pages/SPEC.md`):
+
+- **Kit 0.2.0, as released.** The page uses the kit's `Tabs` and `DataTable` and its stylesheet. The kit has no chip filter, no text editor and no form field, so the **facet chips** (OR inside a group, AND between groups, counts that ignore the group's own choice) and the **text editor** (a text area with Save, Restore and Copy) are local page code in `src_vs_code/pages/`, built with the DOM functions of the kit. K2 and K6 of section 3 are therefore not done; they move to the kit with release 0.3.0 (epoch 2 E5), and the local code is then replaced by theirs.
+- **An override is a local file, not a field of the device document.** Save writes `<data directory>/prompts/<prompt id>.md` through the extension's atomic writer, after the existing id guard (applied to each dot-separated part, because an editable id such as `coder.codex` has a dot); Restore deletes it. The server stays the only reader: `coai-mcp --prompts-json` lists what it uses, and the page asks again after every write. Syncing overrides between devices stays with the device document (epoch 2). A command (a tool description) has no override; a chat preset keeps its own setting and its own editor.
+- **Two reader modes, not a hub read.** `--prompts-json` and `--commands-json` run on the device that shows the page, as a program with an argument list and a timeout; exit 64 means a server that does not know the mode, and the page says to update it.
+- **A pages module and one bundle per page.** The shell loads the `pages` module (host, one webview panel for each page id, a nonce CSP, a checked message from the page) only when a page is first opened; each page is its own bundle with its own byte budget. Nothing of the module, the page or the kit stylesheet is loaded before `menuReady`.
+- **Pages that were not rebuilt on the kit:** phrases, rounds and the notifications page. The notifications page gets two additions on its existing code: the tab **Secret findings** (chosen by notice code from one list in `notificationsRead.ts`, never holding a value) and the full facts of the notice `coder-tool-unknown`.
+- **The sidebar entry** is a `view/title` item of the view `coai.panel` plus the command `coai.openPromptsPage`; the generic opener is `coai.openPage`.

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using CoaiMcp.Core.Rounds;
+using CoaiMcp.Runners.Processes;
 using CoaiMcp.Server;
 using FluentAssertions;
 using Xunit;
@@ -94,6 +95,15 @@ public sealed class ThePromptsJsonModeTests : IDisposable
     }
 
     [Fact]
+    public void TheObjectCarriesTheServersOverrideCap_SoAPageRefusesWhatTheServerWouldNotRead()
+    {
+        // The page's Save is held to this number before it writes anything (src_vs_code/src/promptsPageHost.ts): one constant, the server's.
+        var root = Object();
+
+        root.GetProperty("overrideCapBytes").GetInt32().Should().Be(RolePrompts.OverrideCapBytes);
+    }
+
+    [Fact]
     public void AnOverrideThatIsASymbolicLink_IsNotRead_TheShippedTextStaysAndTheRowSaysWhy()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a right Windows gives only to some users");
@@ -119,7 +129,7 @@ public sealed class ThePromptsJsonModeTests : IDisposable
     }
 
     [Fact]
-    public async Task AnOverrideThatIsANamedPipe_IsNeverOpened_TheCallReturnsAndTheShippedTextStays()
+    public async Task AnOverrideThatIsANamedPipe_IsNeverWaitedOn_TheShippedTextStays_AndTheRefusalSaysItIsNotARegularFile()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a named pipe made with mkfifo is a Unix file");
         if (OperatingSystem.IsWindows())
@@ -130,19 +140,26 @@ public sealed class ThePromptsJsonModeTests : IDisposable
         var prompts = new RolePrompts(_data);
         var file = prompts.FileToWrite("plan-critique");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var start = new System.Diagnostics.ProcessStartInfo("mkfifo") { UseShellExecute = false };
-        start.ArgumentList.Add(file);
-        using (var maker = System.Diagnostics.Process.Start(start))
-        {
-            await maker!.WaitForExitAsync(TestContext.Current.CancellationToken);
-            Assert.SkipWhen(maker.ExitCode != 0, "mkfifo is not usable here");
-        }
+        var made = await new ProcessLauncher().RunAsync(
+            new ProcessRequest("mkfifo", [file], Path.GetDirectoryName(file)!) { Timeout = TimeSpan.FromSeconds(30) },
+            TestContext.Current.CancellationToken);
+        made.TimedOut.Should().BeFalse("mkfifo makes one file and exits; a hang is a fault of the machine, not a skip");
+        Assert.SkipWhen(made.ExitCode != 0, "mkfifo is not usable here");
 
         var call = Task.Run(() => prompts.Layered("plan-critique", () => "the shipped text"), TestContext.Current.CancellationToken);
         var done = await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
 
         done.Should().BeSameAs(call, "an open of a pipe would wait for a writer for ever");
         (await call).Should().Be(new PromptText("the shipped text", Overridden: false));
+
+        // The judgement is of the OPENED descriptor (opened without blocking), so the person is told why the file there is not used.
+        var refusal = Task.Run(() => prompts.OverrideRefusal("plan-critique"), TestContext.Current.CancellationToken);
+        (await Task.WhenAny(refusal, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))).Should().BeSameAs(refusal);
+        (await refusal).Should().Contain("not a regular file");
+        if (OperatingSystem.IsLinux())
+        {
+            (await refusal).Should().Contain("a FIFO", "Linux asks the descriptor its type (statx); macOS can only say it cannot seek");
+        }
     }
 
     [Fact]
@@ -179,6 +196,32 @@ public sealed class ThePromptsJsonModeTests : IDisposable
         prompts.Layered("plan-critique", () => "shipped").Should().Be(new PromptText("shipped", Overridden: false));
         prompts.OverrideRefusal("plan-critique").Should().Contain("64 KiB");
         Row("plan-critique").GetProperty("overrideRefused").GetString().Should().Contain("64 KiB");
+    }
+
+    [Fact]
+    public void TheCapIsCountedOnTheBytesReadFromTheOpenedFile_NeverOnALengthAskedOfThePath()
+    {
+        // A file that grows between a size asked of the path and the read: on disk it is ten bytes when it is looked at, and the opened
+        // handle serves one byte over the cap. The open is a seam here because the race cannot be timed in a test.
+        var file = new RolePrompts(_data).FileToWrite("plan-critique");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "ten bytes!");
+        var opened = new List<string>();
+        var grown = new RolePrompts(_data, path =>
+        {
+            opened.Add(path);
+
+            return new MemoryStream(Encoding.UTF8.GetBytes(new string('a', RolePrompts.OverrideCapBytes + 1)), writable: false);
+        });
+
+        grown.Layered("plan-critique", () => "shipped").Should().Be(new PromptText("shipped", Overridden: false));
+        grown.OverrideRefusal("plan-critique").Should().Contain("64 KiB");
+        opened.Should().AllBe(file, "the file opened is the override file itself");
+        opened.Should().NotBeEmpty("the subject read through the open it was given");
+
+        // The same seam with the cap exactly: read, so the refusal above is the count and not the seam.
+        var atCap = new RolePrompts(_data, _ => new MemoryStream(Encoding.UTF8.GetBytes(new string('a', RolePrompts.OverrideCapBytes)), writable: false));
+        atCap.Layered("plan-critique", () => "shipped").Overridden.Should().BeTrue();
     }
 
     [Fact]

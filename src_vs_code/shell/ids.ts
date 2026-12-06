@@ -70,12 +70,16 @@ export const INSTALL_COMMANDS: readonly string[] = [
   'coai.installServer',
 ];
 
-/** The commands that belong to the pages module: the one that opens a page of the kit by its id. `COMMANDS` holds it too, in `package.json` order. */
+/** `coai.openPage` opens the page its argument names (a fixed list); `coai.openPromptsPage` is the sidebar's menu entry for the Prompts and Commands page, which a menu cannot give an argument. */
+export const OPEN_PAGE = 'coai.openPage';
+export const OPEN_PROMPTS_PAGE = 'coai.openPromptsPage';
 /** The sidebar menu's entry for the Plans page (v2 epoch 4 E5 s2 t1): a command with no argument, which a menu entry needs. */
 export const SHOW_PLANS = 'coai.showPlans';
 
+/** The commands that belong to the pages module: the ones that open a page of the kit. `COMMANDS` holds them too, in `package.json` order. */
 export const PAGE_COMMANDS: readonly string[] = [
   'coai.openPage',
+  'coai.openPromptsPage',
   'coai.showPlans',
 ];
 
@@ -123,5 +127,6 @@ export const COMMANDS: readonly string[] = [
   'coai.switchConversations',
   'coai.forgetPickedConversation',
   'coai.openPage',
+  'coai.openPromptsPage',
   'coai.showPlans',
 ];

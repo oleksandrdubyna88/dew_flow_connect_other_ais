@@ -48,10 +48,18 @@
       "options": { "platform": "browser", "format": "iife", "external": [] }
     },
     {
+      "id": "page-prompts",
+      "entry": "pages/prompts.ts",
+      "out": "dist/pages/prompts.js",
+      "budgetBytes": 32768,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"],
+      "options": { "platform": "browser", "format": "iife", "external": [] }
+    },
+    {
       "id": "pages",
       "entry": "shell/modules/pages/index.ts",
       "out": "dist/modules/pages.js",
-      "budgetBytes": 24576,
+      "budgetBytes": 32768,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
