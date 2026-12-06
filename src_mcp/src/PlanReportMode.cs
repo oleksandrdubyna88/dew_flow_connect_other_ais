@@ -1,11 +1,8 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using CoaiMcp.Core.Work;
 using CoaiMcp.Server;
-using CoaiMcp.Store;
-using Microsoft.Data.Sqlite;
 
 namespace CoaiMcp;
 
@@ -74,6 +71,12 @@ internal static class PlanReportMode
         internal long? TokensIn { get; init; }
 
         internal long? TokensOut { get; init; }
+
+        /// <summary>The checkout the record was made in, as the writer recorded it (a full path, or empty for an old record): which repository it is of (<see cref="PlanEvents"/>).</summary>
+        internal string Checkout { get; init; } = string.Empty;
+
+        /// <summary>The commit the record was made at (<c>head_sha</c>), or empty: what places a checkout that is gone.</summary>
+        internal string Commit { get; init; } = string.Empty;
     }
 
     internal static int Run(string[] args, Func<string, string?> env, string workingDirectory, TextWriter output, Action<string> note)
@@ -134,10 +137,17 @@ internal static class PlanReportMode
     /// <summary>The object, on one line.</summary>
     internal static string Answer(string dataDir, string repositoryRoot, string featureFolder)
     {
-        var items = Items(repositoryRoot, featureFolder);
         var prefix = Relative(repositoryRoot, featureFolder);
-        var events = ReadEvents(dataDir).Where(e => prefix.Length == 0 || e.WorkItem == prefix || e.WorkItem.StartsWith(prefix + "/", StringComparison.Ordinal)).ToList();
+        var read = PlanEvents.Of(dataDir, repositoryRoot, prefix);
+
+        return Json(prefix, Items(repositoryRoot, featureFolder), read.Events, read.Left);
+    }
+
+    /// <summary>The object for <paramref name="items"/> over <paramref name="events"/> (this repository's, under the feature): the events are grouped by item once (<see cref="PlanEventIndex"/>).</summary>
+    internal static string Json(string prefix, IReadOnlyList<Item> items, IReadOnlyList<Event> events, PlanEvents.LeftOut left)
+    {
         var known = items.Select(item => item.Path).ToHashSet(StringComparer.Ordinal);
+        var index = new PlanEventIndex(events);
 
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, WriterOptions))
@@ -148,7 +158,7 @@ internal static class PlanReportMode
             json.WriteStartArray("items");
             foreach (var item in items)
             {
-                WriteItem(json, item.Path, item.Parent, item.Kind, item.Name, events.Where(e => e.WorkItem == item.Path).ToList(), PlanTotals.Under(events, item.Path));
+                WriteItem(json, item.Path, item.Parent, item.Kind, item.Name, index.Own(item.Path), index.Below(item.Path));
             }
 
             json.WriteEndArray();
@@ -159,6 +169,7 @@ internal static class PlanReportMode
             }
 
             json.WriteEndArray();
+            left.Write(json);
             json.WriteEndObject();
         }
 
@@ -205,98 +216,9 @@ internal static class PlanReportMode
     internal static string Relative(string root, string path) =>
         System.IO.Path.GetRelativePath(root, path).Replace('\\', '/') is var relative && relative == "." ? string.Empty : relative;
 
-    // ---------- the events ----------
-
-    /// <summary>Every attributed event of the database under <paramref name="dataDir"/>; none when there is no database. Opens it read-only and never makes the folder.</summary>
-    internal static List<Event> ReadEvents(string dataDir)
-    {
-        var file = System.IO.Path.Combine(dataDir, RoundsDb.FileName);
-        if (!File.Exists(file))
-        {
-            return [];
-        }
-
-        using var db = RoundCounts.OpenReadOnly(file);
-        var events = new List<Event>();
-        if (RoundsQuery.HasColumn(db, "rounds", "work_item"))
-        {
-            // When the caller resolved a round is the latest time one of its findings was decided; a round with no decided finding has only its end (the status rule's lower bound).
-            var decided = RoundsQuery.HasColumn(db, "findings", "resolved_utc")
-                ? "(SELECT COALESCE(MAX(f.resolved_utc), '') FROM findings f WHERE f.round_id = rounds.id AND f.resolved_utc <> '')"
-                : "''";
-            events.AddRange(Read(
-                db, RoundKind,
-                "SELECT work_item, session_id || '/' || stage AS grp, started_utc AS started, completed_utc AS ended, id, stage, verdict, accepted, tokens_in, tokens_out, "
-                + decided + " AS decided FROM rounds WHERE work_item <> '' AND verdict <> 'skipped'",
-                WithRound));
-        }
-
-        if (RoundsQuery.HasColumn(db, "consultations", "work_item"))
-        {
-            events.AddRange(Read(db, ConsKind, "SELECT work_item, id AS grp, started_utc AS started, ended_utc AS ended FROM consultations WHERE work_item <> ''"));
-        }
-
-        if (RoundsQuery.HasColumn(db, "question_consults", "work_item"))
-        {
-            events.AddRange(Read(db, ConsaskKind, "SELECT work_item, id AS grp, started_utc AS started, ended_utc AS ended FROM question_consults WHERE work_item <> ''"));
-        }
-
-        // A database an older server wrote has no role_jobs table (schema step 26): the reader asks the schema and answers no jobs, never a failed query.
-        if (RoundsQuery.HasColumn(db, "role_jobs", "work_item"))
-        {
-            events.AddRange(Read(
-                db, JobKind,
-                "SELECT work_item, job_id AS grp, CASE WHEN started_utc <> '' THEN started_utc ELSE created_utc END AS started, ended_utc AS ended, job_id, role, state "
-                + "FROM role_jobs WHERE work_item <> ''",
-                (rows, e) => e with { RecordId = Columns.Text(rows, "job_id"), Role = Columns.Text(rows, "role"), State = Columns.Text(rows, "state") }));
-        }
-
-        return events;
-    }
-
-    /// <summary>The four literal queries above, run — nothing a caller sends reaches the SQL. <paramref name="more"/> adds what only that kind has.</summary>
-    private static IEnumerable<Event> Read(SqliteConnection db, string kind, string sql, Func<SqliteDataReader, Event, Event>? more = null)
-    {
-        using var read = db.CreateCommand();
-        read.CommandText = sql;
-        using var rows = read.ExecuteReader();
-        var found = new List<Event>();
-        while (rows.Read())
-        {
-            var one = new Event(Columns.Text(rows, "work_item"), kind, Columns.Text(rows, "grp"), Instant(Columns.Text(rows, "started")), Instant(Columns.Text(rows, "ended")));
-            found.Add(more is null ? one : more(rows, one));
-        }
-
-        return found;
-    }
-
-    /// <summary>
-    /// What only a round has. <b>A round with both token columns nought recorded no size</b> (the writer's default), so its sizes are null — no number, not a zero; <c>accepted</c> stays -1 until the caller
-    /// resolves the round, so a round is resolved when it is not negative.
-    /// </summary>
-    private static Event WithRound(SqliteDataReader rows, Event e)
-    {
-        var (tokensIn, tokensOut) = (Columns.Id(rows, "tokens_in"), Columns.Id(rows, "tokens_out"));
-        var sized = tokensIn > 0 || tokensOut > 0;
-
-        return e with
-        {
-            RecordId = Columns.Id(rows, "id").ToString("D20", CultureInfo.InvariantCulture),
-            Stage = Columns.Text(rows, "stage"),
-            Verdict = Columns.Text(rows, "verdict"),
-            Resolved = Columns.Number(rows, "accepted") >= 0,
-            DecidedAt = Instant(Columns.Text(rows, "decided")),
-            TokensIn = sized ? tokensIn : null,
-            TokensOut = sized ? tokensOut : null,
-        };
-    }
-
-    private static DateTimeOffset? Instant(string text) =>
-        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null;
-
     // ---------- one item ----------
 
-    private static void WriteItem(Utf8JsonWriter json, string path, string parent, string kind, string name, List<Event> own, List<Event> below)
+    private static void WriteItem(Utf8JsonWriter json, string path, string parent, string kind, string name, IReadOnlyList<Event> own, IReadOnlyList<Event> below)
     {
         json.WriteStartObject();
         json.WriteString("path", path);

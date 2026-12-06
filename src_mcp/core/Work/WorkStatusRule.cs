@@ -32,10 +32,19 @@ public sealed record TaskFacts(
     IReadOnlyList<GateRoundFact> EpicGates, bool HasEvents)
 {
     /// <summary>
-    /// When the last work on the task itself ended: the latest end (or, with no end, the start) of an event that names the task and is not a code-gate round — a job of any role, a consultation,
-    /// a question, a round of another stage. It is the earliest time the task can have been marked done. Null: no such event.
+    /// When the last work on the task itself ended: the latest end of an event that names the task and is not a code-gate round — a job of any role, a consultation, a question, a round of another
+    /// stage. It is the earliest time the task can have been marked done. Null: no such event has ended.
     /// </summary>
     public DateTimeOffset? LastWork { get; init; }
+
+    /// <summary>
+    /// Whether such an event has NOT ended (coai code gate on E5, 2026-12-06, finding 5): work that is still going on is later than every gate, so no gate covers the task until the work ends and a
+    /// gate is resolved after it. <see cref="OpenSince"/> is the earliest start of such work, when it has one.
+    /// </summary>
+    public bool HasOpenWork { get; init; }
+
+    /// <summary>The earliest start of the work on the task that has not ended, or null.</summary>
+    public DateTimeOffset? OpenSince { get; init; }
 }
 
 /// <summary>
@@ -63,7 +72,8 @@ public sealed record WorkProgress(int Done, int InProgress, int Open, int NotGat
 /// must have ended <c>proceed</c>, <c>good_enough</c> or <c>not_reviewed</c> AND have been resolved.</para>
 /// <para><b>A gate covers only the work before it</b> (coai plan gate on E5, 2026-12-06): it covers the task only when it was resolved AFTER the task's last coder job ended and after the last other
 /// work on the task itself ended (<see cref="TaskFacts.LastWork"/>, the earliest time the task can have been marked done). A gate that is not later than that work does not cover it, whatever it said:
-/// the task is <c>in-progress</c>, marked not gated. A file that declares done with no event of the task has no time; the gate covers it.</para>
+/// the task is <c>in-progress</c>, marked not gated. Work that has NOT ended (<see cref="TaskFacts.HasOpenWork"/>: a job, a consultation or a question still running) is later than every gate, so the
+/// task stays not gated until it ends and a gate is resolved after it. A file that declares done with no event of the task has no time; the gate covers it.</para>
 /// <para><b>The latest one wins</b>, by the end time and then by the record id; a record that has not ended is later than every one that has. So a later failed job, or a later round with findings, takes
 /// <c>done</c> away, and a later success or a later round that proceeds gives it back. Green with no gate at all is <c>in-progress</c>, marked not gated; any event on the task, or a declared
 /// <c>in-progress</c>, is in progress; every other task is open.</para>
@@ -86,7 +96,7 @@ public static class WorkStatusRule
         var greenBy = !green ? string.Empty : job is null ? "declared" : "coder-job";
         var gate = Latest(NearestGates(facts), one => one.Ended, one => one.RecordId);
 
-        return green ? Green(gate, greenBy, LastWork(facts)) : NotGreen(facts, job);
+        return green ? Green(gate, greenBy, facts) : NotGreen(facts, job);
     }
 
     /// <summary>When the task was last worked on: the latest end of its coder jobs and of its other work (<see cref="TaskFacts.LastWork"/>); null when nothing of it has a time.</summary>
@@ -105,12 +115,24 @@ public static class WorkStatusRule
     private static IReadOnlyList<GateRoundFact> NearestGates(TaskFacts facts) =>
         facts.TaskGates.Count > 0 ? facts.TaskGates : facts.StoryGates.Count > 0 ? facts.StoryGates : facts.EpicGates;
 
-    private static WorkTaskStatus Green(GateRoundFact? gate, string greenBy, DateTimeOffset? lastWork)
+    private static WorkTaskStatus Green(GateRoundFact? gate, string greenBy, TaskFacts facts)
     {
         if (gate is null)
         {
             return new WorkTaskStatus(WorkStatus.InProgress, true, false, "green, but no code gate has covered it yet", string.Empty, greenBy);
         }
+
+        if (facts.HasOpenWork)
+        {
+            var since = facts.OpenSince is { } start ? $" that started at {Utc(start)}" : string.Empty;
+
+            return new WorkTaskStatus(
+                WorkStatus.InProgress, true, false,
+                $"green, but work on it{since} has not ended (a job, a consultation, a question or a round of another stage); no gate covers it until that work ends and a later gate is resolved",
+                string.Empty, greenBy);
+        }
+
+        var lastWork = LastWork(facts);
 
         if (OlderThanTheWork(gate, lastWork))
         {

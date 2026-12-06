@@ -179,7 +179,7 @@ public sealed class ThePlanReportCountsRoleJobsTests : IDisposable
             db.Open();
             using var make = db.CreateCommand();
             make.CommandText = string.Join(";\n", steps) + $"; PRAGMA user_version={steps.Length};"
-                + "INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ('s', 'r', 'b', '2026-12-02T10:00:00.000Z');"
+                + $"INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ('s', '{_rig.Root}', 'b', '2026-12-02T10:00:00.000Z');"
                 + $"INSERT INTO rounds (session_id, stage, number, status, verdict, started_utc, completed_utc, tokens_in, tokens_out, accepted, work_item) VALUES ('s', 'CodeReview', 1, 'done', 'proceed', '{PlanTreeRig.Stamp(0)}', '{PlanTreeRig.Stamp(1)}', 0, 0, 0, '{PlanTreeRig.TaskOne}');"
                 + $"INSERT INTO rounds (session_id, stage, number, status, verdict, started_utc, completed_utc, tokens_in, tokens_out, accepted, work_item) VALUES ('s', 'CodeReview', 2, 'done', 'proceed', '{PlanTreeRig.Stamp(2)}', '{PlanTreeRig.Stamp(3)}', 9, 4, 0, '{PlanTreeRig.TaskTwo}');";
             make.ExecuteNonQuery();

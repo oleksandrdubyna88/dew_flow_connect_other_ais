@@ -252,6 +252,39 @@ public sealed class TheWorkStatusRuleTests : IDisposable
     }
 
     [Fact]
+    public void AConsultationThatHasNotEnded_KeepsTheTaskNotGated_UntilItEndsAndALaterGateIsResolved()
+    {
+        _rig.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5), id: "r-a");
+        _rig.Cons(PlanTreeRig.TaskOne, PlanTreeRig.Stamp(6), string.Empty, id: "c-open");
+        _rig.Round(PlanTreeRig.TaskOne, "CodeReview", "proceed", PlanTreeRig.Stamp(10), PlanTreeRig.Stamp(12));
+        var open = Tree(PlanTreeRig.TaskOne);
+
+        open.GetProperty("status").GetString().Should().Be("in-progress", "a consultation that started before the gate and has not ended is work no gate has covered");
+        open.GetProperty("notGated").GetBoolean().Should().BeTrue();
+        open.GetProperty("statusReason").GetString().Should().Contain("has not ended");
+
+        _rig.EndCons("c-open", PlanTreeRig.Stamp(20));
+        var ended = Tree(PlanTreeRig.TaskOne);
+        ended.GetProperty("status").GetString().Should().Be("in-progress", "the only gate was resolved before the consultation ended");
+        ended.GetProperty("notGated").GetBoolean().Should().BeTrue();
+
+        _rig.Round(PlanTreeRig.TaskOne, "CodeReview", "proceed", PlanTreeRig.Stamp(25), PlanTreeRig.Stamp(26));
+        Tree(PlanTreeRig.TaskOne).GetProperty("status").GetString().Should().Be("done", "a gate resolved after the consultation ended covers it");
+    }
+
+    [Fact]
+    public void AJobOfAnotherRoleThatHasNotEnded_KeepsTheTaskNotGated()
+    {
+        _rig.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5), id: "r-a");
+        _rig.Job(PlanTreeRig.TaskOne, "running", PlanTreeRig.Stamp(6), string.Empty, role: "tester", id: "r-open");
+        _rig.Round(PlanTreeRig.TaskOne, "CodeReview", "proceed", PlanTreeRig.Stamp(10), PlanTreeRig.Stamp(12));
+        var open = Tree(PlanTreeRig.TaskOne);
+
+        open.GetProperty("status").GetString().Should().Be("in-progress");
+        open.GetProperty("notGated").GetBoolean().Should().BeTrue("a job that has not ended is work the gate did not see");
+    }
+
+    [Fact]
     public void AGateThatWasNeverResolved_IsNotAnAdvance()
     {
         _rig.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5));

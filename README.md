@@ -209,11 +209,11 @@ The Plans page shows every plan (a folder with `feature.yaml`) of your open work
 | A task is | When |
 |---|---|
 | `done` | it is green (its latest coder job ended `succeeded`, or, with no coder job, its file says `status: done`) and the latest code gate that covers it ended with `proceed`, `good_enough` or `not_reviewed` and was resolved. A gate covers the task only when it was resolved after the task's last coder job ended and after every other event of the task ended (a job, a consultation, a question, a round of another stage) |
-| `in-progress`, marked "not gated" | it is green and no such gate exists yet: there is no code gate, or the latest one was resolved before the last work on the task ended |
+| `in-progress`, marked "not gated" | it is green and no such gate exists yet: there is no code gate, the latest one was resolved before the last work on the task ended, or work on the task (a job, a consultation, a question) has started and not ended |
 | `in-progress` | it has any round, consultation or job, or its file says `in-progress` |
 | `open` | every other case |
 
-The latest one decides: a later failed job, or a later round that does not advance, takes `done` away and the row says why. A gate that ended `not_reviewed` counts, and the report says "not reviewed". A story, epic or epoch is `done` only when every task below it is done. When the file declares one status and the rule gives another, the answer holds both and the page shows both. The design is in [v2/architecture/server.md](v2/architecture/server.md) (section 28).
+Only what was recorded in this repository counts: a checkout of it, or a removed one whose commit is in it; another repository with the same plan path never changes your status, and the answer says how many events it left out. The latest one decides: a later failed job, or a later round that does not advance, takes `done` away and the row says why. A gate that ended `not_reviewed` counts, and the report says "not reviewed". A story, epic or epoch is `done` only when every task below it is done. When the file declares one status and the rule gives another, the answer holds both and the page shows both. The design is in [v2/architecture/server.md](v2/architecture/server.md) (section 28).
 
 ## Security lane
 

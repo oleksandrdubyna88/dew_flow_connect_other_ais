@@ -81,6 +81,17 @@ findings was decided, and never before its end. A gate that is not later than th
 said: the task is `in-progress`, marked "not gated". A file that declares done with no event of the task has no time,
 so the gate covers it.
 
+**Work that has not ended is later than every gate** (code gate 2026-12-06, finding 5). A job, a consultation or a
+question of the task that has started and not ended keeps the task `in-progress` and "not gated", whatever gate came
+before; the task is covered again only after that work ends and a gate is resolved after it.
+
+**Only the events of this repository count** (code gate 2026-12-06, findings 3 and 4). A `workItem` is a path
+relative to its repository, so two repositories with the same plan path name the same item. Each record holds the
+checkout it was made in (and a round, a consultation and a question the commit): a checkout that exists is this
+repository's when its git folder is this repository's (a linked worktree included); a checkout that is gone is this
+repository's when a commit recorded there is an object of this repository. Every other event is left out, and the
+answer says how many (`leftOut`: `anotherRepository`, `notPlaced`).
+
 A gate that ended `not_reviewed` advances the stage, and the report of the item says that it was not reviewed. The page
 shows that word. It is never shown as a pass.
 
@@ -190,3 +201,14 @@ The cut half, "a remote-only plan through the hub", moves to the hub pages of ep
 | 4. One live contract test runs the built `coai-mcp --plan-tree` on a fixture plan through the host and the page | s4 t1; `plansLiveContract.test.ts` |
 | 5. The baseline counts the gate time and the CI time as the union of their intervals, so an overlap counts once | section D; s3 t1 (`gateSpans` of the tree answer, `scripts/speed-baseline.mjs`); s3 t2 stays open |
 | 6. A remove action for a manually opened plan path | [todo.md](todo.md) |
+
+## Code gate 2026-12-06 (E5): the accepted findings, and where each one is
+
+| Finding | Where |
+|---|---|
+| 0. The speed baseline starts its programs through the shared script launcher, whose timeout ends the whole process tree | s3 t1; `scripts/speed-baseline.mjs` (`runProgram` → `scripts/lib/launch-tree.mjs`), `scripts/speed-baseline.test.mjs` |
+| 1. The LIVE check of the baseline fails, never skips, when the binary is not built; CI names its Release build (`COAI_MCP_BIN`) | s3 t1; `scripts/speed-baseline.test.mjs`, `.github/workflows/ci.yml` |
+| 2. The status tables say a gate covers a task only when it was resolved after the task's last coder job and other event | `shared/work-method.md`, `README.md` |
+| 3 and 4. `--plan-tree` and `--plan-report` count only the events of the repository the plan is read in | section B; `src_mcp/src/PlanEvents.cs`, `PlanRepository.cs`, `GitObjectNames.cs`, `ThePlanTreeReadsOneRepositoryTests` |
+| 5. Work on a task that has not ended keeps it not gated until it ends and a later gate is resolved | section B; `WorkStatusRule` (`HasOpenWork`), `TheWorkStatusRuleTests` |
+| 6. The numbers of every item come from the events grouped by work item once; 1000 tasks and 100 000 events are answered inside a time bound | `src_mcp/src/PlanEventIndex.cs`, `ThePlanTreeScalesWithItsHistoryTests` |

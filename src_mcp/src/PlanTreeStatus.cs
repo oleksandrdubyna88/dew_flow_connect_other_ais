@@ -48,12 +48,16 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
         List<CoderJobFact> jobs =
             [.. own.Where(e => e.Kind == PlanReportMode.JobKind && e.Role == RoleDescriptors.Coder).Select(e => new CoderJobFact(e.RecordId, e.State, e.End))];
 
-        return new TaskFacts(task.Status, jobs, Gates(byItem, path), Gates(byItem, story), Gates(byItem, epic), own.Count > 0) { LastWork = LastWork(own) };
-    }
+        var work = own.Where(e => !IsCodeGate(e)).ToList();
+        var open = work.Where(e => e.End is null).ToList();
 
-    /// <summary>The latest end (or, with no end, the start) of an event of the task itself that is not a code-gate round: the time it was last worked on.</summary>
-    private static DateTimeOffset? LastWork(List<PlanReportMode.Event> own) =>
-        own.Where(e => !IsCodeGate(e)).Select(e => e.End ?? e.Start).OfType<DateTimeOffset>().Select(at => (DateTimeOffset?)at).Max();
+        return new TaskFacts(task.Status, jobs, Gates(byItem, path), Gates(byItem, story), Gates(byItem, epic), own.Count > 0)
+        {
+            LastWork = work.Select(e => e.End).OfType<DateTimeOffset>().Select(at => (DateTimeOffset?)at).Max(),
+            HasOpenWork = open.Count > 0,
+            OpenSince = open.Select(e => e.Start).OfType<DateTimeOffset>().Select(at => (DateTimeOffset?)at).Min(),
+        };
+    }
 
     private static bool IsCodeGate(PlanReportMode.Event e) => e.Kind == PlanReportMode.RoundKind && e.Stage == nameof(Stage.CodeReview);
 

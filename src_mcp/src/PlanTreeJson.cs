@@ -15,11 +15,12 @@ internal static class PlanTreeJson
         var errors = report.Errors.ToLookup(error => error.Node, StringComparer.Ordinal);
         var named = nodes.Select(node => node.ErrorNode).ToHashSet(StringComparer.Ordinal);
         var notes = report.Notes.Where(note => nodes.Any(node => NamesTheItem(note, node))).ToList();
+        var index = new PlanEventIndex(events);
 
         json.WriteStartArray("items");
         foreach (var node in nodes)
         {
-            WriteItem(json, node, errors[node.ErrorNode], report.Notes.Where(note => NamesTheItem(note, node)), statuses, events);
+            WriteItem(json, node, errors[node.ErrorNode], report.Notes.Where(note => NamesTheItem(note, node)), statuses, index);
         }
 
         json.WriteEndArray();
@@ -44,7 +45,7 @@ internal static class PlanTreeJson
         node.Level == "task" && node.ErrorNode.Length > 0 && note.StartsWith(node.ErrorNode + ": ", StringComparison.Ordinal);
 
     private static void WriteItem(
-        Utf8JsonWriter json, PlanTreeNode node, IEnumerable<WorkError> errors, IEnumerable<string> notes, PlanTreeStatus statuses, IReadOnlyList<PlanReportMode.Event> events)
+        Utf8JsonWriter json, PlanTreeNode node, IEnumerable<WorkError> errors, IEnumerable<string> notes, PlanTreeStatus statuses, PlanEventIndex events)
     {
         json.WriteStartObject();
         json.WriteString("path", node.Path);
@@ -77,10 +78,10 @@ internal static class PlanTreeJson
 
         json.WriteEndArray();
         json.WriteStartObject("report");
-        PlanTotals.Of([.. events.Where(e => e.WorkItem == node.Path)]).Write(json);
+        PlanTotals.Of(events.Own(node.Path)).Write(json);
         json.WriteEndObject();
         json.WriteStartObject("rollup");
-        PlanTotals.Of(PlanTotals.Under(events, node.Path)).Write(json);
+        PlanTotals.Of(events.Below(node.Path)).Write(json);
         json.WriteEndObject();
         json.WriteEndObject();
     }

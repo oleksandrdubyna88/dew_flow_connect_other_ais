@@ -85,7 +85,7 @@ internal static class PlanTreeMode
         try
         {
             var prefix = PlanReportMode.Relative(root, folder);
-            var events = PlanTotals.Under(PlanReportMode.ReadEvents(PanelSettings.FromEnvironment(env).DataDir), prefix);
+            var events = PlanEvents.Of(PanelSettings.FromEnvironment(env).DataDir, root, prefix);
             output.WriteLine(Json(read.Report, PlanTreeBuilder.Build(feature, prefix, System.IO.Path.GetFileName(folder.TrimEnd(System.IO.Path.DirectorySeparatorChar, '/'))), events, prefix));
 
             return 0;
@@ -98,9 +98,9 @@ internal static class PlanTreeMode
         }
     }
 
-    private static string Json(WorkReport report, PlanTreeNode root, List<PlanReportMode.Event> events, string prefix)
+    private static string Json(WorkReport report, PlanTreeNode root, PlanEvents.Read events, string prefix)
     {
-        var statuses = PlanTreeStatus.Of(root, events);
+        var statuses = PlanTreeStatus.Of(root, events.Events);
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, WriterOptions))
         {
@@ -115,7 +115,8 @@ internal static class PlanTreeMode
             json.WriteNumber("tasks", report.Counts.Tasks);
             json.WriteEndObject();
             json.WriteBoolean("truncated", report.Truncated);
-            PlanTreeJson.WriteItems(json, root, report, statuses, events);
+            PlanTreeJson.WriteItems(json, root, report, statuses, events.Events);
+            events.Left.Write(json);
             json.WriteEndObject();
         }
 

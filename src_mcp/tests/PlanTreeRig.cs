@@ -8,6 +8,8 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// A checkout (a folder with <c>.git</c>) that holds one small plan, and a data folder of its own: what <c>--plan-tree</c> and <c>--plan-report</c> are run over. Rounds, role jobs, consultations and
 /// questions are written into the data folder's database, so the modes read what the real writers' tables hold. Temp folders only; the real home and the real data folder are never touched.
+/// <para>Each event is recorded with the checkout it was made in (<c>sessions.repo_path</c>, <c>consultations.repo_path</c>, <c>role_jobs.repo</c>): this rig's own folder unless a test names
+/// another, and with a commit (<c>head_sha</c>) when a test gives one. A rig made with <c>shareDataWith</c> is a second repository over the first one's data folder.</para>
 /// </summary>
 internal sealed class PlanTreeRig : IDisposable
 {
@@ -21,11 +23,14 @@ internal sealed class PlanTreeRig : IDisposable
     internal const string TaskThree = StoryTwo + "/tasks/t1-three";
 
     private readonly TempDir _repo = TempDir.For("coai-plan-tree-repo-");
-    private readonly TempDir _data = TempDir.For("coai-plan-tree-data-");
+    private readonly TempDir? _data;
+    private readonly PlanTreeRig? _sharing;
     private int _round;
 
-    internal PlanTreeRig(bool withSecondStory = true)
+    internal PlanTreeRig(bool withSecondStory = true, PlanTreeRig? shareDataWith = null)
     {
+        _sharing = shareDataWith;
+        _data = shareDataWith is null ? TempDir.For("coai-plan-tree-data-") : null;
         Directory.CreateDirectory(Path.Combine(Root, ".git"));
         var files = WorkPlan.Base();
         files.Remove(WorkPlan.TaskFile);
@@ -42,7 +47,7 @@ internal sealed class PlanTreeRig : IDisposable
 
     internal string Root => _repo.Path;
 
-    internal string Data => _data.Path;
+    internal string Data => _sharing?.Data ?? _data!.Path;
 
     internal string FeatureFolder => Path.Combine(Root, Feature);
 
@@ -92,9 +97,10 @@ internal sealed class PlanTreeRig : IDisposable
     /// <c>resolved_utc</c> of one accepted finding of the round, as <c>resolve</c> writes it.
     /// </summary>
     internal void Round(
-        string workItem, string stage, string verdict, string started, string ended, bool resolved = true, long tokensIn = 0, long tokensOut = 0, string session = "s1", string decided = "")
+        string workItem, string stage, string verdict, string started, string ended, bool resolved = true, long tokensIn = 0, long tokensOut = 0, string session = "s1", string decided = "",
+        string? checkout = null, string commit = "")
     {
-        RoundRow(workItem, stage, verdict, started, ended, resolved, tokensIn, tokensOut, session);
+        RoundRow(workItem, stage, verdict, started, ended, resolved, tokensIn, tokensOut, session, checkout ?? Root, commit);
         if (decided.Length > 0)
         {
             using var db = Raw();
@@ -105,37 +111,47 @@ internal sealed class PlanTreeRig : IDisposable
         }
     }
 
-    private void RoundRow(string workItem, string stage, string verdict, string started, string ended, bool resolved, long tokensIn, long tokensOut, string session)
+    private void RoundRow(string workItem, string stage, string verdict, string started, string ended, bool resolved, long tokensIn, long tokensOut, string session, string checkout, string commit)
     {
         using var warm = RoundsDb.Open(Data, Serilog.Core.Logger.None)!;
         using var db = Raw();
         Run(
             db,
-            "INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ($s, 'repo', 'b', $at) ON CONFLICT(id) DO NOTHING",
-            ("$s", session), ("$at", started));
+            "INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ($s, $repo, 'b', $at) ON CONFLICT(id) DO NOTHING",
+            ("$s", session), ("$repo", checkout), ("$at", started));
         Run(
             db,
-            "INSERT INTO rounds (session_id, stage, number, status, verdict, started_utc, completed_utc, tokens_in, tokens_out, accepted, work_item) "
-            + "VALUES ($s, $stage, $n, 'done', $verdict, $started, $ended, $in, $out, $accepted, $item)",
+            "INSERT INTO rounds (session_id, stage, number, status, verdict, started_utc, completed_utc, tokens_in, tokens_out, accepted, work_item, head_sha) "
+            + "VALUES ($s, $stage, $n, 'done', $verdict, $started, $ended, $in, $out, $accepted, $item, $sha)",
             ("$s", session), ("$stage", stage), ("$n", ++_round), ("$verdict", verdict), ("$started", started), ("$ended", ended), ("$in", tokensIn), ("$out", tokensOut),
-            ("$accepted", resolved ? 0 : -1), ("$item", workItem));
+            ("$accepted", resolved ? 0 : -1), ("$item", workItem), ("$sha", commit));
     }
 
     /// <summary>One role job; its row is written by the real <see cref="RoleJobsTable"/>.</summary>
-    internal void Job(string workItem, string state, string started, string ended, string role = "coder", string id = "")
+    internal void Job(string workItem, string state, string started, string ended, string role = "coder", string id = "", string? checkout = null)
     {
         using var db = RoundsDb.Open(Data, Serilog.Core.Logger.None)!;
         var row = new RoleJobRow(
-            id.Length > 0 ? id : "r" + Guid.NewGuid().ToString("N")[..16], role, "repo", workItem, "task.yaml", state, 1, "local", started, started, ended, ended, "m", 1, string.Empty, string.Empty,
+            id.Length > 0 ? id : "r" + Guid.NewGuid().ToString("N")[..16], role, checkout ?? Root, workItem, "task.yaml", state, 1, "local", started, started, ended, ended, "m", 1, string.Empty, string.Empty,
             0, 3, false);
         RoleJobsTable.Record(db, row, []);
     }
 
-    internal void Cons(string workItem, string started, string ended, string id = "")
+    internal void Cons(string workItem, string started, string ended, string id = "", string? checkout = null, string commit = "")
     {
         using var warm = RoundsDb.Open(Data, Serilog.Core.Logger.None)!;
         using var db = Raw();
-        Run(db, "INSERT INTO consultations (id, started_utc, ended_utc, work_item) VALUES ($id, $started, $ended, $item)", ("$id", id.Length > 0 ? id : "c" + Guid.NewGuid().ToString("N")[..8]), ("$started", started), ("$ended", ended), ("$item", workItem));
+        Run(
+            db,
+            "INSERT INTO consultations (id, started_utc, ended_utc, work_item, repo_path, head_sha) VALUES ($id, $started, $ended, $item, $repo, $sha)",
+            ("$id", id.Length > 0 ? id : "c" + Guid.NewGuid().ToString("N")[..8]), ("$started", started), ("$ended", ended), ("$item", workItem), ("$repo", checkout ?? Root), ("$sha", commit));
+    }
+
+    /// <summary>A consultation that had not ended ends now, as the writer closes one.</summary>
+    internal void EndCons(string id, string ended)
+    {
+        using var db = Raw();
+        Run(db, "UPDATE consultations SET ended_utc = $ended WHERE id = $id", ("$id", id), ("$ended", ended));
     }
 
     private SqliteConnection Raw()
@@ -162,6 +178,6 @@ internal sealed class PlanTreeRig : IDisposable
     {
         SqliteConnection.ClearAllPools();
         _repo.Dispose();
-        _data.Dispose();
+        _data?.Dispose();
     }
 }
