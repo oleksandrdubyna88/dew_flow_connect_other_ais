@@ -36,6 +36,8 @@ export interface Data {
   readonly prompts: readonly Row[];
   readonly commands: readonly Row[];
   readonly problems: Problems;
+  /** The most bytes the server reads of an override file (`overrideCapBytes` of its answer), or `undefined` when the answer did not say: then nothing is saved. */
+  readonly overrideCapBytes: number | undefined;
 }
 
 /** What is said of a command: the server lists them, and no page changes them. */
@@ -44,6 +46,10 @@ export const COMMAND_REASON = 'A command is a text that coai gives the main AI. 
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+/** A size the server stated: a whole number above zero, else not stated. */
+const stated = (value: unknown): number | undefined => (Number.isInteger(value) && Number(value) > 0 ? Number(value) : undefined);
+/** The override cap of the server's prompts answer, or `undefined` when it named none. */
+const capOfPrompts = (prompts: unknown): number | undefined => (isRecord(prompts) ? stated(prompts.overrideCapBytes) : undefined);
 
 /** The field names a row is read from: a command's text is `text` and its size `bytes`; a prompt's are `effective` and `effectiveBytes`. */
 const KEYS = {
@@ -82,6 +88,7 @@ export function dataOf(message: Record<string, unknown>): Data {
     prompts: [...rowsOf('prompt', prompts), ...rowsOf('chat', message.chat)],
     commands: rowsOf('command', commands),
     problems: { prompts: text(problems.prompts), commands: text(problems.commands) },
+    overrideCapBytes: capOfPrompts(message.prompts),
   };
 }
 

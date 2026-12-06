@@ -1,4 +1,3 @@
-import { MAX_PROMPT_KIB } from './promptCap';
 import { promptFile, promptsDir } from './rolesPrompts';
 import { EX_UNKNOWN_MODE } from './setupClients';
 
@@ -53,6 +52,8 @@ export const UPDATE_THE_SERVER = 'The installed server does not have this list y
 export const CHAT_REASON = 'A chat preset is edited in its setting, not on this page.';
 export const SAVED_TEXT = 'Saved. The server now uses this text.';
 export const RESTORED_TEXT = 'Restored. The server uses the shipped text again.';
+/** What a Save is told when the server's answer named no override cap: nothing is written that the server might not read. */
+export const NO_CAP = 'The server did not say how large an override it reads, so nothing was saved: update the server.';
 
 /** The `long` mark's size when the server's answer has none; the server's own is `longBytes` of the object. */
 const LONG_BYTES_DEFAULT = 3000;
@@ -134,9 +135,31 @@ export function chatRow(preset: PresetText, longBytes: number): Record<string, u
   };
 }
 
-/** The sentence for a text above the cap, naming the size and the cap; empty for a text within it. */
-function capRefusal(bytes: number): string {
-  return bytes > MAX_PROMPT_KIB * BYTES_PER_KIB ? `The text is ${(bytes / BYTES_PER_KIB).toFixed(1)} KiB; the cap is ${MAX_PROMPT_KIB} KiB.` : '';
+/**
+ * The sentence for a text above the SERVER's override cap (`overrideCapBytes` of `--prompts-json`, its `RolePrompts.OverrideCapBytes`), naming the size and the cap; {@link NO_CAP} when the
+ * answer named none; empty for a text within it. Checked BEFORE the file is written: a file over the cap is one the server does not read, so writing it would replace a working override with
+ * one that is silently ignored.
+ */
+function capRefusal(text: string, capBytes: number | undefined): string {
+  if (text.trim().length === 0) {
+    return ''; // a Restore writes nothing
+  }
+  const bytes = Buffer.byteLength(text, 'utf8');
+
+  return capBytes === undefined ? NO_CAP : sizeRefusal(bytes, capBytes);
+}
+
+function sizeRefusal(bytes: number, capBytes: number): string {
+  return bytes > capBytes
+    ? `The text is ${(bytes / BYTES_PER_KIB).toFixed(1)} KiB; the server reads an override of at most ${capBytes / BYTES_PER_KIB} KiB. Nothing was saved, and the text it uses now stays.`
+    : '';
+}
+
+/** The cap the server stated in its answer: a whole number of bytes above zero, else not stated. */
+function capOf(mode: Mode): number | undefined {
+  const value: unknown = mode.data?.overrideCapBytes;
+
+  return Number.isInteger(value) && Number(value) > 0 ? Number(value) : undefined;
 }
 
 const failureOf = (id: string, restore: boolean, error: unknown): string => `The override of ${id} could not be ${restore ? 'removed' : 'written'}: ${messageOf(error)}`;
@@ -149,6 +172,9 @@ function rowsOf(mode: Mode, key: string): readonly Record<string, unknown>[] {
 
 export class PromptsHost {
   private known = new Map<string, Known>();
+
+  /** The server's override cap from its last answer, or `undefined` when it named none. */
+  private overrideCap: number | undefined;
 
   private readonly handlers: Readonly<Record<string, (message: Message, send: Send) => Promise<void>>>;
 
@@ -182,6 +208,7 @@ export class PromptsHost {
     const longBytes = typeof prompts.data?.longBytes === 'number' ? prompts.data.longBytes : LONG_BYTES_DEFAULT;
     const chat = this.ports.presets().map((preset) => chatRow(preset, longBytes));
     this.known = this.remember(rowsOf(prompts, 'prompts'), rowsOf(commands, 'commands'), chat);
+    this.overrideCap = capOf(prompts);
 
     return { prompts, commands, chat };
   }
@@ -210,7 +237,7 @@ export class PromptsHost {
     }
     const refused = this.editRefusal(id);
 
-    return refused === '' ? capRefusal(Buffer.byteLength(text, 'utf8')) : refused;
+    return refused === '' ? capRefusal(text, this.overrideCap) : refused;
   }
 
   /** Why the server's list does not let this id be written, or empty when it does. */

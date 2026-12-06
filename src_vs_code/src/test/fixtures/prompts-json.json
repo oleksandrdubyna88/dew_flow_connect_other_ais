@@ -1,6 +1,7 @@
 {
   "tokensEstimateNote": "tokensEstimate is an estimate: the bytes of the text divided by 4, rounded up. No tokenizer was asked.",
   "longBytes": 3000,
+  "overrideCapBytes": 65536,
   "facets": [
     {
       "id": "gates",

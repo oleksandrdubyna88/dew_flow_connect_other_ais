@@ -51,7 +51,8 @@ function hear(app: App, raw: unknown): void {
 
 function start(root: HTMLElement): void {
   const connection = connect(window, document);
-  const detail = createDetail(document, connection.post);
+  // The cap a Save is held to is the one the server stated in its LAST answer, asked at the moment of the press.
+  const detail = createDetail(document, connection.post, () => app.data?.overrideCapBytes);
   const open = (row: Row): void => { detail.show(row); };
   const prompts = createList(document, 'Prompts', open);
   const commands = createList(document, 'Commands', open);

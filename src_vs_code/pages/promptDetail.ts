@@ -1,11 +1,13 @@
 // The open row of the Prompts and Commands page (v2 epoch 4 E4 s3 t1, t2): the text the server uses, as TEXT; for a prompt the server calls editable an editor with Save and Restore;
 // for everything else the server's reason and nothing to press but Copy (a chat preset also gets a button to its setting). The page decides nothing about what may be written: it
-// posts the id and the text, and the host asks the server again and refuses what the server did not call editable. The cap is checked here too, so a text that is too large posts nothing.
+// posts the id and the text, and the host asks the server again and refuses what the server did not call editable. The cap is the SERVER's (`overrideCapBytes` of its answer, the most it reads of
+// an override file) and it is checked here too, so a text the server would not read posts nothing and the override in force stays.
 import { keyOf, type Row } from './promptsRows';
 
-/** The most a prompt text may be, in KiB: the number of `src/promptCap.ts` (`MAX_PROMPT_KIB`), which a test holds to this one. */
-export const MAX_TEXT_KIB = 4096;
 const BYTES_PER_KIB = 1024;
+
+/** What Save says when the server's answer named no cap: nothing is written that the server might not read. */
+export const NO_CAP = 'The server did not say how large an override it reads, so nothing was saved: update the server.';
 
 export type Post = (message: Readonly<Record<string, unknown>>) => void;
 
@@ -32,8 +34,18 @@ export function utf8Length(value: string): number {
 /** The UTF-8 width of a code point: one byte below 0x80, two below 0x800, three below 0x10000, else four. */
 const widthOf = (code: number | undefined): number => 1 + [0x80, 0x800, 0x10000].filter((limit) => (code ?? 0) >= limit).length;
 
-/** The sentence for a text above the cap, naming the size and the cap. */
-export const overCap = (bytes: number): string => `The text is ${(bytes / BYTES_PER_KIB).toFixed(1)} KiB; the cap is ${MAX_TEXT_KIB} KiB. Nothing was saved.`;
+/** The sentence for a text above the server's cap, naming the size and the cap. */
+export const overCap = (bytes: number, capBytes: number): string =>
+  `The text is ${(bytes / BYTES_PER_KIB).toFixed(1)} KiB; the server reads an override of at most ${capBytes / BYTES_PER_KIB} KiB. Nothing was saved, and the text it uses now stays.`;
+
+/** Why this many bytes may not be saved under this cap, or empty when they may. */
+export function capRefusal(bytes: number, capBytes: number | undefined): string {
+  if (capBytes === undefined) {
+    return NO_CAP;
+  }
+
+  return bytes > capBytes ? overCap(bytes, capBytes) : '';
+}
 
 function made<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const element = doc.createElement(tag);
@@ -65,13 +77,16 @@ function textOf(doc: Document, row: Row): HTMLTextAreaElement | HTMLElement {
   return box;
 }
 
-/** What Save does with the text in the box: refuse it above the cap (posting nothing), restore on an empty one, else save. */
-function saveOf(row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void): () => void {
+/** The cap the server stated in its last answer, asked at the moment of the Save. */
+export type CapOf = () => number | undefined;
+
+/** What Save does with the text in the box: refuse it above the server's cap (posting nothing), restore on an empty one, else save. */
+function saveOf(row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void, capOf: CapOf): () => void {
   return () => {
     const typed = (box as HTMLTextAreaElement).value;
-    const bytes = utf8Length(typed);
-    if (bytes > MAX_TEXT_KIB * BYTES_PER_KIB) {
-      say(overCap(bytes));
+    const refused = typed.trim() === '' ? '' : capRefusal(utf8Length(typed), capOf());
+    if (refused !== '') {
+      say(refused);
     } else if (typed.trim() === '') {
       post({ type: 'restore', id: row.id });
     } else {
@@ -81,11 +96,11 @@ function saveOf(row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, sa
 }
 
 /** The buttons of a row: Copy for every row, Save and Restore for an editable prompt, the setting for a chat preset. */
-function actionsOf(doc: Document, row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void): HTMLElement {
+function actionsOf(doc: Document, row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void, capOf: CapOf): HTMLElement {
   const actions = made(doc, 'div', 'coai-detail__actions');
   actions.appendChild(button(doc, 'Copy', () => { post({ type: 'copy', kind: row.kind, id: row.id }); }));
   if (row.editable) {
-    actions.appendChild(button(doc, 'Save', saveOf(row, box, post, say)));
+    actions.appendChild(button(doc, 'Save', saveOf(row, box, post, say, capOf)));
     actions.appendChild(button(doc, 'Restore', () => { post({ type: 'restore', id: row.id }); }));
   }
   if (row.kind === 'chat') {
@@ -113,7 +128,7 @@ function shippedOf(doc: Document, row: Row): HTMLElement[] {
   return row.source === 'override' ? [made(doc, 'div', 'coai-detail__title', 'Shipped text'), made(doc, 'pre', 'coai-detail__text', row.shipped)] : [];
 }
 
-export function createDetail(doc: Document, post: Post): Detail {
+export function createDetail(doc: Document, post: Post, capOf: CapOf): Detail {
   const root = made(doc, 'div', 'coai-detail');
   const note = made(doc, 'p', 'coai-detail__note');
   note.setAttribute('role', 'status');
@@ -130,7 +145,7 @@ export function createDetail(doc: Document, post: Post): Detail {
         return;
       }
       const box = textOf(doc, row);
-      for (const part of [...factsOf(doc, row), box, actionsOf(doc, row, box, post, say), note, ...shippedOf(doc, row)]) {
+      for (const part of [...factsOf(doc, row), box, actionsOf(doc, row, box, post, say, capOf), note, ...shippedOf(doc, row)]) {
         root.appendChild(part);
       }
       say('');

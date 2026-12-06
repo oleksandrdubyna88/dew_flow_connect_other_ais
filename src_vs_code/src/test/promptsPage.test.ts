@@ -5,7 +5,6 @@ import { join, sep } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import type { Plugin } from 'esbuild';
 
-import { MAX_PROMPT_KIB } from '../promptCap';
 import { CHAT_REASON, chatRow, overridePath, PromptsHost, RESTORED_TEXT, SAVED_TEXT, UPDATE_THE_SERVER, type Message, type PromptsPorts, type RunResult } from '../promptsPageHost';
 import type { DomElement } from './pageDom';
 import { runPage, type PageRun } from './runPage';
@@ -214,21 +213,46 @@ test('a Save or a Restore for an id the server calls editable false is refused b
   assert.deepEqual(world.removed, []);
 });
 
-test('a text above the prompt cap is refused with the number, and writes nothing; a text at the cap is written', async () => {
+/** The cap the server reads an override up to, as the recorded answer carries it (`overrideCapBytes`, the server's `RolePrompts.OverrideCapBytes`). */
+const SERVER_CAP = (JSON.parse(PROMPTS_TEXT) as { overrideCapBytes: number }).overrideCapBytes;
+
+test('a text above the cap the SERVER reads is refused before anything is written, naming the limit, and the saved override stays', async () => {
+  assert.equal(SERVER_CAP, 64 * 1024, 'the recorded answer carries the server cap');
   const world = fakes();
   const host = new PromptsHost(world.ports);
-  const sent = await say(host, { type: 'save', id: 'scout', text: 'x'.repeat(MAX_PROMPT_KIB * 1024 + 1) });
-  assert.equal(sent[0]?.type, 'refused');
-  assert.match(String(sent[0]?.text), new RegExp(`the cap is ${MAX_PROMPT_KIB} KiB`));
-  assert.equal(world.disk.size, 0);
-  // the cap counts BYTES: 1.5 million characters of two bytes each is over a cap of 4 MiB
-  const wide = await say(host, { type: 'save', id: 'scout', text: 'é'.repeat(MAX_PROMPT_KIB * 512 + 1) });
-  assert.equal(wide[0]?.type, 'refused');
-  assert.equal(world.disk.size, 0);
+  const saved = await say(host, { type: 'save', id: 'scout', text: 'The override that works' });
+  assert.equal(saved[1]?.text, SAVED_TEXT);
+  const file = overridePath('/data', 'scout') ?? '';
 
-  const atCap = await say(host, { type: 'save', id: 'scout', text: 'x'.repeat(MAX_PROMPT_KIB * 1024) });
+  // one byte over: the server would refuse to read it and fall back to the shipped text, so the page must not write it
+  const sent = await say(host, { type: 'save', id: 'scout', text: 'x'.repeat(SERVER_CAP + 1) });
+  assert.deepEqual(sent.map((one) => one.type), ['refused']);
+  assert.match(String(sent[0]?.text), /the server reads an override of at most 64 KiB/);
+  assert.match(String(sent[0]?.text), /The text is 64\.0 KiB/);
+  assert.equal(world.disk.get(file), 'The override that works', 'the override that worked is still the file');
+  // the cap counts BYTES: half the cap in characters of two bytes each, plus one, is over it
+  const wide = await say(host, { type: 'save', id: 'scout', text: 'é'.repeat(SERVER_CAP / 2 + 1) });
+  assert.equal(wide[0]?.type, 'refused');
+  assert.equal(world.disk.get(file), 'The override that works');
+
+  const atCap = await say(host, { type: 'save', id: 'scout', text: 'x'.repeat(SERVER_CAP) });
   assert.equal(atCap[1]?.text, SAVED_TEXT);
-  assert.equal(world.disk.size, 1);
+  assert.equal(world.disk.get(file)?.length, SERVER_CAP);
+});
+
+test('a server answer that names no override cap refuses every save, and writes nothing', async () => {
+  const world = fakes();
+  world.prompts = () => {
+    const data = JSON.parse(overridesOf(world.disk)) as Json;
+    delete data.overrideCapBytes;
+
+    return { code: 0, output: JSON.stringify(data) };
+  };
+  const sent = await say(new PromptsHost(world.ports), { type: 'save', id: 'scout', text: 'short' });
+
+  assert.deepEqual(sent.map((one) => one.type), ['refused']);
+  assert.match(String(sent[0]?.text), /did not say how large an override it reads/);
+  assert.equal(world.disk.size, 0);
 });
 
 test('a disk that cannot be written is told to the page as a sentence, and nothing says it was saved', async () => {
@@ -376,14 +400,16 @@ function saveScenario(page: PageRun): void {
 function capScenario(page: PageRun): void {
   open(page, 'The scout');
   const before = page.posted.length;
-  page.type(inDetail(page, 'textarea')[0] as DomElement, 'x'.repeat(MAX_PROMPT_KIB * 1024 + 1));
+  // the cap is the one the SERVER's answer carries (overrideCapBytes), not a number of the page
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'x'.repeat(SERVER_CAP + 1));
   page.click(page.button('Save'));
   assert.equal(page.posted.length, before, 'a text above the cap was posted');
-  assert.match(detailText(page), new RegExp(`the cap is ${MAX_PROMPT_KIB} KiB`));
-  assert.match(detailText(page), /The text is 4096\.0 KiB/);
+  assert.match(detailText(page), /the server reads an override of at most 64 KiB/);
+  assert.match(detailText(page), /The text is 64\.0 KiB/);
+  assert.match(detailText(page), /Nothing was saved/);
 
   // a text of exactly the cap goes to the host, which holds the same number
-  page.type(inDetail(page, 'textarea')[0] as DomElement, 'x'.repeat(MAX_PROMPT_KIB * 1024));
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'x'.repeat(SERVER_CAP));
   page.click(page.button('Save'));
   assert.equal(page.posted.length, before + 1, 'a text of exactly the cap was not posted');
   assert.equal(String(last(page)?.id), 'scout');
@@ -452,7 +478,7 @@ test('Save posts the id and the text, the row turns to override after the host a
   saveScenario(await openedPage());
 });
 
-test('a text above the cap shows the refusal with the number and posts nothing; an empty text is a restore', async () => {
+test('a text above the cap the server stated shows the refusal with the number and posts nothing; an empty text is a restore', async () => {
   capScenario(await openedPage());
 });
 
@@ -574,7 +600,21 @@ test('without the source read from the server, the save scenario fails', async (
 });
 
 test('without the cap check, the cap scenario fails', async (t) => {
-  await failsWithout(t, 'the check of the cap', capScenario, without('promptDetail.ts', 'if (bytes > MAX_TEXT_KIB * BYTES_PER_KIB) {', 'if (bytes < 0) {'));
+  await failsWithout(t, 'the check of the cap', capScenario, without('promptDetail.ts', 'return bytes > capBytes ? overCap(bytes, capBytes) : \'\';', "return '';"));
+});
+
+test('a page whose server answer names no override cap posts no Save, and says why', async () => {
+  const page = await runPage('prompts');
+  const answer = JSON.parse(PROMPTS_TEXT) as Json;
+  delete answer.overrideCapBytes;
+  page.deliver(dataMessage(JSON.stringify(answer)));
+  open(page, 'The scout');
+  const before = page.posted.length;
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'short');
+  page.click(page.button('Save'));
+
+  assert.equal(page.posted.length, before, 'a Save was posted with no cap stated');
+  assert.match(detailText(page), /did not say how large an override it reads/);
 });
 
 test('without the rule that only an editable prompt has Save and Restore, the read-only scenario fails', async (t) => {
