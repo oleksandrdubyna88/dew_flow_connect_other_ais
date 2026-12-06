@@ -11,6 +11,8 @@ import { DISCOVERY_KEY } from './chatDiscovery';
 import { chatSettingsFrom, clearedByWriting } from './chatSettings';
 import { userChatPresets } from './modelKeys';
 import { phrasesFrom, type Phrase } from './phrases';
+import { PhrasesFile, userLevelSetting } from './phrasesFile';
+import { writeFileAtomically } from './atomicFile';
 import { chatForgetKey, rememberedChat } from './chatSpendRows';
 import { phraseCopier } from './phraseCopy';
 import { chatModelPresetsFrom, vendorOfPreset, type ModelPreset } from './chatPresets';
@@ -352,6 +354,23 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** `coai.qconsultRoots` changed: the next paint asks the disk again about the roots spelled for the other OS. */
   forgetQconsultRootAnswers(): void {
     this.qconsult.forgetRootAnswers();
+  }
+
+  /**
+   * The phrase file the Claude mod's band reads (`phrasesFile.ts`): written when `coai.phrases` or the data directory changes, and once after the sidebar's
+   * `menuReady`, never during activation. Built with no write; the ports are read at the moment of a write.
+   */
+  private readonly phrasesFile = new PhrasesFile({
+    // The USER-level value only: the file is the person's, read by every Claude session, so a value in a repository's `.vscode/settings.json` must never reach it (E3S-2).
+    phrases: () => phrasesFrom(userLevelSetting(vscode.workspace.getConfiguration('coai').inspect('phrases'))),
+    dataDir: () => coaiDataDir(),
+    write: writeFileAtomically,
+    log: (message, error) => { console.error(message, error); },
+  });
+
+  /** `coai.phrases` changed: the phrase file follows. Never rejects. */
+  phrasesChanged(): Promise<void> {
+    return this.phrasesFile.changed();
   }
   private readonly roundsLog_: RoundsLogCache;
 
@@ -1261,6 +1280,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private markSidebarMenuReady(from: SurfaceSlot): void {
     if (from === this.sidebar) {
       measureMark('menuReady');
+      void this.phrasesFile.ready(); // the band's phrase file: once, after the first menu is on screen (never during activation)
     }
   }
 

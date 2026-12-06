@@ -1,5 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-mod-skeleton
+status: done  # DEVIATION (lead, 2026-12-05): d4 was met late. The mod was seen loaded in a real session on 2026-12-05 (RESULTS_s1_skeleton.md, RESULTS_e3_proof.md), after story s2 was built, not before it: the first real session (2026-12-03) stopped at the org dialog "Managed settings require approval" until the owner said "yes E3". The order clause is recorded as not met; the dod words are unchanged.
 title: "The mod folder mods/coai-band with its manifest, an empty band and its test command in CI"
 kind: code
 complexity: 4

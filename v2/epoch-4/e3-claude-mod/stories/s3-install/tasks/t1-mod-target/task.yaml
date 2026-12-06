@@ -6,6 +6,7 @@ complexity: 7
 dependsOn: []
 parallel: false
 security: true
+status: done
 files:
   - src_mcp/src/Install/ClaudeMod.cs
   - src_mcp/src/Install/IInstallTarget.cs

@@ -68,11 +68,33 @@ public sealed class AClaudeHookIsAddedAsLinesTests
         code.Should().Be(0, err + why);
         var after = world.ClaudeSettingsText;
         ClaudeHookFixtures.WithoutOurs(after).ToJsonString().Should().Be(JsonNode.Parse(fixture)!.ToJsonString(), $"deep-equal but for our group — {why}");
-        var added = ClaudeHookFixtures.AddedLines(fixture, after);
+        var added = ClaudeHookFixtures.AddedLines(fixture, ClaudeHookFixtures.WithoutMod(world)); // the mod target of the same run changes its own two keys; this is about the hook
         added.Should().NotBeEmpty();
         string.Join('\n', added).Should().Contain(world.BinaryJson).And.Contain("--roles");
         after.Should().Contain(fixture.Contains("é<1e5>") ? "é<1e5>" : "model", "a non-ASCII letter and a < are not turned into escapes").And.Contain("\"ratio\": 1e5", "a number is not respelled");
         ClaudeHookFixtures.OurHandlers(after).Should().HaveCount(1);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\p\.claude\mods\coai-band", null)]
+    [InlineData(@"D:\x\mods\agent-models;C:\Users\p\.claude\mods\coai-band", @"D:\x\mods\agent-models")]
+    [InlineData(@"C:\x\mods\agent-models;C:\Users\p\.claude\mods\coai-band", @"C:\x\mods\agent-models")]
+    [InlineData("/home/p/.claude/mods/coai-band", null)]
+    [InlineData("/home/q/mods/agent-models:/home/p/.claude/mods/coai-band", "/home/q/mods/agent-models")]
+    public void TheMarkOfOurModEntry_IsTakenOutOfAWindowsListToo_NotCutAtTheDriveLetter(string list, string? left)
+    {
+        // The Windows run of AnotherToolsHooksAndKeys_… failed because this reading cut "C:\…" at the colon and left "C" in the list. The path is Windows style here, so it runs on every platform.
+        var settings = new JsonObject { ["model"] = "opus", ["env"] = new JsonObject { ["CLAUDE_CODE_PLUGIN_DIRS"] = list } };
+
+        var rest = ClaudeHookFixtures.WithoutOurs(settings.ToJsonString());
+
+        var expected = new JsonObject { ["model"] = "opus" };
+        if (left is not null)
+        {
+            expected["env"] = new JsonObject { ["CLAUDE_CODE_PLUGIN_DIRS"] = left };
+        }
+
+        rest.ToJsonString().Should().Be(expected.ToJsonString());
     }
 
     [Fact]

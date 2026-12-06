@@ -21,17 +21,24 @@ namespace CoaiServer.Tests;
 /// <para>It reads the two files rather than building an image, because building one needs a daemon
 /// this suite does not have — and the defect was never in the Docker build, it was in what the
 /// build was given.</para>
+/// <para><b>Only the projects the image builds are read.</b> The repository holds projects the image never
+/// compiles: <c>CoaiMcp.csproj</c> embeds the Claude mod from <c>mods/coai-band/</c>, and the server does not
+/// build it. Copying <c>mods/</c> to satisfy a scan of every project would put <c>node_modules</c> into the
+/// image (there is no .dockerignore). So the guard reads the project files that a <c>COPY</c> line of the
+/// Dockerfile names, and a second check proves that the selection is not empty.</para>
 /// </remarks>
 public sealed class TheImageCarriesWhatItCompilesTests
 {
     [Fact]
     public void EveryFileTheProjectsEmbedFromOutsideThemselves_IsCopiedIntoTheImage()
     {
-        var dockerfile = File.ReadAllText(Path.Combine(RepoRoot(), "src_server", "Dockerfile"));
+        var root = RepoRoot();
+        var dockerfile = File.ReadAllText(Path.Combine(root, "src_server", "Dockerfile"));
+        var built = ProjectsTheImageBuilds(root, dockerfile);
 
-        var embedded = Directory
-            .EnumerateFiles(RepoRoot(), "*.csproj", SearchOption.AllDirectories)
-            .Where(NotUnderBuildOutput)
+        built.Should().NotBeEmpty("the guard reads only the projects the Dockerfile copies in, and none was found");
+
+        var embedded = built
             .SelectMany(project => File.ReadLines(project))
             .Select(OutsideFolderEmbeddedIn)
             .Where(folder => folder.Length > 0)
@@ -49,6 +56,38 @@ public sealed class TheImageCarriesWhatItCompilesTests
                 $"'{folder}' holds a file a project EMBEDS, and the image's copy list is written per "
               + "project, so nothing else will carry it");
         }
+    }
+
+    [Fact]
+    public void TheGuardReadsTheProjectsTheImageBuilds_AndNotTheOnesItNeverSees()
+    {
+        var root = RepoRoot();
+        var built = ProjectsTheImageBuilds(root, File.ReadAllText(Path.Combine(root, "src_server", "Dockerfile")))
+            .Select(project => Path.GetFileName(project))
+            .ToList();
+
+        built.Should().Contain(["CoaiServer.csproj", "CoaiMcp.Core.csproj"], "the server and the core project it embeds shared/ from are the known instances");
+        built.Should().NotContain("CoaiMcp.csproj", "the image does not build the MCP server, so what that project embeds is not the image's to carry");
+    }
+
+    /// <summary>
+    /// The project files that a <c>COPY</c> line of the Dockerfile names (by their path from the repository root), the ones the image builds.
+    /// </summary>
+    private static List<string> ProjectsTheImageBuilds(string root, string dockerfile)
+    {
+        var named = dockerfile
+            .Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.StartsWith("COPY ", StringComparison.Ordinal))
+            .SelectMany(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(part => part.EndsWith(".csproj", StringComparison.Ordinal))
+            .ToHashSet(StringComparer.Ordinal);
+
+        return Directory
+            .EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
+            .Where(NotUnderBuildOutput)
+            .Where(project => named.Contains(Path.GetRelativePath(root, project).Replace('\\', '/')))
+            .ToList();
     }
 
     /// <summary>
