@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using CoaiMcp.Core.Rounds;
+using CoaiMcp.Runners.Files;
 using CoaiMcp.Runners.Reviewers;
 
 namespace CoaiMcp.Server;
@@ -20,6 +21,12 @@ namespace CoaiMcp.Server;
 /// </remarks>
 public sealed class RolePrompts(string dataDir)
 {
+    private readonly Func<string, Stream> _open = OpenOverrideFile;
+
+    /// <summary>A store whose override file is opened by <paramref name="open"/> — a seam, so a test can serve more bytes than the file had when it was looked at.</summary>
+    internal RolePrompts(string dataDir, Func<string, Stream> open)
+        : this(dataDir) => _open = open;
+
     private string OverrideDir => Path.Combine(dataDir, "prompts");
 
     /// <summary>
@@ -71,51 +78,64 @@ public sealed class RolePrompts(string dataDir)
     /// </remarks>
     private string Override(string promptId) => ReadOverride(promptId).Text;
 
-    /// <summary>The most bytes an override file may hold (the cap the page's Save also keeps): a bigger one is refused, not read.</summary>
+    /// <summary>The most bytes an override file may hold: a bigger one is refused, not read. ONE number: <c>--prompts-json</c> hands it to the page (<c>overrideCapBytes</c>), whose Save refuses a longer text before it writes anything.</summary>
     public const int OverrideCapBytes = 64 * 1024;
 
     /// <summary>
-    /// Why the override file of <paramref name="promptId"/> is NOT used although it is there — a symbolic link, or a file over <see cref="OverrideCapBytes"/> — or empty when it is used or absent. A refused file is read as no
+    /// Why the override file of <paramref name="promptId"/> is NOT used although it is there — a symbolic link, a file that is not a regular file (a FIFO, a socket, a device, a folder), or a file over <see cref="OverrideCapBytes"/> — or empty when it is used or absent. A refused file is read as no
     /// override (the shipped text stays in force), and this is the sentence the prompts reader shows beside it.
     /// </summary>
     public string OverrideRefusal(string promptId) => ReadOverride(promptId).Refusal;
 
+    /// <summary>
+    /// The override file, OPENED ONCE and judged by what was opened: on Linux and macOS it is opened without following a final link and without
+    /// waiting (<see cref="RegularFiles.OpenRegularNoFollow"/>), its kind is asked of the open descriptor, and the cap is counted on the bytes read
+    /// from that descriptor \u2014 never on a length or a link asked of the path, which a swap between the look and the read would make stale.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The residual, stated where the code reads it.</b> The FOLDER is judged by its path before the open: a folder replaced by a link
+    /// between that look and the open is followed. The folder is the person's own data folder, and whoever can swap it can write the override
+    /// itself. On Windows there is no FIFO to wait on and no no-follow open in .NET: the final link is judged by its path and the file opened
+    /// with <see cref="File.OpenRead"/>, so a link swapped in between them is followed there; the cap is still counted on the bytes read.</para>
+    /// </remarks>
     private (string Text, string Refusal) ReadOverride(string promptId)
     {
-        var info = new FileInfo(Path.Combine(OverrideDir, FileOf(promptId)));
-        if (info.LinkTarget is not null || new DirectoryInfo(OverrideDir).LinkTarget is not null)
+        var path = Path.Combine(OverrideDir, FileOf(promptId));
+        if (new DirectoryInfo(OverrideDir).LinkTarget is not null || (OperatingSystem.IsWindows() && new FileInfo(path).LinkTarget is not null))
         {
             return (string.Empty, "the override file or its folder is a symbolic link, and a link is never read");
         }
 
-        // A named pipe, a device and a socket all have length 0, and so has a file with no text: all are no override, and none is OPENED (an open of a pipe waits for a writer).
-        if (!info.Exists || info.Length == 0)
+        if (OperatingSystem.IsWindows() && !File.Exists(path))
         {
             return (string.Empty, string.Empty);
         }
 
-        if (info.Length > OverrideCapBytes)
+        try
         {
-            return (string.Empty, TooLarge);
-        }
+            using var stream = _open(path);
 
-        using var stream = info.OpenRead();
-        if (!stream.CanSeek)
+            return RegularFiles.Capped(stream, OverrideCapBytes) switch
+            {
+                FileReadResult.Content content => (Encoding.UTF8.GetString(content.Bytes).TrimStart('\uFEFF'), string.Empty),
+                _ => (string.Empty, TooLarge),
+            };
+        }
+        catch (NotRegularFileException e)
         {
-            return (string.Empty, "the override file is not a regular file, so it is not read");
+            // A link (refused by the open itself), a FIFO, a socket, a device, a directory: no override, and the reason in our own words.
+            return (string.Empty, $"the override file is {e.Message}, so it is not read");
         }
-
-        var buffer = new byte[OverrideCapBytes + 1];
-        var read = 0;
-        while (read < buffer.Length && stream.Read(buffer, read, buffer.Length - read) is var got and > 0)
+        catch (FileNotFoundException)
         {
-            read += got;
+            // No override file, or one deleted between the person's Restore and this read: the shipped text, with nothing to explain.
+            return (string.Empty, string.Empty);
         }
-
-        return read > OverrideCapBytes
-            ? (string.Empty, TooLarge)
-            : (Encoding.UTF8.GetString(buffer, 0, read).TrimStart('\uFEFF'), string.Empty);
     }
+
+    /// <summary>The one open of an override file: no-follow and non-blocking where there is a descriptor to judge, a plain read on Windows.</summary>
+    private static Stream OpenOverrideFile(string path) =>
+        OperatingSystem.IsWindows() ? File.OpenRead(path) : RegularFiles.OpenRegularNoFollow(path);
 
     private static readonly string TooLarge = $"the override file is larger than {OverrideCapBytes / 1024} KiB, so it is not read";
 

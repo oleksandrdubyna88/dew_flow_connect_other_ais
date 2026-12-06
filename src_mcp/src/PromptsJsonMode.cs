@@ -16,6 +16,8 @@ namespace CoaiMcp;
 /// <c>ASavedOverrideReachesTheRealInvocationTests</c> proves it. Every other prompt is listed, read-only, with its reason.</para>
 /// <para><b>The row.</b> <c>effective</c> is the TEMPLATE text — the placeholders (<c>{{brief}}</c> and the like) are what the invocation fills, and the page shows them as they are. <c>override</c> is written only when
 /// <c>source</c> is <c>override</c>. <c>tokensEstimate</c> is of the effective text and is an estimate (see <c>tokensEstimateNote</c> of the object).</para>
+/// <para><b>The cap travels with the list.</b> <c>overrideCapBytes</c> of the object is <see cref="RolePrompts.OverrideCapBytes"/>, the most the server reads of an override file; the page refuses a longer Save before it writes, so a
+/// working override is never replaced by one the server would ignore.</para>
 /// </remarks>
 internal static class PromptsJsonMode
 {
@@ -59,6 +61,8 @@ internal static class PromptsJsonMode
             json.WriteStartObject();
             json.WriteString("tokensEstimateNote", TextSizes.EstimateNote);
             json.WriteNumber("longBytes", TextSizes.LongBytes);
+            // The most bytes the server reads of an override file: the page refuses a longer Save BEFORE it writes, so a working override is never replaced by one that is ignored.
+            json.WriteNumber("overrideCapBytes", RolePrompts.OverrideCapBytes);
             json.WriteStartArray("facets");
             foreach (var (id, title) in facets.Facets)
             {
