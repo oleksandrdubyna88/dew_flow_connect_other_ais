@@ -43,7 +43,7 @@ internal static class ClaudeModSettings
     /// <exception cref="JsonException">The text is not a JSON object, or a key the mod uses holds a value of the wrong type — nothing may be written then.</exception>
     internal static State Read(string? text, InstallHost host)
     {
-        if (string.IsNullOrWhiteSpace(text?.TrimStart(ByteOrderMark)))
+        if (IsBlank(text))
         {
             return new State(false, null, null);
         }
@@ -269,9 +269,11 @@ internal static class ClaudeModSettings
         return path.Text!.Equals(coaiPath, StringComparison.Ordinal) ? text : JsonSplice.Replace(text, path, JsonSplice.StringLiteral(coaiPath));
     }
 
-    /// <summary>A missing file, or one that holds only white space, after a byte order mark or not.</summary>
-    private static bool IsBlank(byte[]? bytes) =>
-        bytes is null || bytes.AsSpan(bytes.AsSpan().StartsWith(Bom) ? Bom.Length : 0).IndexOfAnyExcept(" \t\r\n"u8) < 0;
+    /// <summary>A missing file, or one that holds only JSON white space (space, tab, CR, LF) after one byte order mark or none. The one test of "blank" for the text and for the bytes.</summary>
+    private static bool IsBlank([System.Diagnostics.CodeAnalysis.NotNullWhen(false)] string? text) =>
+        text is null || text.AsSpan(text.StartsWith(ByteOrderMark) ? 1 : 0).IndexOfAnyExcept(" \t\r\n") < 0;
+
+    private static bool IsBlank(byte[]? bytes) => bytes is null || IsBlank(Encoding.UTF8.GetString(bytes));
 
     // ---------- the change: unregister ----------
 

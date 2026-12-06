@@ -80,14 +80,14 @@ internal sealed partial class ModRecord
 
     /// <summary>
     /// Puts the folders as they were before the run, deciding from the DISK and not from the last step saved (E3S-6): an aside beside a mod folder means the mod folder is the new one; an aside with no mod folder goes back; a temporary
-    /// folder goes. Only a mod folder that carries the marker of this installer is deleted.
+    /// folder goes. Only a mod folder that carries the marker of this installer is deleted, and it is deleted crash-safe (<see cref="DeleteModFolder"/>).
     /// </summary>
     internal void UndoFolders(InstallHost host, Action<string> after)
     {
         var asideThere = Directory.Exists(AsidePath(host));
         if (Directory.Exists(host.ClaudeModDir) && (asideThere || NewIsInPlace(host)) && ClaudeMod.IsOurs(host.ClaudeModDir))
         {
-            GitScratch.DeleteLeavingLinkTargetsUnread(host.ClaudeModDir);
+            DeleteModFolder(host, after);
         }
 
         if (asideThere && !Directory.Exists(host.ClaudeModDir))
@@ -97,6 +97,24 @@ internal sealed partial class ModRecord
             after(ClaudeMod.Steps.AsideRestored);
         }
 
+        DeleteTemp(host);
+    }
+
+    /// <summary>
+    /// Deletes the mod folder without ever leaving it half deleted under its own name: it is first renamed to this record's temporary name, which a later run deletes by that name, and only then deleted. A delete in place goes
+    /// in directory order, so a stop in it could take the marker first and leave a folder no run would touch again (refused as "not ours", its aside never put back).
+    /// </summary>
+    private void DeleteModFolder(InstallHost host, Action<string> after)
+    {
+        DeleteTemp(host);
+        Directory.Move(host.ClaudeModDir, TempPath(host));
+        after(ClaudeMod.Steps.ModFolderMovedOut);
+        DeleteTemp(host);
+    }
+
+    /// <summary>Deletes this record's temporary folder, whole or what is left of it: the name is the record's, so it is ours without a marker.</summary>
+    private void DeleteTemp(InstallHost host)
+    {
         if (Directory.Exists(TempPath(host)))
         {
             GitScratch.DeleteLeavingLinkTargetsUnread(TempPath(host));
@@ -119,14 +137,15 @@ internal sealed partial class ModRecord
         }
     }
 
-    /// <summary>Deletes the mod folder when it carries our marker, then the mods folder when it is left empty.</summary>
-    internal static void DeleteOurFolder(InstallHost host)
+    /// <summary>Deletes the mod folder when it carries our marker (crash-safe, <see cref="DeleteModFolder"/>), what a stopped delete left under the temporary name, then the mods folder when it is left empty.</summary>
+    internal void DeleteOurFolder(InstallHost host, Action<string> after)
     {
         if (Directory.Exists(host.ClaudeModDir) && ClaudeMod.IsOurs(host.ClaudeModDir))
         {
-            GitScratch.DeleteLeavingLinkTargetsUnread(host.ClaudeModDir);
+            DeleteModFolder(host, after);
         }
 
+        DeleteTemp(host);
         if (Directory.Exists(host.ClaudeModsDir) && !Directory.EnumerateFileSystemEntries(host.ClaudeModsDir).Any())
         {
             Directory.Delete(host.ClaudeModsDir);
@@ -180,7 +199,7 @@ internal sealed partial class ModRecord
 
         if (record.Reached is ClaudeMod.Steps.Committed or ClaudeMod.Steps.Removing)
         {
-            record.FinishCommittedOrRemoved(host);
+            record.FinishCommittedOrRemoved(host, after);
 
             return;
         }
@@ -202,25 +221,24 @@ internal sealed partial class ModRecord
 
         if (registered)
         {
-            if (Directory.Exists(record.AsidePath(host)))
-            {
-                GitScratch.DeleteLeavingLinkTargetsUnread(record.AsidePath(host));
-            }
-        }
-        else
-        {
-            record.UndoFolders(host, after);
+            // The write landed: from here the run is committed, so a stop in the delete below is finished, never undone, whatever the settings say later.
+            record.Save(host, ClaudeMod.Steps.Committed);
+            after(ClaudeMod.Steps.AsideDeleting);
+            record.FinishCommittedOrRemoved(host, after);
+
+            return;
         }
 
+        record.UndoFolders(host, after);
         record.Delete(host);
     }
 
     /// <summary>The end of a committed install (the aside goes) or of a remove run (our folder goes), and then the record.</summary>
-    private void FinishCommittedOrRemoved(InstallHost host)
+    private void FinishCommittedOrRemoved(InstallHost host, Action<string> after)
     {
         if (Reached == ClaudeMod.Steps.Removing)
         {
-            DeleteOurFolder(host);
+            DeleteOurFolder(host, after);
         }
         else if (Directory.Exists(AsidePath(host)))
         {

@@ -123,6 +123,7 @@ test('the call returns only after its killed group is reaped too: with a slow re
   const { dir, program } = standIn('slow-reaper')
   const r = await run(['/usr/bin/perl', '-e', SLOW_REAPER, '--', ...launchArgv(program, 1)], { BAND_DIR: dir, BAND_MODE: 'tree' })
   assert.equal(r.code, 0, 'the slow reaper ran (90: prctl refused, 91: fork failed)')
+  for (const file of ['prog.pid', 'child.pid', 'grand.pid', 'own.pid']) assert.equal(existsSync(join(dir, file)), true, `positive control: the stand-in wrote ${file}, so an empty list means gone, not never made`)
   assert.equal(r.stdout, `rc=${EXIT_TIMEOUT} left=\n`, 'the supervisor ended by its watchdog, and every process of the tree was gone and reaped when it returned')
 })
 

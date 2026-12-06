@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { bandRows } from '../hooks/band'
-import { clean, consultationLine, cut, failureTitle, isEmpty, isUsablePath, judge, launchArgv, parseBand, phraseLabel, SUPERVISOR } from '../hooks/coai'
+import { clean, consultationLine, cut, failureTitle, isEmpty, isSafePhrase, isUsablePath, judge, KILLER, launchArgv, parseBand, phraseLabel, SUPERVISOR } from '../hooks/coai'
 import { BAND as fixture } from './fixtures/band'
 
 const ESC = '\u001b'
@@ -148,4 +148,22 @@ test('the supervisor fixes PATH first and sets its trap before the program start
   const lines = SUPERVISOR.split('\n')
   expect(lines[0]).toBe('PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
   expect(lines.findIndex(line => line.startsWith('trap '))).toBeLessThan(lines.findIndex(line => line.startsWith('setsid ')))
+})
+
+test('the supervisor reaps the program even when a signal comes right after the fork, and its trap stops the watchdog; the killer sends KILL only to a supervisor that still runs', async () => {
+  const lines = SUPERVISOR.split('\n')
+  const reap = lines.find(line => line.startsWith('reap() {')) ?? ''
+  expect(reap.includes('[ -n "$pid" ] || pid=$!')).toBe(true)
+  expect(reap.includes('kill -KILL $pid 2>/dev/null')).toBe(true)
+  expect(lines.findIndex(line => line === 'dog=')).toBeLessThan(lines.findIndex(line => line.startsWith('trap ')))
+  expect((lines.find(line => line.startsWith('trap ')) ?? '').includes('kill $dog')).toBe(true)
+  expect(KILLER.split('\n').includes('kill -0 "$sup" 2>/dev/null && kill -KILL "$sup" 2>/dev/null')).toBe(true)
+})
+
+test('every control and format character goes from what is shown, and refuses a phrase: also those no list named (U+206A, U+FFF9)', async () => {
+  expect(clean('a\u206ab\ufff9c')).toBe('abc')
+  expect(isSafePhrase('a\u206ab')).toBe(false)
+  expect(isSafePhrase('a\ufff9b')).toBe(false)
+  expect(isSafePhrase('tab\tand\r\nlines')).toBe(true)
+  expect(clean('x\u061cy\u{e0041}z\u{e0000}')).toBe('xyz')
 })

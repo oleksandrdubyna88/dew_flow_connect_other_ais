@@ -46,11 +46,13 @@ export const SUPERVISOR = [
   // Without setsid there is no process group to kill: the call does not start, and the exit says so (the program's own 127 means "cannot run").
   `command -v setsid >/dev/null 2>&1 || exit ${EXIT_NO_SETSID}`,
   'pid=',
+  'dog=',
   // reap: kill the whole group, reap the program (our own child), then wait up to half a second until no member of the group is left, not even a zombie: the orphans are reaped by their new parent, and the call
-  // must not return before that (SPEC C). Half a second keeps inside the killer's one second.
-  'reap() { [ -n "$pid" ] || return 0; kill -KILL -$pid 2>/dev/null; wait $pid 2>/dev/null; i=0; while [ $i -lt 10 ] && kill -0 -$pid 2>/dev/null; do sleep 0.05; i=$((i+1)); done; }',
-  // The trap is set BEFORE the program starts, so a signal in the first instants cannot leave it running (E3S-10).
-  "trap 'reap; [ -n \"$pidfile\" ] && rm -f \"$pidfile\"; exit 143' TERM HUP INT",
+  // must not return before that (SPEC C). Half a second keeps inside the killer's one second. A signal that comes right after the fork finds pid not yet set: $! names the child then; and a child that has not
+  // run setsid yet has no group of its own, so it is also killed by its pid.
+  'reap() { [ -n "$pid" ] || pid=$!; [ -n "$pid" ] || return 0; kill -KILL -$pid 2>/dev/null; kill -KILL $pid 2>/dev/null; wait $pid 2>/dev/null; i=0; while [ $i -lt 10 ] && kill -0 -$pid 2>/dev/null; do sleep 0.05; i=$((i+1)); done; }',
+  // The trap is set BEFORE the program starts, so a signal in the first instants cannot leave it running (E3S-10). It stops the watchdog too, so no sleep outlives the call.
+  "trap '[ -n \"$dog\" ] && kill $dog 2>/dev/null; reap; [ -n \"$pidfile\" ] && rm -f \"$pidfile\"; exit 143' TERM HUP INT",
   // The pid file: made by a hard link, so it appears whole or not at all, and an existing one (the note of a killer that came first) means: quit.
   'if [ -n "$pidfile" ]; then echo $$ >"$pidfile.$$" 2>/dev/null; ln "$pidfile.$$" "$pidfile" 2>/dev/null; got=$?; rm -f "$pidfile.$$"; [ $got -ne 0 ] && [ -e "$pidfile" ] && { rm -f "$pidfile"; exit 143; }; fi',
   'setsid "$@" & pid=$!',
@@ -79,7 +81,8 @@ export const KILLER = [
   'case $(tr "\\0" " " <"/proc/$sup/cmdline" 2>/dev/null) in *" coai-band "*) ;; *) exit 0;; esac',
   'kill -TERM "$sup" 2>/dev/null',
   'i=0; while [ $i -lt 20 ] && kill -0 "$sup" 2>/dev/null; do sleep 0.05; i=$((i+1)); done',
-  'kill -KILL "$sup" 2>/dev/null',
+  // Only a supervisor that is still there gets the KILL: one that ended in the wait leaves its pid free for another process.
+  'kill -0 "$sup" 2>/dev/null && kill -KILL "$sup" 2>/dev/null',
   'exit 0',
 ].join('\n')
 
@@ -101,13 +104,14 @@ const CSI = new RegExp('\\u001b\\[[0-?]*[ -/]*[@-~]?', 'g')
 const ESC_TWO = new RegExp('\\u001b[@-Z\\\\-_]?', 'g')
 const C1_STRING = new RegExp('[\\u0090\\u0098\\u009d\\u009e\\u009f][^\\u009c]*\\u009c?', 'g')
 const SPACES = new RegExp('[\\t\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]+', 'g')
-// The same bidirectional and invisible characters a phrase is refused for (UNSAFE_PHRASE below), the Arabic letter mark and the tag characters included; `u` reads the astral range.
-const CONTROLS = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]', 'gu')
+// Every control (Cc) and format (Cf) character: the bidirectional marks, embeddings, overrides and isolates, the invisible ones, the Arabic letter mark, U+206A..U+206F, U+FFF9..U+FFFB;
+// and the whole tag block U+E0000..U+E007F (Cf, or not yet assigned). The same rule a phrase is refused by (UNSAFE_PHRASE below) and the server applies (BandJsonMode).
+const CONTROLS = new RegExp('[\\p{Cc}\\p{Cf}\\u{e0000}-\\u{e007f}]', 'gu')
 
 /**
  * A text from the JSON, made safe to SHOW: escape sequences (CSI, OSC, the two-character ones, the C1 string forms) are cut out
- * whole, every kind of line break and tab becomes one space, and every other control, bidirectional or invisible character goes
- * (the Arabic letter mark U+061C and the tag characters U+E0000..U+E007F too).
+ * whole, every kind of line break and tab becomes one space, and every other control or format character goes (Unicode Cc and Cf: the
+ * bidirectional and invisible ones among them), and the tag characters U+E0000..U+E007F.
  * What comes back has no byte that a terminal would act on. It is for the screen only; a phrase's payload never goes through it.
  */
 export function clean(text: string): string {
@@ -152,10 +156,10 @@ export function consultationLine(c: Consultation): string {
 export const MAX_PHRASES = 30
 export const MAX_PHRASE_CHARACTERS = 2000
 /**
- * A control character other than tab, line feed and a CR that is part of CRLF, a bidirectional control, or an invisible one (zero-width space, joiners and marks U+200B..U+200F,
- * the word joiner and invisible operators U+2060..U+2064, the byte order mark U+FEFF, the Unicode tag characters U+E0000..U+E007F): a phrase with one is left out whole (E3S-9).
+ * A control character (Unicode Cc) other than tab, line feed and a CR that is part of CRLF, any format character (Unicode Cf: the bidirectional controls, the zero-width and
+ * invisible ones, the byte order mark, U+206A..U+206F, U+FFF9..U+FFFB), or a tag character U+E0000..U+E007F: a phrase with one is left out whole (E3S-9).
  */
-const UNSAFE_PHRASE = new RegExp('[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff\\u{e0000}-\\u{e007f}]', 'u')
+const UNSAFE_PHRASE = new RegExp('(?![\\t\\n])[\\p{Cc}\\p{Cf}\\u{e0000}-\\u{e007f}]', 'u')
 
 /** Whether a phrase may reach the prompt box: not blank, at most 2000 characters (code points), no unsafe character. */
 export function isSafePhrase(value: string): boolean {

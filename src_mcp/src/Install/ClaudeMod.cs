@@ -62,8 +62,11 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         /// <summary>The seam right after an undo moved the aside back, before the record goes.</summary>
         internal const string AsideRestored = "aside-restored";
 
-        /// <summary>Saved by a remove run before it unregisters: a later run deletes our folder if this one stopped before it could.</summary>
+        /// <summary>Saved by a remove run before it unregisters: a later run deletes our folder if this one stopped before it could. Also the seam right after that save.</summary>
         internal const string Removing = "removing";
+
+        /// <summary>The seam right after the mod folder was renamed to the temporary name, before that folder is deleted (<see cref="ModRecord"/>'s crash-safe delete).</summary>
+        internal const string ModFolderMovedOut = "mod-folder-moved-out";
     }
 
     /// <summary>Why the target plans nothing on native Windows (SPEC section H): the band's call needs <c>/bin/sh</c> and <c>setsid</c>.</summary>
@@ -72,11 +75,34 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
     /// <summary>Why a restore cannot put back a registration that had no coai-mcp path (a folder listed with no <c>coaiPath</c>): there is no path to write back.</summary>
     internal const string NoPathToRestore = "before that install the mod was listed with no coai-mcp path, and a restore cannot write back a registration without one; the mod is left as it is";
 
+    /// <summary>The command of an entry that names no coai-mcp path. It is a placeholder, never a path to look up (<see cref="NamesNoBinary"/>).</summary>
+    internal const string NoPathCommand = "coai-mcp";
+
+    /// <summary>What a restore does with the entry the backup saved.</summary>
+    internal enum RestoreKind
+    {
+        /// <summary>The mod was listed with a path (current or legacy): that path is registered again, with the current files.</summary>
+        ThePath,
+
+        /// <summary>The mod was not listed (turned off, or nothing of it was there): ours is taken out; a restore never turns the mod on.</summary>
+        Removal,
+
+        /// <summary>The mod was listed with no path: nothing can be written back (<see cref="NoPathToRestore"/>).</summary>
+        NoPath,
+    }
+
     /// <summary>
-    /// The entry a restore writes back for an entry the backup saved. The marks in its <c>Args</c> describe the folder and the run as they were on the disk then (old files, a stopped run, a partial registration); the binary
-    /// carries only the current files, so a restore brings back the registration of that path with the current files, and the marks are dropped. None when the saved entry names no path (<see cref="NoPathToRestore"/>).
+    /// What a restore does with <paramref name="before"/>. The marks in its <c>Args</c> describe the disk as it was then: <c>registration</c> means the folder was not listed; <c>config</c> without <c>legacy-config</c> means
+    /// there was no path.
     /// </summary>
-    internal static McpEntry? Restorable(McpEntry before) => before.Args.Contains("config") ? null : new McpEntry(before.Command, [], new Dictionary<string, string>());
+    internal static RestoreKind RestoreOf(McpEntry before) =>
+        before.Args.Contains("registration") ? RestoreKind.Removal : NamesNoPath(before) ? RestoreKind.NoPath : RestoreKind.ThePath;
+
+    /// <summary>Whether a mod entry names no coai-mcp path: its command is <see cref="NoPathCommand"/>, a placeholder.</summary>
+    internal static bool NamesNoPath(McpEntry entry) => entry.Args.Contains("config") && !entry.Args.Contains("legacy-config");
+
+    /// <summary>Whether <paramref name="entry"/> is a mod entry that names no binary — so it is never "another coai-mcp that is present", whatever file of that name the current folder holds.</summary>
+    internal static bool NamesNoBinary(IInstallTarget target, McpEntry entry) => target is ClaudeMod && NamesNoPath(entry);
 
     private const string ResourcePrefix = "CoaiMcp.claude-mod/";
 
@@ -186,7 +212,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             marks.Add("config");
         }
 
-        var command = !string.IsNullOrEmpty(state.ConfigPath) ? state.ConfigPath : !string.IsNullOrEmpty(state.LegacyPath) ? state.LegacyPath : "coai-mcp";
+        var command = !string.IsNullOrEmpty(state.ConfigPath) ? state.ConfigPath : !string.IsNullOrEmpty(state.LegacyPath) ? state.LegacyPath : NoPathCommand;
 
         return new ConfigRead.Found(new McpEntry(command, marks, new Dictionary<string, string>()), []);
     }
@@ -476,7 +502,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         context.Backup.SetState(plan.Client, plan.Kind, problems.Count == 0 ? ManifestStates.RolledBack : ManifestStates.Failed);
         var step = reachedOrStep;
         var reason = $"the mod install failed after the step '{step}' ({cause.Reason}); "
-            + (problems.Count == 0 ? "the old folder and the old registration are back" : "it could NOT be fully undone: " + string.Join("; ", problems));
+            + (problems.Count == 0 ? "the mod folder and the registration are as they were before this run" : "it could NOT be fully undone: " + string.Join("; ", problems));
 
         return new TargetOutcome(problems.Count == 0 && cause.Kind == OutcomeKind.Refused ? OutcomeKind.Refused : OutcomeKind.Failed, reason);
     }
@@ -498,20 +524,18 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             return Failed(plan, context, "writing the install record", e.Message);
         }
 
-        if (HoldsOurs(plan.File, host))
+        context.Faults.AfterState(plan.Client, plan.Kind, Steps.Removing);
+        var unregistered = Unregistered(plan, context, host, ct);
+        if (unregistered.Kind != OutcomeKind.Done)
         {
-            var outcome = FileEdit.ApplyAsync(new ClaudeMod(host), plan, context, (bytes, _) => ClaudeModSettings.Unregister(bytes, host), ct).GetAwaiter().GetResult();
-            if (outcome.Kind != OutcomeKind.Done)
-            {
-                record.Delete(host);
+            record.Delete(host);
 
-                return outcome;
-            }
+            return unregistered;
         }
 
         try
         {
-            ModRecord.DeleteOurFolder(host);
+            record.DeleteOurFolder(host, step => context.Faults.AfterState(plan.Client, plan.Kind, step));
             record.Delete(host);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -522,7 +546,26 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
         return TargetOutcome.Done;
     }
 
-    /// <summary>Whether the settings file holds any key of ours (the plan read it already, so it parses).</summary>
+    /// <summary>
+    /// Our keys taken out of the settings, through <see cref="FileEdit"/>; Done at once when the file holds none of them (a run stopped after the unregistration). The file is read again here, so one another program broke since
+    /// the plan is refused, never thrown.
+    /// </summary>
+    private static TargetOutcome Unregistered(PlannedTarget plan, ApplyContext context, InstallHost host, CancellationToken ct)
+    {
+        try
+        {
+            return HoldsOurs(plan.File, host)
+                ? FileEdit.ApplyAsync(new ClaudeMod(host), plan, context, (bytes, _) => ClaudeModSettings.Unregister(bytes, host), ct).GetAwaiter().GetResult()
+                : TargetOutcome.Done;
+        }
+        catch (JsonException e)
+        {
+            return Refused(plan, context, $"{plan.File} cannot be changed: {e.Message}");
+        }
+    }
+
+    /// <summary>Whether the settings file holds any key of ours.</summary>
+    /// <exception cref="JsonException">The file does not parse now.</exception>
     private static bool HoldsOurs(string file, InstallHost host)
     {
         var real = RealPath.Resolve(file).Path;

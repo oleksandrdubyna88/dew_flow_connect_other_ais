@@ -103,6 +103,9 @@ export interface CoaiExports {
   readonly onExhaustedMigration?: () => unknown;
 }
 
+/** The settings the Claude band's phrase file follows: the phrases themselves, and where the data directory is. */
+const PHRASES_FILE_TRIGGERS = ['coai.phrases', 'coai.dataDirectory', 'coai.dataSide'] as const;
+
 /**
  * ConnectOtherAIs — the human surface: commands, pages and no port. The review itself lives in
  * `coai-mcp`, which an MCP client owns and starts.
@@ -112,9 +115,6 @@ export interface CoaiExports {
  * storage, never onto the `PATH`. (The escalation, consultation and question watchers are gone with the
  * held gates they watched — v2 E4, story s6-dead-v1-out — so nothing here polls a directory for a question.)</p>
  */
-/** The settings the Claude band's phrase file follows: the phrases themselves, and where the data directory is. */
-const PHRASES_FILE_TRIGGERS = ['coai.phrases', 'coai.dataDirectory', 'coai.dataSide'] as const;
-
 export function activate(context: vscode.ExtensionContext): CoaiExports {
   measureMark('oldActivateStart');
   // One per window, kept for the window's life: the page is cheap to redraw and expensive to

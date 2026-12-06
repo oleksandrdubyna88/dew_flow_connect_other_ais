@@ -305,4 +305,83 @@ public sealed class TheClaudeModTargetTests
         Settings(world)["pluginConfigs"]!["coai-band"]!["options"]!["coaiPath"]!.GetValue<string>().Should().Be(world.Binary, "the path the backup saved is registered again");
         ModWorld.TreeHash(world.ModDir()).Should().Be(ModWorld.EmbeddedHash(), "the files are the current ones; a restore never writes old files back");
     }
+
+    private static InstallHost LinuxHost() => InstallHost.From(name => name switch { "HOME" => "/home/p", _ => null }, isWindows: false);
+
+    private static McpEntry ModEntry(string command, params string[] marks) => new(command, marks, new Dictionary<string, string>());
+
+    [Fact]
+    public void AModEntryWithNoPath_IsNeverTakenForAnotherCoaiMcp_EvenWhenAFileNamedCoaiMcpIsInTheCurrentFolder()
+    {
+        var host = LinuxHost();
+        var found = new ConfigRead.Found(ModEntry("coai-mcp", "stopped-run", "registration", "config"), []);
+        var inputs = new PlanInputs(Wanted.Install, "/opt/coai/coai-mcp", BinaryExplicit: false, IsWindows: false, _ => true);
+
+        var plan = ClientPlan.Plan(new ClaudeMod(host), host, found, inputs, interrupted: null);
+
+        plan.Action.Should().Be(PlanAction.Update, "an entry with no coai-mcp path names no binary; the placeholder is not a path to look up in the current folder");
+        plan.After!.Command.Should().Be("/opt/coai/coai-mcp");
+    }
+
+    [Fact]
+    public void ARestoreToAStateWithNoRegistrationAndNoPath_IsARemoval()
+    {
+        var host = LinuxHost();
+        var installed = ModEntry("/opt/b/coai-mcp");
+
+        var plan = ClientPlan.Restore(new ClaudeMod(host), host, new ConfigRead.Found(installed, []), ModEntry("coai-mcp", "stopped-run", "registration", "config"), installed);
+
+        plan.Action.Should().Be(PlanAction.Restore);
+        plan.After.Should().BeNull("before the install nothing of the mod was listed, so the restore takes it out");
+    }
+
+    [Fact]
+    public void ARestoreToAStateWhereTheModWasConfiguredButNotListed_NeverTurnsTheModOn()
+    {
+        var host = LinuxHost();
+        var installed = ModEntry("/opt/b/coai-mcp");
+
+        var plan = ClientPlan.Restore(new ClaudeMod(host), host, new ConfigRead.Found(installed, []), ModEntry("/opt/a/coai-mcp", "registration"), installed);
+
+        plan.Action.Should().Be(PlanAction.Restore);
+        plan.After.Should().BeNull("the person had the mod turned off (not in CLAUDE_CODE_PLUGIN_DIRS); a restore does not turn it on, it takes ours out");
+    }
+
+    [Fact]
+    public void ARestoreToALegacyPath_WritesThatPathBack()
+    {
+        var host = LinuxHost();
+        var installed = ModEntry("/opt/b/coai-mcp");
+
+        var plan = ClientPlan.Restore(new ClaudeMod(host), host, new ConfigRead.Found(installed, []), ModEntry("/opt/a/coai-mcp", "legacy-config", "config"), installed);
+
+        plan.Action.Should().Be(PlanAction.Restore);
+        plan.After!.Command.Should().Be("/opt/a/coai-mcp", "a legacy coaiPath is a path");
+        plan.After.Args.Should().BeEmpty("the marks describe the disk then, never the entry to write");
+    }
+
+    [Fact]
+    public async Task ASettingsFileWithAnEscapedLoneSurrogateAnywhere_IsRefusedByTheMod_AndTheRunDoesNotCrash()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        world.Put(world.ClaudeSettings, "{\"note\": \"\\ud800\"}\n"); // the JSON escape, as text
+
+        var (_, output, _) = await world.RunAsync("--binary", world.Binary);
+
+        output.Action("claude", Mod).Should().Be("refuse");
+        output.Target("claude", Mod).GetProperty("reason").GetString().Should().Contain("not valid text");
+        Directory.Exists(world.ModsDir()).Should().BeFalse("no folder was made");
+    }
+
+    [Fact]
+    public async Task ASettingsFileOfOnlyANonBreakingSpace_IsNotBlank_ItIsRefusedAsNotJson()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        world.Put(world.ClaudeSettings, "\u00a0\n");
+
+        var (_, output, _) = await world.RunAsync("--binary", world.Binary);
+
+        output.Action("claude", Mod).Should().Be("refuse", "JSON white space is space, tab, CR and LF only; the plan and the write use one test of blank");
+        world.ClaudeSettingsText.Should().Be("\u00a0\n");
+    }
 }

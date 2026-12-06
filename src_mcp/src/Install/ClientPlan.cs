@@ -127,7 +127,7 @@ internal static class ClientPlan
 
     private static PlannedTarget Moved(IInstallTarget target, string file, ConfigRead.Found found, McpEntry registered, PlanInputs inputs)
     {
-        if (LeavesAnotherStanding(registered.Command, inputs))
+        if (LeavesAnotherStanding(target, registered, inputs))
         {
             return PlannedTarget.Nothing(
                 target.Cli, target.Kind, file,
@@ -144,10 +144,14 @@ internal static class ClientPlan
     }
 
     /// <summary>
-    /// Whether ANOTHER live coai-mcp is registered and is left standing: not this path, not named with <c>--binary</c>, present on the disk, and not an older place of this one. The SAME path that is not current (a mod whose files are
-    /// old, a run that was stopped) is this binary's own to bring up to date (E3S-4).
+    /// Whether ANOTHER live coai-mcp is registered and is left standing: an entry that names a binary (a mod entry with no path names none: <see cref="ClaudeMod.NamesNoBinary"/>), and that binary is another live one. The SAME
+    /// path that is not current (a mod whose files are old, a run that was stopped) is this binary's own to bring up to date (E3S-4).
     /// </summary>
-    private static bool LeavesAnotherStanding(string registered, PlanInputs inputs) =>
+    private static bool LeavesAnotherStanding(IInstallTarget target, McpEntry registered, PlanInputs inputs) =>
+        !ClaudeMod.NamesNoBinary(target, registered) && IsAnotherLiveBinary(registered.Command, inputs);
+
+    /// <summary>Not this path, not named with <c>--binary</c>, present on the disk, and not an older place of this one.</summary>
+    private static bool IsAnotherLiveBinary(string registered, PlanInputs inputs) =>
         !SamePath(registered, inputs.Binary, inputs.IsWindows) && !inputs.BinaryExplicit && inputs.Exists(registered) && !InSameVersionsFolder(registered, inputs.Binary);
 
     /// <summary>The restore of <paramref name="target"/>: the file's entry goes back to <paramref name="before"/>, but only when it is still what the install wrote (<paramref name="after"/>).</summary>
@@ -169,15 +173,16 @@ internal static class ClientPlan
             return PlannedTarget.Refused(target.Cli, target.Kind, file, $"{file} cannot be changed: {((ConfigRead.Unreadable)read).Reason}");
         }
 
-        // The mod's saved entry carries marks of the disk as it was (old files, a stopped run): a restore writes back the registration of that path with the current files, or nothing when it named no path.
+        // The mod's saved entry carries marks of the disk as it was: a restore writes back that path with the current files, takes ours out when the mod was not listed, or does nothing when it was listed with no path.
         if (target is ClaudeMod && before is not null)
         {
-            if (ClaudeMod.Restorable(before) is not { } restorable)
+            var kind = ClaudeMod.RestoreOf(before);
+            if (kind == ClaudeMod.RestoreKind.NoPath)
             {
                 return PlannedTarget.Nothing(target.Cli, target.Kind, file, ClaudeMod.NoPathToRestore, found.ShadowedBy);
             }
 
-            before = restorable;
+            before = kind == ClaudeMod.RestoreKind.Removal ? null : new McpEntry(before.Command, [], new Dictionary<string, string>());
         }
 
         if (before is null ? found.Entry is null : before.Same(found.Entry))

@@ -80,7 +80,8 @@ an empty list. The mode stays a reader and never makes the data directory.
 - Three parts: phrase buttons (a press puts the text into the prompt box and does not send it), one row for each active
   `cons` and `consask`, each open failure in red with its title cut to 120 characters.
 - Every text from the JSON is shown as text. Control characters and escape sequences are removed from what is SHOWN.
-- **A phrase with a control or bidirectional character is left out whole** — by the server when it reads `phrases.json`, and
+- **A phrase with a control or format character (Unicode Cc or Cf: the bidirectional and invisible ones among them) or a
+  Unicode tag character is left out whole** — by the server when it reads `phrases.json`, and
   again by the mod when it reads the answer. Allowed controls: tab, line feed, and a carriage return that is part of CRLF. The
   mod also applies the limits again (30 phrases, 2000 characters by code point).
 - **A phrase has two texts.** The label of the button is the cleaned first line, cut to 40 characters. The payload of
@@ -119,6 +120,8 @@ A new target of the Claude client, kind `mod`, after the two that exist.
    `.coai-installed`. A `mods/coai-band` without it is left as it is and the target is refused with a sentence. The marker
    rule is for the mod folder only: the temporary folder and the aside are deleted by the name the install record holds
    (the shape `ClaudeMod` makes, beside the mod folder), because a stop can come before the marker is written into them.
+   The mod folder itself is deleted by first renaming it to the temporary name the record holds, then deleting that: a
+   delete goes in directory order, so a stop in it could take the marker first and leave a folder no later run would touch.
 5. It registers the mod by the measured road. With the variable road the value is appended with the delimiter of the
    platform. An entry that was there stays, byte for byte — the raw bytes of the value, escapes included. A value in the
    shell variable is replaced by the settings value (measured), so when the settings have none, the shell's entries are

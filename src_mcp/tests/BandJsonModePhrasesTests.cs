@@ -231,4 +231,13 @@ public sealed class BandJsonModePhrasesTests : IDisposable
 
         Phrases().Should().Equal(("phrase-1", "ok"), ("b", "two"));
     }
+
+    [Fact]
+    public void APhraseWithAnyFormatCharacter_IsLeftOut_NotOnlyTheListedOnes()
+    {
+        // U+206A (inhibit symmetric swapping) and U+FFF9 (interlinear annotation anchor) are format characters (Cf) that no explicit list named.
+        WriteFile("""{"phrases":[{"id":"a","text":"x\u206ay"},{"id":"b","text":"x\ufff9y"},{"id":"c","text":"ok"}]}""");
+
+        Phrases().Should().Equal(("c", "ok"));
+    }
 }

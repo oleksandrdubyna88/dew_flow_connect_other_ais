@@ -225,14 +225,15 @@ internal static class BandJsonMode
     }
 
     /// <summary>
-    /// Whether the text holds a character that must never reach a prompt box (E3S-9): a control character other than a tab, a line feed and a carriage return that is followed by a line feed (so ESC, NUL, a lone CR, DEL and the C1
-    /// controls), a bidirectional control (the marks, embeddings, overrides and isolates), or an invisible character (U+200B to U+200F, U+2060 to U+2064, U+FEFF and the Unicode tag characters U+E0000 to U+E007F). The mod applies the same rule again when it reads this answer.
+    /// Whether the text holds a character that must never reach a prompt box (E3S-9): a control character (Unicode Cc) other than a tab, a line feed and a carriage return that is followed by a line feed (so ESC, NUL, a lone CR, DEL
+    /// and the C1 controls), any format character (Unicode Cf: the bidirectional marks, embeddings, overrides and isolates, the zero-width and invisible ones, the byte order mark, U+206A to U+206F, U+FFF9 to U+FFFB), a Unicode tag
+    /// character U+E0000 to U+E007F (Cf, or not yet assigned), or a half of a surrogate pair that stands alone. The mod applies the same rule again when it reads this answer.
     /// </summary>
     internal static bool HasUnsafeCharacter(string text)
     {
-        for (var at = 0; at < text.Length; at++)
+        for (var at = 0; at < text.Length; at += char.IsSurrogatePair(text, at) ? 2 : 1)
         {
-            if (IsControlAt(text, at) || IsBidi(text[at]) || IsInvisibleAt(text, at))
+            if (IsUnsafeAt(text, at))
             {
                 return true;
             }
@@ -241,21 +242,16 @@ internal static class BandJsonMode
         return false;
     }
 
-    /// <summary>A C0 or C1 control, but not a tab, a line feed, or a carriage return that is part of CRLF.</summary>
-    private static bool IsControlAt(string text, int at) =>
-        text[at] is >= '\u007f' and <= '\u009f' || (text[at] < ' ' && !IsAllowedControlAt(text, at));
+    private static bool IsUnsafeAt(string text, int at) =>
+        !Rune.TryGetRuneAt(text, at, out var rune) || IsTagCharacter(rune) || (IsControlOrFormat(rune) && !IsAllowedControlAt(text, at));
 
+    private static bool IsControlOrFormat(Rune rune) => Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format;
+
+    private static bool IsTagCharacter(Rune rune) => rune.Value is >= 0xE0000 and <= 0xE007F;
+
+    /// <summary>A tab, a line feed, or a carriage return that is part of CRLF.</summary>
     private static bool IsAllowedControlAt(string text, int at) =>
         text[at] is '\t' or '\n' || (text[at] == '\r' && at + 1 < text.Length && text[at + 1] == '\n');
-
-    private static bool IsBidi(char c) => c is '\u061c' or '\u200e' or '\u200f' or (>= '\u202a' and <= '\u202e') or (>= '\u2066' and <= '\u2069');
-
-    private static bool IsInvisibleAt(string text, int at) =>
-        text[at] is (>= '\u200b' and <= '\u200f') or (>= '\u2060' and <= '\u2064') or '\ufeff' || IsTagCharacter(text, at);
-
-    /// <summary>A Unicode tag character U+E0000 to U+E007F is the surrogate pair U+DB40 and U+DC00 to U+DC7F; the first half of the pair is where it is seen.</summary>
-    private static bool IsTagCharacter(string text, int at) =>
-        text[at] == '\udb40' && at + 1 < text.Length && text[at + 1] >= '\udc00' && text[at + 1] <= '\udc7f';
 
     private static List<JsonElement> Consultations(string dataDir)
     {
