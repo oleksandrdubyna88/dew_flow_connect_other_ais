@@ -68,6 +68,8 @@ const LAUNCHES: Readonly<Record<string, Launch>> = {
   '--round-counts': 'reader',
   '--round-counts-merged': 'reader',
   '--providers': 'reader',
+  '--prompts-json': 'reader',
+  '--commands-json': 'reader',
   '--features': 'reader',
   '--version': 'reader',
   '--collect-bugs': 'a person acts, refused by the server',

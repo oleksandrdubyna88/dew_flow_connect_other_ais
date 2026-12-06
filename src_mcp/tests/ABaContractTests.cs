@@ -32,6 +32,11 @@ public sealed class ABaContractTests
         return ((YamlRead.Parsed)Reader.Read(text)).Root.Should().BeOfType<YamlMap>().Subject;
     }
 
+    /// <summary>The coder sets <c>status</c> on a task after the plan exists (epoch 4 BUDGET.md section 7); the BA writes a new plan, which has no status. So the round trip leaves it out.</summary>
+    private const string ProgressKey = "status";
+
+    private static YamlMap WithoutProgress(YamlMap map) => map with { Entries = [.. map.Entries.Where(entry => entry.Key != ProgressKey)] };
+
     private static string Str(YamlMap map, string key) => ((YamlScalar)map.Find(key)!.Value).Text;
 
     private static IReadOnlyList<string> Strings(YamlMap map, string key) => [.. ((YamlList)map.Find(key)!.Value).Items.Select(item => ((YamlScalar)item).Text)];
@@ -57,13 +62,24 @@ public sealed class ABaContractTests
     [MemberData(nameof(TaskFiles))]
     public void EmitThenRead_GivesEqualNodes_ForEveryV2TaskFile(string file)
     {
-        var original = Map(file);
+        var original = WithoutProgress(Map(file));
         original.Entries.Select(entry => entry.Key).Should().BeSubsetOf(["id", "title", "kind", "complexity", "dependsOn", "parallel", "files", "dod", "security"], "a key the emitter cannot write would be lost");
 
         var emitted = WorkPlanYaml.Task(TaskOf(original));
 
         var read = Reader.Read(emitted).Should().BeOfType<YamlRead.Parsed>(emitted).Subject.Root;
         Same(read, original).Should().BeTrue($"{file} must come back as the same nodes. Emitted:\n{emitted}");
+    }
+
+    [Fact]
+    public void ATaskWithAStatus_RoundTripsWithoutIt_AndKeepsEveryOtherKeyInOrder()
+    {
+        const string text = "id: t1-x\ntitle: \"A task\"\nkind: code\ncomplexity: 2\nstatus: done  # set by the coder\ndependsOn: []\nparallel: false\nsecurity: false\nfiles:\n  - a.cs\ndod:\n  - id: d1\n    item: \"one line\"\n";
+        var original = WithoutProgress(((YamlRead.Parsed)Reader.Read(text)).Root.Should().BeOfType<YamlMap>().Subject);
+
+        original.Entries.Select(entry => entry.Key).Should().Equal("id", "title", "kind", "complexity", "dependsOn", "parallel", "security", "files", "dod");
+        var emitted = WorkPlanYaml.Task(TaskOf(original));
+        Same(((YamlRead.Parsed)Reader.Read(emitted)).Root, original).Should().BeTrue($"Emitted:\n{emitted}");
     }
 
     [Theory]

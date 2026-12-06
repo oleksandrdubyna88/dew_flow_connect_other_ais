@@ -49,6 +49,9 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         new[] { "--features" },
         // The Claude mod's band: lists consultation files and reads the notices tail; answers three empty lists for a folder that is not there.
         new[] { "--band-json" },
+        // The prompts and the commands the extension's page lists (epoch 4 E4 s2): the first reads override files under prompts/ of the data folder if there are any; the second reads the settings file for the roles hook text.
+        new[] { "--prompts-json" },
+        new[] { "--commands-json" },
         // What each item of a plan cost (v2 E3.S8): reads the rounds database read-only; the folder argument is this test's own build output, inside the checkout.
         new[] { "--plan-report", AppContext.BaseDirectory, "--json" },
         // A work plan checked (epoch 3 E1 s2): reads the working tree and the settings file, never opens the data directory; this test's own build output has no feature.yaml, so it answers 65 and still makes nothing.

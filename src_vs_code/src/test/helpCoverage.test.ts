@@ -419,6 +419,9 @@ const SELF_EVIDENT: Record<string, string> = {
   'coai.attachSession': 'It is the play button on a session row of the “Saved sessions” view, hidden from the command palette because it needs the row; the view has no article before the real pass of epoch 4 E2 story s4 writes one.',
   'coai.resumeSession': 'It is the continue button on a session row of the “Saved sessions” view, hidden from the command palette because it needs the row; the view has no article before the real pass of epoch 4 E2 story s4 writes one.',
   'coai.cancelSessionsWait': 'It is the cancel button on a row that says “Waiting for your answer in creds”; the row itself tells the person to use it, and the command is hidden from the command palette.',
+  // The pages built on the kit (v2 epoch 4 E4): the command of a page needs no article, because the page says what it is for in its own title and its buttons say what they do.
+  'coai.openPage': 'It is hidden from the palette: it takes the id of a page as its argument, and a menu entry or another command gives it one, so there is nothing for a reader to type.',
+  'coai.openPromptsPage': 'It opens the page called Prompts and Commands, which lists every text coai sends to a model or gives to the main AI, with its size, and says on the page itself what each button does.',
 };
 
 const SETTING_ALIAS: Record<string, string> = {

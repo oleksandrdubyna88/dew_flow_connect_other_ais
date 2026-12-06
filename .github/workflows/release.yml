@@ -236,7 +236,9 @@ jobs:
     # the other four platforms uploaded. A timeout is not a test failure; it only ever strands a draft.
     # 30 went the same way: real win-x64 legs took 27:48 and 29:41 of it, and on 2026-11-04 three trials were
     # cancelled at 30, with `Build and test` alone at 27 to 30 minutes. 45, as `server-binaries`.
-    timeout-minutes: 45
+    # 90 since 2026-12-03: the same whole suite took 33 to 43 minutes in CI's macOS and Windows jobs, and was
+    # cancelled at 45 there three times; a timeout here only strands a draft release.
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
@@ -692,6 +694,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      packages: read
     defaults:
       run:
         working-directory: src_vs_code
@@ -739,7 +742,17 @@ jobs:
           npm ci --ignore-scripts --prefix .agents/conventions
           node .agents/conventions/tools/rules.mjs check --repo .
 
-      - run: npm ci
+      # The install that reads the kit package from GitHub Packages carries this job's token, and this job may write the release: so no
+      # dependency's lifecycle script runs while the token is in the environment (--ignore-scripts, SonarCloud githubactions:S6505, as the
+      # sonarcloud job does). The scripts the package needs (esbuild's and vsce-sign's install steps) run in the next step, from the
+      # lockfile's packages already on disk, with no token: `npm rebuild` fetches nothing.
+      - name: Install the extension's toolchain (no lifecycle scripts while the token is set)
+        run: npm ci --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The dependencies' install scripts, without the token
+        run: npm rebuild
 
       # The manifest version IS the release version; a tag that disagrees with it would publish
       # a lie. Refuse rather than reconcile.

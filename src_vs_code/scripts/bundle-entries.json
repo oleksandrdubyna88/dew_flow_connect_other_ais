@@ -1,5 +1,5 @@
 {
-  "_": "The one list of bundles, read by scripts/bundle.mjs (npm run bundle), scripts/entry-firewall.mjs and src/test/entryPurity.test.ts. One CommonJS esbuild entry per module: the extension host loads CommonJS, ESM splitting is not used, and duplicate code costs disk, not start time. 'firewall' bundles are bounded by entry-firewall.mjs (allowed inputs and external imports); 'budgetBytes' is the minified size ceiling; 'forbidInputs' lists files a bundle must not contain (the once-per-host state lives in the runtime bundle only).",
+  "_": "The one list of bundles, read by scripts/bundle.mjs (npm run bundle), scripts/entry-firewall.mjs and src/test/entryPurity.test.ts. One CommonJS esbuild entry per module: the extension host loads CommonJS, ESM splitting is not used, and duplicate code costs disk, not start time. 'firewall' bundles are bounded by entry-firewall.mjs (allowed inputs and external imports); 'budgetBytes' is the minified size ceiling; 'options' is merged over 'common' for that row (a page bundle is a browser IIFE, not a CommonJS module of the host); 'ship': false marks a bundle that exists for a test and is kept out of the package (.vscodeignore); 'forbidInputs' lists files a bundle must not contain (the once-per-host state lives in the runtime bundle only).",
   "common": { "format": "cjs", "platform": "node", "external": ["vscode"], "minify": true },
   "bundles": [
     {
@@ -28,7 +28,7 @@
       "id": "chat",
       "entry": "shell/modules/chat/index.ts",
       "out": "dist/modules/chat.js",
-      "budgetBytes": 672768,
+      "budgetBytes": 681984,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
@@ -43,6 +43,30 @@
       "entry": "shell/modules/sessions/index.ts",
       "out": "dist/modules/sessions.js",
       "budgetBytes": 53248,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
+    },
+    {
+      "id": "page-demo",
+      "entry": "pages/demo.ts",
+      "out": "dist/test-pages/demo.js",
+      "budgetBytes": 40960,
+      "ship": false,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"],
+      "options": { "platform": "browser", "format": "iife", "external": [] }
+    },
+    {
+      "id": "page-prompts",
+      "entry": "pages/prompts.ts",
+      "out": "dist/pages/prompts.js",
+      "budgetBytes": 32768,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"],
+      "options": { "platform": "browser", "format": "iife", "external": [] }
+    },
+    {
+      "id": "pages",
+      "entry": "shell/modules/pages/index.ts",
+      "out": "dist/modules/pages.js",
+      "budgetBytes": 32768,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {

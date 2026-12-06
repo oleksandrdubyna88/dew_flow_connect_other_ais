@@ -9,6 +9,7 @@ import {
   stub, type Stub,
 } from './roundsLogPageHarness';
 import { ownedTemp } from './ownedTemp';
+import { pageOf } from './notificationsHarness';
 import { stylesheet, type Rule } from './cssRules';
 
 /**
@@ -1360,4 +1361,24 @@ test('a hostile model id is escaped on the opened row', () => {
 
   assert.match(rows, /written with &lt;img src=x onerror=alert\(1\)&gt; \(main\)/, 'the model id was not escaped');
   assert.doesNotMatch(rows, /<img src=x/, 'markup from a model id reached the page');
+});
+
+// ---- the notifications page: the tab "Secret findings" and the row of coder-tool-unknown (v2 epoch 4 E4 s4) ----
+
+test('the minified notifications page still defines the functions it embeds by source text, and its script parses', () => {
+  const html = pageOf('');
+  const script = html.slice(html.indexOf('<script'), html.lastIndexOf('</script>'));
+  const body = script.slice(script.indexOf('>') + 1);
+
+  for (const name of ['compareRows', 'asInstant']) {
+    assert.ok(new RegExp(`var ${name}\\s*=\\s*function`).test(body), `${name} is not defined in the page the bundle produces — this is the 0.29.10 defect`);
+  }
+  assert.doesNotThrow(() => new Function(body), 'the notifications page script is not valid JavaScript');
+});
+
+test('the minified notifications page lists the tab of secret findings among its tabs and holds a finding row in it', () => {
+  const html = pageOf(fs.readFileSync(path.join(ROOT, 'src', 'test', 'fixtures', 'notices-secret-and-tool.jsonl'), 'utf8'));
+
+  assert.match(html, /id="tab-secret-findings"[^>]*>Secret findings <span class="many">2<\/span>/);
+  assert.ok(html.includes('<code>remote: ghp_[vendor-key]</code>'), 'the context of a finding is in the page');
 });

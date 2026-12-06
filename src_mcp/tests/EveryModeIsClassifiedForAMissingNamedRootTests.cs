@@ -7,8 +7,8 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// Every mode of <c>coai-mcp</c> says what it does with a NAMED data folder that is missing
 /// (research/PLAN_names_and_a_missing_root.md): it is a writer the dispatch refuses (<c>Program.WriterModes</c>), a mode the
-/// reader test runs against a missing root, serve (<c>Program.ServeRefusal</c>), or a mode whose code never reaches the data
-/// directory, named below with why.
+/// reader test runs against a missing root, serve (<c>Program.ServeRefusal</c>), a mode whose code never reaches the data
+/// directory, named below with why, or a mode with a rule of its own for it (<c>--ask-hook</c>).
 /// </summary>
 /// <remarks>
 /// The code gate's third round: <c>WriterModes</c> is a hand-kept list, so a NEW mode that writes under the data directory
@@ -38,6 +38,15 @@ public sealed class EveryModeIsClassifiedForAMissingNamedRootTests
         [Program.Startup.Usage] = "an unknown argument: prints why and exits 64",
     };
 
+    /// <summary>
+    /// Modes that reach the data directory and have a rule of their own for a missing named root — and say it. <c>--ask-hook</c> must exit 0 with an empty stdout for EVERY fault
+    /// (epoch 4 E1 SPEC B), so the writers' refusal (74) is wrong for it; <c>TheAskHookModeTests</c> runs the real binary against a missing root and holds the rule.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<Program.Startup, string> HasItsOwnRule = new Dictionary<Program.Startup, string>
+    {
+        [Program.Startup.AskHook] = "fails open: a missing named data root prints nothing and exits 0, and makes no folder (Hooks/AskHookMode.cs; TheAskHookModeTests names --ask-hook)",
+    };
+
     /// <summary>The flags the reader test runs against a missing root, read from its source — every literal it passes.</summary>
     private static IReadOnlySet<Program.Startup> HeldByTheReaderTest()
     {
@@ -54,7 +63,8 @@ public sealed class EveryModeIsClassifiedForAMissingNamedRootTests
             .Where(mode => !Program.WriterModes.Contains(mode)
                 && !readers.Contains(mode)
                 && mode != Program.Startup.Serve
-                && !NeverReachesTheDataDirectory.ContainsKey(mode))
+                && !NeverReachesTheDataDirectory.ContainsKey(mode)
+                && !HasItsOwnRule.ContainsKey(mode))
             .ToList();
 
         unclassified.Should().BeEmpty(
@@ -67,7 +77,7 @@ public sealed class EveryModeIsClassifiedForAMissingNamedRootTests
     {
         var readers = HeldByTheReaderTest();
 
-        Program.WriterModes.Where(mode => readers.Contains(mode) || NeverReachesTheDataDirectory.ContainsKey(mode))
+        Program.WriterModes.Where(mode => readers.Contains(mode) || NeverReachesTheDataDirectory.ContainsKey(mode) || HasItsOwnRule.ContainsKey(mode))
             .Should().BeEmpty("a writer the dispatch refuses cannot also be a mode that makes nothing");
     }
 }

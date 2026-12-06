@@ -1,7 +1,7 @@
 # W9 — WSL on this PC, measured in a disposable distro
 
 > Status: **record, 2026-11-26.** Measurement W9 of
-> [../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md),
+> [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md),
 > § 5: the gate for its epic E3, WSL on this PC. What the plan took from it is in that § 5. The one item it left
 > open for the owner (the login session of surprise 1) was answered the same day: the owner accepted the session,
 > as the plan's decision 25. The parts (a) to (g) as the plan set them are in the plan's appendix, § K.7, and the

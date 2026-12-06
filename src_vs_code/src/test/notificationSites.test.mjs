@@ -294,14 +294,14 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // 181 -> 176 on 2026-11-23 (v2 E4, story s6-dead-v1-out), five sites removed (E4) with the escalation watcher and its answer flow: the modal of a waiting review
 // (`a-review-is-waiting`), the answer that could not be written (`answer-not-written`), a question already answered elsewhere (`question-already-answered`),
 // an id that is not a file name (`question-id-is-not-a-filename`) and "no review is waiting" (`no-question-waiting`). The server has no held gate left to ask.
-// 176 -> 177 on 2026-11-24 (E1.S1 of todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_S1_spec.md), one site: a "Not this host" or a stop that the refusals
+// 176 -> 177 on 2026-11-24 (E1.S1 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_S1_spec.md), one site: a "Not this host" or a stop that the refusals
 // file did not take (`remote-host-refusal-not-kept`, a warning with the one action Save now). The two sites the first text of the spec added do not exist.
-// 177 -> 179 on 2026-11-24 (E1.S4 of todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md), two sites of the accounts list's window: the daily notice of the
+// 177 -> 179 on 2026-11-24 (E1.S4 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md), two sites of the accounts list's window: the daily notice of the
 // hosts the round allowed by itself (`accounts-hosts-allowed`, one action Open settings) and the first-round notice that the hosts a person allowed are now read every
 // 10 minutes (`accounts-read-every-ten-minutes`).
-// 179 -> 180 on 2026-11-26 (E2.S1 of todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2_S1_spec.md), three codes: the per-host question `read-remote-session` goes, the one
+// 179 -> 180 on 2026-11-26 (E2.S1 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2_S1_spec.md), three codes: the per-host question `read-remote-session` goes, the one
 // question `read-accounts-permission` (a modal) and the notice of an Allow that the file did not take `accounts-permission-not-kept` (a warning with the action Save now) come.
-// 180 -> 179 on 2026-11-26 (E2.S4 of todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md), three codes: the two notices of E1.S4 go (`accounts-hosts-allowed`, `accounts-read-every-ten-minutes`) and
+// 180 -> 179 on 2026-11-26 (E2.S4 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md), three codes: the two notices of E1.S4 go (`accounts-hosts-allowed`, `accounts-read-every-ten-minutes`) and
 // the one notice of the tab comes (`accounts-can-be-shown`, one action Open).
 // 179 -> 184 on 2026-12-03 (epoch 4 E2 s3 t1, the saved sessions commands), five codes of the sessions module: `sessions-command-done`, `sessions-command-refused`, `sessions-no-host-entry`,
 // `sessions-no-session-row` and `sessions-reconnect-gave-up`. The words of creds are in the field `shown`, which the ledger does not keep.

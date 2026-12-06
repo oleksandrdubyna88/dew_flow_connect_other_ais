@@ -176,6 +176,29 @@ No version of the CLI of claude, codex or agy refuses or stops anything, and non
 
 The design is in [ARCHITECTURE.md](ARCHITECTURE.md#role-jobs-and-the-ba-v2-epoch-3), [the coder](ARCHITECTURE.md#the-coder-v2-epoch-3), [the work scheduler](ARCHITECTURE.md#the-work-scheduler-v2-epoch-3) and [the key pool](ARCHITECTURE.md#the-claude-key-pool-v2-epoch-3).
 
+## Questions your AI asks you (v2, the ask hook)
+
+Claude Code can ask you a question with a widget (the tool `AskUserQuestion`). `coai-mcp --setup-clients` (or `--install`) can register a hook for it. Then the **first question of a session is answered by your consultants** (the rows of `COAI_CONSASK_ROWS`) as if you gave the answer, and the AI goes on. For the **next 30 minutes of that session** the hook answers nothing, so the next question reaches **you** in the normal widget.
+
+- **It fails open.** The hook always exits 0 and prints one JSON object or nothing. If the rows do not agree (a strict majority of the launched rows must give the same labels, for every question), all fail, give a label that was not offered, the time is over (105 s), or the input is not the measured shape, Claude Code shows its own widget. A hook that cannot start, runs too long or fails does the same: the widget is shown.
+- **What the AI gets.** A normal answer of a person, made only of the labels that were offered (for several choices: the labels joined by a comma and one space, as the widget does). A model cannot put free text into it.
+- **Where you see the answers.** On the notifications page: `ask-hook-answered` (the questions, the labels, the models that agreed; no toast), `ask-hook-not-settled` and `ask-hook-failed`. The consask record of the call is marked as asked by the hook.
+- **The switch.** `COAI_ASK_HOOK=0` turns the hook off with no new install. It is read like every other setting.
+- **The install.** The group in `hooks.PreToolUse` (matcher `AskUserQuestion`, `args: ["--ask-hook"]`, `timeout: 120`) is written only when the capability record `claude.askHook` in `shared/install-clients.json` says `measured`: the answer skips the widget, and an empty output, a timeout and a failure still show it, in every permission mode of the record (`default`, `plan`, `acceptEdits`, `auto`). A group of yours is never touched. The Claude Code version is history and gates nothing.
+- Codex and agy have no hook of this kind. The window of 30 minutes is not a setting.
+
+The design is in [ARCHITECTURE.md](ARCHITECTURE.md#the-askuserquestion-hook-v2-epoch-4) and the measures are in `v2/epoch-4/e1-ask-hook/RESULTS_s1_spike.md`.
+
+## The Prompts and Commands page (v2, epoch 4)
+
+One page lists every text that coai gives to a model, so that you can read it and change it in one place. It opens from the entry "CoAI: Prompts and Commands" in the title bar of the coai sidebar, or from the command of that name (`coai.openPromptsPage`). Nothing of the page is loaded until the first time it is opened.
+
+- **Two tabs.** *Prompts* are the texts the server sends to reviewers, consultants and role jobs, plus your chat presets. *Commands* are what coai gives the main AI itself: the server instructions, the description of each tool, the `cons` prompt, the text of the roles hook. The Commands tab is read-only.
+- **What a facet is.** The group a text belongs to: gates, review, documents, cons, consask, chat, roles or coder. The chips above the table show each group with its count; the chip *overridden* shows the prompts you changed. Chips of different groups narrow each other (a prompt must match all of them), chips of the same group add up, and the search box narrows what the chips leave. The count on a chip is what you would see if you pressed it.
+- **The size columns.** *Bytes* is the size of the text that is in force now (UTF-8). *Tokens (estimate)* is the bytes divided by 4, and is marked with `~` because it is an estimate and not what any model counts. A text over 3000 bytes carries the mark *long*. The table opens sorted by size, largest first.
+- **How an override is saved.** Open a row, change the text, press Save. The page writes one file, `<data directory>/prompts/<prompt id>.md`, and the server uses it from the next call. An empty text is a restore. The server stays the one that reads: after every write the page asks it again and shows what it now uses, and under an override it keeps showing the shipped text. The server reads an override file only up to 64 KiB, and its list tells the page that number (`overrideCapBytes`): a longer text is refused with its size and the limit BEFORE anything is written, so the override the server uses now stays. A file put there by hand that is larger, a link or not a regular file is not read, and the page shows why beside the prompt.
+- **How it is restored.** Restore deletes that file; the shipped text is in force again. A command row, a chat preset and a prompt the server calls not editable have no Save and no Restore, and the page shows the server's reason. The chat presets keep their own setting: the button *Open the setting* opens it.
+
 ## Security lane
 
 The optional **Security lane** adds reviewer/prompt pairs beside ordinary code and feature reviews.
@@ -225,9 +248,29 @@ Initialize the committed rules version before building:
 git submodule update --init .agents/conventions
 npm ci --ignore-scripts --prefix .agents/conventions
 node .agents/conventions/tools/rules.mjs check --repo .
-npm ci --prefix src_vs_code
+NODE_AUTH_TOKEN="$(gh auth token)" npm ci --prefix src_vs_code
 npm test --prefix src_vs_code
 ```
+
+### The UI kit package (a private-scope install from GitHub Packages)
+
+The extension's pages are built on `@oleksandrdubyna88/vscode-webview-kit` (a devDependency at the exact version 0.2.0; the extension has no runtime dependency).
+The package is on GitHub Packages, and GitHub Packages answers a reader that has no access with 401 even for a public package. `src_vs_code/.npmrc` is committed and
+sends only the scope `@oleksandrdubyna88` to `https://npm.pkg.github.com`; it reads the access value from the environment variable `NODE_AUTH_TOKEN` and holds none.
+
+An authorised developer gives the value to the ONE install command, from the GitHub CLI session of that developer, and to nothing else:
+
+```sh
+gh auth refresh --scopes read:packages   # once, if `gh auth status` does not list read:packages (or write:packages, which includes it)
+NODE_AUTH_TOKEN="$(gh auth token)" npm ci --prefix src_vs_code
+```
+
+The value never goes into `.npmrc`, a shell profile (`export NODE_AUTH_TOKEN=...`) or a script, and is never printed (no `echo`, no `set -x`, no log of the command with the value expanded).
+Every other `npm` command (`npm test`, `npm run lint`) works without it once the packages are installed. **Without the access** `npm ci` fails with the registry's refusal:
+`npm error code E401`, `401 Unauthorized - GET https://npm.pkg.github.com/download/@oleksandrdubyna88/vscode-webview-kit/0.2.0/... - unauthenticated`. The cure is the command above
+with a session that holds the read right for packages (`gh auth login`, or `gh auth refresh --scopes read:packages`). In CI each job that installs the extension has
+`permissions: packages: read` and gives `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` to its install step only; a job that cannot read the package is red, never skipped.
+If the package refuses the repository's own job, the owner grants this repository read access in the package's "Manage Actions access".
 
 Node 22 is used in CI. Claude Code and Codex enter through AGENTS and the shared ENTRY;
 project policy is in `.agents/PROJECT.md` and local rules in `.agents/rules`. Edit shared

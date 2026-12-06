@@ -28,3 +28,4 @@ dod:
     item: "a message from a page is checked by type and by field before the host acts on it; an unknown message does nothing"
   - id: d5
     item: "entryPurity.test.ts and the entry firewall pass; the entry bundle stays inside 16 KiB"
+status: done

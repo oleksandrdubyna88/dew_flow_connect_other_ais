@@ -18,3 +18,4 @@ dod:
     item: "runPage loads the minified bundle that npm run bundle made, runs it against a DOM and lets a test click, type and read; it follows the pattern of bundledPage.test.ts"
   - id: d3
     item: "the chips test runs the shipped bundle of a small demo page, and it fails when the filter line is removed from the page (the test says how this was checked)"
+status: done

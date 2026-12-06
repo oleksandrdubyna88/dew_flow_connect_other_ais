@@ -36,10 +36,9 @@ internal static class CoderPrompt
     /// </summary>
     internal static string Build(CoderPromptInputs inputs, RolePrompts prompts, ICoderVendor vendor)
     {
-        var written = prompts.Written(vendor.PromptId);
-        var custom = !string.IsNullOrWhiteSpace(written);
+        var layered = prompts.Layered(vendor.PromptId, () => PromptTemplate.Embedded(vendor.PromptResource));
 
-        return PromptTemplate.Fill("coder", custom ? written : PromptTemplate.Embedded(vendor.PromptResource), Values(inputs), strict: !custom);
+        return PromptTemplate.Fill("coder", layered.Text, Values(inputs), strict: !layered.Overridden);
     }
 
     /// <summary>The heading of the block coai writes after the prompt (SPEC C9 item 6).</summary>

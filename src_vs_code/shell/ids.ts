@@ -26,6 +26,12 @@ export const MODULE_INSTALL = 'install';
 export const MODULE_SESSIONS = 'sessions';
 
 /**
+ * The pages built on the UI kit (v2 epoch 4 E4 s1): `coai.openPage` and the `coaiPage` serializer load this module, never the legacy one. It is loaded on the first open
+ * of a page or the first restored page tab — never at activation — and a page's own bundle is read by its webview.
+ */
+export const MODULE_PAGES = 'pages';
+
+/**
  * The state that must exist once per host (notify suppressor, the notification ledger's gap, the data root, the findings board): one module the
  * loader memoises and hands to every bundle by reference, so no bundle carries a copy (`src/runtimeState.ts`).
  */
@@ -42,6 +48,9 @@ export const VIEW_SESSIONS = 'coai.sessions';
 
 /** The chat tab's webview type, restored after a reload by a serializer. */
 export const PANEL_CHAT = 'coaiChat';
+
+/** The webview type of every page built on the kit (one panel for each page id), restored after a reload by a serializer. */
+export const PANEL_PAGE = 'coaiPage';
 
 /**
  * The commands that belong to the chat module: each one is a way to open, find or leave a chat. `COMMANDS` below holds them too, in
@@ -70,6 +79,16 @@ export const INSTALL_COMMANDS: readonly string[] = [
   'coai.installServer',
 ];
 
+/** `coai.openPage` opens the page its argument names (a fixed list); `coai.openPromptsPage` is the sidebar's menu entry for the Prompts and Commands page, which a menu cannot give an argument. */
+export const OPEN_PAGE = 'coai.openPage';
+export const OPEN_PROMPTS_PAGE = 'coai.openPromptsPage';
+
+/** The commands that belong to the pages module: the ones that open a page of the kit. `COMMANDS` holds them too, in `package.json` order. */
+export const PAGE_COMMANDS: readonly string[] = [
+  'coai.openPage',
+  'coai.openPromptsPage',
+];
+
 /** The commands that belong to the sessions module: the refresh of the saved-sessions view, and the cancel of a wait for creds. `COMMANDS` holds them too, in `package.json` order. */
 export const SESSIONS_COMMANDS: readonly string[] = [
   'coai.refreshSessions',
@@ -79,10 +98,10 @@ export const SESSIONS_COMMANDS: readonly string[] = [
   'coai.resumeSession',
 ];
 
-/** The module that runs a command: chat for the chat commands, install for the install command, sessions for the sessions commands, legacy for everything else. */
+/** The module that runs a command: chat for the chat commands, install for the install command, pages for the page command, sessions for the sessions commands, legacy for everything else. */
 export const moduleOf = (command: string): string => (CHAT_COMMANDS.includes(command)
   ? MODULE_CHAT
-  : INSTALL_COMMANDS.includes(command) ? MODULE_INSTALL : SESSIONS_COMMANDS.includes(command) ? MODULE_SESSIONS : MODULE_LEGACY);
+  : INSTALL_COMMANDS.includes(command) ? MODULE_INSTALL : PAGE_COMMANDS.includes(command) ? MODULE_PAGES : SESSIONS_COMMANDS.includes(command) ? MODULE_SESSIONS : MODULE_LEGACY);
 
 /**
  * Every command `contributes.commands` lists, in that order. `shellIds.test.ts` fails when this list and
@@ -129,4 +148,6 @@ export const COMMANDS: readonly string[] = [
   'coai.createSession',
   'coai.attachSession',
   'coai.resumeSession',
+  'coai.openPage',
+  'coai.openPromptsPage',
 ];

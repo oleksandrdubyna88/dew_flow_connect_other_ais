@@ -3,6 +3,23 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [2.3.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.2.0...extension-v2.3.0) (2026-12-03)
+
+
+### Features
+
+* **mcp:** v2 epoch 3 E2 — the coder: one task to green in a boundary unit, its key pool, the nested-repository and main-checkout guards ([#1054](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1054)) ([82b37bd](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/82b37bdf66b3b32212330c35dee70dbbed8deec1))
+* **mcp:** v2 epoch 3 E3 — roles complete: scout, judge, codex and agy coders, failover, sign-in copies ([#1071](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1071)) ([89d1719](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/89d171909238e0dac1986ae5b21659e58b369f26))
+* **mcp:** v2 epoch 3 E4 — adapters dotnet + node, coder hardening ([#1080](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1080)) ([48ff5c6](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/48ff5c604ff3cdd1ece808ac6cb4805cdb78b8e0))
+* **mcp:** v2 epoch-3 E1 — external-role jobs, router + failover, work-plan schema, BA role (draft) ([#1037](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1037)) ([afa7c81](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/afa7c8190e51e01f99f95125d80ac2610d1e16e9))
+
+
+### Bug Fixes
+
+* **extension:** another window's accounts page follows a Stop, Start, withdrawal or Allow (F1) ([#1085](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1085)) ([67f678f](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/67f678f5a17f17d820efdaac98c2bd6c642a17aa))
+* **extension:** the accounts feature review — root bootstrap tools from system folders only, the new-grant question names Codex, five reliability fixes, Codex version ([#1072](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1072)) ([4e8a088](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/4e8a0880dcc1b39cd66d7455c4b9a02126db7ff0))
+* **extension:** the accounts feature review, round 2 — root warning kept on redacted rows, agy block kept apart from a redacted email, first-call duration; long test files split ([#1083](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1083)) ([a7cde76](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/a7cde76d4e312b78ed7dc0e9d96baab101c4785d))
+
 ## [2.2.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.1.1...extension-v2.2.0) (2026-11-27)
 
 

@@ -29,3 +29,4 @@ dod:
     item: "the bundle step writes the kit stylesheet one time to dist/pages/kit.css"
   - id: d7
     item: "stop rule: when CI cannot read the package after one fix round, the task stops and the lead asks the owner to give this repository read access to the package"
+status: done

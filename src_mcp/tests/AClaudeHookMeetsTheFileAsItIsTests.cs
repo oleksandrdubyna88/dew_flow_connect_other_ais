@@ -40,7 +40,8 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         handlers[0]["command"]!.GetValue<string>().Should().Be(world.Binary);
         handlers[0]["timeout"]!.GetValue<int>().Should().Be(25, "the person's own timeout stays; only the command is replaced");
         world.ClaudeSettingsText.Should().NotContain(OldPath);
-        ClaudeHookFixtures.AddedLines(WithOldHook().Replace(OldPath, world.BinaryJson), world.ClaudeSettingsText).Should().BeEmpty("the one changed line is the command, in place");
+        var added = string.Join('\n', ClaudeHookFixtures.AddedLines(WithOldHook().Replace(OldPath, world.BinaryJson), world.ClaudeSettingsText));
+        added.Should().NotContain("--roles").And.Contain("AskUserQuestion", "the one changed line is the command, in place; the only lines added are the group of the AskUserQuestion target");
         JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["SessionStart"]![0]!["hooks"]![0]!["command"]!.GetValue<string>().Should().Be("node", "the foreign group did not move");
     }
 
@@ -64,7 +65,6 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
     [Theory]
     [InlineData("[1, 2]")]
     [InlineData("{ \"hooks\": [1] }")]
-    [InlineData("{ \"hooks\": { \"SessionStart\": {} } }")]
     [InlineData("{ // a comment\n \"hooks\": {} }")]
     public async Task AWronglyShapedSettings_IsRefused_BytesUnchanged(string bad)
     {
@@ -76,6 +76,22 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         code.Should().Be(78);
         output.Action("claude", "hook").Should().Be("refuse");
         world.ClaudeSettingsText.Should().Be(bad);
+    }
+
+    [Fact]
+    public async Task AWronglyShapedSessionStart_RefusesTheHookAlone_AndTheAskHookAddsItsOwnEvent_NextToIt()
+    {
+        using var world = InstallWorld.Create(codex: false);
+        const string Bad = "{ \"hooks\": { \"SessionStart\": {} } }";
+        world.Put(world.ClaudeSettings, Bad);
+
+        var (code, output, _) = await world.RunAsync("--binary", world.Binary);
+
+        code.Should().Be(78);
+        output.Action("claude", "hook").Should().Be("refuse");
+        output.Action("claude", "ask-hook").Should().Be("add", "each target judges its own event: PreToolUse is a list that can be added to");
+        world.ClaudeSettingsText.Should().Contain("\"SessionStart\": {}", "the wrongly shaped event is as the person wrote it");
+        JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["SessionStart"]!.AsObject().Should().BeEmpty();
     }
 
     private static InstallFaults ForeignWriterOnAttempts(int lastAttempt, List<int> seen) => new(
@@ -99,8 +115,9 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         var (code, output, err) = await world.RunAsync(world.Deps(faults: ForeignWriterOnAttempts(2, seen)), "setup-clients", "--binary", world.Binary);
 
         code.Should().Be(0, err);
-        seen.Should().Equal(1, 2, 3);
+        seen.Should().Equal([1, 2, 3, 1, 2, 3], "one read-again cycle for each of the two settings targets");
         output.Action("claude", "hook").Should().Be("add");
+        output.Action("claude", "ask-hook").Should().Be("add");
         world.ClaudeSettingsText.Should().Contain("\"model\": \"changed-2\"", "the other writer's last change is not overwritten with the text read first");
         ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().HaveCount(1);
         Directory.GetFiles(Path.GetDirectoryName(world.ClaudeSettings)!).Should().ContainSingle(file => file.EndsWith("settings.json"), "no temporary file is left");
@@ -116,8 +133,9 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         var (code, output, _) = await world.RunAsync(world.Deps(faults: ForeignWriterOnAttempts(99, seen)), "setup-clients", "--binary", world.Binary);
 
         code.Should().Be(78);
-        seen.Should().Equal(1, 2, 3);
+        seen.Should().Equal([1, 2, 3, 1, 2, 3], "three tries for each of the two settings targets");
         output.Result("claude").Should().Be("refused");
+        output.Target("claude", "ask-hook").GetProperty("reason").GetString().Should().Contain("changed between being read and being written");
         output.Target("claude", "hook").GetProperty("reason").GetString().Should().Contain("changed between being read and being written").And.Contain("3 times");
         ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().BeEmpty();
         world.ClaudeSettingsText.Should().Be(ClaudeHookFixtures.Lived.Replace("\"model\": \"opus\"", "\"model\": \"changed-3\""), "the file is exactly what the other writer left");

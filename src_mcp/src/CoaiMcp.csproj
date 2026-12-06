@@ -50,6 +50,10 @@
          extension's generate-help-prompts.mjs walks that folder and refuses any file the role seed
          does not name, and a consultation has no role. -->
     <EmbeddedResource Include="consultant\consult.md" LogicalName="CoaiMcp.prompts.consult.md" />
+    <!-- The prompt of the AskUserQuestion hook (epoch 4 E1): id "ask-hook" in RolePrompts, so a person may override it like every prompt. -->
+    <EmbeddedResource Include="Hooks\ask-hook.md" LogicalName="CoaiMcp.prompts.ask-hook.md" />
+    <!-- The capability record of the AskUserQuestion hook (epoch 4 E1 s1 t2): claude.askHook of the shipped install-clients.json, read by AskHookCapability. -->
+    <EmbeddedResource Include="..\..\shared\install-clients.json" LogicalName="CoaiMcp.install-clients.json" />
     <!-- The roles' defaults per main-AI vendor (v2 E3.S7): inside the binary for the same reason as the prompts above. -->
     <EmbeddedResource Include="..\..\shared\role-defaults.json" LogicalName="CoaiMcp.role-defaults.json" />
     <!-- The BA role's prompt, the rule text it is held to and the shape of its answer (epoch 3 E1 s4): inside the binary for the same reason as the prompts above. The prompt lives in Roles\prompts, OUTSIDE prompts\,
@@ -68,6 +72,8 @@
     <EmbeddedResource Include="Roles\prompts\judge.md" LogicalName="CoaiMcp.judge-prompt.md" />
     <EmbeddedResource Include="..\..\shared\scout-output.schema.json" LogicalName="CoaiMcp.scout-output.schema.json" />
     <EmbeddedResource Include="..\..\shared\judge-output.schema.json" LogicalName="CoaiMcp.judge-output.schema.json" />
+    <!-- The facet of each prompt and each command text (epoch 4 E4 s2): what the two page readers (prompts and commands, one-shot modes) group their rows by. A shared file, inside the binary like the seeds above. -->
+    <EmbeddedResource Include="..\..\shared\prompt-facets.json" LogicalName="CoaiMcp.prompt-facets.json" />
   </ItemGroup>
 
   <ItemGroup>

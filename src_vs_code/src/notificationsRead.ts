@@ -1,5 +1,5 @@
 import { CEILING as RUN_CEILING } from './suppression';
-import { NotificationRecord, isKnownClass } from './notifications';
+import { NoticeFinding, NotificationRecord, isKnownClass } from './notifications';
 import { PlacedRecord } from './notificationsFile';
 import { Span, alreadyRead } from './notificationsSeen';
 
@@ -79,6 +79,10 @@ export interface Grouped {
   readonly first: string;
   readonly title: string;
   readonly cure: string;
+  /** The newest wording of the notice's detail, which the row of `coder-tool-unknown` reads its facts from. Absent in a row built without one. */
+  readonly detail?: string;
+  /** The findings of the newest record, when the server gave any (the tab of secret findings); absent for a notice of an older server. */
+  readonly findings?: readonly NoticeFinding[];
   readonly ledger: Ledger;
   readonly repeats: number;
   /** Per run, newest run first. One entry is the ordinary case. */
@@ -100,6 +104,12 @@ export interface Grouped {
  */
 export { CEILING as RUN_CEILING } from './suppression';
 
+
+/** What a row keeps of its newest record beyond the title and the cure: the detail the facts are read from, and the findings when the server gave any. */
+const extrasOf = (record: NotificationRecord): Pick<Grouped, 'detail' | 'findings'> => ({
+  detail: record.detail ?? '',
+  ...(record.findings === undefined ? {} : { findings: record.findings }),
+});
 
 /** A row's identity. JSON so that a subject containing any separator cannot forge another key. */
 export function keyOf(kind: string, code: string, subject: string): string {
@@ -182,6 +192,7 @@ export function group(arrivals: readonly Arrival[], read: ReadPerLedger): readon
       // person is about to act on is the current one.
       title: newest.record.title ?? '',
       cure: newest.record.cure ?? '',
+      ...extrasOf(newest.record),
       ledger: newest.ledger,
       repeats: inOrder.length,
       runs: runsOf(inOrder),
@@ -220,7 +231,20 @@ export function repeatsSaid(row: Grouped): string {
 /** The tabs the page offers: every class this build knows, plus one for anything it does not. */
 export const UNKNOWN_TAB = 'other';
 
-/** Which tab a row belongs under. An unknown class is kept and shown, never dropped. */
+/** The tab of secret findings (v2 epoch 4 E4 s4): its id, which is also what its markup is keyed by; its label is in `notificationsRows.ts`. */
+export const SECRET_TAB = 'secret-findings';
+
+/**
+ * The notice CODES the tab of secret findings holds — the ONE list, in this one file. A tab is chosen by the code of a notice, beside the tabs of the classes, so a notice of this code is not in the tab
+ * of its class. The findings of another kind of job join the tab by their code being added here and nowhere else.
+ */
+export const SECRET_FINDING_CODES: readonly string[] = ['instructions-secret'];
+
+/** Which tab a row belongs under: by its code first, then by its class. An unknown class is kept and shown, never dropped. */
 export function tabOf(row: Grouped): string {
+  if (SECRET_FINDING_CODES.includes(row.code)) {
+    return SECRET_TAB;
+  }
+
   return isKnownClass(row.class) ? row.class : UNKNOWN_TAB;
 }

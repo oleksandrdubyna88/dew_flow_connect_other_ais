@@ -18,7 +18,9 @@ import type { KeyValueStore } from '../sideSettings';
  */
 
 export const KEY = 'coai.terminalHosts';
-export const START = Date.parse('2026-11-24T10:00:00.000Z');
+/** The instant the hosts' tests start at, as a UTC text and in milliseconds. */
+export const NOW_UTC = '2026-11-24T10:00:00.000Z';
+export const START = Date.parse(NOW_UTC);
 
 export class Backing {
   readonly values = new Map<string, unknown>();
@@ -96,6 +98,8 @@ export class FakeDisk implements RefusalsDisk {
   beforeLockNow: ((n: number) => void) | undefined;
   /** Called after a withdrawal file was made. */
   afterWithdrawn: ((name: string) => void) | undefined;
+  /** Called by every call that changes a file of the folder (a write, a lock made or released, a withdrawal file made or removed, a marker) with the NAME of the file: what a watch of the folder reports. Nothing for a read. */
+  onChange: ((name: string) => void) | undefined;
   private looks = 0;
   /** Awaited just before the file is replaced: a test holds a writer here. */
   beforeReplace: (() => Promise<void>) | undefined;
@@ -121,8 +125,9 @@ export class FakeDisk implements RefusalsDisk {
     this.sequence += 1;
     const token = `t${this.sequence}`;
     this.lock = { token };
+    this.onChange?.('refused.lock');
 
-    return { kind: 'claimed', token, path: 'lock', release: async () => { if (this.lock?.token === token) { this.lock = undefined; } } } satisfies Claim;
+    return { kind: 'claimed', token, path: 'lock', release: async () => { if (this.lock?.token === token) { this.lock = undefined; this.onChange?.('refused.lock'); } } } satisfies Claim;
   };
 
   stillOurs: RefusalsDisk['stillOurs'] = async (claim) => this.lock?.token === claim.token;
@@ -135,6 +140,7 @@ export class FakeDisk implements RefusalsDisk {
       throw new Error('the disk is full');
     }
     this.files.set('refused.json', text);
+    this.onChange?.('refused.json');
   };
 
   /** Awaited at the sweep, which comes just before the writer looks at its claim (step 5): a test holds a writer here. */
@@ -153,6 +159,7 @@ export class FakeDisk implements RefusalsDisk {
       name = `unsure-${this.sequence}.json`;
     } while (this.files.has(name));
     this.files.set(name, text);
+    this.onChange?.(name);
 
     return name;
   };
@@ -160,7 +167,7 @@ export class FakeDisk implements RefusalsDisk {
   marks: RefusalsDisk['marks'] = async () =>
     (this.failMarks ? 'failed' : [...this.files].filter(([name]) => name.startsWith('unsure-')).map(([name, text]) => ({ name, text })));
 
-  unmark: RefusalsDisk['unmark'] = async (name) => { this.calls.push(`unmark:${name}`); this.files.delete(name); };
+  unmark: RefusalsDisk['unmark'] = async (name) => { this.calls.push(`unmark:${name}`); this.files.delete(name); this.onChange?.(name); };
 
   withdrawnPrefix = 'withdrawn-';
 
@@ -203,6 +210,7 @@ export class FakeDisk implements RefusalsDisk {
       return 'there';
     }
     this.files.set(name, text);
+    this.onChange?.(name);
     this.afterWithdrawn?.(name);
 
     return 'made';
@@ -214,6 +222,7 @@ export class FakeDisk implements RefusalsDisk {
       return false;
     }
     this.files.delete(name);
+    this.onChange?.(name);
 
     return true;
   };

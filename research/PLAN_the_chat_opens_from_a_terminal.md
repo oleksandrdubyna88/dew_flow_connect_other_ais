@@ -312,7 +312,7 @@ what stage 3 touches and the text above did not name:
   “x” over ssh?"*; the answer is remembered per host in `globalState`, and a "no" makes that host
   clipboard-only until the person changes it from the panel.
   **Changed by a later plan (2026-11-24, a documentation note and no ledger entry of this plan):**
-  [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](../todo/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
+  [PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md](PLAN_the_terminal_panel_shows_the_accounts_and_their_usage.md)
   replaces this per-host question (its epic E2, 2026-11-26): **no host is contacted, by a press or by a timer, before the person's ONE
   permission** to read the hosts of their `Creds: <host> / <session>` terminals, the ones open now and the ones opened later; the first
   press of a chat door with no permission asks that one question and reads nothing, and the press is made again after *Allow reading*.

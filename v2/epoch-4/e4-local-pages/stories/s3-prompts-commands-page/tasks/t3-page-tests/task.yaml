@@ -20,3 +20,4 @@ dod:
     item: "a row with editable false has no Save and no Restore; a Save message with its id is refused by the host and writes no file"
   - id: d4
     item: "for each behaviour test the result says what the test saw when the behaviour was removed; no assertion reads the source text of the page for behaviour"
+status: done

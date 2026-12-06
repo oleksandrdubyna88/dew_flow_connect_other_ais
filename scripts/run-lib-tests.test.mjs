@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import * as mount from '../.agents/conventions/tools/lib/owned.mjs';
 import * as ownedModule from '../src_vs_code/scripts/owned.mjs';
 import { nodeTestArgs } from '../src_vs_code/scripts/run-tests.mjs';
+import { capOf } from '../src_vs_code/scripts/testHeapCap.mjs';
 import { runLibTests } from './run-lib-tests.mjs';
 
 const MARKER = 'COAI_TEST_RUN_FOLDER';
@@ -74,7 +75,9 @@ test('L1 the sweep runs over the real root before node --test is started', async
   assert.equal(status, 0);
   assert.equal(spawned.length, 1, 'node --test is started once');
   assert.equal(spawned[0].folderStillThere, false, 'the planted gone-owner folder was collected before the spawn');
-  assert.deepEqual(spawned[0].args, [process.execPath, nodeTestArgs(['scripts/**/*.test.mjs']), { cwd: repoRoot, stdio: 'inherit' }], 'node\'s own glob under the worker cap of nodeTestArgs, inherited streams, the repository root');
+  const [program, args, options] = spawned[0].args;
+  assert.deepEqual([program, args, { ...options, env: undefined }], [process.execPath, nodeTestArgs(['scripts/**/*.test.mjs']), { cwd: repoRoot, stdio: 'inherit', env: undefined }], 'node\'s own glob under the worker cap of nodeTestArgs, inherited streams, the repository root');
+  assert.ok(Number.isInteger(capOf(options.env.NODE_OPTIONS)), 'every test process of this runner is heap-capped through the shared testEnv');
 });
 
 test('L2 ci.yml runs the lib tests through the runner, never bare', () => {

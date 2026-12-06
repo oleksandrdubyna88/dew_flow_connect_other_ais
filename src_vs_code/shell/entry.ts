@@ -6,8 +6,8 @@
 // `./measure` FIRST: its first statement is the module-evaluation mark of the cold-start measurement.
 import { mark, registerMeasure } from './measure';
 import * as vscode from 'vscode';
-import { COMMANDS, MODULE_CHAT, MODULE_INSTALL, MODULE_LEGACY, MODULE_SESSIONS, MODULE_SIDEBAR, moduleOf, PANEL_CHAT, VIEW_PANEL, VIEW_SESSIONS } from './ids';
-import { type ChatModule, type InstallModule, lazy, loadedModule, type SessionsModule, sessionsProvider, type ShellModule, type SidebarModule } from './lazy';
+import { COMMANDS, MODULE_CHAT, MODULE_INSTALL, MODULE_LEGACY, MODULE_PAGES, MODULE_SESSIONS, MODULE_SIDEBAR, moduleOf, PANEL_CHAT, PANEL_PAGE, VIEW_PANEL, VIEW_SESSIONS } from './ids';
+import { type ChatModule, type InstallModule, lazy, loadedModule, type PagesModule, type SessionsModule, sessionsProvider, type ShellModule, type SidebarModule } from './lazy';
 
 /** What `activate` returns: doors for the test host, which starts the legacy module, the chat module and the install work on demand. */
 export interface ShellExports {
@@ -19,13 +19,13 @@ export interface ShellExports {
 /** Every command the shell registers: a thunk that loads the module that owns it, and — after the FIRST command has answered — asks for the install work, once. */
 function registerCommands(
   context: vscode.ExtensionContext,
-  loaders: { readonly legacy: () => Promise<ShellModule>; readonly chat: () => Promise<ChatModule>; readonly install: () => Promise<InstallModule>; readonly sessions: () => Promise<SessionsModule> },
+  loaders: { readonly legacy: () => Promise<ShellModule>; readonly chat: () => Promise<ChatModule>; readonly install: () => Promise<InstallModule>; readonly pages: () => Promise<PagesModule>; readonly sessions: () => Promise<SessionsModule> },
   startInstall: () => Promise<unknown>,
 ): vscode.Disposable[] {
   const moduleFor = (id: string) => {
     const owner = moduleOf(id);
 
-    return owner === MODULE_CHAT ? loaders.chat() : owner === MODULE_INSTALL ? loaders.install() : owner === MODULE_SESSIONS ? loaders.sessions() : loaders.legacy();
+    return owner === MODULE_CHAT ? loaders.chat() : owner === MODULE_INSTALL ? loaders.install() : owner === MODULE_PAGES ? loaders.pages() : owner === MODULE_SESSIONS ? loaders.sessions() : loaders.legacy();
   };
   let installAsked = false;
   const afterFirstCommand = (): void => {
@@ -53,10 +53,12 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
   // that command has answered. `start` is once per activation inside the module, so asking twice is one run.
   const install = () => lazy<InstallModule>(MODULE_INSTALL);
   const startInstall = () => install().then((module) => module.start(context));
+  // The pages built on the kit (v2 epoch 4 E4 s1): `coai.openPage` and the `coaiPage` serializer load this module on first use; `start` has nothing to do.
+  const pages = () => lazy<PagesModule>(MODULE_PAGES);
   // The saved-sessions module (v2 epoch 4 E2) loads when its view first asks for rows or one of its commands runs; the provider reads and starts nothing before.
   const sessions = () => lazy<SessionsModule>(MODULE_SESSIONS);
   context.subscriptions.push(
-    ...registerCommands(context, { legacy, chat, install, sessions }, startInstall),
+    ...registerCommands(context, { legacy, chat, install, pages, sessions }, startInstall),
     vscode.window.registerTreeDataProvider(VIEW_SESSIONS, sessionsProvider()),
     vscode.window.registerWebviewViewProvider(VIEW_PANEL, {
       resolveWebviewView: (view, resolveContext, token) => {
@@ -71,6 +73,9 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
     vscode.window.registerWebviewPanelSerializer(PANEL_CHAT, {
       deserializeWebviewPanel: (panel, state) => chat().then((module) => module.restorePanel(context, panel, state)),
     }),
+    vscode.window.registerWebviewPanelSerializer(PANEL_PAGE, {
+      deserializeWebviewPanel: (panel, state) => pages().then((module) => module.restorePanel(context, panel, state)),
+    }),
     vscode.window.registerUriHandler({
       handleUri: (uri) => legacy().then((module) => module.handleUri(context, uri)),
     }),
@@ -84,7 +89,7 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
 
 /** Every module that was loaded is told; one that was never loaded is not loaded to be told. Both answers are awaited, the chat drain included. */
 export function deactivate(): Thenable<void> | undefined {
-  const pending = [loadedModule<ShellModule>(MODULE_LEGACY), loadedModule<ChatModule>(MODULE_CHAT), loadedModule<InstallModule>(MODULE_INSTALL), loadedModule<SessionsModule>(MODULE_SESSIONS)].map((module) => module?.deactivate()).filter((one) => one !== undefined);
+  const pending = [loadedModule<ShellModule>(MODULE_LEGACY), loadedModule<ChatModule>(MODULE_CHAT), loadedModule<InstallModule>(MODULE_INSTALL), loadedModule<PagesModule>(MODULE_PAGES), loadedModule<SessionsModule>(MODULE_SESSIONS)].map((module) => module?.deactivate()).filter((one) => one !== undefined);
 
   return pending.length === 0 ? undefined : Promise.all(pending).then(() => undefined);
 }
