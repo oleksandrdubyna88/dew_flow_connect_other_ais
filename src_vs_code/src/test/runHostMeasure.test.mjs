@@ -56,7 +56,8 @@ async function run(t, argv, plan, extra = {}) {
   process.exit = (code) => { exits.push(code); };
   try {
     const code = await measure({ argv, launch: fakeLaunch(plan, seen), bundle: quiet, env: {}, root, onExit: quiet, log: (line) => logs.push(line), error: (line) => errors.push(line), socketLimit: 10_000, ...extra });
-    return { code, seen, errors, logs, exits, root };
+    // The warm-up launch (sample 0, never counted) is reported apart, so every test below speaks of the counted samples.
+    return { code, seen: seen.filter((one) => one.sample !== 0), warmUps: seen.filter((one) => one.sample === 0), errors, logs, exits, root };
   } finally {
     process.exit = realExit;
   }
@@ -159,4 +160,29 @@ test('M7 --samples chooses how many launches, and a bad flag is refused before a
   assert.equal(bad.code, 64);
   assert.equal(bad.seen.length, 0);
   assert.match(bad.errors.join('\n'), /unknown flag --sample/);
+});
+
+test('M8 the first launch is a warm-up that is never counted: it has folders of its own, a bad record or a failure in it changes nothing, and the verdict is about samples 1 to 3 only', async (t) => {
+  const clean = await run(t, [], (sample) => ({ write: record(sample, { m1: sample === 0 ? 3000 : 15, m2: sample === 0 ? 9000 : 900 }) }));
+  assert.equal(clean.code, 0, clean.errors.join('\n'));
+  assert.equal(clean.warmUps.length, 1, 'exactly one warm-up');
+  assert.equal(clean.seen.length, 3);
+  assert.match(clean.logs.join('\n'), /warm-up launch \(not counted\): M1 3000 ms/);
+  assert.doesNotMatch(clean.logs.join('\n'), /M1 3000 ms max/, 'the summary line is about the counted samples');
+
+  const first = clean.warmUps[0];
+  assert.ok(first.existed.every(Boolean), 'the warm-up has the four folders too');
+  for (const key of ['profile', 'extensions', 'workspace', 'data', 'record']) {
+    assert.equal(new Set([first, ...clean.seen].map((one) => one[key])).size, 4, `${key} of the warm-up is not the one of any counted sample`);
+  }
+  assert.equal(first.options.extensionTestsEnv.COAI_MEASURE_SAMPLE, '0');
+
+  const broken = await run(t, [], (sample) => (sample === 0 ? { fail: 'the editor did not start the first time' } : { write: record(sample) }));
+  assert.equal(broken.code, 0, 'a warm-up that fails is not a verdict');
+  assert.match(broken.logs.join('\n'), /warm-up launch \(not counted\): it did not complete/);
+  assert.equal(broken.seen.length, 3);
+
+  const slowSample = await run(t, [], (sample) => ({ write: record(sample, { m1: sample === 1 ? 150 : 15 }) }));
+  assert.equal(slowSample.code, 1, 'a slow FIRST COUNTED sample still fails: the warm-up is not a second chance');
+  assert.match(slowSample.errors.join('\n'), /M1 max 150 ms is over the 100 ms limit/);
 });

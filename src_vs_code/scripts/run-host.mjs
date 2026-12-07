@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain, loadOwned } from './run-tests.mjs';
-import { parseMeasureArgs, stepsTable, summarize, summaryLine } from './coldstart-lib.mjs';
+import { deriveSample, parseMeasureArgs, stepsTable, summarize, summaryLine } from './coldstart-lib.mjs';
 import { writeResult } from './coldstart-output.mjs';
 
 /**
@@ -213,15 +213,15 @@ export async function measure({
   let result;
   const code = await inRunFolder({ env, root, onExit, log, error, importOwned, socketLimit, title: 'cold-start measurement' }, async ({ owned, profileFolder, failures }) => {
     bundle();
-    const raws = [];
-    for (let sample = 1; sample <= options.samples; sample += 1) {
-      // Everything of this sample is new: the editor's user data, its extensions folder, the workspace and the extension's data directory.
+    // One launch of the editor with this sample's own folders; the record it leaves (if any) is read by the caller. `sample` 0 is the warm-up.
+    const launchSample = async (sample) => {
+      // Everything of a launch is new: the editor's user data, its extensions folder, the workspace and the extension's data directory.
       const profile = profileFolder();
       const extensions = owned('host-ext');
       const workspace = owned('host-ws');
       const dataHome = owned('host-data');
       const record = join(owned('host-out'), 'sample.json');
-      await launchBounded(launch, failures, `sample ${sample}`, {
+      const ok = await launchBounded(launch, sample === 0 ? [] : failures, sample === 0 ? 'warm-up' : `sample ${sample}`, {
         extensionDevelopmentPath: ROOT,
         extensionTestsPath: join(ROOT, 'out', 'test', 'host', 'measureScenario.js'),
         launchArgs: [workspace, '--disable-extensions', `--user-data-dir=${profile}`, `--extensions-dir=${extensions}`],
@@ -230,6 +230,31 @@ export async function measure({
           COAI_DATA_DIR: dataHome, COAI_DATA_SIDE: '',
         },
       });
+
+      return { ok, record };
+    };
+
+    // THE WARM-UP (2026-12-07): one launch, always the first, never counted and never a failure. On Windows CI the editor is downloaded and unpacked seconds before the
+    // first launch, and that launch pays for it: of 291 samples in 97 runs, 14 of the 17 samples over the M1 limit were the FIRST sample (14 of 97 first samples, 3 of 194 others) and the first
+    // sample's median M2 was 1917 ms against 624 ms and 1062 ms for the second and third. Nothing runs between `activateStart` and `activateReturn` but registrations, so a 300 ms M1 is the editor's
+    // process not being scheduled, not the entry. The counted samples start from an editor that has run once; each is still a cold start in the sense this measure is about: a fresh profile,
+    // extensions folder, workspace and data directory, and an extension that is not active yet. A slow `activate` shows in every launch, this one included, so it still fails the counted samples.
+    // research/RESULTS_v2_start.md, "2026-12-07: M1 over 100 ms on Windows is the FIRST sample".
+    const warm = await launchSample(0);
+    if (existsSync(warm.record)) {
+      try {
+        const one = deriveSample(JSON.parse(readFileSync(warm.record, 'utf8')), { recordOnly: options.recordOnly });
+        log(`warm-up launch (not counted): M1 ${one.m1 ?? 'n/a'} ms, host delay ${one.hostDelay ?? 'n/a'} ms, M2 ${one.m2 ?? 'n/a'} ms`);
+      } catch (reason) {
+        log(`warm-up launch (not counted): its record could not be read (${reason instanceof Error ? reason.message : String(reason)})`);
+      }
+    } else {
+      log(`warm-up launch (not counted): ${warm.ok ? 'no record' : 'it did not complete'}`);
+    }
+
+    const raws = [];
+    for (let sample = 1; sample <= options.samples; sample += 1) {
+      const { record } = await launchSample(sample);
       // A launch that failed may still have left a record (the scenario writes it before its last assertion): it is read so the verdict names the number.
       if (existsSync(record)) {
         raws.push(JSON.parse(readFileSync(record, 'utf8')));

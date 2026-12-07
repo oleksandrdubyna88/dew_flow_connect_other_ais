@@ -216,6 +216,28 @@ and the notifications tab (s4) were added. Nothing was changed in the entry or i
 - **M1 on Windows failed again at af1048e8 (run 47570932396), 323.5 ms, and the samples say it is a stall of the host, not the entry.** The three Windows samples measured M1 11.9, 11.4 and 323.5 ms on the SAME build. In the slow sample no mark of any module falls between `activateStart` and `activateReturn` (the per-sample steps of the run's `cold-start.json`: `sidebar`, `legacy`, `chat` and `install` all load after `viewResolve`, as in the other two), and the same sample also took 265.4 ms from `activateReturn` to `viewResolve`, where the fast sample took 7 ms: the whole extension host was slow in that window. The Linux job of the same run read 2.8, 2.9 and 7.9 ms. Nothing in `activate` changed between 75ccd0b4 (21.7 ms) and af1048e8 (two docs and test commits). The job is re-run, not the limit moved.
 - **Remote-WSL:** not run for this commit. The row is added when the owner runs `scripts/measure-remote-wsl.ps1` on the Windows machine (the row above says so).
 
+### 2026-12-07: M1 over 100 ms on Windows is the FIRST sample, and the first sample now follows an unmeasured warm-up launch
+
+**The problem.** The required check "extension · cold start (windows-latest)" went red at the E3 merge (0a0d5822, run 47699639075: M1 316.9 ms) and then at the E5 branch (20da07bc: M1 433 ms, the second sample 120.4 ms). The first reading was that E3 caused it. It did not:
+the entry is byte for byte the same (`git diff 9a9b3ab2 0a0d5822` touches in `src_vs_code` only `phrasesFile.ts`, `panelProvider.ts`, `extension.ts`, `phrases.ts` and tests; `shell/`, `package.json` and the entry bundle, which holds only `shell/entry.ts`, `lazy.ts`, `ids.ts` and `measure.ts`, did not change), and
+`phrasesFile` is built with no write and runs after `menuReady`.
+
+**What the 97 Windows runs of this workflow say** (every `cold-start-windows-latest` artifact of the last 100 runs of `ci.yml`, 291 samples; the job's M1 maximum was over 100 ms in 16 of 97 runs, 14 of 88 before E3's merge and 2 of 9 after it, so the rate did not move):
+
+| sample in the run | n | median M1 ms | samples over 100 ms | median host delay ms | median M2 ms |
+|---|---|---|---|---|---|
+| 1 | 97 | 18.9 | **14** | 600 | 1917 |
+| 2 | 97 | 11.9 | 1 | 257 | 624 |
+| 3 | 97 | 11.8 | 2 | 377 | 1062 |
+
+Seventeen samples were over the limit; fourteen of them were the first launch of the job (14 of 97 first samples, 3 of 194 others). The slow samples are slow beyond M1: in 14 of the 17 the host's delay before `activate` was over 500 ms or M2 over 1500 ms
+(run 47699639075, sample 1: M1 316.9, host delay 1270.9, M2 2433.7; sample 2 of the same run: 14.3, 238, 616.1), although that alone does not separate them (116 of the 274 good samples have it too). Nothing runs between `activateStart` and `activateReturn` but 37 command registrations,
+one view provider, two serializers and a URI handler; a sample where that took 300 ms is one where the editor's process was not scheduled (the notes of 2026-12-05 say the same about af1048e8: 11.9, 11.4 and 323.5 ms on one build). The first launch of the job is the one that follows the download and the unpacking of the editor (379 MB, tens of thousands of files) by seconds: the files are read for the first time while the system is still busy with them.
+
+**The change.** `run-host.mjs measure` makes one more launch BEFORE the counted samples, the warm-up: the same scenario with its own profile, extensions folder, workspace and data directory, the record thrown away, a failure in it not a failure of the run. Its numbers are printed
+("warm-up launch (not counted): M1 ... ms, host delay ... ms, M2 ... ms") and nothing else uses them. Nothing else changed: the limits (M1 100 ms, M2 2000 / 3000 ms), the maximum over the samples, three samples, and the fresh profile of each sample. A real slowdown of `activate` shows in
+every launch, the warm-up's included, so the first counted sample fails on it exactly as before (`runHostMeasure.test.mjs` M8 holds that: a slow first COUNTED sample still fails, a warm-up of 3000 ms or one that fails changes nothing).
+
 **M2 limit per platform, owner decision 2026-11-23.** The limit of M2 (command to `menuReady`, the maximum of the samples) is **3000 ms on Windows** and stays **2000 ms on Linux** and on any other platform. M1 stays 100 ms; every other rule is unchanged (a fresh `menuReady` in every sample, the maximum counts, three samples). The platform is the one the run's own records name (`host.platform`, the extension host's `process.platform`), not the machine that reads them: the Windows CI job is 3000 ms, the Linux CI job is 2000 ms, and a Remote-WSL run (`scripts/measure-remote-wsl.ps1`) is **2000 ms**, because its extension host runs on Linux although the script runs on Windows. Code: `scripts/coldstart-lib.mjs` (`LIMITS.m2MaxMs`, `m2LimitFor`); the failure text names the limit and the platform (`M2 max 2400 ms is over the 2000 ms limit (linux)`). Rows dated before this note were judged against 2000 ms on every platform: a Windows row marked FAIL for a maximum between 2000 and 3000 ms (all 2026-11-23: 9948827e, 8122df75 and 65fa2fd6) would pass under the Windows limit; the rows are kept as they were written, and none was changed.
 
 | date | commit | label | host location | platform | M1 max ms | M2 min / median / max ms | M3 min / median / max ms | verdict |
