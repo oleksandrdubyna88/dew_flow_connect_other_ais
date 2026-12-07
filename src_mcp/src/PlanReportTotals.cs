@@ -28,8 +28,10 @@ internal sealed record PlanTotals(
     internal IReadOnlyList<(DateTimeOffset From, DateTimeOffset To)> GateSpans { get; init; } = [];
 
     /// <summary>The events that name <paramref name="path"/> itself or any item below it.</summary>
-    internal static List<PlanReportMode.Event> Under(IEnumerable<PlanReportMode.Event> events, string path) =>
-        [.. events.Where(e => path.Length == 0 || e.WorkItem == path || e.WorkItem.StartsWith(path + "/", StringComparison.Ordinal))];
+    internal static List<PlanReportMode.Event> Under(IEnumerable<PlanReportMode.Event> events, string path) => [.. events.Where(e => IsUnder(e, path))];
+
+    /// <summary>Whether the event names <paramref name="path"/> itself or any item below it; every event is under the empty path.</summary>
+    internal static bool IsUnder(PlanReportMode.Event e, string path) => path.Length == 0 || e.WorkItem == path || e.WorkItem.StartsWith(path + "/", StringComparison.Ordinal);
 
     internal static PlanTotals Of(IReadOnlyList<PlanReportMode.Event> events)
     {

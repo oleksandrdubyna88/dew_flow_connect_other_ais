@@ -59,7 +59,18 @@ public sealed record WorkProgress(int Done, int InProgress, int Open, int NotGat
     public int Total => Done + InProgress + Open;
 
     /// <summary>All of a non-empty set done is done; any started task, or any done one, is in progress; otherwise open. An item with no task is open: all of nothing is no reason.</summary>
-    public WorkStatus Status => Total > 0 && Done == Total ? WorkStatus.Done : Done + InProgress > 0 ? WorkStatus.InProgress : WorkStatus.Open;
+    public WorkStatus Status
+    {
+        get
+        {
+            if (Total > 0 && Done == Total)
+            {
+                return WorkStatus.Done;
+            }
+
+            return Done + InProgress > 0 ? WorkStatus.InProgress : WorkStatus.Open;
+        }
+    }
 }
 
 /// <summary>
@@ -92,11 +103,25 @@ public static class WorkStatusRule
     public static WorkTaskStatus Task(TaskFacts facts)
     {
         var job = Latest(facts.CoderJobs, one => one.Ended, one => one.RecordId);
-        var green = job is null ? facts.Declared == Done : job.State == JobSucceeded;
-        var greenBy = !green ? string.Empty : job is null ? "declared" : "coder-job";
+        if (GreenBy(job, facts) is not { } greenBy)
+        {
+            return NotGreen(facts, job);
+        }
+
         var gate = Latest(NearestGates(facts), one => one.Ended, one => one.RecordId);
 
-        return green ? Green(gate, greenBy, facts) : NotGreen(facts, job);
+        return Uncovered(gate, greenBy, facts) ?? Outcome(gate!, greenBy);
+    }
+
+    /// <summary>What made the task green — its latest coder job, which wins over its file, or with no coder job its declared <c>done</c> — or null when it is not green.</summary>
+    private static string? GreenBy(CoderJobFact? job, TaskFacts facts)
+    {
+        if (job is not null)
+        {
+            return job.State == JobSucceeded ? "coder-job" : null;
+        }
+
+        return facts.Declared == Done ? "declared" : null;
     }
 
     /// <summary>When the task was last worked on: the latest end of its coder jobs and of its other work (<see cref="TaskFacts.LastWork"/>); null when nothing of it has a time.</summary>
@@ -112,10 +137,18 @@ public static class WorkStatusRule
 
     private static string Utc(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture);
 
-    private static IReadOnlyList<GateRoundFact> NearestGates(TaskFacts facts) =>
-        facts.TaskGates.Count > 0 ? facts.TaskGates : facts.StoryGates.Count > 0 ? facts.StoryGates : facts.EpicGates;
+    private static IReadOnlyList<GateRoundFact> NearestGates(TaskFacts facts)
+    {
+        if (facts.TaskGates.Count > 0)
+        {
+            return facts.TaskGates;
+        }
 
-    private static WorkTaskStatus Green(GateRoundFact? gate, string greenBy, TaskFacts facts)
+        return facts.StoryGates.Count > 0 ? facts.StoryGates : facts.EpicGates;
+    }
+
+    /// <summary>A green task that no gate covers yet — there is none, work on it has not ended, or the gate is older than its last work — or null when the gate covers it.</summary>
+    private static WorkTaskStatus? Uncovered(GateRoundFact? gate, string greenBy, TaskFacts facts)
     {
         if (gate is null)
         {
@@ -132,17 +165,26 @@ public static class WorkStatusRule
                 string.Empty, greenBy);
         }
 
-        var lastWork = LastWork(facts);
+        return OlderGate(gate, greenBy, LastWork(facts));
+    }
 
-        if (OlderThanTheWork(gate, lastWork))
+    private static WorkTaskStatus? OlderGate(GateRoundFact gate, string greenBy, DateTimeOffset? lastWork)
+    {
+        if (!OlderThanTheWork(gate, lastWork))
         {
-            var covered = (gate.ResolvedAt ?? gate.Ended)!.Value;
-
-            return new WorkTaskStatus(
-                WorkStatus.InProgress, true, false, $"green, but the latest code gate round was resolved at {Utc(covered)}, before its last work ended at {Utc(lastWork!.Value)}; no gate covers that work yet",
-                string.Empty, greenBy);
+            return null;
         }
 
+        var covered = (gate.ResolvedAt ?? gate.Ended)!.Value;
+
+        return new WorkTaskStatus(
+            WorkStatus.InProgress, true, false, $"green, but the latest code gate round was resolved at {Utc(covered)}, before its last work ended at {Utc(lastWork!.Value)}; no gate covers that work yet",
+            string.Empty, greenBy);
+    }
+
+    /// <summary>What the gate that covers a green task said: done when it advanced and was resolved.</summary>
+    private static WorkTaskStatus Outcome(GateRoundFact gate, string greenBy)
+    {
         if (!AdvancingVerdicts.Contains(gate.Verdict, StringComparer.Ordinal))
         {
             return new WorkTaskStatus(WorkStatus.InProgress, false, false, $"the latest code gate round ended '{gate.Verdict}', which does not advance the stage", gate.Verdict, greenBy);

@@ -158,7 +158,8 @@ public sealed class ThePlanReportCountsRoleJobsTests : IDisposable
     [Fact]
     public void AnEventThatHasNotEnded_MakesTheWallTimePartial_AndAddsNothingToIt()
     {
-        _rig.Job(PlanTreeRig.TaskOne, "running", PlanTreeRig.Stamp(0), string.Empty);
+        // The open job starts AFTER the other ended, so a minute wrongly added for it would show in the union.
+        _rig.Job(PlanTreeRig.TaskOne, "running", PlanTreeRig.Stamp(5), string.Empty);
         _rig.Job(PlanTreeRig.TaskTwo, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(4));
 
         var story = Item(PlanTreeRig.Story).GetProperty("rollup");
@@ -179,9 +180,10 @@ public sealed class ThePlanReportCountsRoleJobsTests : IDisposable
             db.Open();
             using var make = db.CreateCommand();
             make.CommandText = string.Join(";\n", steps) + $"; PRAGMA user_version={steps.Length};"
-                + $"INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ('s', '{_rig.Root}', 'b', '2026-12-02T10:00:00.000Z');"
+                + $"INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ('s', $repo, 'b', '2026-12-02T10:00:00.000Z');"
                 + $"INSERT INTO rounds (session_id, stage, number, status, verdict, started_utc, completed_utc, tokens_in, tokens_out, accepted, work_item) VALUES ('s', 'CodeReview', 1, 'done', 'proceed', '{PlanTreeRig.Stamp(0)}', '{PlanTreeRig.Stamp(1)}', 0, 0, 0, '{PlanTreeRig.TaskOne}');"
                 + $"INSERT INTO rounds (session_id, stage, number, status, verdict, started_utc, completed_utc, tokens_in, tokens_out, accepted, work_item) VALUES ('s', 'CodeReview', 2, 'done', 'proceed', '{PlanTreeRig.Stamp(2)}', '{PlanTreeRig.Stamp(3)}', 9, 4, 0, '{PlanTreeRig.TaskTwo}');";
+            make.Parameters.AddWithValue("$repo", _rig.Root);
             make.ExecuteNonQuery();
         }
 

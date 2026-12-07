@@ -15,7 +15,7 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
     {
         var byItem = events.ToLookup(e => e.WorkItem, StringComparer.Ordinal);
         var tasks = new Dictionary<string, WorkTaskStatus>(StringComparer.Ordinal);
-        Collect(root, string.Empty, string.Empty, byItem, tasks);
+        Collect(root, string.Empty, string.Empty, new Items(byItem), tasks);
 
         return new PlanTreeStatus(tasks);
     }
@@ -23,7 +23,7 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
     /// <summary>The counts of the tasks at or below <paramref name="node"/>.</summary>
     internal WorkProgress Progress(PlanTreeNode node) => WorkStatusRule.Count(node.Tasks().Select(task => Tasks[task.Path]));
 
-    private static void Collect(PlanTreeNode node, string epic, string story, ILookup<string, PlanReportMode.Event> byItem, Dictionary<string, WorkTaskStatus> into)
+    private static void Collect(PlanTreeNode node, string epic, string story, Items byItem, Dictionary<string, WorkTaskStatus> into)
     {
         var (epicPath, storyPath) = node.Level switch
         {
@@ -42,16 +42,16 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
         }
     }
 
-    private static TaskFacts Facts(WorkTask task, string path, string story, string epic, ILookup<string, PlanReportMode.Event> byItem)
+    private static TaskFacts Facts(WorkTask task, string path, string story, string epic, Items byItem)
     {
-        var own = byItem[path].ToList();
+        var own = byItem.Events[path].ToList();
         List<CoderJobFact> jobs =
             [.. own.Where(e => e.Kind == PlanReportMode.JobKind && e.Role == RoleDescriptors.Coder).Select(e => new CoderJobFact(e.RecordId, e.State, e.End))];
 
         var work = own.Where(e => !IsCodeGate(e)).ToList();
         var open = work.Where(e => e.End is null).ToList();
 
-        return new TaskFacts(task.Status, jobs, Gates(byItem, path), Gates(byItem, story), Gates(byItem, epic), own.Count > 0)
+        return new TaskFacts(task.Status, jobs, byItem.Gates(path), byItem.Gates(story), byItem.Gates(epic), own.Count > 0)
         {
             LastWork = work.Select(e => e.End).OfType<DateTimeOffset>().Select(at => (DateTimeOffset?)at).Max(),
             HasOpenWork = open.Count > 0,
@@ -61,12 +61,34 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
 
     private static bool IsCodeGate(PlanReportMode.Event e) => e.Kind == PlanReportMode.RoundKind && e.Stage == nameof(Stage.CodeReview);
 
-    private static List<GateRoundFact> Gates(ILookup<string, PlanReportMode.Event> byItem, string item) =>
-        item.Length == 0
-            ? []
-            : [.. byItem[item].Where(IsCodeGate).Select(e => new GateRoundFact(e.RecordId, e.Verdict, e.Resolved, e.End) { ResolvedAt = ResolvedAt(e) })];
-
     /// <summary>When the round was resolved: the latest decision on one of its findings, never before its end; with no decision, its end.</summary>
     private static DateTimeOffset? ResolvedAt(PlanReportMode.Event round) =>
         round.DecidedAt is { } decided && (round.End is not { } end || decided > end) ? decided : round.End;
+
+    /// <summary>
+    /// The events by work item, and the code-gate facts of each item made ONCE: every task of a story or an epic reads the gates of that story or epic, and a history of many gates there would
+    /// otherwise be turned into facts again for each task. The lists are shared and never changed.
+    /// </summary>
+    private sealed class Items(ILookup<string, PlanReportMode.Event> events)
+    {
+        private readonly Dictionary<string, IReadOnlyList<GateRoundFact>> _gates = new(StringComparer.Ordinal);
+
+        internal ILookup<string, PlanReportMode.Event> Events { get; } = events;
+
+        internal IReadOnlyList<GateRoundFact> Gates(string item)
+        {
+            if (item.Length == 0)
+            {
+                return [];
+            }
+
+            if (!_gates.TryGetValue(item, out var facts))
+            {
+                facts = (List<GateRoundFact>)[.. Events[item].Where(IsCodeGate).Select(e => new GateRoundFact(e.RecordId, e.Verdict, e.Resolved, e.End) { ResolvedAt = ResolvedAt(e) })];
+                _gates[item] = facts;
+            }
+
+            return facts;
+        }
+    }
 }

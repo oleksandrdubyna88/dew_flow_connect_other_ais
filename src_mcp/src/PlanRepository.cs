@@ -39,23 +39,32 @@ internal sealed class PlanRepository
 
     internal static PlanRepository At(string repositoryRoot) => new(GitFolders.CommonDir(repositoryRoot));
 
-    /// <summary>The events of this repository, and how many of the others were left out and why.</summary>
-    internal PlanEvents.Read Keep(IReadOnlyList<PlanReportMode.Event> events)
+    /// <summary>
+    /// The <paramref name="wanted"/> events of this repository, and how many wanted ones were left out and why. Every event is EVIDENCE for its checkout, wanted or not: a commit recorded under
+    /// another feature still places the checkout an event of this feature was made in.
+    /// </summary>
+    internal PlanEvents.Read Keep(IReadOnlyList<PlanReportMode.Event> events, Func<PlanReportMode.Event, bool> wanted)
     {
         var kept = new List<PlanReportMode.Event>();
         var (another, notPlaced) = (0, 0);
         foreach (var checkout in Checkouts(events))
         {
+            var mine = checkout.Where(wanted).ToList();
+            if (mine.Count == 0)
+            {
+                continue;
+            }
+
             switch (PlaceOf(checkout.Key, checkout))
             {
                 case Place.Here:
-                    kept.AddRange(checkout);
+                    kept.AddRange(mine);
                     break;
                 case Place.Another:
-                    another += checkout.Count();
+                    another += mine.Count;
                     break;
                 default:
-                    notPlaced += checkout.Count();
+                    notPlaced += mine.Count;
                     break;
             }
         }
@@ -63,10 +72,25 @@ internal sealed class PlanRepository
         return new PlanEvents.Read(kept, new PlanEvents.LeftOut(another, notPlaced));
     }
 
-    /// <summary>The events by the real folder they were recorded in; an event with no folder that resolves is its own group, so one commit never places another event's checkout.</summary>
+    /// <summary>
+    /// The events by the real folder they were recorded in; an event with no folder that resolves is its own group, so one commit never places another event's checkout. Each distinct spelling is
+    /// resolved once: a history of many events from one checkout walks the disk once for it.
+    /// </summary>
     private static IEnumerable<IGrouping<string, PlanReportMode.Event>> Checkouts(IReadOnlyList<PlanReportMode.Event> events)
     {
-        var byFolder = events.Select(e => (Folder: Real(e.Checkout), Event: e)).ToList();
+        var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Once(string spelling)
+        {
+            if (!resolved.TryGetValue(spelling, out var folder))
+            {
+                folder = Real(spelling);
+                resolved[spelling] = folder;
+            }
+
+            return folder;
+        }
+
+        var byFolder = events.Select(e => (Folder: Once(e.Checkout), Event: e)).ToList();
 
         return byFolder.Where(one => one.Folder.Length > 0).GroupBy(one => one.Folder, one => one.Event, PathComparer)
             .Concat(byFolder.Where(one => one.Folder.Length == 0).Select(one => new[] { one.Event }.GroupBy(_ => string.Empty).Single()));
@@ -114,13 +138,21 @@ internal static class GitFolders
             return Real(git);
         }
 
-        var line = Small(git)?.Split('\n').Select(one => one.Trim()).FirstOrDefault(one => one.StartsWith("gitdir:", StringComparison.Ordinal));
-        if (line is null || line["gitdir:".Length..].Trim() is not { Length: > 0 } pointer)
-        {
-            return null;
-        }
+        return PointerOf(git) is { } pointer ? CommonOf(Real(Path.Combine(root, pointer))) : null;
+    }
 
-        if (Real(Path.Combine(root, pointer)) is not { } gitDir)
+    /// <summary>The folder a linked worktree's <c>.git</c> file names (<c>gitdir: &lt;folder&gt;</c>), as written; null when there is no such line.</summary>
+    private static string? PointerOf(string gitFile)
+    {
+        var line = Small(gitFile)?.Split('\n').Select(one => one.Trim()).FirstOrDefault(one => one.StartsWith("gitdir:", StringComparison.Ordinal));
+
+        return line?["gitdir:".Length..].Trim() is { Length: > 0 } pointer ? pointer : null;
+    }
+
+    /// <summary>The common git folder of a worktree's own git folder: the folder its <c>commondir</c> file names, or the folder itself when it has none; null when it cannot be resolved.</summary>
+    private static string? CommonOf(string? gitDir)
+    {
+        if (gitDir is null)
         {
             return null;
         }

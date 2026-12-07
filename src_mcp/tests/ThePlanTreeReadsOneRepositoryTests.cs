@@ -122,6 +122,63 @@ public sealed class ThePlanTreeReadsOneRepositoryTests
         LeftOut(answer, "notPlaced").Should().Be(2, "the job and the round of the checkout nothing places");
     }
 
+    /// <summary>A commit recorded under ANOTHER feature still places the checkout: the feature filter chooses what is counted, never what is evidence (CodeRabbit on #1102).</summary>
+    [Fact]
+    public void AGoneCheckout_IsPlacedByACommitRecordedUnderAnotherFeature_AndThatEventIsNotCounted()
+    {
+        using var a = new PlanTreeRig();
+        const string loose = "0123456789abcdef0123456789abcdef01234567";
+        var objects = Path.Combine(a.Root, ".git", "objects");
+        Directory.CreateDirectory(Path.Combine(objects, loose[..2]));
+        File.WriteAllText(Path.Combine(objects, loose[..2], loose[2..]), "x");
+        var gone = a.Root + "-gone";
+        a.Cons("other/epoch-1/e1-x/stories/s1-x/tasks/t1-x", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(1), checkout: gone, commit: loose);
+        a.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(2), PlanTreeRig.Stamp(5), checkout: gone);
+        a.Round(PlanTreeRig.TaskOne, CodeGate, "proceed", PlanTreeRig.Stamp(6), PlanTreeRig.Stamp(8), session: "gone", checkout: gone);
+
+        var answer = a.Tree().Answer;
+
+        Status(answer, PlanTreeRig.TaskOne).Should().Be("done", "the consultation's commit, under another feature, places the checkout the job and the gate were made in");
+        LeftOut(answer, "notPlaced").Should().Be(0);
+        LeftOut(answer, "anotherRepository").Should().Be(0, "the consultation is outside this feature: it is neither kept nor counted as left out");
+        PlanTreeRig.Item(answer, PlanTreeRig.Feature).GetProperty("rollup").GetProperty("cons").GetInt32().Should().Be(0, "it does not enter this feature's totals");
+    }
+
+    /// <summary>An item whose folder is gone is listed as unlisted, and its rollup holds the events below it, as a listed item's does (CodeRabbit on #1102).</summary>
+    [Fact]
+    public void AnUnlistedItem_RollsUpTheEventsBelowIt()
+    {
+        using var a = new PlanTreeRig();
+        const string gone = PlanTreeRig.Epoch + "/e9-gone";
+        a.Round(gone, CodeGate, "proceed", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(1), session: "epic");
+        a.Round(gone + "/stories/s1-x/tasks/t1-x", CodeGate, "proceed", PlanTreeRig.Stamp(2), PlanTreeRig.Stamp(3), session: "task");
+
+        var unlisted = a.Report().Answer.GetProperty("unlisted").EnumerateArray().Single(one => one.GetProperty("path").GetString() == gone);
+
+        unlisted.GetProperty("rounds").GetInt32().Should().Be(1, "its own events");
+        unlisted.GetProperty("rollup").GetProperty("rounds").GetInt32().Should().Be(2, "and the task below it");
+    }
+
+    /// <summary>A .git file or a commondir file with a NUL in its pointer is a pointer that cannot be followed: the checkout is not placed by it, and nothing throws (CodeRabbit on #1102).</summary>
+    [Theory]
+    [InlineData("git")]
+    [InlineData("commondir")]
+    public void ADamagedPointer_IsNotFollowed_AndTheTreeIsStillAnswered(string damaged)
+    {
+        using var a = new PlanTreeRig();
+        using var worktree = TempDir.For("coai-plan-tree-damaged-");
+        var admin = Path.Combine(a.Root, ".git", "worktrees", "wt1");
+        Directory.CreateDirectory(admin);
+        File.WriteAllText(Path.Combine(admin, "commondir"), damaged == "commondir" ? "../\0..\n" : "../..\n");
+        File.WriteAllText(Path.Combine(worktree.Path, ".git"), damaged == "git" ? $"gitdir: {admin}\0x\n" : $"gitdir: {admin}\n");
+        a.Job(PlanTreeRig.TaskOne, "succeeded", PlanTreeRig.Stamp(0), PlanTreeRig.Stamp(5), checkout: worktree.Path);
+
+        var (code, answer, err) = a.Tree();
+
+        code.Should().Be(0, err);
+        LeftOut(answer, "notPlaced").Should().Be(1, "a pointer with a NUL leads nowhere, and the job names no commit");
+    }
+
     private static string Status(JsonElement answer, string path) => PlanTreeRig.Item(answer, path).GetProperty("status").GetString()!;
 
     private static int LeftOut(JsonElement answer, string why) => answer.GetProperty("leftOut").GetProperty(why).GetInt32();

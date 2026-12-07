@@ -165,7 +165,7 @@ internal static class PlanReportMode
             json.WriteStartArray("unlisted");
             foreach (var group in events.Where(e => !known.Contains(e.WorkItem)).GroupBy(e => e.WorkItem, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
-                WriteItem(json, group.Key, string.Empty, "unlisted", group.Key[(group.Key.LastIndexOf('/') + 1)..], [.. group], [.. group]);
+                WriteItem(json, group.Key, string.Empty, "unlisted", group.Key[(group.Key.LastIndexOf('/') + 1)..], [.. group], index.Below(group.Key));
             }
 
             json.WriteEndArray();
