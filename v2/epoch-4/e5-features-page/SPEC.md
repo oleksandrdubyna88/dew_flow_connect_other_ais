@@ -76,14 +76,15 @@ tasks are done. When the declared status and the computed status differ, the ans
 
 **A gate covers only the work before it** (plan gate 2026-12-06, finding 1). The gate covers the task only when it was
 resolved AFTER the end of the task's last coder job and after the end of the last other event that names the task
-itself (the earliest time the task can have been marked done). A round is resolved at the latest time one of its
+itself, a code-gate round excepted, so the deciding gate is never part of the work it covers (the earliest time the
+task can have been marked done). A round is resolved at the latest time one of its
 findings was decided, and never before its end. A gate that is not later than that work does not cover it, whatever it
 said: the task is `in-progress`, marked "not gated". A file that declares done with no event of the task has no time,
 so the gate covers it.
 
 **Work that has not ended is later than every gate** (code gate 2026-12-06, finding 5). A job, a consultation or a
-question of the task that has started and not ended keeps the task `in-progress` and "not gated", whatever gate came
-before; the task is covered again only after that work ends and a gate is resolved after it.
+question of a GREEN task that has started and not ended keeps the task `in-progress` and "not gated", whatever gate
+came before (a task that is not green is never marked "not gated"); the task is covered again only after that work ends and a gate is resolved after it.
 
 **Only the events of this repository count** (code gate 2026-12-06, findings 3 and 4). A `workItem` is a path
 relative to its repository, so two repositories with the same plan path name the same item. Each record holds the
@@ -195,7 +196,7 @@ The cut half, "a remote-only plan through the hub", moves to the hub pages of ep
 
 | Finding | Where |
 |---|---|
-| 1. A gate covers a task only when it was resolved after the task's last coder job ended and after the task was marked done; otherwise the task is "not gated" | section B; `WorkStatusRule`, `TheWorkStatusRuleTests` |
+| 1. A gate covers a task only when it was resolved after the task's last coder job ended and after the last other event of the task ended (a code-gate round excepted); otherwise the task is "not gated" | section B; `WorkStatusRule`, `TheWorkStatusRuleTests` |
 | 2. The `--plan-tree` reader runs through the shared process launcher, which kills the tree at the time limit; a hung reader is gone before the next poll | s2 t1; `src_vs_code/src/plansServerRun.ts`, `plansPageHost.test.ts` |
 | 3. A timeout or exit 65/74 keeps the last tree, marks it stale and says why; exit 64 says the server is too old for the Plans page and how to update coai | section C; s2 t2, `plansPage.test.ts` |
 | 4. One live contract test runs the built `coai-mcp --plan-tree` on a fixture plan through the host and the page | s4 t1; `plansLiveContract.test.ts` |
