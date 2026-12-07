@@ -60,14 +60,32 @@ an empty list. The mode stays a reader and never makes the data directory.
 ## C. The band (`hooks/register.tsx`)
 
 - A timer of 5 seconds from the start of the session. Each tick runs `coai-mcp --band-json` by its **full path**, as a
-  program with an argument list, with a timeout of 3 seconds. The installer wrote the path into the mod config. A name is
-  never looked up in the current folder.
-- On a timeout, and when the session ends or the mod is unloaded, the whole process tree of the call is killed and
-  reaped before the next tick starts. The call runs in its own process group; the group gets the kill signal; the tick
-  waits for the exit.
+  program with an argument list, with a timeout of 3 seconds. The installer wrote the path into the mod option
+  `pluginConfigs["coai-band"].options.coaiPath` (Claude Code reads the options of a mod only from `options`; a key one level
+  above it is never read, and the next install run moves it). A name is never looked up in the current folder.
+- **The one recorded exception to "no shell".** The call is `/bin/sh -c <fixed text> coai-band <seconds> <pid file> <path> --band-json`: a
+  fixed script that gives the program its own session (`setsid`) and a watchdog, with the path as an argument. The end of the
+  call at a session end is a second fixed script (`/bin/sh -c <fixed text> coai-band-kill <pid file>`), also with its data as
+  an argument. The first line of
+  the script fixes `PATH=/usr/sbin:/usr/bin:/sbin:/bin`, so `setsid` and `sleep` are looked up in system folders only, never
+  in the current folder and never through an empty, relative or `.` entry of the person's PATH. The trap is set before the
+  program starts.
+- On a timeout, and when the session ends or the mod is unloaded, the whole process tree of the call is killed. The call
+  runs in its own process group; the group gets the kill signal; the tick waits for the supervisor's exit, and the
+  supervisor waits up to half a second until no member of the group is left, not even a zombie. That wait is the bound: a
+  member whose new parent (init, or a subreaper of the session) has not reaped it within the half second stays a zombie of
+  that parent when the call returns and the next tick may start; it runs nothing and holds nothing but its pid.
+  At a session end (an unload raises one too) the call writes its supervisor's pid into a file in the mod's
+  data folder, and the second script stops that supervisor, whose trap kills the group; it returns when the supervisor is gone.
+  A call that has no pid file (the mod's data folder could not be worked out) cannot be stopped this way: it ends by its own
+  3 second watchdog.
 - Three parts: phrase buttons (a press puts the text into the prompt box and does not send it), one row for each active
   `cons` and `consask`, each open failure in red with its title cut to 120 characters.
 - Every text from the JSON is shown as text. Control characters and escape sequences are removed from what is SHOWN.
+- **A phrase with a control or format character (Unicode Cc or Cf: the bidirectional and invisible ones among them) or a
+  Unicode tag character is left out whole** — by the server when it reads `phrases.json`, and
+  again by the mod when it reads the answer. Allowed controls: tab, line feed, and a carriage return that is part of CRLF. The
+  mod also applies the limits again (30 phrases, 2000 characters by code point).
 - **A phrase has two texts.** The label of the button is the cleaned first line, cut to 40 characters. The payload of
   the button is the exact original text, with its new lines and tabs.
 - Faults: exit 64 (a binary too old for the mode), a missing binary and a timeout each show one short line one time. The
@@ -87,17 +105,39 @@ A new target of the Claude client, kind `mod`, after the two that exist.
 
 1. The built files of `mods/coai-band` are embedded in the binary. The release asset stays one file.
 2. A first install writes them to a temporary folder beside the target and renames it into place. It writes the full
-   path of `coai-mcp` into the mod config.
+   path of `coai-mcp` into the mod option `pluginConfigs["coai-band"].options.coaiPath`.
 3. **An upgrade never renames onto the folder that is there** (a rename over a folder that is not empty fails on
    Linux). The steps: (a) the new files go to a temporary folder beside the mod folder; (b) the old folder is moved
    aside under a name that the install record holds; (c) the new folder is renamed into place; (d) the registration
    is written; (e) the aside is deleted.
 4. **One transaction.** The old folder and the old registration stay until (c) and (d) both succeeded. A failure at any
-   step puts both back and reports the step. A run that finds the marks of a stopped run (an aside with no folder in
+   step up to and including (d) puts both back and reports the step. A failure after a good registration (saving the run as
+   committed, or (e), the delete of the aside) is not undone: the new folder and the registration stay, the answer is
+   "done" with the step that did not end, and the next run finishes it. A run that finds the marks of a stopped run (an aside with no folder in
    place, or a temporary folder) first restores or removes them. Only a folder that the install record names is ever
-   moved or deleted. Task s3 t3 tests a failure and a stop at each step, and a retry.
+   moved or deleted. Task s3 t3 tests a failure and a stop at each step, and a retry. The record is written BEFORE each move
+   and a later run decides what to undo from what is on the disk, so a run that ends between a move and the next record
+   leaves nothing behind. The settings are put back only when the file holds the bytes this run wrote at the moment they are
+   compared, with the mode it has, and a settings file that was there before the run is never deleted by the undo; one that
+   this run created, and that still holds only this run's bytes when the read-back fails, is removed again (the state
+   before the run had no file). Residual race: a write by another program
+   between that compare and the rename is overwritten (Claude Code takes no lock, so there is no shared one).
+   **Only a mod folder this installer made is ever replaced or deleted:** `mods/coai-band` must hold the marker file
+   `.coai-installed`. A `mods/coai-band` without it is left as it is and the target is refused with a sentence. The marker
+   rule is for the mod folder only: the temporary folder and the aside are deleted by the name the install record holds
+   (the shape `ClaudeMod` makes, beside the mod folder), because a stop can come before the marker is written into them.
+   The mod folder itself is deleted by first renaming it to the temporary name the record holds, then deleting that: a
+   delete goes in directory order, so a stop in it could take the marker first and leave a folder no later run would touch.
+   Each move of an undo is preceded by a saved step ("undoing-new-folder" before the new folder goes, "undoing" before the
+   aside comes back), and an undo whose step cannot be saved stops before its move. A remove run that stopped before its
+   unregistration landed keeps the folder the settings still list.
 5. It registers the mod by the measured road. With the variable road the value is appended with the delimiter of the
-   platform. An entry that was there stays, byte for byte.
+   platform. An entry that was there stays, byte for byte — the raw bytes of the value, escapes included. One exception:
+   when the raw value cannot be split the way Claude reads it (our entry, or a delimiter, spelled with JSON escapes), the
+   list is written from its decoded value, so every other entry keeps the text Claude reads, not its escapes. A value in the
+   shell variable is replaced by the settings value (measured), so when the settings have none, the shell's entries are
+   written first and ours after them. A Claude folder that is not an absolute path, or that holds the delimiter, is refused at
+   plan time. The same path with files or a registration that are not current is updated by a run with no `--binary`.
 6. A second run changes nothing. A new binary replaces the files and the path. A remove run takes out our entry and our
    folder only.
 
@@ -110,7 +150,7 @@ approval of the owner: ledger epoch 3 has its one allowed change (entry 3.1), so
 1. The mod starts one program, `coai-mcp`, by a full path that the installer wrote. It never builds a shell line.
 2. The band shows text from the notice file, which another process wrote. It is cleaned before the render.
 3. The installer writes inside the Claude config folder of the host only. A mods folder that is a link to another place
-   is refused.
+   is refused. A mod folder it did not make (no marker file) is never replaced, moved or deleted.
 4. The mod holds no secret and reads none. `--band-json` opens no vault.
 5. Tasks that touch these rules have `security: true` (3 of 10).
 

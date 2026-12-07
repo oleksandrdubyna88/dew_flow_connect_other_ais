@@ -7,6 +7,7 @@ dependsOn:
   - t1-phrases-file
 parallel: false
 security: true
+status: done
 files:
   - mods/coai-band/hooks/register.tsx
   - mods/coai-band/hooks/band.ts

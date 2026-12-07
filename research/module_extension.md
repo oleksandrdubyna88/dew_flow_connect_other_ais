@@ -14158,6 +14158,10 @@ The QuickPick (`AccountsList`, `openList`, `ShownItem`, the test door's `lastIte
 
 `remotePermission.test.ts` and the keeper's tests (E2S1-T1…T19), `remoteAccountsDriver.test.ts` (E2S4), `remoteAccountsTable.test.ts`, `remoteAccountsGroups.test.ts` (E2S2), `remoteAccountsPage.test.ts` (the page, run in a DOM shim: E2S3-T1…T8, T14…T19), `remoteAccountsMessages.test.ts` (T9), `remoteAccountsRun.test.ts` (T10), `remoteAccountsHostScan.test.ts` (T11…T13, the host's source), `helpCoverage.test.ts` (E2S5-T1…T3), `remoteHostsWiring.test.ts` (the scans of the retired code and of the key). The host scenarios E2S1-H1, E2S3-H1 and E2S4-H1 (`terminalAccountsScenario.ts`) run only in CI's job *extension · a real editor*.
 
+## The phrase file for the Claude band (v2 epoch 4, E3 s2 t1)
+
+The phrases stay in the VS Code user setting `coai.phrases`. The band is drawn by `coai-mcp --band-json`, a program with no editor, so the extension keeps a copy: `<data dir>/phrases.json`, `{"phrases":[{"id","text"}, ...]}`, replaced whole by the atomic writer, at most about 60 KB (30 phrases of 2000 characters; a longer phrase is left out, not cut). `src/phrasesFile.ts` writes it when the setting changes and one time after `menuReady`, never during activation (the 2 second budget). A failed write is logged, the next change tries again. The shape and the limits are read by both sides from `shared/band-phrases-vectors.json`.
+
 ## The accounts tab follows the other window (F1, 2026-12-02)
 
 Plan: `todo/PLAN_accounts_tab_follow_ups_after_r12.md` (F1). Shipped in extension 2.3.0 (#1085). Before F1 a window drew its accounts tab only on its own events, so a Stop, a Start, a withdrawal, an *Allow* or a refusal given in another window of the same side was not shown until a reload (R12, `research/RESULTS_accounts_e5_long_runs.md`). The reads were already stopped in every window: the door reads the disk at every question. Only the page and the round of the other window were old.

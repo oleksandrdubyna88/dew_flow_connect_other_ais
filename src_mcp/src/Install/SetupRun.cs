@@ -127,7 +127,9 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
             {
                 InstallBackup.SupersedeInterrupted(context.Host, target.Plan.Client, target.Plan.Kind, backup.Id);
             }
-            else
+
+            // A done target with a reason (the Claude mod: installed, but the delete of the old folder failed) says it too.
+            if (outcome.Kind != OutcomeKind.Done || outcome.Reason.Length > 0)
             {
                 Explain(backup, target, outcome);
             }
@@ -222,7 +224,7 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
         var file = target.FileOf(host);
         try
         {
-            return target.Read(File.Exists(file) ? File.ReadAllText(file) : null);
+            return target.Read(File.Exists(file) ? File.ReadAllText(file) : null, host);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -297,7 +299,7 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
             EntryView.Of(target.Plan.Before),
             EntryView.Of(target.Plan.After),
             target.Plan.ShadowedBy,
-            target.Status is "refused" or "failed" ? target.Reason : target.Plan.Reason)).ToList();
+            target.Status is "refused" or "failed" or "done" ? target.Reason : target.Plan.Reason)).ToList();
 
         return new ClientView(
             run.Found.Cli.Word(), run.Found.Found, run.Found.Path, run.Found.Version, ResultOf(run),

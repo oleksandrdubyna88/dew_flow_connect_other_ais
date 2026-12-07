@@ -55,6 +55,23 @@ internal sealed class JsonSpan
         return root;
     }
 
+    /// <summary>
+    /// The string token as text. An escaped lone surrogate (<c>"\\ud800"</c>) is valid JSON but not valid text, and <see cref="Utf8JsonReader.GetString"/> throws <see cref="InvalidOperationException"/> on it; every caller of this reader
+    /// handles <see cref="JsonException"/> as "the file cannot be changed", so it is thrown as one.
+    /// </summary>
+    /// <exception cref="JsonException">The string is not valid text.</exception>
+    private static string Decoded(ref Utf8JsonReader reader)
+    {
+        try
+        {
+            return reader.GetString() ?? string.Empty;
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new JsonException($"a string at byte {reader.TokenStartIndex} is not valid text (an escaped lone surrogate)", e);
+        }
+    }
+
     private static JsonSpan ReadValue(ref Utf8JsonReader reader)
     {
         var start = (int)reader.TokenStartIndex;
@@ -65,7 +82,7 @@ internal sealed class JsonSpan
                 while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
                 {
                     var nameStart = (int)reader.TokenStartIndex;
-                    var name = reader.GetString() ?? string.Empty;
+                    var name = Decoded(ref reader);
                     reader.Read();
                     objectSpan.Members.Add(new JsonMember(name, nameStart, ReadValue(ref reader)));
                 }
@@ -84,7 +101,7 @@ internal sealed class JsonSpan
 
                 return arraySpan;
             case JsonTokenType.String:
-                return new JsonSpan { Type = JsonTokenType.String, Start = start, End = (int)reader.BytesConsumed, Text = reader.GetString() };
+                return new JsonSpan { Type = JsonTokenType.String, Start = start, End = (int)reader.BytesConsumed, Text = Decoded(ref reader) };
             default:
                 return new JsonSpan { Type = reader.TokenType, Start = start, End = (int)reader.BytesConsumed };
         }
@@ -159,7 +176,7 @@ internal static class JsonSplice
             : Splice(text, Of(index - 1).End, end, string.Empty);
     }
 
-    private static byte[] Splice(byte[] text, int from, int to, string replacement)
+    internal static byte[] Splice(byte[] text, int from, int to, string replacement)
     {
         var inserted = Encoding.UTF8.GetBytes(replacement);
         var result = new byte[text.Length - (to - from) + inserted.Length];
