@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain, loadOwned } from './run-tests.mjs';
-import { deriveSample, parseMeasureArgs, stepsTable, summarize, summaryLine } from './coldstart-lib.mjs';
+import { deriveSample, LAUNCHES_PER_SAMPLE, LIMITS, parseMeasureArgs, stepsTable, summarize, summaryLine } from './coldstart-lib.mjs';
 import { writeResult } from './coldstart-output.mjs';
 
 /**
@@ -193,7 +193,9 @@ export async function main({
  * fresh for that launch, so a restored view or a warm profile cannot have started the extension before the scenario's clock
  * (`measureScenario.ts` asserts `isActive === false` and starts the clock itself). The launch sets COAI_MEASURE=1 so the extension registers
  * `coai.__measure`, and COAI_MEASURE_OUT, the file this sample's raw record goes to. A launch that fails, or leaves no record, is a failed sample:
- * the others still run, and the verdict says which one failed.</p>
+ * the others still run, and the verdict says which one failed. A sample whose M1 is over its limit is launched again, at most LAUNCHES_PER_SAMPLE launches in all,
+ * and the first launch within the limit is the sample (owner decision 2026-12-07: a stall of the shared host, not of the entry); every launch is printed, and
+ * only M1 does that.</p>
  *
  * <p>The verdict (`coldstart-lib.mjs`): the MAXIMUM M2 over the samples at most 2000 ms on Linux and 3000 ms on Windows (the platform is the one the editor's own records name, `host.platform`; owner 2026-11-23), M1 at most 100 ms, a fresh `menuReady` (the real sidebar menu shown and usable) in every sample.
  * `--record-only` is the v1 baseline: no limits, and the extension may have been active. `--json PATH` writes the result; `--row` appends a row to
@@ -213,7 +215,7 @@ export async function measure({
   let result;
   const code = await inRunFolder({ env, root, onExit, log, error, importOwned, socketLimit, title: 'cold-start measurement' }, async ({ owned, profileFolder, failures }) => {
     bundle();
-    // One launch of the editor with this sample's own folders; the record it leaves (if any) is read by the caller. `sample` 0 is the warm-up.
+    // One launch of the editor with this sample's own folders; the record it leaves (if any) is read by the caller.
     const launchSample = async (sample) => {
       // Everything of a launch is new: the editor's user data, its extensions folder, the workspace and the extension's data directory.
       const profile = profileFolder();
@@ -221,7 +223,7 @@ export async function measure({
       const workspace = owned('host-ws');
       const dataHome = owned('host-data');
       const record = join(owned('host-out'), 'sample.json');
-      const ok = await launchBounded(launch, sample === 0 ? [] : failures, sample === 0 ? 'warm-up' : `sample ${sample}`, {
+      const ok = await launchBounded(launch, failures, `sample ${sample}`, {
         extensionDevelopmentPath: ROOT,
         extensionTestsPath: join(ROOT, 'out', 'test', 'host', 'measureScenario.js'),
         launchArgs: [workspace, '--disable-extensions', `--user-data-dir=${profile}`, `--extensions-dir=${extensions}`],
@@ -234,32 +236,42 @@ export async function measure({
       return { ok, record };
     };
 
-    // THE WARM-UP (2026-12-07): one launch, always the first, never counted and never a failure. On Windows CI the editor is downloaded and unpacked seconds before the
-    // first launch, and that launch pays for it: of 291 samples in 97 runs, 14 of the 17 samples over the M1 limit were the FIRST sample (14 of 97 first samples, 3 of 194 others) and the first
-    // sample's median M2 was 1917 ms against 624 ms and 1062 ms for the second and third. Nothing runs between `activateStart` and `activateReturn` but registrations, so a 300 ms M1 is the editor's
-    // process not being scheduled, not the entry. The counted samples start from an editor that has run once; each is still a cold start in the sense this measure is about: a fresh profile,
-    // extensions folder, workspace and data directory, and an extension that is not active yet. A slow `activate` shows in every launch, this one included, so it still fails the counted samples.
-    // research/RESULTS_v2_start.md, "2026-12-07: M1 over 100 ms on Windows is mostly the first sample".
-    const warm = await launchSample(0);
-    if (existsSync(warm.record)) {
-      try {
-        const one = deriveSample(JSON.parse(readFileSync(warm.record, 'utf8')), { recordOnly: options.recordOnly });
-        log(`warm-up launch (not counted): M1 ${one.m1 ?? 'n/a'} ms, host delay ${one.hostDelay ?? 'n/a'} ms, M2 ${one.m2 ?? 'n/a'} ms`);
-      } catch (reason) {
-        log(`warm-up launch (not counted): its record could not be read (${reason instanceof Error ? reason.message : String(reason)})`);
+    // One SAMPLE: its first launch whose M1 is within the limit (owner decision 2026-12-07; research/RESULTS_v2_start.md, "2026-12-07: M1 over 100 ms on Windows").
+    // A slow `activate` is slow in every launch; a stall of the shared runner's host is not, so a launch over the limit is made again with a fresh profile, at most
+    // LAUNCHES_PER_SAMPLE launches in all, and every launch is printed. Only M1 triggers it: a launch that FAILS (it threw, or left no record, or its marks have no M1) is a
+    // failure of the sample as before, and an M2 over its limit is judged by `summarize`, never launched again. The raw record that counts is answered; none when there is no record.
+    const measureSample = async (sample) => {
+      for (let attempt = 1; ; attempt += 1) {
+        const { ok, record } = await launchSample(sample);
+        const label = `sample ${sample} attempt ${attempt}/${LAUNCHES_PER_SAMPLE}`;
+        // A launch that failed may still have left a record (the scenario writes it before its last assertion): it is read so the verdict names the number.
+        if (!existsSync(record)) {
+          log(`${label}: ${ok ? 'no record' : 'the launch did not complete'}`);
+          failures.push(`sample ${sample}: the launch left no record, so there is nothing to measure`);
+          return undefined;
+        }
+        const raw = JSON.parse(readFileSync(record, 'utf8'));
+        const one = deriveSample(raw, { recordOnly: options.recordOnly });
+        const over = ok && !options.recordOnly && one.m1 !== null && one.m1 > LIMITS.m1MaxMs;
+        const again = over && attempt < LAUNCHES_PER_SAMPLE;
+        let verdict = 'counted';
+        if (again) {
+          verdict = `over the ${LIMITS.m1MaxMs} ms limit, launched again`;
+        } else if (over) {
+          verdict = `over the ${LIMITS.m1MaxMs} ms limit on all ${LAUNCHES_PER_SAMPLE} launches, the sample fails`;
+        }
+        log(`${label}: M1 ${one.m1 ?? 'n/a'} ms, host delay ${one.hostDelay ?? 'n/a'} ms, M2 ${one.m2 ?? 'n/a'} ms (${verdict})`);
+        if (!again) {
+          return raw;
+        }
       }
-    } else {
-      log(`warm-up launch (not counted): ${warm.ok ? 'no record' : 'it did not complete'}`);
-    }
+    };
 
     const raws = [];
     for (let sample = 1; sample <= options.samples; sample += 1) {
-      const { record } = await launchSample(sample);
-      // A launch that failed may still have left a record (the scenario writes it before its last assertion): it is read so the verdict names the number.
-      if (existsSync(record)) {
-        raws.push(JSON.parse(readFileSync(record, 'utf8')));
-      } else {
-        failures.push(`sample ${sample}: the launch left no record, so there is nothing to measure`);
+      const raw = await measureSample(sample);
+      if (raw !== undefined) {
+        raws.push(raw);
       }
     }
     result = summarize(raws, { expected: options.samples, recordOnly: options.recordOnly });
