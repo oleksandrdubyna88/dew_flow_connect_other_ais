@@ -5,7 +5,7 @@ import '../src_vs_code/scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { after, before as beforeAll, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { owned as wrap } from '../src_vs_code/scripts/owned.mjs';
@@ -64,7 +64,8 @@ const RUNS = {
   'feat/v2-ep4-e4': [run(at(10, 5), at(10, 10), at(11, 20))],
 };
 
-const PROMPTS = { rows: [{ id: 'coder', bytes: 5000 }, { id: 'judge', bytes: 1200 }, { id: 'cons', text: 'twelve bytes' }, { id: 'no-size' }] };
+// The shape coai-mcp --prompts-json answers: `effectiveBytes` and `effective` (the text a session gets), never `bytes` and `text`, which are the commands'.
+const PROMPTS = { prompts: [{ id: 'coder', effectiveBytes: 5000 }, { id: 'judge', effectiveBytes: 1200 }, { id: 'cons', effective: 'twelve bytes' }, { id: 'no-size' }] };
 const COMMANDS = [{ id: 'server-instructions', bytes: 7000 }, { id: 'tool:review_code', bytes: 900 }];
 const RULES = {
   rules: [{ id: 'common.coding-style', load: 'always', bytes: 1420 }, { id: 'common.security', load: 'always', bytes: 1463 }],
@@ -91,6 +92,18 @@ test('the options: defaults, every flag has a value, an unknown one is refused, 
     assert.match(parseArgs(['--branch-prefix', bad]).error ?? '', /--branch-prefix/u, `the prefix ${JSON.stringify(bad)} is refused`);
   }
   assert.equal(parseArgs(['--branch-prefix', 'feat/v3_ep1.']).options.branchPrefix, 'feat/v3_ep1.');
+  assert.equal(parseArgs(['--epoch', 'epoch-3']).options.branchPrefix, 'feat/v2-ep3-', 'the default prefix follows --epoch, so epoch-3 never takes the PRs of epoch-4');
+  assert.equal(parseArgs(['--epoch', 'epoch-3', '--feature', 'v3']).options.branchPrefix, 'feat/v3-ep3-');
+  assert.equal(parseArgs(['--epoch', 'epoch-3', '--branch-prefix', 'feat/x-']).options.branchPrefix, 'feat/x-', 'a prefix that was given is kept');
+  assert.match(parseArgs(['--epoch', 'later']).error ?? '', /is not epoch-<n>.*--branch-prefix/u);
+});
+
+test('a CI run that ends after the merge counts only up to the merge', () => {
+  const run = { status: 'completed', createdAt: at(10), startedAt: at(10, 10), updatedAt: at(12) };
+  const ci = ciOf([run], Date.parse(at(11)));
+  assert.equal(ci.running, 50 * 60, 'started 10:10, cut at the 11:00 merge');
+  assert.equal(ci.all, 60 * 60);
+  assert.equal(ciOf([run], Number.NaN).running, 110 * 60, 'with no merge known, nothing is cut');
 });
 
 test('the union of intervals counts an overlap once and a missing end as nothing', () => {
@@ -187,6 +200,37 @@ test('a tree answer with no gate spans (a coai-mcp older than gateSpans) gives n
   assert.match(model.reasons.join('\n'), /gateSpans/u);
 });
 
+test('an event of the epic that has not ended gives no rest: a gate round still running holds time the gate spans do not have yet', () => {
+  const open = { ...TREE, items: TREE.items.map((item) => (item.folder === 'e1-ask-hook' ? { ...item, rollup: { ...item.rollup, wallPartial: true } } : item)) };
+  const model = measured({ tree: { value: open } });
+  const row = rowOf(model, 'e1');
+
+  assert.equal(row.gates, '≥ 1 h 00 min', 'the gate time is at least what ended');
+  assert.match(row.rest, /^— \[\d+\]$/u);
+  assert.match(model.reasons.join('\n'), /has not ended/u);
+});
+
+test('a list gh answers that reaches its limit is refused, never counted as the whole history', async () => {
+  const full = (make) => JSON.stringify(Array.from({ length: 1000 }, (_, n) => make(n)));
+  const printed = [];
+  const io = {
+    root: REPO, read: () => { throw new Error('no recorded file'); }, resolve: (name) => name, write: () => {}, now: () => '2026-12-02', commit: () => 'abc12345',
+    log: (text) => printed.push(text), error: (text) => assert.fail(text),
+    run: (file, args) => {
+      if (args[0] === '--plan-tree') return { status: 0, stdout: JSON.stringify(TREE), stderr: '' };
+      if (args[0] === 'pr') return { status: 0, stdout: full((n) => ({ number: n, headRefName: n === 0 ? 'feat/v2-ep4-e1' : `other-${n}`, createdAt: at(8), mergedAt: at(13, 30), state: 'MERGED' })), stderr: '' };
+      if (args[0] === 'run') return { status: 0, stdout: '[]', stderr: '' };
+      return { status: 64, stdout: '', stderr: '' };
+    },
+  };
+
+  assert.equal(await main(['--out', '-'], io), 0);
+
+  const table = printed.join('\n');
+  assert.match(table, /gh pr list: the answer reached its limit of 1000 items, so older ones may be missing/u);
+  assert.doesNotMatch(table, /2026-12-02T13:30/u, 'no merge time is taken from a list that may be cut');
+});
+
 test('the fixed share: the bytes of the prompts, the commands and the rules a session start loads', () => {
   const { fixed } = measured();
 
@@ -257,8 +301,8 @@ test('live, the script starts only the binary, gh and the rules tool, each as an
 
   assert.equal(await main(['--out', 'out.md', '--repo', 'owner/name'], io), 0);
 
-  const programs = new Set(calls.map((call) => call.file.split('/').pop()));
-  assert.deepEqual([...programs].sort(), ['coai-mcp', 'gh', process.execPath.split('/').pop()].sort());
+  const programs = new Set(calls.map((call) => basename(call.file)));
+  assert.deepEqual([...programs].sort(), [EXE, 'gh', basename(process.execPath)].sort());
   for (const call of calls) {
     assert.ok(Array.isArray(call.args) && call.args.every((one) => typeof one === 'string'), 'an argument list, never a shell line');
     assert.doesNotMatch(call.file, /claude|codex|agy/u, 'no model CLI');

@@ -22,7 +22,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 const DEFAULT_BIN = join('src_mcp', 'src', 'bin', 'Debug', 'net10.0', process.platform === 'win32' ? 'coai-mcp.exe' : 'coai-mcp');
 const DEFAULT_OUT = join('research', 'RESULTS_v2_speed_baseline.md');
-const DEFAULT_PREFIX = 'feat/v2-ep4-';
+/** The default branch prefix of an epoch: `feat/<feature>-ep<n>-` for `epoch-<n>` (`feat/v2-ep4-` for the defaults). */
+const prefixOf = (feature, epoch) => {
+  const number = /^epoch-(\d+)$/u.exec(epoch)?.[1];
+  return number === undefined ? undefined : `feat/${feature}-ep${number}-`;
+};
+/** The most items one `gh` list is asked for; an answer that reaches it may have left older ones out, so it is refused rather than counted as complete. */
+const GH_LIMIT = 1000;
 /** A branch prefix is plain text of letters, digits and `/._-`, starts with a letter or digit, and is at most 100 characters: never a pattern. */
 const PREFIX_SHAPE = /^[A-Za-z0-9][A-Za-z0-9/._-]{0,99}$/u;
 /** What follows the prefix: the epic key (`e5`), then a dash, a slash or the end of the branch name. A fixed pattern, never built from input. */
@@ -36,7 +42,7 @@ const FLAGS = new Set([
 
 /** The options of a command line, or `{ error }` naming what was wrong. Every flag takes one value. */
 export function parseArgs(argv) {
-  const options = { epoch: 'epoch-4', feature: 'v2', out: DEFAULT_OUT, bin: DEFAULT_BIN, gh: 'gh', repo: '', branchPrefix: DEFAULT_PREFIX };
+  const options = { epoch: 'epoch-4', feature: 'v2', out: DEFAULT_OUT, bin: DEFAULT_BIN, gh: 'gh', repo: '', branchPrefix: undefined };
   for (let at = 0; at < argv.length; at += 2) {
     const flag = argv[at];
     const value = argv[at + 1];
@@ -44,6 +50,8 @@ export function parseArgs(argv) {
     if (value === undefined) return { error: `${flag} needs a value` };
     options[flag.slice(2).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase())] = value;
   }
+  options.branchPrefix ??= prefixOf(options.feature, options.epoch);
+  if (options.branchPrefix === undefined) return { error: `--epoch ${JSON.stringify(options.epoch)} is not epoch-<n>, so no branch prefix follows from it: give --branch-prefix` };
   if (!PREFIX_SHAPE.test(options.branchPrefix)) {
     return { error: `--branch-prefix must be plain text: letters, digits and / . _ -, starting with a letter or digit, at most 100 characters (got ${JSON.stringify(options.branchPrefix)})` };
   }
@@ -130,10 +138,16 @@ async function runsOfBranch(branch, options, io, ask) {
     return all.value === undefined ? all : { value: all.value[branch] ?? [] };
   }
   if (branch.startsWith('-')) return { reason: `gh run list: the branch name '${cell(branch)}' starts with a dash and is not asked for` };
-  return ask(io.resolve(options.gh), ghArgsOf(options, ['run', 'list', '--branch', branch, '--limit', '100', '--json', 'databaseId,createdAt,startedAt,updatedAt,status,conclusion,event']), 'gh run list');
+  return whole(await ask(io.resolve(options.gh), ghArgsOf(options, ['run', 'list', '--branch', branch, '--limit', String(GH_LIMIT), '--json', 'databaseId,createdAt,startedAt,updatedAt,status,conclusion,event']), 'gh run list'), 'gh run list');
 }
 
 const ghArgsOf = (options, args) => [...args, ...(options.repo ? ['-R', options.repo] : [])];
+
+/** A list `gh` answered, or a reason when it holds as many items as were asked for: the older ones may be missing, and a number built on it would look complete. */
+function whole(read, what) {
+  if (!Array.isArray(read.value) || read.value.length < GH_LIMIT) return read;
+  return { reason: `${what}: the answer reached its limit of ${GH_LIMIT} items, so older ones may be missing` };
+}
 
 /**
  * Every source, read once and one program at a time. The CI runs are read for the head branches of the pull requests of the epics in the tree (the only ones a row asks for), so
@@ -147,7 +161,7 @@ async function sources(options, io) {
   const tree = given('planTreeJson') ? recorded(io.read, options.planTreeJson, '--plan-tree') : await ask(bin, ['--plan-tree', options.feature, '--json'], '--plan-tree');
   const prs = given('prsJson')
     ? recorded(io.read, options.prsJson, 'gh pr list')
-    : await ask(gh, ghArgsOf(options, ['pr', 'list', '--state', 'all', '--limit', '200', '--json', 'number,headRefName,createdAt,mergedAt,state']), 'gh pr list');
+    : whole(await ask(gh, ghArgsOf(options, ['pr', 'list', '--state', 'all', '--limit', String(GH_LIMIT), '--json', 'number,headRefName,createdAt,mergedAt,state']), 'gh pr list'), 'gh pr list');
   const epics = tree.value === undefined ? [] : epicsOf(tree.value, options.epoch);
   const branches = [...new Set(epics.flatMap((epic) => pullRequestsOf(epic, Array.isArray(prs.value) ? prs.value : [], options.branchPrefix)).map((pr) => pr.headRefName))];
   const runs = new Map();
@@ -182,7 +196,9 @@ export function pullRequestsOf(epic, prs, prefix) {
 /** CI of one epic's runs up to the merge: the union of queue time, of run time and of both, and the intervals of both (`spans`). Runs that have not completed are left out and counted. */
 export function ciOf(runs, mergedAt) {
   const counted = runs.filter((run) => run.status === 'completed' && (Number.isNaN(mergedAt) || instant(run.createdAt) <= mergedAt));
-  const span = (from, to) => counted.map((run) => [instant(run[from]), instant(run[to])]);
+  // An interval is cut at the merge when the merge is known: CI after it is not time to the merge.
+  const end = (at) => (Number.isNaN(mergedAt) ? at : Math.min(at, mergedAt));
+  const span = (from, to) => counted.map((run) => [instant(run[from]), end(instant(run[to]))]);
   return {
     runs: counted.length,
     skipped: runs.length - counted.length,
@@ -199,19 +215,47 @@ function epicRow(epic, input, note) {
   const merged = mine.filter((pr) => Number.isFinite(instant(pr.mergedAt)));
   const mergedAt = merged.length > 0 ? Math.max(...merged.map((pr) => instant(pr.mergedAt))) : Number.NaN;
   const first = instant(roll.firstUtc);
-  const row = { name: `${epic.folder}`, title: epic.title, tasks: epic.counts ? `${epic.counts.done} of ${epic.counts.total}` : note.dash('the tree has no task counts for this epic') };
+  const row = { name: epic.folder, title: epic.title, tasks: tasksCell(epic, note) };
   row.first = Number.isFinite(first) ? roll.firstUtc : note.dash('no gate round, consultation, question or role job names this epic as its workItem');
-  row.merged = Number.isFinite(mergedAt) ? new Date(mergedAt).toISOString() : note.dash(input.prs.value === undefined ? input.prs.reason : mine.length === 0 ? `no pull request has a head branch ${input.prefix}<key> for ${epic.folder}` : `the pull request of ${epic.folder} (#${mine.map((pr) => pr.number).join(', #')}) is not merged yet`);
+  row.merged = Number.isFinite(mergedAt) ? new Date(mergedAt).toISOString() : note.dash(notMergedReason(epic, mine, input));
   const total = Number.isFinite(first) && Number.isFinite(mergedAt) ? (mergedAt - first) / 1000 : Number.NaN;
-  row.total = total > 0 ? formatDuration(total) : note.dash(Number.isNaN(total) ? 'needs both the first event and the merge' : 'the first event is later than the merge');
+  row.total = totalCell(total, note);
   const gates = roll.rounds > 0 ? roll.gateSeconds : Number.NaN;
-  row.gates = Number.isFinite(gates) ? `${roll.wallPartial ? '≥ ' : ''}${formatDuration(gates)}` : note.dash('no gate round names this epic as its workItem');
+  row.gates = gatesCell(gates, roll, note);
   const ci = ciFor(mine, input, mergedAt, note, row);
-  row.rest = restOf({ first, mergedAt, total, gates, gateSpans: gateSpansOf(roll), ci }, note);
+  row.rest = restOf({ first, mergedAt, total, gates, gateSpans: gateSpansOf(roll), wallPartial: roll.wallPartial === true, ci }, note);
   row.rounds = roll.rounds ?? 0;
   row.jobs = `${roll.roleJobs?.count ?? 0} (${roll.roleJobs?.succeeded ?? 0} succeeded)`;
   row.tokens = tokensOf(roll, note);
   return row;
+}
+
+function noCiReason(mine, faults) {
+  if (mine.length === 0) return 'there is no pull request, so there is no CI run to read';
+  return faults.length > 0 ? faults[0] : 'no completed CI run was found for the branch of the pull request';
+}
+
+function tasksCell(epic, note) {
+  return epic.counts ? `${epic.counts.done} of ${epic.counts.total}` : note.dash('the tree has no task counts for this epic');
+}
+
+/** Why an epic has no merge time: the pull requests could not be read, none has the epic's branch, or none of them is merged. */
+function notMergedReason(epic, mine, input) {
+  if (input.prs.value === undefined) return input.prs.reason;
+  if (mine.length === 0) return `no pull request has a head branch ${input.prefix}<key> for ${epic.folder}`;
+  const numbers = mine.map((pr) => pr.number).join(', #');
+  return `the pull request of ${epic.folder} (#${numbers}) is not merged yet`;
+}
+
+function totalCell(total, note) {
+  if (total > 0) return formatDuration(total);
+  return note.dash(Number.isNaN(total) ? 'needs both the first event and the merge' : 'the first event is later than the merge');
+}
+
+function gatesCell(gates, roll, note) {
+  if (!Number.isFinite(gates)) return note.dash('no gate round names this epic as its workItem');
+  const atLeast = roll.wallPartial ? '≥ ' : '';
+  return `${atLeast}${formatDuration(gates)}`;
 }
 
 function ciFor(mine, input, mergedAt, note, row) {
@@ -224,8 +268,7 @@ function ciFor(mine, input, mergedAt, note, row) {
   }
   const ci = ciOf(runs, mergedAt);
   if (mine.length === 0 || faults.length > 0 || ci.runs === 0) {
-    const reason = mine.length === 0 ? 'there is no pull request, so there is no CI run to read' : faults.length > 0 ? faults[0] : 'no completed CI run was found for the branch of the pull request';
-    row.queued = row.running = note.dash(reason);
+    row.queued = row.running = note.dash(noCiReason(mine, faults));
     return null;
   }
   row.queued = formatDuration(ci.queued);
@@ -242,8 +285,9 @@ function gateSpansOf(roll) {
  * The time from the first event to the merge that is neither inside a gate nor inside CI. The gate time and the CI time can overlap (a CI run while a gate round runs), so the rest is the
  * time to the merge less the UNION of the gate spans and the CI spans, each cut to the first event and the merge: an overlap counts once, never twice.
  */
-function restOf({ first, mergedAt, total, gates, gateSpans, ci }, note) {
+function restOf({ first, mergedAt, total, gates, gateSpans, wallPartial, ci }, note) {
   if (Number.isNaN(total) || total <= 0 || Number.isNaN(gates) || ci === null) return note.dash('needs the time to the merge, the gate time and the CI time');
+  if (wallPartial) return note.dash('an event of this epic has not ended, so a gate round still running may hold time the gate spans do not have yet; the rest would not be exact');
   if (gateSpans === undefined) return note.dash('the tree answer has no gateSpans (a coai-mcp older than that key), so the overlap of the gate time and the CI time cannot be counted once');
   const inside = [...gateSpans, ...ci.spans].map(([start, end]) => [Math.max(start, first), Math.min(end, mergedAt)]);
   return formatDuration(total - unionSeconds(inside));
@@ -261,10 +305,18 @@ function rowsOf(value) {
   return null;
 }
 
+/** The size of one row: `bytes` and `text` of a command, `effectiveBytes` and `effective` of a prompt (the text a session gets); null when it has none. */
+function rowBytes(row) {
+  const counted = row.bytes ?? row.effectiveBytes;
+  if (Number.isFinite(counted)) return counted;
+  const text = row.text ?? row.effective;
+  return typeof text === 'string' ? Buffer.byteLength(text) : null;
+}
+
 function sizedRows(source, name, note) {
   const rows = source.value === undefined ? null : rowsOf(source.value);
   if (rows === null) return { text: note.dash(source.value === undefined ? source.reason : `${name}: the answer holds no list of rows`), bytes: null };
-  const bytes = rows.map((row) => (Number.isFinite(row.bytes) ? row.bytes : typeof row.text === 'string' ? Buffer.byteLength(row.text) : null));
+  const bytes = rows.map(rowBytes);
   const known = bytes.filter((one) => one !== null);
   const longest = rows.map((row, at) => ({ id: row.id ?? `#${at}`, size: bytes[at] })).filter((one) => one.size !== null).sort((a, b) => b.size - a.size || compareOrdinal(String(a.id), String(b.id))).slice(0, 3);
   const unknown = rows.length - known.length;
