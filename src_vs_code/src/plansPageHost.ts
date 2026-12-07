@@ -133,13 +133,19 @@ async function level(ports: PlansPorts, root: string, folders: readonly string[]
   return { plans, next, any: next.length > 0 };
 }
 
+/** A plan found, and the level it was found at (the open folder itself is 0). */
+interface Placed {
+  readonly path: string;
+  readonly depth: number;
+}
+
 /** The plans of one open folder, level by level, and whether the depth limit cut the search. */
-async function searchRoot(ports: PlansPorts, root: string): Promise<{ plans: string[]; cut: boolean }> {
-  const plans: string[] = [];
+async function searchRoot(ports: PlansPorts, root: string): Promise<{ plans: Placed[]; cut: boolean }> {
+  const plans: Placed[] = [];
   let folders = [root];
   for (let depth = 0; depth <= MAX_DEPTH; depth += 1) {
     const here = await level(ports, root, folders);
-    plans.push(...here.plans);
+    plans.push(...here.plans.map((path) => ({ path, depth })));
     if (depth === MAX_DEPTH) {
       return { plans, cut: here.any };
     }
@@ -149,16 +155,20 @@ async function searchRoot(ports: PlansPorts, root: string): Promise<{ plans: str
   return { plans, cut: false };
 }
 
-/** The plans of every open folder: at most {@link MAX_PLANS}, shallow ones first, and the limits that cut the search. */
+/**
+ * The plans of every open folder: at most {@link MAX_PLANS}, shallow ones first ACROSS the open folders (a plan at the top of the second folder comes before the deep plans of the first),
+ * in the order of the folders within one level, and the limits that cut the search.
+ */
 export async function findPlans(ports: PlansPorts): Promise<Found> {
-  const all: string[] = [];
+  const all: Placed[] = [];
   let deep = false;
   for (const root of ports.roots()) {
     const found = await searchRoot(ports, root);
     all.push(...found.plans);
     deep = deep || found.cut;
   }
-  const unique = [...new Set(all)];
+  // A stable sort: within one level the folders keep their order.
+  const unique = [...new Set(all.sort((left, right) => left.depth - right.depth).map((one) => one.path))];
 
   return { plans: unique.slice(0, MAX_PLANS), cuts: cutsOf(deep, unique.length) };
 }
@@ -216,6 +226,8 @@ export class PlansHost {
   private selected = '';
   private reading = 0;
   private again = false;
+  /** The number of the newest read started: only the newest read tells the page, so an older read that ends later never replaces a newer answer. */
+  private issued = 0;
   private sentText = new Map<string, string>();
   private watcher: Disposable | undefined;
   private poll: Disposable | undefined;
@@ -288,6 +300,8 @@ export class PlansHost {
       return;
     }
     this.selected = folder;
+    // The page learns the new selection before its tree comes, so it takes that tree and drops the old plan's.
+    this.tell();
     this.arm();
     await this.read(folder, true);
   }
@@ -359,14 +373,23 @@ export class PlansHost {
   /** One read of `folder`; a change that comes while it runs is not lost, it makes one more read after it. */
   private async read(folder: string, force: boolean): Promise<void> {
     this.reading += 1;
+    this.issued += 1;
+    const ticket = this.issued;
     try {
-      await this.ask(folder, force);
+      await this.ask(folder, force, ticket);
     } catch (error) {
-      this.ports.log(`the plan ${folder} could not be read`, error);
-      this.say?.({ type: 'problem', folder, text: `The plan could not be read: ${error instanceof Error ? error.message : String(error)}` });
+      this.failed(folder, error, ticket);
     } finally {
       this.reading -= 1;
       this.afterRead();
+    }
+  }
+
+  /** A read that threw: logged, and told to the page when no newer read was started. */
+  private failed(folder: string, error: unknown, ticket: number): void {
+    this.ports.log(`the plan ${folder} could not be read`, error);
+    if (ticket === this.issued) {
+      this.say?.({ type: 'problem', folder, text: `The plan could not be read: ${error instanceof Error ? error.message : String(error)}` });
     }
   }
 
@@ -377,29 +400,29 @@ export class PlansHost {
     }
   }
 
-  private async ask(folder: string, force: boolean): Promise<void> {
+  private async ask(folder: string, force: boolean, ticket: number): Promise<void> {
     const executable = this.ports.executable();
     if (executable.length === 0) {
-      this.problem(folder, NO_SERVER, force);
+      this.problem(folder, NO_SERVER, force, ticket);
 
       return;
     }
-    this.shown(folder, await this.ports.run(executable, ['--plan-tree', folder, '--json'], READ_TIMEOUT_MS), force);
+    this.shown(folder, await this.ports.run(executable, ['--plan-tree', folder, '--json'], READ_TIMEOUT_MS), force, ticket);
   }
 
   /** What the page is told of one run of the server: the tree, or the sentence of what went wrong. */
-  private shown(folder: string, result: RunResult, force: boolean): void {
+  private shown(folder: string, result: RunResult, force: boolean, ticket: number): void {
     const tree = result.code === 0 ? treeOf(result.output) : undefined;
     if (tree === undefined) {
-      this.problem(folder, result.code === 0 ? 'The server answered with text that is not a plan tree.' : sentenceOf(result), force);
+      this.problem(folder, result.code === 0 ? 'The server answered with text that is not a plan tree.' : sentenceOf(result), force, ticket);
 
       return;
     }
-    this.answer(folder, `tree:${result.output.trim()}`, { type: 'tree', folder, tree }, force);
+    this.answer(folder, `tree:${result.output.trim()}`, { type: 'tree', folder, tree }, force, ticket);
   }
 
-  private problem(folder: string, text: string, force: boolean): void {
-    this.answer(folder, `problem:${text}`, { type: 'problem', folder, text }, force);
+  private problem(folder: string, text: string, force: boolean, ticket: number): void {
+    this.answer(folder, `problem:${text}`, { type: 'problem', folder, text }, force, ticket);
   }
 
   /** Whether the page need not be told: the plan is not the one shown, the page is hidden, or it already has this answer (and the send is not forced). */
@@ -407,9 +430,9 @@ export class PlansHost {
     return folder !== this.selected || !this.visible() || (!force && this.sentText.get(folder) === text);
   }
 
-  /** Sends `message` unless {@link skipped}. */
-  private answer(folder: string, text: string, message: Readonly<Record<string, unknown>>, force: boolean): void {
-    if (this.skipped(folder, text, force)) {
+  /** Sends `message` unless a newer read was started after this one, or {@link skipped}. */
+  private answer(folder: string, text: string, message: Readonly<Record<string, unknown>>, force: boolean, ticket: number): void {
+    if (ticket !== this.issued || this.skipped(folder, text, force)) {
       return;
     }
     this.sentText.set(folder, text);

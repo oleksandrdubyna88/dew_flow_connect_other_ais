@@ -69,7 +69,7 @@ test('the page says ready once, keeps its id as its state, and shows no table bo
   assert.equal(page.text().includes('No plan was found in the open folders.'), true, 'an answer with no plan is not said');
 });
 
-test('the recorded answer for v2: the rows, the status marks, the progress of an epoch, the complexity and the security mark', async () => {
+test('the recorded answer for v2: the rows, the status marks, the progress of an epoch, the complexity and the security mark', async (t) => {
   const tree = load('plan-tree-v2.json');
   const page = await runPage('plans');
   show(page, tree);
@@ -97,8 +97,20 @@ test('the recorded answer for v2: the rows, the status marks, the progress of an
   const taskRow = rows.find((row) => row.querySelectorAll('button').some((one) => one.getAttribute('data-coai-key') === `item:${task.path}`)) as DomElement;
   assert.equal(cellOf(taskRow, 3), String(task['complexity']));
   assert.equal(cellOf(taskRow, 2), '—', 'a task has no progress and says so with the dash');
-  const security = tree.items.find((one) => one.level === 'task' && one['security'] === true && expected.includes(one));
-  assert.ok(security === undefined || rows.some((row) => cellOf(row, 4) === '⚠security'), 'a security task has no mark');
+
+  // The open epoch of the recording has no security task, so one is marked in a copy: an assertion on a task that is not there would see nothing.
+  const flagged = clone(tree);
+  const tasks = firstRows(flagged).filter((one) => one.level === 'task');
+  const [secure, plain] = [tasks[0] as Item, tasks[1] as Item];
+  secure['security'] = true;
+  plain['security'] = false;
+  const rowOfItem = (page: PageRun, path: string): DomElement => rowsOf(page).find((row) => row.querySelectorAll('button').some((one) => one.getAttribute('data-coai-key') === `item:${path}`)) as DomElement;
+  const marked = (page: PageRun): void => {
+    show(page, flagged);
+    assert.equal(cellOf(rowOfItem(page, secure.path), 4), '⚠security', 'a security task has no mark');
+    assert.notEqual(cellOf(rowOfItem(page, plain.path), 4), '⚠security', 'a task that is not a security task has the mark');
+  };
+  await behaviour(t, 'plans', 'the security mark', without(/pages[/\\]plans\.ts$/, 'this.securityCell(cells[4], item);', ''), marked);
 });
 
 test('fold and unfold by the keyboard keep the focus on the button; a click folds too; the epochs start folded except the first that is not done', async (t) => {
@@ -139,6 +151,7 @@ test('the key press is the page\'s own and the browser\'s press of the button is
     assert.equal(focusKey(page), `fold:${first.path}`, 'the focus was lost when the rows were drawn again');
   };
   await behaviour(t, 'plans', 'the focus given back', without(/pages[/\\]plans\.ts$/, '(again as HTMLElement | undefined)?.focus();', ''), scenario);
+  await behaviour(t, 'plans', 'the browser\'s own press stopped', without(/pages[/\\]plans\.ts$/, 'event.preventDefault();\n      this.act(key);', 'this.act(key);'), scenario);
 });
 
 test('a status chip with a level chip gives the rows that match both, folds ignored; releasing the chips gives the tree back', async (t) => {
@@ -190,14 +203,19 @@ test('a second answer that differs only in the status of one task changes that r
   await behaviour(t, 'plans', 'the page drawing only an answer that changed', without(/pages[/\\]plans\.ts$/, 'if (text === this.treeText) {\n      return;\n    }', ''), scenario);
 });
 
-test('an answer for a plan that is no longer the one shown is dropped', async () => {
+test('an answer for a plan that is no longer the one shown is dropped', async (t) => {
   const tree = load('plan-tree-v2.json');
-  const page = await runPage('plans');
-  show(page, tree, [{ path: V2, label: 'v2', kept: false }, { path: '/work/other', label: 'other', kept: false }]);
-  const before = snapshot(page);
+  const two = [{ path: V2, label: 'v2', kept: false }, { path: '/work/other', label: 'other', kept: false }];
+  const late = (page: PageRun): void => {
+    show(page, tree, two);
+    const before = snapshot(page);
+    page.deliver({ type: 'tree', folder: '/work/other', tree: load('plan-tree-broken.json') });
+    assert.deepEqual(snapshot(page), before, 'an answer for another plan was drawn');
+  };
+  await behaviour(t, 'plans', 'dropping an answer for another plan', without(/pages[/\\]plans\.ts$/, 'if (folder === this.selected) {\n      this.gotTree(tree);\n    }', 'this.gotTree(tree);'), late);
 
-  page.deliver({ type: 'tree', folder: '/work/other', tree: load('plan-tree-broken.json') });
-  assert.deepEqual(snapshot(page), before);
+  const page = await runPage('plans');
+  show(page, tree, two);
   page.click(page.button('other'));
   assert.deepEqual(page.posted.at(-1), { type: 'select', folder: '/work/other' });
 });
@@ -220,11 +238,13 @@ test('an answer that says the search was cut shows the notice with the limit and
   assert.equal(clean.one('.coai-page__failed').hidden, true, 'a search that met no limit says it did');
 });
 
-test('the plan chooser is shown when there is more than one plan, and not for one', async () => {
+test('the plan chooser is shown when there is more than one plan, and not for one', async (t) => {
   const tree = load('plan-tree-v2.json');
-  const one = await runPage('plans');
-  show(one, tree);
-  assert.equal(one.all('button[aria-pressed]').filter((b) => b.textContent === 'v2').length, 0, 'a chooser for a single plan');
+  const single = (page: PageRun): void => {
+    show(page, tree);
+    assert.equal(page.all('button[aria-pressed]').filter((b) => b.textContent === 'v2').length, 0, 'a chooser for a single plan');
+  };
+  await behaviour(t, 'plans', 'no chooser for one plan', without(/pages[/\\]plans\.ts$/, 'if (this.plans.length < 2) {\n      return [];\n    }\n', ''), single);
 
   const many = await runPage('plans');
   show(many, tree, [{ path: V2, label: 'v2', kept: false }, { path: '/elsewhere/plan', label: '/elsewhere/plan', kept: true }]);
@@ -294,18 +314,18 @@ test('a failed read after a good one keeps the last tree, marks it stale and say
   assert.equal(first.one('.coai-page__failed').textContent, exit65, 'a failure with no tree yet is said in the notice');
 });
 
-test('exit 64 (a coai-mcp older than --plan-tree) says that the server is too old for the Plans page and how to update coai, above the last tree', async () => {
+test('exit 64 (a coai-mcp older than --plan-tree) says that the server is too old for the Plans page and how to update coai, above the last tree', async (t) => {
   const { UPDATE_THE_SERVER } = await import('../plansPageHost');
   assert.match(UPDATE_THE_SERVER, /too old for the Plans page/);
   assert.match(UPDATE_THE_SERVER, /update the server/i, 'the words of t1 d3');
   assert.match(UPDATE_THE_SERVER, /ConnectOtherAIs menu/, 'the sentence does not say where to update');
-  const page = await runPage('plans');
-  show(page, load('plan-tree-v2.json'));
-
-  page.deliver({ type: 'problem', folder: V2, text: UPDATE_THE_SERVER });
-
-  assert.ok(rowsOf(page).length > 0, 'the last tree is gone');
-  assert.ok(page.one('.coai-plans__stale').textContent.includes(UPDATE_THE_SERVER));
+  const tooOld = (page: PageRun): void => {
+    show(page, load('plan-tree-v2.json'));
+    page.deliver({ type: 'problem', folder: V2, text: UPDATE_THE_SERVER });
+    assert.ok(rowsOf(page).length > 0, 'the last tree is gone');
+    assert.ok(page.one('.coai-plans__stale').textContent.includes(UPDATE_THE_SERVER), 'the sentence is not above the last tree');
+  };
+  await behaviour(t, 'plans', 'the update sentence above the last tree', without(/pages[/\\]plans\.ts$/, 'this.markStale(text);', 'this.say(text);'), tooOld);
 });
 
 test('the report of a parent shows the numbers the server computed for it; a number that is not known is a dash and a partial one says partial; the time is hours and minutes', async (t) => {
@@ -347,19 +367,71 @@ test('the report of a parent shows the numbers the server computed for it; a num
   await behaviour(t, 'plans', 'the word partial', without(/pages[/\\]planReport\.ts$/, "flag ? PARTIAL : ''", "''"), scenario);
 });
 
-test('a status that differs from the declared one shows both, and "not gated" and "not reviewed" are shown as text', async () => {
+test('a status that differs from the declared one shows both, and "not gated" and "not reviewed" are shown as text', async (t) => {
   const tree = clone(load('plan-tree-v2.json'));
   const task = tree.items.find((one) => one.level === 'task' && one['declaredStatus'] === 'done') as Item;
   assert.ok(task !== undefined, 'the recorded answer has no task that declares done');
   task['notReviewed'] = true;
-  const page = await runPage('plans');
-  show(page, tree);
-  const epochPath = task.path.split('/').slice(0, 2).join('/');
-  if (foldOf(page, epochPath).getAttribute('aria-expanded') === 'false') {
-    page.click(foldOf(page, epochPath));
-  }
-  page.click(itemButton(page, task.path));
+  const words = (page: PageRun): void => {
+    show(page, tree);
+    const epochPath = task.path.split('/').slice(0, 2).join('/');
+    if (foldOf(page, epochPath).getAttribute('aria-expanded') === 'false') {
+      page.click(foldOf(page, epochPath));
+    }
+    page.click(itemButton(page, task.path));
+    assert.match(page.one('.coai-report').textContent, /Status: in progress, declared done, not gated, not reviewed/);
+  };
+  await behaviour(t, 'plans', 'the word not reviewed', without(/pages[/\\]planReport\.ts$/, "[item.notReviewed === true, 'not reviewed'],", ''), words);
+  await behaviour(t, 'plans', 'the declared status beside the status', without(/pages[/\\]planReport\.ts$/, '[item.statusMismatch === true, `declared ${item.declaredStatus ?? DASH}`],', ''), words);
+});
 
-  const text = page.one('.coai-report').textContent;
-  assert.match(text, /Status: in progress, declared done, not gated, not reviewed/);
+test('a plan whose feature.yaml is at the top of the repository (the feature\'s path and parent are both empty) is drawn and indented by level', async (t) => {
+  const rooted = clone(load('plan-tree-v2.json'));
+  const strip = (path: string): string => (path === 'v2' ? '' : path.replace(/^v2\//u, ''));
+  for (const item of rooted.items) {
+    item.path = strip(item.path);
+    item.parent = strip(item.parent);
+  }
+  rooted.featureDir = '';
+  const expected = firstRows(rooted);
+  const drawn = (page: PageRun): void => {
+    show(page, rooted);
+    const rows = rowsOf(page);
+    assert.equal(rows.length, expected.length, 'the rows of a plan at the top of the repository');
+    assert.deepEqual(rows.slice(0, 2).map((row) => row.querySelectorAll('td')[0]?.className), ['kit-table__cell coai-plans__level-0', 'kit-table__cell coai-plans__level-1'], 'the feature is not at level 0, or an epoch not at 1');
+  };
+  // Without the end at an item already met, the walk still ends at its bound of levels: the feature is drawn too deep, never in a loop.
+  await behaviour(t, 'plans', 'the walk ending at the feature', without(/pages[/\\]planModel\.ts$/, ' && !met.has(at.path)', ''), drawn);
+});
+
+test('choosing another plan clears the counts of the chips until its tree comes', async (t) => {
+  const tree = load('plan-tree-v2.json');
+  const two = [{ path: V2, label: 'v2', kept: false }, { path: '/work/other', label: 'other', kept: false }];
+  const chips = (page: PageRun): string[] => page.all('button[data-kit-group]').map((one) => one.textContent);
+  const fresh = await runPage('plans');
+  fresh.deliver({ type: 'plans', plans: two, cuts: [], selected: '/work/other' });
+  const empty = chips(fresh);
+  const switched = (page: PageRun): void => {
+    show(page, tree, two);
+    assert.notDeepEqual(chips(page), empty, 'the chips of v2 have counts');
+    page.deliver({ type: 'plans', plans: two, cuts: [], selected: '/work/other' });
+    assert.deepEqual(chips(page), empty, 'the chips still count the plan before');
+  };
+  await behaviour(t, 'plans', 'the chips cleared', without(/pages[/\\]plans\.ts$/, 'this.chips.setRows([]);', ''), switched);
+});
+
+test('an answer whose lists of errors and notes the server cut says so beside the plan', async (t) => {
+  const cut = clone(load('plan-tree-v2.json'));
+  cut['truncated'] = true;
+  const said = (page: PageRun): void => {
+    show(page, cut);
+    const notice = page.one('.coai-page__failed');
+    assert.equal(notice.hidden, false);
+    assert.match(notice.textContent, /more errors or notes than the server lists/);
+  };
+  await behaviour(t, 'plans', 'the cut lists being said', without(/pages[/\\]plans\.ts$/, ', ...(this.tree?.truncated === true ? [TRUNCATED] : [])', ''), said);
+
+  const whole = await runPage('plans');
+  show(whole, load('plan-tree-v2.json'));
+  assert.equal(whole.one('.coai-page__failed').hidden, true, 'an answer that was not cut says nothing');
 });

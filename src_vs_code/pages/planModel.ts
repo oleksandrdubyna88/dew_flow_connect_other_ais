@@ -74,22 +74,31 @@ export const statusTone = (status: string): 'neutral' | 'info' | 'ok' => (status
 /** The items below each parent path, in the order of the answer. */
 export function childrenOf(items: readonly Item[]): Map<string, Item[]> {
   const found = new Map<string, Item[]>();
-  for (const item of items) {
+  for (const item of items.filter((one) => one.parent !== one.path)) {
     found.set(item.parent, [...(found.get(item.parent) ?? []), item]);
   }
 
   return found;
 }
 
-/** How deep an item is: the feature is 0. */
-export function depthOf(item: Item, byPath: ReadonlyMap<string, Item>): number {
-  let depth = 0;
-  for (let at = byPath.get(item.parent); at !== undefined; at = byPath.get(at.parent)) {
-    depth += 1;
+/**
+ * The items above `item`, nearest first. The walk ends at an item it has already met: a plan whose feature.yaml is at the top of the repository has a feature whose path and parent are both
+ * empty, so it is its own parent, and a walk that only looked for a missing parent would never end. A second end: no item has more ancestors than there are levels, so a walk
+ * never takes more steps than that whatever the parents say.
+ */
+export function ancestorsOf(item: Item, byPath: ReadonlyMap<string, Item>): Item[] {
+  const found: Item[] = [];
+  const met = new Set<string>([item.path]);
+  for (let at = byPath.get(item.parent); at !== undefined && !met.has(at.path) && found.length < LEVELS.length; at = byPath.get(at.parent)) {
+    met.add(at.path);
+    found.push(at);
   }
 
-  return depth;
+  return found;
 }
+
+/** How deep an item is: the feature is 0. */
+export const depthOf = (item: Item, byPath: ReadonlyMap<string, Item>): number => ancestorsOf(item, byPath).length;
 
 /** The epochs that start folded: every one but the first that is not done. */
 export function startFolded(items: readonly Item[]): Set<string> {
@@ -105,17 +114,8 @@ export function shown(items: readonly Item[], folded: ReadonlySet<string>, filte
     return items.filter(filter);
   }
   const byPath = new Map(items.map((one) => [one.path, one]));
-  const hidden = (item: Item): boolean => {
-    for (let at = byPath.get(item.parent); at !== undefined; at = byPath.get(at.parent)) {
-      if (folded.has(at.path)) {
-        return true;
-      }
-    }
 
-    return false;
-  };
-
-  return items.filter((one) => !hidden(one));
+  return items.filter((one) => !ancestorsOf(one, byPath).some((at) => folded.has(at.path)));
 }
 
 /** The progress of a parent as "done of total"; a task has none. */

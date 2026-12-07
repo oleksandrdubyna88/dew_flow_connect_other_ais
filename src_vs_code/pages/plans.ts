@@ -21,6 +21,9 @@ interface Cut {
 const KEY = 'data-coai-key';
 const STATUSES = ['open', 'in-progress', 'done'] as const;
 
+/** Said when the server listed only the first of the validator's errors or notes (`truncated`): the reports of the items do not show them all. */
+const TRUNCATED = 'The plan has more errors or notes than the server lists, so the reports of the items show only the first of them.';
+
 function make(tag: string, text = '', className = ''): HTMLElement {
   const made = document.createElement(tag);
   made.textContent = text;
@@ -183,10 +186,17 @@ class PlansPage {
       this.markFresh();
       this.reported = '';
       this.known = new Set();
+      // The chips count the plan on the page; the plan before must not be counted beside the next one while it loads, or beside its failure.
+      this.chips.setRows([]);
     }
     this.drawChooser();
-    this.say(this.cuts.map(cutSentence).join(' '));
+    this.say(this.notices());
     this.draw();
+  }
+
+  /** What the notice says beside a plan: where the search for plans stopped, and whether the server listed only the first of the plan's errors and notes. */
+  private notices(): string {
+    return [...this.cuts.map(cutSentence), ...(this.tree?.truncated === true ? [TRUNCATED] : [])].join(' ');
   }
 
   /** A new answer: drawn only when it differs from the one on the page. */
@@ -201,7 +211,7 @@ class PlansPage {
     this.tree = tree;
     this.foldNew(tree.items);
     this.chips.setRows(tree.items);
-    this.say(this.cuts.map(cutSentence).join(' '));
+    this.say(this.notices());
     this.draw();
   }
 

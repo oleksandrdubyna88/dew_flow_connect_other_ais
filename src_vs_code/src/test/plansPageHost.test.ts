@@ -1,7 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { test } from 'node:test';
 
 import { ownedTemp } from './ownedTemp';
@@ -43,10 +43,13 @@ interface World {
   say: (message: Record<string, unknown>) => Promise<void>;
 }
 
-/** The entries of a folder of a fake disk. */
+/** A path of the fake disk, written with `/` here and spelled as this machine joins it: the host joins folders with node:path, which uses `\\` on Windows. */
+const at = (posix: string): string => posix.split('/').join(sep);
+
+/** The entries of a folder of a fake disk (either separator). */
 function walk(tree: Tree, path: string): Tree | undefined {
   let at: Tree | undefined = tree;
-  for (const part of path.split('/').filter((one) => one.length > 0)) {
+  for (const part of path.split(/[\\/]/u).filter((one) => one.length > 0)) {
     const next: Tree | 'file' | undefined = at?.[part];
     at = next === undefined || next === 'file' ? undefined : next;
   }
@@ -89,7 +92,7 @@ function world(tree: Tree, options: { roots?: string[]; kept?: string[]; executa
     return { dispose: () => { entry.live = false; } };
   };
   const ports: PlansPorts = {
-    roots: () => options.roots ?? ['/work'],
+    roots: () => options.roots ?? [at('/work')],
     list: async (dir) => listOf(tree, dir),
     ignored: async (_root, candidates) => { gitRuns.count += 1; return new Set(candidates.filter((one) => ignored.names.has(one))); },
     executable: () => options.executable ?? SERVER,
@@ -126,10 +129,10 @@ const plan = (): Tree => ({ [FEATURE]: 'file', 'epoch-1': { 'epoch.yaml': 'file'
 
 test('the host finds the feature.yaml files of the open folders: at most 3 levels deep, never inside node_modules or an ignored folder; the plan folder is listed by path', async () => {
   const w = world({ work: { v2: plan(), docs: { guide: { a: plan() } }, node_modules: { dep: plan() }, build: plan(), '.git': { x: plan() } } });
-  w.ignored.names.add('/work/build');
+  w.ignored.names.add(at('/work/build'));
   await w.say({ type: 'ready' });
 
-  assert.deepEqual(plansOf(w).map((one) => one.path), ['/work/v2', '/work/docs/guide/a'], 'the plans of the folders, and none from node_modules, .git or an ignored folder');
+  assert.deepEqual(plansOf(w).map((one) => one.path), [at('/work/v2'), at('/work/docs/guide/a')], 'the plans of the folders, and none from node_modules, .git or an ignored folder');
   assert.deepEqual(cutsOf(w), [], 'a search that met no limit said it did');
   assert.equal(MAX_DEPTH, 3);
 });
@@ -142,7 +145,7 @@ test('a plan 4 levels down is not listed and the cut is said with its limit; a f
 
   const edge = world({ work: { l1: { l2: { l3: plan() } } } });
   await edge.say({ type: 'ready' });
-  assert.deepEqual(plansOf(edge).map((one) => one.path), ['/work/l1/l2/l3'], 'a plan at the 3rd level is inside the limit');
+  assert.deepEqual(plansOf(edge).map((one) => one.path), [at('/work/l1/l2/l3')], 'a plan at the 3rd level is inside the limit');
   assert.deepEqual(cutsOf(edge), []);
 });
 
@@ -213,10 +216,10 @@ test('the server is started with --plan-tree, the folder as ONE argument of an a
   const w = world({ work: { v2: plan() } });
   await w.say({ type: 'ready' });
 
-  assert.deepEqual(w.runs, [{ executable: SERVER, args: ['--plan-tree', '/work/v2', '--json'], ms: READ_TIMEOUT_MS }]);
+  assert.deepEqual(w.runs, [{ executable: SERVER, args: ['--plan-tree', at('/work/v2'), '--json'], ms: READ_TIMEOUT_MS }]);
   assert.equal(READ_TIMEOUT_MS, 20_000);
   const tree = treesOf(w)[0];
-  assert.equal(tree?.['folder'], '/work/v2');
+  assert.equal(tree?.['folder'], at('/work/v2'));
   assert.equal((tree?.['tree'] as { mode: string }).mode, 'plan-tree');
 });
 
@@ -233,7 +236,7 @@ test('a folder the page names that the host did not list is not read', async () 
 
 test('a message the host does not know is refused with the messages it takes, and opens no folder dialog', async () => {
   const w = world({ work: { v2: plan() } });
-  w.dialog.chosen = '/work/v2';
+  w.dialog.chosen = at('/work/v2');
   await w.say({ type: 'ready' });
   const kept = [...w.kept.value];
 
@@ -256,12 +259,12 @@ test('exit 64 says to update the server; every other failure shows its own sente
   ];
   for (const one of cases) {
     w.answers.next = () => one;
-    await w.say({ type: 'select', folder: '/work/v2' });
+    await w.say({ type: 'select', folder: at('/work/v2') });
     sentences.push(problemsOf(w).at(-1) ?? '');
   }
 
   w.answers.next = () => ok(JSON.stringify({ mode: 'something-else', items: [] }));
-  await w.say({ type: 'select', folder: '/work/v2' });
+  await w.say({ type: 'select', folder: at('/work/v2') });
   assert.equal(problemsOf(w).at(-1), sentences.at(-1), 'an answer of another mode and text that is no JSON are the same failure');
 
   assert.match(sentences[0] ?? '', /update the server/i);
@@ -287,7 +290,7 @@ test('while the page is visible a change of a plan file reads the tree again aft
   await w.say({ type: 'ready' });
   assert.equal(w.runs.length, 1);
   const watcher = w.watchers.find((one) => one.live);
-  assert.equal(watcher?.folder, '/work/v2', 'the host watches the folder of the plan it shows');
+  assert.equal(watcher?.folder, at('/work/v2'), 'the host watches the folder of the plan it shows');
 
   w.answers.next = () => ok(planAnswer('in-progress'));
   for (let at = 0; at < 200; at += 1) {
@@ -458,16 +461,70 @@ test('a change during a read is not lost: one more read follows it', async () =>
 test('selecting another plan reads it, watches it and drops the answer of the one before; a page that loads again is sent everything again', async () => {
   const w = world({ work: { a: plan(), b: plan() } });
   await w.say({ type: 'ready' });
-  assert.deepEqual(w.runs.map((one) => one.args[1]), ['/work/a']);
+  assert.deepEqual(w.runs.map((one) => one.args[1]), [at('/work/a')]);
 
-  await w.say({ type: 'select', folder: '/work/b' });
-  assert.deepEqual(w.runs.map((one) => one.args[1]), ['/work/a', '/work/b']);
-  assert.deepEqual(w.watchers.filter((one) => one.live).map((one) => one.folder), ['/work/b']);
+  await w.say({ type: 'select', folder: at('/work/b') });
+  assert.deepEqual(w.runs.map((one) => one.args[1]), [at('/work/a'), at('/work/b')]);
+  assert.deepEqual(w.watchers.filter((one) => one.live).map((one) => one.folder), [at('/work/b')]);
 
   await w.say({ type: 'ready' });
-  assert.equal(treesOf(w).at(-1)?.['folder'], '/work/b', 'a page that loaded again was not sent the tree it had');
+  assert.equal(treesOf(w).at(-1)?.['folder'], at('/work/b'), 'a page that loaded again was not sent the tree it had');
 });
 
+
+test('a new selection is told to the page BEFORE the tree of the plan it names, so the page takes that tree', async () => {
+  const w = world({ work: { a: plan(), b: plan() } });
+  await w.say({ type: 'ready' });
+  const from = w.sent.length;
+
+  await w.say({ type: 'select', folder: at('/work/b') });
+
+  const after = w.sent.slice(from);
+  const told = after.findIndex((one) => one.type === 'plans' && one['selected'] === at('/work/b'));
+  const tree = after.findIndex((one) => one.type === 'tree' && one['folder'] === at('/work/b'));
+  assert.ok(told >= 0, 'the page was never told that b is selected, so it keeps a and drops the tree of b');
+  assert.ok(tree > told, 'the tree of b came before the page knew b was selected');
+});
+
+test('the plans are listed shallow ones first across the open folders: a plan at the top of the second folder is not cut for the deep plans of the first', async () => {
+  const deep: Tree = {};
+  for (let n = 1; n <= MAX_PLANS; n += 1) {
+    deep[`p${n}`] = { x: plan() };
+  }
+  const w = world({ a: deep, b: plan() }, { roots: [at('/a'), at('/b')] });
+
+  await w.say({ type: 'ready' });
+
+  const listed = plansOf(w).map((one) => one.path);
+  assert.equal(listed[0], at('/b'), 'the plan at the top of the second folder is the shallowest');
+  assert.equal(listed.length, MAX_PLANS);
+  assert.deepEqual(cutsOf(w), [{ kind: 'count', limit: MAX_PLANS }]);
+});
+
+test('a read that ends after a newer read of the same plan never replaces the newer answer', async () => {
+  const w = world({ work: { v2: plan() } });
+  await w.say({ type: 'ready' });
+  const waiting: ((result: RunResult) => void)[] = [];
+  w.answers.next = () => new Promise<RunResult>((resolve) => { waiting.push(resolve); });
+
+  const poll = w.clock.intervals.find((one) => one.live);
+  poll?.fire();
+  const rescan = w.say({ type: 'rescan' });
+  // The rescan lists the folders again before it reads; a bounded wait for its read to start.
+  for (let n = 0; n < 50 && waiting.length < 2; n += 1) {
+    await settle();
+  }
+  assert.equal(waiting.length, 2, 'two reads run at once: the poll and the rescan');
+  const before = treesOf(w).length;
+  waiting[1]?.(ok(planAnswer('done')));
+  await rescan;
+  waiting[0]?.(ok(planAnswer('in-progress')));
+  await settle();
+  await settle();
+
+  const trees = treesOf(w).slice(before).map((one) => ((one['tree'] as { items: { status: string }[] }).items[0] as { status: string }).status);
+  assert.deepEqual(trees, ['done'], 'the older read, which ended last, replaced the newer tree');
+});
 
 // ---- the page in its module: the real list of pages, the real ports, a fake editor and a stub server ------------------------------------------------------------------------------
 
