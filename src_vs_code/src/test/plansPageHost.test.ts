@@ -486,6 +486,34 @@ test('a new selection is told to the page BEFORE the tree of the plan it names, 
   assert.ok(tree > told, 'the tree of b came before the page knew b was selected');
 });
 
+test('a plan chosen again is sent its tree again, even when a newer read that is not forced brings the same answer', async () => {
+  const w = world({ work: { a: plan(), b: plan() } });
+  await w.say({ type: 'ready' });
+  await w.say({ type: 'select', folder: at('/work/b') });
+  await w.say({ type: 'select', folder: at('/work/a') });
+  const waiting: ((result: RunResult) => void)[] = [];
+  w.answers.next = () => new Promise<RunResult>((resolve) => { waiting.push(resolve); });
+  const from = w.sent.length;
+
+  // b again: the page clears its tree of b, and the forced read of b runs; a change of the view starts a newer read that is not forced.
+  const again = w.say({ type: 'select', folder: at('/work/b') });
+  for (let n = 0; n < 50 && waiting.length < 1; n += 1) {
+    await settle();
+  }
+  w.panel.show();
+  for (let n = 0; n < 50 && waiting.length < 2; n += 1) {
+    await settle();
+  }
+  assert.equal(waiting.length, 2, 'the forced read and the newer read run at once');
+  waiting[0]?.(ok(planAnswer('open')));
+  waiting[1]?.(ok(planAnswer('open')));
+  await again;
+  await settle();
+  await settle();
+
+  assert.ok(w.sent.slice(from).some((one) => one.type === 'tree' && one['folder'] === at('/work/b')), 'the page cleared b and was never sent its tree again: the answer was taken as already delivered');
+});
+
 test('the plans are listed shallow ones first across the open folders: a plan at the top of the second folder is not cut for the deep plans of the first', async () => {
   const deep: Tree = {};
   for (let n = 1; n <= MAX_PLANS; n += 1) {

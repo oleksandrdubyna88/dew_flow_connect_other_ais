@@ -75,7 +75,8 @@ class PlansPage {
   private treeText = '';
   private folded = new Set<string>();
   private known = new Set<string>();
-  private reported = '';
+  /** The item whose report is open; undefined when none is. An empty path is an item too: the feature of a plan at the top of a repository. */
+  private reported: string | undefined;
   private filter: ((item: Item) => boolean) | undefined;
   private visible: Item[] = [];
   private readonly notice = make('p', '', 'coai-page__failed');
@@ -184,7 +185,7 @@ class PlansPage {
       this.tree = undefined;
       this.treeText = '';
       this.markFresh();
-      this.reported = '';
+      this.reported = undefined;
       this.known = new Set();
       // The chips count the plan on the page; the plan before must not be counted beside the next one while it loads, or beside its failure.
       this.chips.setRows([]);
@@ -337,7 +338,7 @@ class PlansPage {
 
   private drawReport(byPath: ReadonlyMap<string, Item>): void {
     this.report.textContent = '';
-    const item = byPath.get(this.reported);
+    const item = this.reported === undefined ? undefined : byPath.get(this.reported);
     if (item !== undefined) {
       this.report.appendChild(reportOf(document, item));
     }
@@ -353,7 +354,7 @@ class PlansPage {
     if (what === 'fold') {
       this.toggle(path);
     } else if (what === 'item') {
-      this.reported = this.reported === path ? '' : path;
+      this.reported = this.reported === path ? undefined : path;
       this.draw();
     }
   }

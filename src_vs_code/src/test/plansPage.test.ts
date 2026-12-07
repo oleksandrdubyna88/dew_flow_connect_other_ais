@@ -404,6 +404,25 @@ test('a plan whose feature.yaml is at the top of the repository (the feature\'s 
   await behaviour(t, 'plans', 'the walk ending at the feature', without(/pages[/\\]planModel\.ts$/, ' && !met.has(at.path)', ''), drawn);
 });
 
+test('the report of a feature at the top of the repository (its path is empty) opens on a click and closes on the next; nothing is open before', async (t) => {
+  const rooted = clone(load('plan-tree-v2.json'));
+  const strip = (path: string): string => (path === 'v2' ? '' : path.replace(/^v2\//u, ''));
+  for (const item of rooted.items) {
+    item.path = strip(item.path);
+    item.parent = strip(item.parent);
+  }
+  const reports = (page: PageRun): number => page.all('.coai-report').length;
+  const toggled = (page: PageRun): void => {
+    show(page, rooted);
+    assert.equal(reports(page), 0, 'a report is open before anything was clicked: the empty path of the feature was taken for "no report"');
+    page.click(itemButton(page, ''));
+    assert.equal(reports(page), 1, 'a click on the feature did not open its report');
+    page.click(itemButton(page, ''));
+    assert.equal(reports(page), 0, 'a second click on the feature did not close its report');
+  };
+  await behaviour(t, 'plans', 'no report being a value of its own', without(/pages[/\\]plans\.ts$/, 'const item = this.reported === undefined ? undefined : byPath.get(this.reported);', 'const item = byPath.get(this.reported ?? \'\');'), toggled);
+});
+
 test('choosing another plan clears the counts of the chips until its tree comes', async (t) => {
   const tree = load('plan-tree-v2.json');
   const two = [{ path: V2, label: 'v2', kept: false }, { path: '/work/other', label: 'other', kept: false }];

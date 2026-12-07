@@ -291,6 +291,17 @@ export class PlansHost {
     await this.rescan();
   }
 
+  /**
+   * Makes `folder` the plan shown. The page clears its tree when the plan changes, so what was sent of `folder` before is forgotten and its next answer is sent again, forced or not;
+   * an answer the page already has is still not sent twice.
+   */
+  private choose(folder: string): void {
+    if (folder !== this.selected) {
+      this.selected = folder;
+      this.sentText.delete(folder);
+    }
+  }
+
   private knows(folder: string): boolean {
     return this.plans.some((one) => one.path === folder);
   }
@@ -299,7 +310,7 @@ export class PlansHost {
     if (!this.knows(folder)) {
       return;
     }
-    this.selected = folder;
+    this.choose(folder);
     // The page learns the new selection before its tree comes, so it takes that tree and drops the old plan's.
     this.tell();
     this.arm();
@@ -315,7 +326,7 @@ export class PlansHost {
     this.plans = [...roots, ...kept];
     this.cuts = [...found.cuts];
     if (!this.knows(this.selected)) {
-      this.selected = this.plans[0]?.path ?? '';
+      this.choose(this.plans[0]?.path ?? '');
     }
     this.tell();
     this.arm();
@@ -360,7 +371,7 @@ export class PlansHost {
       return;
     }
     await this.ports.keep([chosen, ...this.ports.kept().filter((one) => one !== chosen)].slice(0, MAX_KEPT));
-    this.selected = chosen;
+    this.choose(chosen);
     await this.rescan();
   }
 
