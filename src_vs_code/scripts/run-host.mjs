@@ -239,7 +239,7 @@ export async function measure({
     // sample's median M2 was 1917 ms against 624 ms and 1062 ms for the second and third. Nothing runs between `activateStart` and `activateReturn` but registrations, so a 300 ms M1 is the editor's
     // process not being scheduled, not the entry. The counted samples start from an editor that has run once; each is still a cold start in the sense this measure is about: a fresh profile,
     // extensions folder, workspace and data directory, and an extension that is not active yet. A slow `activate` shows in every launch, this one included, so it still fails the counted samples.
-    // research/RESULTS_v2_start.md, "2026-12-07: M1 over 100 ms on Windows is the FIRST sample".
+    // research/RESULTS_v2_start.md, "2026-12-07: M1 over 100 ms on Windows is mostly the first sample".
     const warm = await launchSample(0);
     if (existsSync(warm.record)) {
       try {
