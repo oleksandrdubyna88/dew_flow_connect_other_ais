@@ -252,7 +252,8 @@ export async function measure({
         }
         const raw = JSON.parse(readFileSync(record, 'utf8'));
         const one = deriveSample(raw, { recordOnly: options.recordOnly });
-        const over = ok && !options.recordOnly && one.m1 !== null && one.m1 > LIMITS.m1MaxMs;
+        // A record of an extension that was already active is not a stall: it is no cold start at all, and `summarize` fails it.
+        const over = ok && !options.recordOnly && one.startedActive === false && one.m1 !== null && one.m1 > LIMITS.m1MaxMs;
         const again = over && attempt < LAUNCHES_PER_SAMPLE;
         let verdict = 'counted';
         if (again) {

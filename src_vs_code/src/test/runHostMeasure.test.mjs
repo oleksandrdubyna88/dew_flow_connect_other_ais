@@ -240,6 +240,11 @@ test('M10 only an M1 over its limit is launched again: exactly 100 ms is within 
   const active = await run(t, [], (sample) => ({ write: record(sample, { startedActive: sample === 1 }) }));
   assert.equal(active.seen.length, 3);
   assert.match(active.errors.join('\n'), /sample 1: the extension was already active/);
+
+  const activeAndSlow = await run(t, [], (sample, attempt) => ({ write: record(sample, { startedActive: sample === 1 && attempt === 1, m1: sample === 1 && attempt === 1 ? 300 : 12 }) }));
+  assert.equal(activeAndSlow.seen.length, 3, 'a record of an extension that was already active is not a stall: no re-launch hides it');
+  assert.equal(activeAndSlow.code, 1);
+  assert.match(activeAndSlow.errors.join('\n'), /sample 1: the extension was already active/);
 });
 
 test('M11 --record-only never launches again: it has no limit to be over', async (t) => {
