@@ -15,10 +15,14 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
     {
         var byItem = events.ToLookup(e => e.WorkItem, StringComparer.Ordinal);
         var tasks = new Dictionary<string, WorkTaskStatus>(StringComparer.Ordinal);
-        Collect(root, string.Empty, string.Empty, new Items(byItem), tasks);
+        var items = new Items(byItem);
+        Collect(root, string.Empty, string.Empty, items, tasks);
 
-        return new PlanTreeStatus(tasks);
+        return new PlanTreeStatus(tasks) { GateFactsMade = items.Made };
     }
+
+    /// <summary>How many code-gate facts the status made: one for each code-gate round of an item that was asked for, however many tasks asked. A test reads it to see the work done once.</summary>
+    internal int GateFactsMade { get; init; }
 
     /// <summary>The counts of the tasks at or below <paramref name="node"/>.</summary>
     internal WorkProgress Progress(PlanTreeNode node) => WorkStatusRule.Count(node.Tasks().Select(task => Tasks[task.Path]));
@@ -75,6 +79,8 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
 
         internal ILookup<string, PlanReportMode.Event> Events { get; } = events;
 
+        internal int Made { get; private set; }
+
         internal IReadOnlyList<GateRoundFact> Gates(string item)
         {
             if (item.Length == 0)
@@ -86,6 +92,7 @@ internal sealed record PlanTreeStatus(IReadOnlyDictionary<string, WorkTaskStatus
             {
                 facts = (List<GateRoundFact>)[.. Events[item].Where(IsCodeGate).Select(e => new GateRoundFact(e.RecordId, e.Verdict, e.Resolved, e.End) { ResolvedAt = ResolvedAt(e) })];
                 _gates[item] = facts;
+                Made += facts.Count;
             }
 
             return facts;

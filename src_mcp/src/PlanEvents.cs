@@ -35,8 +35,8 @@ internal static class PlanEvents
     internal sealed record Read(List<PlanReportMode.Event> Events, LeftOut Left);
 
     /// <summary>
-    /// The events under <paramref name="prefix"/> (a work item path; empty is every item) recorded in the repository at <paramref name="repositoryRoot"/>. Every event of the database places its
-    /// checkout, so an answer for one feature places a checkout the same way as an answer for the whole repository; only the events under the prefix are kept and counted.
+    /// The events under <paramref name="prefix"/> (a work item path; empty is every item) recorded in the repository at <paramref name="repositoryRoot"/>. Every event <see cref="ReadAll"/> loads
+    /// places its checkout, so an answer for one feature places a checkout the same way as an answer for the whole repository; only the events under the prefix are kept and counted.
     /// </summary>
     internal static Read Of(string dataDir, string repositoryRoot, string prefix) =>
         PlanRepository.At(repositoryRoot).Keep(ReadAll(dataDir), e => PlanTotals.IsUnder(e, prefix));

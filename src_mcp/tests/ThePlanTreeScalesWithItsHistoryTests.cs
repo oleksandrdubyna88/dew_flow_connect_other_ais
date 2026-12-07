@@ -109,6 +109,7 @@ public sealed class ThePlanTreeScalesWithItsHistoryTests
         events.Reads.Should().BeLessThanOrEqualTo((long)MaxPasses * EventCount);
         clock.Elapsed.Should().BeLessThan(Ceiling, "a backstop for a runaway");
         statuses.Progress(root).Done.Should().Be(paths.Count, "every task is green, and its epic's latest gate, resolved after its jobs, covers it");
+        statuses.GateFactsMade.Should().Be(EventCount / 2, "one fact for each gate round of an epic, made once; made again for each task it would be 100 times as many");
     }
 
     private static (PlanTreeNode Root, List<string> Tasks) Plan()
