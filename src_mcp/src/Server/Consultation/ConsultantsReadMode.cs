@@ -46,7 +46,7 @@ internal sealed class ConsultantsSurvey(ConsultantParts parts)
         var health = new ConsultHealthStore(parts.Settings.DataDir, parts.Warn);
         Readable(health.Directory);
         var checks = new ConsultCheckStore(parts.Settings.DataDir);
-        var surveyed = CallerIdentity.Kinds.Select(Surveyed).ToList();
+        var surveyed = Seats().Select(Surveyed).ToList();
         var probed = surveyed.OfType<KindSurvey.Probed>().ToList();
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
         bounded.CancelAfter(Ceiling);
@@ -62,57 +62,80 @@ internal sealed class ConsultantsSurvey(ConsultantParts parts)
             Distro = host == HostKind.Wsl ? Environment.GetEnvironmentVariable("WSL_DISTRO_NAME") ?? string.Empty : string.Empty,
             Consultants = [.. surveyed.Select(row => ConsultantsReport.Row(
                 Finished(row, probes, capabilities),
-                new ConsultantOutcomes(health.LastAnswer(row.Kind), health.LastFailure(row.Kind), checks.Judge(row.Kind)),
+                new ConsultantOutcomes(health.LastAnswer(row.Seat.Key), health.LastFailure(row.Seat.Key), checks.Judge(row.Seat.Key)),
                 host,
                 ExpandHome))],
         };
     }
 
     /// <summary>One caller kind before anything is probed — a closed union, so "not resolved", "not probed" and "probed" are three cases, not nulls.</summary>
-    private abstract record KindSurvey(string Kind, ConsultPreflight Preflight)
+    private abstract record KindSurvey(Seat Seat, ConsultPreflight Preflight)
     {
+        public string Kind => Seat.Kind;
+
         /// <summary>The entry resolves to no vendor (or the routing cannot be read).</summary>
-        public sealed record Unresolved(string Kind, ConsultPreflight Preflight) : KindSurvey(Kind, Preflight);
+        public sealed record Unresolved(Seat Seat, ConsultPreflight Preflight) : KindSurvey(Seat, Preflight);
 
         /// <summary>A vendor <c>consult</c> would refuse — reported with the refusal, nothing run for it.</summary>
         /// <param name="HasCapability">Its argv would depend on its CLI's help (claude) — reported <c>unknown</c>, since nobody asked.</param>
-        public sealed record Refused(string Kind, ConsultPreflight Preflight, ProviderSettings Vendor, bool HasCapability) : KindSurvey(Kind, Preflight);
+        public sealed record Refused(Seat Seat, ConsultPreflight Preflight, ProviderSettings Vendor, bool HasCapability) : KindSurvey(Seat, Preflight);
 
         /// <summary>An available vendor, the probe that asks its CLI, and the executable whose help its argv depends on (or empty).</summary>
-        public sealed record Probed(string Kind, ConsultPreflight Preflight, ProviderSettings Vendor, ProbeKey Key, string CapabilityExecutable) : KindSurvey(Kind, Preflight);
+        public sealed record Probed(Seat Seat, ConsultPreflight Preflight, ProviderSettings Vendor, ProbeKey Key, string CapabilityExecutable) : KindSurvey(Seat, Preflight);
+    }
+
+    /// <summary>One row of the survey: a consultant of a caller kind, and the health key its files are kept under (<see cref="ConsultHealthKeys"/>).</summary>
+    private sealed record Seat(string Kind, ConsultantChoice Choice, string Key)
+    {
+        public string Name => ConsultantRouting.NameOf(Choice);
+    }
+
+    /// <summary>
+    /// The rows, in order: the first consultant of each caller kind, in the kind order — the four rows of today, in the places an older page finds
+    /// them — then every further consultant, kind by kind (E1.S5, D13). An older reader that finds a row by its kind finds the first.
+    /// </summary>
+    private IReadOnlyList<Seat> Seats()
+    {
+        var all = CallerIdentity.Kinds.SelectMany(kind => ConsultantRouting.AllFor(parts.Settings.Consultants, kind)
+            .Select((choice, at) => (Seat: new Seat(kind, choice, at == 0 ? kind : ConsultHealthKeys.Of(kind, ConsultantRouting.NameOf(choice), first: false)), First: at == 0))).ToList();
+
+        return [.. all.Where(one => one.First).Select(one => one.Seat), .. all.Where(one => !one.First).Select(one => one.Seat)];
     }
 
     /// <summary>What makes two probes the same question: the launch (runtime + executable) and its model.</summary>
     private sealed record ProbeKey(VendorIdentity Vendor, string Executable, string Model);
 
-    private KindSurvey Surveyed(string kind)
+    private KindSurvey Surveyed(Seat seat)
     {
-        var preflight = parts.Consultations.Preflight(kind);
+        // THIS consultant's availability: a row of a caller that has several is one consultant's, not "some consultant of the caller".
+        var preflight = parts.Consultations.Preflight(seat.Kind, seat.Choice);
 
-        return (Resolve(kind), preflight.Available) switch
+        return (Resolve(seat), preflight.Available) switch
         {
             (ResolvedConsultant.Definition definition, true) => new KindSurvey.Probed(
-                kind, preflight, definition.Vendor, KeyOf(definition.Vendor), CapabilityExecutableOf(definition.Vendor)),
+                seat, preflight, definition.Vendor, KeyOf(definition.Vendor), CapabilityExecutableOf(definition.Vendor)),
             (ResolvedConsultant.Definition definition, false) => new KindSurvey.Refused(
-                kind, preflight, definition.Vendor, CapabilityExecutableOf(definition.Vendor).Length > 0),
-            _ => new KindSurvey.Unresolved(kind, preflight),
+                seat, preflight, definition.Vendor, CapabilityExecutableOf(definition.Vendor).Length > 0),
+            _ => new KindSurvey.Unresolved(seat, preflight),
         };
     }
 
     /// <summary>The entry's meaning — none at all when the routing cannot be read: the shipped map is not what the person chose.</summary>
-    private ResolvedConsultant Resolve(string kind) =>
+    private ResolvedConsultant Resolve(Seat seat) =>
         parts.Settings.ConsultantsUnreadable
             ? new ResolvedConsultant.Unavailable("the consultant routing cannot be read")
-            : ConsultantResolver.Resolve(ConsultantRouting.AllFor(parts.Settings.Consultants, kind)[0], kind, parts.Settings.Providers);
+            : ConsultantResolver.Resolve(seat.Choice, seat.Kind, parts.Settings.Providers);
 
     /// <summary>The kind as the report reads it, its probes answered.</summary>
     private static SurveyedConsultant Finished(KindSurvey row, Dictionary<ProbeKey, Task<VendorHealth>> probes, Dictionary<string, Task<ClaudeCapability>> capabilities) => row switch
     {
         KindSurvey.Probed probed => new SurveyedConsultant.Probed(row.Kind, row.Preflight, probed.Vendor, probes[probed.Key].Result,
-            capabilities.TryGetValue(probed.CapabilityExecutable, out var said) ? new CliCapability.Claude(said.Result) : new CliCapability.NotApplicable()),
+            capabilities.TryGetValue(probed.CapabilityExecutable, out var said) ? new CliCapability.Claude(said.Result) : new CliCapability.NotApplicable())
+        { Consultant = row.Seat.Name },
         KindSurvey.Refused refused => new SurveyedConsultant.Refused(row.Kind, row.Preflight, refused.Vendor,
-            refused.HasCapability ? new CliCapability.NotAsked() : new CliCapability.NotApplicable()),
-        _ => new SurveyedConsultant.Unresolved(row.Kind, row.Preflight),
+            refused.HasCapability ? new CliCapability.NotAsked() : new CliCapability.NotApplicable())
+        { Consultant = row.Seat.Name },
+        _ => new SurveyedConsultant.Unresolved(row.Kind, row.Preflight) { Consultant = row.Seat.Name },
     };
 
     /// <summary>The model the probe is asked about is the RESOLVED one, as <c>--providers</c> asks a reviewer's — a local or api

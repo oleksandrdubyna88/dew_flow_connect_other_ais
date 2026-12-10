@@ -241,7 +241,7 @@ internal sealed class ConsultationTurnRunner(
         store.Write(ConsultationAnswering.Answered(ConsultationBilling.Billing(record, bill), turn, handle));
         ConsultantTurnBooks.Billed(ledger, consultant.Row, consultant.Model, ConsultantRoles.Consult, "ok", elapsed, spent, consultant.RanWith, consultation: record.Id);
         // Through the call's gate when it asks several (E1.S3, T6): the health file and the survey's whole-file refresh are a read-modify-write.
-        CallGate.Serialize(consultant.Caller.Gate, () => health.Answered(ConsultHealth.AnswerOf(record, turn.Utc)));
+        CallGate.Serialize(consultant.Caller.Gate, () => health.Answered(ConsultHealth.AnswerOf(record, turn.Utc), ConsultHealthKeys.OfRecord(settings.Consultants, record)));
         log.Information("{Kind} consultation {Id}: answered turn {Turn} in {Seconds}s ({TokensIn}/{TokensOut} tokens)", record.Kind, record.Id, record.Budget.Turn, turn.Seconds, turn.TokensIn, turn.TokensOut);
 
         return new TurnOutcome.Answered(

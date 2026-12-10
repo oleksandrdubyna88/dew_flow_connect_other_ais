@@ -190,16 +190,18 @@ public sealed class ConsultHealthStore(string dataDir, Action<string> warn)
 {
     public string Directory => ConsultHealthPaths.HealthDirectory(dataDir);
 
-    public void Answered(ConsultHealthAnswer answer)
+    public void Answered(ConsultHealthAnswer answer, string? key = null)
     {
-        WriteIfNewer(PathFor(answer.CallerKind, "answer"), answer.Utc, answer, ConsultHealthJsonContext.Default.ConsultHealthAnswer);
-        ConsultantsFile.Refresh(dataDir, answer.CallerKind, this, warn);
+        var at = key is { Length: > 0 } ? key : answer.CallerKind;
+        WriteIfNewer(PathFor(at, "answer"), answer.Utc, answer, ConsultHealthJsonContext.Default.ConsultHealthAnswer);
+        ConsultantsFile.Refresh(dataDir, at, this, warn);
     }
 
-    public void Failed(ConsultHealthFailure failure)
+    public void Failed(ConsultHealthFailure failure, string? key = null)
     {
-        WriteIfNewer(PathFor(failure.CallerKind, "failure"), failure.Utc, failure, ConsultHealthJsonContext.Default.ConsultHealthFailure);
-        ConsultantsFile.Refresh(dataDir, failure.CallerKind, this, warn);
+        var at = key is { Length: > 0 } ? key : failure.CallerKind;
+        WriteIfNewer(PathFor(at, "failure"), failure.Utc, failure, ConsultHealthJsonContext.Default.ConsultHealthFailure);
+        ConsultantsFile.Refresh(dataDir, at, this, warn);
     }
 
     /// <summary>The last answer for this caller kind — none, found, or a file that cannot be read.</summary>

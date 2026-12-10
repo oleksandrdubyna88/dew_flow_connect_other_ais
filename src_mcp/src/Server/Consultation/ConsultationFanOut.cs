@@ -82,9 +82,7 @@ internal sealed class ConsultationFanOut(
         var askable = slots.OfType<Slot.Askable>().ToList();
         if (askable.Count == 0)
         {
-            return refuse(
-                "none of the consultants configured for this caller can be asked — " + string.Join("; ", slots.OfType<Slot.Refused>().Select(no => $"{no.Name}: {no.Why}"))
-                + ". Nothing was sent anywhere", "ConsultationFanOut.NoneAskable");
+            return refuse(NoneAskable(slots), "ConsultationFanOut.NoneAskable");
         }
 
         // THE CALL IS COUNTED ONCE, LAST, immediately before anything is launched (D10) — the order a call that asks one has always kept, for the reason it states.
@@ -219,6 +217,23 @@ internal sealed class ConsultationFanOut(
             Reason = one.Why,
             Launched = false,
         };
+
+    /// <summary>The refusal of a call in which no configured consultant can be asked: each one by name and why.</summary>
+    private static string NoneAskable(IEnumerable<Slot> slots) =>
+        "none of the consultants configured for this caller can be asked — " + string.Join("; ", slots.OfType<Slot.Refused>().Select(no => $"{no.Name}: {no.Why}"))
+        + ". Nothing was sent anywhere";
+
+    /// <summary>
+    /// Whether at least one of <paramref name="configured"/> could be asked right now, and when none can, the sentence a call would refuse with (E1.S5, D13): one
+    /// consultant's own reason, as it always was; several, the one sentence that names each. Launches nothing.
+    /// </summary>
+    public ConsultPreflight Availability(IReadOnlyList<ConsultantChoice> configured, string kind)
+    {
+        var slots = configured.Select(choice => SlotOf(choice, kind)).ToList();
+
+        return slots.OfType<Slot.Askable>().Any() ? new ConsultPreflight(true, string.Empty)
+            : new ConsultPreflight(false, slots is [Slot.Refused only] ? only.Why : NoneAskable(slots));
+    }
 
     private Slot SlotOf(ConsultantChoice choice, string kind)
     {

@@ -68,7 +68,7 @@ public sealed class ConsultationService(
     private ConsultationTurnRunner Turns => field ??= new(
         settings, launcher, executor, prompts, ledger, log, keys, _store, _health, _places, _invariant, Failed, () => AnswerSchema);
 
-    private ConsultationFailedTurns Failed => field ??= new(_store, _counter, _health, ledger, settings.DataDir, log);
+    private ConsultationFailedTurns Failed => field ??= new(_store, _counter, _health, ledger, settings.DataDir, log, record => ConsultHealthKeys.OfRecord(settings.Consultants, record));
 
     /// <summary>The close — either id, one conversation's or a whole call's (E1.S4, D9) — in its own unit, so this file does not grow.</summary>
     private ConsultationCloser Closer => field ??= new(settings, _store, HomeSweep, repo => CallerOf(repo), Error, log);
@@ -194,7 +194,10 @@ public sealed class ConsultationService(
         // The records FIRST: ending a stranded `asking` record is the sweep's job, and a retention pass
         // that cannot list a directory must never be the reason it did not happen (epic 2's review).
         var swept = _store.Sweep(isAlive, DateTime.UtcNow, settings.ConsultIdle, ConsultationStore.Retention);
-        var expired = ConsultationRetention.Sweep(settings.DataDir, DateTime.UtcNow, problem => log.Warning("{Problem}", problem));
+        var expired = ConsultationRetention.Sweep(settings.DataDir, DateTime.UtcNow, problem => log.Warning("{Problem}", problem))
+            // A further consultant no longer configured has its health and check files removed after seven days (E1.S5) — never on a setting that
+            // could not be read: then NOBODY is known to be configured, and a week of a typing mistake must not take every further consultant's health.
+            + (settings.ConsultantsUnreadable ? 0 : ConsultationRetention.SweepFurtherHealth(settings.DataDir, DateTime.UtcNow, ConsultHealthKeys.Configured(settings.Consultants), problem => log.Warning("{Problem}", problem)));
         if (expired > 0)
         {
             log.Information("consultations: removed {Count} file(s) past their retention", expired);
@@ -283,26 +286,19 @@ public sealed class ConsultationService(
     public ConsultPreflight Preflight() => Preflight(CallerIdentity.KindFrom(env));
 
     /// <inheritdoc cref="Preflight()"/>
-    public ConsultPreflight Preflight(string callerKind)
-    {
-        if (!settings.ConsultEnabled)
-        {
-            return new ConsultPreflight(false, SwitchedOff);
-        }
-        if (settings.ConsultantsUnreadable)
-        {
-            return new ConsultPreflight(false, RoutingUnreadable);
-        }
+    public ConsultPreflight Preflight(string callerKind) =>
+        Preflight(callerKind, ConsultantRouting.AllFor(settings.Consultants, callerKind));
 
-        return ConsultantResolver.Resolve(ConsultantRouting.AllFor(settings.Consultants, callerKind)[0], callerKind, settings.Providers) switch
-        {
-            ResolvedConsultant.Unavailable no => new ConsultPreflight(false, no.Why),
-            ResolvedConsultant.Definition definition => VendorRefusal(definition.Vendor) is { Length: > 0 } why
-                ? new ConsultPreflight(false, why)
-                : new ConsultPreflight(true, string.Empty),
-            _ => throw new InvalidOperationException("the union is closed"),
-        };
-    }
+    /// <summary>
+    /// The same question about ONE consultant of the caller (E1.S5, D13) — what each row of the survey and each check asks. The row of a caller that
+    /// has several is that consultant's, not "some consultant of the caller": <see cref="Preflight(string)"/> asks it of all of them at once.
+    /// </summary>
+    public ConsultPreflight Preflight(string callerKind, ConsultantChoice consultant) => Preflight(callerKind, [consultant]);
+
+    private ConsultPreflight Preflight(string callerKind, IReadOnlyList<ConsultantChoice> asked) =>
+        !settings.ConsultEnabled ? new ConsultPreflight(false, SwitchedOff)
+        : settings.ConsultantsUnreadable ? new ConsultPreflight(false, RoutingUnreadable)
+        : FanOut.Availability(asked, callerKind);
 
     /// <summary>The two refusals that need the vendor row: no consultant runtime for it, or no answer schema.</summary>
     private string VendorRefusal(ProviderSettings row)

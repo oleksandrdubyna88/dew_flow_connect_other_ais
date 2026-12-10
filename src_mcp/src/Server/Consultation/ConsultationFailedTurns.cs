@@ -68,7 +68,8 @@ internal sealed class ConsultationFailedTurns(
     ConsultHealthStore health,
     UsageLedger ledger,
     string dataDir,
-    Serilog.ILogger log)
+    Serilog.ILogger log,
+    Func<ConsultationRecord, string> healthKey)
 {
     /// <summary>
     /// The failure this turn ended in, decided once — or null when the consultant answered: a breach, a launch that
@@ -206,7 +207,7 @@ internal sealed class ConsultationFailedTurns(
         var gaveBack = GaveBack(consultant, failed.Failure);
         // The record's id — emptied by RefusedBeforeTheLaunch when no record was ever written, so such a line names no consultation.
         Billed(consultant, failed.LedgerOutcome, elapsed, failed.Share, failed.Next.Id, failed.ResetsUtc);
-        CallGate.Serialize(consultant.Caller.Gate, () => health.Failed(ConsultHealth.FailureOf(failed)));
+        CallGate.Serialize(consultant.Caller.Gate, () => health.Failed(ConsultHealth.FailureOf(failed), healthKey(failed.Next)));
 
         return new TurnOutcome.Failed(failed, gaveBack, unrecorded);
     }
