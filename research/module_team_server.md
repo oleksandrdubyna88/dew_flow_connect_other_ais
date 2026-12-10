@@ -1222,6 +1222,18 @@ is its working directory and, since 2026-09-11, its `TMPDIR`/`TMP`/`TEMP` as wel
 the launch and deleted in the launcher's `finally`, so a job's temporary files are gone with the job
 rather than left in the one `/tmp` every other job on the box can read.
 
+## A transitive package raised for an advisory (2026-12-10)
+
+`Microsoft.IdentityModel.Tokens`, which the three JwtBearer schemes of `Auth` use, pulls
+`Microsoft.Bcl.Cryptography` 10.0.2. GHSA-jhxf-6qff-p2jg (CVE-2026-128145, high) flags that version, and with
+warnings as errors the NuGet audit (NU1903) failed every restore of the server and its tests. No published
+JwtBearer or IdentityModel.Tokens needs a fixed version yet, so `CoaiServer.csproj` and `CoaiServer.Tests.csproj`
+reference `Microsoft.Bcl.Cryptography` 10.0.16 DIRECTLY; the version and the reason are in
+`Directory.Packages.props`. Transitive pinning is not used: it also pinned `xunit.v3.extensibility.core` onto the
+server tests and broke their restore (NU1107). The regression check is the restore itself: the audit stays on and
+fails the build again if a flagged version comes back. `AuthSchemeTests` (a valid token; alg none, another key,
+expired, no email refused) pass on 10.0.16. Drop the two references when IdentityModel depends on 10.0.16 or later.
+
 ## Verification that matters
 
 Tests drive the real app in-process (`WebApplicationFactory`), configured through **environment
