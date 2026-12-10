@@ -1,6 +1,6 @@
 # PLAN — cons asks several consultants at once
 
-> Status: **plan only, nothing implemented yet, 2026-12-10.** Scope: `src_mcp` (the `COAI_CONSULTANTS` reader, the
+> Status: **approved by the owner 2026-12-10 (all draft answers of section 10); nothing implemented yet.** Scope: `src_mcp` (the `COAI_CONSULTANTS` reader, the
 > consultation turn and a fan-out over it, the replies of `cons`, `cons_close` and `status`, the consultant health keys,
 > the tool texts) and `src_vs_code` (the `coai.consultants` reader and wire, the Cons tab's pickers, the health block
 > per consultant, help). Not in scope: a new vendor, `consask`, the hub (epoch 2), the Team server.
@@ -429,7 +429,7 @@ Seam: a real binary reads `also`; the last released binary asks the first (E1.S1
   consultants for one caller, and written into `module_server.md`.
 - **The move in E1.S2** touches the file with the most review history. It is its own pull request with no test edited.
 
-## 10. Open questions for the owner, with draft answers
+## 10. Questions for the owner — all draft answers approved 2026-12-10
 
 1. How many consultants per caller at most? Draft: **3**.
 2. Does one call with two consultants count as 1 or 2 against Calls per session? Draft: **1**.
