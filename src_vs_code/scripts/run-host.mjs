@@ -239,7 +239,7 @@ export async function measure({
     // One SAMPLE: its first launch whose M1 is within the limit (owner decision 2026-12-07; research/RESULTS_v2_start.md, "2026-12-07: M1 over 100 ms on Windows").
     // A slow `activate` is slow in every launch; a stall of the shared runner's host is not, so a launch over the limit is made again with a fresh profile, at most
     // LAUNCHES_PER_SAMPLE launches in all, and every launch is printed. Only M1 triggers it: a launch that FAILS (it threw, or left no record, or its marks have no M1) is a
-    // failure of the sample as before, and an M2 over its limit is judged by `summarize`, never launched again. The raw record that counts is answered; none when there is no record.
+    // failure of the sample as before, and an M2 over its limit does not by itself make a launch again: `summarize` judges M2 on the counted launches only, so a launch made again for its M1 takes its M2 with it. The raw record that counts is answered; none when there is no record.
     const measureSample = async (sample) => {
       for (let attempt = 1; ; attempt += 1) {
         const { ok, record } = await launchSample(sample);
