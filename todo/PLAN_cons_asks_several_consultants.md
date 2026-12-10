@@ -150,6 +150,11 @@ README.md describes `cons` in one sentence (`README.md:158`, the band). ARCHITEC
   consultation's id) and `consultant` (its name). Both are empty on a record asked alone and on every old record.
 - The reply's `consultationId` is the group's id. A consultant's own id is its `id` in `consultants`.
 - No group file: the consultants of a consultation are the records whose `group` is that id.
+- Membership is durable before any launch: every member's record is written, under the repository lock, before the
+  first consultant is launched, and each record also carries `members` (the names of the whole group, in order). A
+  follow-up or close that finds fewer records than `members` names says which are missing and acts on the ones it
+  found; it never treats a short set as the whole consultation. A test kills the call after each record write and
+  checks the follow-up's answer.
 - Why records stay per consultant: the store, the sweep, the projection, the health files, the billing counter and
   the vendor handle are all written against one conversation. Nothing of them changes.
 
@@ -189,8 +194,13 @@ README.md describes `cons` in one sentence (`README.md:158`, the band). ARCHITEC
 
 - The rule: a consultant's advice is kept only when the checkout at the moment ITS process ended equals the one
   snapshot taken before any launch.
-- The comparison runs at each consultant's own end, through one gate. A change once seen stays seen for the rest of
-  the call: a file created and removed again still counts.
+- The comparison runs at each consultant's own end, through one gate. A change once seen by any comparison stays seen
+  for the rest of the call.
+- Known limit, the same as today's single `cons`: a file that a process creates and removes again before the next
+  comparison is not seen, because snapshots compare states, not events. This plan does not make that limit wider:
+  it adds comparisons (one per consultant end), never fewer. The limit is written in `research/module_server.md` next
+  to the rule, and a test pins it (a create-then-remove inside one launch is not reported), so a later change of
+  mechanism has to change that test on purpose.
 - So the consultant whose process wrote is always withheld. A consultant that ended before the change keeps its
   advice. A consultant still running when the tree changed is withheld too: two snapshots cannot name a writer
   (`FilesystemSnapshot.cs:52-62`), and it may have read what the other wrote.
@@ -227,6 +237,14 @@ README.md describes `cons` in one sentence (`README.md:158`, the band). ARCHITEC
   first option is "Add another model…". A row already chosen for this caller is not offered again.
 - Removing the first consultant makes the next one the first. Removing the last `also` entry returns the stored value
   to today's shape.
+- When the first consultant changes (removed, replaced or promoted), the `<kind>` health and check files are moved
+  with it: the promoted consultant's `also-<kind>-<name>` files become `<kind>`, and the removed one's are deleted, in
+  the same write. The page never shows one consultant's health under another's name; a test removes the first and
+  reads the second's block.
+- An older extension that saves a pick may drop `also` (it writes a new object). The new extension keeps the last
+  `also` list it wrote, per caller, in its own state; when it reads a caller whose `also` is gone and whose first
+  consultant is the same, the Cons tab says the other models were removed by another window or version and offers
+  to put them back. Nothing is restored without that press. E2.S1 measures what the released extension really writes.
 - One hint under the group: "These models answer one cons call at the same time, each separately. The call waits for
   the slowest and counts once against Calls per session."
 - The help of `consultCaller` is rewritten for one or several, in English and in the four translations.
@@ -254,7 +272,7 @@ README.md describes `cons` in one sentence (`README.md:158`, the band). ARCHITEC
 | What grows | Size at this plan's volumes | Who retires it | When interrupted |
 |---|---|---|---|
 | Consultation record files | at most 10 calls × 3 = 30 files a day per caller session; ≤ 20 KB each; 210 files, about 4 MB, at steady state | the existing 7-day retention sweep | the existing sweep ends a stranded `asking` record under the repository lock |
-| Rows in the `consultations` table | at most 30 a day, about 4 KB each: about 44 MB a year at the cap | no retention today; not added here (the question table's is in [PLAN_question_consultant_tails.md](PLAN_question_consultant_tails.md)) | the projection may fail; `Reproject` catches up |
+| Rows in the `consultations` table | at most 30 a day per session, about 4 KB each: about 44 MB a year per session at the cap | no retention today; not added here — a follow-up plan for consultation-row retention (the question table's is in [PLAN_question_consultant_tails.md](PLAN_question_consultant_tails.md)); the plan gate of 2026-12-10 raised it and it was declined for this plan | the projection may fail; `Reproject` catches up |
 | Health and check files | at most 4 kinds × 2 further consultants × 3 files = 24 small files, overwritten in place | the consultation beat removes an unconfigured `also-*` file after 7 days | a check left `checking` is settled by the existing check sweep |
 | Processes | at most 3 at once per repository | each launch's own timeout, then the turn's deadline | the launcher kills the whole process tree |
 | Vibe and Kimi homes | one per conversation, so at most 3 per call | the existing home sweep | the same sweep |
@@ -447,7 +465,11 @@ Seam: a real binary reads `also`; the last released binary asks the first (E1.S1
 
 ## Changes
 
-- none yet
+- 2026-12-10, the coai plan gate (codex-4, antigravity; proceed): four findings accepted and written in — the
+  health files move with a promoted first consultant (D14), membership is durable before any launch (D7), an older
+  extension's lost `also` is noticed and offered back (D14), and the transient-write limit of D11 is named and pinned
+  by a test (it is today's limit, not a new one). One declined: retention of consultation rows (pre-existing; a
+  follow-up, noted in section 4).
 
 ## Epics
 
