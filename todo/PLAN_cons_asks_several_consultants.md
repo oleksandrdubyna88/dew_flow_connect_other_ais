@@ -149,7 +149,7 @@ README.md describes `cons` in one sentence (`README.md:158`, the band). ARCHITEC
 - Each consultant keeps its own record, exactly today's `ConsultationRecord`, with two new members: `group` (the
   consultation's id) and `consultant` (its name). Both are empty on a record asked alone and on every old record.
 - The reply's `consultationId` is the group's id. A consultant's own id is its `id` in `consultants`.
-- No group file: the consultants of a consultation are the records whose `group` is that id.
+- A group index, not a scan (deviation decided by the code gate on 2026-12-10, replacing "no group file"): `consultations/groups/<group id>.json` lists the member records' ids in order and is written, under the repository lock and before any launch, together with the member records; a follow-up or close on a record's own id reads that record only, and on the group's id reads the index and the members it names.
 - Membership is durable before any launch: every member's record is written, under the repository lock, before the
   first consultant is launched, and each record also carries `members` (the names of the whole group, in order). A
   follow-up or close that finds fewer records than `members` names says which are missing and acts on the ones it
@@ -470,6 +470,7 @@ Seam: a real binary reads `also`; the last released binary asks the first (E1.S1
   extension's lost `also` is noticed and offered back (D14), and the transient-write limit of D11 is named and pinned
   by a test (it is today's limit, not a new one). One declined: retention of consultation rows (pre-existing; a
   follow-up, noted in section 4).
+- 2026-12-10, the coai code gate of E1.S1 to E1.S6: the group gets an index file (`groups/<group id>.json`) in place of "no group file" so a follow-up never scans the history; the consultants of a caller are a list in the settings model (`ConsultantChoice` loses `Also`; the wire is unchanged); a resumed member is matched on name and vendor, and one whose entry is gone is refused; a failed setup returns the take and settles written records; the fan-out reads an injected clock.
 
 ## Epics
 
