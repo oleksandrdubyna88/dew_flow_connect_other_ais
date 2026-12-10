@@ -86,10 +86,13 @@ test('a pick the page could not have offered is refused, and nothing is written'
   assert.deepEqual(consultantPickWrites({}, '__proto__', 'deep-high', ROWS).writes, []);
 });
 
-test('the new page draws one picker per caller, and changing it writes the pick', () => {
+test('the new page draws one picker per caller and, with a ticked row not yet asked, one that adds another; changing a picker writes the pick', () => {
   const state = { ...panelState('reviewers'), catalogRows: ROWS };
   const body = catalogBody(state);
-  assert.equal([...body.matchAll(/data-setting="consultantRow"/g)].length, 4);
+  const adding = [...body.matchAll(/<select id="consult-row-[a-z]+-p1-add"/g)].length;
+  // The pickers plus the add pickers: four callers each draw both while two rows ticked Consultant are still free to add.
+  assert.equal([...body.matchAll(/data-setting="consultantRow"/g)].length, 4 + adding);
+  assert.equal(adding, 4, 'every caller on its shipped pair is offered the ticked rows it does not ask');
 
   const page = runPanel(state, { html: catalogHtml(state, 'test-nonce', 'consultants/consultant') });
   const picker = page.controls.find((one) => one.dataset['setting'] === 'consultantRow' && one.dataset['caller'] === 'gemini');

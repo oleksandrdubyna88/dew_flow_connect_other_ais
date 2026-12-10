@@ -80,7 +80,8 @@ import { workspacePolicyOf } from './onExhaustedPanel';
 import { bugzServerThisSide, readerFor, reportRefusal, saveSetting, userLayer, writesTheOverlay } from './sideConfig';
 import { foldedWrite } from './catalogEdit';
 import { asRecord } from './catalogLaunch';
-import { consultantPickWrites } from './consultantPicks';
+import { ALSO_MEMORY_KEY, type AlsoMemory, memoryFrom, rememberedFrom } from './consultantAlsoMemory';
+import { type PressPorts, pressConsultant, pressFor } from './consultantManyHost';
 import { clientFilesFor, ClientReader } from './mcpClientsRead';
 import { MOVE_RECORD } from './dataCommands';
 import type { MoveRecord } from './dataMove';
@@ -1541,6 +1542,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // Never awaited: the probe and the watcher land on their own and repaint (epic 5 of the consultant plan). Only while
       // the Consultant tab is SHOWING — --consultants asks every CLI its version — and paused otherwise (the review, N2).
       consultantHealth: this.consultantHealth.stateWhile(consultantTabShowing(this.settingsTab.view?.visible === true, heldSettingsTab())),
+      consultAlsoMemory: this.alsoMemory(asRecord(this.read(config)('consultants'))),
       usage: this.remembered(after('renderUsage', await this.readUsage())),
       usageWindow: this.usageWindow,
       latestServerVersion: published,
@@ -2271,7 +2273,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         // A caller's pick of a catalog row is the one consultant control a page draws (`consultantPicks.ts`); a key
         // no page posts writes nothing.
         if (write.key === 'consultantRow') {
-          await saveOrSnapBack(() => this.savePick(write.caller, String(write.value ?? '')), afterTheWrite(() => this.snapBack(from)), write.value, write.control);
+          await saveOrSnapBack(() => this.savePick(write.caller, String(write.value ?? ''), write.position ?? 0), afterTheWrite(() => this.snapBack(from)), write.value, write.control);
         }
         return;
       }
@@ -2597,9 +2599,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * written in ONE catalog turn, and never through the fold — a pick moves which row a caller asks, and the fold would
    * read a caller re-pointed away from a row only it used as that row's removal. A refusal is said; the picker snaps back.
    */
-  private async savePick(caller: string, rowId: string): Promise<boolean> {
+  private async savePick(caller: string, rowId: string, position: number): Promise<boolean> {
     try {
-      const refusal = await inCatalogTurn(() => this.writePick(caller, rowId));
+      const refusal = await inCatalogTurn(() => pressConsultant({ kind: 'choose', caller, position, rowId }, this.pressPorts()));
       if (refusal.length > 0) {
         reportRefusal(this.context, 'consultants', new Error(refusal));
       }
@@ -2611,16 +2613,51 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
-  /** The pick's writes, from what is stored NOW — a migration may have run since the message was posted. */
-  private async writePick(caller: string, rowId: string): Promise<string> {
+  /**
+   * What a consultant press needs from this host (`consultantManyHost.ts`): the map and the rows as stored NOW — a migration may have
+   * run since the message was posted — the write, this side's data folder for the health files, and the `also` memory.
+   */
+  private pressPorts(): PressPorts {
     const config = vscode.workspace.getConfiguration('coai');
     const read = this.read(config);
-    const pick = consultantPickWrites(asRecord(read('consultants')), caller, rowId, vendorsFrom(read('vendors')));
-    for (const one of pick.writes) {
-      await saveSetting(this.context, config, one.key, one.value);
+
+    return {
+      stored: () => asRecord(read('consultants')),
+      rows: () => vendorsFrom(read('vendors')),
+      save: (value) => saveSetting(this.context, config, 'consultants', value),
+      dataDir: () => coaiDataDir(),
+      memory: {
+        read: () => memoryFrom(this.context.globalState.get(ALSO_MEMORY_KEY)),
+        write: (next) => Promise.resolve(this.context.globalState.update(ALSO_MEMORY_KEY, next)),
+      },
+    };
+  }
+
+  /** The last `also` written per caller, brought level with what is stored now (a list written by hand is guarded too). */
+  private alsoMemory(stored: Readonly<Record<string, unknown>>): AlsoMemory {
+    const known = memoryFrom(this.context.globalState.get(ALSO_MEMORY_KEY));
+    const level = rememberedFrom(known, stored);
+    if (level !== known) {
+      void this.context.globalState.update(ALSO_MEMORY_KEY, level);
     }
 
-    return pick.refusal;
+    return level;
+  }
+
+  /** A press of Remove, Ask first or Put them back: refused with its sentence, or done in one catalog turn. */
+  private async pressOnConsultant(command: string, id: string | undefined): Promise<void> {
+    const press = pressFor(command, id);
+    if (press === undefined) {
+      return;
+    }
+    try {
+      const refusal = await inCatalogTurn(() => pressConsultant(press, this.pressPorts()));
+      if (refusal.length > 0) {
+        reportRefusal(this.context, 'consultants', new Error(refusal));
+      }
+    } catch (error: unknown) {
+      reportRefusal(this.context, 'consultants', error);
+    }
   }
 
   /** The fold and its writes — the rows first, then the entry. */
@@ -2771,6 +2808,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       case 'checkConsultant':
         // Confirmed first and run detached (`consultantHealthHost.ts`): the press returns before the paid turn ends.
         await this.consultantHealth.check(id ?? '');
+        break;
+      case 'removeConsultant':
+      case 'promoteConsultant':
+      case 'restoreAlso':
+        await this.pressOnConsultant(command, id);
         break;
       case 'copyConsultantSnippet':
         // The page that was pressed is told, and only when the write resolved — the phrase copy's rule.

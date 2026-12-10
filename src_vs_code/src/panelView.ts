@@ -36,6 +36,7 @@ import type { ConsultantHealthState } from './consultantHealthState';
 import { CONSULTANT_HEALTH_CSS, COPY_COMMANDS } from './consultantHealthView';
 import { consultantRuntimeSkewNote, consultantSkewNote, vaultKeyNote } from './consultSettings';
 import { consultantsManyNote } from './consultantsWire';
+import type { AlsoMemory } from './consultantAlsoMemory';
 import { chatProvidersFromPresets, type ChatProviderList } from './chatModels';
 import { mainPrompt } from './chatPresets';
 import { ON_EXHAUSTED_CHOICES, gateNotes } from './onExhaustedPanel';
@@ -208,6 +209,8 @@ export interface PanelState {
    * for the reason {@link teamServers} is.
    */
   readonly consultantHealth?: ConsultantHealthState | undefined;
+  /** The last `also` this extension wrote for each caller — what lets the Consultant tab notice an older window took it away (D14). */
+  readonly consultAlsoMemory?: AlsoMemory | undefined;
   readonly vendors: readonly Vendor[];
   readonly codexModels: readonly ModelChoice[];
   /** What `agy models` lists on this machine, or none when it could not be asked. */
@@ -638,7 +641,7 @@ ${busyMarkScript(busy)}
   // The CALLER is part of it too: four consultant rows share one setting name, so without it a
   // repaint mid-edit would put the cursor back in whichever of them the document holds first.
   const idOf = (el) => el.dataset.setting + '|' + (el.dataset.vendor || '') + '|' + (el.dataset.role || '')
-    + '|' + (el.dataset.caller || '');
+    + '|' + (el.dataset.caller || '') + '|' + (el.dataset.position || '');
   const posted = new Map();
   // What each control last held that was a REAL value. A sentinel is a request, not a choice, so the
   // control goes straight back to this when one is picked: nothing is written, so no repaint is
@@ -664,6 +667,8 @@ ${busyMarkScript(busy)}
     send({ type: 'setting', key: el.dataset.setting, value,
            vendor: el.dataset.vendor, role: el.dataset.role,
            caller: el.dataset.caller,
+           // Which of the caller's consultants (the Consultant tab's pickers, one per consultant); absent elsewhere.
+           position: el.dataset.position,
            // Only on a dropdown: its value is a string like typed text's, and a refused one
            // snaps back where typed text must not (the follow-up to PR #561).
            ...(el.tagName === 'SELECT' ? { control: 'select' } : {}) }, el);
@@ -3110,6 +3115,11 @@ export const PANEL_COMMANDS = [
   // caller kind's consultant, confirmed first; and agy's allow rule onto the clipboard. Both carry the CALLER KIND as id.
   'checkConsultant',
   'copyConsultantSnippet',
+  // The Consultant tab's several pickers (todo/PLAN_cons_asks_several_consultants.md E2.S3): Remove and Ask first carry `<caller>:<place>`,
+  // Put them back carries the caller. The host decodes them in `consultantManyHost.ts`.
+  'removeConsultant',
+  'promoteConsultant',
+  'restoreAlso',
   // An api card's "reset to calibrated default" (S3.8): takes ONE of the row's own settings away, so the
   // module's default applies again. Its id is `<vendor id>:<setting>` — three resets share the command.
   'resetApiSetting',
