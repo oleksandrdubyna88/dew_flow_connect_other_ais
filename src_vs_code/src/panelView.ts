@@ -35,6 +35,7 @@ import type { RolesEmbedState } from './rolesEmbed';
 import type { ConsultantHealthState } from './consultantHealthState';
 import { CONSULTANT_HEALTH_CSS, COPY_COMMANDS } from './consultantHealthView';
 import { consultantRuntimeSkewNote, consultantSkewNote, vaultKeyNote } from './consultSettings';
+import { consultantsManyNote } from './consultantsWire';
 import { chatProvidersFromPresets, type ChatProviderList } from './chatModels';
 import { mainPrompt } from './chatPresets';
 import { ON_EXHAUSTED_CHOICES, gateNotes } from './onExhaustedPanel';
@@ -2150,6 +2151,7 @@ function consultantSkew(state: PanelState): string {
   const notes = [
     consultantSkewNote(state.server.version, state.settings.consult, state.vendors),
     consultantRuntimeSkewNote(state.server.version, state.settings.consult),
+    consultantsManyNote(state.settings.consult, state.serverFeatures),
   ];
 
   return notes.filter((note) => note.length > 0).map((note) => `  <div class="stale">${escapeHtml(note)}</div>\n`).join('');

@@ -402,6 +402,24 @@ test("the DTO's whole declared order is vendor, model, runtime, baseUrl, executa
     "the entry is not in the DTO's order, so a reader older than a member meets the ones it knows where it always met them");
 });
 
+test("a wire entry with an also, to a binary that lists consultantsMany, is in the DTO's whole order — also last, and an also entry in the order without it", () => {
+  const stored: Record<string, unknown> = {
+    vendors: [
+      { id: 'codex-2', runtime: 'codex', model: 'm', enabled: false, uses: ['consultant'] },
+      { id: 'agy-2', runtime: 'antigravity', model: 'g', enabled: false, uses: ['consultant'] },
+    ],
+    consultants: { claude: { vendor: 'codex-2', also: [{ vendor: 'agy-2' }] } },
+  };
+  const read = (key: string): unknown => stored[key];
+  const wire = envBlock(settingsFrom(read), vendorsFrom(read('vendors')), '0.60.0', undefined, ['consultantRow', 'consultantsMany'])['COAI_CONSULTANTS'];
+
+  assert.ok(wire !== undefined, 'the premise: the entry is on the wire');
+  const entry = (JSON.parse(wire) as Record<string, Record<string, unknown>>)['claude']!;
+  assert.deepStrictEqual(Object.keys(entry), dtoWireOrder(), "the entry, with its also, is not in the DTO's declared order");
+  const also = entry['also'] as Record<string, unknown>[];
+  assert.deepStrictEqual(Object.keys(also[0]!), dtoWireOrder().filter((name) => name !== 'also'), 'an also entry has the entry\'s shape and no also of its own');
+});
+
 test('the manifest declares also in the consultant entry, a list of the same entry', () => {
   const properties = declaredProperty('coai.consultants', 'additionalProperties', 'properties') as Record<string, { type?: string; items?: { type?: string; properties?: Record<string, unknown> }; maxItems?: number }>;
 
