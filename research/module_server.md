@@ -9021,3 +9021,38 @@ knew only the first consultant of a caller).
 - **Census.** `shared/refusal-sites.json`: `ConsultationService.cs` 18 -> 12 refusal calls (the close's moved to the closer, which reaches the same boundary through the service's `Error`).
 - **Scenarios** (`AGroupIsFollowedUpAndClosedTests`, 14): follow-up to everyone; to the SECOND consultant by its own id; one closed in between; a repeat per member; none can take it; close everyone;
   close one alone; close one, then everyone; a repeat of a group close; a short set (follow-up and close); the person's door with either id; `status`. Tables: `AGroupFollowUpRulesTests`.
+
+## Health, survey and check are kept per consultant (2026-12-10, E1.S5 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+- **One key per consultant (`ConsultHealthKeys`).** A caller's first consultant keeps today's key, the caller kind (`claude`); a further consultant is `also-<kind>-<name>`
+  (`Of`, `For`, `OfRecord`; one function builds it). The store writes `<key>.answer.json`, `.failure.json`, `.check.json` and `.check.lock` under that key: `ConsultHealthStore.Answered/Failed` take the key
+  (the turn runner and the failed-turn writer take it from the record's own `consultant`, so a follow-up on a further consultant's own id lands in its row too). `FurtherKeyOf(file)` reads a key back
+  from a file name; `Configured(map)` lists every key the setting names. A name with characters a file name cannot hold goes through `FileName.Safe`, as the `model-<id>` precedent does.
+- **`consultants.json` by key.** `ConsultantsFile.Refresh(dataDir, key, …)` finds the row by key: the first row of a caller kind is the kind, a later row of the same kind is `also-<kind>-<consultant>`
+  (an older file has no other, so it reads as the first). Nothing else about the file moved.
+- **`--consultants`: one row per consultant (`ConsultantsSurvey`).** Every row has a new `consultant` member (the first consultant's name too). The four first rows keep their places and every member
+  they had (an older page finds a row by its kind and gets the first); the further consultants are appended after them, kind by kind, with the same `callerKind`. A row's health and check come from its own
+  key and its availability is THAT consultant's own preflight (`ConsultationService.Preflight(kind, choice)`), so one that cannot be asked is a row with its own reason while the others are probed.
+  Probes are still shared by launch and model, so two consultants on one executable and model cost one probe.
+- **Preflight.** `Preflight(kind)` (the PanelService's "consult available") says available when at least one consultant of the caller can be asked right now (`ConsultationFanOut.Availability`); when none can,
+  one consultant gives its own reason as before and several give the very sentence a call refuses with ("none of the consultants configured for this caller can be asked — name: why; …"), now one shared function.
+  The `providers` tool carries no cons availability row, so it did not change.
+- **`--check-consultant --caller <kind> [--consultant <name>]`.** Without `--consultant` it checks the first consultant, under the kind's own key, exactly as before. A name nobody configured (compared without regard to case)
+  is exit 65 naming the consultants that are configured, before any lock or file. The check record's `callerKind` is the key (the `model-<id>` precedent), and the lock, the heartbeat and the durable record live under it.
+- **The beat.** `ConsultationRetention.SweepFurtherHealth` removes the `also-*` health and check files of a consultant that is no longer configured once the file is older than seven days; a first consultant's files,
+  the `model-*` files and `consultants.json` are never touched. It does nothing when the consultant setting could not be read, because then nobody is known to be configured.
+- **Left to the extension (E2), D14.** When a person changes WHICH consultant is first, `<kind>` health files should move with it. That is done by the extension in the same write as the settings save; the server
+  does not move files on its own and has no way to know the setting changed.
+- **Survey wall time with several consultants for one caller (the plan's section 9).** Measured with the real launcher over the test `FakeCli` as the codex runtime, one model each (so one probe each), seven
+  surveys per case, median: one consultant 65 ms (this is also what the build before E1.S5 did with three configured, because it read only the first); three consultants 73 ms (min 70, max 80). The probes run in
+  parallel, so the third consultant adds a probe's launch, not three of them in sequence. A real CLI's probe is slower, and so is the survey, by the same bound: the slowest of the probes.
+- **Scenarios.** `AHealthIsKeptPerConsultantTests` (6), `TheSurveyHasARowPerConsultantTests` (9), `ConsultHealthKeysTests` (pure). Mutation observed red: the survey without the further rows (3 of its 9 tests failed).
+
+## The text the calling AI reads says what several consultants do (2026-12-10, E1.S6 of the same plan)
+
+- The `cons` description gained a paragraph about the reply of a call that asked several models (`advice` in a fence per model, `status`, `consultants` rows with `consultant`, `id`, `status`, `reason`, `cure`; the
+  call counts once), and a sentence that the call's `consultationId` follows up every model that can still answer while a row's own `id` follows up that model alone. It also says "With one model the reply is only the
+  fields above": one consultant behaves, and answers, as before. `cons_close` says what each id closes (the call's records the outcome on every member that has none yet, a model's own closes that one). `status` says each
+  open consultation names its `consultant` and, for a call that asked several, its `group`.
+- The server instructions gained one sentence (the budget test keeps them under 2,000 characters), and the `cons` prompt says the models are asked at once and each is verified on its own.
+- **Held by** `TheConsTextsSayWhatSeveralConsultantsDoTests`, whose status words are read from `GroupStatuses` and `ConsultantStatuses`, so a status the server writes without a word in the text breaks it.

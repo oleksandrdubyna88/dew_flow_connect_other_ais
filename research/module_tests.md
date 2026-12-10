@@ -7200,3 +7200,13 @@ finish. Each scenario was written before the code and run red; the recorded red 
   first non-empty list, concurrent observers agree, `CallGate` is mutually exclusive, no gate is fine.
 - **Mutations, each observed red then restored**: the follow-up comparison without the watch; the final check without the watch;
   `Observe` returning the latest list instead of the first; members taking the counter themselves (per-member refund).
+
+## Health, survey and check per consultant, and the words the AI reads (2026-12-10, E1.S5 and E1.S6 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+- **`AHealthIsKeptPerConsultantTests`** (6): a further consultant's failure and answer land under `also-<kind>-<name>` and the first's row is untouched; `consultants.json` is refreshed by key; preflight is available when
+  one consultant can be asked, the none-can sentence equals the call's refusal, and one consultant's preflight is unchanged.
+- **`TheSurveyHasARowPerConsultantTests`** (9): four rows today each naming its consultant; three consultants give six rows in the order claude, codex, gemini, other, claude, claude; a further row's health from its own key;
+  a further consultant that cannot be asked; `--check-consultant --consultant` under its own key, no `--consultant` under the first's, an unknown name exits 65 naming the configured ones and writes nothing; the beat removes
+  an unconfigured further consultant's files after seven days and nothing else, and nothing when the setting could not be read. **`ConsultHealthKeysTests`**: the key function, pure.
+- **`TheConsTextsSayWhatSeveralConsultantsDoTests`** (8): the `cons`, `cons_close` and `status` descriptions, the server instructions and the cons prompt, with the status words read from the server's own constants.
+- Mutations observed red, each restored: the survey without its further rows (3 of 9), and the texts as they were before E1.S6 (7 of 8).
