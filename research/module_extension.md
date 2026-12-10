@@ -3334,6 +3334,55 @@ reason in `stderrTail`, so "could not be read" can be told apart from "not insta
 
 `onPath` moved BACK to `versionProbe.ts` in the same round: it needs `unquoted` from `cliVersions`,
 and a process primitive that imports a CLI-domain module has its layers inverted.
+### The launcher kills the whole tree off Windows too (2026-12-10)
+
+**The gap.** `common/security.md` (External processes): on timeout or cancellation the launcher kills the WHOLE process tree
+before it returns. `processLauncher.ts` did that on win32 only (`taskkill /pid <pid> /t /f`); everywhere else a kill was
+`child.kill()` — SIGTERM to the child — and `LaunchOptions.killTree` said so in its own comment ("off win32 nothing
+changes"). A child that starts children of its own (a shell, `ssh`, a forking CLI) left them running on Linux and macOS after
+every timeout, cancel and tab close. Found proving a descendant dies for a review thread on PR #1102; measured on Linux with a
+real `sh -c 'sleep 300 & echo $!; wait'`: the `sleep` was still running 5.5 s after the kill.
+
+**The fix, one road.** Off win32 every child is spawned with `detached: true` — `setsid`, so its group id is its pid
+(`ownGroup()`) — and `kill()` signals the GROUP: `signalGroup(pid, 'SIGTERM')` now (`process.kill(-pid)`), then
+`SIGKILL` after `KILL_GRACE_MS` (1500 ms) to whatever ignored it (`forceAfterGrace`, dropped early when the child has closed and
+the group is empty). It is the ONE `launch` spawn; no spawn was added (the file still holds two: the child and `taskkill`).
+
+- **Always, not only for `killTree`.** The rule says the whole tree for every caller, and no caller needs its child in the
+  editor's group (below). So off win32 `killTree` changes nothing; on win32 it keeps its meaning.
+- **The group outlives its leader.** A shell that printed its answer and exited leaves a worker holding the output pipe; `close`
+  never comes, the cap or the cancel ends the read, and the child the kill is aimed at is already gone. `kill(-pid)` still
+  reaches the worker: the group lives while any member does, and the kernel does not give its id to a new process meanwhile. The
+  residual is a group that is already EMPTY and whose pid is reused as a new group leader inside the grace — a pid wrap in 1.5 s.
+- **Refusals are values.** `signalGroup` answers `'sent'`, `'gone'` (ESRCH: nobody left) or `{ failed }` (EPERM or anything
+  else, in words, added to `stderrTail` like the win32 failure) and never throws; on a refusal `child.kill()` still ends the child. A pid
+  that is not a positive integer is refused, because `kill(-0)` is the caller's own group.
+- **What `kill()` promises.** The signal is delivered to every member before `kill()` returns; members end after it returns, as
+  they do behind `taskkill`. It does not wait for the exit; a caller that must know listens to `onExit`.
+
+**What `detached` changes, and for whom (swept over every caller).** The child no longer shares the extension host's group
+and session: it has no controlling terminal, and a signal sent to the host's group (a terminal hangup, Ctrl+C in the shell that
+started the editor) does not reach it. Not `unref`: the pipes stay ours and `close` still comes. Every launch uses piped
+stdio, so none reads a terminal; `ssh` runs `BatchMode=yes` and never prompts on `/dev/tty`. The only caller that could mind a
+lost hangup is a chat child that outlives a force-killed editor — which `chatLedger.ts` / `chatOrphans.ts` already exist for. WSL
+interop is unaffected: a detached `powershell.exe` (the clipboard helper, `chatCapture.ts`) was run on this machine and answered.
+
+**Sweep, and its method.** The rule is "one launcher, every caller", so the sites were found by shape, not by memory:
+`grep -rln "processLauncher'" src shell pages scripts` (importers), `grep -rnE "\blaunch\(" src shell pages` (spawn sites),
+`grep -rnE "\bcapture\(" src shell pages` (every caller of the one wrapper) and `grep -rnE "child_process|execFile|spawnSync|fork\("`
+over `src shell pages`. Every launcher user: `versionProbe.ts` `capture` (spawn site 1) and, through it, `claudeProbeCache.ts`,
+`panelProvider.ts` (`agy models`), `roundsDbRead.ts` (three), `providersProbe.ts`, `remoteSsh.ts` (ssh), `remoteWsl.ts` (wsl.exe), `chatOrphans.ts`,
+`apiModelsProbe.ts`, `setupClients.ts`; `chatProcess.ts` (spawn site 2: the chat vendors, killed by `CliChatSession`);
+`chatCapture.ts` (spawn site 3: `powershell.exe`, killed by its cap; `selectionCapture.ts` holds the handle). Three dev-only
+live scripts (`scripts/live-*.mjs`) load the compiled launcher. All reach one `spawn`, in `launch()`, so one change covers them.
+**Not covered by this change, found by the same sweep and left alone on purpose:** `wslNetwork.ts` `interop()` (its own `spawn` of
+Windows programs through WSL interop, killed with `child.kill('SIGKILL')` — the Linux-side stub only; its header's "left alone
+deliberately" stands, and moving it is its own change), `installer.ts` `execFile('tar'|'chmod')` (no launcher, no timeout) and the
+POSIX orphan sweep `chatOrphans.ts` (`process.kill(pid, 'SIGKILL')` by a verified pid, the leader only; with a group of its own it
+could signal the group — a follow-up, not part of "a timeout or a cancel").
+
+Proof: `src/test/processLauncherTree.test.ts` (see `module_tests.md`, "A kill takes the tree off Windows too, 2026-12-10").
+
 ### The copied block is a path, and nothing else (2026-09-06)
 
 `envBlock` used to fill the pasted `mcpServers` block with every setting that differed from the

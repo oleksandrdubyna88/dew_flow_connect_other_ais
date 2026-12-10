@@ -23,6 +23,11 @@ import { win32 } from 'node:path';
  * unref'd immediately. Raised by codex on the code round of this very change, and answered by saying
  * so rather than by hiding it behind an injected primitive that would have one implementation.</p>
  *
+ * <p><b>A kill takes the whole tree, on every platform</b> (`common/security.md`, External processes). Win32: `taskkill /t /f`. Elsewhere
+ * every child leads a process group of its own and a kill signals the group — SIGTERM, then SIGKILL after `KILL_GRACE_MS` — so a
+ * shell, an `ssh` or a forking CLI leaves nothing running after a timeout. Until 2026-12-10 that half was `child.kill()` only
+ * (`research/module_extension.md`, "The launcher kills the whole tree off Windows too").</p>
+ *
  * <p><b>Two details are load-bearing.</b> The exit event fires on `close`, not `exit`: `exit` can
  * arrive with output still buffered, and a truncated banner parses to no version at all. And every
  * subscription is late-safe — output that arrived before anybody subscribed is replayed to the first
@@ -59,10 +64,14 @@ export interface LaunchOptions {
   /**
    * Kill the child's WHOLE tree, with no shell in the way (E2.S2, X8).
    *
-   * <p>Without a shell, a kill is `child.kill()` only. A child that starts children of its own — `ssh` with a
+   * <p>On win32 without a shell, a kill is `child.kill()` only. A child that starts children of its own — `ssh` with a
    * `ProxyJump` or a `ProxyCommand` — would leave them running after a timeout, so a caller that launches one asks
-   * for the tree. On win32 the kill is then `taskkill /pid <pid> /t /f` and `child.kill()`; off win32 nothing changes
-   * (`SIGTERM` to the child), as for a shell.</p>
+   * for the tree: the kill is then `taskkill /pid <pid> /t /f` and `child.kill()`, as for a shell.</p>
+   *
+   * <p><b>Off win32 the option changes nothing, because the tree is ALWAYS killed</b> (`common/security.md`: the whole tree,
+   * for every caller): every child leads a process group of its own and a kill signals the group — see
+   * {@link signalGroup}. Until 2026-12-10 this was `child.kill()` only there, and every descendant of a timed-out `sh`, `ssh`
+   * or forking CLI outlived the timeout.</p>
    */
   readonly killTree?: boolean;
   /**
@@ -132,7 +141,13 @@ export interface ProcessHandle {
   onError(listener: (reason: string) => void): void;
   /** The tail of what the child wrote to stderr — or why it never started. */
   stderrTail(): string;
-  /** Kill what we started — the whole tree when a shell is in the way. Safe to call twice. */
+  /**
+   * Kill what we started and everything it started. Safe to call twice.
+   *
+   * <p>Off win32 the group gets SIGTERM before this returns and SIGKILL after `KILL_GRACE_MS` if any member is still there; on win32
+   * the tree goes with `taskkill /t /f` when a shell is in the way or the launch asked for `killTree`. The call does not wait for the
+   * members to exit: they end after it returns, as they do behind `taskkill`.</p>
+   */
   kill(): void;
 }
 
@@ -173,6 +188,7 @@ export function launch(target: string, args: readonly string[], options: LaunchO
     child = spawn(target, [...args], {
       shell,
       windowsHide: true,
+      ...ownGroup(),
       ...(cwd === undefined ? {} : { cwd }),
       ...(env === undefined ? {} : { env }),
     });
@@ -186,6 +202,20 @@ export function launch(target: string, args: readonly string[], options: LaunchO
 /** Whether a kill must take the whole tree: a shell is always in the way, and a caller may ask for it with none. */
 function killsTree(shell: boolean, options: LaunchOptions): boolean {
   return shell || options.killTree === true;
+}
+
+/**
+ * Off win32 the child leads a process group of its own (`setsid`: group id = its pid), so that a kill can reach its whole tree.
+ *
+ * <p>`detached` is not `unref`: the pipes stay ours, the launcher still waits for `close`, and the child is still ours to kill. What
+ * changes is what the child is NOT part of any more — the extension host's group and session: it has no controlling terminal and a
+ * signal sent to the host's group (a terminal's hangup, a Ctrl+C in the shell that started the editor) no longer reaches it. Every
+ * child here has piped stdio, so none reads a terminal; and a chat child that outlives a force-killed editor is the case
+ * `chatLedger.ts` already exists for. On win32 `detached` means a console of its own, so it is not set there: `taskkill /t` is that
+ * platform's tree.</p>
+ */
+function ownGroup(): { readonly detached?: true } {
+  return process.platform === 'win32' ? {} : { detached: true };
 }
 
 /**
@@ -423,12 +453,17 @@ function writeLine(child: ReturnType<typeof spawn>, line: string): boolean {
 }
 
 /**
- * Kill what we started — the whole tree when a shell is between us and the real process.
+ * Kill what we started — the whole tree, on every platform.
  *
- * <p><b>`child.kill()`, never `process.kill(pid)`</b>: a probe that exits in the same tick the timer
- * fires has a pid that no longer exists, and Windows reuses pids — so killing by number can throw
- * `ESRCH` or, worse, terminate whatever now holds that number. `child.kill()` on an exited child is
- * a no-op. (codex, an earlier code round.)</p>
+ * <p><b>Off win32 the group is signalled, not the pid.</b> The child leads a group of its own (`ownGroup`), so `kill(-pid)` reaches the
+ * child and every descendant that did not leave the group, and it still does after the child itself has exited: the group lives while
+ * any member does, and the kernel does not hand its id to another process meanwhile. That is the case of a shell that printed its
+ * answer and left a worker holding the output pipe. SIGTERM first, so a member can close what it holds; SIGKILL after
+ * {@link KILL_GRACE_MS} for one that ignores it (see `forceAfterGrace`).</p>
+ *
+ * <p><b>`child.kill()` is the fallback, never the first choice</b>: when the group could not be signalled (`EPERM`), the child alone is
+ * still ended. On win32 the rule is the old one: a probe that exits in the same tick the timer fires has a pid that no longer exists, and
+ * Windows reuses pids, so `child.kill()` — a no-op on an exited child — and not `process.kill(pid)`. (codex, an earlier code round.)</p>
  *
  * <p><b>`taskkill` by ABSOLUTE path.</b> `CreateProcess` searches the application directory and the
  * working directory before the system one, so a bare `taskkill` could be a file planted in an opened
@@ -438,7 +473,15 @@ function writeLine(child: ReturnType<typeof spawn>, line: string): boolean {
  */
 function killTree(child: ReturnType<typeof spawn>, shell: boolean): string {
   const pid = child.pid;
-  if (!shell || process.platform !== 'win32' || pid === undefined) {
+  if (pid === undefined) {
+    child.kill();
+
+    return '';
+  }
+  if (process.platform !== 'win32') {
+    return killGroup(child, pid);
+  }
+  if (!shell) {
     child.kill();
 
     return '';
@@ -448,6 +491,76 @@ function killTree(child: ReturnType<typeof spawn>, shell: boolean): string {
   child.kill();
 
   return failed;
+}
+
+/** SIGTERM to the child's group now and the forced end after the grace; the refusal in words, or an empty string. */
+function killGroup(child: ReturnType<typeof spawn>, pid: number): string {
+  const sent = signalGroup(pid, 'SIGTERM');
+  if (sent === 'gone') {
+    return ''; // no member is left, so there is nothing to force either
+  }
+  if (sent !== 'sent') {
+    child.kill();
+
+    return sent.failed;
+  }
+  forceAfterGrace(child, pid);
+
+  return '';
+}
+
+/**
+ * SIGKILL to the group when a member ignored SIGTERM: the escalation of `killGroup`.
+ *
+ * <p>The timer is NOT `unref`'d: a host that is shutting down must still reach a member that shrugged SIGTERM off. It is dropped when
+ * the child has closed and its group has gone, so a tree that obeyed does not hold the process open for the grace.
+ * `ESRCH` at the second signal is the normal answer, and so is every other refusal here: nobody is left to report it to, and the
+ * first signal's outcome has already been returned.</p>
+ */
+function forceAfterGrace(child: ReturnType<typeof spawn>, pid: number): void {
+  const timer = setTimeout(() => {
+    signalGroup(pid, 'SIGKILL');
+  }, KILL_GRACE_MS);
+  child.once('close', () => {
+    if (signalGroup(pid, 0) === 'gone') {
+      clearTimeout(timer);
+    }
+  });
+}
+
+/** How long a group that was asked to end (SIGTERM) may take before it is forced (SIGKILL). */
+export const KILL_GRACE_MS = 1500;
+
+/** What one signal to a group came to: delivered, nobody left to signal, or the refusal in words. */
+export type GroupSignal = 'sent' | 'gone' | { readonly failed: string };
+
+/**
+ * The group of `pid` gets `signal` (`0` only asks whether any member is left); ESRCH is "gone" and every other refusal is a sentence, never a throw.
+ *
+ * <p>`-pid` is the group the child leads (`ownGroup`), never `pid` alone and never `0`, which is the CALLER's own group: a pid that is not a
+ * positive integer is refused here, before it can aim a signal at the extension host.</p>
+ */
+export function signalGroup(pid: number, signal: NodeJS.Signals | 0, send: (target: number, signal: NodeJS.Signals | 0) => true = process.kill): GroupSignal {
+  if (!isProcessId(pid)) {
+    return { failed: 'no process id to signal' };
+  }
+  try {
+    send(-pid, signal);
+
+    return 'sent';
+  } catch (reason) {
+    return refusal(reason);
+  }
+}
+
+/** A positive integer: `kill(-0)` would be the caller's own group and a fraction or a NaN is no group at all. */
+const isProcessId = (pid: number): boolean => Number.isInteger(pid) && pid > 0;
+
+/** ESRCH — no member of the group is left — is "gone"; every other refusal (EPERM, EINVAL) is its message. */
+function refusal(reason: unknown): GroupSignal {
+  const failed = reason instanceof Error ? reason.message : String(reason);
+
+  return (reason as NodeJS.ErrnoException).code === 'ESRCH' ? 'gone' : { failed };
 }
 
 /**
