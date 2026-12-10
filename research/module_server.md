@@ -425,17 +425,17 @@ flowchart LR
   are pure functions in `ConsultationFailing.cs` returning the next record, the ledger's outcome word and
   whether the turn is resumable; the caller's answer is `ConsultationFailing.Answer(failed, gaveBack)`, built
   only once the give-back is known. The turn DECIDES the failure once (`ConsultationFailedTurns.Decided`), then
-  applies it (`Failing`: write the record, THEN give back, bill, health file, and the answer through the service's
-  `Error` with the notice subject `consult:<kind>` — the compiler-filled `Applied` collapsed every kind into one row,
+  applies it (`Failing`: write the record, THEN give back, bill, health file; the answer goes through the service's
+  `Error` with the notice subject `consult:<kind>` — the compiler-filled member name collapsed every kind into one row,
   the whole-branch review, D). A record write that throws reaches the catch-all with the failure already decided, and
   `AfterTheLaunch` applies that same failure quietly — never a second classification (epic 2's review: a second one
   refunded the call twice, made a breach refundable and made an ending resumable). A turn refunds at most once
   (`SingleUseTake`). The success half, `Answered`, moved beside them (`ConsultationAnswering.cs`). **The application is a
   named unit of its own** since the whole-branch review (G): `ConsultationFailedTurns.cs` (with the turn's `TurnCaller` /
   `TurnConsultant` records) holds decide / apply / give back / refuse-before-the-launch / fault-after-the-launch, and
-  reaches the refusal boundary only through the service's `Error` — so the census of refusal roads did not gain a file;
-  `ConsultationService.cs` is 928 lines (1070 before, 1031 at the merge base) and its count is 17 `Error` calls
-  (`shared/refusal-sites.json`). Splitting the rest is its own plan.
+  reaches the refusal boundary only through the service's `Error` — so the census of refusal roads did not gain a file.
+  Since 2026-12-10 (E1.S2) `Failing` / `RefusedBeforeTheLaunch` / `AfterTheLaunch` no longer answer: they apply the failure and
+  return it as `TurnOutcome.Failed`, and `ConsultationFailedTurns.Answer` builds the sentence (see the E1.S2 section below).
 - **A refusal before the launch ends nothing** (the whole-branch review, E). When `PrepareAsync` refuses (claude's
   `--help` timed out, or could not be started), nothing was sent, so the record is left exactly as it was — an existing
   consultation stays `open` and its next turn is accepted; a new consultation is never written, and its health file
@@ -1672,7 +1672,7 @@ asked for and not served: …".
 | A path the file system cannot hold | a NUL or a malformed name is one line refused ("not a valid path"), never the turn lost | `WorkspaceLookup.Resolve` |
 | It reads the working tree | uncommitted edits included — the root is often not a git checkout | `WorkspaceLookup` |
 | A question row | `QuestionFanOut.WithLookup` attaches a reader over the row's `Plan.Grant.Roots` to an agy disk row; `AntigravityConsultant` then answers `IAnsweringFollowUps.AfterAsync` with a READY continuation (`AnsweringTurn.Next.Invocation`), which `QuestionRowLaunch.TurnAsync` launches instead of rebuilding one | `QuestionFanOut`, `QuestionRowLaunch` |
-| The stuck consultant | `RunTurnAsync` attaches a reader over the checkout to an agy runtime; `ConsultationLookups.RunAsync` takes the turn where `ConsultantTurn.RunAsync` did and loops while an answer carries a block — ONE `consult` call, one `ConsultationTurn` record; `Settle` takes a capped block's prose and note | `ConsultationService.RunTurnAsync`, `ConsultationLookups`, `Settle` |
+| The stuck consultant | `ConsultationTurnRunner.RunAsync` attaches a reader over the checkout to an agy runtime; `ConsultationLookups.RunAsync` takes the turn where `ConsultantTurn.RunAsync` did and loops while an answer carries a block — ONE `consult` call, one `ConsultationTurn` record; `Settle` takes a capped block's prose and note | `ConsultationTurnRunner.RunAsync`, `ConsultationLookups`, `Settle` |
 | A changed tree ends it | the tree check runs before EVERY continuation, in both loops: a consultation's change stops the turn on `ChangesBeforeFollowUp`, the ordinary refusal; a question row whose watched root changed ends `failed`, "it asked coai to look and was not continued, because …" (code round 2 — agy in plan mode can write) | `ConsultationLookups.LookedAsync`, `QuestionRowLaunch.StoppedBeforeContinuingAsync` |
 | The conversation survives a quiet continuation | a continuation whose stream names no conversation keeps the one it continued, so a second lookup is still served (code round 2) | `QuestionRowLaunch.HandleOf`, `ConsultationLookups.Combined` |
 | agy bills cumulatively | a question row's turns are billed by `ConsultationUsage.Less(reported, billed)`; a consult turn combines its launches by `ConsultationUsage.OfTwoLaunches` (the larger report) — one ledger line per turn either way | `QuestionRowLaunch.Share`, `ConsultationLookups.Combined` |
@@ -3445,7 +3445,7 @@ marker back). `ABeatThatFinishesAfterTheClear_DoesNotBringTheMarkerBack` and
 
 **Consult, check, question and probe lines say what they ran with, and a consult line names its consultation (E3, 2026-10-20,
 `todo/PLAN_the_round_counter_tail_E3.md` S1 and S4's `coai-mcp` half).** `ConsultantTurnBooks.Billed` — the one place all three consult
-writers end (`ConsultationService.Settle`, `ConsultationFailedTurns.Billed`, `ConsultantCheck.Billed`) — takes the turn's `LaunchOptions` and
+writers end (`ConsultationTurnRunner.Settle`, `ConsultationFailedTurns.Billed`, `ConsultantCheck.Billed`) — takes the turn's `LaunchOptions` and
 a `consultation` id. The consultation labels its launch right after `Build` (`RowLaunchOptions.Answering(…, ready.Launch.Settings)`, which
 carries the codex tier probe's release) onto `TurnConsultant.RanWith`, and adds the final launch's `CliVersion` when the turn returns; the
 check does the same on its private `Turn`; the question row labels its invocation (a ready continuation keeps its first launch's labels) and
@@ -8168,7 +8168,7 @@ that does not ask (`IConsultantRuntime.NeedsASanitisedSnapshot` false) is launch
 handed a PLACE — a coai-owned folder for its home and a sanitised copy to stand in — by one collaborator,
 `ConsultantPlaces` (`Server/Consultation/ConsultantPlaces.cs`), on three paths:
 
-- **`consult` — the conversation's place, kept across its turns (D6, D17).** `ConsultationService.RunTurnAsync` takes it
+- **`consult` — the conversation's place, kept across its turns (D6, D17).** `ConsultationTurnRunner.RunAsync` takes it
   before the prompt is composed and before the record says `asking`: the folder `<homes root>/<runtime's HomesFolder>/<consultation
   id>` (`coai-vibe/<32 hex>` under the person's local application data — `PanelSettings.ConsultantHomesRoot`, set from the
   environment, `COAI_CONSULTANT_HOMES` when given), held by its turn (`VibeHomeTurns`) for the whole turn, and the
@@ -8278,7 +8278,7 @@ flowchart TD
 | The conversation's snapshot registry | `Server/Consultation/ConversationSnapshots.cs` |
 | The home sweep and `RemoveNow` | `Server/Consultation/ConsultantHomeSweep.cs` |
 | The homes root | `PanelSettings.ConsultantHomesRoot` (`COAI_CONSULTANT_HOMES`, else local application data; empty in hand-built settings, so a test never touches the machine's own) |
-| Wiring | `ConsultationService.RunTurnAsync` / `Sweep` / `CloseAsync`; `QuestionRowLaunch.RunAsync`; `QuestionFanOut.CheckedInput`; `ConsultantCheckTurn.TurnAsync` |
+| Wiring | `ConsultationTurnRunner.RunAsync` / `ConsultationService.Sweep` / `CloseAsync`; `QuestionRowLaunch.RunAsync`; `QuestionFanOut.CheckedInput`; `ConsultantCheckTurn.TurnAsync` |
 | Tests | `AVibeConsultationKeepsOneSnapshotTests`, `AVibeQuestionRowReadsACopyOfItsRootsTests`, `ConsultantHomeSweepTests`, `ConsultantCheckTests.AVibeCheck_…` — [module_tests.md](module_tests.md) |
 | Tests of the expansion | `RepositoryWalkTests`, `RepositoryFactsTests`, `OneShotTallyTests`, `FolderLockTests`, `AVibeDiskRowExpandsAParentFolderTests`, `AVibeDiskRowSaysWhatItSkippedTests`, `AQuestionRowKeepsWhatItsPlaceSkippedWhateverEndsItTests`, `AVibeDiskRowReadsAParentFolderThroughTheServiceTests` (S15) — [module_tests.md](module_tests.md) |
 | A question row's scratch lock and its sweep (D8) | `QuestionRowLaunch.LockName` / `RunAsync`; `PanelService.ScratchPrefixes`, `DeleteIfDue`; `Runners/Files/FolderLock.cs`; tests `AScratchSweepRunsOnTheConsultationBeatTests`, `AQuestionRowHoldsItsScratchLockWhileItRunsTests` — [module_tests.md](module_tests.md) |
@@ -8913,3 +8913,23 @@ The binary is the one the installed extension keeps (`~/.vscode-server/data/User
 ```
 
 The three replies are identical, exit 0. The released binary skips the member without a word, the setting stays readable, and the first consultant is the one resolved and probed. So D1's premise holds for an older server: it asks the first consultant. The same entries on this branch's build: with the two `also` entries the `claude` row is the same (the first consultant); with `"also":3` the row is `{"available":false,"reason":"the cons routing (COAI_CONSULTANTS) could not be read, so this installation does not know which vendor you chose — and it will not pick one for you. Fix the settings in ConnectOtherAIs > Cons. Nothing was sent anywhere","vendor":"",...}`, with an empty vendor on every row. Not measured: what an older EXTENSION writes back over a stored `also` (E2.S1), and a real `cons` call on the released binary.
+
+## A consultation turn ends in a value (2026-12-10, E1.S2 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+A pure move, no behaviour change. `RunTurnAsync`, `PreparedAsync` and `Settle` left `ConsultationService.cs` for
+`ConsultationTurnRunner` (own file, own class, no `partial`). `RunAsync` returns a `TurnOutcome` (`TurnOutcome.cs`): `Answered`
+(consultation id, turn, cap, the fenced advice, cost) or `Failed` (the decided failure, whether the call was given back, what could
+not be recorded). The runner writes nothing to the caller: it neither adds the counter note nor the "not asked" note and never
+builds a refusal.
+
+- **The caller hands the turn its start** (`TurnStart`: the checkout's first snapshot and the shaped working tree, which is
+  empty unless `ConsultationTurnRunner.NeedsTheTree` says the record needs one). The service builds it in `StartedAsync`; the
+  runner only reads it.
+- **`ConsultationFailedTurns.Applied` split into apply and answer.** `Failing`, `RefusedBeforeTheLaunch` and `AfterTheLaunch`
+  apply (record, give-back, ledger, health file) and return `TurnOutcome.Failed`; `ConsultationFailedTurns.Answer` is pure and
+  gives the sentence and the notice subject `consult:<kind>`. The `refuse` constructor parameter is gone.
+- **The service answers once, in `Reply`.** `Failed` goes through the service's own `Error` (so refusal roads stay counted in
+  `ConsultationService.cs`: 17 became 18, because the one `Error` call that served every failure is now beside the one in `Reply`
+  — `shared/refusal-sites.json` regenerated). `Answered` becomes a `ConsultAnswer` with the counter note and the "not asked" note.
+- **Size.** `ConsultationService.cs` went from 943 lines to 748; `ConsultationTurnRunner.cs` is 273 lines, `TurnOutcome.cs` 44.
+- **Proof.** No test file was edited in this commit; the whole server suite passes as it did on the previous commit.

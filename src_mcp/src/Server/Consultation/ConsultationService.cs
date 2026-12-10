@@ -62,11 +62,12 @@ public sealed class ConsultationService(
         new(settings.ConsultantHomesRoot, ConversationFolder.StoreOf(settings.DataDir), _store.Read, DateTime.UtcNow, settings.ConsultIdle);
 
     /// <summary>
-    /// A failed turn, applied (<see cref="ConsultationFailedTurns"/>) — built on first use, since a primary
-    /// constructor's field initialisers cannot reach the store and counter above; its answer leaves through
-    /// <see cref="Error"/>, so the refusal roads stay counted where they were.
+    /// One turn (<see cref="ConsultationTurnRunner"/>) — built on first use, since a primary constructor's field initialisers cannot
+    /// reach the store, the counter and the health store above. It ends in a <see cref="TurnOutcome"/>; <see cref="Reply"/> writes the answer.
     /// </summary>
-    private ConsultationFailedTurns FailedTurns => field ??= new(_store, _counter, _health, ledger, settings.DataDir, log, Error);
+    private ConsultationTurnRunner Turns => field ??= new(
+        settings, launcher, executor, prompts, ledger, log, keys, _store, _health, _places, _invariant,
+        new ConsultationFailedTurns(_store, _counter, _health, ledger, settings.DataDir, log), () => AnswerSchema);
 
     /// <summary>
     /// The answer schema, on disk once — the first time a consultation needs it — rather than on every launch.
@@ -540,7 +541,38 @@ public sealed class ConsultationService(
         // consultation is the leak the record's "frozen" claim never allowed.
         var consultant = new TurnConsultant(runtime, row, row.Model, caller with { CounterNote = counted.Note, Take = counted.Take });
 
-        return await RunTurnAsync(consultant, record ?? await NewRecordAsync(consultant, repo, DateTime.UtcNow, workItem, ct), repo, problem, files, ct);
+        var open = record ?? await NewRecordAsync(consultant, repo, DateTime.UtcNow, workItem, ct);
+
+        return Reply(await Turns.RunAsync(consultant, open, repo, problem, files, await StartedAsync(open, repo, ct), ct), consultant.Caller);
+    }
+
+    /// <summary>
+    /// What a turn is handed before it starts (<see cref="TurnStart"/>): the checkout's first snapshot, then the shaped working tree when
+    /// the turn needs one (<see cref="ConsultationTurnRunner.NeedsTheTree"/>).
+    /// </summary>
+    private async Task<TurnStart> StartedAsync(ConsultationRecord record, string repo, CancellationToken ct) =>
+        new(await _invariant.SnapshotAsync(repo, ct), ConsultationTurnRunner.NeedsTheTree(record) ? await ShapedTreeAsync(repo, ct) : string.Empty);
+
+    /// <summary>
+    /// The caller's reply for a turn that ended: the advice in its fence with the caller's notes, or the refusal sentence of a failed
+    /// turn — through <see cref="Error"/>, the one place the wire shape of a refusal is built.
+    /// </summary>
+    private string Reply(TurnOutcome outcome, TurnCaller caller)
+    {
+        if (outcome is TurnOutcome.Failed failed)
+        {
+            var (sentence, subject) = ConsultationFailedTurns.Answer(failed);
+
+            return Error(sentence, subject);
+        }
+
+        var answered = (TurnOutcome.Answered)outcome;
+        var withNotes = (caller.CounterNote.Length > 0 ? answered.Fence + "\n(" + caller.CounterNote + ")" : answered.Fence)
+            + (caller.NotAsked.Count > 0 ? $"\n(also configured for this caller, and not asked: {string.Join(", ", caller.NotAsked)} — this server asks only the first consultant until asking several at once is built)" : string.Empty);
+
+        return Json(
+            new ConsultAnswer(answered.ConsultationId, answered.Turn, answered.MaxTurns, withNotes, answered.CostUsd),
+            ServerJsonContext.Default.ConsultAnswer);
     }
 
     private (ConsultationRecord? Record, string? Refusal) Existing(string consultationId, string caller, string repo, string problem)
@@ -596,222 +628,9 @@ public sealed class ConsultationService(
         };
     }
 
-    // ---------- the turn ----------
-
-    private async Task<string> RunTurnAsync(TurnConsultant consultant, ConsultationRecord record, string repo, string problem, IReadOnlyList<string> files, CancellationToken ct)
-    {
-        var nonce = Guid.NewGuid().ToString("N")[..8];
-        // An antigravity consultant cannot list or search in plan mode: coai does it for it, read-only, inside this
-        // checkout (research/PLAN_agy_searches_through_coai.md, S3) — the prompt then teaches the block, the turn serves it.
-        consultant = consultant.Runtime is AntigravityConsultant agy ? consultant with { Runtime = agy.With(new WorkspaceLookup([repo])) } : consultant;
-        var before = await _invariant.SnapshotAsync(repo, ct);
-        // A consultant that must not stand in the checkout (Vibe, D6) stands in the conversation's ONE snapshot of the live
-        // tree, refreshed now, on its own coai-owned home (D17) — held until the turn is read; every other one: the checkout.
-        using var place = await _places.ForConversationAsync(
-            consultant.Runtime, record.Id, repo, ConsultationDeadline.For(ConsultantTurnInputs.TurnTimeout(consultant.Row, settings.ReviewerTimeout)), ct);
-        // Prepared before it is built: the adapter learns what the INSTALLED CLI accepts (claude: --restricted or
-        // not), every turn, so Build stays pure — and may REFUSE when it could not learn it (IConsultantRuntime.PrepareAsync).
-        // A place that was refused is that refusal, before anything is asked of the CLI.
-        var prepared = await PreparedAsync(consultant, place, new PromptParts(record, problem, files, nonce, repo), ct);
-        if (prepared is ConsultantPreparation.Refused refused)
-        {
-            return FailedTurns.RefusedBeforeTheLaunch(record, consultant, refused.Failure);
-        }
-
-        var ready = (ConsultantPreparation.Ready)prepared;
-        // The row's system prompt is redacted from what the child says, as a reviewer's is: a CLI echoes its prompt, and a
-        // failing one quotes it into the reason that reaches the record and the reply (research/PLAN_one_model_catalog.md, C2).
-        var launch = RowLaunchOptions.Answering(consultant.Runtime.Build(ready.Launch), consultant.Row, ready.Launch.Settings) with { Redact = ConsultantTurnInputs.Redacted(record.RowInstruction) };
-        // From here the turn is BILLED and fenced under the model that ran: a row that names none runs on its adapter's default (decision 75),
-        // and says what it ran with (E3.S1 of todo/PLAN_the_round_counter_tail_E3.md).
-        consultant = consultant with { Model = ModelRan.Of(launch.Model, consultant.Model), RanWith = launch.RanWith };
-        // What the turn is SENT rides the record from here on, so every ending — answered or failed — carries it.
-        var asking = record with { Status = ConsultationStatuses.Asking, RunnerPid = Environment.ProcessId, UpdatedUtc = ConsultationStore.Stamp(DateTime.UtcNow), Confinement = ready.Confinement };
-        if (ready.Note.Length > 0)
-        {
-            log.Information("{Kind} consultation {Id}: {Vendor} launches {Note}", record.Kind, record.Id, consultant.Row.Provider, ready.Note);
-        }
-        _store.Write(asking);
-        log.Information("{Kind} consultation {Id}: turn {Turn}/{Cap} on {Vendor} in {Repo}", record.Kind, record.Id, record.Budget.Turn, record.MaxTurns, consultant.Row.Provider, repo);
-
-        // ONE deadline over everything after the record says `asking` — the launch, both snapshots and
-        // the record write alike. It is a BACKSTOP longer than the launcher's own child timeout, so an
-        // ordinary hung child is killed by the launcher (which yields the resumable `interrupted` path
-        // below) and this fires only for a wait the launcher does not bound: a snapshot, the settle
-        // write, or a launch that ignores its own timeout. Every exit from here on settles the record,
-        // so the turn can no longer leave it stuck at `asking`. (The 2026-09-26 incident: the answer
-        // arrived, the record write threw, and nothing after the launch was guarded — so the turn left
-        // `asking` naming its own live pid, `close_consult` refused it as running, and the pid sweep
-        // kept it for ever.)
-        // The whole turn's deadline, derived from the launch's own budget the way a round's is
-        // (ConsultationDeadline / RoundBudget). Longer than the launch, so the launcher's own kill of a
-        // hung child wins and that turn stays resumable; this fires only for what the launcher does not
-        // bound.
-        var deadline = ConsultationDeadline.For(ConsultantTurnInputs.TurnTimeout(consultant.Row, settings.ReviewerTimeout));
-        using var turn = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        turn.CancelAfter(deadline);
-
-        var started = Stopwatch.StartNew();
-        List<ReviewerLaunch> launched = [];
-        // The failure this turn DECIDED, once it has — so a record write that throws while applying it
-        // does not get the turn classified a second time (epic 2's review: a second classification gave a
-        // second refund, made a breach refundable and made an ending resumable). Null until then: absence
-        // is the fact, "nothing decided yet".
-        ConsultationFailed? decided = null;
-        try
-        {
-            // One launch, or two: a follow-up in the SAME conversation when the first answered nothing in
-            // a way the vendor can cure by being told (ConsultantTurn — the consultation's half of #504).
-            // Each launch lands in `launched` the moment it returns, so the failure path below reads the
-            // handle and the usage of whatever exists. The tree is asked once more before a follow-up;
-            // a turn that stopped there reports THOSE changes, any other takes the final comparison —
-            // which is what sees a write by the LAST launch.
-            var looked = await ConsultationLookups.RunAsync(executor, consultant.Runtime, ready.Launch, launch, t => ChangesSinceAsync(before, repo, t), launched.Add, turn.Token);
-            var result = looked.Result;
-            consultant = consultant with { RanWith = consultant.RanWith.VersionedBy(result.Final.CliVersion) };
-            var changes = await ChangesOverTheTurnAsync(result, () => ChangesSinceAsync(before, repo, turn.Token));
-            decided = FailedTurns.Decided(asking, consultant, result, changes, ConsultationFailing.KilledAs(ct.IsCancellationRequested, turn.IsCancellationRequested, deadline), record.Status);
-
-            return decided is null
-                ? Settle(asking, consultant, looked, problem, nonce, started.Elapsed)
-                : FailedTurns.Failing(consultant, started.Elapsed, decided);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // The CALLER withdrew the job — not a failure of the consultant, and told apart from our
-            // own deadline by the token's STATE, never the exception's type (reliability.md). Settle so
-            // the record cannot stick at `asking`, then let the cancellation fly as it always did.
-            FailedTurns.Quietly(() => _store.Write(ConsultationFailing.Withdrawn(
-                ConsultationFailedTurns.Facts(asking, consultant, ConsultantTurn.SurvivingHandle(consultant.Runtime, launched), Usage.None))));
-
-            throw;
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            return FailedTurns.AfterTheLaunch(consultant, started.Elapsed, decided ?? ConsultationFailedTurns.Undecided(asking, consultant, launched, e,
-                ConsultationFailing.KilledAs(ct.IsCancellationRequested, turn.IsCancellationRequested, deadline), record.Status), decided is null ? string.Empty : e.Message);
-        }
-    }
-
-    /// <summary>The turn's prompt, composed from the RECORD alone.</summary>
-    /// <remarks>
-    /// It took a <c>Consultant</c> and never read it — residue from the fix the comment below
-    /// describes, when the memory mode moved off the runtime adapter and onto the record. Its
-    /// absence is now the statement: nothing about the vendor as it is configured TODAY may
-    /// reach a conversation that was opened yesterday. (SonarCloud, Major, on the pull request.)
-    /// </remarks>
-    /// <param name="shows">
-    /// What the adapter says its launch can read with (<see cref="IConsultantRuntime.Toolbox"/>) — the one
-    /// fact about the vendor this method is handed, and it is the FROZEN runtime's: on a follow-up the
-    /// consultant was resolved by <c>ConsultantResolver.Resumed</c>, which refuses unless today's
-    /// definition runs on the runtime the record froze, so the adapter asked here is the one the
-    /// conversation was opened on — never whatever the panel now names. And WHERE it reads: the checkout, or the
-    /// conversation's snapshot of it for a consultant that stands in one (D6) — the path the prompt names.
-    /// </param>
-    private async Task<string> PromptAsync(ConsultationRecord record, PromptShows shows, string problem, IReadOnlyList<string> files, string nonce, string repo, CancellationToken ct)
-    {
-        var resuming = record.Turns.Count > 0 || record.Status == ConsultationStatuses.Interrupted;
-        // The RECORD's frozen mode, not the runtime's current one. An upgrade that changed an
-        // adapter's memory mode would otherwise make an open consultation stop carrying its
-        // transcript — or start carrying one to a vendor that already holds it.
-        var remembers = !record.WeCarryTheConversation;
-
-        return ConsultantPrompt.Compose(new ConsultantPromptInput(
-            // The consultant is told what it is for: being stuck, a group of epics, or a risky piece.
-            prompts.For(ConsultKinds.PromptId(record.Kind)),
-            record.Budget,
-            nonce,
-            problem,
-            files,
-            record.Branch,
-            record.HeadSha,
-            // A vendor that keeps the conversation is not re-sent the tree; one that keeps none is.
-            WorkingTree: resuming && remembers ? string.Empty : await ShapedTreeAsync(repo, ct),
-            TreeUnchangedSinceTurnOne: resuming,
-            // The arm that had a shape and no behaviour until the code round asked for it: without
-            // this, the first forgetful vendor would answer every follow-up with no memory of the one
-            // before, and nothing would say so.
-            CarriedTranscript: resuming && !remembers
-                ? ConsultantPrompt.Transcript([.. record.Turns.Select(t => (t.Problem, t.Advice))], record.CarryBudget)
-                : string.Empty,
-            PreviousAnswerLost: record.Status == ConsultationStatuses.Interrupted,
-            Toolbox: shows.Toolbox,
-            // The consultant's row's own instruction, FROZEN when the consultation opened (C2) — from the record, like the rest.
-            RowInstruction: record.RowInstruction,
-            // By its path: an antigravity consultant does not run from the checkout (research/PLAN_agy_cannot_write_its_roots.md),
-            // and a Vibe one reads the conversation's snapshot, never the checkout it cannot reach (M-V11).
-            Checkout: shows.Checkout));
-    }
-
-    /// <summary>What a turn's prompt says the consultant has: its tools, and the path it reads.</summary>
-    private sealed record PromptShows(string Toolbox, string Checkout);
-
-    /// <summary>What a turn's prompt is composed from, beside the consultant and its place.</summary>
-    private sealed record PromptParts(ConsultationRecord Record, string Problem, IReadOnlyList<string> Files, string Nonce, string Repo);
-
-    /// <summary>
-    /// The turn's launch, prepared by its adapter — or the refusal of its place: a consultant that must not stand in the
-    /// checkout and has no copy to stand in is refused before anything is asked of its CLI (D6).
-    /// </summary>
-    private async Task<ConsultantPreparation> PreparedAsync(TurnConsultant consultant, ConsultantPlace place, PromptParts parts, CancellationToken ct)
-    {
-        if (place.Refusal.Length > 0)
-        {
-            return new ConsultantPreparation.Refused(new ConsultFailure.VendorRefused(place.Refusal, ConsultantPlaces.Cure));
-        }
-
-        var shows = new PromptShows(consultant.Runtime.Toolbox, place.Workdir.Length > 0 ? place.Workdir : parts.Repo);
-        var launch = new ConsultantLaunch(
-            parts.Repo,
-            await PromptAsync(parts.Record, shows, parts.Problem, parts.Files, parts.Nonce, parts.Repo, ct),
-            parts.Record.Handle,
-            AnswersDir,
-            Settings(consultant) with { OwnedScratch = place.Folder },
-            AnswerSchema.Path)
-        {
-            Workdir = place.Workdir,
-        };
-
-        return await consultant.Runtime.PrepareAsync(launch, launcher, ct);
-    }
-
-    private string Settle(ConsultationRecord record, TurnConsultant consultant, ConsultationLookups.Looked looked, string problem, string nonce, TimeSpan elapsed)
-    {
-        var turned = looked.Result;
-        var handle = HandleOf(turned.SurvivingHandle, record.Handle);
-        var launched = turned.Final;
-
-        // The ADAPTER reads its own shape: prose for every CLI, an envelope for the one schema-bound
-        // route. Unwrapping every answer here mangled a CLI's prose that happened to be JSON with an
-        // `answer` property, which a consultant asked about a configuration file could return. When the
-        // lookups decided the advice (a capped block's prose), that is the answer, with why they stopped.
-        var advised = (looked.Advice.Length > 0 ? looked.Advice : consultant.Runtime.ReadAdvice(launched.Answer ?? string.Empty)).Trim()
-            + (looked.Note.Length > 0 && looked.Advice != looked.Note ? $"\n\n({looked.Note})" : string.Empty);
-        var bill = consultant.BillOf(record, turned.TurnUsage);
-        var spent = bill.Share;
-        var turn = new ConsultationTurn(ConsultationStore.Stamp(DateTime.UtcNow), problem, advised, Math.Round(elapsed.TotalSeconds, 1), spent.TokensIn, spent.TokensOut, spent.CostUsd, turned.FollowedUp, record.Confinement);
-        _store.Write(ConsultationAnswering.Answered(ConsultationBilling.Billing(record, bill), turn, handle));
-        ConsultantTurnBooks.Billed(ledger, consultant.Row, consultant.Model, ConsultantRoles.Consult, "ok", elapsed, spent, consultant.RanWith, consultation: record.Id);
-        _health.Answered(ConsultHealth.AnswerOf(record, turn.Utc));
-        log.Information("{Kind} consultation {Id}: answered turn {Turn} in {Seconds}s ({TokensIn}/{TokensOut} tokens)", record.Kind, record.Id, record.Budget.Turn, turn.Seconds, turn.TokensIn, turn.TokensOut);
-
-        var advice = ConsultationFence.Advice(consultant.Row.Provider, consultant.Model, record.Budget, nonce, advised);
-        var note = consultant.Caller.CounterNote;
-        var others = consultant.Caller.NotAsked;
-        var withNotes = (note.Length > 0 ? advice + "\n(" + note + ")" : advice)
-            + (others.Count > 0 ? $"\n(also configured for this caller, and not asked: {string.Join(", ", others)} — this server asks only the first consultant until asking several at once is built)" : string.Empty);
-
-        return Json(
-            new ConsultAnswer(record.Id, record.Budget.Turn, record.MaxTurns, withNotes, consultant.ReplyCost(record, turned)),
-            ServerJsonContext.Default.ConsultAnswer);
-    }
-
     // ---------- plumbing ----------
 
     private string AnswersDir => ConsultHealthPaths.AnswersDirectory(settings.DataDir);
-
-    private ReviewerSettings Settings(TurnConsultant consultant) =>
-        ConsultantTurnInputs.Settings(consultant.Row, consultant.Model, settings.ReviewerTimeout, settings, keys);
 
     private async Task<string> ShapedTreeAsync(string repo, CancellationToken ct)
     {
@@ -819,25 +638,6 @@ public sealed class ConsultationService(
 
         return await ConsultantTurnInputs.ShapedTreeAsync(context, repo, ct);
     }
-
-    /// <summary>The working tree's changes since <paramref name="before"/> — the filesystem invariant, asked once.</summary>
-    private async Task<IReadOnlyList<TreeChange>> ChangesSinceAsync(FilesystemSnapshot before, string repo, CancellationToken ct) =>
-        FilesystemSnapshot.Compare(before, await _invariant.SnapshotAsync(repo, ct));
-
-    /// <summary>
-    /// What changed over the whole turn: the changes that stopped its follow-up, or else the final comparison.
-    /// </summary>
-    /// <remarks>
-    /// A turn stopped at the tree check already holds the changes that stopped it, and a second snapshot could
-    /// only disagree by losing one that was reverted in between — so it is not taken. Every other turn asks
-    /// once more, because its last launch ran after anything was asked.
-    /// </remarks>
-    private static async Task<IReadOnlyList<TreeChange>> ChangesOverTheTurnAsync(ConsultantTurnResult turned, Func<Task<IReadOnlyList<TreeChange>>> finalComparison) =>
-        turned.Breached ? turned.ChangesBeforeFollowUp : await finalComparison();
-
-    /// <summary>The handle the turn's launches left (<see cref="ConsultantTurn.SurvivingHandle"/>), else the one already known.</summary>
-    private static string HandleOf(string surviving, string known) =>
-        surviving.Length > 0 ? surviving : known;
 
     /// <summary>
     /// Two spellings of one checkout, or not.
