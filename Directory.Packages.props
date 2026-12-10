@@ -25,6 +25,15 @@
          own tokens with this, and two versions of the same handler in one process is the kind of
          mismatch that only shows up as a signature nobody can validate. -->
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <!-- Referenced DIRECTLY by the Team server and its tests (not by transitive pinning, which would also
+         pin xunit.v3.extensibility.core onto the server tests and break their restore): Microsoft.IdentityModel.Tokens
+         (8.23.0, brought in by JwtBearer and System.IdentityModel.Tokens.Jwt) depends on Microsoft.Bcl.Cryptography
+         10.0.2, which GHSA-jhxf-6qff-p2jg (CVE-2026-128145, a .NET denial of service, high) flags; the patched
+         version is 10.0.16. With TreatWarningsAsErrors the NU1903 audit warning failed every restore of the server
+         from 2026-12-10. No published JwtBearer (10.0.16) or IdentityModel.Tokens (8.25.0) requires more than 10.0.2
+         yet. Drop the two references once the IdentityModel version in use depends on 10.0.16 or later. NuGet audit
+         stays on; NU1903 is not suppressed. Licence: MIT. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
     <!-- The one logging stack, per .agents/conventions/common/logging-serilog.md.
          The console sink is our own AnsiConsoleSink (the packaged themes emit nothing
