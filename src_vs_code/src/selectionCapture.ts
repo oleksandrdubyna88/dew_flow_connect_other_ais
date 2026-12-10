@@ -338,6 +338,7 @@ export function ran(
 ): Promise<RunOutcome> {
   return new Promise((resolve) => {
     let done = false;
+    let timedOut = false;
     const finish = (outcome: RunOutcome): void => {
       if (done) {
         return;
@@ -346,11 +347,17 @@ export function ran(
       cancel();
       resolve(outcome);
     };
+    // The cap ends the helper's WHOLE tree and answers only when that is done (`terminate`, `common/security.md`); its own exit while the tree
+    // is being ended is not an answer, because the run was given up on first.
     const cancel = after(capMs, () => {
-      child.kill();
-      finish({ phase: 'timedOut', refusal: `it was still running after ${capMs} ms${detail(child.stderrTail())}` });
+      timedOut = true;
+      void child.terminate().then(() => finish({ phase: 'timedOut', refusal: `it was still running after ${capMs} ms${detail(child.stderrTail())}` }));
     });
-    child.onExit((code) => finish(outcomeOfExit(code, child.stderrTail())));
+    child.onExit((code) => {
+      if (!timedOut) {
+        finish(outcomeOfExit(code, child.stderrTail()));
+      }
+    });
     // A missing binary does NOT throw synchronously on Windows and does not on Linux either: it
     // arrives here, and it is the ordinary shape of both "no powershell.exe on this PATH" and
     // "interop is switched off". Its own words are worth more than any guess between them.

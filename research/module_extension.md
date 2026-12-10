@@ -3354,11 +3354,13 @@ the group is empty). It is the ONE `launch` spawn; no spawn was added (the file 
   never comes, the cap or the cancel ends the read, and the child the kill is aimed at is already gone. `kill(-pid)` still
   reaches the worker: the group lives while any member does, and the kernel does not give its id to a new process meanwhile. The
   residual is a group that is already EMPTY and whose pid is reused as a new group leader inside the grace — a pid wrap in 1.5 s.
-- **Refusals are values.** `signalGroup` answers `'sent'`, `'gone'` (ESRCH: nobody left) or `{ failed }` (EPERM or anything
-  else, in words, added to `stderrTail` like the win32 failure) and never throws; on a refusal `child.kill()` still ends the child. A pid
-  that is not a positive integer is refused, because `kill(-0)` is the caller's own group.
-- **What `kill()` promises.** The signal is delivered to every member before `kill()` returns; members end after it returns, as
-  they do behind `taskkill`. It does not wait for the exit; a caller that must know listens to `onExit`.
+- **Refusals are values, and a refusal is never a clean kill.** `signalGroup` answers `'sent'`, `'gone'` (ESRCH: nobody left) or `{ failed }`
+  (EPERM or anything else, in words) and never throws; a pid that is not a positive integer is refused, because `kill(-0)` is the caller's
+  own group. On a refusal `child.kill()` still ends the child — but the answer is `{ clean: false, failed }`, so a refused group signal
+  is never reported as a clean tree kill (below).
+- **What `kill()` promises.** `kill()` stays a fire-and-forget over the SAME promise `terminate()` returns; it does not wait. Every
+  path inside the launcher's callers that gives up on a child (timeout, cancel, output cap) awaits `terminate()`, so "the run ended"
+  is only reported once the tree is gone.
 
 **What `detached` changes, and for whom (swept over every caller).** The child no longer shares the extension host's group
 and session: it has no controlling terminal, and a signal sent to the host's group (a terminal hangup, Ctrl+C in the shell that
@@ -3375,13 +3377,34 @@ over `src shell pages`. Every launcher user: `versionProbe.ts` `capture` (spawn 
 `apiModelsProbe.ts`, `setupClients.ts`; `chatProcess.ts` (spawn site 2: the chat vendors, killed by `CliChatSession`);
 `chatCapture.ts` (spawn site 3: `powershell.exe`, killed by its cap; `selectionCapture.ts` holds the handle). Three dev-only
 live scripts (`scripts/live-*.mjs`) load the compiled launcher. All reach one `spawn`, in `launch()`, so one change covers them.
-**Not covered by this change, found by the same sweep and left alone on purpose:** `wslNetwork.ts` `interop()` (its own `spawn` of
-Windows programs through WSL interop, killed with `child.kill('SIGKILL')` — the Linux-side stub only; its header's "left alone
-deliberately" stands, and moving it is its own change), `installer.ts` `execFile('tar'|'chmod')` (no launcher, no timeout) and the
-POSIX orphan sweep `chatOrphans.ts` (`process.kill(pid, 'SIGKILL')` by a verified pid, the leader only; with a group of its own it
-could signal the group — a follow-up, not part of "a timeout or a cancel").
+**The roads the first sweep left alone are closed (same day, plan-gate findings).** `installer.ts` `tar` / `chmod` and
+`wslNetwork.ts` `interop()` now go through the launcher with a timeout and the tree kill (`installer` through `capture`; `interop`
+through `launch` directly, because `versionProbe` -> `hostSide` -> `wslNetwork` would otherwise be a cycle). The POSIX orphan sweep
+`chatOrphans.ts` ends a verified pid with `endVerifiedTree` (the leader first, so its ESRCH / EPERM still decide the row; then its group
+and descendants). A structural scan in `processLauncherRoads.test.ts` fails when any other non-test file imports `child_process`.
 
-Proof: `src/test/processLauncherTree.test.ts` (see `module_tests.md`, "A kill takes the tree off Windows too, 2026-12-10").
+#### Termination is awaitable, a failure is a value, a member that left the group is reached
+
+- **`ProcessHandle.terminate(): Promise<Termination>`** (memoized, never rejects) with `Termination = { clean: true } | { clean: false;
+  failed: string }`. Off win32 (`processTermination.ts`): SIGTERM to the group and to every descendant found by the parent chain; wait up
+  to the grace (`KILL_GRACE_MS`, 1500 ms) for the tree to be empty; SIGKILL what remains (re-read, pid-reuse guarded by the start tick);
+  then confirm, up to `CONFIRM_MS` (2000 ms), that nothing runs. Clean only when no signal was refused AND the tree is confirmed gone.
+  `capture` (`versionProbe.ts`) and `ran` (`selectionCapture.ts`) answer a timeout, cancel or cap only after `terminate()` settles, and
+  the child's own exit in between is not an answer. `Captured.killFailure` carries the failure; the detail stays in `stderrTail`
+  (`[coai] tree kill failed: ...`).
+- **Descendants by parent pid (Linux).** `processTree.ts` reads `/proc/<pid>/stat` (fields counted after the LAST `)`: state, ppid, pgrp,
+  start tick) BEFORE the first signal — a dying parent reparents its children to init, so the chain must be read while it exists. A
+  grandchild that called `setsid` is in another group and is signalled by pid. Zombies count as not running. This is what .NET's
+  `Process.Kill(entireProcessTree)` does.
+- **Stated limits.** macOS and any host without `/proc`: the group alone (`kill(-pgid, 0)` as the probe). On every platform a member that
+  `setsid`'d AND whose parent chain was already broken before the kill (an orphan) is unreachable; so is anything that double-forks away
+  before the first signal. Windows: `taskkill /t /f` is awaited (its `close`, or 5 s) — written, not run on Windows.
+- **No module-level effect in the launcher.** `wslNetwork.ts` imports it, and several page bundles reach `wslNetwork.ts`; a module-level `win32.join(...)` (the taskkill path) kept the module's `node:path` import and failed those bundles where there is no `require` (92 failures in the first full run). The path is now a function.
+- **The host going away.** The launcher keeps a registry of the live children (`liveGroups()`); `killLiveGroups()` signals every one's
+  tree with SIGKILL synchronously. It runs from the extension's and the chat module's `deactivate()` and from a one-time
+  `process.on('exit')` hook installed at the first launch. A SIGKILLed host has no hook; `chatLedger.ts` / `chatOrphans.ts` remain for that.
+
+Proof: `src/test/processLauncherTree.test.ts`, `processTermination.test.ts`, `processLauncherAwaited.test.ts` and `processLauncherRoads.test.ts` (see `module_tests.md`, "A kill takes the tree off Windows too, 2026-12-10").
 
 ### The copied block is a path, and nothing else (2026-09-06)
 

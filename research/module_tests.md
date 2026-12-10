@@ -7182,4 +7182,31 @@ Cases 1-6 skip on win32 with the reason named; the `taskkill` half is as it was.
 
 **One existing test moved with the kill.** `captureWidened.test.ts` S2-T8 companion ("after the cap the child is killed ONCE") counted `ChildProcess.prototype.kill`, which off win32 is no longer what ends a tree; it now counts the SIGTERMs sent to a negative pid (the group) there and `ChildProcess.kill` on win32. Its claim is unchanged.
 
-**What it does NOT prove.** EPERM against a real foreign-owner group (only the answer to a thrown EPERM is tested, with a stand-in `send`); a member that daemonises with `setsid` leaves the group and is out of reach of any group kill; macOS is covered by the same code and CI's Linux run, not by its own run; the case where the leader's group id is reused inside the grace is stated in the extension document, not provoked.
+**What it does NOT prove.** EPERM against a real foreign-owner group (it is made: `process.kill` is mocked to throw EPERM for the group SIGTERM, and the unit tests use a stand-in `send`); macOS (the same code, the group probe alone, run only on Linux in CI); `taskkill` being AWAITED on Windows (written, never run there); a member that `setsid`'d after its parent chain was already broken, which no walk can reach; the case where the leader's group id is reused inside the grace is stated in the extension document, not provoked.
+
+### The plan-gate findings (same day): awaited, typed, setsid, host exit, roads, WSL
+
+Four more files, all Linux-gated with the reason named (`treeHelpers.ts` holds the shared `alive` / `goneWithin` / `pidPrinted` / `reap` of the real-process tests). A real-process test reads `alive(pid)` ONCE, right after the awaited answer — never polled — so a launcher that answers when the kill is only asked for fails it.
+
+- **`processTermination.test.ts`** (unit, fake `TreeOps`: `send`, `snapshot`, `pause`, `now`): an obeying tree gets no SIGKILL; a SIGTERM-ignoring member gets SIGKILL only after the grace; a tree that survives SIGKILL is `clean:false` ("still running ... after SIGKILL"); a refused group signal is `clean:false` with the fallback run once and the detail kept; ESRCH is not a failure; a `setsid` member is found BEFORE the signal and signalled, and forced; a reused pid is not killed; zombies do not count; no `/proc` leaves the group probe; `killTreeNow`, `endVerifiedTree` (leader first, ESRCH thrown), `signalReach`, `parseStat` (a `)` in the name), the snapshot and the transitive walk.
+- **`processLauncherAwaited.test.ts`** (real processes): item 1 — a capture that times out, is cancelled or passes its output cap is answered only when a SIGTERM-ignoring grandchild is dead, after the grace; `terminate()` is one promise, `{clean:true}`, takes the grace for a stubborn tree and no grace for an obedient one. Item 2 — `process.kill` throwing EPERM for the group SIGTERM reaches the caller as `killFailure` and `/tree kill failed: .*EPERM/` in the tail, and the tree is still ended; a clean kill and a normal exit carry none. Item 3 — `sh -c 'setsid sleep 300 & echo $!; wait'` (the fixture first proves the member left the group, by polling `/proc`: `$!` is printed before the `setsid` call) and a two-levels-down variant under a capture timeout; the member dies. Item 4 — a launched child is in `liveGroups()` and out when it closes; `killLiveGroups()` ends a live child and its descendant; a node process that launches a shell and `process.exit`s takes the descendant with it (the `exit` hook, seen from outside).
+- **`processLauncherRoads.test.ts`**: a structural scan that only `processLauncher.ts` imports `child_process` in `src`, `shell` and `pages` (sweep method: a regex over the file text, with a companion proving the scan finds the launcher and matches the `import`, `import * as` and `require` shapes); `interop` returns stdout, gives `''` for a non-zero exit or a program that never started, and on its ceiling answers only when the program's whole tree is gone; `endIfOursPosix` with its DEFAULT `end` ends an orphan and its `setsid` descendant; `endVerifiedTree` on a gone pid throws ESRCH.
+- **WSL interop** (same file): gated on `/proc/sys/fs/binfmt_misc/WSLInterop`, skipped with that reason elsewhere. A `launch`ed (detached, own group) `cmd.exe /c echo interop-ok` returns its stdout and exit 0, and `cmd.exe /c exit 3` returns 3.
+- **`chatCapture.test.ts`**: `ran` does not answer a timeout until the fake's `terminate()` settles, and the helper's own exit meanwhile is not an answer.
+
+**RED, then GREEN, by reverting the behaviour** (the new code was written with its tests, so each test was shown red by undoing the line it guards, then the line was restored): see the table in the commit's evidence; each mutation was compiled and run over these five files, which were all green before (67 tests).
+
+| Mutation | Red tests |
+|---|---|
+| `capture` calls `terminate()` but answers at once | the timeout, cancel and cap cases, and the refused-signal case (4) |
+| the SIGTERM-wait skipped (no grace) | 14, the awaited, the forced, the setsid and the interop ones |
+| `wslNetwork` `interop` answers before `terminate` settles | the interop-ceiling case |
+| `ran` answers before `terminate` settles | the `ran` case |
+| `outcomeOf` always clean | the refused-signal real and unit cases, the survives-SIGKILL case |
+| members outside the group never selected (the `setsid` ones) | 6: the two real `setsid` cases, and the unit cases for the early find, the forced member and `killTreeNow` / `endVerifiedTree` |
+| `trackLive` does not register | the registry, `killLiveGroups` and the exit cases |
+| the `exit` hook removed | the exit case alone |
+| a second `child_process` import | the structural scan alone |
+| the orphan sweep's default `end` back to a lone `SIGKILL` | the orphan-with-descendant case alone |
+
+A seventh mutation, `stdio: 'ignore'` on the launcher's spawn (to break the WSL interop item), made the run HANG at the first test that reads a child's stdout until the 2400 s cap killed it: detected, but as a timeout, not a clean red, so it is not counted as a RED.

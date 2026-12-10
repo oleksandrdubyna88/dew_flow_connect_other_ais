@@ -28,6 +28,7 @@ import {
 import { capture } from './versionProbe';
 import { hostPlatform } from './hostSide';
 import { processAlive } from './processAlive';
+import { endVerifiedTree } from './processTermination';
 
 /**
  * The ledger's world-facing half: the files, the command, and the log line.
@@ -211,12 +212,11 @@ async function startTicksOf(pid: number): Promise<number> {
  * neighbouring Windows path, which is untested because a PowerShell round trip cannot be faked
  * cheaply; there was no such excuse here.</p>
  *
- * <p><b>One pid, not a tree, and that is evidence rather than preference.</b> Windows needs
- * `taskkill /t` because a vendor CLI there is a shim tree — `codex.cmd` to `cmd.exe` to `node`.
- * `cliVersions.needsShell` gates that to `win32` and a `.cmd`/`.bat` name, so on Linux `spawn` never
- * goes through a shell and the pid we wrote down IS the vendor process.
- * `/proc/<pid>/task/<pid>/children` was measured to exist and answer, and is where a walk would go if
- * a vendor is ever found to daemonise — on that evidence, not before it.</p>
+ * <p><b>The tree, not one pid.</b> The first version ended one pid on the evidence that on Linux a vendor CLI is not behind a shell
+ * (`cliVersions.needsShell` gates that to `win32`). The launcher's rule is the whole tree (`common/security.md`), and a vendor can start
+ * helpers of its own, so the default `end` is `endVerifiedTree`: the pid first (so its ESRCH or EPERM still decides the row), then its
+ * process group and every descendant found by the parent chain, `setsid` ones included. The chat child was launched in a group of its
+ * own, so the group is the vendor's, never the host's.</p>
  *
  * <p><b>The pid-reuse window is narrowed, not claimed away.</b> Nothing happens between the read and
  * the signal — no await, no second read — and a replacement would have to carry the same executable
@@ -226,7 +226,7 @@ async function startTicksOf(pid: number): Promise<number> {
 export async function endIfOursPosix(
   record: ChildRecord,
   observe: (pid: number) => Promise<ProcEntry> = procEntry,
-  end: (pid: number) => void = (pid) => process.kill(pid, 'SIGKILL'),
+  end: (pid: number) => void = (pid) => void endVerifiedTree(pid),
   ticks: (pid: number) => Promise<number> = startTicksOf,
 ): Promise<KillOutcome> {
   const seen = await observe(record.pid);

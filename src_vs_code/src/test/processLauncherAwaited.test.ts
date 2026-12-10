@@ -1,0 +1,262 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test, { mock } from 'node:test';
+import { setTimeout as wait } from 'node:timers/promises';
+import { KILL_GRACE_MS, launch, killLiveGroups, liveGroups } from '../processLauncher';
+import { capture } from '../versionProbe';
+import { ownedTemp } from './ownedTemp';
+import { GONE_WITHIN_MS, SKIP, alive, goneWithin, pidPrinted, reap } from './treeHelpers';
+
+/**
+ * A termination is AWAITABLE, a refusal is a VALUE, a member that left the group is reached, and a host that goes away takes its children.
+ *
+ * <p>Real processes, like `processLauncherTree.test.ts`, and the same standard: what is asserted is what the kernel still has the moment the
+ * launcher's answer arrives — `alive(pid)` is read ONCE, right after the `await`, never polled. A launcher that answered when the kill was
+ * only asked for passes every polled test and fails these.</p>
+ */
+
+/** A shell whose `sleep` and itself both ignore SIGTERM (an ignored signal survives `exec`): only SIGKILL ends them. Publishes the sleep's pid. */
+const STUBBORN = "trap '' TERM; sleep 300 & echo $! > \"$1.tmp\"; mv \"$1.tmp\" \"$1\"; ";
+
+/** The pid the fixture published, read back — and a failure that names the missing file when it never did. */
+function published(file: string): number {
+  assert.ok(existsSync(file), 'the fixture is wrong: the shell never published the descendant\'s pid');
+
+  return Number(readFileSync(file, 'utf8'));
+}
+
+test('a capture that TIMES OUT is answered only when the tree is gone: a SIGTERM-ignoring grandchild is dead the moment the answer arrives', { skip: SKIP }, async () => {
+  const pidFile = join(ownedTemp('coai-await-timeout'), 'grandchild.pid');
+  let grandchild = 0;
+  try {
+    const began = Date.now();
+    const read = await capture('sh', ['-c', `${STUBBORN}wait`, 'sh', pidFile], false, 1_500);
+    const took = Date.now() - began;
+    grandchild = published(pidFile);
+
+    assert.equal(read.ended, 'timeout');
+    assert.equal(alive(grandchild), false, `the read was answered while its descendant ${grandchild} still ran — the kill was asked for, not done`);
+    assert.ok(took >= 1_500 + KILL_GRACE_MS - 200, `the answer came after ${took} ms: it did not wait out the grace the descendant needed`);
+    assert.equal(read.killFailure, undefined, 'a clean tree kill carried a failure');
+  } finally {
+    reap(grandchild);
+  }
+});
+
+test('a capture that is CANCELLED is answered only when the tree is gone', { skip: SKIP }, async () => {
+  const pidFile = join(ownedTemp('coai-await-stop'), 'grandchild.pid');
+  let grandchild = 0;
+  try {
+    const read = await capture('sh', ['-c', `${STUBBORN}wait`, 'sh', pidFile], false, 60_000, () => existsSync(pidFile));
+    grandchild = published(pidFile);
+
+    assert.equal(read.ended, 'stopped');
+    assert.equal(alive(grandchild), false, `the cancelled read was answered while its descendant ${grandchild} still ran`);
+  } finally {
+    reap(grandchild);
+  }
+});
+
+test('a capture that passes its OUTPUT CAP is answered only when the tree is gone', { skip: SKIP }, async () => {
+  const pidFile = join(ownedTemp('coai-await-cap'), 'grandchild.pid');
+  let grandchild = 0;
+  try {
+    const read = await capture(
+      'sh', ['-c', `${STUBBORN}while :; do echo xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; sleep 0.05; done`, 'sh', pidFile],
+      false, 30_000, undefined, undefined, '', { maxStdoutBytes: 200 });
+    grandchild = published(pidFile);
+
+    assert.equal(read.ended, 'capped');
+    assert.equal(alive(grandchild), false, `the capped read was answered while its descendant ${grandchild} still ran`);
+  } finally {
+    reap(grandchild);
+  }
+});
+
+test('terminate() answers clean only when the tree is gone, after the grace a SIGTERM-ignoring member needed — and is one promise', { skip: SKIP }, async () => {
+  const child = launch('sh', ['-c', "trap '' TERM; sleep 300 & echo $!; wait"]);
+  let grandchild = 0;
+  try {
+    grandchild = await pidPrinted(child, 'the shell that ignores SIGTERM');
+    const began = Date.now();
+
+    const first = child.terminate();
+    const second = child.terminate();
+    const end = await first;
+    const took = Date.now() - began;
+
+    assert.strictEqual(first, second, 'a second terminate() started a second ending');
+    assert.deepEqual(end, { clean: true });
+    assert.equal(alive(grandchild), false, 'terminate() answered while the descendant still ran');
+    assert.ok(took >= KILL_GRACE_MS - 100, `terminate() answered after ${took} ms, inside the grace`);
+  } finally {
+    reap(grandchild, child.pid);
+  }
+});
+
+test('a tree that obeys SIGTERM is answered in a moment, not after the grace', { skip: SKIP }, async () => {
+  const child = launch('sh', ['-c', 'sleep 300 & echo $!; wait']);
+  let grandchild = 0;
+  try {
+    grandchild = await pidPrinted(child, 'the obedient shell');
+    const began = Date.now();
+
+    const end = await child.terminate();
+
+    assert.deepEqual(end, { clean: true });
+    assert.ok(Date.now() - began < KILL_GRACE_MS, 'a tree that obeyed was waited on for the whole grace');
+    assert.equal(alive(grandchild), false);
+  } finally {
+    reap(grandchild, child.pid);
+  }
+});
+
+// ---------- a refusal is a value ----------
+
+test('a REFUSED group signal reaches the caller as killFailure, with the detail kept in the tail — and the tree is still ended', { skip: SKIP }, async () => {
+  // The kernel will not hand a test a group it may not signal, so the refusal is made: the SIGTERM to the group throws EPERM, as it does for
+  // a group with a member of another user. Every other signal is the real one, so the forced end still reaches what the fallback left.
+  const pidFile = join(ownedTemp('coai-await-eperm'), 'grandchild.pid');
+  const real = process.kill.bind(process);
+  const refusing = mock.method(process, 'kill', (target: number, signal?: string | number) => {
+    if (target < 0 && signal === 'SIGTERM') {
+      throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+    }
+
+    return real(target, signal);
+  });
+  let grandchild = 0;
+  try {
+    const read = await capture('sh', ['-c', 'sleep 300 & echo $! > "$1.tmp"; mv "$1.tmp" "$1"; wait', 'sh', pidFile], false, 800, undefined, undefined, '', {});
+    grandchild = published(pidFile);
+
+    assert.equal(read.ended, 'timeout');
+    assert.match(read.killFailure ?? '', /EPERM/u, 'the refusal never reached the caller as a value');
+    assert.match(read.stderrTail ?? '', /tree kill failed: .*EPERM/u, 'the diagnostic detail was dropped from the tail');
+    assert.equal(alive(grandchild), false, 'a refused SIGTERM left the tree running: the forced end never reached it');
+  } finally {
+    refusing.mock.restore();
+    reap(grandchild);
+  }
+});
+
+test('a clean kill carries no killFailure, and a read that ended on its own never has one', { skip: SKIP }, async () => {
+  const done = await capture(process.execPath, ['-e', 'process.stdout.write("ok")'], false, 10_000, undefined, undefined, '', {});
+
+  assert.equal(done.killFailure, undefined);
+  assert.equal(done.ended, undefined);
+});
+
+// ---------- a member that left the group ----------
+
+/** The kernel's process group of a pid, from field 5 of its stat; `0` where there is none. */
+function groupOf(pid: number): number {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+
+    return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[2]);
+  } catch {
+    return 0;
+  }
+}
+
+/** Polls until the pid leads a group of its own, up to three seconds. */
+async function leftTheGroup(pid: number): Promise<boolean> {
+  for (let waited = 0; waited < 3_000; waited += 25) {
+    if (groupOf(pid) === pid) {
+      return true;
+    }
+    await wait(25);
+  }
+
+  return false;
+}
+
+const SETSID = process.platform === 'linux' ? false : 'only Linux has a /proc to walk the parent chain through; elsewhere the group alone is signalled (module_extension.md, the stated limit)';
+
+test('a grandchild that called setsid, and so LEFT the group, is killed too', { skip: SETSID }, async () => {
+  const child = launch('sh', ['-c', 'setsid sleep 300 & echo $!; wait']);
+  let member = 0;
+  try {
+    member = await pidPrinted(child, 'the shell that started a setsid sleep');
+    // `$!` is printed BEFORE the new process has called setsid(): wait until it has, or the fixture is a member that never left.
+    assert.ok(await leftTheGroup(member), 'the fixture is wrong: the member did not leave the group');
+    assert.notEqual(groupOf(member), child.pid, 'the fixture is wrong: the member is still in the group');
+
+    const end = await child.terminate();
+
+    assert.deepEqual(end, { clean: true });
+    assert.equal(alive(member), false, `the member ${member} that left the group by setsid survived the tree kill`);
+  } finally {
+    reap(member, child.pid);
+  }
+});
+
+test('a setsid member two levels down is found, and a capture that times out takes it too', { skip: SETSID }, async () => {
+  const pidFile = join(ownedTemp('coai-await-setsid'), 'member.pid');
+  let member = 0;
+  try {
+    const script = 'sh -c \'setsid sleep 300 & echo $! > "$0.tmp"; mv "$0.tmp" "$0"; wait\' "$1"; true';
+    const read = await capture('sh', ['-c', script, 'sh', pidFile], false, 1_500);
+    member = published(pidFile);
+
+    assert.equal(read.ended, 'timeout');
+    assert.equal(alive(member), false, `the member ${member}, a grandchild's child that left the group, survived the timeout`);
+  } finally {
+    reap(member);
+  }
+});
+
+// ---------- the host goes away ----------
+
+test('a launched child is registered while it runs and struck out when it closes', { skip: SKIP }, async () => {
+  const child = launch('sh', ['-c', 'echo $$; wait']);
+  try {
+    const pid = await pidPrinted(child, 'the registered shell');
+    assert.ok(liveGroups().includes(pid), 'a running child was not in the registry');
+    assert.equal(pid, child.pid);
+
+    child.kill();
+    await new Promise<void>((resolve) => child.onExit(() => resolve()));
+
+    assert.ok(!liveGroups().includes(pid), 'a closed child stayed in the registry');
+  } finally {
+    reap(child.pid);
+  }
+});
+
+test('killLiveGroups ends every live child and its descendants, at once and without waiting', { skip: SKIP }, async () => {
+  const child = launch('sh', ['-c', 'sleep 300 & echo $!; wait']);
+  let grandchild = 0;
+  try {
+    grandchild = await pidPrinted(child, 'the shell the host is about to lose');
+
+    const refused = killLiveGroups();
+
+    assert.deepEqual(refused, []);
+    assert.ok(await goneWithin(grandchild, GONE_WITHIN_MS), `the descendant ${grandchild} survived killLiveGroups`);
+    await new Promise<void>((resolve) => child.onExit(() => resolve()));
+    assert.ok(!liveGroups().includes(child.pid), 'the killed child stayed in the registry');
+  } finally {
+    reap(grandchild, child.pid);
+  }
+});
+
+test('a process that exits with children still running takes them with it (the process\'s own exit)', { skip: SKIP }, async () => {
+  // The extension host's own end has no deactivate to run. The launcher's `exit` hook is what is left, and it can only be seen from outside:
+  // a node process launches a shell with a `sleep`, prints the sleep's pid and exits at once.
+  const script = `const { launch } = require(${JSON.stringify(require.resolve('../processLauncher'))});`
+    + "const child = launch('sh', ['-c', 'sleep 300 & echo $!; wait']);"
+    + 'child.onLine((line) => { console.log(line); process.exit(0); });';
+  const ran = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 30_000 });
+  const grandchild = Number(ran.stdout.trim());
+  try {
+    assert.ok(grandchild > 0, `the fixture is wrong: the host printed no pid (status ${String(ran.status)}, stderr ${ran.stderr})`);
+    assert.ok(await goneWithin(grandchild, GONE_WITHIN_MS), `the descendant ${grandchild} outlived the process that launched it`);
+  } finally {
+    reap(grandchild);
+  }
+});

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { launch } from './processLauncher';
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
 
 /**
@@ -353,16 +353,13 @@ function versionIn(body: string): string {
 }
 
 /**
- * One Windows process, bounded. Empty for every failure — see {@link windowsSideEngine}.
+ * One Windows process, bounded. Empty for every failure — see {@link windowsSideEngine}. Exported for its own test, which runs it against real programs.
  */
-async function interop(command: string, args: readonly string[], timeoutMs: number, cwd = '/mnt/c'): Promise<string> {
+export async function interop(command: string, args: readonly string[], timeoutMs: number, cwd = '/mnt/c'): Promise<string> {
   return new Promise((resolve) => {
-    let child: ReturnType<typeof spawn>;
-    try {
-      child = spawn(command, [...args], { cwd, stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch {
-      return resolve('');
-    }
+    // Through the ONE launcher (`common/security.md`): the Windows program's tree is ended on the ceiling and the answer waits for that. It
+    // was a `spawn` of its own with `child.kill('SIGKILL')`, which reached the Linux-side stub only. stdin is closed at once, as it was.
+    const child = launch(command, args, { cwd });
     let output = '';
     let settled = false;
     const finish = (value: string): void => {
@@ -373,13 +370,14 @@ async function interop(command: string, args: readonly string[], timeoutMs: numb
       }
     };
     const timer = setTimeout(() => {
-      child.kill('SIGKILL');
-      finish('');
+      settled = true;
+      void child.terminate().then(() => resolve(''));
     }, timeoutMs);
-    child.stdout?.on('data', (chunk: Buffer) => {
-      output += chunk.toString('utf8');
+    child.writeAndEnd('');
+    child.onStdout((chunk) => {
+      output += chunk;
     });
-    child.on('error', () => finish(''));
-    child.on('close', (code) => finish(code === 0 ? output : ''));
+    child.onError(() => finish(''));
+    child.onExit((code) => finish(code === 0 ? output : ''));
   });
 }
