@@ -7166,7 +7166,7 @@ The page tests run the SHIPPED page: `dist/pages/<page>.js` (minified) through `
 ## The setting reader takes a list of consultants (2026-12-10, E1.S1 of `todo/PLAN_cons_asks_several_consultants.md`)
 
 - **`src_mcp/tests/AConsultantEntryCanNameMoreConsultantsTests.cs`** (22 cases, unit): the old single object is one consultant with no complaint; an entry with `also` is the first and then the `also` entries in order, flat; another caller's entry is untouched; a name listed twice (without case) is asked once and said; two catalog rows on one vendor id are two consultants because the name is the row's `id`; four entries leave three asked and one sentence, with `MaxConsultants` pinned at 3; an `also` inside an `also` entry is ignored and said; an `also` that is a number, a string, an object, a list of numbers, of strings, a null entry or a nested list does not parse (`Unreadable`, the shipped map); an `also` entry with no vendor, an empty `also`, an `also` with no first consultant, a caller kind with no entry and an unknown kind. `--features` lists `consultantsMany`. **One road in:** `NoProductionCodeCallsTheRemovedSingleConsultantLookup` scans production code for a call to the deleted `ConsultantRouting.For` (wrapped calls included) and fails naming `file:line`; its companion `TheScanForTheRemovedLookupFindsAKnownCall_SoAnEmptyResultCannotPass` finds the `AllFor` sites and a wrapped `For` call in a fixture string. RED was run before the reader existed (18 of the 31 cases of the two routing classes failed with the real symptom, e.g. `Expected asked.Select(one => one.Vendor) to be equal to {"codex-2", "antigravity-2", "vibe-1"}, but {"codex-2"} contains 2 item(s) less.`).
-- **`src_mcp/tests/ASeveralConfiguredConsultantsAskOnlyTheFirstForNowTests.cs`** (3 cases, scenario over the fake CLI, `fakecli-env`): with several consultants configured only the first runs (one record, vendor `codex`) and the reply names the others as not asked; one consultant says nothing of others; a follow-up on the one conversation says nothing of others. The note's line was reverted to watch the first case go red, then restored. The suite of the fan-out (E1.S3) replaces this one.
+- **`ASeveralConfiguredConsultantsAskOnlyTheFirstForNowTests` was deleted in E1.S3**: it pinned the S1 placeholder note, which the fan-out removed. `AGroupOfConsultantsIsAskedAtOnceTests` and `AGroupWatchesTheTreeTogetherTests` (below) replace it.
 - `ConsultantPromptTests.ConsultantRoutingTests` reads through `AllFor(...)[0]`; its assertions are the ones it had.
 
 ## The turn is a unit that ends in a value (2026-12-10, E1.S2)
@@ -7174,3 +7174,29 @@ The page tests run the SHIPPED page: `dist/pages/<page>.js` (minified) through `
 The turn moved into `ConsultationTurnRunner` without a test edit: the existing consultation scenarios (fake CLI) and the failed-turn
 tests still run the same road through `ConsultationService`. The refusal census (`TheRefusalRoadsAreCountedTests`) is the only
 data file that changed (`shared/refusal-sites.json`, regenerated with `COAI_RECORD_REFUSAL_SITES=1`).
+
+## Several consultants run at once (2026-12-10, E1.S3)
+
+All scenarios run over the fake CLI (`fakecli-env`) through `ConsultGroupScenarioBase`: it writes `FAKECLI_MODEL_MAP` (one entry per
+consultant: its answer, a file it writes or removes, an exit code, a sleep) and offers `Gates`, a launcher that holds each
+consultant's launch until the test releases it (every wait has a 60 s ceiling), so a test fixes the ORDER in which consultants
+finish. Each scenario was written before the code and run red; the recorded red symptom is in the commit message.
+
+- **`AGroupOfConsultantsIsAskedAtOnceTests`**: two consultants answer (a fence and a row each, configured order); the records of a
+  call share `group` and each names all members; every record is written before the first launch; one times out -> `partial`, the
+  other's advice kept and the call NOT given back; a refundable failure then a sibling's answer -> still counted (cap 1, the next
+  call refused); nobody answered and every failure refundable -> given back ONCE; one counter take per call; two rows on one
+  runtime at once (neither overwrites the other's files); a consultant that cannot be resolved is refused by name and the others
+  asked; none askable -> refused before counting; one configured consultant -> the single reply shape; a follow-up on the first
+  consultant's own id continues it alone.
+- **`AGroupWatchesTheTreeTogetherTests`**: the writer is withheld and the consultant that ended before it keeps its advice, in
+  either configured order; both still running at the write -> both withheld, the sentence says snapshots cannot name a writer;
+  the barrier scenario (A passes a clean final check, B sees a change that is restored afterwards, C finishes -> A kept, B and C
+  withheld naming the same path) over all six configured orders; a change the call already saw stops another consultant's
+  follow-up at the comparison BEFORE it (the antigravity denial fixture); the known limit pinned (create-then-remove inside one
+  launch is not reported).
+- **`ConsultationGroupRulesTests`** (T1, tables): group status, failure -> row status, fence order, turn index, cost sum (absent
+  when none known), the refund rule, the reply's JSON shape. **`ATreeWatchKeepsTheFirstChangeSeenTests`**: the watch keeps the
+  first non-empty list, concurrent observers agree, `CallGate` is mutually exclusive, no gate is fine.
+- **Mutations, each observed red then restored**: the follow-up comparison without the watch; the final check without the watch;
+  `Observe` returning the latest list instead of the first; members taking the counter themselves (per-member refund).

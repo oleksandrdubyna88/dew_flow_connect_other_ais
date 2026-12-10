@@ -66,8 +66,16 @@ public sealed class ConsultationService(
     /// reach the store, the counter and the health store above. It ends in a <see cref="TurnOutcome"/>; <see cref="Reply"/> writes the answer.
     /// </summary>
     private ConsultationTurnRunner Turns => field ??= new(
-        settings, launcher, executor, prompts, ledger, log, keys, _store, _health, _places, _invariant,
-        new ConsultationFailedTurns(_store, _counter, _health, ledger, settings.DataDir, log), () => AnswerSchema);
+        settings, launcher, executor, prompts, ledger, log, keys, _store, _health, _places, _invariant, Failed, () => AnswerSchema);
+
+    private ConsultationFailedTurns Failed => field ??= new(_store, _counter, _health, ledger, settings.DataDir, log);
+
+    /// <summary>
+    /// A call that asks SEVERAL consultants at once (<see cref="ConsultationFanOut"/>, E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>) —
+    /// the same turn run for each, in its own unit so this file does not grow. Its refusals go through <see cref="Error"/>, the one boundary.
+    /// </summary>
+    private ConsultationFanOut FanOut => field ??= new(
+        settings, Turns, Failed, _store, _counter, context, _invariant, VendorRefusal, ShapedTreeAsync, Error, log);
 
     /// <summary>
     /// The answer schema, on disk once — the first time a consultation needs it — rather than on every launch.
@@ -489,9 +497,14 @@ public sealed class ConsultationService(
         // (codex, code round.) Both are ONE rule, `ConsultantResolver`, mirrored from the panel's
         // `resolveConsultant`; the reviewer catalogue is read on the legacy path only, and every way
         // the rule can refuse is a sentence that names the cure.
-        // Several consultants may be configured; until they are asked at once (E1.S3) the FIRST is asked and the reply says the others were not.
+        // A NEW consultation of a caller with several consultants asks them all at once (E1.S3): its own unit, its own reply. A follow-up on one
+        // conversation's own id is today's single path; so is a caller with one consultant, whose reply is byte for byte what it was.
         var configured = ConsultantRouting.AllFor(settings.Consultants, caller.Kind);
-        caller = caller with { NotAsked = record is null ? [.. configured.Skip(1).Select(ConsultantRouting.NameOf)] : [] };
+        if (record is null && configured.Count > 1)
+        {
+            return await FanOut.AskAsync(new GroupCall(caller, configured, repo, problem, files, workItem), ct);
+        }
+
         var resolved = record is null
             ? ConsultantResolver.Resolve(configured[0], caller.Kind, settings.Providers)
             : ConsultantResolver.Resumed(record, settings.Consultants, settings.Providers);
@@ -530,9 +543,7 @@ public sealed class ConsultationService(
         var counted = _counter.TryTake(caller.Id, settings.ConsultCallsPerSession, DateTime.UtcNow);
         if (!counted.Allowed)
         {
-            return Error($"this caller session has made {counted.Used} cons calls, the cap (COAI_CONS_CALLS_PER_SESSION = {settings.ConsultCallsPerSession}) — "
-                         + $"the window is {ConsultCallCounter.Window.TotalHours:0} hours from the first call; if you are still stuck, this is the moment to ask the person"
-                         + (counted.Note.Length > 0 ? $" ({counted.Note})" : string.Empty));
+            return Error(counted.CapSentence(settings.ConsultCallsPerSession));
         }
 
         // The model is already MATERIALISED on the row — the definition's own, the reviewer row's where
@@ -567,8 +578,7 @@ public sealed class ConsultationService(
         }
 
         var answered = (TurnOutcome.Answered)outcome;
-        var withNotes = (caller.CounterNote.Length > 0 ? answered.Fence + "\n(" + caller.CounterNote + ")" : answered.Fence)
-            + (caller.NotAsked.Count > 0 ? $"\n(also configured for this caller, and not asked: {string.Join(", ", caller.NotAsked)} — this server asks only the first consultant until asking several at once is built)" : string.Empty);
+        var withNotes = caller.CounterNote.Length > 0 ? answered.Fence + "\n(" + caller.CounterNote + ")" : answered.Fence;
 
         return Json(
             new ConsultAnswer(answered.ConsultationId, answered.Turn, answered.MaxTurns, withNotes, answered.CostUsd),
@@ -601,31 +611,7 @@ public sealed class ConsultationService(
     {
         var (sha, branch) = await context.HeadAsync(repo, ct);
 
-        return new ConsultationRecord(
-            ConsultationStore.NewId(),
-            consultant.Caller.Id,
-            consultant.Caller.Kind,
-            "no-session",
-            repo,
-            branch,
-            sha,
-            consultant.Row.Provider,
-            consultant.Model,
-            RuntimeResolution.NameOf(consultant.Row.Identity()),
-            consultant.Runtime.Memory is ConsultantMemory.VendorRemembers
-                ? ConsultationMemories.VendorRemembers
-                : ConsultationMemories.WeRemember,
-            settings.ConsultTurns,
-            ConsultationStore.Stamp(now))
-        {
-            // Frozen with the rest: the budget the adapter declared when this conversation opened is
-            // what every turn of it carries, whatever a later build declares.
-            CarryBudget = consultant.Runtime.Memory is ConsultantMemory.WeRemember carried ? carried.CarryBudget : 0,
-            // Frozen with the model: the row's own instruction as it stands now, for every turn of this conversation (C2).
-            RowInstruction = consultant.Row.SystemPrompt,
-            // Frozen with the first turn: a follow-up that names another item does not move the conversation to it (schema step 25, E3.S8).
-            WorkItem = workItem,
-        };
+        return NewConsultation.Record(consultant, new NewConsultation.Opening(repo, sha, branch, now, workItem, settings.ConsultTurns));
     }
 
     // ---------- plumbing ----------

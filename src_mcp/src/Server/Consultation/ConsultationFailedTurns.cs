@@ -10,14 +10,17 @@ namespace CoaiMcp.Server;
 internal sealed record TurnCaller(string Kind, string Id, string CounterNote)
 {
     /// <summary>The call this turn took from the cap — what a vendor's failure hands back.</summary>
+    /// <remarks>
+    /// <see cref="CounterTake.Nothing"/> for a member of a group: the call is the GROUP's, and a member's failure must not hand it back by itself
+    /// (<see cref="ConsultationFanOut"/> decides, once, when nobody answered).
+    /// </remarks>
     public CounterTake Take { get; init; } = CounterTake.Nothing;
 
     /// <summary>
-    /// The names of the consultants this caller kind has configured AFTER the one asked — said in the reply, because until the
-    /// several are asked at once (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>) only the first one is.
-    /// Empty for one consultant, which is every reply of today.
+    /// The call's one gate when it asks several consultants (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, T6): the health files'
+    /// whole-file read-modify-write of every member goes through it. Null for a call that asks one consultant.
     /// </summary>
-    public IReadOnlyList<string> NotAsked { get; init; } = [];
+    public CallGate? Gate { get; init; }
 }
 
 /// <summary>The consultant a turn runs on: its adapter, the vendor row, the model already materialised, and the caller.</summary>
@@ -203,7 +206,7 @@ internal sealed class ConsultationFailedTurns(
         var gaveBack = GaveBack(consultant, failed.Failure);
         // The record's id — emptied by RefusedBeforeTheLaunch when no record was ever written, so such a line names no consultation.
         Billed(consultant, failed.LedgerOutcome, elapsed, failed.Share, failed.Next.Id, failed.ResetsUtc);
-        health.Failed(ConsultHealth.FailureOf(failed));
+        CallGate.Serialize(consultant.Caller.Gate, () => health.Failed(ConsultHealth.FailureOf(failed)));
 
         return new TurnOutcome.Failed(failed, gaveBack, unrecorded);
     }

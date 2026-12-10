@@ -54,7 +54,6 @@ internal sealed class ConsultationTurnRunner(
         // An antigravity consultant cannot list or search in plan mode: coai does it for it, read-only, inside this
         // checkout (research/PLAN_agy_searches_through_coai.md, S3) — the prompt then teaches the block, the turn serves it.
         consultant = consultant.Runtime is AntigravityConsultant agy ? consultant with { Runtime = agy.With(new WorkspaceLookup([repo])) } : consultant;
-        var before = start.Before;
         // A consultant that must not stand in the checkout (Vibe, D6) stands in the conversation's ONE snapshot of the live
         // tree, refreshed now, on its own coai-owned home (D17) — held until the turn is read; every other one: the checkout.
         using var place = await places.ForConversationAsync(
@@ -116,10 +115,10 @@ internal sealed class ConsultationTurnRunner(
             // handle and the usage of whatever exists. The tree is asked once more before a follow-up;
             // a turn that stopped there reports THOSE changes, any other takes the final comparison —
             // which is what sees a write by the LAST launch.
-            var looked = await ConsultationLookups.RunAsync(executor, consultant.Runtime, ready.Launch, launch, t => ChangesSinceAsync(before, repo, t), launched.Add, turn.Token);
+            var looked = await ConsultationLookups.RunAsync(executor, consultant.Runtime, ready.Launch, launch, t => ChangesSinceAsync(start, repo, t), launched.Add, turn.Token);
             var result = looked.Result;
             consultant = consultant with { RanWith = consultant.RanWith.VersionedBy(result.Final.CliVersion) };
-            var changes = await ChangesOverTheTurnAsync(result, () => ChangesSinceAsync(before, repo, turn.Token));
+            var changes = await ChangesOverTheTurnAsync(result, () => ChangesSinceAsync(start, repo, turn.Token));
             decided = failedTurns.Decided(asking, consultant, result, changes, ConsultationFailing.KilledAs(ct.IsCancellationRequested, turn.IsCancellationRequested, deadline), record.Status);
 
             return decided is null
@@ -241,7 +240,8 @@ internal sealed class ConsultationTurnRunner(
         var turn = new ConsultationTurn(ConsultationStore.Stamp(DateTime.UtcNow), problem, advised, Math.Round(elapsed.TotalSeconds, 1), spent.TokensIn, spent.TokensOut, spent.CostUsd, turned.FollowedUp, record.Confinement);
         store.Write(ConsultationAnswering.Answered(ConsultationBilling.Billing(record, bill), turn, handle));
         ConsultantTurnBooks.Billed(ledger, consultant.Row, consultant.Model, ConsultantRoles.Consult, "ok", elapsed, spent, consultant.RanWith, consultation: record.Id);
-        health.Answered(ConsultHealth.AnswerOf(record, turn.Utc));
+        // Through the call's gate when it asks several (E1.S3, T6): the health file and the survey's whole-file refresh are a read-modify-write.
+        CallGate.Serialize(consultant.Caller.Gate, () => health.Answered(ConsultHealth.AnswerOf(record, turn.Utc)));
         log.Information("{Kind} consultation {Id}: answered turn {Turn} in {Seconds}s ({TokensIn}/{TokensOut} tokens)", record.Kind, record.Id, record.Budget.Turn, turn.Seconds, turn.TokensIn, turn.TokensOut);
 
         return new TurnOutcome.Answered(
@@ -249,12 +249,23 @@ internal sealed class ConsultationTurnRunner(
             record.Budget.Turn,
             record.MaxTurns,
             ConsultationFence.Advice(consultant.Row.Provider, consultant.Model, record.Budget, nonce, advised),
-            consultant.ReplyCost(record, turned));
+            consultant.ReplyCost(record, turned))
+        {
+            Model = consultant.Model,
+        };
     }
 
-    /// <summary>The working tree's changes since <paramref name="before"/> — the filesystem invariant, asked once.</summary>
-    private async Task<IReadOnlyList<TreeChange>> ChangesSinceAsync(FilesystemSnapshot before, string repo, CancellationToken ct) =>
-        FilesystemSnapshot.Compare(before, await invariant.SnapshotAsync(repo, ct));
+    /// <summary>
+    /// The working tree's changes since the call's first snapshot — the filesystem invariant, asked once — as the call's watch makes of them when
+    /// it has one (<see cref="TreeWatch.Observe"/>): the first change any member's comparison saw stays seen for every comparison after it.
+    /// </summary>
+    /// <remarks>The ONE place a turn compares, so the follow-up check and the final check cannot decide by two rules.</remarks>
+    private async Task<IReadOnlyList<TreeChange>> ChangesSinceAsync(TurnStart start, string repo, CancellationToken ct)
+    {
+        var found = FilesystemSnapshot.Compare(start.Before, await invariant.SnapshotAsync(repo, ct));
+
+        return start.Watch is { } watch ? watch.Observe(found) : found;
+    }
 
     /// <summary>
     /// What changed over the whole turn: the changes that stopped its follow-up, or else the final comparison.

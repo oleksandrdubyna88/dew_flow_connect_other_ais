@@ -94,7 +94,7 @@ public abstract class ConsultScenarioBase : IAsyncLifetime
 
     public ValueTask DisposeAsync()
     {
-        foreach (var name in (string[])["FAKECLI_MODE", "FAKECLI_STDOUT", "FAKECLI_OUTFILE_TEXT", "FAKECLI_EXIT", "FAKECLI_STDERR", "FAKECLI_SLEEP_MS"])
+        foreach (var name in (string[])["FAKECLI_MODE", "FAKECLI_STDOUT", "FAKECLI_OUTFILE_TEXT", "FAKECLI_EXIT", "FAKECLI_STDERR", "FAKECLI_SLEEP_MS", "FAKECLI_MODEL_MAP"])
         {
             Environment.SetEnvironmentVariable(name, null);
         }

@@ -8900,7 +8900,7 @@ A caller's entry in `COAI_CONSULTANTS` is still its FIRST consultant, with the f
 - **`ConsultantRouting.AllFor(map, kind)`** is the one road to a caller's consultants: the first, then its `also`; never empty (the shipped one, or `other`'s, when the map has nothing); never more than `ConsultantRouting.MaxConsultants` (3, the one constant). It replaced `For` at its four call sites (`ConsultationService.Preflight`, the new-consultation arm of `UnderTheLockAsync`, `ConsultantsReadMode`, `ConsultantCheckMode`). `For` is deleted, and `AConsultantEntryCanNameMoreConsultantsTests.NoProductionCodeCallsTheRemovedSingleConsultantLookup` fails naming file and line if a call to it comes back; its companion finds the `AllFor` sites, so an empty scan cannot pass. `ConsultantRouting.NameOf(choice)` is a consultant's name: the catalog row's `id` when the entry carries a row, else the vendor id, because two rows can share one vendor id.
 - **What is set aside, and said.** A name listed twice for one caller (without case) is asked once; an `also` entry with no vendor is set aside; an `also` inside an `also` entry is ignored; entries past the third are not asked; an `also` on an entry with no first vendor is ignored. Each is one sentence in `ConsultantsSetting.Complaints` (they reach the Settings page through `UnrecognisedSettings`, key `consultants`), and none makes the setting unreadable. An `also` that is not a list of objects (a number, a string, an object, a list of numbers or strings, a null entry, a nested list) does not parse: `Unreadable`, and `cons` is refused as for any unreadable setting. A name that resolves to nothing is not a parse fault; the resolver refuses it by name when it is asked.
 - **`--features` lists `consultantsMany`.** The extension writes `also` only to a binary that lists it (E2). The entry is in this commit because the READING is true now; ASKING several is not (E1.S3).
-- **Until E1.S3 only the first consultant is asked.** With several configured, `cons` resolves and runs `AllFor(...)[0]`: one record, one call off the cap. The reply's advice ends with a second parenthetical naming the consultants that were configured and not asked (`TurnCaller.NotAsked`). A caller with one consultant gets today's reply, byte for byte; a follow-up continues the one conversation and says nothing about others. The preflight and the survey (`--consultants`) also look at the first only; both change in E1.S5.
+- **Until E1.S3 only the first consultant was asked** (history: since E1.S3 all of them run, see the section below). Then `cons` resolved and ran `AllFor(...)[0]`: one record, one call off the cap, and the reply named the others as not asked (`TurnCaller.NotAsked`, removed). A caller with one consultant gets today's reply, byte for byte; a follow-up continues the one conversation and says nothing about others. The preflight and the survey (`--consultants`) also look at the first only; both change in E1.S5.
 
 ### Measured: the last released reader skips `also` (E1.S1 T5, 2026-12-10)
 
@@ -8933,3 +8933,62 @@ builds a refusal.
   — `shared/refusal-sites.json` regenerated). `Answered` becomes a `ConsultAnswer` with the counter note and the "not asked" note.
 - **Size.** `ConsultationService.cs` went from 943 lines to 748; `ConsultationTurnRunner.cs` is 273 lines, `TurnOutcome.cs` 44.
 - **Proof.** No test file was edited in this commit; the whole server suite passes as it did on the previous commit.
+
+## Several consultants run at once (2026-12-10, E1.S3 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+A caller with more than one consultant configured now has ALL of them asked by one `cons` call (a new consultation; a follow-up on a
+member's own id still continues that one conversation alone, through today's road). One configured consultant takes the old road
+untouched and its reply is byte for byte what it was. The S1 placeholder "(also configured for this caller, and not asked: …)" and
+`TurnCaller.NotAsked` are gone.
+
+```mermaid
+flowchart TD
+  A[cons, new consultation, more than one consultant] --> B[resolve every slot: askable or refused with a reason]
+  B -->|none askable| R1[refuse before anything is counted]
+  B --> C[counter.TryTake once, last before the launch]
+  C -->|cap spent| R2[refuse with the cap sentence]
+  C --> D[one CallGate and one TreeWatch for the call; HEAD, snapshot and shaped tree once]
+  D --> E[under the repository lock: write every member record with group, consultant, members]
+  E --> F[Task.WhenAll: each member runs ConsultationTurnRunner with its own deadline]
+  F --> G1[member 1: compare tree via watch.Observe]
+  F --> G2[member 2: compare tree via watch.Observe]
+  F --> G3[member 3: compare tree via watch.Observe]
+  G1 --> H[members re-merged in configured order]
+  G2 --> H
+  G3 --> H
+  H --> I{answered, none, or some?}
+  I -->|none answered and every failure gives the call back| J[give the call back once]
+  I -->|otherwise| K[the call stays counted]
+  J --> L[reply: status, rows, fences, costUsd, alert]
+  K --> L
+```
+
+- **Where it lives.** `ConsultationFanOut.AskAsync` (resolve, count once, write the group, run, settle, give back, reply),
+  `ConsultationGroup` (the pure rules: status, fence order, cost sum, refund, reply), `NewConsultation` (the record factory moved
+  out of the service) and `TreeWatch` (+ `CallGate`). `ConsultationService.UnderTheLockAsync` only hands the call over when the
+  caller has more than one consultant; the service did not grow (748 -> 734 lines).
+- **The tree decision is inside the turn.** A call-scoped `TreeWatch` rides on `TurnStart`. It keeps one sticky state behind one
+  gate: the FIRST non-empty change list. `ConsultationTurnRunner.ChangesSinceAsync` is used at BOTH comparison sites (before a
+  follow-up and the final check); each one asks the watch to `Observe` what it found. The first comparison that sees a change
+  withholds, and every comparison after it, even one that finds the tree clean again, withholds and names the same paths. A clean
+  final check that completed while the watch was still clean keeps its answer. Without a watch the code is today's: the single
+  road is untouched. Snapshots compare STATES, so with several consultants writing at once the alert names paths, never a writer.
+- **Refund is the group's.** Members run with `CounterTake.Nothing`: no member gives the call back by itself. The group gives it
+  back ONCE, and only when no member answered and every launched member failed in a way that gives back
+  (`ConsultFailure.GivesTheCallBack`). A refundable failure beside a sibling's answer is not refunded; a timeout is partial and the
+  call stays counted.
+- **Health writes are serialised in the call.** `health.Answered` / `health.Failed` rewrite the whole consultants file, so they go
+  through the call's `CallGate` (`CallGate.Serialize`). **Known limit until E1.S5:** every member's health is still written under
+  the FIRST consultant's caller-kind key, so a member's failure can mark the first consultant's row.
+- **Membership is durable (D7).** Before the first launch, under the one repository lock, every member's record is written with
+  `group` (the call's id), `consultant` (the configured name) and `members` (all names), so a restart finds the group. A caller
+  that cancels stops all members; a record still `asking` is written as withdrawn. A member refused before its launch has no
+  record of its own and appears in the reply as `refused`.
+- **The reply (D6).** One consultant: unchanged. Several: `status` (`complete`, `partial`, `failed`), `consultants` rows
+  (`consultant`, `id`, `vendor`, `model`, `status`, `turn`, `seconds`, `reason`, `cure`), the fences in configured order through the
+  unchanged `ConsultationFence.Advice`, `costUsd` (the sum of the shares that are known; absent when none is), `alert` once when the
+  watch fired, and `note` (the counter note, a field beyond D6, because the cap is held in memory). A group that failed has no
+  `advice`. The reply type is `ConsultGroupAnswer` in `ServerJsonContext` (AOT).
+- **Known limit, pinned.** A file created and removed again inside ONE launch before any comparison is not reported
+  (`ACreateThenRemoveInsideOneLaunch_…`).
+- **Not yet.** A follow-up on the group id itself waits for E1.S4 (a member's own id works); the per-consultant health key is E1.S5.

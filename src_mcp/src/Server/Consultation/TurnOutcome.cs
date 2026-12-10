@@ -20,7 +20,11 @@ internal abstract record TurnOutcome
     /// <param name="MaxTurns">The conversation's cap.</param>
     /// <param name="Fence">The advice in its fence (<see cref="ConsultationFence.Advice"/>), without any note of the caller's.</param>
     /// <param name="CostUsd">This turn's share of the cost; null when the vendor did not price it — absent is not zero.</param>
-    public sealed record Answered(string ConsultationId, int Turn, int MaxTurns, string Fence, double? CostUsd) : TurnOutcome;
+    public sealed record Answered(string ConsultationId, int Turn, int MaxTurns, string Fence, double? CostUsd) : TurnOutcome
+    {
+        /// <summary>The model that ran (<see cref="ModelRan.Of"/>) — what a group's row of this consultant says; empty on a value built without it.</summary>
+        public string Model { get; init; } = string.Empty;
+    }
 
     /// <summary>The turn ended without advice: the record is written and the give-back, the ledger row and the health file are APPLIED.</summary>
     /// <param name="Failure">The decided failure, with the record it wrote.</param>
@@ -41,4 +45,11 @@ internal abstract record TurnOutcome
 /// </remarks>
 /// <param name="Before">The filesystem invariant's first snapshot, taken before any launch.</param>
 /// <param name="Tree">The shaped working tree; empty when the turn needs none (<see cref="ConsultationTurnRunner.NeedsTheTree"/>).</param>
-internal sealed record TurnStart(FilesystemSnapshot Before, string Tree);
+internal sealed record TurnStart(FilesystemSnapshot Before, string Tree)
+{
+    /// <summary>
+    /// The tree as the whole CALL has watched it, when the call asks several consultants (E1.S3, D11); null for a call that asks one, whose
+    /// comparisons are exactly what they were. The turn asks it at BOTH of its comparisons — before a follow-up and at the final check.
+    /// </summary>
+    public TreeWatch? Watch { get; init; }
+}
