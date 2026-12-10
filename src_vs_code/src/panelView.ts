@@ -640,8 +640,9 @@ ${busyMarkScript(busy)}
   // so a name alone would refocus whichever of them the document holds first.
   // The CALLER is part of it too: four consultant rows share one setting name, so without it a
   // repaint mid-edit would put the cursor back in whichever of them the document holds first.
+  // And the PLACE, in a fifth part that FOCUS_ID allows: the several pickers of one caller share the setting and the caller.
   const idOf = (el) => el.dataset.setting + '|' + (el.dataset.vendor || '') + '|' + (el.dataset.role || '')
-    + '|' + (el.dataset.caller || '') + '|' + (el.dataset.position || '');
+    + '|' + (el.dataset.caller || '') + (el.dataset.position ? '|' + el.dataset.position : '');
   const posted = new Map();
   // What each control last held that was a REAL value. A sentinel is a request, not a choice, so the
   // control goes straight back to this when one is picked: nothing is written, so no repaint is
@@ -667,8 +668,8 @@ ${busyMarkScript(busy)}
     send({ type: 'setting', key: el.dataset.setting, value,
            vendor: el.dataset.vendor, role: el.dataset.role,
            caller: el.dataset.caller,
-           // Which of the caller's consultants (the Consultant tab's pickers, one per consultant); absent elsewhere.
-           position: el.dataset.position,
+           // Which of the caller's consultants (the Consultant tab's pickers, one per consultant); no member at all elsewhere.
+           ...(el.dataset.position === undefined ? {} : { position: el.dataset.position }),
            // Only on a dropdown: its value is a string like typed text's, and a refused one
            // snaps back where typed text must not (the follow-up to PR #561).
            ...(el.tagName === 'SELECT' ? { control: 'select' } : {}) }, el);

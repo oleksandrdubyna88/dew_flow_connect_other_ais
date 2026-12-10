@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { type AlsoMemory } from '../consultantAlsoMemory';
 import { type PressPorts, pressConsultant, pressFor } from '../consultantManyHost';
 import { consultSettingsFrom } from '../consultSettings';
-import { type PanelState } from '../panelView';
+import { type PanelFocus, type PanelState } from '../panelView';
 import { settingMessageFrom, settingWrite } from '../settingRoute';
 import { DEFAULTS } from '../settingsShape';
 import { DEFAULT_VENDORS, type Vendor } from '../vendors';
@@ -55,10 +55,10 @@ class Tab {
     };
   }
 
-  /** The page, drawn from the stored map and run. */
-  page(): Page {
+  /** The page, drawn from the stored map and run — with the control a repaint is to put the caret back in, when one is named. */
+  page(focus?: PanelFocus): Page {
     const consult = consultSettingsFrom((key) => ({ consultants: this.stored, vendors: ROWS } as Record<string, unknown>)[key]);
-    const state: PanelState = { ...panelState('consultant', { settings: { ...DEFAULTS, consult } }), catalogRows: ROWS, consultAlsoMemory: this.memory };
+    const state: PanelState = { ...panelState('consultant', { settings: { ...DEFAULTS, consult } }, focus), catalogRows: ROWS, consultAlsoMemory: this.memory };
 
     return runPanel(state, { html: shipped(state, 'test-nonce', PLACE) });
   }
@@ -215,4 +215,17 @@ test('a caller whose first consultant was changed here is not told an older wind
 
   // Would see the note if the guard compared only the also and not the first consultant it was written beside.
   assert.doesNotMatch(callerNode(tab.page(), 'claude').text(), /gone from the setting/);
+});
+
+test('a repaint puts the caret back in the picker that was being edited, not in its namesake: the pickers of one caller share a setting and a caller', () => {
+  const tab = new Tab({ claude: { vendor: 'codex', also: [{ vendor: 'agy-2' }] } });
+  const [first, second] = pickersOf(tab.page({ id: 'consultantRow|||claude|1', start: 0, end: 0 }), 'claude');
+
+  // Would see the FIRST picker focused (the page names a control by setting, caller and role alone) if the place were not part of the name,
+  // and nobody focused if the name the page gives a picker were one the host's whitelist for a focus id refuses.
+  assert.equal(second!.focused, true, 'the picker being edited is the one refocused');
+  assert.equal(first!.focused, false, 'a namesake picker of the same caller took the focus');
+  const [firstAgain, secondAgain] = pickersOf(tab.page({ id: 'consultantRow|||claude|0', start: 0, end: 0 }), 'claude');
+  assert.equal(firstAgain!.focused, true, 'the first picker is a place too');
+  assert.equal(secondAgain!.focused, false);
 });

@@ -12,7 +12,7 @@
 
 import { compareVersions } from './coaiInstall';
 import { CONSULTING } from './featureAvailability.generated';
-import { type ConsultantList, consultantListFrom } from './consultantList';
+import { type ConsultantChoice, type ConsultantList, consultantListFrom } from './consultantList';
 import { Runtime } from './models';
 import { hostFamily } from './hostSide';
 import { storedForThisSide } from './pathFamily';
@@ -31,37 +31,6 @@ export const CALLER_KINDS: readonly { id: string; label: string }[] = [
   { id: 'gemini', label: 'Gemini' },
   { id: 'other', label: 'Another client' },
 ];
-
-/**
- * What a caller's consultant IS — not the name of somebody's reviewer.
- *
- * <p>Until 2026-09-14 this was `{ vendor, model }`, and `vendor` was a REVIEWER ROW's id: the
- * consultant borrowed that row's runtime, endpoint and CLI path, and an empty model meant the row's
- * own. So a reviewer removed took the consultant with it, a reviewer switched off refused a
- * consultation nobody had switched off, and the shipped `codex → claude` was dead on every machine
- * without a `claude` reviewer row — the opening symptom of `PLAN_the_consultant_has_its_own_vendors`.
- * The chat made the same move for the same reason: `ModelPreset` carries the whole of what it needs
- * to run, and its type comment records the operator asking five times.</p>
- *
- * <p>`vendor` stays, because the vault entry and the usage ledger are keyed by it — a credential is
- * not a setting. URL, model and CLI path are, and those three are now the consultant's own.</p>
- *
- * <p><b>`runtime: ''` means a LEGACY reference</b>: an entry written before these fields existed, or
- * one of the shipped pairs. {@link resolveConsultant} is the one place that says what such an entry
- * means.</p>
- */
-export interface ConsultantChoice {
-  /** The id — names the vault entry, the usage ledger, and every refusal. */
-  readonly vendor: string;
-  /** Which CLI answers. `''` = a legacy reference, resolved by {@link resolveConsultant}. */
-  readonly runtime: Runtime | '';
-  /** Empty = the runtime's own default. */
-  readonly model: string;
-  /** For a vendor riding the codex CLI. Empty = the CLI's own endpoint. */
-  readonly baseUrl: string;
-  /** Where the CLI is. Empty = look it up on PATH. */
-  readonly executablePath: string;
-}
 
 /** A choice whose runtime is known — every field of {@link ConsultantChoice}, with `''` ruled out. */
 export interface ConsultantDefinition extends ConsultantChoice {
@@ -131,7 +100,7 @@ export interface ConsultSettings {
  */
 export const CONSULTING_RUNTIMES: readonly Runtime[] = CONSULTING;
 
-export { consultantChoiceFrom, MAX_CONSULTANTS } from './consultantList';
+export { type ConsultantChoice, consultantChoiceFrom, MAX_CONSULTANTS } from './consultantList';
 
 /**
  * A different vendor for every caller, by default.

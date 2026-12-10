@@ -12,8 +12,38 @@
  * at run time.</p>
  */
 
-import type { ConsultantChoice } from './consultSettings';
 import { Runtime, RUNTIMES } from './models';
+
+/**
+ * What a caller's consultant IS — not the name of somebody's reviewer.
+ *
+ * <p>Until 2026-09-14 this was `{ vendor, model }`, and `vendor` was a REVIEWER ROW's id: the
+ * consultant borrowed that row's runtime, endpoint and CLI path, and an empty model meant the row's
+ * own. So a reviewer removed took the consultant with it, a reviewer switched off refused a
+ * consultation nobody had switched off, and the shipped `codex → claude` was dead on every machine
+ * without a `claude` reviewer row — the opening symptom of `PLAN_the_consultant_has_its_own_vendors`.
+ * The chat made the same move for the same reason: `ModelPreset` carries the whole of what it needs
+ * to run, and its type comment records the operator asking five times.</p>
+ *
+ * <p>`vendor` stays, because the vault entry and the usage ledger are keyed by it — a credential is
+ * not a setting. URL, model and CLI path are, and those three are now the consultant's own.</p>
+ *
+ * <p><b>`runtime: ''` means a LEGACY reference</b>: an entry written before these fields existed, or
+ * one of the shipped pairs. `resolveConsultant` in consultSettings.ts is the one place that says what such an entry
+ * means.</p>
+ */
+export interface ConsultantChoice {
+  /** The id — names the vault entry, the usage ledger, and every refusal. */
+  readonly vendor: string;
+  /** Which CLI answers. `''` = a legacy reference, resolved by {@link resolveConsultant}. */
+  readonly runtime: Runtime | '';
+  /** Empty = the runtime's own default. */
+  readonly model: string;
+  /** For a vendor riding the codex CLI. Empty = the CLI's own endpoint. */
+  readonly baseUrl: string;
+  /** Where the CLI is. Empty = look it up on PATH. */
+  readonly executablePath: string;
+}
 
 /**
  * The most consultants one caller has: its entry and two `also` entries. ONE number, held level with the server's
