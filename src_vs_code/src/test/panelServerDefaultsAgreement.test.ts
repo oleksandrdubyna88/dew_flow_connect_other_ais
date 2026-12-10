@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULTS, envBlock, settingsFrom } from '../settingsShape';
 import { CALLER_KINDS, CONSULTING_RUNTIMES, DEFAULT_CONSULT } from '../consultSettings';
+import { MAX_CONSULTANTS } from '../consultantList';
 import { vendorsFrom } from '../vendors';
 import { RUNTIMES } from '../models';
 import { CONSULT_PROMPT_PATH } from '../consultPrompt';
@@ -128,8 +129,11 @@ test("every consult default in the panel is the server's own fallback", () => {
 
 test('the shipped consultant for every caller kind is the one the server would choose', () => {
   // `[CallerIdentity.Claude] = new("codex"),` — the kind is the C# constant's name, capitalised.
+  // Only the `Shipped` initializer: the class holds other `CallerIdentity.X` lines and other strings since it learned to hold a list.
+  const initializer = /Shipped \{ get; \} =([\s\S]*?)\};/.exec(routing);
+  assert.ok(initializer, 'ConsultantRouting.Shipped is not in the shape this test reads');
   const shipped = new Map(
-    [...routing.matchAll(/CallerIdentity\.([A-Za-z]+)\][^"]*"([a-z-]+)"/g)]
+    [...initializer[1]!.matchAll(/CallerIdentity\.([A-Za-z]+)\][^"]*"([a-z-]+)"/g)]
       .map((one) => [one[1]!.toLowerCase(), one[2]!]),
   );
 
@@ -146,9 +150,9 @@ test('the shipped consultant for every caller kind is the one the server would c
   // and `byCaller` is that pair already resolved against no rows.
   for (const { id } of CALLER_KINDS) {
     assert.strictEqual(
-      DEFAULT_CONSULT.stored[id]!.vendor,
+      DEFAULT_CONSULT.stored[id]![0]!.vendor,
       shipped.get(id),
-      id + ': the panel shows ' + DEFAULT_CONSULT.stored[id]!.vendor + ', the server would ask ' + shipped.get(id),
+      id + ': the panel shows ' + DEFAULT_CONSULT.stored[id]![0]!.vendor + ', the server would ask ' + shipped.get(id),
     );
   }
 });
@@ -280,8 +284,8 @@ test('the manifest ships the same four consultant pairs as the code', () => {
   assert.deepStrictEqual(
     declaredDefault('coai.consultants'),
     Object.fromEntries(CALLER_KINDS.map(({ id }) => [id, {
-      vendor: DEFAULT_CONSULT.stored[id]!.vendor,
-      model: DEFAULT_CONSULT.stored[id]!.model,
+      vendor: DEFAULT_CONSULT.stored[id]![0]!.vendor,
+      model: DEFAULT_CONSULT.stored[id]![0]!.model,
     }])),
     'the settings editor would restore a consultant map the code does not ship',
   );
@@ -300,7 +304,7 @@ test('a pristine consultant map writes no key after it resolves against customis
   const stored: Record<string, unknown> = { vendors: [{ id: 'codex', runtime: 'codex', model: 'gpt-5.6-luna' }] };
   const settings = settingsFrom((section) => stored[section]);
 
-  assert.strictEqual(settings.consult.byCaller['claude']!.model, 'gpt-5.6-luna', 'the premise: the read resolved the pair');
+  assert.strictEqual(settings.consult.byCaller['claude']![0]!.model, 'gpt-5.6-luna', 'the premise: the read resolved the pair');
   assert.deepStrictEqual(
     Object.keys(envBlock(settings, vendorsFrom(stored['vendors']))).filter((k) => k.startsWith('COAI_CONSULT')),
     [],
@@ -359,4 +363,53 @@ test('an unavailable entry on the wire names only DTO properties too, and never 
   assert.ok(keys.every((key) => dtoWireNames().includes(key)), `a key the DTO does not declare: ${keys.join(', ')}`);
   assert.ok(!keys.includes('runtime'), 'an unavailable entry travelled with a runtime');
   assert.deepStrictEqual(keys.sort(), ['model', 'vendor']);
+});
+
+/**
+ * Several consultants per caller (E2.S1.T5 of todo/PLAN_cons_asks_several_consultants.md, D2): the most one caller has is ONE
+ * constant on the server, and the extension's is held level with it by reading the C# — a person who put a fourth model in
+ * `also` would see four pickers while the server asked three.
+ */
+test('the most consultants one caller has is the number the server asks', () => {
+  const server = /public const int MaxConsultants\s*=\s*(\d+);/.exec(routing);
+
+  assert.ok(server, 'ConsultantRouting.MaxConsultants is not in the shape this test reads');
+  assert.strictEqual(MAX_CONSULTANTS, Number(server[1]), 'the page would offer a consultant the server leaves out, or hold one back it would ask');
+});
+
+/** Every parameter of the DTO, in its declared order, as the wire spells it — `string?` ones and the two that are not (`row`, `also`). */
+function dtoWireOrder(): readonly string[] {
+  assert.ok(consultantDto, 'ConsultantDto is not in the shape this test reads');
+
+  return [...consultantDto[1]!.matchAll(/(?:string|System\.Text\.Json\.JsonElement|System\.Collections\.Generic\.List<ConsultantDto\??>)\??\s+([A-Za-z]+)/g)]
+    .map((one) => one[1]!)
+    .map((name) => name.charAt(0).toLowerCase() + name.slice(1));
+}
+
+test("the DTO's whole declared order is vendor, model, runtime, baseUrl, executablePath, row, also — and an entry with a row follows it", () => {
+  assert.deepStrictEqual(dtoWireOrder(), ['vendor', 'model', 'runtime', 'baseUrl', 'executablePath', 'row', 'also'],
+    'the DTO changed shape: this list and `wireEntry` in consultantsWire.ts have to follow it');
+  const stored: Record<string, unknown> = {
+    vendors: [{ id: 'codex-2', runtime: 'codex', model: 'm', enabled: false, uses: ['consultant'] }],
+    consultants: { claude: { vendor: 'codex-2' } },
+  };
+  const read = (key: string): unknown => stored[key];
+  const wire = envBlock(settingsFrom(read), vendorsFrom(read('vendors')), '0.60.0', undefined, ['consultantRow'])['COAI_CONSULTANTS'];
+
+  assert.ok(wire !== undefined, 'the premise: the entry is on the wire');
+  const entry = (JSON.parse(wire) as Record<string, Record<string, unknown>>)['claude']!;
+  assert.deepStrictEqual(Object.keys(entry), dtoWireOrder().filter((name) => name !== 'also'),
+    "the entry is not in the DTO's order, so a reader older than a member meets the ones it knows where it always met them");
+});
+
+test('the manifest declares also in the consultant entry, a list of the same entry', () => {
+  const properties = declaredProperty('coai.consultants', 'additionalProperties', 'properties') as Record<string, { type?: string; items?: { type?: string; properties?: Record<string, unknown> }; maxItems?: number }>;
+
+  assert.ok(properties['also'], 'the settings editor flags `also` as an unknown member');
+  assert.equal(properties['also']!.type, 'array');
+  assert.equal(properties['also']!.items?.type, 'object');
+  assert.deepStrictEqual(Object.keys(properties['also']!.items?.properties ?? {}).sort(), ['baseUrl', 'executablePath', 'model', 'runtime', 'vendor'],
+    'an also entry has the members of the entry, and no also of its own');
+  assert.equal(properties['also']!.maxItems, MAX_CONSULTANTS - 1, 'the first consultant is the entry itself, so also holds the maximum less one');
+  assert.match(String(declaredProperty('coai.consultants', 'markdownDescription')), /\balso\b/, 'the description of the setting says what also is');
 });

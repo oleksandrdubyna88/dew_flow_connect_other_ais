@@ -1,4 +1,4 @@
-import { CALLER_KINDS, DEFAULT_CONSULT, type ConsultantChoice, type ConsultSettings, type ResolvedConsultant, isCallersOwnRuntime } from './consultSettings';
+import { CALLER_KINDS, DEFAULT_CONSULT, type ConsultantChoice, type ConsultSettings, type ResolvedConsultant, firstOf, isCallersOwnRuntime } from './consultSettings';
 import { optionHtml, pickRefusal, rowName, rowPicks, rowsFor, type PickOption } from './catalogPicks';
 import { type ConsultantHealthState, callerHealth } from './consultantHealthState';
 import { healthBlock } from './consultantHealthView';
@@ -39,9 +39,14 @@ export interface PickWrites {
   readonly refusal: string;
 }
 
+/** The id of the consultant a caller asks when nothing is stored — '' for a caller this build does not list. */
+function shippedVendor(caller: string): string {
+  return firstOf(DEFAULT_CONSULT.stored, caller)?.vendor ?? '';
+}
+
 /** The row id a stored entry picks — '' when it is the caller's shipped pair, which is what absence means (D2). */
 function pickedId(caller: string, stored: ConsultantChoice): string {
-  const shipped = DEFAULT_CONSULT.stored[caller];
+  const shipped = firstOf(DEFAULT_CONSULT.stored, caller);
   const same = shipped !== undefined && shipped.vendor === stored.vendor && stored.runtime === '';
 
   return same ? '' : stored.vendor;
@@ -69,7 +74,7 @@ function namesSaid(names: readonly string[]): string {
 
 /** The rows ticked consultant other than the caller's shipped pair's own row — none once the caller has picked. */
 function unpickedRows(caller: string, picked: string, rows: readonly Vendor[]): readonly string[] {
-  const shipped = DEFAULT_CONSULT.stored[caller]?.vendor ?? '';
+  const shipped = shippedVendor(caller);
 
   return picked === '' ? rowsFor('consultant', rows).filter((row) => row.id !== shipped).map(rowName) : [];
 }
@@ -105,7 +110,7 @@ function hintLine(kind: string, text: string): string {
  */
 export function consultantPickView(caller: string, stored: ConsultantChoice, rows: readonly Vendor[]): ConsultantPickView {
   const picked = pickedId(caller, stored);
-  const shipped = DEFAULT_CONSULT.stored[caller]?.vendor ?? '';
+  const shipped = shippedVendor(caller);
   const picks = rowPicks('consultant', picked, rows, 'This caller');
 
   return {
@@ -156,13 +161,13 @@ function modelWords(model: string): string {
 }
 
 function pickHtml(caller: { id: string; label: string }, consult: ConsultSettings, rows: readonly Vendor[], health: ConsultantHealthState | undefined): string {
-  const view = consultantPickView(caller.id, consult.stored[caller.id] ?? DEFAULT_CONSULT.stored[caller.id]!, rows);
+  const view = consultantPickView(caller.id, (consult.stored[caller.id] ?? DEFAULT_CONSULT.stored[caller.id]!)[0]!, rows);
   const note = hintLine('stranded', view.note) + hintLine('unpicked', view.unpicked);
 
   return `<div class="field consult-pick">
   <label for="consult-row-${caller.id}">${help('consultCaller')}${escapeHtml(caller.label)} asks</label>
   <select id="consult-row-${caller.id}" data-setting="consultantRow" data-caller="${caller.id}">${view.options.map((one) => optionHtml(one, view.selected)).join('')}</select>
-  <div class="hint">${escapeHtml(runsOn(consult.byCaller[caller.id] ?? DEFAULT_CONSULT.byCaller[caller.id]!))}</div>${note}
+  <div class="hint">${escapeHtml(runsOn((consult.byCaller[caller.id] ?? DEFAULT_CONSULT.byCaller[caller.id]!)[0]!))}</div>${note}
 ${pickHealth(caller.id, consult, health)}
 </div>`;
 }

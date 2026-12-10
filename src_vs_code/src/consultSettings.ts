@@ -12,7 +12,8 @@
 
 import { compareVersions } from './coaiInstall';
 import { CONSULTING } from './featureAvailability.generated';
-import { Runtime, RUNTIMES } from './models';
+import { type ConsultantList, consultantListFrom } from './consultantList';
+import { Runtime } from './models';
 import { hostFamily } from './hostSide';
 import { storedForThisSide } from './pathFamily';
 import { consultantRuntimeNote } from './runtimeSince';
@@ -69,7 +70,9 @@ export interface ConsultantDefinition extends ConsultantChoice {
 
 export interface ConsultSettings {
   /**
-   * Caller kind → what its consultant RESOLVES to. Every kind in {@link CALLER_KINDS} is present.
+   * Caller kind → what its consultants RESOLVE to, in the order they are asked: ONE entry for a caller with one consultant, up to
+   * {@link MAX_CONSULTANTS} for one with `also` (D1 of todo/PLAN_cons_asks_several_consultants.md). Every kind in
+   * {@link CALLER_KINDS} is present and its list is never empty.
    *
    * <p>What the section draws and what a consultation will run on — the RESULT of
    * {@link resolveConsultant}, never a look-alike choice. A definition carries its runtime; an
@@ -80,9 +83,10 @@ export interface ConsultSettings {
    * what that cost. {@link DEFAULT_CONSULT}'s `byCaller` is the shipped pairs resolved against no
    * rows; its docblock says what that means.</p>
    */
-  readonly byCaller: Readonly<Record<string, ResolvedConsultant>>;
+  readonly byCaller: Readonly<Record<string, readonly ResolvedConsultant[]>>;
   /**
-   * Caller kind → the entry as STORED — trimmed, unresolved, the shipped pair where absent.
+   * Caller kind → the entries as STORED — trimmed, unresolved, the shipped pair where absent; the first is the caller's entry and
+   * the rest are its `also` (read by `consultantList.ts`, so the two maps are always the same length).
    *
    * <p>Two maps rather than one, because of the default comparison. "Is this what the server would
    * do with no configuration at all?" is a question about what is STORED: a pristine map resolved
@@ -94,7 +98,12 @@ export interface ConsultSettings {
    * change a MODEL (rule (a) materialises the row's), and a byte that changes on the wire before it
    * is measured is the skew that plan exists to catch.</p>
    */
-  readonly stored: Readonly<Record<string, ConsultantChoice>>;
+  readonly stored: Readonly<Record<string, readonly ConsultantChoice[]>>;
+  /**
+   * Caller kind → what was set aside, or cannot be read, in that caller's stored entry — a sentence each (`consultantList.ts`,
+   * D2 of todo/PLAN_cons_asks_several_consultants.md). The page says them under the caller. A caller with nothing to say has no key.
+   */
+  readonly complaints: Readonly<Record<string, readonly string[]>>;
   /** Turns one consultation may take before it closes. */
   readonly turns: number;
   /** Consult calls one caller session may make in its window. */
@@ -122,6 +131,8 @@ export interface ConsultSettings {
  */
 export const CONSULTING_RUNTIMES: readonly Runtime[] = CONSULTING;
 
+export { consultantChoiceFrom, MAX_CONSULTANTS } from './consultantList';
+
 /**
  * A different vendor for every caller, by default.
  *
@@ -148,6 +159,11 @@ const SHIPPED_PAIRS: Readonly<Record<string, ConsultantChoice>> = {
   other: { vendor: 'codex', runtime: '', model: '', baseUrl: '', executablePath: '' },
 };
 
+/** The shipped pairs as the lists the reader holds: one consultant per caller. */
+const SHIPPED_STORED: Readonly<Record<string, readonly ConsultantChoice[]>> = Object.fromEntries(
+  Object.entries(SHIPPED_PAIRS).map(([kind, pair]): [string, readonly ConsultantChoice[]] => [kind, [pair]]),
+);
+
 /**
  * The shipped configuration as a value: the four legacy pairs, and what they resolve to with no rows.
  *
@@ -161,8 +177,9 @@ const SHIPPED_PAIRS: Readonly<Record<string, ConsultantChoice>> = {
  * and this value never learns of it: it is the default, not the panel.</p>
  */
 export const DEFAULT_CONSULT: ConsultSettings = {
-  byCaller: resolveAll(SHIPPED_PAIRS, []),
-  stored: SHIPPED_PAIRS,
+  byCaller: resolveAll(SHIPPED_STORED, []),
+  stored: SHIPPED_STORED,
+  complaints: {},
   turns: 5,
   callsPerSession: 10,
   idleMinutes: 15,
@@ -197,11 +214,13 @@ type Read = (section: string) => unknown;
  * borrow from.</p>
  */
 export function consultSettingsFrom(read: Read): ConsultSettings {
-  const stored = callers(asRecord(read('consultants')));
+  const lists = callers(asRecord(read('consultants')));
+  const stored = Object.fromEntries(Object.entries(lists).map(([kind, one]): [string, readonly ConsultantChoice[]] => [kind, one.choices]));
 
   return {
     byCaller: resolveAll(stored, vendorsFrom(read('vendors'))),
     stored,
+    complaints: Object.fromEntries(Object.entries(lists).filter(([, one]) => one.complaints.length > 0).map(([kind, one]) => [kind, one.complaints])),
     turns: positive(read('consultTurns'), DEFAULT_CONSULT.turns),
     callsPerSession: positive(read('consultCallsPerSession'), DEFAULT_CONSULT.callsPerSession),
     idleMinutes: positive(read('consultIdleMinutes'), DEFAULT_CONSULT.idleMinutes),
@@ -269,10 +288,31 @@ function isChoiceField(name: string): name is keyof ConsultantChoice {
  * has no caller kind for are ignored, as before.</p>
  */
 export function sameCallers(
-  one: Readonly<Record<string, ConsultantChoice>>,
-  other: Readonly<Record<string, ConsultantChoice>>,
+  one: Readonly<Record<string, readonly ConsultantChoice[]>>,
+  other: Readonly<Record<string, readonly ConsultantChoice[]>>,
 ): boolean {
-  return CALLER_KINDS.every(({ id }) => sameChoice(one[id], other[id]));
+  return CALLER_KINDS.every(({ id }) => sameChoices(one[id], other[id]));
+}
+
+/**
+ * One caller's consultants against another's: the same number, and the same choice at every place. A caller with an
+ * `also` is not the caller without one, even when their first consultant is the same — the second is asked.
+ */
+export function sameChoices(one: readonly ConsultantChoice[] | undefined, other: readonly ConsultantChoice[] | undefined): boolean {
+  const left = listOrNoChoice(one);
+  const right = listOrNoChoice(other);
+
+  return left.length === right.length && left.every((choice, at) => sameChoice(choice, right[at]));
+}
+
+/** An absent or empty list is the all-empty choice, as an absent entry is (see {@link sameChoice}): both mean "no choice made". */
+function listOrNoChoice(list: readonly ConsultantChoice[] | undefined): readonly ConsultantChoice[] {
+  return list === undefined || list.length === 0 ? [{ vendor: '', runtime: '', model: '', baseUrl: '', executablePath: '' }] : list;
+}
+
+/** The first of a caller's list — what `<kind>`'s files, an older server and the shipped-pair comparison all mean by "its consultant". */
+export function firstOf<T>(lists: Readonly<Record<string, readonly T[]>>, caller: string): T | undefined {
+  return lists[caller]?.[0];
 }
 
 /**
@@ -490,7 +530,9 @@ export function consultantSkewNote(
  * (`consultantsEnv` withholds nothing) and the server refuses it by name, which this sentence explains before it happens.</p>
  */
 export function consultantRuntimeSkewNote(installedServerVersion: string, consult: ConsultSettings): string {
-  const runtimes = new Set(CALLER_KINDS.map(({ id }) => consult.byCaller[id]).flatMap((one) => (one?.kind === 'definition' ? [one.runtime] : [])));
+  // The first consultant of each caller: a server old enough not to know a runtime is old enough not to read `also`, so a runtime
+  // that only a further consultant names is never sent to it (`consultantsMany` is newer than every runtime).
+  const runtimes = new Set(CALLER_KINDS.map(({ id }) => firstOf(consult.byCaller, id)).flatMap((one) => (one?.kind === 'definition' ? [one.runtime] : [])));
 
   return [...runtimes].map((runtime) => consultantRuntimeNote(installedServerVersion, runtime)).filter((note) => note.length > 0).join(' ');
 }
@@ -510,9 +552,10 @@ export function consultantRuntimeSkewNote(installedServerVersion: string, consul
  * beside the section.</p>
  */
 export function vaultKeyNote(consult: ConsultSettings, vendors: readonly Vendor[]): string {
+  // Every consultant of every caller: a further one pointing at a clashing endpoint is offered the same credential.
   const split = CALLER_KINDS
-    .map(({ id }) => consult.byCaller[id])
-    .filter((one) => one !== undefined && one.kind === 'definition')
+    .flatMap(({ id }) => consult.byCaller[id] ?? [])
+    .filter((one) => one.kind === 'definition')
     .map((one) => ({ one, row: vendors.find((row) => row.id.toLowerCase() === one.vendor.toLowerCase()) }))
     .find(({ one, row }) => row !== undefined && row.baseUrl !== one.baseUrl);
 
@@ -532,6 +575,10 @@ function endpointWords(baseUrl: string): string {
 /**
  * Whether an older server's answer for this caller differs from what the section means.
  *
+ * <p>Asked of the FIRST consultant alone, deliberately: an older server skips `also` and asks that one, so the further
+ * consultants cannot be answered differently by a server that never reads them — they are the other note's business
+ * (`consultantsManyNote`, E2.S2).</p>
+ *
  * <p>Three conditions, in the order they cost nothing to ask. EMITTED at all — a pristine caller
  * sends no key, so there is nothing for an older server to read wrongly. Crossing as a DEFINITION —
  * an unavailable entry travels raw and is refused by name on every version alike. And not
@@ -540,9 +587,9 @@ function endpointWords(baseUrl: string): string {
  * the definition came from a row that still holds those values it reaches exactly the same place.</p>
  */
 function anOlderServerWouldDiffer(consult: ConsultSettings, caller: string, vendors: readonly Vendor[]): boolean {
-  const crossing = consult.byCaller[caller];
+  const crossing = firstOf(consult.byCaller, caller);
 
-  return !sameChoice(consult.stored[caller], DEFAULT_CONSULT.stored[caller])
+  return !sameChoice(firstOf(consult.stored, caller), firstOf(DEFAULT_CONSULT.stored, caller))
     && crossing?.kind === 'definition'
     && !reproducedByARow(crossing, vendors);
 }
@@ -593,75 +640,24 @@ function listed(labels: readonly string[]): string {
  * {@link CONSULTING_RUNTIMES} is declared above that constant in this file.</p>
  */
 function resolveAll(
-  stored: Readonly<Record<string, ConsultantChoice>>,
+  stored: Readonly<Record<string, readonly ConsultantChoice[]>>,
   vendors: readonly Vendor[],
-): Record<string, ResolvedConsultant> {
+): Record<string, readonly ResolvedConsultant[]> {
   return Object.fromEntries(
-    CALLER_KINDS.map(({ id }): [string, ResolvedConsultant] => [id, resolveConsultant(stored[id], vendors)]),
+    CALLER_KINDS.map(({ id }): [string, readonly ResolvedConsultant[]] => [id, (stored[id] ?? []).map((one) => resolveConsultant(one, vendors))]),
   );
 }
 
 /**
- * ONE stored row, read exactly as {@link consultSettingsFrom} reads the four.
- *
- * <p>Exported for the catalog's fold and migration and the endpoint check, which each read a row as stored. It is
- * the same reader rather than a second one on purpose: two spellings of "what does this row say" is how the panel
- * comes to store a shape its own reader will not accept.</p>
+ * The stored map, one list per caller kind: what is written, trimmed — or the shipped pair where a caller has no first
+ * consultant. The reading of an entry and of its `also` is `consultantList.ts`'s.
  */
-export function consultantChoiceFrom(row: unknown): ConsultantChoice {
-  return entryFrom(asRecord(row));
-}
+function callers(stored: Record<string, unknown>): Record<string, ConsultantList> {
+  return Object.fromEntries(CALLER_KINDS.map(({ id }): [string, ConsultantList] => {
+    const list = consultantListFrom(id, stored[id]);
 
-/** The stored map, one entry per caller kind: what is written, trimmed — or the shipped pair. */
-function callers(stored: Record<string, unknown>): Record<string, ConsultantChoice> {
-  return Object.fromEntries(CALLER_KINDS.map(({ id }): [string, ConsultantChoice] => {
-    const entry = consultantChoiceFrom(stored[id]);
-
-    return [id, entry.vendor.length > 0 ? entry : DEFAULT_CONSULT.stored[id]];
+    return [id, list.choices.length > 0 ? list : { ...list, choices: DEFAULT_CONSULT.stored[id]! }];
   }));
-}
-
-/**
- * One stored entry, every field trimmed and junk of any type read as empty.
- *
- * <p>A hand-edited `settings.json` can hold a number, a null or an array where a string belongs, and
- * a reader that throws leaves the panel on its previous paint with nothing saying why — the guard
- * `vendorsFrom` applies to every field of a row, applied to every field here. A runtime this build
- * does not know reads as `''`, a legacy reference: the id still resolves by rule (a) or (b), which is
- * more than a runtime nobody can launch would do.</p>
- */
-function entryFrom(row: Record<string, unknown>): ConsultantChoice {
-  return {
-    vendor: text(row['vendor']),
-    runtime: runtimeOf(row['runtime']),
-    model: text(row['model']),
-    baseUrl: text(row['baseUrl']),
-    executablePath: text(row['executablePath']),
-  };
-}
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-/**
- * A stored runtime, recognised WITHOUT case and answered in the list's own spelling.
- *
- * <p>Both halves have to recognise a runtime the same way or they disagree about the same file. This
- * read through a list of lower-case names exactly, so `"Codex"` was no runtime at all — the entry
- * fell back to a legacy reference, resolved by its id, and the panel drew a consultant the SERVER
- * then refused by name, because the server reads any non-empty runtime as a definition. Matching
- * without case removes that; answering with the list's spelling means one name reaches the wire.
- * (gemini and the local reviewer, independently, on B3's plan round.)</p>
- *
- * <p>A name this build has never heard of still reads as `''` — a legacy reference, resolved by id —
- * and that residual difference from the server is deliberate: this is how an extension meets a
- * runtime a NEWER one wrote, while the half that would LAUNCH it fails closed instead.</p>
- */
-function runtimeOf(value: unknown): Runtime | '' {
-  const name = text(value).toLowerCase();
-
-  return RUNTIMES.find((one) => one === name) ?? '';
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

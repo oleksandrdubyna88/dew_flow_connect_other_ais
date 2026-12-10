@@ -166,7 +166,9 @@ export function rowHealth(kind: string, identity: RowIdentity, state: Consultant
  * unplaceable row named ''.</p>
  */
 export function callerHealth(kind: string, consult: ConsultSettings, state: ConsultantHealthState): RowHealth {
-  return rowHealth(kind, resolvedIdentity(consult.byCaller[kind]), state);
+  // The FIRST consultant: `<kind>` is the key of the caller's first consultant (D13 of todo/PLAN_cons_asks_several_consultants.md), so
+  // this block is about it. A further consultant's block is E2.S4's, under its own key.
+  return rowHealth(kind, resolvedIdentity(consult.byCaller[kind]?.[0]), state);
 }
 
 /** The pair a resolved entry names — a definition's and an unplaceable entry's alike, since both carry them. */

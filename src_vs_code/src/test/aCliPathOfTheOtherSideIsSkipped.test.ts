@@ -60,8 +60,8 @@ function consulting(executablePath: string): ConsultSettings {
   return {
     ...DEFAULT_CONSULT,
     byCaller: {
-      ...Object.fromEntries(CALLER_KINDS.map(({ id }) => [id, resolveConsultant({ vendor: 'nothing-here', runtime: '', model: '', baseUrl: '', executablePath: '' }, [])])),
-      claude: resolveConsultant({ vendor: 'claude', runtime: 'claude', model: '', baseUrl: '', executablePath }, []),
+      ...Object.fromEntries(CALLER_KINDS.map(({ id }) => [id, [resolveConsultant({ vendor: 'nothing-here', runtime: '', model: '', baseUrl: '', executablePath: '' }, [])]])),
+      claude: [resolveConsultant({ vendor: 'claude', runtime: 'claude', model: '', baseUrl: '', executablePath }, [])],
     },
   };
 }

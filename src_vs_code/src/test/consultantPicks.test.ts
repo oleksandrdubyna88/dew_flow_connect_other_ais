@@ -28,7 +28,7 @@ const chatty = row('chat-fast', ['chat']);
 const ROWS: readonly Vendor[] = [...DEFAULT_VENDORS, deep, fable, chatty];
 
 test('a caller picks from the rows ticked Consultant, and from the shipped pair', () => {
-  const view = consultantPickView('claude', DEFAULT_CONSULT.stored['claude']!, ROWS);
+  const view = consultantPickView('claude', DEFAULT_CONSULT.stored['claude']![0]!, ROWS);
 
   assert.deepEqual(view.options.map((one) => one.value), ['', 'deep-high', 'fable']);
   assert.match(view.options[0]!.label, /shipped pair.*codex/i);
@@ -106,9 +106,10 @@ test('the new page draws one picker per caller, and changing it writes the pick'
 
 /** The settings with these callers' stored entries, resolved against the rows as the reader resolves them. */
 function consultWith(stored: Readonly<Record<string, ConsultantChoice>>, rows: readonly Vendor[]): ConsultSettings {
-  const byCaller = Object.fromEntries(Object.entries(stored).map(([caller, one]) => [caller, resolveConsultant(one, rows)]));
+  const byCaller = Object.fromEntries(Object.entries(stored).map(([caller, one]) => [caller, [resolveConsultant(one, rows)]]));
+  const lists = Object.fromEntries(Object.entries(stored).map(([caller, one]) => [caller, [one]]));
 
-  return { ...DEFAULT_CONSULT, stored: { ...DEFAULT_CONSULT.stored, ...stored }, byCaller: { ...DEFAULT_CONSULT.byCaller, ...byCaller } };
+  return { ...DEFAULT_CONSULT, stored: { ...DEFAULT_CONSULT.stored, ...lists }, byCaller: { ...DEFAULT_CONSULT.byCaller, ...byCaller } };
 }
 
 /** A place's pane, from the page as it is RUN (its script executed by the panel harness). */

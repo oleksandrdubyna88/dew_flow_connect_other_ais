@@ -59,7 +59,8 @@ export function consultantsEnv(
 
   return {
     COAI_CONSULTANTS: JSON.stringify(Object.fromEntries(
-      crossing.map((id) => [id, wireEntry(consult.byCaller[id]!, rowOf(consult.stored[id]))]))),
+      // The FIRST consultant of each caller; the further ones cross only to a binary that lists `consultantsMany` (E2.S2).
+      crossing.map((id) => [id, wireEntry(consult.byCaller[id]![0]!, rowOf(consult.stored[id]![0]))]))),
   };
 }
 
@@ -72,7 +73,7 @@ export function consultantsEnv(
  */
 function callersOnTheWire(consult: ConsultSettings): readonly string[] {
   return CALLER_KINDS
-    .filter(({ id }) => !sameChoice(consult.stored[id], DEFAULT_CONSULT.stored[id]))
+    .filter(({ id }) => !sameChoice(consult.stored[id]?.[0], DEFAULT_CONSULT.stored[id]?.[0]))
     .map(({ id }) => id);
 }
 

@@ -1136,8 +1136,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private async probeConsultEngines(consult: ConsultSettings): Promise<Record<string, LocalEngine>> {
     const A_MINUTE = 60 * 1000;
     const wanted = [...new Set(
+      // Every consultant: a local engine behind a further one is probed too, or its picker would say "not reachable" for ever.
       CALLER_KINDS
-        .map(({ id }) => consult.byCaller[id])
+        .flatMap(({ id }) => consult.byCaller[id] ?? [])
         .filter((one) => onRuntime(one, 'local'))
         .map((one) => (one as Extract<ResolvedConsultant, { kind: 'definition' }>).baseUrl),
     )];
