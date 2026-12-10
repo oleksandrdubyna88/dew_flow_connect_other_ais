@@ -11,6 +11,13 @@ internal sealed record TurnCaller(string Kind, string Id, string CounterNote)
 {
     /// <summary>The call this turn took from the cap — what a vendor's failure hands back.</summary>
     public CounterTake Take { get; init; } = CounterTake.Nothing;
+
+    /// <summary>
+    /// The names of the consultants this caller kind has configured AFTER the one asked — said in the reply, because until the
+    /// several are asked at once (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>) only the first one is.
+    /// Empty for one consultant, which is every reply of today.
+    /// </summary>
+    public IReadOnlyList<string> NotAsked { get; init; } = [];
 }
 
 /// <summary>The consultant a turn runs on: its adapter, the vendor row, the model already materialised, and the caller.</summary>

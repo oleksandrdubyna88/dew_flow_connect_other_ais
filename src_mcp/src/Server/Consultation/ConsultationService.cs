@@ -372,7 +372,7 @@ public sealed class ConsultationService(
             return new ConsultPreflight(false, RoutingUnreadable);
         }
 
-        return ConsultantResolver.Resolve(ConsultantRouting.For(settings.Consultants, callerKind), callerKind, settings.Providers) switch
+        return ConsultantResolver.Resolve(ConsultantRouting.AllFor(settings.Consultants, callerKind)[0], callerKind, settings.Providers) switch
         {
             ResolvedConsultant.Unavailable no => new ConsultPreflight(false, no.Why),
             ResolvedConsultant.Definition definition => VendorRefusal(definition.Vendor) is { Length: > 0 } why
@@ -488,8 +488,11 @@ public sealed class ConsultationService(
         // (codex, code round.) Both are ONE rule, `ConsultantResolver`, mirrored from the panel's
         // `resolveConsultant`; the reviewer catalogue is read on the legacy path only, and every way
         // the rule can refuse is a sentence that names the cure.
+        // Several consultants may be configured; until they are asked at once (E1.S3) the FIRST is asked and the reply says the others were not.
+        var configured = ConsultantRouting.AllFor(settings.Consultants, caller.Kind);
+        caller = caller with { NotAsked = record is null ? [.. configured.Skip(1).Select(ConsultantRouting.NameOf)] : [] };
         var resolved = record is null
-            ? ConsultantResolver.Resolve(ConsultantRouting.For(settings.Consultants, caller.Kind), caller.Kind, settings.Providers)
+            ? ConsultantResolver.Resolve(configured[0], caller.Kind, settings.Providers)
             : ConsultantResolver.Resumed(record, settings.Consultants, settings.Providers);
 
         return resolved switch
@@ -794,10 +797,12 @@ public sealed class ConsultationService(
 
         var advice = ConsultationFence.Advice(consultant.Row.Provider, consultant.Model, record.Budget, nonce, advised);
         var note = consultant.Caller.CounterNote;
+        var others = consultant.Caller.NotAsked;
+        var withNotes = (note.Length > 0 ? advice + "\n(" + note + ")" : advice)
+            + (others.Count > 0 ? $"\n(also configured for this caller, and not asked: {string.Join(", ", others)} — this server asks only the first consultant until asking several at once is built)" : string.Empty);
 
         return Json(
-            new ConsultAnswer(record.Id, record.Budget.Turn, record.MaxTurns, note.Length > 0 ? advice + "\n(" + note + ")" : advice,
-                consultant.ReplyCost(record, turned)),
+            new ConsultAnswer(record.Id, record.Budget.Turn, record.MaxTurns, withNotes, consultant.ReplyCost(record, turned)),
             ServerJsonContext.Default.ConsultAnswer);
     }
 

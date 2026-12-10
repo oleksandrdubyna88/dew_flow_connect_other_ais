@@ -202,7 +202,7 @@ internal static class ConsultantCheckMode
 
         // The preflight resolved this same entry an instant ago; a Definition is what it answered available for.
         var row = ((ResolvedConsultant.Definition)ConsultantResolver.Resolve(
-            ConsultantRouting.For(parts.Settings.Consultants, kind), kind, parts.Settings.Providers)).Vendor;
+            ConsultantRouting.AllFor(parts.Settings.Consultants, kind)[0], kind, parts.Settings.Providers)).Vendor;
 
         return await LockedAsync(parts, kind, row, tempRoot, ct);
     }

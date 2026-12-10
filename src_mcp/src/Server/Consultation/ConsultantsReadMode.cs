@@ -103,7 +103,7 @@ internal sealed class ConsultantsSurvey(ConsultantParts parts)
     private ResolvedConsultant Resolve(string kind) =>
         parts.Settings.ConsultantsUnreadable
             ? new ResolvedConsultant.Unavailable("the consultant routing cannot be read")
-            : ConsultantResolver.Resolve(ConsultantRouting.For(parts.Settings.Consultants, kind), kind, parts.Settings.Providers);
+            : ConsultantResolver.Resolve(ConsultantRouting.AllFor(parts.Settings.Consultants, kind)[0], kind, parts.Settings.Providers);
 
     /// <summary>The kind as the report reads it, its probes answered.</summary>
     private static SurveyedConsultant Finished(KindSurvey row, Dictionary<ProbeKey, Task<VendorHealth>> probes, Dictionary<string, Task<ClaudeCapability>> capabilities) => row switch

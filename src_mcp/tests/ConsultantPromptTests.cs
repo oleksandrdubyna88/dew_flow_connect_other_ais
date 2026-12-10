@@ -201,10 +201,10 @@ public sealed class ConsultantRoutingTests
     [Fact]
     public void TheShippedMapSendsEveryCallerToAnotherVendor()
     {
-        ConsultantRouting.For(ConsultantRouting.Shipped, CallerIdentity.Claude).Vendor.Should().Be("codex");
-        ConsultantRouting.For(ConsultantRouting.Shipped, CallerIdentity.Codex).Vendor.Should().Be("claude");
-        ConsultantRouting.For(ConsultantRouting.Shipped, CallerIdentity.Gemini).Vendor.Should().Be("codex");
-        ConsultantRouting.For(ConsultantRouting.Shipped, CallerIdentity.Other).Vendor.Should().Be("codex");
+        ConsultantRouting.AllFor(ConsultantRouting.Shipped, CallerIdentity.Claude)[0].Vendor.Should().Be("codex");
+        ConsultantRouting.AllFor(ConsultantRouting.Shipped, CallerIdentity.Codex)[0].Vendor.Should().Be("claude");
+        ConsultantRouting.AllFor(ConsultantRouting.Shipped, CallerIdentity.Gemini)[0].Vendor.Should().Be("codex");
+        ConsultantRouting.AllFor(ConsultantRouting.Shipped, CallerIdentity.Other)[0].Vendor.Should().Be("codex");
     }
 
     [Fact]
@@ -212,8 +212,8 @@ public sealed class ConsultantRoutingTests
     {
         var parsed = ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt","model":"gpt-5.6"}}""");
 
-        ConsultantRouting.For(parsed.Map, CallerIdentity.Claude).Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6"));
-        ConsultantRouting.For(parsed.Map, CallerIdentity.Codex).Vendor.Should().Be("claude", "the other kinds keep their shipped consultant");
+        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6"));
+        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Codex)[0].Vendor.Should().Be("claude", "the other kinds keep their shipped consultant");
         parsed.Complaints.Should().BeEmpty();
     }
 
@@ -251,7 +251,7 @@ public sealed class ConsultantRoutingTests
     {
         var parsed = ConsultantRouting.Parse("""{"claude":{"vendor":"  "}}""");
 
-        ConsultantRouting.For(parsed.Map, CallerIdentity.Claude).Vendor.Should().Be("codex");
+        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].Vendor.Should().Be("codex");
     }
 
     [Fact]
@@ -268,9 +268,9 @@ public sealed class ConsultantRoutingTests
         var parsed = ConsultantRouting.Parse(
             """{"claude":{"vendor":" my-gpt ","runtime":" codex ","model":" gpt-5.6 ","baseUrl":" https://api.example.test/v1 ","executablePath":" C:/tools/codex.cmd "}}""");
 
-        ConsultantRouting.For(parsed.Map, CallerIdentity.Claude)
+        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0]
             .Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6", "codex", "https://api.example.test/v1", "C:/tools/codex.cmd"));
-        ConsultantRouting.For(parsed.Map, CallerIdentity.Claude).IsDefinition.Should().BeTrue();
+        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].IsDefinition.Should().BeTrue();
     }
 
     /// <summary>
@@ -284,7 +284,7 @@ public sealed class ConsultantRoutingTests
     [Fact]
     public void ARowThatNamesNoRuntime_IsALegacyReference_WithNothingNull()
     {
-        var choice = ConsultantRouting.For(ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt","model":"gpt-5.6"}}""").Map, CallerIdentity.Claude);
+        var choice = ConsultantRouting.AllFor(ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt","model":"gpt-5.6"}}""").Map, CallerIdentity.Claude)[0];
 
         choice.Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6"));
         choice.IsDefinition.Should().BeFalse();
@@ -301,7 +301,7 @@ public sealed class ConsultantRoutingTests
 
         parsed.Unreadable.Should().BeFalse();
         parsed.Complaints.Should().BeEmpty();
-        ConsultantRouting.For(parsed.Map, CallerIdentity.Claude).Runtime.Should().Be("codex");
+        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].Runtime.Should().Be("codex");
     }
 }
 
