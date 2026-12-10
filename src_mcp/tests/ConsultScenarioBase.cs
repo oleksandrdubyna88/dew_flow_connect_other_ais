@@ -139,17 +139,21 @@ public abstract class ConsultScenarioBase : IAsyncLifetime
     /// Where a consultant's coai-owned conversation homes live (<c>PanelSettings.ConsultantHomesRoot</c>) — by default
     /// none, so no test makes or sweeps a home in the machine's own local data.
     /// </param>
+    /// <param name="clock">The clock a call that asks several consultants reads — by default the machine's.</param>
+    /// <param name="store">The consultation store, for a test that counts its reads or fails its writes — by default the data directory's own.</param>
     protected PanelService Service(
         int turns = 5,
         int callsPerSession = 10,
         bool enabled = true,
         IReadOnlyList<ProviderSettings>? providers = null,
-        IReadOnlyDictionary<string, ConsultantChoice>? consultants = null,
+        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>>? consultants = null,
         Serilog.ILogger? log = null,
         IProcessLauncher? launcher = null,
         TimeSpan? reviewerTimeout = null,
         Noticing? noticing = null,
-        string homes = "") => new(
+        string homes = "",
+        TimeProvider? clock = null,
+        ConsultationStore? store = null) => new(
         new PanelSettings
         {
             ConsultantHomesRoot = homes,
@@ -165,7 +169,7 @@ public abstract class ConsultScenarioBase : IAsyncLifetime
         VaultKeys.None("no vault in tests"),
         default,
         launcher ?? _launcher,
-        log ?? Logger.None, noticing ?? Noticing.None);
+        log ?? Logger.None, noticing ?? Noticing.None, clock: clock, consultationStore: store);
 
     protected static readonly string[] CallerVariables =
         ["COAI_CALLER_SESSION", "CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "GEMINI_CLI_SESSION_ID"];

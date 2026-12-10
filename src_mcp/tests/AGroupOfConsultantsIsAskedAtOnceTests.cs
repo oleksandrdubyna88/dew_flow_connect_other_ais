@@ -43,6 +43,22 @@ public sealed class AGroupOfConsultantsIsAskedAtOnceTests : ConsultGroupScenario
     }
 
     [Fact]
+    public async Task TheCountAndTheRecordsOfAGroupReadTheInjectedClock_NotTheMachinesOwn()
+    {
+        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
+        Script(new Dictionary<string, Says> { ["codex-a"] = new("Advice from A."), ["codex-b"] = new("Advice from B.") });
+        var pinned = new DateTimeOffset(2020, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        var service = Service(providers: [], consultants: Consultants("codex-a", "codex-b"), clock: new FixedClock(pinned));
+
+        var reply = await Consult(service, Problem);
+
+        NoError(reply);
+        RecordsOf(reply.GetProperty("consultationId").GetString()!).Should().OnlyContain(
+            record => record.StartedUtc == ConsultationStore.Stamp(pinned.UtcDateTime), "the opening instant is the clock's");
+        UsedAfterOneMoreTake(_data, CallerId).Should().Be(1, "the call was counted at the pinned 2020 instant, a window that is long over when this probe takes its call");
+    }
+
+    [Fact]
     public async Task TheRecordsOfOneCall_ShareTheGroup_AndEachNamesTheWholeGroup()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
@@ -167,12 +183,9 @@ public sealed class AGroupOfConsultantsIsAskedAtOnceTests : ConsultGroupScenario
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
         Script(new Dictionary<string, Says> { ["codex-a"] = new("Advice from A.") });
-        var map = new Dictionary<string, ConsultantChoice>
+        var map = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("codex-a", Model: ModelOf("codex-a"), Runtime: "codex", ExecutablePath: FakeCliExe)
-            {
-                Also = [new ConsultantChoice("nobody", Runtime: "no-such-runtime")],
-            },
+            [CallerIdentity.Claude] = [new("codex-a", Model: ModelOf("codex-a"), Runtime: "codex", ExecutablePath: FakeCliExe), new ConsultantChoice("nobody", Runtime: "no-such-runtime")],
         };
         var service = Service(providers: [], consultants: map);
 
@@ -189,9 +202,9 @@ public sealed class AGroupOfConsultantsIsAskedAtOnceTests : ConsultGroupScenario
     public async Task WhenNoConsultantCanBeAsked_TheCallIsRefusedBeforeAnythingIsCounted()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var map = new Dictionary<string, ConsultantChoice>
+        var map = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("nobody-one", Runtime: "no-such-runtime") { Also = [new ConsultantChoice("nobody-two", Runtime: "no-such-runtime")] },
+            [CallerIdentity.Claude] = [new("nobody-one", Runtime: "no-such-runtime"), new ConsultantChoice("nobody-two", Runtime: "no-such-runtime")],
         };
         var service = Service(providers: [], consultants: map);
 

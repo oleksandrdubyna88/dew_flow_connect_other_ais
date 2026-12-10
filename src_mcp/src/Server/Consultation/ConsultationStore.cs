@@ -6,10 +6,15 @@ namespace CoaiMcp.Server;
 /// One JSON file per consultation in the data directory both halves share — the escalation channel's
 /// shape: written whole under the turn, read without forbidding a writer, a torn file is nothing.
 /// </summary>
+/// <param name="readObserved">
+/// Told the path of every record or group file this store opens — a test's way to count what a lookup costs, by reads and never by time.
+/// Nothing in production passes it.
+/// </param>
 public sealed class ConsultationStore(
     string dataDir,
     Action<string>? warn = null,
-    Action<ConsultationRecord>? projected = null)
+    Action<ConsultationRecord>? projected = null,
+    Action<string>? readObserved = null)
 {
     /// <summary>How long a finished consultation is kept for the log and the card before its file goes.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromDays(7);
@@ -30,6 +35,12 @@ public sealed class ConsultationStore(
     public static bool IsWellFormedId(string? id) => RecordFiles.IsRecordId(id);
 
     public string PathFor(string id) => Path.Combine(Directory, $"{id}.json");
+
+    /// <summary>Where the group indexes live — beside the records, in a folder of their own, so a listing of the records never meets one.</summary>
+    public string GroupDirectory => Path.Combine(Directory, "groups");
+
+    /// <summary>The index of a call that asked several consultants: <c>groups/&lt;group id&gt;.json</c>.</summary>
+    public string GroupPathFor(string group) => Path.Combine(GroupDirectory, $"{group}.json");
 
     /// <summary>
     /// The record on disk, and the projection after it.
@@ -80,19 +91,46 @@ public sealed class ConsultationStore(
     }
 
     /// <summary>
-    /// The records of one call that asked several consultants — the ones carrying <paramref name="group"/> — in the order the call named them
-    /// (<see cref="ConsultationRecord.Members"/>). Empty for an id that is no call's: there is no group file, so the group IS these records (D7).
+    /// Whether <paramref name="id"/> is the id of a call that asked several consultants and NOT a record's own: one existence check each, no read and no
+    /// scan. A member's record is asked first — that is the road every consultation took before several were asked — and only an id no record has is
+    /// looked up as a group's.
+    /// </summary>
+    public bool IsGroup(string id) =>
+        IsWellFormedId(id) && !File.Exists(PathFor(id)) && File.Exists(GroupPathFor(id));
+
+    /// <summary>
+    /// The index of a call that asked several consultants, written BEFORE any member is launched and beside the members' records: the group id and the
+    /// ids of its members' records, in the order the call named them (E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D7 — the index is the
+    /// deviation the code gate of 2026-12-10 decided; the plan first said "no group file"). The caller holds the repository lock.
+    /// </summary>
+    public void WriteGroup(string group, IReadOnlyList<string> memberIds)
+    {
+        System.IO.Directory.CreateDirectory(GroupDirectory);
+        AtomicJson.Write(GroupPathFor(group), JsonSerializer.Serialize(new GroupIndex(group, memberIds), ConsultationJsonContext.Default.GroupIndex));
+    }
+
+    /// <summary>
+    /// The records of one call that asked several consultants, in the order the call named them — and ONLY those: the index says which, so no other
+    /// record is read. A member the index names whose record is gone is not in the list (the follow-up and the close say it is missing). Empty for an id
+    /// that is no call's.
     /// </summary>
     public IReadOnlyList<ConsultationRecord> OfGroup(string group)
     {
-        if (!IsWellFormedId(group))
+        if (!IsGroup(group) || ReadIndex(group) is not { } index)
         {
             return [];
         }
 
-        var found = All().Where(record => record.Group == group).ToList();
+        return [.. index.Members.Select(Read).OfType<ConsultationRecord>()];
+    }
 
-        return [.. found.OrderBy(record => record.Members.ToList().IndexOf(record.Consultant))];
+    /// <summary>The index of a group, or null when there is none, or it is torn — never the whole directory's records.</summary>
+    private GroupIndex? ReadIndex(string group)
+    {
+        var path = GroupPathFor(group);
+        Observe(path);
+
+        return RecordFiles.Read(path, ConsultationJsonContext.Default.GroupIndex);
     }
 
     /// <summary>
@@ -116,8 +154,32 @@ public sealed class ConsultationStore(
             changed += SweepOne(record, isAlive, nowUtc, idle, retention) ? 1 : 0;
         }
 
-        return changed + SweepAnswers(nowUtc, retention);
+        return changed + SweepGroupIndexes(nowUtc, retention) + SweepAnswers(nowUtc, retention);
     }
+
+    /// <summary>
+    /// A group index goes once EVERY record it names is gone — the retention of its members is its own. An index younger than the retention is never
+    /// removed: a call writes its index before its records, and a sweep must not take the membership of a call that is being set up.
+    /// </summary>
+    private int SweepGroupIndexes(DateTime nowUtc, TimeSpan retention)
+    {
+        if (!System.IO.Directory.Exists(GroupDirectory))
+        {
+            return 0;
+        }
+
+        var removed = 0;
+        foreach (var path in System.IO.Directory.EnumerateFiles(GroupDirectory, "*.json").Where(file => IsWellFormedId(Path.GetFileNameWithoutExtension(file))))
+        {
+            removed += IsFinished(path, nowUtc, retention) && RecordFiles.Delete(path, warn, $"group index {Path.GetFileNameWithoutExtension(path)}") ? 1 : 0;
+        }
+
+        return removed;
+    }
+
+    private bool IsFinished(string indexPath, DateTime nowUtc, TimeSpan retention) =>
+        nowUtc - File.GetLastWriteTimeUtc(indexPath) > retention
+        && (ReadIndex(Path.GetFileNameWithoutExtension(indexPath)) is not { } index || index.Members.All(id => !File.Exists(PathFor(id))));
 
     /// <summary>
     /// The prompt and answer files a launch leaves behind, once they are older than any record —
@@ -290,6 +352,19 @@ public sealed class ConsultationStore(
     private static DateTime Parse(string stamp, DateTime fallback) => RecordFiles.Parse(stamp, fallback);
 
     /// <summary>Torn, busy, or half-written is null: not a consultation, and the next read may find it whole.</summary>
-    private static ConsultationRecord? ReadFile(string path) =>
-        RecordFiles.Read(path, ConsultationJsonContext.Default.ConsultationRecord);
+    private ConsultationRecord? ReadFile(string path)
+    {
+        Observe(path);
+
+        return RecordFiles.Read(path, ConsultationJsonContext.Default.ConsultationRecord);
+    }
+
+    /// <summary>Tells the observer of a file that is there to be read; a path with no file opens nothing, so it costs nothing to count.</summary>
+    private void Observe(string path)
+    {
+        if (readObserved is not null && File.Exists(path))
+        {
+            readObserved(path);
+        }
+    }
 }

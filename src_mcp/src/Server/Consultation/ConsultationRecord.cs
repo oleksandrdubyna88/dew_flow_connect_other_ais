@@ -291,10 +291,31 @@ public sealed record ConsultationRecord(
     public bool IsOver => Status is ConsultationStatuses.Closed or ConsultationStatuses.Failed;
 }
 
+/// <summary>
+/// What <c>consultations/groups/&lt;group id&gt;.json</c> holds: the ids of the records of the consultants a call asked, in the order the call named
+/// them. It is how a follow-up or a close on the call's id finds its members without reading any other record.
+/// </summary>
+/// <remarks>A deserializer does not run defaults, so a file with no <c>members</c> reads as an empty list here, in one place.</remarks>
+internal sealed record GroupIndex
+{
+    public GroupIndex() { }
+
+    public GroupIndex(string group, IReadOnlyList<string> members)
+    {
+        Group = group;
+        Members = members;
+    }
+
+    public string Group { get => field ?? string.Empty; init; } = string.Empty;
+
+    public IReadOnlyList<string> Members { get => field ?? []; init; } = [];
+}
+
 [JsonSourceGenerationOptions(
     PropertyNameCaseInsensitive = true,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     WriteIndented = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ConsultationRecord))]
+[JsonSerializable(typeof(GroupIndex))]
 internal sealed partial class ConsultationJsonContext : JsonSerializerContext;

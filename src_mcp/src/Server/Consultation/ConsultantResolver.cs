@@ -96,7 +96,7 @@ public static class ConsultantResolver
     /// </remarks>
     public static ResolvedConsultant Resumed(
         ConsultationRecord record,
-        IReadOnlyDictionary<string, ConsultantChoice> consultants,
+        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants,
         IReadOnlyList<ProviderSettings> rows) =>
         Consulting(record.Runtime) is null
             ? new ResolvedConsultant.Unavailable(FrozenOnAForeignRuntime(record))
@@ -104,7 +104,7 @@ public static class ConsultantResolver
 
     private static ResolvedConsultant OnTodaysDescription(
         ConsultationRecord record,
-        IReadOnlyDictionary<string, ConsultantChoice> consultants,
+        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants,
         IReadOnlyList<ProviderSettings> rows) =>
         Today(record, consultants, rows) switch
         {
@@ -114,7 +114,39 @@ public static class ConsultantResolver
             _ => new ResolvedConsultant.Unavailable(NoLongerConfigured(record)),
         };
 
-    /// <summary>What the record's vendor id means TODAY: a definition, its OWN caller kind asked first, then the legacy path.</summary>
+    /// <summary>
+    /// What the record's consultant means TODAY. A record that names its consultant (a member of a call that asked several) resumes only on the consultant of that
+    /// NAME and that vendor (<see cref="NamedToday"/>); one that names none — asked alone, or from an older build — on what its vendor id means (<see cref="VendorToday"/>).
+    /// </summary>
+    private static ResolvedConsultant Today(
+        ConsultationRecord record,
+        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants,
+        IReadOnlyList<ProviderSettings> rows) =>
+        record.Consultant.Length > 0 ? NamedToday(record, consultants, rows) : VendorToday(record, consultants, rows);
+
+    /// <summary>
+    /// A named member's conversation goes on only where it started: the entry of its caller's list — else any caller's — whose NAME and vendor id are the
+    /// record's, a definition or a legacy reference. Two rows can share one vendor id, so a vendor id alone is not who was asked: when the entry the
+    /// conversation began on is gone, no other row of the same vendor takes its place — that would send the conversation and its continuation handle to
+    /// an endpoint nobody chose for it — and the follow-up is refused, naming the consultant.
+    /// </summary>
+    private static ResolvedConsultant NamedToday(
+        ConsultationRecord record,
+        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants,
+        IReadOnlyList<ProviderSettings> rows)
+    {
+        var own = consultants.TryGetValue(record.CallerKind, out var mine) ? mine : [];
+        var asked = (ConsultantChoice choice) => SameId(choice.Vendor, record.Vendor) && SameId(ConsultantRouting.NameOf(choice), record.Consultant);
+
+        return (own.FirstOrDefault(asked) ?? consultants.Values.SelectMany(list => list).FirstOrDefault(asked)) switch
+        {
+            null => new ResolvedConsultant.Unavailable(NoLongerConfigured(record)),
+            { IsDefinition: true } defined => new ResolvedConsultant.Definition(AsProvider(Canonical(defined))),
+            _ => Legacy(new ConsultantChoice(record.Vendor, record.Model), record.CallerKind, rows),
+        };
+    }
+
+    /// <summary>What the record's vendor id means TODAY, for a record that names no consultant: a definition, its OWN caller kind asked first, then the legacy path.</summary>
     /// <remarks>
     /// <para>The record's caller kind is asked before the others, and that is not tidiness: two caller
     /// kinds may define the same vendor id differently — one id is one vault entry, but not one set of
@@ -129,27 +161,26 @@ public static class ConsultantResolver
     /// record's frozen runtime — which <see cref="Resumed"/> allowlists before anything reaches this
     /// method — and a definition whose runtime differs is refused by the comparison above, naming both.</para>
     /// </remarks>
-    private static ResolvedConsultant Today(
+    private static ResolvedConsultant VendorToday(
         ConsultationRecord record,
-        IReadOnlyDictionary<string, ConsultantChoice> consultants,
+        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants,
         IReadOnlyList<ProviderSettings> rows) =>
         DefinedFor(record, consultants) is { } defined
             ? new ResolvedConsultant.Definition(AsProvider(Canonical(defined)))
             : Legacy(new ConsultantChoice(record.Vendor, record.Model), record.CallerKind, rows);
 
     /// <summary>
-    /// The current definition of the consultant a record was opened on (E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c>): in the record's
-    /// OWN caller's list — every consultant of it, not only the first — by NAME and vendor id first (two rows may share one vendor id; the name tells
-    /// them apart), then by vendor id alone; then in any other caller's list, as before, because one vendor id is one vault entry.
+    /// The current definition of the vendor a record that names no consultant was opened on: in the record's OWN caller's list — every consultant of it —
+    /// by vendor id, then in any other caller's list, because one vendor id is one vault entry. A legacy record (asked alone, or by an older build) has no
+    /// name to tell two rows of one vendor apart, so the vendor id is all it can be matched on; a record that names its consultant never comes here
+    /// (<see cref="NamedToday"/>).
     /// </summary>
-    private static ConsultantChoice? DefinedFor(ConsultationRecord record, IReadOnlyDictionary<string, ConsultantChoice> consultants)
+    private static ConsultantChoice? DefinedFor(ConsultationRecord record, IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants)
     {
-        var own = consultants.TryGetValue(record.CallerKind, out var mine) ? ConsultantRouting.Listed(mine) : [];
+        var own = consultants.TryGetValue(record.CallerKind, out var mine) ? mine : [];
         var sameVendor = (ConsultantChoice choice) => choice.IsDefinition && SameId(choice.Vendor, record.Vendor);
 
-        return own.FirstOrDefault(choice => sameVendor(choice) && record.Consultant.Length > 0 && SameId(ConsultantRouting.NameOf(choice), record.Consultant))
-            ?? own.FirstOrDefault(sameVendor)
-            ?? consultants.Values.SelectMany(ConsultantRouting.Listed).FirstOrDefault(sameVendor);
+        return own.FirstOrDefault(sameVendor) ?? consultants.Values.SelectMany(list => list).FirstOrDefault(sameVendor);
     }
 
     /// <summary>The allowlist's own spelling of a runtime, or null when a consultant may not run on it.</summary>
@@ -301,6 +332,15 @@ public static class ConsultantResolver
     /// (gemini, B3's code round.)
     /// </remarks>
     private static string NoLongerConfigured(ConsultationRecord record) =>
+        record.Consultant.Length > 0 ? NoLongerConfiguredConsultant(record) : NoLongerConfiguredVendor(record);
+
+    /// <summary>A resumed member whose consultant — that name on that vendor — is no longer in its caller's list: named, and never replaced by another row.</summary>
+    private static string NoLongerConfiguredConsultant(ConsultationRecord record) =>
+        $"consultation {record.Id}, opened for a '{record.CallerKind}' caller, asked the consultant '{record.Consultant}' (vendor '{record.Vendor}', runtime '{record.Runtime}'), "
+        + $"which is no longer configured for that caller — a consultation stays on the consultant it started with and is never moved to another row of the same vendor, "
+        + $"so this one cannot go on. Restore '{record.Consultant}' in {Section} or start a new consultation";
+
+    private static string NoLongerConfiguredVendor(ConsultationRecord record) =>
         $"consultation {record.Id}, opened for a '{record.CallerKind}' caller on the vendor '{record.Vendor}' "
         + $"running on '{record.Runtime}', names nothing this build can describe any more — check that caller's row "
         + $"in {Section}. A consultation stays on the vendor it started with, so this one cannot go on; start a new consultation";

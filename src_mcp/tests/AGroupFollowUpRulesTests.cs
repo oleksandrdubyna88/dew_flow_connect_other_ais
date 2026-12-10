@@ -141,12 +141,9 @@ public sealed class AGroupFollowUpRulesTests
     [Fact]
     public void AFurtherConsultantsConversation_ResumesOnItsOwnEntry_NotRefusedAsNamingNothing()
     {
-        var consultants = new Dictionary<string, ConsultantChoice>
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("first", Runtime: "codex", ExecutablePath: "/bin/first")
-            {
-                Also = [new ConsultantChoice("second", Runtime: "codex", ExecutablePath: "/bin/second")],
-            },
+            [CallerIdentity.Claude] = [new("first", Runtime: "codex", ExecutablePath: "/bin/first"), new ConsultantChoice("second", Runtime: "codex", ExecutablePath: "/bin/second")],
         };
 
         var row = Row(ConsultantResolver.Resumed(Opened("second", "second"), consultants, []));
@@ -158,12 +155,9 @@ public sealed class AGroupFollowUpRulesTests
     [Fact]
     public void TwoRowsOnOneVendorId_AreToldApartByTheirName()
     {
-        var consultants = new Dictionary<string, ConsultantChoice>
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("codex", Runtime: "codex", ExecutablePath: "/bin/one", Row: """{"id":"codex-one"}""")
-            {
-                Also = [new ConsultantChoice("codex", Runtime: "codex", ExecutablePath: "/bin/two", Row: """{"id":"codex-two"}""")],
-            },
+            [CallerIdentity.Claude] = [new("codex", Runtime: "codex", ExecutablePath: "/bin/one", Row: """{"id":"codex-one"}"""), new ConsultantChoice("codex", Runtime: "codex", ExecutablePath: "/bin/two", Row: """{"id":"codex-two"}""")],
         };
 
         Row(ConsultantResolver.Resumed(Opened("codex", "codex-two"), consultants, [])).ExecutablePath.Should().Be("/bin/two");
@@ -174,11 +168,50 @@ public sealed class AGroupFollowUpRulesTests
     [Fact]
     public void AFurtherConsultantOfAnotherCaller_IsFoundByItsVendorIdAsAnyOtherCallersEntryWas()
     {
-        var consultants = new Dictionary<string, ConsultantChoice>
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Gemini] = new("g-first", Runtime: "codex") { Also = [new ConsultantChoice("shared", Runtime: "codex", ExecutablePath: "/bin/shared")] },
+            [CallerIdentity.Gemini] = [new("g-first", Runtime: "codex"), new ConsultantChoice("shared", Runtime: "codex", ExecutablePath: "/bin/shared")],
         };
 
         Row(ConsultantResolver.Resumed(Opened("shared", "shared"), consultants, [])).ExecutablePath.Should().Be("/bin/shared");
+    }
+
+    // ---------- a member whose entry is gone is refused, never moved to another row of the same vendor ----------
+
+    private static ConsultantChoice CodexRow(string id, string exe) => new("codex", Runtime: "codex", ExecutablePath: exe, Row: $$"""{"id":"{{id}}"}""");
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> Claude(params ConsultantChoice[] list) =>
+        new Dictionary<string, IReadOnlyList<ConsultantChoice>> { [CallerIdentity.Claude] = list };
+
+    [Fact]
+    public void AMemberWhoseRowWasRemoved_IsRefusedNamingIt_NotResumedOnTheOtherRowOfTheSameVendor()
+    {
+        // Two rows share the vendor id 'codex'; the conversation began on the SECOND, which has since been removed.
+        var consultants = Claude(CodexRow("codex-one", "/bin/one"));
+
+        var resolved = ConsultantResolver.Resumed(Opened("codex", "codex-two"), consultants, []);
+
+        resolved.Should().BeOfType<ResolvedConsultant.Unavailable>("the conversation and its handle must not go to an endpoint nobody chose for it");
+        ((ResolvedConsultant.Unavailable)resolved).Why.Should().Contain("codex-two").And.Contain("no longer configured");
+    }
+
+    [Fact]
+    public void AMemberIsMatchedOnItsNameAndItsVendor_ARowOfTheSameNameOnAnotherVendorIsNotIt()
+    {
+        var consultants = Claude(new ConsultantChoice("another-vendor", Runtime: "codex", ExecutablePath: "/bin/other", Row: """{"id":"codex-two"}"""));
+
+        var resolved = ConsultantResolver.Resumed(Opened("codex", "codex-two"), consultants, []);
+
+        ((ResolvedConsultant.Unavailable)resolved).Why.Should().Contain("codex-two").And.Contain("no longer configured");
+    }
+
+    [Fact]
+    public void ARecordThatNamesNoConsultant_StillResumesOnItsVendorAlone_AsEveryOlderRecordDoes()
+    {
+        var consultants = Claude(CodexRow("codex-one", "/bin/one"));
+
+        var resolved = ConsultantResolver.Resumed(Opened("codex", "codex-one") with { Consultant = string.Empty }, consultants, []);
+
+        Row(resolved).ExecutablePath.Should().Be("/bin/one", "an older record has no name to tell two rows of one vendor apart");
     }
 }

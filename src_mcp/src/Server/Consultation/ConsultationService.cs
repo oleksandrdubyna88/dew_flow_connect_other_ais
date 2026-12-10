@@ -37,12 +37,16 @@ public sealed class ConsultationService(
     Func<string, string?> env,
     Noticing noticing,
     // The vault, for the one kind of consultant that authenticates with a key (ConsultantTurnInputs.TakesAKey).
-    VaultKeys keys)
+    VaultKeys keys,
+    // The clock the group's counter and records read; the machine's own unless a test pins it.
+    TimeProvider? clock = null,
+    // The store, when a test needs to see or fail its reads and writes; the data directory's own otherwise.
+    ConsultationStore? store = null)
 {
     public const string PromptId = "consult";
 
     private readonly FilesystemInvariant _invariant = new(launcher);
-    private readonly ConsultationStore _store = new(
+    private readonly ConsultationStore _store = store ?? new(
         settings.DataDir,
         problem => log.Warning("consultations: {Problem}", problem),
         // Every state change reaches the log, and none of them can fail because of it: the record
@@ -78,7 +82,7 @@ public sealed class ConsultationService(
     /// the same turn run for each, in its own unit so this file does not grow. Its refusals go through <see cref="Error"/>, the one boundary.
     /// </summary>
     private ConsultationFanOut FanOut => field ??= new(
-        settings, Turns, Failed, _store, _counter, context, _invariant, VendorRefusal, ShapedTreeAsync, Error, log);
+        settings, Turns, Failed, _store, _counter, context, _invariant, VendorRefusal, ShapedTreeAsync, Error, log, clock ?? TimeProvider.System);
 
     /// <summary>
     /// The answer schema, on disk once — the first time a consultation needs it — rather than on every launch.

@@ -237,6 +237,32 @@ public sealed class AGroupIsFollowedUpAndClosedTests : ConsultGroupScenarioBase
         RecordsOf(group).Should().ContainSingle().Which.Outcome.Should().Be("abandoned");
     }
 
+    private static ConsultantChoice Entry(string id) => new("codex", Model: ModelOf(id), Runtime: "codex", ExecutablePath: FakeCliExe, Row: $$"""{"id":"{{id}}"}""");
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> Claude(params ConsultantChoice[] list) =>
+        new Dictionary<string, IReadOnlyList<ConsultantChoice>> { [CallerIdentity.Claude] = list };
+
+    [Fact]
+    public async Task AMemberWhoseRowWasRemoved_IsSkippedByName_AndItsOwnIdIsRefused_NeitherIsServedByTheOtherRowOfTheSameVendor()
+    {
+        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
+        Script(Both);
+        var first = await Consult(Service(providers: [], consultants: Claude(Entry("codex-a"), Entry("codex-b"))), Problem);
+        NoError(first);
+        var group = first.GetProperty("consultationId").GetString()!;
+        var gates = new Gates(this);
+        var afterwards = Service(providers: [], consultants: Claude(Entry("codex-a")), launcher: gates.Launcher);
+
+        var whole = await Consult(afterwards, Verified, id: group);
+        var alone = await Consult(afterwards, Verified, id: IdOf(first, "codex-b"));
+
+        NoError(whole);
+        Statuses(whole).Should().Equal("answered", "skipped");
+        Row(whole, "codex-b").GetProperty("reason").GetString().Should().Contain("codex-b").And.Contain("no longer configured");
+        Refusal(alone).Should().Contain("codex-b").And.Contain("no longer configured");
+        gates.Launches.Should().ContainSingle("only the member whose row is still configured was launched — the other row of the same vendor never took the conversation");
+    }
+
     [Fact]
     public async Task StatusListsTheConsultantAndTheGroupOfEachOpenConversation()
     {

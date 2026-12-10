@@ -35,8 +35,8 @@ internal sealed record GroupFollowUp(TurnCaller Caller, string Group, string Rep
 /// caller's own cancellation leaves as an exception — after every record is settled.</para>
 /// <para><b>A follow-up on the call's id</b> (E1.S4, D8; <see cref="FollowUpAsync"/>) reuses the same run: it picks the members that can still answer, one counter
 /// take for the whole call, the same gate and watch, and the same reply with the members it could not ask listed as <c>skipped</c>.</para>
-/// <para><b>Accepted until E1.S5:</b> every member writes its health under the FIRST consultant's caller-kind key, through the call's gate; a
-/// further consultant's own key is the health story's.</para>
+/// <para><b>Nothing a failed setup leaves behind.</b> The counter is taken before the setup (D10), so a setup that fails — an unwritable data directory, a snapshot
+/// that throws — returns the take once, settles every record it had written as failed, and answers an error that names the step.</para>
 /// </remarks>
 internal sealed class ConsultationFanOut(
     PanelSettings settings,
@@ -49,8 +49,12 @@ internal sealed class ConsultationFanOut(
     Func<ProviderSettings, string> vendorRefusal,
     Func<string, CancellationToken, Task<string>> shapedTree,
     Func<string, string, string> refuse,
-    Serilog.ILogger log)
+    Serilog.ILogger log,
+    TimeProvider clock)
 {
+    /// <summary>The instant the call reads, from the injected clock — never the machine's own.</summary>
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
     /// <summary>A configured consultant as it stands: something that can be asked, or the sentence that says why not.</summary>
     private abstract record Slot(string Name)
     {
@@ -73,6 +77,20 @@ internal sealed class ConsultationFanOut(
     /// <summary>The question every member of the call is asked.</summary>
     private sealed record Ask(string Repo, string Problem, IReadOnlyList<string> Files);
 
+    /// <summary>What a call is made of once everything before its launch is done: the places in the reply, the one start, and the call's watch.</summary>
+    private sealed record Prepared(string Group, Ask Ask, IReadOnlyList<Place> Places, TurnStart Start, TreeWatch Watch);
+
+    /// <summary>
+    /// How far the setup before a launch got: the step it is in, and every member whose record may be on disk. Only the setup's own catch reads it, to say
+    /// WHAT failed and to settle what was written.
+    /// </summary>
+    private sealed class Progress
+    {
+        public string Step { get; set; } = string.Empty;
+
+        public List<Seat> Written { get; } = [];
+    }
+
     /// <summary>A member of a follow-up as it stands: askable (with the record it continues), or the sentence that says why not.</summary>
     private sealed record Chosen(GroupSeat Seat, Slot.Askable? Who, string Why);
 
@@ -85,27 +103,62 @@ internal sealed class ConsultationFanOut(
             return refuse(NoneAskable(slots), "ConsultationFanOut.NoneAskable");
         }
 
-        // THE CALL IS COUNTED ONCE, LAST, immediately before anything is launched (D10) — the order a call that asks one has always kept, for the reason it states.
-        var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, DateTime.UtcNow);
+        // THE CALL IS COUNTED ONCE, immediately before anything is launched (D10) — the order a call that asks one has always kept, for the reason it states.
+        // What is set up between the take and the launch can fail, so the take is returned once when it does (SetUpFailed).
+        var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, Now);
         if (!counted.Allowed)
         {
             return refuse(counted.CapSentence(settings.ConsultCallsPerSession), "ConsultationFanOut.CapSpent");
         }
 
+        var progress = new Progress();
+        Prepared prepared;
+        try
+        {
+            prepared = await PreparedAsync(call, slots, askable, counted, progress, ct);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            SetUpFailed(progress, counted, e);
+            if (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            return refuse(SetUpSentence(progress.Step, e), "ConsultationFanOut.SetUpFailed");
+        }
+
+        return await RunAndReplyAsync(prepared, counted, ct);
+    }
+
+    /// <summary>
+    /// Everything before the first launch: the head, the one snapshot and the one shaped tree every member shares (D4), the group index and every member's
+    /// record — written under the repository lock the caller holds, BEFORE any launch (D7).
+    /// </summary>
+    private async Task<Prepared> PreparedAsync(GroupCall call, IReadOnlyList<Slot> slots, IReadOnlyList<Slot.Askable> askable, CounterOutcome counted, Progress progress, CancellationToken ct)
+    {
         var gate = new CallGate();
         var watch = new TreeWatch(gate);
         var caller = call.Caller with { CounterNote = counted.Note, Take = CounterTake.Nothing, Gate = gate };
         var group = ConsultationStore.NewId();
+        progress.Step = "reading the checkout's head";
         var (sha, branch) = await context.HeadAsync(call.Repo, ct);
-        var opening = new NewConsultation.Opening(call.Repo, sha, branch, DateTime.UtcNow, call.WorkItem, settings.ConsultTurns);
+        var opening = new NewConsultation.Opening(call.Repo, sha, branch, Now, call.WorkItem, settings.ConsultTurns);
         var names = askable.Select(slot => slot.Name).ToList();
         var seats = askable.Select(slot => SeatOf(slot, caller, opening, group, names)).ToList();
         // Taken ONCE and shared: every consultant is shown the same tree, every comparison is against this snapshot, and the watch is the call's.
-        var start = new TurnStart(await invariant.SnapshotAsync(call.Repo, ct), await shapedTree(call.Repo, ct)) { Watch = watch };
+        progress.Step = "taking the checkout's first snapshot";
+        var snapshot = await invariant.SnapshotAsync(call.Repo, ct);
+        progress.Step = "shaping the working tree";
+        var start = new TurnStart(snapshot, await shapedTree(call.Repo, ct)) { Watch = watch };
 
-        // Membership is durable before ANY launch, under the repository lock (D7).
+        // Membership is durable before ANY launch, under the repository lock (D7): the index first, so a call that stops after any record still has its members named.
+        progress.Step = "writing the group index";
+        store.WriteGroup(group, [.. seats.Select(seat => seat.Record.Id)]);
         foreach (var seat in seats)
         {
+            progress.Step = $"writing the record of {seat.Who.Name}";
+            progress.Written.Add(seat);
             store.Write(seat.Record);
         }
 
@@ -114,33 +167,73 @@ internal sealed class ConsultationFanOut(
         var seated = new Queue<Seat>(seats);
         var places = slots.Select<Slot, Place>(slot => slot is Slot.Refused no ? new Place.Decided(Unasked(no)) : new Place.Runs(seated.Dequeue())).ToList();
 
-        return await RunAndReplyAsync(group, new Ask(call.Repo, call.Problem, call.Files), places, start, counted, watch, ct);
+        return new Prepared(group, new Ask(call.Repo, call.Problem, call.Files), places, start, watch);
     }
+
+    /// <summary>
+    /// A setup that failed leaves nothing behind: the take is returned ONCE, and every member whose record was written is settled as failed, so no half
+    /// a group stays <c>asking</c>. Best effort for the records — the fault may be that the data directory cannot be written, and a record that stays
+    /// <c>asking</c> is then swept as any other (<see cref="ConsultationStore.Sweep"/>).
+    /// </summary>
+    private void SetUpFailed(Progress progress, CounterOutcome counted, Exception fault)
+    {
+        log.Warning(fault, "consultation group: the setup failed while {Step}; the call is given back", progress.Step);
+        foreach (var seat in progress.Written)
+        {
+            Unlaunched(seat, progress.Step);
+        }
+
+        counter.GiveBack(counted.Take, Now);
+    }
+
+    /// <summary>One member that was written and never launched, ended as failed with the step that stopped the call.</summary>
+    private void Unlaunched(Seat seat, string step)
+    {
+        if (store.Read(seat.Record.Id) is not { Status: ConsultationStatuses.Asking } current)
+        {
+            return;
+        }
+
+        var stamp = ConsultationStore.Stamp(Now);
+        failedTurns.Quietly(() => store.Write(current with
+        {
+            Status = ConsultationStatuses.Failed,
+            Reason = $"the call could not be set up while {step} — nothing was launched for this consultant",
+            FailureKind = ConsultFailureKinds.RecordFailed,
+            FailureCure = "start a new consultation — nothing was sent to this consultant, and the call was given back",
+            EndedUtc = stamp,
+            UpdatedUtc = stamp,
+        }));
+    }
+
+    /// <summary>What the caller reads when the setup failed: the step, the fault, and that nothing was sent or counted.</summary>
+    private static string SetUpSentence(string step, Exception fault) =>
+        $"the consultation could not be set up — {step} failed: {ConsultFailures.Safe(fault.Message)}. Nothing was sent to any consultant and the call was not counted";
 
     /// <summary>
     /// Runs every seat at once, gives the call back when the GROUP says so, and writes the one reply. The members come back in the order they were
     /// seated and are put into their places in the reply, whatever the order they ended in.
     /// </summary>
-    private async Task<string> RunAndReplyAsync(string group, Ask ask, IReadOnlyList<Place> places, TurnStart start, CounterOutcome counted, TreeWatch watch, CancellationToken ct)
+    private async Task<string> RunAndReplyAsync(Prepared prepared, CounterOutcome counted, CancellationToken ct)
     {
-        var ended = await RunAllAsync([.. places.OfType<Place.Runs>().Select(run => run.Seat)], ask, start, ct);
+        var ended = await RunAllAsync([.. prepared.Places.OfType<Place.Runs>().Select(run => run.Seat)], prepared.Ask, prepared.Start, ct);
         var seated = new Queue<GroupMember>(ended);
-        var members = places.Select(place => place is Place.Decided decided ? decided.Member : seated.Dequeue()).ToList();
+        var members = prepared.Places.Select(place => place is Place.Decided decided ? decided.Member : seated.Dequeue()).ToList();
 
         // The GROUP gives the call back, once, and only when nobody answered (D10).
         if (ConsultationGroup.GivesTheCallBack(members))
         {
-            counter.GiveBack(counted.Take, DateTime.UtcNow);
+            counter.GiveBack(counted.Take, Now);
         }
 
-        var alert = watch.Seen is { Count: > 0 } seen ? FilesystemSnapshot.Sentence(seen) : string.Empty;
+        var alert = prepared.Watch.Seen is { Count: > 0 } seen ? FilesystemSnapshot.Sentence(seen) : string.Empty;
 
         return JsonSerializer.Serialize(
-            ConsultationGroup.Reply(group, settings.ConsultTurns, members, alert, counted.Note), ServerJsonContext.Default.ConsultGroupAnswer);
+            ConsultationGroup.Reply(prepared.Group, settings.ConsultTurns, members, alert, counted.Note), ServerJsonContext.Default.ConsultGroupAnswer);
     }
 
-    /// <summary>Whether this id is the id of a call that asked several — the records that carry it are the group (D7).</summary>
-    public bool Holds(string id) => store.OfGroup(id).Count > 0;
+    /// <summary>Whether this id is the id of a call that asked several — a group index carries it, and no record does (D7). One existence check each; no scan.</summary>
+    public bool Holds(string id) => store.IsGroup(id);
 
     /// <summary>
     /// A follow-up on the consultation's own id (E1.S4, D8): the report goes, in parallel, to every member that can still answer, each on its own vendor
@@ -170,31 +263,57 @@ internal sealed class ConsultationFanOut(
             return refuse(GroupFollowUps.NoneCanTake(call.Group, chosen.Select(one => (one.Seat.Name, one.Why))), "ConsultationFanOut.NoneCanTake");
         }
 
-        // THE CALL IS COUNTED ONCE, LAST, as a new call is (D10): a follow-up that nobody can take above counted nothing.
-        var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, DateTime.UtcNow);
+        // THE CALL IS COUNTED ONCE, LAST, as a new call is (D10): a follow-up that nobody can take above counted nothing. The take is returned once
+        // when what is set up before the launch fails.
+        var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, Now);
         if (!counted.Allowed)
         {
             return refuse(counted.CapSentence(settings.ConsultCallsPerSession), "ConsultationFanOut.CapSpent");
         }
 
+        var progress = new Progress();
+        Prepared prepared;
+        try
+        {
+            prepared = await FollowUpPreparedAsync(call, chosen, counted, progress, ct);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            SetUpFailed(progress, counted, e);
+            if (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            return refuse(SetUpSentence(progress.Step, e), "ConsultationFanOut.SetUpFailed");
+        }
+
+        return await RunAndReplyAsync(prepared, counted, ct);
+    }
+
+    /// <summary>The follow-up's own setup: the members that are asked, the tree shaped once for those re-sent it, and the one snapshot.</summary>
+    private async Task<Prepared> FollowUpPreparedAsync(GroupFollowUp call, IReadOnlyList<Chosen> chosen, CounterOutcome counted, Progress progress, CancellationToken ct)
+    {
         var gate = new CallGate();
         var watch = new TreeWatch(gate);
         var caller = call.Caller with { CounterNote = counted.Note, Take = CounterTake.Nothing, Gate = gate };
         var seats = chosen.Where(one => one.Who is not null).Select(one => SeatOf(one.Who!, one.Seat.Record!, caller)).ToList();
         // The tree is shaped once, for the members that are re-sent it — a vendor that keeps the conversation is not (ConsultationTurnRunner.NeedsTheTree).
+        progress.Step = "shaping the working tree";
         var tree = seats.Any(seat => ConsultationTurnRunner.NeedsTheTree(seat.Record)) ? await shapedTree(call.Repo, ct) : string.Empty;
+        progress.Step = "taking the checkout's first snapshot";
         var start = new TurnStart(await invariant.SnapshotAsync(call.Repo, ct), tree) { Watch = watch };
         log.Information("consultation group {Group}: follow-up to {Count} of {Total} consultants in {Repo}", call.Group, seats.Count, chosen.Count, call.Repo);
         var seated = new Queue<Seat>(seats);
         var places = chosen.Select<Chosen, Place>(one => one.Who is null ? new Place.Decided(Skipped(one)) : new Place.Runs(seated.Dequeue())).ToList();
 
-        return await RunAndReplyAsync(call.Group, new Ask(call.Repo, call.Problem, call.Files), places, start, counted, watch, ct);
+        return new Prepared(call.Group, new Ask(call.Repo, call.Problem, call.Files), places, start, watch);
     }
 
     /// <summary>A member of a follow-up: the rules of a follow-up on one conversation, asked of this one, then what it resumes on today.</summary>
     private Chosen Choose(GroupSeat seat, GroupFollowUp call)
     {
-        if (GroupFollowUps.Refusal(seat, call.Caller.Id, DateTime.UtcNow, settings.ConsultIdle, call.Problem) is { } why)
+        if (GroupFollowUps.Refusal(seat, call.Caller.Id, Now, settings.ConsultIdle, call.Problem) is { } why)
         {
             return new Chosen(seat, null, why);
         }
