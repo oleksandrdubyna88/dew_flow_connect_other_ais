@@ -27,17 +27,17 @@ public static class ConsultHealthKeys
     /// The key of <paramref name="name"/> for this caller kind, from its place in the caller's list: the first is the kind's own key, any other — one
     /// that is listed further down, or none longer listed — the <c>also-</c> form. An empty name is a conversation asked alone: the first.
     /// </summary>
-    public static string For(IReadOnlyDictionary<string, ConsultantChoice> consultants, string callerKind, string name) =>
+    public static string For(IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants, string callerKind, string name) =>
         name.Length == 0 || ConsultantRouting.NameOf(ConsultantRouting.AllFor(consultants, callerKind)[0]).Equals(name, StringComparison.OrdinalIgnoreCase)
             ? callerKind
             : Of(callerKind, name, first: false);
 
     /// <summary>The key a record's health is kept under: its caller kind and the consultant it was asked of.</summary>
-    internal static string OfRecord(IReadOnlyDictionary<string, ConsultantChoice> consultants, ConsultationRecord record) =>
+    internal static string OfRecord(IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants, ConsultationRecord record) =>
         For(consultants, record.CallerKind, record.Consultant);
 
     /// <summary>Every key the current setting configures — the first of each caller kind and every further consultant.</summary>
-    public static IReadOnlySet<string> Configured(IReadOnlyDictionary<string, ConsultantChoice> consultants) =>
+    public static IReadOnlySet<string> Configured(IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants) =>
         new HashSet<string>(
             CallerIdentity.Kinds.SelectMany(kind => ConsultantRouting.AllFor(consultants, kind).Select(choice => For(consultants, kind, ConsultantRouting.NameOf(choice)))),
             StringComparer.Ordinal);

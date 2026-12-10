@@ -126,9 +126,9 @@ public sealed class TheAskingLinesSayWhatTheyRanWithTests : ConsultScenarioBase
             DataDir = _data,
             ReviewerTimeout = TimeSpan.FromSeconds(60),
             ConsultEnabled = true,
-            Consultants = new Dictionary<string, ConsultantChoice>
+            Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Claude] = new("codex", Runtime: "codex", ExecutablePath: FakeCliExe),
+                [CallerIdentity.Claude] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
             },
         };
 
@@ -160,9 +160,9 @@ public sealed class TheAskingLinesSayWhatTheyRanWithTests : ConsultScenarioBase
             DataDir = _data,
             ReviewerTimeout = TimeSpan.FromSeconds(60),
             ConsultEnabled = true,
-            Consultants = new Dictionary<string, ConsultantChoice>
+            Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Claude] = new("codex", Runtime: "codex", ExecutablePath: FakeCliExe),
+                [CallerIdentity.Claude] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
             },
         };
 
@@ -261,9 +261,9 @@ public sealed class TheAskingLinesSayWhatTheyRanWithTests : ConsultScenarioBase
                 ? new ProcessResult(0, help, string.Empty, TimedOut: false)
                 : new ProcessResult(0, """{"type":"result","subtype":"success","is_error":false,"result":"Check the separator.","session_id":"67289235-65f7-40b5-9532-e63515d90f30"}""", string.Empty, TimedOut: false)),
         });
-        var claude = new Dictionary<string, ConsultantChoice>
+        var claude = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("claude", Runtime: "claude", ExecutablePath: FakeCliExe),
+            [CallerIdentity.Claude] = [new("claude", Runtime: "claude", ExecutablePath: FakeCliExe)],
         };
 
         var reply = await Consult(Service(providers: [], consultants: claude, launcher: launcher), "why is the count wrong");

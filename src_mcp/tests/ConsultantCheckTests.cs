@@ -70,9 +70,9 @@ public sealed class ConsultantCheckTests : IDisposable
         DataDir = _data,
         ReviewerTimeout = timeout ?? TimeSpan.FromSeconds(60),
         ConsultEnabled = enabled,
-        Consultants = new Dictionary<string, ConsultantChoice>
+        Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new(runtime, Runtime: runtime, ExecutablePath: FakeCliExe),
+            [CallerIdentity.Claude] = [new(runtime, Runtime: runtime, ExecutablePath: FakeCliExe)],
         },
     };
 
@@ -504,9 +504,9 @@ public sealed class ConsultantCheckTests : IDisposable
         var settings = Settings() with
         {
             ConsultantHomesRoot = homes,
-            Consultants = new Dictionary<string, ConsultantChoice>
+            Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Claude] = new("mistral", Model: "glm-5-3", Runtime: "vibe", ExecutablePath: PlayedVibe.Exe),
+                [CallerIdentity.Claude] = [new("mistral", Model: "glm-5-3", Runtime: "vibe", ExecutablePath: PlayedVibe.Exe)],
             },
         };
 
@@ -539,9 +539,9 @@ public sealed class ConsultantCheckTests : IDisposable
         var settings = Settings() with
         {
             ConsultantHomesRoot = homes,
-            Consultants = new Dictionary<string, ConsultantChoice>
+            Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Claude] = new("mistral", Model: string.Empty, Runtime: "vibe", ExecutablePath: PlayedVibe.Exe),
+                [CallerIdentity.Claude] = [new("mistral", Model: string.Empty, Runtime: "vibe", ExecutablePath: PlayedVibe.Exe)],
             },
         };
 
@@ -556,9 +556,9 @@ public sealed class ConsultantCheckTests : IDisposable
     private PanelSettings VibeSettings(string homesRoot) => Settings() with
     {
         ConsultantHomesRoot = homesRoot,
-        Consultants = new Dictionary<string, ConsultantChoice>
+        Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("mistral", Model: "glm-5-3", Runtime: "vibe", ExecutablePath: PlayedVibe.Exe),
+            [CallerIdentity.Claude] = [new("mistral", Model: "glm-5-3", Runtime: "vibe", ExecutablePath: PlayedVibe.Exe)],
         },
     };
 

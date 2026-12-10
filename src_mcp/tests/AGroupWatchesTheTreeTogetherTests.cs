@@ -175,9 +175,9 @@ public sealed class AGroupWatchesTheTreeTogetherTests : ConsultGroupScenarioBase
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
         Script(new Dictionary<string, Says> { ["codex-w"] = new("Advice from the writer.") { WritesFile = "Written.cs" } });
         using var denied = new DeniedFirstLaunch();
-        var map = new Dictionary<string, ConsultantChoice>
+        var map = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("antigravity", AgyModel, Runtime: "antigravity", ExecutablePath: FakeCliExe) { Also = [Choice("codex-w")] },
+            [CallerIdentity.Claude] = [new("antigravity", AgyModel, Runtime: "antigravity", ExecutablePath: FakeCliExe), Choice("codex-w")],
         };
         var gates = new Gates(this, AgyModel, ModelOf("codex-w"));
         var service = Service(providers: [], consultants: map, launcher: gates.Launcher);

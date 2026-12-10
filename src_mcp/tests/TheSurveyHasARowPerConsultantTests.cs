@@ -49,9 +49,9 @@ public sealed class TheSurveyHasARowPerConsultantTests : IDisposable
         DataDir = _data,
         ConsultEnabled = true,
         ReviewerTimeout = TimeSpan.FromSeconds(60),
-        Consultants = new Dictionary<string, ConsultantChoice>
+        Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = consultants[0] with { Also = [.. consultants.Skip(1)] },
+            [CallerIdentity.Claude] = consultants,
         },
     };
 
@@ -157,6 +157,22 @@ public sealed class TheSurveyHasARowPerConsultantTests : IDisposable
         File.Exists(Health("claude.check.json")).Should().BeTrue();
         File.Exists(Health("also-claude-codex-2.check.json")).Should().BeFalse();
         said.GetProperty("vendor").GetString().Should().Be("codex-1");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task TheCheckOfAnEmptyConsultantName_IsAUsageError_LikeAnUnknownName_AndNeverTheFirstConsultant(string name)
+    {
+        FakeAnswers();
+        var settings = Settings(Codex("codex-1", FakeCliExe), Codex("codex-2", FakeCliExe));
+
+        var (code, said, err) = await CheckAsync(settings, "--caller", "claude", "--consultant", name);
+
+        code.Should().Be(65, "a name that was given and is empty names nobody — the first is chosen only when the flag is left out");
+        said.ValueKind.Should().Be(JsonValueKind.Undefined, "nothing was checked");
+        err.Should().Contain("codex-1").And.Contain("codex-2");
+        Directory.Exists(Path.Combine(_data, "consultations", "health")).Should().BeFalse("nothing was launched or written");
     }
 
     [Fact]

@@ -29,9 +29,9 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class AKimiConsultationScenarioTests : ConsultScenarioBase
 {
-    private static readonly IReadOnlyDictionary<string, ConsultantChoice> OnKimi = new Dictionary<string, ConsultantChoice>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> OnKimi = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
     {
-        [CallerIdentity.Claude] = new("my-kimi", Runtime: "kimi"),
+        [CallerIdentity.Claude] = [new("my-kimi", Runtime: "kimi")],
     };
 
     /// <summary>The homes root, inside the scenario's data directory — removed with it, and never the machine's own local data.</summary>

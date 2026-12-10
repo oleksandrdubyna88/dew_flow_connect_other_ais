@@ -43,9 +43,9 @@ public abstract class ConsultGroupScenarioBase : ConsultScenarioBase
     protected static ConsultantChoice Choice(string name) => new(name, Model: ModelOf(name), Runtime: "codex", ExecutablePath: FakeCliExe);
 
     /// <summary>The caller map for a Claude caller whose consultants are <paramref name="names"/>, the first one first.</summary>
-    protected static IReadOnlyDictionary<string, ConsultantChoice> Consultants(params string[] names) => new Dictionary<string, ConsultantChoice>
+    protected static IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> Consultants(params string[] names) => new Dictionary<string, IReadOnlyList<ConsultantChoice>>
     {
-        [CallerIdentity.Claude] = Choice(names[0]) with { Also = [.. names.Skip(1).Select(Choice)] },
+        [CallerIdentity.Claude] = [.. names.Select(Choice)],
     };
 
     /// <summary>Writes the steering file: what each consultant's model answers. Cleared with the rest of the fake's variables.</summary>

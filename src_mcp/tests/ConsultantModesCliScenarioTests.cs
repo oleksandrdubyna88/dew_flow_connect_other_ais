@@ -247,9 +247,9 @@ public sealed class ConsultantModesCliScenarioTests : IDisposable
         {
             Providers = [],
             DataDir = _data,
-            Consultants = new Dictionary<string, CoaiMcp.Server.ConsultantChoice>
+            Consultants = new Dictionary<string, IReadOnlyList<CoaiMcp.Server.ConsultantChoice>>
             {
-                ["claude"] = new("local", "qwen3-coder", Runtime: "local", BaseUrl: "http://127.0.0.1:9/v1"),
+                ["claude"] = [new("local", "qwen3-coder", Runtime: "local", BaseUrl: "http://127.0.0.1:9/v1")],
             },
         };
 

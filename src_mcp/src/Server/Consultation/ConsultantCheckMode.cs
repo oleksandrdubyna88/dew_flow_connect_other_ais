@@ -200,9 +200,12 @@ internal static class ConsultantCheckMode
             ? asked.Trim().ToLowerInvariant()
             : string.Empty;
 
-    /// <summary>The consultant <c>--consultant</c> names among the caller's, the first when none is named — or null when the name is nobody's.</summary>
+    /// <summary>
+    /// The consultant <c>--consultant</c> names among the caller's — the first when the flag is left out — or null when the name is nobody's. A name that is given
+    /// and is empty or only white space names nobody: it is a request fault like any unknown name, never a silent choice of the first.
+    /// </summary>
     private static ConsultantChoice? ConsultantOf(string[] args, IReadOnlyList<ConsultantChoice> configured) =>
-        Program.Flags(args).TryGetValue("--consultant", out var asked) && asked.Trim().Length > 0
+        Program.Flags(args).TryGetValue("--consultant", out var asked)
             ? configured.FirstOrDefault(choice => ConsultantRouting.NameOf(choice).Equals(asked.Trim(), StringComparison.OrdinalIgnoreCase))
             : configured[0];
 

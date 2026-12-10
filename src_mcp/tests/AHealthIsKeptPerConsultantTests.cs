@@ -78,9 +78,9 @@ public sealed class AHealthIsKeptPerConsultantTests : ConsultGroupScenarioBase
     public async Task ThePreflightSaysConsIsAvailable_WhenAtLeastOneConsultantCanBeAsked()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var map = new Dictionary<string, ConsultantChoice>
+        var map = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("nobody", Runtime: "no-such-runtime") { Also = [Choice("codex-a")] },
+            [CallerIdentity.Claude] = [new("nobody", Runtime: "no-such-runtime"), Choice("codex-a")],
         };
         var service = Service(providers: [], consultants: map);
 
@@ -94,9 +94,9 @@ public sealed class AHealthIsKeptPerConsultantTests : ConsultGroupScenarioBase
     public async Task WhenNoConsultantCanBeAsked_ThePreflightIsTheSentenceACallWouldRefuseWith()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var map = new Dictionary<string, ConsultantChoice>
+        var map = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("nobody-one", Runtime: "no-such-runtime") { Also = [new ConsultantChoice("nobody-two", Runtime: "no-such-runtime")] },
+            [CallerIdentity.Claude] = [new("nobody-one", Runtime: "no-such-runtime"), new ConsultantChoice("nobody-two", Runtime: "no-such-runtime")],
         };
         var service = Service(providers: [], consultants: map);
 
@@ -111,9 +111,9 @@ public sealed class AHealthIsKeptPerConsultantTests : ConsultGroupScenarioBase
     public void OneConsultantsPreflightIsTheSentenceItAlwaysWas()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var service = Service(providers: [], consultants: new Dictionary<string, ConsultantChoice>
+        var service = Service(providers: [], consultants: new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("nobody", Runtime: "no-such-runtime"),
+            [CallerIdentity.Claude] = [new("nobody", Runtime: "no-such-runtime")],
         });
 
         var preflight = service.ConsultPreflight();

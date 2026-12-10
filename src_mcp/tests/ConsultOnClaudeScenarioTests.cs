@@ -26,9 +26,9 @@ public sealed class ConsultOnClaudeScenarioTests : ConsultScenarioBase
 {
     private const string Session = "67289235-65f7-40b5-9532-e63515d90f30";
 
-    private static readonly IReadOnlyDictionary<string, ConsultantChoice> OnClaude = new Dictionary<string, ConsultantChoice>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> OnClaude = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
     {
-        [CallerIdentity.Claude] = new("claude", Runtime: "claude", ExecutablePath: FakeCliExe),
+        [CallerIdentity.Claude] = [new("claude", Runtime: "claude", ExecutablePath: FakeCliExe)],
     };
 
     private static string Help(string name) =>

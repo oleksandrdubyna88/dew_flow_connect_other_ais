@@ -7,9 +7,9 @@ namespace CoaiMcp.Tests;
 /// <summary>E1.S5 (D13): the health key of a consultant is built in one place — <c>&lt;kind&gt;</c> for a caller's first, <c>also-&lt;kind&gt;-&lt;name&gt;</c> for a further one.</summary>
 public sealed class ConsultHealthKeysTests
 {
-    private static IReadOnlyDictionary<string, ConsultantChoice> Map() => new Dictionary<string, ConsultantChoice>
+    private static IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> Map() => new Dictionary<string, IReadOnlyList<ConsultantChoice>>
     {
-        [CallerIdentity.Claude] = new("one", Runtime: "codex") { Also = [new ConsultantChoice("codex", Runtime: "codex", Row: """{"id":"row-two"}"""), new ConsultantChoice("three", Runtime: "codex")] },
+        [CallerIdentity.Claude] = [new("one", Runtime: "codex"), new ConsultantChoice("codex", Runtime: "codex", Row: """{"id":"row-two"}"""), new ConsultantChoice("three", Runtime: "codex")],
     };
 
     [Fact]

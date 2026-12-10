@@ -212,8 +212,8 @@ public sealed class ConsultantRoutingTests
     {
         var parsed = ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt","model":"gpt-5.6"}}""");
 
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6"));
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Codex)[0].Vendor.Should().Be("claude", "the other kinds keep their shipped consultant");
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude)[0].Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6"));
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Codex)[0].Vendor.Should().Be("claude", "the other kinds keep their shipped consultant");
         parsed.Complaints.Should().BeEmpty();
     }
 
@@ -233,7 +233,7 @@ public sealed class ConsultantRoutingTests
     {
         var parsed = ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt",}}""");
 
-        parsed.Map.Should().BeEquivalentTo(ConsultantRouting.Shipped);
+        parsed.Consultants.Should().BeEquivalentTo(ConsultantRouting.Shipped);
         parsed.Complaints.Should().ContainSingle().Which.Should().Contain("COAI_CONSULTANTS");
         parsed.Unreadable.Should().BeTrue("consulting refuses until somebody fixes it");
     }
@@ -251,14 +251,14 @@ public sealed class ConsultantRoutingTests
     {
         var parsed = ConsultantRouting.Parse("""{"claude":{"vendor":"  "}}""");
 
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].Vendor.Should().Be("codex");
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude)[0].Vendor.Should().Be("codex");
     }
 
     [Fact]
     public void AnAbsentSetting_IsTheShippedMap()
     {
-        ConsultantRouting.Parse(null).Map.Should().BeEquivalentTo(ConsultantRouting.Shipped);
-        ConsultantRouting.Parse("   ").Map.Should().BeEquivalentTo(ConsultantRouting.Shipped);
+        ConsultantRouting.Parse(null).Consultants.Should().BeEquivalentTo(ConsultantRouting.Shipped);
+        ConsultantRouting.Parse("   ").Consultants.Should().BeEquivalentTo(ConsultantRouting.Shipped);
     }
 
     /// <summary>A definition arrives whole, every field trimmed — what the panel writes since story A2.</summary>
@@ -268,9 +268,9 @@ public sealed class ConsultantRoutingTests
         var parsed = ConsultantRouting.Parse(
             """{"claude":{"vendor":" my-gpt ","runtime":" codex ","model":" gpt-5.6 ","baseUrl":" https://api.example.test/v1 ","executablePath":" C:/tools/codex.cmd "}}""");
 
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0]
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude)[0]
             .Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6", "codex", "https://api.example.test/v1", "C:/tools/codex.cmd"));
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].IsDefinition.Should().BeTrue();
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude)[0].IsDefinition.Should().BeTrue();
     }
 
     /// <summary>
@@ -284,7 +284,7 @@ public sealed class ConsultantRoutingTests
     [Fact]
     public void ARowThatNamesNoRuntime_IsALegacyReference_WithNothingNull()
     {
-        var choice = ConsultantRouting.AllFor(ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt","model":"gpt-5.6"}}""").Map, CallerIdentity.Claude)[0];
+        var choice = ConsultantRouting.AllFor(ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt","model":"gpt-5.6"}}""").Consultants, CallerIdentity.Claude)[0];
 
         choice.Should().Be(new ConsultantChoice("my-gpt", "gpt-5.6"));
         choice.IsDefinition.Should().BeFalse();
@@ -301,7 +301,7 @@ public sealed class ConsultantRoutingTests
 
         parsed.Unreadable.Should().BeFalse();
         parsed.Complaints.Should().BeEmpty();
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude)[0].Runtime.Should().Be("codex");
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude)[0].Runtime.Should().Be("codex");
     }
 }
 
@@ -395,9 +395,9 @@ public sealed class ConsultantResolverTests
     [Fact]
     public void ARecordFrozenOnARuntimeNoConsultantMayRunOn_IsRefusedHoweverTodayIsConfigured()
     {
-        var consultants = new Dictionary<string, ConsultantChoice>(StringComparer.Ordinal)
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>(StringComparer.Ordinal)
         {
-            [CallerIdentity.Claude] = new("team-codex", Runtime: "remote", BaseUrl: "https://coai.example.test"),
+            [CallerIdentity.Claude] = [new("team-codex", Runtime: "remote", BaseUrl: "https://coai.example.test")],
         };
 
         var why = Why(ConsultantResolver.Resumed(
@@ -418,9 +418,9 @@ public sealed class ConsultantResolverTests
     [Fact]
     public void ADefinitionStoredInAnotherSpelling_DoesNotReadAsARuntimeThatMoved()
     {
-        var consultants = new Dictionary<string, ConsultantChoice>(StringComparer.Ordinal)
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>(StringComparer.Ordinal)
         {
-            [CallerIdentity.Claude] = new("mine", Runtime: "Codex", ExecutablePath: "C:/mine/codex.cmd"),
+            [CallerIdentity.Claude] = [new("mine", Runtime: "Codex", ExecutablePath: "C:/mine/codex.cmd")],
         };
 
         var row = Row(ConsultantResolver.Resumed(
@@ -447,10 +447,10 @@ public sealed class ConsultantResolverTests
         // only some of the time — a test that passes by luck is the thing this repository calls
         // decoration. Ordinally, `claude` precedes `gemini`, so somebody else's definition is
         // ALWAYS what a scan over the values alone would reach first.
-        var consultants = new SortedDictionary<string, ConsultantChoice>(StringComparer.Ordinal)
+        var consultants = new SortedDictionary<string, IReadOnlyList<ConsultantChoice>>(StringComparer.Ordinal)
         {
-            [CallerIdentity.Claude] = new("agent", Runtime: "claude", ExecutablePath: "C:/someone-elses/claude.cmd"),
-            [CallerIdentity.Gemini] = new("agent", Runtime: "codex", ExecutablePath: "C:/my/codex.cmd"),
+            [CallerIdentity.Claude] = [new("agent", Runtime: "claude", ExecutablePath: "C:/someone-elses/claude.cmd")],
+            [CallerIdentity.Gemini] = [new("agent", Runtime: "codex", ExecutablePath: "C:/my/codex.cmd")],
         };
         var record = Opened("agent", model: "", runtime: "codex") with { CallerKind = CallerIdentity.Gemini };
 
@@ -543,11 +543,11 @@ public sealed class ConsultantResolverTests
     [Fact]
     public void AResumedConsultation_KeepsItsThreeFrozenFacts_AndTakesTheEndpointFromTodaysDefinition()
     {
-        var consultants = new Dictionary<string, ConsultantChoice>
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
             // This caller's consultant moved elsewhere; another caller's still describes codex.
-            [CallerIdentity.Claude] = new("claude", Runtime: "claude"),
-            [CallerIdentity.Codex] = new("codex", "gpt-5.6-pro", "codex", "", "C:/tools/codex-today"),
+            [CallerIdentity.Claude] = [new("claude", Runtime: "claude")],
+            [CallerIdentity.Codex] = [new("codex", "gpt-5.6-pro", "codex", "", "C:/tools/codex-today")],
         };
 
         var row = Row(ConsultantResolver.Resumed(Opened("codex", "gpt-5.6-luna", "codex"), consultants, NoRows));
@@ -575,9 +575,9 @@ public sealed class ConsultantResolverTests
     [Fact]
     public void AResumedConsultation_IsRefused_WhenItsVendorNowRunsOnAnotherCli()
     {
-        var consultants = new Dictionary<string, ConsultantChoice>
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Codex] = new("codex", Runtime: "claude", ExecutablePath: "/usr/bin/claude"),
+            [CallerIdentity.Codex] = [new("codex", Runtime: "claude", ExecutablePath: "/usr/bin/claude")],
         };
 
         var why = Why(ConsultantResolver.Resumed(Opened("codex", "", "codex"), consultants, NoRows));

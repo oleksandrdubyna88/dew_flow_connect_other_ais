@@ -19,14 +19,14 @@ namespace CoaiMcp.Tests;
 public sealed class AConsultantEntryCanNameMoreConsultantsTests
 {
     private static IReadOnlyList<string> Names(ConsultantsSetting parsed, string kind = CallerIdentity.Claude) =>
-        [.. ConsultantRouting.AllFor(parsed.Map, kind).Select(ConsultantRouting.NameOf)];
+        [.. ConsultantRouting.AllFor(parsed.Consultants, kind).Select(ConsultantRouting.NameOf)];
 
     [Fact]
     public void AnOldSingleObjectIsOneConsultant_AndNothingIsSaidAboutIt()
     {
         var parsed = ConsultantRouting.Parse("""{"claude":{"vendor":"my-gpt","model":"gpt-5.6"}}""");
 
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude).Should().Equal(new ConsultantChoice("my-gpt", "gpt-5.6"));
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude).Should().Equal(new ConsultantChoice("my-gpt", "gpt-5.6"));
         parsed.Complaints.Should().BeEmpty();
         parsed.Unreadable.Should().BeFalse();
     }
@@ -37,11 +37,10 @@ public sealed class AConsultantEntryCanNameMoreConsultantsTests
         var parsed = ConsultantRouting.Parse(
             """{"claude":{"vendor":"codex-2","runtime":"codex","also":[{"vendor":"antigravity-2","runtime":"antigravity","model":"gemini"},{"vendor":"vibe-1"}]}}""");
 
-        var asked = ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude);
+        var asked = ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude);
 
         asked.Select(one => one.Vendor).Should().Equal("codex-2", "antigravity-2", "vibe-1");
         asked[1].Should().Be(new ConsultantChoice("antigravity-2", "gemini", "antigravity"));
-        asked.Should().OnlyContain(one => one.Also.Count == 0, "the list is flat: no entry of it carries the list again");
         parsed.Complaints.Should().BeEmpty();
         parsed.Unreadable.Should().BeFalse();
     }
@@ -115,7 +114,7 @@ public sealed class AConsultantEntryCanNameMoreConsultantsTests
 
         parsed.Unreadable.Should().BeTrue(what);
         parsed.Complaints.Should().ContainSingle().Which.Should().Contain("COAI_CONSULTANTS");
-        parsed.Map.Should().BeEquivalentTo(ConsultantRouting.Shipped, "an unreadable setting is the shipped map and a refusal, never half a map");
+        parsed.Consultants.Should().BeEquivalentTo(ConsultantRouting.Shipped, "an unreadable setting is the shipped map and a refusal, never half a map");
     }
 
     [Fact]
@@ -133,7 +132,7 @@ public sealed class AConsultantEntryCanNameMoreConsultantsTests
     {
         var parsed = ConsultantRouting.Parse("""{"claude":{"vendor":"a","also":[]}}""");
 
-        ConsultantRouting.AllFor(parsed.Map, CallerIdentity.Claude).Should().Equal(new ConsultantChoice("a"));
+        ConsultantRouting.AllFor(parsed.Consultants, CallerIdentity.Claude).Should().Equal(new ConsultantChoice("a"));
         parsed.Complaints.Should().BeEmpty();
     }
 
