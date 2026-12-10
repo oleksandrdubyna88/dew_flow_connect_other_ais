@@ -122,11 +122,20 @@ async function listAll(ports: PlansPorts, folders: readonly string[]): Promise<(
   return Promise.all(folders.map((folder) => ports.list(folder).catch(() => [] as readonly Entry[])));
 }
 
-/** One level of the search of one open folder: the plans of `level`, and the folders of the next level that git does not ignore. */
-async function level(ports: PlansPorts, root: string, folders: readonly string[]): Promise<{ plans: string[]; next: string[]; any: boolean }> {
+/** Whether the search may go on: false once the page that asked for it is hidden or a newer search started, and then the search asks git nothing more. */
+export type Live = () => boolean;
+
+/**
+ * One level of the search of one open folder: the plans of `level`, and the folders of the next level that git does not ignore. The search also enters a folder that holds a plan, since a plan
+ * may hold another (a plan at the top of a repository and the plans below it). `undefined` when the search was stopped before its git question.
+ */
+async function level(ports: PlansPorts, root: string, folders: readonly string[], live: Live): Promise<{ plans: string[]; next: string[]; any: boolean } | undefined> {
   const entries = await listAll(ports, folders);
   const plans = folders.filter((_folder, at) => hasFeature(entries[at] ?? []));
-  const below = folders.flatMap((folder, at) => (hasFeature(entries[at] ?? []) ? [] : subfolders(folder, entries[at] ?? [])));
+  const below = folders.flatMap((folder, at) => subfolders(folder, entries[at] ?? []));
+  if (below.length > 0 && !live()) {
+    return undefined;
+  }
   const ignored = below.length === 0 ? new Set<string>() : await ports.ignored(root, below);
   const next = below.filter((one) => !ignored.has(one));
 
@@ -139,12 +148,15 @@ interface Placed {
   readonly depth: number;
 }
 
-/** The plans of one open folder, level by level, and whether the depth limit cut the search. */
-async function searchRoot(ports: PlansPorts, root: string): Promise<{ plans: Placed[]; cut: boolean }> {
+/** The plans of one open folder, level by level, and whether the depth limit cut the search; `undefined` when it was stopped. */
+async function searchRoot(ports: PlansPorts, root: string, live: Live): Promise<{ plans: Placed[]; cut: boolean } | undefined> {
   const plans: Placed[] = [];
   let folders = [root];
   for (let depth = 0; depth <= MAX_DEPTH; depth += 1) {
-    const here = await level(ports, root, folders);
+    const here = await level(ports, root, folders, live);
+    if (here === undefined) {
+      return undefined;
+    }
     plans.push(...here.plans.map((path) => ({ path, depth })));
     if (depth === MAX_DEPTH) {
       return { plans, cut: here.any };
@@ -157,20 +169,21 @@ async function searchRoot(ports: PlansPorts, root: string): Promise<{ plans: Pla
 
 /**
  * The plans of every open folder: at most {@link MAX_PLANS}, shallow ones first ACROSS the open folders (a plan at the top of the second folder comes before the deep plans of the first),
- * in the order of the folders within one level, and the limits that cut the search.
+ * in the order of the folders within one level, and the limits that cut the search. `undefined` when `live` said to stop: a hidden page starts no git.
  */
-export async function findPlans(ports: PlansPorts): Promise<Found> {
-  const all: Placed[] = [];
-  let deep = false;
+export async function findPlans(ports: PlansPorts, live: Live): Promise<Found | undefined> {
+  const searched: { plans: Placed[]; cut: boolean }[] = [];
   for (const root of ports.roots()) {
-    const found = await searchRoot(ports, root);
-    all.push(...found.plans);
-    deep = deep || found.cut;
+    const found = await searchRoot(ports, root, live);
+    if (found === undefined) {
+      return undefined;
+    }
+    searched.push(found);
   }
   // A stable sort: within one level the folders keep their order.
-  const unique = [...new Set(all.sort((left, right) => left.depth - right.depth).map((one) => one.path))];
+  const unique = [...new Set(searched.flatMap((one) => one.plans).sort((left, right) => left.depth - right.depth).map((one) => one.path))];
 
-  return { plans: unique.slice(0, MAX_PLANS), cuts: cutsOf(deep, unique.length) };
+  return { plans: unique.slice(0, MAX_PLANS), cuts: cutsOf(searched.some((one) => one.cut), unique.length) };
 }
 
 /** The limits a search met: the depth, when a level below the last was left unsearched, and the count, when more plans were found than are listed. */
@@ -229,6 +242,12 @@ export class PlansHost {
   /** The number of the newest read started: only the newest read tells the page, so an older read that ends later never replaces a newer answer. */
   private issued = 0;
   private sentText = new Map<string, string>();
+  /** The number of the newest search: only the newest search tells the page, so a slow one that ends later never replaces the list or the selection of a newer one. */
+  private scans = 0;
+  /** A search that the hiding of the page stopped: it runs again when the page is shown. */
+  private owed = false;
+  /** The plan the person just opened by path: the search that lists it selects it, in the same step that tells the page. */
+  private wanted: string | undefined;
   private watcher: Disposable | undefined;
   private poll: Disposable | undefined;
   private quiet: Disposable | undefined;
@@ -257,6 +276,12 @@ export class PlansHost {
     }
     if (!this.visible()) {
       this.disarm();
+
+      return;
+    }
+    if (this.owed) {
+      this.owed = false;
+      void this.rescan();
 
       return;
     }
@@ -314,23 +339,45 @@ export class PlansHost {
     // The page learns the new selection before its tree comes, so it takes that tree and drops the old plan's.
     this.tell();
     this.arm();
-    await this.read(folder, true);
+    // Through the visibility check: a selection that comes while the page is hidden starts no process; the page reads it when it is shown again.
+    await this.reread(true);
   }
 
-  /** Looks for the plans again, tells the page, and reads the plan it shows. */
+  /** Looks for the plans again, tells the page, and reads the plan it shows. Only the newest search tells the page; one stopped because the page was hidden runs again when it is shown. */
   private async rescan(): Promise<void> {
-    const found = await findPlans(this.ports);
-    const roots: Plan[] = found.plans.map((path) => ({ path, label: labelOf(this.ports, path), kept: false }));
-    const own = new Set(found.plans);
-    const kept = await this.keptPlans(own);
-    this.plans = [...roots, ...kept];
-    this.cuts = [...found.cuts];
-    if (!this.knows(this.selected)) {
-      this.choose(this.plans[0]?.path ?? '');
+    this.scans += 1;
+    const scan = this.scans;
+    const newest = (): boolean => scan === this.scans;
+    const found = await findPlans(this.ports, () => newest() && this.visible());
+    if (found === undefined) {
+      this.owed ||= newest();
+
+      return;
     }
-    this.tell();
+    const kept = await this.keptPlans(new Set(found.plans));
+    if (!newest()) {
+      return;
+    }
+    this.publish(found, kept);
     this.arm();
     await this.reread(true);
+  }
+
+  /** Takes the plans a search found and tells the page the list and the selection in one step, before any read of the plan selected can answer. */
+  private publish(found: Found, kept: readonly Plan[]): void {
+    this.plans = [...found.plans.map((path) => ({ path, label: labelOf(this.ports, path), kept: false })), ...kept];
+    this.cuts = [...found.cuts];
+    const wanted = this.wanted;
+    this.wanted = undefined;
+    this.choose(this.nextSelection(wanted));
+    this.tell();
+  }
+
+  /** The plan to show after a search: the one the person just opened by path, else the one shown when it is still listed, else the first. */
+  private nextSelection(wanted: string | undefined): string {
+    const listed = [wanted, this.selected].find((one) => one !== undefined && this.knows(one));
+
+    return listed ?? this.plans[0]?.path ?? '';
   }
 
   /** The paths the person chose that still hold a plan and that the workspace search did not list. */
@@ -371,7 +418,8 @@ export class PlansHost {
       return;
     }
     await this.ports.keep([chosen, ...this.ports.kept().filter((one) => one !== chosen)].slice(0, MAX_KEPT));
-    this.choose(chosen);
+    // Not chosen here: a poll during the search would read it before the page knows it is shown. The search selects it in the step that tells the page.
+    this.wanted = chosen;
     await this.rescan();
   }
 
@@ -389,19 +437,20 @@ export class PlansHost {
     try {
       await this.ask(folder, force, ticket);
     } catch (error) {
-      this.failed(folder, error, ticket);
+      this.failed(folder, error, force, ticket);
     } finally {
       this.reading -= 1;
       this.afterRead();
     }
   }
 
-  /** A read that threw: logged, and told to the page when no newer read was started. */
-  private failed(folder: string, error: unknown, ticket: number): void {
+  /**
+   * A read that threw: logged, and told to the page by the same road as a failure the server answered, so the page keeps its last tree marked stale and the next good answer, also the
+   * same tree, clears the mark.
+   */
+  private failed(folder: string, error: unknown, force: boolean, ticket: number): void {
     this.ports.log(`the plan ${folder} could not be read`, error);
-    if (ticket === this.issued) {
-      this.say?.({ type: 'problem', folder, text: `The plan could not be read: ${error instanceof Error ? error.message : String(error)}` });
-    }
+    this.problem(folder, `The plan could not be read: ${error instanceof Error ? error.message : String(error)}`, force, ticket);
   }
 
   private afterRead(): void {

@@ -40,6 +40,8 @@ interface World {
   readonly dialog: { chosen: string | undefined };
   readonly ignored: { names: Set<string> };
   readonly gitRuns: { count: number };
+  /** A listing the test holds: when `pause` answers a promise for a folder, the listing of that folder waits for it. */
+  readonly listing: { pause: ((dir: string) => Promise<void> | undefined) | undefined };
   say: (message: Record<string, unknown>) => Promise<void>;
 }
 
@@ -72,6 +74,7 @@ function world(tree: Tree, options: { roots?: string[]; kept?: string[]; executa
   const dialog: { chosen: string | undefined } = { chosen: undefined };
   const ignored = { names: new Set<string>() };
   const gitRuns = { count: 0 };
+  const listing: World["listing"] = { pause: undefined };
   const closers: (() => void)[] = [];
   const viewListeners: (() => void)[] = [];
   const panel = {
@@ -93,7 +96,7 @@ function world(tree: Tree, options: { roots?: string[]; kept?: string[]; executa
   };
   const ports: PlansPorts = {
     roots: () => options.roots ?? [at('/work')],
-    list: async (dir) => listOf(tree, dir),
+    list: async (dir) => { await listing.pause?.(dir); return listOf(tree, dir); },
     ignored: async (_root, candidates) => { gitRuns.count += 1; return new Set(candidates.filter((one) => ignored.names.has(one))); },
     executable: () => options.executable ?? SERVER,
     run: async (executable, args, ms) => { runs.push({ executable, args, ms }); return answers.next(); },
@@ -114,7 +117,7 @@ function world(tree: Tree, options: { roots?: string[]; kept?: string[]; executa
   host.track(tracked);
   const say = (message: Record<string, unknown>): Promise<void> => host.handle(message, (answer) => { sent.push(answer as Sent); });
 
-  return { host, sent, runs, clock, watchers, panel, kept, answers, dialog, ignored, gitRuns, say };
+  return { host, sent, runs, clock, watchers, panel, kept, answers, dialog, ignored, gitRuns, listing, say };
 }
 
 const plansOf = (w: World): { path: string; label: string; kept: boolean }[] => (w.sent.filter((one) => one.type === 'plans').at(-1)?.['plans'] ?? []) as { path: string; label: string; kept: boolean }[];
@@ -128,7 +131,7 @@ const settle = (): Promise<void> => new Promise((resolve) => { setImmediate(reso
 const plan = (): Tree => ({ [FEATURE]: 'file', 'epoch-1': { 'epoch.yaml': 'file' } });
 
 test('the host finds the feature.yaml files of the open folders: at most 3 levels deep, never inside node_modules or an ignored folder; the plan folder is listed by path', async () => {
-  const w = world({ work: { v2: plan(), docs: { guide: { a: plan() } }, node_modules: { dep: plan() }, build: plan(), '.git': { x: plan() } } });
+  const w = world({ work: { v2: plan(), docs: { guide: { a: { [FEATURE]: 'file', 'epoch.yaml': 'file' } } }, node_modules: { dep: plan() }, build: plan(), '.git': { x: plan() } } });
   w.ignored.names.add(at('/work/build'));
   await w.say({ type: 'ready' });
 
@@ -137,16 +140,21 @@ test('the host finds the feature.yaml files of the open folders: at most 3 level
   assert.equal(MAX_DEPTH, 3);
 });
 
-test('a plan 4 levels down is not listed and the cut is said with its limit; a folder tree of 4 levels that holds no plan below the limit says nothing', async () => {
+test('a plan 4 levels down is not listed and the cut is said with its limit; a plan at the 3rd level with no folder below it says nothing, and one with folders below it says the cut, since a plan may hold a plan', async () => {
   const deep = world({ work: { l1: { l2: { l3: { l4: plan() } } } } });
   await deep.say({ type: 'ready' });
   assert.deepEqual(plansOf(deep), []);
   assert.deepEqual(cutsOf(deep), [{ kind: 'depth', limit: 3 }], 'the cut by depth is not said with its limit');
 
-  const edge = world({ work: { l1: { l2: { l3: plan() } } } });
+  const edge = world({ work: { l1: { l2: { l3: { [FEATURE]: 'file', 'epoch.yaml': 'file' } } } } });
   await edge.say({ type: 'ready' });
   assert.deepEqual(plansOf(edge).map((one) => one.path), [at('/work/l1/l2/l3')], 'a plan at the 3rd level is inside the limit');
   assert.deepEqual(cutsOf(edge), []);
+
+  const holds = world({ work: { l1: { l2: { l3: plan() } } } });
+  await holds.say({ type: 'ready' });
+  assert.deepEqual(plansOf(holds).map((one) => one.path), [at('/work/l1/l2/l3')]);
+  assert.deepEqual(cutsOf(holds), [{ kind: 'depth', limit: 3 }], 'the folders of a plan at the last level were left unsearched and the cut was not said');
 });
 
 test('with 25 plans the first 20 are listed and the cut by count is said with its limit', async () => {
@@ -159,7 +167,7 @@ test('with 25 plans the first 20 are listed and the cut by count is said with it
 
   assert.equal(plansOf(w).length, MAX_PLANS);
   assert.equal(MAX_PLANS, 20);
-  assert.deepEqual(plansOf(w).map((one) => one.path), Object.keys(tree).slice(0, 20).map((one) => `/work/${one}`));
+  assert.deepEqual(plansOf(w).map((one) => one.path), Object.keys(tree).slice(0, 20).map((one) => at(`/work/${one}`)));
   assert.deepEqual(cutsOf(w), [{ kind: 'count', limit: 20 }]);
 
   const exact = world({ work: Object.fromEntries(Object.entries(tree).slice(0, 20)) });
@@ -467,8 +475,9 @@ test('selecting another plan reads it, watches it and drops the answer of the on
   assert.deepEqual(w.runs.map((one) => one.args[1]), [at('/work/a'), at('/work/b')]);
   assert.deepEqual(w.watchers.filter((one) => one.live).map((one) => one.folder), [at('/work/b')]);
 
+  const before = w.sent.length;
   await w.say({ type: 'ready' });
-  assert.equal(treesOf(w).at(-1)?.['folder'], at('/work/b'), 'a page that loaded again was not sent the tree it had');
+  assert.ok(w.sent.slice(before).some((one) => one.type === 'tree' && one['folder'] === at('/work/b')), 'a page that loaded again was not sent the tree it had');
 });
 
 
@@ -554,6 +563,127 @@ test('a read that ends after a newer read of the same plan never replaces the ne
   assert.deepEqual(trees, ['done'], 'the older read, which ended last, replaced the newer tree');
 });
 
+/** Settles until `done`, at most 50 turns. */
+async function settled(done: () => boolean): Promise<void> {
+  for (let n = 0; n < 50 && !done(); n += 1) {
+    await settle();
+  }
+}
+
+/** A gate of the fake disk: the first listing of `folder` waits until `open()`. */
+function holdFirst(w: World, folder: string): { open: () => void; held: () => boolean } {
+  let open: () => void = () => undefined;
+  let held = false;
+  w.listing.pause = (dir) => {
+    if (held || dir !== folder) {
+      return undefined;
+    }
+    held = true;
+
+    return new Promise<void>((resolve) => { open = resolve; });
+  };
+
+  return { open: () => { open(); }, held: () => held };
+}
+
+test('a plan inside a plan is listed too: a feature.yaml at the top of an open folder does not hide the plans below it', async () => {
+  const w = world({ work: { [FEATURE]: 'file', team: plan(), docs: { guide: plan() } } });
+  await w.say({ type: 'ready' });
+
+  assert.deepEqual(plansOf(w).map((one) => one.path), [at('/work'), at('/work/team'), at('/work/docs/guide')], 'the search stopped at the plan at the top of the folder');
+});
+
+test('a page hidden while the search lists the folders asks git nothing and reads nothing; shown again, it searches and reads once', async () => {
+  const w = world({ work: { v2: plan(), docs: { a: plan() } } });
+  const gate = holdFirst(w, at('/work'));
+  const ready = w.say({ type: 'ready' });
+  await settled(gate.held);
+  w.panel.hide();
+  gate.open();
+  await ready;
+  await settle();
+  assert.equal(w.gitRuns.count, 0, 'a hidden page started git for a search');
+  assert.equal(w.runs.length, 0, 'a hidden page started the server');
+
+  w.panel.show();
+  await settled(() => w.runs.length > 0);
+  await settle();
+  assert.deepEqual(plansOf(w).map((one) => one.path), [at('/work/v2'), at('/work/docs/a')], 'a page shown again did not search again');
+  assert.equal(w.runs.length, 1, 'a page shown again did not read once');
+});
+
+test('a selection that comes while the page is hidden starts no read; shown again, the page reads the plan it selected', async () => {
+  const w = world({ work: { a: plan(), b: plan() } });
+  await w.say({ type: 'ready' });
+  w.panel.hide();
+  const runs = w.runs.length;
+
+  await w.say({ type: 'select', folder: at('/work/b') });
+  assert.equal(w.runs.length, runs, 'a hidden page started the server for a selection');
+
+  w.panel.show();
+  await settle();
+  assert.deepEqual(w.runs.slice(runs).map((one) => one.args[1]), [at('/work/b')]);
+});
+
+test('a slow search that started before a plan was opened by path does not take that plan away', async () => {
+  const w = world({ work: { a: plan() }, elsewhere: { x: plan(), b: plan() } }, { kept: ['/elsewhere/x'] });
+  await w.say({ type: 'ready' });
+  const gate = holdFirst(w, '/elsewhere/x');
+  const older = w.say({ type: 'rescan' });
+  await settled(gate.held);
+
+  w.dialog.chosen = '/elsewhere/b';
+  await w.say({ type: 'openByPath' });
+  gate.open();
+  await older;
+  await settle();
+
+  const told = w.sent.filter((one) => one.type === 'plans').at(-1);
+  assert.equal(told?.['selected'], '/elsewhere/b', 'the older search, which ended last, chose another plan');
+  assert.ok(plansOf(w).some((one) => one.path === '/elsewhere/b'), 'the older search, which ended last, listed the plans without the one opened');
+});
+
+test('a plan opened by path is read only after the page was told it is selected, also when a poll comes during the search', async () => {
+  const w = world({ work: { a: plan() }, elsewhere: { b: plan() } });
+  await w.say({ type: 'ready' });
+  const gate = holdFirst(w, at('/work'));
+  w.dialog.chosen = '/elsewhere/b';
+  const from = w.sent.length;
+  const runs = w.runs.length;
+  const opened = w.say({ type: 'openByPath' });
+  await settled(gate.held);
+
+  w.clock.intervals.find((one) => one.live)?.fire();
+  await settle();
+  gate.open();
+  await opened;
+  await settle();
+
+  const after = w.sent.slice(from);
+  const told = after.findIndex((one) => one.type === 'plans' && one['selected'] === '/elsewhere/b');
+  const first = after.findIndex((one) => one.type === 'tree' && one['folder'] === '/elsewhere/b');
+  assert.ok(told >= 0 && first > told, 'the tree of b reached the page before the page knew b was selected, so the page dropped it and the host took it as delivered');
+  assert.ok(w.runs.slice(runs).some((one) => one.args[1] === '/elsewhere/b'), 'b was never read');
+});
+
+test('a read that threw does not stop the same tree from clearing the error: the next good answer is sent', async () => {
+  const w = world({ work: { v2: plan() } });
+  await w.say({ type: 'ready' });
+  const poll = w.clock.intervals.find((one) => one.live);
+
+  w.answers.next = () => Promise.reject(new Error('the port broke'));
+  poll?.fire();
+  await settle();
+  assert.match(problemsOf(w).at(-1) ?? '', /could not be read: the port broke/);
+  const trees = treesOf(w).length;
+
+  w.answers.next = () => ok(planAnswer('open'));
+  poll?.fire();
+  await settle();
+  assert.equal(treesOf(w).length, trees + 1, 'the good answer after a thrown error was taken as already sent, so the error stays on the page');
+});
+
 // ---- the page in its module: the real list of pages, the real ports, a fake editor and a stub server ------------------------------------------------------------------------------
 
 const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { contributes: { commands: { command: string }[]; menus: Record<string, { command: string; when: string }[]> } };
@@ -596,7 +726,7 @@ test('a menu entry of the sidebar and one command open the page: package.json de
   assert.equal(entry?.when, 'view == coai.panel', 'the sidebar view has no menu entry for the Plans page');
 });
 
-test('through the real ports: the page says ready, the host lists the plan under the open folder, runs the stub server with the folder as one argument and the page gets the tree; hidden, a timer does nothing', { skip: process.platform === 'win32' }, async () => {
+test('through the real ports: the page says ready, the host lists the plan under the open folder, runs the stub server with the folder as one argument and the page gets the tree; hidden, its poll is cancelled', { skip: process.platform === 'win32' }, async () => {
   const dir = ownedTemp('plans-module');
   const work = join(dir, 'work');
   mkdirSync(join(work, 'my plan', 'epoch-1'), { recursive: true });
@@ -610,6 +740,13 @@ test('through the real ports: the page says ready, the host lists the plan under
   const runtime = createRuntime();
   const holder = globalThis as unknown as Record<symbol, unknown>;
   holder[Symbol.for('coai.shell')] = { runtime: () => runtime, module: () => Promise.reject(new Error('no module here')) };
+  // The real ports poll with the global interval: every interval of the poll's length is recorded, and whether it was cleared, so hiding the page is SEEN to cancel the poll.
+  const polls: { id: unknown; cleared: boolean }[] = [];
+  const timers = globalThis as unknown as { setInterval: (...args: unknown[]) => unknown; clearInterval: (id: unknown) => void };
+  const realInterval = timers.setInterval;
+  const realClear = timers.clearInterval;
+  timers.setInterval = (...args: unknown[]) => { const id = realInterval(...args); if (args[1] === POLL_MS) { polls.push({ id, cleared: false }); } return id; };
+  timers.clearInterval = (id: unknown) => { for (const one of polls) { if (one.id === id) { one.cleared = true; } } realClear(id); };
   try {
     const editor = fakeEditor();
     const view = shownPanel(editor);
@@ -635,11 +772,19 @@ test('through the real ports: the page says ready, the host lists the plan under
     assert.equal((panel.posted.find((one) => (one as { type: string }).type === 'tree') as { folder: string }).folder, join(work, 'my plan'));
     assert.deepEqual(watched, [join(work, 'my plan')]);
 
+    assert.equal(polls.length, 1, 'a visible page did not start its poll through the real ports');
+    assert.equal(polls[0]?.cleared, false);
     view.show(false);
+    assert.ok(polls.every((one) => one.cleared), 'a hidden page left its poll running');
     const before = panel.posted.length;
     await new Promise((resolve) => { setTimeout(resolve, 50); });
     assert.equal(panel.posted.length, before, 'a hidden page was sent something');
   } finally {
+    timers.setInterval = realInterval;
+    timers.clearInterval = realClear;
+    for (const one of polls) {
+      realClear(one.id);
+    }
     holder[Symbol.for('coai.shell')] = undefined;
   }
 });
