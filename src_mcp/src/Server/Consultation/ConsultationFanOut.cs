@@ -408,7 +408,7 @@ internal sealed class ConsultationFanOut(
     /// <summary>One member's turn, ended as a value. A fault of the turn is this member's failure, never the call's.</summary>
     private async Task<GroupMember> RunOneAsync(Seat seat, Ask call, TurnStart start, CancellationToken ct)
     {
-        var clock = Stopwatch.StartNew();
+        var stopwatch = Stopwatch.StartNew();
         TurnOutcome outcome;
         try
         {
@@ -420,14 +420,14 @@ internal sealed class ConsultationFanOut(
             // turn's catch-all settles it, and the other members go on.
             log.Warning(e, "consultation group {Group}: {Consultant} faulted before its turn ended", seat.Record.Group, seat.Who.Name);
             outcome = failedTurns.AfterTheLaunch(
-                seat.Consultant, clock.Elapsed,
+                seat.Consultant, stopwatch.Elapsed,
                 ConsultationFailedTurns.Undecided(seat.Record, seat.Consultant, [], e, ConsultationFailing.KilledAs(callerCancelled: false, deadlinePassed: false, TimeSpan.Zero)),
                 string.Empty);
         }
 
         Settled(seat, outcome);
 
-        return ConsultationGroup.MemberOf(seat.Who.Name, seat.Who.Row.Provider, outcome) with { Seconds = Math.Round(clock.Elapsed.TotalSeconds, 1) };
+        return ConsultationGroup.MemberOf(seat.Who.Name, seat.Who.Row.Provider, outcome) with { Seconds = Math.Round(stopwatch.Elapsed.TotalSeconds, 1) };
     }
 
     /// <summary>
