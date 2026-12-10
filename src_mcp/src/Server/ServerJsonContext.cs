@@ -156,7 +156,16 @@ public sealed record OpenConsultation(
     int TurnsUsed,
     int MaxTurns,
     string StartedUtc,
-    string Alert);
+    string Alert)
+{
+    /// <summary>
+    /// Which consultant of a call that asked several this conversation is, and the call's id — what a follow-up or a close on the whole consultation
+    /// names (E1.S4). Absent on a conversation asked alone, so its row is the one it always was.
+    /// </summary>
+    public string? Consultant { get; init; }
+
+    public string? Group { get; init; }
+}
 
 /// <summary>What `open` and `status` return.</summary>
 public sealed record SessionAnswer(
@@ -250,7 +259,17 @@ public sealed record ErrorAnswer(string Error);
 /// reply can tell "it went through this time" from "it had already gone through" — both successes,
 /// and the difference matters to whoever is reading the log afterwards. (issue #309.)
 /// </remarks>
-public sealed record CloseAnswer(string Id, string Outcome, bool Recorded, string Said);
+public sealed record CloseAnswer(string Id, string Outcome, bool Recorded, string Said)
+{
+    /// <summary>
+    /// For a close on the id of a call that asked several consultants (E1.S4, D9): what happened to each. Absent for a close on one conversation's
+    /// own id, whose answer is the one it always was.
+    /// </summary>
+    public IReadOnlyList<ClosedMember>? Consultants { get; init; }
+}
+
+/// <summary>One consultant of a closed call: its name, its own id (absent for one whose record is missing), whether this close wrote its verdict, and why or why not.</summary>
+public sealed record ClosedMember(string Consultant, string? Id, bool Recorded, string Said);
 
 /// <summary>One round a batch findings read is asked about, as it arrives in the keys file.</summary>
 /// <remarks>

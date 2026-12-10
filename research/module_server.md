@@ -8992,3 +8992,32 @@ flowchart TD
 - **Known limit, pinned.** A file created and removed again inside ONE launch before any comparison is not reported
   (`ACreateThenRemoveInsideOneLaunch_…`).
 - **Not yet.** A follow-up on the group id itself waits for E1.S4 (a member's own id works); the per-consultant health key is E1.S5.
+
+## A follow-up and a close on the consultation's own id (2026-12-10, E1.S4 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+The id a call that asked several consultants returns is the GROUP's. A follow-up and a close accept it, and a member's own id (its `id` in `consultants`) still acts on that one
+conversation alone, through today's road and with today's reply — **the second and third consultants included** (until now only the first could be resumed: the resolver
+knew only the first consultant of a caller).
+
+- **Finding the group.** There is no group file: the group is the records that carry its id (`ConsultationStore.OfGroup`, in the order of `members`). `GroupFollowUps.Seats` (pure)
+  gives one seat per name in `members` (the union over the found records) with the record or null; a record found but named by no member list is kept at the end. **A short set
+  never reads as the whole:** a seat with no record is listed in the reply as `skipped` with "the record of <name> is missing …", and the rest is acted on.
+- **Follow-up (`ConsultationFanOut.FollowUpAsync`, D8).** `UnderTheLockAsync` hands it over when `FanOut.Holds(id)`. Refusals of the whole call (another caller session, another
+  checkout, unknown) come first. Then each seat is chosen on its own: `GroupFollowUps.Refusal` is `ConsultationRules.Refusal` applied per member (failed — not retried —, closed, running,
+  idle, out of turns, **and the repeat rule on that member's own turns**), then `ConsultantResolver.Resumed` and the vendor refusal. A member that cannot is `skipped` with its sentence
+  (`Launched = false`: it is not part of the status or the give-back). **When no member can take it the call is `{"error": …}` naming each member and nothing is counted.** Otherwise
+  the call counts ONE call (the take is after the choice, last before the launch, as for a new call), shares one `CallGate` and `TreeWatch`, takes ONE snapshot and shapes the tree once
+  — only when a member that is re-sent it (`NeedsTheTree`) is among those asked — and runs the same `RunAndReplyAsync` as a new call. The reply is the group's: `consultationId` = the group id,
+  every member in `members` order, `status` = `complete`/`partial`/`failed` over the members that were asked (skipped ones are not asked), `turnIndex` = the highest turn answered.
+- **`ConsultantResolver.Resumed` / `DefinedFor`** look in the record's own caller's WHOLE list (`ConsultantRouting.Listed`): by name and vendor id first (two catalog rows may share a vendor id; the
+  record's `consultant` tells them apart), then by vendor id, then — as before — any other caller's list. (`DefinedFor` is also the E1.S5 fix of the same name.)
+- **Close (`ConsultationCloser`, D9).** `CloseAsync` moved out of the service (so the service shrank: 734 -> 653 lines) with its group arm. An id that is a record closes that one as always;
+  an id that is a group's records the outcome on every member: `ConsultationGroupClosing.Plan` (pure table) says per member `Write`, `Same` (already carries this verdict: left alone),
+  `Kept` (another verdict: kept, and said), `Failed` (no outcome to record: listed), `Running` (a turn is in flight: listed) or `Missing`. `ConsultationClosing.Refusal` was split into
+  `OfTheCall` (outcome, `lapsed`, owner: the same for every member) and `OfTheRecord`. The reply keeps `id`, `outcome`, `recorded`, `said`, and adds `consultants` (`consultant`, `id`, `recorded`, `said`);
+  `recorded` is true when any verdict was written. **A group close that wrote nothing and found nothing already saying it is an error** naming each member — the same as a close of one such
+  consultation (a plan sentence did not say; this is the reading). `--close-consult` goes through the same method, so it takes either id.
+- **`status`** lists `consultant` and `group` for each open conversation of a call that asked several; both are absent on a conversation asked alone, so that row is the one it always was.
+- **Census.** `shared/refusal-sites.json`: `ConsultationService.cs` 18 -> 12 refusal calls (the close's moved to the closer, which reaches the same boundary through the service's `Error`).
+- **Scenarios** (`AGroupIsFollowedUpAndClosedTests`, 14): follow-up to everyone; to the SECOND consultant by its own id; one closed in between; a repeat per member; none can take it; close everyone;
+  close one alone; close one, then everyone; a repeat of a group close; a short set (follow-up and close); the person's door with either id; `status`. Tables: `AGroupFollowUpRulesTests`.

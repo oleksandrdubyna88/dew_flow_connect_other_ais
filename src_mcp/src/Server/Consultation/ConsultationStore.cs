@@ -80,6 +80,22 @@ public sealed class ConsultationStore(
     }
 
     /// <summary>
+    /// The records of one call that asked several consultants — the ones carrying <paramref name="group"/> — in the order the call named them
+    /// (<see cref="ConsultationRecord.Members"/>). Empty for an id that is no call's: there is no group file, so the group IS these records (D7).
+    /// </summary>
+    public IReadOnlyList<ConsultationRecord> OfGroup(string group)
+    {
+        if (!IsWellFormedId(group))
+        {
+            return [];
+        }
+
+        var found = All().Where(record => record.Group == group).ToList();
+
+        return [.. found.OrderBy(record => record.Members.ToList().IndexOf(record.Consultant))];
+    }
+
+    /// <summary>
     /// What a restarted server owes the records a previous one left: an <c>asking</c> record whose pid
     /// is gone — or that has sat <c>asking</c> past a turn's deadline, whatever its pid — becomes
     /// <c>interrupted</c> when it holds a handle and <c>failed</c> otherwise; an open record idle past

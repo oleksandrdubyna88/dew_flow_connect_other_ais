@@ -117,8 +117,12 @@ public static class ConsultantRouting
             : Shipped.TryGetValue(kind, out var shipped) ? shipped
             : Shipped[CallerIdentity.Other];
 
-        return [.. new[] { first with { Also = [] } }.Concat(first.Also).Take(MaxConsultants)];
+        return Listed(first);
     }
+
+    /// <summary>A caller's entry as its list of consultants: the entry itself with no <c>also</c>, then its <c>also</c> entries — at most <see cref="MaxConsultants"/>.</summary>
+    public static IReadOnlyList<ConsultantChoice> Listed(ConsultantChoice first) =>
+        [.. new[] { first with { Also = [] } }.Concat(first.Also).Take(MaxConsultants)];
 
     /// <summary>
     /// The name a person sees for a consultant and the one two entries are told apart by: the catalog row's id when the entry

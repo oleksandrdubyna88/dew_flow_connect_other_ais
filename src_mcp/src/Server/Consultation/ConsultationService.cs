@@ -70,6 +70,9 @@ public sealed class ConsultationService(
 
     private ConsultationFailedTurns Failed => field ??= new(_store, _counter, _health, ledger, settings.DataDir, log);
 
+    /// <summary>The close — either id, one conversation's or a whole call's (E1.S4, D9) — in its own unit, so this file does not grow.</summary>
+    private ConsultationCloser Closer => field ??= new(settings, _store, HomeSweep, repo => CallerOf(repo), Error, log);
+
     /// <summary>
     /// A call that asks SEVERAL consultants at once (<see cref="ConsultationFanOut"/>, E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>) —
     /// the same turn run for each, in its own unit so this file does not grow. Its refusals go through <see cref="Error"/>, the one boundary.
@@ -153,7 +156,11 @@ public sealed class ConsultationService(
                 record.Turns.Count,
                 record.MaxTurns,
                 record.StartedUtc,
-                record.Alert))];
+                record.Alert)
+            {
+                Consultant = record.Consultant.Length > 0 ? record.Consultant : null,
+                Group = record.Group.Length > 0 ? record.Group : null,
+            })];
     }
 
     /// <summary>
@@ -174,102 +181,8 @@ public sealed class ConsultationService(
     /// one-shot CLI mode on the person's own machine against their own data directory — a stronger
     /// position than another AI's, not a weaker one — and the record keeps the difference.
     /// </param>
-    public async Task<string> CloseAsync(string repoPath, string consultationId, string outcome, string note, bool byPerson, CancellationToken ct = default)
-    {
-        var repo = repoPath.Trim();
-        var id = consultationId.Trim();
-        if (!ConsultationStore.IsWellFormedId(id))
-        {
-            return Error($"'{id}' is not a consultation id");
-        }
-
-        // WHICH consultation, before which lock. This read is outside the lock and nothing is
-        // decided from it: it answers one question — which checkout does this consultation belong to
-        // — and everything below runs against the re-read under that checkout's own lock.
-        var found = _store.Read(id);
-        if (found is null)
-        {
-            return Error($"no consultation {id} — it may have been swept after {ConsultationStore.Retention.TotalDays:0} days");
-        }
-
-        // THE SUPPLIED PATH IS CHECKED, NEVER TRUSTED — and it is checked BEFORE any lock is taken.
-        // The log lists consultations from every checkout a person has reviewed, so a close can
-        // legitimately arrive naming the wrong one; refusing it from the record costs nothing, while
-        // refusing it from behind a lock made somebody else's repository wait out this one's whole
-        // budget for a question it was never asked. (codex, the second code round.)
-        if (!SamePath(found.RepoPath, repo))
-        {
-            return Error($"consultation {id} belongs to {found.RepoPath} — close it from there");
-        }
-
-        // THE LOCK IS THE RECORD'S OWN, not the caller's spelling of it. Taking the supplied path's
-        // lock and then comparing the two would rest the whole guarantee on two normalisers agreeing
-        // about what one path is, and they do not: SamePath resolves links through
-        // DocumentReader.CanonicalRoot, and RepositoryLock.Normalise is GetFullPath and a lowercase.
-        // Where those differ — and SamePath's own remarks record that they DO, on macOS, where /var
-        // is a link — two spellings of one checkout would pass the comparison above and take two
-        // DIFFERENT locks, so this close would write while a turn in the same tree was running,
-        // which is the one thing the lock exists to prevent. RepoPath is what git resolved: one
-        // spelling, with nothing left for two normalisers to disagree about. (codex, the second
-        // code round.)
-        using var held = await RepositoryLock.TryTakeAsync(settings.DataDir, found.RepoPath, RepositoryLock.DefaultWait, ct);
-        if (held is null)
-        {
-            return Error($"another consultation is running in {found.RepoPath} right now (waited {RepositoryLock.DefaultWait.TotalSeconds:0} s) — try again in a moment");
-        }
-
-        // RE-READ under the lock. The read above happened outside it, so a turn may have answered,
-        // failed or been swept in between — and every decision below is about the record as it is
-        // NOW. Only the checkout was taken from the earlier read, and a record's repository does
-        // not change.
-        var record = _store.Read(id);
-        if (record is null)
-        {
-            return Error($"no consultation {id} — it may have been swept after {ConsultationStore.Retention.TotalDays:0} days");
-        }
-
-        var word = outcome.Trim();
-        if (ConsultationClosing.Refusal(record, CallerOf(repo), word, byPerson) is { } refusal)
-        {
-            return Error(refusal);
-        }
-        if (!ConsultationClosing.Writes(record, word))
-        {
-            // A SUCCESS, not a refusal: the reply to the first attempt was lost, and the caller is
-            // asking again with the same word. Nothing is written — a second EndedUtc would move the
-            // moment the consultation ended to whenever the network failed.
-            return Json(
-                new CloseAnswer(id, word, Recorded: false, $"consultation {id} was already recorded as '{word}'"),
-                ServerJsonContext.Default.CloseAnswer);
-        }
-
-        var nowUtc = ConsultationStore.Stamp(DateTime.UtcNow);
-        _store.Write(record with
-        {
-            Outcome = word,
-            OutcomeBy = byPerson ? ConsultationSources.Person : ConsultationSources.Caller,
-            Status = ConsultationStatuses.Closed,
-            // The REASON is never overwritten: it says why the consultation stopped, and a close says
-            // how it ended. A record the sweep closed keeps its sentence about the budget and gains a
-            // verdict beside it. Only a record that had none gets this one.
-            Reason = record.Reason.Length > 0 ? record.Reason : Ended(word, note, byPerson),
-            EndedUtc = record.EndedUtc.Length > 0 ? record.EndedUtc : nowUtc,
-            UpdatedUtc = nowUtc,
-        });
-
-        // Its coai-owned home goes as it closes (D17, D20) — under the lock, so no turn of it is running.
-        ConsultantHomeSweep.RemoveNow(HomeSweep(), id, problem => log.Warning("{Problem}", problem));
-
-        return Json(
-            new CloseAnswer(id, word, Recorded: true, $"consultation {id} is recorded as '{word}'"),
-            ServerJsonContext.Default.CloseAnswer);
-    }
-
-    /// <summary>The sentence a close leaves behind when nothing had closed the consultation before.</summary>
-    private static string Ended(string outcome, string note, bool byPerson) =>
-        note.Trim().Length > 0
-            ? $"{(byPerson ? "closed by hand" : "closed by the caller")} as {outcome}: {note.Trim()}"
-            : $"{(byPerson ? "closed by hand" : "closed by the caller")} as {outcome}";
+    public Task<string> CloseAsync(string repoPath, string consultationId, string outcome, string note, bool byPerson, CancellationToken ct = default) =>
+        Closer.CloseAsync(repoPath, consultationId, outcome, note, byPerson, ct);
 
     /// <remarks>
     /// The retention of what a consultation leaves beside its record — orphaned health temporaries, month-old
@@ -481,6 +394,12 @@ public sealed class ConsultationService(
 
     private async Task<string> UnderTheLockAsync(TurnCaller caller, string repo, string problem, IReadOnlyList<string> files, string consultationId, string workItem, CancellationToken ct)
     {
+        // The id of a call that asked several: the follow-up goes to every member that can still answer (E1.S4, D8).
+        if (consultationId.Length > 0 && FanOut.Holds(consultationId))
+        {
+            return await FanOut.FollowUpAsync(new GroupFollowUp(caller, consultationId, repo, problem, files), ct);
+        }
+
         var (record, refusal) = consultationId.Length == 0
             ? (null, null)
             : Existing(consultationId, caller.Id, repo, problem);

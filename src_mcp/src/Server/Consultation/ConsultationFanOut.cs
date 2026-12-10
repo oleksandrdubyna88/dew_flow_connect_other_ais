@@ -10,6 +10,9 @@ namespace CoaiMcp.Server;
 /// <summary>What a call that asks several consultants is made of: who is calling, the consultants configured for it, and the question.</summary>
 internal sealed record GroupCall(TurnCaller Caller, IReadOnlyList<ConsultantChoice> Configured, string Repo, string Problem, IReadOnlyList<string> Files, string WorkItem);
 
+/// <summary>What a follow-up on a consultation's own id (the call's, not a member's) is made of: who is calling, the id, the checkout and the report.</summary>
+internal sealed record GroupFollowUp(TurnCaller Caller, string Group, string Repo, string Problem, IReadOnlyList<string> Files);
+
 /// <summary>
 /// ONE <c>cons</c> call that asks several consultants at once (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D4 to D7, D10, D11) —
 /// each on its own conversation, all in parallel, each with its own deadline — and the one reply that tells how each of them ended.
@@ -30,6 +33,8 @@ internal sealed record GroupCall(TurnCaller Caller, IReadOnlyList<ConsultantChoi
 /// (<see cref="ConsultationGroup.GivesTheCallBack"/>). A partial call stays spent.</para>
 /// <para><b>One member never ends the others.</b> A fault of one turn is that member's failure (<c>failed</c>, its record settled), and only the
 /// caller's own cancellation leaves as an exception — after every record is settled.</para>
+/// <para><b>A follow-up on the call's id</b> (E1.S4, D8; <see cref="FollowUpAsync"/>) reuses the same run: it picks the members that can still answer, one counter
+/// take for the whole call, the same gate and watch, and the same reply with the members it could not ask listed as <c>skipped</c>.</para>
 /// <para><b>Accepted until E1.S5:</b> every member writes its health under the FIRST consultant's caller-kind key, through the call's gate; a
 /// further consultant's own key is the health story's.</para>
 /// </remarks>
@@ -56,6 +61,20 @@ internal sealed class ConsultationFanOut(
 
     /// <summary>What a launched member is run from: its consultant and the record that was written for it.</summary>
     private sealed record Seat(Slot.Askable Who, TurnConsultant Consultant, ConsultationRecord Record);
+
+    /// <summary>One place in the reply, in order: a member to run, or one already decided — refused before its launch, or skipped by a follow-up.</summary>
+    private abstract record Place
+    {
+        public sealed record Runs(Seat Seat) : Place;
+
+        public sealed record Decided(GroupMember Member) : Place;
+    }
+
+    /// <summary>The question every member of the call is asked.</summary>
+    private sealed record Ask(string Repo, string Problem, IReadOnlyList<string> Files);
+
+    /// <summary>A member of a follow-up as it stands: askable (with the record it continues), or the sentence that says why not.</summary>
+    private sealed record Chosen(GroupSeat Seat, Slot.Askable? Who, string Why);
 
     public async Task<string> AskAsync(GroupCall call, CancellationToken ct)
     {
@@ -93,10 +112,22 @@ internal sealed class ConsultationFanOut(
         }
 
         log.Information("consultation group {Group}: asking {Count} consultants ({Names}) in {Repo}", group, seats.Count, string.Join(", ", names), call.Repo);
-        var ended = await RunAllAsync(seats, call, start, ct);
-        // Back into the CONFIGURED order, the order of the fences and of the rows: the ended members came back in the order they were seated.
+        // In the CONFIGURED order, the order of the fences and of the rows.
+        var seated = new Queue<Seat>(seats);
+        var places = slots.Select<Slot, Place>(slot => slot is Slot.Refused no ? new Place.Decided(Unasked(no)) : new Place.Runs(seated.Dequeue())).ToList();
+
+        return await RunAndReplyAsync(group, new Ask(call.Repo, call.Problem, call.Files), places, start, counted, watch, ct);
+    }
+
+    /// <summary>
+    /// Runs every seat at once, gives the call back when the GROUP says so, and writes the one reply. The members come back in the order they were
+    /// seated and are put into their places in the reply, whatever the order they ended in.
+    /// </summary>
+    private async Task<string> RunAndReplyAsync(string group, Ask ask, IReadOnlyList<Place> places, TurnStart start, CounterOutcome counted, TreeWatch watch, CancellationToken ct)
+    {
+        var ended = await RunAllAsync([.. places.OfType<Place.Runs>().Select(run => run.Seat)], ask, start, ct);
         var seated = new Queue<GroupMember>(ended);
-        var members = slots.Select(slot => slot is Slot.Refused no ? Unasked(no) : seated.Dequeue()).ToList();
+        var members = places.Select(place => place is Place.Decided decided ? decided.Member : seated.Dequeue()).ToList();
 
         // The GROUP gives the call back, once, and only when nobody answered (D10).
         if (ConsultationGroup.GivesTheCallBack(members))
@@ -109,6 +140,85 @@ internal sealed class ConsultationFanOut(
         return JsonSerializer.Serialize(
             ConsultationGroup.Reply(group, settings.ConsultTurns, members, alert, counted.Note), ServerJsonContext.Default.ConsultGroupAnswer);
     }
+
+    /// <summary>Whether this id is the id of a call that asked several — the records that carry it are the group (D7).</summary>
+    public bool Holds(string id) => store.OfGroup(id).Count > 0;
+
+    /// <summary>
+    /// A follow-up on the consultation's own id (E1.S4, D8): the report goes, in parallel, to every member that can still answer, each on its own vendor
+    /// conversation; a member that cannot is listed as <c>skipped</c> with its reason. The repeat rule and the rest are asked of each member. When none can
+    /// take it the call is refused and nothing is counted; otherwise it counts ONE call, as a call that asks several always does.
+    /// </summary>
+    /// <remarks>Under the repository lock the caller holds, like <see cref="AskAsync"/>. A short set (a record missing) acts on the records it found.</remarks>
+    public async Task<string> FollowUpAsync(GroupFollowUp call, CancellationToken ct)
+    {
+        var found = store.OfGroup(call.Group);
+        if (found.Count == 0)
+        {
+            return refuse($"no consultation {call.Group} is known to this server — its records expired; start a new consultation", "ConsultationFanOut.FollowUpUnknown");
+        }
+        if (found[0].Caller != call.Caller.Id)
+        {
+            return refuse($"consultation {call.Group} belongs to another caller session — start a new consultation of your own", "ConsultationFanOut.FollowUpOtherCaller");
+        }
+        if (!ConsultationService.SamePath(found[0].RepoPath, call.Repo))
+        {
+            return refuse($"consultation {call.Group} belongs to {found[0].RepoPath}, not to {call.Repo} — a consultation is about ONE working tree; start a new consultation here", "ConsultationFanOut.FollowUpOtherRepo");
+        }
+
+        var chosen = GroupFollowUps.Seats(found).Select(seat => Choose(seat, call)).ToList();
+        if (chosen.All(one => one.Who is null))
+        {
+            return refuse(GroupFollowUps.NoneCanTake(call.Group, chosen.Select(one => (one.Seat.Name, one.Why))), "ConsultationFanOut.NoneCanTake");
+        }
+
+        // THE CALL IS COUNTED ONCE, LAST, as a new call is (D10): a follow-up that nobody can take above counted nothing.
+        var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, DateTime.UtcNow);
+        if (!counted.Allowed)
+        {
+            return refuse(counted.CapSentence(settings.ConsultCallsPerSession), "ConsultationFanOut.CapSpent");
+        }
+
+        var gate = new CallGate();
+        var watch = new TreeWatch(gate);
+        var caller = call.Caller with { CounterNote = counted.Note, Take = CounterTake.Nothing, Gate = gate };
+        var seats = chosen.Where(one => one.Who is not null).Select(one => SeatOf(one.Who!, one.Seat.Record!, caller)).ToList();
+        // The tree is shaped once, for the members that are re-sent it — a vendor that keeps the conversation is not (ConsultationTurnRunner.NeedsTheTree).
+        var tree = seats.Any(seat => ConsultationTurnRunner.NeedsTheTree(seat.Record)) ? await shapedTree(call.Repo, ct) : string.Empty;
+        var start = new TurnStart(await invariant.SnapshotAsync(call.Repo, ct), tree) { Watch = watch };
+        log.Information("consultation group {Group}: follow-up to {Count} of {Total} consultants in {Repo}", call.Group, seats.Count, chosen.Count, call.Repo);
+        var seated = new Queue<Seat>(seats);
+        var places = chosen.Select<Chosen, Place>(one => one.Who is null ? new Place.Decided(Skipped(one)) : new Place.Runs(seated.Dequeue())).ToList();
+
+        return await RunAndReplyAsync(call.Group, new Ask(call.Repo, call.Problem, call.Files), places, start, counted, watch, ct);
+    }
+
+    /// <summary>A member of a follow-up: the rules of a follow-up on one conversation, asked of this one, then what it resumes on today.</summary>
+    private Chosen Choose(GroupSeat seat, GroupFollowUp call)
+    {
+        if (GroupFollowUps.Refusal(seat, call.Caller.Id, DateTime.UtcNow, settings.ConsultIdle, call.Problem) is { } why)
+        {
+            return new Chosen(seat, null, why);
+        }
+
+        return ConsultantResolver.Resumed(seat.Record!, settings.Consultants, settings.Providers) switch
+        {
+            ResolvedConsultant.Unavailable no => new Chosen(seat, null, no.Why),
+            ResolvedConsultant.Definition definition => vendorRefusal(definition.Vendor) is { Length: > 0 } refused
+                ? new Chosen(seat, null, refused)
+                : new Chosen(seat, new Slot.Askable(seat.Name, definition.Vendor, ConsultantResolution.For(definition.Vendor.Identity())!), string.Empty),
+            _ => throw new InvalidOperationException("the union is closed"),
+        };
+    }
+
+    /// <summary>A member a follow-up did not ask: with its own id and turns when it has a record, and the reason.</summary>
+    private static GroupMember Skipped(Chosen one) =>
+        new(one.Seat.Name, one.Seat.Record?.Id ?? string.Empty, one.Seat.Record?.Vendor ?? string.Empty, one.Seat.Record?.Model ?? string.Empty, ConsultantStatuses.Skipped)
+        {
+            Turn = one.Seat.Record?.Turns.Count ?? 0,
+            Reason = one.Why,
+            Launched = false,
+        };
 
     private Slot SlotOf(ConsultantChoice choice, string kind)
     {
@@ -132,6 +242,10 @@ internal sealed class ConsultationFanOut(
         return new Seat(slot, consultant, record);
     }
 
+    /// <summary>A member that continues the conversation it already has: its record as it stands, on the vendor frozen on it.</summary>
+    private static Seat SeatOf(Slot.Askable slot, ConsultationRecord record, TurnCaller caller) =>
+        new(slot, new TurnConsultant(slot.Runtime, slot.Row, slot.Row.Model, caller), record);
+
     /// <summary>A member that was never launched: refused by name, with no conversation of its own.</summary>
     private static GroupMember Unasked(Slot.Refused no) =>
         new(no.Name, string.Empty, no.Name, string.Empty, ConsultantStatuses.Refused) { Reason = no.Why, Launched = false };
@@ -140,7 +254,7 @@ internal sealed class ConsultationFanOut(
     /// Runs every seat's turn at once. Only the caller's own cancellation leaves as an exception — and only after every record that is still
     /// <c>asking</c> has been settled, so no member can be left stuck by a call that was withdrawn.
     /// </summary>
-    private async Task<GroupMember[]> RunAllAsync(IReadOnlyList<Seat> seats, GroupCall call, TurnStart start, CancellationToken ct)
+    private async Task<GroupMember[]> RunAllAsync(IReadOnlyList<Seat> seats, Ask call, TurnStart start, CancellationToken ct)
     {
         try
         {
@@ -158,7 +272,7 @@ internal sealed class ConsultationFanOut(
     }
 
     /// <summary>One member's turn, ended as a value. A fault of the turn is this member's failure, never the call's.</summary>
-    private async Task<GroupMember> RunOneAsync(Seat seat, GroupCall call, TurnStart start, CancellationToken ct)
+    private async Task<GroupMember> RunOneAsync(Seat seat, Ask call, TurnStart start, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
         TurnOutcome outcome;

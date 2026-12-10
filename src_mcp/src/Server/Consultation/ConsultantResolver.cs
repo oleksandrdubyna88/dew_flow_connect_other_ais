@@ -137,10 +137,20 @@ public static class ConsultantResolver
             ? new ResolvedConsultant.Definition(AsProvider(Canonical(defined)))
             : Legacy(new ConsultantChoice(record.Vendor, record.Model), record.CallerKind, rows);
 
-    private static ConsultantChoice? DefinedFor(ConsultationRecord record, IReadOnlyDictionary<string, ConsultantChoice> consultants) =>
-        consultants.TryGetValue(record.CallerKind, out var own) && own.IsDefinition && SameId(own.Vendor, record.Vendor)
-            ? own
-            : consultants.Values.FirstOrDefault(choice => choice.IsDefinition && SameId(choice.Vendor, record.Vendor));
+    /// <summary>
+    /// The current definition of the consultant a record was opened on (E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c>): in the record's
+    /// OWN caller's list — every consultant of it, not only the first — by NAME and vendor id first (two rows may share one vendor id; the name tells
+    /// them apart), then by vendor id alone; then in any other caller's list, as before, because one vendor id is one vault entry.
+    /// </summary>
+    private static ConsultantChoice? DefinedFor(ConsultationRecord record, IReadOnlyDictionary<string, ConsultantChoice> consultants)
+    {
+        var own = consultants.TryGetValue(record.CallerKind, out var mine) ? ConsultantRouting.Listed(mine) : [];
+        var sameVendor = (ConsultantChoice choice) => choice.IsDefinition && SameId(choice.Vendor, record.Vendor);
+
+        return own.FirstOrDefault(choice => sameVendor(choice) && record.Consultant.Length > 0 && SameId(ConsultantRouting.NameOf(choice), record.Consultant))
+            ?? own.FirstOrDefault(sameVendor)
+            ?? consultants.Values.SelectMany(ConsultantRouting.Listed).FirstOrDefault(sameVendor);
+    }
 
     /// <summary>The allowlist's own spelling of a runtime, or null when a consultant may not run on it.</summary>
     private static string? Consulting(string runtime) =>
