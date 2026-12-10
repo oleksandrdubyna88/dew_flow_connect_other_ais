@@ -329,6 +329,20 @@ flowchart LR
 
 The page is a webview built on the UI kit. The server stays the only reader of the prompts: the extension starts the two reader modes as a program with an argument list and a timeout, shows what they answer, and after every write asks again. The page cannot write a file; it posts a message, and the host checks the message (exact fields), the prompt id (the existing id guard), the server's `editable` flag and the size, and only then writes. Exit 64 of a mode means an older server, and the page says "update the server".
 
+## The Plans page (v2, epoch 4)
+
+```mermaid
+flowchart LR
+    Page["Plans page<br/>(dist/pages/plans.js)"] <-->|messages, checked field by field| Host["plansPageHost<br/>(extension host)"]
+    Host -->|exe + argv, 20 s| Tree["coai-mcp --plan-tree folder --json"]
+    Tree --> Loader["WorkPlanLoader<br/>(validate_work's loader)"]
+    Tree --> Db[("coai.db<br/>rounds, role_jobs, consultations")]
+    Tree --> Rule["WorkStatusRule (pure)"]
+    Host --- Watch["YAML watcher 2 s quiet<br/>+ poll 30 s, only while visible"]
+```
+
+The page lists the plans of the open workspace as a tree with a status, a progress and a report per item. The status is **computed when the tree is read, from the task file, the coder jobs and the gate rounds; coai writes no file** (the table is in [shared/work-method.md](shared/work-method.md)). The extension never parses YAML: `--plan-tree` is the only reader. The design record is `v2/architecture/server.md` section 28.
+
 ## Install
 
 1. **The server**: *ConnectOtherAIs: Install the MCP Server…* downloads the release asset for your

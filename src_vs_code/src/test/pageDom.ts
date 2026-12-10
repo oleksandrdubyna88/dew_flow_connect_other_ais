@@ -67,11 +67,29 @@ function escapeAttribute(text: string): string {
   return escapeText(text).replace(/"/g, '&quot;');
 }
 
+/**
+ * Takes the named own properties out of what `util.inspect` prints and what `assert.deepStrictEqual` compares (they become non-enumerable); code still reads and writes them.
+ *
+ * <p><b>Why (2026-12-05).</b> A failing `assert.equal(rowA, rowB, message)` makes Node print BOTH values for its diff — with a message of the test's own too — at depth
+ * 1000, and diff the two texts with a Myers diff that keeps a copy of its whole work array for every step. An element that lists its `parent`, its `document` and its
+ * children prints the whole page from any node of it, so the diff grew with the square of the page: 560 MB for one compare on a page of 261 nodes, and the planted page of
+ * `plansPage.test.ts` grew to 13.5 GB until the out-of-memory killer took the machine down. So the way up and the way down are not listed: an element lists its
+ * {@link DomElement.outerHTML} — what it holds, as one line — and nothing that leads elsewhere. `pageDom.test.ts` holds the message of such a compare to a size that does
+ * not grow with the page.</p>
+ */
+function unlisted(target: object, names: readonly string[]): void {
+  for (const name of names) {
+    Object.defineProperty(target, name, { enumerable: false, writable: true, configurable: true, value: Reflect.get(target, name) });
+  }
+}
+
 /** A text node: only what an element's textContent and innerHTML need of it. */
 export class DomText {
   parent: DomElement | undefined;
 
-  constructor(readonly data: string) {}
+  constructor(readonly data: string) {
+    unlisted(this, ['parent']);
+  }
 }
 
 export class DomElement {
@@ -83,8 +101,13 @@ export class DomElement {
   private typed: string | undefined;
   readonly style: Record<string, string> = {};
   indeterminate = false;
+  /** The element and everything in it, as markup — and the one view of its content that an assertion prints and compares (see {@link unlisted}). */
+  declare readonly outerHTML: string;
 
-  constructor(readonly document: DomDocument, readonly tag: string) {}
+  constructor(readonly document: DomDocument, readonly tag: string) {
+    unlisted(this, ['document', 'parent', 'childNodes', 'listeners']);
+    Object.defineProperty(this, 'outerHTML', { enumerable: true, configurable: false, get: () => this.markup() });
+  }
 
   get tagName(): string { return this.tag.toUpperCase(); }
 
@@ -170,7 +193,7 @@ export class DomElement {
     this.replaceChildren(this.document.parse(String(html)));
   }
 
-  get outerHTML(): string {
+  private markup(): string {
     const attributes = [...this.attributes].map(([name, value]) => (value === '' ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`)).join('');
 
     return VOID.has(this.tag) ? `<${this.tag}${attributes}>` : `<${this.tag}${attributes}>${this.innerHTML}</${this.tag}>`;
@@ -251,6 +274,7 @@ export class DomDocument {
   private readonly listeners = new Map<string, Listener[]>();
 
   constructor(html: string) {
+    unlisted(this, ['listeners']);
     this.root = new DomElement(this, '#document');
     for (const node of this.parse(html)) { this.root.appendChild(node as DomElement); }
   }

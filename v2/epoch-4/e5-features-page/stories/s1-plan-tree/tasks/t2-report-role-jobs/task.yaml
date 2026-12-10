@@ -22,3 +22,4 @@ dod:
     item: "wallSeconds of every item, a parent too, is the length of the union of the time intervals of its events, so two events that overlap are counted one time; the test has two child events that overlap and one event on the parent itself, and it names the three numbers"
   - id: d5
     item: "a database that an older server wrote (no role_jobs table) answers as before: zeros for the counts, not known for the sizes, exit 0"
+status: done

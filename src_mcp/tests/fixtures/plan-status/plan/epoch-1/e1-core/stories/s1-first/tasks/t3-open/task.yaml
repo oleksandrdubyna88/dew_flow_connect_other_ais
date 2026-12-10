@@ -1,0 +1,11 @@
+id: t3-open
+title: "No event at all"
+kind: code
+complexity: 3
+dependsOn: []
+parallel: false
+files:
+  - src/x.txt
+dod:
+  - id: d1
+    item: it works

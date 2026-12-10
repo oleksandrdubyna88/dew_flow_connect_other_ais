@@ -24,3 +24,4 @@ dod:
     item: "the broken fixture shows the errors of the server as text and no blank table; a report with a number that is not known shows the dash and the word partial"
   - id: d6
     item: "for each behaviour test the result says what the test saw when the behaviour was removed"
+status: done
