@@ -51,6 +51,12 @@ export function m2LimitFor(platform, table = LIMITS.m2MaxMs) {
 /** How many cold launches make one measurement. */
 export const SAMPLES = 3;
 
+/**
+ * How many launches one sample may take in all (owner decision 2026-12-07): a launch whose M1 is over {@link LIMITS}.m1MaxMs is a stall of the host, not of the
+ * entry, and is launched again with a fresh profile; the first launch within the limit is the sample, and a sample whose every launch is over fails.
+ */
+export const LAUNCHES_PER_SAMPLE = 3;
+
 const round = (value) => (value === null ? null : Math.round(value * 10) / 10);
 const first = (marks, name, notBefore = Number.NEGATIVE_INFINITY) => marks.find((one) => one.name === name && one.at >= notBefore);
 
