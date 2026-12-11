@@ -55,6 +55,8 @@ public sealed class AWriterModeRefusesAMissingNamedRootTests : IDisposable
         new[] { "--upload-pairs", "--server", "http://127.0.0.1:9" },
         new[] { "--requeue-refused" },
         new[] { "--consultants" },
+        // The data folder backup (todo/PLAN_data_folder_backup.md E1.S6): a run writes under the data folder, so a named one that is missing is refused and made nowhere.
+        new[] { "--backup" },
         new[] { "--migrate-v2", "--apply" },
         // The detached runner of one role job (epoch 3 E1 s1): a server started it, so its data folder is there; named and missing, it is refused before it runs.
         new[] { "--role-run", "r20260101000000-00000000" },

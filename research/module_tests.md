@@ -7253,3 +7253,18 @@ Not proven: a real NAS or share, a cache answering the read-back, a run of hours
 **RED proof (E1.S5),** by mutation as for E1.S4: nine deliberate breaks, each caught — pins ignored, keep eight, the named-by-a-kept-manifest check off (the scenario fails: kept bytes deleted), the path check off and the delete on the spelled path (the canary file outside the home), the hash left out of the difference, the bytes-in-the-home check always true, the fallback off, the local manifest hash not compared. All put back; the suites pass.
 
 Not proven: a real NAS, a restore (E3) holding a pin, a prune interrupted by a power cut on a share, Windows.
+
+## The data folder backup — E1.S6 suites (2026-12-11)
+
+| Suite | What it proves |
+|---|---|
+| `BackupArgsTests` | each flag of D13 is read; an unknown, repeated, valueless or contradictory argument is refused by name; the flags that stand over the environment do so for one run only; the supervisor hands its worker the flags it was given and not the run id |
+| `BackupModeTests` | one JSON object with the counts and exit 0; `--if-due` runs once then says `nothingDue` and starts nothing; a schedule that is off or no folder is quiet for a scheduled run but a person's run goes; 75 on a held lease; 74 with the reason word on a vanished home; 78 for no folder, no series, an unknown schedule word (the legal words are listed), a bad speed cap and a folder over the data; 65 and never 64; the two presses (same-disk word, then the flag; twice; folder missing 74; lease 75; adopt; adopt with no point 78) copy no data; the worker mode makes the restore point of its run id and a superseded one stops |
+| `BackupDetachTests` | `--if-due` nothing due: exit 0, no spawn, no wait; a run that started is 0 with its run id and keeps running; the spawned invocation is the same mode without `--detach`, with `--if-due` and the flags kept; lease held 75 and no spawn; a child that failed at once 74 with its reason; one that never takes its lease 74 after the wait; a launcher that starts nothing 74; unusable settings 78 before any spawn |
+| `BackupStatusModeTests` | a bare installation and a data folder that is not there are answered and made nothing on disk; after a series and a run it shows the series, last success and attempt; `running` with a free lease reads `interrupted`, with a held lease `live`; an unknown schedule word is shown with its problem and the exit is 0; a due backup is said due; 65 for a wrong argument; the backup folder is never made by looking at it |
+| `BackupCensusTests` | every top-level name the product's schema writers make, and every top-level name of a folder after a series and a run, is in a backup entry; a file no entry covers is seen (the coordinator's census, read only from folders the tests build) |
+| `ABackupCliScenarioTests` | the REAL binary: a series, a first backup with a live writer on the database and a ledger, a second run that copies only what changed (the unchanged files carried from the first point), the status before and after; a slow folder (`COAI_BACKUP_MAX_KBPS`) makes a second run exit 75; the run this test started is killed by its own handle and reads `interrupted`, and the next run recovers; 65 and 78 and no `backup/` made; `--features` lists `dataBackup` |
+
+Also: `AWriterModeRefusesAMissingNamedRootTests` has a row for `--backup`; `StageRulesTests` is re-baselined for the two modes named in `.agents/PROJECT.md` (base 18 200, pair 42 686).
+
+**The tests of S4, S5 and S6 were written after their units**, not before; each was proved by deliberate breaks of the unit (S4 nine, S5 nine, each caught) rather than by a RED run. Not proven: a real NAS, Windows, `--detach` through the real launcher (the unit tests use a seam).

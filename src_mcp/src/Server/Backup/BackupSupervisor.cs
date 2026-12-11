@@ -57,7 +57,7 @@ internal static class BackupSupervisor
     {
         var settings = options.Settings;
         var layout = new BackupLayout(settings.DataDir);
-        if (Precondition(settings, layout) is { } refused)
+        if (PreconditionOf(settings) is { } refused)
         {
             return refused;
         }
@@ -76,8 +76,9 @@ internal static class BackupSupervisor
     }
 
     /// <summary>The refusals that need no lease: no folder chosen, no series started in it, or no data folder. D13's 78.</summary>
-    private static BackupRunOutcome? Precondition(BackupSettings settings, BackupLayout layout)
+    internal static BackupRunOutcome? PreconditionOf(BackupSettings settings)
     {
+        var layout = new BackupLayout(settings.DataDir);
         if (!Directory.Exists(settings.DataDir))
         {
             return Refuse("no-data-folder", $"The data folder {settings.DataDir} is not there, so there is nothing to back up. coai never makes a named data folder.");

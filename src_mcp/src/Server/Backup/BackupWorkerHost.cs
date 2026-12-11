@@ -15,7 +15,7 @@ internal interface IBackupWorkerHost
 }
 
 /// <summary>The real host: a child <c>coai-mcp</c> process.</summary>
-internal sealed class BackupProcessHost(IProcessLauncher launcher, string executable, string workingDirectory, TimeSpan timeout) : IBackupWorkerHost
+internal sealed class BackupProcessHost(IProcessLauncher launcher, string executable, IReadOnlyList<string> prefix, string workingDirectory, TimeSpan timeout) : IBackupWorkerHost
 {
     public const string WorkerFlag = "--worker";
 
@@ -24,7 +24,7 @@ internal sealed class BackupProcessHost(IProcessLauncher launcher, string execut
     public async Task<int> RunAsync(BackupWorkerLaunch launch, CancellationToken ct)
     {
         var result = await launcher.RunAsync(
-            new ProcessRequest(executable, ["--backup", WorkerFlag, RunIdFlag, launch.RunId, .. launch.PassedFlags], workingDirectory) { Timeout = timeout, MaxOutputChars = 64 * 1024 },
+            new ProcessRequest(executable, [.. prefix, "--backup", WorkerFlag, RunIdFlag, launch.RunId, .. launch.PassedFlags], workingDirectory) { Timeout = timeout, MaxOutputChars = 64 * 1024 },
             ct);
 
         return result.TimedOut ? 124 : result.ExitCode;

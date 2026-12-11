@@ -130,4 +130,35 @@ internal static class BackupKit
             await Task.Delay(20);
         }
     }
+
+    /// <summary>The environment a <c>--backup</c> invocation reads, as a function: the data folder, the backup folder and whatever else a test names.</summary>
+    public static Func<string, string?> Env(string data, string folder, params (string Name, string Value)[] more)
+    {
+        var values = new Dictionary<string, string?> { ["COAI_DATA_DIR"] = data };
+        if (folder.Length > 0)
+        {
+            values[BackupKeys.Directory] = folder;
+        }
+
+        foreach (var (name, value) in more)
+        {
+            values[name] = value;
+        }
+
+        return name => values.GetValueOrDefault(name);
+    }
+
+    /// <summary>A worker host that runs the real worker in this process.</summary>
+    public sealed class InProcessHost(BackupSettings settings, BackupWorkerSeams? seams = null) : IBackupWorkerHost
+    {
+        public int Starts { get; private set; }
+
+        public async Task<int> RunAsync(BackupWorkerLaunch launch, CancellationToken ct)
+        {
+            Starts++;
+            var result = await BackupWorker.RunAsync(Options(settings, launch.RunId, seams ?? new BackupWorkerSeams(KnownDead: _ => true)), ct);
+
+            return result.Ok ? 0 : 74;
+        }
+    }
 }

@@ -118,7 +118,7 @@ internal static class BackupRetention
 
             if (!named.Any(pair => pair.In == id))
             {
-                if (Try(() => Directory.Delete(folder, recursive: true)))
+                if (Try(() => GitScratch.DeleteEvenIfReadOnly(folder)))
                 {
                     BackupHolds.Remove(layout, id);
                     _folders++;

@@ -94,7 +94,7 @@ internal static class BackupDatabasePack
     {
         if (Directory.Exists(folder))
         {
-            Directory.Delete(folder, recursive: true);
+            Runners.Files.GitScratch.DeleteEvenIfReadOnly(folder);
         }
 
         Directory.CreateDirectory(folder);

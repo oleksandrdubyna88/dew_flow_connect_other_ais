@@ -70,7 +70,7 @@ internal static class BackupHousekeeping
     {
         try
         {
-            Directory.Delete(folder, recursive: true);
+            Runners.Files.GitScratch.DeleteEvenIfReadOnly(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

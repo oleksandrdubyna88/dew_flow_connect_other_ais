@@ -370,6 +370,16 @@ internal static class Program
         BackfillAuthors,
 
         /// <summary>
+        /// One verified backup of this side's data folder to the backup folder a person chose (D13 of <c>todo/PLAN_data_folder_backup.md</c>): a supervised run, the same detached,
+        /// the two presses that start or adopt a series, and the worker the supervisor starts. See <see cref="Server.BackupMode"/>.
+        /// </summary>
+        /// <remarks>Its own <c>args[0]</c> and a WRITER mode: a named data folder that is missing is refused before it runs. Never exits 64.</remarks>
+        Backup,
+
+        /// <summary>The schedule, the folder, the home, whether a backup is due, the last success and attempt, and a live or interrupted run — from local files only. See <see cref="Server.BackupStatusMode"/>. Read-only; never exits 64.</summary>
+        BackupStatus,
+
+        /// <summary>
         /// The v2 data migration of this side's data folder: held sessions leave their hold, open cards are withdrawn and archived, the cadence and question
         /// phase stores and the removed settings keys move to an archive (E1.S4). Without <c>--apply</c> it is a dry run that creates nothing. See
         /// <see cref="Server.Migrations.MigrateV2Mode"/>.
@@ -417,7 +427,7 @@ internal static class Program
     internal static readonly IReadOnlySet<Startup> WriterModes = new HashSet<Startup>
     {
         Startup.CheckConsultant, Startup.CheckModel, Startup.Collect, Startup.PairsKeep, Startup.PairsDecide,
-        Startup.UploadPairs, Startup.RequeueRefused, Startup.ProbeApi, Startup.Consultants, Startup.BackfillAuthors, Startup.MigrateV2, Startup.RoleRun, Startup.Keys,
+        Startup.UploadPairs, Startup.RequeueRefused, Startup.ProbeApi, Startup.Consultants, Startup.BackfillAuthors, Startup.Backup, Startup.MigrateV2, Startup.RoleRun, Startup.Keys,
     };
 
     /// <summary>Why <paramref name="startup"/> may not run here — empty when it may (not a writer, or its root is there).</summary>
@@ -459,6 +469,8 @@ internal static class Program
                 "--round-counts-merged" => Startup.RoundCountsMerged,
                 "--round-authors" => Startup.RoundAuthors,
                 "--backfill-authors" => Startup.BackfillAuthors,
+                "--backup" => Startup.Backup,
+                "--backup-status" => Startup.BackupStatus,
                 "--findings" => Startup.Findings,
                 "--findings-many" => Startup.FindingsMany,
                 "--bugs-json" => Startup.Bugs,
@@ -635,6 +647,19 @@ internal static class Program
                 // A one-shot WRITER: the summary on stdout and nothing else, a refusal's sentence on stderr. It makes its own verified backup before it opens
                 // the store for writing, and deletes nothing.
                 return await Server.BackfillAuthorsMode.RunAsync(args, Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
+
+            case Startup.Backup:
+                // One JSON object on stdout, a sentence for a person on stderr; 0 done / nothing due / started / a series made, 65 a wrong argument, 74 failed, 75 the lease is held,
+                // 78 nothing to run with these settings — never 64. A stop signal ends the run (its tree is killed by the launcher); the lease is the kernel's and frees itself.
+                using (var stopping = new CancellationTokenSource())
+                using (Runners.Processes.StopSignals.Into(stopping))
+                {
+                    return await Server.BackupMode.RunAsync(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System, stopping.Token);
+                }
+
+            case Startup.BackupStatus:
+                // Local files only (the settings, state.json, identity.json and one probe of the lease): never the backup folder, and nothing is made on disk.
+                return Server.BackupStatusMode.Run(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
 
             case Startup.Findings:
                 return FindingsJson(args);
@@ -2727,6 +2752,16 @@ internal static class Program
         done (a missing store included), 65 a bad, repeated or unknown argument, 74 a store or session file that
         will not read or write, a side that has not run the release, or a backup that did not verify, 75 the run
         completed but something was deferred (run it again) — never 64.
+        `--backup [--if-due] [--detach] [--data-dir <d>] [--to <d>]` makes ONE verified backup of the data folder into the backup
+        folder a person chose (COAI_BACKUP_DIR, or --to), as restore points of the newest seven, each file proved by its SHA-256 read
+        back, the database as SQLite's online copy (gzip when it compresses 2 to 1). `--if-due` does nothing when the schedule says nothing
+        is due; `--detach` starts the run detached and waits up to 5 s for it to take its lease. `--backup --start-new-series
+        [--allow-same-volume]` makes the home in the chosen folder (never over another series, never on the data's own disk without that
+        flag) and `--backup --adopt-series` continues the series that is already in it; both copy no data. The folder itself is never made.
+        `--backup-status` prints, from local files only, the schedule, the folder, whether a backup is due, the last success and attempt, and
+        a live or interrupted run. One JSON object on stdout. `--backup` exits 0 done, nothing due, started or a series made, 65 a bad
+        argument, 74 the run failed, 75 another backup holds the lease, 78 nothing to run (no folder, one that overlaps the data, an
+        unknown schedule word, no series started) — never 64.
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding
         nothing.

@@ -47,6 +47,8 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         new[] { "--round-counts-merged" },
         new[] { "--round-authors" },
         new[] { "--features" },
+        // The data folder backup's status (todo/PLAN_data_folder_backup.md E1.S6): local files and one probe of the lease; a data folder that is not there is answered as `none` and made nowhere.
+        new[] { "--backup-status" },
         // The Claude mod's band: lists consultation files and reads the notices tail; answers three empty lists for a folder that is not there.
         new[] { "--band-json" },
         // The prompts and the commands the extension's page lists (epoch 4 E4 s2): the first reads override files under prompts/ of the data folder if there are any; the second reads the settings file for the roles hook text.

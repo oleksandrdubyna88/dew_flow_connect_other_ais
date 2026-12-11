@@ -46,6 +46,8 @@ internal static class FeaturesMode
         // The policy `auto` for When the rounds run out, the meaning of an absent COAI_ON_EXHAUSTED: no hold, no wait, no card;
         // not_reviewed, consult_first (research/PLAN_auto_never_asks_a_person.md, E1).
         "onExhaustedAuto",
+        // The data folder backup (todo/PLAN_data_folder_backup.md, E1): `--backup` and `--backup-status`. The extension enables its Backup block only for a binary that lists this.
+        "dataBackup",
     ];
 
     internal static async Task<int> RunAsync()
