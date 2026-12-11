@@ -133,7 +133,7 @@ test('endVerifiedTree on a process that is gone throws ESRCH, which the sweep re
   const done = launch(process.execPath, ['-e', '']);
   await new Promise<void>((resolve) => done.onExit(() => resolve()));
 
-  assert.throws(() => endVerifiedTree(done.pid), { code: 'ESRCH' });
+  assert.throws(() => endVerifiedTree(done.pid, 1), { code: 'ESRCH' });
 });
 
 // ---------- WSL interop ----------

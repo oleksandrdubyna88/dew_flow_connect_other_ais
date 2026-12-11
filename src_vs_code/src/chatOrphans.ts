@@ -226,7 +226,7 @@ async function startTicksOf(pid: number): Promise<number> {
 export async function endIfOursPosix(
   record: ChildRecord,
   observe: (pid: number) => Promise<ProcEntry> = procEntry,
-  end: (pid: number) => readonly string[] | undefined = endVerifiedTree,
+  end: (pid: number, startTick: number) => readonly string[] | undefined = endVerifiedTree,
   ticks: (pid: number) => Promise<number> = startTicksOf,
 ): Promise<KillOutcome> {
   const seen = await observe(record.pid);
@@ -259,7 +259,7 @@ export async function endIfOursPosix(
 async function endVerified(
   pid: number,
   startTicks: number,
-  end: (pid: number) => readonly string[] | undefined,
+  end: (pid: number, startTick: number) => readonly string[] | undefined,
   ticks: (pid: number) => Promise<number>,
 ): Promise<KillOutcome> {
   if (await ticks(pid) !== startTicks) {
@@ -268,7 +268,7 @@ async function endVerified(
 
   try {
     // A signal the tree refused (the group, a descendant that left it, a table that could not be read) is NOT "killed": the row is kept and asked again.
-    return afterEnd(pid, end(pid));
+    return afterEnd(pid, end(pid, startTicks));
   } catch (reason) {
     // It exited between the read and the signal — a benign race, and the same answer the Windows
     // path gives for a pid that is no longer there. Anything else, `EPERM` above all, is a process

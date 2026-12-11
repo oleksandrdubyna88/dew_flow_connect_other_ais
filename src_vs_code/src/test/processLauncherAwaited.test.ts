@@ -1,11 +1,13 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { type SpawnOptions, type spawn, spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import test, { mock } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { KILL_GRACE_MS, REAL_OPS, SHUTDOWN_BUDGET_MS, type ShutdownOps, type TreeOps, launch, killLiveGroups, liveGroups, spawnTaskkill } from '../processLauncher';
+import { CLEAN, KILL_GRACE_MS, type LaunchOptions, REAL_OPS, SHUTDOWN_BUDGET_MS, type ShutdownOps, type Termination, type TreeOps, launch, killLiveGroups, liveGroups, spawnTaskkill } from '../processLauncher';
 import { capture } from '../versionProbe';
 import { ownedTemp } from './ownedTemp';
 import { GONE_WITHIN_MS, SKIP, alive, goneWithin, pidPrinted, reap } from './treeHelpers';
@@ -392,5 +394,109 @@ test('spawnTaskkill clears its five-second timer when it settles, whichever way 
     assert.ok(cleared.some((handle) => typeof handle === 'object' && handle !== null), 'the timeout was left pending after the taskkill answered');
   } finally {
     spy.mock.restore();
+  }
+});
+
+// ---------- the second review round of #1105 (2026-12-11) ----------
+
+test('spawnTaskkill starts taskkill with stdio ignored: nobody drains a pipe, and an undrained one can hold taskkill on a big tree (1)', async () => {
+  const seen: SpawnOptions[] = [];
+  const fake = ((_file: string, _args: readonly string[], options: SpawnOptions) => {
+    seen.push(options);
+    const child = Object.assign(new EventEmitter(), { unref: () => child });
+    queueMicrotask(() => child.emit('close', 0));
+
+    return child;
+  }) as unknown as typeof spawn;
+
+  const end = await spawnTaskkill(1234, fake);
+
+  assert.deepEqual(end, { clean: true });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0]?.stdio, 'ignore', 'taskkill was left with pipes nobody reads');
+});
+
+/** The registry key the launcher keeps its live children under, so a test can read what two copies of the module share. */
+const LIVE_SLOT = Symbol.for('coai.liveChildren');
+
+test('two copies of the launcher module (two bundles) share ONE registry and ONE exit hook: either copy ends every live tree (0)', { skip: SKIP }, async () => {
+  delete (globalThis as { [LIVE_SLOT]?: unknown })[LIVE_SLOT];
+  const load = createRequire(__filename);
+  const path = load.resolve('../processLauncher');
+  const first = load(path) as typeof import('../processLauncher');
+  delete load.cache[path];
+  const second = load(path) as typeof import('../processLauncher');
+  assert.notEqual(first.launch, second.launch, 'the fixture is wrong: both names are the same module instance');
+  const hooks = process.listenerCount('exit');
+  const one = first.launch('sleep', ['300']);
+  const other = second.launch('sleep', ['300']);
+  try {
+    assert.equal(process.listenerCount('exit'), hooks + 1, 'each copy hooked the process exit for itself');
+    assert.deepEqual([...first.liveGroups()].sort(), [one.pid, other.pid].sort(), 'the first copy does not see the second copy\'s child');
+    assert.deepEqual([...second.liveGroups()].sort(), [one.pid, other.pid].sort(), 'the second copy does not see the first copy\'s child');
+
+    assert.deepEqual(first.killLiveGroups(), []);
+
+    assert.ok(await goneWithin(one.pid, GONE_WITHIN_MS), 'the copy that ended them did not end its own child');
+    assert.ok(await goneWithin(other.pid, GONE_WITHIN_MS), 'a child of the OTHER copy outlived the shutdown of this one');
+  } finally {
+    reap(one.pid, other.pid);
+  }
+});
+
+// ---------- win32: every ending is the tree's (6, 9) — written, unit-tested through the seam, not run on Windows ----------
+
+/** A launch that believes it is on Windows: the real child is a POSIX `sleep`, the `taskkill` is a recording fake. */
+function onWindows(answer: Termination): { readonly options: LaunchOptions; readonly taskkilled: number[]; readonly signals: Array<[number, NodeJS.Signals | 0]> } {
+  const taskkilled: number[] = [];
+  const seen = recording();
+
+  return {
+    taskkilled,
+    signals: seen.sent,
+    options: { treeOps: seen.ops, endOps: { platform: () => 'win32', taskkill: (pid) => { taskkilled.push(pid); return Promise.resolve(answer); } } },
+  };
+}
+
+test('on win32 a direct executable with no shell and no killTree is ended with the awaited taskkill /t /f too, and no POSIX signal is sent (6, 9)', { skip: SKIP }, async () => {
+  const win = onWindows(CLEAN);
+  const child = launch('sleep', ['300'], win.options);
+  try {
+    const end = await child.terminate();
+
+    assert.deepEqual(end, { clean: true });
+    assert.deepEqual(win.taskkilled, [child.pid], 'a timeout or cancel of a direct executable was `child.kill()` only: its children would outlive it');
+    assert.deepEqual(win.signals, [], 'the POSIX road was taken on a platform that is win32');
+  } finally {
+    reap(child.pid);
+  }
+});
+
+test('on win32 child.kill() is ONLY the fallback after a taskkill that failed — and the answer is never clean (6, 9)', { skip: SKIP }, async () => {
+  const failed = onWindows({ clean: false, failed: 'taskkill: exit code 5' });
+  const child = launch('sleep', ['300'], failed.options);
+  try {
+    const ended = new Promise<void>((resolve) => child.onExit(() => resolve()));
+
+    const end = await child.terminate();
+    await ended;
+
+    assert.deepEqual(end, { clean: false, failed: 'taskkill: exit code 5' }, 'a tree kill that failed was reported clean because the child alone was ended');
+    assert.equal(alive(child.pid), false, 'the fallback never ended the child');
+    assert.match(child.stderrTail(), /tree kill failed: taskkill: exit code 5/u);
+  } finally {
+    reap(child.pid);
+  }
+});
+
+test('on win32 a taskkill that succeeded is not followed by child.kill(): the tree is the taskkill\'s, and the pid may already be another process\'s (6, 9)', { skip: SKIP }, async () => {
+  const win = onWindows(CLEAN);
+  const child = launch('sleep', ['300'], win.options);
+  try {
+    await child.terminate();
+
+    assert.ok(alive(child.pid), 'child.kill() ran after a successful taskkill (this fake taskkill ended nothing, so the child must still run)');
+  } finally {
+    reap(child.pid);
   }
 });

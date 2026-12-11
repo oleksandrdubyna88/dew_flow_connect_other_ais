@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 
 /**
  * Who is whose child, read from `/proc` — the half of a tree kill that a process GROUP cannot reach.
@@ -101,7 +102,11 @@ function statText(source: ProcSource, name: string): string {
 
 /** One process as a list of at most one entry: a process that exited while the listing was read (or answered nothing) is none; any other failure throws. */
 function entryOf(source: ProcSource, name: string): readonly ProcEntry[] {
-  const text = statText(source, name);
+  return entryFromText(name, statText(source, name));
+}
+
+/** The entry a `stat` text names: none for an empty text (the process is gone); text that is no stat line throws. */
+function entryFromText(name: string, text: string): readonly ProcEntry[] {
   if (text.length === 0) {
     return [];
   }
@@ -111,6 +116,61 @@ function entryOf(source: ProcSource, name: string): readonly ProcEntry[] {
   }
 
   return [entry];
+}
+
+/** Where the entries are read from WITHOUT blocking the event loop — `/proc` by default, a fake in a test. */
+export interface AsyncProcSource {
+  readonly names: () => Promise<readonly string[]>;
+  readonly stat: (name: string) => Promise<string>;
+}
+
+const REAL_ASYNC_SOURCE: AsyncProcSource = {
+  names: () => readdir('/proc'),
+  stat: (name) => readFile(`/proc/${name}/stat`, 'utf8'),
+};
+
+/** How many `stat` files are read at once: a table of thousands is not thousands of open files. */
+export const SNAPSHOT_CONCURRENCY = 32;
+
+/**
+ * {@link snapshot} for the termination, which AWAITS: the same table with the same rules (a process that is gone is skipped, any other failed read throws a
+ * {@link ProcReadError}), read with `fs/promises` in batches of {@link SNAPSHOT_CONCURRENCY}, so that a table of thousands of entries never holds the extension
+ * host's event loop — the sync {@link snapshot} reads them all in one turn, and stays only for the exit path, where nothing can be awaited.
+ */
+export async function snapshotAsync(source: AsyncProcSource = REAL_ASYNC_SOURCE, concurrency: number = SNAPSHOT_CONCURRENCY): Promise<ReadonlyMap<number, ProcEntry>> {
+  const names = await listedAsync(source);
+  const entries: ProcEntry[] = [];
+  for (let from = 0; from < names.length; from += concurrency) {
+    const batch = await Promise.all(names.slice(from, from + concurrency).map((name) => entryOfAsync(source, name)));
+    entries.push(...batch.flat());
+  }
+
+  return new Map(entries.map((one) => [one.pid, one]));
+}
+
+async function listedAsync(source: AsyncProcSource): Promise<readonly string[]> {
+  try {
+    return (await source.names()).filter((name) => /^\d+$/u.test(name));
+  } catch (reason) {
+    if (vanished(reason)) {
+      return [];
+    }
+    throw new ProcReadError('the process list could not be read', reason);
+  }
+}
+
+async function entryOfAsync(source: AsyncProcSource, name: string): Promise<readonly ProcEntry[]> {
+  let text: string;
+  try {
+    text = await source.stat(name);
+  } catch (reason) {
+    if (vanished(reason)) {
+      return [];
+    }
+    throw new ProcReadError(`/proc/${name}/stat could not be read`, reason);
+  }
+
+  return entryFromText(name, text);
 }
 
 /** One process as it is now, or `undefined` when it is gone; any other failure to read throws a {@link ProcReadError}. */

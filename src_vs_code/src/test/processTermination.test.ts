@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   CONFIRM_MS, KILL_GRACE_MS, type TreeOps, endVerifiedTree, killTreeNow, killTreesNow, reachOf, signalReach, terminateTree,
 } from '../processTermination';
-import { type ProcEntry, type ProcSource, ProcReadError, descendantsOf, entryOfPid, parseStat, snapshot } from '../processTree';
+import { type AsyncProcSource, type ProcEntry, type ProcSource, ProcReadError, SNAPSHOT_CONCURRENCY, descendantsOf, entryOfPid, parseStat, snapshot, snapshotAsync } from '../processTree';
 
 /**
  * The decisions of a tree termination, against a FAKE world: a clock that only moves when somebody sleeps, a `/proc` that is a map and
@@ -15,6 +15,9 @@ import { type ProcEntry, type ProcSource, ProcReadError, descendantsOf, entryOfP
 
 const entry = (pid: number, ppid: number, pgid: number, state = 'S', start = pid * 10): ProcEntry => ({ pid, ppid, pgid, state, start });
 
+/** The start tick `entry(100, …)` gets by default: the one a caller verified. */
+const LEADER_START = 1000;
+
 const table = (...entries: ProcEntry[]): ReadonlyMap<number, ProcEntry> => new Map(entries.map((one) => [one.pid, one]));
 
 interface World {
@@ -22,6 +25,8 @@ interface World {
   readonly sent: Array<[number, NodeJS.Signals | 0]>;
   /** How many times the WHOLE table was read, and how long each pause asked for. */
   readonly tableReads: () => number;
+  /** How many of those reads were the synchronous `snapshot` (the exit path's) and how many the awaited one. */
+  readonly syncReads: () => number;
   readonly pauses: number[];
   /** Every pid whose own entry was read. */
   readonly entryPids: number[];
@@ -36,6 +41,7 @@ function world(start: ProcEntry[], reacts: (signal: NodeJS.Signals | 0, target: 
   let alive = [...start];
   let clock = 0;
   let reads = 0;
+  let sync = 0;
   const sent: Array<[number, NodeJS.Signals | 0]> = [];
   const pauses: number[] = [];
   const entryPids: number[] = [];
@@ -45,6 +51,7 @@ function world(start: ProcEntry[], reacts: (signal: NodeJS.Signals | 0, target: 
     pauses,
     entryPids,
     tableReads: () => reads,
+    syncReads: () => sync,
     now: () => clock,
     ops: {
       send: (target, signal) => {
@@ -68,8 +75,14 @@ function world(start: ProcEntry[], reacts: (signal: NodeJS.Signals | 0, target: 
       },
       snapshot: () => {
         reads += 1;
+        sync += 1;
 
         return table(...alive);
+      },
+      snapshotAsync: () => {
+        reads += 1;
+
+        return Promise.resolve(table(...alive));
       },
       entry: (pid) => {
         entryPids.push(pid);
@@ -169,12 +182,12 @@ test('a pid that came back as ANOTHER process is not signalled at the forced end
   // 102 was seen with start 1020; by the time of SIGKILL a stranger holds pid 102 (start 999): it must be left alone.
   let reborn = false;
   const w = world([entry(100, 1, 100), entry(102, 100, 102)], (signal, target) => (target === -100 && signal === 'SIGKILL' ? [100] : []));
-  const real = w.ops.snapshot;
+  const real = w.ops.snapshotAsync;
   const realEntry = w.ops.entry;
   const ops: TreeOps = {
     ...w.ops,
-    snapshot: () => {
-      const seen = real() ?? new Map();
+    snapshotAsync: async () => {
+      const seen = await real() ?? new Map();
 
       return reborn ? new Map([...seen, [102, entry(102, 1, 102, 'S', 999)]]) : seen;
     },
@@ -209,6 +222,7 @@ test('without a /proc the group probe is all there is: the termination waits on 
       return true;
     },
     snapshot: () => undefined,
+    snapshotAsync: () => Promise.resolve(undefined),
     entry: () => undefined,
     pause: () => Promise.resolve(),
     now: () => 0,
@@ -230,12 +244,14 @@ test('killTreeNow is SIGKILL to the group and to the members outside it, in one 
 test('endVerifiedTree signals the process FIRST and lets its refusal throw, then its group and descendants', () => {
   const w = world([entry(100, 1, 100), entry(102, 100, 102)], () => []);
 
-  endVerifiedTree(100, w.ops);
+  endVerifiedTree(100, LEADER_START, w.ops);
 
   assert.deepEqual(w.sent, [[100, 'SIGKILL'], [-100, 'SIGKILL'], [102, 'SIGKILL']], 'the leader must be first: its ESRCH or EPERM is the caller\'s answer');
-  const gone = world([], () => [], { [100]: 'ESRCH' });
-  assert.throws(() => endVerifiedTree(100, gone.ops), { code: 'ESRCH' });
-  assert.deepEqual(gone.sent, [[100, 'SIGKILL']], 'a process that is gone was followed by a group signal');
+  const gone = world([], () => []);
+  assert.throws(() => endVerifiedTree(100, LEADER_START, gone.ops), { code: 'ESRCH' });
+  assert.deepEqual(gone.sent, [], 'a process that is gone was followed by a signal');
+  const refused = world([entry(100, 1, 100)], () => [], { [100]: 'ESRCH' });
+  assert.throws(() => endVerifiedTree(100, LEADER_START, refused.ops), { code: 'ESRCH' }, 'the refusal of the leader is still thrown as process.kill throws it');
 });
 
 test('signalReach reports every refusal, and only refusals', () => {
@@ -360,7 +376,7 @@ test('only a process that is GONE (ENOENT, ESRCH) is skipped: any other failed r
 
 test('an unreadable process table is an answer that is NOT clean, with the reason — and the group is still signalled', async () => {
   const w = world([entry(100, 1, 100)], (signal) => (signal === 'SIGTERM' ? [100] : []));
-  const ops: TreeOps = { ...w.ops, snapshot: () => { throw new ProcReadError('/proc/7/stat could not be read', new Error('EACCES: permission denied')); } };
+  const ops: TreeOps = { ...w.ops, snapshotAsync: () => Promise.reject(new ProcReadError('/proc/7/stat could not be read', new Error('EACCES: permission denied'))) };
 
   const end = await terminateTree(100, () => undefined, ops);
 
@@ -374,7 +390,7 @@ test('killTreesNow and endVerifiedTree say so when the table could not be read, 
   const ops: TreeOps = { ...w.ops, snapshot: () => { throw new ProcReadError('/proc/7/stat could not be read', new Error('EACCES')); } };
 
   const now = killTreesNow([100], ops);
-  const verified = endVerifiedTree(100, ops);
+  const verified = endVerifiedTree(100, LEADER_START, ops);
 
   assert.equal(now.length, 1);
   assert.match(now[0] ?? '', /process table could not be read/u);
@@ -426,8 +442,126 @@ test('a member that is a ZOMBIE by the time it would be signalled is left alone:
 test('endVerifiedTree RETURNS the refusals of the group and of every descendant, so a caller cannot report a refused tree as ended', () => {
   const w = world([entry(100, 1, 100), entry(102, 100, 102)], () => [], { [-100]: 'EPERM', [102]: 'EPERM' });
 
-  const refused = endVerifiedTree(100, w.ops);
+  const refused = endVerifiedTree(100, LEADER_START, w.ops);
 
   assert.deepEqual(refused, ['kill EPERM', 'kill EPERM']);
   assert.deepEqual(w.sent.map(([target]) => target), [100, -100, 102], 'the leader first, then the group, then the member that left it');
+});
+
+// ---------- the second review round of #1105 (2026-12-11) ----------
+
+test('the awaited termination reads the table with the ASYNC snapshot, never the synchronous one (3, 11)', async () => {
+  const w = world([entry(100, 1, 100), entry(101, 100, 100), entry(102, 101, 102)], () => []);
+  const ops: TreeOps = { ...w.ops, snapshot: () => { throw new Error('the synchronous snapshot held the event loop in an awaited termination'); } };
+
+  const end = await terminateTree(100, () => undefined, ops);
+
+  assert.equal(end.clean, false, 'the fixture is a tree that survives, so the answer says so — and it was reached without the sync snapshot');
+  assert.ok(w.tableReads() >= 3, `the async table was read ${w.tableReads()} times`);
+  assert.equal(w.syncReads(), 0);
+});
+
+test('the exit path keeps the synchronous snapshot: killTreesNow and endVerifiedTree never await one (3, 11)', () => {
+  const w = world([entry(100, 1, 100), entry(102, 100, 102)], () => []);
+  const ops: TreeOps = { ...w.ops, snapshotAsync: () => Promise.reject(new Error('an exit path cannot await')) };
+
+  assert.deepEqual(killTreesNow([100], ops), []);
+  assert.deepEqual(endVerifiedTree(100, LEADER_START, ops), []);
+  assert.equal(w.syncReads(), 2);
+});
+
+test('the forced end reuses the table the grace wait ended with: three reads of the process table for a tree that survives, not four (4)', async () => {
+  const w = world([entry(100, 1, 100), entry(101, 100, 100), entry(102, 101, 102)], () => []);
+
+  await terminateTree(100, () => undefined, w.ops);
+
+  assert.equal(w.tableReads(), 3, 'one read before the signals, one at the end of each wait — the joiners are found in the grace wait\'s own');
+});
+
+test('a member that joined the chain AFTER the first look and is found only by the forced snapshot is waited for after SIGKILL (2, 10)', async () => {
+  // 105 hangs off 101 and left the group; it appears in the table only from its second read on, and it survives SIGKILL.
+  const late = entry(105, 101, 105);
+  const w = world([entry(100, 1, 100), entry(101, 100, 100)], (signal, target) => (signal === 'SIGKILL' && target === -100 ? [100, 101] : []));
+  let reads = 0;
+  const ops: TreeOps = {
+    ...w.ops,
+    snapshotAsync: async () => {
+      reads += 1;
+      const seen = await w.ops.snapshotAsync() ?? new Map();
+
+      return reads >= 2 ? new Map([...seen, [105, late]]) : seen;
+    },
+    entry: (pid) => (pid === 105 && reads >= 2 ? late : w.ops.entry(pid)),
+  };
+
+  const end = await terminateTree(100, () => undefined, ops);
+
+  assert.ok(w.sent.some(([target, signal]) => target === 105 && signal === 'SIGKILL'), 'the late member was not forced: the fixture is wrong');
+  assert.equal(end.clean, false, 'a member that survived SIGKILL was reported as gone because the wait looked only at the first reach');
+  assert.match(end.clean ? '' : end.failed, /still running .* after SIGKILL/u);
+  assert.ok(w.pauses.reduce((sum, ms) => sum + ms, 0) >= KILL_GRACE_MS + CONFIRM_MS, 'the confirmation did not wait out its time for the late member');
+});
+
+test('a pid REUSED between the verified read and the signal is not signalled, and neither are its group or its descendants (8)', () => {
+  // The caller verified start 1000; the stranger that holds pid 100 now started at 999.
+  const w = world([entry(100, 1, 100), entry(102, 100, 102)], () => []);
+  const ops: TreeOps = { ...w.ops, entry: (pid) => (pid === 100 ? entry(100, 1, 100, 'S', 999) : w.ops.entry(pid)) };
+
+  assert.throws(() => endVerifiedTree(100, LEADER_START, ops), { code: 'ESRCH' });
+  assert.deepEqual(w.sent, [], 'a signal reached a process that was not the one verified, or its group, or a descendant');
+});
+
+test('an entry that cannot be read right before the signal is a refusal in words, and nothing is signalled (8)', () => {
+  const w = world([entry(100, 1, 100), entry(102, 100, 102)], () => []);
+  const ops: TreeOps = { ...w.ops, entry: () => { throw new ProcReadError('/proc/100/stat could not be read', new Error('EACCES')); } };
+
+  const refused = endVerifiedTree(100, LEADER_START, ops);
+
+  assert.equal(refused.length, 1);
+  assert.match(refused[0] ?? '', /process 100 could not be checked.*not signalled/u);
+  assert.deepEqual(w.sent, []);
+});
+
+/** The same `/proc` as {@link procWith}, read asynchronously; `inFlight` is the most stats that were being read at once. */
+function asyncProcWith(failing: Record<string, string>, names: readonly string[] = ['1', '2', '3']): { readonly source: AsyncProcSource; readonly inFlight: () => number } {
+  const sync = procWith(failing);
+  let now = 0;
+  let most = 0;
+
+  return {
+    inFlight: () => most,
+    source: {
+      names: () => Promise.resolve(names),
+      stat: async (name) => {
+        now += 1;
+        most = Math.max(most, now);
+        await Promise.resolve();
+        now -= 1;
+
+        return sync.stat(names.includes(name) && Number(name) > 3 ? '1' : name);
+      },
+    },
+  };
+}
+
+test('the async snapshot reads the same table as the sync one: a vanished process is skipped, any other failed read is thrown (3, 11)', async () => {
+  assert.deepEqual([...await snapshotAsync(asyncProcWith({ 3: 'ENOENT' }).source)].map(([pid]) => pid), [1, 2]);
+  assert.deepEqual([...await snapshotAsync(asyncProcWith({ 3: 'ESRCH' }).source)].map(([pid]) => pid), [1, 2]);
+  for (const code of ['EACCES', 'EIO', 'EMFILE']) {
+    await assert.rejects(snapshotAsync(asyncProcWith({ 2: code }).source), (reason: unknown) => reason instanceof ProcReadError && reason.message.includes('/proc/2/stat') && reason.message.includes(code), code);
+  }
+  await assert.rejects(snapshotAsync({ names: () => Promise.reject(Object.assign(new Error('EACCES: listing'), { code: 'EACCES' })), stat: () => Promise.resolve('') }), ProcReadError);
+  assert.equal((await snapshotAsync({ names: () => Promise.reject(Object.assign(new Error('ENOENT'), { code: 'ENOENT' })), stat: () => Promise.resolve('') })).size, 0, 'no /proc is an empty table');
+  await assert.rejects(snapshotAsync({ names: () => Promise.resolve(['4']), stat: () => Promise.resolve('garbled text without a close bracket') }), /could not be parsed/u);
+});
+
+test('the async snapshot reads at most SNAPSHOT_CONCURRENCY files at once, however long the listing is (3, 11)', async () => {
+  const many = Array.from({ length: SNAPSHOT_CONCURRENCY * 3 + 5 }, (_unused, index) => String(index + 1));
+  const fake = asyncProcWith({}, many);
+
+  const processes = await snapshotAsync(fake.source);
+
+  assert.ok(processes.size >= 1);
+  assert.ok(fake.inFlight() <= SNAPSHOT_CONCURRENCY, `${fake.inFlight()} reads were open at once`);
+  assert.ok(fake.inFlight() > 1, 'the reads were not concurrent at all: the fixture is wrong');
 });

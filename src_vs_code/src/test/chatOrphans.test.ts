@@ -187,3 +187,16 @@ test('a tree kill that nobody refused is "killed", whatever shape its answer tak
   assert.strictEqual(await endIfOursPosix(RECORD, async () => found(['codex']), () => [], sameProcess), 'killed');
   assert.strictEqual(await endIfOursPosix(RECORD, async () => found(['codex']), () => undefined, sameProcess), 'killed');
 });
+
+test('the verified start tick is handed to the tree kill, which re-checks it right before it signals the leader (8)', async () => {
+  const handed: Array<[number, number]> = [];
+
+  const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), (pid, startTick) => {
+    handed.push([pid, startTick]);
+
+    return [];
+  }, sameProcess);
+
+  assert.strictEqual(outcome, 'killed');
+  assert.deepStrictEqual(handed, [[4242, TICKS]], 'the tree kill was not told which process was verified, so it could not check again');
+});
