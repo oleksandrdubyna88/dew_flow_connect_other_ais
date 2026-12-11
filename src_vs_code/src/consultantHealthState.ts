@@ -204,10 +204,12 @@ export function rowHealth(kind: string, identity: RowIdentity, state: Consultant
  * @param features what the installed coai-mcp lists, or `undefined` before it has answered
  */
 export function consultantHealth(kind: string, position: number, consult: ConsultSettings, state: ConsultantHealthState, features: readonly string[] | undefined): RowHealth {
-  const stored = consult.stored[kind] ?? [];
-  const which: WhichConsultant = { name: stored[position]?.vendor ?? '', position, several: stored.length > 1, features };
+  return rowHealth(kind, resolvedIdentity(consult.byCaller[kind]?.[position]), state, whichOf(consult.stored[kind] ?? [], position, features));
+}
 
-  return rowHealth(kind, resolvedIdentity(consult.byCaller[kind]?.[position]), state, which);
+/** Which of a caller's consultants a block is about, and whether the caller asks several. */
+function whichOf(stored: ConsultSettings['stored'][string], position: number, features: readonly string[] | undefined): WhichConsultant {
+  return { name: stored[position]?.vendor ?? '', position, several: stored.length > 1, features };
 }
 
 /** The pair a resolved entry names — a definition's and an unplaceable entry's alike, since both carry them. */
@@ -345,13 +347,17 @@ function unansweredNotice(why: string, last: ConsultantsReport | undefined): str
   return `The MCP server could not report on its consultants: ${why}.${last === undefined ? '' : ' What is shown is its last answer.'}`;
 }
 
+function unreported(further: boolean): string {
+  return further ? 'The MCP server did not report this consultant.' : 'The MCP server did not report this caller kind.';
+}
+
 /** What to say about this caller's row in an answer — absent, refused, or about another consultant than the row names. */
 function rowNotices(report: ConsultantsReport | undefined, row: ConsultantRow | undefined, identity: RowIdentity, further = false): readonly string[] {
   if (report === undefined) {
     return [];
   }
   if (row === undefined) {
-    return [further ? 'The MCP server did not report this consultant.' : 'The MCP server did not report this caller kind.'];
+    return [unreported(further)];
   }
 
   return [...refusal(row), ...unreadableHealth(row), ...aboutAnother(row, identity)];

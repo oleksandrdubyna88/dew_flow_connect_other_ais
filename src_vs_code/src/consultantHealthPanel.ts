@@ -179,14 +179,21 @@ export class ConsultantHealthPanel {
       return Promise.resolve({ kind: 'crashed', why: 'the MCP server is not installed on this side' });
     }
     // A further consultant's check is the caller's, with the consultant named; its state file is filed under the key the press carried.
-    const further = furtherByKey(this.further(), key);
+    const { kind, name } = this.checked(key);
 
-    return runConsultantCheck(further?.kind ?? key, {
+    return runConsultantCheck(kind, {
       run: (args, capMs, stop, input) => serverRun(executable, stop, input)(args, capMs),
       readState: () => ownCheck(this.deps.dataDir.fsPath, key),
       nowMs: Date.now,
       every: everyMs,
-    }, this.inputFor(key), further?.name ?? '');
+    }, this.inputFor(key), name);
+  }
+
+  /** The caller kind a key's check runs, and the consultant it names ('' for a caller's first, or a model's). */
+  private checked(key: string): { readonly kind: string; readonly name: string } {
+    const further = furtherByKey(this.further(), key);
+
+    return further === undefined ? { kind: key, name: '' } : { kind: further.kind, name: further.name };
   }
 
   /** What a check reads on stdin: a catalog row for a model's check, nothing for a caller kind's. */

@@ -131,6 +131,11 @@ export function confirmationOf(kind: string, about: CheckAbout): { title: string
 
 const KINDS: readonly string[] = CALLER_KINDS.map((one) => one.id);
 
+/** A check this build can run: a caller kind, a catalog row's, or a further consultant the press names. */
+function isKnownCheck(kind: string, about: CheckAbout): boolean {
+  return KINDS.includes(kind) || isModelCheck(kind) || isFurther(kind, about.further);
+}
+
 /** Whether a key is the one a caller kind this build knows and a consultant's name make — the only way a further consultant is named. */
 function isFurther(key: string, further: CheckAbout['further']): boolean {
   return further !== undefined && further.name.length > 0 && KINDS.includes(further.kind) && key === healthKey(further.kind, 1, further.name);
@@ -177,7 +182,7 @@ export class ConsultantHealthHost {
   private pressable(kind: string, about: CheckAbout): boolean {
     // A caller kind's consultant, a catalog row (`model-<id>`, the Models tab's ✓ Check — PLAN_one_model_catalog.md D10), or a caller's further
     // consultant whose key is the one its caller and name make.
-    return (KINDS.includes(kind) || isModelCheck(kind) || isFurther(kind, about.further)) && !this.asking.has(kind) && !this.running.has(kind);
+    return isKnownCheck(kind, about) && !this.asking.has(kind) && !this.running.has(kind);
   }
 
   /**

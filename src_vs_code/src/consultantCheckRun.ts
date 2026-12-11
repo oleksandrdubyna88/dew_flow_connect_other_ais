@@ -74,16 +74,26 @@ export function checkArgs(kind: string, consultant = ''): readonly string[] {
  * @param input what the server reads on stdin — a model check's `{"row": …}`; empty for a caller kind's
  * @param consultant a caller's further consultant by name; empty is its first
  */
-export async function runConsultantCheck(kind: string, ports: CheckRunPorts, input = '', consultant = ''): Promise<CheckRunResult> {
+export function runConsultantCheck(kind: string, ports: CheckRunPorts, input = '', consultant = ''): Promise<CheckRunResult> {
   // Read at once when the board has its first data-root answer — so the spawn starts in this turn, as before — and only
-  // otherwise after it (bounded): the survey's guard (`consultantsProbe.asked`), asked the same way.
-  const missing = dataRootKnown() ? refusedDataRoot(coaiDataDir()) : await refusedDataRootOnceSettled(coaiDataDir());
-  const held = notStarted(kind, input, missing);
-  if (held.length > 0) {
-    return { kind: 'crashed', why: held };
-  }
+  // otherwise after it (bounded): the survey's guard (`consultantsProbe.asked`), asked the same way. Not an `await` over both: a value
+  // that is already there must not cost the spawn a turn.
+  const then = (missing: PathFinding | undefined): Promise<CheckRunResult> => afterRootCheck({ kind, ports, input, consultant }, missing);
 
-  return spawned(kind, ports, input, consultant);
+  return dataRootKnown() ? then(refusedDataRoot(coaiDataDir())) : refusedDataRootOnceSettled(coaiDataDir()).then(then);
+}
+
+interface CheckRequest {
+  readonly kind: string;
+  readonly ports: CheckRunPorts;
+  readonly input: string;
+  readonly consultant: string;
+}
+
+function afterRootCheck(request: CheckRequest, missing: PathFinding | undefined): Promise<CheckRunResult> {
+  const held = notStarted(request.kind, request.input, missing);
+
+  return held.length > 0 ? Promise.resolve({ kind: 'crashed', why: held }) : spawned(request.kind, request.ports, request.input, request.consultant);
 }
 
 /**
