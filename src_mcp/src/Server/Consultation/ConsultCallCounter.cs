@@ -38,6 +38,12 @@ public sealed record CounterOutcome(bool Allowed, int Used, string Note)
 {
     /// <summary>The call that was taken, for a give-back — <see cref="CounterTake.Nothing"/> when none was.</summary>
     public CounterTake Take { get; init; } = CounterTake.Nothing;
+
+    /// <summary>The sentence a refused take is answered with — one copy, for a call that asks one consultant and for one that asks several.</summary>
+    public string CapSentence(int cap) =>
+        $"this caller session has made {Used} cons calls, the cap (COAI_CONS_CALLS_PER_SESSION = {cap}) — "
+        + $"the window is {ConsultCallCounter.Window.TotalHours:0} hours from the first call; if you are still stuck, this is the moment to ask the person"
+        + (Note.Length > 0 ? $" ({Note})" : string.Empty);
 }
 
 /// <summary>

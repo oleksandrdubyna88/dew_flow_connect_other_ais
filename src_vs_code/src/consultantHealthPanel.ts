@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { type CheckRecord, parseCheckFile } from './consultantHealth';
 import { isModelCheck, MODEL_CHECK, runConsultantCheck } from './consultantCheckRun';
 import type { Vendor } from './vendors';
+import { type FurtherConsultant, furtherByKey } from './consultantFurther';
 import { ConsultantHealthHost } from './consultantHealthHost';
 import { type FileRead, healthPaths } from './consultantHealthRead';
 import { type ConsultantHealthState, reportedAbout, reportedSnippet } from './consultantHealthState';
@@ -42,6 +43,8 @@ export interface HealthPanelDeps {
   readonly modelRows?: () => readonly Vendor[];
   /** One row as `coai-mcp --check-model` reads it on stdin: `{"row": …}`, from the same wire the settings file is written with. */
   readonly rowInput?: (row: Vendor) => string;
+  /** The further consultants the stored setting names NOW — whose check files are watched and whose Check a press may name (E2.S4). */
+  readonly furtherConsultants?: () => readonly FurtherConsultant[];
 }
 
 export class ConsultantHealthPanel {
@@ -65,7 +68,7 @@ export class ConsultantHealthPanel {
       now: Date.now,
       watch: watchHealth,
       every: everyMs,
-      moreKinds: () => (deps.modelRows?.() ?? []).map((row) => `${MODEL_CHECK}${row.id}`),
+      moreKinds: () => [...(deps.modelRows?.() ?? []).map((row) => `${MODEL_CHECK}${row.id}`), ...this.further().map((one) => one.key)],
     });
     this.watcher.onChanged = deps.render;
     // Only this side's server can settle this side's check by its lock, so a state that moved is asked of it again.
@@ -123,9 +126,18 @@ export class ConsultantHealthPanel {
     };
   }
 
-  /** A press of Check for one caller kind. */
-  check(kind: string): Promise<void> {
-    return this.host.check(kind, reportedAbout(this.probe.shown(), kind));
+  /** A press of Check for one consultant: a caller kind's first, or a further one by its key (`also-<kind>-<name>`). */
+  check(key: string): Promise<void> {
+    const further = furtherByKey(this.further(), key);
+    const about = further === undefined
+      ? reportedAbout(this.probe.shown(), key)
+      : { ...reportedAbout(this.probe.shown(), further.kind, further.name), further: { kind: further.kind, name: further.name } };
+
+    return this.host.check(key, about);
+  }
+
+  private further(): readonly FurtherConsultant[] {
+    return this.deps.furtherConsultants?.() ?? [];
   }
 
   /** A press of Copy under one caller kind's allow rule; `told` tells the page that was pressed. */
@@ -136,8 +148,10 @@ export class ConsultantHealthPanel {
     return row === undefined ? Promise.resolve() : this.host.check(`${MODEL_CHECK}${row.id}`, { vendor: row.id, model: row.model });
   }
 
-  async copySnippet(kind: string, told: (kind: string) => void): Promise<void> {
-    await this.host.copySnippet(kind, reportedSnippet(this.probe.shown(), kind), told);
+  async copySnippet(key: string, told: (kind: string) => void): Promise<void> {
+    const further = furtherByKey(this.further(), key);
+
+    await this.host.copySnippet(key, further === undefined ? reportedSnippet(this.probe.shown(), key) : reportedSnippet(this.probe.shown(), further.kind, further.name), told);
   }
 
   /** The Settings tab closed or was hidden: stop polling every side (a WSL share can wake its distribution); the next showing render resumes. */
@@ -159,18 +173,27 @@ export class ConsultantHealthPanel {
     return healthSides({ label, dir: this.deps.dataDir.fsPath }, alsoWatchDataDirectories(), process.platform);
   }
 
-  private runCheck(kind: string): ReturnType<typeof runConsultantCheck> {
+  private runCheck(key: string): ReturnType<typeof runConsultantCheck> {
     const executable = this.executable();
     if (executable.length === 0) {
       return Promise.resolve({ kind: 'crashed', why: 'the MCP server is not installed on this side' });
     }
+    // A further consultant's check is the caller's, with the consultant named; its state file is filed under the key the press carried.
+    const { kind, name } = this.checked(key);
 
     return runConsultantCheck(kind, {
       run: (args, capMs, stop, input) => serverRun(executable, stop, input)(args, capMs),
-      readState: () => ownCheck(this.deps.dataDir.fsPath, kind),
+      readState: () => ownCheck(this.deps.dataDir.fsPath, key),
       nowMs: Date.now,
       every: everyMs,
-    }, this.inputFor(kind));
+    }, this.inputFor(key), name);
+  }
+
+  /** The caller kind a key's check runs, and the consultant it names ('' for a caller's first, or a model's). */
+  private checked(key: string): { readonly kind: string; readonly name: string } {
+    const further = furtherByKey(this.further(), key);
+
+    return further === undefined ? { kind: key, name: '' } : { kind: further.kind, name: further.name };
   }
 
   /** What a check reads on stdin: a catalog row for a model's check, nothing for a caller kind's. */

@@ -1339,7 +1339,7 @@ schema's JSON in turn 2. A Team-server reviewer is not covered — its conversat
 
 ## A CONSULTANT whose permission was denied is continued once too (2026-10-02)
 
-The #504 fix above never reached a consultation: `ConsultationService.RunTurnAsync` called
+The #504 fix above never reached a consultation: `ConsultationTurnRunner.RunAsync` called
 `ReviewerExecutor.LaunchAsync`, which makes exactly one launch, so an antigravity consultant that reached for
 `run_command` ended EMPTY and the caller was told to sharpen its problem (twice, on 2026-10-02, with the
 transcripts kept). Reusing the reviewer's `FollowUp` as it was would have been wrong twice: its `NoCommands`
@@ -1549,7 +1549,7 @@ allowlist is [PLAN_the_claude_reviewer_is_confined_by_an_allowlist.md](../todo/P
   `Executable(settings)` the launch uses, so the two cannot be different programs) and answers
   `Ready(launch, qualifier, "qualifier: reason")` for `Declared`/`NotDeclared` and
   `Refused(VendorRefused(reason, NoAnswerCure))` for `Unknown`. The service calls `PrepareAsync` for EVERY consultant
-  just before `Build` (`ConsultationService.RunTurnAsync`) — no branch on the vendor in a file already past the
+  just before `Build` (`ConsultationTurnRunner.RunAsync`) — no branch on the vendor in a file already past the
   ceiling, and E4's Check reuses the same seam.
 - **A refusal before the launch.** `RefusedBeforeTheLaunch` applies `ConsultationFailing.BeforeTheLaunch` (a
   non-transient `vendor-refused`, so the consultation ENDS, as every non-transient failure does since epic 2) through

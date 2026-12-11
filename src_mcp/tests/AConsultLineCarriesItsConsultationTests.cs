@@ -78,9 +78,9 @@ public sealed class AConsultLineCarriesItsConsultationTests : ConsultScenarioBas
         // A new consultation refused before its launch: claude's --help never answers, so nothing is launched and no record is written.
         var refusedHelp = new ProcessResult(1, string.Empty, "help did not answer", TimedOut: false);
         var launcher = new TurnLauncher(_launcher) { Consultant = (_, _) => Task.FromResult(refusedHelp) };
-        var claude = new Dictionary<string, ConsultantChoice>
+        var claude = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("claude", Runtime: "claude", ExecutablePath: FakeCliExe),
+            [CallerIdentity.Claude] = [new("claude", Runtime: "claude", ExecutablePath: FakeCliExe)],
         };
         var reply = await Consult(Service(providers: [], consultants: claude, launcher: launcher), "why is the count wrong");
         reply.ToString().Should().Contain("vendor-refused");
@@ -95,9 +95,9 @@ public sealed class AConsultLineCarriesItsConsultationTests : ConsultScenarioBas
             DataDir = _data,
             ReviewerTimeout = TimeSpan.FromSeconds(60),
             ConsultEnabled = true,
-            Consultants = new Dictionary<string, ConsultantChoice>
+            Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Claude] = new("codex", Runtime: "codex", ExecutablePath: FakeCliExe),
+                [CallerIdentity.Claude] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
             },
         };
         var (code, stdout, _) = await ConsultantCheckMode.AnswerAsync(

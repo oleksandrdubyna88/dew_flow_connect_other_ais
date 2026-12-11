@@ -23,7 +23,8 @@ export type SettingWrite = (
   | { readonly kind: 'plain'; readonly key: string; readonly value: unknown }
   | { readonly kind: 'vendor'; readonly key: string; readonly value: unknown; readonly vendor: string }
   | { readonly kind: 'role'; readonly key: string; readonly value: unknown; readonly role: string }
-  | { readonly kind: 'caller'; readonly key: string; readonly value: unknown; readonly caller: string }
+  // `position`: which of the caller's consultants a control is about (0 is the first) — only the several-consultants pickers carry one.
+  | { readonly kind: 'caller'; readonly key: string; readonly value: unknown; readonly caller: string; readonly position?: number }
 ) & { readonly control?: ControlKind };
 
 /** The kind of control a write came from, where the host needs it: only a dropdown says so. */
@@ -36,6 +37,8 @@ export interface SettingMessage {
   readonly vendor?: string | undefined;
   readonly role?: string | undefined;
   readonly caller?: string | undefined;
+  /** The place of a caller's consultant a picker is about — a whole number, absent for every other control. */
+  readonly position?: number | undefined;
   /** `select` when a dropdown changed — absent for every other control. */
   readonly control?: ControlKind | undefined;
 }
@@ -54,13 +57,25 @@ export function settingMessageFrom(m: {
   readonly vendor?: string | undefined;
   readonly role?: string | undefined;
   readonly caller?: string | undefined;
+  readonly position?: unknown;
   readonly control?: unknown;
 }): SettingMessage {
+  const position = placeOf(m.position);
+
   return {
     key: m.key, value: m.value, vendor: m.vendor, role: m.role, caller: m.caller,
+    // Only a whole number crosses, and only when the page sent one: a dataset value is a string, a JSON number a number.
+    ...(position === undefined ? {} : { position }),
     // Only the literal crosses — the page is the only sender, and a value it never sends is not believed.
     ...(m.control === 'select' ? { control: 'select' as const } : {}),
   };
+}
+
+/** A place the page named — a whole number, written as a number or as the digits of a data attribute — or nothing. */
+function placeOf(position: unknown): number | undefined {
+  const text = typeof position === 'number' ? String(position) : position;
+
+  return typeof text === 'string' && /^\d+$/u.test(text) ? Number(text) : undefined;
 }
 
 /**
@@ -83,10 +98,15 @@ function routed(message: SettingMessage): SettingWrite | undefined {
   return keyedBy(message, key, value);
 }
 
+/** A caller's write: the place of the consultant it is about rides along only when the page named one. */
+function callerWrite(key: string, value: unknown, caller: string, position: number | undefined): SettingWrite {
+  return { kind: 'caller', key, value, caller, ...(position === undefined ? {} : { position }) };
+}
+
 /** The row a control belongs to — a caller, a role or a vendor, in that order — or none, a plain setting. */
 function keyedBy(message: SettingMessage, key: string, value: unknown): SettingWrite {
   if (named(message.caller)) {
-    return { kind: 'caller', key, value, caller: message.caller };
+    return callerWrite(key, value, message.caller, message.position);
   }
   if (named(message.role)) {
     return { kind: 'role', key, value, role: message.role };

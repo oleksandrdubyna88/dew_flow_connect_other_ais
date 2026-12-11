@@ -12,7 +12,7 @@
 
 import { Vendor, VENDOR_PRESETS, normaliseId } from './vendors';
 import { namesACredential } from './credentialWords';
-import { consultantChoiceFrom } from './consultSettings';
+import { consultantChoicesIn } from './consultantList';
 
 /**
  * What two boxes MEAN once they are closed — and what a dismissal of either means, which is nothing.
@@ -153,8 +153,9 @@ function holders(
     ...vendors.map((one) => ({ id: one.id, baseUrl: one.baseUrl, what: 'a reviewer' })),
     ...VENDOR_PRESETS.filter((one) => one.id.length > 0)
       .map((one) => ({ id: one.id, baseUrl: one.baseUrl, what: `what this build calls ${one.label}` })),
+    // Every consultant of every caller, the further ones in `also` too: each keys the vault by its id.
     ...Object.values(consultants)
-      .map((one) => consultantChoiceFrom(one))
+      .flatMap((one) => consultantChoicesIn(one))
       .filter((one) => one.baseUrl.length > 0)
       .map((one) => ({ id: one.vendor, baseUrl: one.baseUrl, what: "another caller's consultant" })),
   ];

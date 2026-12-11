@@ -30,7 +30,7 @@ const question = (id: string, vendor: string): QuestionRowSetting => ({
 });
 
 function consultWith(stored: ConsultSettings['stored']): ConsultSettings {
-  const byCaller = Object.fromEntries(Object.entries(stored).map(([caller, one]) => [caller, resolveConsultant(one, ROWS)]));
+  const byCaller = Object.fromEntries(Object.entries(stored).map(([caller, list]) => [caller, list.map((one) => resolveConsultant(one, ROWS))]));
 
   return { ...DEFAULT_CONSULT, stored: { ...DEFAULT_CONSULT.stored, ...stored }, byCaller: { ...DEFAULT_CONSULT.byCaller, ...byCaller } };
 }
@@ -54,7 +54,7 @@ function usedBy(pane: PageNode): string {
 }
 
 test('the Consultant tab names a row by its display name — in the strip, the picker and a stranded pick\'s sentence', () => {
-  const pane = paneOf('consultants/consultant', { ...DEFAULTS, consult: consultWith({ codex: { vendor: 'chat-preset-old', runtime: '', model: '', baseUrl: '', executablePath: '' } }) });
+  const pane = paneOf('consultants/consultant', { ...DEFAULTS, consult: consultWith({ codex: [{ vendor: 'chat-preset-old', runtime: '', model: '', baseUrl: '', executablePath: '' }] }) });
   const claude = offered(pane, 'consult-row-claude');
   const codexPick = pane.one((node) => node.className === 'field consult-pick' && node.find((one) => one.id === 'consult-row-codex').length > 0, 'codex pick');
 

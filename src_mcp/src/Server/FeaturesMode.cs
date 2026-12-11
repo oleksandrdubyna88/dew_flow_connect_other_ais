@@ -46,6 +46,9 @@ internal static class FeaturesMode
         // The policy `auto` for When the rounds run out, the meaning of an absent COAI_ON_EXHAUSTED: no hold, no wait, no card;
         // not_reviewed, consult_first (research/PLAN_auto_never_asks_a_person.md, E1).
         "onExhaustedAuto",
+        // E1.S1 of research/PLAN_cons_asks_several_consultants.md: a consultant entry's `also` — further consultants for the caller —
+        // is read, validated and reported; the extension writes it only to a binary that lists this. Until E1.S3 only the FIRST is asked.
+        "consultantsMany",
     ];
 
     internal static async Task<int> RunAsync()

@@ -33,7 +33,7 @@ namespace CoaiMcp.Server;
 /// </remarks>
 internal static class ConsultantCheckMode
 {
-    private const string Usage = "--check-consultant needs --caller <claude|codex|gemini|other>";
+    private const string Usage = "--check-consultant needs --caller <claude|codex|gemini|other> and may name one of its consultants with --consultant <name>";
 
     /// <summary>
     /// How often the holder refreshes <c>heartbeatUtc</c> — the OTHER side's liveness signal, where the lock cannot be
@@ -108,6 +108,14 @@ internal static class ConsultantCheckMode
             return (65, string.Empty, Usage); // EX_DATAERR — never 64
         }
 
+        // WHICH consultant of the caller — the first when none is named (today's check, under the kind's own key). One that is not configured is a request
+        // fault, said with the names that are, before anything is locked or launched.
+        var configured = ConsultantRouting.AllFor(settings.Consultants, kind);
+        if (ConsultantOf(args, configured) is not { } chosen)
+        {
+            return (65, string.Empty, $"--consultant names nobody configured for '{kind}' — its consultants are: {string.Join(", ", configured.Select(ConsultantRouting.NameOf))}");
+        }
+
         if (MissingRoot(settings) is { Length: > 0 } missing)
         {
             return (74, string.Empty, missing); // EX_IOERR — no lock taken, nothing written
@@ -115,7 +123,7 @@ internal static class ConsultantCheckMode
 
         try
         {
-            return await CheckAsync(new ConsultantParts(settings, launcher, warn, noticing, keys), kind, tempRoot, ct);
+            return await CheckAsync(new ConsultantParts(settings, launcher, warn, noticing, keys), kind, chosen, tempRoot, ct);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -192,19 +200,29 @@ internal static class ConsultantCheckMode
             ? asked.Trim().ToLowerInvariant()
             : string.Empty;
 
-    private static async Task<(int Code, string Out, string Err)> CheckAsync(ConsultantParts parts, string kind, string tempRoot, CancellationToken ct)
+    /// <summary>
+    /// The consultant <c>--consultant</c> names among the caller's — the first when the flag is left out — or null when the name is nobody's. A name that is given
+    /// and is empty or only white space names nobody: it is a request fault like any unknown name, never a silent choice of the first.
+    /// </summary>
+    private static ConsultantChoice? ConsultantOf(string[] args, IReadOnlyList<ConsultantChoice> configured) =>
+        Program.Flags(args).TryGetValue("--consultant", out var asked)
+            ? configured.FirstOrDefault(choice => ConsultantRouting.NameOf(choice).Equals(asked.Trim(), StringComparison.OrdinalIgnoreCase))
+            : configured[0];
+
+    private static async Task<(int Code, string Out, string Err)> CheckAsync(ConsultantParts parts, string kind, ConsultantChoice chosen, string tempRoot, CancellationToken ct)
     {
-        var preflight = parts.Consultations.Preflight(kind);
+        // The state, the lock and the health of ONE consultant live under its key (D13): the kind itself for the first, `also-<kind>-<name>` for a further one.
+        var key = ConsultHealthKeys.For(parts.Settings.Consultants, kind, ConsultantRouting.NameOf(chosen));
+        var preflight = parts.Consultations.Preflight(kind, chosen);
         if (!preflight.Available)
         {
-            return Printed(new ConsultCheckRecord { CallerKind = kind, State = ConsultCheckStates.Unavailable, Side = ConsultHealth.Side(), Reason = preflight.Reason });
+            return Printed(new ConsultCheckRecord { CallerKind = key, State = ConsultCheckStates.Unavailable, Side = ConsultHealth.Side(), Reason = preflight.Reason });
         }
 
         // The preflight resolved this same entry an instant ago; a Definition is what it answered available for.
-        var row = ((ResolvedConsultant.Definition)ConsultantResolver.Resolve(
-            ConsultantRouting.For(parts.Settings.Consultants, kind), kind, parts.Settings.Providers)).Vendor;
+        var row = ((ResolvedConsultant.Definition)ConsultantResolver.Resolve(chosen, kind, parts.Settings.Providers)).Vendor;
 
-        return await LockedAsync(parts, kind, row, tempRoot, ct);
+        return await LockedAsync(parts, key, row, tempRoot, ct);
     }
 
     /// <summary>A model's check: a row that cannot consult is unavailable, by name and before any lock; any other runs as a consultant's.</summary>

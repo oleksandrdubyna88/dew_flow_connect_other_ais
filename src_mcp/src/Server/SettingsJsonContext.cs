@@ -127,7 +127,13 @@ internal sealed record ConsultantDto(
     /// The consultant's WHOLE catalog row, as the extension writes a reviewer's (research/PLAN_one_model_catalog.md, C2) —
     /// written only to a binary that lists <c>consultantRow</c>. Absent is the five fields above and nothing more.
     /// </summary>
-    System.Text.Json.JsonElement? Row = null);
+    System.Text.Json.JsonElement? Row = null,
+    /// <summary>
+    /// FURTHER consultants for this caller — entries of this same shape, asked after the entry itself (E1.S1 of
+    /// <c>todo/PLAN_cons_asks_several_consultants.md</c>, D1). Absent is the file of today. A reader older than this member
+    /// skips it and asks the first consultant; that is measured, and recorded in <c>research/module_server.md</c>.
+    /// </summary>
+    System.Collections.Generic.List<ConsultantDto?>? Also = null);
 
 /// <summary>One caller kind's row of <c>COAI_COMMAND_MODELS</c> (issue #117).</summary>
 /// <remarks>Nullable for the reason <see cref="ConsultantDto"/> gives: an omitted field arrives null.</remarks>

@@ -534,7 +534,7 @@ public sealed record PanelSettings
     /// Which vendor and model consult for each CALLER kind (<c>claude</c>, <c>codex</c>, <c>gemini</c>,
     /// <c>other</c>) — see <see cref="ConsultantRouting"/> for the shipped map and its rule.
     /// </summary>
-    public IReadOnlyDictionary<string, ConsultantChoice> Consultants { get; init; } = ConsultantRouting.Shipped;
+    public IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> Consultants { get; init; } = ConsultantRouting.Shipped;
 
     /// <summary>Turns one consultation may take. Frozen on the record at creation.</summary>
     public int ConsultTurns { get; init; } = 5;
@@ -905,7 +905,7 @@ public sealed record PanelSettings
             RoundTreeRoot = env("COAI_ROUND_WORKTREES") is { Length: > 0 } roundTrees
                 ? roundTrees
                 : Runners.Worktrees.WorktreeManager.MachineLocalRoot,
-            Consultants = consultants.Map,
+            Consultants = consultants.Consultants,
             ConsultTurns = IntVar(env, "COAI_CONS_TURNS", 5),
             ConsultCallsPerSession = IntVar(env, "COAI_CONS_CALLS_PER_SESSION", 10),
             ConsultIdle = TimeSpan.FromMinutes(IntVar(env, "COAI_CONS_IDLE_MINUTES", 15)),

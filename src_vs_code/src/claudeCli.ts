@@ -39,8 +39,10 @@ export function claudeExecutableFor(vendors: readonly Vendor[], consult: Consult
   if (row !== undefined) {
     return executableOf(row, side);
   }
+  // EVERY consultant of every caller, the further ones too: a Claude consultant behind a first one nobody would call Claude is
+  // asked all the same, and a probe that resolved the binary from PATH instead would spend somebody else's requests.
   const caller = CALLER_KINDS
-    .map(({ id }) => consult.byCaller[id])
+    .flatMap(({ id }) => consult.byCaller[id] ?? [])
     .filter((one): one is Placed => one !== undefined && one.kind === 'definition' && one.runtime === 'claude')
     .find((one) => here(one.executablePath).length > 0);
 
@@ -80,9 +82,5 @@ export function mayAsk(askedFor: string, executable: string, now: number, failed
 /** Would anything on this machine actually USE a Claude model? Nothing else is worth a request. */
 export function claudeIsWanted(vendors: readonly Vendor[], consult: ConsultSettings): boolean {
   return vendors.some((v) => v.runtime === 'claude')
-    || CALLER_KINDS.some(({ id }) => {
-      const one = consult.byCaller[id];
-
-      return one !== undefined && one.kind === 'definition' && one.runtime === 'claude';
-    });
+    || CALLER_KINDS.some(({ id }) => (consult.byCaller[id] ?? []).some((one) => one.kind === 'definition' && one.runtime === 'claude'));
 }
