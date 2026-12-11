@@ -3,6 +3,16 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [2.4.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.3.0...extension-v2.4.0) (2026-12-11)
+
+
+### Features
+
+* a Claude Code hook lets the consultants answer the first question of a session; every other case fails open to the widget (v2 epoch 4 E1) ([#1095](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1095)) ([ca072d4](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/ca072d49c630dbe614b4fde76feb14195f18f6ab))
+* Claude Code mod coai-band shows phrases, open failures and running consultations (v2 epoch 4 E3) ([#1094](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1094)) ([0a0d582](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/0a0d58221b5903a19d0f896ea8d552edd85fa851))
+* **extension:** local pages — the Prompts & Commands page on the UI kit, the server reader modes and the Secret findings tab (v2 epoch 4 E4) ([#1097](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1097)) ([9a9b3ab](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/9a9b3ab28862463dace5d53de97b7b4f03cab880))
+* **v2:** epoch 4 E5, the Plans page: plan tree with gate coverage per task, stale-safe polling, bounded page harness ([#1102](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1102)) ([967121b](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/967121bad71a1c0a2cf26fb7e8623605fffd51c7))
+
 ## [2.3.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.2.0...extension-v2.3.0) (2026-12-03)
 
 
