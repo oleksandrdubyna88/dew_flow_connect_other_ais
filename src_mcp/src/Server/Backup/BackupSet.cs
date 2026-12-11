@@ -66,7 +66,7 @@ public static class BackupSet
         new("chat-doors.jsonl", false, BackupFate.Copy, AppendOnly: true),
         new("probe-usage.jsonl", false, BackupFate.Copy, AppendOnly: true),
         new("notifications.jsonl", false, BackupFate.Copy, AppendOnly: true),
-        new("server-notices.jsonl", false, BackupFate.Copy, AppendOnly: true),
+        new(ServerNotices.Name, false, BackupFate.Copy, AppendOnly: true),
         new("notifications-seen.jsonl", false, BackupFate.Copy, AppendOnly: true),
         new("pictures/", true, BackupFate.Copy),
         new("config-backups/", true, BackupFate.Copy),

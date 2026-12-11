@@ -68,6 +68,7 @@ public sealed class EveryBudgetInAClockedClassReadsItsClockTests
         new("src_mcp/src/Server/Work/WorkRunLoop.cs", "its clock (the parts of the run) is read as instants and for the waits between two looks at a job, which are armed ON that clock (Task.Delay(.., clock, ..)); the run's own budget is the job's timeout, armed by RoleRunner on its clock (AWorkRunTests move the time with a seam, not with a timer) (epoch 3 E5 s5 t3)"),
         new("src_mcp/src/Server/Work/BranchClaim.cs", "a wall STAMP on each claim, and the instants of its age; its waits are for coai/work.lock, a lock another PROCESS holds, in real time and bounded by LockWait (a manual clock cannot advance another process), as the slot broker's are (epoch 3 E5 s5 t2)"),
         new("src_mcp/src/Server/Work/WorkRecovery.cs", "reads its clock only to judge a job's silence (the store's observation) and to stamp the end of a closed job; it waits for nothing itself — the cancel of E1 has its own grace (epoch 3 E5 s5 t3)"),
+        new("src_mcp/src/Server/Backup/BackupThrottle.cs", "the speed cap reads the clock as an elapsed time (GetElapsedTime) and its one wait, Task.Delay(.., clock, ..), is armed ON the injected clock (BackupThrottleTests); it has no deadline of its own, the copy's cancellation token ends a wait (E1.S3)"),
         new("src_mcp/src/Server/Keys/KeysMode.cs", "only carries the process clock in KeysRuntime to the key store (KeyStoreAccess); it arms no timer and waits for nothing (epoch 3 E2 s7)"),
     ];
 
