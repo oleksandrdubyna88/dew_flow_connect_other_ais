@@ -78,12 +78,16 @@ export function wslconfigWith(existing: string, mode: NetworkingMode): Wslconfig
     return { text: existing, changed: false, refused: '' };
   }
 
+  return { text: mergedText(existing, mode), changed: true, refused: '' };
+}
+
+/** The file with the key set, in the file's own line endings and ending with one. */
+function mergedText(existing: string, mode: NetworkingMode): string {
   const eol = existing.includes('\r\n') ? '\r\n' : '\n';
   const lines = existing.length > 0 ? existing.split(/\r?\n/) : [];
-  const merged = withKey(lines, mode);
-  const text = merged.join(eol);
+  const text = withKey(lines, mode).join(eol);
 
-  return { text: text.endsWith(eol) ? text : `${text}${eol}`, changed: true, refused: '' };
+  return text.endsWith(eol) ? text : `${text}${eol}`;
 }
 
 /**
@@ -131,12 +135,8 @@ function unreadable(existing: string): string {
 
 /** The value of the key inside `[wsl2]`, or empty. Sections other than `[wsl2]` are not it. */
 function valueInSection(lines: readonly string[]): string {
-  const start = headerIndex(lines);
-  if (start < 0) {
-    return '';
-  }
-  for (let i = start + 1; i < lines.length && !isHeader(lines[i]); i += 1) {
-    const found = /^\s*networkingMode\s*=\s*(.*?)\s*$/i.exec(lines[i]);
+  for (const line of sectionBody(lines)) {
+    const found = /^\s*networkingMode\s*=\s*(.*?)\s*$/i.exec(line);
     if (found !== null) {
       return found[1];
     }
@@ -145,25 +145,57 @@ function valueInSection(lines: readonly string[]): string {
   return '';
 }
 
+/** The lines of the `[wsl2]` section, after its header and up to the next one; none without the header. */
+function sectionBody(lines: readonly string[]): readonly string[] {
+  const start = headerIndex(lines);
+
+  return start < 0 ? [] : lines.slice(start + 1, sectionEnd(lines, start));
+}
+
+/** Where the section that starts at `start` ends: the next header, or the end of the file. */
+function sectionEnd(lines: readonly string[], start: number): number {
+  const next = lines.slice(start + 1).findIndex(isHeader);
+
+  return next < 0 ? lines.length : start + 1 + next;
+}
+
 function withKey(lines: readonly string[], mode: NetworkingMode): string[] {
   const start = headerIndex(lines);
-  if (start < 0) {
-    const separator = lines.length > 0 && lines[lines.length - 1].trim().length > 0 ? [''] : [];
 
-    return [...lines, ...separator, SECTION, `${KEY}=${mode}`];
-  }
+  return start < 0 ? withSection(lines, mode) : withKeyInSection(lines, start, mode);
+}
 
+/** The file with a `[wsl2]` section of its own at the end, set off by an empty line when the file does not end with one. */
+function withSection(lines: readonly string[], mode: NetworkingMode): string[] {
+  const separator = lines.length > 0 && lines[lines.length - 1].trim().length > 0 ? [''] : [];
+
+  return [...lines, ...separator, SECTION, `${KEY}=${mode}`];
+}
+
+/** The key rewritten where it is in the section (keeping its indentation), or added right under the header. */
+function withKeyInSection(lines: readonly string[], start: number, mode: NetworkingMode): string[] {
   const copy = [...lines];
-  for (let i = start + 1; i < copy.length && !isHeader(copy[i]); i += 1) {
-    if (/^\s*networkingMode\s*=/i.test(copy[i])) {
-      copy[i] = `${/^\s*/.exec(copy[i])?.[0] ?? ''}${KEY}=${mode}`;
+  const at = keyIndex(copy, start);
+  if (at < 0) {
+    copy.splice(start + 1, 0, `${KEY}=${mode}`);
 
-      return copy;
-    }
+    return copy;
   }
-  copy.splice(start + 1, 0, `${KEY}=${mode}`);
+  copy[at] = `${/^\s*/.exec(copy[at])?.[0] ?? ''}${KEY}=${mode}`;
 
   return copy;
+}
+
+/** The line of the key inside the section that starts at `start`, or -1. */
+function keyIndex(lines: readonly string[], start: number): number {
+  const end = sectionEnd(lines, start);
+  for (let i = start + 1; i < end; i += 1) {
+    if (/^\s*networkingMode\s*=/i.test(lines[i])) {
+      return i;
+    }
+  }
+
+  return -1;
 }
 
 function headerIndex(lines: readonly string[]): number {

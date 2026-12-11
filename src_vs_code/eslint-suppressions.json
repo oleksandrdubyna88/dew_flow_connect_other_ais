@@ -539,11 +539,6 @@
       "count": 2
     }
   },
-  "src/localEngineDiscovery.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/localEngines.ts": {
     "complexity": {
       "count": 4
@@ -920,11 +915,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/wslConfig.ts": {
-    "complexity": {
-      "count": 3
     }
   },
   "src/wslNetwork.ts": {
