@@ -2625,7 +2625,7 @@ internal static class Program
            Say in your summary what was not reviewed, or which findings you declined, and why.
         `cons` is for when YOU are stuck: an independent model reads this checkout read-only with its
         uncommitted diff and answers advice, not orders — verify it, then report back on the same
-        consultationId, and record how it ended with `cons_close`. The person can ask for one themselves with the `cons` PROMPT.
+        consultationId, and record how it ended with `cons_close`. Several models may answer at once, each in its own fence. The person can ask for one themselves with the `cons` PROMPT.
         """;
 
     /// <summary>

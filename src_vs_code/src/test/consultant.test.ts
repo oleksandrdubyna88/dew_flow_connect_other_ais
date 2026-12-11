@@ -90,13 +90,13 @@ test('nothing configured is the shipped map, and the shipped map is four differe
   assert.ok(isDefaultConsult(settings));
   for (const { id } of CALLER_KINDS) {
     assert.notEqual(
-      settings.byCaller[id]!.vendor,
+      settings.byCaller[id]![0]!.vendor,
       id,
       `${id} is shipped asking itself, and a model cannot see its own blind spot`,
     );
     // And each shipped pair RESOLVES with no reviewer row configured at all: a fresh install has no
     // `claude` row, and `codex → claude` was dead for exactly that reason.
-    assert.equal(settings.byCaller[id]!.kind, 'definition', `${id}'s shipped consultant does not resolve on a pristine install`);
+    assert.equal(settings.byCaller[id]![0]!.kind, 'definition', `${id}'s shipped consultant does not resolve on a pristine install`);
   }
   // And what it reads is exactly the default VALUE: the shipped `codex` reviewer row carries no
   // model, endpoint or path that a bare runtime would not, so rule (a) against it and rule (b)
@@ -110,14 +110,14 @@ test('the shipped pairs are legacy references — byte-for-byte the pairs the se
   // VALUES belong to the sibling plan (`PLAN_consultant_defaults_from_phase_0.md`), which this shape
   // change leaves alone.
   for (const { id } of CALLER_KINDS) {
-    const pair = DEFAULT_CONSULT.stored[id]!;
+    const pair = DEFAULT_CONSULT.stored[id]![0]!;
     assert.deepEqual(pair, legacy(pair.vendor), `${id}'s shipped pair is not a bare legacy pair`);
     // The default's RESOLVED side is honest about what such a pair means with no rows in hand:
     // rule (b) — a definition on the runtime the id names, borrowing nothing — and it is the answer
     // the rule itself gives, not a second statement of it.
-    assert.deepEqual(DEFAULT_CONSULT.byCaller[id], resolveConsultant(pair, []));
+    assert.deepEqual(DEFAULT_CONSULT.byCaller[id]![0], resolveConsultant(pair, []));
     assert.deepEqual(
-      DEFAULT_CONSULT.byCaller[id],
+      DEFAULT_CONSULT.byCaller[id]![0],
       { kind: 'definition', vendor: pair.vendor, runtime: pair.vendor, model: '', baseUrl: '', executablePath: '' },
     );
   }
@@ -126,10 +126,10 @@ test('the shipped pairs are legacy references — byte-for-byte the pairs the se
 test('one caller changed keeps the other three, because a record is not read whole', () => {
   const settings = consultSettingsFrom(reader({ consultants: { claude: { vendor: 'antigravity', model: 'x' } } }));
 
-  assert.deepEqual(settings.stored['claude'], legacy('antigravity', 'x'));
+  assert.deepEqual(settings.stored['claude']![0], legacy('antigravity', 'x'));
   // Resolved against the shipped reviewer rows, which include an `antigravity` one; the entry's own
   // model wins over the row's.
-  assert.deepEqual(settings.byCaller['claude'], resolvedDefinition('antigravity', 'antigravity', 'x'));
+  assert.deepEqual(settings.byCaller['claude']![0], resolvedDefinition('antigravity', 'antigravity', 'x'));
   assert.deepEqual(settings.stored['codex'], DEFAULT_CONSULT.stored['codex']);
   assert.deepEqual(settings.stored['gemini'], DEFAULT_CONSULT.stored['gemini']);
   assert.equal(isDefaultConsult(settings), false);
@@ -140,7 +140,7 @@ test('a row a person wrote by hand is trimmed, and a blank vendor is no choice a
     consultants: { codex: { vendor: '  claude  ', model: '  opus  ' }, gemini: { vendor: '   ' } },
   }));
 
-  assert.deepEqual(settings.stored['codex'], legacy('claude', 'opus'));
+  assert.deepEqual(settings.stored['codex']![0], legacy('claude', 'opus'));
   assert.deepEqual(
     settings.stored['gemini'],
     DEFAULT_CONSULT.stored['gemini'],
@@ -155,7 +155,7 @@ test('the three new fields are read trimmed, and junk of any type reads as empty
     consultants: { other: { vendor: ' codex ', runtime: ' codex ', model: 42, baseUrl: null, executablePath: ['x'] } },
   }));
 
-  assert.deepEqual(settings.stored['other'], definition('codex', 'codex'));
+  assert.deepEqual(settings.stored['other']![0], definition('codex', 'codex'));
 });
 
 test('a definition is stored as one: every field comes back trimmed, and it resolves to itself', () => {
@@ -167,15 +167,15 @@ test('a definition is stored as one: every field comes back trimmed, and it reso
   }));
 
   const expected = definition('deepseek', 'codex', 'deepseek-chat', 'https://api.deepseek.com/v1', '/opt/codex');
-  assert.deepEqual(settings.stored['gemini'], expected);
-  assert.deepEqual(settings.byCaller['gemini'], { kind: 'definition', ...expected }, 'a definition borrows nothing — no row is consulted');
+  assert.deepEqual(settings.stored['gemini']![0], expected);
+  assert.deepEqual(settings.byCaller['gemini']![0], { kind: 'definition', ...expected }, 'a definition borrows nothing — no row is consulted');
 });
 
 test('a runtime this build does not know reads as a legacy reference, and the id still resolves', () => {
   const settings = consultSettingsFrom(reader({ consultants: { other: { vendor: 'claude', runtime: 'llama.cpp' } }, vendors: [] }));
 
-  assert.equal(settings.stored['other']!.runtime, '');
-  assert.deepEqual(settings.byCaller['other'], resolvedDefinition('claude', 'claude'));
+  assert.equal(settings.stored['other']![0]!.runtime, '');
+  assert.deepEqual(settings.byCaller['other']![0], resolvedDefinition('claude', 'claude'));
 });
 
 test('the caps take whole positive numbers and nothing else', () => {
@@ -203,21 +203,21 @@ test('only a stored false switches the tool off — everything else leaves it av
 });
 
 test('sameCallers compares the pairs, not the object', () => {
-  assert.ok(sameCallers(DEFAULT_CONSULT.stored, { ...DEFAULT_CONSULT.stored, unknownKind: legacy('x') }));
-  assert.equal(sameCallers(DEFAULT_CONSULT.stored, { ...DEFAULT_CONSULT.stored, codex: legacy('codex') }), false);
+  assert.ok(sameCallers(DEFAULT_CONSULT.stored, { ...DEFAULT_CONSULT.stored, unknownKind: [legacy('x')] }));
+  assert.equal(sameCallers(DEFAULT_CONSULT.stored, { ...DEFAULT_CONSULT.stored, codex: [legacy('codex')] }), false);
 });
 
 test('sameCallers compares all five fields — a definition is not the legacy pair it resolves from', () => {
-  const asDefinition = { ...DEFAULT_CONSULT.stored, claude: definition('codex', 'codex') };
+  const asDefinition = { ...DEFAULT_CONSULT.stored, claude: [definition('codex', 'codex')] };
 
   assert.equal(sameCallers(DEFAULT_CONSULT.stored, asDefinition), false);
   assert.equal(
-    sameCallers(asDefinition, { ...asDefinition, claude: definition('codex', 'codex', '', 'https://x/v1') }),
+    sameCallers(asDefinition, { ...asDefinition, claude: [definition('codex', 'codex', '', 'https://x/v1')] }),
     false,
     'an endpoint of its own is a different consultant',
   );
   assert.equal(
-    sameCallers(asDefinition, { ...asDefinition, claude: definition('codex', 'codex', '', '', '/opt/codex') }),
+    sameCallers(asDefinition, { ...asDefinition, claude: [definition('codex', 'codex', '', '', '/opt/codex')] }),
     false,
     'so is a CLI path of its own',
   );
@@ -256,7 +256,7 @@ test('a legacy entry reads as a definition — after the read its runtime is pre
   // runtime this build can consult with; the read says so, and writes nothing.
   const settings = consultSettingsFrom(reader({ consultants: { codex: { vendor: 'claude' } }, vendors: [] }));
 
-  assert.deepEqual(settings.byCaller['codex'], resolvedDefinition('claude', 'claude'));
+  assert.deepEqual(settings.byCaller['codex']![0], resolvedDefinition('claude', 'claude'));
 });
 
 test('a legacy codex entry with an empty model materialises its reviewer row’s model', () => {
@@ -265,7 +265,7 @@ test('a legacy codex entry with an empty model materialises its reviewer row’s
   // written into the definition: what a person was getting is what the entry now says.
   const settings = consultSettingsFrom(reader({ consultants: { claude: { vendor: 'codex' } }, vendors: [LUNA_ROW] }));
 
-  assert.equal(settings.byCaller['claude']!.model, 'gpt-5.6-luna');
+  assert.equal(settings.byCaller['claude']![0]!.model, 'gpt-5.6-luna');
 });
 
 test('a pristine map is still the default after it resolves against customised reviewer rows', () => {
@@ -275,7 +275,7 @@ test('a pristine map is still the default after it resolves against customised r
   // server does exactly this with no key at all, so the comparison reads the STORED side.
   const settings = consultSettingsFrom(reader({ vendors: [LUNA_ROW] }));
 
-  assert.equal(settings.byCaller['claude']!.model, 'gpt-5.6-luna', 'the premise: resolution changed what the caller gets');
+  assert.equal(settings.byCaller['claude']![0]!.model, 'gpt-5.6-luna', 'the premise: resolution changed what the caller gets');
   assert.ok(isDefaultConsult(settings), 'nobody configured a consultant, and the server would do exactly this with no key');
   assert.ok(sameCallers(settings.stored, DEFAULT_CONSULT.stored));
 });
@@ -387,19 +387,19 @@ test('what the reader produced resolves to itself again — with the same rows, 
   }));
 
   for (const { id } of CALLER_KINDS) {
-    const once = settings.byCaller[id]!;
+    const once = settings.byCaller[id]![0]!;
     if (once.kind === 'definition') {
       assert.deepEqual(resolveConsultant(once, rows), once, `${id}'s definition is not a fixed point with rows in hand`);
       assert.deepEqual(resolveConsultant(once, []), once, `${id}'s definition is not a fixed point without them`);
     } else {
       // An unavailable entry IS the rule's answer already, reason included; resolving what it was
       // read from again — with rows or without — is the same answer with the same reason.
-      assert.deepEqual(once, resolveConsultant(settings.stored[id]!, rows), `${id}'s unavailable answer differs from the rule's`);
-      assert.deepEqual(once, resolveConsultant(settings.stored[id]!, []), `${id}'s unavailable answer depends on rows it matched none of`);
+      assert.deepEqual(once, resolveConsultant(settings.stored[id]![0]!, rows), `${id}'s unavailable answer differs from the rule's`);
+      assert.deepEqual(once, resolveConsultant(settings.stored[id]![0]!, []), `${id}'s unavailable answer depends on rows it matched none of`);
     }
   }
-  assert.equal(settings.byCaller['other']!.kind, 'unavailable', 'the premise: one of the four matched nothing');
-  assert.deepEqual([settings.byCaller['other']!.vendor, settings.byCaller['other']!.model], ['mistral', 'large'], 'raw, untouched');
+  assert.equal(settings.byCaller['other']![0]!.kind, 'unavailable', 'the premise: one of the four matched nothing');
+  assert.deepEqual([settings.byCaller['other']![0]!.vendor, settings.byCaller['other']![0]!.model], ['mistral', 'large'], 'raw, untouched');
 });
 
 test('an unavailable entry keeps its REASON through the read — the resolved map carries the result, not a look-alike choice', () => {
@@ -412,7 +412,7 @@ test('an unavailable entry keeps its REASON through the read — the resolved ma
     consultants: { other: { vendor: 'mistral', model: 'large' } },
     vendors: [LUNA_ROW],
   }));
-  const resolved = settings.byCaller['other']!;
+  const resolved = settings.byCaller['other']![0]!;
 
   assert.equal(resolved.kind, 'unavailable');
   assert.deepEqual([resolved.vendor, resolved.model], ['mistral', 'large'], 'raw, never rewritten, never defaulted');
@@ -432,7 +432,7 @@ test('sameCallers notices a change in EVERY field a choice has — the field lis
   // loop changes, and the comparison has to notice it on its own.
   for (const field of Object.keys(base)) {
     const changed: ConsultantChoice = { ...base, [field]: field === 'runtime' ? 'claude' : `${field}-changed` };
-    assert.equal(sameCallers({ claude: base }, { claude: changed }), false, `a change in '${field}' went unnoticed`);
+    assert.equal(sameCallers({ claude: [base] }, { claude: [changed] }), false, `a change in '${field}' went unnoticed`);
   }
 });
 
@@ -550,8 +550,8 @@ test('a legacy entry that crosses as a definition is called out too — the gate
     vendors: [],
   }));
 
-  assert.equal(settings.stored['claude']!.runtime, '', 'the premise: the file still holds a legacy reference');
-  assert.equal(settings.byCaller['claude']!.kind, 'definition', 'the premise: it resolves into one');
+  assert.equal(settings.stored['claude']![0]!.runtime, '', 'the premise: the file still holds a legacy reference');
+  assert.equal(settings.byCaller['claude']![0]!.kind, 'definition', 'the premise: it resolves into one');
   assert.match(consultantSkewNote(OLDER, settings, []), /Claude Code/,
     'what an older server mishandles is what CROSSES, and a definition backed by no row crossed');
 });
@@ -755,7 +755,7 @@ test('a stored runtime is recognised without case, so both halves read one file 
   // legacy reference, resolved by its id, and the panel drew a consultant the server would refuse.
   const read = consultSettingsFrom(reader({ consultants: { claude: { vendor: 'mine', runtime: 'Codex' } }, vendors: [] }));
 
-  assert.deepEqual(read.byCaller['claude'], resolvedDefinition('mine', 'codex'),
+  assert.deepEqual(read.byCaller['claude']![0], resolvedDefinition('mine', 'codex'),
     'recognised without case and answered in the list own spelling, so one name reaches the wire');
 });
 
@@ -816,7 +816,7 @@ test('one name at two endpoints is SAID, however the second one got there', () =
     ...DEFAULT_CONSULT,
     byCaller: {
       ...DEFAULT_CONSULT.byCaller,
-      claude: resolvedDefinition('mistral', 'codex', '', 'https://mine.example/v1'),
+      claude: [resolvedDefinition('mistral', 'codex', '', 'https://mine.example/v1')],
     },
   };
 

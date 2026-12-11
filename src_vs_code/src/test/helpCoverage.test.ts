@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { test } from 'node:test';
+import { HELP } from '../help';
 import { HELP_ARTICLES, HELP_LANGUAGES, bodyFor } from '../helpContent';
 import { COPY_ANSWER } from '../chatPage';
 import { REASON_CODES } from '../gaugeWords';
@@ -990,4 +991,26 @@ test('E2S5-T2: no help text in any language names the retired setting, says a ho
     }
   }
   assert.ok(RETIRED_HELP_WORDS[0]?.test('x terminalAccountsAllowNewHosts y') === true && RETIRED_HELP_WORDS[2]?.test('Not in this build: x') === true, 'companion: the scan finds a sentence put back');
+});
+test('E2.S5: every language’s consultant article says that a caller can ask up to three models at once, and names the three controls by their own English labels', () => {
+  // The controls' names are English in every language (as every control name here is), so they are the strings all five can be asked for:
+  // `bodyFor` marks a translation that is missing, not one written before several models existed.
+  const article = HELP_ARTICLES.find((one) => one.id === 'the-consultant');
+  assert.ok(article !== undefined, 'the consultant article has been renamed, and this test is now asserting nothing');
+
+  for (const language of HELP_LANGUAGES) {
+    const { body, fallback } = bodyFor(article, language);
+    assert.equal(fallback, false, `the ${language} consultant article is missing, so a reader of it gets English`);
+    const text = Object.values(body).join(' ');
+    for (const label of ['**Also ask**', '**Remove**', '**Ask first**', '**Calls per session**']) {
+      assert.ok(text.includes(label), `the ${language} consultant article never names ${label}, so a reader of it never learns that a caller can ask several models`);
+    }
+    assert.ok(/three|трёх|трьох|drei|tres/u.test(text), `the ${language} consultant article does not say how many`);
+  }
+});
+
+test('E2.S5: the help of a caller’s picker is written for one model or several, and says the call counts once', () => {
+  assert.match(HELP.consultCaller, /up to three/u);
+  assert.match(HELP.consultCaller, /counts once/u);
+  assert.match(HELP.consultCaller, /own fence/u);
 });

@@ -38,6 +38,12 @@ public sealed record ConsultantRowReport
 {
     public string CallerKind { get => field ?? string.Empty; init; } = string.Empty;
 
+    /// <summary>
+    /// Which consultant of the caller this row is (E1.S5, D13): the name of the first consultant on its row too. A caller's first row keeps its place and
+    /// every member it had; a report written before this member reads as the first.
+    /// </summary>
+    public string Consultant { get => field ?? string.Empty; init; } = string.Empty;
+
     /// <summary>A consultation could be had right now — <c>ConsultationService.Preflight</c>'s answer, the tool's own.</summary>
     public bool Available { get; init; }
 
@@ -120,6 +126,9 @@ public sealed record ConsultantAgyReport(string SettingsPath, string Snippet, st
 /// </remarks>
 public abstract record SurveyedConsultant(string CallerKind, ConsultPreflight Preflight)
 {
+    /// <summary>Which consultant of the caller this is (D13) — its name as the person sees it; empty for a report built without one.</summary>
+    public string Consultant { get; init; } = string.Empty;
+
     /// <summary>The entry resolves to no vendor, or the routing cannot be read.</summary>
     public sealed record Unresolved(string CallerKind, ConsultPreflight Preflight) : SurveyedConsultant(CallerKind, Preflight);
 
@@ -202,6 +211,7 @@ public static class ConsultantsReport
         return new()
         {
             CallerKind = surveyed.CallerKind,
+            Consultant = surveyed.Consultant,
             Available = surveyed.Preflight.Available,
             Reason = surveyed.Preflight.Reason,
             LastAnswer = said.LastAnswer,

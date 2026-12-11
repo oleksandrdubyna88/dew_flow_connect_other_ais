@@ -42,9 +42,9 @@ public sealed class ConsultantsSurveyTruthTests : IDisposable
         Providers = [],
         DataDir = _data,
         ConsultEnabled = true,
-        Consultants = new Dictionary<string, ConsultantChoice>
+        Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("codex", Runtime: "codex", ExecutablePath: "codex-on-this-machine"),
+            [CallerIdentity.Claude] = [new("codex", Runtime: "codex", ExecutablePath: "codex-on-this-machine")],
         },
     };
 

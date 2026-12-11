@@ -1,6 +1,7 @@
 import { CatalogUse, usesFrom } from './catalogFields';
 import { catalogRefusal, reviewsAnything } from './catalogRules';
-import { CALLER_KINDS, consultantChoiceFrom, DEFAULT_CONSULT, sameChoice } from './consultSettings';
+import { CALLER_KINDS, consultantChoiceFrom, DEFAULT_CONSULT, firstOf, sameChoice } from './consultSettings';
+import { consultantChoicesIn, rawEntriesOf, valueOfEntries } from './consultantList';
 import { questionRowFrom } from './qconsultSettings';
 import { DEFAULT_VENDORS, freeVendorId, normaliseId, Vendor, vendorsFrom } from './vendors';
 import { asRecord, isRecord, Launch, RawRow, rawId, sameLaunch, withLaunch } from './catalogLaunch';
@@ -87,6 +88,8 @@ interface Found {
   readonly desired: string;
   readonly definition: Definition;
   readonly caller?: string;
+  /** For a consultant: its place in its caller's list — 0 for the entry itself, 1 and 2 for `also`. */
+  readonly position?: number;
   readonly question?: number;
   /** The Bugz model's own name — what `bugzModel` names after `<row id>/`. */
   readonly bugz?: string;
@@ -147,21 +150,34 @@ function definitionsIn(layer: CatalogLayer, options: MigrationOptions): { found:
 }
 
 function skipSentence(one: Found): string {
-  const where = one.caller === undefined ? `question row ${one.question ?? 0}` : `the ${one.caller} consultant`;
+  const where = one.caller === undefined ? `question row ${one.question ?? 0}` : `the ${one.caller} consultant${alsoPlace(one)}`;
 
   return `${where} names '${one.definition.vault}', which is not a model id (lower-case letters, digits and dashes) — left as it is`;
+}
+
+/** Where a further consultant sits, in words — nothing for the first. */
+function alsoPlace(one: Found): string {
+  return isFurther(one) ? ` (the also entry ${one.position})` : '';
+}
+
+/** Whether a found definition is a caller's SECOND or third consultant, in its `also`. */
+function isFurther(one: Found): boolean {
+  return (one.position ?? 0) > 0;
 }
 
 function consultantDefinitions(raw: unknown): readonly Found[] {
   const stored = isRecord(raw) ? raw : {};
 
-  return CALLER_KINDS.flatMap(({ id }) => {
-    const choice = consultantChoiceFrom(stored[id]);
+  // Every entry of the caller's list: the first, then each `also` — a definition at any place needs its row, or the migration
+  // would leave a definition no reference can name, and an older panel's fold would orphan it.
+  return CALLER_KINDS.flatMap(({ id }) => rawEntriesOf(stored[id]).flatMap((entry, position) => {
+    const choice = consultantChoiceFrom(entry);
+    const desired = position === 0 ? `consult-${id}` : `consult-${id}-${position + 1}`;
 
     return choice.runtime === '' || choice.vendor === ''
       ? []
-      : [{ use: 'consultant' as const, desired: `consult-${id}`, caller: id, definition: definitionOf(choice, choice.vendor) }];
-  });
+      : [{ use: 'consultant' as const, desired, caller: id, position, definition: definitionOf(choice, choice.vendor) }];
+  }));
 }
 
 function questionDefinitions(raw: unknown): readonly Found[] {
@@ -265,7 +281,9 @@ function matchingRow(rows: readonly Vendor[], one: Found): Vendor | undefined {
 
 /** A consultant reference equal to its caller's shipped pair is not sent at all, so it may never be written. */
 function mayRefer(rowId: string, one: Found): boolean {
-  return one.caller === undefined || !sameChoice(consultantChoiceFrom(referenceTo(rowId)), DEFAULT_CONSULT.stored[one.caller]);
+  // Only the FIRST consultant's reference is held to its shipped pair (a pair that is not sent at all may never be written). A
+  // further consultant is never the shipped pair: it is asked in ADDITION to the first, whatever it names.
+  return one.caller === undefined || isFurther(one) || !sameChoice(consultantChoiceFrom(referenceTo(rowId)), firstOf(DEFAULT_CONSULT.stored, one.caller));
 }
 
 /** The name a row's key is filed under: its `vaultKeyName`, else its id. */
@@ -364,7 +382,7 @@ function referencesIn(layer: CatalogLayer): readonly Reference[] {
 /** The rows the consultant callers and the question rows refer to — a reference, never a definition. */
 function consultingReferences(consultantsRaw: unknown, questionsRaw: unknown): readonly Reference[] {
   const stored = isRecord(consultantsRaw) ? consultantsRaw : {};
-  const consultants = CALLER_KINDS.map(({ id }) => consultantChoiceFrom(stored[id]))
+  const consultants = CALLER_KINDS.flatMap(({ id }) => consultantChoicesIn(stored[id]))
     .filter((choice) => choice.runtime === '' && choice.vendor !== '')
     .map((choice) => ({ rowId: choice.vendor.toLowerCase(), use: 'consultant' as const }));
   const questions = (Array.isArray(questionsRaw) ? questionsRaw : []).flatMap(questionRowFrom)
@@ -474,14 +492,32 @@ function backupOf(layer: CatalogLayer, rewrites: readonly string[]): { keys: rea
 }
 
 function referenceWrites(layer: CatalogLayer, found: readonly Found[], ids: readonly string[]): readonly LayerWrite[] {
-  const callers = found.flatMap((one, index) => (one.caller === undefined ? [] : [[one.caller, ids[index] ?? ''] as const]));
+  const callers = found.flatMap((one, index) => (one.caller === undefined ? [] : [{ caller: one.caller, position: one.position ?? 0, id: ids[index] ?? '' }]));
   const questions = found.flatMap((one, index) => (one.question === undefined ? [] : [[one.question, ids[index] ?? ''] as const]));
 
   return [
     ...bugzWrite(found, ids),
-    ...(callers.length === 0 ? [] : [{ key: 'consultants' as const, value: { ...asRecord(layer.consultants), ...Object.fromEntries(callers.map(([caller, id]) => [caller, referenceTo(id)])) } }]),
+    ...(callers.length === 0 ? [] : [{ key: 'consultants' as const, value: consultantsReferring(layer.consultants, callers) }]),
     ...(questions.length === 0 ? [] : [{ key: 'qconsultRows' as const, value: questionsReferring(layer.qconsultRows, new Map(questions)) }]),
   ];
+}
+
+/** The stored consultants with each migrated entry replaced by a reference to its row — at ITS place in its caller's list, the others kept. */
+function consultantsReferring(raw: unknown, moved: readonly { caller: string; position: number; id: string }[]): Record<string, unknown> {
+  const stored = asRecord(raw);
+
+  return {
+    ...stored,
+    ...Object.fromEntries([...new Set(moved.map((one) => one.caller))].map((caller) => {
+      const entries = rawEntriesOf(stored[caller]).map((entry, position) => {
+        const hit = moved.find((one) => one.caller === caller && one.position === position);
+
+        return hit === undefined ? entry : referenceTo(hit.id);
+      });
+
+      return [caller, valueOfEntries(entries)];
+    })),
+  };
 }
 
 /** The Bugz model naming its new row: `<row id>/<model>`, the shape the collector and the picker read. */

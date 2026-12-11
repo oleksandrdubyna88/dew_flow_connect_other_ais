@@ -28,9 +28,9 @@ public sealed class AVibeConsultationKeepsOneSnapshotTests : ConsultScenarioBase
     /// <summary>The homes root, inside the scenario's data directory — removed with it, and never the machine's own local data.</summary>
     private string Homes => Directory.CreateDirectory(Path.Combine(_data, "homes")).FullName;
 
-    private static readonly IReadOnlyDictionary<string, ConsultantChoice> OnVibe = new Dictionary<string, ConsultantChoice>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> OnVibe = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
     {
-        [CallerIdentity.Claude] = new("mistral", Model: "glm-5-3", Runtime: "vibe", ExecutablePath: PlayedVibe.Exe),
+        [CallerIdentity.Claude] = [new("mistral", Model: "glm-5-3", Runtime: "vibe", ExecutablePath: PlayedVibe.Exe)],
     };
 
     private async Task BranchConfigurationAsync()
@@ -103,7 +103,7 @@ public sealed class AVibeConsultationKeepsOneSnapshotTests : ConsultScenarioBase
         using var _ = Runners.Vibe.VibePathBudget.Using(Runners.Vibe.VibePathBudget.None);
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
         var vibe = new PlayedVibe(_launcher, Advice);
-        var noModel = new Dictionary<string, ConsultantChoice> { [CallerIdentity.Claude] = new("mistral", Model: string.Empty, Runtime: "vibe", ExecutablePath: PlayedVibe.Exe) };
+        var noModel = new Dictionary<string, IReadOnlyList<ConsultantChoice>> { [CallerIdentity.Claude] = [new("mistral", Model: string.Empty, Runtime: "vibe", ExecutablePath: PlayedVibe.Exe)] };
 
         var reply = await Consult(Service(providers: [], consultants: noModel, launcher: vibe, homes: Homes), "why is the count wrong");
 

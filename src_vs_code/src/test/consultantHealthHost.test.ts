@@ -214,3 +214,52 @@ test('every way a press can land has its own sentence', () => {
   assert.match(landedSentence('codex', { kind: 'refused', said: 'no such caller' }), /refused by the MCP server: no such caller/u);
   assert.match(landedSentence('codex', { kind: 'crashed', why: 'killed at its cap' }), /did not finish: killed at its cap/u);
 });
+
+/** What a press on a further consultant's Check carries: the key the server files its health under, and who it is. */
+const FURTHER = { ...ABOUT, further: { kind: 'claude', name: 'agy-2' } };
+const FURTHER_KEY = 'also-claude-agy-2';
+
+test('a further consultant\'s confirmation names it and its caller, and the paid turn runs under its key (E2.S4)', async () => {
+  const one = kit();
+  await one.host.check(FURTHER_KEY, FURTHER);
+
+  const said = `${one.confirms[0]?.title} ${one.confirms[0]?.detail}`;
+  assert.match(said, /agy-2/u, 'the person is not told WHICH of the caller\'s consultants is paid for');
+  assert.match(said, /antigravity · gemini-3\.1-pro-high/u);
+  assert.deepEqual(one.runs, [FURTHER_KEY]);
+  assert.deepEqual(one.host.checking(), [FURTHER_KEY], 'the optimistic flag is the key, so only its block says Checking…');
+});
+
+test('two consultants of one caller are checked at once, each once — the flag is per key', async () => {
+  const one = kit();
+  await one.host.check('claude', ABOUT);
+  await one.host.check(FURTHER_KEY, FURTHER);
+  await one.host.check(FURTHER_KEY, FURTHER);
+
+  assert.deepEqual(one.runs, ['claude', FURTHER_KEY], 'a second press on the same key runs nothing; another key is another check');
+});
+
+test('a key the panel could not place runs nothing: an also-key with no consultant behind it, one that does not match its consultant, a stray id', async () => {
+  const one = kit();
+  await one.host.check(FURTHER_KEY, ABOUT);
+  await one.host.check('also-claude-someone-else', FURTHER);
+  await one.host.check('also-nobody-agy-2', { ...ABOUT, further: { kind: 'nobody', name: 'agy-2' } });
+  await one.host.check('--caller', ABOUT);
+
+  // The id of a press comes from a webview message and ends up in an argv.
+  assert.deepEqual(one.confirms, [], 'a paid question was asked for something no consultant is');
+  assert.deepEqual(one.runs, []);
+});
+
+test('a landed further check is announced with the consultant\'s name, and the first consultant\'s sentence is unchanged', async () => {
+  assert.equal(landedSentence('claude', { kind: 'too-old' }), 'The claude consultant\'s check could not run: this MCP server is too old for it — update the MCP server.');
+  assert.match(landedSentence('claude', { kind: 'too-old' }, 'agy-2'), /^The claude consultant agy-2's check could not run/u);
+
+  const one = kit();
+  await one.host.check(FURTHER_KEY, FURTHER);
+  await one.finish({ kind: 'too-old' });
+  assert.equal(one.announced[0]?.kind, FURTHER_KEY);
+  assert.match(one.announced[0]?.sentence ?? '', /agy-2/u, 'a landed check that does not say whose it was is read as the first consultant\'s');
+  assert.equal(one.host.runs()[FURTHER_KEY]?.result.kind, 'too-old');
+  assert.equal(one.host.runs()['claude'], undefined);
+});

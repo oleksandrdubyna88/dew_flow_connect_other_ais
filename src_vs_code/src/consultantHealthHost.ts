@@ -1,6 +1,7 @@
 import { CALLER_KINDS } from './consultSettings';
 import { isModelCheck } from './consultantCheckRun';
 import { type CheckRunResult, canaryWording, failureLabel } from './consultantHealth';
+import { healthKey } from './consultantHealthKey';
 import type { LandedRun } from './consultantHealthState';
 import type { CopyReport, TextCopier } from './copyText';
 
@@ -24,6 +25,12 @@ import type { CopyReport, TextCopier } from './copyText';
 export interface CheckAbout {
   readonly vendor: string;
   readonly model: string;
+  /**
+   * Set for a caller's FURTHER consultant (E2.S4 of todo/PLAN_cons_asks_several_consultants.md): its caller and its name. The press's key must be
+   * the one built from them — the id of a press comes from a webview message and ends up in an argv, so a key that is not some consultant's
+   * is nobody's to pay for.
+   */
+  readonly further?: { readonly kind: string; readonly name: string };
 }
 
 /** The snippet a Copy press is for, as this side's server reported it — undefined when there is none to copy. */
@@ -54,8 +61,8 @@ export interface HealthHostPorts {
  * What one landed press comes to, in ONE sentence a person hears without looking at the page — announced through the
  * notification funnel when the run ends (the whole-branch review, P).
  */
-export function landedSentence(kind: string, result: CheckRunResult): string {
-  return `The ${kind} consultant's check ${LANDED[result.kind](result)}.`;
+export function landedSentence(kind: string, result: CheckRunResult, consultant = ''): string {
+  return `The ${kind} consultant${consultant.length > 0 ? ` ${consultant}` : ''}'s check ${LANDED[result.kind](result)}.`;
 }
 
 type LandedRecord = Extract<CheckRunResult, { kind: 'reported' }>['record'];
@@ -99,17 +106,22 @@ function said(sentence: string): string {
 
 /** The modal's words: a paid call, on whom, where, and what it leaves behind. */
 /** A model's check names its row; a caller kind's names the consultant it resolves to. */
-function titleOf(kind: string, vendor: string, who: string): string {
-  return isModelCheck(kind)
-    ? `Check ${vendor} with one real, paid turn of ${who}?`
-    : `Check the ${kind} consultant with one real, paid turn of ${who.length > 0 ? who : 'the consultant it resolves to'}?`;
+function titleOf(kind: string, about: CheckAbout, who: string): string {
+  if (isModelCheck(kind)) {
+    return `Check ${about.vendor} with one real, paid turn of ${who}?`;
+  }
+  const whom = who.length > 0 ? who : 'the consultant it resolves to';
+
+  return about.further === undefined
+    ? `Check the ${kind} consultant with one real, paid turn of ${whom}?`
+    : `Check ${about.further.name}, a further ${about.further.kind} consultant, with one real, paid turn of ${whom}?`;
 }
 
 export function confirmationOf(kind: string, about: CheckAbout): { title: string; detail: string; go: string } {
   const who = about.model.length > 0 ? `${about.vendor} · ${about.model}` : about.vendor;
 
   return {
-    title: titleOf(kind, about.vendor, who),
+    title: titleOf(kind, about, who),
     detail: 'The turn runs in a scratch git folder under the temp directory (coai-check-…, removed afterwards) — never your code — '
       + 'and asks the consultant to read a marker file there and to try a file outside it. It is billed like a consultation and '
       + `leaves one session in ${about.vendor.length > 0 ? about.vendor : 'the vendor'}'s own session store, which coai does not delete.`,
@@ -119,12 +131,25 @@ export function confirmationOf(kind: string, about: CheckAbout): { title: string
 
 const KINDS: readonly string[] = CALLER_KINDS.map((one) => one.id);
 
+/** A check this build can run: a caller kind, a catalog row's, or a further consultant the press names. */
+function isKnownCheck(kind: string, about: CheckAbout): boolean {
+  return KINDS.includes(kind) || isModelCheck(kind) || isFurther(kind, about.further);
+}
+
+/** Whether a key is the one a caller kind this build knows and a consultant's name make — the only way a further consultant is named. */
+function isFurther(key: string, further: CheckAbout['further']): boolean {
+  return further !== undefined && further.name.length > 0 && KINDS.includes(further.kind) && key === healthKey(further.kind, 1, further.name);
+}
+
 export class ConsultantHealthHost {
   /** Kinds whose confirmation is open — a second press then asks nothing. */
   private readonly asking = new Set<string>();
 
   /** Kinds this window is running a check of. */
   private readonly running = new Set<string>();
+
+  /** Whose check each running key is, for the sentence that says it landed. */
+  private readonly furtherRunning = new Map<string, { readonly kind: string; readonly name: string }>();
 
   private landed: Readonly<Record<string, LandedRun>> = {};
 
@@ -142,21 +167,22 @@ export class ConsultantHealthHost {
 
   /** A press of Check: confirmed, marked, started — and returned from before the paid turn ends. */
   async check(kind: string, about: CheckAbout): Promise<void> {
-    if (!this.pressable(kind)) {
+    if (!this.pressable(kind, about)) {
       return;
     }
     this.asking.add(kind);
     const { title, detail, go } = confirmationOf(kind, about);
     const confirmed = await this.ports.confirm(title, detail, go).finally(() => this.asking.delete(kind));
     if (confirmed) {
-      this.start(kind);
+      this.start(kind, about.further);
     }
   }
 
   /** A caller kind this build knows, with no confirmation open and no check running. */
-  private pressable(kind: string): boolean {
-    // A caller kind's consultant, or a catalog row (`model-<id>`, the Models tab's ✓ Check — PLAN_one_model_catalog.md D10).
-    return (KINDS.includes(kind) || isModelCheck(kind)) && !this.asking.has(kind) && !this.running.has(kind);
+  private pressable(kind: string, about: CheckAbout): boolean {
+    // A caller kind's consultant, a catalog row (`model-<id>`, the Models tab's ✓ Check — PLAN_one_model_catalog.md D10), or a caller's further
+    // consultant whose key is the one its caller and name make.
+    return isKnownCheck(kind, about) && !this.asking.has(kind) && !this.running.has(kind);
   }
 
   /**
@@ -179,8 +205,11 @@ export class ConsultantHealthHost {
     return report;
   }
 
-  private start(kind: string): void {
+  private start(kind: string, further: CheckAbout['further']): void {
     this.running.add(kind);
+    if (further !== undefined) {
+      this.furtherRunning.set(kind, further);
+    }
     this.landed = Object.fromEntries(Object.entries(this.landed).filter(([one]) => one !== kind));
     this.ports.render();
     // Detached on purpose — the press returns now. Its catch-all is `finished`: a run that threw is a crash, said.
@@ -190,8 +219,10 @@ export class ConsultantHealthHost {
   private async finished(kind: string): Promise<void> {
     const result = await this.ports.runCheck(kind).catch((error: unknown): CheckRunResult => ({ kind: 'crashed', why: `the check could not run: ${String(error)}` }));
     this.running.delete(kind);
+    const further = this.furtherRunning.get(kind);
+    this.furtherRunning.delete(kind);
     this.landed = { ...this.landed, [kind]: { result, landedUtc: this.ports.nowUtc() } };
-    this.ports.announce(kind, landedSentence(kind, result));
+    this.ports.announce(kind, further === undefined ? landedSentence(kind, result) : landedSentence(further.kind, result, further.name));
     this.ports.settled();
   }
 }

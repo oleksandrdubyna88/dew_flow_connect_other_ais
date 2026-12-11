@@ -136,6 +136,11 @@ export interface CheckRecord {
 /** One caller kind's consultant — what it resolves to and everything the server knows about it. */
 export interface ConsultantRow {
   readonly callerKind: string;
+  /**
+   * Which consultant of the caller this row is (D13 of todo/PLAN_cons_asks_several_consultants.md): its name — the catalog row's id, else the
+   * vendor's. Empty in a report written before the member existed, which reads as the caller's first consultant.
+   */
+  readonly consultant: string;
   readonly available: boolean;
   /** Empty when available; otherwise exactly the sentence `consult` would refuse with. */
   readonly reason: string;
@@ -463,6 +468,7 @@ function reportOf(fields: Fields): ConsultantsReport {
 function rowOf(fields: Fields): ConsultantRow {
   return {
     callerKind: text(fields['callerKind']),
+    consultant: text(fields['consultant']),
     available: flag(fields['available']),
     reason: text(fields['reason']),
     vendor: text(fields['vendor']),

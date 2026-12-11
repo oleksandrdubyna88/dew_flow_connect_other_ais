@@ -3,7 +3,7 @@
   "callers": [
     {
       "file": "src_mcp/src/Server/Consultation/ConsultationService.cs",
-      "refusals": 17
+      "refusals": 12
     },
     {
       "file": "src_mcp/src/Server/PanelService.cs",
