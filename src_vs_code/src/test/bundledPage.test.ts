@@ -8,6 +8,7 @@ import {
   bundledPage, clickInRow, COMPLETED, firstRenderedKey, LOG, PRICED, ROOT, runningPage, SESSION, STARTED,
   stub, type Stub,
 } from './roundsLogPageHarness';
+import { bundleOf } from './bundleOf';
 import { ownedTemp } from './ownedTemp';
 import { pageOf } from './notificationsHarness';
 import { stylesheet, type Rule } from './cssRules';
@@ -257,23 +258,6 @@ test('the fixture lands on the local day the page opens on', () => {
  * from the host" was a rule the chat page could have broken on its first day without anything
  * noticing. The split adds a parameter rather than a copy: one bundler, two entry points.
  * ---------------------------------------------------------------------------------------------- */
-
-/** Bundles one module the way `npm run bundle` does, and returns the text esbuild produced. */
-function bundleOf(module_: string, exported: string): string {
-  const dir = ownedTemp('coai-bundle');
-  const entry = path.join(dir, 'entry.mjs');
-  const out = path.join(dir, 'bundle.cjs');
-  fs.writeFileSync(entry, `export { ${exported} } from ${JSON.stringify(path.join(ROOT, 'src', module_))};\n`);
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const esbuild = require('esbuild') as { buildSync: (options: Record<string, unknown>) => void };
-  esbuild.buildSync({
-    entryPoints: [entry], outfile: out, bundle: true, format: 'cjs', platform: 'node', minify: true,
-  });
-  const bundle = fs.readFileSync(out, 'utf8');
-  fs.rmSync(dir, { recursive: true, force: true });
-
-  return bundle;
-}
 
 /**
  * The chat page as it ships: bundled, minified, then rendered.

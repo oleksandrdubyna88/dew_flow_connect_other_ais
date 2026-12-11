@@ -65,6 +65,7 @@ const { roundCountsMergedSeam } = await import('./seam-round-counts-merged.mjs')
 // The vendor gauge (story 6.2): the slot's reading and the derived figures, read and drawn by the extension's own code.
 const { gaugeSeam } = await import('./seam-gauge.mjs');
 const { consultantRowSeam } = await import('./seam-consultant-row.mjs');
+const { consultantManySeam } = await import('./seam-consultant-many.mjs');
 const { featuresSeam } = await import('./seam-features.mjs');
 // The question consultant's roots of the other OS: the page's decision against the server's, one root at a time.
 const { qconsultRootsSeam } = await import('./seam-qconsult-roots.mjs');
@@ -528,6 +529,11 @@ console.log(`  ok  the vendor gauge and ${gauges.figures} rounds-per-1 % figures
 // its effort, system prompt and timeout, is read by the server's own parser — and never handed to a binary without it.
 const consultantRow = await consultantRowSeam({ binary, fail, timeoutMs: TIMEOUT_MS });
 console.log(`  ok  a consultant's catalog row (effort ${consultantRow.effort}) crosses to a server that lists consultantRow, and it keeps the consultant available`);
+
+// The several-consultants leg (E2.S2 of the cons plan): a caller's `also`, written by the extension only to a binary that lists
+// consultantsMany, is read by the server without refusing the setting — and never handed to a binary without the feature.
+const consultantMany = await consultantManySeam({ binary, fail, timeoutMs: TIMEOUT_MS });
+console.log(`  ok  a caller's also (${consultantMany.also} further consultant) crosses to a server that lists consultantsMany, and the first consultant stays available`);
 
 // The ledger-fields leg (E3): a consultation and a round cut by its clock, written by the real binary against the stand-in CLI, whose
 // consultation / label / local-cause keys must come back from the extension's own parser — and must each have been written at all.

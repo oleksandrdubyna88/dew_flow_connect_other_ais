@@ -42,9 +42,9 @@ function consulting(runtime: Runtime | '', executablePath = '', vendorId = 'clau
       // three of the four at Claude, and a fixture that left them would pass without its own row.
       ...Object.fromEntries(CALLER_KINDS.map(({ id }) => [
         id,
-        resolveConsultant({ vendor: 'nothing-here', runtime: '', model: '', baseUrl: '', executablePath: '' }, []),
+        [resolveConsultant({ vendor: 'nothing-here', runtime: '', model: '', baseUrl: '', executablePath: '' }, [])],
       ])),
-      [caller]: resolveConsultant({ vendor: vendorId, runtime, model: '', baseUrl: '', executablePath }, []),
+      [caller]: [resolveConsultant({ vendor: vendorId, runtime, model: '', baseUrl: '', executablePath }, [])],
     },
   };
 }

@@ -1,6 +1,7 @@
 import { CatalogUse } from './catalogFields';
 import { reviewsAnything } from './catalogRules';
 import { CALLER_KINDS, ConsultantChoice, consultantChoiceFrom } from './consultSettings';
+import { consultantChoicesIn, rawEntriesOf, valueOfEntries } from './consultantList';
 import { questionRowFrom, QuestionRowSetting } from './qconsultSettings';
 import { normaliseId, Vendor, vendorsFrom } from './vendors';
 import { asRecord, isRecord, Launch, listOf, RawRow, rawId, sameLaunch, withLaunch } from './catalogLaunch';
@@ -74,26 +75,37 @@ function consultantsFold(after: unknown, state: CatalogState, rows: readonly Raw
   const next = asRecord(after);
   const owned = exclusiveRows(state, rows, 'consultant');
 
-  return CALLER_KINDS.reduce<Working>((acc, { id }) => {
-    const row = owned.get(referenceOf(consultantChoiceFrom(before[id])));
-    if (row === undefined) {
-      return acc;
-    }
+  // Every PLACE of every caller's list, by position: a row a further consultant refers to is rewritten, kept or dropped exactly
+  // as one the first refers to is, and the list around the entry is left as it was written.
+  const places = CALLER_KINDS.flatMap(({ id }) => rawEntriesOf(before[id]).map((entry, position) => ({ caller: id, position, entry })));
 
-    return consultantOnRow(acc, id, row, consultantChoiceFrom(asRecord(acc.value)[id]), family);
+  return places.reduce<Working>((acc, { caller, position, entry }) => {
+    const row = owned.get(referenceOf(consultantChoiceFrom(entry)));
+    // An entry the edit left out reads as the empty choice, which is no launch at all: the row goes with its reference.
+    const now = consultantChoiceFrom(rawEntriesOf(asRecord(acc.value)[caller])[position]);
+
+    return row === undefined ? acc : consultantOnRow(acc, { caller, position }, row, now, family);
   }, { value: next, rows });
 }
 
-/** One caller whose entry referred to `row`, which only it uses: rewrite the row, keep the reference — or drop the row. */
-function consultantOnRow(acc: Working, caller: string, row: Vendor, entry: ConsultantChoice, family: PathFamily): Working {
+/** Where in a caller's list an entry sits: 0 is the entry itself, 1 and 2 its `also`. */
+interface Place {
+  readonly caller: string;
+  readonly position: number;
+}
+
+/** One entry that referred to `row`, which only it uses: rewrite the row, keep the reference — or drop the row. */
+function consultantOnRow(acc: Working, place: Place, row: Vendor, entry: ConsultantChoice, family: PathFamily): Working {
   const launch = consultantLaunch(entry, family);
   if (entry.runtime === '' && entry.vendor.toLowerCase() === row.id) {
     return acc;
   }
+  if (launch === undefined) {
+    return { value: acc.value, rows: acc.rows.filter((raw) => rawId(raw) !== row.id) };
+  }
+  const entries = rawEntriesOf(asRecord(acc.value)[place.caller]).map((one, at) => (at === place.position ? { vendor: row.id } : one));
 
-  return launch === undefined
-    ? { value: acc.value, rows: acc.rows.filter((raw) => rawId(raw) !== row.id) }
-    : { value: { ...asRecord(acc.value), [caller]: { vendor: row.id } }, rows: rewritten(acc.rows, row.id, launch) };
+  return { value: { ...asRecord(acc.value), [place.caller]: valueOfEntries(entries) }, rows: rewritten(acc.rows, row.id, launch) };
 }
 
 function consultantLaunch(entry: ConsultantChoice, family: PathFamily): Launch | undefined {
@@ -181,7 +193,7 @@ function onlyFor(row: Vendor, use: CatalogUse): boolean {
 function referenceCounts(state: CatalogState): ReadonlyMap<string, number> {
   const stored = asRecord(state.consultants);
   const names = [
-    ...CALLER_KINDS.map(({ id }) => referenceOf(consultantChoiceFrom(stored[id]))),
+    ...CALLER_KINDS.flatMap(({ id }) => consultantChoicesIn(stored[id]).map(referenceOf)),
     ...listOf(state.qconsultRows).flatMap(questionRowFrom).filter((row) => row.runtime === '').map((row) => row.vendor.toLowerCase()),
     ...listOf(asRecord(state.securityLane)['runs']).map((run) => String(asRecord(run)['vendor'] ?? '').toLowerCase()),
   ].filter((name) => name.length > 0);
