@@ -555,6 +555,12 @@ cache that answers the read-back, a run of hours, a worker the kernel will not e
   word is refused, D2; 3 an old folder with no side: the person picks a folder beside it, D17; 4 a late worker is
   fenced, with a quarantine, D5; 5 a restore pins the series, D12; 6 a restore-and-start scenario with its fix if
   needed, D8, E3.S1.T5; 7 a restore goes through a staging folder, D16).
+- 2026-12-11 E2 implemented (deviations): the scheduler is `BackupScheduler` (`BackupSchedule` is the enum); two environment keys,
+  `COAI_BACKUP_FIRST_CHECK_SECONDS` and `COAI_BACKUP_CHECK_SECONDS`, move its first look and cadence so E2.S2 can run a
+  real server (D4 unchanged by default); a detached run needs the settings given to it, because a `systemd-run --user` unit
+  does not inherit the caller's environment (`DetachSpec.Environment`, `--setenv`, also fixes E1.S6's `--detach`); the
+  failure notice of E2.S3 was written in E1.S4, E2 adds the tests the story names; the extension's Backup block is E4. The 10-minute outliving measurement of E2.S1.T3 is done on WSL (the `systemd-run` road:
+  a run of 11 min 29 s ended in a success 10 min 23 s after its session ended); the Windows half is open.
 
 ## Epics
 

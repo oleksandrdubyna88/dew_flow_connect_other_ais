@@ -1951,3 +1951,20 @@ Both halves are done: the server (E1, [module_server.md](module_server.md)) and 
 at once and returns one reply (a single consultant's reply is unchanged, byte for byte); a follow-up and a close take the call's id or a member's own id. Across the seam: health files are keyed per consultant (the kind for the
 first, `also-<kind>-<name>` for a further one), `--consultants` has one row per consultant with a `consultant` member (the first row of a kind keeps its place), and `--check-consultant` takes `--consultant <name>`.
 Moving the `<kind>` health files when the person changes which consultant is first is the extension's, in the same write as its settings save (E2), and the Cons tab draws one health block and one Check per consultant. The two halves spell the health key alike on every OS. Details: [module_server.md](module_server.md) and [module_extension.md](module_extension.md).
+
+### The data folder is backed up by a detached process (2026-12-11, E1 and E2 of `todo/PLAN_data_folder_backup.md`)
+
+The serving `coai-mcp` never copies a byte and never opens the backup folder. After its start is ready and a delay it looks at local files and, when a backup is due, starts a detached `coai-mcp --backup --if-due`; that process is the supervisor, it holds the lease on this side's data folder, and it starts the worker that makes every call on the backup folder. A person's press (`--backup --start-new-series`, `--backup --detach`) enters through the same two processes.
+
+```mermaid
+flowchart LR
+    S["serving coai-mcp<br/>BackupScheduler: ready, delay, every 30 min"] -->|"local files only: settings, state.json, lease probe"| D{"due?"}
+    D -->|"no"| S
+    D -->|"yes: DetachedLauncher, settings in the unit"| V["supervisor: coai-mcp --backup --if-due<br/>lease, state.json, limits, notice"]
+    V -->|"kills on a limit"| W["worker: coai-mcp --backup --worker<br/>snapshot, hash, copy, verify, complete.json last"]
+    W --> F[("backup folder: coai-backups/name/<br/>7 dated restore points")]
+    V -.->|"reads local files"| L[("data folder: backup/state.json, lease, progress")]
+    X["--backup-status"] -.->|"local files only"| L
+```
+
+The detached run outlives its session (a `systemd-run --user` unit on Linux, `setsid` where there is none, `CreateProcess` on Windows) and finds its settings because the launcher gives them to the unit; the serving process does not wait for it, so a backup, a slow share or a missing folder cannot delay the start. Details: [module_server.md](module_server.md), the start-budget tests in [module_tests.md](module_tests.md).
