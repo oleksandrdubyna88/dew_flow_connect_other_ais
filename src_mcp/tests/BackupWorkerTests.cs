@@ -104,7 +104,7 @@ public sealed class BackupWorkerTests
 
         await BackupKit.Work(bed.Settings, BackupKit.Id(1), seams);
 
-        steps.Where(step => !step.StartsWith("copied:")).Should().Equal("folder-checked", "cleaned", "snapshot", "listed", "planned", "partial-made", "manifest-written", "complete-written", "renamed");
+        steps.Where(step => !step.StartsWith("copied:")).Should().Equal("folder-checked", "cleaned", "snapshot", "listed", "planned", "partial-made", "manifest-written", "complete-written", "renamed", "local-saved", "pruned");
         steps.Count(step => step.StartsWith("copied:")).Should().BeGreaterThan(3);
         seen["copied:1"].Should().Be((false, false, false));
         seen["manifest-written"].Should().Be((true, false, false));

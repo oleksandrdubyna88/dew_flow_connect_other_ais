@@ -81,7 +81,8 @@ internal static class BackupWorker
         progress.Phase("listing");
         var listing = BackupFileLister.List(settings.DataDir);
         Step(options, "listed");
-        var plan = BackupPlan.Everything(settings.DataDir, listing, packed);
+        var previous = BackupPrevious.Newest(layout, ready.Home);
+        var plan = BackupPlanner.Make(settings.DataDir, listing, packed, previous, entry => BackupPrevious.BytesAreInTheHome(layout, ready.Home, entry));
         Step(options, "planned");
 
         return await Copying(options, ready.Home, plan, listing, progress, ct);
@@ -105,7 +106,7 @@ internal static class BackupWorker
                 return Fail(Superseded, "A newer backup run took over, so this one stopped without writing more.");
             }
 
-            var failure = await CopyOne(options, partial, plan.ToCopy[at], throttle, entries, skipped, progress, ct);
+            var failure = await CopyOne(options, partial, plan.ToCopy[at], plan.Fallbacks, throttle, entries, skipped, progress, ct);
             if (failure is not null)
             {
                 return failure;
@@ -118,7 +119,7 @@ internal static class BackupWorker
     }
 
     private static async Task<BackupWorkerResult?> CopyOne(
-        BackupWorkerOptions options, string partial, BackupPlanItem item, BackupThrottle throttle, List<BackupManifestEntry> entries, List<BackupSkipped> skipped, BackupProgressReporter progress, CancellationToken ct)
+        BackupWorkerOptions options, string partial, BackupPlanItem item, IReadOnlyDictionary<string, BackupManifestEntry> fallbacks, BackupThrottle throttle, List<BackupManifestEntry> entries, List<BackupSkipped> skipped, BackupProgressReporter progress, CancellationToken ct)
     {
         var destination = Path.Combine(partial, "data", item.StoredPath.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -131,7 +132,14 @@ internal static class BackupWorker
 
                 return null;
             case FileCopyOutcome.NotStored notStored:
-                skipped.Add(new BackupSkipped(item.Path, notStored.Reason));
+                if (fallbacks.TryGetValue(item.Path, out var earlier))
+                {
+                    entries.Add(earlier); // it never held still this time: the restore point keeps the copy it had
+                }
+                else
+                {
+                    skipped.Add(new BackupSkipped(item.Path, notStored.Reason));
+                }
 
                 return null;
             case FileCopyOutcome.VerifyFailed failed:
@@ -174,8 +182,30 @@ internal static class BackupWorker
 
         BackupPublisher.Publish(home, options.RunId);
         Step(options, "renamed");
+        Afterwards(options, home, manifest);
 
         return new BackupWorkerResult(true, string.Empty, string.Empty, SuccessOf(manifest, complete, entries));
+    }
+
+    /// <summary>
+    /// After the rename the restore point exists whatever happens next: the local copy of its manifest and its holds file (D11, D12), then the prune (D12). A local disk or a
+    /// share that refuses any of it does not turn a complete backup into a failed one; the next run does it again.
+    /// </summary>
+    private static void Afterwards(BackupWorkerOptions options, string home, BackupManifest manifest)
+    {
+        var layout = options.Layout;
+        try
+        {
+            BackupPrevious.SaveLocal(layout, manifest.Id, BackupStateStore.ManifestText(manifest));
+            BackupHolds.Write(layout, manifest.Id, BackupHolds.OfManifest(manifest, manifest.Id));
+            Step(options, "local-saved");
+            BackupRetention.Prune(layout, home, options.Clock, name => Step(options, name));
+            Step(options, "pruned");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The restore point is complete; a later run saves and prunes again.
+        }
     }
 
     private static BackupSuccess SuccessOf(BackupManifest manifest, BackupComplete complete, List<BackupManifestEntry> entries) =>

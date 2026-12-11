@@ -1,0 +1,196 @@
+using CoaiMcp.Runners.Files;
+
+namespace CoaiMcp.Server;
+
+/// <summary>What a prune did, for the run's record and for the tests.</summary>
+/// <param name="Kept">The restore points kept: the newest <see cref="BackupRetention.Keep"/>.</param>
+/// <param name="Expired">Restore points whose <c>complete.json</c> this prune removed.</param>
+/// <param name="FoldersRemoved">Dated folders removed whole: no kept manifest names their bytes.</param>
+/// <param name="FilesRemoved">Files removed from a folder that is still named by a kept manifest.</param>
+/// <param name="StoppedByPin">A restore or a verify holds the series: the prune stopped and a later run takes it up.</param>
+/// <param name="Failures">Removals the disk refused; the backup itself is complete all the same.</param>
+internal sealed record BackupPruneResult(IReadOnlyList<string> Kept, int Expired, int FoldersRemoved, int FilesRemoved, bool StoppedByPin, int Failures);
+
+/// <summary>
+/// Retention (D12): only after a complete backup, the newest seven restore points are kept, and the home then holds exactly the bytes those seven manifests name.
+/// </summary>
+/// <remarks>
+/// <para><b>The order is the safety.</b> An older restore point first stops being one — its <c>complete.json</c> goes — and only then do its bytes go, and only the ones no
+/// kept manifest names. Its <c>manifest.json</c> stays while any of its bytes are still named, because the entries whose <c>in</c> is its id are the list of what it holds. Every run prunes
+/// EVERY dated folder that is not kept, so a run that was stopped half way is finished by the next. The newest restore point is in the kept set and is never touched.</para>
+/// <para><b>A restore pins the series</b> with <c>&lt;home&gt;/pins/&lt;random&gt;.json</c>, written before it reads and removed at its end; the prune looks for one before each folder
+/// and stops while one is younger than <see cref="PinFresh"/>. A pin older than that is a restore that died, and is ignored.</para>
+/// <para><b>Nothing is deleted on a manifest's say-so alone</b>: a path comes from the folder's holds (its own manifest), is judged by <see cref="BackupSet"/> and has to resolve BELOW
+/// the folder's <c>data</c> folder by real path (<see cref="BackupManifestValidator.ResolveBelow"/>); a folder that is a link is left alone.</para>
+/// </remarks>
+internal static class BackupRetention
+{
+    public const int Keep = 7;
+
+    public static readonly TimeSpan PinFresh = TimeSpan.FromHours(24);
+
+    public const string PinsFolder = "pins";
+
+    public static BackupPruneResult Prune(BackupLayout layout, string home, TimeProvider clock, Action<string>? at = null)
+    {
+        var ids = BackupRestorePoints.Ids(home);
+        var points = ids.Select(id => (Id: id, Manifest: BackupPrevious.ManifestOf(layout, home, id))).Where(point => point.Manifest is not null).ToList();
+        var kept = points.Take(Keep).ToList();
+        var keptIds = kept.Select(point => point.Id).ToHashSet(StringComparer.Ordinal);
+        var named = kept.SelectMany(point => point.Manifest!.Files).Select(entry => (entry.In, entry.StoredPath)).ToHashSet();
+        var run = new Pruning(layout, home, clock, named, at);
+        foreach (var point in points.Skip(Keep))
+        {
+            if (run.Pinned())
+            {
+                return run.Result(kept, stopped: true);
+            }
+
+            run.Expire(point.Id);
+        }
+
+        foreach (var id in ids.Reverse())
+        {
+            if (keptIds.Contains(id))
+            {
+                continue;
+            }
+
+            if (run.Pinned())
+            {
+                return run.Result(kept, stopped: true);
+            }
+
+            run.Tidy(id);
+        }
+
+        return run.Result(kept, stopped: false);
+    }
+
+    /// <summary>Whether a pin that is not older than <see cref="PinFresh"/> is in the home.</summary>
+    public static bool IsPinned(string home, TimeProvider clock)
+    {
+        var folder = Path.Combine(home, PinsFolder);
+        try
+        {
+            return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.json").Any(pin => clock.GetUtcNow() - new DateTimeOffset(File.GetLastWriteTimeUtc(pin), TimeSpan.Zero) < PinFresh);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true; // a pins folder that cannot be read is not proof that there is none: stop
+        }
+    }
+
+    private sealed class Pruning(BackupLayout layout, string home, TimeProvider clock, HashSet<(string In, string StoredPath)> named, Action<string>? at)
+    {
+        private int _expired;
+        private int _folders;
+        private int _files;
+        private int _failures;
+
+        public bool Pinned() => IsPinned(home, clock);
+
+        public BackupPruneResult Result(List<(string Id, BackupManifest? Manifest)> kept, bool stopped) =>
+            new([.. kept.Select(point => point.Id)], _expired, _folders, _files, stopped, _failures);
+
+        public void Expire(string id)
+        {
+            var complete = Path.Combine(home, id, BackupRestorePoints.CompleteFile);
+            if (!File.Exists(complete))
+            {
+                return;
+            }
+
+            if (Try(() => File.Delete(complete)))
+            {
+                _expired++;
+                at?.Invoke($"expired:{id}");
+            }
+        }
+
+        public void Tidy(string id)
+        {
+            var folder = Path.Combine(home, id);
+            if (!IsPlainFolder(folder))
+            {
+                return;
+            }
+
+            if (!named.Any(pair => pair.In == id))
+            {
+                if (Try(() => Directory.Delete(folder, recursive: true)))
+                {
+                    BackupHolds.Remove(layout, id);
+                    _folders++;
+                    at?.Invoke($"removed:{id}");
+                }
+
+                return;
+            }
+
+            TidyFiles(id);
+        }
+
+        private void TidyFiles(string id)
+        {
+            var data = Path.Combine(home, id, "data");
+            var holds = BackupHolds.Of(layout, home, id);
+            List<string> left = [];
+            foreach (var stored in holds)
+            {
+                if (named.Contains((id, stored)))
+                {
+                    left.Add(stored);
+                }
+                else if (RemoveFile(data, stored))
+                {
+                    _files++;
+                }
+                else
+                {
+                    left.Add(stored);
+                }
+            }
+
+            if (left.Count != holds.Count)
+            {
+                Try(() => BackupHolds.Write(layout, id, left));
+                at?.Invoke($"pruned:{id}");
+            }
+        }
+
+        private bool RemoveFile(string data, string stored)
+        {
+            var resolved = BackupManifestValidator.ResolveBelow(data, StripGzip(stored));
+            if (!resolved.Ok)
+            {
+                return false; // a path that does not stay below the folder is never touched
+            }
+
+            var target = stored.EndsWith(".gz", StringComparison.Ordinal) ? resolved.Path + ".gz" : resolved.Path!;
+
+            return !File.Exists(target) || Try(() => File.Delete(target));
+        }
+
+        private static string StripGzip(string stored) => stored == "coai.db.gz" ? "coai.db" : stored;
+
+        private static bool IsPlainFolder(string folder) =>
+            Directory.Exists(folder) && !new DirectoryInfo(folder).Attributes.HasFlag(FileAttributes.ReparsePoint);
+
+        private bool Try(Action action)
+        {
+            try
+            {
+                action();
+
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _failures++;
+
+                return false;
+            }
+        }
+    }
+}

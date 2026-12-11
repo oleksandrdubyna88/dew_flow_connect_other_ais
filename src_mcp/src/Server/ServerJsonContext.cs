@@ -348,4 +348,5 @@ public sealed record ConsultAnswer(string ConsultationId, int TurnIndex, int Max
 [JsonSerializable(typeof(BackupManifest))]
 [JsonSerializable(typeof(BackupComplete))]
 [JsonSerializable(typeof(BackupHomeMarker))]
+[JsonSerializable(typeof(BackupHoldsRecord))]
 internal sealed partial class ServerJsonContext : JsonSerializerContext;

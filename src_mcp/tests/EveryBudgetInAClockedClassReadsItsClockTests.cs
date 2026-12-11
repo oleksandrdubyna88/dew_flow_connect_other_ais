@@ -72,6 +72,7 @@ public sealed class EveryBudgetInAClockedClassReadsItsClockTests
         new("src_mcp/src/Server/Backup/BackupSupervisor.cs", "its three limits (stalled, too long, the kill grace) and its poll are read from the injected clock — GetTimestamp/GetElapsedTime and Task.Delay(.., clock, ..) — and the supervisor never awaits the worker past a limit, because the process launcher waits for a killed tree without a bound; BackupSupervisorTests drive each limit (E1.S4)"),
         new("src_mcp/src/Server/Backup/BackupProgressReporter.cs", "the beat is a PeriodicTimer armed ON the injected clock and the beat's instant is its reading; it holds no deadline, the supervisor's stall limit reads the bytes and not the beat (E1.S4)"),
         new("src_mcp/src/Server/Backup/BackupWorker.cs", "the worker only stamps instants (the manifest's start, complete.json's end) and passes the clock to the speed cap; it holds no budget of its own — the supervisor ends a worker from outside (E1.S4)"),
+        new("src_mcp/src/Server/Backup/BackupRetention.cs", "reads the clock only to judge the age of a restore's pin (24 hours); it waits for nothing and holds no deadline — the supervisor's limits end a run that is stuck in a call on the share (E1.S5)"),
         new("src_mcp/src/Server/Keys/KeysMode.cs", "only carries the process clock in KeysRuntime to the key store (KeyStoreAccess); it arms no timer and waits for nothing (epoch 3 E2 s7)"),
     ];
 
