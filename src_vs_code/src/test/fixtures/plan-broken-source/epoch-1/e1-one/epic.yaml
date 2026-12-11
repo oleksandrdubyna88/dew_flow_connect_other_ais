@@ -1,0 +1,7 @@
+id: e1-one
+title: "One"
+half: server
+dependsOn: []
+doneWhen:
+  - "something"
+spec: SPEC.md

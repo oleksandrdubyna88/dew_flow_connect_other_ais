@@ -73,9 +73,9 @@ public sealed class AKimiConsultantCheckTests : IDisposable
         ReviewerTimeout = TimeSpan.FromSeconds(60),
         ConsultEnabled = true,
         ConsultantHomesRoot = homesRoot,
-        Consultants = new Dictionary<string, ConsultantChoice>
+        Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("my-kimi", Runtime: "kimi"),
+            [CallerIdentity.Claude] = [new("my-kimi", Runtime: "kimi")],
         },
     };
 

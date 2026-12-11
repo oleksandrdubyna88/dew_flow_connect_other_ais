@@ -26,6 +26,19 @@ launch, fault after it) into `ConsultationFailedTurns.cs`, so on 2026-10-03 `Con
   `*Mode.cs` beside its feature (the precedent is `Cadence/CadenceReadMode.cs`), leaving `Program.cs` the
   dispatcher and the stdio host.
 
+## Boundary with PLAN_cons_asks_several_consultants.md
+
+[PLAN_cons_asks_several_consultants.md](PLAN_cons_asks_several_consultants.md) (2026-12-10) needs the consultation turn
+as a unit it can run several times at once, so it takes one slice of this plan.
+
+| Item | Which plan builds it | The other plan's part |
+|---|---|---|
+| The turn (`RunTurnAsync`, `PreparedAsync`, `Settle`) out of `ConsultationService.cs` | the several-consultants plan, E1.S2 | this plan does not move it again |
+| The record lifecycle (`NewRecordAsync`, `Existing`, `Ended`) and the prompt composition (`PromptAsync`, `ShapedTreeAsync`) | this plan | the other plan calls them where they are |
+| `Program.cs` mode bodies | this plan | the other plan adds no mode |
+
+Order: whichever merges first; the second rebases. Disjoint: `Program.cs`. On 2026-12-10 `ConsultationService.cs` is 943 lines.
+
 ## Build order
 
 1. Mode bodies out of `Program.cs`, one commit per mode, no behaviour change.

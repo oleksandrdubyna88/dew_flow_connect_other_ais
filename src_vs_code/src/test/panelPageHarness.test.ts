@@ -187,3 +187,8 @@ test('an attribute selector naming ONE command answers that command’s buttons 
   assert.deepEqual(selected('[data-command="copy"]', [], [copy, check], []), [], 'a prefix is not the name, as a DOM’s exact match is not');
   assert.deepEqual(selected('[data-command]', [], [copy, check], []), [copy, check]);
 });
+
+test('a control carries its own id attribute, and a data-id is not it', () => {
+  assert.equal(controlFrom('select', ' id="consult-row-claude-p1" data-setting="consultantRow" data-id="other"').id, 'consult-row-claude-p1');
+  assert.equal(controlFrom('select', ' data-setting="consultantRow" data-id="other"').id, '', 'an element with no id has none — the name is read whole');
+});

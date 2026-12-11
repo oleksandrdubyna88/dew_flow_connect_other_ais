@@ -16,9 +16,9 @@ public sealed class ConsultLookupScenarioTests : ConsultScenarioBase
 {
     private const string Conversation = "7b3c4d5e-6f70-4a8b-9c0d-1e2f3a4b5c6d";
 
-    private static readonly IReadOnlyDictionary<string, ConsultantChoice> OnAntigravity = new Dictionary<string, ConsultantChoice>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> OnAntigravity = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
     {
-        [CallerIdentity.Claude] = new("antigravity", "gemini-3.1-pro-high", Runtime: "antigravity", ExecutablePath: FakeCliExe),
+        [CallerIdentity.Claude] = [new("antigravity", "gemini-3.1-pro-high", Runtime: "antigravity", ExecutablePath: FakeCliExe)],
     };
 
     private static readonly string[] Steered =

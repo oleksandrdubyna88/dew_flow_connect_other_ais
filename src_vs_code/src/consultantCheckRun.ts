@@ -58,24 +58,42 @@ export function isModelCheck(kind: string): boolean {
   return kind.startsWith(MODEL_CHECK) && kind.length > MODEL_CHECK.length;
 }
 
-/** The arguments of one check: a caller kind's consultant by name, or a catalog row read on stdin (`--check-model`). */
-export function checkArgs(kind: string): readonly string[] {
-  return isModelCheck(kind) ? ['--check-model'] : ['--check-consultant', '--caller', kind];
+/**
+ * The arguments of one check: a caller kind's consultant — its first, or the further one `consultant` names (`--consultant`, E1.S5) — or a
+ * catalog row read on stdin (`--check-model`).
+ */
+export function checkArgs(kind: string, consultant = ''): readonly string[] {
+  if (isModelCheck(kind)) {
+    return ['--check-model'];
+  }
+
+  return consultant.length > 0 ? ['--check-consultant', '--caller', kind, '--consultant', consultant] : ['--check-consultant', '--caller', kind];
 }
 
 /**
  * @param input what the server reads on stdin — a model check's `{"row": …}`; empty for a caller kind's
+ * @param consultant a caller's further consultant by name; empty is its first
  */
-export async function runConsultantCheck(kind: string, ports: CheckRunPorts, input = ''): Promise<CheckRunResult> {
+export function runConsultantCheck(kind: string, ports: CheckRunPorts, input = '', consultant = ''): Promise<CheckRunResult> {
   // Read at once when the board has its first data-root answer — so the spawn starts in this turn, as before — and only
-  // otherwise after it (bounded): the survey's guard (`consultantsProbe.asked`), asked the same way.
-  const missing = dataRootKnown() ? refusedDataRoot(coaiDataDir()) : await refusedDataRootOnceSettled(coaiDataDir());
-  const held = notStarted(kind, input, missing);
-  if (held.length > 0) {
-    return { kind: 'crashed', why: held };
-  }
+  // otherwise after it (bounded): the survey's guard (`consultantsProbe.asked`), asked the same way. Not an `await` over both: a value
+  // that is already there must not cost the spawn a turn.
+  const then = (missing: PathFinding | undefined): Promise<CheckRunResult> => afterRootCheck({ kind, ports, input, consultant }, missing);
 
-  return spawned(kind, ports, input);
+  return dataRootKnown() ? then(refusedDataRoot(coaiDataDir())) : refusedDataRootOnceSettled(coaiDataDir()).then(then);
+}
+
+interface CheckRequest {
+  readonly kind: string;
+  readonly ports: CheckRunPorts;
+  readonly input: string;
+  readonly consultant: string;
+}
+
+function afterRootCheck(request: CheckRequest, missing: PathFinding | undefined): Promise<CheckRunResult> {
+  const held = notStarted(request.kind, request.input, missing);
+
+  return held.length > 0 ? Promise.resolve({ kind: 'crashed', why: held }) : spawned(request.kind, request.ports, request.input, request.consultant);
 }
 
 /**
@@ -91,7 +109,7 @@ function notStarted(kind: string, input: string, missing: PathFinding | undefine
   return missing === undefined ? '' : `${missingRootRefusal(missing).message} The check was not started — nothing was sent.`;
 }
 
-async function spawned(kind: string, ports: CheckRunPorts, input: string): Promise<CheckRunResult> {
+async function spawned(kind: string, ports: CheckRunPorts, input: string, consultant: string): Promise<CheckRunResult> {
   const spawnedMs = ports.nowMs();
   let capAtMs = spawnedMs + CHECK_INITIAL_CAP_MS;
   const stopPolling = ports.every(CHECK_STATE_POLL_MS, () => {
@@ -99,7 +117,7 @@ async function spawned(kind: string, ports: CheckRunPorts, input: string): Promi
     ports.readState().then((state) => { capAtMs = tightenedCap(capAtMs, spawnedMs, state); }, () => undefined);
   });
   try {
-    const { code, output } = await ports.run(checkArgs(kind), CHECK_INITIAL_CAP_MS, () => ports.nowMs() > capAtMs, input);
+    const { code, output } = await ports.run(checkArgs(kind, consultant), CHECK_INITIAL_CAP_MS, () => ports.nowMs() > capAtMs, input);
 
     return resultOf(code, output);
   } finally {

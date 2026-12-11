@@ -118,7 +118,7 @@ test('the host saves every non-plain kind through saveOrSnapBack', async () => {
   }
   // A consultant is a caller's PICK of a catalog row since the caller definitions went with the old page (E5.3): the
   // pick is the one consultant write, and it snaps back the same way.
-  assert.ok(host.includes('await saveOrSnapBack(() => this.savePick(write.caller, String(write.value ?? \'\')), afterTheWrite(() => this.snapBack(from)), write.value, write.control);'),
+  assert.ok(host.includes('await saveOrSnapBack(() => this.savePick(write.caller, String(write.value ?? \'\'), write.position ?? 0), afterTheWrite(() => this.snapBack(from)), write.value, write.control);'),
     'a consultant pick is saved without the snap-back');
   assert.match(host, /await writePlain\(write\.key, write\.value, clearedByWriting\(write\.key\), \{[\s\S]*?\}, write\.control\);/,
     'the plain case no longer hands writePlain the control');

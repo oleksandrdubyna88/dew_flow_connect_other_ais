@@ -137,6 +137,9 @@ internal static class Prompts
                 ? $"The problem, in the person's own words — send it as `problem` without rewriting it:\n\n{stated}"
                 : "They did not restate the problem, which means you are expected to know it. Say what is stuck in your own words: what was expected, what happens instead, and what you have already tried and ruled out.")}
 
+            The person may have configured several models for you: they are asked at once and each answer in its own fence — verify each one separately.
+            A follow-up names a `consultationId` or a row's own `id`.
+
             `repoPath` is this checkout's own top level (`git rev-parse --show-toplevel`). Name the
             files you suspect in `suspectedFiles` when you have a view, and leave it empty when you do
             not — a guess presented as a lead is worse than no lead.

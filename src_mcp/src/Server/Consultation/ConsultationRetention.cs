@@ -35,6 +35,35 @@ public static class ConsultationRetention
         Expire(ConsultHealthPaths.HealthDirectory(dataDir), "*.tmp", nowUtc - TemporaryAge, warn)
         + Expire(EvidenceDirectory(dataDir), "*", nowUtc - EvidenceAge, warn);
 
+    /// <summary>How long a further consultant's health and check files outlive the setting that named it.</summary>
+    public static readonly TimeSpan FurtherHealthAge = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Removes the <c>also-…</c> health and check files of a further consultant that is no longer configured, once the file is more than
+    /// <see cref="FurtherHealthAge"/> old (E1.S5, D13): such a consultant writes nothing any more, so the age of its last write is how long it has been gone.
+    /// A first consultant's files, a catalog row's <c>model-…</c> and the survey file are never touched. Answers how many files went.
+    /// </summary>
+    /// <param name="configured">The keys the current setting names (<see cref="ConsultHealthKeys.Configured"/>).</param>
+    public static int SweepFurtherHealth(string dataDir, DateTime nowUtc, IReadOnlySet<string> configured, Action<string> warn)
+    {
+        var onDisk = configured.Select(ConsultHealthKeys.OnDisk).ToHashSet(StringComparer.Ordinal);
+        var before = nowUtc - FurtherHealthAge;
+        var directory = ConsultHealthPaths.HealthDirectory(dataDir);
+        try
+        {
+            return Directory.Exists(directory)
+                ? Directory.EnumerateFiles(directory, "also-*")
+                    .Where(file => ConsultHealthKeys.FurtherKeyOf(Path.GetFileName(file)) is { Length: > 0 } key && !onDisk.Contains(key) && OlderThan(file, before))
+                    .Count(file => Removed(file, warn))
+                : 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            warn($"consultations: the retention pass could not read {directory}, and the next beat will try again: {e.Message}");
+            return 0;
+        }
+    }
+
     private static int Expire(string directory, string pattern, DateTime before, Action<string> warn)
     {
         try

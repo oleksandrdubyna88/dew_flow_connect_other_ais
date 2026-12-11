@@ -156,7 +156,16 @@ public sealed record OpenConsultation(
     int TurnsUsed,
     int MaxTurns,
     string StartedUtc,
-    string Alert);
+    string Alert)
+{
+    /// <summary>
+    /// Which consultant of a call that asked several this conversation is, and the call's id — what a follow-up or a close on the whole consultation
+    /// names (E1.S4). Absent on a conversation asked alone, so its row is the one it always was.
+    /// </summary>
+    public string? Consultant { get; init; }
+
+    public string? Group { get; init; }
+}
 
 /// <summary>What `open` and `status` return.</summary>
 public sealed record SessionAnswer(
@@ -250,7 +259,17 @@ public sealed record ErrorAnswer(string Error);
 /// reply can tell "it went through this time" from "it had already gone through" — both successes,
 /// and the difference matters to whoever is reading the log afterwards. (issue #309.)
 /// </remarks>
-public sealed record CloseAnswer(string Id, string Outcome, bool Recorded, string Said);
+public sealed record CloseAnswer(string Id, string Outcome, bool Recorded, string Said)
+{
+    /// <summary>
+    /// For a close on the id of a call that asked several consultants (E1.S4, D9): what happened to each. Absent for a close on one conversation's
+    /// own id, whose answer is the one it always was.
+    /// </summary>
+    public IReadOnlyList<ClosedMember>? Consultants { get; init; }
+}
+
+/// <summary>One consultant of a closed call: its name, its own id (absent for one whose record is missing), whether this close wrote its verdict, and why or why not.</summary>
+public sealed record ClosedMember(string Consultant, string? Id, bool Recorded, string Said);
 
 /// <summary>One round a batch findings read is asked about, as it arrives in the keys file.</summary>
 /// <remarks>
@@ -288,6 +307,36 @@ public sealed record DecisionDto(int Finding, string Action, string Reason = "")
 /// <param name="CostUsd">Only when the vendor priced its own run; null for codex and agy.</param>
 public sealed record ConsultAnswer(string ConsultationId, int TurnIndex, int MaxTurns, string Advice, double? CostUsd);
 
+/// <summary>
+/// What `consult` returns when the caller has SEVERAL consultants (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D6): today's names
+/// with today's meanings, plus <c>status</c> and a row per consultant. One consultant configured answers a <see cref="ConsultAnswer"/>, byte for byte.
+/// </summary>
+/// <param name="ConsultationId">The CALL's id; each consultant's own is its row's <c>id</c>.</param>
+/// <param name="Status"><c>complete</c>, <c>partial</c> or <c>failed</c> (<see cref="GroupStatuses"/>).</param>
+/// <param name="TurnIndex">The highest turn answered in this call.</param>
+/// <param name="Advice">Each kept answer in its own fence, in configured order; absent when nobody's advice is kept.</param>
+/// <param name="Consultants">One row per consultant, in configured order.</param>
+/// <param name="CostUsd">The sum of the shares that are known; absent when no consultant priced its turn — absent is not zero.</param>
+/// <param name="Alert">The tree-changed sentence, once, when a comparison of the call saw a change.</param>
+/// <param name="Note">A sentence about the caller's cap, when it is being held in memory.</param>
+public sealed record ConsultGroupAnswer(
+    string ConsultationId,
+    string Status,
+    int TurnIndex,
+    int MaxTurns,
+    string? Advice,
+    IReadOnlyList<ConsultantRow> Consultants,
+    double? CostUsd,
+    string? Alert,
+    string? Note);
+
+/// <summary>One consultant of a group, as the reply tells it.</summary>
+/// <param name="Id">Its own consultation id — what a follow-up on that consultant alone names; absent for one that was never launched.</param>
+/// <param name="Status">One of <see cref="ConsultantStatuses"/>.</param>
+/// <param name="Reason">Why it did not answer; absent for one that did.</param>
+/// <param name="Cure">What to do about the reason, when there is something to do.</param>
+public sealed record ConsultantRow(string Consultant, string? Id, string Vendor, string Model, string Status, int Turn, double Seconds, string? Reason, string? Cure);
+
 [JsonSourceGenerationOptions(
     PropertyNameCaseInsensitive = true,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -306,6 +355,7 @@ public sealed record ConsultAnswer(string ConsultationId, int TurnIndex, int Max
 [JsonSerializable(typeof(CloseAnswer))]
 [JsonSerializable(typeof(AskHumanRemovedAnswer))]
 [JsonSerializable(typeof(ConsultAnswer))]
+[JsonSerializable(typeof(ConsultGroupAnswer))]
 // The question consultant (PLAN_question_consultant.md, S2): the `ask_consultants` reply.
 [JsonSerializable(typeof(AskConsultantsAnswer))]
 [JsonSerializable(typeof(List<DecisionDto>))]

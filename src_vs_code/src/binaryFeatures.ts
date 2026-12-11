@@ -46,6 +46,11 @@ export const FEATURES = {
    * launch the reviewer anyway, so the field crosses only to a binary that lists this.
    */
   maxPromptKib: 'maxPromptKib',
+  /**
+   * A consultant entry's `also`: the further consultants of the same caller, asked beside the first (todo/PLAN_cons_asks_several_consultants.md
+   * D3). An older binary skips the member without a word and asks the first alone, so `also` crosses only to a binary that lists this.
+   */
+  consultantsMany: 'consultantsMany',
 } as const;
 
 export interface BinaryFeatures {

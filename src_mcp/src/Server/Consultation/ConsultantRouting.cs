@@ -13,6 +13,9 @@ namespace CoaiMcp.Server;
 /// <param name="BaseUrl">For a vendor riding the codex CLI. Empty = the CLI's own endpoint.</param>
 /// <param name="ExecutablePath">Where the CLI is. Empty = look it up on PATH.</param>
 /// <remarks>
+/// <para>ONE consultant and nothing else. A caller's consultants are a LIST of these — <c>PanelSettings.Consultants</c> maps a caller kind to
+/// its list (E1.S1 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D1; the type was settled by the code gate of 2026-12-10) — so a reader of the
+/// map is made by the type system to deal with the list. The wire's <c>also</c> belongs to <see cref="ConsultantDto"/> and ends at the parser.</para>
 /// <para>Until 2026-09-15 this was <c>(Vendor, Model)</c>, and <c>Vendor</c> named a REVIEWER row: the
 /// consultant borrowed that row's runtime, endpoint and CLI path, and an empty model meant the row's
 /// own. So a reviewer removed took the consultant with it, a reviewer switched off refused a
@@ -39,8 +42,8 @@ public sealed record ConsultantChoice(
 }
 
 /// <summary>
-/// The parsed <c>COAI_CONSULTANTS</c> setting: the map, what was wrong with it, and whether it could
-/// be read AT ALL.
+/// The parsed <c>COAI_CONSULTANTS</c> setting: each caller kind's consultants in the order they are asked, what was wrong with it, and
+/// whether it could be read AT ALL.
 /// </summary>
 /// <remarks>
 /// <c>Unreadable</c> exists because the complaint was not enough. A <c>COAI_CONSULTANTS</c> that does
@@ -51,7 +54,7 @@ public sealed record ConsultantChoice(
 /// happen. (CodeRabbit, on the pull request.)
 /// </remarks>
 public sealed record ConsultantsSetting(
-    IReadOnlyDictionary<string, ConsultantChoice> Map,
+    IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> Consultants,
     IReadOnlyList<string> Complaints,
     bool Unreadable = false);
 
@@ -71,20 +74,60 @@ public sealed record ConsultantsSetting(
 /// </remarks>
 public static class ConsultantRouting
 {
-    public static IReadOnlyDictionary<string, ConsultantChoice> Shipped { get; } =
-        new Dictionary<string, ConsultantChoice>(StringComparer.Ordinal)
+    public static IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> Shipped { get; } =
+        new Dictionary<string, IReadOnlyList<ConsultantChoice>>(StringComparer.Ordinal)
         {
-            [CallerIdentity.Claude] = new("codex"),
-            [CallerIdentity.Codex] = new("claude"),
-            [CallerIdentity.Gemini] = new("codex"),
-            [CallerIdentity.Other] = new("codex"),
+            [CallerIdentity.Claude] = [new("codex")],
+            [CallerIdentity.Codex] = [new("claude")],
+            [CallerIdentity.Gemini] = [new("codex")],
+            [CallerIdentity.Other] = [new("codex")],
         };
 
-    /// <summary>The choice for a caller kind: the configured one, else the shipped one, else <c>other</c>'s.</summary>
-    public static ConsultantChoice For(IReadOnlyDictionary<string, ConsultantChoice> map, string kind) =>
-        map.TryGetValue(kind, out var chosen) && chosen.Vendor.Length > 0 ? chosen
-        : Shipped.TryGetValue(kind, out var shipped) ? shipped
-        : Shipped[CallerIdentity.Other];
+    /// <summary>The most consultants one caller kind has: its entry and two <c>also</c> entries (D2 of the plan) — the one constant.</summary>
+    public const int MaxConsultants = 3;
+
+    /// <summary>
+    /// Every consultant of a caller kind, in the order they are asked: the configured list, else the shipped one, else <c>other</c>'s.
+    /// Never empty, and never longer than <see cref="MaxConsultants"/>.
+    /// </summary>
+    /// <remarks>
+    /// The ONE road to a caller's consultants: it replaced <c>For</c>, which handed the first and forgot the rest, and a test
+    /// fails naming file and line if a call to that comes back.
+    /// </remarks>
+    public static IReadOnlyList<ConsultantChoice> AllFor(IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> map, string kind)
+    {
+        var list = map.TryGetValue(kind, out var chosen) && chosen is [{ Vendor.Length: > 0 }, ..] ? chosen
+            : Shipped.TryGetValue(kind, out var shipped) ? shipped
+            : Shipped[CallerIdentity.Other];
+
+        return [.. list.Take(MaxConsultants)];
+    }
+
+    /// <summary>
+    /// The name a person sees for a consultant and the one two entries are told apart by: the catalog row's id when the entry
+    /// carries a row, else the vendor id (D1) — two rows can share one vendor id, so the vendor alone cannot tell them apart.
+    /// </summary>
+    public static string NameOf(ConsultantChoice choice) =>
+        RowId(choice.Row) is { Length: > 0 } id ? id : choice.Vendor;
+
+    private static string RowId(string row)
+    {
+        if (row.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        // The text came from a JsonElement in the first place (RowText), so it parses.
+        using var document = JsonDocument.Parse(row);
+
+        return document.RootElement.ValueKind == JsonValueKind.Object ? IdMember(document.RootElement) : string.Empty;
+    }
+
+    private static string IdMember(JsonElement row) =>
+        row.EnumerateObject()
+            .Where(member => member.Name.Equals("id", StringComparison.OrdinalIgnoreCase) && member.Value.ValueKind == JsonValueKind.String)
+            .Select(member => member.Value.GetString()!.Trim())
+            .FirstOrDefault() ?? string.Empty;
 
     public static ConsultantsSetting Parse(string? json)
     {
@@ -97,8 +140,9 @@ public static class ConsultantRouting
         {
             var rows = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.DictionaryStringConsultantDto)
                 ?? throw new JsonException("it is the JSON value null rather than an object of caller kinds");
+            List<string> complaints = [];
 
-            return new ConsultantsSetting(Merge(rows), []);
+            return new ConsultantsSetting(Merge(rows, complaints), complaints);
         }
         catch (JsonException e)
         {
@@ -109,31 +153,118 @@ public static class ConsultantRouting
         }
     }
 
-    /// <summary>The shipped map with every well-formed configured row laid over it. Unknown kinds are kept: a newer panel may know more of them.</summary>
-    private static Dictionary<string, ConsultantChoice> Merge(Dictionary<string, ConsultantDto> rows)
+    /// <summary>
+    /// The shipped map with every well-formed configured row laid over it. Unknown kinds are kept: a newer panel may know more of them.
+    /// What was set aside on the way (an <c>also</c> past the limit, a name twice) is added to <paramref name="complaints"/>.
+    /// </summary>
+    private static Dictionary<string, IReadOnlyList<ConsultantChoice>> Merge(Dictionary<string, ConsultantDto> rows, List<string> complaints)
     {
-        var merged = new Dictionary<string, ConsultantChoice>(Shipped, StringComparer.Ordinal);
+        var merged = new Dictionary<string, IReadOnlyList<ConsultantChoice>>(Shipped, StringComparer.Ordinal);
         foreach (var (kind, row) in rows)
         {
-            if (row?.Vendor is { } vendor && vendor.Trim().Length > 0)
+            var key = kind.Trim().ToLowerInvariant();
+            if (HasVendor(row))
             {
-                // Trimmed here, ONCE, and never null past this line: the DTO's nullables are the
-                // wire's shape, not the server's. A settings file from before the three new fields
-                // existed carries none of them, and reads as a legacy reference — empty runtime.
-                merged[kind.Trim().ToLowerInvariant()] = new ConsultantChoice(
-                    vendor.Trim(),
-                    Trimmed(row.Model),
-                    Trimmed(row.Runtime),
-                    Trimmed(row.BaseUrl),
-                    Trimmed(row.ExecutablePath),
-                    RowText(row.Row));
+                merged[key] = [ChoiceOf(row!), .. AlsoOf(key, row!, complaints)];
+            }
+            else if (HasOnlyAlso(row))
+            {
+                complaints.Add($"COAI_CONSULTANTS: {key} has \"also\" but no first consultant — the \"also\" entries are ignored");
             }
         }
 
         return merged;
     }
 
+    /// <summary>
+    /// One entry as the server's choice. Trimmed here, ONCE, and never null past this line: the DTO's nullables are the wire's
+    /// shape, not the server's. A settings file from before the three new fields existed carries none of them, and reads as a
+    /// legacy reference — empty runtime. The wire's <c>also</c> is not read here; <see cref="AlsoOf"/> reads the first's.
+    /// </summary>
+    private static ConsultantChoice ChoiceOf(ConsultantDto row) => new(
+        Trimmed(row.Vendor),
+        Trimmed(row.Model),
+        Trimmed(row.Runtime),
+        Trimmed(row.BaseUrl),
+        Trimmed(row.ExecutablePath),
+        RowText(row.Row));
+
+    /// <summary>
+    /// The entries after the first, validated (D2): a name already listed (without case), an entry with no vendor and an 'also' of
+    /// an 'also' are set aside, entries past <see cref="MaxConsultants"/> are not asked — each with one sentence in
+    /// <paramref name="complaints"/>. An entry that is not an object does not parse at all (a <see cref="JsonException"/>, as for any
+    /// unreadable setting). A name that resolves to nothing is NOT a fault here: the resolver refuses it by name when it is asked.
+    /// </summary>
+    private static IReadOnlyList<ConsultantChoice> AlsoOf(string kind, ConsultantDto first, List<string> complaints)
+    {
+        var listing = new Listing(kind, ChoiceOf(first), complaints);
+        foreach (var written in first.Also ?? [])
+        {
+            listing.Add(written ?? throw new JsonException($"an \"also\" entry of '{kind}' is null rather than an object"));
+        }
+
+        return listing.Done();
+    }
+
+    /// <summary>The validated list of one caller kind, filled entry by entry in the order written.</summary>
+    private sealed class Listing(string kind, ConsultantChoice first, List<string> complaints)
+    {
+        private readonly List<ConsultantChoice> _kept = [];
+        private readonly HashSet<string> _seen = new([NameOf(first)], StringComparer.OrdinalIgnoreCase);
+        private int _leftOut;
+
+        public void Add(ConsultantDto entry)
+        {
+            if (Trimmed(entry.Vendor).Length == 0)
+            {
+                complaints.Add($"COAI_CONSULTANTS: an \"also\" entry of '{kind}' has no vendor — it is set aside");
+
+                return;
+            }
+
+            var choice = ChoiceOf(entry);
+            var name = NameOf(choice);
+            if (!_seen.Add(name))
+            {
+                complaints.Add($"COAI_CONSULTANTS: '{kind}' lists the consultant '{name}' more than once — it is asked once");
+            }
+            else if (_kept.Count + 1 >= MaxConsultants)
+            {
+                _leftOut++;
+            }
+            else
+            {
+                Keep(entry, choice, name);
+            }
+        }
+
+        /// <summary>An entry that is asked: kept, and said when it carried an <c>also</c> of its own, which is never followed.</summary>
+        private void Keep(ConsultantDto entry, ConsultantChoice choice, string name)
+        {
+            if (entry.Also is { Count: > 0 })
+            {
+                complaints.Add($"COAI_CONSULTANTS: the \"also\" entry '{name}' of '{kind}' has an \"also\" of its own — it is ignored");
+            }
+
+            _kept.Add(choice);
+        }
+
+        public IReadOnlyList<ConsultantChoice> Done()
+        {
+            if (_leftOut > 0)
+            {
+                complaints.Add($"COAI_CONSULTANTS: '{kind}' lists more than {MaxConsultants} consultants — only the first {MaxConsultants} are asked, {_leftOut} left out");
+            }
+
+            return _kept;
+        }
+    }
+
     private static string Trimmed(string? value) => value?.Trim() ?? string.Empty;
+
+    private static bool HasVendor(ConsultantDto? row) => Trimmed(row?.Vendor).Length > 0;
+
+    private static bool HasOnlyAlso(ConsultantDto? row) => row?.Also is { Count: > 0 };
 
     /// <summary>The row as it was written, for the resolver to read — empty when the entry carries none.</summary>
     private static string RowText(JsonElement? row) =>

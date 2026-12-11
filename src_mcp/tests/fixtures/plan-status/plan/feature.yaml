@@ -1,0 +1,4 @@
+id: status-fixture
+title: "A plan whose status follows the rule"
+epochs:
+  - epoch-1

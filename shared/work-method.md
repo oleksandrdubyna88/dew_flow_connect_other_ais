@@ -85,6 +85,19 @@ Anything else is `unknown-dependency`. Cycles are searched over all resolved edg
 The answer lists every task that must run on the `important` model list, with the reason: `security: true`, `kind: security`, or
 `complexity: 10`. The router uses the same rule (`ImportantRule`).
 
+## Status of an item (computed, never written)
+
+`status` in a task file is ONE input of the status of a task, not the status itself. **coai computes the status when the tree is read (`--plan-tree`) and writes no file**; the person or the main AI edits the YAML, and nothing else does.
+
+| A task is | When |
+|---|---|
+| `done` | it is green (its latest coder job ended `succeeded`, or, with no coder job, the file says `status: done`) and the latest code gate that covers it (its own `workItem`, else its story's, else its epic's) ended with `proceed`, `good_enough` or `not_reviewed` and was resolved. A gate covers the task only when it was resolved AFTER the task's last coder job ended and after every other event of the task ended (a job of another role, a consultation, a question, a round of another stage) |
+| `in-progress`, "not gated" | it is green and no such gate exists: there is no code gate, the latest one was resolved before the last work on the task ended, or work on the task (a job, a consultation, a question) has started and not ended |
+| `in-progress` | it has any round, consultation or role job, or the file says `in-progress` |
+| `open` | every other case |
+
+Only the events recorded in this repository count (a checkout of it, or a removed one whose commit is an object of it); the answer says how many others it left out. The latest event decides (by end time, then record id), so a later failed job or a later round that does not advance takes `done` away. A story, epic or epoch is `done` when all its tasks are done, `open` when none has started, `in-progress` otherwise. When the declared and the computed status differ, both are shown.
+
 ## The YAML subset
 
 Block maps, block lists (a list may sit at the same indent as its parent key), `[]`, plain scalars, double-quoted scalars (JSON

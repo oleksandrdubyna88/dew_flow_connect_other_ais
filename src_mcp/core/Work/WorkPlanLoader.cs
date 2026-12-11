@@ -21,7 +21,7 @@ internal sealed class WorkPlanLoader(IWorkFolder folder, IYamlReader reader, Lis
         var map = read.Map;
         var epochs = WorkNames.InOrder(folder.Folders(string.Empty).Where(WorkNames.IsEpoch)).Select(LoadEpoch).ToList();
 
-        return new WorkFeature(map is not null, Strings(map, "epochs"), MethodNumbers(map), epochs) { Plan = Text(map, "plan"), Architecture = Strings(map, "architecture") };
+        return new WorkFeature(map is not null, Strings(map, "epochs"), MethodNumbers(map), epochs) { Plan = Text(map, "plan"), Architecture = Strings(map, "architecture"), Title = Text(map, "title") };
     }
 
     // ---------- items ----------
@@ -67,7 +67,10 @@ internal sealed class WorkPlanLoader(IWorkFolder folder, IYamlReader reader, Lis
 
         return new WorkTask(
             name, node, path, ok, Text(map, "title"), Text(map, "kind"), (int)Integer(map, "complexity"), Strings(map, "dependsOn"), Boolean(map, "parallel"),
-            Strings(map, "files"), Dod(map), SecurityOf(map));
+            Strings(map, "files"), Dod(map), SecurityOf(map))
+        {
+            Status = Text(map, "status"),
+        };
     }
 
     /// <summary>The folder is the id: a file whose id says another name is an error, and the node is then treated as not loaded.</summary>

@@ -2,7 +2,8 @@
 // and nothing else. A later story adds its page by adding one line to this list, one row to the bundles and one file under `pages/`.
 import type * as vscode from 'vscode';
 import type { PageDefinition } from './host';
+import { plansPage } from './plansPage';
 import { promptsPage } from './promptsPage';
 
 /** The pages of this window. Made when the module first opens a page, never at activation. */
-export const pagesFor = (context: vscode.ExtensionContext): readonly PageDefinition[] => [promptsPage(context)];
+export const pagesFor = (context: vscode.ExtensionContext): readonly PageDefinition[] => [promptsPage(context), plansPage];

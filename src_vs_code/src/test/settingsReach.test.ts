@@ -45,8 +45,9 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
   // The same map on both sides, as a value written as definitions and read back would carry it.
   consult: {
     // As the reader would hand them back: a definition resolves to itself, against any rows or none.
-    byCaller: Object.fromEntries(Object.entries(CHANGED_CALLERS).map(([id, one]) => [id, resolveConsultant(one, [])])),
-    stored: CHANGED_CALLERS,
+    byCaller: Object.fromEntries(Object.entries(CHANGED_CALLERS).map(([id, one]) => [id, [resolveConsultant(one, [])]])),
+    stored: Object.fromEntries(Object.entries(CHANGED_CALLERS).map(([id, one]) => [id, [one]])),
+    complaints: {},
     turns: 3,
     callsPerSession: 4,
     idleMinutes: 30,

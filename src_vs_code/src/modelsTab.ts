@@ -33,7 +33,8 @@ function counted(count: number, what: string): string {
 /** Each place a catalog row is referred to from, as one finder: what it says about the row, or '' when it does not. */
 const REFERENCES: readonly ((state: PanelState, id: string) => string)[] = [
   (state, id) => {
-    const callers = Object.entries(state.settings.consult.byCaller).filter(([, chosen]) => chosen.vendor === id).map(([caller]) => caller);
+    // At ANY position: a row asked second is as much in use as one asked first, and removing it strands the pick.
+    const callers = Object.entries(state.settings.consult.byCaller).filter(([, chosen]) => chosen.some((one) => one.vendor === id)).map(([caller]) => caller);
 
     return callers.length === 0 ? '' : `the consultant for ${callers.join(', ')}`;
   },

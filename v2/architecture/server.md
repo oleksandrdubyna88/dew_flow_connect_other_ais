@@ -562,3 +562,13 @@ Built and measured in `v2/epoch-4/e1-ask-hook/` (`SPEC.md`, `RESULTS_s1_spike.md
 3. **One install target.** `ClaudeAskHook` writes one `PreToolUse` group (matcher `AskUserQuestion`) and shares the splice code of `ClaudeHook` through `ClaudeSettingsHook`. It is planned only when the record is `measured`.
 4. **The first question of a session is answered; the next ones for 30 minutes go to the person.** The reservation stays when the winner cannot answer.
 5. **Proven in a real session (fourth attempt, 2026-12-05).** A codex consask row answered question 1 in about 5.7 s with no widget; question 2 got the native widget; a wrong binary path fails open; in `dontAsk` the client denies the tool itself. `bypassPermissions` was not run.
+
+## 28. What epoch 4 E5 decided differently from section 21
+
+Built in `v2/epoch-4/e5-features-page/` (`SPEC.md`), 2026-12-05: the Plans page. Where this section and § 21 differ, this section is what was built.
+
+1. **The status is computed when the tree is read; coai writes no YAML.** § 21 says coai sets the status in the YAML. The main AI edits the same files in the same worktree, so a second writer would need a splice writer and a lock; the computed status is the same for the same inputs, which is all "deterministically" asks. `WorkStatusRule` is pure; the tables are in `shared/work-method.md`.
+2. **The declared status is one input, not the answer.** A task is green by its latest coder job (`succeeded`) or, with no coder job, by `status: done` in its file; it is `done` only when the latest covering code gate also advanced (`proceed`, `good_enough`, `not_reviewed`) and was resolved. The latest event wins, so a later failure takes `done` away. When the declared status and the rule differ the answer holds both and a mark.
+3. **One mode gives the page everything.** `--plan-tree <feature-dir> --json` holds the tree (from the loader of `validate_work`, no second parser), the status and the report of every item; `--plan-report` stays and gains the role jobs and the sizes. A parent is computed over the real events of itself and of everything below it; its wall time is the union of the intervals; it carries a `partial` flag when a number below is not known.
+4. **A plan on another device is not shown.** It needs the hub, which is epoch 2; the part of doneWhen line 3 about "a remote-only plan through the hub" moved there.
+5. **The page reads while it is visible.** A change of a YAML file reads the tree again after 2 s of quiet, a poll reads it every 30 s (a change that is only in the database), a hidden page does neither, and the page draws again only when the answer changed.
