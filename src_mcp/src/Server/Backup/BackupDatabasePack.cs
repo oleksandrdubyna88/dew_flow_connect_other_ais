@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 
 namespace CoaiMcp.Server;
@@ -35,12 +34,13 @@ internal static class BackupDatabasePack
     /// Empties <paramref name="staging"/>, snapshots <paramref name="databaseFile"/> into it and chooses the encoding. Either a packed database or the refusal. A
     /// database that is not there is no refusal: the answer is null and the run backs up the files alone.
     /// </summary>
-    public static (BackupPackedDatabase? Packed, BackupSnapshotRefusal? Refusal) Pack(string databaseFile, string staging)
+    public static (BackupPackedDatabase? Packed, BackupSnapshotRefusal? Refusal) Pack(string databaseFile, string staging, Action<int>? onBytes = null)
     {
         Empty(staging);
-        if (!File.Exists(databaseFile))
+        var looked = Look(databaseFile);
+        if (looked.Refusal is not null || !looked.Present)
         {
-            return (null, null);
+            return (null, looked.Refusal);
         }
 
         var plain = Path.Combine(staging, PlainName);
@@ -57,19 +57,40 @@ internal static class BackupDatabasePack
             return (null, new BackupSnapshotRefusal(SnapshotFailed, $"The database could not be snapshotted: {e.Message}"));
         }
 
-        return (Choose(plain, Path.Combine(staging, GzipName)), null);
+        return (Choose(plain, Path.Combine(staging, GzipName), onBytes), null);
     }
 
-    private static BackupPackedDatabase Choose(string plain, string gzip)
+    private sealed record Looked(bool Present, BackupSnapshotRefusal? Refusal);
+
+    /// <summary>
+    /// Whether there is a database file to snapshot. A file that is not there is no refusal (the run backs up the files alone); one that cannot be LOOKED AT (a folder that may not be
+    /// searched, an I/O error) is a refusal naming the fault, because <see cref="File.Exists(string)"/> answers false for those too, and a run that went on without its database
+    /// would be taken for a complete backup. The database is opened by SQLite by path (it follows a link, as a person may have linked it to another disk); what it reads must pass the
+    /// snapshot's own integrity check, so a swapped-in file that is not this database is refused, and nothing is copied from it but a verified snapshot.
+    /// </summary>
+    private static Looked Look(string file)
+    {
+        try
+        {
+            return File.GetAttributes(file).HasFlag(FileAttributes.Directory)
+                ? new Looked(false, new BackupSnapshotRefusal(SnapshotFailed, "The database could not be snapshotted: coai.db is a folder, not a file."))
+                : new Looked(true, null);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new Looked(false, null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new Looked(false, new BackupSnapshotRefusal(SnapshotFailed, $"The database could not be looked at: {e.Message}"));
+        }
+    }
+
+    private static BackupPackedDatabase Choose(string plain, string gzip, Action<int>? onBytes)
     {
         var plainSize = new FileInfo(plain).Length;
-        var plainHash = HashOf(plain);
-        using (var input = File.OpenRead(plain))
-        using (var output = File.Create(gzip))
-        using (var packer = new GZipStream(output, CompressionLevel.Fastest))
-        {
-            input.CopyTo(packer);
-        }
+        var plainHash = HashOf(plain, onBytes);
+        Compress(plain, gzip, onBytes);
 
         if (Compresses(plainSize, new FileInfo(gzip).Length))
         {
@@ -83,11 +104,41 @@ internal static class BackupDatabasePack
         return new BackupPackedDatabase(plain, null, plainHash, plainSize);
     }
 
-    private static string HashOf(string file)
+    private static string HashOf(string file, Action<int>? onBytes)
     {
-        using var input = File.OpenRead(file);
+        using var input = BackupLocalOpen.Read(file);
 
-        return Convert.ToHexStringLower(SHA256.HashData(input));
+        return BackupHashing.Sha256(input, onBytes);
+    }
+
+    private static void Compress(string plain, string gzip, Action<int>? onBytes)
+    {
+        using var input = BackupLocalOpen.Read(plain);
+        using var output = new FileStream(gzip, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using var packer = new GZipStream(output, CompressionLevel.Fastest);
+        var buffer = new byte[80 * 1024];
+        int got;
+        while ((got = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            packer.Write(buffer, 0, got);
+            onBytes?.Invoke(got);
+        }
+    }
+
+    /// <summary>Removes a run's staging folder when the run ends; a folder that cannot be removed now is left for a later run's tidy.</summary>
+    public static void Discard(string staging)
+    {
+        try
+        {
+            if (Directory.Exists(staging))
+            {
+                Runners.Files.GitScratch.DeleteEvenIfReadOnly(staging);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // left for TidyStaging
+        }
     }
 
     private static void Empty(string folder)

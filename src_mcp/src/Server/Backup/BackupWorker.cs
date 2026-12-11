@@ -1,3 +1,5 @@
+using CoaiMcp.Runners.Files;
+
 namespace CoaiMcp.Server;
 
 /// <summary>What a test may do at the moments of a run: be told of each step, say who is current, and say which workers are dead.</summary>
@@ -12,6 +14,11 @@ internal sealed record BackupWorkerOptions(BackupSettings Settings, string RunId
     public BackupWorkerSeams Seams { get; init; } = new();
 
     public BackupLayout Layout => new(Settings.DataDir);
+
+    private readonly Lazy<ReadRoot> _sourceRoot = new(() => HandleRead.Trust(Settings.DataDir));
+
+    /// <summary>The data folder as it is when the run first asks (at its start): every file the run reads must be shown to be below THIS real path (code gate, fix 3).</summary>
+    public ReadRoot SourceRoot => _sourceRoot.Value;
 }
 
 /// <summary>
@@ -48,6 +55,10 @@ internal static class BackupWorker
         {
             result = Fail(WriteFailed, $"The backup could not be written: {Shown(e.Message)}. Nothing was marked complete; the next backup tries again.");
         }
+        finally
+        {
+            BackupDatabasePack.Discard(options.Layout.StagingOf(options.RunId));
+        }
 
         progress.Finish(result);
 
@@ -58,6 +69,7 @@ internal static class BackupWorker
     {
         var settings = options.Settings;
         var layout = options.Layout;
+        _ = options.SourceRoot;
         progress.Phase("checking");
         var guarded = await BackupHomeGuard.CheckAsync(settings, layout, options.Folder, ct);
         if (guarded is not BackupGuarded.Ready ready)
@@ -68,10 +80,11 @@ internal static class BackupWorker
         Step(options, "folder-checked");
         progress.Phase("tidying");
         BackupHousekeeping.TidyHome(ready.Home, layout, options.RunId, options.Seams.KnownDead ?? BackupHousekeeping.KnownDead, options.Clock.GetUtcNow());
+        BackupHousekeeping.TidyStaging(layout, options.RunId, options.Seams.KnownDead ?? BackupHousekeeping.KnownDead, options.Clock.GetUtcNow());
         Step(options, "cleaned");
 
         progress.Phase("snapshot");
-        var (packed, refusal) = BackupDatabasePack.Pack(Path.Combine(settings.DataDir, BackupDatabasePack.PlainName), layout.Staging);
+        var (packed, refusal) = BackupDatabasePack.Pack(Path.Combine(settings.DataDir, BackupDatabasePack.PlainName), layout.StagingOf(options.RunId), progress.AddBytes);
         if (refusal is not null)
         {
             return Fail(refusal.Reason, refusal.Sentence);
@@ -82,7 +95,7 @@ internal static class BackupWorker
         var listing = BackupFileLister.List(settings.DataDir);
         Step(options, "listed");
         var previous = BackupPrevious.Newest(layout, ready.Home);
-        var plan = BackupPlanner.Make(settings.DataDir, listing, packed, previous, entry => BackupPrevious.BytesAreInTheHome(layout, ready.Home, entry));
+        var plan = BackupPlanner.Make(settings.DataDir, options.SourceRoot, listing, packed, previous, entry => BackupPrevious.BytesAreInTheHome(layout, ready.Home, entry), progress.AddBytes);
         Step(options, "planned");
 
         return await Copying(options, ready.Home, plan, listing, progress, ct);
@@ -123,7 +136,7 @@ internal static class BackupWorker
     {
         var destination = Path.Combine(partial, "data", item.StoredPath.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var outcome = await BackupFileCopy.CopyAsync(item.SourceFile, destination, item.AppendOnly, throttle, options.Seams.Copy ?? new BackupCopySeams(), ct);
+        var outcome = await BackupFileCopy.CopyAsync(item.SourceFile, destination, item.AppendOnly, throttle, options.Seams.Copy ?? new BackupCopySeams(), options.SourceRoot, ct);
         switch (outcome)
         {
             case FileCopyOutcome.Stored stored:
@@ -144,6 +157,8 @@ internal static class BackupWorker
                 return null;
             case FileCopyOutcome.VerifyFailed failed:
                 return Fail(failed.Reason, failed.Sentence);
+            case FileCopyOutcome.Redirected redirected:
+                return Fail(redirected.Reason, redirected.Sentence);
             default:
                 return null; // vanished since the list was made: not in this restore point, and no failure
         }

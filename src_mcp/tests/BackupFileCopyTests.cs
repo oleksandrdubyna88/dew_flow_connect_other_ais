@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using CoaiMcp.Runners.Files;
 using CoaiMcp.Server;
 using FluentAssertions;
 using Xunit;
@@ -25,7 +26,10 @@ public sealed class BackupFileCopyTests
     }
 
     private static Task<FileCopyOutcome> Copy(string source, string destination, bool appendOnly = false, BackupCopySeams? seams = null) =>
-        BackupFileCopy.CopyAsync(source, destination, appendOnly, BackupThrottle.Unlimited, seams ?? new BackupCopySeams(), CancellationToken.None);
+        BackupFileCopy.CopyAsync(source, destination, appendOnly, BackupThrottle.Unlimited, seams ?? new BackupCopySeams(), RootOf(source), CancellationToken.None);
+
+    /// <summary>The root a source file is expected to be below: its own folder, fixed now.</summary>
+    private static ReadRoot RootOf(string source) => HandleRead.Trust(Path.GetDirectoryName(source)!);
 
     // ---------- a file that holds still ----------
 
@@ -278,7 +282,7 @@ public sealed class BackupFileCopyTests
         await File.WriteAllBytesAsync(dir.At("source"), Random(100 * 1024, 6));
         var watch = System.Diagnostics.Stopwatch.StartNew();
 
-        var outcome = await BackupFileCopy.CopyAsync(dir.At("source"), dir.At("destination"), false, new BackupThrottle(200, TimeProvider.System), new BackupCopySeams(), CancellationToken.None);
+        var outcome = await BackupFileCopy.CopyAsync(dir.At("source"), dir.At("destination"), false, new BackupThrottle(200, TimeProvider.System), new BackupCopySeams(), RootOf(dir.At("source")), CancellationToken.None);
 
         outcome.Should().BeOfType<FileCopyOutcome.Stored>();
         watch.Elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(0.9), "100 KB written and 100 KB read back through a 200 KB/s cap is a second");
@@ -292,7 +296,7 @@ public sealed class BackupFileCopyTests
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
-        var copy = async () => await BackupFileCopy.CopyAsync(dir.At("source"), dir.At("destination"), false, BackupThrottle.Unlimited, new BackupCopySeams(), cts.Token);
+        var copy = async () => await BackupFileCopy.CopyAsync(dir.At("source"), dir.At("destination"), false, BackupThrottle.Unlimited, new BackupCopySeams(), RootOf(dir.At("source")), cts.Token);
 
         await copy.Should().ThrowAsync<OperationCanceledException>();
     }

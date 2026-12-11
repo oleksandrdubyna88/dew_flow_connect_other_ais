@@ -22,6 +22,28 @@ internal static class BackupHousekeeping
     public static bool KnownDead(BackupRunning? run) =>
         run is { WorkerPid: > 0 } && LivenessCheck.Of(new ProcessIdentity(run.WorkerPid, run.WorkerStartedUtc.UtcDateTime)) is Liveness.Gone;
 
+    /// <summary>
+    /// Removes the staging folders of OTHER runs, and only a folder whose run is known gone: its worker is known dead, or it was made longer ago than a quarantined folder is
+    /// kept (no record, no lease, nobody has claimed it for a week). A worker that is merely slow keeps its folder; each run's snapshot is in a folder of its own, so a late worker can
+    /// only ever empty its own.
+    /// </summary>
+    public static void TidyStaging(BackupLayout layout, string currentRunId, Func<BackupRunning?, bool> knownDead, DateTimeOffset now)
+    {
+        if (!Directory.Exists(layout.Staging))
+        {
+            return;
+        }
+
+        foreach (var folder in Directory.EnumerateDirectories(layout.Staging))
+        {
+            var id = Path.GetFileName(folder);
+            if (id != currentRunId && BackupIds.IsId(id) && (knownDead(BackupStateStore.ReadRun(layout, id)) || Older(id, now, QuarantineKeeps)))
+            {
+                TryDelete(folder);
+            }
+        }
+    }
+
     public static void TidyHome(string home, BackupLayout layout, string currentRunId, Func<BackupRunning?, bool> knownDead, DateTimeOffset now)
     {
         foreach (var folder in Directory.EnumerateDirectories(home))

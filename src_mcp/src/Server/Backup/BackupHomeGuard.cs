@@ -129,7 +129,11 @@ internal static class BackupHomeGuard
         var probe = Path.Combine(home, $".coai-write-test-{Guid.NewGuid():N}");
         try
         {
-            File.WriteAllText(probe, "x");
+            using (var created = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created.WriteByte((byte)'x');
+            }
+
             File.Delete(probe);
 
             return true;

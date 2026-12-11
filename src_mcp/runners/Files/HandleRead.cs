@@ -16,6 +16,22 @@ public abstract record FileRead
     public sealed record Refused(string Reason) : FileRead;
 }
 
+/// <summary>What opening a file by a verified handle came to: the stream, the file not being there, or why what was opened is not the file asked for.</summary>
+public abstract record HandleOpen
+{
+    private HandleOpen()
+    {
+    }
+
+    /// <summary>The handle is the file that was asked for, below the root's real path. The caller owns and disposes the stream.</summary>
+    public sealed record Opened(FileStream Stream) : HandleOpen;
+
+    public sealed record Missing : HandleOpen;
+
+    /// <summary>A link (or a folder that is one, or a file that is not a regular file) stood in the place of the file; nothing was read.</summary>
+    public sealed record Refused(string Reason) : HandleOpen;
+}
+
 /// <summary>
 /// A root as it was when a reader was made: the path it is reached by, and the place the kernel says that path was
 /// then. Made once, by <see cref="HandleRead.Trust"/>, and never asked again — a root renamed aside and replaced by a
@@ -59,6 +75,51 @@ public static partial class HandleRead
 
     /// <summary>The root a reader serves from, fixed now: its path, and the place that path is at this moment.</summary>
     public static ReadRoot Trust(string root) => new(root, CanonicalDirectory(root));
+
+    /// <summary>
+    /// Opens <paramref name="relative"/> under <paramref name="root"/> for a streaming read and shows the OPEN handle to be that file, or refuses: the same proof as
+    /// <see cref="Read(ReadRoot, string, long, StringComparison)"/>, for a caller that reads more than a cap (the backup, which copies and hashes a whole file). On Linux and
+    /// macOS the open is <see cref="RegularFiles.OpenRegularNoFollow"/> (<c>O_NOFOLLOW</c>: a final link is refused by the kernel, a FIFO is not waited on, a file that is
+    /// not regular is refused), and the handle's own real path must then be the expected entry under the root's real path, so a linked FOLDER above the file is refused too.
+    /// On Windows the open shares as <paramref name="share"/> says and the handle's final path is the check.
+    /// </summary>
+    /// <remarks>An open that fails for any other reason (no permission, an I/O error) throws, as a plain open would; only a missing file and a refusal are values.</remarks>
+    public static HandleOpen Open(ReadRoot root, string relative, StringComparison rule, FileShare share)
+    {
+        var path = Path.Combine(root.Path, relative.Replace('/', Path.DirectorySeparatorChar));
+        FileStream? stream = null;
+        try
+        {
+            stream = OpenStream(path, share);
+            var verified = Verified(stream.SafeFileHandle, root, relative, path, rule);
+            if (verified.Length > 0)
+            {
+                return new HandleOpen.Refused(verified);
+            }
+
+            var opened = stream;
+            stream = null;
+
+            return new HandleOpen.Opened(opened);
+        }
+        catch (NotRegularFileException e)
+        {
+            return new HandleOpen.Refused(e.Message);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new HandleOpen.Missing();
+        }
+        finally
+        {
+            stream?.Dispose();
+        }
+    }
+
+    private static FileStream OpenStream(string path, FileShare share) =>
+        OperatingSystem.IsWindows()
+            ? new FileStream(path, FileMode.Open, FileAccess.Read, share, 80 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan)
+            : RegularFiles.OpenRegularNoFollow(path);
 
     /// <summary>
     /// The bytes of <paramref name="relative"/> (forward or native slashes) under <paramref name="root"/>, read from the

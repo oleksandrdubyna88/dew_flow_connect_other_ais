@@ -11,11 +11,19 @@ internal static class BackupPublisher
 {
     private static readonly UTF8Encoding NoBom = new(false);
 
+    /// <summary>Writes a file that is new: whatever stood at its name (a link planted on the share, an old file) is removed first, never written through, and a create that finds one anyway fails.</summary>
+    private static void WriteNew(string file, string text)
+    {
+        File.Delete(file);
+        using var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        stream.Write(NoBom.GetBytes(text));
+    }
+
     /// <summary>Writes <c>manifest.json</c> into the partial folder; the hash is of the text exactly as written.</summary>
     public static string WriteManifest(string partial, BackupManifest manifest)
     {
         var text = BackupStateStore.ManifestText(manifest);
-        File.WriteAllText(Path.Combine(partial, BackupRestorePoints.ManifestFile), text, NoBom);
+        WriteNew(Path.Combine(partial, BackupRestorePoints.ManifestFile), text);
 
         return BackupRestorePoints.HashOf(text);
     }
@@ -33,7 +41,7 @@ internal static class BackupPublisher
             copied.Sum(file => file.Size),
             manifest.StartedUtc,
             ended);
-        File.WriteAllText(Path.Combine(partial, BackupRestorePoints.CompleteFile), System.Text.Json.JsonSerializer.Serialize(complete, ServerJsonContext.Default.BackupComplete), NoBom);
+        WriteNew(Path.Combine(partial, BackupRestorePoints.CompleteFile), System.Text.Json.JsonSerializer.Serialize(complete, ServerJsonContext.Default.BackupComplete));
 
         return complete;
     }

@@ -7268,3 +7268,19 @@ Not proven: a real NAS, a restore (E3) holding a pin, a prune interrupted by a p
 Also: `AWriterModeRefusesAMissingNamedRootTests` has a row for `--backup`; `StageRulesTests` is re-baselined for the two modes named in `.agents/PROJECT.md` (base 18 200, pair 42 686).
 
 **The tests of S4, S5 and S6 were written after their units**, not before; each was proved by deliberate breaks of the unit (S4 nine, S5 nine, each caught) rather than by a RED run. Not proven: a real NAS, Windows, `--detach` through the real launcher (the unit tests use a seam).
+
+## The data folder backup — code gate of E1: the fix tests (2026-12-11)
+
+RED first: each fix has a test that failed on the unchanged code, run once together (`bk-fixred`) before the fixes were written; the tests that were already green are named.
+
+| Suite | RED | What it proves |
+|---|---|---|
+| `BackupFolderSeamsTests` (fix 0) | red | a look abandoned at its bound that fails later has its fault read, so the finalizer reports no unobserved task exception (the global event is watched for a marker exception) |
+| `BackupArgsTests` (fix 1) | the build, with CA1502 on `BackupArgs.cs`, failed first (`Parse` 13, `Contradiction` 10) | the argument table is unchanged by the refactor |
+| `BackupManifestFormatTests` (fix 2) | red (2 of 4) | an entry the current set no longer includes validates; `keys/`, `servers/`, `..`, a drive, backslashes, double slashes and empty paths are refused whatever the set says; a manifest with such an entry is adopted and stays a restore point |
+| `BackupSourceSwapTests` (fix 3) | red (5 of 6) | a listed file swapped for a link to `keys/` is refused (`source-redirected`) and nothing from `keys/` reaches the destination or the share; the same for a swapped folder, a swap exactly between the list and the open (the `BeforeOpen` seam), and a run whose file is swapped after the plan (it fails with its reason and publishes nothing); a destination that is a link is replaced and the data file behind it is untouched; a data folder that is itself a link still copies (green at once) |
+| `BackupStagingTests` (fix 4) | red (4 of 5) | one staging folder per run; a late worker that packs again empties only its own; another run's folder stays unless its worker is known dead or it is a week old; a run's own folder is gone when it ends |
+| `BackupDatabaseAccessTests` (fix 5) | red (1 of 3) | a database in a folder that may not be searched is `snapshot-failed`, not missing; a missing one is still no refusal and an unreadable one already failed the run (those two were green before) |
+| `BackupProgressTests` (fix 6) | red (2 of 4) | the planner and the pack report the bytes they hash and compress; a slow large copy longer than the stall limit is not cancelled and a copy that blocks mid-file still is (both were green before: the copy path already counted its blocks) |
+
+`BackupManifestValidatorTests` lost two rows (a name nobody wrote down, `settings.json`): they asserted the old rule that fix 2 replaces, and `BackupManifestFormatTests` holds the new one. Not proven: a Windows swap (symbolic links need a privilege there; the handle's final path check is the shared `HandleRead` one), a hostile writer on the share's folders above the destination.

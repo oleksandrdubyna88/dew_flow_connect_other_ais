@@ -5,8 +5,9 @@ namespace CoaiMcp.Server;
 
 /// <summary>What a test (or a later story) may do at the two moments a copy is not looking: after the source was read, and after the destination was written.</summary>
 /// <param name="AfterRead">Called with the source path after each read of it, before it is stamped again — where a writer would change it.</param>
+/// <param name="BeforeOpen">Called with the source path right before each open of it — where a swap between the list and the open would happen.</param>
 /// <param name="AfterWrite">Called with the destination path after each write of it is closed, before it is read back — where a bad disk would change it.</param>
-internal sealed record BackupCopySeams(Action<string>? AfterRead = null, Action<string>? AfterWrite = null);
+internal sealed record BackupCopySeams(Action<string>? AfterRead = null, Action<string>? AfterWrite = null, Action<string>? BeforeOpen = null);
 
 /// <summary>How copying one file ended. A closed union: a file is <see cref="Stored"/> only when its read-back hash was equal.</summary>
 internal abstract record FileCopyOutcome
@@ -28,6 +29,14 @@ internal abstract record FileCopyOutcome
     /// <summary>The source was gone when it was opened — a session deleted since the list was made. Not a failure.</summary>
     public sealed record Vanished : FileCopyOutcome;
 
+    /// <summary>What was opened is not the file that was listed: a link, or a folder that is one, was put in its place. Nothing is left at the destination; the run ends <c>source-redirected</c>.</summary>
+    public sealed record Redirected(string Source, string Detail) : FileCopyOutcome
+    {
+        public string Reason => BackupReasons.SourceRedirected;
+
+        public string Sentence => $"A file of the data folder was not the file that was listed: {Detail} ({System.IO.Path.GetFileName(Source)}). It was not copied and the backup was not marked complete.";
+    }
+
     /// <summary>Three writes in a row read back as something else. Nothing is left at the destination; the run ends <c>verify-failed</c> and names <paramref name="Destination"/>.</summary>
     public sealed record VerifyFailed(string Destination) : FileCopyOutcome
     {
@@ -42,6 +51,7 @@ internal static class BackupReasons
 {
     public const string NeverSettled = "never-settled";
     public const string VerifyFailed = "verify-failed";
+    public const string SourceRedirected = "source-redirected";
 }
 
 /// <summary>
@@ -74,17 +84,21 @@ internal static class BackupFileCopy
     private const int BufferSize = 80 * 1024;
 
     public static async Task<FileCopyOutcome> CopyAsync(
-        string source, string destination, bool appendOnly, BackupThrottle throttle, BackupCopySeams seams, CancellationToken ct)
+        string source, string destination, bool appendOnly, BackupThrottle throttle, BackupCopySeams seams, ReadRoot root, CancellationToken ct)
     {
         for (var write = 1; write <= MaxWrites; write++)
         {
-            var read = await ReadAndWriteAsync(source, destination, appendOnly, throttle, seams, ct);
+            var read = await ReadAndWriteAsync(source, destination, appendOnly, throttle, seams, root, ct);
             switch (read)
             {
                 case ReadAnswer.Gone:
                     DeleteIfThere(destination);
 
                     return new FileCopyOutcome.Vanished();
+                case ReadAnswer.Redirected redirected:
+                    DeleteIfThere(destination);
+
+                    return new FileCopyOutcome.Redirected(source, redirected.Detail);
                 case ReadAnswer.Unsettled:
                     DeleteIfThere(destination);
 
@@ -117,12 +131,14 @@ internal static class BackupFileCopy
 
         public sealed record Unsettled : ReadAnswer;
 
+        public sealed record Redirected(string Detail) : ReadAnswer;
+
         public sealed record Written(string Sha256, long Bytes, bool ChangedWhileRead, int Reads) : ReadAnswer;
     }
 
     /// <summary>Up to <see cref="MaxReads"/> stamped reads of the source into the destination: the first that was still when it ended, else (append-only) the last.</summary>
     private static async Task<ReadAnswer> ReadAndWriteAsync(
-        string source, string destination, bool appendOnly, BackupThrottle throttle, BackupCopySeams seams, CancellationToken ct)
+        string source, string destination, bool appendOnly, BackupThrottle throttle, BackupCopySeams seams, ReadRoot root, CancellationToken ct)
     {
         ReadAnswer.Written? last = null;
         for (var read = 1; read <= MaxReads; read++)
@@ -132,10 +148,10 @@ internal static class BackupFileCopy
                 return new ReadAnswer.Gone();
             }
 
-            var copied = await ReadOnceAsync(source, destination, before.Stamp.Size, throttle, ct);
-            if (copied is null)
+            var once = await ReadOnceAsync(source, destination, before.Stamp.Size, throttle, seams, root, ct);
+            if (once is not Once.Copied copied)
             {
-                return new ReadAnswer.Gone();
+                return once is Once.Redirected redirected ? new ReadAnswer.Redirected(redirected.Detail) : new ReadAnswer.Gone();
             }
 
             seams.AfterRead?.Invoke(source);
@@ -150,46 +166,81 @@ internal static class BackupFileCopy
         return appendOnly && last is not null ? last : new ReadAnswer.Unsettled();
     }
 
-    private sealed record Copied(string Sha256, long Bytes);
-
-    /// <summary>One read of the source — at most <paramref name="size"/> bytes of it, so a ledger that grows as it is read cannot keep this read going — hashed and written. Null when the source is gone.</summary>
-    private static async Task<Copied?> ReadOnceAsync(string source, string destination, long size, BackupThrottle throttle, CancellationToken ct)
+    /// <summary>What one read of the source came to.</summary>
+    private abstract record Once
     {
-        try
+        private Once()
         {
-            await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous);
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = new byte[BufferSize];
-            long total = 0;
-            while (total < size)
-            {
-                var got = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, size - total)), ct);
-                if (got == 0)
+        }
+
+        public sealed record Copied(string Sha256, long Bytes) : Once;
+
+        public sealed record Gone : Once;
+
+        public sealed record Redirected(string Detail) : Once;
+    }
+
+    private static readonly StringComparison PathRule = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary>
+    /// One read of the source — at most <paramref name="size"/> bytes of it, so a ledger that grows as it is read cannot keep this read going — hashed and written. The source is
+    /// opened by a handle that is SHOWN to be the listed file under the data folder's real path (<see cref="HandleRead.Open"/>); a link put in its place, or in a folder above it, is
+    /// <see cref="Once.Redirected"/> and nothing is read from it.
+    /// </summary>
+    private static async Task<Once> ReadOnceAsync(
+        string source, string destination, long size, BackupThrottle throttle, BackupCopySeams seams, ReadRoot root, CancellationToken ct)
+    {
+        seams.BeforeOpen?.Invoke(source);
+        var relative = Path.GetRelativePath(root.Path, source);
+        switch (IsBelow(relative) ? HandleRead.Open(root, relative, PathRule, FileShare.ReadWrite | FileShare.Delete) : new HandleOpen.Refused("the file is not below the data folder"))
+        {
+            case HandleOpen.Opened opened:
+                await using (opened.Stream)
                 {
-                    break;
+                    return await PumpAsync(opened.Stream, destination, size, throttle, ct);
                 }
 
-                hash.AppendData(buffer, 0, got);
-                await output.WriteAsync(buffer.AsMemory(0, got), ct);
-                total += got;
-                await throttle.PaceAsync(got, ct);
+            case HandleOpen.Refused refused:
+                return new Once.Redirected(refused.Reason);
+            default:
+                return new Once.Gone();
+        }
+    }
+
+    private static bool IsBelow(string relative) =>
+        !Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+    /// <summary>The destination is made new: a link (or anything) planted there is removed first and never written through, and a create that finds one anyway fails.</summary>
+    private static async Task<Once> PumpAsync(Stream input, string destination, long size, BackupThrottle throttle, CancellationToken ct)
+    {
+        DeleteIfThere(destination);
+        await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[BufferSize];
+        long total = 0;
+        while (total < size)
+        {
+            var got = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, size - total)), ct);
+            if (got == 0)
+            {
+                break;
             }
 
-            await output.FlushAsync(ct);
+            hash.AppendData(buffer, 0, got);
+            await output.WriteAsync(buffer.AsMemory(0, got), ct);
+            total += got;
+            await throttle.PaceAsync(got, ct);
+        }
 
-            return new Copied(Convert.ToHexStringLower(hash.GetHashAndReset()), total);
-        }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException && !File.Exists(source))
-        {
-            return null;
-        }
+        await output.FlushAsync(ct);
+
+        return new Once.Copied(Convert.ToHexStringLower(hash.GetHashAndReset()), total);
     }
 
     /// <summary>The SHA-256 of a file as the operating system returns it now, paced like the write that made it.</summary>
     private static async Task<string> HashOfAsync(string file, BackupThrottle throttle, CancellationToken ct)
     {
-        await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var input = BackupLocalOpen.Read(file);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[BufferSize];
         int got;
@@ -202,11 +253,6 @@ internal static class BackupFileCopy
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    private static void DeleteIfThere(string file)
-    {
-        if (File.Exists(file))
-        {
-            File.Delete(file);
-        }
-    }
+    /// <summary>Deletes the file, or a link at its place (<see cref="File.Delete(string)"/> removes the link itself and does not follow it); nothing happens when there is none.</summary>
+    private static void DeleteIfThere(string file) => File.Delete(file);
 }

@@ -22,6 +22,9 @@ internal sealed record BackupLayout(string DataDir)
     /// <summary>The database snapshot and its compressed copy, during a run.</summary>
     public string Staging => Path.Combine(Root, "staging");
 
+    /// <summary>The staging folder of one run.</summary>
+    public string StagingOf(string runId) => Path.Combine(Staging, runId);
+
     /// <summary>A local copy of each restore point's manifest, so the last one is not read from the share.</summary>
     public string Manifests => Path.Combine(Root, "manifests");
 

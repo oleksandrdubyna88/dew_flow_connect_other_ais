@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+using CoaiMcp.Runners.Files;
 
 namespace CoaiMcp.Server;
 
@@ -23,7 +23,7 @@ internal sealed record BackupPlanItem(string Path, string SourceFile, bool Appen
 /// </summary>
 internal static class BackupPlanner
 {
-    public static BackupPlan Make(string dataDir, BackupListing listing, BackupPackedDatabase? database, BackupManifest? previous, Func<BackupManifestEntry, bool> inHome)
+    public static BackupPlan Make(string dataDir, ReadRoot root, BackupListing listing, BackupPackedDatabase? database, BackupManifest? previous, Func<BackupManifestEntry, bool> inHome, Action<int>? onBytes = null)
     {
         List<BackupLocalFile> local = [];
         if (database is not null)
@@ -35,21 +35,30 @@ internal static class BackupPlanner
         {
             var source = System.IO.Path.Combine(dataDir, file.Path.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
-            return new BackupLocalFile(file.Path, HashOf(source), file.Size, file.AppendOnly, source, null);
+            return new BackupLocalFile(file.Path, HashOf(root, file.Path, onBytes), file.Size, file.AppendOnly, source, null);
         }));
         var diff = BackupDiffer.Of(previous, local, inHome);
 
         return new BackupPlan([.. diff.ToCopy.Select(file => new BackupPlanItem(file.Path, file.SourceFile, file.AppendOnly, file.Database))], diff.Carried, diff.Fallbacks);
     }
 
-    /// <summary>The SHA-256 of a local file, or empty when it cannot be read now (a file that vanished or is locked is then copied, and the copy has its own verdict).</summary>
-    private static string HashOf(string file)
+    /// <summary>
+    /// The SHA-256 of a local file read through the same verified open as the copy (<see cref="HandleRead.Open"/>), or empty when it cannot be read now: a file that vanished, is
+    /// locked, or is not the listed file is then copied, and the copy has its own verdict (and refuses a link). Each block read is counted in <paramref name="onBytes"/>.
+    /// </summary>
+    private static string HashOf(ReadRoot root, string relative, Action<int>? onBytes)
     {
         try
         {
-            using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, FileOptions.SequentialScan);
+            if (HandleRead.Open(root, relative, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal, FileShare.ReadWrite | FileShare.Delete) is not HandleOpen.Opened opened)
+            {
+                return string.Empty;
+            }
 
-            return Convert.ToHexStringLower(SHA256.HashData(input));
+            using (opened.Stream)
+            {
+                return BackupHashing.Sha256(opened.Stream, onBytes);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
