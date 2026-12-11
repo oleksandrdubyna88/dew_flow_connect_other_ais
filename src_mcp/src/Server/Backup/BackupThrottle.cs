@@ -5,7 +5,7 @@ namespace CoaiMcp.Server;
 /// what the cap pays for. Zero is no cap. A kilobyte is 1024 bytes.
 /// </summary>
 /// <remarks>The wait is a <see cref="Task.Delay(TimeSpan, TimeProvider, CancellationToken)"/> on the run's clock, so the run's cancellation reaches it.</remarks>
-internal sealed class BackupThrottle(int maxKbps, TimeProvider clock)
+internal sealed class BackupThrottle(int maxKbps, TimeProvider clock, Action<int>? onBytes = null)
 {
     private readonly long _started = clock.GetTimestamp();
     private long _bytes;
@@ -29,6 +29,7 @@ internal sealed class BackupThrottle(int maxKbps, TimeProvider clock)
     /// <summary>Counts <paramref name="count"/> bytes that were just sent or read through the destination and waits if the run is ahead of its cap.</summary>
     public async ValueTask PaceAsync(int count, CancellationToken ct)
     {
+        onBytes?.Invoke(count);
         if (maxKbps <= 0)
         {
             return;

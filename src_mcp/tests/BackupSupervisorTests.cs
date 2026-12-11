@@ -1,0 +1,384 @@
+using System.Diagnostics;
+using CoaiMcp.Core.Notices;
+using CoaiMcp.Server;
+using FluentAssertions;
+using Xunit;
+
+namespace CoaiMcp.Tests;
+
+/// <summary>
+/// E1.S4.T1, T5 and T6 of <c>todo/PLAN_data_folder_backup.md</c> — the supervisor (D5): the lease and its three tries, <c>state.json</c> as the supervisor's own file, the
+/// three limits ended from outside, a worker that never returns, and the interrupted run recorded once and then as a failure. The workers here are the real worker
+/// run in this process, or fakes that hang, beat without moving, or never finish.
+/// </summary>
+public sealed class BackupSupervisorTests
+{
+    private static readonly BackupLimits Quick = new(TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(120), TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(150));
+
+    private sealed record Bed(TempDir Data, TempDir Share, BackupSettings Settings, List<ServerNotice> Notices) : IDisposable
+    {
+        public BackupLayout Layout => new(Data);
+
+        public void Dispose()
+        {
+            Data.Dispose();
+            Share.Dispose();
+        }
+    }
+
+    private static async Task<Bed> Make()
+    {
+        var data = TempDir.For("bk-sup-");
+        var share = TempDir.For("bk-share-");
+        BackupKit.Seed(data);
+        var settings = BackupKit.Settings(data, share);
+        await BackupKit.StartSeries(settings);
+
+        return new Bed(data, share, settings, []);
+    }
+
+    private sealed class InProcessHost(BackupSettings settings, BackupWorkerSeams? seams = null) : IBackupWorkerHost
+    {
+        public async Task<int> RunAsync(BackupWorkerLaunch launch, CancellationToken ct)
+        {
+            var result = await BackupWorker.RunAsync(
+                BackupKit.Options(settings, launch.RunId, seams ?? new BackupWorkerSeams(KnownDead: _ => true)),
+                ct);
+
+            return result.Ok ? 0 : 74;
+        }
+    }
+
+    /// <summary>A worker blocked in a call on the share: it sees its token cancelled and still never returns.</summary>
+    private sealed class NeverReturningHost : IBackupWorkerHost
+    {
+        public bool SawCancel { get; private set; }
+
+        public Task<int> RunAsync(BackupWorkerLaunch launch, CancellationToken ct)
+        {
+            ct.Register(() => SawCancel = true);
+
+            return new TaskCompletionSource<int>().Task;
+        }
+    }
+
+    /// <summary>A worker that writes its beat all the time and never one more byte, or one more byte at every beat, and never ends.</summary>
+    private sealed class BeatingHost(BackupLayout layout, bool moving) : IBackupWorkerHost
+    {
+        public async Task<int> RunAsync(BackupWorkerLaunch launch, CancellationToken ct)
+        {
+            var bytes = 0L;
+            while (!ct.IsCancellationRequested)
+            {
+                bytes += moving ? 1 : 0;
+                BackupStateStore.WriteProgress(layout, new BackupProgress(launch.RunId, Environment.ProcessId, DateTimeOffset.UnixEpoch, "copying", 1, bytes, DateTimeOffset.UtcNow, null));
+                await Task.Delay(15, CancellationToken.None);
+            }
+
+            await new TaskCompletionSource().Task;
+
+            return 0;
+        }
+    }
+
+    private sealed class WatchingHost(BackupLayout layout) : IBackupWorkerHost
+    {
+        public BackupState? StateSeen { get; private set; }
+
+        public bool LeaseHeldWhileRunning { get; private set; }
+
+        public Task<int> RunAsync(BackupWorkerLaunch launch, CancellationToken ct)
+        {
+            StateSeen = BackupStateStore.ReadState(layout);
+            LeaseHeldWhileRunning = BackupLease.IsHeld(layout);
+
+            return Task.FromResult(74);
+        }
+    }
+
+    private static BackupSupervisorOptions Options(Bed bed, IBackupWorkerHost host, BackupLimits? limits = null) =>
+        new(bed.Settings, limits ?? Quick, TimeProvider.System, host, notice => { bed.Notices.Add(notice); return true; }, []);
+
+    private static Task<BackupRunOutcome> Run(Bed bed, IBackupWorkerHost host, BackupLimits? limits = null, CancellationToken ct = default) =>
+        BackupSupervisor.RunAsync(Options(bed, host, limits), ct);
+
+    // ---------- T1: the lease and a clean run ----------
+
+    [Fact]
+    public async Task ARunTakesTheLease_RunsTheWorker_RecordsTheSuccessAndFreesTheLease()
+    {
+        using var bed = await Make();
+
+        var outcome = await Run(bed, new InProcessHost(bed.Settings));
+
+        outcome.Exit.Should().Be(0, outcome.Sentence);
+        outcome.Result.Should().Be(BackupRunOutcome.Done);
+        var state = BackupStateStore.ReadState(bed.Layout);
+        state.LastSuccess!.Id.Should().Be(outcome.RunId);
+        state.LastAttempt!.Result.Should().Be(BackupAttempt.Done);
+        state.Running.Should().BeNull();
+        BackupLease.IsHeld(bed.Layout).Should().BeFalse();
+        BackupKit.Points(bed.Settings).Should().Equal(outcome.RunId);
+        bed.Notices.Should().BeEmpty("a success writes no notice");
+    }
+
+    [Fact]
+    public async Task WhileTheWorkerRunsTheLeaseIsHeldAndTheStateSaysRunning()
+    {
+        using var bed = await Make();
+        var host = new WatchingHost(bed.Layout);
+
+        var outcome = await Run(bed, host);
+
+        host.LeaseHeldWhileRunning.Should().BeTrue();
+        host.StateSeen!.Running!.RunId.Should().NotBeEmpty();
+        host.StateSeen.Running.SupervisorPid.Should().Be(Environment.ProcessId);
+        outcome.Exit.Should().Be(74);
+        outcome.Reason.Should().Be(BackupWorker.WriteFailed, "a worker that ended without saying how is a failed write");
+        BackupLease.IsHeld(bed.Layout).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AHeldLeaseIsExit75AfterThreeTries_AndNothingIsWritten()
+    {
+        using var bed = await Make();
+        using var holder = BackupLease.TryTake(bed.Layout);
+        var host = new WatchingHost(bed.Layout);
+        var clock = Stopwatch.StartNew();
+
+        var outcome = await Run(bed, host);
+
+        outcome.Exit.Should().Be(75);
+        outcome.Result.Should().Be(BackupRunOutcome.Held);
+        clock.Elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(180), "three tries are 100 ms apart");
+        host.StateSeen.Should().BeNull("the worker was never started");
+        File.Exists(bed.Layout.State).Should().BeFalse();
+        Directory.EnumerateFileSystemEntries(bed.Settings.Home).Select(Path.GetFileName).Should().BeEquivalentTo(BackupHomeMarker.FileName);
+    }
+
+    [Fact]
+    public async Task AProbeThatHoldsTheLeaseForAMomentDoesNotCostTheRunIts()
+    {
+        using var bed = await Make();
+        var probe = BackupLease.TryTake(bed.Layout)!;
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(120);
+            probe.Dispose();
+        });
+
+        var outcome = await Run(bed, new InProcessHost(bed.Settings));
+        await release;
+
+        outcome.Exit.Should().Be(0, outcome.Sentence);
+    }
+
+    [Fact]
+    public async Task TwoRunsInTheSameSecondGetTwoIds_EachLaterThanTheLast()
+    {
+        using var bed = await Make();
+
+        var first = await Run(bed, new InProcessHost(bed.Settings));
+        var second = await Run(bed, new InProcessHost(bed.Settings));
+
+        string.CompareOrdinal(second.RunId, first.RunId).Should().BePositive();
+        BackupKit.Points(bed.Settings).Should().Equal(second.RunId, first.RunId);
+    }
+
+    [Fact]
+    public async Task NoFolderNoSeriesAndNoDataFolderAreExit78_WithNoWorkerAndNoNotice()
+    {
+        using var bed = await Make();
+        var none = bed with { Settings = BackupKit.Settings(bed.Data, string.Empty) };
+        File.Delete(bed.Layout.Identity);
+        var missing = bed with { Settings = BackupKit.Settings(Path.Combine(bed.Data, "gone"), bed.Share) };
+        var host = new WatchingHost(bed.Layout);
+
+        var noFolder = await Run(none, host);
+        var noSeries = await Run(bed, host);
+        var noData = await Run(missing, host);
+
+        noFolder.Exit.Should().Be(78);
+        noFolder.Reason.Should().Be(BackupHomeGuard.NoFolder);
+        noSeries.Exit.Should().Be(78);
+        noSeries.Reason.Should().Be(BackupHomeGuard.NoSeries);
+        noData.Exit.Should().Be(78);
+        noData.Reason.Should().Be("no-data-folder");
+        host.StateSeen.Should().BeNull();
+        bed.Notices.Should().BeEmpty();
+    }
+
+    // ---------- T5 and T6: the limits, ended from outside ----------
+
+    [Fact]
+    public async Task AWorkerThatNeverReturnsEndsStalled_InsideTheLimit_WithTheLeaseFreeAndOneNotice()
+    {
+        using var bed = await Make();
+        var host = new NeverReturningHost();
+        var clock = Stopwatch.StartNew();
+
+        var outcome = await Run(bed, host, Quick with { Stalled = TimeSpan.FromMilliseconds(300) });
+
+        outcome.Exit.Should().Be(74);
+        outcome.Reason.Should().Be(BackupSupervisor.Stalled);
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "the supervisor does not wait for a worker the kernel will not end");
+        host.SawCancel.Should().BeTrue("the worker's tree was told to end");
+        BackupLease.IsHeld(bed.Layout).Should().BeFalse();
+        BackupStateStore.ReadState(bed.Layout).Running.Should().BeNull();
+        bed.Notices.Should().ContainSingle().Which.Subject.Should().Be("stalled");
+        bed.Notices[0].Code.Should().Be(ServerNoticeCodes.BackupFailed);
+        (await Run(bed, new InProcessHost(bed.Settings))).Exit.Should().Be(0, "the next run takes the free lease and completes");
+    }
+
+    [Fact]
+    public async Task ABeatThatGoesOnWithoutOneMoreByteIsStalled_NotAlive()
+    {
+        using var bed = await Make();
+
+        var outcome = await Run(bed, new BeatingHost(bed.Layout, moving: false), Quick with { Stalled = TimeSpan.FromMilliseconds(400) });
+
+        outcome.Reason.Should().Be(BackupSupervisor.Stalled);
+    }
+
+    [Fact]
+    public async Task AWorkerThatKeepsMovingEndsTooLongAtTheWholeRunLimit()
+    {
+        using var bed = await Make();
+
+        var outcome = await Run(bed, new BeatingHost(bed.Layout, moving: true), Quick with { Stalled = TimeSpan.FromSeconds(60), TooLong = TimeSpan.FromMilliseconds(500) });
+
+        outcome.Reason.Should().Be(BackupSupervisor.TooLong);
+        bed.Notices.Should().ContainSingle().Which.Subject.Should().Be("too-long");
+        BackupLease.IsHeld(bed.Layout).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AStopRequestEndsTheRunAsCancelled_WithNoNoticeAndTheLeaseFree()
+    {
+        using var bed = await Make();
+        using var stop = new CancellationTokenSource();
+        var host = new NeverReturningHost();
+        var running = Run(bed, host, ct: stop.Token);
+        await BackupKit.Eventually(() => BackupStateStore.ReadState(bed.Layout).Running is not null, "the run to be recorded");
+
+        await stop.CancelAsync();
+        var outcome = await running;
+
+        outcome.Reason.Should().Be(BackupSupervisor.Cancelled);
+        host.SawCancel.Should().BeTrue();
+        bed.Notices.Should().BeEmpty("a stop is not a failure");
+        BackupLease.IsHeld(bed.Layout).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheStateFileShowsTheWorkersPhaseAndBytesWhileItRuns()
+    {
+        using var bed = await Make();
+        using var paused = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var seams = new BackupWorkerSeams(At: step => { if (step == "copied:3") { paused.Set(); go.Wait(TimeSpan.FromSeconds(60)); } }, KnownDead: _ => true);
+        var running = Run(bed, new InProcessHost(bed.Settings, seams));
+        paused.Wait(TimeSpan.FromSeconds(60)).Should().BeTrue();
+
+        await BackupKit.Eventually(() => BackupStateStore.ReadState(bed.Layout).Running is { Files: >= 3, Phase: "copying" }, "the supervisor to copy the progress");
+        var live = BackupStateStore.ReadState(bed.Layout).Running!;
+        go.Set();
+        var outcome = await running;
+
+        live.Bytes.Should().BeGreaterThan(0);
+        live.WorkerPid.Should().Be(Environment.ProcessId);
+        BackupStateStore.ReadRun(bed.Layout, live.RunId)!.Phase.Should().NotBeEmpty();
+        outcome.Exit.Should().Be(0, outcome.Sentence);
+    }
+
+    // ---------- the interrupted run ----------
+
+    [Fact]
+    public async Task ARunningRecordWithAFreeLeaseIsRecordedInterrupted_Once()
+    {
+        using var bed = await Make();
+        var gone = new BackupRunning("2026-12-01T09-00-00Z", 1, DateTimeOffset.UnixEpoch, 2, DateTimeOffset.UnixEpoch, "copying", 3, 30, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(-1));
+        BackupStateStore.WriteState(bed.Layout, new BackupState(BackupState.CurrentFormat, null, null, gone));
+        var host = new WatchingHost(bed.Layout);
+
+        await Run(bed, host);
+
+        host.StateSeen!.LastAttempt!.Result.Should().Be(BackupAttempt.Interrupted);
+        host.StateSeen.LastAttempt.RunId.Should().Be(gone.RunId);
+        bed.Notices.Should().NotContain(notice => notice.Detail!.Contains("Two backups in a row"), "one interrupted run is not yet a failure");
+    }
+
+    [Fact]
+    public async Task TwoInterruptedRunsInARowAreAWriteFailedWithANotice()
+    {
+        using var bed = await Make();
+        var gone = new BackupRunning("2026-12-01T09-00-00Z", 1, DateTimeOffset.UnixEpoch, 2, DateTimeOffset.UnixEpoch, "copying", 3, 30, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(-1));
+        var earlier = new BackupAttempt("2026-12-01T08-00-00Z", BackupAttempt.Interrupted, "interrupted", "gone", DateTimeOffset.UtcNow.AddHours(-3), DateTimeOffset.UtcNow.AddHours(-2), 1);
+        BackupStateStore.WriteState(bed.Layout, new BackupState(BackupState.CurrentFormat, null, earlier, gone));
+        var host = new WatchingHost(bed.Layout);
+
+        await Run(bed, host);
+
+        host.StateSeen!.LastAttempt!.Result.Should().Be(BackupAttempt.Failed);
+        host.StateSeen.LastAttempt.Reason.Should().Be(BackupWorker.WriteFailed);
+        host.StateSeen.LastAttempt.FailuresInARow.Should().BeGreaterThanOrEqualTo(2);
+        bed.Notices.Should().Contain(notice => notice.Subject == BackupWorker.WriteFailed && notice.Detail!.Contains("Two backups in a row"));
+    }
+
+    // ---------- the notice, once for each reason for each backup day ----------
+
+    [Fact]
+    public async Task ARepeatedFailureOfTheSameReasonOnTheSameDayIsOneNotice_AndANewReasonIsAnother()
+    {
+        using var bed = await Make();
+        var quick = Quick with { Stalled = TimeSpan.FromMilliseconds(250) };
+
+        await Run(bed, new NeverReturningHost(), quick);
+        await Run(bed, new NeverReturningHost(), quick);
+        await Run(bed, new BeatingHost(bed.Layout, moving: true), Quick with { Stalled = TimeSpan.FromSeconds(60), TooLong = TimeSpan.FromMilliseconds(300) });
+
+        bed.Notices.Select(notice => notice.Subject).Should().Equal("stalled", "too-long");
+        bed.Notices.Should().OnlyContain(notice => notice.Class == "failure" && notice.Source == "backup" && !string.IsNullOrEmpty(notice.Cure));
+    }
+
+    [Fact]
+    public void EveryReasonOfTheNoticeIsAWordTheCodeKnows()
+    {
+        ServerNoticeCodes.All.Should().Contain(ServerNoticeCodes.BackupFailed);
+        BackupNotices.Reasons.Should().OnlyHaveUniqueItems().And.HaveCount(11);
+        foreach (var reason in BackupNotices.Reasons)
+        {
+            var notice = BackupNotices.Of(reason, "a sentence", DateTimeOffset.UtcNow);
+
+            notice.Title.Should().NotBeNullOrWhiteSpace();
+            notice.Cure.Should().NotBeNullOrWhiteSpace();
+            notice.Subject.Should().Be(reason);
+        }
+    }
+
+    [Fact]
+    public void AnUnknownOrUnlistedReasonWritesNoNotice_AndTheSuccessAndTheStopNever()
+    {
+        BackupNotices.IsDue("cancelled", null, DateTimeOffset.UtcNow, TimeZoneInfo.Utc).Should().BeFalse();
+        BackupNotices.IsDue("lease-held", null, DateTimeOffset.UtcNow, TimeZoneInfo.Utc).Should().BeFalse();
+        BackupNotices.IsDue("stalled", null, DateTimeOffset.UtcNow, TimeZoneInfo.Utc).Should().BeTrue();
+    }
+
+    // ---------- who is known dead ----------
+
+    [Fact]
+    public void ARunWhoseWorkerPidIsAliveIsNotKnownDead_AndOneThatEndedIs()
+    {
+        using var self = Process.GetCurrentProcess();
+        var alive = new BackupRunning("r", 1, default, self.Id, new DateTimeOffset(self.StartTime.ToUniversalTime()), "copying", 0, 0, default, default);
+        using var child = Process.Start(new ProcessStartInfo("dotnet", "--version") { RedirectStandardOutput = true, UseShellExecute = false })!;
+        var started = new DateTimeOffset(child.StartTime.ToUniversalTime());
+        child.WaitForExit();
+        var ended = alive with { WorkerPid = child.Id, WorkerStartedUtc = started };
+
+        BackupHousekeeping.KnownDead(alive).Should().BeFalse();
+        BackupHousekeeping.KnownDead(ended).Should().BeTrue();
+        BackupHousekeeping.KnownDead(null).Should().BeFalse("nothing is known about a run with no record");
+        BackupHousekeeping.KnownDead(alive with { WorkerPid = 0 }).Should().BeFalse();
+    }
+}

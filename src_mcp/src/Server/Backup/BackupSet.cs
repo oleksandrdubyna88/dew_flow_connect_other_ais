@@ -89,6 +89,8 @@ public static class BackupSet
         new("migrations/", true, BackupFate.Never),
         new("schemas/", true, BackupFate.Never),
         new("finding-schema.json", false, BackupFate.Never),
+        new("finding-schema-feature.json", false, BackupFate.Never),
+        new("claude-models.json", false, BackupFate.Never),
         new("fast-mode/", true, BackupFate.Never),
         new("engines/", true, BackupFate.Never),
         new("bin/", true, BackupFate.Never),

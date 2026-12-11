@@ -340,4 +340,12 @@ public sealed record ConsultAnswer(string ConsultationId, int TurnIndex, int Max
 [JsonSerializable(typeof(Migrations.MigrateV2Report))]
 [JsonSerializable(typeof(Migrations.MigrateV2Notice))]
 [JsonSerializable(typeof(Migrations.MigrateV2Marker))]
+// The data folder backup (todo/PLAN_data_folder_backup.md, E1.S4): its local files and the files of a restore point.
+[JsonSerializable(typeof(BackupState))]
+[JsonSerializable(typeof(BackupIdentity))]
+[JsonSerializable(typeof(BackupProgress))]
+[JsonSerializable(typeof(BackupRunning))]
+[JsonSerializable(typeof(BackupManifest))]
+[JsonSerializable(typeof(BackupComplete))]
+[JsonSerializable(typeof(BackupHomeMarker))]
 internal sealed partial class ServerJsonContext : JsonSerializerContext;

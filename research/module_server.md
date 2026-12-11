@@ -8949,7 +8949,7 @@ What it means: the snapshot is a few tenths of a second for a database of this s
 6. The speed cap paces the write and the read-back (`BackupThrottle`, kilobytes of 1024 bytes a second, against an injected `TimeProvider`).
 7. The destination folder must exist; the copy never makes one.
 
-**Not in this story:** Windows has no change time here (size and modification time are compared); the run-level parts of the plan's T5 (no `complete.json`, the earlier restore point still restores, one notice) belong to the manifest builder and the run (E1.S4, E2.S3), where a run exists to assert on. Top-level files that are in no inventory entry, for example `claude-models.json` and `finding-schema-feature.json` in the owner's data folder, are not in any backup: the census says an entry nobody decided is a failure, but a file in no entry is not seen by it. That is an open point for E1.S4.
+**Not in this story:** Windows has no change time here (size and modification time are compared); the run-level parts of the plan's T5 (no `complete.json`, the earlier restore point still restores, one notice) belong to the manifest builder and the run (E1.S4, E2.S3), where a run exists to assert on. Top-level files that are in no inventory entry, for example `claude-models.json` and `finding-schema-feature.json` in the owner's data folder, are not in any backup: the census says an entry nobody decided is a failure, but a file in no entry is not seen by it. E1.S4 decided it: both are inventory entries with `backup: false` (below), and a census in the scenario test (E1.S6) fails on a top-level name of a built data folder that is in no entry.
 
 ### The writers of every entry in the backup set (E1.S3.T3, D9 — the list is finished here)
 
@@ -8986,5 +8986,55 @@ What this fixes in the copy (D9 and `BackupSet`):
 - Append-only (the copy may store a prefix as read, and says so): `usage.jsonl`, `chat-usage.jsonl`, `chat-doors.jsonl`, `probe-usage.jsonl`, `notifications.jsonl`, `notifications-seen.jsonl`, `server-notices.jsonl`, `logs/`.
 - Everything else that never holds still through three reads is **not stored**: the in-place files above (`consultations/callers/`, the role-job files, `consultations/answers/`) are exactly that case. None of them is rewritten for long.
 - Files that vanish between the listing and the read are normal (retention, the migration sweep, chat forget, a roll): the copy answers `Vanished`, which is no failure.
-- Lock files sit inside entries (`sessions/*.turn`, `consultations/locks/*.lock`, `chat-conversations/*.lock`, job `lease` and `job.lock`). On Windows an exclusively held one cannot be opened. They carry no content. **Left to E1.S4 (the manifest builder): whether to leave them out of the listing.** `roles/jobs/` already leaves `lease`, `heartbeat`, `job.lock` and `env.json`.
+- Lock files sit inside entries (`sessions/*.turn`, `consultations/locks/*.lock`, `chat-conversations/*.lock`, job `lease` and `job.lock`). On Windows an exclusively held one cannot be opened. They carry no content. **Decided in E1.S4: the manifest builder leaves them out, each named with its reason** (below). `roles/jobs/` already left `lease`, `heartbeat`, `job.lock` and `env.json`.
 - Not verified: who passes the output folder for ordinary review rounds, the `ApiRuntime.cs` write site, and Serilog's share mode (the in-place and append classes above come from the code read, not from a live run).
+
+## The data folder backup — E1.S4: the run (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+
+**What a run is.** A supervisor takes the lease, writes a run id, starts a worker and ends it from outside when a limit comes; the worker is the only process that calls the backup folder.
+
+```mermaid
+flowchart TD
+    S[Supervisor: lease, run id, state.json] -->|starts| W[Worker: only it calls the backup folder]
+    W --> G{Guard D3}
+    G -->|refused| F[Failed result, one word]
+    G -->|ready| H[Tidy the home: .partial, .quarantine]
+    H --> D[Snapshot the database, gzip when 2 to 1]
+    D --> L[List the set, leave out lock and lease files]
+    L --> C[Copy each file, hash, read back]
+    C --> M[manifest.json]
+    M --> K[complete.json LAST]
+    K --> R[Rename .partial to the id]
+    S -.->|reads progress, never the share| W
+    S -->|stalled 10 min, too long 6 h| X[Cancel, do not wait, free the lease]
+```
+
+| Unit (`src/Server/Backup/`) | Job |
+|---|---|
+| `BackupSupervisor` | the lease (three tries in 300 ms, else exit 75), the run id, `state.json` (it alone writes it), the three limits, an interrupted run recorded once and then as `write-failed`, the notice |
+| `BackupWorker` | the guard, the housekeeping, the snapshot, the list, the copy, `manifest.json`, `complete.json`, the rename; every step has a name a test can stop at |
+| `BackupWorkerHost` | how the supervisor starts a worker: a child `coai-mcp --backup --worker` through the one process launcher in the product, a fake or an in-process worker in tests |
+| `BackupProgressReporter` | the worker's own file `progress/<run>.json`: phase, files, bytes finished, a beat, and at the end the result |
+| `BackupHomeGuard`, `BackupSeries` | the folder rules of D3 in order, and the two presses (start a new series, adopt one) |
+| `BackupFileLister` | the set minus the files a live process owns, each left out with a reason |
+| `BackupDatabasePack` | the snapshot and the compression rule |
+| `BackupHousekeeping` | `.partial` removed only when its worker is known dead, else renamed to `.quarantine`; a quarantine goes when its worker is known dead or after 7 days |
+| `BackupRestorePoints`, `BackupManifestValidator` | what a restore point is (`complete.json` whose manifest hash matches), and the one validator of D19 |
+| `BackupLease`, `BackupStateStore`, `BackupLayout`, `BackupIds`, `BackupVolumes`, `BackupNotices` | the lease file, the local JSON files, the paths, the ids, the volume record, the notice |
+
+**The supervisor never awaits a worker past a limit.** The process launcher kills the tree on a timeout or a cancel and then waits for the process to exit with no bound, so a worker the kernel will not end (a call blocked in a dead share) would hold the supervisor and the lease for ever. On a limit the supervisor cancels the host, waits a short grace, then writes the failed state and frees the lease whether the host answered or not (`NeverReturningHost` in the tests). The stall limit reads one number, the bytes the worker has FINISHED; a beat that goes on with the same count is a worker blocked in a call, and counts as no progress (`BeatingHost`). `state.json` is the supervisor's alone; a worker that wakes late can write only its own progress file, never a newer run's state.
+
+**Compression of the database (owner's rule, decided 2026-12-11).** The snapshot is gzip-compressed, fastest level, when THIS snapshot compresses 2 to 1 or better; else it is stored plain. The ratio is measured on every run, never assumed (E1.S2 measured 2.83 to 1 in 0.6 s on 61 MB). The manifest entry for `coai.db` says which: `encoding: "gzip"` with `plainSha256` and `plainSize`, stored as `coai.db.gz`; or no encoding, stored as `coai.db`. Restore (E3) handles both. This is in E1.S4 because no other story owns the manifest entry.
+
+**Left out of every manifest, each named with its reason in `leftOut`:** `*.lock` and `job.lock` (`lock-file`), `*.turn` (`turn-file`), `lease` and `heartbeat` (`lease-file`), `*.tmp` and `*.writing` (`temporary-file`), a role job that is not over (`job-not-over`), the runner-only files of a finished job (`runner-only`), and a link or reparse point (`link`: never followed). A file that never holds still goes to `skipped`.
+
+**Two top-level files outside the inventory.** `claude-models.json` (the extension's model probe answer for this machine's sign-in) and `finding-schema-feature.json` (regenerated by `SchemaFile.Ensure`) are now inventory entries with `backup: false`, level in `BackupSet.cs`: both are rewritten by their writers, and a restored old probe answer would be trusted as one the account no longer gives. What the probe spent is in `probe-usage.jsonl`, which IS backed up.
+
+**The notice.** `ServerNoticeCodes.BackupFailed = "backup-failed"`, class `failure`, subject the reason word, written at most once for each reason for each backup day; a success, a held lease, no folder chosen, no series, a stop and one interrupted run write none.
+
+**Known limits, written down on purpose.**
+- A worker that passed its last check, was stopped there, and resumes before the next run quarantined its folder publishes a COMPLETE, verified restore point of its own state. That is harmless (it is a true state, proved by its hashes). A late write in flight lands in a folder nothing reads as a restore point.
+- Windows has no change time (size and modification time are compared). The Windows volume record has no volume serial number (that needs a native call), so a drive letter given later to another disk of the same format and type reads as the same volume; the home's own marker and its id still decide `other-installation`.
+- The lease is a file held open on the DATA folder's disk. A data folder that is itself on a share makes the lease as reliable as that share's locks.
+- `no-series` and `no-folder` exit 78 and write no notice (nothing failed: nothing was set up).
+- Not proven here: a real NAS, a cache answering the read-back, a run of hours, a worker the kernel will not end (a fake that never returns stands for it), Windows.

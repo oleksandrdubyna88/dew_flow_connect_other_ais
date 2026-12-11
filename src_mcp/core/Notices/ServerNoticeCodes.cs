@@ -155,6 +155,9 @@ public static class ServerNoticeCodes
     /// <summary>The hook could not try at all: consask is off or has no row, the deadline came, or the output could not be written (epoch 4 E1). Class <c>failure</c>. Subject is the reason; at most one a day for each reason.</summary>
     public const string AskHookFailed = "ask-hook-failed";
 
+    /// <summary>A backup of the data folder failed (data folder backup E1.S4). Class <c>failure</c>. Subject is the reason word (<c>folder-missing</c>, <c>verify-failed</c>, ...); at most one a backup day for each reason while the failures go on.</summary>
+    public const string BackupFailed = "backup-failed";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -194,5 +197,6 @@ public static class ServerNoticeCodes
         AskHookAnswered,
         AskHookNotSettled,
         AskHookFailed,
+        BackupFailed,
     ];
 }
