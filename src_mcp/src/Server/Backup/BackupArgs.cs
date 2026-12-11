@@ -35,42 +35,13 @@ internal sealed record BackupArgs(
     /// <summary>The arguments after <c>--backup</c>, or the sentence that says what is wrong with them. Pure. An unknown, repeated or contradictory flag is a refusal, never ignored.</summary>
     public static Outcome<BackupArgs> Parse(IReadOnlyList<string> args)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        string runId = string.Empty, dataDir = string.Empty, to = string.Empty;
-        List<string> passed = [];
-        for (var at = 0; at < args.Count; at++)
+        var scanned = Scan(args);
+        if (!scanned.Ok)
         {
-            var flag = args[at];
-            if (!Known.Contains(flag))
-            {
-                return Outcome<BackupArgs>.Refuse($"'{flag}' is not an argument of --backup. Use {string.Join(", ", Known)}.");
-            }
-
-            if (!seen.Add(flag))
-            {
-                return Outcome<BackupArgs>.Refuse($"{flag} is given twice.");
-            }
-
-            if (!Valued.Contains(flag))
-            {
-                continue;
-            }
-
-            if (at + 1 >= args.Count || args[at + 1].StartsWith("--", StringComparison.Ordinal) || args[at + 1].Trim().Length == 0)
-            {
-                return Outcome<BackupArgs>.Refuse($"{flag} needs a value.");
-            }
-
-            var value = args[++at];
-            (runId, dataDir, to) = (flag == RunIdFlag ? value : runId, flag == DataDirFlag ? value : dataDir, flag == ToFlag ? value : to);
-            if (flag != RunIdFlag)
-            {
-                passed.AddRange([flag, value]);
-            }
+            return Outcome<BackupArgs>.Refuse(scanned.Why);
         }
 
-        var parsed = new BackupArgs(
-            seen.Contains(IfDueFlag), seen.Contains(DetachFlag), seen.Contains(StartNewFlag), seen.Contains(AllowSameFlag), seen.Contains(AdoptFlag), seen.Contains(WorkerFlag), runId, dataDir, to, passed);
+        var parsed = Build(scanned.Value);
 
         return Contradiction(parsed) is { Length: > 0 } wrong ? Outcome<BackupArgs>.Refuse(wrong) : Outcome<BackupArgs>.Of(parsed);
     }
@@ -83,15 +54,97 @@ internal sealed record BackupArgs(
 
     private static readonly HashSet<string> Valued = [DataDirFlag, ToFlag, RunIdFlag];
 
-    private static string Contradiction(BackupArgs a) => (a.StartNew, a.Adopt, a.Worker) switch
+    /// <summary>What the scan of the arguments found: each flag that was given, the value of each flag that takes one, and the flags a worker is handed, in the order given.</summary>
+    private sealed record Scanned(HashSet<string> Seen, Dictionary<string, string> Values, List<string> Passed);
+
+    private static Outcome<Scanned> Scan(IReadOnlyList<string> args)
     {
-        (true, true, _) => $"{StartNewFlag} and {AdoptFlag} are two different presses; give one.",
-        _ when a.AllowSameVolume && !a.StartNew => $"{AllowSameFlag} goes with {StartNewFlag} only.",
-        _ when a.IsSeriesPress && (a.IfDue || a.Detach || a.Worker) => $"{StartNewFlag} and {AdoptFlag} stand alone: they take no {IfDueFlag}, {DetachFlag} or {WorkerFlag}.",
-        _ when a.Worker && (a.IfDue || a.Detach) => $"{WorkerFlag} is what the supervisor starts; it takes no {IfDueFlag} or {DetachFlag}.",
-        _ when a.Worker && a.RunId.Length == 0 => $"{WorkerFlag} needs {RunIdFlag}.",
-        _ when !a.Worker && a.RunId.Length > 0 => $"{RunIdFlag} goes with {WorkerFlag} only.",
-        _ when a.Worker && !BackupIds.IsId(a.RunId) => $"'{a.RunId}' is not the id of a run.",
-        _ => string.Empty,
-    };
+        var scanned = new Scanned([], [], []);
+        for (var at = 0; at < args.Count; at++)
+        {
+            if (TakeOne(scanned, args, ref at) is { } problem)
+            {
+                return Outcome<Scanned>.Refuse(problem);
+            }
+        }
+
+        return Outcome<Scanned>.Of(scanned);
+    }
+
+    /// <summary>Takes the flag at <paramref name="at"/> (and its value, moving <paramref name="at"/> past it); the sentence when it is wrong.</summary>
+    private static string? TakeOne(Scanned scanned, IReadOnlyList<string> args, ref int at)
+    {
+        var flag = args[at];
+        if (FlagProblem(scanned, flag) is { } bad)
+        {
+            return bad;
+        }
+
+        if (!Valued.Contains(flag))
+        {
+            return null;
+        }
+
+        if (ValueProblem(args, at, flag) is { } missing)
+        {
+            return missing;
+        }
+
+        scanned.Values[flag] = args[++at];
+        Remember(scanned, flag, args[at]);
+
+        return null;
+    }
+
+    private static string? FlagProblem(Scanned scanned, string flag)
+    {
+        if (!Known.Contains(flag))
+        {
+            return $"'{flag}' is not an argument of --backup. Use {string.Join(", ", Known)}.";
+        }
+
+        return scanned.Seen.Add(flag) ? null : $"{flag} is given twice.";
+    }
+
+    private static string? ValueProblem(IReadOnlyList<string> args, int at, string flag) => NoValue(args, at) ? $"{flag} needs a value." : null;
+
+    private static bool NoValue(IReadOnlyList<string> args, int at) => at + 1 >= args.Count || IsNotAValue(args[at + 1]);
+
+    private static bool IsNotAValue(string text) => text.StartsWith("--", StringComparison.Ordinal) || text.Trim().Length == 0;
+
+    /// <summary>A flag the supervisor hands its worker, spelled as given; the run id is the worker's own and is not handed on.</summary>
+    private static void Remember(Scanned scanned, string flag, string value)
+    {
+        if (flag != RunIdFlag)
+        {
+            scanned.Passed.AddRange([flag, value]);
+        }
+    }
+
+    private static BackupArgs Build(Scanned scanned) => new(
+        scanned.Seen.Contains(IfDueFlag),
+        scanned.Seen.Contains(DetachFlag),
+        scanned.Seen.Contains(StartNewFlag),
+        scanned.Seen.Contains(AllowSameFlag),
+        scanned.Seen.Contains(AdoptFlag),
+        scanned.Seen.Contains(WorkerFlag),
+        scanned.Values.GetValueOrDefault(RunIdFlag, string.Empty),
+        scanned.Values.GetValueOrDefault(DataDirFlag, string.Empty),
+        scanned.Values.GetValueOrDefault(ToFlag, string.Empty),
+        scanned.Passed);
+
+    private static readonly Func<BackupArgs, string?>[] Rules =
+    [
+        a => When(a.StartNew && a.Adopt, $"{StartNewFlag} and {AdoptFlag} are two different presses; give one."),
+        a => When(a.AllowSameVolume && !a.StartNew, $"{AllowSameFlag} goes with {StartNewFlag} only."),
+        a => When(a.IsSeriesPress && (a.IfDue || a.Detach || a.Worker), $"{StartNewFlag} and {AdoptFlag} stand alone: they take no {IfDueFlag}, {DetachFlag} or {WorkerFlag}."),
+        a => When(a.Worker && (a.IfDue || a.Detach), $"{WorkerFlag} is what the supervisor starts; it takes no {IfDueFlag} or {DetachFlag}."),
+        a => When(a.Worker && a.RunId.Length == 0, $"{WorkerFlag} needs {RunIdFlag}."),
+        a => When(!a.Worker && a.RunId.Length > 0, $"{RunIdFlag} goes with {WorkerFlag} only."),
+        a => When(a.Worker && !BackupIds.IsId(a.RunId), $"'{a.RunId}' is not the id of a run."),
+    ];
+
+    private static string? When(bool wrong, string sentence) => wrong ? sentence : null;
+
+    private static string Contradiction(BackupArgs a) => Rules.Select(rule => rule(a)).FirstOrDefault(sentence => sentence is not null) ?? string.Empty;
 }

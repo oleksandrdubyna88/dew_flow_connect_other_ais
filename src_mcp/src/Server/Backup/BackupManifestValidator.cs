@@ -9,8 +9,8 @@ namespace CoaiMcp.Server;
 /// </summary>
 /// <remarks>
 /// <para><b>What is checked without a disk.</b> The format; the id (the shape of a dated folder, and equal to the folder the manifest was read from); each path
-/// (relative, <c>/</c> only, no empty part, no <c>.</c> or <c>..</c>, no drive, no colon, no NUL, and <see cref="BackupSet.Includes"/>: the first part is an
-/// entry of the inventory with <c>backup</c> set, and never <c>keys/</c> or <c>servers/</c>); each <c>in</c> (the shape of a dated folder); each hash
+/// (relative, <c>/</c> only, no empty part, no <c>.</c> or <c>..</c>, no drive, no colon, no NUL, and never <c>keys/</c> or <c>servers/</c>: the rules of the manifest's OWN format,
+/// <see cref="BackupManifestRules"/>, never today's inventory, so a restore point made when the set held an entry that a later build dropped still validates and adopts); each <c>in</c> (the shape of a dated folder); each hash
 /// (64 hex digits); each size (not negative); an encoding (only <c>gzip</c>, only on the database); no path twice.</para>
 /// <para><b>What needs the disk.</b> <see cref="Resolve"/>: the bytes of an entry are at <c>&lt;home&gt;/&lt;in&gt;/data/&lt;stored path&gt;</c>, which must resolve BELOW
 /// that <c>data</c> folder by real path — a link or a reparse point on the way is refused (<see cref="RealPath.ResolveBelow"/>).</para>
@@ -35,7 +35,7 @@ internal static class BackupManifestValidator
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in manifest.Files)
         {
-            if (EntryProblem(entry) is { } problem)
+            if (EntryProblem(entry, manifest.Format) is { } problem)
             {
                 return Bad(problem);
             }
@@ -52,7 +52,7 @@ internal static class BackupManifestValidator
     /// <summary>The real path of the bytes of <paramref name="entry"/> under <paramref name="home"/>, or the refusal. The one road a restore, a prune and a verify take to a file of a restore point.</summary>
     public static Resolved Resolve(string home, BackupManifestEntry entry)
     {
-        if (EntryProblem(entry) is { } problem)
+        if (EntryProblem(entry, BackupManifest.CurrentFormat) is { } problem)
         {
             return new Resolved(null, Bad(problem));
         }
@@ -67,7 +67,7 @@ internal static class BackupManifestValidator
     /// <summary>A path of a manifest placed below <paramref name="root"/> by real path: where a restore writes it. The refusal when it escapes.</summary>
     public static Resolved ResolveBelow(string root, string relativePath)
     {
-        if (!BackupSet.Includes(relativePath) || relativePath.EndsWith('/'))
+        if (relativePath.EndsWith('/') || !BackupManifestRules.PathIsStorable(BackupManifest.CurrentFormat, relativePath))
         {
             return new Resolved(null, Bad($"the path '{Shown(relativePath)}' is not a file of the backup set"));
         }
@@ -78,9 +78,9 @@ internal static class BackupManifestValidator
         return result.Ok ? new Resolved(result.Path, null) : new Resolved(null, Bad($"'{Shown(relativePath)}' does not stay below {Shown(root)}: {result.Why}"));
     }
 
-    private static string? EntryProblem(BackupManifestEntry entry)
+    private static string? EntryProblem(BackupManifestEntry entry, int format)
     {
-        if (entry.Path.Length == 0 || entry.Path.EndsWith('/') || !BackupSet.Includes(entry.Path))
+        if (entry.Path.EndsWith('/') || !BackupManifestRules.PathIsStorable(format, entry.Path))
         {
             return $"the path '{Shown(entry.Path)}' is not a file of the backup set";
         }

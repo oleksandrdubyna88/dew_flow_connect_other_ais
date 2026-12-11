@@ -111,7 +111,7 @@ public static class BackupSet
     /// <summary>Whether the file lies in an entry that is only ever appended to.</summary>
     public static bool IsAppendOnly(string relativePath) => Includes(relativePath) && EntryOf(relativePath) is { AppendOnly: true };
 
-    private static bool IsForbidden(string relativePath) =>
+    internal static bool IsForbidden(string relativePath) =>
         Forbidden.Any(folder => relativePath.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || string.Equals(relativePath + "/", folder, StringComparison.OrdinalIgnoreCase));
 
     private static bool Covers(BackupEntry entry, string relativePath) =>
@@ -120,7 +120,7 @@ public static class BackupSet
             : string.Equals(relativePath, entry.Path, StringComparison.Ordinal);
 
     /// <summary>A path that is relative, spelled with <c>/</c>, with no empty part, no <c>.</c> or <c>..</c>, no drive, no colon and no NUL: the part of D19 that needs no disk.</summary>
-    private static bool IsPlainRelative(string path) =>
+    internal static bool IsPlainRelative(string path) =>
         path.Length > 0
         && path[0] != '/'
         && !path.Contains('\\')

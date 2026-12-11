@@ -35,10 +35,9 @@ public sealed class BackupManifestValidatorTests
     [InlineData("sessions/")]
     [InlineData("keys/claude/k1")]
     [InlineData("servers/s")]
-    [InlineData("settings.json")]
-    [InlineData("a-name-nobody-wrote-down/x")]
     [InlineData("")]
-    public void APathOutsideTheSetOrOutsideTheFolderRefusesTheWholeManifest(string path)
+    // A name the CURRENT set does not include is no longer a refusal: a stored manifest is judged by its own format (BackupManifestFormatTests).
+    public void APathThatIsNeverSafeRefusesTheWholeManifest(string path)
     {
         var refusal = BackupManifestValidator.Check(Manifest(Entry(), Entry(path)), Id);
 

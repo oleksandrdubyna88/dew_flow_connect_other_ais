@@ -137,3 +137,7 @@ dotnet_diagnostic.CA1502.severity = error
 # The authors backfill (E7) is held to the doctrine bound as well: every method of its own files stays within complexity 4.
 [src_mcp/src/Server/Backfill/*.cs]
 dotnet_diagnostic.CA1502.severity = error
+
+# THE BACKUP'S ARGUMENT PARSER STAYS WITHIN CYCLOMATIC COMPLEXITY 4 (todo/PLAN_data_folder_backup.md E1; the code round named BackupArgs.Parse). Same switch and threshold file as the sections above.
+[src_mcp/src/Server/Backup/BackupArgs.cs]
+dotnet_diagnostic.CA1502.severity = error

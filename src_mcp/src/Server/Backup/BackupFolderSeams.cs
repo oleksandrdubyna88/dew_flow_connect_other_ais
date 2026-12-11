@@ -16,6 +16,7 @@ internal sealed record BackupFolderSeams(TimeSpan Bound, Func<string, BackupVolu
     /// Runs <paramref name="look"/> on a thread of its own and waits at most <see cref="Bound"/> for it. A look that never returns is left behind (the thread of a
     /// blocked call cannot be ended from here) and answers <c>false</c>: the caller says <c>folder-missing</c>.
     /// </summary>
+    /// <remarks>An abandoned look that fails later has its fault READ (and written to stderr) by a continuation that waits for nothing, so the finalizer never reports it as an unobserved task exception.</remarks>
     public async Task<(bool Answered, T Value)> Bounded<T>(Func<T> look, CancellationToken ct)
     {
         var task = Task.Run(look, CancellationToken.None);
@@ -23,6 +24,7 @@ internal sealed record BackupFolderSeams(TimeSpan Bound, Func<string, BackupVolu
         if (await Task.WhenAny(task, delay) != task)
         {
             ct.ThrowIfCancellationRequested();
+            _ = task.ContinueWith(Observed, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
             return (false, default!);
         }
@@ -36,4 +38,7 @@ internal sealed record BackupFolderSeams(TimeSpan Bound, Func<string, BackupVolu
             return (false, default!);
         }
     }
+
+    private static void Observed(Task abandoned) =>
+        Console.Error.WriteLine($"[coai-mcp] a look at the backup folder that had been given up on ended with: {abandoned.Exception?.GetBaseException().Message}");
 }
