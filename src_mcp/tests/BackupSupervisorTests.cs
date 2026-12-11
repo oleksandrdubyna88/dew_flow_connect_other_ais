@@ -342,6 +342,34 @@ public sealed class BackupSupervisorTests
     }
 
     [Fact]
+    public async Task ThreeFailedAttemptsOnOneDayGiveOneNotice()
+    {
+        using var bed = await Make();
+        var quick = Quick with { Stalled = TimeSpan.FromMilliseconds(250) };
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            (await Run(bed, new NeverReturningHost(), quick)).Exit.Should().Be(74, $"attempt {attempt} fails");
+        }
+
+        bed.Notices.Should().ContainSingle("the same reason on the same backup day is told once").Which.Subject.Should().Be("stalled");
+        BackupStateStore.ReadState(bed.Layout).LastAttempt!.FailuresInARow.Should().Be(3, "the three failures are still counted in the state");
+    }
+
+    [Fact]
+    public void TheSameReasonOnTheNextBackupDayIsToldAgain_AndAnotherReasonOnTheSameDayIsToo()
+    {
+        var zone = TimeZoneInfo.Utc;
+        var failedAt = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero);
+        var previous = new BackupAttempt("2026-12-11T08-00-00Z", BackupAttempt.Failed, "stalled", "s", failedAt.AddMinutes(-5), failedAt, 1);
+
+        BackupNotices.IsDue("stalled", previous, failedAt.AddHours(2), zone).Should().BeFalse("the same reason, the same backup day");
+        BackupNotices.IsDue("stalled", previous, failedAt.AddHours(22), zone).Should().BeTrue("after 05:00 the next day is a new backup day");
+        BackupNotices.IsDue("too-long", previous, failedAt.AddHours(2), zone).Should().BeTrue("another reason is another notice");
+        BackupNotices.IsDue("stalled", previous with { Result = BackupAttempt.Done }, failedAt.AddHours(2), zone).Should().BeTrue("after a success the failure is news again");
+    }
+
+    [Fact]
     public void EveryReasonOfTheNoticeIsAWordTheCodeKnows()
     {
         ServerNoticeCodes.All.Should().Contain(ServerNoticeCodes.BackupFailed);
