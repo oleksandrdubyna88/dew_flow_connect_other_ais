@@ -10,6 +10,7 @@ import { familyOf } from '../pathFamily';
 import {
   CHECK_DEADLINE_SLACK_MS,
   CHECK_INITIAL_CAP_MS,
+  checkArgs,
   type CheckRunPorts,
   runConsultantCheck,
   tightenedCap,
@@ -230,4 +231,16 @@ test('a check whose data root the board has not heard is missing is spawned as b
 
   assert.deepEqual(await runConsultantCheck('claude', port), { kind: 'too-old' });
   assert.equal(spawned, 1);
+});
+
+test('a further consultant is checked by name: --consultant follows --caller, and the first consultant\'s arguments are unchanged (E2.S4)', async () => {
+  const kit = ports({ code: 0, output: JSON.stringify(record({ state: 'answered' })) });
+  const done = runConsultantCheck('claude', kit.port, '', 'agy-2');
+  kit.finish();
+  await done;
+
+  // Would see the first consultant's argv (and so a paid turn of the wrong model) if the name were left out.
+  assert.deepEqual(kit.asked[0]?.args, ['--check-consultant', '--caller', 'claude', '--consultant', 'agy-2']);
+  assert.deepEqual(checkArgs('claude'), ['--check-consultant', '--caller', 'claude']);
+  assert.deepEqual(checkArgs('claude', ''), ['--check-consultant', '--caller', 'claude'], 'an empty name is the first consultant');
 });

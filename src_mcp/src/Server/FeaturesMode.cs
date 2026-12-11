@@ -48,6 +48,9 @@ internal static class FeaturesMode
         "onExhaustedAuto",
         // The data folder backup (todo/PLAN_data_folder_backup.md, E1): `--backup` and `--backup-status`. The extension enables its Backup block only for a binary that lists this.
         "dataBackup",
+        // E1.S1 of research/PLAN_cons_asks_several_consultants.md: a consultant entry's `also` — further consultants for the caller —
+        // is read, validated and reported; the extension writes it only to a binary that lists this. Until E1.S3 only the FIRST is asked.
+        "consultantsMany",
     ];
 
     internal static async Task<int> RunAsync()

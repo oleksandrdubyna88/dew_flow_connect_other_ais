@@ -155,7 +155,7 @@ The Claude Code mod `coai-band` draws a band above the prompt of every interacti
 and it shows nothing when there is nothing to show:
 
 - **Your phrases** as buttons (the VS Code setting `coai.phrases`). A press puts the exact text into the prompt box. It does not send it.
-- **The consultations that run now**: one row for each `cons` and each `consask`.
+- **The consultations that run now**: one row for each `consask`, and one for each model a `cons` is asking — a call that asks two models of one caller is two rows, each with its own model, turn and cost.
 - **The failures that are open** (the last 24 hours), in red.
 
 Every 5 seconds the mod starts `coai-mcp --band-json` by its full path, and kills the call (the whole process group) after 3 seconds. When the session ends, or the mod is unloaded, a call that still runs is

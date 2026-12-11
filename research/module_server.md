@@ -435,17 +435,17 @@ flowchart LR
   are pure functions in `ConsultationFailing.cs` returning the next record, the ledger's outcome word and
   whether the turn is resumable; the caller's answer is `ConsultationFailing.Answer(failed, gaveBack)`, built
   only once the give-back is known. The turn DECIDES the failure once (`ConsultationFailedTurns.Decided`), then
-  applies it (`Failing`: write the record, THEN give back, bill, health file, and the answer through the service's
-  `Error` with the notice subject `consult:<kind>` — the compiler-filled `Applied` collapsed every kind into one row,
+  applies it (`Failing`: write the record, THEN give back, bill, health file; the answer goes through the service's
+  `Error` with the notice subject `consult:<kind>` — the compiler-filled member name collapsed every kind into one row,
   the whole-branch review, D). A record write that throws reaches the catch-all with the failure already decided, and
   `AfterTheLaunch` applies that same failure quietly — never a second classification (epic 2's review: a second one
   refunded the call twice, made a breach refundable and made an ending resumable). A turn refunds at most once
   (`SingleUseTake`). The success half, `Answered`, moved beside them (`ConsultationAnswering.cs`). **The application is a
   named unit of its own** since the whole-branch review (G): `ConsultationFailedTurns.cs` (with the turn's `TurnCaller` /
   `TurnConsultant` records) holds decide / apply / give back / refuse-before-the-launch / fault-after-the-launch, and
-  reaches the refusal boundary only through the service's `Error` — so the census of refusal roads did not gain a file;
-  `ConsultationService.cs` is 928 lines (1070 before, 1031 at the merge base) and its count is 17 `Error` calls
-  (`shared/refusal-sites.json`). Splitting the rest is its own plan.
+  reaches the refusal boundary only through the service's `Error` — so the census of refusal roads did not gain a file.
+  Since 2026-12-10 (E1.S2) `Failing` / `RefusedBeforeTheLaunch` / `AfterTheLaunch` no longer answer: they apply the failure and
+  return it as `TurnOutcome.Failed`, and `ConsultationFailedTurns.Answer` builds the sentence (see the E1.S2 section below).
 - **A refusal before the launch ends nothing** (the whole-branch review, E). When `PrepareAsync` refuses (claude's
   `--help` timed out, or could not be started), nothing was sent, so the record is left exactly as it was — an existing
   consultation stays `open` and its next turn is accepted; a new consultation is never written, and its health file
@@ -1682,7 +1682,7 @@ asked for and not served: …".
 | A path the file system cannot hold | a NUL or a malformed name is one line refused ("not a valid path"), never the turn lost | `WorkspaceLookup.Resolve` |
 | It reads the working tree | uncommitted edits included — the root is often not a git checkout | `WorkspaceLookup` |
 | A question row | `QuestionFanOut.WithLookup` attaches a reader over the row's `Plan.Grant.Roots` to an agy disk row; `AntigravityConsultant` then answers `IAnsweringFollowUps.AfterAsync` with a READY continuation (`AnsweringTurn.Next.Invocation`), which `QuestionRowLaunch.TurnAsync` launches instead of rebuilding one | `QuestionFanOut`, `QuestionRowLaunch` |
-| The stuck consultant | `RunTurnAsync` attaches a reader over the checkout to an agy runtime; `ConsultationLookups.RunAsync` takes the turn where `ConsultantTurn.RunAsync` did and loops while an answer carries a block — ONE `consult` call, one `ConsultationTurn` record; `Settle` takes a capped block's prose and note | `ConsultationService.RunTurnAsync`, `ConsultationLookups`, `Settle` |
+| The stuck consultant | `ConsultationTurnRunner.RunAsync` attaches a reader over the checkout to an agy runtime; `ConsultationLookups.RunAsync` takes the turn where `ConsultantTurn.RunAsync` did and loops while an answer carries a block — ONE `consult` call, one `ConsultationTurn` record; `Settle` takes a capped block's prose and note | `ConsultationTurnRunner.RunAsync`, `ConsultationLookups`, `Settle` |
 | A changed tree ends it | the tree check runs before EVERY continuation, in both loops: a consultation's change stops the turn on `ChangesBeforeFollowUp`, the ordinary refusal; a question row whose watched root changed ends `failed`, "it asked coai to look and was not continued, because …" (code round 2 — agy in plan mode can write) | `ConsultationLookups.LookedAsync`, `QuestionRowLaunch.StoppedBeforeContinuingAsync` |
 | The conversation survives a quiet continuation | a continuation whose stream names no conversation keeps the one it continued, so a second lookup is still served (code round 2) | `QuestionRowLaunch.HandleOf`, `ConsultationLookups.Combined` |
 | agy bills cumulatively | a question row's turns are billed by `ConsultationUsage.Less(reported, billed)`; a consult turn combines its launches by `ConsultationUsage.OfTwoLaunches` (the larger report) — one ledger line per turn either way | `QuestionRowLaunch.Share`, `ConsultationLookups.Combined` |
@@ -3455,7 +3455,7 @@ marker back). `ABeatThatFinishesAfterTheClear_DoesNotBringTheMarkerBack` and
 
 **Consult, check, question and probe lines say what they ran with, and a consult line names its consultation (E3, 2026-10-20,
 `todo/PLAN_the_round_counter_tail_E3.md` S1 and S4's `coai-mcp` half).** `ConsultantTurnBooks.Billed` — the one place all three consult
-writers end (`ConsultationService.Settle`, `ConsultationFailedTurns.Billed`, `ConsultantCheck.Billed`) — takes the turn's `LaunchOptions` and
+writers end (`ConsultationTurnRunner.Settle`, `ConsultationFailedTurns.Billed`, `ConsultantCheck.Billed`) — takes the turn's `LaunchOptions` and
 a `consultation` id. The consultation labels its launch right after `Build` (`RowLaunchOptions.Answering(…, ready.Launch.Settings)`, which
 carries the codex tier probe's release) onto `TurnConsultant.RanWith`, and adds the final launch's `CliVersion` when the turn returns; the
 check does the same on its private `Turn`; the question row labels its invocation (a ready continuation keeps its first launch's labels) and
@@ -8178,7 +8178,7 @@ that does not ask (`IConsultantRuntime.NeedsASanitisedSnapshot` false) is launch
 handed a PLACE — a coai-owned folder for its home and a sanitised copy to stand in — by one collaborator,
 `ConsultantPlaces` (`Server/Consultation/ConsultantPlaces.cs`), on three paths:
 
-- **`consult` — the conversation's place, kept across its turns (D6, D17).** `ConsultationService.RunTurnAsync` takes it
+- **`consult` — the conversation's place, kept across its turns (D6, D17).** `ConsultationTurnRunner.RunAsync` takes it
   before the prompt is composed and before the record says `asking`: the folder `<homes root>/<runtime's HomesFolder>/<consultation
   id>` (`coai-vibe/<32 hex>` under the person's local application data — `PanelSettings.ConsultantHomesRoot`, set from the
   environment, `COAI_CONSULTANT_HOMES` when given), held by its turn (`VibeHomeTurns`) for the whole turn, and the
@@ -8288,7 +8288,7 @@ flowchart TD
 | The conversation's snapshot registry | `Server/Consultation/ConversationSnapshots.cs` |
 | The home sweep and `RemoveNow` | `Server/Consultation/ConsultantHomeSweep.cs` |
 | The homes root | `PanelSettings.ConsultantHomesRoot` (`COAI_CONSULTANT_HOMES`, else local application data; empty in hand-built settings, so a test never touches the machine's own) |
-| Wiring | `ConsultationService.RunTurnAsync` / `Sweep` / `CloseAsync`; `QuestionRowLaunch.RunAsync`; `QuestionFanOut.CheckedInput`; `ConsultantCheckTurn.TurnAsync` |
+| Wiring | `ConsultationTurnRunner.RunAsync` / `ConsultationService.Sweep` / `CloseAsync`; `QuestionRowLaunch.RunAsync`; `QuestionFanOut.CheckedInput`; `ConsultantCheckTurn.TurnAsync` |
 | Tests | `AVibeConsultationKeepsOneSnapshotTests`, `AVibeQuestionRowReadsACopyOfItsRootsTests`, `ConsultantHomeSweepTests`, `ConsultantCheckTests.AVibeCheck_…` — [module_tests.md](module_tests.md) |
 | Tests of the expansion | `RepositoryWalkTests`, `RepositoryFactsTests`, `OneShotTallyTests`, `FolderLockTests`, `AVibeDiskRowExpandsAParentFolderTests`, `AVibeDiskRowSaysWhatItSkippedTests`, `AQuestionRowKeepsWhatItsPlaceSkippedWhateverEndsItTests`, `AVibeDiskRowReadsAParentFolderThroughTheServiceTests` (S15) — [module_tests.md](module_tests.md) |
 | A question row's scratch lock and its sweep (D8) | `QuestionRowLaunch.LockName` / `RunAsync`; `PanelService.ScratchPrefixes`, `DeleteIfDue`; `Runners/Files/FolderLock.cs`; tests `AScratchSweepRunsOnTheConsultationBeatTests`, `AQuestionRowHoldsItsScratchLockWhileItRunsTests` — [module_tests.md](module_tests.md) |
@@ -9096,3 +9096,194 @@ The parent folders of the DESTINATION on a share a hostile writer controls are n
 **5. A database that cannot be looked at is a snapshot error.** `File.Exists` answers false for a missing file and for one that cannot be looked at. `BackupDatabasePack.Look` asks `File.GetAttributes`: not found is no refusal (the run backs up the files alone), a folder that may not be searched, an I/O error or a folder named `coai.db` is `snapshot-failed` with the fault in its sentence.
 
 **6. Progress while hashing and compressing.** The copy and the read-back already counted every block through the throttle (so the supervisor's stall limit, which reads that count, never ended a healthy long copy); the new tests hold that. The two phases before the copy did not count: the planner's hash of every local file and the pack's hash and compression of the snapshot now report each block (`BackupHashing`, `Action<int> onBytes`). The snapshot call itself (`BackupDatabase` of SQLite) has no progress hook and is still silent for its whole duration; a database whose snapshot takes longer than the stall limit would be ended (known limit, 10 minutes against a snapshot measured at 0.6 s for 61 MB).
+
+## `cons` reads a list of consultants per caller — the setting reader (2026-12-10, E1.S1 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+A caller's entry in `COAI_CONSULTANTS` is still its FIRST consultant, with the five fields and the `row` it always had. It may now carry `also`: a list of entries of the same shape (D1). One consultant is written with no `also`, and that file is the file of today.
+
+- **The reader.** `ConsultantDto` gained `Also` (a list of the same DTO). `ConsultantRouting.Parse` validates it once, in `Merge` and `AlsoOf`, and the result is the caller's list: the first entry, then the entries of `also`, each a plain choice. (S1 history: the tail then lived on `ConsultantChoice.Also` with a hand-written `Equals`; the code gate of 2026-12-10 replaced that with the map of lists described in the next section, so `ConsultantChoice` is one consultant again.)
+- **`ConsultantRouting.AllFor(map, kind)`** is the one road to a caller's consultants: the first, then its `also`; never empty (the shipped one, or `other`'s, when the map has nothing); never more than `ConsultantRouting.MaxConsultants` (3, the one constant). It replaced `For` at its four call sites (`ConsultationService.Preflight`, the new-consultation arm of `UnderTheLockAsync`, `ConsultantsReadMode`, `ConsultantCheckMode`). `For` is deleted, and `AConsultantEntryCanNameMoreConsultantsTests.NoProductionCodeCallsTheRemovedSingleConsultantLookup` fails naming file and line if a call to it comes back; its companion finds the `AllFor` sites, so an empty scan cannot pass. `ConsultantRouting.NameOf(choice)` is a consultant's name: the catalog row's `id` when the entry carries a row, else the vendor id, because two rows can share one vendor id.
+- **What is set aside, and said.** A name listed twice for one caller (without case) is asked once; an `also` entry with no vendor is set aside; an `also` inside an `also` entry is ignored; entries past the third are not asked; an `also` on an entry with no first vendor is ignored. Each is one sentence in `ConsultantsSetting.Complaints` (they reach the Settings page through `UnrecognisedSettings`, key `consultants`), and none makes the setting unreadable. An `also` that is not a list of objects (a number, a string, an object, a list of numbers or strings, a null entry, a nested list) does not parse: `Unreadable`, and `cons` is refused as for any unreadable setting. A name that resolves to nothing is not a parse fault; the resolver refuses it by name when it is asked.
+- **`--features` lists `consultantsMany`.** The extension writes `also` only to a binary that lists it (E2). (History of the S1 stage: the entry was listed in S1 because the READING was true then and ASKING several was not yet; since E1.S3 `cons` asks every consultant of a caller, so the entry now names a finished behaviour — see the E1.S3 section below.)
+- **Until E1.S3 only the first consultant was asked** (history: since E1.S3 all of them run, see the section below). Then `cons` resolved and ran `AllFor(...)[0]`: one record, one call off the cap, and the reply named the others as not asked (`TurnCaller.NotAsked`, removed). A caller with one consultant gets today's reply, byte for byte; a follow-up continues the one conversation and says nothing about others. The preflight and the survey (`--consultants`) also look at the first only; both change in E1.S5.
+
+### Measured: the last released reader skips `also` (E1.S1 T5, 2026-12-10)
+
+The binary is the one the installed extension keeps (`~/.vscode-server/data/User/globalStorage/remsoftdev.connect-other-ais/coai-mcp`; `--version` says `coai-mcp 2.0.0-rc.1`, and `--features` lists no `consultantsMany`). The tagged release is `mcp-v2.0.0`. `SettingsJsonContext.cs`, `ConsultantRouting.cs` and `PanelSettings.cs` are identical between that tag and this branch's base, and the last change to them is 2026-10-18, so the 2.0.0 reader is this reader. The run: a scratch git repository under the session scratchpad, a temp `HOME`, `AGENT_MODELS_MOD=off`, `PATH=/usr/bin:/bin` (so no real CLI is found), the setting in `COAI_CONSULTANTS`, and the survey `--consultants`, which calls no model and runs only a CLI's `--version`. The executable paths in the entries do not exist, so nothing was launched. No `cons` call was made: what is recorded is what the parse says.
+
+`COAI_CONSULTANTS={"claude":{"vendor":"codex-2","runtime":"codex","executablePath":"/nonexistent/fake-codex","also":[{"vendor":"antigravity-2","runtime":"antigravity","executablePath":"/nonexistent/fake-agy"},{"vendor":"vibe-1","runtime":"vibe"}]}}`. The `claude` row of the reply (a one-line extraction of the fields that matter from the survey's JSON), and the identical line for the same entry with no `also` and with `"also":3`:
+
+```
+{"available":true,"reason":"","vendor":"codex-2","runtime":"codex","model":"","executablePath":"/nonexistent/fake-codex","cliNote":"'/nonexistent/fake-codex' was not found on this machine — install it with: npm install -g @openai/codex","rows":["claude:codex-2","codex:claude","gemini:codex","other:codex"]}
+```
+
+The three replies are identical, exit 0. The released binary skips the member without a word, the setting stays readable, and the first consultant is the one resolved and probed. So D1's premise holds for an older server: it asks the first consultant. The same entries on this branch's build: with the two `also` entries the `claude` row is the same (the first consultant); with `"also":3` the row is `{"available":false,"reason":"the cons routing (COAI_CONSULTANTS) could not be read, so this installation does not know which vendor you chose — and it will not pick one for you. Fix the settings in ConnectOtherAIs > Cons. Nothing was sent anywhere","vendor":"",...}`, with an empty vendor on every row. Not measured: what an older EXTENSION writes back over a stored `also` (E2.S1), and a real `cons` call on the released binary.
+
+## A consultation turn ends in a value (2026-12-10, E1.S2 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+A pure move, no behaviour change. `RunTurnAsync`, `PreparedAsync` and `Settle` left `ConsultationService.cs` for
+`ConsultationTurnRunner` (own file, own class, no `partial`). `RunAsync` returns a `TurnOutcome` (`TurnOutcome.cs`): `Answered`
+(consultation id, turn, cap, the fenced advice, cost) or `Failed` (the decided failure, whether the call was given back, what could
+not be recorded). The runner writes nothing to the caller: it neither adds the counter note nor the "not asked" note and never
+builds a refusal.
+
+- **The caller hands the turn its start** (`TurnStart`: the checkout's first snapshot and the shaped working tree, which is
+  empty unless `ConsultationTurnRunner.NeedsTheTree` says the record needs one). The service builds it in `StartedAsync`; the
+  runner only reads it.
+- **`ConsultationFailedTurns.Applied` split into apply and answer.** `Failing`, `RefusedBeforeTheLaunch` and `AfterTheLaunch`
+  apply (record, give-back, ledger, health file) and return `TurnOutcome.Failed`; `ConsultationFailedTurns.Answer` is pure and
+  gives the sentence and the notice subject `consult:<kind>`. The `refuse` constructor parameter is gone.
+- **The service answers once, in `Reply`.** `Failed` goes through the service's own `Error` (so refusal roads stay counted in
+  `ConsultationService.cs`: 17 became 18, because the one `Error` call that served every failure is now beside the one in `Reply`
+  — `shared/refusal-sites.json` regenerated). `Answered` becomes a `ConsultAnswer` with the counter note and the "not asked" note.
+- **Size.** `ConsultationService.cs` went from 943 lines to 748; `ConsultationTurnRunner.cs` is 273 lines, `TurnOutcome.cs` 44.
+- **Proof.** No test file was edited in this commit; the whole server suite passes as it did on the previous commit.
+
+## Several consultants run at once (2026-12-10, E1.S3 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+A caller with more than one consultant configured now has ALL of them asked by one `cons` call (a new consultation; a follow-up on a
+member's own id still continues that one conversation alone, through today's road). One configured consultant takes the old road
+untouched and its reply is byte for byte what it was. The S1 placeholder "(also configured for this caller, and not asked: …)" and
+`TurnCaller.NotAsked` are gone.
+
+```mermaid
+flowchart TD
+  A[cons, new consultation, more than one consultant] --> B[resolve every slot: askable or refused with a reason]
+  B -->|none askable| R1[refuse before anything is counted]
+  B --> C[counter.TryTake once, immediately before the setup]
+  C -->|cap spent| R2[refuse with the cap sentence]
+  C --> D[one CallGate and one TreeWatch for the call; HEAD, snapshot and shaped tree once]
+  D -->|a step fails| R3[return the take once, settle written records as failed, error naming the step]
+  D --> E[under the repository lock: write the group index, then every member record with group, consultant, members]
+  E -->|a write fails| R3
+  E --> F[Task.WhenAll: each member runs ConsultationTurnRunner with its own deadline]
+  F --> G1[member 1: compare tree via watch.Observe]
+  F --> G2[member 2: compare tree via watch.Observe]
+  F --> G3[member 3: compare tree via watch.Observe]
+  G1 --> H[members re-merged in configured order]
+  G2 --> H
+  G3 --> H
+  H --> I{answered, none, or some?}
+  I -->|none answered and every failure gives the call back| J[give the call back once]
+  I -->|otherwise| K[the call stays counted]
+  J --> L[reply: status, rows, fences, costUsd, alert]
+  K --> L
+```
+
+- **Where it lives.** `ConsultationFanOut.AskAsync` (resolve, count once, write the group, run, settle, give back, reply),
+  `ConsultationGroup` (the pure rules: status, fence order, cost sum, refund, reply), `NewConsultation` (the record factory moved
+  out of the service) and `TreeWatch` (+ `CallGate`). `ConsultationService.UnderTheLockAsync` only hands the call over when the
+  caller has more than one consultant; the service did not grow (748 -> 734 lines).
+- **The tree decision is inside the turn.** A call-scoped `TreeWatch` rides on `TurnStart`. It keeps one sticky state behind one
+  gate: the FIRST non-empty change list. `ConsultationTurnRunner.ChangesSinceAsync` is used at BOTH comparison sites (before a
+  follow-up and the final check); each one asks the watch to `Observe` what it found. The first comparison that sees a change
+  withholds, and every comparison after it, even one that finds the tree clean again, withholds and names the same paths. A clean
+  final check that completed while the watch was still clean keeps its answer. Without a watch the code is today's: the single
+  road is untouched. Snapshots compare STATES, so with several consultants writing at once the alert names paths, never a writer.
+- **Refund is the group's.** Members run with `CounterTake.Nothing`: no member gives the call back by itself. The group gives it
+  back ONCE, and only when no member answered and every launched member failed in a way that gives back
+  (`ConsultFailure.GivesTheCallBack`). A refundable failure beside a sibling's answer is not refunded; a timeout is partial and the
+  call stays counted.
+- **Health writes are serialised in the call.** `health.Answered` / `health.Failed` rewrite the whole consultants file, so they go
+  through the call's `CallGate` (`CallGate.Serialize`). (Superseded by E1.S5, below: each member's health is written under its own key, `ConsultHealthKeys.OfRecord`.)
+- **Membership is durable (D7).** Before the first launch, under the one repository lock, the group's index (`consultations/groups/<group id>.json`, the member records' ids in order) and then every member's record are written; each record carries
+  `group` (the call's id), `consultant` (the configured name) and `members` (all names), so a restart finds the group. A caller
+  that cancels stops all members; a record still `asking` is written as withdrawn. A member refused before its launch has no
+  record of its own and appears in the reply as `refused`.
+- **The reply (D6).** One consultant: unchanged. Several: `status` (`complete`, `partial`, `failed`), `consultants` rows
+  (`consultant`, `id`, `vendor`, `model`, `status`, `turn`, `seconds`, `reason`, `cure`), the fences in configured order through the
+  unchanged `ConsultationFence.Advice`, `costUsd` (the sum of the shares that are known; absent when none is), `alert` once when the
+  watch fired, and `note` (the counter note, a field beyond D6, because the cap is held in memory). A group that failed has no
+  `advice`. The reply type is `ConsultGroupAnswer` in `ServerJsonContext` (AOT).
+- **Known limit, pinned.** A file created and removed again inside ONE launch before any comparison is not reported
+  (`ACreateThenRemoveInsideOneLaunch_…`).
+- **Superseded.** A follow-up on the group id itself is E1.S4 and the per-consultant health key is E1.S5; both are implemented, see the sections below.
+
+## A follow-up and a close on the consultation's own id (2026-12-10, E1.S4 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+The id a call that asked several consultants returns is the GROUP's. A follow-up and a close accept it, and a member's own id (its `id` in `consultants`) still acts on that one
+conversation alone, through today's road and with today's reply — **the second and third consultants included** (until now only the first could be resumed: the resolver
+knew only the first consultant of a caller).
+
+- **Finding the group.** By its index, never by a scan (the code gate's deviation of 2026-12-10; this section first said "no group file"): `ConsultationStore.IsGroup(id)` is two existence checks — no record has that id (the road every consultation took before several were asked, with no scan), and a `groups/<id>.json` does — and `OfGroup` reads the index and then only the members it names, in its order (`readObserved` counts the reads in the tests). `GroupFollowUps.Seats` (pure)
+  gives one seat per name in `members` (the union over the found records) with the record or null; a record found but named by no member list is kept at the end. **A short set
+  never reads as the whole:** a seat with no record is listed in the reply as `skipped` with "the record of <name> is missing …", and the rest is acted on.
+- **Follow-up (`ConsultationFanOut.FollowUpAsync`, D8).** `UnderTheLockAsync` hands it over when `FanOut.Holds(id)`. Refusals of the whole call (another caller session, another
+  checkout, unknown) come first. Then each seat is chosen on its own: `GroupFollowUps.Refusal` is `ConsultationRules.Refusal` applied per member (failed — not retried —, closed, running,
+  idle, out of turns, **and the repeat rule on that member's own turns**), then `ConsultantResolver.Resumed` and the vendor refusal. A member that cannot is `skipped` with its sentence
+  (`Launched = false`: it is not part of the status or the give-back). **When no member can take it the call is `{"error": …}` naming each member and nothing is counted.** Otherwise
+  the call counts ONE call (the take is after the choice, last before the launch, as for a new call), shares one `CallGate` and `TreeWatch`, takes ONE snapshot and shapes the tree once
+  — only when a member that is re-sent it (`NeedsTheTree`) is among those asked — and runs the same `RunAndReplyAsync` as a new call. The reply is the group's: `consultationId` = the group id,
+  every member in `members` order, `status` = `complete`/`partial`/`failed` over the members that were asked (skipped ones are not asked), `turnIndex` = the highest turn answered.
+- **`ConsultantResolver.Resumed`** looks in the record's own caller's WHOLE list. A record that NAMES its consultant resumes only on the entry of ITS OWN caller's list with that name AND that vendor id (never another caller's: that would send the conversation and its handle to an endpoint or executable nobody chose for it — code gate round 2); when none matches it is refused as "no longer configured", naming the consultant, and is never moved to another row of the same vendor. A record with no consultant name (asked alone, or from an older build) is matched by vendor id alone, as before. (`DefinedFor` is also the E1.S5 fix of the same name.)
+- **Close (`ConsultationCloser`, D9).** `CloseAsync` moved out of the service (so the service shrank: 734 -> 653 lines) with its group arm. An id that is a record closes that one as always;
+  an id that is a group's records the outcome on every member: `ConsultationGroupClosing.Plan` (pure table) says per member `Write`, `Same` (already carries this verdict: left alone),
+  `Kept` (another verdict: kept, and said), `Failed` (no outcome to record: listed), `Running` (a turn is in flight: listed) or `Missing`. `ConsultationClosing.Refusal` was split into
+  `OfTheCall` (outcome, `lapsed`, owner: the same for every member) and `OfTheRecord`. The reply keeps `id`, `outcome`, `recorded`, `said`, and adds `consultants` (`consultant`, `id`, `recorded`, `said`);
+  `recorded` is true when any verdict was written. **A group close that wrote nothing and found nothing already saying it is an error** naming each member — the same as a close of one such
+  consultation (a plan sentence did not say; this is the reading). `--close-consult` goes through the same method, so it takes either id.
+- **`status`** lists `consultant` and `group` for each open conversation of a call that asked several; both are absent on a conversation asked alone, so that row is the one it always was.
+- **Census.** `shared/refusal-sites.json`: `ConsultationService.cs` 18 -> 12 refusal calls (the close's moved to the closer, which reaches the same boundary through the service's `Error`).
+- **Scenarios** (`AGroupIsFollowedUpAndClosedTests`, 14): follow-up to everyone; to the SECOND consultant by its own id; one closed in between; a repeat per member; none can take it; close everyone;
+  close one alone; close one, then everyone; a repeat of a group close; a short set (follow-up and close); the person's door with either id; `status`. Tables: `AGroupFollowUpRulesTests`.
+
+## Health, survey and check are kept per consultant (2026-12-10, E1.S5 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+- **One key per consultant (`ConsultHealthKeys`).** A caller's first consultant keeps today's key, the caller kind (`claude`); a further consultant is `also-<kind>-<name>`
+  (`Of`, `For`, `OfRecord`; one function builds it). The store writes `<key>.answer.json`, `.failure.json`, `.check.json` and `.check.lock` under that key: `ConsultHealthStore.Answered/Failed` take the key
+  (the turn runner and the failed-turn writer take it from the record's own `consultant`, so a follow-up on a further consultant's own id lands in its row too). `FurtherKeyOf(file)` reads a key back
+  from a file name; `Configured(map)` lists every key the setting names. A name with characters a file name cannot hold goes through `FileName.Safe`, as the `model-<id>` precedent does.
+- **`consultants.json` by key.** `ConsultantsFile.Refresh(dataDir, key, …)` finds the row by key: the first row of a caller kind is the kind, a later row of the same kind is `also-<kind>-<consultant>`
+  (an older file has no other, so it reads as the first). Nothing else about the file moved.
+- **`--consultants`: one row per consultant (`ConsultantsSurvey`).** Every row has a new `consultant` member (the first consultant's name too). The four first rows keep their places and every member
+  they had (an older page finds a row by its kind and gets the first); the further consultants are appended after them, kind by kind, with the same `callerKind`. A row's health and check come from its own
+  key and its availability is THAT consultant's own preflight (`ConsultationService.Preflight(kind, choice)`), so one that cannot be asked is a row with its own reason while the others are probed.
+  Probes are still shared by launch and model, so two consultants on one executable and model cost one probe.
+- **Preflight.** `Preflight(kind)` (the PanelService's "consult available") says available when at least one consultant of the caller can be asked right now (`ConsultationFanOut.Availability`); when none can,
+  one consultant gives its own reason as before and several give the very sentence a call refuses with ("none of the consultants configured for this caller can be asked — name: why; …"), now one shared function.
+  The `providers` tool carries no cons availability row, so it did not change.
+- **`--check-consultant --caller <kind> [--consultant <name>]`.** Without `--consultant` it checks the first consultant, under the kind's own key, exactly as before. A name nobody configured (compared without regard to case)
+  is exit 65 naming the consultants that are configured, before any lock or file. The check record's `callerKind` is the key (the `model-<id>` precedent), and the lock, the heartbeat and the durable record live under it.
+- **The beat.** `ConsultationRetention.SweepFurtherHealth` removes the `also-*` health and check files of a consultant that is no longer configured once the file is older than seven days; a first consultant's files,
+  the `model-*` files and `consultants.json` are never touched. It does nothing when the consultant setting could not be read, because then nobody is known to be configured.
+- **Left to the extension (E2), D14.** When a person changes WHICH consultant is first, `<kind>` health files should move with it. That is done by the extension in the same write as the settings save; the server
+  does not move files on its own and has no way to know the setting changed.
+- **Survey wall time with several consultants for one caller (the plan's section 9).** Measured with the real launcher over the test `FakeCli` as the codex runtime, one model each (so one probe each), seven
+  surveys per case, median: one consultant 65 ms (this is also what the build before E1.S5 did with three configured, because it read only the first); three consultants 73 ms (min 70, max 80). The probes run in
+  parallel, so the third consultant adds a probe's launch, not three of them in sequence. A real CLI's probe is slower, and so is the survey, by the same bound: the slowest of the probes.
+- **Scenarios.** `AHealthIsKeptPerConsultantTests` (6), `TheSurveyHasARowPerConsultantTests` (9), `ConsultHealthKeysTests` (pure). Mutation observed red: the survey without the further rows (3 of its 9 tests failed).
+
+## The text the calling AI reads says what several consultants do (2026-12-10, E1.S6 of the same plan)
+
+- The `cons` description gained a paragraph about the reply of a call that asked several models (`advice` in a fence per model, `status`, `consultants` rows with `consultant`, `id`, `status`, `reason`, `cure`; the
+  call counts once), and a sentence that the call's `consultationId` follows up every model that can still answer while a row's own `id` follows up that model alone. It also says "With one model the reply is only the
+  fields above": one consultant behaves, and answers, as before. `cons_close` says what each id closes (the call's records the outcome on every member that has none yet, a model's own closes that one). `status` says each
+  open consultation names its `consultant` and, for a call that asked several, its `group`.
+- The server instructions gained one sentence (the budget test keeps them under 2,000 characters), and the `cons` prompt says the models are asked at once and each is verified on its own.
+- **Held by** `TheConsTextsSayWhatSeveralConsultantsDoTests`, whose status words are read from `GroupStatuses` and `ConsultantStatuses`, so a status the server writes without a word in the text breaks it.
+
+## The code gate of E1.S1 to E1.S6 — eleven accepted findings (2026-12-10, `todo/PLAN_cons_asks_several_consultants.md`)
+
+- **The parsed model (4).** `ConsultantChoice` is ONE consultant: no `Also`, no hand-written `Equals`, no `with { Also = [] }` stripping, and `ConsultantRouting.Listed` is gone. `PanelSettings.Consultants` and `ConsultantsSetting.Consultants` (was `Map`) are `IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>>`, so a reader of the map must deal with the list. `AllFor` takes the caller's list, the shipped one when it is empty or its first has no vendor, at most `MaxConsultants`. The WIRE does not change: `ConsultantDto` keeps `also`, and the older reader measured above reads the same file.
+- **Complexity (2).** `ConsultantRouting.cs` is under CA1502 at 4 (`.editorconfig`); `Listing.Add` kept its keep-entry branch as `Keep`, `Merge` and `RowId` took two small helpers.
+- **No null key (3).** `ConsultHealthStore.Answered/Failed` take `string key = ""`; empty means the caller kind.
+- **`--check-consultant --consultant ""` (5).** A name that is given and is empty or white space is exit 65 naming the configured consultants, like an unknown one; leaving the flag out still checks the first.
+- **The clock (6).** `ConsultationFanOut` reads an injected `TimeProvider` (`GetUtcNow()`) for the counter's take and give-back, the opening instant of every record and the follow-up's idle test. `ConsultationService` and `PanelService` take it as an optional trailing parameter (`ConsultantPlaces` has the same `TimeProvider? clock = null` shape); the machine's own clock when absent. The rest of the service still reads `DateTime.UtcNow`.
+- **A resumed member whose entry is gone (8, 9).** See `ConsultantResolver.Resumed` above. Sweep for the same pattern, by method: `grep -rn "\.Vendor" src_mcp/src/Server/Consultation src_mcp/src/Server/QuestionConsult` and `grep -rn "SameId(" …`, every hit opened. The other resolve-by-vendor paths are the vendor-only fallback of a record with no name (kept on purpose, legacy), `Legacy(...)` (resolves a vendor id through the reviewer rows by the rule written in this class, not through another consultant's entry), `ConsultHealthKeys.OfRecord` (a key from the record's own name, no resolution), and `ConsultantsReport` / `ConsultantsReadMode` (they read the configured list, never a record). None resumes a conversation on another consultant's endpoint.
+- **A setup that fails (10).** The counter is still taken once, immediately before the setup and so before any launch (D10). `ConsultationFanOut.PreparedAsync` is the setup (head, snapshot, shaped tree, group index, member records); when a step throws, `SetUpFailed` returns the take ONCE, settles every record already written as failed (`record-failed`, reason naming the step; best effort when the directory is what cannot be written, then the sweep owns it) and the call answers `{"error"}` naming the step and the fault and saying nothing was sent or counted. The caller's own cancellation does the same cleanup and then flies on. The follow-up's setup is guarded the same way (nothing was written there, so only the take is returned). Census: `shared/refusal-sites.json` moved by one site.
+- **The group index (11).** See "Finding the group" above. Written first, so a call that stops after any record write still has its members named; removed by the 7-day sweep (`ConsultationStore.SweepGroupIndexes`) once every member it names is gone AND the index itself is older than the retention — a young index is kept because a call writes its index before its records and a sweep must not take the membership of a call being set up. Records from before the index are single records and keep working through their own id; a group opened by a build before the index (never released) has no index and is not found as a group.
+
+## The extension reads the per-consultant files (2026-12-11, E2.S4 of `todo/PLAN_cons_asks_several_consultants.md`)
+
+The server's half of D13 is now read by a client that exists, and what that client relies on is written here so a later change of the server does not move it silently.
+
+- **The key.** A caller's first consultant is filed under the caller kind; each further one under `also-<kind>-<name>` (`ConsultHealthKeys.Of`), where `<name>` is the catalog row's id, else the vendor's. The extension builds the same key (`healthKey`, `src_vs_code/src/consultantHealthKey.ts`) and puts it in the name of `<key>.answer.json`, `<key>.failure.json` and `<key>.check.json`, and in the `callerKind` of a check record (the server writes the key there). The unsafe characters differ by one set only for a name with a colon or a pipe in it: the server swaps its own platform's, the extension the Windows set.
+- **The survey.** `--consultants` writes a caller's first row before its further ones, in the kind order, each with `consultant` (its name). The extension finds a caller's first consultant as the first row of the kind, and a further one as a later row of the kind that names it; so the ORDER of the rows is part of the contract (an older page that finds a row by its kind finds the first). A report with no `consultant` members is read as one first consultant per kind.
+- **The check.** `--check-consultant --caller <kind> --consultant <name>` is what a further consultant's Check runs; the extension never sends it to a binary whose `--features` lacks `consultantsMany`.
+- **The live check** is the seam leg `consultantManyHealthSeam` (`src_vs_code/scripts/seam-consultant-many.mjs`): this server asks two consultants over the fake CLI (status `complete`, two consultants), the answer files are at the extension's paths, the survey rows are placed under the extension's keys, a real check files its record under the extension's key, and the extension's health-file move (removing the first consultant) leaves the second's files as the caller's, byte for byte. First run 2026-12-11 against the checkout's Debug build of the merged branch: passed.
+
+## The code gate, round 2 of E1 and E2 — three server fixes (2026-12-11, `todo/PLAN_cons_asks_several_consultants.md`)
+
+- **The close reads the service's clock.** `ConsultationCloser` takes the `TimeProvider` the service was given (the machine's by default) for `EndedUtc` and `UpdatedUtc`; it arms no timer and waits for nothing on it, so it is listed beside `ConsultationFanOut` in the clocked-class guard's list of files that take a clock and are not scanned.
+- **A named member resumes only on its own caller's list.** `ConsultantResolver.NamedToday` no longer falls back to another caller's entry of the same name and vendor id. A record with no consultant name still resumes on its vendor id, its own caller first and any other's last (`VendorToday`), as every older record does.
+- **The health key is spelled the same on every OS.** `ConsultHealthKeys.Of` swaps the Windows set of unsafe characters (`<>:"/\|?*`) and every control character for `_` in a further consultant's name, as the extension's `healthKey` does; before, a Linux server kept a colon that the extension swapped, and the two disagreed on the file name. The same vectors are tests on both sides (`ConsultHealthKeysTests`, `consultantHealthMove.test.ts`) and the seam leg runs a row id with a colon and a pipe.

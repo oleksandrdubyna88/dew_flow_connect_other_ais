@@ -45,9 +45,9 @@ public sealed class ConsultAntigravityDenialScenarioTests : ConsultScenarioBase
     private static string Fixture(string name) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "antigravity", name));
 
-    private static readonly IReadOnlyDictionary<string, ConsultantChoice> OnAntigravity = new Dictionary<string, ConsultantChoice>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> OnAntigravity = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
     {
-        [CallerIdentity.Claude] = new("antigravity", "gemini-3.1-pro-high", Runtime: "antigravity", ExecutablePath: FakeCliExe),
+        [CallerIdentity.Claude] = [new("antigravity", "gemini-3.1-pro-high", Runtime: "antigravity", ExecutablePath: FakeCliExe)],
     };
 
     private PanelService Agy(TimeSpan? reviewerTimeout = null, int callsPerSession = 10) =>
