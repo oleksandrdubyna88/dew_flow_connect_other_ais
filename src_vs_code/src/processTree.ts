@@ -11,8 +11,10 @@ import { readFileSync, readdirSync } from 'node:fs';
  * <p><b>Linux only.</b> The snapshot reads `/proc/<pid>/stat` of every process (field 4 is the parent, 5 the group, 22 the start time),
  * not `/proc/<pid>/task/<tid>/children`, which exists only when the kernel was built with `CONFIG_PROC_CHILDREN`. Elsewhere
  * (macOS has no `/proc`) the snapshot is EMPTY and the caller falls back to the group alone; that limit is stated in
- * `research/module_extension.md`. A process that vanishes between the listing and the read is skipped, which is the normal state of a
- * busy machine and not an error.</p>
+ * `research/module_extension.md`. A process that vanishes between the listing and the read (`ENOENT`, `ESRCH`) is skipped, which is the
+ * normal state of a busy machine and not an error. **Every other failure to read is an error and is thrown** (`EACCES` under `hidepid`,
+ * an unparsable line): a table that silently lacks a process would let a termination report a tree it never saw as clean. The caller
+ * (`processTermination.ts`) turns the throw into a sentence in the answer.</p>
  *
  * <p>No `spawn` lives here: reading a directory is not launching a child.</p>
  */
@@ -39,6 +41,19 @@ const REAL_SOURCE: ProcSource = {
   stat: (name) => readFileSync(`/proc/${name}/stat`, 'utf8'),
 };
 
+/** The two errnos that mean "that process is gone": the only read failures that are not failures. */
+const VANISHED: ReadonlySet<string> = new Set(['ENOENT', 'ESRCH']);
+
+const vanished = (reason: unknown): boolean => VANISHED.has(String((reason as NodeJS.ErrnoException).code));
+
+/** A read that failed for a reason other than "the process is gone". */
+export class ProcReadError extends Error {
+  constructor(what: string, reason: unknown) {
+    super(`${what}: ${reason instanceof Error ? reason.message : String(reason)}`);
+    this.name = 'ProcReadError';
+  }
+}
+
 /**
  * One `stat` line as an entry, or `undefined` for text that is not one.
  *
@@ -55,39 +70,80 @@ export function parseStat(pid: number, text: string): ProcEntry | undefined {
 /** Whether this platform has a `/proc` to read a tree from. */
 export const canWalkTree = (): boolean => process.platform === 'linux';
 
-/** Every process now, by pid; EMPTY where there is no `/proc`. Never throws. */
+/** Every process now, by pid; EMPTY where there is no `/proc`. Throws a {@link ProcReadError} for a read that failed for any reason but "gone". */
 export function snapshot(source: ProcSource = REAL_SOURCE): ReadonlyMap<number, ProcEntry> {
   return new Map(listed(source).flatMap((name) => entryOf(source, name)).map((entry) => [entry.pid, entry]));
 }
 
-/** The pids in a directory listing; none when there is no directory. */
+/** The pids in a directory listing; none when there is no directory (`ENOENT`: macOS, Windows). */
 function listed(source: ProcSource): readonly string[] {
   try {
     return source.names().filter((name) => /^\d+$/u.test(name));
-  } catch {
-    return [];
+  } catch (reason) {
+    if (vanished(reason)) {
+      return [];
+    }
+    throw new ProcReadError('the process list could not be read', reason);
   }
 }
 
-/** One process as a list of at most one entry: a process that exited while the listing was read is none. */
-function entryOf(source: ProcSource, name: string): readonly ProcEntry[] {
+/** The text of one `stat` file: empty when the process is gone (`ENOENT`, `ESRCH`); any other failure to read throws. */
+function statText(source: ProcSource, name: string): string {
   try {
-    const entry = parseStat(Number(name), source.stat(name));
-
-    return entry === undefined ? [] : [entry];
-  } catch {
-    return [];
+    return source.stat(name);
+  } catch (reason) {
+    if (vanished(reason)) {
+      return '';
+    }
+    throw new ProcReadError(`/proc/${name}/stat could not be read`, reason);
   }
 }
 
-/** Every descendant of `root` by parent pid, children before their own children; `root` itself is not in the answer. */
+/** One process as a list of at most one entry: a process that exited while the listing was read (or answered nothing) is none; any other failure throws. */
+function entryOf(source: ProcSource, name: string): readonly ProcEntry[] {
+  const text = statText(source, name);
+  if (text.length === 0) {
+    return [];
+  }
+  const entry = parseStat(Number(name), text);
+  if (entry === undefined) {
+    throw new ProcReadError(`/proc/${name}/stat could not be parsed`, text.slice(0, 40));
+  }
+
+  return [entry];
+}
+
+/** One process as it is now, or `undefined` when it is gone; any other failure to read throws a {@link ProcReadError}. */
+export const entryOfPid = (pid: number, source: ProcSource = REAL_SOURCE): ProcEntry | undefined => entryOf(source, String(pid))[0];
+
+/** The processes by their parent's pid. */
+function byParent(processes: ReadonlyMap<number, ProcEntry>): ReadonlyMap<number, readonly ProcEntry[]> {
+  const index = new Map<number, ProcEntry[]>();
+  for (const one of processes.values()) {
+    const siblings = index.get(one.ppid) ?? [];
+    siblings.push(one);
+    index.set(one.ppid, siblings);
+  }
+
+  return index;
+}
+
+/**
+ * Every descendant of `root` by parent pid, children before their own children; `root` itself is not in the answer.
+ *
+ * <p>Each pid is visited ONCE. The table is a snapshot taken while processes start and end, and it is not atomic: a pid that was reused between two reads can
+ * make A the parent of B and B the parent of A, and a walk with no memory of where it has been would never finish.</p>
+ */
 export function descendantsOf(root: number, processes: ReadonlyMap<number, ProcEntry>): readonly ProcEntry[] {
+  const children = byParent(processes);
+  const visited = new Set<number>([root]);
   const found: ProcEntry[] = [];
-  const queue = [root];
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    const children = [...processes.values()].filter((one) => one.ppid === next && one.pid !== root);
-    found.push(...children);
-    queue.push(...children.map((one) => one.pid));
+  const waiting = [root];
+  for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
+    const fresh = (children.get(next) ?? []).filter((one) => !visited.has(one.pid));
+    fresh.forEach((one) => visited.add(one.pid));
+    found.push(...fresh);
+    waiting.push(...fresh.map((one) => one.pid));
   }
 
   return found;

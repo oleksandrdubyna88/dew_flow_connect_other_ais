@@ -30,7 +30,7 @@ const found = (names: readonly string[], startedMs = RECORD.startedMs, startTick
 const sameProcess = async (): Promise<number> => TICKS;
 
 /** A `process.kill` that refuses the way the operating system would. */
-function refuses(code: string): (pid: number) => void {
+function refuses(code: string): (pid: number) => undefined {
   return () => {
     const error = new Error(code) as NodeJS.ErrnoException;
     error.code = code;
@@ -167,4 +167,23 @@ test('a kill we are not allowed to make keeps the row', async () => {
   const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), refuses('EPERM'), sameProcess);
 
   assert.strictEqual(outcome, 'unknown');
+});
+
+test('a tree kill whose group or descendant signal was REFUSED is not "killed": the row is kept, and the sweep says why', async () => {
+  const warned: string[] = [];
+  const realWarn = console.warn;
+  console.warn = (line: unknown) => { warned.push(String(line)); };
+  try {
+    const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), () => ['kill EPERM'], sameProcess);
+
+    assert.strictEqual(outcome, 'unknown', 'a refused tree was reported as ended, and its row struck out');
+    assert.match(warned.join('\n'), /pid 4242.*not fully ended.*kill EPERM/u);
+  } finally {
+    console.warn = realWarn;
+  }
+});
+
+test('a tree kill that nobody refused is "killed", whatever shape its answer takes', async () => {
+  assert.strictEqual(await endIfOursPosix(RECORD, async () => found(['codex']), () => [], sameProcess), 'killed');
+  assert.strictEqual(await endIfOursPosix(RECORD, async () => found(['codex']), () => undefined, sameProcess), 'killed');
 });

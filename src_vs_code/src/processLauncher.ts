@@ -1,7 +1,7 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { win32 } from 'node:path';
-import { CLEAN, KILL_GRACE_MS, type GroupSignal, type Termination, type TreeOps, REAL_OPS, killTreeNow, signalGroup, terminateTree } from './processTermination';
+import { CLEAN, KILL_GRACE_MS, type GroupSignal, type Termination, type TreeOps, REAL_OPS, killTreesNow, signalGroup, terminateTree } from './processTermination';
 
 export { CLEAN, KILL_GRACE_MS, REAL_OPS, signalGroup, terminateTree, type GroupSignal, type Termination, type TreeOps };
 
@@ -20,7 +20,7 @@ export { CLEAN, KILL_GRACE_MS, REAL_OPS, signalGroup, terminateTree, type GroupS
  * process for the next question — which a promise cannot say at all. One launcher answers both.</p>
  *
  * <p><b>The one deliberate exception to "one spawn site".</b> `killTree` starts `taskkill.exe`
- * itself, so this file contains two `spawn` calls rather than one. It is named here because a
+ * itself — awaited (`spawnTaskkill`) and, for the end of a host that cannot await, synchronous (`taskkillNow`, `spawnSync`) — so this file contains three process starts rather than one. It is named here because a
  * structural guard that counts spawns will find it and should not treat it as a regression: killing
  * a tree is not launching a child, it takes no handle, produces no output anybody reads, and is
  * unref'd immediately. Raised by codex on the code round of this very change, and answered by saying
@@ -82,6 +82,8 @@ export interface LaunchOptions {
    * spread of `process.env` keeps the case a key was written in. With it the child gets a full copy less those keys, never an empty map.
    */
   readonly withoutEnv?: readonly string[];
+  /** A test seam: the outside world of the tree termination (`send`, the process table, the clock). Production never sets it. */
+  readonly treeOps?: TreeOps;
 }
 
 /**
@@ -207,7 +209,7 @@ export function launch(target: string, args: readonly string[], options: LaunchO
     failure = reason instanceof Error ? reason.message : String(reason);
   }
 
-  return child === undefined ? failedHandle(failure) : liveHandle(child, killsTree(shell, options));
+  return child === undefined ? failedHandle(failure) : liveHandle(child, killsTree(shell, options), options.treeOps ?? REAL_OPS);
 }
 
 /** Whether a kill must take the whole tree: a shell is always in the way, and a caller may ask for it with none. */
@@ -372,14 +374,15 @@ function lineSplitter(deliver: (line: string) => void): { push(text: string): vo
   };
 }
 
-function liveHandle(child: ReturnType<typeof spawn>, shell: boolean): ProcessHandle {
+function liveHandle(child: ReturnType<typeof spawn>, shell: boolean, ops: TreeOps): ProcessHandle {
   const stdout = replayingFan<string>();
   const lines = replayingFan<string>();
   const exited = onceFan<number>();
   const errored = onceFan<string>();
   const splitter = lineSplitter((line) => lines.emit(line));
   const stderr = { tail: '' };
-  const ending = terminator(child, shell, (failed) => {
+  const closed = { done: false };
+  const ending = terminator(child, shell, ops, closed, (failed) => {
     // Not swallowed: a tree kill that could not be done is why a vendor process is still running, and that sentence belongs where
     // the caller already looks. (codex, the code round.)
     stderr.tail = `${stderr.tail}\n[coai] tree kill failed: ${failed}`.slice(-STDERR_TAIL_MAX);
@@ -414,6 +417,8 @@ function liveHandle(child: ReturnType<typeof spawn>, shell: boolean): ProcessHan
     errored.fire(reason.message);
   });
   child.on('close', (code) => {
+    // BEFORE anything listens: a listener that ends the child in its own exit callback must already find it closed.
+    closed.done = true;
     splitter.flush();
     exited.fire(code ?? -1);
   });
@@ -469,11 +474,22 @@ function writeLine(child: ReturnType<typeof spawn>, line: string): boolean {
  *
  * <p>A termination that was not clean is written into the stderr tail through `note`, so the sentence is where a caller already looks,
  * and it is ALSO the value `terminate` answers — the tail alone was not enough for a caller to act on.</p>
+ *
+ * <p><b>A child that has CLOSED is never signalled again.</b> `close` means it was reaped: its pid is free for any new process, and its group id too once
+ * the last member is gone. A `kill()` or `terminate()` that arrives after it — a timer that fires in the same tick the child ended, a tab closing late —
+ * would aim SIGTERM at a stranger. It answers clean and sends nothing. (An ending that started BEFORE the close runs on: the group may still hold a
+ * member that holds no pipe.)</p>
  */
-function terminator(child: ReturnType<typeof spawn>, shell: boolean, note: (failed: string) => void): Pick<ProcessHandle, 'kill' | 'terminate'> {
+function terminator(
+  child: ReturnType<typeof spawn>,
+  shell: boolean,
+  ops: TreeOps,
+  closed: { readonly done: boolean },
+  note: (failed: string) => void,
+): Pick<ProcessHandle, 'kill' | 'terminate'> {
   let ending: Promise<Termination> | undefined;
   const terminate = (): Promise<Termination> => {
-    ending ??= endTree(child, shell).then((outcome) => {
+    ending ??= (closed.done ? Promise.resolve(CLEAN) : endTree(child, shell, ops)).then((outcome) => {
       if (!outcome.clean) {
         note(outcome.failed);
       }
@@ -502,7 +518,7 @@ function terminator(child: ReturnType<typeof spawn>, shell: boolean, note: (fail
  * <p><b>`taskkill` by ABSOLUTE path.</b> `CreateProcess` searches the application directory and the working directory before the system
  * one, so a bare `taskkill` could be a file planted in an opened workspace, run with the extension host's privileges.</p>
  */
-function endTree(child: ReturnType<typeof spawn>, shell: boolean): Promise<Termination> {
+function endTree(child: ReturnType<typeof spawn>, shell: boolean, ops: TreeOps): Promise<Termination> {
   const pid = child.pid;
   if (pid === undefined) {
     child.kill();
@@ -510,7 +526,7 @@ function endTree(child: ReturnType<typeof spawn>, shell: boolean): Promise<Termi
     return Promise.resolve(CLEAN);
   }
   if (process.platform !== 'win32') {
-    return terminateTree(pid, () => void child.kill());
+    return terminateTree(pid, () => void child.kill(), ops);
   }
 
   return shell ? spawnTaskkill(pid).then(endingAlone(child)) : Promise.resolve(endingAlone(child)(CLEAN));
@@ -530,19 +546,62 @@ let exitHooked = false;
 /** The pids of the live children (the group ids, off win32). */
 export const liveGroups = (): readonly number[] => [...liveChildren.keys()];
 
-/**
- * SIGKILL to every live child's group and descendants, synchronously — the end of a host that is going away (`deactivate`, and the process's own
- * `exit`, which nothing can await). Where there is no group (win32) the child alone is ended. Returns the refusals.
- */
-export function killLiveGroups(ops?: TreeOps): readonly string[] {
-  return [...liveChildren].flatMap(([pid, child]) => (process.platform === 'win32' ? aloneAndNothingToSay(child) : killTreeNow(pid, ops)));
+/** How long the synchronous Windows tree kills of a going-away host may take in all, and each of them at most. */
+export const SHUTDOWN_BUDGET_MS = 4000;
+const SHUTDOWN_EACH_MS = 2000;
+
+/** The outside world of the end of a host, injected so every branch — the Windows one on a machine that is not Windows — is a test. */
+export interface ShutdownOps {
+  readonly platform: () => NodeJS.Platform;
+  /** The signals and the process table of the POSIX road. */
+  readonly tree: TreeOps;
+  /** `taskkill /pid N /t /f`, synchronous and bounded by `ms`: `undefined` when it ended the tree (or found none), else why not. */
+  readonly taskkill: (pid: number, ms: number) => string | undefined;
+  readonly now: () => number;
 }
 
-/** A lone kill, no refusal to report. */
-function aloneAndNothingToSay(child: ReturnType<typeof spawn>): readonly string[] {
-  child.kill();
+const REAL_SHUTDOWN: ShutdownOps = { platform: () => process.platform, tree: REAL_OPS, taskkill: taskkillNow, now: () => Date.now() };
 
-  return [];
+/**
+ * SIGKILL to every live child's group and descendants, synchronously — the end of a host that is going away (`deactivate`, and the process's own
+ * `exit`, which nothing can await). Returns the refusals; {@link killLiveGroupsAndSay} puts them in the log.
+ *
+ * <p>Off win32 the table is read ONCE for all the live children (`killTreesNow`). On win32 each registered tree is ended with a bounded synchronous
+ * `taskkill /pid N /t /f` — `child.kill()` would end the shell and leave what it started, as it did before — within {@link SHUTDOWN_BUDGET_MS} in all,
+ * so a window that is closing is never held longer; a tree whose `taskkill` failed or was left out of the budget is reported, and the child alone is
+ * ended by `child.kill()` as the fallback. Written and unit-tested through the seam, **not run on Windows** (`module_tests.md`).</p>
+ */
+export function killLiveGroups(ops: ShutdownOps = REAL_SHUTDOWN): readonly string[] {
+  return ops.platform() === 'win32' ? taskkillEach([...liveChildren], ops) : killTreesNow([...liveChildren.keys()], ops.tree);
+}
+
+/** One `taskkill /t /f` per registered tree, each within what is left of the budget. */
+function taskkillEach(live: ReadonlyArray<readonly [number, ReturnType<typeof spawn>]>, ops: ShutdownOps): readonly string[] {
+  const until = ops.now() + SHUTDOWN_BUDGET_MS;
+
+  return live.flatMap(([pid, child]) => {
+    const left = until - ops.now();
+    const failure = left <= 0
+      ? 'skipped: the time a closing host may spend on this ran out'
+      : ops.taskkill(pid, Math.min(left, SHUTDOWN_EACH_MS));
+    if (failure === undefined) {
+      return [];
+    }
+    child.kill();
+
+    return [`taskkill /pid ${pid} /t /f: ${failure}`];
+  });
+}
+
+/**
+ * {@link killLiveGroups}, and a line in the log for what it could not end: the console is the only surface left when a host goes away, and a tree that
+ * was not ended is why a vendor process is still running.
+ */
+export function killLiveGroupsAndSay(ops?: ShutdownOps, say: (line: string) => void = console.error): void {
+  const refused = killLiveGroups(ops);
+  if (refused.length > 0) {
+    say(`ConnectOtherAIs: ${refused.length} process tree(s) were not fully ended when this window closed: ${refused.join('; ')}`);
+  }
 }
 
 /** Written down as the child starts, struck out when it closes — and the first one hooks the process's `exit`, once. */
@@ -563,7 +622,7 @@ function trackLive(child: ReturnType<typeof spawn>): void {
 function hookExit(): void {
   if (!exitHooked) {
     exitHooked = true;
-    process.on('exit', () => void killLiveGroups());
+    process.on('exit', () => killLiveGroupsAndSay());
   }
 }
 
@@ -587,19 +646,39 @@ function hookExit(): void {
  * <p>Awaited, since the termination is: it answers when `taskkill` has exited (0, or 128 for a tree that was already gone), failed to start, or
  * has not answered in {@link TASKKILL_WAIT_MS}. Not exercised on this machine (no Windows): see `module_tests.md`.</p>
  */
-function spawnTaskkill(pid: number): Promise<Termination> {
+export function spawnTaskkill(pid: number): Promise<Termination> {
   return new Promise((resolve) => {
-    const failed = (why: string): void => resolve({ clean: false, failed: `taskkill: ${why}` });
+    let timer: NodeJS.Timeout | undefined;
+    // ONE way out, whichever of exit, error, timeout or a throwing spawn comes first: the timer is cleared there, so a taskkill that answered does not leave
+    // a five-second handle behind (`unref` keeps it from holding the host open, not from firing).
+    const settle = (outcome: Termination): void => {
+      clearTimeout(timer);
+      resolve(outcome);
+    };
+    const failed = (why: string): void => settle({ clean: false, failed: `taskkill: ${why}` });
     try {
       spawn(taskkillPath(), ['/pid', String(pid), '/t', '/f'], { windowsHide: true, cwd: tmpdir() })
         .on('error', (reason: Error) => failed(reason.message))
-        .on('close', (code) => (code === 0 || code === TASKKILL_NOT_FOUND ? resolve(CLEAN) : failed(`exit code ${String(code)}`)))
+        .on('close', (code) => (code === 0 || code === TASKKILL_NOT_FOUND ? settle(CLEAN) : failed(`exit code ${String(code)}`)))
         .unref();
-      setTimeout(() => failed(`no answer within ${TASKKILL_WAIT_MS} ms`), TASKKILL_WAIT_MS).unref();
+      timer = setTimeout(() => failed(`no answer within ${TASKKILL_WAIT_MS} ms`), TASKKILL_WAIT_MS).unref();
     } catch (reason) {
       failed(reason instanceof Error ? reason.message : String(reason));
     }
   });
+}
+
+/**
+ * The same `taskkill /t /f`, SYNCHRONOUS and bounded: for the end of a host, where nothing can be awaited. `undefined` when it ended the tree or found none
+ * (128), else the reason — an exit code, a spawn error, or the timeout.
+ */
+function taskkillNow(pid: number, ms: number): string | undefined {
+  const ran = spawnSync(taskkillPath(), ['/pid', String(pid), '/t', '/f'], { windowsHide: true, cwd: tmpdir(), timeout: ms, stdio: 'ignore' });
+  if (ran.error !== undefined) {
+    return ran.error.message;
+  }
+
+  return ran.status === 0 || ran.status === TASKKILL_NOT_FOUND ? undefined : `exit code ${String(ran.status)}`;
 }
 
 /** `taskkill` answers 128 for a process that is no longer there: the tree is gone, which is what was asked. */

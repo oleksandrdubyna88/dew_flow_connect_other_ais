@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { mock } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { KILL_GRACE_MS, launch, killLiveGroups, liveGroups } from '../processLauncher';
+import { KILL_GRACE_MS, REAL_OPS, SHUTDOWN_BUDGET_MS, type ShutdownOps, type TreeOps, launch, killLiveGroups, liveGroups, spawnTaskkill } from '../processLauncher';
 import { capture } from '../versionProbe';
 import { ownedTemp } from './ownedTemp';
 import { GONE_WITHIN_MS, SKIP, alive, goneWithin, pidPrinted, reap } from './treeHelpers';
@@ -258,5 +258,139 @@ test('a process that exits with children still running takes them with it (the p
     assert.ok(await goneWithin(grandchild, GONE_WITHIN_MS), `the descendant ${grandchild} outlived the process that launched it`);
   } finally {
     reap(grandchild);
+  }
+});
+
+// ---------- a child that has closed is never signalled again (3, 12) ----------
+
+/** Real signals, recorded: what the tree termination sends, as the launcher's own seam sees it. */
+function recording(): { readonly ops: TreeOps; readonly sent: Array<[number, NodeJS.Signals | 0]> } {
+  const sent: Array<[number, NodeJS.Signals | 0]> = [];
+
+  return { sent, ops: { ...REAL_OPS, send: (target, signal) => { sent.push([target, signal]); return process.kill(target, signal); } } };
+}
+
+test('terminate() and kill() AFTER the child has closed send nothing: its pid may already be somebody else\'s', { skip: SKIP }, async () => {
+  const seen = recording();
+  const child = launch(process.execPath, ['-e', ''], { treeOps: seen.ops });
+  await new Promise<void>((resolve) => child.onExit(() => resolve()));
+
+  const end = await child.terminate();
+  child.kill();
+
+  assert.deepEqual(end, { clean: true });
+  assert.deepEqual(seen.sent, [], 'a signal was aimed at the pid or the group of a child that had already closed');
+});
+
+test('and the same handle, still running, IS signalled — so the silence above is the closed flag and not a seam that sends nothing', { skip: SKIP }, async () => {
+  const seen = recording();
+  const child = launch('sleep', ['300'], { treeOps: seen.ops });
+  try {
+    const end = await child.terminate();
+
+    assert.deepEqual(end, { clean: true });
+    assert.ok(seen.sent.some(([target, signal]) => target === -child.pid && signal === 'SIGTERM'), 'a running child was never sent SIGTERM through the seam');
+  } finally {
+    reap(child.pid);
+  }
+});
+
+// ---------- the end of a host on Windows (16): written, unit-tested through the seam, not run on Windows ----------
+
+/** Waits until every handle has closed, so that the next test finds no stale entry in the live registry. */
+async function closedAll(children: readonly { onExit(listener: (code: number) => void): void }[]): Promise<void> {
+  await Promise.all(children.map((child) => new Promise<void>((resolve) => child.onExit(() => resolve()))));
+}
+
+/** The shutdown world: a clock the fake taskkill advances, and the calls it received. */
+function shutdown(answers: readonly (string | undefined)[], tookMs: number): { readonly ops: ShutdownOps; readonly calls: Array<[number, number]> } {
+  const calls: Array<[number, number]> = [];
+  let clock = 0;
+
+  return {
+    calls,
+    ops: {
+      platform: () => 'win32',
+      tree: REAL_OPS,
+      taskkill: (pid, ms) => {
+        calls.push([pid, ms]);
+        clock += tookMs;
+
+        return answers[calls.length - 1];
+      },
+      now: () => clock,
+    },
+  };
+}
+
+test('on win32 killLiveGroups ends each registered tree with a bounded synchronous taskkill /t /f — child.kill() is only the fallback for a failure', { skip: SKIP }, async () => {
+  const children = [launch('sleep', ['300']), launch('sleep', ['300'])];
+  try {
+    const world = shutdown([undefined, 'exit code 1'], 10);
+
+    const refused = killLiveGroups(world.ops);
+
+    assert.deepEqual(world.calls.map(([pid]) => pid).sort(), [...liveGroups()].sort(), 'a registered tree was not given a taskkill');
+    assert.ok(world.calls.every(([, ms]) => ms > 0 && ms <= SHUTDOWN_BUDGET_MS), 'a taskkill was not bounded');
+    assert.deepEqual(refused, [`taskkill /pid ${world.calls[1]?.[0]} /t /f: exit code 1`], 'a failed taskkill was not reported');
+    assert.ok(await goneWithin(world.calls[1]?.[0] ?? 0, 5_000), 'the child whose taskkill failed was not ended alone as the fallback');
+    assert.ok(alive(world.calls[0]?.[0] ?? 0), 'a tree whose taskkill SUCCEEDED was also ended by child.kill(): the shell would be killed and the tree left');
+  } finally {
+    reap(...children.map((child) => child.pid));
+    await closedAll(children);
+  }
+});
+
+test('on win32 the synchronous taskkills share ONE budget: a closing host is never held longer, and a tree left out is reported', { skip: SKIP }, async () => {
+  const children = [launch('sleep', ['300']), launch('sleep', ['300']), launch('sleep', ['300'])];
+  try {
+    const world = shutdown([], SHUTDOWN_BUDGET_MS / 2 + 1);
+
+    const refused = killLiveGroups(world.ops);
+
+    assert.equal(world.calls.length, 2, 'a third taskkill was started after the budget was spent');
+    assert.equal(refused.filter((one) => one.includes('skipped')).length, 1, 'the tree that was left out was not reported');
+    assert.ok(world.calls.every(([, ms]) => ms <= SHUTDOWN_BUDGET_MS / 2 + 1), 'a taskkill was allowed more than what was left');
+  } finally {
+    reap(...children.map((child) => child.pid));
+    await closedAll(children);
+  }
+});
+
+test('killLiveGroups off win32 reads the process table once for every live child', { skip: SKIP }, async () => {
+  const children = [launch('sleep', ['300']), launch('sleep', ['300']), launch('sleep', ['300'])];
+  let reads = 0;
+  try {
+    const refused = killLiveGroups({ platform: () => 'linux', tree: { ...REAL_OPS, snapshot: () => { reads += 1; return REAL_OPS.snapshot(); } }, taskkill: () => 'must not run', now: () => 0 });
+
+    assert.deepEqual(refused, []);
+    assert.equal(reads, 1, 'the table was read once per live child');
+    for (const child of children) {
+      assert.ok(await goneWithin(child.pid, GONE_WITHIN_MS), `child ${child.pid} survived killLiveGroups`);
+    }
+  } finally {
+    reap(...children.map((child) => child.pid));
+    await closedAll(children);
+  }
+});
+
+// ---------- the awaited taskkill clears its timer (5) ----------
+
+test('spawnTaskkill clears its five-second timer when it settles, whichever way it settles', { skip: process.platform === 'win32' ? 'on Windows this would run the real taskkill' : false }, async () => {
+  const cleared: unknown[] = [];
+  const real = globalThis.clearTimeout;
+  const spy = mock.method(globalThis, 'clearTimeout', (handle?: Parameters<typeof clearTimeout>[0]) => {
+    cleared.push(handle);
+    real(handle);
+  });
+  try {
+    // Off Windows there is no taskkill.exe: the spawn answers 'error', which is one of the ways out.
+    const end = await spawnTaskkill(2_147_483_000);
+
+    assert.equal(end.clean, false);
+    assert.match(end.clean ? '' : end.failed, /^taskkill: /u);
+    assert.ok(cleared.some((handle) => typeof handle === 'object' && handle !== null), 'the timeout was left pending after the taskkill answered');
+  } finally {
+    spy.mock.restore();
   }
 });

@@ -31,13 +31,17 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+/**
+ * What an import of `child_process` looks like: `from '…'`, a bare `import '…'`, `require('…')`, and the DYNAMIC `import('…')` / `await import("…")`, with either quote
+ * or a backtick, with or without `node:`, across whitespace. A guard that sees only the spelling everybody uses today stops seeing the first time somebody writes the other.
+ */
+const CHILD_PROCESS_IMPORT = /(?:from|import|require)\s*\(?\s*['"`](?:node:)?child_process['"`]/u;
+
 /** The files that import `node:child_process`, by path under the extension — across lines, quotes of either kind, `require` too. */
 function importersOfChildProcess(): string[] {
-  const shape = /(?:from|import|require\()\s*['"](?:node:)?child_process['"]/u;
-
   return ['src', 'shell', 'pages']
     .flatMap((folder) => sourceFiles(join(EXTENSION, folder)))
-    .filter((file) => shape.test(readFileSync(file, 'utf8')))
+    .filter((file) => CHILD_PROCESS_IMPORT.test(readFileSync(file, 'utf8')))
     .map((file) => relative(EXTENSION, file).replaceAll('\\', '/'))
     .sort();
 }
@@ -49,10 +53,40 @@ test('the launcher is the ONLY file of the extension that imports child_process 
 
 test('and the scan can find an importer: it names the launcher, and it matches the shapes a bypass would take', () => {
   assert.ok(importersOfChildProcess().includes('src/processLauncher.ts'), 'the scan matches nothing, so it would pass for ever');
-  const shape = /(?:from|import|require\()\s*['"](?:node:)?child_process['"]/u;
-  for (const bypass of ["import { execFile } from 'node:child_process';", 'import * as cp from "child_process";', "const { fork } = require('node:child_process');"]) {
-    assert.ok(shape.test(bypass), `the scan misses ${bypass}`);
+  for (const bypass of [
+    "import { execFile } from 'node:child_process';",
+    'import * as cp from "child_process";',
+    "const { fork } = require('node:child_process');",
+    "const cp = await import('node:child_process');",
+    'const { spawn } = await import("child_process");',
+    "const cp = await import(\n  'node:child_process',\n);",
+    'import("node:child_process").then((cp) => cp.fork);',
+    "const cp = await import(`child_process`);",
+    "import 'node:child_process';",
+  ]) {
+    assert.ok(CHILD_PROCESS_IMPORT.test(bypass), `the scan misses ${bypass}`);
   }
+  for (const innocent of ["import { x } from './child_processes';", "// the child_process module", "import('node:child_processor')"]) {
+    assert.ok(!CHILD_PROCESS_IMPORT.test(innocent), `the scan flags ${innocent}`);
+  }
+});
+
+// ---------- who may end every live child ----------
+
+/** The non-test files that CALL `killLiveGroups` or `killLiveGroupsAndSay`, comments removed. */
+function callersOfKillLiveGroups(): string[] {
+  const shape = /\bkillLiveGroups(?:AndSay)?\s*\(/u;
+
+  return ['src', 'shell', 'pages']
+    .flatMap((folder) => sourceFiles(join(EXTENSION, folder)))
+    .filter((file) => shape.test(readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '')))
+    .map((file) => relative(EXTENSION, file).replaceAll('\\', '/'))
+    .sort();
+}
+
+test('the process-wide kill of every live child is the extension\'s deactivate and the exit hook — never a module\'s deactivate (the chat module\'s is not process-wide)', () => {
+  assert.deepEqual(callersOfKillLiveGroups(), ['src/extension.ts', 'src/processLauncher.ts'],
+    'a module that ends every live child on its own deactivate ends the children of modules that are still running');
 });
 
 // ---------- the Windows interop helper, through the launcher ----------

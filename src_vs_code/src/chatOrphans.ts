@@ -226,7 +226,7 @@ async function startTicksOf(pid: number): Promise<number> {
 export async function endIfOursPosix(
   record: ChildRecord,
   observe: (pid: number) => Promise<ProcEntry> = procEntry,
-  end: (pid: number) => void = (pid) => void endVerifiedTree(pid),
+  end: (pid: number) => readonly string[] | undefined = endVerifiedTree,
   ticks: (pid: number) => Promise<number> = startTicksOf,
 ): Promise<KillOutcome> {
   const seen = await observe(record.pid);
@@ -259,7 +259,7 @@ export async function endIfOursPosix(
 async function endVerified(
   pid: number,
   startTicks: number,
-  end: (pid: number) => void,
+  end: (pid: number) => readonly string[] | undefined,
   ticks: (pid: number) => Promise<number>,
 ): Promise<KillOutcome> {
   if (await ticks(pid) !== startTicks) {
@@ -267,15 +267,28 @@ async function endVerified(
   }
 
   try {
-    end(pid);
-
-    return 'killed';
+    // A signal the tree refused (the group, a descendant that left it, a table that could not be read) is NOT "killed": the row is kept and asked again.
+    return afterEnd(pid, end(pid));
   } catch (reason) {
     // It exited between the read and the signal — a benign race, and the same answer the Windows
     // path gives for a pid that is no longer there. Anything else, `EPERM` above all, is a process
     // we may not touch: unknown, so the row is kept and asked about again.
     return (reason as NodeJS.ErrnoException).code === 'ESRCH' ? 'gone' : 'unknown';
   }
+}
+
+/**
+ * What ending a tree came to: `killed` only when nothing was refused. A refusal (the group, a descendant that left it, a table that could not be read) is
+ * `unknown` — the row is kept and asked about again — and is said, with the pid, because nobody else will.
+ */
+function afterEnd(pid: number, refused: readonly string[] | undefined): KillOutcome {
+  const left = refused ?? [];
+  if (left.length === 0) {
+    return 'killed';
+  }
+  console.warn(`[coai] an orphaned chat child (pid ${pid}) was signalled but its tree was not fully ended, so its ledger row is kept: ${left.join('; ')}`);
+
+  return 'unknown';
 }
 
 /** One candidate on Windows: the three facts and the tree kill, inside a single command. */

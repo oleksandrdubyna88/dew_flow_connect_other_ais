@@ -10,7 +10,6 @@ import * as vscode from 'vscode';
 import { adoptRegistrationsFor } from '../../../src/shellBridge';
 import { chooseFromBug as chooseFromBugIn } from '../../../src/chatCommand';
 import { flushChatUsage } from '../../../src/chatUsageFile';
-import { killLiveGroups } from '../../../src/processLauncher';
 import { loadShellModule } from '../../../src/hostRuntime';
 import { terminalAccountsTestDoorOf } from '../../../src/remoteAccountsHost';
 import { testDoorOf } from '../../../src/remoteSessionHost';
@@ -140,8 +139,6 @@ export const start: ChatModule['start'] = (context) => {
 
 /** `deactivate` of the host: the queued usage records are drained (with the ceiling the old `deactivate` had) and the heartbeat's timer is stopped. */
 export const deactivate: ChatModule['deactivate'] = () => {
-  // The chat children are the long-lived ones: every live group and its descendants end now (`killLiveGroups`), also when the module never started.
-  killLiveGroups();
   if (outcome === undefined || !('started' in outcome)) {
     return undefined;
   }

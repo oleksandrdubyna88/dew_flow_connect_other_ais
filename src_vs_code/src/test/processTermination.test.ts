@@ -2,9 +2,9 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CONFIRM_MS, KILL_GRACE_MS, type TreeOps, endVerifiedTree, killTreeNow, reachOf, signalReach, terminateTree,
+  CONFIRM_MS, KILL_GRACE_MS, type TreeOps, endVerifiedTree, killTreeNow, killTreesNow, reachOf, signalReach, terminateTree,
 } from '../processTermination';
-import { type ProcEntry, type ProcSource, descendantsOf, parseStat, snapshot } from '../processTree';
+import { type ProcEntry, type ProcSource, ProcReadError, descendantsOf, entryOfPid, parseStat, snapshot } from '../processTree';
 
 /**
  * The decisions of a tree termination, against a FAKE world: a clock that only moves when somebody sleeps, a `/proc` that is a map and
@@ -20,6 +20,11 @@ const table = (...entries: ProcEntry[]): ReadonlyMap<number, ProcEntry> => new M
 interface World {
   readonly ops: TreeOps;
   readonly sent: Array<[number, NodeJS.Signals | 0]>;
+  /** How many times the WHOLE table was read, and how long each pause asked for. */
+  readonly tableReads: () => number;
+  readonly pauses: number[];
+  /** Every pid whose own entry was read. */
+  readonly entryPids: number[];
   now(): number;
 }
 
@@ -30,10 +35,16 @@ interface World {
 function world(start: ProcEntry[], reacts: (signal: NodeJS.Signals | 0, target: number) => readonly number[], refuse: Record<number, string> = {}): World {
   let alive = [...start];
   let clock = 0;
+  let reads = 0;
   const sent: Array<[number, NodeJS.Signals | 0]> = [];
+  const pauses: number[] = [];
+  const entryPids: number[] = [];
 
   return {
     sent,
+    pauses,
+    entryPids,
+    tableReads: () => reads,
     now: () => clock,
     ops: {
       send: (target, signal) => {
@@ -42,13 +53,31 @@ function world(start: ProcEntry[], reacts: (signal: NodeJS.Signals | 0, target: 
         if (errno !== undefined) {
           throw Object.assign(new Error(`kill ${errno}`), { code: errno });
         }
+        if (signal === 0) {
+          // A probe, as the kernel answers it: a group with a member (a zombie is one) is there; an empty group is ESRCH.
+          if (target < 0 && !alive.some((one) => one.pgid === -target)) {
+            throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+          }
+
+          return true;
+        }
         const gone = reacts(signal, target);
         alive = alive.filter((one) => !gone.includes(one.pid));
 
         return true;
       },
-      snapshot: () => table(...alive),
+      snapshot: () => {
+        reads += 1;
+
+        return table(...alive);
+      },
+      entry: (pid) => {
+        entryPids.push(pid);
+
+        return alive.find((one) => one.pid === pid);
+      },
       pause: (ms) => {
+        pauses.push(ms);
         clock += ms;
 
         return Promise.resolve();
@@ -64,7 +93,7 @@ test('a tree that obeys SIGTERM is ended without a SIGKILL, and the answer is cl
   const end = await terminateTree(100, () => assert.fail('the fallback ran for a signal nobody refused'), w.ops);
 
   assert.deepEqual(end, { clean: true });
-  assert.deepEqual(w.sent.map(([, signal]) => signal), ['SIGTERM'], 'a tree that obeyed was forced anyway');
+  assert.deepEqual(w.sent.map(([, signal]) => signal).filter((signal) => signal !== 0), ['SIGTERM'], 'a tree that obeyed was forced anyway');
   assert.equal(w.sent[0]?.[0], -100, 'the group, not the lone pid, was signalled');
 });
 
@@ -74,7 +103,7 @@ test('a member that ignores SIGTERM gets SIGKILL only after the grace, and the a
   const end = await terminateTree(100, () => undefined, w.ops);
 
   assert.deepEqual(end, { clean: true });
-  assert.deepEqual(w.sent.map(([, signal]) => signal), ['SIGTERM', 'SIGKILL']);
+  assert.deepEqual(w.sent.map(([, signal]) => signal).filter((signal) => signal !== 0), ['SIGTERM', 'SIGKILL']);
   assert.ok(w.now() >= KILL_GRACE_MS, `SIGKILL came after ${w.now()} ms, inside the ${KILL_GRACE_MS} ms grace`);
 });
 
@@ -113,7 +142,7 @@ test('a member that LEFT the group is found by the parent chain BEFORE the signa
   // 100 leads the group; 101 is its child in the group; 102 is 101's child that called setsid: group 102.
   const w = world(
     [entry(100, 1, 100), entry(101, 100, 100), entry(102, 101, 102)],
-    (signal, target) => (signal === 'SIGTERM' && (target === -100 || target === 102) ? [100, 101, 102] : []),
+    (signal, target) => (signal !== 'SIGTERM' ? [] : target === -100 ? [100, 101] : target === 102 ? [102] : []),
   );
 
   const end = await terminateTree(100, () => undefined, w.ops);
@@ -141,6 +170,7 @@ test('a pid that came back as ANOTHER process is not signalled at the forced end
   let reborn = false;
   const w = world([entry(100, 1, 100), entry(102, 100, 102)], (signal, target) => (target === -100 && signal === 'SIGKILL' ? [100] : []));
   const real = w.ops.snapshot;
+  const realEntry = w.ops.entry;
   const ops: TreeOps = {
     ...w.ops,
     snapshot: () => {
@@ -148,6 +178,7 @@ test('a pid that came back as ANOTHER process is not signalled at the forced end
 
       return reborn ? new Map([...seen, [102, entry(102, 1, 102, 'S', 999)]]) : seen;
     },
+    entry: (pid) => (reborn && pid === 102 ? entry(102, 1, 102, 'S', 999) : realEntry(pid)),
     pause: async (ms) => {
       reborn = true;
       await w.ops.pause(ms);
@@ -159,11 +190,12 @@ test('a pid that came back as ANOTHER process is not signalled at the forced end
   assert.ok(!w.sent.some(([target, signal]) => target === 102 && signal === 'SIGKILL'), 'a stranger that reused the pid was killed');
 });
 
-test('a zombie is not a member that still runs', async () => {
+test('a group of ZOMBIES is not a tree that still runs: the one full look at the end of the wait says so — no SIGKILL, and clean', async () => {
   const w = world([entry(100, 1, 100, 'Z'), entry(101, 100, 100, 'Z')], () => []);
 
   assert.deepEqual(await terminateTree(100, () => undefined, w.ops), { clean: true }, 'finished processes awaiting a wait() held the termination');
-  assert.equal(w.now(), 0, 'it waited for zombies');
+  assert.deepEqual(w.sent.filter(([, signal]) => signal === 'SIGKILL'), [], 'zombies were forced');
+  assert.ok(w.tableReads() <= 3, `the table was read ${w.tableReads()} times for one wait`);
 });
 
 test('without a /proc the group probe is all there is: the termination waits on `kill(-pgid, 0)` instead', async () => {
@@ -177,6 +209,7 @@ test('without a /proc the group probe is all there is: the termination waits on 
       return true;
     },
     snapshot: () => undefined,
+    entry: () => undefined,
     pause: () => Promise.resolve(),
     now: () => 0,
   };
@@ -206,9 +239,9 @@ test('endVerifiedTree signals the process FIRST and lets its refusal throw, then
 });
 
 test('signalReach reports every refusal, and only refusals', () => {
-  const w = world([], () => [], { [-100]: 'EPERM', [102]: 'ESRCH' });
+  const w = world([entry(102, 100, 102)], () => [], { [-100]: 'EPERM', [102]: 'ESRCH' });
 
-  const failures = signalReach({ pgid: 100, outside: [entry(102, 100, 102)] }, 'SIGTERM', w.ops.send);
+  const failures = signalReach({ pgid: 100, outside: [entry(102, 100, 102)] }, 'SIGTERM', w.ops);
 
   assert.deepEqual(failures, ['kill EPERM']);
 });
@@ -240,7 +273,7 @@ test('the snapshot skips a process that exited while the listing was read, and a
   };
 
   assert.deepEqual([...snapshot(source).keys()], [1, 2]);
-  assert.equal(snapshot({ names: () => { throw new Error('ENOENT'); }, stat: () => '' }).size, 0);
+  assert.equal(snapshot({ names: () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); }, stat: () => '' }).size, 0);
 });
 
 test('descendants are walked transitively, children before their children, and the root is not one of them', () => {
@@ -248,4 +281,153 @@ test('descendants are walked transitively, children before their children, and t
 
   assert.deepEqual(descendantsOf(10, all).map((one) => one.pid), [11, 12]);
   assert.deepEqual(descendantsOf(99, all), []);
+});
+
+// ---------- the walk cannot loop (4) ----------
+
+test('a parent cycle in a table that was not read atomically cannot make the walk loop', () => {
+  // A pid reused between two reads: 10 names 11 as its parent while 11 names 10 — a snapshot is not atomic. The walk visits each pid once.
+  const cyclic = table(entry(10, 11, 10), entry(11, 10, 10), entry(12, 11, 12));
+
+  assert.deepEqual(descendantsOf(10, cyclic).map((one) => one.pid), [11, 12]);
+  assert.deepEqual(descendantsOf(12, cyclic).map((one) => one.pid), [], 'a leaf of a cyclic table has no descendants');
+  assert.deepEqual(descendantsOf(11, table(entry(11, 11, 11), entry(13, 11, 11))).map((one) => one.pid), [13], 'a process that names ITSELF as its parent is not its own child');
+});
+
+// ---------- the wait does not read the whole table every poll (6, 17) ----------
+
+test('waiting for a tree that will not go backs the poll off from 20 to 200 ms and reads the table a handful of times, not once per poll', async () => {
+  const w = world([entry(100, 1, 100), entry(101, 100, 100), entry(102, 101, 102)], () => []);
+
+  const end = await terminateTree(100, () => undefined, w.ops);
+
+  assert.equal(end.clean, false);
+  assert.deepEqual(w.pauses.slice(0, 6), [20, 40, 80, 160, 200, 200], 'the poll did not double from 20 ms up to 200 ms');
+  assert.ok(Math.max(...w.pauses) <= 200, 'the poll slowed past 200 ms');
+  assert.ok(w.pauses.length < 40, `${w.pauses.length} polls for ${KILL_GRACE_MS + CONFIRM_MS} ms: a flat 20 ms poll would be 175`);
+  assert.ok(w.tableReads() <= 4, `the whole table was read ${w.tableReads()} times: once before the signals, once to find joiners at SIGKILL, and one full look at the end of each wait`);
+  assert.ok(w.entryPids.every((pid) => pid === 102), `entries were read for pids that were not known members outside the group: ${[...new Set(w.entryPids)].join(', ')}`);
+  assert.ok(w.entryPids.length >= 2, 'the known member was never read before a signal: the fixture is wrong');
+});
+
+// ---------- one snapshot for every live child (7) ----------
+
+test('killTreesNow reads the process table ONCE for all the trees, and not at all when there are none', () => {
+  const w = world([entry(100, 1, 100), entry(102, 100, 102), entry(200, 1, 200), entry(202, 200, 202), entry(300, 1, 300)], () => []);
+
+  const refused = killTreesNow([100, 200, 300], w.ops);
+
+  assert.deepEqual(refused, []);
+  assert.equal(w.tableReads(), 1, 'a table read per live child: the shutdown path scaled with the number of children');
+  assert.deepEqual(w.sent, [[-100, 'SIGKILL'], [102, 'SIGKILL'], [-200, 'SIGKILL'], [202, 'SIGKILL'], [-300, 'SIGKILL']]);
+  assert.deepEqual(killTreesNow([], w.ops), []);
+  assert.equal(w.tableReads(), 1, 'the table was read for no child at all');
+});
+
+// ---------- a read that failed is reported (10) ----------
+
+/** A `/proc` whose reads fail with `code`, for `failing` names; the others answer. */
+function procWith(failing: Record<string, string>): ProcSource {
+  const lines: Record<string, string> = {
+    1: '1 (init) S 0 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 5 0 0 0',
+    2: '2 (x) S 1 2 2 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 6 0 0 0',
+  };
+
+  return {
+    names: () => ['1', '2', '3'],
+    stat: (name) => {
+      const code = failing[name];
+      if (code !== undefined) {
+        throw Object.assign(new Error(`${code}: stat`), { code });
+      }
+
+      return lines[name] ?? '';
+    },
+  };
+}
+
+test('only a process that is GONE (ENOENT, ESRCH) is skipped: any other failed read is thrown, naming the process', () => {
+  assert.deepEqual([...snapshot(procWith({ 3: 'ENOENT' })).keys()], [1, 2], 'ENOENT is a process that exited');
+  assert.deepEqual([...snapshot(procWith({ 3: 'ESRCH' })).keys()], [1, 2], 'ESRCH is a process that exited');
+  for (const code of ['EACCES', 'EIO', 'EMFILE']) {
+    assert.throws(() => snapshot(procWith({ 2: code })), (reason: unknown) => reason instanceof ProcReadError && reason.message.includes('/proc/2/stat') && reason.message.includes(code), code);
+  }
+  assert.throws(() => snapshot({ names: () => { throw Object.assign(new Error('EACCES: listing'), { code: 'EACCES' }); }, stat: () => '' }), ProcReadError, 'a directory that cannot be listed is not an empty one');
+  assert.throws(() => snapshot({ names: () => ['4'], stat: () => 'garbled text without a close bracket' }), /could not be parsed/u, 'a line that is no stat line is not a vanished process');
+  assert.throws(() => entryOfPid(2, procWith({ 2: 'EACCES' })), ProcReadError);
+  assert.equal(entryOfPid(3, procWith({ 3: 'ENOENT' })), undefined);
+});
+
+test('an unreadable process table is an answer that is NOT clean, with the reason — and the group is still signalled', async () => {
+  const w = world([entry(100, 1, 100)], (signal) => (signal === 'SIGTERM' ? [100] : []));
+  const ops: TreeOps = { ...w.ops, snapshot: () => { throw new ProcReadError('/proc/7/stat could not be read', new Error('EACCES: permission denied')); } };
+
+  const end = await terminateTree(100, () => undefined, ops);
+
+  assert.equal(end.clean, false, 'a tree whose descendants could not be looked for was reported as cleanly ended');
+  assert.match(end.clean ? '' : end.failed, /process table could not be read.*EACCES/u);
+  assert.ok(w.sent.some(([target, signal]) => target === -100 && signal === 'SIGTERM'), 'the group was not signalled because the table could not be read');
+});
+
+test('killTreesNow and endVerifiedTree say so when the table could not be read, and still signal the group', () => {
+  const w = world([entry(100, 1, 100)], () => []);
+  const ops: TreeOps = { ...w.ops, snapshot: () => { throw new ProcReadError('/proc/7/stat could not be read', new Error('EACCES')); } };
+
+  const now = killTreesNow([100], ops);
+  const verified = endVerifiedTree(100, ops);
+
+  assert.equal(now.length, 1);
+  assert.match(now[0] ?? '', /process table could not be read/u);
+  assert.match(verified[0] ?? '', /process table could not be read/u);
+  assert.deepEqual(w.sent.filter(([, signal]) => signal === 'SIGKILL').map(([target]) => target), [-100, 100, -100]);
+});
+
+// ---------- the start tick is checked before EVERY pid signal (13) ----------
+
+test('a member is read again before the FIRST SIGTERM: a stranger that holds its pid by then is not signalled', async () => {
+  // 102 was a setsid member when the table was read; by the SIGTERM a stranger (another start tick) has its pid.
+  const w = world([entry(100, 1, 100), entry(102, 100, 102)], (_signal, target) => (target === -100 ? [100] : []));
+  const ops: TreeOps = { ...w.ops, entry: (pid) => (pid === 102 ? entry(102, 1, 102, 'S', 999) : w.ops.entry(pid)) };
+
+  await terminateTree(100, () => undefined, ops);
+
+  assert.ok(!w.sent.some(([target]) => target === 102), 'a stranger that took the pid was sent a signal');
+  assert.ok(w.sent.some(([target]) => target === -100), 'the group, which is the leader\'s own, was not signalled');
+});
+
+test('the same read stands before SIGKILL in killTreesNow, and a member that cannot be checked is reported and left alone', () => {
+  const w = world([entry(100, 1, 100), entry(102, 100, 102), entry(103, 100, 103)], () => []);
+  const ops: TreeOps = {
+    ...w.ops,
+    entry: (pid) => {
+      if (pid === 102) {
+        return entry(102, 1, 102, 'S', 999);
+      }
+      throw new ProcReadError(`/proc/${pid}/stat could not be read`, new Error('EACCES'));
+    },
+  };
+
+  const refused = killTreesNow([100], ops);
+
+  assert.deepEqual(w.sent, [[-100, 'SIGKILL']], 'a pid was signalled that could not be shown to be the process that was seen');
+  assert.equal(refused.length, 1);
+  assert.match(refused[0] ?? '', /process 103 could not be checked.*not signalled/u);
+});
+
+test('a member that is a ZOMBIE by the time it would be signalled is left alone: there is nothing to end', () => {
+  const w = world([entry(100, 1, 100), entry(102, 100, 102, 'Z')], () => []);
+
+  assert.deepEqual(killTreesNow([100], { ...w.ops, snapshot: () => table(entry(100, 1, 100), entry(102, 100, 102)) }), []);
+  assert.deepEqual(w.sent, [[-100, 'SIGKILL']]);
+});
+
+// ---------- the refusals of an orphan's tree reach the sweep (9, 15) ----------
+
+test('endVerifiedTree RETURNS the refusals of the group and of every descendant, so a caller cannot report a refused tree as ended', () => {
+  const w = world([entry(100, 1, 100), entry(102, 100, 102)], () => [], { [-100]: 'EPERM', [102]: 'EPERM' });
+
+  const refused = endVerifiedTree(100, w.ops);
+
+  assert.deepEqual(refused, ['kill EPERM', 'kill EPERM']);
+  assert.deepEqual(w.sent.map(([target]) => target), [100, -100, 102], 'the leader first, then the group, then the member that left it');
 });
