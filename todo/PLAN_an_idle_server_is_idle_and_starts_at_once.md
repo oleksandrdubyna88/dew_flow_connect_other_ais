@@ -159,6 +159,16 @@ by the client's own timeout only; the start's parts each carry a ceiling (decide
 
 **Open tail.** A settings write (the panel's provider switch at 16:50Z on 2026-10-06 was one) makes every running server rebuild its `PanelService` on the next call (`PanelServiceHost.Current`), and that constructor still runs the startup sweeps — orphaned rounds over every session file, the consultation re-projection — inside the call, under the host's lock. D1 makes the escalation part cheap; the rest was left as it was (the plan's constraint: the reload path keeps today's behaviour). Measured on 2026-10-07: the provider row itself does not change the start ([RESULTS](../research/RESULTS_idle_cpu_and_slow_start.md), *Was it the codex probe? No*).
 
+## Boundaries
+
+With [PLAN_data_folder_backup.md](PLAN_data_folder_backup.md), which adds one background job after `Ready`.
+
+| Item | Which plan builds it | The other plan's part |
+|---|---|---|
+| A fast start on a slow data folder: the writes before the transport (`Program.cs:2257-2317`) | not the backup plan; a follow-up of this plan | the backup plan adds nothing before the transport, only one background job after `Ready` (its E2.S1), and tests that the start stays fast with a slow or missing backup folder (its E2.S2) |
+
+Order: the backup plan can go first. Disjoint: the one-minute sweep, the escalation retention and the consultants survey.
+
 ## Definition of Done
 
 - [ ] Both RED observations and both GREEN observations recorded.

@@ -107,6 +107,16 @@ family checks.
 2. **Many writers** — the scan test is what keeps a new one from going around the maker.
 3. **The extension's own refusal** of its launches already holds; this is the server's half only.
 
+## Boundaries
+
+With [PLAN_data_folder_backup.md](PLAN_data_folder_backup.md), which adds a backup folder that a person names.
+
+| Item | Which plan builds it | The other plan's part |
+|---|---|---|
+| A named folder that is never created | this plan, for the data folder; the backup plan, for the backup folder (its D3: coai makes only its own folders inside the folder a person named, and a home only by a press) | `<data>/backup/` (the lease, the state, the staging and the manifests) is one more creation site inside the data folder, and it goes through this plan's maker and census |
+
+Order: the backup plan can go first. Disjoint: the round engine, the consultant, the chat.
+
 ## Definition of Done
 
 - [ ] One server-side maker; no write under the data directory goes around it (scan test).
