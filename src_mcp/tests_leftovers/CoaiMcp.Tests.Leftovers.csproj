@@ -8,6 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- TestContext, AssemblyFixtureAttribute and Assert without the runner: this is not a test project. -->
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Sinks.File" />
     <PackageReference Include="xunit.v3.extensibility.core" />
     <PackageReference Include="xunit.v3.assert" />
   </ItemGroup>
