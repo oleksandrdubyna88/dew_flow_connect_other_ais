@@ -81,6 +81,7 @@ import { bugzServerThisSide, readerFor, reportRefusal, saveSetting, userLayer, w
 import { foldedWrite } from './catalogEdit';
 import { asRecord } from './catalogLaunch';
 import { ALSO_MEMORY_KEY, type AlsoMemory, memoryFrom, rememberedFrom } from './consultantAlsoMemory';
+import { furtherConsultants } from './consultantFurther';
 import { type PressPorts, pressConsultant, pressFor } from './consultantManyHost';
 import { clientFilesFor, ClientReader } from './mcpClientsRead';
 import { MOVE_RECORD } from './dataCommands';
@@ -576,6 +577,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     return new ConsultantHealthPanel({
       dataDir, storage: this.context.globalStorageUri, render: () => { void this.render(); },
       modelRows: () => this.vendorsHere(),
+      // The further consultants the stored setting names now: their check files are watched and a press of their Check is placed against them (E2.S4).
+      furtherConsultants: () => furtherConsultants(asRecord(this.read(vscode.workspace.getConfiguration('coai'))('consultants'))),
       // The row exactly as coai-mcp reads it — through the settings file's own wire, switched on for the check.
       rowInput: (row) => checkInputOf(row, knownServerVersion(this.context.globalStorageUri, this.context.globalState), this.features?.known() ?? []),
     });

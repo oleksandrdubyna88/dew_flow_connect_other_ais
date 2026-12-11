@@ -1,4 +1,5 @@
 import { promises as fsp } from 'node:fs';
+import { healthKey } from './consultantHealthKey';
 import { healthPaths } from './consultantHealthRead';
 
 /**
@@ -21,22 +22,7 @@ export interface HealthPlan {
   readonly moves: readonly { readonly from: string; readonly to: string }[];
 }
 
-/**
- * The characters a file name cannot hold on either family of OS — the server's `FileName.Safe` swaps its own platform's for `_`.
- * The extension swaps the Windows set (and every control character), a superset of Linux's: a name with a colon in it would be kept
- * by a Linux server and swapped here, which is the one place the two can differ — a row id is a short lower-case word in practice.
- */
-const UNSAFE = '<>:"/\\|?*';
-
-/** A name as a file name holds it. */
-function safe(name: string): string {
-  return Array.from(name, (one) => (one.charCodeAt(0) < 32 || UNSAFE.includes(one) ? '_' : one)).join('');
-}
-
-/** The key a consultant's health files are filed under: the caller kind for the first, `also-<kind>-<name>` for each further one. */
-export function healthKey(kind: string, position: number, name: string): string {
-  return position === 0 ? kind : `also-${kind}-${safe(name)}`;
-}
+export { healthKey };
 
 /**
  * What to do with the health files when a caller's consultants go from `before` to `after` (names, in order).

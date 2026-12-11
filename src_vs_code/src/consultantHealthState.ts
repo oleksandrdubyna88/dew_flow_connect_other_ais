@@ -14,6 +14,8 @@ import {
   failureLabel,
   utcShort,
 } from './consultantHealth';
+import { FEATURES } from './binaryFeatures';
+import { healthKey } from './consultantHealthKey';
 import { type SideFiles, seenOf } from './consultantHealthRead';
 import type { ConsultSettings, ResolvedConsultant } from './consultSettings';
 
@@ -103,9 +105,12 @@ export interface CheckLine {
 }
 
 export interface CheckButton {
+  /** What a press names: the caller kind for a caller's first consultant, `also-<kind>-<name>` for a further one (D13). */
   readonly id: string;
   readonly disabled: boolean;
   readonly label: string;
+  /** Why the button is disabled for a reason other than a check running — the installed coai-mcp cannot check this consultant. */
+  readonly reason?: string;
 }
 
 export interface SnippetBlock {
@@ -118,6 +123,8 @@ export interface SnippetBlock {
 /** One side's block under one caller's row. */
 export interface SideBlock {
   readonly kind: string;
+  /** Which consultant the block is about, said only while the caller asks several — empty for a caller with one, whose block is as it always was. */
+  readonly who: string;
   readonly side: string;
   readonly readOnly: boolean;
   /** When the facts were taken, or empty when nothing was. */
@@ -142,33 +149,65 @@ export interface RowHealth {
   readonly otherSides: readonly SideBlock[];
 }
 
-/** One caller's health, on this side and every other side named. */
-export function rowHealth(kind: string, identity: RowIdentity, state: ConsultantHealthState): RowHealth {
+/**
+ * Which consultant of a caller a health block is about (E2.S4 of todo/PLAN_cons_asks_several_consultants.md).
+ *
+ * <p>The first consultant is the caller's own row, file and key, exactly as before several were possible; a further one is found by its
+ * name in the survey's `consultant` member and filed under `also-<kind>-<name>` (D13).</p>
+ */
+export interface WhichConsultant {
+  /** The name the server tells it by — its catalog row's id, else its vendor's. */
+  readonly name: string;
+  /** Its place in the caller's list: 0 is the first. */
+  readonly position: number;
+  /** Whether the caller asks more than one consultant — then each block says whose it is. */
+  readonly several: boolean;
+  /** What the installed coai-mcp lists (`PanelState.serverFeatures`): `undefined` until it has answered, which is not an older binary. */
+  readonly features: readonly string[] | undefined;
+}
+
+/** A caller's only consultant, which is what every call that names no consultant means. */
+const FIRST_ALONE: WhichConsultant = { name: '', position: 0, several: false, features: undefined };
+
+/** The consultant a block is about, with the key its files are filed under — decided once. */
+interface Subject extends WhichConsultant {
+  readonly kind: string;
+  readonly key: string;
+}
+
+function subjectOf(kind: string, which: WhichConsultant): Subject {
+  return { ...which, kind, key: healthKey(kind, which.position, which.name) };
+}
+
+/** One consultant's health, on this side and every other side named. */
+export function rowHealth(kind: string, identity: RowIdentity, state: ConsultantHealthState, which: WhichConsultant = FIRST_ALONE): RowHealth {
+  const subject = subjectOf(kind, which);
+
   return {
-    thisSide: thisSideBlock(kind, identity, state.thisSide, state.nowMs),
-    otherSides: state.otherSides.map((side) => otherSideBlock(kind, side, state.nowMs)),
+    thisSide: thisSideBlock(subject, identity, state.thisSide, state.nowMs),
+    otherSides: state.otherSides.map((side) => otherSideBlock(subject, side, state.nowMs)),
   };
 }
 
 /**
- * One CALLER's health block, decided against the consultant its entry RESOLVES to (research/PLAN_one_model_catalog.md
- * E5.1b) — drawn under each caller's pick (`consultantPicks.pickHtml`). Both Consultant tabs drew by it until E5.3
- * removed the old page's caller definitions.
+ * One consultant's health block — the caller's first (position 0, under the kind's own key) or a further one (under `also-<kind>-<name>`) —
+ * drawn under each pick (`consultantPicks.pickHtml`), decided against the consultant its entry RESOLVES to (research/PLAN_one_model_catalog.md
+ * E5.1b), found in the survey by its name, and told whether the installed coai-mcp can check it at all.
  *
  * <p><b>Why the resolved pair, and why one function.</b> The server reports the consultant it RESOLVED — through
  * `--consultants`, the vendor and the model it would run — and a failure is hidden when it is about another pair than
  * the row names (`aboutAnother`, `currentFailure`). A pick is stored as a bare reference to a catalog
  * row (`{ vendor: 'deep-high' }`, no model); matched by what is STORED, the row's own failure — reported with the row's
  * model — would be filtered away as "about another consultant". `consult.byCaller` holds what the entry means, model
- * materialised, which is what the server compared.</p>
+ * materialised, which is what the server compared. A caller the map does not hold is matched as no consultant at all (an empty pair).</p>
  *
- * <p>A caller the map does not hold is matched as no consultant at all (an empty pair), since an absent entry draws an
- * unplaceable row named ''.</p>
+ * @param features what the installed coai-mcp lists, or `undefined` before it has answered
  */
-export function callerHealth(kind: string, consult: ConsultSettings, state: ConsultantHealthState): RowHealth {
-  // The FIRST consultant: `<kind>` is the key of the caller's first consultant (D13 of todo/PLAN_cons_asks_several_consultants.md), so
-  // this block is about it. A further consultant's block is E2.S4's, under its own key.
-  return rowHealth(kind, resolvedIdentity(consult.byCaller[kind]?.[0]), state);
+export function consultantHealth(kind: string, position: number, consult: ConsultSettings, state: ConsultantHealthState, features: readonly string[] | undefined): RowHealth {
+  const stored = consult.stored[kind] ?? [];
+  const which: WhichConsultant = { name: stored[position]?.vendor ?? '', position, several: stored.length > 1, features };
+
+  return rowHealth(kind, resolvedIdentity(consult.byCaller[kind]?.[position]), state, which);
 }
 
 /** The pair a resolved entry names — a definition's and an unplaceable entry's alike, since both carry them. */
@@ -182,34 +221,50 @@ const NO_CONSULTANT: RowIdentity = { vendor: '', model: '' };
 /** The states during which a Check must not be pressed again. */
 const RUNNING = ['checking', 'already-checking'];
 
-function thisSideBlock(kind: string, identity: RowIdentity, side: ThisSideHealth, nowMs: number): SideBlock {
+function thisSideBlock(subject: Subject, identity: RowIdentity, side: ThisSideHealth, nowMs: number): SideBlock {
   const report = reportOf(side.probe);
-  const row = rowFor(report, kind);
-  const check = thisSideCheck({ kind, row, report, side, identity, nowMs });
+  const row = rowFor(report, subject);
+  const check = thisSideCheck({ key: subject.key, row, report, side, identity, nowMs });
+  const older = cannotCheck(subject, side.probe);
 
   return {
-    ...facts(kind, side.label, report, row, identity),
+    ...facts(subject, side.label, report, row, identity),
     readOnly: false,
-    notices: [...probeNotices(side.probe), ...rowNotices(report, row, identity)],
+    notices: [...probeNotices(side.probe), ...(older ? [OLDER_BINARY] : rowNotices(report, row, identity, subject.position > 0))],
     check,
-    checkButton: row?.available === true ? checkButton(kind, check.busy) : undefined,
-    snippet: snippetOf(kind, row),
+    checkButton: older ? { id: subject.key, disabled: true, label: 'Check', reason: OLDER_BINARY } : availableButton(subject.key, row, check.busy),
+    snippet: snippetOf(subject.key, row),
     pointer: '',
   };
 }
 
-function otherSideBlock(kind: string, side: OtherSideHealth, nowMs: number): SideBlock {
+/**
+ * Said where a further consultant's block would be, and on its Check button's title: the installed coai-mcp asks only a caller's first
+ * model (it skips the `also` the extension then never writes to it), so there is nothing of the further consultant to check.
+ */
+const OLDER_BINARY = 'The installed coai-mcp asks only the first model of a caller, so this one cannot be checked — update coai-mcp from the ConnectOtherAIs panel.';
+
+/** A further consultant, an installed binary that has answered `--features` without `consultantsMany`, and one actually installed. */
+function cannotCheck(subject: Subject, probe: ProbeShown): boolean {
+  return subject.position > 0 && probe.kind !== 'not-installed' && subject.features !== undefined && !subject.features.includes(FEATURES.consultantsMany);
+}
+
+function availableButton(key: string, row: ConsultantRow | undefined, busy: boolean): CheckButton | undefined {
+  return row?.available === true ? checkButton(key, busy) : undefined;
+}
+
+function otherSideBlock(subject: Subject, side: OtherSideHealth, nowMs: number): SideBlock {
   const report = foundReport(side.files);
-  const row = rowFor(report, kind);
+  const row = rowFor(report, subject);
   // On that side its OWN consultant is the identity: its settings are its own, and this window's row says nothing about them.
-  const base = facts(kind, side.label, report, row, identityOf(row));
+  const base = facts(subject, side.label, report, row, identityOf(row));
 
   return {
     ...base,
     readOnly: true,
     notices: otherNotices(side, row),
     failure: relabelled(base.failure, side.label),
-    check: otherSideCheck(side, kind, row, nowMs),
+    check: otherSideCheck(side, subject.key, row, nowMs),
     checkButton: undefined,
     snippet: undefined,
     pointer: pointerTo(side.label),
@@ -222,8 +277,14 @@ function foundReport(files: SideFiles | undefined): ConsultantsReport | undefine
   return report?.kind === 'found' ? report.value : undefined;
 }
 
-function rowFor(report: ConsultantsReport | undefined, kind: string): ConsultantRow | undefined {
-  return report?.consultants.find((one) => one.callerKind === kind);
+/**
+ * The survey's row of one consultant: a caller's first is its first row of the kind (an older report, with no `consultant` member, has no
+ * other); a further one is the later row that names it. A name is compared without case, as the server asks each name once.
+ */
+function rowFor(report: ConsultantsReport | undefined, at: { readonly kind: string; readonly position: number; readonly name: string }): ConsultantRow | undefined {
+  const rows = (report?.consultants ?? []).filter((one) => one.callerKind === at.kind);
+
+  return at.position === 0 ? rows[0] : rows.slice(1).find((one) => one.consultant.toLowerCase() === at.name.toLowerCase());
 }
 
 const NOBODY: RowIdentity = { vendor: '', model: '' };
@@ -238,10 +299,11 @@ function relabelled(failure: FailureLine | undefined, label: string): FailureLin
 
 /** What both sides show the same way: the CLI, the limitation, the current failure, the time, the agy fact. */
 function facts(
-  kind: string, label: string, report: ConsultantsReport | undefined, row: ConsultantRow | undefined, identity: RowIdentity,
-): Pick<SideBlock, 'kind' | 'side' | 'asOf' | 'cli' | 'limitation' | 'failure' | 'agyFact'> {
+  subject: Subject, label: string, report: ConsultantsReport | undefined, row: ConsultantRow | undefined, identity: RowIdentity,
+): Pick<SideBlock, 'kind' | 'who' | 'side' | 'asOf' | 'cli' | 'limitation' | 'failure' | 'agyFact'> {
   return {
-    kind,
+    kind: subject.kind,
+    who: subject.several ? subject.name : '',
     side: label,
     asOf: asOfOf(report),
     cli: cliOf(row),
@@ -284,12 +346,12 @@ function unansweredNotice(why: string, last: ConsultantsReport | undefined): str
 }
 
 /** What to say about this caller's row in an answer — absent, refused, or about another consultant than the row names. */
-function rowNotices(report: ConsultantsReport | undefined, row: ConsultantRow | undefined, identity: RowIdentity): readonly string[] {
+function rowNotices(report: ConsultantsReport | undefined, row: ConsultantRow | undefined, identity: RowIdentity, further = false): readonly string[] {
   if (report === undefined) {
     return [];
   }
   if (row === undefined) {
-    return ['The MCP server did not report this caller kind.'];
+    return [further ? 'The MCP server did not report this consultant.' : 'The MCP server did not report this caller kind.'];
   }
 
   return [...refusal(row), ...unreadableHealth(row), ...aboutAnother(row, identity)];
@@ -489,7 +551,8 @@ function found(file: HealthFile<CheckRecord> | undefined): CheckRecord | undefin
  */
 /** Everything this side's check line is decided from. */
 interface ThisSideCheckInputs {
-  readonly kind: string;
+  /** The key the consultant's check is filed under (`<kind>` for a caller's first). */
+  readonly key: string;
   readonly row: ConsultantRow | undefined;
   /** The server's answer the row came from — WHEN it was taken decides whether it settled a check on disk. */
   readonly report: ConsultantsReport | undefined;
@@ -499,11 +562,11 @@ interface ThisSideCheckInputs {
 }
 
 function thisSideCheck(inputs: ThisSideCheckInputs): CheckLine {
-  const { kind, row, report, side, identity, nowMs } = inputs;
-  const run = side.runs[kind];
-  const file = fileOf(side.files, kind);
+  const { key, row, report, side, identity, nowMs } = inputs;
+  const run = side.runs[key];
+  const file = fileOf(side.files, key);
   const best = newest([candidate(row?.check), runCandidate(run), onDiskCandidate(found(file), report, run, nowMs)]);
-  const line = side.checking.includes(kind) ? startingLine(best) : checkLine(best, 'this side', unreadableOf(file), identity);
+  const line = side.checking.includes(key) ? startingLine(best) : checkLine(best, 'this side', unreadableOf(file), identity);
 
   return { ...line, lines: [...line.lines, ...runNote(run, best)] };
 }
@@ -669,13 +732,18 @@ const RUN_NOTES: Readonly<Record<'too-old' | 'refused' | 'crashed', (result: Che
 };
 
 /** The consultant THIS side's server reported for a caller kind — what a Check's confirmation names. */
-export function reportedAbout(probe: ProbeShown, kind: string): RowIdentity {
-  return identityOf(rowFor(reportOf(probe), kind));
+export function reportedAbout(probe: ProbeShown, kind: string, consultant = ''): RowIdentity {
+  return identityOf(rowFor(reportOf(probe), placeOf(kind, consultant)));
+}
+
+/** Where a press names a consultant: the caller's first when no name is given, else the further one of that name. */
+function placeOf(kind: string, consultant: string): { readonly kind: string; readonly position: number; readonly name: string } {
+  return { kind, position: consultant.length === 0 ? 0 : 1, name: consultant };
 }
 
 /** The allow rule THIS side's server sent for a caller kind — what a Copy press copies, and nothing it did not send. */
-export function reportedSnippet(probe: ProbeShown, kind: string): { readonly text: string; readonly settingsPath: string } | undefined {
-  const snippet = snippetOf(kind, rowFor(reportOf(probe), kind));
+export function reportedSnippet(probe: ProbeShown, kind: string, consultant = ''): { readonly text: string; readonly settingsPath: string } | undefined {
+  const snippet = snippetOf(kind, rowFor(reportOf(probe), placeOf(kind, consultant)));
 
   return snippet === undefined ? undefined : { text: snippet.text, settingsPath: snippet.settingsPath };
 }

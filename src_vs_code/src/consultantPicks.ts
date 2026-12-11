@@ -3,7 +3,7 @@ import { optionHtml, rowName, rowPicks, rowsFor, type PickOption } from './catal
 import { type AlsoMemory, lostAlso } from './consultantAlsoMemory';
 import { callerLabel, chooseConsultant, type PickWrites } from './consultantEdit';
 import { MAX_CONSULTANTS } from './consultantList';
-import { type ConsultantHealthState, callerHealth } from './consultantHealthState';
+import { type ConsultantHealthState, consultantHealth } from './consultantHealthState';
 import { healthBlock } from './consultantHealthView';
 import { escapeHtml } from './escapeHtml';
 import { help } from './panelControls';
@@ -146,6 +146,8 @@ function modelWords(model: string): string {
 /** What the Cons tab knows about the several-consultants guard beside the stored map: the last `also` this extension wrote (D14). */
 export interface ManyView {
   readonly memory: AlsoMemory;
+  /** What the installed coai-mcp lists, or `undefined` until it has answered — a further consultant's Check is disabled against one without `consultantsMany`. */
+  readonly features?: readonly string[] | undefined;
 }
 
 /** Said under a caller that asks (or may ask) more than one model — what asking several means for the call. */
@@ -195,7 +197,7 @@ function labelOf(caller: { id: string; label: string }, at: number): string {
   return at === 0 ? `${help('consultCaller')}${escapeHtml(caller.label)} asks` : 'and also asks';
 }
 
-/** One picker of one caller, with what it runs on and what is said about the pick; the first also carries the caller's health block. */
+/** One picker of one caller, with what it runs on, what is said about the pick, and the health block of the consultant it picks. */
 function pickerHtml(picks: CallerPicks, at: number, healthHtml: string): string {
   const { caller, chosen, rows } = picks;
   const held = heldIds(caller.id, chosen);
@@ -207,7 +209,7 @@ function pickerHtml(picks: CallerPicks, at: number, healthHtml: string): string 
   <label for="${id}">${labelOf(caller, at)}</label>
   <select id="${id}" data-setting="consultantRow" data-caller="${caller.id}" data-position="${at}">${view.options.map((one) => optionHtml(one, view.selected)).join('')}</select>${pickerLinks(caller.id, at, chosen.length)}
   <div class="hint">${escapeHtml(resolved === undefined ? '' : runsOn(resolved))}</div>${hintLine('stranded', view.note) + hintLine('unpicked', view.unpicked)}
-${at === 0 ? healthHtml : ''}
+${healthHtml}
 </div>`;
 }
 
@@ -263,8 +265,7 @@ function tailHtml(picks: CallerPicks, consult: ConsultSettings, many: ManyView):
 /** One caller: its pickers in order, the picker that adds one, and what is said about asking several. */
 function pickHtml(caller: { id: string; label: string }, consult: ConsultSettings, rows: readonly Vendor[], health: ConsultantHealthState | undefined, many: ManyView): string {
   const picks = picksOf(caller, consult, rows);
-  const healthHtml = pickHealth(caller.id, consult, health);
-  const pickers = picks.chosen.map((_one, at) => pickerHtml(picks, at, healthHtml)).join('\n');
+  const pickers = picks.chosen.map((_one, at) => pickerHtml(picks, at, pickHealth(caller.id, at, consult, health, many.features))).join('\n');
 
   return `<div class="consult-caller" data-caller="${caller.id}">
 ${pickers}${tailHtml(picks, consult, many)}
@@ -272,12 +273,12 @@ ${pickers}${tailHtml(picks, consult, many)}
 }
 
 /**
- * The caller's health block under its first pick (each side's facts, this side's paid Check, agy's allow rule and its Copy),
- * decided by `callerHealth` and drawn by `healthBlock` (research/PLAN_one_model_catalog.md E5.1b). Empty while the panel has
- * no health to give.
+ * The health block under one pick (each side's facts, this side's paid Check, agy's allow rule and its Copy), decided by
+ * `consultantHealth` and drawn by `healthBlock` (research/PLAN_one_model_catalog.md E5.1b; one per consultant since E2.S4 of
+ * todo/PLAN_cons_asks_several_consultants.md). Empty while the panel has no health to give.
  */
-function pickHealth(kind: string, consult: ConsultSettings, health: ConsultantHealthState | undefined): string {
-  return healthBlock(health === undefined ? undefined : callerHealth(kind, consult, health));
+function pickHealth(kind: string, position: number, consult: ConsultSettings, health: ConsultantHealthState | undefined, features: readonly string[] | undefined): string {
+  return healthBlock(health === undefined ? undefined : consultantHealth(kind, position, consult, health, features));
 }
 
 /**

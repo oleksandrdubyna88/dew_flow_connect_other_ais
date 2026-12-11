@@ -65,7 +65,7 @@ const { roundCountsMergedSeam } = await import('./seam-round-counts-merged.mjs')
 // The vendor gauge (story 6.2): the slot's reading and the derived figures, read and drawn by the extension's own code.
 const { gaugeSeam } = await import('./seam-gauge.mjs');
 const { consultantRowSeam } = await import('./seam-consultant-row.mjs');
-const { consultantManySeam } = await import('./seam-consultant-many.mjs');
+const { consultantManySeam, consultantManyHealthSeam } = await import('./seam-consultant-many.mjs');
 const { featuresSeam } = await import('./seam-features.mjs');
 // The question consultant's roots of the other OS: the page's decision against the server's, one root at a time.
 const { qconsultRootsSeam } = await import('./seam-qconsult-roots.mjs');
@@ -779,6 +779,18 @@ if (consulted === undefined) {
 if (!String(consulted.advice).includes('token stream')) {
   await consultFail(`the row reached the log without its advice: ${JSON.stringify(consulted).slice(0, 400)}`);
 }
+
+// The several-consultants leg's HEALTH half (E2.S4 of the cons plan): the real binary asks two consultants of one caller, and the extension's
+// own key, survey placement and health-file move are run against the files it wrote.
+let manyHealth;
+try {
+  manyHealth = await consultantManyHealthSeam({
+    binary, fail: (why) => { throw new Error(why); }, timeoutMs: TIMEOUT_MS, dataDir, repoPath, cli, serverSession, answerOf,
+  });
+} catch (e) {
+  await consultFail(`the several-consultants health leg failed: ${e.message}`);
+}
+console.log(`  ok  two consultants of one caller asked by the real server: their health files are where the extension looks (${manyHealth.files.length}), and removing the first moves the second's into the caller's`);
 
 // ----------------------------------------------------------------------------------------------
 // The FOURTH leg: the DEFINITION crosses — a consultant with NO reviewer row answers.

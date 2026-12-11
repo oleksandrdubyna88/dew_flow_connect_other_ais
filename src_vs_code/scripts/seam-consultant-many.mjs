@@ -7,7 +7,7 @@
  * every cons by name). A binary without the feature must not be handed the member, which an older server skips without a word.</p>
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -81,6 +81,101 @@ function consultantsIn(binary, dataDir, timeoutMs) {
         return;
       }
       done(JSON.parse(out));
+    });
+  });
+}
+
+/**
+ * The health half of the several-consultants seam (E2.S4 of the cons plan): the REAL binary asks two consultants of one caller, and the
+ * extension's own code finds and moves the files it wrote.
+ *
+ * <p>Every unit test of the extension's key and its move reads names the extension built; this leg runs the server that builds the same
+ * names (`ConsultHealthKeys`) and holds the two level: the answer files of a `cons` call that asked two consultants are where
+ * `healthPaths` and `healthKey` look; the survey's rows are placed by `rowKeys`; a check of the second consultant names the key it files
+ * itself under; and `planHealthMoves` + `applyHealthPlan` — what removing the first consultant does — turn the second's files into the
+ * caller's own, with the very bytes the server wrote.</p>
+ *
+ * @param {{ binary: string, fail: (why: string) => never, timeoutMs: number, dataDir: string, repoPath: string, cli: string,
+ *   serverSession: (env?: Record<string, string>) => any, answerOf: (reply: unknown) => any }} on the leg's parts, from run-seam.mjs
+ * @returns {Promise<{ files: string[], moved: string }>} what it saw, for its line
+ */
+export async function consultantManyHealthSeam({ binary, fail, timeoutMs, dataDir, repoPath, cli, serverSession, answerOf }) {
+  const { healthKey, rowKeys } = await import('../out/consultantHealthKey.js');
+  const { healthPaths } = await import('../out/consultantHealthRead.js');
+  const { applyHealthPlan, planHealthMoves } = await import('../out/consultantHealthMove.js');
+  const { parseConsultantsAnswer, parseCheckDocument } = await import('../out/consultantHealth.js');
+
+  const row = (id, model) => ({ id, runtime: 'codex', model, enabled: false, plan: false, code: false, uses: ['consultant'], baseUrl: '', executablePath: cli, pricePerMillionIn: 0, pricePerMillionOut: 0 });
+  const rows = [row('seam-a', 'seam-model-a'), row('seam-b', 'seam-model-b')];
+  const stored = { vendors: rows, consultants: { other: { vendor: 'seam-a', also: [{ vendor: 'seam-b' }] } } };
+  const write = { writtenBy: '9.9.9', installedServerVersion: '', priceOf: () => undefined, features: FEATURES_ASKED, featuresSettled: false };
+  writeFileSync(join(dataDir, 'settings.json'), serverSettingsJsonWith(settingsFrom((key) => stored[key]), vendorsFrom(rows), write), 'utf8');
+  const fake = {
+    FAKECLI_MODE: 'vendor',
+    FAKECLI_STDOUT: `${JSON.stringify({ type: 'thread.started', thread_id: '0199-seam-many' })}\n`,
+    FAKECLI_OUTFILE_TEXT: 'Print the token stream: your loop stops one short.',
+  };
+
+  const session = serverSession(fake);
+  await session.ready;
+  let reply;
+  try {
+    reply = answerOf(await session.consult(repoPath));
+  } finally {
+    await session.close();
+  }
+  if (reply.status !== 'complete' || (reply.consultants ?? []).length !== 2) {
+    fail(`the real server did not ask both consultants of the caller: ${JSON.stringify(reply).slice(0, 500)}`);
+  }
+
+  const paths = healthPaths(dataDir);
+  const first = paths.answer('other');
+  const further = paths.answer(healthKey('other', 1, 'seam-b'));
+  if (!existsSync(first) || !existsSync(further)) {
+    fail(`the answer files are not where the extension looks: ${first} (${existsSync(first)}), ${further} (${existsSync(further)})`);
+  }
+
+  // The survey: the first row of the caller keeps its place, the further one follows, and the extension files them under the keys the server used.
+  const survey = parseConsultantsAnswer(0, await outputOf(binary, ['--consultants'], { ...fake, COAI_DATA_DIR: dataDir, COAI_VENDORS: '', COAI_PROVIDERS: '', COAI_CONSULTANTS: '' }, timeoutMs));
+  const ours = survey.kind === 'answered' ? survey.report.consultants.filter((one) => one.callerKind === 'other') : [];
+  if (ours.map((one) => one.consultant).join() !== 'seam-a,seam-b' || rowKeys(ours).join() !== ['other', healthKey('other', 1, 'seam-b')].join()) {
+    fail(`the survey does not place the two consultants as the extension keys them: ${JSON.stringify(ours.map((one) => one.consultant))}`);
+  }
+
+  // A check of the further consultant files itself under the key the extension would read.
+  const checked = parseCheckDocument(await outputOf(binary, ['--check-consultant', '--caller', 'other', '--consultant', 'seam-b'], { ...fake, COAI_DATA_DIR: dataDir, COAI_VENDORS: '', COAI_PROVIDERS: '', COAI_CONSULTANTS: '' }, timeoutMs));
+  if (checked?.callerKind !== healthKey('other', 1, 'seam-b') || !existsSync(paths.check(healthKey('other', 1, 'seam-b')))) {
+    fail(`the check of the second consultant is not filed under ${healthKey('other', 1, 'seam-b')}: ${JSON.stringify(checked).slice(0, 300)}`);
+  }
+
+  // Removing the first consultant: the second's files become the caller's, byte for byte, and nothing is left under the old key.
+  const furtherBytes = readFileSync(further, 'utf8');
+  const problems = await applyHealthPlan(dataDir, planHealthMoves('other', ['seam-a', 'seam-b'], ['seam-b']));
+  const now = existsSync(first) ? readFileSync(first, 'utf8') : '';
+  if (problems.length > 0 || now !== furtherBytes || existsSync(further) || existsSync(paths.check(healthKey('other', 1, 'seam-b')))) {
+    fail(`the extension's move did not turn the second consultant's files into the caller's: ${JSON.stringify(problems)} same=${now === furtherBytes}`);
+  }
+
+  return { files: [first, further], moved: first };
+}
+
+/** One spawn of the binary's one-shot mode: stdout, or a failure naming the code. */
+function outputOf(binary, args, env, timeoutMs) {
+  return new Promise((done, broke) => {
+    const child = spawn('dotnet', [binary, ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    const deadline = setTimeout(() => { child.kill('SIGKILL'); broke(new Error(`${args[0]} did not answer within ${timeoutMs} ms`)); }, timeoutMs);
+    child.stdout.on('data', (b) => { out += String(b); });
+    child.stderr.on('data', (b) => { err += String(b); });
+    child.on('error', (e) => { clearTimeout(deadline); broke(e); });
+    child.on('close', (code) => {
+      clearTimeout(deadline);
+      if (code === 0) {
+        done(out);
+      } else {
+        broke(new Error(`${args[0]} exited ${code}\n${err}`));
+      }
     });
   });
 }
