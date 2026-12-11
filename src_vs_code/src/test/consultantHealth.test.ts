@@ -311,3 +311,13 @@ test('the canary is worded for exactly the readings the shared catalogue lists, 
     assert.equal(/observed confinement/u.test(canaryWording(reading.word)), reading.observedConfinement === true, reading.word);
   }
 });
+
+test('a row names its consultant, and a report from before the member reads it as empty — the caller\'s first consultant (E2.S4)', () => {
+  const answer = parseConsultantsAnswer(0, JSON.stringify({
+    utc: '2026-10-03T10:00:00Z', side: 'wsl', consultants: [{ ...row(), consultant: 'codex-2' }, { ...row(), consultant: 'agy-2' }, row()],
+  }));
+  const rows = answer.kind === 'answered' ? answer.report.consultants : [];
+
+  assert.deepEqual(rows.map((one) => one.consultant), ['codex-2', 'agy-2', '']);
+  assert.deepEqual(rows.map((one) => one.callerKind), ['claude', 'claude', 'claude'], 'the member is added to the row; the kind is where an older page looks and is unchanged');
+});

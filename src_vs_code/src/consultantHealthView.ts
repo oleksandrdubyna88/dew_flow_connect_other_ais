@@ -43,8 +43,10 @@ ${snippet(block.snippet)}${agyFact(block.agyFact)}${pointer(block.pointer)}  </s
 
 function headingOf(block: SideBlock): string {
   const asOf = block.asOf.length > 0 ? `, as of ${block.asOf}` : '';
+  // A caller that asks several draws one block per consultant: a screen reader that jumps by heading must hear whose each one is.
+  const who = block.who.length > 0 ? ` — ${block.who}` : '';
 
-  return block.readOnly ? `On ${block.side} — read-only${asOf}` : `On ${block.side}${asOf}`;
+  return block.readOnly ? `On ${block.side}${who} — read-only${asOf}` : `On ${block.side}${who}${asOf}`;
 }
 
 function facts(block: SideBlock): string {
@@ -99,8 +101,10 @@ function button(block: SideBlock): string {
   }
   const disabled = one.disabled ? ' disabled aria-disabled="true"' : '';
 
+  const title = one.reason ?? 'One real, paid turn of this consultant in a scratch folder — never your code';
+
   return `<button type="button" class="link" data-command="checkConsultant" data-id="${escapeHtml(one.id)}"${disabled}`
-    + ` title="One real, paid turn of this consultant in a scratch folder — never your code">${escapeHtml(one.label)}</button>`;
+    + ` title="${escapeHtml(title)}">${escapeHtml(one.label)}</button>`;
 }
 
 function snippet(one: SnippetBlock | undefined): string {

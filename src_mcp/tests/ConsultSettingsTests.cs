@@ -97,8 +97,8 @@ public sealed class ConsultSettingsTests
             """{"codex":{"vendor":"claude","runtime":"claude","model":"claude-opus-4-1","baseUrl":"","executablePath":"/usr/local/bin/claude"}}"""));
 
         settings.Consultants[CallerIdentity.Codex]
-            .Should().Be(new ConsultantChoice("claude", "claude-opus-4-1", "claude", "", "/usr/local/bin/claude"));
-        settings.Consultants[CallerIdentity.Claude].Should().Be(ConsultantRouting.Shipped[CallerIdentity.Claude]);
+            .Should().Equal(new ConsultantChoice("claude", "claude-opus-4-1", "claude", "", "/usr/local/bin/claude"));
+        settings.Consultants[CallerIdentity.Claude].Should().Equal(ConsultantRouting.Shipped[CallerIdentity.Claude]);
         settings.ConsultantsUnreadable.Should().BeFalse();
     }
 }

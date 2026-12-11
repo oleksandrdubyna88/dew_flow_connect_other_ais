@@ -7,7 +7,7 @@
 
 import { FEATURES } from './binaryFeatures';
 import { type CatalogRowOnTheWire } from './qconsultSettings';
-import { CALLER_KINDS, ConsultantChoice, ConsultSettings, DEFAULT_CONSULT, ResolvedConsultant, sameChoice } from './consultSettings';
+import { CALLER_KINDS, ConsultantChoice, ConsultSettings, DEFAULT_CONSULT, firstOf, ResolvedConsultant, sameChoice } from './consultSettings';
 import { hostExecutableSide } from './hostSide';
 import { executableHere } from './pathFamily';
 import { Vendor } from './vendors';
@@ -49,7 +49,8 @@ export function consultantsEnv(
   priceOf: RowPriceLookup,
   features: readonly string[],
 ): Record<string, string> {
-  const crossing = callersOnTheWire(consult);
+  const many = features.includes(FEATURES.consultantsMany);
+  const crossing = callersOnTheWire(consult, many);
   if (crossing.length === 0) {
     return {};
   }
@@ -58,9 +59,28 @@ export function consultantsEnv(
   const rowOf = consultantRowOf(catalogRowOnTheWire(vendors, installedServerVersion, priceOf, features));
 
   return {
-    COAI_CONSULTANTS: JSON.stringify(Object.fromEntries(
-      crossing.map((id) => [id, wireEntry(consult.byCaller[id]!, rowOf(consult.stored[id]))]))),
+    COAI_CONSULTANTS: JSON.stringify(Object.fromEntries(crossing.map((id) => [id, wireCaller(consult.byCaller[id] ?? [], consult.stored[id] ?? [], rowOf, many)]))),
   };
+}
+
+/**
+ * One caller's entry: its first consultant, and — only to a binary that lists `consultantsMany` — the further ones as `also`, the
+ * DTO's last member. An older binary skips an `also` it does not declare, without a word, and would ask the first alone while the
+ * person believed two were asked; so it is not handed one (`consultantsManyNote` says what such a binary does).
+ */
+function wireCaller(
+  resolved: readonly ResolvedConsultant[], stored: readonly ConsultantChoice[], rowOf: (choice: ConsultantChoice | undefined) => Readonly<Record<string, unknown>> | undefined, many: boolean,
+): Record<string, unknown> {
+  const first = wireEntry(resolved[0]!, rowOf(stored[0]));
+
+  return many && resolved.length > 1
+    ? { ...first, also: resolved.slice(1).map((one, at) => wireEntry(one, rowOf(stored[at + 1]))) }
+    : first;
+}
+
+/** Whether a caller's stored entry asks more than one consultant. */
+function asksSeveral(consult: ConsultSettings, id: string): boolean {
+  return (consult.stored[id]?.length ?? 0) > 1;
 }
 
 /**
@@ -68,12 +88,28 @@ export function consultantsEnv(
  *
  * <p>Per caller through {@link sameChoice}, the same comparison `sameCallers` makes for the whole map,
  * so "differs" means one thing on both sides of the key. A stored DEFINITION always differs — its
- * runtime is set and a shipped pair's is not — so a caller a person has edited always travels.</p>
+ * runtime is set and a shipped pair's is not — so a caller a person has edited always travels. A caller with an `also` differs too,
+ * even on its shipped pair as the first — but only for a binary that can read the `also`: an older one would be handed a key that
+ * says what its absence already says.</p>
  */
-function callersOnTheWire(consult: ConsultSettings): readonly string[] {
+function callersOnTheWire(consult: ConsultSettings, many: boolean): readonly string[] {
   return CALLER_KINDS
-    .filter(({ id }) => !sameChoice(consult.stored[id], DEFAULT_CONSULT.stored[id]))
+    .filter(({ id }) => !sameChoice(firstOf(consult.stored, id), firstOf(DEFAULT_CONSULT.stored, id)) || (many && asksSeveral(consult, id)))
     .map(({ id }) => id);
+}
+
+/**
+ * What an older coai-mcp does with a caller that asks several consultants: the first alone, and said in the Cons tab — '' when
+ * nothing is held back. `features` is `PanelState.serverFeatures`: `undefined` until the binary's answer has settled (a cold start
+ * is not an older binary); `[]` or a list without `consultantsMany` is one.
+ */
+export function consultantsManyNote(consult: ConsultSettings, features: readonly string[] | undefined): string {
+  const callers = CALLER_KINDS.filter(({ id }) => asksSeveral(consult, id)).map(({ label }) => label);
+  if (features === undefined || features.includes(FEATURES.consultantsMany) || callers.length === 0) {
+    return '';
+  }
+
+  return `The installed coai-mcp asks only the first model for ${callers.join(' and ')}: it does not read the further models, and the call goes on with one. Update coai-mcp to ask them all.`;
 }
 
 /**

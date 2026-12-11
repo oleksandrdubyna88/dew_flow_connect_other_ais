@@ -27,7 +27,7 @@ export const HELP = {
   consultEnabled:
     'Lets an AI working with this gate ask ANOTHER vendor’s model for a second opinion — a consultant that reads this checkout read-only, with the uncommitted change, and answers advice the AI must verify, when the AI itself is not getting out. Off: the AI is told no consultant can be had.',
   consultCaller:
-    'Which vendor answers when THIS kind of AI consults, and on which model. A different vendor from the caller is the point: a model cannot see its own blind spot. Empty model is the vendor’s own default. The model is a card on Models, ticked consultant: its model, effort and prompt are edited there, and the same card may review as well.',
+    'Which vendor answers when THIS kind of AI consults, and on which model — one model, or up to three that answer one call at the same time, each in its own fence: the call waits for the slowest and counts once against Calls per session. A different vendor from the caller is the point: a model cannot see its own blind spot. Empty model is the vendor’s own default. A model is a card on Models, ticked consultant: its model, effort and prompt are edited there, and the same card may review as well.',
   consultTurns:
     'How many question-and-answer turns one consultation may have — five unless you change it. The last turn closes it; a follow-up after that is refused and a fresh problem statement opens a new one. It bounds a conversation that circles.',
   consultCallsPerSession:
