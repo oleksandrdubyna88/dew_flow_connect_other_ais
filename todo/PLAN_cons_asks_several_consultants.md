@@ -354,7 +354,7 @@ passes 45 KB. Every story starts with its failing test.
   `consultantPicks.ts`, `consultantHealthState.ts:169`, `modelsTab.ts:36`, `catalogEdit.ts:78-83`, `:184`,
   `claudeCli.ts:43`, `:84`, `catalogMigration.ts:159`, `:367`, `:482`, `consultantWrite.ts:157`,
   `panelProvider.ts:1140`, `:4561`, and the three notes in `consultSettings.ts:493`, `:514`, `:543`.
-- T4. `package.json`: the `also` member in the schema and the description.
+- T4. `package.json`: the `also` member in the schema and the description, and the `PATH_SETTINGS` entry `coai.consultants.*.also[].executablePath` (a CLI path inside an `also` entry is a path setting like the first consultant's, kept per side).
 - T5. `panelServerDefaultsAgreement.test.ts`: the maximum and the DTO's order level with the C#.
 
 **E2.S2 — the wire**
@@ -471,6 +471,7 @@ Seam: a real binary reads `also`; the last released binary asks the first (E1.S1
   by a test (it is today's limit, not a new one). One declined: retention of consultation rows (pre-existing; a
   follow-up, noted in section 4).
 - 2026-12-10, the coai code gate of E1.S1 to E1.S6: the group gets an index file (`groups/<group id>.json`) in place of "no group file" so a follow-up never scans the history; the consultants of a caller are a list in the settings model (`ConsultantChoice` loses `Also`; the wire is unchanged); a resumed member is matched on name and vendor, and one whose entry is gone is refused; a failed setup returns the take and settles written records; the fan-out reads an injected clock.
+- 2026-12-11, E2 (the extension half, found while building E2.S4): E2.S1 T4 names the `PATH_SETTINGS` entry `coai.consultants.*.also[].executablePath`, which the code already carries (`pathSettings.ts`) and the plan text did not say. Text behind the code only; no definition-of-done or done-when word is changed.
 
 ## Epics
 
