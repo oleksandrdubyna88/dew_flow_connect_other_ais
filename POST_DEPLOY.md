@@ -30,7 +30,7 @@ from the release and opened: its `package.json` says 2.4.0, and `dist/modules/pa
 findings` and `phrases.json`. It is installed in the owner's VS Code on Windows and in WSL
 (`remsoftdev.connect-other-ais@2.4.0`): both installed folders were read, and each `package.json` says 2.4.0 and each
 `pages.js` holds `--plan-tree`. The release carries #1094 (the `coai-band` mod), #1095 (the Claude Code ask hook), #1097
-(the Prompts & Commands page, the Secret findings tab) and #1102 (the Plans page). Manual items 3, 4, 5, 7, 8, 11 and 12 of
+(the Prompts & Commands page, the Secret findings tab) and #1102 (the Plans page). Manual items 3, 4, 5, 6, 8, 11 and 12 of
 the table were not run (the checker numbers the rows by position, so its `PASS 6` is the table's item 7), and no page of
 2.4.0 was opened in a window for this record.
 
