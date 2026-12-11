@@ -54,6 +54,8 @@ public sealed class DetachedLauncher(IProcessLauncher processes, Func<DetachSpec
         "-p", "OOMPolicy=continue",
         // A runner holds the environment of a keyed job: it never dumps core (the second judgement).
         "-p", "LimitCORE=0",
+        // A transient unit starts from the user manager's environment, not the caller's: what the program must find is given on the unit (and is not expanded, UnitPrefix).
+        .. (spec.Environment ?? new Dictionary<string, string>()).Select(pair => $"--setenv={pair.Key}={pair.Value}"),
         "--", spec.Executable, .. spec.Arguments,
     ];
 

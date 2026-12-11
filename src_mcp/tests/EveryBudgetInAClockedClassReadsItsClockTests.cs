@@ -30,9 +30,10 @@ public sealed class EveryBudgetInAClockedClassReadsItsClockTests
     private const string ConsultantPlaces = "src_mcp/src/Server/Consultation/ConsultantPlaces.cs";
     private const string TurnLoop = "src_mcp/runners/Reviewers/TurnLoop.cs";
     private const string SourceResolver = "src_mcp/runners/Feature/SourceResolver.cs";
+    private const string BackupScheduler = "src_mcp/src/Server/Backup/BackupScheduler.cs";
 
     /// <summary>The product files judged. Each seam story adds its class here, red first, then green once the seam is in.</summary>
-    private static readonly string[] Clocked = [BoundedScheduler, AcpClientFile, ConsultantPlaces, TurnLoop, SourceResolver];
+    private static readonly string[] Clocked = [BoundedScheduler, AcpClientFile, ConsultantPlaces, TurnLoop, SourceResolver, BackupScheduler];
 
     /// <summary>A product file whose constructor takes a <see cref="TimeProvider"/> and is NOT in <see cref="Clocked"/>, with the one-line reason (judge round G2).</summary>
     private sealed record NotScanned(string File, string Reason);

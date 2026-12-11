@@ -1,6 +1,5 @@
 using CoaiMcp.Runners.Detach;
 using CoaiMcp.Runners.Processes;
-using CoaiMcp.Runners.Reviewers;
 
 namespace CoaiMcp.Server;
 
@@ -18,10 +17,8 @@ internal static class BackupDetach
 
     public static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
 
-    public const int Megabytes = 1024;
-
     public static async Task<int> RunAsync(
-        BackupArgs given, BackupSettings settings, TextWriter output, Action<string> note, TimeProvider clock, CancellationToken ct, BackupModeSeams? seams)
+        BackupArgs given, BackupSettings settings, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock, CancellationToken ct, BackupModeSeams? seams)
     {
         if (BackupSupervisor.PreconditionOf(settings) is { } refused)
         {
@@ -35,7 +32,7 @@ internal static class BackupDetach
         }
 
         var before = BackupStateStore.ReadState(layout);
-        var launched = await (seams?.Detach ?? Launch)(SpecOf(given, settings), ct);
+        var launched = await (seams?.Detach ?? Launch)(SpecOf(given, settings, env), ct);
         if (!launched.Started)
         {
             return BackupMode.Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Failed, "not-started", $"The backup could not be started: {launched.Detail}"), BackupMode.Failed);
@@ -76,13 +73,8 @@ internal static class BackupDetach
     private static BackupAttempt? NewAttempt(BackupState before, BackupState now) =>
         now.LastAttempt is { } attempt && attempt.RunId != before.LastAttempt?.RunId ? attempt : null;
 
-    private static DetachSpec SpecOf(BackupArgs given, BackupSettings settings)
-    {
-        var (executable, prefix) = LocalRuntime.SelfInvocation();
-        List<string> arguments = [.. prefix, "--backup", .. given.IfDue ? new[] { BackupArgs.IfDueFlag } : [], .. given.PassedFlags];
-
-        return new DetachSpec(executable, arguments, settings.DataDir, $"coai-backup-{Guid.NewGuid().ToString("N")[..12]}", Megabytes);
-    }
+    private static DetachSpec SpecOf(BackupArgs given, BackupSettings settings, Func<string, string?> env) =>
+        BackupLaunch.SpecOf(["--backup", .. given.IfDue ? new[] { BackupArgs.IfDueFlag } : [], .. given.PassedFlags], settings, env);
 
     private static Task<DetachResult> Launch(DetachSpec spec, CancellationToken ct) => new DetachedLauncher(new ProcessLauncher()).StartAsync(spec, ct: ct);
 }

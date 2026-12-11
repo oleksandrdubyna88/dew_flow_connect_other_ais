@@ -2430,6 +2430,10 @@ internal static class Program
                 var surveying = ConsultantsReadMode.WriteInBackground(settings, launcher, log, noticing, serving.Token);
                 // The role jobs a dead runner left (epoch 3 E1 s1): one look at each job not over, then the retention. Background, never fatal.
                 var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
+                // The data folder backup (todo/PLAN_data_folder_backup.md, E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
+                // Nothing here runs before the transport, and it opens no backup folder.
+                var scheduling = Server.BackupScheduler.RunInBackground(
+                    starting.Ready, new Server.BackupSchedulerOptions(Environment.GetEnvironmentVariable, TimeProvider.System, Server.BackupPace.Of(Environment.GetEnvironmentVariable), log), serving.Token);
                 try
                 {
                     await server.RunAsync(stopping.Token);
@@ -2441,7 +2445,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, scheduling, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)

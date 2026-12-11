@@ -71,7 +71,7 @@ internal static class BackupMode
             : given.IfDue && NotDue(settings, clock) is { } quiet
                 ? Answer(output, note, quiet, Done)
                 : given.Detach
-                    ? await BackupDetach.RunAsync(given, settings, output, note, clock, ct, seams)
+                    ? await BackupDetach.RunAsync(given, settings, effective, output, note, clock, ct, seams)
                     : await SuperviseAsync(given, settings, effective, output, note, clock, ct, seams);
     }
 
