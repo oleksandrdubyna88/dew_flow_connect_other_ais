@@ -1,5 +1,77 @@
 # Changelog
 
+## Extension 2.4.0 — 2026-12-11
+
+**Two new pages in the editor: Prompts & Commands, and Plans.** Both open in their own tab and load only the first time
+you open them, so the start of the sidebar is as fast as it was. Both read coai-mcp through new modes of Server 2.1.0
+below.
+- **Prompts & Commands** lists every prompt coai ships with: the shipped text, the text in force now, whether you have
+  overridden it, whether it can be edited (and the reason when it cannot), its size in bytes and an estimate of its tokens.
+  Chips narrow the list. For a prompt that can be edited, *Save* writes your override to `<data folder>/prompts/<id>.md`
+  and the page reads it back from the server; *Restore* removes it. A save over the server's size limit is refused before
+  anything is written, and the override you had stays. A second tab lists the commands coai gives the main AI, and the
+  chat presets, as read-only rows.
+- **Plans** shows a v2 work plan as a tree of epochs, epics, stories and tasks. Each task shows its status, whether a
+  review gate covers it, and the report of its work. The page asks again every 30 s. When an answer is late (over 20 s),
+  or the server cannot read the plan, the page keeps the last tree and marks it stale with a banner. A server that does
+  not know the plan tree yet is named as too old.
+
+**Notifications: a "Secret findings" tab.** A notice that coai found something that looks like a secret in instructions
+now shows each finding with a line of context in which the server has already hidden the value. A notice that the coder
+met a tool it does not know shows its whole row.
+
+**Claude Code: your phrases reach the coai band.** After the sidebar is ready, and after every change, the extension
+writes your phrases to `<data folder>/phrases.json`, so that the band in Claude Code (Server 2.1.0 below) shows them.
+Nothing is written while the sidebar starts.
+
+Your choices and the permission you gave stay as they are. Update the server and the extension together: with an older
+server the two pages have nothing to read.
+
+## Server 2.1.0 — 2026-12-11
+
+**A Claude Code hook lets the consultants answer the first question of a session (#1095).** When Claude asks you a
+question, the first one in a 30-minute window goes to your consultant rows (`consask`). If more than half of the rows
+that started choose the same options for every question, the hook answers for you, the widget is not shown, and you get
+an "answered" notice. In every other case the hook prints nothing and you see the usual widget: a later question in the
+window, no majority, a row that fails or abstains, an input it does not know, a permission mode it was not measured in,
+a deadline, any error. The installer adds the hook only to a Claude Code whose behaviour was measured; removing it always
+works. `COAI_ASK_HOOK=0` turns it off without a new install.
+
+**A band inside Claude Code: the `coai-band` mod (#1094).** It shows your phrase buttons, one red row for each open
+failure and one row for each running `cons` or `consask` consultation; failures come first, so a long list never hides
+one. Pressing a phrase puts its text in the prompt box and sends nothing. The data comes from `coai-mcp --band-json`,
+once a tick, with a 3 s limit; a call that hangs is killed together with everything it started. The installer registers
+the mod by changing only its own entry in Claude Code's settings and leaving every other byte; a failed install puts
+things back.
+
+**Two reader modes for the editor's pages (#1097, #1102).** `--prompts-json` and `--commands-json` answer the Prompts &
+Commands page (Extension 2.4.0 above); a saved override reaches every real use of the prompt, not only the page.
+`--plan-tree` answers the Plans page with each task's status from its file and from coai's work records: a gate covers a
+task only when it was resolved after the task's last coder job, and open work keeps the task "not gated". The notice about
+a secret in instructions now carries its findings, with the context line redacted by the server.
+
+**The v2 work engine of epoch 3 (#1037, #1054, #1071, #1080, #1081); none of it was written up before.**
+- **Work plans and role jobs.** A work plan has a schema, and `validate_work` (or `coai-mcp --validate-work`) checks it.
+  `start_role`, `role_status` and `role_cancel` run a role as a job of its own, detached and with a memory limit; a
+  stalled job is told apart from a lost one. A router picks the model for each role and fails over to the next one. The
+  BA role cannot write: it answers in strict JSON and coai writes the plan file.
+- **The coder.** `start_role` with `role: "coder"` brings one task to green in a worktree of its own, inside a boundary
+  with its own sign-in. A red check sends its failure to the same session, up to `COAI_FIX_ROUNDS` times, and every turn
+  ends in a coai commit. Claude, Codex and Antigravity can each be the coder, and a coder's sign-in is a copy made for the
+  job. A unit that cannot be stopped ends the job and does not fail over.
+- **Toolchains.** Without a `.coai/toolchain.yaml`, a .NET or Node repository is detected (`COAI_TOOLCHAIN_DETECT` turns
+  this off); `coai-mcp --validate-toolchain` checks a manifest. Steps run in boundary units with a stated network, and
+  the fix loop stops on no progress and has one wall clock for the whole job.
+- **Parallel work.** `start_work`, `work_status` and `work_cancel` run a plan's tasks in parallel slots, merge the
+  candidates, gate them and resolve conflicts.
+
+**Fixed: a reviewer or consultant set to `haiku` ran, and was paid, as Sonnet (#1065).** In plan mode the Claude CLI
+maps the alias `haiku` to Sonnet. coai now sends `claude-haiku-5-5`, and a round's note says so when the model that
+answered is of another family than the one asked for.
+
+**Fixed: two folders that differ only in the case of a letter are two folders on Linux (#1053).** The check that two
+worktree paths are the same compared them with the case rule of Windows on every system.
+
 ## Extension 2.3.0 — 2026-12-03
 
 **The accounts tab of another window follows.** When you stop or start the round, withdraw or give the permission,
