@@ -18,3 +18,4 @@ dod:
     item: "for each epic it prints the time from the first event to the merge, the time inside gates, the time inside CI and the rest; a value that could not be measured is a dash with the reason, never a zero"
   - id: d4
     item: "the test runs the script on recorded inputs; the script makes no model call and writes only its output file"
+status: done

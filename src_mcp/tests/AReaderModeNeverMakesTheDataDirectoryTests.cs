@@ -54,6 +54,8 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         new[] { "--commands-json" },
         // What each item of a plan cost (v2 E3.S8): reads the rounds database read-only; the folder argument is this test's own build output, inside the checkout.
         new[] { "--plan-report", AppContext.BaseDirectory, "--json" },
+        // The whole tree of a plan with status and report (epoch 4 E5 s1): reads the working tree and the rounds database read-only; this test's own build output has no feature.yaml, so it answers 65 and still makes nothing.
+        new[] { "--plan-tree", AppContext.BaseDirectory, "--json" },
         // A work plan checked (epoch 3 E1 s2): reads the working tree and the settings file, never opens the data directory; this test's own build output has no feature.yaml, so it answers 65 and still makes nothing.
         new[] { "--validate-work", AppContext.BaseDirectory },
         // How much of a BA job's plan the orchestrator changed (epoch 3 E1 s4): reads the job folder and git; a missing named root has no job, so it answers 65 and makes nothing.

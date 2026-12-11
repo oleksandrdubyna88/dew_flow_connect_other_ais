@@ -26,3 +26,6 @@ public sealed record WorkReport(
 
     public bool Valid => FeatureFound && Errors.Count == 0;
 }
+
+/// <summary>What one read of a feature folder gave: the validator's <see cref="Report"/> and the plan it was made over, <see cref="Feature"/> (null when the folder has no <c>feature.yaml</c>).</summary>
+public sealed record WorkPlanRead(WorkReport Report, WorkFeature? Feature);

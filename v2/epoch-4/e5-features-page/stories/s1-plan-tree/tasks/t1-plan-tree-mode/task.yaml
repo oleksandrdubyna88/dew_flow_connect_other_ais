@@ -22,3 +22,4 @@ dod:
     item: "the counts of the answer for the folder v2 equal the counts of --validate-work for the same folder"
   - id: d4
     item: "the mode is a reader: it never makes the data directory; exit 0 with the object, 65 for wrong arguments or a folder with no feature.yaml, 74 for a file that cannot be read, never 64; .agents/PROJECT.md names the mode"
+status: done

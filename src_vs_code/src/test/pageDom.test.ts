@@ -115,3 +115,33 @@ test('a created element is in no tree until it is appended, and it carries the t
   assert.equal(doc.querySelectorAll('span[data-k="v"]').length, 1);
   assert.equal(made.innerHTML, 'x &lt; y');
 });
+
+/** The message of a failing `assert.equal` between the first two rows of a table of `rows` rows (Node prints a diff of the two values, also beside a message of the test's own). */
+function failedCompare(rows: number): string {
+  const body = Array.from({ length: rows }, (_, at) => `<tr data-kit-row="${at}"><td><button data-coai-key="item:${at}">row-${at}</button></td></tr>`).join('');
+  const doc = new DomDocument(`<div id="root"><table><tbody>${body}</tbody></table></div>`);
+  const [first, second] = doc.querySelectorAll('tr');
+  try {
+    assert.equal(first, second, 'two rows');
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('two different rows compared equal');
+}
+
+test('a failing assertion between two elements prints those two elements and not the page around them, so its cost does not grow with the page', () => {
+  const small = failedCompare(4);
+  const large = failedCompare(16);
+
+  assert.ok(large.includes('row-0') && large.includes('row-1'), 'the message does not show the two elements it compared');
+  assert.ok(!large.includes('row-2'), 'the message shows a third row: an element prints its parent, its document and everything in them');
+  assert.equal(large.length, small.length, `the message grew from ${small.length} to ${large.length} characters with the page: Node's diff of it is quadratic, and a page of the plans test took 13.5 GB`);
+});
+
+test('two elements that differ only below them are still not deeply equal: hiding the way up does not hide the content', () => {
+  const doc = new DomDocument('<ul><li class="x"><b>one</b></li><li class="x"><b>two</b></li></ul>');
+  const [one, two] = doc.querySelectorAll('li');
+
+  assert.notDeepStrictEqual(one, two);
+  assert.deepStrictEqual(new DomDocument('<p class="x"><b>one</b></p>').querySelector('p'), new DomDocument('<p class="x"><b>one</b></p>').querySelector('p'));
+});

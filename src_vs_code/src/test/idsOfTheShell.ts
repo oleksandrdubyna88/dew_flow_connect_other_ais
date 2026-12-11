@@ -3,10 +3,10 @@ import { join } from 'node:path';
 
 /**
  * `shell/ids.ts`, read as data: `src/` is compiled with `rootDir` = `src`, so a test cannot import the shell's TypeScript, and it must not copy the lists —
- * the lists are what these tests hold the rest of the tree to.
+ * the lists are what these tests hold the rest of the tree to. `root` is the package folder: the working folder of a test run, or `extensionPath` in a real editor.
  */
-export function ids(): { readonly CHAT_COMMANDS: readonly string[]; readonly INSTALL_COMMANDS: readonly string[]; readonly PAGE_COMMANDS: readonly string[]; readonly COMMANDS: readonly string[]; readonly MODULE_CHAT: string; readonly MODULE_INSTALL: string; readonly MODULE_PAGES: string; readonly PANEL_PAGE: string; readonly SHELL_KEY_NAME: string } {
-  const text = readFileSync(join(process.cwd(), 'shell', 'ids.ts'), 'utf8');
+export function ids(root: string = process.cwd()): { readonly CHAT_COMMANDS: readonly string[]; readonly INSTALL_COMMANDS: readonly string[]; readonly PAGE_COMMANDS: readonly string[]; readonly COMMANDS: readonly string[]; readonly MODULE_CHAT: string; readonly MODULE_INSTALL: string; readonly MODULE_PAGES: string; readonly PANEL_PAGE: string; readonly SHELL_KEY_NAME: string } {
+  const text = readFileSync(join(root, 'shell', 'ids.ts'), 'utf8');
   const list = (name: string): readonly string[] => {
     const body = new RegExp(`export const ${name}: readonly string\\[\\] = \\[([\\s\\S]*?)\\];`, 'u').exec(text)?.[1] ?? '';
 
