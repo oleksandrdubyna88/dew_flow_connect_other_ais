@@ -200,22 +200,10 @@ internal static class BackfillAuthorsMode
 
     // ---------- the store ----------
 
-    /// <summary>A read-only connection: it cannot migrate and cannot write; a reader that held a snapshot open would pin the write-ahead log, so none is left open.</summary>
-    private static SqliteConnection OpenReadOnly(string dataDir)
-    {
-        var connection = new SqliteConnection($"Data Source={Path.Combine(dataDir, RoundsDb.FileName)};Mode=ReadOnly;Pooling=False;Default Timeout=5");
-        connection.Open();
+    /// <summary>The store's read-only connection: <see cref="DatabaseSnapshot.OpenReadOnly"/>, the one road to it.</summary>
+    private static SqliteConnection OpenReadOnly(string dataDir) => DatabaseSnapshot.OpenReadOnly(Path.Combine(dataDir, RoundsDb.FileName));
 
-        return connection;
-    }
-
-    private static long UserVersion(SqliteConnection db)
-    {
-        using var read = db.CreateCommand();
-        read.CommandText = "PRAGMA user_version";
-
-        return Convert.ToInt64(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
-    }
+    private static long UserVersion(SqliteConnection db) => DatabaseSnapshot.UserVersionOf(db);
 
     // ---------- the answer ----------
 

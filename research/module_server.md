@@ -8911,3 +8911,26 @@ Nothing here makes a backup yet; this is the part that says WHETHER and WHERE. I
 - **`BackupHome.Of(folder, side)`** is the home path, `<folder>/coai-backups/<name>`, where `<name>` is the data side or `default`. The type never makes the folder.
 - **`BackupDue.Of(schedule, history, clock)`** is the due rule of D4 over a `BackupHistory` (when the last success STARTED, when the newest attempt failed) and a `TimeProvider` (its `LocalTimeZone` is the process's zone). The backup day is the local date of the moment minus five hours ON THE WALL CLOCK, so it begins at 05:00 on the clock a person reads on the two days a year the clock changes; twelve hours are real elapsed time. After a failure nothing is due for one hour. **A last success or a failure that is after now means the clock was set back since: it is not trusted** (a success like that counts as none, reason `clock-set-back`; a failure like that as none), so a clock set back never holds the backups until the old date returns. This rule is not in the plan's text; it is written here and tested.
 - **Proof:** `BackupDueTests` (the table, with a hand-built zone with a clock change, so it holds on a machine without that zone) and `BackupSettingsTests` (including a scan that no settings code names `File`, `Directory`, `DriveInfo` or a file stream, with a companion that proves the scan finds one).
+
+## The data folder backup — E1.S2: the database snapshot (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+
+`src/Server/Backup/DatabaseSnapshot.cs` is the ONE place that takes an online copy of a SQLite database and inspects it. Before this it lived inside `BackfillBackup`; that class and `BackfillAuthorsMode` now call it, so the author backfill and the data folder backup share one implementation.
+
+- **`Take(dbFile, destination)`** opens the source read-only (`Mode=ReadOnly;Pooling=False`), reads its `user_version`, runs the SQLite online backup (`BackupDatabase`) into the local staging file, sets `journal_mode = DELETE` on the copy (so the result is one file, with no `-wal` or `-shm` beside it), then inspects the copy. The answer is a `DatabaseSnapshotResult` (the source's schema step, and a `SnapshotInspection`: opened, `integrity_check` ok, `user_version` equal to the source's, and the row counts when asked for). A file that is not a database is an answer (`Opened: false`), not a fault.
+- **A writer may commit during the copy.** The online backup reads one consistent state; the test (`DatabaseSnapshotTests`) keeps a second connection committing 10-row batches into a 60 MB WAL database while `Take` runs, requires that it really committed in that time, and then requires: `integrity_check` ok, every batch whole, and the batch count between what was committed before the snapshot began and what was committed when it ended (plus one for a batch whose counter had not yet moved).
+- **One implementation, two callers, in code.** A scan test requires `BackupDatabase(`, `integrity_check` and `journal_mode = DELETE` to be spelled only in `DatabaseSnapshot.cs`, and `BackfillBackup` to call the shared unit; `BackfillAuthorsBackupTests` and the other backfill tests pass without one edit. The caller that takes a backup of the data folder arrives in E1.S4.
+- **The type is `DatabaseSnapshotResult`**, not `SnapshotOutcome`: that name is the consultation snapshot's (`Runners.Snapshots`).
+
+**Measurements (E1.S2.T1), on a COPY of the owner's live database, 63,639,552 bytes (61 MB), on the development host (WSL2, a local ext4 disk), one run, the build under the shared lock so other work ran beside it:**
+
+| Step | Seconds |
+|---|---|
+| open read-only | 0.000 |
+| `BackupDatabase` to a local file (with `journal_mode = DELETE`) | 0.090 |
+| `integrity_check` plus `user_version` of the copy | 0.125 |
+| SHA-256 of the copy | 0.089 |
+| gzip, fastest | 0.615, to 22,479,863 bytes: 2.83 to 1 |
+| gzip, optimal | 1.892, to 19,354,147 bytes: 3.29 to 1 |
+| gzip, smallest | 3.152, to 19,166,330 bytes: 3.32 to 1 |
+
+What it means: the snapshot is a few tenths of a second for a database of this size, so the staging file and the check add nothing a person would notice, and a 10 to 100 times larger database is still under a minute. Compression would save about two thirds of the bytes but costs ten to thirty times more than the copy itself; whether a backup is compressed is decided in a later story, with the NAS speed, not by this number. The numbers come from a warm file cache, so the first read of a cold disk is slower; they are not a promise for another disk. The test that took them (`DatabaseSnapshotTests.Measure_TheSnapshotOfACopyOfARealDatabase`) is skipped unless `COAI_BACKUP_MEASURE_DB` (a COPY, never the live file) and `COAI_BACKUP_MEASURE_OUT` are set. The copy was deleted afterwards.

@@ -7202,3 +7202,11 @@ The page tests run the SHIPPED page: `dist/pages/<page>.js` (minified) through `
 | `BackupSettingsTests` | defaults; every legal schedule word read; an unknown word refused with the legal words listed and never read as `daily`; the speed cap range; a relative folder refused; the overlap rule (equal, inside, holds, `..`, a sibling with a shared name prefix, the case rule); a bad data side refused as a value; the home path as one pure function; a scan that the four settings files never name the disk, with a companion that finds a known case |
 
 Not proven: a real clock change on a machine zone (the table uses a built zone), and the case rule on a real case-insensitive file system (the rule is tested through its flag).
+
+## The data folder backup — E1.S2 suite (2026-12-11)
+
+| Suite | What it proves |
+|---|---|
+| `DatabaseSnapshotTests` | a copy of a healthy database opens, says `ok`, has the source's schema step and no sidecar beside it; `Take` never changes the source; a schema-step mismatch, a garbage file and a damaged page are each told from a sound copy (a garbage file is an answer, not a fault); a writer committing 10-row batches during the copy leaves a copy that is whole, with a consistent count (the fixture requires that the writer really committed in that time); one implementation of the online copy and the check, with a companion that finds a known case; `BackfillBackup` calls it |
+
+Not proven: a database on a share, a writer heavier than one connection, a database too large for the staging disk (the free-space check is E1.S4).
