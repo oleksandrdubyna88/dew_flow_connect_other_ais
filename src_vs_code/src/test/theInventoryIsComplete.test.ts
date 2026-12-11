@@ -35,6 +35,8 @@ interface Entry {
   readonly mention: boolean;
   /** Whether its presence in a DESTINATION refuses the move. Absent on everything that never moves. */
   readonly clash?: boolean;
+  /** What a backup of the data folder does with it (data folder backup plan, D7): copied, a snapshot (coai.db only) or never. */
+  readonly backup?: boolean | string;
   readonly why: string;
 }
 
@@ -217,4 +219,35 @@ test('the archived v1 stores travel with the data folder, and the marker, the jo
   assert.equal(folder!.move, false, 'the marker and the journal describe this folder only');
   assert.ok(!DATA_TO_MOVE.includes('migrations/'), 'moving the whole folder would carry v2.done to a folder that was never migrated');
   assert.ok(named.get('claims/')!.move === false, 'a lease and claims are handles, never content');
+});
+
+// ---------- what a backup of the data folder does with each entry (todo/PLAN_data_folder_backup.md, D7) ----------
+
+test('every entry says what a backup does with it: true, false, or "snapshot"', () => {
+  // The server's half of this census is BackupSetTests.cs, which also holds BackupSet.cs level with this file. An entry
+  // added without the field would be backed up by nobody's decision, so it is red here on the day it is added.
+  for (const entry of INVENTORY) {
+    assert.ok(
+      entry.backup === true || entry.backup === false || entry.backup === 'snapshot',
+      `${entry.path}: "backup" must be true, false or "snapshot"; it is ${JSON.stringify(entry.backup)}`,
+    );
+  }
+});
+
+test('what moves is backed up, except the database, which is a snapshot, and its two sidecars, which the snapshot holds', () => {
+  const sidecars = ['coai.db-wal', 'coai.db-shm'];
+  for (const entry of INVENTORY.filter((candidate) => candidate.move)) {
+    const expected = entry.path === 'coai.db' ? 'snapshot' : sidecars.includes(entry.path) ? false : true;
+    assert.equal(entry.backup, expected, entry.path);
+  }
+});
+
+test('what cannot move is never backed up, the keys and the Team-server sign-ins first among them', () => {
+  for (const entry of INVENTORY.filter((candidate) => !candidate.move)) {
+    assert.equal(entry.backup, false, entry.path);
+  }
+  const named = new Map(INVENTORY.map((entry) => [entry.path, entry]));
+  assert.equal(named.get('keys/')?.backup, false, 'a backup of keys/ is a copy of every key');
+  assert.equal(named.get('servers/')?.backup, false, 'a backup of servers/ is a copy of every sign-in');
+  assert.equal(named.get('backup/')?.backup, false, 'the backup\'s own local state is not backed up');
 });

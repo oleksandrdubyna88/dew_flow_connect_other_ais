@@ -8934,3 +8934,57 @@ Nothing here makes a backup yet; this is the part that says WHETHER and WHERE. I
 | gzip, smallest | 3.152, to 19,166,330 bytes: 3.32 to 1 |
 
 What it means: the snapshot is a few tenths of a second for a database of this size, so the staging file and the check add nothing a person would notice, and a 10 to 100 times larger database is still under a minute. Compression would save about two thirds of the bytes but costs ten to thirty times more than the copy itself; whether a backup is compressed is decided in a later story, with the NAS speed, not by this number. The numbers come from a warm file cache, so the first read of a cold disk is slower; they are not a promise for another disk. The test that took them (`DatabaseSnapshotTests.Measure_TheSnapshotOfACopyOfARealDatabase`) is skipped unless `COAI_BACKUP_MEASURE_DB` (a COPY, never the live file) and `COAI_BACKUP_MEASURE_OUT` are set. The copy was deleted afterwards.
+
+## The data folder backup — E1.S3: the backup set and the copy with verify (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+
+**The set, in two places that must agree.** `shared/data-inventory.json` has a `backup` field on every entry: `true` (copied), `false` (never) or `"snapshot"` (`coai.db` only: an online copy, not a file copy; its `-wal` and `-shm` are `false`). What moves with the data folder (`move: true`) is backed up; `keys/` and `servers/` are `false`; the new entry `backup/` (a backup is never moved, never backed up into itself) is `false`. `src/Server/Backup/BackupSet.cs` is the same set as code, level with the file; `BackupSetTests` requires them equal in both directions, so an entry in one and not the other fails. Both census tests (`theInventoryIsComplete.test.ts` in the extension and `BackupSetTests`) fail on an entry that lacks the field. **`keys/` and `servers/` can never be in a manifest:** `BackupSet.Includes` refuses them by name first, case-insensitively, before the table is consulted, so adding a `true` to the JSON does not change it.
+
+**The copy** (`BackupFileCopy.CopyAsync`, with `FileStamps`, `BackupThrottle`, and the seams `BackupCopySeams`):
+
+1. Stamp the source (size, modification time and, on Linux, change time through `statx`) before and after each read; up to three reads.
+2. Stream the source with shared access (a writer keeps writing), hash while copying, bound the read to the size at stamp time.
+3. Write the destination, then read it back and hash it; the copy counts only when that hash equals the source's. Up to three writes; then `VerifyFailed`, naming the path, with nothing left behind.
+4. A file that changes under every read is **not stored** (`never-settled`), unless it is append-only (a ledger), when the last read is stored and the answer says `ChangedWhileRead` (the file only grows, so a prefix is a true earlier state).
+5. A file that has gone is `Vanished`, not a failure.
+6. The speed cap paces the write and the read-back (`BackupThrottle`, kilobytes of 1024 bytes a second, against an injected `TimeProvider`).
+7. The destination folder must exist; the copy never makes one.
+
+**Not in this story:** Windows has no change time here (size and modification time are compared); the run-level parts of the plan's T5 (no `complete.json`, the earlier restore point still restores, one notice) belong to the manifest builder and the run (E1.S4, E2.S3), where a run exists to assert on. Top-level files that are in no inventory entry, for example `claude-models.json` and `finding-schema-feature.json` in the owner's data folder, are not in any backup: the census says an entry nobody decided is a failure, but a file in no entry is not seen by it. That is an open point for E1.S4.
+
+### The writers of every entry in the backup set (E1.S3.T3, D9 — the list is finished here)
+
+How each entry of `shared/data-inventory.json` with `backup` other than `false` is written, read in the code on 2026-12-11. It decides what a copy that reads a live file may meet: **rename** (a reader sees one whole version, never a torn file), **append** (a reader may see a partial last line, never a changed middle), **in place** (a reader can see a torn file). `BackupSet.cs` carries only the one fact the copy needs, `AppendOnly`.
+
+| Entry | Writer | How | Product removes files by |
+|---|---|---|---|
+| `coai.db` | SQLite, WAL | snapshot (D8), never a file copy | — |
+| `sessions/` | `SessionStore.cs:475` (the writer set at `:475`, called at `:693`) | rename; `session-<hash>.turn` lock files are held exclusive while a session is written | nothing found |
+| `unparseable/`, `empty/` | `ReviewerExecutor.cs:519` → `EvidenceFile.cs:26` (`AtomicFile.Write`) | rename, unique name | nothing at the top level; `unparseable/consultations/` after 30 days (`ConsultationRetention.cs`) |
+| `prompts/` | extension: `rolesHost.ts:353`, `configTransferCommands.ts:205`, `consultPromptFile.ts:89` | rename. `RolePrompts.cs:218` writes in place but has no production caller | extension: a removed role, an empty text, an import |
+| `usage.jsonl` | `UsageLedger.cs:629` (`JsonlLedger.AppendLine`) | append | nothing |
+| `documents/` | `ArtifactStore.cs:63-64` | rename (`<id>.<guid>.writing` then move) | 30 days, on every keep |
+| `escalations/` | no ordinary writer in v2; `MigrationV2Apply.cs:309` | rename, then moved to `escalations/archive/` | the migration sweep at every v2 start moves cards away |
+| `consultations/` | `ConsultationStore.cs:49` (`AtomicJson`) | rename | 7 days (`ConsultationStore.Sweep`) |
+| `consultations/callers/` | `ConsultCallCounter.cs:233,261,359-370` | **in place**: truncate and rewrite one line under an exclusive open | nothing found |
+| `consultations/answers/` | `RemoteRuntime.cs:67,136`, `LocalRuntime.cs:125`; the answer is written by the external CLI | straight to the final name (**may be torn while a launch runs**) | per launch, else 7 days |
+| `consultations/locks/`, `health/` | `RepositoryLock.cs:46`, `ConsultCheckState.cs` | lock files with no content; health files by rename | `*.tmp` after 1 hour |
+| `question-consults/` | `QuestionConsultStore.cs:40` | rename | 7 days |
+| `cadence/`, `qphase/` | nothing writes them in v2 | the migration moves the whole folder to `migrations/v1-archive/` | the move |
+| `callers/` (top level) | no code composes the path | — | — |
+| `chat-conversations/` | `chatStoreFile.ts:556,611,990` (`writeFileAtomically`) | rename; `<id>.lock` held while a chat is written | forget, orphan sweep, quarantine after 90 days, expiry |
+| `chat-usage.jsonl`, `chat-doors.jsonl`, `probe-usage.jsonl`, `notifications.jsonl`, `notifications-seen.jsonl` | `jsonlLedger.ts:154` | append | nothing |
+| `server-notices.jsonl` | `ServerNotices.cs:97` | append; at 128 MiB it is **renamed** to `server-notices.1.jsonl` and a new file starts (the live file is briefly absent) | the roll replaces `.1` |
+| `pictures/` | `chatHooks.ts:736` | rename, unique name per turn | forget a picture |
+| `config-backups/` | `configTransferCommands.ts:60` | rename | keeps the newest 10 |
+| `logs/` | `CoaiLogging.cs:55` (Serilog file sink, `shared: false`) | append to a unique file per run, held open all run | nothing found |
+| `rounds.md` | nothing | — | — |
+| `migrations/v1-archive/` | `MigrationV2Apply.cs:394,419-466` | one-off moves | nothing |
+| `roles/jobs/` | `RoleJobFolder.cs:80-88`, `CoderChecks.cs:243` | rename for `job.json`, `request.json`, `result.json`, evidence and checks; **in place**, once: `ba-manifest.json` (`BaRun.cs:54`), `instructions/*` (`CoderInstructions.cs:279`), `cancel`, `changed-definitions.txt` | `RoleJobRetention.cs`: 30 days or beyond the newest 200 |
+
+What this fixes in the copy (D9 and `BackupSet`):
+
+- Append-only (the copy may store a prefix as read, and says so): `usage.jsonl`, `chat-usage.jsonl`, `chat-doors.jsonl`, `probe-usage.jsonl`, `notifications.jsonl`, `notifications-seen.jsonl`, `server-notices.jsonl`, `logs/`.
+- Everything else that never holds still through three reads is **not stored**: the in-place files above (`consultations/callers/`, the role-job files, `consultations/answers/`) are exactly that case. None of them is rewritten for long.
+- Files that vanish between the listing and the read are normal (retention, the migration sweep, chat forget, a roll): the copy answers `Vanished`, which is no failure.
+- Lock files sit inside entries (`sessions/*.turn`, `consultations/locks/*.lock`, `chat-conversations/*.lock`, job `lease` and `job.lock`). On Windows an exclusively held one cannot be opened. They carry no content. **Left to E1.S4 (the manifest builder): whether to leave them out of the listing.** `roles/jobs/` already leaves `lease`, `heartbeat`, `job.lock` and `env.json`.
+- Not verified: who passes the output folder for ordinary review rounds, the `ApiRuntime.cs` write site, and Serilog's share mode (the in-place and append classes above come from the code read, not from a live run).

@@ -7210,3 +7210,17 @@ Not proven: a real clock change on a machine zone (the table uses a built zone),
 | `DatabaseSnapshotTests` | a copy of a healthy database opens, says `ok`, has the source's schema step and no sidecar beside it; `Take` never changes the source; a schema-step mismatch, a garbage file and a damaged page are each told from a sound copy (a garbage file is an answer, not a fault); a writer committing 10-row batches during the copy leaves a copy that is whole, with a consistent count (the fixture requires that the writer really committed in that time); one implementation of the online copy and the check, with a companion that finds a known case; `BackfillBackup` calls it |
 
 Not proven: a database on a share, a writer heavier than one connection, a database too large for the staging disk (the free-space check is E1.S4).
+
+## The data folder backup — E1.S3 suites (2026-12-11)
+
+| Suite | What it proves |
+|---|---|
+| `BackupSetTests` | every inventory entry says what a backup does with it (a missing or odd value is a named failure); what moves is backed up, except the database trio; the code set and the JSON are the same entries in both directions; `keys/` and `servers/` never in a manifest, whatever the table says, with case variants; paths that are not plain relative ones are refused; the append-only list; the role-jobs rule |
+| `BackupFileCopyTests` | byte-for-byte copies of 0, 1, 81,920 and 300,000 bytes; a file that is gone, or gone between the stamp and the read, is `Vanished`; a file held open by its writer is still read; **the hash failure:** the seam changes one byte after the write, three writes, then `VerifyFailed` naming the path, nothing left behind, and a destination damaged once is written again and stored on the second write; a truncated destination is caught too; a same-size rewrite during the read is read again; the same on Linux with the modification time put back (change time); a ledger that grows once is read again, and one that never stops growing is stored as a whole-line prefix and listed `ChangedWhileRead`; a file that is not append-only and never settles is not stored; the speed cap on the real clock; cancellation; a missing destination folder fails loudly |
+| `FileStampTests` | the stamp sees a size change, a modification time change, a missing file, and (Linux) a change that keeps both |
+| `BackupThrottleTests` | the delay is what the cap pays for minus what has passed; a cap holds bytes back to the speed on the real clock; cancellation ends a wait |
+| `theInventoryIsComplete.test.ts` (additions) | the extension's own census: every entry has a valid `backup`; what moves is backed up; what cannot move is never backed up |
+
+**RED proof for the verify.** With the read-back comparison and the stamp comparison removed (a stub), the damaged-destination tests fail with the damaged file reported as `Stored` (`ADestinationThatIsTruncatedAfterItsWrite_IsCaughtToo`: expected `VerifyFailed`, found `Stored`; the three-writes test found one write), which is the damaged backup that would be marked complete. With the comparisons in, they pass.
+
+Not proven: a real NAS or share, a cache that answers the read-back from memory instead of the disk (the read-back is a second read through the same file system; the plan's drive-level check is a later story), Windows change time, a run of hours, and the lock files in `sessions/` and `consultations/locks/` on Windows.
