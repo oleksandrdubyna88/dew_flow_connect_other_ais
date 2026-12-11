@@ -75,7 +75,7 @@ public sealed class ConsultationService(
     private ConsultationFailedTurns Failed => field ??= new(_store, _counter, _health, ledger, settings.DataDir, log, record => ConsultHealthKeys.OfRecord(settings.Consultants, record));
 
     /// <summary>The close — either id, one conversation's or a whole call's (E1.S4, D9) — in its own unit, so this file does not grow.</summary>
-    private ConsultationCloser Closer => field ??= new(settings, _store, HomeSweep, repo => CallerOf(repo), Error, log);
+    private ConsultationCloser Closer => field ??= new(settings, _store, HomeSweep, repo => CallerOf(repo), Error, log, clock ?? TimeProvider.System);
 
     /// <summary>
     /// A call that asks SEVERAL consultants at once (<see cref="ConsultationFanOut"/>, E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>) —

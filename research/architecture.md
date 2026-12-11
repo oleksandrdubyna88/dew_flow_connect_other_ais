@@ -1947,7 +1947,7 @@ flowchart LR
 
 ### A caller can have several consultants (2026-12-10, E1 of `todo/PLAN_cons_asks_several_consultants.md`)
 
-The server half is done: the setting reader takes an `also` list per caller kind (the binary lists the feature `consultantsMany`, which the extension reads before it writes `also`); `cons` asks all of a caller's consultants
+Both halves are done: the server (E1, [module_server.md](module_server.md)) and the extension (E2, [module_extension.md](module_extension.md)). The server half: the setting reader takes an `also` list per caller kind (the binary lists the feature `consultantsMany`, which the extension reads before it writes `also`); `cons` asks all of a caller's consultants
 at once and returns one reply (a single consultant's reply is unchanged, byte for byte); a follow-up and a close take the call's id or a member's own id. Across the seam: health files are keyed per consultant (the kind for the
 first, `also-<kind>-<name>` for a further one), `--consultants` has one row per consultant with a `consultant` member (the first row of a kind keeps its place), and `--check-consultant` takes `--consultant <name>`.
-Moving the `<kind>` health files when the person changes which consultant is first is the extension's, in the same write as its settings save (E2). Details: [module_server.md](module_server.md).
+Moving the `<kind>` health files when the person changes which consultant is first is the extension's, in the same write as its settings save (E2), and the Cons tab draws one health block and one Check per consultant. The two halves spell the health key alike on every OS. Details: [module_server.md](module_server.md) and [module_extension.md](module_extension.md).

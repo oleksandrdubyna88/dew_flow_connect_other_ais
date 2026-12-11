@@ -125,8 +125,8 @@ public static class ConsultantResolver
         record.Consultant.Length > 0 ? NamedToday(record, consultants, rows) : VendorToday(record, consultants, rows);
 
     /// <summary>
-    /// A named member's conversation goes on only where it started: the entry of its caller's list — else any caller's — whose NAME and vendor id are the
-    /// record's, a definition or a legacy reference. Two rows can share one vendor id, so a vendor id alone is not who was asked: when the entry the
+    /// A named member's conversation goes on only where it started: the entry of ITS OWN caller's list — never another caller's, whose endpoint or executable nobody
+    /// chose for this conversation — whose NAME and vendor id are the record's, a definition or a legacy reference. Two rows can share one vendor id, so a vendor id alone is not who was asked: when the entry the
     /// conversation began on is gone, no other row of the same vendor takes its place — that would send the conversation and its continuation handle to
     /// an endpoint nobody chose for it — and the follow-up is refused, naming the consultant.
     /// </summary>
@@ -138,7 +138,7 @@ public static class ConsultantResolver
         var own = consultants.TryGetValue(record.CallerKind, out var mine) ? mine : [];
         var asked = (ConsultantChoice choice) => SameId(choice.Vendor, record.Vendor) && SameId(ConsultantRouting.NameOf(choice), record.Consultant);
 
-        return (own.FirstOrDefault(asked) ?? consultants.Values.SelectMany(list => list).FirstOrDefault(asked)) switch
+        return own.FirstOrDefault(asked) switch
         {
             null => new ResolvedConsultant.Unavailable(NoLongerConfigured(record)),
             { IsDefinition: true } defined => new ResolvedConsultant.Definition(AsProvider(Canonical(defined))),

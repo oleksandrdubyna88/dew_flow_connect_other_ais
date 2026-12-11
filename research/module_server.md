@@ -8980,8 +8980,7 @@ flowchart TD
   (`ConsultFailure.GivesTheCallBack`). A refundable failure beside a sibling's answer is not refunded; a timeout is partial and the
   call stays counted.
 - **Health writes are serialised in the call.** `health.Answered` / `health.Failed` rewrite the whole consultants file, so they go
-  through the call's `CallGate` (`CallGate.Serialize`). **Known limit until E1.S5:** every member's health is still written under
-  the FIRST consultant's caller-kind key, so a member's failure can mark the first consultant's row.
+  through the call's `CallGate` (`CallGate.Serialize`). (Superseded by E1.S5, below: each member's health is written under its own key, `ConsultHealthKeys.OfRecord`.)
 - **Membership is durable (D7).** Before the first launch, under the one repository lock, the group's index (`consultations/groups/<group id>.json`, the member records' ids in order) and then every member's record are written; each record carries
   `group` (the call's id), `consultant` (the configured name) and `members` (all names), so a restart finds the group. A caller
   that cancels stops all members; a record still `asking` is written as withdrawn. A member refused before its launch has no
@@ -8993,7 +8992,7 @@ flowchart TD
   `advice`. The reply type is `ConsultGroupAnswer` in `ServerJsonContext` (AOT).
 - **Known limit, pinned.** A file created and removed again inside ONE launch before any comparison is not reported
   (`ACreateThenRemoveInsideOneLaunch_…`).
-- **Not yet.** A follow-up on the group id itself waits for E1.S4 (a member's own id works); the per-consultant health key is E1.S5.
+- **Superseded.** A follow-up on the group id itself is E1.S4 and the per-consultant health key is E1.S5; both are implemented, see the sections below.
 
 ## A follow-up and a close on the consultation's own id (2026-12-10, E1.S4 of `todo/PLAN_cons_asks_several_consultants.md`)
 
@@ -9011,7 +9010,7 @@ knew only the first consultant of a caller).
   the call counts ONE call (the take is after the choice, last before the launch, as for a new call), shares one `CallGate` and `TreeWatch`, takes ONE snapshot and shapes the tree once
   — only when a member that is re-sent it (`NeedsTheTree`) is among those asked — and runs the same `RunAndReplyAsync` as a new call. The reply is the group's: `consultationId` = the group id,
   every member in `members` order, `status` = `complete`/`partial`/`failed` over the members that were asked (skipped ones are not asked), `turnIndex` = the highest turn answered.
-- **`ConsultantResolver.Resumed`** looks in the record's own caller's WHOLE list. A record that NAMES its consultant resumes only on the entry with that name AND that vendor id (its own caller's list first, then any other's — one vendor id is one vault entry); when none matches it is refused as "no longer configured", naming the consultant, and is never moved to another row of the same vendor. A record with no consultant name (asked alone, or from an older build) is matched by vendor id alone, as before. (`DefinedFor` is also the E1.S5 fix of the same name.)
+- **`ConsultantResolver.Resumed`** looks in the record's own caller's WHOLE list. A record that NAMES its consultant resumes only on the entry of ITS OWN caller's list with that name AND that vendor id (never another caller's: that would send the conversation and its handle to an endpoint or executable nobody chose for it — code gate round 2); when none matches it is refused as "no longer configured", naming the consultant, and is never moved to another row of the same vendor. A record with no consultant name (asked alone, or from an older build) is matched by vendor id alone, as before. (`DefinedFor` is also the E1.S5 fix of the same name.)
 - **Close (`ConsultationCloser`, D9).** `CloseAsync` moved out of the service (so the service shrank: 734 -> 653 lines) with its group arm. An id that is a record closes that one as always;
   an id that is a group's records the outcome on every member: `ConsultationGroupClosing.Plan` (pure table) says per member `Write`, `Same` (already carries this verdict: left alone),
   `Kept` (another verdict: kept, and said), `Failed` (no outcome to record: listed), `Running` (a turn is in flight: listed) or `Missing`. `ConsultationClosing.Refusal` was split into
@@ -9077,3 +9076,9 @@ The server's half of D13 is now read by a client that exists, and what that clie
 - **The survey.** `--consultants` writes a caller's first row before its further ones, in the kind order, each with `consultant` (its name). The extension finds a caller's first consultant as the first row of the kind, and a further one as a later row of the kind that names it; so the ORDER of the rows is part of the contract (an older page that finds a row by its kind finds the first). A report with no `consultant` members is read as one first consultant per kind.
 - **The check.** `--check-consultant --caller <kind> --consultant <name>` is what a further consultant's Check runs; the extension never sends it to a binary whose `--features` lacks `consultantsMany`.
 - **The live check** is the seam leg `consultantManyHealthSeam` (`src_vs_code/scripts/seam-consultant-many.mjs`): this server asks two consultants over the fake CLI (status `complete`, two consultants), the answer files are at the extension's paths, the survey rows are placed under the extension's keys, a real check files its record under the extension's key, and the extension's health-file move (removing the first consultant) leaves the second's files as the caller's, byte for byte. First run 2026-12-11 against the checkout's Debug build of the merged branch: passed.
+
+## The code gate, round 2 of E1 and E2 — three server fixes (2026-12-11, `todo/PLAN_cons_asks_several_consultants.md`)
+
+- **The close reads the service's clock.** `ConsultationCloser` takes the `TimeProvider` the service was given (the machine's by default) for `EndedUtc` and `UpdatedUtc`; it arms no timer and waits for nothing on it, so it is listed beside `ConsultationFanOut` in the clocked-class guard's list of files that take a clock and are not scanned.
+- **A named member resumes only on its own caller's list.** `ConsultantResolver.NamedToday` no longer falls back to another caller's entry of the same name and vendor id. A record with no consultant name still resumes on its vendor id, its own caller first and any other's last (`VendorToday`), as every older record does.
+- **The health key is spelled the same on every OS.** `ConsultHealthKeys.Of` swaps the Windows set of unsafe characters (`<>:"/\|?*`) and every control character for `_` in a further consultant's name, as the extension's `healthKey` does; before, a Linux server kept a colon that the extension swapped, and the two disagreed on the file name. The same vectors are tests on both sides (`ConsultHealthKeysTests`, `consultantHealthMove.test.ts`) and the seam leg runs a row id with a colon and a pipe.

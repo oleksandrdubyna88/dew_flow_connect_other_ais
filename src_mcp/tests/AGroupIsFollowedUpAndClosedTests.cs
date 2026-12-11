@@ -294,4 +294,18 @@ public sealed class AGroupIsFollowedUpAndClosedTests : ConsultGroupScenarioBase
         listed.TryGetProperty("consultant", out _).Should().BeFalse("today's row, byte for byte");
         listed.TryGetProperty("group", out _).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task AClose_StampsTheEndAndTheUpdateFromTheServicesClock_NotTheMachinesOwn()
+    {
+        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
+        var (_, _, group) = await OpenedAsync();
+        var pinned = new DateTimeOffset(2031, 5, 6, 7, 8, 9, TimeSpan.Zero);
+        var closing = Service(providers: [], consultants: Consultants("codex-a", "codex-b"), clock: new FixedClock(pinned));
+
+        NoError(await Close(closing, group, "solved"));
+
+        var stamp = ConsultationStore.Stamp(pinned.UtcDateTime);
+        RecordsOf(group).Should().OnlyContain(r => r.EndedUtc == stamp && r.UpdatedUtc == stamp, "a close reads the clock the service was given");
+    }
 }

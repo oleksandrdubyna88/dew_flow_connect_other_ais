@@ -85,6 +85,9 @@ function consultantsIn(binary, dataDir, timeoutMs) {
   });
 }
 
+/** The second consultant's row id carries a colon and a pipe: unsafe in a file name on Windows, fine on this OS — both halves must still spell its key alike. */
+const SECOND = 'seam:b|c';
+
 /**
  * The health half of the several-consultants seam (E2.S4 of the cons plan): the REAL binary asks two consultants of one caller, and the
  * extension's own code finds and moves the files it wrote.
@@ -106,8 +109,8 @@ export async function consultantManyHealthSeam({ binary, fail, timeoutMs, dataDi
   const { parseConsultantsAnswer, parseCheckDocument } = await import('../out/consultantHealth.js');
 
   const row = (id, model) => ({ id, runtime: 'codex', model, enabled: false, plan: false, code: false, uses: ['consultant'], baseUrl: '', executablePath: cli, pricePerMillionIn: 0, pricePerMillionOut: 0 });
-  const rows = [row('seam-a', 'seam-model-a'), row('seam-b', 'seam-model-b')];
-  const stored = { vendors: rows, consultants: { other: { vendor: 'seam-a', also: [{ vendor: 'seam-b' }] } } };
+  const rows = [row('seam-a', 'seam-model-a'), row(SECOND, 'seam-model-b')];
+  const stored = { vendors: rows, consultants: { other: { vendor: 'seam-a', also: [{ vendor: SECOND }] } } };
   const write = { writtenBy: '9.9.9', installedServerVersion: '', priceOf: () => undefined, features: FEATURES_ASKED, featuresSettled: false };
   writeFileSync(join(dataDir, 'settings.json'), serverSettingsJsonWith(settingsFrom((key) => stored[key]), vendorsFrom(rows), write), 'utf8');
   const fake = {
@@ -130,7 +133,7 @@ export async function consultantManyHealthSeam({ binary, fail, timeoutMs, dataDi
 
   const paths = healthPaths(dataDir);
   const first = paths.answer('other');
-  const further = paths.answer(healthKey('other', 1, 'seam-b'));
+  const further = paths.answer(healthKey('other', 1, SECOND));
   if (!existsSync(first) || !existsSync(further)) {
     fail(`the answer files are not where the extension looks: ${first} (${existsSync(first)}), ${further} (${existsSync(further)})`);
   }
@@ -138,21 +141,21 @@ export async function consultantManyHealthSeam({ binary, fail, timeoutMs, dataDi
   // The survey: the first row of the caller keeps its place, the further one follows, and the extension files them under the keys the server used.
   const survey = parseConsultantsAnswer(0, await outputOf(binary, ['--consultants'], { ...fake, COAI_DATA_DIR: dataDir, COAI_VENDORS: '', COAI_PROVIDERS: '', COAI_CONSULTANTS: '' }, timeoutMs));
   const ours = survey.kind === 'answered' ? survey.report.consultants.filter((one) => one.callerKind === 'other') : [];
-  if (ours.map((one) => one.consultant).join() !== 'seam-a,seam-b' || rowKeys(ours).join() !== ['other', healthKey('other', 1, 'seam-b')].join()) {
+  if (ours.map((one) => one.consultant).join() !== `seam-a,${SECOND}` || rowKeys(ours).join() !== ['other', healthKey('other', 1, SECOND)].join()) {
     fail(`the survey does not place the two consultants as the extension keys them: ${JSON.stringify(ours.map((one) => one.consultant))}`);
   }
 
   // A check of the further consultant files itself under the key the extension would read.
-  const checked = parseCheckDocument(await outputOf(binary, ['--check-consultant', '--caller', 'other', '--consultant', 'seam-b'], { ...fake, COAI_DATA_DIR: dataDir, COAI_VENDORS: '', COAI_PROVIDERS: '', COAI_CONSULTANTS: '' }, timeoutMs));
-  if (checked?.callerKind !== healthKey('other', 1, 'seam-b') || !existsSync(paths.check(healthKey('other', 1, 'seam-b')))) {
-    fail(`the check of the second consultant is not filed under ${healthKey('other', 1, 'seam-b')}: ${JSON.stringify(checked).slice(0, 300)}`);
+  const checked = parseCheckDocument(await outputOf(binary, ['--check-consultant', '--caller', 'other', '--consultant', SECOND], { ...fake, COAI_DATA_DIR: dataDir, COAI_VENDORS: '', COAI_PROVIDERS: '', COAI_CONSULTANTS: '' }, timeoutMs));
+  if (checked?.callerKind !== healthKey('other', 1, SECOND) || !existsSync(paths.check(healthKey('other', 1, SECOND)))) {
+    fail(`the check of the second consultant is not filed under ${healthKey('other', 1, SECOND)}: ${JSON.stringify(checked).slice(0, 300)}`);
   }
 
   // Removing the first consultant: the second's files become the caller's, byte for byte, and nothing is left under the old key.
   const furtherBytes = readFileSync(further, 'utf8');
-  const problems = await applyHealthPlan(dataDir, planHealthMoves('other', ['seam-a', 'seam-b'], ['seam-b']));
+  const problems = await applyHealthPlan(dataDir, planHealthMoves('other', ['seam-a', SECOND], [SECOND]));
   const now = existsSync(first) ? readFileSync(first, 'utf8') : '';
-  if (problems.length > 0 || now !== furtherBytes || existsSync(further) || existsSync(paths.check(healthKey('other', 1, 'seam-b')))) {
+  if (problems.length > 0 || now !== furtherBytes || existsSync(further) || existsSync(paths.check(healthKey('other', 1, SECOND)))) {
     fail(`the extension's move did not turn the second consultant's files into the caller's: ${JSON.stringify(problems)} same=${now === furtherBytes}`);
   }
 

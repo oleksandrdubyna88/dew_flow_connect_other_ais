@@ -17,6 +17,7 @@ namespace CoaiMcp.Server;
 /// missing and acts on those it found; it never takes the found ones for the whole consultation.</para>
 /// </remarks>
 /// <param name="callerOf">Who owns a consultation in a checkout (<c>ConsultationService.CallerOf</c>).</param>
+/// <param name="clock">The instant a close is stamped with (<c>EndedUtc</c>, <c>UpdatedUtc</c>): the service's, so a test pins it. It arms no timer and nothing waits on it.</param>
 /// <param name="refuse">The service's one refusal boundary: the sentence and the subject its notice is filed under.</param>
 internal sealed class ConsultationCloser(
     PanelSettings settings,
@@ -24,7 +25,8 @@ internal sealed class ConsultationCloser(
     Func<HomeSweepInputs> homeSweep,
     Func<string, string> callerOf,
     Func<string, string, string> refuse,
-    Serilog.ILogger log)
+    Serilog.ILogger log,
+    TimeProvider clock)
 {
     private const string Site = "ConsultationCloser.CloseAsync";
 
@@ -128,7 +130,7 @@ internal sealed class ConsultationCloser(
 
     private void Write(ConsultationRecord record, string word, string note, bool byPerson)
     {
-        var nowUtc = ConsultationStore.Stamp(DateTime.UtcNow);
+        var nowUtc = ConsultationStore.Stamp(clock.GetUtcNow().UtcDateTime);
         store.Write(record with
         {
             Outcome = word,

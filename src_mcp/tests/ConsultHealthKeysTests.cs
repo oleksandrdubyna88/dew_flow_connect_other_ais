@@ -19,6 +19,19 @@ public sealed class ConsultHealthKeysTests
         ConsultHealthKeys.Of("claude", "two", first: false).Should().Be("also-claude-two");
     }
 
+    /// <summary>The same vectors as the extension's <c>consultantHealthMove.test.ts</c>: both halves spell the key with the Windows set, whatever OS they run on.</summary>
+    [Theory]
+    [InlineData("a/b:c", "also-claude-a_b_c")]
+    [InlineData("row:1|x", "also-claude-row_1_x")]
+    [InlineData("q?*<>\"\\", "also-claude-q______")]
+    [InlineData("tab\there", "also-claude-tab_here")]
+    [InlineData("plain-5.6", "also-claude-plain-5.6")]
+    public void AFurtherKeysNameIsSpelledWithTheWindowsSetOnEveryOs(string name, string key)
+    {
+        ConsultHealthKeys.Of("claude", name, first: false).Should().Be(key);
+        ConsultHealthKeys.For(new Dictionary<string, IReadOnlyList<ConsultantChoice>>(), "claude", name).Should().Be(key);
+    }
+
     [Fact]
     public void TheKeyOfANamedConsultant_ComesFromItsPlaceInTheCallersList()
     {

@@ -21,7 +21,17 @@ public static class ConsultHealthKeys
     private static readonly string[] Suffixes = [".answer.json", ".failure.json", ".check.json", ".check.lock"];
 
     /// <summary>The key of the consultant called <paramref name="name"/> of a caller of <paramref name="callerKind"/>; <paramref name="first"/> is whether it is the caller's first.</summary>
-    public static string Of(string callerKind, string name, bool first) => first ? callerKind : $"{FurtherPrefix}{callerKind}-{name}";
+    public static string Of(string callerKind, string name, bool first) => first ? callerKind : $"{FurtherPrefix}{callerKind}-{Spelled(name)}";
+
+    /// <summary>
+    /// The characters a file name cannot hold on either family of OS — the Windows set, whatever OS this runs on, and every control character. The
+    /// extension's <c>healthKey</c> swaps the same set, so a row id with a colon is one file name to both halves on Linux too (the code gate, round 2); the
+    /// vectors are tests on both sides.
+    /// </summary>
+    private const string Unsafe = "<>:\"/\\|?*";
+
+    private static string Spelled(string name) =>
+        string.Concat(name.Select(c => c < ' ' || Unsafe.Contains(c, StringComparison.Ordinal) ? '_' : c));
 
     /// <summary>
     /// The key of <paramref name="name"/> for this caller kind, from its place in the caller's list: the first is the kind's own key, any other — one

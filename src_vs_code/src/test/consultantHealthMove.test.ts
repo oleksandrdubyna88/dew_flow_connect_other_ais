@@ -18,6 +18,11 @@ test('the key of the first consultant is the caller kind, of a further one also-
   assert.equal(healthKey('claude', 0, 'codex-2'), 'claude');
   assert.equal(healthKey('claude', 1, 'agy-2'), 'also-claude-agy-2');
   assert.equal(healthKey('claude', 2, 'a/b:c'), 'also-claude-a_b_c');
+  // The server's vectors (ConsultHealthKeysTests.AFurtherKeysNameIsSpelledWithTheWindowsSetOnEveryOs): the same spelling on both halves.
+  assert.equal(healthKey('claude', 1, 'row:1|x'), 'also-claude-row_1_x');
+  assert.equal(healthKey('claude', 1, 'q?*<>"\\'), 'also-claude-q______');
+  assert.equal(healthKey('claude', 1, 'tab\there'), 'also-claude-tab_here');
+  assert.equal(healthKey('claude', 1, 'plain-5.6'), 'also-claude-plain-5.6');
 });
 
 test('nothing moves when the list does not change, or a further consultant is added or removed beside the first', () => {

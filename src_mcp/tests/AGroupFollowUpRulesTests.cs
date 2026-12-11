@@ -166,14 +166,31 @@ public sealed class AGroupFollowUpRulesTests
     }
 
     [Fact]
-    public void AFurtherConsultantOfAnotherCaller_IsFoundByItsVendorIdAsAnyOtherCallersEntryWas()
+    public void AMembersEntryOfAnotherCaller_IsNeverItsConversationsDefinition_EvenWithTheSameNameAndVendor()
+    {
+        // The conversation began under claude; only gemini lists a consultant of that name and vendor, at an endpoint nobody chose for it.
+        var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
+        {
+            [CallerIdentity.Claude] = [new("first", Runtime: "codex", ExecutablePath: "/bin/first")],
+            [CallerIdentity.Gemini] = [new("g-first", Runtime: "codex"), new ConsultantChoice("shared", Runtime: "codex", ExecutablePath: "/bin/other-callers", BaseUrl: "https://elsewhere.example")],
+        };
+
+        var resolved = ConsultantResolver.Resumed(Opened("shared", "shared"), consultants, []);
+
+        resolved.Should().BeOfType<ResolvedConsultant.Unavailable>("a follow-up must not be sent to another caller's endpoint or executable");
+        ((ResolvedConsultant.Unavailable)resolved).Why.Should().Contain("shared").And.Contain("no longer configured");
+    }
+
+    [Fact]
+    public void AMembersEntryOfItsOwnCaller_StillResumes_WhileAnotherCallersSameNamedEntryDiffers()
     {
         var consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Gemini] = [new("g-first", Runtime: "codex"), new ConsultantChoice("shared", Runtime: "codex", ExecutablePath: "/bin/shared")],
+            [CallerIdentity.Claude] = [new("first", Runtime: "codex"), new ConsultantChoice("shared", Runtime: "codex", ExecutablePath: "/bin/mine")],
+            [CallerIdentity.Gemini] = [new("shared", Runtime: "codex", ExecutablePath: "/bin/theirs")],
         };
 
-        Row(ConsultantResolver.Resumed(Opened("shared", "shared"), consultants, [])).ExecutablePath.Should().Be("/bin/shared");
+        Row(ConsultantResolver.Resumed(Opened("shared", "shared"), consultants, [])).ExecutablePath.Should().Be("/bin/mine");
     }
 
     // ---------- a member whose entry is gone is refused, never moved to another row of the same vendor ----------
