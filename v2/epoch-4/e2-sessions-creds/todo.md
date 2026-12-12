@@ -23,3 +23,39 @@ A PNG of about 47 KB fails through `creds_exec` (RESULTS_s1_spike.md row 17). Th
 - OPEN, measured only after the creds release: tmux versions other than 3.6, a folder that does not exist (tmux makes the session and starts elsewhere), `claude` on the PATH of the login shell (127), the exit codes of a real tab.
 - Real pass (s4 t2) waits for the creds release and for the owner.
 - The chat cannot yet read the Claude session of a `Creds SSH:` terminal: it needs a road from the entry to the host (for example `creds_exec`).
+
+## 2026-12-12: after the merge of main (the lead's follow-up round)
+
+Read against `dew_flow_creds_for_devs` `origin/main` 3b842371 (has #445 and #467), read-only: no key, no vault file, no call to a real creds tool.
+
+### The road to the creds MCP — DONE (supersedes the OPEN line of 2026-12-06)
+
+`src/credsRoad.ts` finds the installed creds MCP for a Windows window and for a Remote-WSL window (RESULTS rows 1 and 2) and `credsSpikeFacts.road` is filled from it at run time by the sessions module; a miss says what to install or set (`CREDS_MCP_WINDOWS_BINARY`, `~/.vscode-server/server-env-setup`). Tested in `src/test/credsRoad.test.ts`, including the real program started through the real client and the shared launcher. Not proven here: the real Windows and the real WSL host (the owner's pass, s4 t2). One measure not taken: whether `WSL_DISTRO_NAME` reaches the extension host of every Remote-WSL window (VS Code Server inherits it from the distribution; a host that does not have it is read as a plain Linux host and `initialize` would fail with creds' own sentence).
+
+### The chat reading the Claude session of a `Creds SSH:` terminal — no clean road with the creds tools of today (not built)
+
+`creds_exec` (entry id + command, answer `{stdout, stderr, exitCode, timedOut, stdoutTruncated, stderrTruncated}`) can in principle carry the fixed read script of `remoteScript.ts` to the host. It does not carry it as it is, for four reasons that were read in the creds source, not measured:
+
+1. **The output ceiling.** `MAX_STREAM_BYTES` is 256 KiB (`src_vs_code/src/brokerProtocol.ts`, enforced in `sshExecRunner.ts`); past it the command is STOPPED and the answer says `stdoutTruncated`. The read script prints up to the last 4 MiB of a transcript and its frame ends with `COAI-END` (`remoteScript.ts`, `REMOTE_LIMITS` 8 MiB). A session of any real length gives a frame that is cut before `COAI-END`, which the reader refuses. So the question the person is waiting on, at the END of the transcript, is exactly what is lost.
+2. **One consent dialog per press.** `creds_exec` shows the exact command (a 7.5 KB script) on the default setting, every time; the plan reads one entry's calls as "do not batch" (the tool's own text).
+3. **The entry is not a host.** The title `Creds SSH: [folder / ]<entry> [<session>]` holds the NAME of a creds entry; `creds_exec` takes an entry ID, so a `creds_list` lookup by name is needed and a name that exists in two folders is ambiguous. And the reader's consent door (`store.may(host)`, E2.S1) is keyed by an ssh host; a creds entry has no such key here.
+4. **Where it would live.** The reader is in the chat bundle and the creds client is in the sessions bundle (one client per window by SPEC section C). A second client would be a second creds MCP child.
+
+What would make it clean (decide one): (A) a creds change: a per-call output ceiling, or a read-only tool that answers a bounded tail of the Claude transcript of a named tmux session on a host entry (the window then shows the person what it reads, not a script); (B) a coai-side reduced read script (`tail -c` about 200 KiB, a new script text with its own hash and its own run tests) through `creds_exec`, with the consent decision of reason 2 and 3. Neither is built; no creds file was changed. Until then `remoteRead.ts` keeps refusing a `Creds SSH:` title with its own sentence, and resume uses the id of the saved command.
+
+### The saved record — needs the owner (question below); one defect found that holds under any answer
+
+`createRequest` (`sessionCommands.ts`) sends `creds_create` with `kind: 'terminal'`, the `folder` and a top-level `host`. creds folds `host`/`user`/`port` into `fields` and judges them by the kind's table (`mcpCreate.ts`, "which is exactly how a host on a terminal entry stops being stored"); the `terminal` kind takes `command`, `args`, `commandNote`, `terminalOs`, `notes` and nothing else (`agentKindFields.ts`), and an agent can set no dependency (`dependsOn`). So a real creds REFUSES the create as it is sent today, even with the folder switch on, and the plan's `createShape.hostArg: 'host'` can never work. The tree finds a session's VM by `dependsOn` or by a folder named like the host entry (`sessionsTree.ts`), and an agent can only do the second.
+
+The owner's question, with the lead's recommendation to confirm:
+
+> Where is a saved session kept? (a) As today's plan says: a creds `terminal` entry with the command line, in the folder "coai sessions"; since an agent cannot bind it to a host entry, create would first make (or find) a sub-folder of that folder named exactly like the host entry, and put the entry there: two consent dialogs the first time (a folder, then an entry), one afterwards. Needs the folder switch "agents may create" turned on in creds, and one more rule in the tree: today a sub-folder VM has no host entry id, so attach says "not one entry of creds" (`NO_HOST_SENTENCE`); the tree would take the host entry whose name is exactly the folder name. (b) In coai's own storage (globalState): host entry id, session name, resume id, folder; no `creds_create`, no dialog, no switch; the tree lists them with the VM from `creds_list`. (b) changes the words of dod d1 of s3 t1 and the tree's source (SPEC section D), which is a plan change; (a) keeps the words.
+>
+> Recommendation: (a) when the owner wants the sessions to be visible and editable in creds next to the hosts; (b) if the dialogs are the problem. The code is not changed until the answer comes; the stop for `host` on `creds_create` waits for it too, because dropping `host` alone makes entries that the tree shows as "no host".
+
+### What each task that waits needs
+
+- s3 t2 (reconnect, done in code) and s3 t3 (the host scenario, written and typechecked, never run): the CI job "extension - a real editor" on Linux and Windows on a pull request of this branch; the real proof is s4 t2.
+- s4 t1 (start budget): the CI row for Linux and Windows (`measure:host`), no editor here.
+- s4 t2 (the real pass) and s2 t2 d1 (the real answer): the creds release with #445/#467 (creds-mcp 0.13.0, extension 1.26.0 expected: confirm against the release), then the owner at the Windows window with a host entry and the sessions folder opened to agents.
+- s4 t3 (docs): after s4 t2.
