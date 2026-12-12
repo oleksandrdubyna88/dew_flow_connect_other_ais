@@ -1,0 +1,132 @@
+import { isSessionName } from './credsSession';
+
+/**
+ * The saved record of a session, kept in coai's OWN storage (epoch 4 E2, story s3; owner decision 2026-12-12, option b). `creds_create` cannot make a terminal entry that depends on a host entry (creds
+ * refuses `host` on a terminal), so a session that a person makes from the view is a record here: the host entry id, the session name and the text that is shown, and nothing else. No command, no resume
+ * id, no folder, no key and no free text is stored: the start of a session is built at the call from fixed words (`sessionCommands.ts`).
+ *
+ * <p>The store is the editor's `globalState` (a `Memento`), registered with `setKeysForSync` so that the records follow the person to their other machines. A value that is not a record (a newer coai wrote
+ * it) is never listed and never deleted: an add and a remove write the other values back as they were. Reading never writes. Nothing here is called with a failed or partial answer of creds: a record is
+ * removed by the person's command only.</p>
+ */
+
+/** The ONE key of the store. */
+export const SAVED_RECORDS_KEY = 'coai.sessions.saved';
+
+/** What is stored of a session. `hostName` and `user` are shown; they are not trusted for any call. */
+export interface SavedRecord {
+  readonly hostEntryId: string;
+  readonly sessionName: string;
+  readonly hostName: string;
+  readonly user?: string | undefined;
+}
+
+/** What the store needs of `ExtensionContext.globalState`. */
+export interface RecordMemento {
+  get<T>(key: string, fallback?: T): T | undefined;
+  update(key: string, value: unknown): Thenable<void>;
+  setKeysForSync?(keys: readonly string[]): void;
+}
+
+/** A host entry id: creds' ids are short names or GUIDs; no space, quote, slash or shell character is in the class. */
+const ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
+
+/** The longest session name: tmux and `Creds SSH: <host> [<session>]` stay readable. */
+export const SESSION_NAME_MAX = 64;
+
+/** The longest text that is shown. */
+const TEXT_MAX = 80;
+
+/** The code points that are never shown from a record: control characters, the line and paragraph separators, and the bidi controls (as from, to). */
+const HIDDEN: readonly (readonly [number, number])[] = [[0x0, 0x1f], [0x7f, 0x9f], [0x200e, 0x200f], [0x2028, 0x2029], [0x202a, 0x202e], [0x2066, 0x2069]];
+
+const hidden = (character: string): boolean => HIDDEN.some(([from, to]) => (character.codePointAt(0) ?? 0) >= from && (character.codePointAt(0) ?? 0) <= to);
+
+export const isEntryId = (text: string): boolean => ENTRY_ID.test(text);
+
+export const isSessionNameOfRecord = (text: string): boolean => isSessionName(text) && text.length <= SESSION_NAME_MAX;
+
+/** Display text, cleaned and cut; empty when nothing is left. */
+const shown = (value: unknown): string => (typeof value === 'string' ? [...value].filter((character) => !hidden(character)).join('').trim().slice(0, TEXT_MAX) : '');
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const textAt = (value: Record<string, unknown>, key: string): string => (typeof value[key] === 'string' ? value[key] : '');
+
+const userPart = (user: string): { readonly user?: string } => (user === '' ? {} : { user });
+
+/** The record of an object, or `undefined` when a class fails (the classes are checked here too, not only by the command). */
+function recordFrom(value: Record<string, unknown>): SavedRecord | undefined {
+  const hostEntryId = textAt(value, 'hostEntryId');
+  const sessionName = textAt(value, 'sessionName');
+  const hostName = shown(value.hostName);
+
+  return isEntryId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)) } : undefined;
+}
+
+/** The record of a raw value, or `undefined` when it is not one. */
+export const recordOf = (value: unknown): SavedRecord | undefined => (isObject(value) ? recordFrom(value) : undefined);
+
+/** Every record in a raw stored value; anything else in it is skipped. */
+export const recordsIn = (raw: unknown): readonly SavedRecord[] => (Array.isArray(raw) ? raw.map(recordOf).filter((one): one is SavedRecord => one !== undefined) : []);
+
+const sameKey = (value: unknown, hostEntryId: string, sessionName: string): boolean => {
+  const one = recordOf(value);
+
+  return one !== undefined && one.hostEntryId === hostEntryId && one.sessionName === sessionName;
+};
+
+/** The raw list with `record` in it: it takes the place of the record with the same (host entry id, session name), else it is the last. The given list is not changed. */
+export function withRecord(raw: readonly unknown[], record: SavedRecord): readonly unknown[] {
+  const at = raw.findIndex((one) => sameKey(one, record.hostEntryId, record.sessionName));
+
+  return at < 0 ? [...raw, record] : raw.map((one, index) => (index === at ? record : one));
+}
+
+/** The raw list without the record of (host entry id, session name). The given list is not changed. */
+export const withoutRecord = (raw: readonly unknown[], hostEntryId: string, sessionName: string): readonly unknown[] => raw.filter((one) => !sameKey(one, hostEntryId, sessionName));
+
+/** Registers the key for Settings Sync, when the host has the function (the editor's `globalState` has it). */
+export function keepRecordsInSync(state: RecordMemento): void {
+  if (typeof state.setKeysForSync === 'function') {
+    state.setKeysForSync([SAVED_RECORDS_KEY]);
+  }
+}
+
+/** The records of the person, in the store. */
+export class SavedRecords {
+  public constructor(private readonly store: RecordMemento) {}
+
+  private raw(): readonly unknown[] {
+    const held = this.store.get<unknown>(SAVED_RECORDS_KEY);
+
+    return Array.isArray(held) ? held : [];
+  }
+
+  public list(): readonly SavedRecord[] {
+    return recordsIn(this.raw());
+  }
+
+  /** Saves a record; `false` (and nothing written) when it fails its classes. */
+  public async add(record: SavedRecord): Promise<boolean> {
+    const clean = recordOf(record);
+    if (clean === undefined) {
+      return false;
+    }
+    await this.store.update(SAVED_RECORDS_KEY, withRecord(this.raw(), clean));
+
+    return true;
+  }
+
+  /** Removes a record; `false` (and nothing written) when there was none. */
+  public async remove(hostEntryId: string, sessionName: string): Promise<boolean> {
+    const before = this.raw();
+    const after = withoutRecord(before, hostEntryId, sessionName);
+    if (after.length === before.length) {
+      return false;
+    }
+    await this.store.update(SAVED_RECORDS_KEY, after);
+
+    return true;
+  }
+}

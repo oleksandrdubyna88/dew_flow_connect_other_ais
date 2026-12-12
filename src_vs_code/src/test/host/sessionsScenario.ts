@@ -9,6 +9,7 @@ import { terminalMatches, UPDATE_CREDS_SENTENCE, UPDATE_CREDS_START_SENTENCE } f
 import { SPIKE_FACTS, type CredsSpikeFacts } from '../../credsSpikeFacts';
 import { attachSession, createSession, NO_ID_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, type CredsPort } from '../../sessionCommands';
 import { BACKOFF_MS, endedMessage, giveUpMessage, MAX_TRIES } from '../../sessionReconnect';
+import { SavedRecords, type RecordMemento } from '../../sessionRecords';
 import { SessionsController } from '../../sessionsController';
 import { SessionsReconnector } from '../../sessionsReconnector';
 import { until } from './hostHelpers';
@@ -66,6 +67,8 @@ interface Rig {
   readonly port: CredsPort;
   readonly reconnector: SessionsReconnector;
   readonly controller: SessionsController;
+  /** The saved records of this run: an in-memory store with the shape of `globalState`. */
+  readonly records: SavedRecords;
   readonly client: CredsMcpClient;
   /** The person's attach of the saved session: the call, the reconnect machine told of it, as the module does. */
   readonly attach: () => Promise<boolean>;
@@ -115,7 +118,10 @@ function rig(extra: readonly string[], codes: readonly number[]): Rig {
       return call;
     },
   };
-  const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((one) => one.name) }, () => undefined);
+  const values = new Map<string, unknown>();
+  const memento: RecordMemento = { get: <T>(key: string) => values.get(key) as T | undefined, update: (key, value) => { values.set(key, value); return Promise.resolve(); } };
+  const records = new SavedRecords(memento);
+  const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((one) => one.name) }, () => undefined, () => undefined, records);
   const delays: number[] = [];
   const messages: string[] = [];
   const reconnector = new SessionsReconnector({
@@ -128,7 +134,7 @@ function rig(extra: readonly string[], codes: readonly number[]): Rig {
   });
 
   return {
-    calls, delays, messages, opened, port, reconnector, controller, client,
+    calls, delays, messages, opened, port, reconnector, controller, records, client,
     attach: async () => {
       const target = controller.targetOf(KEY);
       const result = target === undefined ? undefined : await attachSession(port, target, 'create-or-attach');
@@ -167,9 +173,13 @@ export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<voi
     assert.ok(all.some((one) => one.contextValue === 'coai.user' && one.label === 'dev'), 'the tree has the user of the fake');
     assert.ok(all.some((one) => one.contextValue === 'coai.session' && one.label === 'work'), 'the tree has the session of the fake');
 
-    const made = await createSession(run.port, { hostEntryId: 'h1', sessionName: 'work2' }, SPIKE_FACTS);
-    assert.equal(made.changed, true, 'create: creds answered, the entry is saved');
-    assert.ok(run.calls.some((one) => one.tool === 'creds_create' && (one.args.fields as { command: string }).command === 'tmux new-session -A -s work2 claude'), 'the command is the fixed line with the checked name');
+    const made = await createSession(run.port, run.records, { hostEntryId: 'h1', hostName: 'vm1', user: 'dev', sessionName: 'work2' });
+    assert.equal(made.opened, true, 'create: creds opened the terminal');
+    assert.equal(made.changed, true, 'create: the record is written after the terminal opened');
+    assert.equal(run.calls.some((one) => one.tool === 'creds_create'), false, 'no creds entry is made: the record is coai\'s own');
+    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work2', sessionMode: 'create-or-attach', start: { program: 'claude' } }], 'create opens the host entry with the session and a structured start');
+    assert.deepEqual(run.records.list().map((one) => [one.hostEntryId, one.sessionName]), [['h1', 'work2']]);
+    assert.ok(flat(await run.controller.items()).some((one) => one.label === 'work2' && one.contextValue === 'coai.session'), 'the new session is a row of the view');
 
     assert.equal(await run.attach(), true, 'attach: creds opened a terminal');
     assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: START }], 'the host entry, the session, the mode and the start of a person\'s attach');

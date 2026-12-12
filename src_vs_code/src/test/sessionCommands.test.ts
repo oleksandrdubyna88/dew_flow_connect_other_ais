@@ -6,8 +6,10 @@ import { test } from 'node:test';
 import { CredsMcpClient, type CredsArgs } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
 import { START_FOLDER_SENTENCE, UPDATE_CREDS_SENTENCE, UPDATE_CREDS_START_SENTENCE } from '../credsSessionContract';
-import { SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
-import { attachSession, commandLine, createdId, createRequest, createSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_OTHER_SENTENCE, OPENED_SENTENCE, OPENED_STARTS_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
+import { SPIKE_FACTS } from '../credsSpikeFacts';
+import { SavedRecords, SAVED_RECORDS_KEY, type RecordMemento, type SavedRecord } from '../sessionRecords';
+import type { SessionLeaf } from '../sessionsTree';
+import { attachSession, createSession, removeSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_OTHER_SENTENCE, OPENED_SENTENCE, OPENED_STARTS_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 
@@ -35,46 +37,6 @@ function port(answers: Readonly<Record<string, CredsOutcome>>): { readonly port:
     port: { call: (tool, args) => { sent.push({ tool, args }); return { result: Promise.resolve(answers[tool] ?? { kind: 'ok', body: tool === 'creds_open_terminal' ? opened(args) : { ok: true } }) }; } },
   };
 }
-
-test('create: the request holds the three checked fields and fixed words, nothing else', () => {
-  const request = createRequest({ hostEntryId: 'h-1', sessionName: 'work_1' }, SPIKE_FACTS);
-  assert.equal(request.kind, 'request');
-  if (request.kind !== 'request') { return; }
-  assert.equal(request.command, 'tmux new-session -A -s work_1 claude');
-  assert.deepEqual(request.args, { name: 'work_1', kind: 'terminal', folder: 'coai sessions', host: 'h-1', fields: { command: 'tmux new-session -A -s work_1 claude' } });
-  const resumed = createRequest({ hostEntryId: 'h-1', sessionName: 'work_1', resumeId: UUID.toUpperCase() }, SPIKE_FACTS);
-  assert.equal(resumed.kind === 'request' && resumed.command, `tmux new-session -A -s work_1 claude --resume ${UUID}`, 'the UUID is written in lower case');
-  assert.equal(commandLine('a', undefined), 'tmux new-session -A -s a claude');
-});
-
-test('create: free text never reaches the command; each field that fails its class is refused before any call', async () => {
-  const hostile = ['a b', 'a;rm -rf ~', '$(id)', '`id`', 'a\nb', '-oProxyCommand=x', 'a.b', '', '_x', 'a'.repeat(65), "a'b", 'a"b', 'a|b', 'a&b', 'a>b'];
-  for (const name of hostile) {
-    assert.equal(createRequest({ hostEntryId: 'h-1', sessionName: name }, SPIKE_FACTS).kind, 'refused', `session name ${JSON.stringify(name)}`);
-  }
-  for (const host of ['', 'h 1', 'h;1', '../x', "h'1", '-h', 'h'.repeat(65), 'h\n1']) {
-    assert.equal(createRequest({ hostEntryId: host, sessionName: 'ok' }, SPIKE_FACTS).kind, 'refused', `host ${JSON.stringify(host)}`);
-  }
-  for (const id of ['x', `${UUID}; id`, `${UUID} --dangerous`, 'a'.repeat(36), UUID.slice(1), '$(id)']) {
-    assert.equal(createRequest({ hostEntryId: 'h-1', sessionName: 'ok', resumeId: id }, SPIKE_FACTS).kind, 'refused', `resume id ${JSON.stringify(id)}`);
-  }
-  const { port: stub, sent } = port({});
-  const result = await createSession(stub, { hostEntryId: 'h-1', sessionName: 'a;b' }, SPIKE_FACTS);
-  assert.equal(result.changed, false);
-  assert.deepEqual(sent, [], 'no call is made for a refused field');
-});
-
-test('create: a refusal of creds is shown with its error and hint and changes nothing; a failure shows the client sentence', async () => {
-  const refusal = port({ creds_create: { kind: 'refused', error: 'No folder is open for agents.', hint: 'Turn on "Agents may create entries".' } });
-  assert.deepEqual(await createSession(refusal.port, { hostEntryId: 'h-1', sessionName: 'a' }, SPIKE_FACTS), { sentence: 'No folder is open for agents. Turn on "Agents may create entries".', changed: false });
-  const failure = port({ creds_create: { kind: 'failed', why: 'deadline', sentence: 'No answer came from creds in 5 minutes.' } });
-  assert.deepEqual(await createSession(failure.port, { hostEntryId: 'h-1', sessionName: 'a' }, SPIKE_FACTS), { sentence: 'No answer came from creds in 5 minutes.', changed: false });
-  const done = port({ creds_create: { kind: 'ok', body: { id: 'new-1' } } });
-  assert.deepEqual(await createSession(done.port, { hostEntryId: 'h-1', sessionName: 'a' }, SPIKE_FACTS), { sentence: 'The session “a” is saved in creds.', changed: true, entryId: 'new-1' });
-  assert.equal(createdId({ entry: { id: 'x-2' } }), 'x-2');
-  assert.equal(createdId({ id: 'a b' }), undefined);
-  assert.equal(createdId('text'), undefined);
-});
 
 test('attach: the host entry is opened with the session and its mode, and the answer names the terminal (E2 s3 t1 d2)', async () => {
   const create = port({});
@@ -236,33 +198,11 @@ test('resume: a "session id" that is not a UUID is no id (the reader reads text 
   assert.deepEqual(folder.sent, []);
 });
 
-test('the request reaches the creds MCP as one call with the names of the checked fields only', async (t) => {
-  const dir = ownedTemp('session-commands');
-  const record = join(dir, 'record.jsonl');
-  const client = new CredsMcpClient({ facts: { ...SPIKE_FACTS, road: { target: process.execPath, args: [FAKE, `--record=${record}`] } } });
-  t.after(async () => {
-    await client.stop();
-    reapOurs(existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
-  });
-  const result = await createSession(client, { hostEntryId: 'h-1', sessionName: 'work', resumeId: UUID }, SPIKE_FACTS);
-  assert.equal(result.changed, true);
-  const calls = readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; tool?: string; argumentNames?: string[] }).filter((one) => one.method === 'tools/call');
-  assert.deepEqual(calls.map((one) => [one.tool, [...(one.argumentNames ?? [])].sort()]), [['creds_create', ['fields', 'folder', 'host', 'kind', 'name']]]);
-});
-
 test('E2S-24 e: the row gate: only an object with a text id is a row; anything a forged command argument can be is not', () => {
   assert.equal(rowIdOf({ id: 'session:e-1' }), 'session:e-1');
   for (const forged of [undefined, null, 'session:e-1', 7, ['session:e-1'], {}, { id: 7 }, { id: undefined }, { id: null }, () => 'x']) {
     assert.equal(rowIdOf(forged), undefined, `a forged argument: ${typeof forged}`);
   }
-});
-
-test('E2S-25: the host argument is a union of literal names: "name", "kind", "folder" and "fields" cannot be it', () => {
-  // @ts-expect-error a name of another argument of creds_create is not a legal hostArg; this line stops compiling without the union
-  const clash: CredsSpikeFacts = { ...SPIKE_FACTS, createShape: { hostArg: 'name', folder: 'coai sessions' } };
-  assert.equal(clash.createShape.hostArg, 'name');
-  const request = createRequest({ hostEntryId: 'h-1', sessionName: 'work_1' }, { ...SPIKE_FACTS, createShape: { hostArg: 'host', folder: 'coai sessions' } });
-  assert.equal(request.kind === 'request' && request.args.name, 'work_1');
 });
 
 test('E2S-17: the module shows creds\' words with the notice field "shown" and keeps a fixed title: the title of every sessions notice that carries them is a literal', () => {
@@ -275,4 +215,141 @@ test('E2S-17: the module shows creds\' words with the notice field "shown" and k
     assert.match(call, /title: '[^'$]+'/u, `${code}: a fixed title`);
     assert.match(call, /shown: /u, `${code}: the words go in \`shown\``);
   }
+});
+
+// ── Create and remove with the record in coai's own storage (owner decision 2026-12-12, option b) ────────────────────────────────────────────────────────────────
+
+class Held implements RecordMemento {
+  public readonly values = new Map<string, unknown>();
+  public writes = 0;
+
+  public get<T>(key: string, fallback?: T): T | undefined {
+    return (this.values.has(key) ? this.values.get(key) : fallback) as T | undefined;
+  }
+
+  public update(key: string, value: unknown): Thenable<void> {
+    this.writes += 1;
+    this.values.set(key, value);
+
+    return Promise.resolve();
+  }
+}
+
+const NEW = { hostEntryId: 'h-1', sessionName: 'work_1', hostName: 'prod', user: 'deploy' } as const;
+
+test('create: the session is opened through creds_open_terminal of the host entry, with a start for Claude Code, and NO creds_create is ever sent; the record is written after the terminal opened', async () => {
+  const held = new Held();
+  const { port: stub, sent } = port({});
+
+  const result = await createSession(stub, new SavedRecords(held), { ...NEW, resumeId: UUID.toUpperCase() });
+
+  assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work_1', sessionMode: 'create-or-attach', start: { program: 'claude', resume: UUID } } }]);
+  assert.equal(result.opened, true);
+  assert.equal(result.changed, true);
+  assert.equal(result.terminal, 'h-1 [work_1]');
+  assert.match(result.sentence, /saved in coai/u);
+  assert.deepEqual(held.values.get(SAVED_RECORDS_KEY), [{ hostEntryId: 'h-1', sessionName: 'work_1', hostName: 'prod', user: 'deploy' }]);
+});
+
+test('create: a dialog the person declined, a refusal, a deadline, an old creds or a failed start leave NO record (no phantom), and say why in creds\' own words', async () => {
+  const cases: readonly CredsOutcome[] = [
+    { kind: 'refused', error: 'You said no.', hint: 'Ask again when you mean it.' },
+    { kind: 'failed', why: 'deadline', sentence: 'No answer came from creds in 5 minutes.' },
+    { kind: 'failed', why: 'cancelled', sentence: 'You cancelled the wait.' },
+    { kind: 'ok', body: { opened: true } },
+  ];
+  for (const outcome of cases) {
+    const held = new Held();
+    const { port: stub } = port({ creds_open_terminal: outcome });
+
+    const result = await createSession(stub, new SavedRecords(held), NEW);
+
+    assert.equal(result.changed, false, JSON.stringify(outcome));
+    assert.equal(held.writes, 0, `a record was written after ${JSON.stringify(outcome)}`);
+    assert.notEqual(result.opened, true);
+  }
+});
+
+test('create: free text never reaches a call; a field that fails its class is refused before any call and no record is written', async () => {
+  const held = new Held();
+  const { port: stub, sent } = port({});
+  const store = new SavedRecords(held);
+
+  for (const bad of [{ ...NEW, sessionName: 'a;b' }, { ...NEW, sessionName: '$(id)' }, { ...NEW, sessionName: 'a.b' }, { ...NEW, sessionName: '' }, { ...NEW, sessionName: 'a'.repeat(65) }, { ...NEW, hostEntryId: 'h 1' }, { ...NEW, hostEntryId: '' }, { ...NEW, resumeId: `${UUID}; id` }, { ...NEW, resumeId: 'x' }]) {
+    const result = await createSession(stub, store, bad);
+    assert.equal(result.changed, false, JSON.stringify(bad));
+  }
+  assert.deepEqual(sent, []);
+  assert.equal(held.writes, 0);
+});
+
+test('create: a terminal that creds only showed (it was already open) is an opened session and is saved too', async () => {
+  const held = new Held();
+  const shown = port({ creds_open_terminal: { kind: 'ok', body: opened({ entry: 'h-1', session: 'work_1', sessionMode: 'create-or-attach', start: { program: 'claude' } }, true) } });
+
+  const result = await createSession(shown.port, new SavedRecords(held), NEW);
+
+  assert.equal(result.opened, true);
+  assert.equal(held.writes, 1);
+});
+
+test('create: the request reaches the creds MCP as one creds_open_terminal call with the names of the checked fields only', async (t) => {
+  const dir = ownedTemp('session-commands');
+  const record = join(dir, 'record.jsonl');
+  const client = new CredsMcpClient({ facts: { ...SPIKE_FACTS, road: { target: process.execPath, args: [FAKE, `--record=${record}`] } } });
+  t.after(async () => {
+    await client.stop();
+    reapOurs(existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
+  });
+
+  const result = await createSession(client, new SavedRecords(new Held()), { ...NEW, resumeId: UUID });
+
+  assert.equal(result.opened, true, result.sentence);
+  const calls = readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; tool?: string; argumentNames?: string[] }).filter((one) => one.method === 'tools/call');
+  assert.deepEqual(calls.map((one) => [one.tool, [...(one.argumentNames ?? [])].sort()]), [['creds_open_terminal', ['entry', 'session', 'sessionMode', 'start']]]);
+});
+
+const leaf = (over: Partial<SessionLeaf>): SessionLeaf => ({ kind: 'session', id: 'record:h-1/mine', name: 'mine', entryName: '', entryId: '', hostEntryId: 'h-1', source: 'coai', vm: 'prod', terminal: 'prod [mine]', saved: { kind: 'claude' }, state: 'not-known', ...over });
+
+async function stored(): Promise<{ readonly held: Held; readonly store: SavedRecords; readonly seed: SavedRecord }> {
+  const held = new Held();
+  const store = new SavedRecords(held);
+  const seed: SavedRecord = { hostEntryId: 'h-1', sessionName: 'mine', hostName: 'prod' };
+  await store.add(seed);
+  held.writes = 0;
+
+  return { held, store, seed };
+}
+
+test('remove, a coai record: the record goes and nothing else does: no call to creds, and the sentence says that the tmux session on the host stays', async () => {
+  const { held, store } = await stored();
+
+  const result = await removeSession(store, leaf({}));
+
+  assert.equal(result.changed, true);
+  assert.deepEqual(store.list(), []);
+  assert.equal(held.writes, 1);
+  assert.match(result.sentence, /tmux session on the host is not touched/u);
+});
+
+test('remove, an entry of creds: coai never deletes the entry; nothing changes and the sentence names the entry and says to remove it in creds', async () => {
+  const { held, store } = await stored();
+
+  const result = await removeSession(store, leaf({ id: 'session:t-1', source: 'creds', entryName: 'claude one', entryId: 't-1' }));
+
+  assert.equal(result.changed, false);
+  assert.equal(held.writes, 0);
+  assert.equal(store.list().length, 1);
+  assert.match(result.sentence, /“claude one”/u);
+  assert.match(result.sentence, /in creds/u);
+});
+
+test('remove, a session in both: the coai record goes, the entry of creds stays, and the sentence says that the row stays because creds still has the entry', async () => {
+  const { store } = await stored();
+
+  const result = await removeSession(store, leaf({ id: 'session:t-1', source: 'both', entryName: 'claude one', entryId: 't-1' }));
+
+  assert.equal(result.changed, true);
+  assert.deepEqual(store.list(), []);
+  assert.match(result.sentence, /creds still has the entry “claude one”/u);
 });

@@ -13,8 +13,9 @@ import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '..
 import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify } from '../../../src/notify';
-import { attachSession, createSession, NO_HOST_SENTENCE, reconnectAttach, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
-import { SessionsController } from '../../../src/sessionsController';
+import { attachSession, createSession, NO_HOST_SENTENCE, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
+import { keepRecordsInSync, SavedRecords } from '../../../src/sessionRecords';
+import { SessionsController, type HostChoice } from '../../../src/sessionsController';
 import { SessionsReconnector } from '../../../src/sessionsReconnector';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import type { ViewItem } from '../../../src/sessionsView';
@@ -27,6 +28,8 @@ interface Window {
   /** Whether the road to the creds MCP was found when this window was made; a window without one is made again when the view is read again (the person may have installed creds meanwhile). */
   readonly roadFound: boolean;
   readonly controller: SessionsController;
+  /** The saved records, in coai's own storage (`globalState`): the sessions that were made from the view. */
+  readonly records: SavedRecords;
   readonly reconnector: SessionsReconnector;
   readonly subscriptions: readonly vscode.Disposable[];
 }
@@ -59,7 +62,10 @@ function windowOf(context: vscode.ExtensionContext): Window {
   if (window === undefined) {
     const road = roadOf(context);
     const client = new CredsMcpClient({ facts: factsWithRoad(SPIKE_FACTS, road) });
-    const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); });
+    // The key of the records follows the person to their other machines (Settings Sync); nothing but this key is registered.
+    keepRecordsInSync(context.globalState);
+    const records = new SavedRecords(context.globalState);
+    const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); }, records);
     // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). The signal is the close of the session terminal with ssh's exit code (255 = lost
     // connection; `sessionReconnect.ts`); the attach asks for `attach-only`, so a reconnect never makes a session that the host no longer has.
     const reconnector = new SessionsReconnector({
@@ -77,6 +83,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       client,
       roadFound: road.found,
       controller,
+      records,
       reconnector,
       subscriptions: [
         { dispose: client.onWaiting(() => { fire(); }) },
@@ -130,21 +137,22 @@ function report(result: CommandResult, open: Window): void {
   }
 }
 
+/** A record was added or removed: the view is built again from what creds answered, which is not asked again. */
 const refreshIfChanged = (result: CommandResult, open: Window): void => {
   if (result.changed) {
-    open.controller.refresh();
+    open.controller.recordsChanged();
   }
 };
 
 /** The name and the optional resume id of a new session. A cancel at either question ends it with nothing sent. */
-async function askNameAndResume(host: { readonly id: string }): Promise<CreateInput | undefined> {
+async function askNameAndResume(host: HostChoice): Promise<CreateInput | undefined> {
   const name = await vscode.window.showInputBox({ prompt: 'The name of the tmux session', validateInput: (text) => (isSessionName(text) ? undefined : 'Letters, digits, _ and - only; not first _ or -') });
   if (name === undefined) {
     return undefined;
   }
   const resume = await vscode.window.showInputBox({ prompt: 'The id of a Claude session to resume (leave empty for a new one)', validateInput: (text) => (text === '' || /^[0-9a-f-]{36}$/iu.test(text) ? undefined : 'A UUID, or empty') });
 
-  return resume === undefined ? undefined : { hostEntryId: host.id, sessionName: name, resumeId: resume === '' ? undefined : resume };
+  return resume === undefined ? undefined : { hostEntryId: host.id, sessionName: name, hostName: host.name, user: host.user, resumeId: resume === '' ? undefined : resume };
 }
 
 /** The three questions of a new session: the host entry, the name, an optional Claude session id. */
@@ -155,10 +163,10 @@ async function createCommand(open: Window): Promise<void> {
 
     return;
   }
-  const host = await vscode.window.showQuickPick(hosts.map((one) => ({ label: one.name, id: one.id })), { placeHolder: 'The host entry of the new session' });
+  const host = await vscode.window.showQuickPick(hosts.map((one) => ({ label: one.name, id: one.id, name: one.name, user: one.user })), { placeHolder: 'The host entry of the new session' });
   const input = host === undefined ? undefined : await askNameAndResume(host);
   if (input !== undefined) {
-    report(await createSession(open.client, input, SPIKE_FACTS), open);
+    report(await createSession(open.client, open.records, input), open);
   }
 }
 
@@ -196,6 +204,23 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
   report(result, open);
 }
 
+/** The label of the button of a confirmed remove. */
+const REMOVE_BUTTON = 'Remove';
+
+/** Remove: a coai record is removed after the person confirms; a creds entry is never deleted from here, and the sentence says so. */
+async function removeCommand(open: Window, row: unknown): Promise<void> {
+  const session = sessionOf(open, row);
+  if (session === undefined) {
+    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-session-row', title: 'Press the button on a session row of the view.' });
+
+    return;
+  }
+  const sure = session.source === 'creds' ? REMOVE_BUTTON : await vscode.window.showWarningMessage(`Remove “${session.name}” from coai's list? The tmux session on the host and the creds entries are not touched.`, { modal: true }, REMOVE_BUTTON);
+  if (sure === REMOVE_BUTTON) {
+    report(await removeSession(open.records, session), open);
+  }
+}
+
 /** What each command of the module does, by its id. A Map: an id like `constructor` is no command. */
 const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[]) => unknown>([
   ['coai.refreshSessions', (open) => { open.controller.refresh(); }],
@@ -203,6 +228,7 @@ const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[])
   ['coai.createSession', (open) => createCommand(open)],
   ['coai.attachSession', (open, id, args) => nodeCommand(open, id, args[0])],
   ['coai.resumeSession', (open, id, args) => nodeCommand(open, id, args[0])],
+  ['coai.removeSession', (open, _id, args) => removeCommand(open, args[0])],
 ]);
 
 export const command: SessionsModule['command'] = (context, id, args) => {

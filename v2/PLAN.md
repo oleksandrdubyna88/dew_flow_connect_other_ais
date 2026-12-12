@@ -3,7 +3,7 @@
 > Status: **plan, nothing built, 2026-11-22.** Branch `feat/v2-plan`. Built with the v2 work method itself: a feature
 > folder → epochs (≤ 5 epics each, MVP first) → epics → stories → tasks, each node with a YAML file. Stories and tasks
 > are written for an epic when it starts (now: epoch 1). The split was re-decided by Fable on 2026-11-22: 5 epochs, MVP epics with measurable pass criteria, 10 cornerstone stories (feature.yaml `cornerstones`; 12 since 2026-11-25, when the E3 plan gate added E3 s3 and s4).
-> **Ledger epoch 3 is open since 2026-11-27** (the ledger below): the second change of ledger epoch 2 halted the plan on that day; the whole plan was revised (the record "Re-review for epoch 3" below; sections S and T of the E3 SPEC_CHANGES), its plan round said proceed, and the owner approved the revised plan. The work goes on. Ledger epoch 3 has ONE change, entry 3.1 of 2026-12-02 (the plan of product epoch 4, approved by the owner): the next change is the second one and halts the plan again.
+> **Ledger epoch 3 is open since 2026-11-27** (the ledger below): the second change of ledger epoch 2 halted the plan on that day; the whole plan was revised (the record "Re-review for epoch 3" below; sections S and T of the E3 SPEC_CHANGES), its plan round said proceed, and the owner approved the revised plan. The work goes on. Ledger epoch 3 has TWO changes: entry 3.1 of 2026-12-02 (the plan of product epoch 4, approved by the owner) and entry 3.2 of 2026-12-12 (E2: the saved record of a session lives in coai's storage). The rule of the second change applies; see the count under entry 3.2.
 
 ## Plan changes
 
@@ -235,6 +235,9 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   so nobody meets it by surprise: rule R1 or R2 of the E2 SPEC, and the cut of the E3 installer in epoch-4/BUDGET.md
   section 5, each change a `doneWhen` line; each would be that second change.)
   (Approved is not started. Hour 0 of the 50 hours is the first code of epoch 4; it is not set here.)
+- 3.2 · 2026-12-12 · owner · contract, dod — owner 2026-12-12: saved record in coai storage (option b). A session that a person makes from the view is a record in coai's own storage (`globalState`, registered with `setKeysForSync`; it holds the host entry id, the session name and display text only), and not a `creds_create` entry: creds refuses a host on a terminal entry, so the entry could never depend on its host. The record is written after `creds_open_terminal` succeeded; the tree joins creds entries and records by (host entry id, session name); a locked, failed or partial answer of creds never removes a record; remove deletes the record only and never a creds entry. Changed lines: E2 s3 t1 dod d1 and E2 SPEC section D and E; both `doneWhen` lines of E2 stand as they are
+  (The words of the owner, as the lead gave them: the owner chose option (b) on 2026-12-12, after the two consultants split (codex a, gemini b). The planner has this from the lead.)
+  (Count: this is the second change of ledger epoch 3. The rule of `common/planning-docs.md` "Changes after approval" says: at the second line, stop and re-review the whole plan, and ask the owner if the plan got smaller. The plan did not get smaller: one record store and one remove command are added, one `creds_create` path is removed. Whether the lead runs the whole re-review now, or the owner waives it, is not decided in this entry; the work of E2 on the branch `feat/v2-ep4-e2` went on at the lead's word. The next change is the third.)
 
 ## Goal
 
@@ -299,7 +302,7 @@ is 50 hours of wall clock (2026-12-02); the plan ends at hour 35.75 with a reser
 
 Three `doneWhen` lines differ from the approved plan (E1 line 4, E3 line 1, E5 line 3), and the title of E4. Each SPEC
 lists its change and the reason in the section "Changes to doneWhen". They are ledger entry 3.1 above. Two more changes
-are possible later, only with the approval of the owner (rules R1 and R2 of the E2 SPEC); each would be the second change
+are possible later, only with the approval of the owner (rules R1 and R2 of the E2 SPEC); each would now be the third change
 of ledger epoch 3. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
 
 ## Growth surfaces (named in the architecture)

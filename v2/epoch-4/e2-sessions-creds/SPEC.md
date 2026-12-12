@@ -84,20 +84,20 @@ sentence that names the cure. None of these is shown as an empty tree.
 
 ## D. The tree (`sessionsTree.ts`)
 
-A pure function of the answers of `creds_folders` and `creds_list`:
+A pure function of the answers of `creds_folders` and `creds_list` and of the saved records of coai (owner 2026-12-12, option b: the record of a session made from the view lives in coai's own storage):
 
 - **VM**: a host entry or a folder of the sessions folder.
 - **OS user**: the user of the entry.
-- **Session**: a `terminal` entry whose saved command starts a tmux session.
+- **Session**: a `terminal` entry whose saved command starts a tmux session, or a coai record. A creds entry and a record of the same (host entry id, session name) are one row, marked as in both.
+- A record is shown whatever creds answered: a locked, refused, unreachable or partial answer never removes one; the view then shows creds' sentence and the records.
 
 Opening the view makes two calls and no ssh connection. A name that does not pass the classes of `credsSession.ts` is
 shown as text with the reason and has no action. A state that was not read is "not known", never "stopped".
 
 ## E. Create, attach, resume (`sessionCommands.ts`)
 
-- **Create**: `creds_create` of a terminal entry in the sessions folder. The command is built from three checked fields
-  only: the host entry id, a session name of the session class, and an optional resume id that is a UUID. Free text never
-  reaches the command. creds asks the person.
+- **Create** (owner 2026-12-12, option b): `creds_open_terminal` of the host entry with the session, `create-or-attach` and a structured `start` of Claude Code; then, only when creds answered that the terminal opened, a record in coai's own storage (`globalState`, registered with `setKeysForSync`) that holds the host entry id, the session name and display text. It is built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID (used for the first open, not stored). Free text never reaches a call. creds asks the person; a declined dialog leaves no record. No `creds_create` is made: creds refuses a host on a terminal entry.
+- **Remove**: a coai record is deleted after the person confirms; a creds entry is never deleted by coai (the sentence says to remove it in creds); a session in both loses the record and keeps the row until the creds entry is removed. The tmux session on the host is never touched.
 - **Attach**: the entry is opened through the tool that the spike chose. The terminal has the creds name, so the existing
   readers work on it.
 - **Resume**: the id of the Claude session comes from `readRemoteSession`. With no id the command attaches and says so;
@@ -135,7 +135,7 @@ repository. It is not made here.
 
 Nothing new is stored on disk. The tree is read again on a refresh. The child process of the client is one for each
 window and ends with the module. A reconnect that is interrupted by a window reload starts again from zero when the
-terminal comes back. The creds entries that coai makes are the person's: creds lists them and the person deletes them.
+terminal comes back. The records that coai makes (owner 2026-12-12, option b) are the person's, in `globalState` (key `coai.sessions.saved`, a few hundred bytes for each session: two ids and two short texts, kept until the person removes the session with the remove command; Settings Sync carries them). coai makes no creds entry; a creds entry is deleted by the person in creds only.
 
 ## I. Not in E2
 
@@ -166,7 +166,7 @@ the start budget holds and the real pass is recorded.
 ## Changes to doneWhen
 
 None today. Both lines are kept as they are. Two changes are possible later, and each needs the approval of the owner
-before the fallback counts as done. Each is a plan change of its own: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review.
+before the fallback counts as done. Each is a plan change of its own: ledger epoch 3 has two entries (3.1, and 3.2 of 2026-12-12: the saved record in coai storage, option b; it changes no `doneWhen` line), so such a change is the third one.
 
 | Rule | Line | When | The line then says |
 |---|---|---|---|

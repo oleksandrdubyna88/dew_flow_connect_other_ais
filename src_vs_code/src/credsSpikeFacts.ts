@@ -25,9 +25,6 @@ export interface CredsRoad {
   readonly args: readonly string[];
 }
 
-/** The names that the argument binding a new terminal entry to its host entry may have: a union of literals, so it can never be `name`, `kind`, `folder` or `fields`. The spike may add a literal. */
-export type HostArg = 'host';
-
 /** What the spike records; every field says in its remark which measure (S1 to S4) gives it. */
 export interface CredsSpikeFacts {
   /** S1: the road. `undefined` = not found: the client then answers that the creds MCP was not found. `credsRoad.ts` finds it for the host the extension runs on. */
@@ -40,11 +37,6 @@ export interface CredsSpikeFacts {
   readonly serializesCalls: boolean;
   /** S3: the road of a file to the host (story s4 reads it). `'unknown'` until measured. */
   readonly fileRoad: 'unknown';
-  /**
-   * S4 (the `creds_create` probe): the argument of `creds_create` that binds a new terminal entry to its host entry, and the folder the sessions go in. The plan's values until the spike has
-   * measured what creds takes: the host entry id as `host`, in the folder named "coai sessions". A refusal of creds is shown with its own words and changes nothing.
-   */
-  readonly createShape: { readonly hostArg: HostArg; readonly folder: string };
   /** S1: the names of the editor's environment that the creds MCP child is given — nothing else of it. The plan's list until the spike has measured it. */
   readonly envNames: readonly string[];
 }
@@ -69,7 +61,6 @@ export const SPIKE_FACTS: CredsSpikeFacts = {
   road: undefined,
   consentTools: PLANNED_CONSENT_TOOLS,
   serializesCalls: false,
-  createShape: { hostArg: 'host', folder: 'coai sessions' },
   fileRoad: 'unknown',
   envNames: PLANNED_ENV_NAMES,
 };

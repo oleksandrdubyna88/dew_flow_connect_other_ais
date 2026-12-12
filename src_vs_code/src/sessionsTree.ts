@@ -1,5 +1,6 @@
 import { credsSession, credsTerminalName } from './credsSession';
 import { terminalMatches } from './credsSessionContract';
+import type { SavedRecord } from './sessionRecords';
 import { readSavedStart, readTmux, type SavedStart, type TmuxReading } from './sessionsTmux';
 
 /**
@@ -36,6 +37,9 @@ export const UNREADABLE_SENTENCE = 'creds answered in a shape that coai cannot r
 /** What the tree knows of a session's terminal: it is open in this window, or it is not known. Never "stopped". */
 export type SessionState = 'open-here' | 'not-known';
 
+/** Where a session is saved: a creds entry, a coai record (`sessionRecords.ts`), or both (one row; the entry of creds wins). */
+export type SessionSource = 'creds' | 'coai' | 'both';
+
 /** A session that has a legal VM name and a legal tmux name: the only node that may get an action. */
 export interface SessionLeaf {
   readonly kind: 'session';
@@ -44,8 +48,11 @@ export interface SessionLeaf {
   readonly name: string;
   /** The name of the creds entry that saves it. */
   readonly entryName: string;
-  /** The id of the creds entry (what a command sends to creds). */
+  /** The id of the creds entry (what a command sends to creds); empty for a coai record. */
   readonly entryId: string;
+  /** The id of the host entry the session runs on (what `creds_open_terminal` takes); empty when the entry has no host entry (a folder of the sessions folder). */
+  readonly hostEntryId: string;
+  readonly source: SessionSource;
   readonly vm: string;
   /** `<vm> [<session>]`: what creds answers as the `terminal` of the call, the last part of the editor terminal's title (`Creds SSH: [folder / ]<vm> [<session>]`). */
   readonly terminal: string;
@@ -80,7 +87,7 @@ export interface VmNode {
 
 /** What the two answers make. */
 export type TreeResult =
-  | { readonly kind: 'tree'; readonly vms: readonly VmNode[]; readonly noVm: readonly TextLeaf[]; readonly unreadable: number }
+  | { readonly kind: 'tree'; readonly vms: readonly VmNode[]; readonly noVm: readonly TextLeaf[]; readonly unreadable: number; readonly notice?: string }
   | { readonly kind: 'nothing-opened'; readonly sentence: string }
   | { readonly kind: 'no-sessions'; readonly sentence: string }
   | { readonly kind: 'unreadable'; readonly sentence: string };
@@ -92,6 +99,8 @@ export interface TreeInput {
   readonly folders: unknown;
   /** The names of the terminals open in this window; `undefined` when they were not read. */
   readonly openTerminals: readonly string[] | undefined;
+  /** The records of coai's own storage. They are shown whatever creds answered (a locked, refused or partial answer never removes one); `notice` then says what creds answered. */
+  readonly records?: readonly SavedRecord[] | undefined;
 }
 
 interface Entry {
@@ -154,7 +163,7 @@ function readAll<T>(list: readonly unknown[], read: (value: Record<string, unkno
   return { items, skipped: list.length - items.length };
 }
 
-type Vm = { readonly kind: 'vm'; readonly key: string; readonly label: string; readonly user: string | undefined };
+type Vm = { readonly kind: 'vm'; readonly key: string; readonly label: string; readonly user: string | undefined; readonly hostId?: string };
 
 /** Why a session has no VM, as a text node: it is shown, and nothing is guessed. */
 const AMBIGUOUS_HOSTS = 'This entry depends on more than one host entry, so coai does not know which VM the session runs on.';
@@ -168,7 +177,7 @@ function hostVm(session: Entry, hosts: readonly Entry[]): Vm | 'ambiguous' | und
     return named.length > 1 ? 'ambiguous' : undefined;
   }
 
-  return { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user };
+  return { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user, hostId: host.id };
 }
 
 /** The VM that a folder of the sessions folder is: the one folder of that name, when it has a parent. */
@@ -193,13 +202,16 @@ const textLeaf = (entry: Entry, reason: string): TextLeaf => ({ kind: 'text', id
 const UNNAMED = 'The saved command starts tmux without a session name, so coai cannot tell which session it is.';
 const NOT_A_CREDS_NAME = 'This name is not a creds terminal name.';
 
-function sessionLeaf(entry: Entry, read: { readonly host: string; readonly session: string }, open: readonly string[] | undefined): SessionLeaf {
+/** "Open in this window" when a terminal of the editor is this session's, else not known. */
+const stateOf = (open: readonly string[] | undefined, terminal: string): SessionState => (open?.some((name) => terminalMatches(name, terminal)) === true ? 'open-here' : 'not-known');
+
+function sessionLeaf(entry: Entry, read: { readonly host: string; readonly session: string }, around: { readonly hostId: string; readonly open: readonly string[] | undefined }): SessionLeaf {
   const terminal = `${read.host} [${read.session}]`;
 
   return {
-    kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, vm: read.host, terminal,
+    kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, hostEntryId: around.hostId, source: 'creds', vm: read.host, terminal,
     saved: readSavedStart(entry.command ?? ''),
-    state: open?.some((name) => terminalMatches(name, terminal)) === true ? 'open-here' : 'not-known',
+    state: stateOf(around.open, terminal),
   };
 }
 
@@ -207,7 +219,7 @@ function sessionLeaf(entry: Entry, read: { readonly host: string; readonly sessi
 function namedLeaf(entry: Entry, name: string, vm: Vm, open: readonly string[] | undefined): SessionLeaf | TextLeaf {
   const read = credsSession(credsTerminalName(vm.label, name));
   if (read.kind === 'session') {
-    return sessionLeaf(entry, read, open);
+    return sessionLeaf(entry, read, { hostId: vm.hostId ?? '', open });
   }
 
   return textLeaf(entry, read.kind === 'malformed' ? read.refusal : NOT_A_CREDS_NAME);
@@ -236,7 +248,11 @@ function getOrCreate<K, V>(map: Map<K, V>, key: K, make: () => V): V {
 
 /** Puts a leaf under its VM and its user, making either when it is new. */
 function place(vms: Map<string, Group>, vm: Vm, entry: Entry, leaf: SessionLeaf | TextLeaf): void {
-  const userName = entry.user ?? vm.user;
+  placeUnder(vms, vm, entry.user ?? vm.user, leaf);
+}
+
+/** Puts a leaf under its VM and the user `userName`. */
+function placeUnder(vms: Map<string, Group>, vm: Vm, userName: string | undefined, leaf: SessionLeaf | TextLeaf): void {
   const group = getOrCreate(vms, vm.key, () => ({ label: vm.label, users: new Map() }));
   const user = getOrCreate(group.users, userName ?? '', () => ({ label: userName ?? 'user not known', known: userName !== undefined, leaves: [] }));
   user.leaves.push(leaf);
@@ -288,22 +304,95 @@ const noSessions = (count: number): TreeResult => ({
   sentence: `creds lists ${count} ${count === 1 ? 'entry' : 'entries'}, and none of them is a saved tmux session: a terminal entry whose command is tmux new or tmux attach with a session name.`,
 });
 
+/** Puts the records among the placed sessions: a record of a session that creds saves too marks that row, any other is a row of its own under the VM of its host entry. */
+function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: readonly Entry[], open: readonly string[] | undefined): void {
+  for (const record of records) {
+    if (!markedBoth(placed, record)) {
+      placeRecord(placed.vms, record, hosts, open);
+    }
+  }
+}
+
+/** Marks the row of creds that is the session of `record` as saved in both; `false` when creds has no such row. */
+function markedBoth(placed: Placed, record: SavedRecord): boolean {
+  for (const group of placed.vms.values()) {
+    for (const user of group.users.values()) {
+      const at = user.leaves.findIndex((one) => one.kind === 'session' && one.hostEntryId === record.hostEntryId && one.name === record.sessionName);
+      if (at >= 0) {
+        user.leaves[at] = { ...(user.leaves[at] as SessionLeaf), source: 'both' };
+
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/** The VM of a record: the host entry when creds lists it (its name and user), else the record's own text. */
+const recordVm = (record: SavedRecord, host: Entry | undefined): Vm => (host === undefined
+  ? { kind: 'vm', key: `host:${record.hostEntryId}`, label: record.hostName, user: record.user, hostId: record.hostEntryId }
+  : { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user, hostId: host.id });
+
+/** The row of a record, as it is shown under the VM named `label`. */
+function recordLeaf(record: SavedRecord, label: string, open: readonly string[] | undefined): SessionLeaf {
+  const terminal = `${label} [${record.sessionName}]`;
+
+  return {
+    kind: 'session', id: `record:${record.hostEntryId}/${record.sessionName}`, name: record.sessionName, entryName: '', entryId: '', hostEntryId: record.hostEntryId, source: 'coai',
+    vm: label, terminal, saved: { kind: 'claude' }, state: stateOf(open, terminal),
+  };
+}
+
+/** The row of a record that creds does not save: under the VM of its host entry, under the user of the host entry or of the record. */
+function placeRecord(vms: Map<string, Group>, record: SavedRecord, hosts: readonly Entry[], open: readonly string[] | undefined): void {
+  const vm = recordVm(record, hosts.find((one) => one.id === record.hostEntryId));
+  placeUnder(vms, vm, vm.user, recordLeaf(record, vm.label, open));
+}
+
+type PlacedTree = Extract<TreeResult, { readonly kind: 'tree' }>;
+
+/** The tree of the placed rows, or `undefined` when nothing was placed. */
+const treeOfPlaced = (placed: Placed, unreadable: number): PlacedTree | undefined =>
+  (placed.vms.size === 0 && placed.noVm.length === 0 ? undefined : { kind: 'tree', vms: [...placed.vms.entries()].map(([key, group]) => toVm(key, group)).sort(byLabel), noVm: placed.noVm.sort(byLabel), unreadable });
+
 function treeOfEntries(entries: { readonly items: readonly Entry[]; readonly skipped: number }, input: TreeInput): TreeResult {
   const folders = readAll(listIn(input.folders, 'folders') ?? [], folderOf).items;
   const placed = placeAll(entries.items, folders, input.openTerminals);
-  if (placed.vms.size === 0 && placed.noVm.length === 0) {
-    return noSessions(entries.items.length);
-  }
+  placeRecords(placed, input.records ?? [], entries.items.filter((entry) => entry.kind === 'ssh'), input.openTerminals);
 
-  return { kind: 'tree', vms: [...placed.vms.entries()].map(([key, group]) => toVm(key, group)).sort(byLabel), noVm: placed.noVm.sort(byLabel), unreadable: entries.skipped };
+  return treeOfPlaced(placed, entries.skipped) ?? noSessions(entries.items.length);
 }
 
-/** The tree of the saved sessions in `input`; see the file's remark. */
-export function buildSessionsTree(input: TreeInput): TreeResult {
+/** The tree of what creds answered alone. */
+function treeOfCreds(input: TreeInput): TreeResult {
   const entryList = listIn(input.entries, 'entries');
   if (entryList === undefined) {
     return { kind: 'unreadable', sentence: UNREADABLE_SENTENCE };
   }
 
   return entryList.length === 0 ? { kind: 'nothing-opened', sentence: NOTHING_OPENED_SENTENCE } : treeOfEntries(readAll(entryList, entryOf), input);
+}
+
+/** The tree of the records alone (no list of creds was read: it is locked, refused, unreachable or not read yet), or `undefined` when there is no record. Nothing here says anything of creds. */
+export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined): PlacedTree | undefined {
+  const placed: Placed = { vms: new Map(), noVm: [] };
+  placeRecords(placed, records, [], openTerminals);
+
+  return treeOfPlaced(placed, 0);
+}
+
+/**
+ * The tree of the saved sessions in `input`; see the file's remark. The records of coai's own storage are rows whatever creds answered: when creds answered no list (nothing opened, no session, a shape that is not
+ * read), the result is a tree of the records with the creds sentence as its `notice`. With no records the result is exactly what creds' answer makes.
+ */
+export function buildSessionsTree(input: TreeInput): TreeResult {
+  const creds = treeOfCreds(input);
+
+  if (creds.kind === 'tree') {
+    return creds;
+  }
+  const only = buildRecordsTree(input.records ?? [], input.openTerminals);
+
+  return only === undefined ? creds : { ...only, notice: creds.sentence };
 }

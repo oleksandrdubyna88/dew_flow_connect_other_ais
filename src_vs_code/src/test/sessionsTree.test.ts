@@ -6,9 +6,10 @@ import { test, type TestContext } from 'node:test';
 import { CredsMcpClient } from '../credsMcpClient';
 import { credsSession } from '../credsSession';
 import { SPIKE_FACTS } from '../credsSpikeFacts';
+import type { SavedRecord } from '../sessionRecords';
 import { SessionsController } from '../sessionsController';
 import { readTmux } from '../sessionsTmux';
-import { buildSessionsTree, NOTHING_OPENED_SENTENCE, type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type VmNode } from '../sessionsTree';
+import { buildSessionsTree, NOTHING_OPENED_SENTENCE, UNREADABLE_SENTENCE, type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type VmNode } from '../sessionsTree';
 import { VIEW_DESCRIPTION, VIEW_NAME, type ViewItem } from '../sessionsView';
 import { ownedTemp } from './ownedTemp';
 
@@ -251,7 +252,7 @@ test('the view is named "Saved sessions", says that it lists what is saved in cr
   assert.equal(ALL.test('Lists all sessions'), true, 'the scan finds a known case');
 });
 
-test('a text node has no action: no menu is bound to a text, note or problem row; the waiting row has the cancel button and a session row has attach and resume', () => {
+test('a text node has no action: no menu is bound to a text, note or problem row; the waiting row has the cancel button and a session row has attach, resume and remove', () => {
   const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { contributes: { menus: Record<string, { command: string; when?: string }[]> } };
   const onRows = Object.values(manifest.contributes.menus).flat().filter((one) => /viewItem/u.test(one.when ?? '') && /coai\.sessions/u.test(one.when ?? ''));
 
@@ -259,6 +260,7 @@ test('a text node has no action: no menu is bound to a text, note or problem row
     ['coai.cancelSessionsWait', 'view == coai.sessions && viewItem == coai.waiting'],
     ['coai.attachSession', 'view == coai.sessions && viewItem == coai.session'],
     ['coai.resumeSession', 'view == coai.sessions && viewItem == coai.session'],
+    ['coai.removeSession', 'view == coai.sessions && viewItem == coai.session'],
   ]);
   assert.equal(/viewItem\s*==\s*coai\.(?:text|note|problem)/u.test('viewItem == coai.text'), true, 'the scan finds a known case');
 });
@@ -290,4 +292,57 @@ test('"open in this window" is the terminal that creds titled for the host entry
   assert.equal(open(['Creds SSH: vms / xprod [claude-1]']), 'not-known', 'an entry whose name only ends like the host');
   assert.equal(open(['Creds: prod / claude-1']), 'not-known', 'the old name shape is no creds terminal any more');
   assert.equal(open(['bash']), 'not-known');
+});
+
+// ── The saved record in coai's own storage (owner decision 2026-12-12, option b) ────────────────────────────────────────────────────────────────────────────────
+
+const REC: SavedRecord = { hostEntryId: 'h-1', sessionName: 'mine', hostName: 'prod', user: 'deploy' };
+const withRecords = (entries: unknown, records: readonly SavedRecord[], openTerminals?: readonly string[]): TreeResult => buildSessionsTree({ entries, folders: FOLDERS, openTerminals, records });
+
+test('a record is a session under the VM of its host entry, with the user of that entry; it is a coai record that starts Claude Code in a new session', () => {
+  const result = tree(withRecords([HOST], [REC]));
+
+  assert.deepEqual(result.vms.map((vm) => vm.label), ['prod']);
+  const [user] = result.vms[0]?.users ?? [];
+  assert.equal(user?.label, 'deploy');
+  const [leaf] = sessionsOf(user as UserNode);
+  assert.deepEqual([leaf?.name, leaf?.id, leaf?.source, leaf?.hostEntryId, leaf?.terminal, leaf?.saved], ['mine', 'record:h-1/mine', 'coai', 'h-1', 'prod [mine]', { kind: 'claude' }]);
+});
+
+test('a record is de-duplicated against an entry of creds by (host entry id, session name): one row, from creds, marked as in both', () => {
+  const twin = { ...REC, sessionName: 'claude-1' };
+  const result = tree(withRecords([HOST, SESSION], [twin, REC]));
+
+  const leaves = result.vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+  assert.deepEqual(leaves.map((one) => [one.name, one.source, one.entryId]).sort(), [['claude-1', 'both', 't-1'], ['mine', 'coai', '']]);
+});
+
+test('the same session name on another host is another session', () => {
+  const stage = entry({ id: 'h-2', name: 'stage', kind: 'ssh', user: 'deploy' });
+  const result = tree(withRecords([HOST, stage, SESSION], [{ ...REC, hostEntryId: 'h-2', hostName: 'stage', sessionName: 'claude-1' }]));
+
+  assert.deepEqual(result.vms.flatMap((vm) => vm.users.flatMap(sessionsOf)).map((one) => `${one.vm}/${one.name}/${one.source}`).sort(), ['prod/claude-1/creds', 'stage/claude-1/coai']);
+});
+
+test('records are shown when creds lists nothing, no session, or not their host: the host name of the record is the label, and nothing is dropped', () => {
+  for (const entries of [[], [HOST], [entry({ id: 'x-9', name: 'plain', kind: 'password' })]]) {
+    const result = tree(withRecords(entries, [REC]));
+    const leaves = result.vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+
+    assert.deepEqual(leaves.map((one) => [one.vm, one.name]), [['prod', 'mine']], JSON.stringify(entries));
+  }
+});
+
+test('an unreadable answer of creds keeps its sentence AND the records; a state is read from the open terminals as for any session', () => {
+  const unreadable = withRecords('not a list', [REC]);
+
+  assert.equal(unreadable.kind, 'tree');
+  assert.equal(unreadable.kind === 'tree' && unreadable.notice, UNREADABLE_SENTENCE);
+  assert.equal(tree(unreadable).vms[0]?.users[0]?.sessions.length, 1);
+  const open = tree(withRecords([HOST], [REC], ['Creds SSH: prod [mine]']));
+  assert.equal(open.vms[0]?.users[0] === undefined ? '' : sessionsOf(open.vms[0].users[0])[0]?.state, 'open-here');
+});
+
+test('with no records the tree is what it was: the same result, record for record', () => {
+  assert.deepEqual(buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined, records: [] }), buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined }));
 });

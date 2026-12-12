@@ -1,74 +1,50 @@
 import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
-import { isSessionName } from './credsSession';
 import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode, type SessionStart } from './credsSessionContract';
-import type { CredsSpikeFacts } from './credsSpikeFacts';
+import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecords } from './sessionRecords';
 import type { SavedStart } from './sessionsTmux';
+import type { SessionLeaf } from './sessionsTree';
 
 /**
- * The three commands of the saved sessions: create, attach and resume (epoch 4 E2, story s3, task t1; SPEC section E). No import of `vscode`: the module gives the
- * ports (a creds client, the reader of a Claude session id) and shows the returned sentence.
+ * The commands of the saved sessions: create, attach, resume and remove (epoch 4 E2, story s3, task t1; SPEC section E). No import of `vscode`: the module gives the ports (a creds client, the saved records, the reader of
+ * a Claude session id) and shows the returned sentence.
  *
- * <p><b>Free text never reaches a command.</b> The saved command of a new entry is built from THREE checked fields only: the host entry id (a short id of creds'
- * alphabet), a session name of the session class of `credsSession.ts`, and an optional resume id that is a UUID. Everything else in the command line is fixed
- * here. A field that fails its class is refused with a sentence BEFORE any call is made. No tree label, no terminal name and no text from the VM is a field.</p>
+ * <p><b>Free text never reaches a call.</b> A new session is built from THREE checked fields: the host entry id (a short id of creds' alphabet), a session name of the session class of `credsSession.ts`, and an optional
+ * resume id that is a UUID; the host's name and user are shown text, cleaned by the record. A field that fails its class is refused with a sentence BEFORE any call is made. No tree label, no terminal name and no
+ * text from the VM is a field.</p>
  *
- * <p><b>Attach and resume</b> use the contract of the creds repository (`credsSessionContract.ts`): `creds_open_terminal` of the HOST entry with `session` and `sessionMode`. What is still
- * the plan's value is the shape of `creds_create` for the saved record (`createShape` of `credsSpikeFacts.ts`): the spike was refused there ("not open to agents for creating"), so a refusal of
- * creds is shown in creds' own words and changes nothing. The id that `creds_create` answers for the new entry is read tolerantly.</p>
+ * <p><b>Create</b> is `creds_open_terminal` of the host entry with `session`, `sessionMode: create-or-attach` and a structured `start` of Claude Code (the contract of the creds repository,
+ * `credsSessionContract.ts`). creds cannot make a terminal entry that depends on a host entry (owner decision 2026-12-12, option b), so the saved record is coai's own (`sessionRecords.ts`), written only AFTER the terminal
+ * opened: a dialog the person declined, a refusal or a failure leaves no record. <b>Remove</b> removes coai's record only; it never deletes a creds entry and never touches the tmux session on the host.</p>
  */
-
-/** A host entry id: creds' ids are short names or GUIDs; no space, quote, slash or shell character is in the class. */
-const ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
 
 /** A UUID, as the Claude session ids are. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-/** The longest session name: tmux and `Creds: <host> / <session>` stay readable. */
-const NAME_MAX = 64;
-
-/** The three checked fields of a new session. */
+/** The three checked fields of a new session, and the text that is shown of its host. */
 export interface CreateInput {
   readonly hostEntryId: string;
   readonly sessionName: string;
+  /** The name of the host entry, as the list of creds shows it: shown, not trusted for any call. */
+  readonly hostName: string;
+  readonly user?: string | undefined;
   /** A UUID of an earlier Claude session; absent for a new one. */
   readonly resumeId?: string | undefined;
 }
 
-/** The request that is safe to send, or the first field that fails its class with the sentence for the person. */
-export type CreateRequest =
-  | { readonly kind: 'request'; readonly args: CredsArgs; readonly command: string }
-  | { readonly kind: 'refused'; readonly sentence: string };
-
-/** The ONE place the saved command is made: fixed words and the checked session name and resume id. */
-export function commandLine(sessionName: string, resumeId: string | undefined): string {
-  return resumeId === undefined ? `tmux new-session -A -s ${sessionName} claude` : `tmux new-session -A -s ${sessionName} claude --resume ${resumeId}`;
-}
-
-/** The checks of the three fields, in order; the first that fails gives its sentence. */
+/** The checks of a new session, in order; the first that fails gives its sentence. */
 const CHECKS: readonly { readonly ok: (input: CreateInput) => boolean; readonly sentence: string }[] = [
-  { ok: (input) => ENTRY_ID.test(input.hostEntryId), sentence: 'The host entry is not one that creds can name safely. Pick a host entry from the list.' },
+  { ok: (input) => isEntryId(input.hostEntryId), sentence: 'The host entry is not one that creds can name safely. Pick a host entry from the list.' },
   {
-    ok: (input) => isSessionName(input.sessionName) && input.sessionName.length <= NAME_MAX,
-    sentence: `A session name has letters, digits, “_” and “-” only, does not start with “_” or “-”, and has at most ${NAME_MAX} characters. A “.” is not allowed (tmux changes it).`,
+    ok: (input) => isSessionNameOfRecord(input.sessionName),
+    sentence: 'A session name has letters, digits, “_” and “-” only, does not start with “_” or “-”, and has at most 64 characters. A “.” is not allowed (tmux changes it).',
   },
   { ok: (input) => input.resumeId === undefined || UUID.test(input.resumeId), sentence: 'A resume id is the id of a Claude session: a UUID like 123e4567-e89b-12d3-a456-426614174000.' },
+  { ok: (input) => recordOf(input) !== undefined, sentence: 'The host entry has no name to show. Refresh the view and pick the host entry again.' },
 ];
 
-/** Checks the three fields and builds the request of `creds_create`. Nothing is sent from here. */
-export function createRequest(input: CreateInput, facts: CredsSpikeFacts): CreateRequest {
-  const problem = CHECKS.find((one) => !one.ok(input));
-  if (problem !== undefined) {
-    return { kind: 'refused', sentence: problem.sentence };
-  }
-  const command = commandLine(input.sessionName, input.resumeId?.toLowerCase());
-
-  return {
-    kind: 'request',
-    command,
-    args: { name: input.sessionName, kind: 'terminal', folder: facts.createShape.folder, [facts.createShape.hostArg]: input.hostEntryId, fields: { command } },
-  };
-}
+/** The first sentence of a check that fails, or `undefined` when the input is safe to send. */
+const refusalOf = (input: CreateInput): string | undefined => CHECKS.find((one) => !one.ok(input))?.sentence;
 
 /** What a command reports to the module: the sentence to show, and whether the tree must be read again. */
 export interface CommandResult {
@@ -103,26 +79,57 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 export const rowIdOf = (row: unknown): string | undefined => (isObject(row) && typeof row.id === 'string' ? row.id : undefined);
 
-/** The `id` text of a value that is an object with one. */
-const textId = (value: unknown): string | undefined => (isObject(value) && typeof value.id === 'string' ? value.id : undefined);
+/** The start of a new session: Claude Code, resuming the id when there is one. */
+const newStart = (resumeId: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', resumeId?.toLowerCase()) });
 
-/** An id of creds' alphabet, or nothing. */
-const legal = (id: string | undefined): string | undefined => (id !== undefined && ENTRY_ID.test(id) ? id : undefined);
+/** What a person is told when the session is opened and saved in coai. */
+export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal. The session “${name}” is saved in coai (not in creds); a new session starts Claude Code there, an existing one is only attached.`;
 
-/** The id of the entry that `creds_create` answered, when the answer says it in a shape that is read: `{id}` or `{entry: {id}}`. */
-export const createdId = (body: unknown): string | undefined => legal(textId(body) ?? (isObject(body) ? textId(body.entry) : undefined));
+/** What a person is told when the terminal opened but the record could not be written (it cannot be: the fields were checked first). */
+const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be saved in coai.';
 
-/** Makes the session entry: `creds_create`, which asks the person. A refusal is shown with its hint and changes nothing. */
-export async function createSession(port: CredsPort, input: CreateInput, facts: CredsSpikeFacts): Promise<CommandResult & { readonly entryId?: string | undefined }> {
-  const request = createRequest(input, facts);
-  if (request.kind === 'refused') {
-    return { sentence: request.sentence, changed: false };
+/**
+ * Makes a session: opens it (`creds_open_terminal`, which asks the person), and only when creds answers that the terminal opened writes the record in coai's own storage. A declined dialog, a refusal, a
+ * deadline, an old creds or a failed start changes nothing: the sentence is creds' own, and no record is written.
+ */
+export async function createSession(port: CredsPort, records: SavedRecords, input: CreateInput): Promise<CommandResult> {
+  const refusal = refusalOf(input);
+  if (refusal !== undefined) {
+    return { sentence: refusal, changed: false };
   }
-  const outcome = await port.call('creds_create', request.args).result;
+  const attached = await attachSession(port, { hostEntryId: input.hostEntryId, session: input.sessionName }, 'create-or-attach', newStart(input.resumeId));
+  if (attached.opened !== true) {
+    return attached;
+  }
+  const saved = await records.add({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user });
 
-  return outcome.kind === 'ok'
-    ? { sentence: `The session “${input.sessionName}” is saved in creds.`, changed: true, entryId: createdId(outcome.body) }
-    : { sentence: problemOf(outcome), changed: false };
+  return saved ? { ...attached, sentence: CREATED_SENTENCE(input.sessionName), changed: true } : { ...attached, sentence: NOT_SAVED_SENTENCE };
+}
+
+const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
+
+/** What remove says for a session that only a creds entry saves: coai never deletes a creds entry. */
+const credsOnlySentence = (leaf: SessionLeaf): string =>
+  `“${leaf.name}” is saved as the creds entry “${leaf.entryName}”. coai never deletes a creds entry: remove it in creds, then refresh the view. ${SESSION_UNTOUCHED}`;
+
+/** What remove says for a session that creds saves too: the row stays until the creds entry is removed. */
+const bothSentence = (leaf: SessionLeaf): string =>
+  `The record of “${leaf.name}” is removed from coai, but the row stays because creds still has the entry “${leaf.entryName}”. Remove that entry in creds to remove the row. ${SESSION_UNTOUCHED}`;
+
+/**
+ * Remove: what it does depends on where the session is saved. A coai record is deleted. A creds entry is never deleted by coai (the sentence says to do it in creds). A session in both loses its coai
+ * record only. No call is made to creds, and the tmux session on the host is never touched.
+ */
+export async function removeSession(records: SavedRecords, leaf: SessionLeaf): Promise<CommandResult> {
+  if (leaf.source === 'creds') {
+    return { sentence: credsOnlySentence(leaf), changed: false };
+  }
+  const removed = await records.remove(leaf.hostEntryId, leaf.name);
+  if (!removed) {
+    return { sentence: `There is no record of “${leaf.name}” in coai any more. Refresh the view.`, changed: false };
+  }
+
+  return { sentence: leaf.source === 'both' ? bothSentence(leaf) : `“${leaf.name}” is removed from coai. ${SESSION_UNTOUCHED}`, changed: true };
 }
 
 /** What attach says when creds opened the terminal. */
@@ -174,7 +181,7 @@ function savedStartOf(target: SessionTarget, mode: SessionMode): SessionStart | 
 }
 
 /** The arguments of the call, or the sentence that refuses the host entry, the name or the start. */
-const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): SessionArgs => (ENTRY_ID.test(target.hostEntryId)
+const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): SessionArgs => (isEntryId(target.hostEntryId)
   ? sessionArgs(target.hostEntryId, target.session, mode, start)
   : { kind: 'refused', sentence: 'The host entry of this session is not one that creds can name safely, so it is not opened.' });
 

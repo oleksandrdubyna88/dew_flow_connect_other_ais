@@ -1,7 +1,8 @@
 import type { CredsMcpClient } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import type { SessionTarget } from './sessionCommands';
-import { buildSessionsTree, type SessionLeaf, type TreeResult } from './sessionsTree';
+import type { SavedRecord } from './sessionRecords';
+import { buildRecordsTree, buildSessionsTree, type SessionLeaf, type TreeResult } from './sessionsTree';
 import { viewItems, type Load, type ViewItem } from './sessionsView';
 
 /**
@@ -39,6 +40,8 @@ const joined = (problem: { readonly sentence: string; readonly hint: string }): 
 export interface HostChoice {
   readonly id: string;
   readonly name: string;
+  /** The user of the host entry, when it has one: shown with the session. */
+  readonly user?: string | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -51,9 +54,20 @@ const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.k
 
 const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name } : undefined);
 
+/** What the controller needs of the records of coai's own storage. */
+export interface RecordsSource {
+  readonly list: () => readonly SavedRecord[];
+}
+
+/** The session leaves of a tree. */
+const leavesOf = (tree: TreeResult | undefined): readonly SessionLeaf[] =>
+  (tree?.kind === 'tree' ? tree.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions.flatMap((one) => (one.kind === 'session' ? [one] : [])))) : []);
+
 export class SessionsController {
   private loading: Promise<Read> | undefined;
   private tree: TreeResult | undefined;
+  /** The records alone, built when the list of creds could not be read: they are still rows, and the reconnect still finds them. */
+  private recordsTree: TreeResult | undefined;
   private entries: unknown;
 
   public constructor(
@@ -62,6 +76,8 @@ export class SessionsController {
     private readonly changed: () => void,
     /** Called each time the tree is built from what was read: the reconnect machines compare their sessions with the saved ones. */
     private readonly onTree: () => void = () => undefined,
+    /** The records of coai's own storage; none when the module has no storage. A failed or partial read of creds never changes them. */
+    private readonly records: RecordsSource = { list: () => [] },
   ) {}
 
   /** The rows of the view. The first call reads; the next calls answer what was read, until {@link refresh}. */
@@ -69,7 +85,12 @@ export class SessionsController {
     this.loading ??= this.read();
     const read = await this.loading;
 
-    return read.kind === 'failed' ? viewItems(this.client.waiting(), read.load) : this.render(read.kept);
+    return read.kind === 'failed' ? this.renderFailed(read.load) : this.render(read.kept);
+  }
+
+  /** The records changed (one was added or removed): the view is built again from what was kept; creds is not asked. */
+  public recordsChanged(): void {
+    this.changed();
   }
 
   /** Forgets what was read and asks the view to read again. */
@@ -83,7 +104,7 @@ export class SessionsController {
     this.changed();
   }
 
-  /** The session of a row of the view (`session:<entry id>`), as the last tree has it. */
+  /** The session of a row of the view (`session:<entry id>` or `record:<host entry id>/<session>`), as the last tree has it. */
   public sessionOfRow(rowId: string): SessionLeaf | undefined {
     return this.sessions().find((one) => one.id === rowId);
   }
@@ -96,9 +117,15 @@ export class SessionsController {
   /** What `creds_open_terminal` takes for the session with this key: the host entry, the tmux session name, and what its saved command starts in a new session. `undefined` when the session is gone or its host is not ONE ssh entry. */
   public targetOf(key: string): SessionTarget | undefined {
     const session = this.sessionOfRow(key);
-    const hostEntryId = session === undefined ? undefined : this.hostEntryId(session.vm);
 
-    return session === undefined || hostEntryId === undefined ? undefined : { hostEntryId, session: session.name, saved: session.saved };
+    return session === undefined ? undefined : this.targetFor(session);
+  }
+
+  /** The target of a leaf: the host entry it records, else the one ssh entry that has its VM's name. */
+  private targetFor(session: SessionLeaf): SessionTarget | undefined {
+    const hostEntryId = session.hostEntryId === '' ? this.hostEntryId(session.vm) : session.hostEntryId;
+
+    return hostEntryId === undefined ? undefined : { hostEntryId, session: session.name, saved: session.saved };
   }
 
   /** The `ssh` host entries of the last list: what a new session can be bound to. */
@@ -114,16 +141,26 @@ export class SessionsController {
   }
 
   private sessions(): readonly SessionLeaf[] {
-    return this.tree?.kind === 'tree' ? this.tree.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions.flatMap((one) => (one.kind === 'session' ? [one] : [])))) : [];
+    return [...leavesOf(this.tree), ...leavesOf(this.recordsTree)];
   }
 
   private render(kept: Kept): readonly ViewItem[] {
-    const tree = buildSessionsTree({ entries: kept.entries, folders: kept.folders, openTerminals: this.host.terminalNames() });
+    const tree = buildSessionsTree({ entries: kept.entries, folders: kept.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
     this.tree = tree;
+    this.recordsTree = undefined;
     this.entries = kept.entries;
     this.onTree();
 
     return viewItems(this.client.waiting(), { kind: 'ready', tree, foldersNote: kept.foldersNote });
+  }
+
+  /** The list could not be read: the problem, and the records of coai's own storage under it. The tree of the last good read is kept for the reconnect, not shown. */
+  private renderFailed(load: Load): readonly ViewItem[] {
+    const records = buildRecordsTree(this.records.list(), this.host.terminalNames());
+    this.recordsTree = records;
+    this.onTree();
+
+    return viewItems(this.client.waiting(), load.kind === 'failed' ? { ...load, records } : load);
   }
 
   private async read(): Promise<Read> {

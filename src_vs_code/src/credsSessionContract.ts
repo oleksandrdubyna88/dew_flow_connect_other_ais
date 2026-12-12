@@ -23,10 +23,10 @@ export type SessionMode = (typeof SESSION_MODES)[number];
 export const SESSION_ARGS = ['session', 'sessionMode', 'start'] as const;
 
 /**
- * The versions of creds that know `session`: the extension and the `creds-mcp` binary ship on their own lines. These are the versions that release-please is expected to cut for the feature
- * (creds plan section 13: extension 1.26.0, mcp 0.13.0); they are not released at the time of writing, so a reader confirms them against the first release that holds the change.
+ * The versions of creds that know `session` and `start`: the extension and the `creds-mcp` binary ship on their own lines. These are the first RELEASES that hold the change (creds tags `extension-v1.28.0` and `mcp-v0.13.0`, 2026-12-12; checked
+ * against the published source of those tags: `creds_open_terminal` takes `entry`, `session`, `sessionMode` and `start`, and answers `{opened, session, sessionMode, start, reused, terminal, window: {pid, remote}}`). The extensions 1.26.0 and 1.27.0 do not have it.
  */
-export const CREDS_SESSION_SINCE = { extension: '1.26.0', mcp: '0.13.0' } as const;
+export const CREDS_SESSION_SINCE = { extension: '1.28.0', mcp: '0.13.0' } as const;
 
 /** The sentence of the "update creds" state: a creds that cannot open a saved tmux session. One sentence that names the cure. */
 export const UPDATE_CREDS_SENTENCE =

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CredsCall } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
+import type { SavedRecord } from '../sessionRecords';
 import { SessionsController } from '../sessionsController';
 
 /**
@@ -35,4 +36,74 @@ test('two ssh entries with the host\'s name: the tree does not guess one, so the
   await twins.items();
   assert.equal(twins.isSaved('session:t1'), false);
   assert.equal(twins.targetOf('session:t1'), undefined, 'two ssh entries are named vm1');
+});
+
+// ── The saved record in coai's own storage (owner decision 2026-12-12, option b) ────────────────────────────────────────────────────────────────────────────────
+
+const RECORD: SavedRecord = { hostEntryId: 'h1', sessionName: 'mine', hostName: 'vm1', user: 'dev' };
+
+function withRecords(answer: (tool: string) => CredsOutcome, records: readonly SavedRecord[]): { readonly one: SessionsController; readonly lists: () => number } {
+  let lists = 0;
+  const call = (tool: string): CredsCall => ({ id: 1, tool, consent: false, result: Promise.resolve(answer(tool)), cancel: () => undefined });
+
+  return { one: new SessionsController({ call, waiting: () => [] }, { terminalNames: () => [] }, () => undefined, () => undefined, { list: () => { lists += 1; return records; } }), lists: () => lists };
+}
+
+const flat = (rows: readonly { readonly id: string; readonly children: readonly unknown[] }[]): string[] => rows.flatMap((row) => [row.id, ...flat(row.children as never)]);
+
+test('a record is a row of the view, and its key, its attach target and "still saved" come from the record: the host entry id is the recorded one, not looked up by name', async () => {
+  const { one } = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? HOSTS : FOLDERS }), [RECORD]);
+
+  const rows = await one.items();
+
+  assert.ok(flat(rows).includes('record:h1/mine'), 'the record has a row');
+  assert.equal(one.isSaved('record:h1/mine'), true);
+  assert.deepEqual(one.targetOf('record:h1/mine'), { hostEntryId: 'h1', session: 'mine', saved: { kind: 'claude' } });
+});
+
+test('creds locked, refused or unreachable is not a reason to forget a record: the view shows the problem AND the record, and the record can still be asked for its target', async () => {
+  const { one } = withRecords((tool) => (tool === 'creds_list' ? { kind: 'refused', error: 'No CredsForDevs window answered.', hint: 'Unlock the vault.' } : { kind: 'ok', body: FOLDERS }), [RECORD]);
+
+  const rows = await one.items();
+
+  assert.ok(flat(rows).includes('problem:load'), 'the problem is said');
+  assert.ok(flat(rows).includes('record:h1/mine'), 'the record is still there');
+  assert.equal(one.isSaved('record:h1/mine'), true, 'the reconnect does not see a locked creds as a removed session');
+});
+
+test('a partial list of creds (the host entry is not in it any more) keeps the record under the host name it was saved with', async () => {
+  const { one } = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? [SAVED] : FOLDERS }), [RECORD]);
+
+  const rows = await one.items();
+
+  assert.ok(flat(rows).includes('record:h1/mine'));
+  assert.deepEqual(one.targetOf('record:h1/mine'), { hostEntryId: 'h1', session: 'mine', saved: { kind: 'claude' } });
+});
+
+test('a record and an entry of creds for the same host and session are ONE row, and it is the entry of creds', async () => {
+  const { one } = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? [...HOSTS, SAVED] : FOLDERS }), [{ ...RECORD, sessionName: 'work' }]);
+
+  const ids = flat(await one.items());
+
+  assert.equal(ids.filter((id) => id.endsWith('/work') || id === 'session:t1').length, 1);
+  assert.ok(ids.includes('session:t1'));
+});
+
+test('a record added or removed redraws the view from what creds answered and asks creds nothing more', async () => {
+  const held: SavedRecord[] = [];
+  const asked: string[] = [];
+  const call = (tool: string): CredsCall => { asked.push(tool); return { id: 1, tool, consent: false, result: Promise.resolve<CredsOutcome>({ kind: 'ok', body: tool === 'creds_list' ? HOSTS : FOLDERS }), cancel: () => undefined }; };
+  let drawn = 0;
+  const one = new SessionsController({ call, waiting: () => [] }, { terminalNames: () => [] }, () => { drawn += 1; }, () => undefined, { list: () => held });
+  await one.items();
+  held.push(RECORD);
+
+  one.recordsChanged();
+
+  assert.equal(drawn, 1, 'the view is asked to draw again');
+  assert.ok(flat(await one.items()).includes('record:h1/mine'));
+  held.length = 0;
+  assert.ok(!flat(await one.items()).includes('record:h1/mine'), 'a removed record is gone from the next drawing');
+  assert.deepEqual(asked.sort(), ['creds_folders', 'creds_list'], 'creds was asked once for each');
+  assert.equal(one.isSaved('record:h1/mine'), false);
 });

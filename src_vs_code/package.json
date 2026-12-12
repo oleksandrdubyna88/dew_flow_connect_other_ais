@@ -356,6 +356,11 @@
         "icon": "$(debug-continue)"
       },
       {
+        "command": "coai.removeSession",
+        "title": "Remove the session from coai",
+        "category": "ConnectOtherAIs"
+      },
+      {
         "command": "coai.openPage",
         "title": "CoAI: open a page",
         "category": "ConnectOtherAIs"
@@ -1117,7 +1122,8 @@
         {
           "id": "coai.sessions",
           "name": "Saved sessions",
-          "contextualTitle": "Saved sessions"
+          "contextualTitle": "Saved sessions",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -1254,6 +1260,10 @@
         {
           "command": "coai.resumeSession",
           "when": "false"
+        },
+        {
+          "command": "coai.removeSession",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -1323,6 +1333,11 @@
           "command": "coai.resumeSession",
           "when": "view == coai.sessions && viewItem == coai.session",
           "group": "inline@2"
+        },
+        {
+          "command": "coai.removeSession",
+          "when": "view == coai.sessions && viewItem == coai.session",
+          "group": "9_modification@1"
         }
       ]
     },

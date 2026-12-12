@@ -13,7 +13,7 @@ import { type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type V
 export const VIEW_NAME = 'Saved sessions';
 
 /** The line the view starts with: what it lists, and what it does not. */
-export const VIEW_DESCRIPTION = 'Lists the sessions saved in creds. A tmux session started in another way is not listed.';
+export const VIEW_DESCRIPTION = 'Lists the sessions saved in creds, and the sessions made here, which coai keeps in its own storage. A tmux session started in another way is not listed.';
 
 /** One row of the view. Every field is set; an empty string means "none". */
 export interface ViewItem {
@@ -33,7 +33,7 @@ export interface ViewItem {
 export type Load =
   | { readonly kind: 'ready'; readonly tree: TreeResult; readonly foldersNote: string }
   /** The list could not be read: `sentence` is the one sentence, and `hint` the hint of a refusal ('' otherwise). */
-  | { readonly kind: 'failed'; readonly sentence: string; readonly hint: string };
+  | { readonly kind: 'failed'; readonly sentence: string; readonly hint: string; /** The records of coai's own storage as a tree: shown under the problem, because a list that could not be read is no reason to hide them. */ readonly records?: TreeResult | undefined };
 
 const leaf = (id: string, label: string, description: string, tooltip: string, icon: string, contextValue: string): ViewItem =>
   ({ id, label, description, tooltip, icon, collapsible: 'none', contextValue, children: [] });
@@ -42,8 +42,14 @@ const textItem = (node: TextLeaf): ViewItem => leaf(node.id, node.label, node.re
 
 const STATE_WORDS: Readonly<Record<SessionLeaf['state'], string>> = { 'open-here': 'open in this window', 'not-known': 'state not known' };
 
+const SAVED_WORDS: Readonly<Record<SessionLeaf['source'], (node: SessionLeaf) => string>> = {
+  creds: (node) => `saved in the creds entry “${node.entryName}”`,
+  coai: () => 'saved in coai (not in creds)',
+  both: (node) => `saved in coai and in the creds entry “${node.entryName}”`,
+};
+
 const sessionItem = (node: SessionLeaf): ViewItem =>
-  leaf(node.id, node.name, STATE_WORDS[node.state], `tmux session “${node.name}” on ${node.vm}, saved in the creds entry “${node.entryName}”. ${STATE_WORDS[node.state]}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+  leaf(node.id, node.name, STATE_WORDS[node.state], `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${STATE_WORDS[node.state]}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
 
 const userItem = (node: UserNode): ViewItem => ({
   id: node.id, label: node.label, description: node.known ? '' : 'the entries do not say the user', tooltip: node.known ? `OS user ${node.label}` : 'No entry and no host entry says the OS user.',
@@ -54,6 +60,12 @@ const vmItem = (node: VmNode): ViewItem => ({
   id: node.id, label: node.label, description: '', tooltip: `VM ${node.label}`, icon: 'server', collapsible: 'expanded', contextValue: 'coai.vm', children: node.users.map(userItem),
 });
 
+/** What creds answered when the tree is made of the records alone: one note row, or none. */
+const noticeRows = (notice: string | undefined): readonly ViewItem[] => (notice === undefined ? [] : [leaf('note:creds', notice, '', notice, 'info', 'coai.note')]);
+
+/** The rows of the records that are shown under a problem: none when there are none. */
+const recordRows = (records: TreeResult | undefined): readonly ViewItem[] => (records === undefined ? [] : treeItems(records));
+
 /** The rows of a tree result. */
 function treeItems(tree: TreeResult): readonly ViewItem[] {
   if (tree.kind !== 'tree') {
@@ -61,15 +73,15 @@ function treeItems(tree: TreeResult): readonly ViewItem[] {
   }
   const skipped = tree.unreadable === 0 ? [] : [leaf('note:unreadable', `${tree.unreadable} ${tree.unreadable === 1 ? 'entry' : 'entries'} could not be read`, '', 'creds answered an element without an id, a name or a kind. Update the CredsForDevs extension and coai.', 'warning', 'coai.text')];
 
-  return [...tree.vms.map(vmItem), ...tree.noVm.map(textItem), ...skipped];
+  return [...noticeRows(tree.notice), ...tree.vms.map(vmItem), ...tree.noVm.map(textItem), ...skipped];
 }
 
 /** The rows of the view: its line, the calls that wait, then what was read (or why nothing was). */
 export function viewItems(waiting: readonly WaitingCall[], load: Load): readonly ViewItem[] {
-  const note = leaf('note:view', 'Saved in creds', 'A tmux session started in another way is not listed.', VIEW_DESCRIPTION, 'info', 'coai.note');
+  const note = leaf('note:view', 'Saved in creds and in coai', 'A tmux session started in another way is not listed.', VIEW_DESCRIPTION, 'info', 'coai.note');
   const waits = waiting.map((call) => leaf(`waiting:${call.id}`, call.phase === 'consent' ? WAITING_SENTENCE : `Waiting for the call before it (${call.tool})`, call.tool, `${call.phase === 'consent' ? WAITING_SENTENCE : 'The call waits for another call to end'}: ${call.tool}. Cancel it with the button on this row.`, 'watch', 'coai.waiting'));
   if (load.kind === 'failed') {
-    return [note, ...waits, leaf('problem:load', load.sentence, load.hint, load.hint === '' ? load.sentence : `${load.sentence} ${load.hint}`, 'error', 'coai.problem')];
+    return [note, ...waits, leaf('problem:load', load.sentence, load.hint, load.hint === '' ? load.sentence : `${load.sentence} ${load.hint}`, 'error', 'coai.problem'), ...recordRows(load.records)];
   }
   const folders = load.foldersNote === '' ? [] : [leaf('problem:folders', load.foldersNote, '', load.foldersNote, 'warning', 'coai.text')];
 

@@ -99,6 +99,7 @@ export const SESSIONS_COMMANDS: readonly string[] = [
   'coai.createSession',
   'coai.attachSession',
   'coai.resumeSession',
+  'coai.removeSession',
 ];
 
 /** The module that runs a command: chat for the chat commands, install for the install command, pages for the page command, sessions for the sessions commands, legacy for everything else. */
@@ -157,6 +158,7 @@ export const COMMANDS: readonly string[] = [
   'coai.createSession',
   'coai.attachSession',
   'coai.resumeSession',
+  'coai.removeSession',
   'coai.openPage',
   'coai.openPromptsPage',
   'coai.showPlans',

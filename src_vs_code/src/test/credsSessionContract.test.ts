@@ -146,3 +146,8 @@ test('start: a call that sent no start does not judge an echo of one, and a star
 test('start: the window that knows session and not start is told by its own refusal, and it is the update state', () => {
   assert.equal(isOldWindowRefusal("A terminal opened and attached the tmux session, but that window's CredsForDevs is older than the start argument, so Claude Code was not started."), true);
 });
+
+test('the versions that know the session road are the first RELEASES that hold it (creds tags extension-v1.28.0 and mcp-v0.13.0, 2026-12-12), not the ones that were expected: 1.26.0 and 1.27.0 do not have it', () => {
+  assert.deepEqual(CREDS_SESSION_SINCE, { extension: '1.28.0', mcp: '0.13.0' });
+  assert.match(UPDATE_CREDS_SENTENCE, /1\.28\.0/u);
+});

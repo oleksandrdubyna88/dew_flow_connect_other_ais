@@ -3,7 +3,7 @@ id: t1-start-budget
 title: "The 2 s start budget measured again with the sessions view registered"
 kind: measure
 complexity: 3
-status: partial  # measure:host cannot run here (no editor); proxy measures in research/RESULTS_v2_start.md; the CI row for Linux and Windows is open
+status: partial  # 2026-12-12: prepared for the CI row: every sample now FAILS with a named problem when `moduleEval:sessions` is marked before `menuReady` (d2 is measured, not argued), and the view `coai.sessions` is `visibility: collapsed` by default, so the sidebar does not call its `getChildren` (and creds) while the menu is drawn; the row itself needs the CI job on a pull request. Earlier: measure:host cannot run here (no editor); proxy measures in research/RESULTS_v2_start.md; the CI row for Linux and Windows is open
 dependsOn: []
 parallel: false
 security: false
