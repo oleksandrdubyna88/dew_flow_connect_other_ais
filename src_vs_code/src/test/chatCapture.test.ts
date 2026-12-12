@@ -365,6 +365,11 @@ function fakeChild(): {
       kill: () => {
         wasKilled = true;
       },
+      terminate: () => {
+        wasKilled = true;
+
+        return Promise.resolve({ clean: true });
+      },
     },
     exit: (code) => onExit(code),
     fail: (reason) => onError(reason),
@@ -409,6 +414,34 @@ test('ran kills a helper that outlives the cap, and calls it a timeout rather th
   assert.ok(hung.killed(), 'a helper past its cap was left running');
   // The exit that follows the kill must not overwrite the answer already given.
   hung.exit(0);
+  assert.strictEqual((await outcome).phase, 'timedOut');
+});
+
+test('ran answers a timeout only when the helper\'s whole tree is gone: terminate() is awaited, not merely asked for', async () => {
+  const hung = fakeChild();
+  let treeGone: () => void = () => undefined;
+  const gate = new Promise<{ clean: true }>((resolve) => {
+    treeGone = () => resolve({ clean: true });
+  });
+  let fire: () => void = () => undefined;
+  let settled = false;
+
+  const outcome = ran({ ...hung.handle, terminate: () => gate }, (_ms, run) => {
+    fire = run;
+
+    return () => undefined;
+  }, 6000).then((said) => {
+    settled = true;
+
+    return said;
+  });
+  fire();
+  hung.exit(0); // the helper's own exit while its tree is being ended is not an answer
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(settled, false, 'ran answered while the helper\'s tree was still being ended');
+
+  treeGone();
+
   assert.strictEqual((await outcome).phase, 'timedOut');
 });
 

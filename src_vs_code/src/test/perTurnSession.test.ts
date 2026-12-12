@@ -99,6 +99,7 @@ function perTurnLauncher(): { start: (resume: string) => ProcessHandle; turns: F
       onError: () => undefined,
       stderrTail: () => '',
       kill: () => undefined,
+      terminate: () => Promise.resolve({ clean: true }),
     };
 
     turns.push({

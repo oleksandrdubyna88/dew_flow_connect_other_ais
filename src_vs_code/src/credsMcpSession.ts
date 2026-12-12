@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KILL_GRACE_MS, launch, type EndableProcessHandle } from './processLauncher';
+import { launch, type ProcessHandle } from './processLauncher';
 import { readLine, replyOf, type Reply } from './credsMcpWire';
 import type { CredsRoad } from './credsSpikeFacts';
 
@@ -33,10 +33,9 @@ export interface Request {
   readonly cancel: () => void;
 }
 
-/** What the session needs besides the road: the names of the environment the child is given, and the grace between SIGTERM and SIGKILL. */
+/** What the session needs besides the road: the names of the environment the child is given. */
 export interface SessionOptions {
   readonly envNames: readonly string[];
-  readonly killGraceMs?: number;
 }
 
 /** One answer line may not be longer than this many characters: a child that sends an endless line is ended, and its calls end as unreadable answers. */
@@ -56,7 +55,7 @@ const PROTOCOL_VERSION = '2025-06-18';
 const CLIENT_INFO = { name: 'coai-extension', version: '1' };
 
 export class CredsSession {
-  private readonly handle: EndableProcessHandle;
+  private readonly handle: ProcessHandle;
   /** The working directory of the child: a folder of its own, private to this user, and removed when the child has exited. */
   private readonly workDir = mkdtempSync(join(tmpdir(), 'coai-creds-'));
   private readonly pending = new Map<number, (reply: Reply) => void>();
@@ -75,7 +74,7 @@ export class CredsSession {
     // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; a private
     // folder as the working directory, so neither the opened workspace nor a shared temp folder is where a program is searched for.
     this.handle = launch(road.target, road.args, {
-      killTree: true, killGroup: true, killGraceMs: options.killGraceMs ?? KILL_GRACE_MS, onlyEnv: options.envNames, cwd: this.workDir,
+      killTree: true, onlyEnv: options.envNames, cwd: this.workDir,
     });
     // The raw stream is subscribed at once: the launcher keeps what nobody has read, and the child lives as long as the window. It also measures the line.
     this.handle.onStdout((chunk) => { this.measure(chunk); });
@@ -165,12 +164,12 @@ export class CredsSession {
     this.finishAll({ kind: 'closed' });
   }
 
-  /** Ends the child and its tree, and waits (at most `boundMs`) until they are gone; what is still there then gets SIGKILL before this answers. For the end of the window. */
-  public stop(boundMs: number): Promise<void> {
+  /** Ends the child and its tree and answers when they are GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). For the end of the window. */
+  public stop(): Promise<void> {
     this.killed = true;
     this.finishAll({ kind: 'closed' });
 
-    return this.ended ? Promise.resolve() : this.handle.killAndWait(boundMs);
+    return this.ended ? Promise.resolve() : this.handle.terminate().then(() => undefined);
   }
 
   private end(): void {

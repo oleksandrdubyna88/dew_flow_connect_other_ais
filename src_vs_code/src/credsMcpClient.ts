@@ -1,5 +1,4 @@
 import { CredsSession, realClock, type Clock } from './credsMcpSession';
-import { KILL_GRACE_MS } from './processLauncher';
 import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
@@ -46,10 +45,6 @@ export interface CredsCall {
 export interface CredsClientOptions {
   readonly facts?: CredsSpikeFacts;
   readonly clock?: Clock;
-  /** The grace between SIGTERM and SIGKILL when the child is ended; a test makes it short. */
-  readonly killGraceMs?: number;
-  /** How long `stop` waits for the tree to end before it sends SIGKILL to what is left; a test makes it short. */
-  readonly stopBoundMs?: number;
 }
 
 /** Whether the road's target is an absolute path of this system: a bare name would be looked for in the working directory and on a search path. */
@@ -89,7 +84,6 @@ const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (
 export class CredsMcpClient {
   private readonly facts: CredsSpikeFacts;
   private readonly clock: Clock;
-  private readonly timing: Pick<CredsClientOptions, 'killGraceMs' | 'stopBoundMs'>;
   private session: Promise<CredsSession | CredsOutcome> | undefined;
   private live: CredsSession | undefined;
   private tail: Promise<unknown> = Promise.resolve();
@@ -102,7 +96,6 @@ export class CredsMcpClient {
   public constructor(options: CredsClientOptions = {}) {
     this.facts = options.facts ?? SPIKE_FACTS;
     this.clock = options.clock ?? realClock;
-    this.timing = options;
   }
 
   /** What the road says about its miss: the cure that the "not found" sentence names, or empty. */
@@ -151,11 +144,11 @@ export class CredsMcpClient {
   }
 
   /**
-   * `dispose` for the end of the window: the answer ends when the child's tree has ended, or after SIGKILL to what is left once `stopBoundMs` is over. The
+   * `dispose` for the end of the window: the answer ends when the child's tree is GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). The
    * editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
    */
   public stop(): Promise<void> {
-    const ended = this.live?.stop(this.timing.stopBoundMs ?? KILL_GRACE_MS) ?? Promise.resolve();
+    const ended = this.live?.stop() ?? Promise.resolve();
     this.closeAll();
 
     return ended;
@@ -312,7 +305,7 @@ export class CredsMcpClient {
       return undefined;
     }
 
-    return new CredsSession(road, this.clock, { envNames: this.facts.envNames, ...(this.timing.killGraceMs === undefined ? {} : { killGraceMs: this.timing.killGraceMs }) });
+    return new CredsSession(road, this.clock, { envNames: this.facts.envNames });
   }
 
   private async listTools(session: CredsSession): Promise<{ readonly names: ReadonlySet<string>; readonly arguments: ReadonlyMap<string, ReadonlySet<string>> } | undefined> {

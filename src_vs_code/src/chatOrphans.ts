@@ -28,6 +28,7 @@ import {
 import { capture } from './versionProbe';
 import { hostPlatform } from './hostSide';
 import { processAlive } from './processAlive';
+import { endVerifiedTree } from './processTermination';
 
 /**
  * The ledger's world-facing half: the files, the command, and the log line.
@@ -211,12 +212,12 @@ async function startTicksOf(pid: number): Promise<number> {
  * neighbouring Windows path, which is untested because a PowerShell round trip cannot be faked
  * cheaply; there was no such excuse here.</p>
  *
- * <p><b>One pid, not a tree, and that is evidence rather than preference.</b> Windows needs
- * `taskkill /t` because a vendor CLI there is a shim tree — `codex.cmd` to `cmd.exe` to `node`.
- * `cliVersions.needsShell` gates that to `win32` and a `.cmd`/`.bat` name, so on Linux `spawn` never
- * goes through a shell and the pid we wrote down IS the vendor process.
- * `/proc/<pid>/task/<pid>/children` was measured to exist and answer, and is where a walk would go if
- * a vendor is ever found to daemonise — on that evidence, not before it.</p>
+ * <p><b>The tree, not one pid.</b> The first version ended one pid on the evidence that on Linux a vendor CLI is not behind a shell
+ * (`cliVersions.needsShell` gates that to `win32`). The launcher's rule is the whole tree (`common/security.md`), and a vendor can start
+ * helpers of its own, so the default `end` is `endVerifiedTree`: the pid first (its EPERM still decides the row, and so does ESRCH for a pid that was reused;
+ * a leader that exited since the read does not stop the cleanup: its group and the descendants captured before are still ended), then its
+ * process group and every descendant found by the parent chain, `setsid` ones included. The chat child was launched in a group of its
+ * own, so the group is the vendor's, never the host's.</p>
  *
  * <p><b>The pid-reuse window is narrowed, not claimed away.</b> Nothing happens between the read and
  * the signal — no await, no second read — and a replacement would have to carry the same executable
@@ -226,7 +227,7 @@ async function startTicksOf(pid: number): Promise<number> {
 export async function endIfOursPosix(
   record: ChildRecord,
   observe: (pid: number) => Promise<ProcEntry> = procEntry,
-  end: (pid: number) => void = (pid) => process.kill(pid, 'SIGKILL'),
+  end: (pid: number, startTick: number) => readonly string[] | undefined = endVerifiedTree,
   ticks: (pid: number) => Promise<number> = startTicksOf,
 ): Promise<KillOutcome> {
   const seen = await observe(record.pid);
@@ -259,7 +260,7 @@ export async function endIfOursPosix(
 async function endVerified(
   pid: number,
   startTicks: number,
-  end: (pid: number) => void,
+  end: (pid: number, startTick: number) => readonly string[] | undefined,
   ticks: (pid: number) => Promise<number>,
 ): Promise<KillOutcome> {
   if (await ticks(pid) !== startTicks) {
@@ -267,15 +268,28 @@ async function endVerified(
   }
 
   try {
-    end(pid);
-
-    return 'killed';
+    // A signal the tree refused (the group, a descendant that left it, a table that could not be read) is NOT "killed": the row is kept and asked again.
+    return afterEnd(pid, end(pid, startTicks));
   } catch (reason) {
     // It exited between the read and the signal — a benign race, and the same answer the Windows
     // path gives for a pid that is no longer there. Anything else, `EPERM` above all, is a process
     // we may not touch: unknown, so the row is kept and asked about again.
     return (reason as NodeJS.ErrnoException).code === 'ESRCH' ? 'gone' : 'unknown';
   }
+}
+
+/**
+ * What ending a tree came to: `killed` only when nothing was refused. A refusal (the group, a descendant that left it, a table that could not be read) is
+ * `unknown` — the row is kept and asked about again — and is said, with the pid, because nobody else will.
+ */
+function afterEnd(pid: number, refused: readonly string[] | undefined): KillOutcome {
+  const left = refused ?? [];
+  if (left.length === 0) {
+    return 'killed';
+  }
+  console.warn(`[coai] an orphaned chat child (pid ${pid}) was signalled but its tree was not fully ended, so its ledger row is kept: ${left.join('; ')}`);
+
+  return 'unknown';
 }
 
 /** One candidate on Windows: the three facts and the tree kill, inside a single command. */

@@ -71,6 +71,8 @@ const STOP_POLL_MS = 200;
  */
 export type CaptureEnd = 'timeout' | 'not-started' | 'stopped' | 'capped';
 
+/** Why the kill behind a `timeout`, `stopped` or `capped` end was not a clean tree kill (a refused signal, a member still running); `Captured.killFailure`. */
+
 /**
  * What a call may ask of `capture` beyond the seven positional parameters — ONE object, so the next ask is not a ninth
  * positional (E2.S2, X8). The remote reader is the one caller that passes it.
@@ -95,6 +97,8 @@ export interface Captured {
   readonly output: string;
   readonly ended?: CaptureEnd;
   readonly stderrTail?: string;
+  /** Present only when the child was killed and the tree kill was NOT clean (`ProcessHandle.terminate`): a refused signal, or a member still running. */
+  readonly killFailure?: string;
 }
 
 /**
@@ -106,6 +110,13 @@ export interface Captured {
  * and only a real close carries what the child printed. A caller that must say WHICH of them it was
  * reads `ended` (`CaptureEnd`): `timeout`, `not-started` (the spawn failed) or `stopped` (given up on);
  * it is absent for a real exit and for an end nobody could name.</p>
+ *
+ * <p><b>Giving up (`giveUp`: the cap, a cancel, the output cap) ends the child's WHOLE tree and answers only when that is DONE.</b>
+ * `child.kill()` reaches `cmd.exe` and NOT what the shim started under it, so a shell probe that times out would leave the grandchild running —
+ * every 8 seconds, for as long as the panel repaints (codex's and the local reviewer's rounds). And a kill that is only ASKED for is not a tree
+ * that is gone: `common/security.md` has the launcher kill the tree before it returns, so the answer waits for `terminate`, which resolves when
+ * nothing of the tree runs, and carries a refused one as `killFailure`. While it waits, the child's own exit is not an answer: the read was
+ * given up on first.</p>
  *
  * <p><b>The output is taken on `close`, not `exit`</b> — the launcher's own rule, and the reason is
  * this function: `exit` can arrive with output still buffered, and a truncated banner parses to no
@@ -147,49 +158,46 @@ export function capture(
     const overCap = byteCap(options?.maxStdoutBytes);
     let output = '';
     let answered = false;
-    const answer = (code: number, text: string, ended?: CaptureEnd): void => {
+    let ending: CaptureEnd | undefined;
+    const answer = (code: number, text: string, ended?: CaptureEnd, killFailure?: string): void => {
       if (answered) {
         return;
       }
       answered = true;
       clearTimeout(timer);
       clearInterval(watch);
-      resolve(captured(code, text, ended, options === undefined ? undefined : child.stderrTail()));
+      resolve(captured(code, text, ended, options === undefined ? undefined : child.stderrTail(), killFailure));
     };
-    const watch = polling(stop, () => {
-      // The same teardown the cap performs, for the same reason: the tree has to go.
-      child.kill();
-      answer(-1, '', 'stopped');
-    });
+    // Giving up ends the child's WHOLE tree and answers when that is DONE (see the note on `capture`).
+    const giveUp = (why: CaptureEnd): void => {
+      if (answered || ending !== undefined) {
+        return;
+      }
+      ending = why;
+      clearTimeout(timer);
+      clearInterval(watch);
+      void child.terminate().then((end) => answer(-1, '', why, end.clean ? undefined : end.failed));
+    };
+    const watch = polling(stop, () => giveUp('stopped'));
 
-    const timer = setTimeout(() => {
-      // `child.kill()` reaches `cmd.exe` and NOT what the shim started under it, so a shell probe
-      // that times out would leave the grandchild running — every 8 seconds, for as long as the
-      // panel repaints. Both codex's and the local reviewer's rounds named this; the tree is what
-      // has to go, and the launcher is what knows how.
-      child.kill();
-      answer(-1, '', 'timeout');
-    }, capMs);
+    const timer = setTimeout(() => giveUp('timeout'), capMs);
 
-    // NOTHING IS COMING. This function has no way to send input, so an open pipe is a promise it
-    // cannot keep - and a child that waits on one waits for the cap. MEASURED by the live contract
-    // check written for issue #301: the Claude CLI prints "no stdin data received in 3s, proceeding
-    // without it" and waits those three seconds, on every candidate, so a four-candidate probe spent
-    // twelve seconds waiting for a stream nobody would ever write to.
+    // NOTHING IS COMING: an open pipe is a promise this function cannot keep, and a child that waits on one waits for the cap (the Claude CLI's
+    // "no stdin data received in 3s", measured by the live contract check of issue #301: twelve seconds per probe).
     child.writeAndEnd(input);
 
     child.onStdout((chunk) => {
-      if (answered) {
-        return; // the cap (or the end) has answered: nothing more is kept, and nothing is killed twice
+      if (answered || ending !== undefined) {
+        return; // the cap (or the end) has answered or is being answered: nothing more is kept, and nothing is killed twice
       }
       output += chunk;
       if (overCap(chunk)) {
-        child.kill();
-        answer(-1, '', 'capped');
+        giveUp('capped');
       }
     });
-    child.onError(() => answer(-1, '', 'not-started'));
-    child.onExit((code) => answer(code, output));
+    const unlessEnding = (code: number, text: string, ended?: CaptureEnd): void => (ending === undefined ? answer(code, text, ended) : undefined);
+    child.onError(() => unlessEnding(-1, '', 'not-started'));
+    child.onExit((code) => unlessEnding(code, output));
   });
 }
 
@@ -237,8 +245,8 @@ function byteCap(limit: number | undefined): (chunk: string) => boolean {
 }
 
 /** The answer object: the keys `ended` and `stderrTail` are there only when they have a value, so an old caller sees the old shape. */
-function captured(code: number, output: string, ended: CaptureEnd | undefined, stderrTail: string | undefined): Captured {
-  return { code, output, ...present({ ended, stderrTail }) };
+function captured(code: number, output: string, ended: CaptureEnd | undefined, stderrTail: string | undefined, killFailure?: string): Captured {
+  return { code, output, ...present({ ended, stderrTail, killFailure }) };
 }
 
 /**

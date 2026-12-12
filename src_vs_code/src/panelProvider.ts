@@ -27,7 +27,8 @@ import { appliedTextControl } from './textControlsHost';
 import { currentTextTone } from './textToneHost';
 import { currentUiScale } from './uiScaleHost';
 import { pastedSnippetStatus } from './snippetInWorkspace';
-import { discoverEngine, LocalEngine, openAiBaseOf, probeEngine } from './localEngines';
+import { LocalEngine, openAiBaseOf, probeEngine } from './localEngines';
+import { discoverEngine } from './localEngineDiscovery';
 import { ModelChoice, parseAgyModels, parseCodexModels } from './models';
 import {
   isPanelCommand,
@@ -147,16 +148,8 @@ import { afterTheWrite, saveOrSnapBack, writePlain } from './refusedWrite';
 import { WriteQueue } from './writeQueue';
 import { RenderTracker } from './renderTracker';
 import { askOf, InFlight, settleAfterWrite, settleEverything, tracked } from './inFlight';
-import {
-  mirroredLines,
-  NetworkingMode,
-  networkingModeOf,
-  previewOf,
-  windowsSideEngine,
-  windowsWslconfigPath,
-  writeWslconfig,
-  wslconfigWith,
-} from './wslNetwork';
+import { mirroredLines, NetworkingMode, networkingModeOf, previewOf, wslconfigWith } from './wslConfig';
+import { windowsSideEngine, windowsWslconfigPath, writeWslconfig } from './wslNetwork';
 import {
   normaliseId,
   pinnedDocument,

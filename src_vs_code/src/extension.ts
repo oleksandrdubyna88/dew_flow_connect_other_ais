@@ -71,6 +71,7 @@ import { startOnExhaustedMigration } from './onExhaustedMigrationHost';
 import { vendorsFrom } from './vendors';
 import { askPerson } from './personWait';
 import { measureMark } from './measureMarks';
+import { killLiveGroupsAndSay } from './processLauncher';
 import * as bridge from './shellBridge';
 import { type ChatModuleDoor, hostRuntime, loadShellModule, MODULE_CHAT } from './hostRuntime';
 
@@ -545,6 +546,9 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
 }
 
 export async function deactivate(): Promise<void> {
+  // A window that goes away leaves nothing it launched running: every live child's group and descendants end NOW, before anything is awaited
+  // (`processLauncher.ts`; the process's own `exit` does the same for the end that has no deactivate).
+  killLiveGroupsAndSay();
   // No server, no port — but the chat ledger's
   // writes are deliberately NOT awaited by the turn that made them (a person's answer must not wait
   // on a disk), so a host closed the instant a turn ends could take the record with it. VS Code

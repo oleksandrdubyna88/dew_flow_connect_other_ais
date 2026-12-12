@@ -69,13 +69,13 @@ interface Rig {
 }
 
 /** A client wired to the fake child with `extra` arguments; it is disposed when the test ends. */
-function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}, killGraceMs?: number, stopBoundMs?: number): Rig {
+function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}): Rig {
   const dir = ownedTemp('coai-creds-client');
   const record = join(dir, 'record.jsonl');
   const release = join(dir, 'person-answered');
   const road = { target: process.execPath, args: [FAKE, `--record=${record}`, `--hold=${release}`, ...extra] };
   const clock = new FakeClock();
-  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts }, ...(killGraceMs === undefined ? {} : { killGraceMs }), ...(stopBoundMs === undefined ? {} : { stopBoundMs }) });
+  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts } });
   const received = (): readonly Record<string, unknown>[] => (existsSync(record)
     ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>)
     : []);
@@ -351,7 +351,7 @@ test('E2S-1: the wedge kill after the plain deadline ends the whole tree, and th
 });
 
 test('E2S-1: a child that ignores SIGTERM is ended by SIGKILL after the grace, with its child', async (t) => {
-  const { client, received } = rig(t, ['--grandchild', '--ignore-term'], {}, 400);
+  const { client, received } = rig(t, ['--grandchild', '--ignore-term']);
   await client.call('creds_list').result;
   await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
   const { child, grandchild } = tree(received);
@@ -369,7 +369,7 @@ test('E2S-1: a child that ignores SIGTERM is ended by SIGKILL after the grace, w
 test('E2S-1: a killed session is not ended until its child has really exited, and it takes no request meanwhile', async (t) => {
   const dir = ownedTemp('coai-creds-session');
   const record = join(dir, 'record.jsonl');
-  const session = new CredsSession({ target: process.execPath, args: [FAKE, '--ignore-term', `--record=${record}`] }, new FakeClock(), { envNames: SPIKE_FACTS.envNames, killGraceMs: 500 });
+  const session = new CredsSession({ target: process.execPath, args: [FAKE, '--ignore-term', `--record=${record}`] }, new FakeClock(), { envNames: SPIKE_FACTS.envNames });
   const recorded = (): readonly Record<string, unknown>[] => (existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
   t.after(() => { session.kill(); reapOurs(recorded()); });
   await until('the child started', () => existsSync(record));
@@ -459,7 +459,7 @@ test('E2S-9: an answer line that never ends ends the child, and the call as an a
 });
 
 test('E2S-13: stop() answers only when the tree is gone: a child that ignores SIGTERM has had SIGKILL by then, with no timer left to do it', async (t) => {
-  const { client, received } = rig(t, ['--grandchild', '--ignore-term'], {}, 60_000, 300);
+  const { client, received } = rig(t, ['--grandchild', '--ignore-term']);
   await client.call('creds_list').result;
   await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
   const { child, grandchild } = tree(received);
@@ -468,10 +468,10 @@ test('E2S-13: stop() answers only when the tree is gone: a child that ignores SI
   await client.stop();
 
   if (process.platform !== 'win32') {
-    assert.ok(Date.now() - started >= 250, 'stop() waited for the bound: both ignore SIGTERM');
+    assert.ok(Date.now() - started >= 1_000, 'stop() waited out the grace of the launcher: both ignore SIGTERM');
   }
-  await until('the child ended before stop() answered', () => !alive(child), 1_500);
-  await until('the grandchild ended before stop() answered', () => !alive(grandchild), 1_500);
+  assert.equal(alive(child), false, 'the child ended before stop() answered');
+  assert.equal(alive(grandchild), false, 'the grandchild ended before stop() answered');
   assert.equal((await client.call('creds_list').result).kind, 'failed', 'a stopped client starts nothing');
 });
 
