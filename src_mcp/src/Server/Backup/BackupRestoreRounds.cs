@@ -3,8 +3,8 @@ using Microsoft.Data.Sqlite;
 
 namespace CoaiMcp.Server;
 
-/// <summary>What the pass of D8 did: the rounds it wrote, and a sentence when it could not do all it wanted.</summary>
-internal sealed record BackupRoundsRepair(int Written, string Note);
+/// <summary>What the pass of D8 did: the rounds it wrote, and a sentence when it could not do all it wanted (<paramref name="Failed"/> then).</summary>
+internal sealed record BackupRoundsRepair(int Written, string Note, bool Failed = false);
 
 /// <summary>
 /// The pass of D8 (E3.S1.T5 of <c>todo/PLAN_data_folder_backup.md</c>): a backup takes the snapshot of the database FIRST and copies the session files after it, so a restored session file can
@@ -27,7 +27,7 @@ internal static class BackupRestoreRounds
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SqliteException)
         {
-            return new BackupRoundsRepair(0, $" The rounds of the session files could not be compared with the restored database ({e.Message}); --log may miss rounds that were written after the snapshot.");
+            return new BackupRoundsRepair(0, $" The rounds of the session files could not be compared with the restored database ({e.Message}); --log may miss rounds that were written after the snapshot.", Failed: true);
         }
     }
 
@@ -77,7 +77,7 @@ internal static class BackupRestoreRounds
         using var db = RoundsDb.Open(dataDir, Serilog.Core.Logger.None);
         if (db is null)
         {
-            return new BackupRoundsRepair(0, " The restored database could not be opened for writing, so the rounds of the session files that it lacks were not added; --log may miss them.");
+            return new BackupRoundsRepair(0, " The restored database could not be opened for writing, so the rounds of the session files that it lacks were not added; --log may miss them.", Failed: true);
         }
 
         foreach (var wanted in missing)

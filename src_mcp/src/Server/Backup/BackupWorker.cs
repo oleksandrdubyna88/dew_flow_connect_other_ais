@@ -3,7 +3,7 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Server;
 
 /// <summary>What a test may do at the moments of a run: be told of each step, say who is current, and say which workers are dead.</summary>
-/// <param name="At">Called with the name of each step AFTER it ends (<c>folder-checked</c>, <c>cleaned</c>, <c>snapshot</c>, <c>listed</c>, <c>planned</c>, <c>partial-made</c>, <c>copied:N</c>, <c>manifest-written</c>, <c>complete-written</c>, <c>renamed</c>). A test throws from it to stop the run there, or waits in it.</param>
+/// <param name="At">Called with the name of each step AFTER it ends (<c>folder-checked</c>, <c>cleaned</c>, <c>snapshot</c>, <c>listed</c>, <c>planned</c>, <c>partial-made</c>, <c>copied:N</c>, <c>manifest-written</c>, <c>complete-written</c>, <c>publish-start</c> (after the last check, before the rename), <c>renamed</c>). A test throws from it to stop the run there, or waits in it.</param>
 /// <param name="IsCurrent">Whether this run is still the current one; the product reads the run id in <c>state.json</c>.</param>
 /// <param name="KnownDead">Whether the worker of an earlier run is known dead; the product asks the operating system.</param>
 internal sealed record BackupWorkerSeams(Action<string>? At = null, Func<bool>? IsCurrent = null, Func<BackupRunning?, bool>? KnownDead = null, BackupCopySeams? Copy = null);
@@ -30,9 +30,10 @@ internal sealed record BackupWorkerOptions(BackupSettings Settings, string RunId
 /// <para><b>A late worker cannot touch what later runs use.</b> Before each file, before <c>complete.json</c> and before the rename the worker asks whether it is still the
 /// current run (<see cref="BackupWorkerSeams.IsCurrent"/>); one that is not stops, <c>superseded</c>. The check and the write are not one step, so a worker that was blocked
 /// in a call on the share and resumes after a new run started can still finish the write it was in — into its own folder, which the new run has already renamed to
-/// <c>.quarantine</c> (a handle follows the rename; a path no longer finds the folder). The one window that remains is the rename of <c>.partial</c> to the id itself:
-/// a worker that passed its last check, was stopped there, and resumes before the next run quarantined its folder publishes a COMPLETE, verified restore point of its own
-/// state, which is harmless (known limit, <c>module_server.md</c>).</para>
+/// <c>.quarantine</c> (a handle follows the rename; a path no longer finds the folder). The step between the last check and the rename is closed by a FENCE: a later run
+/// that finds this run's folder and cannot know its worker is dead makes a file at the dated name before it does anything else (<see cref="BackupPublisher.Fence"/>), so the rename of a worker that
+/// was stopped exactly there fails in the file system, in the same step that would publish, and the worker ends <c>superseded</c>. A rename that was already on its way when the fence was made
+/// wins or loses by the file system's own order: a restore point it made is complete and verified, and no later run is told otherwise.</para>
 /// <para><b>Failures are values.</b> A refused folder, a copy that would not read back, a disk that refused a write: each is a <see cref="BackupWorkerResult"/> with one of D14's words.
 /// Cancellation is not a result: the supervisor that cancelled has its own answer.</para>
 /// </remarks>
@@ -170,11 +171,13 @@ internal static class BackupWorker
             listing.LeftOut);
         var hash = BackupPublisher.WriteManifest(partial, manifest);
         Step(options, "manifest-written");
-        if (!IsCurrent(options))
-        {
-            return Fail(Superseded, "A newer backup run took over, so this one stopped without publishing.");
-        }
 
+        return IsCurrent(options) ? Completed(options, home, partial, manifest, hash, entries) : Fail(Superseded, "A newer backup run took over, so this one stopped without publishing.");
+    }
+
+    /// <summary><c>complete.json</c> LAST, one more check, the rename; each ends the run <c>superseded</c> when a later run has taken over.</summary>
+    private static BackupWorkerResult Completed(BackupWorkerOptions options, string home, string partial, BackupManifest manifest, string hash, List<BackupManifestEntry> entries)
+    {
         var complete = BackupPublisher.WriteComplete(partial, manifest, hash, options.Clock.GetUtcNow());
         Step(options, "complete-written");
         if (!IsCurrent(options))
@@ -182,11 +185,31 @@ internal static class BackupWorker
             return Fail(Superseded, "A newer backup run took over, so this one stopped without publishing.");
         }
 
-        BackupPublisher.Publish(home, options.RunId);
+        Step(options, "publish-start");
+        if (!Published(home, options.RunId))
+        {
+            return Fail(Superseded, "A newer backup run fenced this one, so it could not publish.");
+        }
+
         Step(options, "renamed");
         Afterwards(options, home, manifest);
 
         return new BackupWorkerResult(true, string.Empty, string.Empty, SuccessOf(manifest, complete, entries));
+    }
+
+    /// <summary>The rename that publishes the run; false when a later run had fenced the name (<see cref="BackupPublisher.Fence"/>) — any other refusal is a failure of the run.</summary>
+    private static bool Published(string home, string runId)
+    {
+        try
+        {
+            BackupPublisher.Publish(home, runId);
+
+            return true;
+        }
+        catch (IOException) when (BackupPublisher.IsFenced(home, runId))
+        {
+            return false;
+        }
     }
 
     /// <summary>

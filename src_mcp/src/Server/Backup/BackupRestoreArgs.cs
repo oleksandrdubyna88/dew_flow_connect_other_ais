@@ -4,10 +4,10 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// The arguments of <c>--backup-restore</c> (D13, D16): <c>--from &lt;home&gt;</c> with <c>--list</c>; or with <c>--verify-only</c> and an optional <c>--id</c>; or with <c>--to
-/// &lt;new or empty folder&gt;</c> and an optional <c>--id</c> for a restore. <c>--data-dir</c> names the data folder in use, only so a target inside it or around it is refused. An unknown,
+/// &lt;new or empty folder&gt;</c> and an optional <c>--id</c> for a restore; or <c>--repair-rounds &lt;data folder&gt;</c> alone, the pass of D8 on a folder that was restored by hand. <c>--data-dir</c> names the data folder in use, only so a target inside it or around it is refused. An unknown,
 /// repeated or contradictory flag is a refusal, never ignored.
 /// </summary>
-internal sealed record BackupRestoreArgs(bool List, bool VerifyOnly, string From, string Id, string To, string DataDir)
+internal sealed record BackupRestoreArgs(bool List, bool VerifyOnly, string From, string Id, string To, string DataDir, string Repair = "")
 {
     public const string ListFlag = "--list";
 
@@ -21,9 +21,11 @@ internal sealed record BackupRestoreArgs(bool List, bool VerifyOnly, string From
 
     public const string DataDirFlag = "--data-dir";
 
-    private static readonly string[] Known = [ListFlag, VerifyFlag, FromFlag, IdFlag, ToFlag, DataDirFlag];
+    public const string RepairFlag = "--repair-rounds";
 
-    private static readonly HashSet<string> Valued = [FromFlag, IdFlag, ToFlag, DataDirFlag];
+    private static readonly string[] Known = [ListFlag, VerifyFlag, FromFlag, IdFlag, ToFlag, DataDirFlag, RepairFlag];
+
+    private static readonly HashSet<string> Valued = [FromFlag, IdFlag, ToFlag, DataDirFlag, RepairFlag];
 
     /// <summary>The environment of this invocation: the process's own, with <c>--data-dir</c> over it.</summary>
     public Func<string, string?> Env(Func<string, string?> env) => name => name == "COAI_DATA_DIR" && DataDir.Length > 0 ? DataDir : env(name);
@@ -100,7 +102,8 @@ internal sealed record BackupRestoreArgs(bool List, bool VerifyOnly, string From
         scanned.Values.GetValueOrDefault(FromFlag, string.Empty),
         scanned.Values.GetValueOrDefault(IdFlag, string.Empty),
         scanned.Values.GetValueOrDefault(ToFlag, string.Empty),
-        scanned.Values.GetValueOrDefault(DataDirFlag, string.Empty));
+        scanned.Values.GetValueOrDefault(DataDirFlag, string.Empty),
+        scanned.Values.GetValueOrDefault(RepairFlag, string.Empty));
 
     private static readonly Func<BackupRestoreArgs, string?>[] Rules =
     [
@@ -114,5 +117,11 @@ internal sealed record BackupRestoreArgs(bool List, bool VerifyOnly, string From
 
     private static string? When(bool wrong, string sentence) => wrong ? sentence : null;
 
-    private static string Contradiction(BackupRestoreArgs a) => Rules.Select(rule => rule(a)).FirstOrDefault(sentence => sentence is not null) ?? string.Empty;
+    private static string Contradiction(BackupRestoreArgs a) =>
+        a.Repair.Length > 0 ? RepairContradiction(a) : Rules.Select(rule => rule(a)).FirstOrDefault(sentence => sentence is not null) ?? string.Empty;
+
+    private static string RepairContradiction(BackupRestoreArgs a) =>
+        new[] { a.List, a.VerifyOnly, a.From.Length > 0, a.Id.Length > 0, a.To.Length > 0, a.DataDir.Length > 0 }.Any(given => given)
+            ? $"{RepairFlag} <data folder> is a mode of its own: it brings the rounds of a restored data folder up to date and takes no other argument."
+            : string.Empty;
 }

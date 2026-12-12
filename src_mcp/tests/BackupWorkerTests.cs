@@ -104,7 +104,7 @@ public sealed class BackupWorkerTests
 
         await BackupKit.Work(bed.Settings, BackupKit.Id(1), seams);
 
-        steps.Where(step => !step.StartsWith("copied:")).Should().Equal("folder-checked", "cleaned", "snapshot", "listed", "planned", "partial-made", "manifest-written", "complete-written", "renamed", "local-saved", "pruned");
+        steps.Where(step => !step.StartsWith("copied:")).Should().Equal("folder-checked", "cleaned", "snapshot", "listed", "planned", "partial-made", "manifest-written", "complete-written", "publish-start", "renamed", "local-saved", "pruned");
         steps.Count(step => step.StartsWith("copied:")).Should().BeGreaterThan(3);
         seen["copied:1"].Should().Be((false, false, false));
         seen["manifest-written"].Should().Be((true, false, false));
@@ -123,6 +123,7 @@ public sealed class BackupWorkerTests
     [InlineData("copied:3")]
     [InlineData("manifest-written")]
     [InlineData("complete-written")]
+    [InlineData("publish-start")]
     public async Task ARunStoppedAfterAnyStepLeavesNoRestorePoint_AndTheNextRunCompletes(string step)
     {
         using var bed = await Make();

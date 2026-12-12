@@ -25,6 +25,8 @@ internal sealed record BackupRestoreResult(
 
     public const string Verified = "verified";
 
+    public const string Repaired = "repaired";
+
     public const string Refused = "refused";
 
     public const string Failed = "failed";
@@ -36,8 +38,8 @@ internal sealed record BackupRestoreResult(
     public static BackupRestoreResult Fail(string reason, string sentence) => new(Failed, reason, sentence, string.Empty, 0, 0, string.Empty, false, string.Empty);
 }
 
-/// <summary>Where a test may look into or stop a restore: called with the name of the step that is about to happen.</summary>
-internal sealed record BackupRestoreSeams(Action<string>? At = null);
+/// <summary>Where a test may look into or stop a restore: called with the name of the step that is about to happen, and how often a live pin is refreshed.</summary>
+internal sealed record BackupRestoreSeams(Action<string>? At = null, TimeSpan? PinRefresh = null);
 
 /// <summary>One restore point of a home, as <c>--backup-restore --list</c> shows it.</summary>
 internal sealed record BackupListedPoint(string Id, DateTimeOffset StartedUtc, int Files, long Bytes);

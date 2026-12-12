@@ -64,17 +64,40 @@ public sealed class BackupSeriesTests
     }
 
     [Fact]
-    public async Task ASeriesIsNeverStartedOverAnother()
+    public async Task ASeriesIsNeverStartedOverAnother_ItIsOtherInstallation_AndNothingChanges()
     {
         using var data = TempDir.For("bk-series-");
         using var share = TempDir.For("bk-share-");
         var settings = BackupKit.Settings(data, share);
         var first = await BackupKit.StartSeries(settings);
+        var markerBefore = File.ReadAllText(Path.Combine(settings.Home, BackupHomeMarker.FileName));
+        var identityBefore = File.ReadAllText(new BackupLayout(data).Identity);
+        var entriesBefore = Directory.GetFileSystemEntries(settings.Home).Order(StringComparer.Ordinal).ToList();
 
         var again = await Start(settings, allowSame: true);
 
-        again.Should().BeOfType<BackupSeriesAnswer.Refused>().Which.Refusal.Reason.Should().Be(BackupSeries.HomeExists);
+        again.Should().BeOfType<BackupSeriesAnswer.Refused>().Which.Refusal.Reason.Should().Be(BackupHomeGuard.OtherInstallation);
         BackupHomeGuard.ReadMarker(settings.Home)!.Id.Should().Be(first);
+        File.ReadAllText(Path.Combine(settings.Home, BackupHomeMarker.FileName)).Should().Be(markerBefore);
+        File.ReadAllText(new BackupLayout(data).Identity).Should().Be(identityBefore, "the local identity is the same bytes");
+        Directory.GetFileSystemEntries(settings.Home).Order(StringComparer.Ordinal).Should().Equal(entriesBefore);
+    }
+
+    [Fact]
+    public async Task AHomeAnotherInstallationMadeIsNeverStartedOver_ByThisOne()
+    {
+        using var data = TempDir.For("bk-series-");
+        using var other = TempDir.For("bk-series-other-");
+        using var share = TempDir.For("bk-share-");
+        await BackupKit.StartSeries(BackupKit.Settings(other, share));
+        var settings = BackupKit.Settings(data, share);
+        var marker = File.ReadAllText(Path.Combine(settings.Home, BackupHomeMarker.FileName));
+
+        var again = await Start(settings, allowSame: true);
+
+        again.Should().BeOfType<BackupSeriesAnswer.Refused>().Which.Refusal.Reason.Should().Be(BackupHomeGuard.OtherInstallation);
+        File.Exists(new BackupLayout(data).Identity).Should().BeFalse("nothing was recorded here");
+        File.ReadAllText(Path.Combine(settings.Home, BackupHomeMarker.FileName)).Should().Be(marker);
     }
 
     [Fact]

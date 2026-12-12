@@ -127,6 +127,23 @@ public sealed class BackupStatusModeTests
     }
 
     [Fact]
+    public void EverySettingThatStopsABackupIsAnswered_ExitZero_WithTheSentenceInTheJson()
+    {
+        using var bed = Make();
+
+        var word = Status(bed, folder: bed.Share, more: (BackupKeys.Schedule, "hourly"));
+        var overlap = Status(bed, folder: bed.Data);
+        var speed = Status(bed, folder: bed.Share, more: (BackupKeys.MaxKbps, "fast"));
+
+        word.Exit.Should().Be(0, "D13: a status request is never a failure, whatever the settings say");
+        overlap.Exit.Should().Be(0);
+        speed.Exit.Should().Be(0);
+        Str(word.Out, "problem").Should().Contain("hourly");
+        Str(overlap.Out, "problem").Should().NotBeEmpty();
+        Str(speed.Out, "problem").Should().Contain("fast");
+    }
+
+    [Fact]
     public void ADueBackupIsSaidDue_WithTheReasonOfTheRule()
     {
         using var bed = Make();

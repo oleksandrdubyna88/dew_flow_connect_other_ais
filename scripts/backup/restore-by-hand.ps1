@@ -5,10 +5,13 @@ Restores ONE restore point of a coai backup by hand (D16 of todo/PLAN_data_folde
 .DESCRIPTION
 restore-by-hand.ps1 -BackupHome <folder with coai-backup.json> -Id <dated folder, like 2026-12-11T04-12-08Z> -To <new or empty folder>
 
-Reads the manifest of that restore point and copies exactly the files it names, each from <home>/<in>/data/<path>, into a staging folder beside the target, checks every
-SHA-256, unpacks coai.db.gz, and only then renames the staging folder into the target's place. Nothing else is copied, so a file that was deleted before that backup is not
-restored. It refuses what the manifest rules of D19 refuse: a path with .. or an absolute path or a drive, one under keys/ or servers/, an id that is not a dated folder's, a
-link in the way. After it: point coai at the folder ("Change where your data lives..."), then press "Continue this series here".
+Reads the manifest of that restore point and copies exactly the files it names, each from <home>/<in>/data/<path>, into a staging folder (beside a target that does not exist
+yet, INSIDE one that exists and is empty, so the target itself is never renamed or removed), checks every SHA-256, unpacks coai.db.gz, and only then puts the files in the
+target. Nothing else is copied, so a file that was deleted before that backup is not restored. It refuses what the manifest rules of D19 refuse: a path with .. or an absolute
+path or a drive, one under keys/ or servers/, an id that is not a dated folder's, a link or reparse point anywhere on the way to a source file, a target that is a link, and a
+destination that is not below the staging folder. After it: if coai-mcp is on the path the script brings the history up to date with
+"coai-mcp --backup-restore --repair-rounds <folder>" (rounds of the session files that the database snapshot did not hold); otherwise it prints that line for you to run.
+Then point coai at the folder ("Change where your data lives..."), and press "Continue this series here".
 #>
 param(
     [Parameter(Mandatory = $true)][string]$BackupHome,
@@ -49,17 +52,25 @@ $manifest = $manifestText | ConvertFrom-Json
 if ($manifest.id -ne $Id) { Stop-Restore 'the manifest is not the manifest of this restore point' }
 
 $target = [IO.Path]::GetFullPath($To)
-$parent = Split-Path -Parent $target
-if (-not (Test-Path -LiteralPath $parent -PathType Container)) { Stop-Restore "the folder $parent, beside the target, is not there" }
-if (Test-Path -LiteralPath $target) {
+if (Test-Link $target) { Stop-Restore "$target is a link; name the folder itself, not a link to it" }
+$inside = Test-Path -LiteralPath $target
+if ($inside) {
     if (-not (Test-Path -LiteralPath $target -PathType Container)) { Stop-Restore "$target is a file" }
     if (@(Get-ChildItem -LiteralPath $target -Force).Count -gt 0) { Stop-Restore "$target is not empty; restore into a new or empty folder" }
+    $stageRoot = $target
+}
+else {
+    $stageRoot = Split-Path -Parent $target
+    if (-not (Test-Path -LiteralPath $stageRoot -PathType Container)) { Stop-Restore "the folder $stageRoot, beside the target, is not there" }
 }
 
-$stage = Join-Path $parent ".coai-restore-hand-$PID"
+$stage = Join-Path $stageRoot ".coai-restore-hand-$PID"
 $done = $false
+$moved = @()
 try {
-    New-Item -ItemType Directory -Path $stage | Out-Null
+    try { New-Item -ItemType Directory -Path $stage -ErrorAction Stop | Out-Null }
+    catch { Stop-Restore "cannot make a staging folder in $stageRoot; restore into an existing empty folder you can write to, or a new folder in a parent you can write to" }
+    $stageFull = [IO.Path]::GetFullPath($stage).TrimEnd('\', '/')
     $count = 0
     foreach ($entry in $manifest.files) {
         $path = [string]$entry.path
@@ -88,6 +99,15 @@ try {
 
         $destination = Join-Path $stage ($path -replace '/', [IO.Path]::DirectorySeparatorChar)
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+        $full = [IO.Path]::GetFullPath($destination)
+        if (-not $full.StartsWith($stageFull + [IO.Path]::DirectorySeparatorChar, [StringComparison]::Ordinal)) { Stop-Restore "refused: the destination of $path is not below the staging folder" }
+        $walk = Split-Path -Parent $full
+        while ($walk.Length -gt $stageFull.Length) {
+            if (Test-Link $walk) { Stop-Restore "refused: a link stands in the way of the destination of $path" }
+            $walk = Split-Path -Parent $walk
+        }
+
+        if (Test-Link $destination) { Stop-Restore "refused: the destination of $path is a link" }
         if ($null -eq $encoding) {
             Copy-Item -LiteralPath $source -Destination $destination
             if ((Get-Sha $destination) -ne [string]$entry.sha256) { Stop-Restore "$path in the backup is damaged: its hash is not the one that was stored" }
@@ -107,11 +127,33 @@ try {
     }
 
     if ($count -eq 0) { Stop-Restore 'the manifest names no file' }
-    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target }
-    Move-Item -LiteralPath $stage -Destination $target
+    if ($inside) {
+        foreach ($entry in @(Get-ChildItem -LiteralPath $stage -Force)) {
+            Move-Item -LiteralPath $entry.FullName -Destination (Join-Path $target $entry.Name)
+            $moved += $entry.Name
+        }
+
+        Remove-Item -LiteralPath $stage
+    }
+    else {
+        Move-Item -LiteralPath $stage -Destination $target
+    }
+
     $done = $true
     Write-Output "restored $count files of $Id into $target"
 }
 finally {
-    if (-not $done -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    if (-not $done) {
+        foreach ($name in $moved) { Remove-Item -LiteralPath (Join-Path $target $name) -Recurse -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    }
+}
+
+$coai = Get-Command coai-mcp -ErrorAction SilentlyContinue
+if ($coai) {
+    & $coai.Source --backup-restore --repair-rounds $target
+    if ($LASTEXITCODE -ne 0) { Stop-Restore "the files are restored, but the history could not be brought up to date; run: coai-mcp --backup-restore --repair-rounds `"$target`"" }
+}
+else {
+    Write-Output "Next, bring the history up to date (rounds the database snapshot did not hold): coai-mcp --backup-restore --repair-rounds `"$target`""
 }

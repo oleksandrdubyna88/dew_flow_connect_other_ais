@@ -4,11 +4,15 @@
 #   restore-by-hand.sh <backup-home> <restore-point-id> <new-or-empty-folder>
 #
 # <backup-home> is the folder that holds coai-backup.json; <restore-point-id> is the name of a dated folder in it, like 2026-12-11T04-12-08Z.
-# It reads the manifest of that restore point and copies exactly the files it names, each from <home>/<in>/data/<path>, into a staging folder beside the
-# target, checks every SHA-256, unpacks coai.db.gz, and only then renames the staging folder into the target's place. Nothing else is copied, so a file that was
-# deleted before that backup is not restored. It refuses what the manifest rules of D19 refuse: a path with .. or an absolute path or a drive, one under keys/
-# or servers/, an id that is not a dated folder's, a link in the way. It needs: sh, jq, gzip, and sha256sum (or shasum).
-# After it: point coai at the folder ("Change where your data lives..."), then press "Continue this series here".
+# It reads the manifest of that restore point and copies exactly the files it names, each from <home>/<in>/data/<path>, into a staging folder (beside a target
+# that does not exist yet, INSIDE one that exists and is empty, so the target itself is never renamed or removed: a folder picker, a drive root and a mount
+# point all work), checks every SHA-256, unpacks coai.db.gz, and only then puts the files in the target. Nothing else is copied, so a file that was deleted before
+# that backup is not restored. It refuses what the manifest rules of D19 refuse: a path with .. or an absolute path or a drive, one under keys/ or servers/, an id
+# that is not a dated folder's, a link anywhere on the way to a source file, a target that is a link, and a destination whose real path is not below the staging
+# folder. It needs: sh, jq, gzip, and sha256sum (or shasum).
+# After it: if coai-mcp is on the path the script brings the history up to date with "coai-mcp --backup-restore --repair-rounds <folder>" (rounds of the session
+# files that the database snapshot did not hold); otherwise it prints that line for you to run. Then point coai at the folder ("Change where your data lives..."),
+# and press "Continue this series here".
 set -eu
 
 fail() {
@@ -16,12 +20,13 @@ fail() {
     exit 74
 }
 
+# jq first: the manifest cannot be read without it, so nothing else is worth checking until it is there.
+command -v jq >/dev/null 2>&1 || fail "jq is needed (it reads the manifest): install jq, then run this again"
 [ "$#" -eq 3 ] || { echo "usage: restore-by-hand.sh <backup-home> <restore-point-id> <new-or-empty-folder>" >&2; exit 65; }
 home=$1
 id=$2
 target=$3
 
-command -v jq >/dev/null 2>&1 || fail "jq is needed (it reads the manifest)"
 command -v gzip >/dev/null 2>&1 || fail "gzip is needed (it unpacks the database)"
 if command -v sha256sum >/dev/null 2>&1; then
     sha256() { sha256sum "$1" | cut -d' ' -f1; }
@@ -43,18 +48,29 @@ done
 [ "$(jq -r '.manifestSha256' "$folder/complete.json")" = "$(sha256 "$folder/manifest.json")" ] || fail "the manifest of $id does not hash to what complete.json says"
 [ "$(jq -r '.id' "$folder/manifest.json")" = "$id" ] || fail "the manifest is not the manifest of $id"
 
-parent=$(dirname "$target")
-[ -d "$parent" ] || fail "the folder $parent, beside the target, is not there"
+[ ! -L "$target" ] || fail "$target is a link; name the folder itself, not a link to it"
+inside=0
 if [ -e "$target" ]; then
     [ -d "$target" ] || fail "$target is a file"
     [ -z "$(ls -A "$target")" ] || fail "$target is not empty; restore into a new or empty folder"
+    inside=1
+    stage_root=$target
+else
+    stage_root=$(dirname "$target")
+    [ -d "$stage_root" ] || fail "the folder $stage_root, beside the target, is not there"
 fi
 
-stage="$parent/.coai-restore-hand-$$"
+stage="$stage_root/.coai-restore-hand-$"
 done_ok=0
-cleanup() { [ "$done_ok" -eq 1 ] || rm -rf "$stage"; }
+moved=""
+cleanup() {
+    [ "$done_ok" -eq 1 ] && return 0
+    printf '%s' "$moved" | while IFS= read -r name; do [ -z "$name" ] || rm -rf "${target:?}/$name"; done
+    rm -rf "$stage"
+}
 trap cleanup EXIT INT TERM
-mkdir "$stage"
+mkdir "$stage" 2>/dev/null || fail "cannot make a staging folder in $stage_root; restore into an existing empty folder you can write to, or a new folder in a parent you can write to"
+stage_real=$(cd "$stage" && pwd -P)
 
 list=$(jq -r '.files[] | [.path, .in, .sha256, (.encoding // "-"), (.plainSha256 // "-")] | @tsv' "$folder/manifest.json") || fail "the manifest could not be read"
 tab=$(printf '\t')
@@ -86,6 +102,9 @@ while IFS="$tab" read -r path from sum encoding plain; do
 
     destination="$stage/$path"
     mkdir -p "$(dirname "$destination")"
+    destination_dir=$(cd "$(dirname "$destination")" && pwd -P)
+    case "$destination_dir/" in "$stage_real"/*) ;; *) fail "refused: the destination of $path is not below the staging folder" ;; esac
+    [ ! -L "$destination" ] || fail "refused: the destination of $path is a link"
     if [ "$encoding" = "-" ]; then
         cp "$source" "$destination"
         [ "$(sha256 "$destination")" = "$sum" ] || fail "$path in the backup is damaged: its hash is not the one that was stored"
@@ -100,7 +119,22 @@ $list
 LIST
 
 [ "$count" -gt 0 ] || fail "the manifest names no file"
-[ -d "$target" ] && rmdir "$target"
-mv "$stage" "$target"
+if [ "$inside" -eq 1 ]; then
+    for entry in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        name=$(basename "$entry")
+        mv "$entry" "$target/$name" || fail "$name could not be moved into $target"
+        moved="$moved$name
+"
+    done
+    rmdir "$stage"
+else
+    mv "$stage" "$target"
+fi
 done_ok=1
 echo "restored $count files of $id into $target"
+if command -v coai-mcp >/dev/null 2>&1; then
+    coai-mcp --backup-restore --repair-rounds "$target" || fail "the files are restored, but the history could not be brought up to date; run: coai-mcp --backup-restore --repair-rounds \"$target\""
+else
+    echo "Next, bring the history up to date (rounds the database snapshot did not hold): coai-mcp --backup-restore --repair-rounds \"$target\""
+fi

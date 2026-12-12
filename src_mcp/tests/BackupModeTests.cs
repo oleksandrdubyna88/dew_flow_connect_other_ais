@@ -176,6 +176,21 @@ public sealed class BackupModeTests
     }
 
     [Fact]
+    public async Task AnUnknownScheduleWordIsExit78ForEveryBackupMode()
+    {
+        using var bed = Make();
+        string[][] modes = [["--detach"], ["--start-new-series"], ["--adopt-series"], ["--if-due"]];
+
+        foreach (var mode in modes)
+        {
+            var ran = await Run(bed, mode, InProcess(bed), more: (BackupKeys.Schedule, "hourly"));
+
+            ran.Exit.Should().Be(78, string.Join(' ', mode));
+            Str(ran.Out, "reason").Should().Be("unknown-schedule", string.Join(' ', mode));
+        }
+    }
+
+    [Fact]
     public async Task ABadSpeedCapAndAFolderThatHoldsTheDataAreExit78()
     {
         using var bed = Make();
@@ -247,7 +262,7 @@ public sealed class BackupModeTests
     }
 
     [Fact]
-    public async Task StartingASeriesTwiceIsExit78HomeExists_AMissingFolderIs74_AndAHeldLeaseIs75()
+    public async Task StartingASeriesTwiceIsExit78OtherInstallation_AMissingFolderIs74_AndAHeldLeaseIs75()
     {
         using var bed = Make();
         await Run(bed, ["--start-new-series", "--allow-same-volume"], InProcess(bed));
@@ -258,7 +273,7 @@ public sealed class BackupModeTests
         var held = await Run(bed, ["--adopt-series"], InProcess(bed));
 
         again.Exit.Should().Be(78);
-        Str(again.Out, "reason").Should().Be(BackupSeries.HomeExists);
+        Str(again.Out, "reason").Should().Be(BackupHomeGuard.OtherInstallation);
         missing.Exit.Should().Be(74);
         Str(missing.Out, "reason").Should().Be(BackupHomeGuard.FolderMissing);
         held.Exit.Should().Be(75);

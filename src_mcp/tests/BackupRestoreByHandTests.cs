@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using CoaiMcp.Server;
 using FluentAssertions;
 using Xunit;
+using static CoaiMcp.Tests.BackupByHandKit;
 using static CoaiMcp.Tests.BackupRestoreKit;
 
 namespace CoaiMcp.Tests;
@@ -13,31 +13,6 @@ namespace CoaiMcp.Tests;
 /// </summary>
 public sealed class BackupRestoreByHandTests
 {
-    private static string Scripts => Path.Combine(RepoPaths.Root(), "scripts", "backup");
-
-    private static bool OnPath(string tool) =>
-        (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator).Any(folder => folder.Length > 0 && File.Exists(Path.Combine(folder, tool)));
-
-    private static void NeedShell()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the sh script runs where there is a sh; the PowerShell script has its own test");
-        Assert.SkipUnless(OnPath("jq") && OnPath("gzip") && OnPath("sha256sum"), "the script needs jq, gzip and sha256sum");
-    }
-
-    private static (int Code, string Out, string Err) Run(string program, params string[] args)
-    {
-        var info = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (var arg in args)
-        {
-            info.ArgumentList.Add(arg);
-        }
-
-        return OneShotProcess.Run(info, TimeSpan.FromMinutes(2));
-    }
-
-    private static (int Code, string Out, string Err) Script(string home, string id, string target) =>
-        Run("/bin/sh", Path.Combine(Scripts, "restore-by-hand.sh"), home, id, target);
-
     private static async Task<Bed> ASeriesWithAnAddedAChangedAndADeletedFile() =>
         await Make(3, between: (data, minute) =>
         {
@@ -136,7 +111,7 @@ public sealed class BackupRestoreByHandTests
         var byHand = Path.Combine(bed.Out, "by-hand");
         (await Restore(bed, bed.Request(string.Empty, byCommand))).Ok.Should().BeTrue();
 
-        var (code, _, stderr) = Run("pwsh", "-NoProfile", "-File", Path.Combine(Scripts, "restore-by-hand.ps1"), "-BackupHome", bed.Settings.Home, "-Id", BackupKit.Id(3), "-To", byHand);
+        var (code, _, stderr) = RunOn(PathWithoutCoai(), "pwsh", "-NoProfile", "-File", Path.Combine(Scripts, "restore-by-hand.ps1"), "-BackupHome", bed.Settings.Home, "-Id", BackupKit.Id(3), "-To", byHand);
 
         code.Should().Be(0, stderr);
         var commandFiles = Hashes(byCommand);

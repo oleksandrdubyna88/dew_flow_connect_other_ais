@@ -2785,9 +2785,11 @@ internal static class Program
         argument, 74 the run failed, 75 another backup holds the lease, 78 nothing to run (no folder, one that overlaps the data, an
         unknown schedule word, no series started) — never 64.
         `--backup-restore --list --from <home>` shows the restore points of a backup home; `--backup-restore --verify-only --from <home> [--id <point>]` checks
-        every hash and places nothing; `--backup-restore --from <home> [--id <point>] --to <new or empty folder>` restores a point into a NEW folder through a staging
-        folder beside it, every file checked, never into the data folder (a target that is, is inside, or holds it is refused), never `keys/` or `servers/`; the
+        every hash and places nothing; `--backup-restore --from <home> [--id <point>] --to <new or empty folder>` restores a point into a NEW or EMPTY folder through a staging
+        folder (beside a folder that is new, inside one that exists, so the target is never renamed), every file checked, never into the data folder (a target that is, is inside, or holds it is refused), never `keys/` or `servers/`; the
         series is pinned while it reads. One JSON object on stdout; exits 0 done, 65 a wrong argument, 74 refused or failed (the sentence names the file) — never 64.
+        `--backup-restore --repair-rounds <data folder>` writes into the database of a folder restored by hand the settled rounds that its session files hold and the
+        snapshot did not (idempotent; the by-hand scripts run it when coai-mcp is on the path, or print it).
         By hand, without coai: scripts/backup/restore-by-hand.sh or restore-by-hand.ps1 (see the README).
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding

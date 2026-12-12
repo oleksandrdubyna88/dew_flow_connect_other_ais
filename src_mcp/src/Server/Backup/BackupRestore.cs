@@ -2,7 +2,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// The restore of D16 of <c>todo/PLAN_data_folder_backup.md</c>: a restore point of a backup home comes back as a NEW data folder, every file checked, from a manifest that is not
-/// trusted. It never writes into a data folder in place; it writes a staging folder beside the target and renames it into place only when every file passed.
+/// trusted. It never writes into a data folder in place; it writes a staging folder (beside a target that is new, inside one that exists and is empty) and puts it in place only when every file passed.
 /// </summary>
 /// <remarks>
 /// <para><b>Order.</b> The target is judged first (<see cref="BackupRestoreTarget"/>); the home must be one; the restore point is chosen and read; the series is PINNED
@@ -42,7 +42,7 @@ internal static class BackupRestore
 
     private static BackupRestoreResult Pinned(BackupRestoreRequest request, BackupRestoreChosen chosen, BackupRestoreSeams seams, CancellationToken ct)
     {
-        using var pin = BackupPin.Take(request.Home);
+        using var pin = BackupPin.Take(request.Home, null, seams.PinRefresh);
         seams.At?.Invoke("pinned");
         var again = BackupRestorePoints.Read(request.Home, chosen.Point.Id).Point;
         if (again is null || again.Complete.ManifestSha256 != chosen.Point.Complete.ManifestSha256)
@@ -69,8 +69,13 @@ internal static class BackupRestore
     private static BackupRestoreResult Restored(BackupRestoreRequest request, BackupRestoreChosen chosen, BackupRestoreSeams seams, CancellationToken ct)
     {
         var target = Path.GetFullPath(request.To);
-        using var staging = BackupRestoreStaging.Make(target);
+        var (made, why) = BackupRestoreStaging.TryMake(target);
+        if (made is null)
+        {
+            return BackupRestoreResult.Fail(BackupRestoreFile.WriteFailed, why);
+        }
 
+        using var staging = made;
         if (BackupRestoreFiles.PlaceAll(chosen, staging.Path, seams, ct) is { } failure)
         {
             return failure;
@@ -78,11 +83,11 @@ internal static class BackupRestore
 
         var (sealFailure, note) = BackupRestoreFiles.Seal(chosen, staging.Path);
 
-        return sealFailure ?? Published(staging, target, chosen, note);
+        return sealFailure ?? Published(staging, target, chosen, note, seams);
     }
 
-    private static BackupRestoreResult Published(BackupRestoreStaging staging, string target, BackupRestoreChosen chosen, string note) =>
-        staging.Publish(target) is { } why
+    private static BackupRestoreResult Published(BackupRestoreStaging staging, string target, BackupRestoreChosen chosen, string note, BackupRestoreSeams seams) =>
+        staging.Publish(target, seams.At) is { } why
             ? BackupRestoreResult.Fail(BackupRestoreFile.WriteFailed, why)
             : Done(BackupRestoreResult.Restored, chosen, target, $"Restored restore point {chosen.Point.Id} into {target}: every file was checked.{note} Point coai at this folder (\"Change where your data lives…\"), then press \"Continue this series here\".");
 

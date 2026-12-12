@@ -27,8 +27,6 @@ internal static class BackupSeries
 {
     public const string SameVolumeWord = "sameVolume";
 
-    public const string HomeExists = "home-exists";
-
     public const string NoRestorePoint = "no-restore-point";
 
     public static async Task<BackupSeriesAnswer> StartNewAsync(
@@ -60,7 +58,7 @@ internal static class BackupSeries
         }
 
         return made.Id.Length == 0
-            ? Refuse(HomeExists, $"The backup home {settings.Home} already holds a series. Continue that series (\"Continue this series here\") instead of starting another.")
+            ? Refuse(BackupHomeGuard.OtherInstallation, $"The backup home {settings.Home} already holds a series (its marker is there). Nothing was changed. Continue that series (\"Continue this series here\") instead of starting another, or choose another folder.")
             : Begun(settings, layout, made.Id, volume, clock);
     }
 

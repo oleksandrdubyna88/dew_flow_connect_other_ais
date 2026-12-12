@@ -30,7 +30,37 @@ internal static class BackupRestoreMode
             return BadArgument;
         }
 
+        if (parsed.Value.Repair.Length > 0)
+        {
+            return RepairAnswer(parsed.Value.Repair, output, note);
+        }
+
         return parsed.Value.List ? ListAnswer(parsed.Value, output, note) : await RestoreAnswerAsync(parsed.Value, env, output, note, clock, ct, seams);
+    }
+
+    public const string NotADataFolder = "not-a-data-folder";
+
+    public const string RepairFailed = "repair-failed";
+
+    /// <summary>The pass of D8 on a data folder that was restored by hand (<c>--repair-rounds</c>): writes the settled rounds of its session files that its database lacks. Idempotent: a round the database has is never touched.</summary>
+    private static int RepairAnswer(string folder, TextWriter output, Action<string> note)
+    {
+        var full = Path.GetFullPath(folder);
+        var repaired = File.Exists(Path.Combine(full, BackupDatabasePack.PlainName)) ? Repaired(full) : null;
+
+        return repaired is null
+            ? Answer(output, note, new BackupRestoreAnswer(BackupRestoreResult.Refused, NotADataFolder, $"The folder {full} holds no {BackupDatabasePack.PlainName}, so it is no restored data folder and there are no rounds to repair. Name the folder that was restored."), Failed)
+            : Answer(output, note, repaired, repaired.Result == BackupRestoreResult.Repaired ? Done : Failed);
+    }
+
+    private static BackupRestoreAnswer Repaired(string full)
+    {
+        var repaired = BackupRestoreRounds.Repair(full);
+        var sentence = repaired.Note.Trim().Length > 0 ? repaired.Note.Trim() : "Every settled round of the session files is in the database already; nothing was written.";
+
+        return repaired.Failed
+            ? new BackupRestoreAnswer(BackupRestoreResult.Failed, RepairFailed, sentence, Target: full)
+            : new BackupRestoreAnswer(BackupRestoreResult.Repaired, null, sentence, Target: full, Rounds: repaired.Written);
     }
 
     private static int ListAnswer(BackupRestoreArgs given, TextWriter output, Action<string> note)

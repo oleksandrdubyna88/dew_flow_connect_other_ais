@@ -18,8 +18,9 @@ internal sealed record BackupPruneResult(IReadOnlyList<string> Kept, int Expired
 /// <para><b>The order is the safety.</b> An older restore point first stops being one — its <c>complete.json</c> goes — and only then do its bytes go, and only the ones no
 /// kept manifest names. Its <c>manifest.json</c> stays while any of its bytes are still named, because the entries whose <c>in</c> is its id are the list of what it holds. Every run prunes
 /// EVERY dated folder that is not kept, so a run that was stopped half way is finished by the next. The newest restore point is in the kept set and is never touched.</para>
-/// <para><b>A restore pins the series</b> with <c>&lt;home&gt;/pins/&lt;random&gt;.json</c>, written before it reads and removed at its end; the prune looks for one before each folder
-/// and stops while one is younger than <see cref="PinFresh"/>. A pin older than that is a restore that died, and is ignored.</para>
+/// <para><b>A restore pins the series</b> with <c>&lt;home&gt;/pins/&lt;random&gt;.json</c>, written before it reads and removed at its end, and touched again while the restore runs; the prune looks for one before each folder
+/// and stops while one is younger than <see cref="PinFresh"/>. A pin older than that is a restore that died, and is ignored. The look and the delete of each folder, and the writing of a pin, are one step each under one lock
+/// (<see cref="BackupHomeLock"/>): a pin cannot be written between a prune's look and its delete.</para>
 /// <para><b>Nothing is deleted on a manifest's say-so alone</b>: a path comes from the folder's holds (its own manifest), is judged by <see cref="BackupSet"/> and has to resolve BELOW
 /// the folder's <c>data</c> folder by real path (<see cref="BackupManifestValidator.ResolveBelow"/>); a folder that is a link is left alone.</para>
 /// </remarks>
@@ -70,7 +71,28 @@ internal static class BackupRetention
         private int _files;
         private int _failures;
 
+        private BackupHomeLock? _gate;
+
         public bool Pinned() => IsPinned(home, clock);
+
+        /// <summary>
+        /// One decision of the prune, made under the home's lock (<see cref="BackupHomeLock"/>) so that a pin is not written between its look and its delete: true when it did not go ahead because
+        /// a pin is there or the lock stayed taken.
+        /// </summary>
+        private bool Stopped(Action<string> decision, string id)
+        {
+            using var gate = BackupHomeLock.Take(home, clock);
+            if (gate is null || Pinned())
+            {
+                return true;
+            }
+
+            _gate = gate;
+            decision(id);
+            _gate = null;
+
+            return false;
+        }
 
         public BackupPruneResult Result(List<(string Id, BackupManifest? Manifest)> kept, bool stopped) =>
             new([.. kept.Select(point => point.Id)], _expired, _folders, _files, stopped, _failures);
@@ -80,12 +102,12 @@ internal static class BackupRetention
         {
             foreach (var id in ids)
             {
-                if (Pinned())
+                if (Stopped(Expire, id))
                 {
                     return true;
                 }
 
-                Expire(id);
+                Thread.Sleep(BackupHomeLock.Yield);
             }
 
             return false;
@@ -96,12 +118,12 @@ internal static class BackupRetention
         {
             foreach (var id in ids)
             {
-                if (Pinned())
+                if (Stopped(Tidy, id))
                 {
                     return true;
                 }
 
-                Tidy(id);
+                Thread.Sleep(BackupHomeLock.Yield);
             }
 
             return false;
@@ -178,6 +200,7 @@ internal static class BackupRetention
                 return false;
             }
 
+            _gate?.Touch();
             _files++;
 
             return true;

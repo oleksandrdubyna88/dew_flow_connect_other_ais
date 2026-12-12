@@ -11,6 +11,9 @@ namespace CoaiMcp.Server;
 /// the operating system will not say anything about, may still write into it, so the folder is renamed to <c>&lt;id&gt;.quarantine</c> instead — the late write
 /// then lands in a folder nothing reads — or left where it is when the share refuses the rename. A quarantined folder is removed once its worker is known dead, or after
 /// <see cref="QuarantineKeeps"/>. Nothing reads or prunes either kind of folder as a backup.</para>
+/// <para>A worker that is NOT known dead is also FENCED before its folder is touched: a file is made at its dated name (<see cref="BackupPublisher.Fence"/>), so the rename a stopped worker
+/// may still be about to make cannot publish, whether or not the share lets this run rename the folder away. A fence that cannot be made fails the run: nothing is written while an old worker could
+/// still publish.</para>
 /// <para>Every call here may block on a share: the supervisor's limits end the run, not this unit. A refusal (a share that will not rename) leaves the folder; the next run tries again.</para>
 /// </remarks>
 internal static class BackupHousekeeping
@@ -60,12 +63,28 @@ internal static class BackupHousekeeping
 
     public static void TidyHome(string home, BackupLayout layout, string currentRunId, Func<BackupRunning?, bool> knownDead, DateTimeOffset now)
     {
+        TidyFences(home, layout, currentRunId, knownDead, now);
         foreach (var folder in Directory.EnumerateDirectories(home))
         {
             var id = IdToTidy(folder, currentRunId);
             if (id.Length > 0)
             {
-                TidyOne(folder, home, id, knownDead(BackupStateStore.ReadRun(layout, id)), now);
+                TidyOne(folder, home, id, knownDead(BackupStateStore.ReadRun(layout, id)), currentRunId, now);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes the fences (D5) of runs that are gone: a fence is a file at a dated name, and it stays while its run's worker may still wake up. It goes when that worker is known dead, or after
+    /// <see cref="QuarantineKeeps"/> like a quarantined folder. The fences of THIS pass are made after this sweep, so a fence always lives until the next run.
+    /// </summary>
+    private static void TidyFences(string home, BackupLayout layout, string currentRunId, Func<BackupRunning?, bool> knownDead, DateTimeOffset now)
+    {
+        foreach (var file in Directory.EnumerateFiles(home))
+        {
+            if (IsLeftover(layout, file, currentRunId, knownDead, now))
+            {
+                TryDeleteFile(file);
             }
         }
     }
@@ -79,11 +98,11 @@ internal static class BackupHousekeeping
         return id.Length == 0 || id == currentRunId || BackupIds.IsId(name) ? string.Empty : id;
     }
 
-    private static void TidyOne(string folder, string home, string id, bool dead, DateTimeOffset now)
+    private static void TidyOne(string folder, string home, string id, bool dead, string currentRunId, DateTimeOffset now)
     {
         if (Path.GetFileName(folder).EndsWith(BackupIds.PartialSuffix, StringComparison.Ordinal))
         {
-            TidyPartial(folder, home, id, dead);
+            TidyPartial(folder, home, id, dead, currentRunId);
         }
         else if (dead || Older(id, now, QuarantineKeeps))
         {
@@ -91,7 +110,7 @@ internal static class BackupHousekeeping
         }
     }
 
-    private static void TidyPartial(string folder, string home, string id, bool dead)
+    private static void TidyPartial(string folder, string home, string id, bool dead, string currentRunId)
     {
         if (dead)
         {
@@ -100,6 +119,7 @@ internal static class BackupHousekeeping
             return;
         }
 
+        BackupPublisher.Fence(home, id, currentRunId);
         try
         {
             Directory.Move(folder, Path.Combine(home, BackupIds.Quarantine(id)));
@@ -111,6 +131,18 @@ internal static class BackupHousekeeping
     }
 
     private static bool Older(string id, DateTimeOffset now, TimeSpan age) => BackupIds.MomentOf(id) is { } moment && now - moment > age;
+
+    private static void TryDeleteFile(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Left for the next run.
+        }
+    }
 
     private static void TryDelete(string folder)
     {

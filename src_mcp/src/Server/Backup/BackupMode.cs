@@ -37,7 +37,7 @@ internal static class BackupMode
 
     private static readonly string[] SettingUpReasons =
     [
-        BackupHomeGuard.NoFolder, BackupHomeGuard.NoSeries, BackupHomeGuard.FolderOverlapsData, BackupSeries.HomeExists, BackupSeries.NoRestorePoint,
+        BackupHomeGuard.NoFolder, BackupHomeGuard.NoSeries, BackupHomeGuard.FolderOverlapsData, BackupHomeGuard.OtherInstallation, BackupSeries.NoRestorePoint,
     ];
 
     /// <param name="args">The arguments AFTER <c>--backup</c>.</param>
