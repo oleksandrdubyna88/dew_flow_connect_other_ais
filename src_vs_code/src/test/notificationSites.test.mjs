@@ -307,7 +307,9 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // `sessions-no-session-row` and `sessions-reconnect-gave-up`. The words of creds are in the field `shown`, which the ledger does not keep.
 // 184 -> 185 on 2026-12-06 (epoch 4 E2, the creds session contract), two codes of the sessions module: `sessions-creds-update` (a creds older than the session road) and `sessions-reconnect-ended`
 // (the session terminal ended with a code that no retry mends); one site, since the report of a command was folded into one function.
-const PLACES_THIS_SPEAKS = 185;
+// 185 -> 186 on 2026-12-12 (epoch 4 E2, owner decision: the saved record in coai storage, option b), one code of the sessions module: `sessions-remove-confirm`, the modal question of
+// the remove command (a record is deleted only after the person confirms; it goes through the funnel with `notifyAndAsk`, no direct call).
+const PLACES_THIS_SPEAKS = 186;
 
 test('E2S4-T9: the one notice of the accounts tab is in the inventory by its code, and the two of E1.S4 are not', () => {
   const { codes } = count();

@@ -12,7 +12,7 @@ import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
 import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
-import { notify } from '../../../src/notify';
+import { notify, notifyAndAsk } from '../../../src/notify';
 import { attachSession, createSession, NO_HOST_SENTENCE, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
 import { keepRecordsInSync, SavedRecords } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
@@ -193,7 +193,7 @@ function runNode(open: Window, id: string, session: SessionLeaf): Promise<Comman
 async function nodeCommand(open: Window, id: string, row: unknown): Promise<void> {
   const session = sessionOf(open, row);
   if (session === undefined) {
-    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-session-row', title: 'Press the button on a session row of the view.' });
+    saySessionRowNeeded();
 
     return;
   }
@@ -204,6 +204,11 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
   report(result, open);
 }
 
+/** The one notice for a command that was not pressed on a session row. */
+function saySessionRowNeeded(): void {
+  void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-session-row', title: 'Press the button on a session row of the view.' });
+}
+
 /** The label of the button of a confirmed remove. */
 const REMOVE_BUTTON = 'Remove';
 
@@ -211,11 +216,11 @@ const REMOVE_BUTTON = 'Remove';
 async function removeCommand(open: Window, row: unknown): Promise<void> {
   const session = sessionOf(open, row);
   if (session === undefined) {
-    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-session-row', title: 'Press the button on a session row of the view.' });
+    saySessionRowNeeded();
 
     return;
   }
-  const sure = session.source === 'creds' ? REMOVE_BUTTON : await vscode.window.showWarningMessage(`Remove “${session.name}” from coai's list? The tmux session on the host and the creds entries are not touched.`, { modal: true }, REMOVE_BUTTON);
+  const sure = session.source === 'creds' ? REMOVE_BUTTON : await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-remove-confirm', modal: true, title: `Remove “${session.name}” from coai's list?`, detail: 'The tmux session on the host and the creds entries are not touched.', actions: [REMOVE_BUTTON] });
   if (sure === REMOVE_BUTTON) {
     report(await removeSession(open.records, session), open);
   }
