@@ -34,9 +34,10 @@ internal static class BackupPrevious
     {
         try
         {
-            var file = Path.Combine(home, id, BackupRestorePoints.CompleteFile);
-
-            return File.Exists(file) && JsonSerializer.Deserialize(File.ReadAllText(file), ServerJsonContext.Default.BackupComplete) is { } complete && complete.Id == id
+            // The share is not trusted: the file is opened by the no-follow road, and a link in its place is no complete.json.
+            return BackupShare.ReadText(BackupShare.Trust(home), $"{id}/{BackupRestorePoints.CompleteFile}") is ShareText.Text text
+                && JsonSerializer.Deserialize(text.Value, ServerJsonContext.Default.BackupComplete) is { } complete
+                && complete.Id == id
                 ? complete
                 : null;
         }

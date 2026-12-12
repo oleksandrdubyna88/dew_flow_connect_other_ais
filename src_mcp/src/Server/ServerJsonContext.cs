@@ -400,5 +400,6 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(BackupHomeMarker))]
 [JsonSerializable(typeof(BackupHoldsRecord))]
 [JsonSerializable(typeof(BackupModeAnswer))]
+[JsonSerializable(typeof(BackupRestoreAnswer))]
 [JsonSerializable(typeof(BackupStatusAnswer))]
 internal sealed partial class ServerJsonContext : JsonSerializerContext;

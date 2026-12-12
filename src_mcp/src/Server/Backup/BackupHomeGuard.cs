@@ -125,9 +125,10 @@ internal static class BackupHomeGuard
     {
         try
         {
-            var file = Path.Combine(home, BackupHomeMarker.FileName);
-
-            return File.Exists(file) ? JsonSerializer.Deserialize(File.ReadAllText(file), ServerJsonContext.Default.BackupHomeMarker) : null;
+            // The marker is on the share, which is not trusted: it is read by the no-follow road, so a link in its place is no marker.
+            return BackupShare.ReadText(BackupShare.Trust(home), BackupHomeMarker.FileName) is ShareText.Text text
+                ? JsonSerializer.Deserialize(text.Value, ServerJsonContext.Default.BackupHomeMarker)
+                : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {

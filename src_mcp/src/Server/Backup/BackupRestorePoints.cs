@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using CoaiMcp.Runners.Files;
 
 namespace CoaiMcp.Server;
 
@@ -8,7 +9,7 @@ namespace CoaiMcp.Server;
 internal sealed record BackupRestorePoint(string Id, BackupManifest Manifest, BackupComplete Complete);
 
 /// <summary>What reading a dated folder came to: a restore point, or the reason it is none.</summary>
-internal sealed record BackupRestorePointRead(BackupRestorePoint? Point, string Why);
+internal sealed record BackupRestorePointRead(BackupRestorePoint? Point, string Why, string Reason = "");
 
 /// <summary>
 /// Reading the restore points of a home. A folder is a restore point only with <c>complete.json</c> whose manifest hash matches (D10); anything else — a
@@ -30,12 +31,15 @@ internal static class BackupRestorePoints
             .OrderByDescending(id => id, StringComparer.Ordinal),
     ];
 
-    /// <summary>The restore point in <c>&lt;home&gt;/&lt;id&gt;</c>, or why it is none.</summary>
+    /// <summary>What a read says of a dated folder that has no <c>complete.json</c>: it is a restore point that expired (D12), not a damaged one.</summary>
+    public const string NoComplete = "it has no complete.json";
+
+    /// <summary>The restore point in <c>&lt;home&gt;/&lt;id&gt;</c>, or why it is none. Every file is opened by the no-follow road (<see cref="BackupShare"/>): the share is not trusted.</summary>
     public static BackupRestorePointRead Read(string home, string id)
     {
         try
         {
-            return ReadFolder(Path.Combine(home, id), id);
+            return ReadFolder(BackupShare.Trust(home), id);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -43,19 +47,30 @@ internal static class BackupRestorePoints
         }
     }
 
-    private static BackupRestorePointRead ReadFolder(string folder, string id)
+    private static BackupRestorePointRead ReadFolder(ReadRoot root, string id) => BackupShare.ReadText(root, $"{id}/{CompleteFile}") switch
     {
-        var completeFile = Path.Combine(folder, CompleteFile);
-        if (!File.Exists(completeFile))
+        ShareText.Text text => WithComplete(root, id, text.Value),
+        ShareText.Missing => Not(NoComplete),
+        var other => Not($"its complete.json was refused: {Refusal(other)}"),
+    };
+
+    private static BackupRestorePointRead WithComplete(ReadRoot root, string id, string completeText)
+    {
+        var complete = JsonSerializer.Deserialize(completeText, ServerJsonContext.Default.BackupComplete);
+        if (!IsOfThisFolder(complete, id))
         {
-            return Not("it has no complete.json");
+            return Not("its complete.json is not a complete.json of this folder");
         }
 
-        var complete = JsonSerializer.Deserialize(File.ReadAllText(completeFile), ServerJsonContext.Default.BackupComplete);
-        var manifestText = File.ReadAllText(Path.Combine(folder, ManifestFile));
-
-        return IsOfThisFolder(complete, id) ? Judged(id, complete!, manifestText) : Not("its complete.json is not a complete.json of this folder");
+        return BackupShare.ReadText(root, $"{id}/{ManifestFile}") switch
+        {
+            ShareText.Text text => Judged(id, complete!, text.Value),
+            ShareText.Missing => Not("it has a complete.json but no manifest.json"),
+            var other => Not($"its manifest.json was refused: {Refusal(other)}"),
+        };
     }
+
+    private static string Refusal(ShareText text) => text is ShareText.Refused refused ? refused.Why : string.Empty;
 
     private static bool IsOfThisFolder(BackupComplete? complete, string id) => complete is not null && complete.Id == id && complete.Format == BackupComplete.CurrentFormat;
 
@@ -73,7 +88,7 @@ internal static class BackupRestorePoints
         }
 
         return BackupManifestValidator.Check(manifest, id) is { } refused
-            ? Not(refused.Sentence)
+            ? new BackupRestorePointRead(null, refused.Sentence, refused.Reason)
             : new BackupRestorePointRead(new BackupRestorePoint(id, manifest, complete), string.Empty);
     }
 

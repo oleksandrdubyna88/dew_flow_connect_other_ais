@@ -107,6 +107,22 @@ internal static class DatabaseSnapshot
         }
     }
 
+    /// <summary>Whether the file opens read-only as a database and its <c>integrity_check</c> says <c>ok</c>. A file that is no database is an answer (false), not a fault.</summary>
+    public static bool IsWhole(string file)
+    {
+        try
+        {
+            using var db = new SqliteConnection($"Data Source={file};Mode=ReadOnly;Pooling=False");
+            db.Open();
+
+            return Text(db, IntegritySql) == "ok";
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
+    }
+
     public static long UserVersionOf(SqliteConnection db) => Number(db, UserVersionSql);
 
     public static long Number(SqliteConnection db, string sql)

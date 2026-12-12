@@ -34,6 +34,7 @@ public sealed class EveryModeIsClassifiedForAMissingNamedRootTests
         [Program.Startup.AgyHook] = "the Antigravity tool-use hook: stdin to a decision on stdout (AntigravityReadOnly)",
         [Program.Startup.Normalize] = "reads --in, writes --out (NormalizeMode.cs)",
         [Program.Startup.Outline] = "reads one source file, prints its outline (OutlineMode.cs)",
+        [Program.Startup.BackupRestore] = "reads a backup home and writes one NEW folder it is told to (--to, through a staging folder beside it); the data folder is only named, to refuse a target that overlaps it, and a machine with none yet is the use (BackupRestoreMode.cs)",
         [Program.Startup.Help] = "prints the usage text",
         [Program.Startup.Usage] = "an unknown argument: prints why and exits 64",
     };

@@ -379,6 +379,9 @@ internal static class Program
         /// <summary>The schedule, the folder, the home, whether a backup is due, the last success and attempt, and a live or interrupted run — from local files only. See <see cref="Server.BackupStatusMode"/>. Read-only; never exits 64.</summary>
         BackupStatus,
 
+        /// <summary>Restores a restore point of a backup home into a new folder, lists the points, or only verifies one (D16 of <c>todo/PLAN_data_folder_backup.md</c>). See <see cref="Server.BackupRestoreMode"/>. Never reaches the data folder; never exits 64.</summary>
+        BackupRestore,
+
         /// <summary>
         /// The v2 data migration of this side's data folder: held sessions leave their hold, open cards are withdrawn and archived, the cadence and question
         /// phase stores and the removed settings keys move to an archive (E1.S4). Without <c>--apply</c> it is a dry run that creates nothing. See
@@ -471,6 +474,7 @@ internal static class Program
                 "--backfill-authors" => Startup.BackfillAuthors,
                 "--backup" => Startup.Backup,
                 "--backup-status" => Startup.BackupStatus,
+                "--backup-restore" => Startup.BackupRestore,
                 "--findings" => Startup.Findings,
                 "--findings-many" => Startup.FindingsMany,
                 "--bugs-json" => Startup.Bugs,
@@ -665,6 +669,15 @@ internal static class Program
             case Startup.BackupStatus:
                 // Local files only (the settings, state.json, identity.json and one probe of the lease): never the backup folder, and nothing is made on disk.
                 return Server.BackupStatusMode.Run(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
+
+            case Startup.BackupRestore:
+                // One JSON object on stdout, a sentence for a person on stderr; 0 restored / verified / listed, 65 a wrong argument, 74 a refusal or a failure — never 64. It writes only the new folder it is
+                // told to (through a staging folder beside it) and never reaches the data folder; a stop signal removes the staging folder.
+                using (var stopping = new CancellationTokenSource())
+                using (Runners.Processes.StopSignals.Into(stopping))
+                {
+                    return await Server.BackupRestoreMode.RunAsync(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System, stopping.Token);
+                }
 
             case Startup.Findings:
                 return FindingsJson(args);
@@ -2771,6 +2784,11 @@ internal static class Program
         a live or interrupted run. One JSON object on stdout. `--backup` exits 0 done, nothing due, started or a series made, 65 a bad
         argument, 74 the run failed, 75 another backup holds the lease, 78 nothing to run (no folder, one that overlaps the data, an
         unknown schedule word, no series started) — never 64.
+        `--backup-restore --list --from <home>` shows the restore points of a backup home; `--backup-restore --verify-only --from <home> [--id <point>]` checks
+        every hash and places nothing; `--backup-restore --from <home> [--id <point>] --to <new or empty folder>` restores a point into a NEW folder through a staging
+        folder beside it, every file checked, never into the data folder (a target that is, is inside, or holds it is refused), never `keys/` or `servers/`; the
+        series is pinned while it reads. One JSON object on stdout; exits 0 done, 65 a wrong argument, 74 refused or failed (the sentence names the file) — never 64.
+        By hand, without coai: scripts/backup/restore-by-hand.sh or restore-by-hand.ps1 (see the README).
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding
         nothing.
