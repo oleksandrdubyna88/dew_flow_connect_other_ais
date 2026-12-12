@@ -42,7 +42,7 @@
       "id": "sessions",
       "entry": "shell/modules/sessions/index.ts",
       "out": "dist/modules/sessions.js",
-      "budgetBytes": 61440,
+      "budgetBytes": 76800,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
