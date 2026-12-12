@@ -40,6 +40,28 @@ internal static class BackupByHandKit
     internal static (int Code, string Out, string Err) Script(string home, string id, string target, string? path = null) =>
         RunOn(path ?? PathWithoutCoai(), "/bin/sh", Path.Combine(Scripts, "restore-by-hand.sh"), home, id, target);
 
+    /// <summary>The shell script with extra variables in the environment of the child (the progress interval, say).</summary>
+    internal static (int Code, string Out, string Err) ScriptWith(string home, string id, string target, IReadOnlyDictionary<string, string> environment, string? path = null)
+    {
+        var info = new ProcessStartInfo("/bin/sh") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var arg in new[] { Path.Combine(Scripts, "restore-by-hand.sh"), home, id, target })
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        info.Environment["PATH"] = path ?? PathWithoutCoai();
+        foreach (var (name, value) in environment)
+        {
+            info.Environment[name] = value;
+        }
+
+        return OneShotProcess.Run(info, TimeSpan.FromMinutes(10));
+    }
+
+    /// <summary>The PowerShell script, run the way the tests of it run it.</summary>
+    internal static (int Code, string Out, string Err) PowerShell(string home, string id, string target) =>
+        RunOn(PathWithoutCoai(), "pwsh", "-NoProfile", "-File", Path.Combine(Scripts, "restore-by-hand.ps1"), "-BackupHome", home, "-Id", id, "-To", target);
+
     /// <summary>Makes a folder read-only for its owner (a drive's root, a share's mount point); the tests that need it skip where a read-only folder is not one.</summary>
     internal static void ReadOnly(string folder)
     {

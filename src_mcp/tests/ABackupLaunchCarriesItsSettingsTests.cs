@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// E2.S1 — a detached backup must find the settings the serving process had. A transient <c>systemd-run</c> unit starts from the user manager's environment and not the caller's, so the
-/// folder, the schedule, the speed cap and the data folder travel in the unit's own <c>--setenv</c>; the other roads pass the caller's environment along.
+/// folder, the schedule, the speed cap and the data folder are named in the unit's own <c>--setenv</c> (by name, the value copied from the launcher's environment); the other roads pass the caller's environment along.
 /// </summary>
 public sealed class ABackupLaunchCarriesItsSettingsTests
 {
@@ -17,11 +17,12 @@ public sealed class ABackupLaunchCarriesItsSettingsTests
     [Fact]
     public void ASystemdRunUnitIsGivenEachNameBeforeTheProgram_AndNothingWhenThereIsNone()
     {
-        var withEnv = DetachedLauncher.SystemdRunArguments(Spec(new Dictionary<string, string> { ["COAI_BACKUP_DIR"] = "/mnt/v/b", ["COAI_BACKUP_SCHEDULE"] = "every12h" })).ToList();
-        var without = DetachedLauncher.SystemdRunArguments(Spec(null)).ToList();
+        var withEnv = DetachedLauncher.SystemdRunArguments(Spec(new Dictionary<string, string> { ["COAI_BACKUP_DIR"] = "/mnt/v/b", ["COAI_BACKUP_SCHEDULE"] = "every12h" }), []).ToList();
+        var without = DetachedLauncher.SystemdRunArguments(Spec(null), []).ToList();
 
-        withEnv.Should().Contain(["--setenv=COAI_BACKUP_DIR=/mnt/v/b", "--setenv=COAI_BACKUP_SCHEDULE=every12h"]);
-        withEnv.IndexOf("--setenv=COAI_BACKUP_DIR=/mnt/v/b").Should().BeLessThan(withEnv.IndexOf("--"), "an option after -- would be the program's argument");
+        withEnv.Should().Contain(["--setenv=COAI_BACKUP_DIR", "--setenv=COAI_BACKUP_SCHEDULE"], "each by name: systemd-run copies the value from its own environment, which holds the spec's value");
+        withEnv.Should().NotContain(argument => argument.Contains("/mnt/v/b", StringComparison.Ordinal) || argument.Contains("every12h", StringComparison.Ordinal), "no value in the command line");
+        withEnv.IndexOf("--setenv=COAI_BACKUP_DIR").Should().BeLessThan(withEnv.IndexOf("--"), "an option after -- would be the program's argument");
         without.Should().NotContain(argument => argument.StartsWith("--setenv", StringComparison.Ordinal));
     }
 

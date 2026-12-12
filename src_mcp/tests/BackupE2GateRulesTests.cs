@@ -45,7 +45,8 @@ public sealed class BackupE2GateRulesTests
 
         result.Started.Should().BeTrue();
         launcher.Requests.Should().HaveCount(3, "systemd-run, setsid and the nohup shell were each tried");
-        launcher.Requests[0].Arguments.Should().Contain(["--setenv=COAI_BACKUP_DIR=/mnt/v/b", "--setenv=COAI_BACKUP_SCHEDULE=every12h"]);
+        launcher.Requests[0].Arguments.Should().Contain(["--setenv=COAI_BACKUP_DIR", "--setenv=COAI_BACKUP_SCHEDULE"], "the systemd-run road names them on the unit, by name only");
+        launcher.Requests[0].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_DIR", "/mnt/v/b"), "and the value is in the environment of systemd-run, which copies it");
         launcher.Requests[1].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_DIR", "/mnt/v/b"), "the setsid road gives the shell the names, and the program inherits them");
         launcher.Requests[2].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_SCHEDULE", "every12h"), "so does the nohup road");
     }
@@ -57,7 +58,7 @@ public sealed class BackupE2GateRulesTests
 
         await new DetachedLauncher(launcher).StartAsync(Spec("/bin/true", [], null));
 
-        launcher.Requests.Should().OnlyContain(request => request.Environment.Count == 0 && !request.Arguments.Any(argument => argument.StartsWith("--setenv", StringComparison.Ordinal)));
+        launcher.Requests.Should().OnlyContain(request => request.Environment.Count == 0 && !request.Arguments.Any(argument => argument.StartsWith("--setenv=", StringComparison.Ordinal) && argument.IndexOf('=', "--setenv=".Length) >= 0), "no value of the spec's, and no value of anyone's, is on a command line");
     }
 
     [Fact]
