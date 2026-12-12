@@ -347,6 +347,12 @@ test('with no records the tree is what it was: the same result, record for recor
   assert.deepEqual(buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined, records: [] }), buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined }));
 });
 
+test('a record that holds a Claude session id is a row whose saved start resumes it; a record with none starts a new session', () => {
+  const held = tree(withRecords([HOST], [{ ...REC, claudeSessionId: '123e4567-e89b-12d3-a456-426614174000' }, { ...REC, sessionName: 'other' }])).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+
+  assert.deepEqual(held.map((one) => [one.name, one.saved]).sort(), [['mine', { kind: 'claude', resume: '123e4567-e89b-12d3-a456-426614174000' }], ['other', { kind: 'claude' }]]);
+});
+
 test('re-review 8: a record whose host entry creds does not list (a synced record on a machine without that host, a partial list, nothing opened) is a row marked hostMissing; one whose host is listed, or whose list could not be read at all, is not', () => {
   const gone: SavedRecord = { ...REC, hostEntryId: 'h-gone', hostName: 'old-host' };
   const leaves = (result: TreeResult): readonly SessionLeaf[] => tree(result).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));

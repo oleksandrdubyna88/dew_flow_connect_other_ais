@@ -279,6 +279,14 @@ function finishNode(open: Window, session: SessionLeaf, result: CommandResult): 
     open.reconnector.attached(session.id, session.name, result.terminal, result.started === true);
   }
   report(result, open);
+  void keepLearned(open, session, result);
+}
+
+/** A resume that read the Claude session id of a session that has a coai record: the record keeps the id, and the view is drawn again when it changed. */
+async function keepLearned(open: Window, session: SessionLeaf, result: CommandResult): Promise<void> {
+  if (result.learnedId !== undefined && session.source !== 'creds' && await open.records.learn(session.hostEntryId, session.name, result.learnedId)) {
+    open.controller.recordsChanged();
+  }
 }
 
 /** The one notice for a command that was not pressed on a session row. */

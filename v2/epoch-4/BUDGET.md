@@ -1,12 +1,16 @@
 # Budget — coai v2 epoch 4 "Operator": at most 50 hours
 
-> Status: **in progress. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). Started 2026-12-02 20:56 +0100 (hour 0); E1, E3, E4 and E5 are released; E2 is the last one and merges last (the owner said on 2026-12-12 to finish E2 before epoch 5).** Written by the planner with the five SPECs.
+> Status: **in progress. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). Started 2026-12-02 20:56 +0100 (hour 0); E1, E3, E4 and E5 are released; E2 is the last one and merges last (the owner said on 2026-12-12 to finish E2 before epoch 5); the epoch is far over its 50 hours by the owner's recorded exception (section 0).** Written by the planner with the five SPECs.
 > Plan gate 2026-12-02: proceed for all five epics (codex only; the agy quota was spent). The accepted findings are in the
 > SPECs and the tasks; section 9 says what they did to the hours.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into main,
 > with the coai gates, the CI fixes and the security verifies inside.
 > The hours below are estimates. No hour of this table was measured. Epoch 3 took about 5 days and each of its epics
 > needed 1 to 3 CI fix rounds; this plan is smaller on purpose (section 6).
+
+## 0. The 50-hour limit and E2 (owner 2026-12-12)
+
+Hour 0 was 2026-12-02 20:56 +0100. By 2026-12-12 the epoch is about 240 wall-clock hours old, far over the limit of 50: most of that time was waiting, for the creds release (extension 1.28.0 and creds-mcp 0.13.0, 2026-12-12) and for the owner. E1, E3, E4 and E5 were released earlier. **Owner 2026-12-12: E2 stays in epoch 4 as an exception to the 50-hour limit; epoch 5 starts after E2.** This is the budget record of that decision; it is not a ledger change line (it changes no `doneWhen` line, epic or scope).
 
 ## 1. The result
 

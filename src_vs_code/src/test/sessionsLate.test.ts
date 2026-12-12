@@ -45,6 +45,15 @@ test('a late "opened" for a create that was waited for becomes a provisional rec
   assert.equal(r.started.length, 1, 'the create is reconciled once');
 });
 
+test('a late "opened" for a create that had a typed Claude session id keeps the id in the provisional record', () => {
+  const r = rig();
+  r.opens.expectCreate({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', resumeId: '123E4567-E89B-12D3-A456-426614174000' });
+
+  r.opens.answer(late(answer()));
+
+  assert.equal(r.started[0][0].record.claudeSessionId, '123e4567-e89b-12d3-a456-426614174000');
+});
+
 test('a late "opened" for an attach of a known row is tracked by the reconnect, so its drop is seen; for a session coai does not know it is only said', () => {
   const known = rig('record:h-1/work');
   known.opens.answer(late(answer()));

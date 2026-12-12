@@ -2,7 +2,7 @@ import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode, type SessionStart } from './credsSessionContract';
 import type { PendingRecord } from './sessionRecordConfirm';
-import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecords } from './sessionRecords';
+import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecord, type SavedRecords } from './sessionRecords';
 import type { SavedStart } from './sessionsTmux';
 import type { SessionLeaf } from './sessionsTree';
 
@@ -64,6 +64,8 @@ export interface CommandResult {
   readonly reused?: boolean | undefined;
   /** The record of a new session that opened a terminal: provisional until its terminal proves itself (`sessionRecordConfirm.ts`). */
   readonly pending?: PendingRecord | undefined;
+  /** The Claude session id that a resume read (a UUID, lower case): the record of the session keeps it. */
+  readonly learnedId?: string | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -98,6 +100,9 @@ export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal.
 /** What a person is told when the terminal opened but the record could not be written (it cannot be: the fields were checked first). */
 const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be saved in coai.';
 
+/** The record of a create: the three checked fields, the shown text and the Claude session id that was typed (a UUID, or none). */
+export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId });
+
 /**
  * Makes a session: opens it (`creds_open_terminal`, which asks the person), and when creds answers that the terminal opened hands back the record as PROVISIONAL (`pending`): `opened` is not proof that
  * ssh connected or that Claude started, so the record is written when the terminal has proved itself (`sessionRecordConfirm.ts`). A declined dialog, a refusal, a deadline, an old creds or a failed start
@@ -112,7 +117,7 @@ export async function createSession(port: CredsPort, input: CreateInput): Promis
   if (attached.opened !== true) {
     return attached;
   }
-  const record = recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user });
+  const record = recordOfInput(input);
 
   return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true } };
 }
@@ -309,15 +314,23 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
   if (input.target === undefined) {
     return { sentence: NO_HOST_SENTENCE, changed: false };
   }
-  const id = await resumeIdOf(input.target, input.readId);
-  const attached = await attachSession(port, input.target, 'create-or-attach', resumeStart(input.target, id));
+  const ids = await resumeIds(input.target, input.readId);
+  const attached = await attachSession(port, input.target, 'create-or-attach', resumeStart(input.target, ids.id));
 
-  return attached.opened === true ? { ...attached, sentence: id === undefined ? NO_ID_SENTENCE : RESUME_SENTENCE(id) } : attached;
+  return attached.opened === true ? { ...attached, sentence: ids.id === undefined ? NO_ID_SENTENCE : RESUME_SENTENCE(ids.id), ...learned(ids.read) } : attached;
 }
+
+/** The id that the reader read, and the id to resume: the read one, else the one the saved command (or the record) has. Anything that is not a UUID is no id. */
+async function resumeIds(target: SessionTarget, readId: () => Promise<string | undefined>): Promise<{ readonly read: string | undefined; readonly id: string | undefined }> {
+  const read = claudeIdOf(await readId().catch(() => undefined));
+
+  return { read, id: read ?? claudeIdOf(savedClaude(target)?.resume) };
+}
+
+/** The id that a resume read, as the field of the result: the record of the session keeps it. */
+const learned = (read: string | undefined): { readonly learnedId?: string } => (read === undefined ? {} : { learnedId: read });
 
 /** The start of a resume: claude with the id (when there is one) and the folder of the saved command. */
 const resumeStart = (target: SessionTarget, id: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', id), ...optional('folder', savedClaude(target)?.folder) });
 
-/** The id to resume: the one the reader read, else the one the saved command has; anything that is not a UUID is no id. */
-const resumeIdOf = async (target: SessionTarget, readId: () => Promise<string | undefined>): Promise<string | undefined> =>
-  claudeIdOf(await readId().catch(() => undefined)) ?? claudeIdOf(savedClaude(target)?.resume);
+

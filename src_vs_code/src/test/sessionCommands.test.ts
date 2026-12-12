@@ -162,7 +162,7 @@ test('resume with no id read: the session is attached with a start with no id, n
 test('resume with a known id: the id is the resume field of the start, in lower case, with the saved folder; no creds_create and no command string', async () => {
   const { port: stub, sent } = port({});
   const result = await resumeSession(stub, { target: TARGET, readId: () => Promise.resolve(UUID.toUpperCase()) });
-  assert.deepEqual(result, { sentence: RESUME_SENTENCE(UUID), changed: false, opened: true, terminal: 'h-1 [work]', started: true });
+  assert.deepEqual(result, { sentence: RESUME_SENTENCE(UUID), changed: false, opened: true, terminal: 'h-1 [work]', started: true, learnedId: UUID });
   assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', resume: UUID, folder: '/srv/my app' } } }]);
   assert.ok(!JSON.stringify(sent).includes('--resume'), 'no command line is sent');
   const none = port({});
@@ -246,8 +246,35 @@ test('create: the session is opened through creds_open_terminal of the host entr
   assert.equal(result.opened, true);
   assert.equal(result.changed, false, 'nothing is saved by the open itself: "opened" says the editor made a terminal, not that ssh connected or Claude started');
   assert.equal(result.terminal, 'h-1 [work_1]');
-  assert.deepEqual(result.pending, { record: { hostEntryId: 'h-1', sessionName: 'work_1', hostName: 'prod', user: 'deploy' }, reused: false, started: true });
+  assert.deepEqual(result.pending, { record: { hostEntryId: 'h-1', sessionName: 'work_1', hostName: 'prod', user: 'deploy', claudeSessionId: UUID }, reused: false, started: true });
   assert.match(result.sentence, /saved in coai \(not in creds\) once/u);
+});
+
+test('create: the typed Claude session id goes into the pending record, in lower case; a create with no id has none', async () => {
+  const typed = await createSession(port({}).port, { ...NEW, resumeId: UUID.toUpperCase() });
+  const plain = await createSession(port({}).port, NEW);
+
+  assert.equal(typed.pending?.record.claudeSessionId, UUID);
+  assert.equal(plain.pending?.record.claudeSessionId, undefined);
+  assert.equal('claudeSessionId' in (plain.pending?.record ?? {}), false);
+});
+
+test('resume: an id that the reader read is handed back as learned (lower case) so that the record keeps it; with no read, or a read that is not a UUID, nothing is learned, even when the saved command has an id', async () => {
+  const read = await resumeSession(port({}).port, { target: TARGET, readId: () => Promise.resolve(UUID.toUpperCase()) });
+  const none = await resumeSession(port({}).port, { target: { ...TARGET, saved: { kind: 'claude', resume: UUID } }, readId: () => Promise.resolve(undefined) });
+  const junk = await resumeSession(port({}).port, { target: TARGET, readId: () => Promise.resolve('x; id') });
+
+  assert.equal(read.learnedId, UUID);
+  assert.equal(none.learnedId, undefined);
+  assert.equal(junk.learnedId, undefined);
+});
+
+test('resume of a record: the id that the record holds is the resume field of the start when the reader reads none', async () => {
+  const stub = port({});
+
+  await resumeSession(stub.port, { target: { hostEntryId: 'h-1', session: 'work', saved: { kind: 'claude', resume: UUID } }, readId: () => Promise.resolve(undefined) });
+
+  assert.deepEqual(stub.sent[0].args.start, { program: 'claude', resume: UUID });
 });
 
 test('create: a dialog the person declined, a refusal, a deadline, a cancelled wait, an old creds or a failed start hand back NO record (no phantom), and say why in creds\' own words', async () => {

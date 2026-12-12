@@ -2,8 +2,9 @@ import { isSessionName } from './credsSession';
 
 /**
  * The saved record of a session, kept in coai's OWN storage (epoch 4 E2, story s3; owner decision 2026-12-12, option b). `creds_create` cannot make a terminal entry that depends on a host entry (creds
- * refuses `host` on a terminal), so a session that a person makes from the view is a record here: the host entry id, the session name and the text that is shown, and nothing else. No command, no resume
- * id, no folder, no key and no free text is stored: the start of a session is built at the call from fixed words (`sessionCommands.ts`).
+ * refuses `host` on a terminal), so a session that a person makes from the view is a record here: the host entry id, the session name, the text that is shown and an OPTIONAL Claude session id (a UUID;
+ * owner 2026-12-12: it is not a credential and grants nothing; it is checked on write and on read and is never free text). No command, no folder, no key and no other free text is stored: the start of a
+ * session is built at the call from fixed words (`sessionCommands.ts`), with this id as its `resume` field.
  *
  * <p>The store is the editor's `globalState` (a `Memento`), registered with `setKeysForSync` so that the records follow the person to their other machines. A value that is not a record (a newer coai wrote
  * it) is never listed and never deleted: an add and a remove write the other values back as they were. Reading never writes. Nothing here is called with a failed or partial answer of creds: a record is
@@ -19,6 +20,8 @@ export interface SavedRecord {
   readonly sessionName: string;
   readonly hostName: string;
   readonly user?: string | undefined;
+  /** The id of the Claude session that runs in it (a UUID, lower case), when it is known: a typed id of a new session, or one that a later resume read. */
+  readonly claudeSessionId?: string | undefined;
 }
 
 /** What the store needs of `ExtensionContext.globalState`. */
@@ -27,6 +30,11 @@ export interface RecordMemento {
   update(key: string, value: unknown): Thenable<void>;
   setKeysForSync?(keys: readonly string[]): void;
 }
+
+/** A Claude session id: a UUID. */
+const CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+export const isClaudeSessionId = (text: unknown): text is string => typeof text === 'string' && CLAUDE_SESSION_ID.test(text);
 
 /** A host entry id: creds' ids are short names or GUIDs; no space, quote, slash or shell character is in the class. */
 const ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
@@ -55,13 +63,16 @@ const textAt = (value: Record<string, unknown>, key: string): string => (typeof 
 
 const userPart = (user: string): { readonly user?: string } => (user === '' ? {} : { user });
 
+/** The id of a value that has one: a UUID in lower case, else none (a value that is not a UUID is no id, whatever it is). */
+const idPart = (value: unknown): { readonly claudeSessionId?: string } => (isClaudeSessionId(value) ? { claudeSessionId: value.toLowerCase() } : {});
+
 /** The record of an object, or `undefined` when a class fails (the classes are checked here too, not only by the command). */
 function recordFrom(value: Record<string, unknown>): SavedRecord | undefined {
   const hostEntryId = textAt(value, 'hostEntryId');
   const sessionName = textAt(value, 'sessionName');
   const hostName = shown(value.hostName);
 
-  return isEntryId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)) } : undefined;
+  return isEntryId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId) } : undefined;
 }
 
 /** The record of a raw value, or `undefined` when it is not one. */
@@ -107,13 +118,26 @@ export class SavedRecords {
     return recordsIn(this.raw());
   }
 
-  /** Saves a record; `false` (and nothing written) when it fails its classes. */
+  /** Saves a record; `false` (and nothing written) when it fails its classes, a Claude session id that is not a UUID included. */
   public async add(record: SavedRecord): Promise<boolean> {
     const clean = recordOf(record);
-    if (clean === undefined) {
+    if (clean === undefined || (record.claudeSessionId !== undefined && clean.claudeSessionId === undefined)) {
       return false;
     }
     await this.store.update(SAVED_RECORDS_KEY, withRecord(this.raw(), clean));
+
+    return true;
+  }
+
+  /** A later resume or attach learned the Claude session id of a session: it is written into the record of the same session. `false` (and nothing written) when the id is not a UUID, the record is not there, or it holds this id already. What a newer coai wrote beside it stays. */
+  public async learn(hostEntryId: string, sessionName: string, id: string): Promise<boolean> {
+    const raw = this.raw();
+    const at = isClaudeSessionId(id) ? raw.findIndex((one) => sameKey(one, hostEntryId, sessionName)) : -1;
+    const held = raw[at];
+    if (!isObject(held) || held.claudeSessionId === id.toLowerCase()) {
+      return false;
+    }
+    await this.store.update(SAVED_RECORDS_KEY, raw.map((one, index) => (index === at ? { ...held, claudeSessionId: id.toLowerCase() } : one)));
 
     return true;
   }

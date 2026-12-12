@@ -2,7 +2,7 @@ import type { LateAnswer } from './credsMcpClient';
 import { readOpenAnswer, type SessionMode, type SessionStart } from './credsSessionContract';
 import type { CreateInput } from './sessionCommands';
 import type { PendingRecord } from './sessionRecordConfirm';
-import { recordOf } from './sessionRecords';
+import { recordOfInput } from './sessionCommands';
 
 /**
  * What coai does with an "opened" that creds answers AFTER coai stopped waiting (re-review finding 5, 2026-12-12; epic E2 SPEC section C). A cancel or a deadline in coai does not cancel the dialog in creds,
@@ -92,7 +92,7 @@ export class LateOpens {
 
   private reconcile(hostEntryId: string, session: string, terminal: string, reused: boolean, started: boolean): void {
     const create = this.creates.get(keyOf(hostEntryId, session));
-    const record = create === undefined ? undefined : recordOf(create);
+    const record = create === undefined ? undefined : recordOfInput(create);
     if (record !== undefined) {
       this.creates.delete(keyOf(hostEntryId, session));
       this.deps.provisional.start({ record, reused, started }, terminal);

@@ -31,13 +31,41 @@ class Held implements RecordMemento {
 
 const record = (over: Partial<SavedRecord> = {}): SavedRecord => ({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', user: 'deploy', ...over });
 
-test('a record holds the host entry id, the session name and display text, and nothing else: no command, no key, no resume id, whatever the caller put in', async () => {
+test('a record holds the host entry id, the session name, display text and the optional Claude session id (a UUID), and nothing else: no command, no key, whatever the caller put in', async () => {
   const held = new Held();
-  const dirty = { ...record(), command: 'tmux new-session -A -s work claude', secret: 'hunter2', resume: '123e4567-e89b-12d3-a456-426614174000' };
+  const dirty = { ...record({ claudeSessionId: '123E4567-E89B-12D3-A456-426614174000' }), command: 'tmux new-session -A -s work claude', secret: 'hunter2', resume: 'free text' };
 
   assert.equal(await new SavedRecords(held).add(dirty), true);
 
-  assert.deepEqual(held.values.get(SAVED_RECORDS_KEY), [{ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', user: 'deploy' }]);
+  assert.deepEqual(held.values.get(SAVED_RECORDS_KEY), [{ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', user: 'deploy', claudeSessionId: '123e4567-e89b-12d3-a456-426614174000' }]);
+});
+
+test('the Claude session id is checked on write and on read: a value that is not a UUID is refused on write (nothing written) and is no id on read (the record stays)', async () => {
+  const held = new Held();
+  const store = new SavedRecords(held);
+
+  for (const bad of ['', 'x', '123e4567-e89b-12d3-a456-426614174000; id', '$(id)', 'free text', '123e4567-e89b-12d3-a456-4266141740000']) {
+    assert.equal(await store.add(record({ claudeSessionId: bad })), false, bad);
+  }
+  assert.equal(held.writes, 0);
+  held.values.set(SAVED_RECORDS_KEY, [{ ...record(), claudeSessionId: 'not a uuid' }, { ...record({ sessionName: 'b' }), claudeSessionId: 7 }, { ...record({ sessionName: 'c' }), claudeSessionId: '123E4567-E89B-12D3-A456-426614174000' }]);
+
+  assert.deepEqual(store.list().map((one) => [one.sessionName, one.claudeSessionId]), [['work', undefined], ['b', undefined], ['c', '123e4567-e89b-12d3-a456-426614174000']]);
+});
+
+test('learn: a Claude session id that a later resume or attach read is written into the record of the same session; one that is not a UUID, a record that is not there and an id that is already held write nothing; what a newer coai wrote beside it stays', async () => {
+  const held = new Held();
+  held.values.set(SAVED_RECORDS_KEY, [{ ...record(), extra: 'from a newer coai' }, 'junk']);
+  const store = new SavedRecords(held);
+
+  assert.equal(await store.learn('h-1', 'work', '123E4567-E89B-12D3-A456-426614174000'), true);
+  assert.deepEqual(held.values.get(SAVED_RECORDS_KEY), [{ ...record(), extra: 'from a newer coai', claudeSessionId: '123e4567-e89b-12d3-a456-426614174000' }, 'junk']);
+  const writes = held.writes;
+  assert.equal(await store.learn('h-1', 'work', '123e4567-e89b-12d3-a456-426614174000'), false, 'the same id is no write');
+  assert.equal(await store.learn('h-1', 'work', 'not a uuid'), false);
+  assert.equal(await store.learn('h-9', 'work', '123e4567-e89b-12d3-a456-426614174001'), false, 'no such record');
+  assert.equal(held.writes, writes);
+  assert.equal(await store.learn('h-1', 'work', '123e4567-e89b-12d3-a456-426614174001'), true, 'a newer id replaces the held one');
 });
 
 test('a record is one for each (host entry id, session name): a second save replaces the display text, and the same name on another host is another record', async () => {

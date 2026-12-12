@@ -342,7 +342,7 @@ function recordLeaf(record: SavedRecord, label: string, open: readonly string[] 
 
   return {
     kind: 'session', id: `record:${record.hostEntryId}/${record.sessionName}`, name: record.sessionName, entryName: '', entryId: '', hostEntryId: record.hostEntryId, hostMissing, source: 'coai',
-    vm: label, terminal, saved: { kind: 'claude' }, state: stateOf(open, terminal),
+    vm: label, terminal, saved: record.claudeSessionId === undefined ? { kind: 'claude' } : { kind: 'claude', resume: record.claudeSessionId }, state: stateOf(open, terminal),
   };
 }
 

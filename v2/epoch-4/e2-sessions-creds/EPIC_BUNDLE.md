@@ -109,7 +109,7 @@ shown as text with the reason and has no action. A state that was not read is "n
 
 ## E. Create, attach, resume (`sessionCommands.ts`)
 
-- **Create** (owner 2026-12-12, option b): `creds_open_terminal` of the host entry with the session, `create-or-attach` and a structured `start` of Claude Code; then, only when the terminal has proved itself (finding 4: "opened" says that the editor made a terminal, not that ssh connected or that Claude started), a record in coai's own storage (`globalState`, registered with `setKeysForSync`) that holds the host entry id, the session name and display text. The record is PROVISIONAL after the answer: it is written when the session's terminal has stayed up 15 seconds, or has ended with code 0 or with no code (a close by the person); it is dropped, and the person is told why, when the terminal ends sooner with a failing code (255: ssh could not connect or the connection was lost; 127: `claude` was not found on the host; any other code is named); a terminal that creds only showed (`reused`) confirms at once; a window that ends first writes nothing. It is built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID (used for the first open, not stored). Free text never reaches a call. creds asks the person; a declined dialog leaves no record. No `creds_create` is made: creds refuses a host on a terminal entry.
+- **Create** (owner 2026-12-12, option b): `creds_open_terminal` of the host entry with the session, `create-or-attach` and a structured `start` of Claude Code; then, only when the terminal has proved itself (finding 4: "opened" says that the editor made a terminal, not that ssh connected or that Claude started), a record in coai's own storage (`globalState`, registered with `setKeysForSync`) that holds the host entry id, the session name, display text and an OPTIONAL Claude session id (owner 2026-12-12: a UUID, checked on write and on read, never free text; not a credential, it grants nothing). The id that was typed at create is stored with the record; a later resume that reads an id updates it; a resume of a record sends it as the `resume` field of the structured `start`. The record is PROVISIONAL after the answer: it is written when the session's terminal has stayed up 15 seconds, or has ended with code 0 or with no code (a close by the person); it is dropped, and the person is told why, when the terminal ends sooner with a failing code (255: ssh could not connect or the connection was lost; 127: `claude` was not found on the host; any other code is named); a terminal that creds only showed (`reused`) confirms at once; a window that ends first writes nothing. It is built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID (sent as the `resume` field at the first open, and kept in the record). Free text never reaches a call. creds asks the person; a declined dialog leaves no record. No `creds_create` is made: creds refuses a host on a terminal entry.
 - **Remove**: a coai record is deleted after the person confirms; a creds entry is never deleted by coai (the sentence says to remove it in creds); a session in both loses the record and keeps the row until the creds entry is removed. The tmux session on the host is never touched.
 - **Attach**: `creds_open_terminal` of the HOST entry with `session` and `sessionMode` (`create-or-attach` for a person, `attach-only` for the reconnect); the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]` and is found by the `terminal` of the answer, so the existing readers work on it (the tests drive the title of the 1.28.0 shape through the terminal match, the reattach plan and the resume reader).
 - **Resume**: the id of the Claude session comes from `readRemoteSession`. With no id the command attaches and says so;
@@ -148,7 +148,7 @@ repository. It is not made here.
 
 Nothing new is stored on disk except the records in `globalState` (below). The tree is read again on a refresh. The child process of the client is one for each
 window and ends with the module. A reconnect that is interrupted by a window reload starts again from zero when the
-terminal comes back. The records that coai makes (owner 2026-12-12, option b) are the person's, in `globalState` (key `coai.sessions.saved`, a few hundred bytes for each session: two ids and two short texts, kept until the person removes the session with the remove command; Settings Sync carries them). coai makes no creds entry; a creds entry is deleted by the person in creds only. **Known limit (finding 24):** Settings Sync replaces the whole `coai.sessions.saved` array, so with two machines that change the list at the same time the last writer wins and a record of the other machine can be lost. A record on a machine whose creds lacks its host entry stays and is shown as "host not found on this machine" (section D).
+terminal comes back. The records that coai makes (owner 2026-12-12, option b) are the person's, in `globalState` (key `coai.sessions.saved`, a few hundred bytes for each session: two ids, two short texts and an optional UUID, kept until the person removes the session with the remove command; Settings Sync carries them). coai makes no creds entry; a creds entry is deleted by the person in creds only. **Known limit (finding 24):** Settings Sync replaces the whole `coai.sessions.saved` array, so with two machines that change the list at the same time the last writer wins and a record of the other machine can be lost. A record on a machine whose creds lacks its host entry stays and is shown as "host not found on this machine" (section D).
 
 ## I. Not in E2
 
@@ -221,6 +221,8 @@ The whole-plan re-review read this SPEC at commit 0884474a and gave "revise" wit
 | 4. A record only after a real start | section E; `sessionRecordConfirm.test.ts` |
 | 5. A local cancel does not cancel the dialog in creds | section C; the lingering tests of the client, `sessionsLate.test.ts` |
 | 8. A synced record whose host entry this machine lacks | sections D and H; the tree, controller and command tests |
+
+Two owner answers of 2026-12-12 followed the re-review, and neither is a new ledger line. (A) The record KEEPS an optional Claude session id (a UUID, checked on write and on read, never free text; it is not a credential and grants nothing): it completes entry 3.2 as the owner answered, and sections E and H and the pass step of `todo.md` say so. (B) E2 stays in epoch 4 as the owner's recorded exception to the 50-hour limit, and epoch 5 starts after E2: it is the budget record of `BUDGET.md` section 0.
 
 ## epic.yaml
 
@@ -590,13 +592,17 @@ dod:
 
 # Budget — coai v2 epoch 4 "Operator": at most 50 hours
 
-> Status: **in progress. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). Started 2026-12-02 20:56 +0100 (hour 0); E1, E3, E4 and E5 are released; E2 is the last one and merges last (the owner said on 2026-12-12 to finish E2 before epoch 5).** Written by the planner with the five SPECs.
+> Status: **in progress. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). Started 2026-12-02 20:56 +0100 (hour 0); E1, E3, E4 and E5 are released; E2 is the last one and merges last (the owner said on 2026-12-12 to finish E2 before epoch 5); the epoch is far over its 50 hours by the owner's recorded exception (section 0).** Written by the planner with the five SPECs.
 > Plan gate 2026-12-02: proceed for all five epics (codex only; the agy quota was spent). The accepted findings are in the
 > SPECs and the tasks; section 9 says what they did to the hours.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into main,
 > with the coai gates, the CI fixes and the security verifies inside.
 > The hours below are estimates. No hour of this table was measured. Epoch 3 took about 5 days and each of its epics
 > needed 1 to 3 CI fix rounds; this plan is smaller on purpose (section 6).
+
+## 0. The 50-hour limit and E2 (owner 2026-12-12)
+
+Hour 0 was 2026-12-02 20:56 +0100. By 2026-12-12 the epoch is about 240 wall-clock hours old, far over the limit of 50: most of that time was waiting, for the creds release (extension 1.28.0 and creds-mcp 0.13.0, 2026-12-12) and for the owner. E1, E3, E4 and E5 were released earlier. **Owner 2026-12-12: E2 stays in epoch 4 as an exception to the 50-hour limit; epoch 5 starts after E2.** This is the budget record of that decision; it is not a ledger change line (it changes no `doneWhen` line, epic or scope).
 
 ## 1. The result
 
