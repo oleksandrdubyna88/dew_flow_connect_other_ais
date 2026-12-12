@@ -66,12 +66,17 @@ const leavesOf = (tree: TreeResult | undefined): readonly SessionLeaf[] =>
 /** The Claude session id of the coai record of a session, as the field of its target: the resume takes it before the id of the saved command. */
 const recordIdOf = (session: SessionLeaf): { readonly recordId?: string } => (session.claudeSessionId === undefined ? {} : { recordId: session.claudeSessionId });
 
+/** The sentence of a read that failed, or `undefined` for one that worked. */
+const failureOf = (read: Read): string | undefined => (read.kind === 'failed' && read.load.kind === 'failed' ? joined(read.load) : undefined);
+
 export class SessionsController {
   private loading: Promise<Read> | undefined;
   private tree: TreeResult | undefined;
   /** The records alone, built when the list of creds could not be read: they are still rows, and the reconnect still finds them. */
   private recordsTree: TreeResult | undefined;
   private entries: unknown;
+  /** The sentence of the last read that failed; `undefined` when the last read worked or none has ended. */
+  private failure: string | undefined;
 
   public constructor(
     private readonly client: Pick<CredsMcpClient, 'call' | 'waiting'>,
@@ -87,8 +92,14 @@ export class SessionsController {
   public async items(): Promise<readonly ViewItem[]> {
     this.loading ??= this.read();
     const read = await this.loading;
+    this.failure = failureOf(read);
 
     return read.kind === 'failed' ? this.renderFailed(read.load) : this.render(read.kept);
+  }
+
+  /** Why the last read of creds failed, as one sentence; `undefined` when it did not. */
+  public readFailure(): string | undefined {
+    return this.failure;
   }
 
   /** The records changed (one was added or removed): the view is built again from what was kept; creds is not asked. */

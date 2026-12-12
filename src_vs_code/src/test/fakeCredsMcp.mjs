@@ -12,6 +12,9 @@
 //   --refuse=<tool>           answers that tool with {error, hint}
 //   --refuse-first=<n>        with --refuse: only the first <n> calls of that tool are refused, the next ones are answered
 //   --old-creds               a creds-mcp from before the tmux session road: tools/list lists no `session` argument of creds_open_terminal, and the tool ignores it and answers {opened: true}
+//   --list-fails              tools/list is answered with a JSON-RPC error (the list cannot be read)
+//   --no-schema               tools/list lists every tool with no `inputSchema` at all
+//   --no-properties           tools/list gives every tool an `inputSchema` with no `properties`
 //   --old-window              a NEW creds-mcp that reached a window older than the argument: a call with `session` is refused with the sentence of creds plan section 6.5
 //   --no-start                a creds-mcp that knows `session` and not `start` (creds plan section 16): tools/list lists no `start` argument
 //   --no-start-echo           a window that knows `session` and not `start`: it opens the session and its answer has no `start`
@@ -54,6 +57,14 @@ const TOOLS = options.tools === undefined
 const schemaOf = (name) => (name !== 'creds_open_terminal'
   ? { type: 'object' }
   : { type: 'object', properties: { entry: { type: 'string' }, ...(options['old-creds'] === 'true' ? {} : { session: { type: ['string', 'null'], default: null }, sessionMode: { type: ['string', 'null'], default: null } }), ...(options['old-creds'] === 'true' || options['no-start'] === 'true' ? {} : { start: { default: null } }) }, required: ['entry'] });
+
+/** The answer to tools/list: the contract's schemas, or one of the broken lists of the flags above. */
+const listAnswer = (id) => {
+  if (options['list-fails'] === 'true') { return { id, error: { code: -32000, message: 'tools/list is not available' } }; }
+  const schema = (name) => (options['no-properties'] === 'true' ? { type: 'object' } : schemaOf(name));
+
+  return { id, result: { tools: TOOLS.map((name) => ({ name, description: name, ...(options['no-schema'] === 'true' ? {} : { inputSchema: schema(name) }) })) } };
+};
 
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 const text = (body) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
@@ -271,7 +282,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       send({ id: message.id, result: { protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake-creds-mcp', version: '0' } } });
     }
   } else if (message.method === 'tools/list') {
-    send({ id: message.id, result: { tools: TOOLS.map((name) => ({ name, description: name, inputSchema: schemaOf(name) })) } });
+    send(listAnswer(message.id));
   } else if (message.method === 'tools/call') {
     onCall(message.id, message.params);
   } else {

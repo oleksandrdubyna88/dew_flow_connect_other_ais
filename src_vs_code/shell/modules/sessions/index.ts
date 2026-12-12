@@ -10,9 +10,9 @@ import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
-import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
+import { hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
 import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
 import { armWhenAlive, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords } from '../../../src/sessionRecords';
@@ -212,24 +212,28 @@ const refreshIfChanged = (result: CommandResult, open: Window): void => {
 
 /** The name and the optional resume id of a new session. A cancel at either question ends it with nothing sent. */
 async function askNameAndResume(host: HostChoice): Promise<CreateInput | undefined> {
-  const name = await vscode.window.showInputBox({ prompt: 'The name of the tmux session', validateInput: (text) => (isSessionName(text) ? undefined : 'Letters, digits, _ and - only; not first _ or -') });
+  const name = await vscode.window.showInputBox({ prompt: 'The name of the tmux session', validateInput: nameBoxProblem });
   if (name === undefined) {
     return undefined;
   }
-  const resume = await vscode.window.showInputBox({ prompt: 'The id of a Claude session to resume (leave empty for a new one)', validateInput: (text) => (text === '' || /^[0-9a-f-]{36}$/iu.test(text) ? undefined : 'A UUID, or empty') });
+  const resume = await vscode.window.showInputBox({ prompt: 'The id of a Claude session to resume (leave empty for a new one)', validateInput: resumeBoxProblem });
 
   return resume === undefined ? undefined : { hostEntryId: host.id, sessionName: name, hostName: host.name, user: host.user, resumeId: resume === '' ? undefined : resume };
 }
 
+/** Shows the loading state of the host list while it is read: a progress line in the status bar, which ends with the read. */
+const showLoading = (work: Promise<unknown>): Promise<unknown> =>
+  Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Saved sessions: reading the host entries from creds…' }, () => work));
+
 /** The three questions of a new session: the host entry, the name, an optional Claude session id. */
 async function createCommand(open: Window): Promise<void> {
-  const hosts = open.controller.hostChoices();
-  if (hosts.length === 0) {
-    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-host-entry', title: 'No host entry is open to agents in creds yet. Open one in creds, then refresh the view.' });
+  const answer = await hostsForNew(open.controller, showLoading);
+  if (answer.kind === 'none') {
+    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-host-entry', title: answer.sentence });
 
     return;
   }
-  const host = await vscode.window.showQuickPick(hosts.map((one) => ({ label: one.name, id: one.id, name: one.name, user: one.user })), { placeHolder: 'The host entry of the new session' });
+  const host = await vscode.window.showQuickPick(answer.hosts.map((one) => ({ label: one.name, id: one.id, name: one.name, user: one.user })), { placeHolder: 'The host entry of the new session' });
   const input = host === undefined ? undefined : await askNameAndResume(host);
   if (input !== undefined) {
     await createWith(open, input);

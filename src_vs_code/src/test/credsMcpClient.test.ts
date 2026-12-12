@@ -579,6 +579,25 @@ test('E2 s2 t2 start: a creds that lists `session` and not `start` ends a call w
   assert.equal(plain.kind, 'ok');
 });
 
+// ── Code gate finding 7 (2026-12-12): a session open is sent only when tools/list declares every argument it carries ──────────────────────────────────────────
+
+const SESSION_CALL = { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach', start: START_ARG } as const;
+
+for (const [name, flag] of [['a tool with no inputSchema', '--no-schema'], ['an inputSchema with no properties', '--no-properties'], ['a tools/list that fails', '--list-fails']] as const) {
+  test(`code gate 7: with ${name} a session open is ended as "update creds" BEFORE it is sent (fail closed), and a plain open still goes`, async (t) => {
+    const { client, received, release } = rig(t, [flag]);
+    writeFileSync(release, '');
+
+    const refused = await client.call('creds_open_terminal', SESSION_CALL).result;
+
+    assert.equal(refused.kind === 'failed' && refused.why, 'too-old-argument');
+    assert.equal(refused.kind === 'failed' && refused.sentence, UPDATE_CREDS_SENTENCE);
+    assert.equal(received().some((one) => one.tool === 'creds_open_terminal'), false, 'nothing was sent, so no consent dialog was raised');
+    const plain = await client.call('creds_open_terminal', { entry: 'e-1' }).result;
+    assert.equal(plain.kind, 'ok', 'a call that carries no session argument is not judged by the list');
+  });
+}
+
 // ── Re-review finding 3 (2026-12-12): a child that exits with calls in flight ─────────────────────────────────────────────────────────────────────────────────
 
 test('re-review 3: when the child exits, EVERY call in flight ends as closed at once (a consent call that waits for the person too), the handle is cleared, and the next call starts a new child that is initialized again', async (t) => {

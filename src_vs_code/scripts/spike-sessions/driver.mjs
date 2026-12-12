@@ -159,8 +159,28 @@ export function pick(entriesBody, foldersBody, config) {
  *   spawn   the seam of McpStdio (a test gives its own)
  */
 export async function runSpike(ctx) {
-  const { vscode, ui, config, results, save } = ctx;
-  const spawn = ctx.spawn ?? ((options) => new McpStdio(options));
+  const { vscode, results, save } = ctx;
+  const run = { ctx, ...makeTools(ctx), mcp: undefined, chosen: undefined };
+  results.host = hostFacts(vscode);
+  try {
+    await run.step('S1', (fact) => stepS1(run, fact));
+    if (run.mcp === undefined) { return; }
+    await run.step('S4-plain', (fact) => stepS4Plain(run, fact));
+    if (run.chosen === undefined) { return; }
+    if (run.chosen.terminal === undefined && run.chosen.folderFound) { await run.step('S4-create', (fact) => stepS4Create(run, fact)); }
+    await run.step('S2', (fact) => stepS2(run, fact));
+    await run.step('S3', (fact) => stepS3(run, fact));
+    await run.step('S4-wait', (fact) => stepS4Wait(run, fact));
+  } finally {
+    await stopAll(run);
+    results.finishedAt = new Date().toISOString();
+    await save();
+  }
+}
+
+/** The three tools every step shares: `step` (records "started", runs the action, records the end or the driver error), `record` and `dialogAsk`. */
+function makeTools(ctx) {
+  const { ui, results, save } = ctx;
   const facts = results.facts;
   const step = async (id, action) => {
     facts[id] = { status: 'started' };
@@ -181,146 +201,146 @@ export async function runSpike(ctx) {
     return answer === undefined ? 'not answered' : answer.startsWith('Yes') ? 'yes' : 'no';
   };
 
-  results.host = {
+  return { step, record, dialogAsk };
+}
+
+/** The facts of the machine and the editor that the run happened on. */
+function hostFacts(vscode) {
+  return {
     platform: platform(), arch: arch(), node: process.version, vscode: vscode.version, remoteName: vscode.env.remoteName ?? 'none (local window)',
     uiKind: vscode.env.uiKind, appHost: vscode.env.appHost, envNamesGiven: ENV_NAMES,
   };
+}
 
-  let mcp;
-  let chosen;
-  // The end of the run: say whether the creds MCP ends by itself at the end of its stdin (a fact of S1), then end its tree and wait for it.
-  const stopAll = async () => {
-    if (mcp === undefined) { return; }
-    if (facts.S1 !== undefined) { facts.S1.exitsAtEndOfStdin = EOF_WORDS[await mcp.endOfStdin()]; }
-    await mcp.stop();
-  };
+/** The end of the run: say whether the creds MCP ends by itself at the end of its stdin (a fact of S1), then end its tree and wait for it. */
+async function stopAll(run) {
+  if (run.mcp === undefined) { return; }
+  const s1 = run.ctx.results.facts.S1;
+  if (s1 !== undefined) { s1.exitsAtEndOfStdin = EOF_WORDS[await run.mcp.endOfStdin()]; }
+  await run.mcp.stop();
+}
 
-  try {
-    // S1: the road, the version, the tools.
-    await step('S1', async (fact) => {
-      const found = config.road === undefined ? findRoads() : { roads: [config.road], others: [] };
-      const candidates = found.roads;
-      fact.candidates = candidates.map((one) => tilde(one));
-      fact.others = found.others.map((one) => tilde(one));
-      if (candidates.length === 0 || !isAbsolutePath(candidates[0])) {
-        fact.status = 'not run';
-        fact.reason = candidates.length === 0 ? 'no creds-mcp binary of the creds extension found; give its full path with --creds-mcp' : 'the path of --creds-mcp is not an absolute path';
+/** The host entry that an S2 or S3 step works on, or undefined when none was listed. */
+const hostOf = (run) => run.chosen.host ?? run.chosen.dialogHost;
+const NO_HOST = (config) => `no host entry named ${config.host} or ${config.dialogHost} was listed to agents`;
 
-        return;
-      }
-      fact.road = tilde(candidates[0]);
-      fact.version = limit(await versionOf(candidates[0], { workParent: config.workParent }));
-      const env = typeof config.windowsBinary === 'string' && isAbsolutePath(config.windowsBinary) ? { ...process.env, CREDS_MCP_WINDOWS_BINARY: config.windowsBinary } : undefined;
-      mcp = spawn({ target: candidates[0], args: [], workParent: config.workParent, ...(env === undefined ? {} : { env }) });
-      const started = Date.now();
-      const init = await mcp.initialize();
-      fact.initialize = init.kind === 'result' ? `ok in ${Date.now() - started} ms` : `failed: ${init.kind}`;
-      const tools = await mcp.toolNames();
-      fact.tools = tools.kind === 'ok' ? tools.names : `failed: ${tools.kind}`;
-      if (init.kind !== 'result' || tools.kind !== 'ok') { fact.status = 'not run'; fact.reason = 'the creds MCP did not answer initialize or tools/list'; await mcp.stop(); mcp = undefined; }
-    });
-    if (mcp === undefined) {
-      return;
-    }
+/** S1: the road, the version, the tools. */
+async function stepS1(run, fact) {
+  const { config, spawn = (options) => new McpStdio(options) } = run.ctx;
+  const found = config.road === undefined ? findRoads() : { roads: [config.road], others: [] };
+  const candidates = found.roads;
+  fact.candidates = candidates.map((one) => tilde(one));
+  fact.others = found.others.map((one) => tilde(one));
+  if (candidates.length === 0 || !isAbsolutePath(candidates[0])) {
+    fact.status = 'not run';
+    fact.reason = candidates.length === 0 ? 'no creds-mcp binary of the creds extension found; give its full path with --creds-mcp' : 'the path of --creds-mcp is not an absolute path';
 
-    // S4 (part 1): the two plain calls: do they open a dialog?
-    await step('S4-plain', async (fact) => {
-      const folders = await mcp.call('creds_folders', {});
-      fact.creds_folders = record(folders, { dialog: await dialogAsk('creds_folders', folders) });
-      const list = await mcp.call('creds_list', {});
-      fact.creds_list = record(list, { dialog: await dialogAsk('creds_list', list) });
-      chosen = pick(list.outcome.kind === 'ok' ? list.outcome.body : [], folders.outcome.kind === 'ok' ? folders.outcome.body : [], config);
-      fact.entries = chosen.entryCount;
-      fact.sessionsFolderFound = chosen.folderFound;
-      fact.hostEntry = chosen.host === undefined ? 'not found' : `${text(chosen.host.name)} (${text(chosen.host.kind)})`;
-      fact.dialogHostEntry = chosen.dialogHost === undefined ? 'not found' : `${text(chosen.dialogHost.name)} (${text(chosen.dialogHost.kind)})`;
-      fact.terminalEntry = chosen.terminal === undefined ? 'none in the folder' : text(chosen.terminal.name);
-    });
-    if (chosen === undefined) {
-      return;
-    }
-
-    // S4 (part 2): creds_create, when the folder has no terminal entry.
-    if (chosen.terminal === undefined && chosen.folderFound) {
-      await step('S4-create', async (fact) => {
-        const call = await mcp.call('creds_create', { name: 'coai-spike', kind: 'terminal', folder: config.folder, fields: { command: COMMANDS.terminalEntry } }, { consent: true });
-        Object.assign(fact, record(call, { dialog: await dialogAsk('creds_create', call), command: COMMANDS.terminalEntry }));
-        if (call.outcome.kind === 'ok') {
-          const again = await mcp.call('creds_list', {});
-          const list = again.outcome.kind === 'ok' ? again.outcome.body : [];
-          chosen.terminal = entriesOf(list).find((one) => isObject(one) && one.name === 'coai-spike');
-          fact.found = chosen.terminal === undefined ? 'created, but not listed to agents' : 'listed';
-        }
-      });
-    }
-
-    // S2: three close events through creds_open_terminal on the SSH HOST entry itself (run 3: a "terminal" entry cannot be opened with it);
-    // plus the creds_run naming probe on the terminal entry, where the refusal is recorded as it is.
-    await step('S2', async (fact) => {
-      const host = chosen.host ?? chosen.dialogHost;
-      if (host === undefined) {
-        fact.status = 'not run';
-        fact.reason = `no host entry named ${config.host} or ${config.dialogHost} was listed to agents`;
-
-        return;
-      }
-      fact.hostEntry = text(host.name);
-      fact.cases = [];
-      for (const one of CASES) {
-        fact.cases.push(await closeCase(ctx, mcp, host.id, 'creds_open_terminal', one, dialogAsk, record));
-      }
-      if (chosen.terminal === undefined) {
-        fact.credsRun = { case: 'run-naming', tool: 'creds_run', terminal: 'none: no terminal entry in the folder' };
-
-        return;
-      }
-      fact.credsRun = await closeCase(ctx, mcp, chosen.terminal.id, 'creds_run', { id: 'run-naming', title: 'Extra case: creds_run', how: 'Look at the new terminal (if any), then close it with the trash icon. Say nothing else.' }, dialogAsk, record);
-    });
-
-    // S3: the PNG round trip through creds_exec on the host entry.
-    await step('S3', async (fact) => {
-      if (config.onlyS2 === true) {
-        fact.status = 'not run';
-        fact.reason = 'skipped by --only-s2';
-
-        return;
-      }
-      const target = chosen.host ?? chosen.dialogHost;
-      if (target === undefined) {
-        fact.status = 'not run';
-        fact.reason = `no host entry named ${config.host} or ${config.dialogHost} was listed to agents`;
-
-        return;
-      }
-      fact.entry = text(target.name);
-      fact.files = [];
-      for (const size of config.pngSizes) {
-        fact.files.push(await sendPng(mcp, target.id, size, dialogAsk, record));
-      }
-    });
-
-    // S4 (part 3): a second call while the first waits for the person.
-    await step('S4-wait', async (fact) => {
-      if (config.onlyS2 === true) {
-        fact.status = 'not run';
-        fact.reason = 'skipped by --only-s2';
-
-        return;
-      }
-      const target = chosen.dialogHost ?? chosen.host;
-      if (target === undefined) {
-        fact.status = 'not run';
-        fact.reason = 'no host entry to ask a dialog on';
-
-        return;
-      }
-      await waitProbe(ctx, mcp, target.id, fact, dialogAsk);
-    });
-  } finally {
-    await stopAll();
-    results.finishedAt = new Date().toISOString();
-    await save();
+    return;
   }
+  fact.road = tilde(candidates[0]);
+  fact.version = limit(await versionOf(candidates[0], { workParent: config.workParent }));
+  const env = typeof config.windowsBinary === 'string' && isAbsolutePath(config.windowsBinary) ? { ...process.env, CREDS_MCP_WINDOWS_BINARY: config.windowsBinary } : undefined;
+  run.mcp = spawn({ target: candidates[0], args: [], workParent: config.workParent, ...(env === undefined ? {} : { env }) });
+  const started = Date.now();
+  const init = await run.mcp.initialize();
+  fact.initialize = init.kind === 'result' ? `ok in ${Date.now() - started} ms` : `failed: ${init.kind}`;
+  const tools = await run.mcp.toolNames();
+  fact.tools = tools.kind === 'ok' ? tools.names : `failed: ${tools.kind}`;
+  if (init.kind !== 'result' || tools.kind !== 'ok') { fact.status = 'not run'; fact.reason = 'the creds MCP did not answer initialize or tools/list'; await run.mcp.stop(); run.mcp = undefined; }
+}
+
+/** S4 (part 1): the two plain calls: do they open a dialog? */
+async function stepS4Plain(run, fact) {
+  const { mcp, record, dialogAsk, ctx } = run;
+  const folders = await mcp.call('creds_folders', {});
+  fact.creds_folders = record(folders, { dialog: await dialogAsk('creds_folders', folders) });
+  const list = await mcp.call('creds_list', {});
+  fact.creds_list = record(list, { dialog: await dialogAsk('creds_list', list) });
+  run.chosen = pick(list.outcome.kind === 'ok' ? list.outcome.body : [], folders.outcome.kind === 'ok' ? folders.outcome.body : [], ctx.config);
+  const { chosen } = run;
+  fact.entries = chosen.entryCount;
+  fact.sessionsFolderFound = chosen.folderFound;
+  fact.hostEntry = chosen.host === undefined ? 'not found' : `${text(chosen.host.name)} (${text(chosen.host.kind)})`;
+  fact.dialogHostEntry = chosen.dialogHost === undefined ? 'not found' : `${text(chosen.dialogHost.name)} (${text(chosen.dialogHost.kind)})`;
+  fact.terminalEntry = chosen.terminal === undefined ? 'none in the folder' : text(chosen.terminal.name);
+}
+
+/** S4 (part 2): creds_create, when the folder has no terminal entry. */
+async function stepS4Create(run, fact) {
+  const { mcp, record, dialogAsk, chosen, ctx } = run;
+  const call = await mcp.call('creds_create', { name: 'coai-spike', kind: 'terminal', folder: ctx.config.folder, fields: { command: COMMANDS.terminalEntry } }, { consent: true });
+  Object.assign(fact, record(call, { dialog: await dialogAsk('creds_create', call), command: COMMANDS.terminalEntry }));
+  if (call.outcome.kind === 'ok') {
+    const again = await mcp.call('creds_list', {});
+    const list = again.outcome.kind === 'ok' ? again.outcome.body : [];
+    chosen.terminal = entriesOf(list).find((one) => isObject(one) && one.name === 'coai-spike');
+    fact.found = chosen.terminal === undefined ? 'created, but not listed to agents' : 'listed';
+  }
+}
+
+/** S2: three close events through creds_open_terminal on the SSH HOST entry itself (run 3: a "terminal" entry cannot be opened with it); plus the creds_run naming probe on the terminal entry, where the refusal is recorded as it is. */
+async function stepS2(run, fact) {
+  const { ctx, mcp, record, dialogAsk, chosen } = run;
+  const host = hostOf(run);
+  if (host === undefined) {
+    fact.status = 'not run';
+    fact.reason = NO_HOST(ctx.config);
+
+    return;
+  }
+  fact.hostEntry = text(host.name);
+  fact.cases = [];
+  for (const one of CASES) {
+    fact.cases.push(await closeCase(ctx, mcp, host.id, 'creds_open_terminal', one, dialogAsk, record));
+  }
+  if (chosen.terminal === undefined) {
+    fact.credsRun = { case: 'run-naming', tool: 'creds_run', terminal: 'none: no terminal entry in the folder' };
+
+    return;
+  }
+  fact.credsRun = await closeCase(ctx, mcp, chosen.terminal.id, 'creds_run', { id: 'run-naming', title: 'Extra case: creds_run', how: 'Look at the new terminal (if any), then close it with the trash icon. Say nothing else.' }, dialogAsk, record);
+}
+
+/** S3: the PNG round trip through creds_exec on the host entry. */
+async function stepS3(run, fact) {
+  const { ctx, mcp, record, dialogAsk } = run;
+  if (ctx.config.onlyS2 === true) {
+    fact.status = 'not run';
+    fact.reason = 'skipped by --only-s2';
+
+    return;
+  }
+  const target = hostOf(run);
+  if (target === undefined) {
+    fact.status = 'not run';
+    fact.reason = NO_HOST(ctx.config);
+
+    return;
+  }
+  fact.entry = text(target.name);
+  fact.files = [];
+  for (const size of ctx.config.pngSizes) {
+    fact.files.push(await sendPng(mcp, target.id, size, dialogAsk, record));
+  }
+}
+
+/** S4 (part 3): a second call while the first waits for the person. */
+async function stepS4Wait(run, fact) {
+  const { ctx, mcp, dialogAsk, chosen } = run;
+  if (ctx.config.onlyS2 === true) {
+    fact.status = 'not run';
+    fact.reason = 'skipped by --only-s2';
+
+    return;
+  }
+  const target = chosen.dialogHost ?? chosen.host;
+  if (target === undefined) {
+    fact.status = 'not run';
+    fact.reason = 'no host entry to ask a dialog on';
+
+    return;
+  }
+  await waitProbe(ctx, mcp, target.id, fact, dialogAsk);
 }
 
 /** Whether a command line is an `ssh ` command. The text itself is NEVER kept: it holds the path of the key file. */
@@ -373,8 +393,41 @@ async function driveCase(config, terminal, one, shell) {
 
 /** One close case: make the call, find the terminal that opened, tell the person what to do (or do it with --auto-cases), record the close event and the shell execution events (S2b). */
 async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
-  const { vscode, ui, config } = ctx;
+  const { ui, config } = ctx;
   const auto = config.autoCases === true && one.id in AUTO_LINES;
+  const watch = watchTerminals(ctx.vscode);
+  try {
+    const call = await mcp.call(tool, { entry: id }, { consent: true });
+    const result = { case: one.id, tool, call: record(call, { dialog: await dialogAsk(tool, call) }) };
+    if (call.outcome.kind !== 'ok') {
+      return { ...result, terminal: 'none: the call did not succeed' };
+    }
+    const terminal = await foundTerminal(watch.opened, config.openWaitMs);
+    result.opened = terminal === undefined ? 'no terminal opened in this window' : 'yes';
+    if (terminal === undefined) {
+      return result;
+    }
+    result.terminalName = limit(terminal.name);
+    if (auto) { result.doneBy = AUTO_NOTE; } else { ui.tell(`${one.title}\n${one.how}`); }
+    const told = Date.now();
+    if (auto) { await driveCase(config, terminal, one, watch.shell); }
+    const event = await closeEvent(watch.closed, terminal, told + config.closeWaitMs + (auto ? (config.autoEndWaitMs ?? 30_000) + (config.autoStartWaitMs ?? 10_000) : 0));
+    const shell = shellOf(watch.shell, terminal, told, watch.openedAt.get(terminal));
+    if (event === undefined) {
+      return { ...result, closeEvent: 'none within the wait', afterMs: Date.now() - told, shell };
+    }
+    // In the real editor the exit status is final when the event fires; the terminal object is read again after a short pause as a check.
+    await sleep(50);
+    const how = one.id !== 'ssh-cut' ? undefined : (auto ? 'kill -9 $PPID by the driver' : await ui.choose('How did you cut the connection?', ['kill -9 $PPID on the server', '~. in the terminal', 'ended ssh in Task Manager', 'network off', 'other']));
+
+    return { ...result, closeEvent: { code: event.code ?? 'undefined', reason: reasonName(event.reason), exitStatusPresent: terminal.exitStatus !== undefined }, afterMs: event.at - told, how, shell };
+  } finally {
+    for (const sub of watch.subs) { sub?.dispose(); }
+  }
+}
+
+/** The editor events of one close case: the creds terminals that opened, the close events, and the shell execution events (S2b). Only the yes/no "starts with ssh ", the exit code and the time are kept: never the command line text. */
+function watchTerminals(vscode) {
   const opened = [];
   const openedAt = new Map();
   const closed = new Map();
@@ -385,42 +438,25 @@ async function closeCase(ctx, mcp, id, tool, one, dialogAsk, record) {
     on('onDidCloseTerminal', (terminal) => { closed.set(terminal, { code: terminal.exitStatus?.code, reason: terminal.exitStatus?.reason, at: Date.now() }); }),
     on('onDidChangeTerminalShellIntegration', (event) => { shell.integrated.set(event.terminal, Date.now()); }),
     on('onDidStartTerminalShellExecution', (event) => { if (event.terminal === opened.at(-1)) { shell.starts += 1; } if (isSshLine(event.execution)) { watchPrompt(shell, event); } }),
-    // Only the yes/no "starts with ssh ", the exit code and the time are kept: never the command line text.
     on('onDidEndTerminalShellExecution', (event) => { shell.ends.push({ terminal: event.terminal, isSsh: isSshLine(event.execution), exitCode: typeof event.exitCode === 'number' ? event.exitCode : undefined, at: Date.now() }); }),
   ];
-  try {
-    const call = await mcp.call(tool, { entry: id }, { consent: true });
-    const result = { case: one.id, tool, call: record(call, { dialog: await dialogAsk(tool, call) }) };
-    if (call.outcome.kind !== 'ok') {
-      return { ...result, terminal: 'none: the call did not succeed' };
-    }
-    const known = () => opened.at(-1);
-    const until = Date.now() + config.openWaitMs;
-    while (known() === undefined && Date.now() < until) { await sleep(100); }
-    const terminal = known();
-    result.opened = terminal === undefined ? 'no terminal opened in this window' : 'yes';
-    if (terminal === undefined) {
-      return result;
-    }
-    result.terminalName = limit(terminal.name);
-    if (auto) { result.doneBy = AUTO_NOTE; } else { ui.tell(`${one.title}\n${one.how}`); }
-    const told = Date.now();
-    const shellFact = () => shellOf(shell, terminal, told, openedAt.get(terminal));
-    if (auto) { await driveCase(config, terminal, one, shell); }
-    const deadline = told + config.closeWaitMs + (auto ? (config.autoEndWaitMs ?? 30_000) + (config.autoStartWaitMs ?? 10_000) : 0);
-    while (!closed.has(terminal) && Date.now() < deadline) { await sleep(100); }
-    const event = closed.get(terminal);
-    if (event === undefined) {
-      return { ...result, closeEvent: 'none within the wait', afterMs: Date.now() - told, shell: shellFact() };
-    }
-    // In the real editor the exit status is final when the event fires; the terminal object is read again after a short pause as a check.
-    await sleep(50);
-    const how = one.id !== 'ssh-cut' ? undefined : (auto ? 'kill -9 $PPID by the driver' : await ui.choose('How did you cut the connection?', ['kill -9 $PPID on the server', '~. in the terminal', 'ended ssh in Task Manager', 'network off', 'other']));
 
-    return { ...result, closeEvent: { code: event.code ?? 'undefined', reason: reasonName(event.reason), exitStatusPresent: terminal.exitStatus !== undefined }, afterMs: event.at - told, how, shell: shellFact() };
-  } finally {
-    for (const sub of subs) { sub?.dispose(); }
-  }
+  return { opened, openedAt, closed, shell, subs };
+}
+
+/** The terminal that opened last, waited for at most `ms`; undefined when none came. */
+async function foundTerminal(opened, ms) {
+  const until = Date.now() + ms;
+  while (opened.at(-1) === undefined && Date.now() < until) { await sleep(100); }
+
+  return opened.at(-1);
+}
+
+/** The close event of `terminal`, waited for until `deadline`; undefined when none came. */
+async function closeEvent(closed, terminal, deadline) {
+  while (!closed.has(terminal) && Date.now() < deadline) { await sleep(100); }
+
+  return closed.get(terminal);
 }
 
 /** The S2b facts of one terminal: whether shell integration came and when, and for each ended command ONLY whether it started with `ssh `, its exit code and the time after the instruction. */

@@ -423,13 +423,19 @@ function toolProblem(session: CredsSession, tool: string, args: CredsArgs): Cred
 }
 
 /**
- * Whether the creds MCP's own list of arguments for `tool` has every argument of the session road that `args` carries (`session`, `sessionMode` of `creds_open_terminal`). An older creds does not list them
- * and ignores them, so it would open a plain shell and say nothing: the call is ended here, before any dialog is raised. A tool that lists no arguments is not judged.
+ * Whether the creds MCP's own list of arguments for `tool` has every argument of the session road that `args` carries (`session`, `sessionMode`, `start` of `creds_open_terminal`). An older creds does not list them
+ * and ignores them, so it would open a plain shell and say nothing: the call is ended here, before any dialog is raised. FAIL CLOSED (code gate finding 7): a call that carries one of them is sent only
+ * when `tools/list` was read and declares the tool's properties; a failed list, a tool with no `inputSchema` and an `inputSchema` with no `properties` all end it as "update creds". A call that carries
+ * none of them is not judged.
  */
 function takesArguments(session: CredsSession, tool: string, args: CredsArgs): boolean {
+  const carried = SESSION_ARGS.filter((name) => name in args);
+  if (tool !== 'creds_open_terminal' || carried.length === 0) {
+    return true;
+  }
   const known = session.toolArguments.get(tool);
 
-  return tool !== 'creds_open_terminal' || known === undefined || SESSION_ARGS.every((name) => !(name in args) || known.has(name));
+  return known !== undefined && carried.every((name) => known.has(name));
 }
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined => (isPlainObject(value) ? (value as Record<string, unknown>) : undefined);
