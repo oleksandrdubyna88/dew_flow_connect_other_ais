@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CoaiMcp.Store;
 
 namespace CoaiMcp.Server;
 
@@ -38,9 +39,9 @@ internal static class BackupStatusMode
     public static int Run(IReadOnlyList<string> args, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock)
     {
         var parsed = BackupArgs.Parse(args);
-        if (!parsed.Ok || parsed.Value.IfDue || parsed.Value.Detach || parsed.Value.IsSeriesPress || parsed.Value.Worker)
+        if (Rejected(parsed) is { } why)
         {
-            note(parsed.Ok ? "--backup-status takes only --data-dir and --to." : parsed.Why);
+            note(why);
 
             return BackupMode.BadArgument;
         }
@@ -50,19 +51,28 @@ internal static class BackupStatusMode
         return BackupMode.Done;
     }
 
+    /// <summary>The sentence that refuses the arguments, or null when they are only <c>--data-dir</c> and <c>--to</c>.</summary>
+    private static string? Rejected(Outcome<BackupArgs> parsed) =>
+        !parsed.Ok ? parsed.Why : HasOtherFlags(parsed.Value) ? "--backup-status takes only --data-dir and --to." : null;
+
+    private static bool HasOtherFlags(BackupArgs given) => given.IfDue || given.Detach || given.IsSeriesPress || given.Worker;
+
     internal static BackupStatusAnswer Of(Func<string, string?> env, TimeProvider clock)
     {
-        var word = env(BackupKeys.Schedule) is { } given && given.Trim().Length > 0 ? given.Trim() : BackupSchedules.DailyWord;
+        var word = ScheduleWord(env);
         var read = BackupSettings.Read(env);
-        var dir = DataDirOf(env);
-        if (read is not BackupSettingsRead.Usable usable)
-        {
-            var refusal = ((BackupSettingsRead.Refused)read).Refusal;
 
-            return Shown(word, refusal.Sentence, new BackupSettings { DataDir = dir, Folder = env(BackupKeys.Directory)?.Trim() ?? string.Empty }, false, "settings");
-        }
+        return read is BackupSettingsRead.Usable usable ? OfSettings(word, usable.Settings, clock) : Unusable(word, ((BackupSettingsRead.Refused)read).Refusal, env);
+    }
 
-        var settings = usable.Settings;
+    private static string ScheduleWord(Func<string, string?> env) =>
+        env(BackupKeys.Schedule) is { } given && given.Trim().Length > 0 ? given.Trim() : BackupSchedules.DailyWord;
+
+    private static BackupStatusAnswer Unusable(string word, BackupRefusal refusal, Func<string, string?> env) =>
+        Shown(word, refusal.Sentence, new BackupSettings { DataDir = DataDirOf(env), Folder = env(BackupKeys.Directory)?.Trim() ?? string.Empty }, false, "settings");
+
+    private static BackupStatusAnswer OfSettings(string word, BackupSettings settings, TimeProvider clock)
+    {
         var state = settings.DataDir.Length > 0 ? BackupStateStore.ReadState(new BackupLayout(settings.DataDir)) : BackupState.Empty;
         var due = settings.RunsBackups ? BackupDue.Of(settings.Schedule, state.History, clock) : new BackupDueAnswer(false, settings.HasFolder ? "off" : BackupHomeGuard.NoFolder);
 
@@ -72,10 +82,9 @@ internal static class BackupStatusMode
     private static BackupStatusAnswer Shown(string word, string? problem, BackupSettings settings, bool due, string dueReason)
     {
         var layout = new BackupLayout(settings.DataDir);
-        var known = settings.DataDir.Length > 0 && Directory.Exists(settings.DataDir);
-        var state = known ? BackupStateStore.ReadState(layout) : BackupState.Empty;
-        var identity = known ? BackupStateStore.ReadIdentity(layout) : null;
-        var series = identity is not null && settings.HasFolder && BackupHomeGuard.SamePath(identity.Home, settings.Home);
+        var known = IsKnown(settings);
+        var (state, identity) = known ? (BackupStateStore.ReadState(layout), BackupStateStore.ReadIdentity(layout)) : (BackupState.Empty, null);
+        var series = IsSeries(identity, settings);
 
         return new BackupStatusAnswer(
             word,
@@ -91,6 +100,10 @@ internal static class BackupStatusMode
             RunOf(layout, state, known),
             state.Running);
     }
+
+    private static bool IsKnown(BackupSettings settings) => settings.DataDir.Length > 0 && Directory.Exists(settings.DataDir);
+
+    private static bool IsSeries(BackupIdentity? identity, BackupSettings settings) => identity is not null && settings.HasFolder && BackupHomeGuard.SamePath(identity.Home, settings.Home);
 
     /// <summary>One non-blocking probe of the lease says who is running; a <c>running</c> record nobody holds the lease for is a run whose process is gone.</summary>
     private static string RunOf(BackupLayout layout, BackupState state, bool known) =>

@@ -77,7 +77,7 @@ public sealed class BackupProgressTests
         var listing = BackupFileLister.List(data);
         long hashed = 0;
 
-        BackupPlanner.Make(data, CoaiMcp.Runners.Files.HandleRead.Trust(data), listing, null, null, _ => false, count => hashed += count);
+        BackupPlanner.Make(data, CoaiMcp.Runners.Files.HandleRead.Trust(data), listing, null, null, _ => new HashSet<string>(), count => hashed += count);
 
         hashed.Should().Be(listing.Files.Sum(file => file.Size));
     }

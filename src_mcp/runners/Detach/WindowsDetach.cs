@@ -44,6 +44,26 @@ internal static partial class WindowsDetach
             : new DetachResult(false, string.Empty, string.Empty, $"windows-in-job: CreateProcess failed with error {error}");
     }
 
+    /// <summary>
+    /// The environment block of a <c>CreateProcess</c> call — <c>NAME=value</c> entries sorted by name (case-insensitively, as Windows requires), each ended by a NUL, and the block by one more — made of the
+    /// caller's environment with the spec's values standing over it (the one override rule of every road); null when the spec names nothing, so the child inherits the caller's own.
+    /// </summary>
+    internal static string? EnvironmentBlock(DetachSpec spec, IReadOnlyDictionary<string, string> caller)
+    {
+        if (spec.Environment is not { Count: > 0 } overrides)
+        {
+            return null;
+        }
+
+        var merged = new Dictionary<string, string>(caller, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in overrides)
+        {
+            merged[name] = value;
+        }
+
+        return string.Concat(merged.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Key}={pair.Value}\0")) + "\0";
+    }
+
     /// <summary>The command line of a <c>CreateProcess</c> call: every argument quoted by the rules of <c>CommandLineToArgvW</c>, so the runner reads back exactly the list.</summary>
     internal static string CommandLine(DetachSpec spec) =>
         string.Join(' ', new[] { spec.Executable }.Concat(spec.Arguments).Select(Quoted));
@@ -84,9 +104,17 @@ internal static partial class WindowsDetach
         BitConverter.TryWriteBytes(startup.AsSpan(0, 4), nint.Size == 8 ? 104 : 68);
         var information = new byte[32];
         var buffer = (commandLine + '\0').ToCharArray();
-        if (CreateProcessW(null, buffer, 0, 0, 0, flags | CreateUnicodeEnvironment, 0, spec.WorkingDirectory, startup, information) == 0)
+        var block = EnvironmentBlock(spec, CallersEnvironment()) is { } text ? Marshal.StringToHGlobalUni(text) : 0; // every character of the block, the NULs between entries included
+        try
         {
-            return (false, Marshal.GetLastWin32Error());
+            if (CreateProcessW(null, buffer, 0, 0, 0, flags | CreateUnicodeEnvironment, block, spec.WorkingDirectory, startup, information) == 0)
+            {
+                return (false, Marshal.GetLastWin32Error());
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(block);
         }
 
         // The handles are the launcher's own; the runner does not need them, and a handle held here keeps the process object alive.
@@ -95,6 +123,9 @@ internal static partial class WindowsDetach
 
         return (true, 0);
     }
+
+    private static Dictionary<string, string> CallersEnvironment() =>
+        Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().ToDictionary(entry => (string)entry.Key, entry => (string?)entry.Value ?? string.Empty, StringComparer.OrdinalIgnoreCase);
 
     private static nint HandleAt(byte[] bytes, int offset) =>
         nint.Size == 8 ? (nint)BitConverter.ToInt64(bytes, offset) : BitConverter.ToInt32(bytes, offset);

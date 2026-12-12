@@ -311,6 +311,26 @@ public static partial class HandleRead
         return directory.IsInvalid ? string.Empty : WindowsFinalPath(directory);
     }
 
+    /// <summary>
+    /// How many descriptors of THIS process the kernel names <paramref name="finalPath"/> (Linux; 0 elsewhere). A caller that holds a verified handle to a file and hands the same
+    /// path to a library that opens it for itself asks, once the library has opened it, whether a second descriptor names the same final path: a path that was swapped for a link to
+    /// another file in between names another path, and the count stays at the caller's own one.
+    /// </summary>
+    internal static int DescriptorsNaming(string finalPath) =>
+        OperatingSystem.IsLinux() && finalPath.Length > 0 ? Directory.EnumerateFileSystemEntries("/proc/self/fd").Count(entry => FinalPathOfDescriptor(entry) == finalPath) : 0;
+
+    private static string FinalPathOfDescriptor(string entry)
+    {
+        try
+        {
+            return new FileInfo(entry).LinkTarget ?? string.Empty;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty; // the descriptor was closed since the folder was listed
+        }
+    }
+
     /// <remarks>
     /// The one raw descriptor read in this file: <c>/proc/self/fd/N</c> is named by the number itself, and no API takes
     /// the handle instead. A reference is held across the read so the number cannot be closed and reused under it.

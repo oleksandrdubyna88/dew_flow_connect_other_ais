@@ -22,32 +22,38 @@ internal static class BackupManifestValidator
     /// <summary>The refusal, or null when every entry passes. <paramref name="expectedId"/> is the id of the folder the manifest was read from; empty when there is none to compare.</summary>
     public static BackupRefusal? Check(BackupManifest manifest, string expectedId)
     {
-        if (manifest.Format != BackupManifest.CurrentFormat)
-        {
-            return Bad($"its format is {manifest.Format}; this build reads format {BackupManifest.CurrentFormat}");
-        }
+        var problem = HeaderProblem(manifest, expectedId) ?? FilesProblem(manifest);
 
-        if (!BackupIds.IsId(manifest.Id) || (expectedId.Length > 0 && manifest.Id != expectedId))
-        {
-            return Bad($"its id '{Shown(manifest.Id)}' is not the id of the folder it was read from");
-        }
+        return problem is null ? null : Bad(problem);
+    }
 
+    private static string? HeaderProblem(BackupManifest manifest, string expectedId) =>
+        manifest.Format != BackupManifest.CurrentFormat ? $"its format is {manifest.Format}; this build reads format {BackupManifest.CurrentFormat}"
+        : !IdIsRight(manifest.Id, expectedId) ? $"its id '{Shown(manifest.Id)}' is not the id of the folder it was read from"
+        : null;
+
+    private static bool IdIsRight(string id, string expectedId) => BackupIds.IsId(id) && (expectedId.Length == 0 || id == expectedId);
+
+    private static string? FilesProblem(BackupManifest manifest)
+    {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in manifest.Files)
         {
             if (EntryProblem(entry, manifest.Format) is { } problem)
             {
-                return Bad(problem);
+                return problem;
             }
 
             if (!seen.Add(entry.Path))
             {
-                return Bad($"the path '{Shown(entry.Path)}' is listed twice");
+                return $"the path '{Shown(entry.Path)}' is listed twice";
             }
         }
 
         return null;
     }
+
+    private static StringComparison PathRule => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>The real path of the bytes of <paramref name="entry"/> under <paramref name="home"/>, or the refusal. The one road a restore, a prune and a verify take to a file of a restore point.</summary>
     public static Resolved Resolve(string home, BackupManifestEntry entry)
@@ -59,7 +65,7 @@ internal static class BackupManifestValidator
 
         var data = Path.Combine(home, entry.In, "data");
         var wanted = Path.Combine(data, entry.StoredPath.Replace('/', Path.DirectorySeparatorChar));
-        var result = RealPath.ResolveBelow(data, wanted, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        var result = RealPath.ResolveBelow(data, wanted, PathRule);
 
         return result.Ok ? new Resolved(result.Path, null) : new Resolved(null, Bad($"the bytes of '{Shown(entry.Path)}' are not below {Shown(data)}: {result.Why}"));
     }
@@ -67,44 +73,43 @@ internal static class BackupManifestValidator
     /// <summary>A path of a manifest placed below <paramref name="root"/> by real path: where a restore writes it. The refusal when it escapes.</summary>
     public static Resolved ResolveBelow(string root, string relativePath)
     {
-        if (relativePath.EndsWith('/') || !BackupManifestRules.PathIsStorable(BackupManifest.CurrentFormat, relativePath))
+        if (NotAFile(relativePath, BackupManifest.CurrentFormat))
         {
             return new Resolved(null, Bad($"the path '{Shown(relativePath)}' is not a file of the backup set"));
         }
 
         var wanted = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
-        var result = RealPath.ResolveBelow(root, wanted, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        var result = RealPath.ResolveBelow(root, wanted, PathRule);
 
         return result.Ok ? new Resolved(result.Path, null) : new Resolved(null, Bad($"'{Shown(relativePath)}' does not stay below {Shown(root)}: {result.Why}"));
     }
 
-    private static string? EntryProblem(BackupManifestEntry entry, int format)
-    {
-        if (entry.Path.EndsWith('/') || !BackupManifestRules.PathIsStorable(format, entry.Path))
-        {
-            return $"the path '{Shown(entry.Path)}' is not a file of the backup set";
-        }
+    private static bool NotAFile(string path, int format) => path.EndsWith('/') || !BackupManifestRules.PathIsStorable(format, path);
 
-        if (!BackupIds.IsId(entry.In))
-        {
-            return $"the entry '{Shown(entry.Path)}' names a folder '{Shown(entry.In)}' that is not the shape of a dated folder";
-        }
+    private static string? EntryProblem(BackupManifestEntry entry, int format) =>
+        PathProblem(entry, format) ?? FolderProblem(entry) ?? SizeProblem(entry) ?? EncodingProblem(entry);
 
-        if (entry.Size < 0 || !IsSha256(entry.Sha256))
-        {
-            return $"the entry '{Shown(entry.Path)}' has a size or a hash that cannot be one";
-        }
+    private static string? PathProblem(BackupManifestEntry entry, int format) =>
+        NotAFile(entry.Path, format) ? $"the path '{Shown(entry.Path)}' is not a file of the backup set" : null;
 
-        return EncodingProblem(entry);
-    }
+    private static string? FolderProblem(BackupManifestEntry entry) =>
+        BackupIds.IsId(entry.In) ? null : $"the entry '{Shown(entry.Path)}' names a folder '{Shown(entry.In)}' that is not the shape of a dated folder";
+
+    private static string? SizeProblem(BackupManifestEntry entry) =>
+        entry.Size < 0 || !IsSha256(entry.Sha256) ? $"the entry '{Shown(entry.Path)}' has a size or a hash that cannot be one" : null;
 
     private static string? EncodingProblem(BackupManifestEntry entry) =>
-        entry.Encoding switch
-        {
-            null => entry.PlainSha256 is null && entry.PlainSize is null ? null : $"the entry '{Shown(entry.Path)}' has a plain hash and no encoding",
-            BackupManifestEntry.Gzip when entry.Path == "coai.db" && entry.PlainSha256 is { } plain && IsSha256(plain) && entry.PlainSize is >= 0 => null,
-            _ => $"the entry '{Shown(entry.Path)}' has an encoding that only the database may have, or one this build does not know",
-        };
+        entry.Encoding is null ? PlainProblem(entry)
+        : IsDatabaseGzip(entry) ? null
+        : $"the entry '{Shown(entry.Path)}' has an encoding that only the database may have, or one this build does not know";
+
+    private static string? PlainProblem(BackupManifestEntry entry) =>
+        entry.PlainSha256 is null && entry.PlainSize is null ? null : $"the entry '{Shown(entry.Path)}' has a plain hash and no encoding";
+
+    private static bool IsDatabaseGzip(BackupManifestEntry entry) =>
+        entry.Encoding == BackupManifestEntry.Gzip && entry.Path == "coai.db" && HasPlain(entry);
+
+    private static bool HasPlain(BackupManifestEntry entry) => entry.PlainSha256 is { } plain && IsSha256(plain) && entry.PlainSize is >= 0;
 
     private static bool IsSha256(string text) => text.Length == 64 && text.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 

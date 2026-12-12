@@ -654,7 +654,12 @@ internal static class Program
                 using (var stopping = new CancellationTokenSource())
                 using (Runners.Processes.StopSignals.Into(stopping))
                 {
-                    return await Server.BackupMode.RunAsync(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System, stopping.Token);
+                    // The faults of a look at the backup folder that was given up on are told through the product's logger (beside the sessions), never to the console.
+                    using var backupLog = ServiceDefaults.CoaiLogging.CreateDewFlowLogger(
+                        AppName, consoleToStdErr: true, logsRoot: ServiceDefaults.CoaiLogPath.RootFor(SettingsFile.DataDirFrom(Environment.GetEnvironmentVariable).Path));
+
+                    return await Server.BackupMode.RunAsync(
+                        args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System, stopping.Token, new Server.BackupModeSeams(Folder: Server.BackupFolderSeams.RealWith(backupLog)));
                 }
 
             case Startup.BackupStatus:

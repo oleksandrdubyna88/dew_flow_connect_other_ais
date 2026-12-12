@@ -42,6 +42,9 @@ internal static class BackupWorker
 
     public const string Superseded = "superseded";
 
+    /// <summary>A folder of the data folder that is there but could not be looked into: the run fails with this word instead of leaving it out of the restore point.</summary>
+    public const string SourceUnreadable = "source-unreadable";
+
     public static async Task<BackupWorkerResult> RunAsync(BackupWorkerOptions options, CancellationToken ct)
     {
         using var progress = new BackupProgressReporter(options.Layout, options.RunId, options.Clock, options.BeatEvery);
@@ -67,60 +70,69 @@ internal static class BackupWorker
 
     private static async Task<BackupWorkerResult> Guarded(BackupWorkerOptions options, BackupProgressReporter progress, CancellationToken ct)
     {
-        var settings = options.Settings;
-        var layout = options.Layout;
         _ = options.SourceRoot;
         progress.Phase("checking");
-        var guarded = await BackupHomeGuard.CheckAsync(settings, layout, options.Folder, ct);
+        var guarded = await BackupHomeGuard.CheckAsync(options.Settings, options.Layout, options.Folder, ct);
         if (guarded is not BackupGuarded.Ready ready)
         {
             return Fail(((BackupGuarded.Refused)guarded).Refusal);
         }
 
         Step(options, "folder-checked");
-        progress.Phase("tidying");
-        BackupHousekeeping.TidyHome(ready.Home, layout, options.RunId, options.Seams.KnownDead ?? BackupHousekeeping.KnownDead, options.Clock.GetUtcNow());
-        BackupHousekeeping.TidyStaging(layout, options.RunId, options.Seams.KnownDead ?? BackupHousekeeping.KnownDead, options.Clock.GetUtcNow());
-        Step(options, "cleaned");
+        Tidy(options, progress, ready.Home);
+        var prepared = Prepare(options, progress, ready.Home);
 
+        return prepared.Failure ?? await Copying(options, ready.Home, prepared.Plan!, prepared.Listing!, progress, ct);
+    }
+
+    private static void Tidy(BackupWorkerOptions options, BackupProgressReporter progress, string home)
+    {
+        progress.Phase("tidying");
+        var dead = options.Seams.KnownDead ?? BackupHousekeeping.KnownDead;
+        BackupHousekeeping.TidyHome(home, options.Layout, options.RunId, dead, options.Clock.GetUtcNow());
+        BackupHousekeeping.TidyStaging(options.Layout, options.RunId, dead, options.Clock.GetUtcNow());
+        Step(options, "cleaned");
+    }
+
+    /// <summary>What the run goes on with after the checks: the plan and the listing it came from, or the failure that ended it (the snapshot refused, or a folder of the set that could not be looked into).</summary>
+    private sealed record Prepared(BackupPlan? Plan, BackupListing? Listing, BackupWorkerResult? Failure);
+
+    private static Prepared Prepare(BackupWorkerOptions options, BackupProgressReporter progress, string home)
+    {
+        var settings = options.Settings;
+        var layout = options.Layout;
         progress.Phase("snapshot");
         var (packed, refusal) = BackupDatabasePack.Pack(Path.Combine(settings.DataDir, BackupDatabasePack.PlainName), layout.StagingOf(options.RunId), progress.AddBytes);
         if (refusal is not null)
         {
-            return Fail(refusal.Reason, refusal.Sentence);
+            return new Prepared(null, null, Fail(refusal.Reason, refusal.Sentence));
         }
 
         Step(options, "snapshot");
         progress.Phase("listing");
         var listing = BackupFileLister.List(settings.DataDir);
+        if (listing.Problem is { } problem)
+        {
+            return new Prepared(null, null, Fail(SourceUnreadable, problem.Sentence));
+        }
+
         Step(options, "listed");
-        var previous = BackupPrevious.Newest(layout, ready.Home);
-        var plan = BackupPlanner.Make(settings.DataDir, options.SourceRoot, listing, packed, previous, entry => BackupPrevious.BytesAreInTheHome(layout, ready.Home, entry), progress.AddBytes);
+        var previous = BackupPrevious.Newest(layout, home);
+        var plan = BackupPlanner.Make(settings.DataDir, options.SourceRoot, listing, packed, previous, entries => BackupPrevious.PresentInHome(layout, home, entries), progress.AddBytes);
         Step(options, "planned");
 
-        return await Copying(options, ready.Home, plan, listing, progress, ct);
+        return new Prepared(plan, listing, null);
     }
 
     private static async Task<BackupWorkerResult> Copying(
         BackupWorkerOptions options, string home, BackupPlan plan, BackupListing listing, BackupProgressReporter progress, CancellationToken ct)
     {
-        var partial = Path.Combine(home, BackupIds.Partial(options.RunId));
-        progress.Phase("copying");
-        Directory.CreateDirectory(Path.Combine(partial, "data"));
+        var run = BackupCopyRun.Begin(options, home, plan, progress);
         Step(options, "partial-made");
-        var throttle = new BackupThrottle(options.Settings.MaxKbps, options.Clock, progress.AddBytes);
-        var entries = new List<BackupManifestEntry>(plan.Carried);
-        var skipped = new List<BackupSkipped>();
         for (var at = 0; at < plan.ToCopy.Count; at++)
         {
             ct.ThrowIfCancellationRequested();
-            if (!IsCurrent(options))
-            {
-                return Fail(Superseded, "A newer backup run took over, so this one stopped without writing more.");
-            }
-
-            var failure = await CopyOne(options, partial, plan.ToCopy[at], plan.Fallbacks, throttle, entries, skipped, progress, ct);
-            if (failure is not null)
+            if (await Stopped(options, run, plan.ToCopy[at], ct) is { } failure)
             {
                 return failure;
             }
@@ -128,46 +140,21 @@ internal static class BackupWorker
             Step(options, $"copied:{at + 1}");
         }
 
-        return Publish(options, home, partial, entries, skipped, listing, progress);
+        return Publish(options, home, run.Partial, run.Entries, run.Skipped, listing, progress);
     }
 
-    private static async Task<BackupWorkerResult?> CopyOne(
-        BackupWorkerOptions options, string partial, BackupPlanItem item, IReadOnlyDictionary<string, BackupManifestEntry> fallbacks, BackupThrottle throttle, List<BackupManifestEntry> entries, List<BackupSkipped> skipped, BackupProgressReporter progress, CancellationToken ct)
+    private static async Task<BackupWorkerResult?> Stopped(BackupWorkerOptions options, BackupCopyRun run, BackupPlanItem item, CancellationToken ct) =>
+        IsCurrent(options) ? await CopyOne(run, item, ct) : Fail(Superseded, "A newer backup run took over, so this one stopped without writing more.");
+
+    private static async Task<BackupWorkerResult?> CopyOne(BackupCopyRun run, BackupPlanItem item, CancellationToken ct)
     {
-        var destination = Path.Combine(partial, "data", item.StoredPath.Replace('/', Path.DirectorySeparatorChar));
+        var destination = Path.Combine(run.Partial, "data", item.StoredPath.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var outcome = await BackupFileCopy.CopyAsync(item.SourceFile, destination, item.AppendOnly, throttle, options.Seams.Copy ?? new BackupCopySeams(), options.SourceRoot, ct);
-        switch (outcome)
-        {
-            case FileCopyOutcome.Stored stored:
-                entries.Add(EntryOf(item, stored, options.RunId));
-                progress.FileDone();
+        var outcome = await BackupFileCopy.CopyAsync(item.SourceFile, destination, item.AppendOnly, run.Throttle, run.Options.Seams.Copy ?? new BackupCopySeams(), run.Options.SourceRoot, ct);
+        run.Record(item, outcome);
 
-                return null;
-            case FileCopyOutcome.NotStored notStored:
-                if (fallbacks.TryGetValue(item.Path, out var earlier))
-                {
-                    entries.Add(earlier); // it never held still this time: the restore point keeps the copy it had
-                }
-                else
-                {
-                    skipped.Add(new BackupSkipped(item.Path, notStored.Reason));
-                }
-
-                return null;
-            case FileCopyOutcome.VerifyFailed failed:
-                return Fail(failed.Reason, failed.Sentence);
-            case FileCopyOutcome.Redirected redirected:
-                return Fail(redirected.Reason, redirected.Sentence);
-            default:
-                return null; // vanished since the list was made: not in this restore point, and no failure
-        }
+        return run.FailureOf(outcome);
     }
-
-    private static BackupManifestEntry EntryOf(BackupPlanItem item, FileCopyOutcome.Stored stored, string runId) =>
-        item.Database is { Encoding: not null } database
-            ? new BackupManifestEntry(item.Path, stored.Bytes, stored.Sha256, runId, database.Encoding, database.PlainSha256, database.PlainSize)
-            : new BackupManifestEntry(item.Path, stored.Bytes, stored.Sha256, runId, ChangedWhileRead: stored.ChangedWhileRead);
 
     private static BackupWorkerResult Publish(
         BackupWorkerOptions options, string home, string partial, List<BackupManifestEntry> entries, List<BackupSkipped> skipped, BackupListing listing, BackupProgressReporter progress)
@@ -233,7 +220,7 @@ internal static class BackupWorker
 
     private static void Step(BackupWorkerOptions options, string name) => options.Seams.At?.Invoke(name);
 
-    private static BackupWorkerResult Fail(string reason, string sentence) => new(false, reason, sentence, null);
+    internal static BackupWorkerResult Fail(string reason, string sentence) => new(false, reason, sentence, null);
 
     private static BackupWorkerResult Fail(BackupRefusal refusal) => Fail(refusal.Reason, refusal.Sentence);
 

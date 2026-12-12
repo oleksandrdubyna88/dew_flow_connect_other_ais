@@ -143,6 +143,6 @@ dotnet_diagnostic.CA1502.severity = error
 [src_mcp/src/Server/Backfill/*.cs]
 dotnet_diagnostic.CA1502.severity = error
 
-# THE BACKUP'S ARGUMENT PARSER STAYS WITHIN CYCLOMATIC COMPLEXITY 4 (todo/PLAN_data_folder_backup.md E1; the code round named BackupArgs.Parse). Same switch and threshold file as the sections above.
-[src_mcp/src/Server/Backup/BackupArgs.cs]
+# THE DATA FOLDER BACKUP STAYS WITHIN CYCLOMATIC COMPLEXITY 4, every method of its files, as the authors backfill does (todo/PLAN_data_folder_backup.md; the code gates of E1 and E2). Same switch and threshold file as the sections above.
+[src_mcp/src/Server/Backup/*.cs]
 dotnet_diagnostic.CA1502.severity = error

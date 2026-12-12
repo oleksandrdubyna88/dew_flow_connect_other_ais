@@ -108,8 +108,13 @@ internal static class BackupScheduler
             return BackupCheck.Refused;
         }
 
-        var settings = usable.Settings;
-        if (!settings.RunsBackups || settings.DataDir.Length == 0 || !Directory.Exists(settings.DataDir))
+        return Skipped(usable.Settings, options) ?? await LaunchAsync(usable.Settings, options, ct);
+    }
+
+    /// <summary>Why nothing is started now, or null when a backup is due and free to start.</summary>
+    private static BackupCheck? Skipped(BackupSettings settings, BackupSchedulerOptions options)
+    {
+        if (!Runnable(settings))
         {
             return BackupCheck.NothingToRun;
         }
@@ -120,11 +125,13 @@ internal static class BackupScheduler
             return BackupCheck.NotDue;
         }
 
-        if (BackupLease.IsHeld(layout))
-        {
-            return BackupCheck.Held;
-        }
+        return BackupLease.IsHeld(layout) ? BackupCheck.Held : null;
+    }
 
+    private static bool Runnable(BackupSettings settings) => settings.RunsBackups && settings.DataDir.Length > 0 && Directory.Exists(settings.DataDir);
+
+    private static async Task<BackupCheck> LaunchAsync(BackupSettings settings, BackupSchedulerOptions options, CancellationToken ct)
+    {
         var launched = await (options.Launch ?? Launcher)(BackupLaunch.SpecOf(ScheduledArguments, settings, options.Env), ct).ConfigureAwait(false);
         if (launched.Started)
         {

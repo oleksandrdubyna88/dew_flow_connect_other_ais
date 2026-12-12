@@ -135,9 +135,10 @@ internal sealed record BackupState(int Format, BackupSuccess? LastSuccess, Backu
 
     /// <summary>What <see cref="BackupDue"/> needs: when the last success started, and when the newest attempt failed (only while it is newer than the success).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public BackupHistory History => new(
-        LastSuccess?.StartedUtc,
-        LastAttempt is { Result: not BackupAttempt.Done } attempt && (LastSuccess is null || attempt.EndedUtc > LastSuccess.StartedUtc) ? attempt.EndedUtc : null);
+    public BackupHistory History => new(LastSuccess?.StartedUtc, FailedAfter(LastSuccess?.StartedUtc, LastAttempt));
+
+    private static DateTimeOffset? FailedAfter(DateTimeOffset? successStarted, BackupAttempt? attempt) =>
+        attempt is { Result: not BackupAttempt.Done } failed && (successStarted is not { } started || failed.EndedUtc > started) ? failed.EndedUtc : null;
 }
 
 /// <summary>What a worker says to its supervisor, in a local file of its own (<c>progress/&lt;run&gt;.json</c>): who it is, what it is doing, how many bytes it has finished writing, and how it ended.</summary>

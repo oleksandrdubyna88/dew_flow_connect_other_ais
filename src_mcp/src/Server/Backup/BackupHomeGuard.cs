@@ -50,14 +50,19 @@ internal static class BackupHomeGuard
         }
 
         var identity = BackupStateStore.ReadIdentity(layout);
-        if (identity is null || !SamePath(identity.Home, settings.Home))
-        {
-            return Refuse(NoSeries, $"No backup series was started in {settings.Folder}. Start one there (\"Start a new series here\"), or continue the series that is already in it.");
-        }
 
-        return await HomeRefusal(settings, identity, seams, ct) is { } vanished
-            ? new BackupGuarded.Refused(vanished)
-            : await Writable(settings.Home, seams, ct) is { } readOnly ? new BackupGuarded.Refused(readOnly) : new BackupGuarded.Ready(identity, settings.Home);
+        return InThisHome(identity, settings)
+            ? await HomedAsync(settings, identity!, seams, ct)
+            : Refuse(NoSeries, $"No backup series was started in {settings.Folder}. Start one there (\"Start a new series here\"), or continue the series that is already in it.");
+    }
+
+    private static bool InThisHome(BackupIdentity? identity, BackupSettings settings) => identity is not null && SamePath(identity.Home, settings.Home);
+
+    private static async Task<BackupGuarded> HomedAsync(BackupSettings settings, BackupIdentity identity, BackupFolderSeams seams, CancellationToken ct)
+    {
+        var refusal = await HomeRefusal(settings, identity, seams, ct) ?? await Writable(settings.Home, seams, ct);
+
+        return refusal is null ? new BackupGuarded.Ready(identity, settings.Home) : new BackupGuarded.Refused(refusal);
     }
 
     /// <summary>The refusal that holds for the FOLDER alone, for a run and for a series press alike: it is not there, or it overlaps the data folder on real paths.</summary>
@@ -71,11 +76,15 @@ internal static class BackupHomeGuard
                 $"The backup folder {settings.Folder} could not be found, or did not answer in {seams.Bound.TotalSeconds:0} seconds. Nothing was written. Check that the drive or share is there; coai never makes this folder itself.");
         }
 
+        return Overlap(settings);
+    }
+
+    private static BackupRefusal? Overlap(BackupSettings settings)
+    {
         var folder = RealPath.Resolve(settings.Folder);
         var data = RealPath.Resolve(settings.DataDir);
-        var insensitive = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
-        return folder.Ok && data.Ok && BackupSettings.Overlaps(folder.Path, data.Path, insensitive)
+        return folder.Ok && data.Ok && BackupSettings.Overlaps(folder.Path, data.Path, BackupSettings.CaseInsensitivePlatform)
             ? new BackupRefusal(FolderOverlapsData, $"The backup folder {settings.Folder} is the data folder, is inside it, or holds it, once links are followed. Name a folder somewhere else, on another disk if you can.")
             : null;
     }
@@ -83,14 +92,9 @@ internal static class BackupHomeGuard
     private static async Task<BackupRefusal?> HomeRefusal(BackupSettings settings, BackupIdentity identity, BackupFolderSeams seams, CancellationToken ct)
     {
         var (answered, marker) = await seams.Bounded(() => ReadMarker(settings.Home), ct);
-        if (!answered || marker is null)
+        if (MarkerRefusal(settings, identity, answered, marker) is { } refused)
         {
-            return new BackupRefusal(HomeVanished, $"The backup home {settings.Home} has no marker, so the folder is not mounted, was emptied, or was never this series' home. Nothing was written. Start a new series or continue one on the Setup page.");
-        }
-
-        if (!string.Equals(marker.Id, identity.Id, StringComparison.Ordinal))
-        {
-            return new BackupRefusal(OtherInstallation, $"The backup home {settings.Home} belongs to another installation (its id is not this one's). Nothing was written. Choose another folder, or continue that series on purpose.");
+            return refused;
         }
 
         var (_, volume) = await seams.Bounded(() => seams.VolumeOf(settings.Folder), ct);
@@ -99,6 +103,13 @@ internal static class BackupHomeGuard
             ? new BackupRefusal(HomeVanished, $"The backup folder {settings.Folder} is on another volume than the series was made on ({identity.Volume.Mount}, {identity.Volume.FileSystem}), so a drive was swapped or is not mounted. Nothing was written.")
             : null;
     }
+
+    private static BackupRefusal? MarkerRefusal(BackupSettings settings, BackupIdentity identity, bool answered, BackupHomeMarker? marker) =>
+        !answered || marker is null
+            ? new BackupRefusal(HomeVanished, $"The backup home {settings.Home} has no marker, so the folder is not mounted, was emptied, or was never this series' home. Nothing was written. Start a new series or continue one on the Setup page.")
+            : !string.Equals(marker.Id, identity.Id, StringComparison.Ordinal)
+                ? new BackupRefusal(OtherInstallation, $"The backup home {settings.Home} belongs to another installation (its id is not this one's). Nothing was written. Choose another folder, or continue that series on purpose.")
+                : null;
 
     private static async Task<BackupRefusal?> Writable(string home, BackupFolderSeams seams, CancellationToken ct)
     {

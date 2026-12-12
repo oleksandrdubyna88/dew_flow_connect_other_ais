@@ -104,8 +104,8 @@ public sealed class DetachedLauncher(IProcessLauncher processes, Func<DetachSpec
         var request = road switch
         {
             "systemd-run" => new ProcessRequest("systemd-run", SystemdRunArguments(spec), spec.WorkingDirectory),
-            "setsid" => new ProcessRequest("/bin/sh", SetsidShellArguments(spec), spec.WorkingDirectory),
-            _ => new ProcessRequest("/bin/sh", NohupShellArguments(spec), spec.WorkingDirectory),
+            "setsid" => new ProcessRequest("/bin/sh", SetsidShellArguments(spec), spec.WorkingDirectory) with { Environment = OverridesOf(spec) },
+            _ => new ProcessRequest("/bin/sh", NohupShellArguments(spec), spec.WorkingDirectory) with { Environment = OverridesOf(spec) },
         };
         try
         {
@@ -124,6 +124,14 @@ public sealed class DetachedLauncher(IProcessLauncher processes, Func<DetachSpec
             return (false, e.Message);
         }
     }
+
+    /// <summary>
+    /// The names a spec puts in the program's environment, as the override list of a <see cref="ProcessRequest"/>. The shell roads hand them to the <c>sh</c> that starts the program, which passes
+    /// its whole environment on, so the program finds them. The rule is the same on every road (<see cref="SystemdRunArguments"/>, <see cref="WindowsDetach.EnvironmentBlock"/>): the spec's value stands over the
+    /// caller's for its name, and every other name is the caller's.
+    /// </summary>
+    private static IReadOnlyDictionary<string, string?> OverridesOf(DetachSpec spec) =>
+        (spec.Environment ?? new Dictionary<string, string>()).ToDictionary(pair => pair.Key, pair => (string?)pair.Value, StringComparer.Ordinal);
 
     private static string Short(string text)
     {

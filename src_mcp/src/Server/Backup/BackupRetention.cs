@@ -39,47 +39,29 @@ internal static class BackupRetention
         var keptIds = kept.Select(point => point.Id).ToHashSet(StringComparer.Ordinal);
         var named = kept.SelectMany(point => point.Manifest!.Files).Select(entry => (entry.In, entry.StoredPath)).ToHashSet();
         var run = new Pruning(layout, home, clock, named, at);
-        foreach (var point in points.Skip(Keep))
-        {
-            if (run.Pinned())
-            {
-                return run.Result(kept, stopped: true);
-            }
+        var stopped = run.ExpireAll(points.Skip(Keep).Select(point => point.Id)) || run.TidyAll(ids.Reverse().Where(id => !keptIds.Contains(id)));
 
-            run.Expire(point.Id);
-        }
-
-        foreach (var id in ids.Reverse())
-        {
-            if (keptIds.Contains(id))
-            {
-                continue;
-            }
-
-            if (run.Pinned())
-            {
-                return run.Result(kept, stopped: true);
-            }
-
-            run.Tidy(id);
-        }
-
-        return run.Result(kept, stopped: false);
+        return run.Result(kept, stopped);
     }
 
-    /// <summary>Whether a pin that is not older than <see cref="PinFresh"/> is in the home.</summary>
+    /// <summary>Whether a pin that is not older than <see cref="PinFresh"/> is in the home. A pins folder that is not there has none; one that cannot be read is not proof that there is none, so it counts as a pin.</summary>
     public static bool IsPinned(string home, TimeProvider clock)
     {
-        var folder = Path.Combine(home, PinsFolder);
         try
         {
-            return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.json").Any(pin => clock.GetUtcNow() - new DateTimeOffset(File.GetLastWriteTimeUtc(pin), TimeSpan.Zero) < PinFresh);
+            return Directory.EnumerateFiles(Path.Combine(home, PinsFolder), "*.json").Any(pin => IsFresh(pin, clock));
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return true; // a pins folder that cannot be read is not proof that there is none: stop
         }
     }
+
+    private static bool IsFresh(string pin, TimeProvider clock) => clock.GetUtcNow() - new DateTimeOffset(File.GetLastWriteTimeUtc(pin), TimeSpan.Zero) < PinFresh;
 
     private sealed class Pruning(BackupLayout layout, string home, TimeProvider clock, HashSet<(string In, string StoredPath)> named, Action<string>? at)
     {
@@ -93,22 +75,49 @@ internal static class BackupRetention
         public BackupPruneResult Result(List<(string Id, BackupManifest? Manifest)> kept, bool stopped) =>
             new([.. kept.Select(point => point.Id)], _expired, _folders, _files, stopped, _failures);
 
-        public void Expire(string id)
+        /// <summary>Takes the <c>complete.json</c> off each restore point; true when a pin stopped it.</summary>
+        public bool ExpireAll(IEnumerable<string> ids)
         {
-            var complete = Path.Combine(home, id, BackupRestorePoints.CompleteFile);
-            if (!File.Exists(complete))
+            foreach (var id in ids)
             {
-                return;
+                if (Pinned())
+                {
+                    return true;
+                }
+
+                Expire(id);
             }
 
-            if (Try(() => File.Delete(complete)))
+            return false;
+        }
+
+        /// <summary>Tidies each folder that no kept restore point names; true when a pin stopped it.</summary>
+        public bool TidyAll(IEnumerable<string> ids)
+        {
+            foreach (var id in ids)
+            {
+                if (Pinned())
+                {
+                    return true;
+                }
+
+                Tidy(id);
+            }
+
+            return false;
+        }
+
+        private void Expire(string id)
+        {
+            var complete = Path.Combine(home, id, BackupRestorePoints.CompleteFile);
+            if (File.Exists(complete) && Try(() => File.Delete(complete)))
             {
                 _expired++;
                 at?.Invoke($"expired:{id}");
             }
         }
 
-        public void Tidy(string id)
+        private void Tidy(string id)
         {
             var folder = Path.Combine(home, id);
             if (!IsPlainFolder(folder))
@@ -116,19 +125,24 @@ internal static class BackupRetention
                 return;
             }
 
-            if (!named.Any(pair => pair.In == id))
+            if (named.Any(pair => pair.In == id))
             {
-                if (Try(() => GitScratch.DeleteEvenIfReadOnly(folder)))
-                {
-                    BackupHolds.Remove(layout, id);
-                    _folders++;
-                    at?.Invoke($"removed:{id}");
-                }
-
-                return;
+                TidyFiles(id);
             }
+            else
+            {
+                RemoveFolder(id, folder);
+            }
+        }
 
-            TidyFiles(id);
+        private void RemoveFolder(string id, string folder)
+        {
+            if (Try(() => GitScratch.DeleteEvenIfReadOnly(folder)))
+            {
+                BackupHolds.Remove(layout, id);
+                _folders++;
+                at?.Invoke($"removed:{id}");
+            }
         }
 
         private void TidyFiles(string id)
@@ -138,25 +152,35 @@ internal static class BackupRetention
             List<string> left = [];
             foreach (var stored in holds)
             {
-                if (named.Contains((id, stored)))
-                {
-                    left.Add(stored);
-                }
-                else if (RemoveFile(data, stored))
-                {
-                    _files++;
-                }
-                else
+                if (!Removed(id, data, stored))
                 {
                     left.Add(stored);
                 }
             }
 
-            if (left.Count != holds.Count)
+            RecordLeft(id, holds.Count, left);
+        }
+
+        private void RecordLeft(string id, int before, List<string> left)
+        {
+            if (left.Count != before)
             {
                 Try(() => BackupHolds.Write(layout, id, left));
                 at?.Invoke($"pruned:{id}");
             }
+        }
+
+        /// <summary>Whether the stored file was removed: not one a kept restore point names, and the delete worked.</summary>
+        private bool Removed(string id, string data, string stored)
+        {
+            if (named.Contains((id, stored)) || !RemoveFile(data, stored))
+            {
+                return false;
+            }
+
+            _files++;
+
+            return true;
         }
 
         private bool RemoveFile(string data, string stored)
@@ -169,7 +193,7 @@ internal static class BackupRetention
 
             var target = stored.EndsWith(".gz", StringComparison.Ordinal) ? resolved.Path + ".gz" : resolved.Path!;
 
-            return !File.Exists(target) || Try(() => File.Delete(target));
+            return Try(() => File.Delete(target)); // a file that is not there is deleted already: File.Delete does not throw for it
         }
 
         private static string StripGzip(string stored) => stored == "coai.db.gz" ? "coai.db" : stored;

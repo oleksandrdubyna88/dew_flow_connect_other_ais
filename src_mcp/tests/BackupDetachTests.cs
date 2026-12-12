@@ -159,14 +159,15 @@ public sealed class BackupDetachTests
     }
 
     [Fact]
-    public async Task AChildThatNeverTakesItsLeaseIsExit74_AfterTheWait()
+    public async Task AChildThatNeverTakesItsLeaseIsExit74_AfterTheWait_WithAnUnknownOutcomeThatNamesTheStatus()
     {
         using var bed = await Make();
 
         var ran = await Run(bed, _ => Task.FromResult(Started), TimeSpan.FromMilliseconds(400));
 
         ran.Exit.Should().Be(74);
-        ran.Out.GetProperty("reason").GetString().Should().Be("not-started");
+        ran.Out.GetProperty("reason").GetString().Should().Be("outcome-unknown");
+        ran.Out.GetProperty("sentence").GetString().Should().Contain("--backup-status").And.NotContain("nothing is running");
     }
 
     [Fact]

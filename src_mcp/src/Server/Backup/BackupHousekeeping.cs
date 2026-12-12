@@ -29,41 +29,65 @@ internal static class BackupHousekeeping
     /// </summary>
     public static void TidyStaging(BackupLayout layout, string currentRunId, Func<BackupRunning?, bool> knownDead, DateTimeOffset now)
     {
-        if (!Directory.Exists(layout.Staging))
+        foreach (var folder in StagingFolders(layout))
         {
-            return;
-        }
-
-        foreach (var folder in Directory.EnumerateDirectories(layout.Staging))
-        {
-            var id = Path.GetFileName(folder);
-            if (id != currentRunId && BackupIds.IsId(id) && (knownDead(BackupStateStore.ReadRun(layout, id)) || Older(id, now, QuarantineKeeps)))
+            if (IsLeftover(layout, folder, currentRunId, knownDead, now))
             {
                 TryDelete(folder);
             }
         }
     }
 
+    /// <summary>The staging folders there are. A staging folder that is not there has none; one that cannot be read is a failure of the run (<c>write-failed</c>), never "none".</summary>
+    private static List<string> StagingFolders(BackupLayout layout)
+    {
+        try
+        {
+            return [.. Directory.EnumerateDirectories(layout.Staging)];
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return [];
+        }
+    }
+
+    private static bool IsLeftover(BackupLayout layout, string folder, string currentRunId, Func<BackupRunning?, bool> knownDead, DateTimeOffset now)
+    {
+        var id = Path.GetFileName(folder);
+
+        return id != currentRunId && BackupIds.IsId(id) && (knownDead(BackupStateStore.ReadRun(layout, id)) || Older(id, now, QuarantineKeeps));
+    }
+
     public static void TidyHome(string home, BackupLayout layout, string currentRunId, Func<BackupRunning?, bool> knownDead, DateTimeOffset now)
     {
         foreach (var folder in Directory.EnumerateDirectories(home))
         {
-            var name = Path.GetFileName(folder);
-            var id = BackupIds.IdOfFolder(name);
-            if (id.Length == 0 || id == currentRunId || BackupIds.IsId(name))
+            var id = IdToTidy(folder, currentRunId);
+            if (id.Length > 0)
             {
-                continue;
+                TidyOne(folder, home, id, knownDead(BackupStateStore.ReadRun(layout, id)), now);
             }
+        }
+    }
 
-            var dead = knownDead(BackupStateStore.ReadRun(layout, id));
-            if (name.EndsWith(BackupIds.PartialSuffix, StringComparison.Ordinal))
-            {
-                TidyPartial(folder, home, id, dead);
-            }
-            else if (dead || Older(id, now, QuarantineKeeps))
-            {
-                TryDelete(folder);
-            }
+    /// <summary>The run id of a folder that is an unfinished or quarantined leftover of another run, or empty for any other folder.</summary>
+    private static string IdToTidy(string folder, string currentRunId)
+    {
+        var name = Path.GetFileName(folder);
+        var id = BackupIds.IdOfFolder(name);
+
+        return id.Length == 0 || id == currentRunId || BackupIds.IsId(name) ? string.Empty : id;
+    }
+
+    private static void TidyOne(string folder, string home, string id, bool dead, DateTimeOffset now)
+    {
+        if (Path.GetFileName(folder).EndsWith(BackupIds.PartialSuffix, StringComparison.Ordinal))
+        {
+            TidyPartial(folder, home, id, dead);
+        }
+        else if (dead || Older(id, now, QuarantineKeeps))
+        {
+            TryDelete(folder);
         }
     }
 

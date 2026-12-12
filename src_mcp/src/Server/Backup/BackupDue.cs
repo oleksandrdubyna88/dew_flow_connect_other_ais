@@ -37,23 +37,25 @@ public static class BackupDue
     public static BackupDueAnswer Of(BackupSchedule schedule, BackupHistory history, TimeProvider clock)
     {
         var now = clock.GetUtcNow();
-        if (schedule == BackupSchedule.Off)
-        {
-            return new BackupDueAnswer(false, "schedule-off");
-        }
 
-        if (history.LastFailureUtc is { } failed && failed <= now && now - failed < AfterFailure)
-        {
-            return new BackupDueAnswer(false, "failed-recently");
-        }
-
-        return history.LastSuccessStartUtc switch
-        {
-            null => new BackupDueAnswer(true, "no-backup-yet"),
-            { } started when started > now => new BackupDueAnswer(true, "clock-set-back"),
-            { } started => schedule == BackupSchedule.Daily ? DailyAnswer(started, now, clock.LocalTimeZone) : EveryTwelveHoursAnswer(started, now),
-        };
+        return NotAtAll(schedule, history, now) ?? Scheduled(schedule, history.LastSuccessStartUtc, now, clock.LocalTimeZone);
     }
+
+    private static BackupDueAnswer? NotAtAll(BackupSchedule schedule, BackupHistory history, DateTimeOffset now) =>
+        schedule == BackupSchedule.Off ? new BackupDueAnswer(false, "schedule-off")
+        : FailedRecently(history, now) ? new BackupDueAnswer(false, "failed-recently")
+        : null;
+
+    private static bool FailedRecently(BackupHistory history, DateTimeOffset now) =>
+        history.LastFailureUtc is { } failed && failed <= now && now - failed < AfterFailure;
+
+    private static BackupDueAnswer Scheduled(BackupSchedule schedule, DateTimeOffset? lastStart, DateTimeOffset now, TimeZoneInfo zone) =>
+        lastStart is not { } started ? new BackupDueAnswer(true, "no-backup-yet") : Since(schedule, started, now, zone);
+
+    private static BackupDueAnswer Since(BackupSchedule schedule, DateTimeOffset started, DateTimeOffset now, TimeZoneInfo zone) =>
+        started > now ? new BackupDueAnswer(true, "clock-set-back")
+        : schedule == BackupSchedule.Daily ? DailyAnswer(started, now, zone)
+        : EveryTwelveHoursAnswer(started, now);
 
     /// <summary>The local calendar date of the moment, five hours earlier on the wall clock, in <paramref name="zone"/>.</summary>
     public static DateOnly BackupDayOf(DateTimeOffset moment, TimeZoneInfo zone) =>

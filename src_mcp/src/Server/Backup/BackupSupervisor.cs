@@ -76,23 +76,14 @@ internal static class BackupSupervisor
     }
 
     /// <summary>The refusals that need no lease: no folder chosen, no series started in it, or no data folder. D13's 78.</summary>
-    internal static BackupRunOutcome? PreconditionOf(BackupSettings settings)
-    {
-        var layout = new BackupLayout(settings.DataDir);
-        if (!Directory.Exists(settings.DataDir))
-        {
-            return Refuse("no-data-folder", $"The data folder {settings.DataDir} is not there, so there is nothing to back up. coai never makes a named data folder.");
-        }
+    internal static BackupRunOutcome? PreconditionOf(BackupSettings settings) =>
+        !Directory.Exists(settings.DataDir) ? Refuse("no-data-folder", $"The data folder {settings.DataDir} is not there, so there is nothing to back up. coai never makes a named data folder.")
+        : !settings.HasFolder ? Refuse(BackupHomeGuard.NoFolder, "No backup folder is chosen, so nothing is backed up. Choose one on the Setup page.")
+        : InThisSeries(settings) ? null
+        : Refuse(BackupHomeGuard.NoSeries, $"No backup series was started in {settings.Folder}. Start one there (\"Start a new series here\"), or continue the series that is already in it.");
 
-        if (!settings.HasFolder)
-        {
-            return Refuse(BackupHomeGuard.NoFolder, "No backup folder is chosen, so nothing is backed up. Choose one on the Setup page.");
-        }
-
-        return BackupStateStore.ReadIdentity(layout) is { } identity && BackupHomeGuard.SamePath(identity.Home, settings.Home)
-            ? null
-            : Refuse(BackupHomeGuard.NoSeries, $"No backup series was started in {settings.Folder}. Start one there (\"Start a new series here\"), or continue the series that is already in it.");
-    }
+    private static bool InThisSeries(BackupSettings settings) =>
+        BackupStateStore.ReadIdentity(new BackupLayout(settings.DataDir)) is { } identity && BackupHomeGuard.SamePath(identity.Home, settings.Home);
 
     private static async Task<BackupRunOutcome> Supervise(BackupSupervisorOptions options, BackupLayout layout, BackupState before, string runId, CancellationToken ct)
     {
@@ -121,50 +112,29 @@ internal static class BackupSupervisor
     /// <summary>Watches the worker until it ends or a limit comes. Returns the limit's word, or empty when the host ended by itself.</summary>
     private static async Task<string> Watch(BackupSupervisorOptions options, BackupLayout layout, BackupRunning first, Task<int> host, CancellationToken ct)
     {
-        var clock = options.Clock;
-        var begun = clock.GetTimestamp();
-        var lastMove = begun;
-        var lastBytes = -1L;
-        var running = first;
+        var watch = new BackupWatch(options, layout, first);
         while (!host.IsCompleted)
         {
-            await Task.WhenAny(host, Task.Delay(options.Limits.Poll, clock, CancellationToken.None));
+            await Task.WhenAny(host, Task.Delay(options.Limits.Poll, options.Clock, CancellationToken.None));
             if (ct.IsCancellationRequested)
             {
                 return Cancelled;
             }
 
-            if (host.IsCompleted)
+            if (Reached(watch, host) is { } limit)
             {
-                break;
-            }
-
-            if (BackupStateStore.ReadProgress(layout, first.RunId) is { } progress)
-            {
-                running = Moved(layout, running, progress);
-                if (progress.BytesDone != lastBytes)
-                {
-                    lastBytes = progress.BytesDone;
-                    lastMove = clock.GetTimestamp();
-                }
-            }
-
-            if (clock.GetElapsedTime(lastMove) >= options.Limits.Stalled)
-            {
-                return Stalled;
-            }
-
-            if (clock.GetElapsedTime(begun) >= options.Limits.TooLong)
-            {
-                return TooLong;
+                return limit;
             }
         }
 
         return string.Empty;
     }
 
+    /// <summary>The limit that has come while the worker still runs, or null.</summary>
+    private static string? Reached(BackupWatch watch, Task<int> host) => host.IsCompleted ? null : watch.Limit();
+
     /// <summary>Copies the worker's progress into <c>state.json</c> (the supervisor's file) and the run record, when it changed.</summary>
-    private static BackupRunning Moved(BackupLayout layout, BackupRunning now, BackupProgress progress)
+    internal static BackupRunning Moved(BackupLayout layout, BackupRunning now, BackupProgress progress)
     {
         var next = now with
         {
@@ -206,32 +176,22 @@ internal static class BackupSupervisor
         return new Attempt(before with { LastAttempt = failed, Running = null }, new BackupRunOutcome(74, BackupRunOutcome.Failed, reason, sentence, running.RunId, null));
     }
 
-    private static (BackupWorkerResult? Result, string Reason, string Sentence) Judge(BackupSupervisorOptions options, BackupLayout layout, string runId, Task<int> host, string limit)
+    private static (BackupWorkerResult? Result, string Reason, string Sentence) Judge(BackupSupervisorOptions options, BackupLayout layout, string runId, Task<int> host, string limit) =>
+        LimitSentence(options.Limits, limit) is { } sentence ? (null, limit, sentence) : Reported(BackupStateStore.ReadProgress(layout, runId)?.Result, host);
+
+    /// <summary>The sentence for a limit that ended the run, or null when the worker ended by itself.</summary>
+    private static string? LimitSentence(BackupLimits limits, string limit) => limit switch
     {
-        var limits = options.Limits;
-        if (limit == Stalled)
-        {
-            return (null, Stalled, $"The backup wrote no byte for {limits.Stalled.TotalMinutes:0.##} minutes, so it was ended. The earlier restore points are untouched; the next backup tries again.");
-        }
+        Stalled => $"The backup wrote no byte for {limits.Stalled.TotalMinutes:0.##} minutes, so it was ended. The earlier restore points are untouched; the next backup tries again.",
+        TooLong => $"The backup ran for {limits.TooLong.TotalHours:0.##} hours, so it was ended. The earlier restore points are untouched; the next backup tries again.",
+        Cancelled => "The backup was stopped before it ended. Nothing was marked complete.",
+        _ => null,
+    };
 
-        if (limit == TooLong)
-        {
-            return (null, TooLong, $"The backup ran for {limits.TooLong.TotalHours:0.##} hours, so it was ended. The earlier restore points are untouched; the next backup tries again.");
-        }
-
-        if (limit == Cancelled)
-        {
-            return (null, Cancelled, "The backup was stopped before it ended. Nothing was marked complete.");
-        }
-
-        var answer = BackupStateStore.ReadProgress(layout, runId)?.Result;
-
-        return answer is { Ok: true }
-            ? (answer, string.Empty, string.Empty)
-            : answer is not null
-                ? (answer, answer.Reason, answer.Sentence)
-                : (null, BackupWorker.WriteFailed, $"The backup worker ended (exit {(host.IsCompletedSuccessfully ? host.Result : -1)}) without saying how, so nothing was marked complete.");
-    }
+    private static (BackupWorkerResult? Result, string Reason, string Sentence) Reported(BackupWorkerResult? answer, Task<int> host) =>
+        answer is null ? (null, BackupWorker.WriteFailed, $"The backup worker ended (exit {(host.IsCompletedSuccessfully ? host.Result : -1)}) without saying how, so nothing was marked complete.")
+        : answer.Ok ? (answer, string.Empty, string.Empty)
+        : (answer, answer.Reason, answer.Sentence);
 
     private static void Notify(BackupSupervisorOptions options, BackupAttempt? previous, BackupRunOutcome outcome)
     {
@@ -255,10 +215,7 @@ internal static class BackupSupervisor
 
         var now = options.Clock.GetUtcNow();
         var twice = state.LastAttempt is { Result: BackupAttempt.Interrupted };
-        var failures = (state.LastAttempt is { Result: not BackupAttempt.Done } last ? last.FailuresInARow : 0) + 1;
-        var attempt = twice
-            ? new BackupAttempt(gone.RunId, BackupAttempt.Failed, BackupWorker.WriteFailed, "Two backups in a row ended without finishing and without saying why (the process was gone). Nothing was marked complete.", gone.StartedUtc, now, failures)
-            : new BackupAttempt(gone.RunId, BackupAttempt.Interrupted, "interrupted", "The last backup ended without finishing (its process was gone). Nothing was marked complete.", gone.StartedUtc, now, failures);
+        var attempt = InterruptedAttempt(gone, state.LastAttempt, twice, now);
         var recorded = state with { LastAttempt = attempt, Running = null };
         BackupStateStore.WriteState(layout, recorded);
         if (twice && BackupNotices.IsDue(attempt.Reason, state.LastAttempt, now, options.Clock.LocalTimeZone))
@@ -269,34 +226,56 @@ internal static class BackupSupervisor
         return recorded;
     }
 
-    private static string NewestId(BackupState state) =>
-        string.CompareOrdinal(state.LastSuccess?.Id ?? string.Empty, state.LastAttempt?.RunId ?? string.Empty) >= 0 ? state.LastSuccess?.Id ?? string.Empty : state.LastAttempt!.RunId;
+    private static BackupAttempt InterruptedAttempt(BackupRunning gone, BackupAttempt? last, bool twice, DateTimeOffset now) =>
+        twice
+            ? new BackupAttempt(gone.RunId, BackupAttempt.Failed, BackupWorker.WriteFailed, "Two backups in a row ended without finishing and without saying why (the process was gone). Nothing was marked complete.", gone.StartedUtc, now, FailuresAfter(last))
+            : new BackupAttempt(gone.RunId, BackupAttempt.Interrupted, "interrupted", "The last backup ended without finishing (its process was gone). Nothing was marked complete.", gone.StartedUtc, now, FailuresAfter(last));
+
+    /// <summary>How many failures in a row there are once one more is counted: the last attempt's count plus one, or one when it was a success or there was none.</summary>
+    private static int FailuresAfter(BackupAttempt? last) => (last is { Result: not BackupAttempt.Done } failed ? failed.FailuresInARow : 0) + 1;
+
+    private static string NewestId(BackupState state) => Later(state.LastSuccess?.Id, state.LastAttempt?.RunId);
+
+    private static string Later(string? first, string? second) => new[] { first ?? string.Empty, second ?? string.Empty }.Max(StringComparer.Ordinal)!;
 
     /// <summary>Removes the local progress and run records of runs older than a week, never the current one.</summary>
     private static void TidyLocal(BackupLayout layout, string currentRunId, DateTimeOffset now)
     {
-        foreach (var folder in new[] { layout.Progress, layout.Runs })
+        foreach (var file in new[] { layout.Progress, layout.Runs }.SelectMany(JsonFilesIn).Where(file => IsOldRecord(file, currentRunId, now)))
         {
-            if (!Directory.Exists(folder))
-            {
-                continue;
-            }
+            TryDelete(file);
+        }
+    }
 
-            foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
-            {
-                var id = Path.GetFileNameWithoutExtension(file);
-                if (id != currentRunId && BackupIds.MomentOf(id) is { } moment && now - moment > BackupHousekeeping.QuarantineKeeps)
-                {
-                    try
-                    {
-                        File.Delete(file);
-                    }
-                    catch (IOException)
-                    {
-                        // left for the next run
-                    }
-                }
-            }
+    /// <summary>The records of a local folder. A folder that is not there has none; one that cannot be read fails the run (<c>write-failed</c>).</summary>
+    private static List<string> JsonFilesIn(string folder)
+    {
+        try
+        {
+            return [.. Directory.EnumerateFiles(folder, "*.json")];
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return [];
+        }
+    }
+
+    private static bool IsOldRecord(string file, string currentRunId, DateTimeOffset now)
+    {
+        var id = Path.GetFileNameWithoutExtension(file);
+
+        return id != currentRunId && BackupIds.MomentOf(id) is { } moment && now - moment > BackupHousekeeping.QuarantineKeeps;
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (IOException)
+        {
+            // left for the next run
         }
     }
 

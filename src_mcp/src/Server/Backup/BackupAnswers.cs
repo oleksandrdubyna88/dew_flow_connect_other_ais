@@ -27,14 +27,13 @@ internal sealed record BackupModeAnswer(
 
     public string ToJson() => JsonSerializer.Serialize(this, ServerJsonContext.Default.BackupModeAnswer);
 
-    public static BackupModeAnswer Of(BackupRunOutcome outcome) => new(
-        outcome.Result,
-        outcome.Reason.Length == 0 ? null : outcome.Reason,
-        outcome.Sentence.Length == 0 ? null : outcome.Sentence,
-        outcome.RunId.Length == 0 ? null : outcome.RunId,
-        Files: outcome.Success?.Files,
-        Bytes: outcome.Success?.Bytes,
-        CopiedFiles: outcome.Success?.CopiedFiles,
-        CopiedBytes: outcome.Success?.CopiedBytes,
-        DatabaseEncoding: outcome.Success?.DatabaseEncoding);
+    public static BackupModeAnswer Of(BackupRunOutcome outcome) =>
+        WithCounts(new BackupModeAnswer(outcome.Result, NullIfEmpty(outcome.Reason), NullIfEmpty(outcome.Sentence), NullIfEmpty(outcome.RunId)), outcome.Success);
+
+    private static string? NullIfEmpty(string text) => text.Length == 0 ? null : text;
+
+    private static BackupModeAnswer WithCounts(BackupModeAnswer answer, BackupSuccess? success) =>
+        success is null
+            ? answer
+            : answer with { Files = success.Files, Bytes = success.Bytes, CopiedFiles = success.CopiedFiles, CopiedBytes = success.CopiedBytes, DatabaseEncoding = success.DatabaseEncoding };
 }

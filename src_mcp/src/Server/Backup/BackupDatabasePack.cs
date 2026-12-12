@@ -8,6 +8,9 @@ namespace CoaiMcp.Server;
 /// <param name="Encoding"><c>gzip</c> or null.</param>
 internal sealed record BackupPackedDatabase(string File, string? Encoding, string PlainSha256, long PlainSize);
 
+/// <summary>What a test may do between the check of the source and SQLite's open of it.</summary>
+internal sealed record BackupDatabaseSeams(Action? AfterCheck = null);
+
 /// <summary>Why the snapshot was refused: the one word of D14 and its sentence.</summary>
 internal sealed record BackupSnapshotRefusal(string Reason, string Sentence);
 
@@ -34,7 +37,7 @@ internal static class BackupDatabasePack
     /// Empties <paramref name="staging"/>, snapshots <paramref name="databaseFile"/> into it and chooses the encoding. Either a packed database or the refusal. A
     /// database that is not there is no refusal: the answer is null and the run backs up the files alone.
     /// </summary>
-    public static (BackupPackedDatabase? Packed, BackupSnapshotRefusal? Refusal) Pack(string databaseFile, string staging, Action<int>? onBytes = null)
+    public static (BackupPackedDatabase? Packed, BackupSnapshotRefusal? Refusal) Pack(string databaseFile, string staging, Action<int>? onBytes = null, BackupDatabaseSeams? seams = null)
     {
         Empty(staging);
         var looked = Look(databaseFile);
@@ -44,29 +47,57 @@ internal static class BackupDatabasePack
         }
 
         var plain = Path.Combine(staging, PlainName);
-        try
+        if (Snapshot(databaseFile, plain, seams) is { } refusal)
         {
-            var taken = DatabaseSnapshot.Take(databaseFile, plain);
-            if (!taken.Inspection.Sound)
-            {
-                return (null, new BackupSnapshotRefusal(SnapshotFailed, "The snapshot of the database did not pass its own check (integrity or schema step), so it was not backed up. The next backup tries again."));
-            }
-        }
-        catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException)
-        {
-            return (null, new BackupSnapshotRefusal(SnapshotFailed, $"The database could not be snapshotted: {e.Message}"));
+            return (null, refusal);
         }
 
         return (Choose(plain, Path.Combine(staging, GzipName), onBytes), null);
     }
+
+    private static BackupSnapshotRefusal Failed(string sentence) => new(SnapshotFailed, sentence);
+
+    /// <summary>
+    /// The snapshot of the VERIFIED file: <c>coai.db</c> is opened by the handle road first, held while SQLite opens the same path, and the copy is made only if SQLite's connection
+    /// is on that file (<see cref="BackupVerifiedDatabase"/>). Null when the snapshot is in <paramref name="plain"/> and sound; else the refusal.
+    /// </summary>
+    private static BackupSnapshotRefusal? Snapshot(string databaseFile, string plain, BackupDatabaseSeams? seams)
+    {
+        try
+        {
+            var (held, refusal) = BackupVerifiedDatabase.Open(databaseFile);
+            if (held is null)
+            {
+                return refusal ?? Failed("The database could not be snapshotted: coai.db was gone when it was opened.");
+            }
+
+            using (held)
+            {
+                Between(seams);
+
+                return Verdict(DatabaseSnapshot.TakeBound(databaseFile, plain, held.SqliteHasIt));
+            }
+        }
+        catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            return Failed($"The database could not be snapshotted: {e.Message}");
+        }
+    }
+
+    private static void Between(BackupDatabaseSeams? seams) => seams?.AfterCheck?.Invoke();
+
+    private static BackupSnapshotRefusal? Verdict(DatabaseSnapshotResult? taken) =>
+        taken is null ? BackupVerifiedDatabase.Redirected("SQLite opened another file than the one that was checked")
+        : taken.Inspection.Sound ? null
+        : Failed("The snapshot of the database did not pass its own check (integrity or schema step), so it was not backed up. The next backup tries again.");
 
     private sealed record Looked(bool Present, BackupSnapshotRefusal? Refusal);
 
     /// <summary>
     /// Whether there is a database file to snapshot. A file that is not there is no refusal (the run backs up the files alone); one that cannot be LOOKED AT (a folder that may not be
     /// searched, an I/O error) is a refusal naming the fault, because <see cref="File.Exists(string)"/> answers false for those too, and a run that went on without its database
-    /// would be taken for a complete backup. The database is opened by SQLite by path (it follows a link, as a person may have linked it to another disk); what it reads must pass the
-    /// snapshot's own integrity check, so a swapped-in file that is not this database is refused, and nothing is copied from it but a verified snapshot.
+    /// would be taken for a complete backup. SQLite opens the file by path, so the file is first opened by the verified handle road (no link, a regular file) and the connection is shown to be on it before anything is copied
+    /// (<see cref="BackupVerifiedDatabase"/>); the snapshot's own integrity check is the second line.
     /// </summary>
     private static Looked Look(string file)
     {

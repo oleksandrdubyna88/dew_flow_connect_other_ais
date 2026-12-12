@@ -47,10 +47,21 @@ internal static class DatabaseSnapshot
     /// <paramref name="destination"/>; the copy checked against the source's <c>user_version</c>. The caller names the destination and removes it — a
     /// refused copy is left where it is, because nothing here deletes.
     /// </summary>
-    public static DatabaseSnapshotResult Take(string databaseFile, string destination)
+    public static DatabaseSnapshotResult Take(string databaseFile, string destination) => TakeBound(databaseFile, destination, static () => true)!;
+
+    /// <summary>
+    /// <see cref="Take"/> with a check between the open and the copy: <paramref name="sourceIsVerified"/> is asked once the connection has read from its file, and when it says no
+    /// nothing is copied and the answer is null. The caller that holds a verified handle to the file uses it to show SQLite did not follow a swapped-in link.
+    /// </summary>
+    public static DatabaseSnapshotResult? TakeBound(string databaseFile, string destination, Func<bool> sourceIsVerified)
     {
         using var source = OpenReadOnly(databaseFile);
         var userVersion = UserVersionOf(source);
+        if (!sourceIsVerified())
+        {
+            return null;
+        }
+
         Copy(source, destination);
 
         return new DatabaseSnapshotResult(userVersion, Inspect(destination, userVersion, countRows: false));

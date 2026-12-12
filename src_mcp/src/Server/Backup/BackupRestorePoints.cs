@@ -33,28 +33,31 @@ internal static class BackupRestorePoints
     /// <summary>The restore point in <c>&lt;home&gt;/&lt;id&gt;</c>, or why it is none.</summary>
     public static BackupRestorePointRead Read(string home, string id)
     {
-        var folder = Path.Combine(home, id);
         try
         {
-            var completeFile = Path.Combine(folder, CompleteFile);
-            var manifestFile = Path.Combine(folder, ManifestFile);
-            if (!File.Exists(completeFile))
-            {
-                return Not("it has no complete.json");
-            }
-
-            var complete = JsonSerializer.Deserialize(File.ReadAllText(completeFile), ServerJsonContext.Default.BackupComplete);
-            var manifestText = File.ReadAllText(manifestFile);
-
-            return complete is null || complete.Id != id || complete.Format != BackupComplete.CurrentFormat
-                ? Not("its complete.json is not a complete.json of this folder")
-                : Judged(id, complete, manifestText);
+            return ReadFolder(Path.Combine(home, id), id);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
             return Not($"it could not be read: {e.Message}");
         }
     }
+
+    private static BackupRestorePointRead ReadFolder(string folder, string id)
+    {
+        var completeFile = Path.Combine(folder, CompleteFile);
+        if (!File.Exists(completeFile))
+        {
+            return Not("it has no complete.json");
+        }
+
+        var complete = JsonSerializer.Deserialize(File.ReadAllText(completeFile), ServerJsonContext.Default.BackupComplete);
+        var manifestText = File.ReadAllText(Path.Combine(folder, ManifestFile));
+
+        return IsOfThisFolder(complete, id) ? Judged(id, complete!, manifestText) : Not("its complete.json is not a complete.json of this folder");
+    }
+
+    private static bool IsOfThisFolder(BackupComplete? complete, string id) => complete is not null && complete.Id == id && complete.Format == BackupComplete.CurrentFormat;
 
     private static BackupRestorePointRead Judged(string id, BackupComplete complete, string manifestText)
     {

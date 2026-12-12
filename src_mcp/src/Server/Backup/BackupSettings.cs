@@ -49,30 +49,35 @@ public sealed record BackupSettings
     /// <summary>The settings, or the one refusal that stops a backup. The schedule word is checked first: an unknown word runs no backup.</summary>
     public static BackupSettingsRead Read(Func<string, string?> env)
     {
-        var schedule = BackupSchedules.Parse(env(BackupKeys.Schedule) is { } word && word.Trim().Length > 0 ? word : BackupSchedules.DailyWord);
+        var schedule = BackupSchedules.Parse(ScheduleWord(env));
         if (!schedule.Ok)
         {
             return BackupSettingsRead.Refuse("unknown-schedule", schedule.Why);
         }
 
-        var speed = SpeedOf(env(BackupKeys.MaxKbps)?.Trim() ?? string.Empty);
-        if (!speed.Ok)
-        {
-            return BackupSettingsRead.Refuse("bad-speed-cap", speed.Why);
-        }
+        var speed = SpeedOf(SpeedWord(env));
 
+        return speed.Ok ? Resolved(env, schedule.Value, speed.Value) : BackupSettingsRead.Refuse("bad-speed-cap", speed.Why);
+    }
+
+    private static string SpeedWord(Func<string, string?> env) => env(BackupKeys.MaxKbps)?.Trim() ?? string.Empty;
+
+    private static string ScheduleWord(Func<string, string?> env) => env(BackupKeys.Schedule) is { } word && word.Trim().Length > 0 ? word : BackupSchedules.DailyWord;
+
+    private static BackupSettingsRead Resolved(Func<string, string?> env, BackupSchedule schedule, int maxKbps)
+    {
         try
         {
             var side = PanelSettings.DataSide(env);
             var settings = new BackupSettings
             {
-                Schedule = schedule.Value,
-                MaxKbps = speed.Value,
+                Schedule = schedule,
+                MaxKbps = maxKbps,
                 DataDir = PanelSettings.DataDirectoryFor(env).Path,
                 Name = BackupHome.NameOf(side),
             };
 
-            return env(BackupKeys.Directory)?.Trim() is { Length: > 0 } named ? WithFolder(settings, named, side) : BackupSettingsRead.Of(settings);
+            return WithOptionalFolder(settings, env(BackupKeys.Directory)?.Trim() ?? string.Empty, side);
         }
         catch (InvalidOperationException e)
         {
@@ -80,6 +85,9 @@ public sealed record BackupSettings
             return BackupSettingsRead.Refuse("bad-data-side", e.Message);
         }
     }
+
+    private static BackupSettingsRead WithOptionalFolder(BackupSettings settings, string named, string side) =>
+        named.Length > 0 ? WithFolder(settings, named, side) : BackupSettingsRead.Of(settings);
 
     private static Outcome<int> SpeedOf(string text) =>
         text.Length == 0
@@ -103,7 +111,7 @@ public sealed record BackupSettings
     }
 
     /// <summary>Windows and macOS file systems do not tell <c>Data</c> from <c>data</c> by default; a refusal of too much is safer than a miss.</summary>
-    private static bool CaseInsensitivePlatform => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+    internal static bool CaseInsensitivePlatform => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
     /// <summary>
     /// Whether the two folders are the same, one is inside the other, or one holds the other — on the SPELLED paths, normalised, with no disk asked.

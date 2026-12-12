@@ -373,7 +373,7 @@ public sealed class BackupSupervisorTests
     public void EveryReasonOfTheNoticeIsAWordTheCodeKnows()
     {
         ServerNoticeCodes.All.Should().Contain(ServerNoticeCodes.BackupFailed);
-        BackupNotices.Reasons.Should().OnlyHaveUniqueItems().And.HaveCount(11);
+        BackupNotices.Reasons.Should().OnlyHaveUniqueItems().And.HaveCount(12);
         foreach (var reason in BackupNotices.Reasons)
         {
             var notice = BackupNotices.Of(reason, "a sentence", DateTimeOffset.UtcNow);

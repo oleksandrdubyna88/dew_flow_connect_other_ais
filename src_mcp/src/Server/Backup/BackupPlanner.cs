@@ -23,7 +23,7 @@ internal sealed record BackupPlanItem(string Path, string SourceFile, bool Appen
 /// </summary>
 internal static class BackupPlanner
 {
-    public static BackupPlan Make(string dataDir, ReadRoot root, BackupListing listing, BackupPackedDatabase? database, BackupManifest? previous, Func<BackupManifestEntry, bool> inHome, Action<int>? onBytes = null)
+    public static BackupPlan Make(string dataDir, ReadRoot root, BackupListing listing, BackupPackedDatabase? database, BackupManifest? previous, Func<IReadOnlyList<BackupManifestEntry>, IReadOnlySet<string>> presentIn, Action<int>? onBytes = null)
     {
         List<BackupLocalFile> local = [];
         if (database is not null)
@@ -37,7 +37,7 @@ internal static class BackupPlanner
 
             return new BackupLocalFile(file.Path, HashOf(root, file.Path, onBytes), file.Size, file.AppendOnly, source, null);
         }));
-        var diff = BackupDiffer.Of(previous, local, inHome);
+        var diff = BackupDiffer.Of(previous, local, presentIn);
 
         return new BackupPlan([.. diff.ToCopy.Select(file => new BackupPlanItem(file.Path, file.SourceFile, file.AppendOnly, file.Database))], diff.Carried, diff.Fallbacks);
     }

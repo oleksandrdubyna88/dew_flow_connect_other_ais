@@ -40,26 +40,35 @@ internal static class BackupSeries
         }
 
         var volume = seams.VolumeOf(settings.Folder);
-        if (!allowSameVolume && volume != BackupVolume.Unknown && volume == seams.VolumeOf(settings.DataDir))
-        {
-            return new BackupSeriesAnswer.SameVolume(
-                "This folder is on the same disk as your data, so it would not survive that disk failing. Nothing was made. Use it anyway only if you mean to.");
-        }
 
+        return OnTheDataDisk(settings, allowSameVolume, volume, seams)
+            ? new BackupSeriesAnswer.SameVolume(
+                "This folder is on the same disk as your data, so it would not survive that disk failing. Nothing was made. Use it anyway only if you mean to.")
+            : await MakeAsync(settings, layout, volume, seams, clock, ct);
+    }
+
+    private static bool OnTheDataDisk(BackupSettings settings, bool allowSameVolume, BackupVolume volume, BackupFolderSeams seams) =>
+        !allowSameVolume && volume != BackupVolume.Unknown && volume == seams.VolumeOf(settings.DataDir);
+
+    private static async Task<BackupSeriesAnswer> MakeAsync(
+        BackupSettings settings, BackupLayout layout, BackupVolume volume, BackupFolderSeams seams, TimeProvider clock, CancellationToken ct)
+    {
         var (answered, made) = await seams.Bounded(() => MakeHome(settings.Home, clock), ct);
         if (!answered || made is null)
         {
             return Refuse(BackupHomeGuard.FolderNotWritable, $"coai cannot make the backup home {settings.Home}, or it did not answer. Nothing was changed on your data.");
         }
 
-        if (made.Id.Length == 0)
-        {
-            return Refuse(HomeExists, $"The backup home {settings.Home} already holds a series. Continue that series (\"Continue this series here\") instead of starting another.");
-        }
+        return made.Id.Length == 0
+            ? Refuse(HomeExists, $"The backup home {settings.Home} already holds a series. Continue that series (\"Continue this series here\") instead of starting another.")
+            : Begun(settings, layout, made.Id, volume, clock);
+    }
 
-        BackupStateStore.WriteIdentity(layout, new BackupIdentity(BackupIdentity.CurrentFormat, made.Id, settings.Home, volume, clock.GetUtcNow()));
+    private static BackupSeriesAnswer Begun(BackupSettings settings, BackupLayout layout, string id, BackupVolume volume, TimeProvider clock)
+    {
+        BackupStateStore.WriteIdentity(layout, new BackupIdentity(BackupIdentity.CurrentFormat, id, settings.Home, volume, clock.GetUtcNow()));
 
-        return new BackupSeriesAnswer.Started(made.Id, settings.Home);
+        return new BackupSeriesAnswer.Started(id, settings.Home);
     }
 
     public static async Task<BackupSeriesAnswer> AdoptAsync(BackupSettings settings, BackupLayout layout, BackupFolderSeams seams, TimeProvider clock, CancellationToken ct)
@@ -70,20 +79,16 @@ internal static class BackupSeries
         }
 
         var (answered, found) = await seams.Bounded(() => Inspect(settings.Home), ct);
-        if (!answered || found is null)
-        {
-            return Refuse(BackupHomeGuard.HomeVanished, $"The backup home {settings.Home} has no marker, so there is no series to continue in it.");
-        }
 
-        if (found.Why.Length > 0)
-        {
-            return Refuse(found.Id.Length == 0 ? NoRestorePoint : BackupManifestValidator.BadManifest, found.Why);
-        }
-
-        BackupStateStore.WriteIdentity(layout, new BackupIdentity(BackupIdentity.CurrentFormat, found.Id, settings.Home, seams.VolumeOf(settings.Folder), clock.GetUtcNow()));
-
-        return new BackupSeriesAnswer.Started(found.Id, settings.Home);
+        return !answered || found is null
+            ? Refuse(BackupHomeGuard.HomeVanished, $"The backup home {settings.Home} has no marker, so there is no series to continue in it.")
+            : Adopted(settings, layout, found, seams, clock);
     }
+
+    private static BackupSeriesAnswer Adopted(BackupSettings settings, BackupLayout layout, Inspected found, BackupFolderSeams seams, TimeProvider clock) =>
+        found.Why.Length > 0
+            ? Refuse(found.Id.Length == 0 ? NoRestorePoint : BackupManifestValidator.BadManifest, found.Why)
+            : Begun(settings, layout, found.Id, seams.VolumeOf(settings.Folder), clock);
 
     private static async Task<BackupRefusal?> Common(BackupSettings settings, BackupFolderSeams seams, CancellationToken ct) =>
         settings.HasFolder

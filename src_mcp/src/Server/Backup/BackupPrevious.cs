@@ -51,21 +51,26 @@ internal static class BackupPrevious
         try
         {
             var file = layout.ManifestOf(id);
-            if (!File.Exists(file))
-            {
-                return null;
-            }
 
-            var text = File.ReadAllText(file);
-            var manifest = BackupRestorePoints.HashOf(text) == complete.ManifestSha256 ? BackupStateStore.ParseManifest(text) : null;
-
-            return manifest is not null && BackupManifestValidator.Check(manifest, id) is null ? manifest : null;
+            return File.Exists(file) ? Verified(File.ReadAllText(file), id, complete) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return null;
         }
     }
+
+    /// <summary>The manifest in <paramref name="text"/> when its hash is the one <c>complete.json</c> names and it passes D19; else null.</summary>
+    private static BackupManifest? Verified(string text, string id, BackupComplete complete)
+    {
+        var manifest = BackupRestorePoints.HashOf(text) == complete.ManifestSha256 ? BackupStateStore.ParseManifest(text) : null;
+
+        return manifest is not null && BackupManifestValidator.Check(manifest, id) is null ? manifest : null;
+    }
+
+    /// <summary>Which of <paramref name="entries"/> (by path) still have their bytes in the home: one look at each dated folder, not one at each file.</summary>
+    public static IReadOnlySet<string> PresentInHome(BackupLayout layout, string home, IReadOnlyList<BackupManifestEntry> entries) =>
+        BackupHomePresence.Of(layout, home, entries);
 
     /// <summary>Saves the manifest text a run published, as the local copy of that restore point.</summary>
     public static void SaveLocal(BackupLayout layout, string id, string manifestText)

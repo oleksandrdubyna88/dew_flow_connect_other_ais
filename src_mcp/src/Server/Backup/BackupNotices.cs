@@ -13,7 +13,7 @@ internal static class BackupNotices
     public static readonly IReadOnlyList<string> Reasons =
     [
         "folder-missing", "folder-not-writable", "folder-overlaps-data", "home-vanished", "other-installation",
-        "write-failed", "stalled", "too-long", "verify-failed", "snapshot-failed", "bad-manifest",
+        "write-failed", "stalled", "too-long", "verify-failed", "snapshot-failed", "bad-manifest", BackupWorker.SourceUnreadable,
     ];
 
     private const string Source = "backup";
@@ -47,6 +47,7 @@ internal static class BackupNotices
         "too-long" => "A backup ran for hours and was ended",
         "verify-failed" => "A backed-up file did not read back equal, so the backup was not marked complete",
         "snapshot-failed" => "The database could not be snapshotted, so no backup was made",
+        BackupWorker.SourceUnreadable => "A folder of your data could not be read, so no backup was made",
         _ => "A backup's manifest was refused, so nothing was changed",
     };
 
@@ -58,6 +59,7 @@ internal static class BackupNotices
         "other-installation" => "Choose another folder, or continue that series on purpose on the Setup page.",
         "stalled" or "too-long" => "The share may be slow or gone. The earlier restore points are untouched; the next backup tries again.",
         "verify-failed" => "The disk or share may be damaged. The earlier restore points are untouched.",
+        BackupWorker.SourceUnreadable => "Check the permissions of the folder named in the notice, and that the disk is healthy, then press Back up now. The earlier restore points are untouched.",
         _ => "The earlier restore points are untouched; the next backup tries again.",
     };
 }

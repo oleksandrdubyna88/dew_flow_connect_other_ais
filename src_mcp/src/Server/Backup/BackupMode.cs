@@ -52,28 +52,40 @@ internal static class BackupMode
             return BadArgument;
         }
 
-        var given = parsed.Value;
-        var effective = given.Env(env);
+        var effective = parsed.Value.Env(env);
         var read = BackupSettings.Read(effective);
         if (read is BackupSettingsRead.Refused { Refusal: var refusal })
         {
             return Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Refused, refusal.Reason, refusal.Sentence), Nothing);
         }
 
-        var settings = ((BackupSettingsRead.Usable)read).Settings;
+        return await DispatchAsync(parsed.Value, ((BackupSettingsRead.Usable)read).Settings, effective, output, note, clock, ct, seams);
+    }
+
+    private static async Task<int> DispatchAsync(
+        BackupArgs given, BackupSettings settings, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock, CancellationToken ct, BackupModeSeams? seams)
+    {
         if (given.Worker)
         {
             return await WorkerAsync(given, settings, output, clock, ct, seams);
         }
 
-        return given.IsSeriesPress
-            ? await PressAsync(given, settings, output, note, clock, ct, seams)
-            : given.IfDue && NotDue(settings, clock) is { } quiet
-                ? Answer(output, note, quiet, Done)
-                : given.Detach
-                    ? await BackupDetach.RunAsync(given, settings, effective, output, note, clock, ct, seams)
-                    : await SuperviseAsync(given, settings, effective, output, note, clock, ct, seams);
+        if (given.IsSeriesPress)
+        {
+            return await PressAsync(given, settings, output, note, clock, ct, seams);
+        }
+
+        return Quiet(given, settings, clock) is { } quiet ? Answer(output, note, quiet, Done) : await RunOnceAsync(given, settings, env, output, note, clock, ct, seams);
     }
+
+    /// <summary>With <c>--if-due</c>, the answer of a run that is not due; else none.</summary>
+    private static BackupModeAnswer? Quiet(BackupArgs given, BackupSettings settings, TimeProvider clock) => given.IfDue ? NotDue(settings, clock) : null;
+
+    private static async Task<int> RunOnceAsync(
+        BackupArgs given, BackupSettings settings, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock, CancellationToken ct, BackupModeSeams? seams) =>
+        given.Detach
+            ? await BackupDetach.RunAsync(given, settings, env, output, note, clock, ct, seams)
+            : await SuperviseAsync(given, settings, env, output, note, clock, ct, seams);
 
     /// <summary>Why a scheduled run has nothing to do, or null when one is due. A schedule that is off or no folder chosen is a quiet answer, not a failure.</summary>
     internal static BackupModeAnswer? NotDue(BackupSettings settings, TimeProvider clock)
@@ -92,12 +104,16 @@ internal static class BackupMode
         BackupArgs given, BackupSettings settings, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock, CancellationToken ct, BackupModeSeams? seams)
     {
         var limits = seams?.Limits ?? BackupLimits.Default;
-        var host = seams?.Host ?? ProductHost(settings, limits);
         var dir = PanelSettings.DataDirectoryFor(env);
-        var outcome = await BackupSupervisor.RunAsync(new BackupSupervisorOptions(settings, limits, clock, host, notice => ServerNotices.Append(dir, notice), given.PassedFlags), ct);
+        var options = new BackupSupervisorOptions(settings, limits, clock, HostOf(seams, settings, limits), notice => ServerNotices.Append(dir, notice), given.PassedFlags);
+        var outcome = await BackupSupervisor.RunAsync(options, ct);
 
         return Answer(output, note, BackupModeAnswer.Of(outcome), outcome.Exit);
     }
+
+    private static IBackupWorkerHost HostOf(BackupModeSeams? seams, BackupSettings settings, BackupLimits limits) => seams?.Host ?? ProductHost(settings, limits);
+
+    private static BackupFolderSeams FolderOf(BackupModeSeams? seams) => seams?.Folder ?? BackupFolderSeams.Real;
 
     private static BackupProcessHost ProductHost(BackupSettings settings, BackupLimits limits)
     {
@@ -108,12 +124,15 @@ internal static class BackupMode
 
     private static async Task<int> WorkerAsync(BackupArgs given, BackupSettings settings, TextWriter output, TimeProvider clock, CancellationToken ct, BackupModeSeams? seams)
     {
-        var options = new BackupWorkerOptions(settings, given.RunId, clock, seams?.Folder ?? BackupFolderSeams.Real, TimeSpan.FromSeconds(5));
+        var options = new BackupWorkerOptions(settings, given.RunId, clock, FolderOf(seams), TimeSpan.FromSeconds(5));
         var result = await BackupWorker.RunAsync(options, ct);
-        await output.WriteLineAsync(new BackupModeAnswer(result.Ok ? BackupRunOutcome.Done : BackupRunOutcome.Failed, result.Ok ? null : result.Reason, result.Ok ? null : result.Sentence, given.RunId).ToJson());
+        await output.WriteLineAsync(WorkerAnswer(result, given.RunId).ToJson());
 
         return result.Ok ? Done : Failed;
     }
+
+    private static BackupModeAnswer WorkerAnswer(BackupWorkerResult result, string runId) =>
+        result.Ok ? new BackupModeAnswer(BackupRunOutcome.Done, RunId: runId) : new BackupModeAnswer(BackupRunOutcome.Failed, result.Reason, result.Sentence, runId);
 
     /// <summary>The two presses of D3, under the lease so no backup runs while the home is made or checked. They copy no data.</summary>
     private static async Task<int> PressAsync(BackupArgs given, BackupSettings settings, TextWriter output, Action<string> note, TimeProvider clock, CancellationToken ct, BackupModeSeams? seams)
@@ -130,19 +149,21 @@ internal static class BackupMode
             return Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Held, "lease-held", "Another backup of this data folder is running; nothing was changed."), Held);
         }
 
-        var folder = seams?.Folder ?? BackupFolderSeams.Real;
-        var answer = given.StartNew
+        return Report(output, note, await SeriesAsync(given, settings, layout, FolderOf(seams), clock, ct));
+    }
+
+    private static async Task<BackupSeriesAnswer> SeriesAsync(BackupArgs given, BackupSettings settings, BackupLayout layout, BackupFolderSeams folder, TimeProvider clock, CancellationToken ct) =>
+        given.StartNew
             ? await BackupSeries.StartNewAsync(settings, layout, given.AllowSameVolume, folder, clock, ct)
             : await BackupSeries.AdoptAsync(settings, layout, folder, clock, ct);
 
-        return answer switch
-        {
-            BackupSeriesAnswer.Started started => Answer(output, note, new BackupModeAnswer(BackupModeAnswer.Series, SeriesId: started.Id, Home: started.Home), Done),
-            BackupSeriesAnswer.SameVolume same => Answer(output, note, new BackupModeAnswer(BackupModeAnswer.SameVolume, BackupSeries.SameVolumeWord, same.Sentence), Nothing),
-            BackupSeriesAnswer.Refused refused => Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Refused, refused.Refusal.Reason, refused.Refusal.Sentence), ExitOf(refused.Refusal.Reason)),
-            _ => Failed,
-        };
-    }
+    private static int Report(TextWriter output, Action<string> note, BackupSeriesAnswer answer) => answer switch
+    {
+        BackupSeriesAnswer.Started started => Answer(output, note, new BackupModeAnswer(BackupModeAnswer.Series, SeriesId: started.Id, Home: started.Home), Done),
+        BackupSeriesAnswer.SameVolume same => Answer(output, note, new BackupModeAnswer(BackupModeAnswer.SameVolume, BackupSeries.SameVolumeWord, same.Sentence), Nothing),
+        BackupSeriesAnswer.Refused refused => Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Refused, refused.Refusal.Reason, refused.Refusal.Sentence), ExitOf(refused.Refusal.Reason)),
+        _ => Failed,
+    };
 
     /// <summary>78 for a refusal that is about how this is set up (nothing was tried), 74 for one the disk gave.</summary>
     internal static int ExitOf(string reason) => SettingUpReasons.Contains(reason, StringComparer.Ordinal) ? Nothing : Failed;

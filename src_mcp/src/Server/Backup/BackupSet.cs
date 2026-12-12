@@ -121,10 +121,9 @@ public static class BackupSet
 
     /// <summary>A path that is relative, spelled with <c>/</c>, with no empty part, no <c>.</c> or <c>..</c>, no drive, no colon and no NUL: the part of D19 that needs no disk.</summary>
     internal static bool IsPlainRelative(string path) =>
-        path.Length > 0
-        && path[0] != '/'
-        && !path.Contains('\\')
-        && !path.Contains('\0')
-        && !path.Contains(':')
-        && path.TrimEnd('/').Split('/').All(part => part.Length > 0 && part is not ("." or ".."));
+        path.Length > 0 && path[0] != '/' && !HasForbiddenCharacter(path) && path.TrimEnd('/').Split('/').All(IsPlainPart);
+
+    private static bool HasForbiddenCharacter(string path) => path.Contains('\\') || path.Contains('\0') || path.Contains(':');
+
+    private static bool IsPlainPart(string part) => part.Length > 0 && part is not ("." or "..");
 }

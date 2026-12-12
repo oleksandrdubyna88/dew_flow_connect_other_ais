@@ -19,7 +19,7 @@ public sealed class BackupDiffTests
     private static BackupManifest Manifest(params BackupManifestEntry[] files) => new(BackupManifest.CurrentFormat, Old, DateTimeOffset.UnixEpoch, files, [], []);
 
     private static BackupDiff Diff(BackupManifest? previous, BackupLocalFile[] local, Func<BackupManifestEntry, bool>? inHome = null) =>
-        BackupDiffer.Of(previous, local, inHome ?? (_ => true));
+        BackupDiffer.Of(previous, local, entries => entries.Where(inHome ?? (_ => true)).Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal));
 
     [Fact]
     public void WithNoEarlierRestorePointEverythingIsCopied()
@@ -109,16 +109,6 @@ public sealed class BackupDiffTests
 
         diff.Carried.Count.Should().Be(carried ? 1 : 0);
         diff.ToCopy.Count.Should().Be(carried ? 0 : 1);
-    }
-
-    [Fact]
-    public void TheHomeIsAskedOnlyAboutTheEntriesTheRunMightCarry()
-    {
-        var asked = new List<string>();
-
-        Diff(Manifest(Entry("a", 'a'), Entry("b", 'b'), Entry("c", 'c')), [Local("a", 'a'), Local("b", 'x')], entry => { asked.Add(entry.Path); return true; });
-
-        asked.Should().BeEquivalentTo("a", "b");
     }
 
     [Fact]

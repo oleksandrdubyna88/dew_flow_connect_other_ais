@@ -83,42 +83,56 @@ internal static class BackupFileCopy
 
     private const int BufferSize = 80 * 1024;
 
+    /// <summary>One file's copy, as its parts need them: what is read, where it goes, and how.</summary>
+    private sealed record CopyJob(string Source, string Destination, bool AppendOnly, BackupThrottle Throttle, BackupCopySeams Seams, ReadRoot Root);
+
     public static async Task<FileCopyOutcome> CopyAsync(
         string source, string destination, bool appendOnly, BackupThrottle throttle, BackupCopySeams seams, ReadRoot root, CancellationToken ct)
     {
+        var job = new CopyJob(source, destination, appendOnly, throttle, seams, root);
         for (var write = 1; write <= MaxWrites; write++)
         {
-            var read = await ReadAndWriteAsync(source, destination, appendOnly, throttle, seams, root, ct);
-            switch (read)
+            if (await WriteOnceAsync(job, write, ct) is { } outcome)
             {
-                case ReadAnswer.Gone:
-                    DeleteIfThere(destination);
-
-                    return new FileCopyOutcome.Vanished();
-                case ReadAnswer.Redirected redirected:
-                    DeleteIfThere(destination);
-
-                    return new FileCopyOutcome.Redirected(source, redirected.Detail);
-                case ReadAnswer.Unsettled:
-                    DeleteIfThere(destination);
-
-                    return new FileCopyOutcome.NotStored(BackupReasons.NeverSettled);
-                case ReadAnswer.Written written:
-                    seams.AfterWrite?.Invoke(destination);
-                    if (string.Equals(await HashOfAsync(destination, throttle, ct), written.Sha256, StringComparison.Ordinal))
-                    {
-                        return new FileCopyOutcome.Stored(written.Sha256, written.Bytes, written.ChangedWhileRead, written.Reads, write);
-                    }
-
-                    DeleteIfThere(destination);
-
-                    break;
-                default:
-                    throw new InvalidOperationException("a read answers gone, unsettled or written");
+                return outcome;
             }
         }
 
         return new FileCopyOutcome.VerifyFailed(destination);
+    }
+
+    /// <summary>One write of the destination: an outcome when the file ended there (stored, gone, redirected, unsettled), or null when the read-back differed and it is to be written again.</summary>
+    private static async Task<FileCopyOutcome?> WriteOnceAsync(CopyJob job, int write, CancellationToken ct)
+    {
+        var read = await ReadAndWriteAsync(job, ct);
+
+        return read is ReadAnswer.Written written ? await VerifiedAsync(job, written, write, ct) : Ended(job, read);
+    }
+
+    private static async Task<FileCopyOutcome?> VerifiedAsync(CopyJob job, ReadAnswer.Written written, int write, CancellationToken ct)
+    {
+        job.Seams.AfterWrite?.Invoke(job.Destination);
+        if (string.Equals(await HashOfAsync(job.Destination, job.Throttle, ct), written.Sha256, StringComparison.Ordinal))
+        {
+            return new FileCopyOutcome.Stored(written.Sha256, written.Bytes, written.ChangedWhileRead, written.Reads, write);
+        }
+
+        DeleteIfThere(job.Destination);
+
+        return null;
+    }
+
+    /// <summary>A read that left nothing to keep: nothing stays at the destination.</summary>
+    private static FileCopyOutcome Ended(CopyJob job, ReadAnswer read)
+    {
+        DeleteIfThere(job.Destination);
+
+        return read switch
+        {
+            ReadAnswer.Redirected redirected => new FileCopyOutcome.Redirected(job.Source, redirected.Detail),
+            ReadAnswer.Unsettled => new FileCopyOutcome.NotStored(BackupReasons.NeverSettled),
+            _ => new FileCopyOutcome.Vanished(),
+        };
     }
 
     private abstract record ReadAnswer
@@ -137,34 +151,49 @@ internal static class BackupFileCopy
     }
 
     /// <summary>Up to <see cref="MaxReads"/> stamped reads of the source into the destination: the first that was still when it ended, else (append-only) the last.</summary>
-    private static async Task<ReadAnswer> ReadAndWriteAsync(
-        string source, string destination, bool appendOnly, BackupThrottle throttle, BackupCopySeams seams, ReadRoot root, CancellationToken ct)
+    private static async Task<ReadAnswer> ReadAndWriteAsync(CopyJob job, CancellationToken ct)
     {
         ReadAnswer.Written? last = null;
         for (var read = 1; read <= MaxReads; read++)
         {
-            if (FileStamps.Of(source) is not FileStampRead.Stamped before)
+            var answer = await ReadStepAsync(job, read, ct);
+            if (answer is not ReadAnswer.Written { ChangedWhileRead: true } changed)
             {
-                return new ReadAnswer.Gone();
+                return answer;
             }
 
-            var once = await ReadOnceAsync(source, destination, before.Stamp.Size, throttle, seams, root, ct);
-            if (once is not Once.Copied copied)
-            {
-                return once is Once.Redirected redirected ? new ReadAnswer.Redirected(redirected.Detail) : new ReadAnswer.Gone();
-            }
-
-            seams.AfterRead?.Invoke(source);
-            var still = FileStamps.Of(source) is FileStampRead.Stamped after && after.Stamp == before.Stamp && copied.Bytes == before.Stamp.Size;
-            last = new ReadAnswer.Written(copied.Sha256, copied.Bytes, !still, read);
-            if (still)
-            {
-                return last;
-            }
+            last = changed;
         }
 
-        return appendOnly && last is not null ? last : new ReadAnswer.Unsettled();
+        return Settled(job, last);
     }
+
+    /// <summary>No read was still: an append-only file keeps the last read as it was (and says so), any other file is not stored.</summary>
+    private static ReadAnswer Settled(CopyJob job, ReadAnswer.Written? last) => job.AppendOnly && last is not null ? last : new ReadAnswer.Unsettled();
+
+    /// <summary>One stamped read: the file gone, a link in its place, or the bytes written with whether the file was still while they were read.</summary>
+    private static async Task<ReadAnswer> ReadStepAsync(CopyJob job, int read, CancellationToken ct)
+    {
+        if (FileStamps.Of(job.Source) is not FileStampRead.Stamped before)
+        {
+            return new ReadAnswer.Gone();
+        }
+
+        var once = await ReadOnceAsync(job, before.Stamp.Size, ct);
+        if (once is not Once.Copied copied)
+        {
+            return NotRead(once);
+        }
+
+        job.Seams.AfterRead?.Invoke(job.Source);
+
+        return new ReadAnswer.Written(copied.Sha256, copied.Bytes, !StillThere(job.Source, before.Stamp, copied.Bytes), read);
+    }
+
+    private static ReadAnswer NotRead(Once once) => once is Once.Redirected redirected ? new ReadAnswer.Redirected(redirected.Detail) : new ReadAnswer.Gone();
+
+    private static bool StillThere(string source, FileStamp before, long bytes) =>
+        FileStamps.Of(source) is FileStampRead.Stamped after && after.Stamp == before && bytes == before.Size;
 
     /// <summary>What one read of the source came to.</summary>
     private abstract record Once
@@ -187,24 +216,26 @@ internal static class BackupFileCopy
     /// opened by a handle that is SHOWN to be the listed file under the data folder's real path (<see cref="HandleRead.Open"/>); a link put in its place, or in a folder above it, is
     /// <see cref="Once.Redirected"/> and nothing is read from it.
     /// </summary>
-    private static async Task<Once> ReadOnceAsync(
-        string source, string destination, long size, BackupThrottle throttle, BackupCopySeams seams, ReadRoot root, CancellationToken ct)
+    private static async Task<Once> ReadOnceAsync(CopyJob job, long size, CancellationToken ct)
     {
-        seams.BeforeOpen?.Invoke(source);
-        var relative = Path.GetRelativePath(root.Path, source);
-        switch (IsBelow(relative) ? HandleRead.Open(root, relative, PathRule, FileShare.ReadWrite | FileShare.Delete) : new HandleOpen.Refused("the file is not below the data folder"))
-        {
-            case HandleOpen.Opened opened:
-                await using (opened.Stream)
-                {
-                    return await PumpAsync(opened.Stream, destination, size, throttle, ct);
-                }
+        job.Seams.BeforeOpen?.Invoke(job.Source);
+        var relative = Path.GetRelativePath(job.Root.Path, job.Source);
+        var opened = IsBelow(relative) ? HandleRead.Open(job.Root, relative, PathRule, FileShare.ReadWrite | FileShare.Delete) : new HandleOpen.Refused("the file is not below the data folder");
 
-            case HandleOpen.Refused refused:
-                return new Once.Redirected(refused.Reason);
-            default:
-                return new Once.Gone();
+        return await PumpedAsync(opened, job, size, ct);
+    }
+
+    private static async Task<Once> PumpedAsync(HandleOpen opened, CopyJob job, long size, CancellationToken ct)
+    {
+        if (opened is HandleOpen.Opened ok)
+        {
+            await using (ok.Stream)
+            {
+                return await PumpAsync(ok.Stream, job.Destination, size, job.Throttle, ct);
+            }
         }
+
+        return opened is HandleOpen.Refused refused ? new Once.Redirected(refused.Reason) : new Once.Gone();
     }
 
     private static bool IsBelow(string relative) =>

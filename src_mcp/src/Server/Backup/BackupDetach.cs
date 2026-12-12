@@ -9,7 +9,7 @@ namespace CoaiMcp.Server;
 /// </summary>
 /// <remarks>
 /// What it can tell from LOCAL files only: a lease held before it started is another run (75, nothing spawned); a new run id in <c>running</c> with the lease held is a start (0); a new
-/// attempt in the state with the lease free is a run that already ended (0 when it was done, 74 when it failed); nothing in five seconds is a child that never took the lease (74).
+/// attempt in the state with the lease free is a run that already ended (0 when it was done, 74 when it failed); nothing in five seconds is an outcome that is not known from here (74, <c>outcome-unknown</c>, naming <c>--backup-status</c>): the child may only be slow.
 /// </remarks>
 internal static class BackupDetach
 {
@@ -32,43 +32,64 @@ internal static class BackupDetach
         }
 
         var before = BackupStateStore.ReadState(layout);
-        var launched = await (seams?.Detach ?? Launch)(SpecOf(given, settings, env), ct);
+        var launched = await DetachOf(seams)(SpecOf(given, settings, env), ct);
         if (!launched.Started)
         {
             return BackupMode.Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Failed, "not-started", $"The backup could not be started: {launched.Detail}"), BackupMode.Failed);
         }
 
-        return await WaitAsync(layout, before, output, note, clock, seams?.DetachWait ?? Wait, ct);
+        var (answer, exit) = await WaitAsync(layout, before, clock, WaitOf(seams), ct);
+
+        return BackupMode.Answer(output, note, answer, exit);
     }
 
-    private static async Task<int> WaitAsync(BackupLayout layout, BackupState before, TextWriter output, Action<string> note, TimeProvider clock, TimeSpan wait, CancellationToken ct)
+    private static Func<DetachSpec, CancellationToken, Task<DetachResult>> DetachOf(BackupModeSeams? seams) => seams?.Detach ?? Launch;
+
+    private static TimeSpan WaitOf(BackupModeSeams? seams) => seams?.DetachWait ?? Wait;
+
+    /// <summary>The word of a wait that ended with no answer: what the run came to is not known from here.</summary>
+    public const string OutcomeUnknown = "outcome-unknown";
+
+    private static async Task<(BackupModeAnswer Answer, int Exit)> WaitAsync(BackupLayout layout, BackupState before, TimeProvider clock, TimeSpan wait, CancellationToken ct)
     {
         var begun = clock.GetTimestamp();
         while (clock.GetElapsedTime(begun) < wait)
         {
-            var state = BackupStateStore.ReadState(layout);
-            var held = BackupLease.IsHeld(layout);
-            if (held && state.Running is { } running && running.RunId != before.Running?.RunId)
+            if (Seen(layout, before) is { } seen)
             {
-                return BackupMode.Answer(output, note, new BackupModeAnswer(BackupModeAnswer.Started, RunId: running.RunId), BackupMode.Done);
-            }
-
-            if (!held && NewAttempt(before, state) is { } attempt)
-            {
-                return attempt.Result == BackupAttempt.Done
-                    ? BackupMode.Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Done, RunId: attempt.RunId), BackupMode.Done)
-                    : BackupMode.Answer(output, note, new BackupModeAnswer(BackupRunOutcome.Failed, attempt.Reason, attempt.Sentence, attempt.RunId), BackupMode.Failed);
+                return seen;
             }
 
             await Task.Delay(Poll, clock, ct);
         }
 
-        return BackupMode.Answer(
-            output,
-            note,
-            new BackupModeAnswer(BackupRunOutcome.Failed, "not-started", $"The backup was started but did not take its lease in {wait.TotalSeconds:0} seconds, so nothing is running."),
-            BackupMode.Failed);
+        return (Unknown(wait), BackupMode.Failed);
     }
+
+    /// <summary>
+    /// A start that was not seen in time is NOT a run that never started: the child may be slow (a loaded machine, a share that is slow to answer) and take its lease after this process
+    /// has gone. So the answer says the outcome is unknown and where to look, and never "nothing is running".
+    /// </summary>
+    private static BackupModeAnswer Unknown(TimeSpan wait) =>
+        new(BackupRunOutcome.Failed, OutcomeUnknown, $"The backup was started, but it had not taken its lease after {wait.TotalSeconds:0} seconds, so what became of it is not known here. Run coai-mcp --backup-status to see whether a backup is running or how the last one ended.");
+
+    private static (BackupModeAnswer Answer, int Exit)? Seen(BackupLayout layout, BackupState before)
+    {
+        var state = BackupStateStore.ReadState(layout);
+
+        return BackupLease.IsHeld(layout) ? Started(state, before) : Ended(state, before);
+    }
+
+    private static (BackupModeAnswer Answer, int Exit)? Started(BackupState state, BackupState before) =>
+        state.Running is { } running && running.RunId != before.Running?.RunId ? (new BackupModeAnswer(BackupModeAnswer.Started, RunId: running.RunId), BackupMode.Done) : null;
+
+    private static (BackupModeAnswer Answer, int Exit)? Ended(BackupState state, BackupState before) =>
+        NewAttempt(before, state) is { } attempt ? (AnswerOf(attempt), attempt.Result == BackupAttempt.Done ? BackupMode.Done : BackupMode.Failed) : null;
+
+    private static BackupModeAnswer AnswerOf(BackupAttempt attempt) =>
+        attempt.Result == BackupAttempt.Done
+            ? new BackupModeAnswer(BackupRunOutcome.Done, RunId: attempt.RunId)
+            : new BackupModeAnswer(BackupRunOutcome.Failed, attempt.Reason, attempt.Sentence, attempt.RunId);
 
     private static BackupAttempt? NewAttempt(BackupState before, BackupState now) =>
         now.LastAttempt is { } attempt && attempt.RunId != before.LastAttempt?.RunId ? attempt : null;
