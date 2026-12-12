@@ -576,6 +576,20 @@ test('a leader that closed with its group EMPTY is written off at once: registry
 
 // ---------- taskkill: exit 128 is the ROOT being gone, not the tree (2, 6) ----------
 
+/**
+ * Holds the event loop open while `work` is pending. The code under test unrefs its wait timers on purpose (a timer must not keep the extension host alive), so a
+ * test that awaits nothing but such a timer — a fake helper that never answers — lets the loop empty and fails with "Promise resolution is still pending but the
+ * event loop has already resolved" whenever no other file's handle happens to keep it alive (it passed in the whole suite and failed in CI's order).
+ */
+async function whileHeld<T>(work: Promise<T>): Promise<T> {
+  const hold = setInterval(() => undefined, 1_000);
+  try {
+    return await work;
+  } finally {
+    clearInterval(hold);
+  }
+}
+
 /** A fake `spawn` for `spawnTaskkill`: a helper that closes with `code` (or never closes, when `code` is undefined) and records what was asked of it. */
 function fakeTaskkill(code: number | undefined): { readonly start: typeof spawn; readonly killed: () => number } {
   let killed = 0;
@@ -600,7 +614,7 @@ test('taskkill exit 0 ended the tree; exit 128 is "not found" — the root had g
 test('a taskkill that has not answered is ASKED TO STOP when its wait runs out, and the answer says it failed (20)', async () => {
   const fake = fakeTaskkill(undefined);
 
-  const end = await spawnTaskkill(1, fake.start, 30);
+  const end = await whileHeld(spawnTaskkill(1, fake.start, 30));
 
   assert.equal(fake.killed(), 1, 'the helper was left running behind an answer that said it failed');
   assert.ok(typeof end === 'object' && !end.clean);
@@ -615,7 +629,7 @@ test('on win32 a taskkill that found no root is clean only when the output pipes
     descendant = await pidPrinted(holding, 'the root that leaves a pipe holder');
     const began = Date.now();
 
-    const end = await holding.terminate();
+    const end = await whileHeld(holding.terminate());
 
     assert.equal(end.clean, false, 'a taskkill that found no root was believed to have ended a tree whose descendant holds the pipes');
     assert.match(end.clean ? '' : end.failed, /exit code 128.*output pipes are still open/u);
@@ -626,7 +640,7 @@ test('on win32 a taskkill that found no root is clean only when the output pipes
   // And the same root with nothing holding the pipes: its close comes, and the answer is clean.
   const alone = launch('sh', ['-c', 'sleep 0.4'], { endOps: { platform: () => 'win32', taskkill: () => Promise.resolve('not-found') } });
   try {
-    assert.deepEqual(await alone.terminate(), { clean: true }, 'a root whose pipes closed within the wait was not clean');
+    assert.deepEqual(await whileHeld(alone.terminate()), { clean: true }, 'a root whose pipes closed within the wait was not clean');
   } finally {
     reap(alone.pid);
   }
