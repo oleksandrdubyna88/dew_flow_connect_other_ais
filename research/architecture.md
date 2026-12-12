@@ -1965,7 +1965,7 @@ flowchart LR
     W --> F[("backup folder: coai-backups/name/<br/>7 dated restore points")]
     V -.->|"reads local files"| L[("data folder: backup/state.json, lease, progress")]
     X["--backup-status"] -.->|"local files only"| L
-    R["coai-mcp --backup-restore<br/>pin, no-follow reads, every hash, staging, rename"] -->|"reads, and pins the series"| F
+    R["coai-mcp --backup-restore<br/>pin, no-follow reads, every hash, staging, move into place"] -->|"reads, and pins the series"| F
     R -->|"writes a NEW folder only"| N[("restored folder<br/>never the data folder in use")]
 ```
 
@@ -1974,3 +1974,5 @@ The detached run outlives its session (a `systemd-run --user` unit on Linux, `se
 The database is read by SQLite by path, so the worker first opens `coai.db` by the no-follow handle road and refuses `source-redirected` when SQLite's connection is not on that file (Linux; the Windows and macOS limit is in module_server.md). A folder of the data folder that is there but cannot be read fails the run `source-unreadable` and is never dropped silently.
 
 A restore (`coai-mcp --backup-restore`) is the other direction and touches only a new folder: it pins the series in the home, reads each file of a restore point by the no-follow road, checks every hash, writes a staging folder beside the target and renames it into place, ending with a pass that writes the rounds the database snapshot missed from the restored session files. The same road is the only way anything reads the home's markers and manifests, because the share is not trusted. Details: [module_server.md](module_server.md).
+
+A restore by hand (`scripts/backup/restore-by-hand.sh`, `.ps1`) does the same walk with the same refusals and, when `coai-mcp` is on the path, ends with `coai-mcp --backup-restore --repair-rounds <folder>`, the pass that writes the rounds of the session files that the database snapshot lacks. The staging folder is inside an existing empty target and beside one that is new, so a folder picker's folder is never renamed; a restore's pin and a prune's decisions share one lock in the home (`pins/.lock`), and a run fences the folder of an earlier run it cannot prove dead (a file at its dated name), so a late worker cannot publish.

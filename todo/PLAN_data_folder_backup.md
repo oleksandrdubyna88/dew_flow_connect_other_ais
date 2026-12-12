@@ -71,8 +71,9 @@ slow or failed. It never makes the start slow.
 - One deliberate difference from the per-side plan: this folder is **not** checked at every start. A check of a NAS
   can hang. The finding comes from the last backup attempt (D14).
 - `coai.backupSchedule` is one shared value. An unknown word is refused, never read as `daily`: the legal values
-  (`off`, `daily`, `every12h`) are listed, the CLI modes exit 78, `--backup-status` and the Backup block show the
-  sentence, and no backup runs.
+  (`off`, `daily`, `every12h`) are listed, the `--backup` modes exit 78 and write nothing, `--backup-status` exits 0 and
+  carries the sentence in its JSON (`problem`; a status request is never a failure, whatever the settings say), the
+  Backup block shows the same sentence, and no backup runs.
 - Environment only: `COAI_BACKUP_MAX_KBPS` (0 = no limit, the default) caps the copy speed. The tests use it to
   make a slow folder.
 
@@ -93,6 +94,11 @@ slow or failed. It never makes the start slow.
 - A scheduled run, and every run without that flag, never makes a home. It needs the marker with this id, on the
   recorded volume. A missing marker or another volume is `home-vanished`; another id is `other-installation`.
   Nothing is written.
+- **A home that already has its marker is never started over.** `--backup --start-new-series` on a folder whose home
+  already holds `coai-backup.json` refuses with `other-installation` (exit 78) and changes nothing: not the marker, not
+  `identity.json`, not a byte of the home. That holds whether the marker is another installation's or this one's. The
+  "Choose…" press (E4.S3.T2) then offers "Continue this series here" (`--adopt-series`) for that folder instead of a
+  second start.
 - "Continue this series here" runs `--backup --adopt-series`: it checks the home's newest restore point, then
   records the home's id and volume locally, and copies no data. It is also the last step of a restore by hand.
 - Missing: the check of the folder has 15 seconds, ends `folder-missing`, creates nothing.
@@ -120,6 +126,15 @@ slow or failed. It never makes the start slow.
 - **A late worker cannot touch what later runs use.** Each run writes only into its own `<id>.partial`. A worker
   checks the run id before each file, before `complete.json` and before the rename. One whose id is no longer
   current stops.
+- **A late worker cannot publish, either (fenced publication).** A check and a rename are two steps, so a worker
+  stopped exactly between them could resume after a new run started. Before it does anything else, a run that finds
+  another run's `.partial` whose worker is not known dead **fences** it: it makes a file at that run's dated name
+  (`<home>/<id>`, a file, so nothing reads, lists, prunes or counts it as a restore point). The publishing rename of
+  the late worker then fails in the file system, in the very step that publishes, and the worker ends `superseded`.
+  A fence that cannot be made fails the run `write-failed`: nothing is written while an old worker could still
+  publish. A fence goes with its folder: when the worker is known dead, or after 7 days. A rename that was already on
+  its way when the fence was made wins or loses by the file system's own order; a restore point it makes is complete
+  and verified.
 - The next run removes a `.partial` folder only when its worker is known dead: the pid and start time in its run
   record are gone. Otherwise it renames the folder to `<id>.quarantine`, or leaves it when the share refuses the
   rename. A quarantined folder is removed once its worker is known dead, or after 7 days. Nothing reads or prunes a
@@ -214,7 +229,13 @@ slow or failed. It never makes the start slow.
   touched. Every path passes D19 before a delete.
 - **A restore pins the series.** A restore or a `--verify-only` run writes `<home>/pins/<random>.json` before it
   reads, and removes it at its end. The prune looks for a pin before each folder; while one younger than 24 hours
-  exists it stops. The backup still completes and a later run prunes. The restore reads its restore point again
+  exists it stops. **The pin and the prune's decisions are atomic with respect to each other:** one lock file in the
+  home, `<home>/pins/.lock` (made with create-new, so one party holds it), is taken by a restore to write its pin and
+  by the prune for each folder it decides on, and the prune looks for a pin and deletes inside it. A lock that is not
+  touched for 5 minutes is a dead holder's and is broken; a prune touches it between files; a party that waits 15
+  minutes goes on without it (a prune stops, a restore writes its pin all the same). **A live pin is kept alive:** the
+  restore touches its pin every 10 minutes for as long as it runs, so a restore longer than 24 hours keeps its series;
+  only a restore that died has a pin that grows old. The backup still completes and a later run prunes. The restore reads its restore point again
   after the pin is written; a file that is gone all the same fails it with `restore-point-expired`. A home that
   cannot be written gives no pin: the restore says so, and its hash checks still hold.
 
@@ -222,11 +243,11 @@ slow or failed. It never makes the start slow.
 
 | Mode | What it does | Exit |
 |---|---|---|
-| `--backup [--if-due] [--data-dir <d>] [--to <d>]` | One supervised run in the foreground. With `--if-due`, nothing when D4 says nothing is due. | 0 done or nothing due; 75 the lease is held; 78 no folder, one that overlaps the data, or an unknown schedule word; 74 the run failed |
+| `--backup [--if-due] [--data-dir <d>] [--to <d>]` | One supervised run in the foreground. With `--if-due`, nothing when D4 says nothing is due. | 0 done or nothing due; 75 the lease is held; 78 no folder, one that overlaps the data, or an unknown schedule word (every `--backup` mode: 78 and nothing written); 74 the run failed |
 | `--backup --detach …` | Reads the settings (78). With `--if-due` it evaluates D4 first and exits 0 at once when nothing is due: no spawn, no wait. Else it starts the supervisor detached, then waits up to 5 s until the lease is held and `running` is written, or the child has ended. It never touches the backup folder itself. | 0 started or nothing due; 75; 78; 74 the child ended with a failure or never took the lease |
-| `--backup --start-new-series [--allow-same-volume]`, `--backup --adopt-series` | The two transitions of D3, under the lease and the supervisor. They make or check the home and write `identity.json`. They copy no data. | 0; 75; 78; 74 |
-| `--backup-status` | The schedule, the folder, the home, whether one is due, the last success, the last attempt, and a live or interrupted run (the lease probe of D5). Local files only. | 0 |
-| `--backup-restore --from <home> [--id <id>] --to <empty folder>`, `--list`, `--verify-only` | D16 | 0; 65 bad arguments; 74 a file failed its hash, the manifest is refused, or the restore point expired |
+| `--backup --start-new-series [--allow-same-volume]`, `--backup --adopt-series` | The two transitions of D3, under the lease and the supervisor. They make or check the home and write `identity.json`. They copy no data. `--start-new-series` on a home that has its marker refuses `other-installation` and changes nothing. | 0; 75; 78 (also `other-installation`); 74 |
+| `--backup-status` | The schedule, the folder, the home, whether one is due, the last success, the last attempt, and a live or interrupted run (the lease probe of D5). Local files only. A setting that stops a backup (an unknown schedule word, a folder that overlaps the data, a bad speed cap) is a sentence in the `problem` field, not an exit code. | 0 always for a request it understands (65 for an argument it does not) |
+| `--backup-restore --from <home> [--id <id>] --to <empty folder>`, `--list`, `--verify-only`, `--repair-rounds <data folder>` | D16 | 0; 65 bad arguments; 74 a file failed its hash, the manifest is refused, or the restore point expired |
 
 - None of them exits 64. The three modes join the mode table (`Program.cs:439-488`). Stdout is one JSON
   object. `--features` lists `dataBackup`.
@@ -264,15 +285,28 @@ slow or failed. It never makes the start slow.
   It pins the series (D12). It takes exactly the files the chosen manifest names, each from the folder its `in`
   names (expired folders included), checks every hash, unpacks the database, checks its plain hash and
   `integrity_check`, and writes the series id.
-- It writes into a staging folder of its own beside the target (`<parent>/.coai-restore-<random>/`) and, on
-  success only, renames it into the target's place. A failure removes the staging folder and leaves the target
-  empty, so a retry works.
+- It writes into a staging folder of its own and, on success only, puts the files in the target's place. **The
+  staging folder is beside a target that does not exist** (`<parent>/.coai-restore-<random>/`, renamed into the
+  target's place; the parent must be writable, and a parent that is not gives a sentence, not an exception). **It is
+  inside a target that exists** (`<target>/.coai-restore-<random>/`; an existing empty folder is what a folder picker
+  returns, often in a parent the person may not write to or at a mount point): its entries are moved up one by one,
+  so the target itself is never renamed, replaced or removed. A failure removes the staging folder, and the entries
+  that were already moved up, and leaves the target empty and still there, so a retry works.
 - The extension's command picks the home and the restore point (`--list`), then an empty folder, shows the result,
   and offers the existing "Change where your data lives…".
-- By hand, written in `README.md` and in the help: a short script (PowerShell, and `sh` with `python3`) reads the
+- By hand, written in `README.md` and in the help: a short script (PowerShell 7, and `sh` with `jq`) reads the
   chosen `manifest.json` and copies exactly the files it names, each from `<home>/<in>/data/<path>`, into an empty
-  folder, and nothing else. It refuses a path or an id that D19 refuses. Then: unpack `coai.db.gz`, point coai at
-  the folder, press "Continue this series here".
+  folder, and nothing else. It stages exactly as the command does (inside an existing empty target). It refuses a
+  path or an id that D19 refuses, **a link anywhere on the way to a source file, a target that is a link, and a
+  destination whose real path is not below its staging folder** (D19). The `sh` script checks that `jq` is there
+  FIRST, and stops with a sentence naming it; `jq` stays the tool (decided at the plan gate of 2026-12-12), because a
+  JSON manifest read by `sh` alone would be guesswork. Then: unpack `coai.db.gz`, **repair the rounds**, point coai
+  at the folder, press "Continue this series here".
+- **A restore by hand repairs the rounds too (D8).** `coai-mcp --backup-restore --repair-rounds <data folder>` is the
+  pass of D8 on any restored folder, runnable alone: it writes the settled rounds of the folder's session files that
+  its database lacks, once (a second run writes none). The scripts run it when `coai-mcp` is on the path and print
+  the exact line when it is not. It takes no other argument and exits 0 repaired, 65 a wrong argument, 74 the folder
+  has no `coai.db` or the repair failed.
 
 ### D17. Moving today's data from the NAS to the local disk
 
@@ -310,7 +344,8 @@ Not done: using the old NAS copy as the first backup. It would lose the untouche
 - An `in` must match the id pattern of a dated folder.
 - The resolved source must be under `<home>/<in>/data` and the resolved destination under the restore's staging
   folder, by real path (`RealPath.ResolveBelow`, `RealPath.cs:147`). A symlink or a reparse point on the way is
-  refused.
+  refused. The two scripts of D16 enforce the same boundary in their own words: no link on the way to a source, a
+  target that is not a link, and every destination below the staging folder by its real path.
 - One bad entry refuses the whole operation (`bad-manifest`) before anything is written or deleted.
 
 ## 4. Growth
@@ -376,13 +411,15 @@ Every story starts with its failing test. An `_E<n>` file is split off only if t
 - T2. The folder rules of D3: overlap; missing (exit 74, `folder-missing`, one notice, the root still absent on
   disk); not writable; `other-installation`; `home-vanished` (no marker; another volume).
 - T3. `--start-new-series`, `--allow-same-volume` and `--adopt-series`, with the volume record. They copy no data.
+  `--start-new-series` on a home that already has its marker refuses `other-installation` and changes nothing (D3).
 - T4. `.partial`, `manifest.json`, `complete.json` last, the rename; a `.partial` whose worker is not known dead
   is quarantined, not removed.
 - T5. `state.json` and the beat; the three limits, enforced by the supervisor.
 - T6. Tests: a run killed after each step leaves no restore point and the next run completes; **a worker call
   that never returns** ends `stalled` inside the limit, the lease is free, and the next run completes; **a write
   that resumes after a new run started** lands only in its own quarantined folder, and the new run's folder and
-  every restore point are unchanged; a scheduled run on an empty folder (a drive not mounted) ends `home-vanished`
+  every restore point are unchanged; **a worker blocked exactly in the final rename until a new run has started**
+  (even when the share refused the quarantine) cannot publish: its rename finds the fence (D5); a scheduled run on an empty folder (a drive not mounted) ends `home-vanished`
   and the folder stays empty.
 - dod: a restore point exists only with `complete.json`; no blocked call holds the lease past its limit; no late
   write reaches another run's folder; no home is made without a press.
@@ -444,14 +481,28 @@ Every story starts with its failing test. An `_E<n>` file is split off only if t
   The restored folder is started with the real binary. `--log` and `status` give every round once, and no session
   is refused. A round that the start does not repair gets the pass of D8, in this story.
 - T6. A restore that overlaps retention: the prune is skipped while the pin lives, the restore is exact, a later
-  run prunes; a pin older than 24 hours blocks nothing.
+  run prunes; a pin older than 24 hours blocks nothing; **a pin is not written in the middle of a prune's decision**
+  (it waits for it; the next decision sees it); **a live pin is touched again, so a restore longer than 24 hours
+  keeps its series** (D12).
+- T7. **The targets a picker returns:** an existing empty folder (staged inside it), one in a parent that cannot be
+  written, a failed restore into one (it stays empty), a move-up that fails half way (nothing is left in the
+  target), and a new target in an unwritable parent (a sentence). A mount point cannot be made without privilege in
+  a test; the property that matters for it, that the target entry is never renamed or removed, is what the
+  read-only parent proves (D16).
+- T8. **`--repair-rounds`** as a mode of its own: the arguments, a folder with no database, and the rounds of a
+  folder restored by hand (D16).
 - dod: a restore either checks every file or fails naming one; no manifest moves a byte outside its roots; a
   restored folder starts with a right history.
 
 **E3.S2 — the procedure by hand**
-- T1. `README.md`, the help text and the two scripts.
+- T1. `README.md`, the help text and the two scripts (`jq` checked first; `--repair-rounds` run or named).
 - T2. Test: a series with a file added, one changed and one deleted; the script's result and the command's
   result are the same set of files, hash by hash, and the deleted file is in neither.
+- T3. Test: each script given a hostile link (the restore point, `data`, a folder below it, an `in` folder, the
+  manifest, `complete.json`, the marker, a target that is a link) refuses and writes nothing; the `sh` script into an
+  existing empty target and one in an unwritable parent; no `jq` is a sentence naming it, before anything else; a
+  script restore followed by `--repair-rounds` lists every round once. The PowerShell script's link test runs where
+  `pwsh` is and a link can be made: the Windows runner of CI.
 - dod: the written steps give exactly the files of the chosen manifest.
 
 ### E4 — the person sets it and sees it
@@ -474,7 +525,9 @@ Every story starts with its failing test. An `_E<n>` file is split off only if t
 - T1. `coai.backupNow`, `coai.changeBackupDirectory`, `coai.restoreBackup` in `shell/ids.ts`, `package.json` and
   the legacy module. `entryPurity.test.ts` and `entry-firewall.mjs` stay green.
 - T2. "Choose…": the overlap refusal as a pure rule with its test; then `--start-new-series`, then
-  `--backup --detach`; the second press for the same volume; the two series buttons call their flags.
+  `--backup --detach`; the second press for the same volume; the two series buttons call their flags. When
+  `--start-new-series` answers `other-installation` (the home already has its marker, D3) the page offers "Continue
+  this series here" (`--adopt-series`) for that folder; it never starts a second series over it.
 - T3. "Back up now" shows what `--backup --detach` answered.
 - dod: every command has a scenario in the host suite.
 
@@ -576,6 +629,7 @@ cache that answers the read-back, a run of hours, a worker the kernel will not e
   from the restored session files with the server's own projection (findings only for a session's last round, caller = the checkout). E3.S2: the by-hand script is `sh` with `jq`
   (the plan said `python3`, which the machine that built this does not run), plus a PowerShell script; the test runs the `sh` one here and the PowerShell one where `pwsh` is. The
   script cannot know the inventory, so it refuses the D19 path rules but not an unknown first folder.
+- 2026-12-12 plan gate on the E3 plan (proceed): 7 findings accepted and built, each with its RED first (0 `--start-new-series` over an existing marker is `other-installation` and changes nothing, D3, E1.S4.T3, E4.S3.T2 — the server half is built, the E4 half waits for E4; 1 a restore stages inside an existing empty target, so an unwritable parent or a mount point works, D16; 2 `--backup-status` exits 0 with the sentence in its JSON, the `--backup` modes keep 78, D2, D13 — the code already did this, the text now says so and the tests pin it; 3 fenced publication, D5; 4 the pin and the prune's decisions share one lock and a live pin is refreshed, D12; 5 `--backup-restore --repair-rounds` and the scripts that run or name it, D16; 6 the scripts refuse links and destinations outside the staging folder, D16, D19). **Decision on `jq`: kept.** The `sh` script needs `jq` and checks for it FIRST, stopping with a sentence that names it; the plan's earlier "`sh` with `python3`" is gone (recorded in the E3 entry above). Deviations: the repair is a flag of `--backup-restore`, not a new mode, so the mode table and `.agents/PROJECT.md` are unchanged; the by-hand scripts also run it when `coai-mcp` is on the path; the pin's lock is `<home>/pins/.lock`; a fence is a file at the dated name.
 
 ## Epics
 
