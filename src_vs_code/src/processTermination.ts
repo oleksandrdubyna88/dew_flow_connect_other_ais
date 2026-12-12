@@ -327,6 +327,12 @@ export function endVerifiedTree(pid: number, startTick: number, ops: TreeOps = R
   if (!isProcessId(pid)) {
     return [`${String(pid)} is not a process id, so nothing was signalled`];
   }
+
+  return endVerified(pid, startTick, ops);
+}
+
+/** The end of a pid that is a process id: the last look at the leader, then the group and the descendants captured before. */
+function endVerified(pid: number, startTick: number, ops: TreeOps): readonly string[] {
   const table = tableOf(ops);
   const reach = reachOf(pid, table.processes);
   const verified = stillVerified(pid, startTick, ops);
