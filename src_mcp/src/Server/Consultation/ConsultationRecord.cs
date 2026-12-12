@@ -182,6 +182,25 @@ public sealed record ConsultationRecord(
     public string RowInstruction { get => field ?? string.Empty; init; } = string.Empty;
 
     /// <summary>
+    /// The id of the call that asked several consultants at once, when this conversation is one of them (E1.S3 of
+    /// <c>todo/PLAN_cons_asks_several_consultants.md</c>, D7); empty on a conversation asked alone and on every record written before it.
+    /// </summary>
+    /// <remarks>
+    /// There is no group file: the consultants of one call are the records that carry the same group id. Each record is still ONE
+    /// conversation — the store, the sweep, the projection, the billing counter and the vendor handle are all written against that.
+    /// </remarks>
+    public string Group { get => field ?? string.Empty; init; } = string.Empty;
+
+    /// <summary>The name a person sees for this consultant within its group (<see cref="ConsultantRouting.NameOf"/>); empty with <see cref="Group"/>.</summary>
+    public string Consultant { get => field ?? string.Empty; init; } = string.Empty;
+
+    /// <summary>
+    /// The names of the whole group, in configured order — on every member's record, written before the first consultant is launched, so a
+    /// follow-up or a close that finds fewer records than this names knows which are missing instead of taking a short set for the whole call.
+    /// </summary>
+    public IReadOnlyList<string> Members { get => field ?? []; init; } = [];
+
+    /// <summary>
     /// What the LAST failed turn was, as a word of <c>shared/consult-failure-kinds.json</c> — empty while
     /// nothing has failed, and cleared by a turn that answers.
     /// </summary>
@@ -272,10 +291,31 @@ public sealed record ConsultationRecord(
     public bool IsOver => Status is ConsultationStatuses.Closed or ConsultationStatuses.Failed;
 }
 
+/// <summary>
+/// What <c>consultations/groups/&lt;group id&gt;.json</c> holds: the ids of the records of the consultants a call asked, in the order the call named
+/// them. It is how a follow-up or a close on the call's id finds its members without reading any other record.
+/// </summary>
+/// <remarks>A deserializer does not run defaults, so a file with no <c>members</c> reads as an empty list here, in one place.</remarks>
+internal sealed record GroupIndex
+{
+    public GroupIndex() { }
+
+    public GroupIndex(string group, IReadOnlyList<string> members)
+    {
+        Group = group;
+        Members = members;
+    }
+
+    public string Group { get => field ?? string.Empty; init; } = string.Empty;
+
+    public IReadOnlyList<string> Members { get => field ?? []; init; } = [];
+}
+
 [JsonSourceGenerationOptions(
     PropertyNameCaseInsensitive = true,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     WriteIndented = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ConsultationRecord))]
+[JsonSerializable(typeof(GroupIndex))]
 internal sealed partial class ConsultationJsonContext : JsonSerializerContext;

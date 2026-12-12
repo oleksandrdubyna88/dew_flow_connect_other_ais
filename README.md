@@ -149,13 +149,40 @@ German and Spanish.
 
 ![The help page, in five languages](assets/help-in-five-languages.png)
 
+## The band in Claude Code (v2)
+
+The Claude Code mod `coai-band` draws a band above the prompt of every interactive Claude Code session. It shows three things,
+and it shows nothing when there is nothing to show:
+
+- **Your phrases** as buttons (the VS Code setting `coai.phrases`). A press puts the exact text into the prompt box. It does not send it.
+- **The consultations that run now**: one row for each `consask`, and one for each model a `cons` is asking — a call that asks two models of one caller is two rows, each with its own model, turn and cost.
+- **The failures that are open** (the last 24 hours), in red.
+
+Every 5 seconds the mod starts `coai-mcp --band-json` by its full path, and kills the call (the whole process group) after 3 seconds. When the session ends, or the mod is unloaded, a call that still runs is
+ended at once with its whole process group (a call that has no pid file, because the mod's data folder could not be worked out, ends by its own 3 second limit). A phrase with a control or format character (the zero-width, invisible and bidirectional ones among them), a Unicode tag character, or half of a surrogate pair standing alone is left out; tabs, line feeds and a carriage return followed by a line feed are allowed.
+If the server is too old, missing, or too slow, the band shows one short line one time and keeps what it showed.
+
+**Install.** `coai-mcp --setup-clients` carries the mod inside the binary. It writes the files to `<claude config dir>/mods/coai-band`
+in one transaction (an upgrade moves the old folder aside, and a failed or stopped run is put right by the next run). It adds the folder to
+`env.CLAUDE_CODE_PLUGIN_DIRS` of `settings.json` with the delimiter of the platform (the entries that were there stay), and writes the path of
+`coai-mcp` to `pluginConfigs["coai-band"].options.coaiPath`. A second run changes nothing. `--setup-clients --remove` takes out our entry and our folder only.
+It works beside agent-models, in either install order. A value that you keep in the shell variable `CLAUDE_CODE_PLUGIN_DIRS` is replaced by the
+value in `settings.json` for sessions that read this file: when `settings.json` has no value yet, the installer writes the entries of your shell value first and its own after them;
+a value that `settings.json` already has is never merged with the shell value. A folder `mods/coai-band` that the installer did not make is never replaced or deleted.
+
+Two notes for a test machine. (1) An install made at commit `afec5f77` (never released) has no `.coai-installed` marker, so a later run refuses that folder and cannot move the old top-level `coaiPath` key: delete `<claude config dir>/mods/coai-band` once by hand, then run `--setup-clients`. (2) When the `env` block of `settings.json` has no `CLAUDE_CODE_PLUGIN_DIRS`, a value that was only in the shell of the installer is written into `settings.json` and stays there, also a value that was meant for one session: check the shell before you run the install.
+
+**Turn it off.** Set `COAI_BAND=0` in the environment of the session (no band, no timer), or run `--setup-clients --remove`. A `claude -p` run never
+shows the band. Linux and WSL are the platforms that were run; native Windows was not run.
+
 ## Roles that run as jobs (v2)
 
 Beside the review tools, `coai-mcp` can run a role on another model as a **detached job** that outlives the call, the server and your session:
 
-- `start_role(role, repoPath, taskFile | brief)` starts it and answers at once with a `jobId`. Today: `ba` (plans an epic that has no stories into stories and tasks), `coder` (does one task in its own git worktree, below), `scout` and `judge` (read-only, below), `resolver` (decides the findings of a work run, below) and `probe` (a diagnostic); the role `work` is started only by `start_work`.
+- `start_role(role, repoPath, taskFile | brief)` starts it and answers at once with a `jobId`. Today: `ba` (plans an epic that has no stories into stories and tasks), `coder` (does one task in its own git worktree, below), `scout` and `judge` (read-only, below), `resolver` (decides the findings of a work run, below) and `probe` (a diagnostic), and `work` (started only by `start_work`).
 - `role_status(jobId, maxSeconds?)` shows the state, the attempts (which model, why one stopped) and the result; `role_cancel(jobId)` stops the job.
 - If a model hits a limit, refuses or crashes, the job moves to the next model of the role's list (`COAI_ROLES_MODELS`) at once, with one log line and one notice per switch.
+- For an ordinary coder task, `COAI_ROLES_MODELS` is an order of models, not an allow-list. A model the caller names goes first; with none, the model of the task's complexity band goes first, so a coder list that names only one model does not stop a run from launching the band model. A caller that must keep a coder run to one model has to refuse before `start_role`, not after. An important task (`security: true`, kind `security` or complexity 10) and every judge job are different: they run only on the `important` list, and a named model that is not on it is refused.
 - `review_plan(…, featureFolder, workItem?)` reviews a COMMITTED work-plan folder: the server reads it from git at the branch tip, validates it with this device's limits (an invalid one is refused with its first 10 errors before any round), packs the scope `workItem` names (the whole feature when none) in topological order, and records an approval id over everything the reviewers read; a coder job started under it is bound only when its task is inside the scope and nothing the reviewers read has changed since. The pack is at most 256 KiB (one file at most 64 KiB, the folder at most 2000 entries). Over a limit the round is refused with the size and the largest sections; nothing is cut.
 - A role job runs claude on a **pool of keys**, never on your own sign-in: add each token from `claude setup-token` with `coai-mcp --keys add --label <name>` (the token is ONE line on stdin, never an argument). Jobs take the keys in turn; after a limit the same model runs again on the next key; with no usable key a job does not wait (another vendor runs, or it fails `limit`). A device with no key yet can set `COAI_ROLE_CLAUDE_PERSON_SIGN_IN=1`. The consultants and the gate reviewers do not use the pool.
 - `validate_work(repoPath, featureFolder)` (or `coai-mcp --validate-work <dir>`) checks a work-plan tree; `coai-mcp --role-delta <jobId> --at <commit>` measures how much of a BA's task files the orchestrator changed (the plan passes below 20 %).
@@ -198,6 +225,21 @@ One page lists every text that coai gives to a model, so that you can read it an
 - **The size columns.** *Bytes* is the size of the text that is in force now (UTF-8). *Tokens (estimate)* is the bytes divided by 4, and is marked with `~` because it is an estimate and not what any model counts. A text over 3000 bytes carries the mark *long*. The table opens sorted by size, largest first.
 - **How an override is saved.** Open a row, change the text, press Save. The page writes one file, `<data directory>/prompts/<prompt id>.md`, and the server uses it from the next call. An empty text is a restore. The server stays the one that reads: after every write the page asks it again and shows what it now uses, and under an override it keeps showing the shipped text. The server reads an override file only up to 64 KiB, and its list tells the page that number (`overrideCapBytes`): a longer text is refused with its size and the limit BEFORE anything is written, so the override the server uses now stays. A file put there by hand that is larger, a link or not a regular file is not read, and the page shows why beside the prompt.
 - **How it is restored.** Restore deletes that file; the shipped text is in force again. A command row, a chat preset and a prompt the server calls not editable have no Save and no Restore, and the page shows the server's reason. The chat presets keep their own setting: the button *Open the setting* opens it.
+
+## Plans page and the status of a plan (v2, epoch 4)
+
+The Plans page shows every plan (a folder with `feature.yaml`) of your open workspace as a tree: feature, epoch, epic, story, task. Each row has a status, the complexity and the security mark, and a row with children has its progress (done of total; a task row shows no count). While no chip is on, a row with children folds by click, Enter or Space. The two chips filter by status and by level; with a filter on, the page lists the matching rows flat, with no fold buttons, and the folds come back when the filters are off. Click a title and the report of that item opens: gates run and rounds, `cons` and `consask` counts, role jobs, the execution time in hours and minutes, the sizes in and out when they are known, the definition-of-done items and the errors of the validator. A number that nobody recorded is a dash, and a number of a parent that is not complete says `partial`. If the search for plans stopped at a limit (3 levels deep, 20 plans) the page says so, and "Open a plan by path" is always there. The command is `coai.showPlans`; the page reads nothing until it is opened.
+
+**coai computes the status and writes no file.** The status is worked out each time the tree is read, from the task file, the coder jobs and the gate rounds in the database. The server has two readers, `coai-mcp --plan-tree <feature-dir> --json` (the tree, the status and the report of every item) and `coai-mcp --plan-report <feature-dir> --json` (the numbers). Neither writes anything; no plan of another device is shown (that needs the hub, epoch 2).
+
+| A task is | When |
+|---|---|
+| `done` | it is green (its latest coder job ended `succeeded`, or, with no coder job, its file says `status: done`) and its deciding gate covers it, ended with `proceed`, `good_enough` or `not_reviewed`, and was resolved. The deciding gate is the latest code-gate round of the nearest item that has one: the task, else its story, else its epic. So while the task has a gate of its own, a later gate of its story does not count. The gate covers the task only when it was resolved after the task's last coder job ended and after every other event of the task ended (a job, a consultation, a question, a round of another stage) |
+| `in-progress`, marked "not gated" | it is green and no gate covers it yet: there is no code gate, the deciding gate was resolved before the last work on the task ended, or work on the task (a job, a consultation, a question) has started and not ended |
+| `in-progress` | it is green and its deciding gate covers it but ended with a verdict that does not advance (`revise`) or is not resolved yet; or it has any round, consultation or job, or its file says `in-progress` |
+| `open` | every other case |
+
+Only what was recorded in this repository counts: a checkout of it, or a removed one whose commit is in it, and the answer says how many events it left out. Another repository with the same plan path does not change your status, with one exception: a removed checkout is placed only by its commit, so a removed checkout of another clone that holds the same commits (a second clone or a fork) counts here too. The latest one decides: a later failed job, or a later round that does not advance, takes `done` away and the row says why. A gate that ended `not_reviewed` counts, and the report says "not reviewed". A story, epic or epoch is `done` only when every task below it is done. When the file declares one status and the rule gives another, the answer holds both and the page shows both. The design is in [v2/architecture/server.md](v2/architecture/server.md) (section 28).
 
 ## Security lane
 

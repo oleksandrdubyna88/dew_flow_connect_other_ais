@@ -91,13 +91,24 @@ public static class ConsultationClosing
     /// directory, which is a stronger trust position than another AI's rather than a weaker one.
     /// </param>
     public static string? Refusal(ConsultationRecord record, string caller, string outcome, bool byPerson) =>
+        OfTheCall(record, caller, outcome, byPerson) ?? OfTheRecord(record, outcome);
+
+    /// <summary>
+    /// The part of a refusal that is about the CALL — an outcome that is no word, `lapsed`, a caller that does not own the consultation — and so is the
+    /// same for every member of a group (E1.S4).
+    /// </summary>
+    public static string? OfTheCall(ConsultationRecord record, string caller, string outcome, bool byPerson) =>
         !ConsultationOutcomes.Known(outcome)
             ? $"'{outcome}' is not an outcome — one of {string.Join(", ", ConsultationOutcomes.Verdicts)}"
         : outcome == ConsultationOutcomes.Lapsed
             ? "'lapsed' is the server's own word for a budget that ran out — record what you found instead"
         : !byPerson && record.Caller != caller
             ? $"consultation {record.Id} belongs to another caller session — you may only close your own"
-        : record.Status == ConsultationStatuses.Failed
+        : null;
+
+    /// <summary>The part of a refusal that is about ONE record — failed, running, or carrying another verdict — which a group close asks of each member (E1.S4).</summary>
+    public static string? OfTheRecord(ConsultationRecord record, string outcome) =>
+        record.Status == ConsultationStatuses.Failed
             ? $"consultation {record.Id} failed ({record.Reason}) and produced no advice — there is no outcome to record"
         // A TURN IS IN FLIGHT. A close landing now is overwritten by that turn's own write a moment
         // later and the status flaps from closed back to open, so it is refused rather than raced —

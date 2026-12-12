@@ -22,7 +22,7 @@ public sealed class AConsultantCarriesItsWholeRowTests
     {
         var settings = From(consultants);
 
-        return ConsultantResolver.Resolve(settings.Consultants[CallerIdentity.Claude], CallerIdentity.Claude, settings.Providers);
+        return ConsultantResolver.Resolve(settings.Consultants[CallerIdentity.Claude][0], CallerIdentity.Claude, settings.Providers);
     }
 
     private const string ApiRow =

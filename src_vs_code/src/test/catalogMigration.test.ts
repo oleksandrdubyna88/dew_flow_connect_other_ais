@@ -216,7 +216,7 @@ test('a restore stopped after any write leaves every consultant and question row
     const rows = vendorsFrom(half.vendors ?? half.sharedVendors);
     const consultants = settingsFrom((key) => (half as Record<string, unknown>)[key] ?? (key === 'vendors' ? half.sharedVendors : undefined)).consult.byCaller;
 
-    assert.ok(Object.values(consultants).every((one) => one.kind === 'definition'), `stopped after write ${stop}: a consultant became unavailable`);
+    assert.ok(Object.values(consultants).every((list) => list.every((one) => one.kind === 'definition')), `stopped after write ${stop}: a consultant became unavailable`);
     assert.ok(rows.length > 0, `stopped after write ${stop}`);
   }
 });

@@ -22,3 +22,4 @@ dod:
     item: "a story, an epic and an epoch have the counts done, in progress and open of their tasks; such an item is done only when all its tasks are done"
   - id: d5
     item: "--plan-tree adds to each item the computed status, the declared status when the file has one, a mark when the two differ, the counts and the report of t2; coai writes no YAML file"
+status: done

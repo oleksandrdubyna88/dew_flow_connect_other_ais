@@ -1,4 +1,5 @@
 import { type CheckRecord, type ConsultantsReport, type HealthFile, beatKey, checkStateOf, parseCheckFile, parseConsultantsFile } from './consultantHealth';
+import { rowKeys } from './consultantHealthKey';
 
 /**
  * One side's `consultations/health/`, read through ports — `consultants.json` and every caller kind's
@@ -115,7 +116,8 @@ function contentOf(read: FileRead | undefined): string {
 function beatKeysOf(files: SideFiles): readonly string[] {
   const fromFiles = Object.entries(files.checks).flatMap(([kind, read]) => (read.kind === 'found' ? [beatKey(kind, read.value.heartbeatUtc)] : []));
   const rows = files.report?.kind === 'found' ? files.report.value.consultants : [];
-  const fromReport = rows.flatMap((row) => (row.check === undefined ? [] : [beatKey(row.callerKind, row.check.heartbeatUtc)]));
+  const keys = rowKeys(rows);
+  const fromReport = rows.flatMap((row, at) => (row.check === undefined ? [] : [beatKey(keys[at]!, row.check.heartbeatUtc)]));
 
   return [...new Set([...fromFiles, ...fromReport])];
 }

@@ -112,12 +112,13 @@ export const DATA_DIRECTORY: PathSetting = {
   instead: ' and uses the next choice', asksDisk: false,
 };
 
-/** Every path field this product reads — eight fields in eight settings (2026-10-15: the Vibe homes folder joined). */
+/** Every path field this product reads — nine fields in eight settings (2026-10-15: the Vibe homes folder joined). */
 export const PATH_SETTINGS: readonly PathSetting[] = [
   QCONSULT_ROOTS,
   VIBE_HOMES,
   VENDOR_EXECUTABLE,
   legacyCli('coai.consultants.*.executablePath', 'coai.consultants'),
+  legacyCli('coai.consultants.*.also[].executablePath', 'coai.consultants'),
   legacyCli('coai.qconsultRows[].executablePath', 'coai.qconsultRows'),
   legacyCli('coai.chatModelPresets[].executablePath', 'coai.chatModelPresets'),
   WATCHED_DIRECTORIES,

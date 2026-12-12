@@ -70,6 +70,7 @@ const LAUNCHES: Readonly<Record<string, Launch>> = {
   '--providers': 'reader',
   '--prompts-json': 'reader',
   '--commands-json': 'reader',
+  '--plan-tree': 'reader',
   '--features': 'reader',
   '--version': 'reader',
   '--collect-bugs': 'a person acts, refused by the server',

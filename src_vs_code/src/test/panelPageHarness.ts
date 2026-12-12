@@ -71,6 +71,8 @@ const NO_PARENT: PageParent = {
  */
 export class Control {
   readonly dataset: Record<string, string> = {};
+  /** The element's `id` attribute as the page drew it — '' when it has none; `data-id` is a dataset entry, never this. */
+  id = '';
   /** What an empty box says it stands for, as the page drew it — a DOM's `placeholder`. */
   placeholder = '';
   /** A checkbox's state, which the script reads instead of `value` (issue #485's switch). */
@@ -187,6 +189,7 @@ export function controlFrom(tag: string, attributes: string): Control {
   const control = new Control(tag.toUpperCase(), attribute(attributes, 'type'));
   control.value = attribute(attributes, 'value');
   control.placeholder = attribute(attributes, 'placeholder');
+  control.id = attribute(attributes, 'id');
   control.disabled = /\sdisabled(?=[\s>]|$)/.test(attributes);
   // What the page DREW, read like `disabled` — a box drawn ticked starts ticked. Without it every box began
   // unticked here, and a test could not tell a page drawn from the stored value from one that was not.

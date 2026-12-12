@@ -10,7 +10,17 @@ namespace CoaiMcp.Server;
 internal sealed record TurnCaller(string Kind, string Id, string CounterNote)
 {
     /// <summary>The call this turn took from the cap — what a vendor's failure hands back.</summary>
+    /// <remarks>
+    /// <see cref="CounterTake.Nothing"/> for a member of a group: the call is the GROUP's, and a member's failure must not hand it back by itself
+    /// (<see cref="ConsultationFanOut"/> decides, once, when nobody answered).
+    /// </remarks>
     public CounterTake Take { get; init; } = CounterTake.Nothing;
+
+    /// <summary>
+    /// The call's one gate when it asks several consultants (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, T6): the health files'
+    /// whole-file read-modify-write of every member goes through it. Null for a call that asks one consultant.
+    /// </summary>
+    public CallGate? Gate { get; init; }
 }
 
 /// <summary>The consultant a turn runs on: its adapter, the vendor row, the model already materialised, and the caller.</summary>
@@ -34,8 +44,8 @@ internal sealed record TurnConsultant(IConsultantRuntime Runtime, ProviderSettin
 }
 
 /// <summary>
-/// A consultation turn that ended without advice, decided and APPLIED: the record, the give-back, the ledger row, the
-/// caller kind's health file, and the caller's answer.
+/// A consultation turn that ended without advice, decided and APPLIED: the record, the give-back, the ledger row and the
+/// caller kind's health file — and the caller's answer, built from what that returned (<see cref="Answer"/>).
 /// </summary>
 /// <remarks>
 /// <para>The IO half beside <see cref="ConsultationFailing"/>, which builds every record transition and sentence as a
@@ -45,12 +55,13 @@ internal sealed record TurnConsultant(IConsultantRuntime Runtime, ProviderSettin
 /// <para><b>Decided once, refunded at most once, after the record is written</b> (epic 2's review): a record write
 /// that throws while a failure is applied reaches the turn's catch-all with the failure already decided, and
 /// <see cref="AfterTheLaunch"/> applies the SAME one.</para>
-/// <para><b>The answer leaves through the service's own refusal helper</b> (<paramref name="refuse"/>), never past
-/// it: this type names no refusal boundary, so the census of refusal roads (<c>shared/refusal-sites.json</c>) is
-/// unchanged — and it passes the failure KIND as the notice's subject (<c>consult:&lt;kind&gt;</c>), because the
-/// compiler-filled member name was the same for every failure and collapsed them into one row (the review, D).</para>
+/// <para><b>Applying and answering are two halves</b> (E1.S2 of <c>todo/PLAN_cons_asks_several_consultants.md</c>): every road here
+/// APPLIES the failure and returns it as a <see cref="TurnOutcome.Failed"/>; the sentence for the caller is
+/// <see cref="Answer"/>, and the service sends it through its own refusal helper, never past it. This type names no refusal
+/// boundary, so the census of refusal roads (<c>shared/refusal-sites.json</c>) does not gain a file — and the answer carries the
+/// failure KIND as the notice's subject (<c>consult:&lt;kind&gt;</c>), because the compiler-filled member name was the same for
+/// every failure and collapsed them into one row (the review, D).</para>
 /// </remarks>
-/// <param name="refuse">The service's refusal helper: the sentence, and the notice's subject.</param>
 internal sealed class ConsultationFailedTurns(
     ConsultationStore store,
     ConsultCallCounter counter,
@@ -58,7 +69,7 @@ internal sealed class ConsultationFailedTurns(
     UsageLedger ledger,
     string dataDir,
     Serilog.ILogger log,
-    Func<string, string, string> refuse)
+    Func<ConsultationRecord, string> healthKey)
 {
     /// <summary>
     /// The failure this turn ended in, decided once — or null when the consultant answered: a breach, a launch that
@@ -83,14 +94,14 @@ internal sealed class ConsultationFailedTurns(
     }
 
     /// <summary>
-    /// Applies a decided failure: the record first, and only once it is written, the give-back — then the ledger row,
-    /// the caller kind's health file and the answer.
+    /// Applies a decided failure: the record first, and only once it is written, the give-back — then the ledger row
+    /// and the caller kind's health file.
     /// </summary>
-    public string Failing(TurnConsultant consultant, TimeSpan elapsed, ConsultationFailed failed)
+    public TurnOutcome.Failed Failing(TurnConsultant consultant, TimeSpan elapsed, ConsultationFailed failed)
     {
         store.Write(failed.Next);
 
-        return Applied(consultant, elapsed, failed, string.Empty);
+        return Apply(consultant, elapsed, failed, string.Empty);
     }
 
     /// <summary>
@@ -104,12 +115,12 @@ internal sealed class ConsultationFailedTurns(
     /// a failed record for a new one nothing was ever sent to. An existing record keeps its status; a new one is never
     /// written, and its health file names no consultation id that would lead nowhere.
     /// </remarks>
-    public string RefusedBeforeTheLaunch(ConsultationRecord record, TurnConsultant consultant, ConsultFailure failure)
+    public TurnOutcome.Failed RefusedBeforeTheLaunch(ConsultationRecord record, TurnConsultant consultant, ConsultFailure failure)
     {
         log.Warning("{Kind} consultation {Id}: not launched — {What}; {Cure}", record.Kind, record.Id, failure.What(consultant.Row.Provider), failure.Cure);
         var failed = ConsultationFailing.BeforeTheLaunch(Facts(record with { Confinement = string.Empty }, consultant, string.Empty, Usage.None), failure);
 
-        return Applied(consultant, TimeSpan.Zero, store.Read(record.Id) is null ? failed with { Next = failed.Next with { Id = string.Empty } } : failed, string.Empty);
+        return Apply(consultant, TimeSpan.Zero, store.Read(record.Id) is null ? failed with { Next = failed.Next with { Id = string.Empty } } : failed, string.Empty);
     }
 
     /// <summary>
@@ -125,11 +136,11 @@ internal sealed class ConsultationFailedTurns(
     /// </remarks>
     /// <param name="failed">The failure the turn had already decided, or the one the fault itself is.</param>
     /// <param name="unrecorded">Why a decided failure's record could not be written; empty when nothing was decided before the fault.</param>
-    public string AfterTheLaunch(TurnConsultant consultant, TimeSpan elapsed, ConsultationFailed failed, string unrecorded)
+    public TurnOutcome.Failed AfterTheLaunch(TurnConsultant consultant, TimeSpan elapsed, ConsultationFailed failed, string unrecorded)
     {
         Quietly(() => store.Write(failed.Next));
 
-        return Applied(consultant, elapsed, failed, Core.Notices.Redaction.SafeText(unrecorded, Core.Notices.Redaction.TitleLimit));
+        return Apply(consultant, elapsed, failed, Core.Notices.Redaction.SafeText(unrecorded, Core.Notices.Redaction.TitleLimit));
     }
 
     /// <summary>
@@ -190,16 +201,23 @@ internal sealed class ConsultationFailedTurns(
             : ConsultationFailing.Silent(facts, failure);
     }
 
-    /// <summary>The give-back, the ledger, the health file and the answer — everything after the record.</summary>
-    private string Applied(TurnConsultant consultant, TimeSpan elapsed, ConsultationFailed failed, string unrecorded)
+    /// <summary>The give-back, the ledger and the health file — everything after the record, as the value the turn ends in.</summary>
+    private TurnOutcome.Failed Apply(TurnConsultant consultant, TimeSpan elapsed, ConsultationFailed failed, string unrecorded)
     {
         var gaveBack = GaveBack(consultant, failed.Failure);
         // The record's id — emptied by RefusedBeforeTheLaunch when no record was ever written, so such a line names no consultation.
         Billed(consultant, failed.LedgerOutcome, elapsed, failed.Share, failed.Next.Id, failed.ResetsUtc);
-        health.Failed(ConsultHealth.FailureOf(failed));
+        CallGate.Serialize(consultant.Caller.Gate, () => health.Failed(ConsultHealth.FailureOf(failed), healthKey(failed.Next)));
 
-        return refuse(ConsultationFailing.Answer(failed, gaveBack, unrecorded), $"consult:{failed.Failure.Kind}");
+        return new TurnOutcome.Failed(failed, gaveBack, unrecorded);
     }
+
+    /// <summary>
+    /// What the caller is told of a failed turn, and the notice's subject it is refused under (<c>consult:&lt;kind&gt;</c>): pure,
+    /// built from the applied failure alone.
+    /// </summary>
+    public static (string Sentence, string Subject) Answer(TurnOutcome.Failed failed) =>
+        (ConsultationFailing.Answer(failed.Failure, failed.GaveBack, failed.Unrecorded), $"consult:{failed.Failure.Failure.Kind}");
 
     /// <summary>
     /// Hands the caller's call back when the failure was not its doing — a STUCK turn's take only, at most once per turn

@@ -57,6 +57,9 @@ internal sealed class InstallWorld : IDisposable
     /// <summary>Whether this scratch machine is a Claude Code session — the variable the vendor itself reads to refuse a registration on stdin.</summary>
     internal bool ChildSession { get; set; }
 
+    /// <summary>A value of <c>CLAUDE_CODE_PLUGIN_DIRS</c> in the (scratch) shell's environment, or none.</summary>
+    internal string? ShellPluginDirs { get; set; }
+
     /// <summary>The <c>coai-mcp</c> the installer registers (<c>--binary</c>).</summary>
     internal string Binary { get; }
 
@@ -99,6 +102,7 @@ internal sealed class InstallWorld : IDisposable
         ["LOCALAPPDATA"] = Path.Combine(Home, "AppData", "Local"),
         // The test process may itself run inside a Claude Code session; the installer must meet the world this scratch machine describes, not the one the suite was started in.
         ["CLAUDE_CODE_CHILD_SESSION"] = ChildSession ? "1" : null,
+        ["CLAUDE_CODE_PLUGIN_DIRS"] = ShellPluginDirs,
     };
 
     /// <summary>Every file the installer could name in this world — what the guard test checks against the real home.</summary>
@@ -108,7 +112,7 @@ internal sealed class InstallWorld : IDisposable
         {
             var host = InstallHost.From(name => Env.GetValueOrDefault(name), OperatingSystem.IsWindows());
 
-            return [host.ClaudeJson, host.ClaudeSettings, host.CodexToml, host.CodexAgents, host.AgyJson, host.StateDir, host.BackupsDir, host.LockFile, host.LocalBin];
+            return [host.ClaudeJson, host.ClaudeSettings, host.ClaudeModsDir, host.ClaudeModDir, host.CodexToml, host.CodexAgents, host.AgyJson, host.StateDir, host.BackupsDir, host.LockFile, host.LocalBin];
         }
     }
 

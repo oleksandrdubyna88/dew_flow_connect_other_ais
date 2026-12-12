@@ -7,6 +7,7 @@ dependsOn:
   - t2-band-render
 parallel: false
 security: false
+status: done
 files:
   - mods/coai-band/tests/band.test.tsx
   - mods/coai-band/tests/coai.test.ts

@@ -7,6 +7,7 @@ dependsOn:
   - t1-real-session
 parallel: false
 security: false
+status: done
 files:
   - README.md
   - research/module_extension.md

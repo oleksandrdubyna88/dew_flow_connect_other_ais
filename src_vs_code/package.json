@@ -2,7 +2,7 @@
   "name": "connect-other-ais",
   "displayName": "ConnectOtherAIs",
   "description": "Your AI writes the code; other vendors' models review it — the plan before it is built, the diff after. A gate that holds until they agree, or until you decide.",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "publisher": "remsoftdev",
   "license": "MIT",
   "repository": {
@@ -363,6 +363,11 @@
       {
         "command": "coai.openPromptsPage",
         "title": "CoAI: Prompts and Commands",
+        "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.showPlans",
+        "title": "CoAI: show the plans",
         "category": "ConnectOtherAIs"
       }
     ],
@@ -946,7 +951,7 @@
               "model": ""
             }
           },
-          "markdownDescription": "Who a stuck AI asks, by the kind of AI that is stuck. Edit it in **ConnectOtherAIs: Settings** → *Consultant*. The shipped pairs never send a caller to itself — a model cannot see its own blind spot — but the same vendor is allowed as a deliberate choice, which is how you put a stronger model of your own assistant behind a weaker one.",
+          "markdownDescription": "Who a stuck AI asks, by the kind of AI that is stuck. Edit it in **ConnectOtherAIs: Settings** → *Consultant*. The shipped pairs never send a caller to itself — a model cannot see its own blind spot — but the same vendor is allowed as a deliberate choice, which is how you put a stronger model of your own assistant behind a weaker one. A caller can have up to three consultants: the entry is the first and its `also` list holds the others, all asked at the same time by one `cons` call.",
           "additionalProperties": {
             "type": "object",
             "properties": {
@@ -981,6 +986,48 @@
               "executablePath": {
                 "type": "string",
                 "description": "Where that CLI is. Empty looks it up on PATH."
+              },
+              "also": {
+                "type": "array",
+                "maxItems": 2,
+                "description": "Further consultants for the same caller, asked at the same time as the entry itself, each answering separately: up to two, so three in all with the entry. Each is written like the entry — usually just `{ \"vendor\": \"<model id>\" }`, the id of a model ticked Cons on Models. A name listed twice is asked once, and an `also` inside an `also` is ignored. An older coai-mcp or extension skips this member and asks only the entry.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "vendor": {
+                      "type": "string",
+                      "description": "The consultant's name — as for the entry."
+                    },
+                    "runtime": {
+                      "type": "string",
+                      "enum": [
+                        "codex",
+                        "gemini",
+                        "claude",
+                        "antigravity",
+                        "local",
+                        "remote",
+                        "api",
+                        "vibe",
+                        "kimi",
+                        ""
+                      ],
+                      "description": "Which CLI answers — as for the entry."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Empty uses that runtime's own default."
+                    },
+                    "baseUrl": {
+                      "type": "string",
+                      "description": "An OpenAI-compatible endpoint, for a consultant riding the Codex CLI. Empty uses the CLI's own."
+                    },
+                    "executablePath": {
+                      "type": "string",
+                      "description": "Where that CLI is. Empty looks it up on PATH."
+                    }
+                  }
+                }
               }
             }
           }
@@ -1105,6 +1152,11 @@
           "command": "coai.help",
           "when": "view == coai.panel",
           "group": "navigation@0"
+        },
+        {
+          "command": "coai.showPlans",
+          "when": "view == coai.panel",
+          "group": "navigation@4"
         },
         {
           "command": "coai.openSettings",

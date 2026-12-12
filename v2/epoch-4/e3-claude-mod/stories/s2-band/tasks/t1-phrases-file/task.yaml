@@ -6,6 +6,7 @@ complexity: 4
 dependsOn: []
 parallel: false
 security: false
+status: done
 files:
   - src_vs_code/src/phrasesFile.ts
   - src_vs_code/src/phrases.ts

@@ -10,6 +10,7 @@ import { conversationHooks } from '../../chatHooks';
 import { signatureOf } from '../../renderAnswer';
 import { threads, type Thread } from '../../chatThread';
 import { until, registeredChat, activated } from './hostHelpers';
+import { ids } from '../idsOfTheShell';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
@@ -284,8 +285,10 @@ const SCENARIOS: readonly Scenario[] = [
       assert.ok(first.shell !== undefined, 'the legacy module offers no test door, so nothing below can be read');
       assert.equal(again.shell?.adoptedCommands().length, first.shell.adoptedCommands().length, 'a second start changed what was adopted');
       const manifest = JSON.parse(fs.readFileSync(path.join(extension.extensionPath, 'package.json'), 'utf8')) as { contributes: { commands: readonly { readonly command: string }[] } };
-      // The commands of the pages module are run by that module, which the old activation never loads (`PAGE_COMMANDS` of shell/ids.ts); the shell itself registers them.
-      const pagesModuleCommands = ['coai.openPage', 'coai.openPromptsPage'];
+      // The commands of the pages module are run by that module, which the old activation never loads; the shell itself registers them. The list is `PAGE_COMMANDS` of
+      // shell/ids.ts, read from the extension under test, never a copy here (a copy missed coai.showPlans when E5 met E4).
+      const pagesModuleCommands = ids(extension.extensionPath).PAGE_COMMANDS;
+      assert.ok(pagesModuleCommands.includes('coai.openPage'), `PAGE_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
       const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !pagesModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
 
       assert.deepEqual([...first.shell.adoptedCommands()].sort((a, b) => a.localeCompare(b)), declared, 'the old activation and the manifest disagree about which commands exist');

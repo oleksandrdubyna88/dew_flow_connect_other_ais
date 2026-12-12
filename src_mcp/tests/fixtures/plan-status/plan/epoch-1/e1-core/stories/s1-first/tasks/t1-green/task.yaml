@@ -1,0 +1,11 @@
+id: t1-green
+title: "Green by a coder job, gated"
+kind: code
+complexity: 3
+dependsOn: []
+parallel: false
+files:
+  - src/x.txt
+dod:
+  - id: d1
+    item: it works

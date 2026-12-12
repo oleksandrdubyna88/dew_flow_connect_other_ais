@@ -82,6 +82,10 @@ internal static class ValidateWorkMode
         }
     }
 
+    /// <summary>The work-method limits of this device — the ones <see cref="Evaluate"/> checks a plan against — for a reader that shows a plan (<c>--plan-tree</c>): the settings are read, nothing is written.</summary>
+    internal static WorkLimits LimitsOf(Func<string, string?> env) =>
+        RolesAnswer.Compute(RolesMode.Layered(env), string.Empty, string.Empty, claudeHook: false).WorkMethod.ToLimits();
+
     /// <summary><c>device</c> when a person set the work method, <c>default</c> when the shipped numbers stand.</summary>
     private static string SourceOf(Func<string, string?> layered) => layered(RolesKeys.WorkMethod) is { Length: > 0 } ? "device" : "default";
 

@@ -112,7 +112,7 @@ public sealed class BandJsonModeTests : IDisposable
     }
 
     [Fact]
-    public void ThePhrasesAreEmptyFromTheServer_BecauseTheyLiveInTheEditorsSettings()
+    public void WithNoPhraseFile_ThePhrasesAreAnEmptyList()
     {
         Band().GetProperty("phrases").GetArrayLength().Should().Be(0);
     }

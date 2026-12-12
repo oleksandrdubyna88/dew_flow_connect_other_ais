@@ -38,9 +38,9 @@ internal static class ConsultantsFile
     {
         var root = JsonSerializer.SerializeToNode(answer, ConsultantsJsonContext.Default.ConsultantsAnswer)!.AsObject();
         var health = new ConsultHealthStore(dataDir, warn);
-        foreach (var row in Rows(root))
+        foreach (var (row, key) in Keyed(root))
         {
-            WithOutcomes(row, health);
+            WithOutcomes(row, key, health);
         }
 
         var text = Text(root);
@@ -50,18 +50,19 @@ internal static class ConsultantsFile
     }
 
     /// <summary>
-    /// Rewrites <paramref name="callerKind"/>'s outcome fields in the file from the health files — or does nothing when
-    /// the file is absent, unreadable, or has no such row.
+    /// Rewrites the outcome fields of the row of health key <paramref name="key"/> (<see cref="ConsultHealthKeys"/>: a caller's first
+    /// consultant is the kind itself, a further one <c>also-&lt;kind&gt;-&lt;name&gt;</c>) in the file from the health files — or does nothing
+    /// when the file is absent, unreadable, or has no such row.
     /// </summary>
-    public static void Refresh(string dataDir, string callerKind, ConsultHealthStore health, Action<string> warn)
+    public static void Refresh(string dataDir, string key, ConsultHealthStore health, Action<string> warn)
     {
         if (Read(ConsultHealthPaths.ConsultantsFile(dataDir)) is not { } root
-            || Rows(root).FirstOrDefault(row => TextIn(row, "callerKind") == callerKind) is not { } row)
+            || Keyed(root).FirstOrDefault(one => one.Key == key).Row is not { } row)
         {
             return;
         }
 
-        WithOutcomes(row, health);
+        WithOutcomes(row, key, health);
         Moved(dataDir, Text(root), warn);
     }
 
@@ -84,10 +85,24 @@ internal static class ConsultantsFile
         root["consultants"] is JsonArray rows ? rows.OfType<JsonObject>() : [];
 
     /// <summary>The row's outcome fields, from the files as they are now, for the consultant the row names.</summary>
-    private static void WithOutcomes(JsonObject row, ConsultHealthStore health)
+    /// <summary>
+    /// Each row with its health key. The first row of a caller kind is that consultant's and keys as the kind itself — an older file has no other —
+    /// and a later row of the same kind is a further consultant, keyed by its <c>consultant</c> member.
+    /// </summary>
+    private static IEnumerable<(JsonObject Row, string Key)> Keyed(JsonObject root)
     {
-        var kind = TextIn(row, "callerKind");
-        var said = ConsultantsReport.Outcomes(health.LastAnswer(kind), health.LastFailure(kind), new ConsultantIdentity(TextIn(row, "vendor"), TextIn(row, "model")));
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in Rows(root))
+        {
+            var kind = TextIn(row, "callerKind");
+
+            yield return (row, seen.Add(kind) ? kind : ConsultHealthKeys.Of(kind, TextIn(row, "consultant"), first: false));
+        }
+    }
+
+    private static void WithOutcomes(JsonObject row, string key, ConsultHealthStore health)
+    {
+        var said = ConsultantsReport.Outcomes(health.LastAnswer(key), health.LastFailure(key), new ConsultantIdentity(TextIn(row, "vendor"), TextIn(row, "model")));
         row["lastAnswer"] = said.LastAnswer is { } answer ? JsonSerializer.SerializeToNode(answer, ConsultantsJsonContext.Default.ConsultHealthAnswer) : null;
         row["lastFailure"] = said.LastFailure is { } failure ? JsonSerializer.SerializeToNode(failure, ConsultantsJsonContext.Default.ConsultHealthFailure) : null;
         row["failureCurrent"] = said.FailureCurrent;

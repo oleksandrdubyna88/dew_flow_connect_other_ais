@@ -227,7 +227,10 @@ jobs:
       # runner (E5 S2-B) sweeps the real temp root FIRST, as every run that creates the kind does (the rule's start-of-run sweep),
       # then starts node's own glob, `node --test "scripts/**/*.test.mjs"`, so a new `scripts/**/*.test.mjs` is picked up without
       # touching this step. On Linux the mode-bit cases run; they skip only on Windows, which has none.
+      # COAI_MCP_BIN: the Release build of the Build step above. The LIVE case of scripts/speed-baseline.test.mjs runs it, and FAILS (never skips) when it is missing.
       - name: Probe script tests
+        env:
+          COAI_MCP_BIN: src_mcp/src/bin/Release/net10.0/coai-mcp
         run: node scripts/run-lib-tests.mjs
       # The protection `main` is supposed to have is a FILE now — `.github/branch-protection.json` —
       # because branch protection is the one part of a repository's CI that is not IN the repository.
@@ -814,3 +817,61 @@ jobs:
           echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum -c -
           tar -xzf actionlint.tar.gz actionlint
           ./actionlint -color
+
+  # E3 (the coai band, mods/coai-band): the vendor validator and the mod's own tests, run by the pinned Claude Code CLI of the
+  # mod folder (devDependency, one exact version). NO sign-in and NO credential: scripts/claude-bin.mjs runs every call with an
+  # empty HOME and no ANTHROPIC_* variable. The job runs when a file under mods/ changed (a pull request: the pull request's
+  # own change, which is the merge commit against its first parent) and on every push to main and manual run; on a pull
+  # request without such a change its steps are skipped and the job still reports green.
+  band-mod:
+    name: mod · coai band · validate · test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Did a file under mods/ change
+        id: changed
+        run: |
+          set -euo pipefail
+          run=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && ! git diff --name-only HEAD^1 HEAD -- mods/ | grep -q .; then
+            run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "mods changed or not a pull request: $run"
+
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # The process-tree test makes its temp folder through the repository's owned-folder helper, which imports the shared rules.
+      - name: Conventions submodule
+        if: steps.changed.outputs.run == 'true'
+        run: git submodule update --init --depth 1 .agents/conventions
+
+      # No install script runs: the native binary is in the optional dependency of the platform.
+      - name: Install (no install script)
+        if: steps.changed.outputs.run == 'true'
+        working-directory: mods/coai-band
+        run: npm ci --ignore-scripts
+
+      - name: Validate the mod (strict)
+        if: steps.changed.outputs.run == 'true'
+        working-directory: mods/coai-band
+        run: npm run validate
+
+      - name: Mod tests
+        if: steps.changed.outputs.run == 'true'
+        working-directory: mods/coai-band
+        run: npm run test:mod
+
+      # Real processes (/bin/sh, stand-in programs): `claude plugin test` has no process, so this is a plain Node test.
+      - name: Process-tree tests
+        if: steps.changed.outputs.run == 'true'
+        working-directory: mods/coai-band
+        run: npm run test:process

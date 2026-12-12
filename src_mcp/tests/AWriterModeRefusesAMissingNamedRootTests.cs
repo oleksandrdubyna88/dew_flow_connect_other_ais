@@ -196,9 +196,9 @@ public sealed class AWriterModeRefusesAMissingNamedRootTests : IDisposable
     {
         Providers = [],
         ConsultEnabled = true,
-        Consultants = new Dictionary<string, ConsultantChoice>
+        Consultants = new Dictionary<string, IReadOnlyList<ConsultantChoice>>
         {
-            [CallerIdentity.Claude] = new("codex", Runtime: "codex", ExecutablePath: FakeCliExe),
+            [CallerIdentity.Claude] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
         },
     };
 

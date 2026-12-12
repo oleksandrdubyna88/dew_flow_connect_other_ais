@@ -562,9 +562,9 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         using var calling = CallingAs("CODEX_SESSION_ID");
         var service = Service(
             providers: [],
-            consultants: new Dictionary<string, ConsultantChoice>
+            consultants: new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Codex] = new("codex", Runtime: "codex", ExecutablePath: FakeCliExe),
+                [CallerIdentity.Codex] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
             });
 
         var reply = await Consult(service, "The parser returns 3 where 4 is expected, after two fix attempts.");
@@ -594,9 +594,9 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         var before = await Status();
         var service = Service(
             providers: [],
-            consultants: new Dictionary<string, ConsultantChoice>
+            consultants: new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Claude] = new("remsoftdev-codex", Runtime: "remote", BaseUrl: "https://coai.example.test"),
+                [CallerIdentity.Claude] = [new("remsoftdev-codex", Runtime: "remote", BaseUrl: "https://coai.example.test")],
             });
 
         var refusal = Refusal(await Consult(service, "The parser returns 3 where 4 is expected."));
@@ -678,10 +678,10 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
 
         var moved = Service(
             providers: [],
-            consultants: new Dictionary<string, ConsultantChoice>
+            consultants: new Dictionary<string, IReadOnlyList<ConsultantChoice>>
             {
-                [CallerIdentity.Claude] = new("claude", Runtime: "claude", ExecutablePath: FakeCliExe),
-                [CallerIdentity.Codex] = new("codex", Runtime: "codex", ExecutablePath: FakeCliExe),
+                [CallerIdentity.Claude] = [new("claude", Runtime: "claude", ExecutablePath: FakeCliExe)],
+                [CallerIdentity.Codex] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
             });
         var recorded = TempDir.For("coai-consult-moved-").Path;
         Environment.SetEnvironmentVariable("FAKECLI_RECORD_DIR", recorded);

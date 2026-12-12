@@ -28,7 +28,7 @@ const chatty = row('chat-fast', ['chat']);
 const ROWS: readonly Vendor[] = [...DEFAULT_VENDORS, deep, fable, chatty];
 
 test('a caller picks from the rows ticked Consultant, and from the shipped pair', () => {
-  const view = consultantPickView('claude', DEFAULT_CONSULT.stored['claude']!, ROWS);
+  const view = consultantPickView('claude', DEFAULT_CONSULT.stored['claude']![0]!, ROWS);
 
   assert.deepEqual(view.options.map((one) => one.value), ['', 'deep-high', 'fable']);
   assert.match(view.options[0]!.label, /shipped pair.*codex/i);
@@ -86,10 +86,13 @@ test('a pick the page could not have offered is refused, and nothing is written'
   assert.deepEqual(consultantPickWrites({}, '__proto__', 'deep-high', ROWS).writes, []);
 });
 
-test('the new page draws one picker per caller, and changing it writes the pick', () => {
+test('the new page draws one picker per caller and, with a ticked row not yet asked, one that adds another; changing a picker writes the pick', () => {
   const state = { ...panelState('reviewers'), catalogRows: ROWS };
   const body = catalogBody(state);
-  assert.equal([...body.matchAll(/data-setting="consultantRow"/g)].length, 4);
+  const adding = [...body.matchAll(/<select id="consult-row-[a-z]+-p1-add"/g)].length;
+  // The pickers plus the add pickers: four callers each draw both while two rows ticked Consultant are still free to add.
+  assert.equal([...body.matchAll(/data-setting="consultantRow"/g)].length, 4 + adding);
+  assert.equal(adding, 4, 'every caller on its shipped pair is offered the ticked rows it does not ask');
 
   const page = runPanel(state, { html: catalogHtml(state, 'test-nonce', 'consultants/consultant') });
   const picker = page.controls.find((one) => one.dataset['setting'] === 'consultantRow' && one.dataset['caller'] === 'gemini');
@@ -106,9 +109,10 @@ test('the new page draws one picker per caller, and changing it writes the pick'
 
 /** The settings with these callers' stored entries, resolved against the rows as the reader resolves them. */
 function consultWith(stored: Readonly<Record<string, ConsultantChoice>>, rows: readonly Vendor[]): ConsultSettings {
-  const byCaller = Object.fromEntries(Object.entries(stored).map(([caller, one]) => [caller, resolveConsultant(one, rows)]));
+  const byCaller = Object.fromEntries(Object.entries(stored).map(([caller, one]) => [caller, [resolveConsultant(one, rows)]]));
+  const lists = Object.fromEntries(Object.entries(stored).map(([caller, one]) => [caller, [one]]));
 
-  return { ...DEFAULT_CONSULT, stored: { ...DEFAULT_CONSULT.stored, ...stored }, byCaller: { ...DEFAULT_CONSULT.byCaller, ...byCaller } };
+  return { ...DEFAULT_CONSULT, stored: { ...DEFAULT_CONSULT.stored, ...lists }, byCaller: { ...DEFAULT_CONSULT.byCaller, ...byCaller } };
 }
 
 /** A place's pane, from the page as it is RUN (its script executed by the panel harness). */

@@ -22,3 +22,4 @@ dod:
     item: "server.md gets the section \"What epoch 4 E5 decided differently from section 21\": the status is computed when the tree is read, the declared status is one input, and a plan on another device is not shown (the hub is epoch 2)"
   - id: d3
     item: "README.md says of the setting COAI_ROLES_MODELS that it is an order of models and not an allow-list: the model of the complexity band can still be first (epoch 3 E4 todo, item 3)"
+status: done
