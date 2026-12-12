@@ -1,5 +1,21 @@
 # Changelog
 
+## Extension 2.5.0 — 2026-12-12
+
+**The Cons tab can name up to three consultants for each kind of caller (#1109).** Under a caller's first consultant there
+is a picker for every further one, with *Add* and *Remove*, and *Ask first* chooses which of them is the first. One `cons`
+call from that caller then asks all of them at once (Server 2.2.0 below). A caller with one consultant looks and works as
+before. The setting keeps its shape: the first consultant stays where it was, and the further ones are saved in an `also`
+list beside it. If a window older than this one saved the setting and dropped that list, the page notices and offers to put
+it back.
+
+**Health and Check for each consultant.** Every consultant has its own health block and its own Check button. When you
+change which consultant is first, the health files move with it, so a consultant keeps its history. The help is in all five
+languages.
+
+Update the server and the extension together: with an older server the extension sends only the first consultant, and the
+Cons tab says that the installed server asks only the first model.
+
 ## Server 2.2.0 — 2026-12-12
 
 **`cons` asks several consultants at once (#1109).** A caller's first consultant plus up to two more (`also`) are asked as
