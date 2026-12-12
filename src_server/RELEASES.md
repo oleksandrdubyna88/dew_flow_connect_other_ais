@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/server-v0.16.4...server-v0.17.0) (2026-12-12)
+
+
+### Features
+
+* Claude Code mod coai-band shows phrases, open failures and running consultations (v2 epoch 4 E3) ([#1094](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1094)) ([0a0d582](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/0a0d58221b5903a19d0f896ea8d552edd85fa851))
+
+
+### Bug Fixes
+
+* **deps:** Microsoft.Bcl.Cryptography 10.0.16 — the Team server restores again after GHSA-jhxf-6qff-p2jg ([#1104](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1104)) ([d9be305](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/d9be3052a792c87f513653528786400f386c9b69))
+
 ## [0.16.4](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/server-v0.16.3...server-v0.16.4) (2026-11-24)
 
 
