@@ -1,7 +1,7 @@
 // The `sessions` module (v2 epoch 4 E2, story s2): the view of the SAVED sessions, read through the creds MCP.
 // `../../measure` FIRST: this bundle's own copy of the recorder evaluates before anything else here, and that moment is `moduleEval:sessions`.
 //
-// The shell loads this module when the view `coai.sessions` first asks for its rows or one of its two commands runs, and never at activation. It makes the
+// The shell loads this module when the view `coai.sessions` first asks for its rows or one of its commands runs, and never at activation. It makes the
 // window's one creds MCP client and one controller on first use; opening the view is one `creds_folders` call and one `creds_list` call and no ssh connection.
 // The client's child (the creds MCP and its tree) ends in `deactivate`. This bundle holds no once-per-host state (`forbidInputs` of its bundle).
 import { mark } from '../../measure';
@@ -12,11 +12,13 @@ import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
 import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
-import { notify, notifyAndAsk } from '../../../src/notify';
-import { attachSession, createSession, NO_HOST_SENTENCE, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
+import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
+import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
+import { ProvisionalRecords } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
-import { SessionsReconnector } from '../../../src/sessionsReconnector';
+import { LateOpens } from '../../../src/sessionsLate';
+import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import type { ViewItem } from '../../../src/sessionsView';
 import type { SessionsModule } from '../../lazy';
@@ -31,6 +33,10 @@ interface Window {
   /** The saved records, in coai's own storage (`globalState`): the sessions that were made from the view. */
   readonly records: SavedRecords;
   readonly reconnector: SessionsReconnector;
+  /** The records of new sessions, kept provisional until their terminal has proved itself (re-review finding 4). */
+  readonly provisional: ProvisionalRecords;
+  /** What is done with an "opened" that creds answers after coai stopped waiting (re-review finding 5). */
+  readonly late: LateOpens;
   readonly subscriptions: readonly vscode.Disposable[];
 }
 
@@ -41,11 +47,47 @@ let fire: () => void = () => undefined;
 /** Where the creds MCP is for this host (`credsRoad.ts`): the Windows storage folder of the creds extension, or the Linux half of a Remote-WSL host. */
 const roadOf = (context: vscode.ExtensionContext): RoadAnswer => findCredsRoad(hostRoadPorts(context.globalStorageUri.fsPath, homedir()));
 
+/** The label of the button of the one message of a stopped reconnect. */
+const ATTACH_AGAIN = 'Attach again';
+
+/** The one message of a reconnect that ended: it gave up after its tries, the session ended by itself, or an attach that no retry mends was stopped (with the button for the manual attach). */
+function sayReconnect(message: string, why: SayWhy, key: string | undefined): void {
+  if (why === 'stopped') {
+    void notifyThen({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-stopped', title: 'A saved session dropped and was not attached again.', shown: message, action: ATTACH_AGAIN }, (button) => {
+      if (button === ATTACH_AGAIN && key !== undefined) {
+        void attachAgain(key);
+      }
+    });
+  } else if (why === 'gave-up') {
+    void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-gave-up', title: 'A saved session dropped and was not attached again.', shown: message });
+  } else {
+    void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-ended', title: 'A saved session ended and was not attached again.', shown: message });
+  }
+}
+
+/** The manual attach of the button of a stopped reconnect: the same attach as the node's, for the session of the key. */
+async function attachAgain(key: string): Promise<void> {
+  const open = window;
+  const session = open?.controller.sessionOfRow(key);
+  if (open === undefined || session === undefined) {
+    saySessionRowNeeded();
+
+    return;
+  }
+  finishNode(open, session, await runNode(open, 'coai.attachSession', session));
+}
+
 /** Ends a window that has no road and no child: its listeners go and its client is disposed. */
 function retire(old: Window): void {
-  old.reconnector.dispose();
-  old.subscriptions.forEach((subscription) => { subscription.dispose(); });
+  endListeners(old);
   old.client.dispose();
+}
+
+/** The window's listeners and timers end: the reconnect, the provisional records and the subscriptions. */
+function endListeners(open: Window): void {
+  open.reconnector.dispose();
+  open.provisional.dispose();
+  open.subscriptions.forEach((subscription) => { subscription.dispose(); });
 }
 
 /** A window that was made without a road is ended when the road is there now (the person installed creds meanwhile); its child never started, so nothing else ends with it. */
@@ -73,11 +115,20 @@ function windowOf(context: vscode.ExtensionContext): Window {
       clock: realClock,
       isSaved: (key) => controller.isSaved(key),
       attach: (key) => reconnectAttach(client, controller.targetOf(key)),
-      say: (message, why) => {
-        void notify(why === 'gave-up'
-          ? { as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-gave-up', title: 'A saved session dropped and was not attached again.', shown: message }
-          : { as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-ended', title: 'A saved session ended and was not attached again.', shown: message });
-      },
+      say: (message, why, key) => { sayReconnect(message, why, key); },
+    });
+    const provisional = new ProvisionalRecords({
+      window: vscode.window,
+      clock: realClock,
+      add: (record) => records.add(record),
+      say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-record-dropped', title: 'A new session was not saved.', shown: message }); },
+      saved: () => { controller.recordsChanged(); },
+    });
+    const late = new LateOpens({
+      provisional,
+      rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
+      attached: (key, session, terminal, started) => { reconnector.attached(key, session, terminal, started); },
+      say: (message) => { void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-opened-late', title: 'Saved sessions:', shown: message }); },
     });
     window = {
       client,
@@ -85,8 +136,11 @@ function windowOf(context: vscode.ExtensionContext): Window {
       controller,
       records,
       reconnector,
+      provisional,
+      late,
       subscriptions: [
         { dispose: client.onWaiting(() => { fire(); }) },
+        { dispose: client.onLate((answer) => { late.answer(answer); }) },
         vscode.window.onDidOpenTerminal(() => { controller.terminalsChanged(); }),
         vscode.window.onDidCloseTerminal(() => { controller.terminalsChanged(); }),
       ],
@@ -166,8 +220,24 @@ async function createCommand(open: Window): Promise<void> {
   const host = await vscode.window.showQuickPick(hosts.map((one) => ({ label: one.name, id: one.id, name: one.name, user: one.user })), { placeHolder: 'The host entry of the new session' });
   const input = host === undefined ? undefined : await askNameAndResume(host);
   if (input !== undefined) {
-    report(await createSession(open.client, open.records, input), open);
+    await createWith(open, input);
   }
+}
+
+/**
+ * A new session: the create is expected until it ends in time (a late answer is then reconciled, `sessionsLate.ts`); a terminal that opened starts a PROVISIONAL record, which is written when the terminal
+ * has proved itself (`sessionRecordConfirm.ts`). The notice is the sentence of the command.
+ */
+async function createWith(open: Window, input: CreateInput): Promise<void> {
+  open.late.expectCreate(input);
+  const result = await createSession(open.client, input);
+  if (!open.client.lingering('creds_open_terminal', { entry: input.hostEntryId, session: input.sessionName })) {
+    open.late.forgetCreate(input.hostEntryId, input.sessionName);
+  }
+  if (result.pending !== undefined && result.terminal !== undefined) {
+    open.provisional.start(result.pending, result.terminal);
+  }
+  report(result, open);
 }
 
 /** The session of the row that a node's button was pressed on. */
@@ -183,11 +253,14 @@ const readNoId = (): Promise<string | undefined> => Promise.resolve(undefined);
 /** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
 function runNode(open: Window, id: string, session: SessionLeaf): Promise<CommandResult> {
   const target = open.controller.targetOf(session.id);
+  if (session.hostMissing) {
+    return Promise.resolve({ sentence: noTargetSentence(session), changed: false });
+  }
   if (id !== 'coai.attachSession') {
     return resumeSession(open.client, { target, readId: readNoId });
   }
 
-  return target === undefined ? Promise.resolve({ sentence: NO_HOST_SENTENCE, changed: false }) : attachSession(open.client, target, 'create-or-attach');
+  return target === undefined ? Promise.resolve({ sentence: noTargetSentence(session), changed: false }) : attachSession(open.client, target, 'create-or-attach');
 }
 
 async function nodeCommand(open: Window, id: string, row: unknown): Promise<void> {
@@ -197,7 +270,11 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
 
     return;
   }
-  const result = await runNode(open, id, session);
+  finishNode(open, session, await runNode(open, id, session));
+}
+
+/** A node's command ended: a terminal that opened is tracked by the reconnect, and the person is told. */
+function finishNode(open: Window, session: SessionLeaf, result: CommandResult): void {
   if (result.opened === true && result.terminal !== undefined) {
     open.reconnector.attached(session.id, session.name, result.terminal, result.started === true);
   }
@@ -257,8 +334,10 @@ export const item: SessionsModule['item'] = (element) => treeItem(element as Vie
 export const deactivate: SessionsModule['deactivate'] = () => {
   const open = window;
   window = undefined;
-  open?.reconnector.dispose();
-  open?.subscriptions.forEach((subscription) => { subscription.dispose(); });
+  if (open === undefined) {
+    return undefined;
+  }
+  endListeners(open);
 
-  return open?.client.stop();
+  return open.client.stop();
 };

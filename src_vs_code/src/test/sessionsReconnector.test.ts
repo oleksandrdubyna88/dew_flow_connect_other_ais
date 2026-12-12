@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clock } from '../credsMcpSession';
-import { ALIVE_RESET_MS, BACKOFF_MS, endedMessage, giveUpMessage, MAX_TRIES } from '../sessionReconnect';
+import { ALIVE_RESET_MS, BACKOFF_MS, endedMessage, giveUpMessage, MAX_TRIES, stoppedMessage } from '../sessionReconnect';
 import { EXIT_REASON_USER, SessionsReconnector, type AttachAnswer, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
 
 /**
@@ -56,16 +56,17 @@ function rig(options: { readonly answers?: readonly AttachAnswer[]; readonly sav
   };
   const attaches: string[] = [];
   const messages: [string, string][] = [];
+  const keys: (string | undefined)[] = [];
   const saved = options.saved ?? (() => true);
   let isSaved = saved;
   const reconnector = new SessionsReconnector({
-    window, clock, isSaved: (key) => key === KEY && isSaved(), say: (message, why) => { messages.push([why, message]); },
+    window, clock, isSaved: (key) => key === KEY && isSaved(), say: (message, why, key) => { messages.push([why, message]); keys.push(key); },
     attach: (key) => { attaches.push(key); return Promise.resolve(options.answers?.[attaches.length - 1] ?? { kind: 'opened', terminal: ANSWER }); },
   });
   const terminal = (name: string, exitStatus?: TerminalLike['exitStatus']): TerminalLike => ({ name, exitStatus });
   const close = (one: TerminalLike): void => { closes.forEach((listener) => { listener(one); }); };
 
-  return { clock, reconnector, attaches, messages, close, terminal, setSaved: (next: () => boolean) => { isSaved = next; }, listeners: () => closes.size };
+  return { clock, reconnector, attaches, messages, keys, close, terminal, setSaved: (next: () => boolean) => { isSaved = next; }, listeners: () => closes.size };
 }
 
 /** A session that the person attached: the machine has its terminal name from creds' answer. */
@@ -232,4 +233,38 @@ test('dispose removes the listeners and the timers', async () => {
   r.clock.advance(10 * 60_000);
   await flush();
   assert.deepEqual(r.attaches, []);
+});
+
+// ── Re-review finding 2 (2026-12-12): no retry of what a retry cannot mend; ONE message with the key for a manual attach ──────────────────────────────────────────
+
+test('an attach that creds refused, a person declined, a cancel, no creds MCP or an old creds (stopped) is tried ONCE; ONE message names why and carries the key of the session for the manual attach', async () => {
+  const sentence = 'You said no. Ask again when you mean it.';
+  const r = rig({ answers: [{ kind: 'stopped', sentence }] });
+  r.reconnector.attached(KEY, 'work', ANSWER);
+
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+  r.clock.advance(60 * 60_000);
+  await flush();
+
+  assert.deepEqual(r.attaches, [KEY], 'one try, never a second');
+  assert.deepEqual(r.messages, [['stopped', stoppedMessage('work', sentence)]]);
+  assert.deepEqual(r.keys, [KEY], 'the module offers the attach of this row');
+  assert.match(stoppedMessage('work', sentence), /Attach/u);
+  assert.match(stoppedMessage('work', sentence), /You said no\./u);
+});
+
+test('a transient failure (failed) still goes through the ten tries; only "stopped" ends them at once', async () => {
+  const r = rig({ answers: Array.from({ length: MAX_TRIES }, () => ({ kind: 'failed' as const })) });
+  r.reconnector.attached(KEY, 'work', ANSWER);
+
+  r.close(r.terminal(TITLE, { code: 255, reason: 2 }));
+  for (let i = 0; i < MAX_TRIES; i += 1) {
+    r.clock.advance(60_000);
+    await flush();
+  }
+
+  assert.equal(r.attaches.length, MAX_TRIES);
+  assert.deepEqual(r.messages.map((one) => one[0]), ['gave-up']);
 });

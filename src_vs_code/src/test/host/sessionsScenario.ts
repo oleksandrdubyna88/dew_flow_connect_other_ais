@@ -173,9 +173,12 @@ export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<voi
     assert.ok(all.some((one) => one.contextValue === 'coai.user' && one.label === 'dev'), 'the tree has the user of the fake');
     assert.ok(all.some((one) => one.contextValue === 'coai.session' && one.label === 'work'), 'the tree has the session of the fake');
 
-    const made = await createSession(run.port, run.records, { hostEntryId: 'h1', hostName: 'vm1', user: 'dev', sessionName: 'work2' });
+    const made = await createSession(run.port, { hostEntryId: 'h1', hostName: 'vm1', user: 'dev', sessionName: 'work2' });
     assert.equal(made.opened, true, 'create: creds opened the terminal');
-    assert.equal(made.changed, true, 'create: the record is written after the terminal opened');
+    assert.equal(made.changed, false, 'create: nothing is written by the open itself');
+    assert.deepEqual(run.records.list(), [], 'create: the record is provisional until the terminal has proved itself');
+    assert.ok(made.pending !== undefined, 'create: the record is handed back as pending');
+    await run.records.add(made.pending.record);
     assert.equal(run.calls.some((one) => one.tool === 'creds_create'), false, 'no creds entry is made: the record is coai\'s own');
     assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work2', sessionMode: 'create-or-attach', start: { program: 'claude' } }], 'create opens the host entry with the session and a structured start');
     assert.deepEqual(run.records.list().map((one) => [one.hostEntryId, one.sessionName]), [['h1', 'work2']]);

@@ -71,13 +71,17 @@ test('creds locked, refused or unreachable is not a reason to forget a record: t
   assert.equal(one.isSaved('record:h1/mine'), true, 'the reconnect does not see a locked creds as a removed session');
 });
 
-test('a partial list of creds (the host entry is not in it any more) keeps the record under the host name it was saved with', async () => {
+test('a partial list of creds, or a machine that lacks the host entry of a synced record (re-review 8): the row stays under the host name it was saved with, is marked "host not found on this machine", and has NO target: creds is never called with a stale id', async () => {
   const { one } = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? [SAVED] : FOLDERS }), [RECORD]);
 
   const rows = await one.items();
 
-  assert.ok(flat(rows).includes('record:h1/mine'));
-  assert.deepEqual(one.targetOf('record:h1/mine'), { hostEntryId: 'h1', session: 'mine', saved: { kind: 'claude' } });
+  assert.ok(flat(rows).includes('record:h1/mine'), 'the record is still a row (Remove works on it)');
+  assert.equal(one.isSaved('record:h1/mine'), true);
+  assert.equal(one.sessionOfRow('record:h1/mine')?.hostMissing, true);
+  assert.equal(one.targetOf('record:h1/mine'), undefined, 'no host entry id of this machine: nothing to call with');
+  const description = (rows: readonly { readonly id: string; readonly description: string; readonly children: readonly unknown[] }[]): string[] => rows.flatMap((row) => [row.id === 'record:h1/mine' ? row.description : '', ...description(row.children as never)]);
+  assert.ok(description(rows).includes('host not found on this machine'));
 });
 
 test('a record and an entry of creds for the same host and session are ONE row, and it is the entry of creds', async () => {

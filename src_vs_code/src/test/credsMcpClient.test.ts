@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
 import { CredsSession, type Clock } from '../credsMcpSession';
-import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
+import { CONSENT_DEADLINE_MS, failureSentence, LATE_LINGER_MS, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
 import { ownedTemp } from './ownedTemp';
@@ -577,4 +577,96 @@ test('E2 s2 t2 start: a creds that lists `session` and not `start` ends a call w
   assert.equal(received().some((one) => one.tool === 'creds_open_terminal'), false, 'nothing was sent');
   const plain = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'attach-only' }).result;
   assert.equal(plain.kind, 'ok');
+});
+
+// ── Re-review finding 3 (2026-12-12): a child that exits with calls in flight ─────────────────────────────────────────────────────────────────────────────────
+
+test('re-review 3: when the child exits, EVERY call in flight ends as closed at once (a consent call that waits for the person too), the handle is cleared, and the next call starts a new child that is initialized again', async (t) => {
+  const { client, received } = rig(t, ['--die-on=creds_exec']);
+
+  const waiting = client.call('creds_run', { entry: 'e-1' });
+  await until('the run call reached the child', () => received().some((one) => one.tool === 'creds_run'));
+  const dying = client.call('creds_exec', { entry: 'e-1' });
+  const outcomes = await Promise.all([waiting.result, dying.result]);
+
+  assert.deepEqual(outcomes.map((one) => one.kind === 'failed' && one.why), ['closed', 'closed'], 'both calls ended, none hangs for its five minutes');
+  assert.deepEqual(client.waiting(), [], 'nothing is left waiting');
+  assert.equal((await client.call('creds_folders').result).kind, 'ok', 'the next call is answered by a new child');
+  assert.equal(received().filter((one) => one.method === 'start').length, 2, 'a new child was started');
+  assert.equal(received().filter((one) => one.method === 'initialize').length, 2, 'and initialized again, not used as it was');
+});
+
+// ── Re-review finding 5 (2026-12-12): a cancel or a deadline in coai does not cancel the dialog in creds ─────────────────────────────────────────────────────────
+
+const OPEN = { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach' } as const;
+
+interface Late { readonly tool: string; readonly args: Record<string, unknown>; readonly outcome: CredsOutcome }
+
+function lateOf(client: CredsMcpClient): Late[] {
+  const late: Late[] = [];
+  client.onLate((one) => { late.push(one); });
+
+  return late;
+}
+
+test('re-review 5: after a LOCAL cancel the call is still possible: lingering() says so for that host entry and session only, and an answer that comes later is announced with its outcome', async (t) => {
+  const { client, clock, release, received } = rig(t);
+  const late = lateOf(client);
+
+  const call = client.call('creds_open_terminal', OPEN);
+  await until('the open call reached the child', () => received().some((one) => one.tool === 'creds_open_terminal'));
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  call.cancel();
+  const outcome = await call.result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'cancelled');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), true, 'a late "opened" is still possible');
+  assert.equal(client.lingering('creds_open_terminal', { ...OPEN, session: 'other' }), false, 'another session of the host is free');
+  assert.equal(client.lingering('creds_open_terminal', { ...OPEN, entry: 'e-2' }), false, 'another host entry is free');
+  assert.equal(client.lingering('creds_list', {}), false);
+  writeFileSync(release, 'yes');
+  await until('the late answer was announced', () => late.length === 1);
+
+  assert.equal(late[0].tool, 'creds_open_terminal');
+  assert.deepEqual(late[0].args, OPEN);
+  assert.equal(late[0].outcome.kind, 'ok');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'answered: no longer possible');
+});
+
+test('re-review 5: the deadline of coai (5 minutes) leaves the call possible too; it stops being possible after the lingering time, with no answer', async (t) => {
+  const { client, clock, received } = rig(t);
+  const late = lateOf(client);
+
+  const call = client.call('creds_open_terminal', OPEN);
+  await until('the open call reached the child', () => received().some((one) => one.tool === 'creds_open_terminal'));
+  clock.advance(CONSENT_DEADLINE_MS);
+  const outcome = await call.result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'deadline');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), true);
+  clock.advance(LATE_LINGER_MS - 1);
+  assert.equal(client.lingering('creds_open_terminal', OPEN), true);
+  clock.advance(1);
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'the window of a late answer is over');
+  assert.deepEqual(late, [], 'nothing was announced: nothing came');
+});
+
+test('re-review 5: a call that was answered in time is never lingering; dispose ends every lingering call with nothing announced as opened', async (t) => {
+  const answered = rig(t);
+  writeFileSync(answered.release, 'yes');
+
+  await answered.client.call('creds_open_terminal', OPEN).result;
+  assert.equal(answered.client.lingering('creds_open_terminal', OPEN), false);
+
+  const held = rig(t);
+  const heldLate = lateOf(held.client);
+  const call = held.client.call('creds_open_terminal', OPEN);
+  await until('reached', () => held.received().some((one) => one.tool === 'creds_open_terminal'));
+  call.cancel();
+  await call.result;
+  assert.equal(held.client.lingering('creds_open_terminal', OPEN), true);
+  held.client.dispose();
+
+  assert.equal(held.client.lingering('creds_open_terminal', OPEN), false);
+  assert.ok(heldLate.every((one) => one.outcome.kind !== 'ok'));
 });

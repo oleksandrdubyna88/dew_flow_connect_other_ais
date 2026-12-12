@@ -274,3 +274,49 @@ test('the machine only attaches: its attach takes no argument, and dispose leave
   machine.dispose();
   assert.equal(clock.pending, 0);
 });
+
+// ── Re-review finding 2 (2026-12-12): a failure that no retry mends stops the loop at once ──────────────────────────────────────────────────────────────────────
+
+test('an attach that answers "stopped" (a refusal, a decline, a cancel, no creds MCP, an update of creds) ends the tries at once: ONE call of onStopped, no timer left, the phase is stopped', async () => {
+  const clock = new FakeClock();
+  let calls = 0;
+  let stopped = 0;
+  const gaveUp: string[] = [];
+  const machine = new SessionReconnect({
+    clock, label: 'work', attach: async () => { calls += 1; return 'stopped' as AttachResult; }, onGiveUp: (message) => { gaveUp.push(message); }, onStopped: () => { stopped += 1; },
+  });
+
+  machine.closed('drop');
+  clock.advance(BACKOFF_MS[0]);
+  await flush();
+  clock.advance(60 * 60_000);
+  await flush();
+
+  assert.equal(calls, 1, 'one attach, and no second try');
+  assert.equal(stopped, 1);
+  assert.deepEqual(gaveUp, [], 'it is not the message of the tries that ran out');
+  assert.equal(machine.state().phase, 'stopped');
+  machine.closed('drop');
+  clock.advance(60 * 60_000);
+  await flush();
+  assert.equal(calls, 1, 'a second drop signal of a stopped machine changes nothing');
+});
+
+test('a transient failure still retries by the backoff, and then a "stopped" ends it', async () => {
+  const clock = new FakeClock();
+  const seen: AttachResult[] = [];
+  const answers: AttachResult[] = ['failed', 'failed', 'stopped'];
+  let stopped = 0;
+  const machine = new SessionReconnect({ clock, label: 'work', attach: async () => { const next = answers[seen.length] ?? 'failed'; seen.push(next); return next; }, onGiveUp: () => undefined, onStopped: () => { stopped += 1; } });
+
+  machine.closed('drop');
+  for (const ms of BACKOFF_MS.slice(0, 3)) {
+    clock.advance(ms);
+    await flush();
+  }
+  clock.advance(60 * 60_000);
+  await flush();
+
+  assert.deepEqual(seen, ['failed', 'failed', 'stopped']);
+  assert.equal(stopped, 1);
+});

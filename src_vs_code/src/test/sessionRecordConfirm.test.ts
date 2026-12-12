@@ -1,0 +1,150 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Clock } from '../credsMcpSession';
+import { CONFIRM_MS, droppedMessage, ProvisionalRecords } from '../sessionRecordConfirm';
+import type { SavedRecord } from '../sessionRecords';
+import { EXIT_REASON_USER, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
+
+/**
+ * Re-review finding 4 (2026-12-12): "opened" says that the editor made a terminal, not that ssh connected or that Claude started. A new session's record is PROVISIONAL: it is written when its terminal
+ * has stayed up CONFIRM_MS, or ended without a failing number; it is dropped, with the reason, when the terminal ends with a failing number sooner. The clock and the window are fakes.
+ */
+
+class FakeClock implements Clock {
+  private now = 0;
+  private nextHandle = 1;
+  private readonly timers = new Map<number, { at: number; action: () => void }>();
+
+  public setTimeout = (action: () => void, ms: number): unknown => {
+    const handle = this.nextHandle;
+    this.nextHandle += 1;
+    this.timers.set(handle, { at: this.now + ms, action });
+
+    return handle;
+  };
+
+  public clearTimeout = (handle: unknown): void => { this.timers.delete(handle as number); };
+
+  public get pending(): number { return this.timers.size; }
+
+  public advance(ms: number): void {
+    const target = this.now + ms;
+    for (;;) {
+      const due = [...this.timers.entries()].filter(([, timer]) => timer.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+      if (due === undefined) { break; }
+      this.timers.delete(due[0]);
+      this.now = due[1].at;
+      due[1].action();
+    }
+    this.now = target;
+  }
+}
+
+const flush = async (): Promise<void> => { for (let turn = 0; turn < 6; turn += 1) { await Promise.resolve(); } };
+
+const RECORD: SavedRecord = { hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', user: 'deploy' };
+const TERMINAL = 'prod [work]';
+const TITLE = 'Creds SSH: ssh connections / prod [work]';
+
+function rig() {
+  const clock = new FakeClock();
+  const closes = new Set<(terminal: TerminalLike) => void>();
+  const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
+  const added: SavedRecord[] = [];
+  const said: string[] = [];
+  let redraws = 0;
+  const records = new ProvisionalRecords({
+    window, clock, add: (record) => { added.push(record); return Promise.resolve(true); }, say: (message) => { said.push(message); }, saved: () => { redraws += 1; },
+  });
+  const close = (name: string, exitStatus?: TerminalLike['exitStatus']): void => { closes.forEach((listener) => { listener({ name, exitStatus }); }); };
+
+  return { clock, records, added, said, close, redraws: () => redraws, listeners: () => closes.size };
+}
+
+test('a terminal that stays up for the confirm time confirms the record: it is written ONCE, the view is drawn again, nothing is said', async () => {
+  const r = rig();
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+  r.clock.advance(CONFIRM_MS - 1);
+  await flush();
+  assert.deepEqual(r.added, [], 'not yet');
+  r.clock.advance(1);
+  await flush();
+
+  assert.deepEqual(r.added, [RECORD]);
+  assert.equal(r.redraws(), 1);
+  assert.deepEqual(r.said, []);
+  r.close(TITLE, { code: 255, reason: 2 });
+  await flush();
+  assert.equal(r.added.length, 1, 'a close after the confirmation changes nothing here');
+});
+
+test('a terminal that creds only showed (reused) confirms at once', async () => {
+  const r = rig();
+
+  r.records.start({ record: RECORD, reused: true, started: true }, TERMINAL);
+  await flush();
+
+  assert.deepEqual(r.added, [RECORD]);
+  assert.equal(r.clock.pending, 0);
+});
+
+test('a terminal that ends with a failing number before the confirm time drops the record and says why: 255 ssh could not connect, 127 claude was not found, any other number with its code', async () => {
+  for (const [code, words] of [[255, /ssh/u], [127, /Claude Code/u], [1, /exit code 1\b/u], [2, /exit code 2\b/u]] as const) {
+    const r = rig();
+    r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+    r.close(TITLE, { code, reason: 2 });
+    r.clock.advance(CONFIRM_MS * 4);
+    await flush();
+
+    assert.deepEqual(r.added, [], `code ${code}`);
+    assert.equal(r.said.length, 1, `code ${code}`);
+    assert.match(r.said[0], words, `code ${code}`);
+    assert.match(r.said[0], /work/u);
+    assert.match(r.said[0], /not saved/u);
+    assert.equal(r.clock.pending, 0, 'the timer is gone');
+  }
+  assert.match(droppedMessage('work', 255, true), new RegExp(String(255), 'u'));
+});
+
+test('a terminal that ends cleanly (code 0), or by the person with no number, before the confirm time confirms the record: the tmux session exists', async () => {
+  for (const status of [{ code: 0, reason: 2 }, { code: undefined, reason: EXIT_REASON_USER }, undefined]) {
+    const r = rig();
+    r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+    r.close(TITLE, status);
+    await flush();
+
+    assert.deepEqual(r.added, [RECORD], JSON.stringify(status));
+    assert.deepEqual(r.said, []);
+  }
+});
+
+test('the close of another session\'s terminal is not this one\'s; a window that ends before the confirmation writes nothing and leaves no timer or listener', async () => {
+  const r = rig();
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+  r.close('Creds SSH: other [work]', { code: 255, reason: 2 });
+  await flush();
+  assert.deepEqual(r.said, []);
+  r.records.dispose();
+  r.clock.advance(CONFIRM_MS * 2);
+  await flush();
+
+  assert.deepEqual(r.added, []);
+  assert.equal(r.clock.pending, 0);
+  assert.equal(r.listeners(), 0);
+});
+
+test('a second create of the same session while the first is provisional keeps one record in the end', async () => {
+  const r = rig();
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+
+  assert.deepEqual(r.added, [RECORD]);
+});

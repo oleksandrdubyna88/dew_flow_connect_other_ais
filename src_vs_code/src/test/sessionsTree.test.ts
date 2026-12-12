@@ -346,3 +346,14 @@ test('an unreadable answer of creds keeps its sentence AND the records; a state 
 test('with no records the tree is what it was: the same result, record for record', () => {
   assert.deepEqual(buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined, records: [] }), buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined }));
 });
+
+test('re-review 8: a record whose host entry creds does not list (a synced record on a machine without that host, a partial list, nothing opened) is a row marked hostMissing; one whose host is listed, or whose list could not be read at all, is not', () => {
+  const gone: SavedRecord = { ...REC, hostEntryId: 'h-gone', hostName: 'old-host' };
+  const leaves = (result: TreeResult): readonly SessionLeaf[] => tree(result).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+
+  assert.deepEqual(leaves(withRecords([HOST], [REC, gone])).map((one) => [one.hostEntryId, one.hostMissing]).sort(), [['h-1', false], ['h-gone', true]]);
+  assert.deepEqual(leaves(withRecords([], [REC])).map((one) => one.hostMissing), [true], 'nothing is opened to agents here: the host is not found');
+  assert.deepEqual(leaves(withRecords('not a list', [REC])).map((one) => one.hostMissing), [false], 'a list that could not be read says nothing about the host');
+  const [creds] = leaves(treeOf([HOST, SESSION]));
+  assert.equal(creds?.hostMissing, false);
+});

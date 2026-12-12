@@ -29,6 +29,8 @@ export const realClock: Clock = {
 
 /** A request in flight: its answer, and the way to give it up. */
 export interface Request {
+  /** The id of the request on the wire: a late answer is known by it. */
+  readonly id: number;
   readonly reply: Promise<Reply>;
   readonly cancel: () => void;
 }
@@ -59,6 +61,8 @@ export class CredsSession {
   /** The working directory of the child: a folder of its own, private to this user, and removed when the child has exited. */
   private readonly workDir = mkdtempSync(join(tmpdir(), 'coai-creds-'));
   private readonly pending = new Map<number, (reply: Reply) => void>();
+  /** Requests that coai gave up (a cancel or its deadline) and that creds may still answer: the answer is handed to the handler, once. */
+  private readonly late = new Map<number, (reply: Reply) => void>();
   private nextId = 1;
   private ended = false;
   private killed = false;
@@ -101,10 +105,13 @@ export class CredsSession {
     return this.startError;
   }
 
-  /** Sends a request. It ends by an answer, by `ms` on the clock, by `cancel` or by the end of the child — the first of these. */
-  public request(method: string, params: unknown, ms: number): Request {
+  /**
+   * Sends a request. It ends by an answer, by `ms` on the clock, by `cancel` or by the end of the child — the first of these. With `onLate`, a request that ends by `cancel` or by the clock stays known:
+   * creds does not cancel a dialog because coai stopped waiting, so its answer may come later, and it is handed to `onLate` once (or `closed` when the child ends first). Re-review finding 5.
+   */
+  public request(method: string, params: unknown, ms: number, onLate?: (reply: Reply) => void): Request {
     if (this.isUnusable) {
-      return { reply: Promise.resolve({ kind: 'closed' }), cancel: () => undefined };
+      return { id: 0, reply: Promise.resolve({ kind: 'closed' }), cancel: () => undefined };
     }
     const id = this.nextId;
     this.nextId += 1;
@@ -114,6 +121,7 @@ export class CredsSession {
     const finish = (value: Reply): void => {
       if (this.pending.delete(id)) {
         this.clock.clearTimeout(timer);
+        this.keepLate(id, value, onLate);
         settle(value);
       }
     };
@@ -122,7 +130,14 @@ export class CredsSession {
       finish({ kind: 'closed' });
     }
 
-    return { reply, cancel: () => { this.cancel(id, finish); } };
+    return { id, reply, cancel: () => { this.cancel(id, finish); } };
+  }
+
+  /** A request that ended by a cancel or by its deadline may still be answered: its handler is kept until the answer, the end of the child or {@link dropLate}. */
+  private keepLate(id: number, value: Reply, onLate: ((reply: Reply) => void) | undefined): void {
+    if (onLate !== undefined && (value.kind === 'timeout' || value.kind === 'cancelled')) {
+      this.late.set(id, onLate);
+    }
   }
 
   private cancel(id: number, finish: (reply: Reply) => void): void {
@@ -141,7 +156,7 @@ export class CredsSession {
   public initialize(ms: number): Request {
     const request = this.request('initialize', { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: CLIENT_INFO }, ms);
 
-    return { cancel: request.cancel, reply: request.reply.then((reply) => this.afterInitialize(reply)) };
+    return { id: request.id, cancel: request.cancel, reply: request.reply.then((reply) => this.afterInitialize(reply)) };
   }
 
   private afterInitialize(reply: Reply): Reply {
@@ -187,7 +202,18 @@ export class CredsSession {
     for (const finish of open) {
       finish(reply);
     }
+    const gone = [...this.late.values()];
+    this.late.clear();
+    for (const handler of gone) {
+      handler({ kind: 'closed' });
+    }
   }
+
+  /** Forgets a request that may still be answered late: its time is over. */
+  public dropLate(id: number): void {
+    this.late.delete(id);
+  }
+
 
   /** An answer line that never ends is a child to end: its requests end as an answer that cannot be read. */
   private measure(chunk: string): void {
@@ -209,8 +235,16 @@ export class CredsSession {
   }
 
   private deliver(answer: ReturnType<typeof replyOf>): void {
-    if (answer !== undefined) {
-      this.pending.get(answer.id)?.(answer.reply);
+    if (answer === undefined) {
+      return;
     }
+    const late = this.late.get(answer.id);
+    if (late !== undefined) {
+      this.late.delete(answer.id);
+      late(answer.reply);
+
+      return;
+    }
+    this.pending.get(answer.id)?.(answer.reply);
   }
 }

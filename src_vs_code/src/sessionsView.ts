@@ -48,8 +48,14 @@ const SAVED_WORDS: Readonly<Record<SessionLeaf['source'], (node: SessionLeaf) =>
   both: (node) => `saved in coai and in the creds entry “${node.entryName}”`,
 };
 
-const sessionItem = (node: SessionLeaf): ViewItem =>
-  leaf(node.id, node.name, STATE_WORDS[node.state], `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${STATE_WORDS[node.state]}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+/** What the row says beside its name: the state, or that its host entry is not on this machine (a synced record: Remove works, the open does not). */
+export const HOST_MISSING_WORDS = 'host not found on this machine';
+
+const sessionItem = (node: SessionLeaf): ViewItem => {
+  const words = node.hostMissing ? HOST_MISSING_WORDS : STATE_WORDS[node.state];
+
+  return leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+};
 
 const userItem = (node: UserNode): ViewItem => ({
   id: node.id, label: node.label, description: node.known ? '' : 'the entries do not say the user', tooltip: node.known ? `OS user ${node.label}` : 'No entry and no host entry says the OS user.',

@@ -309,7 +309,10 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // (the session terminal ended with a code that no retry mends); one site, since the report of a command was folded into one function.
 // 185 -> 186 on 2026-12-12 (epoch 4 E2, owner decision: the saved record in coai storage, option b), one code of the sessions module: `sessions-remove-confirm`, the modal question of
 // the remove command (a record is deleted only after the person confirms; it goes through the funnel with `notifyAndAsk`, no direct call).
-const PLACES_THIS_SPEAKS = 186;
+// 186 -> 190 on 2026-12-12 (epoch 4 E2, the re-review after ledger entry 3.2, findings 2, 4 and 5), three new codes of the sessions module: `sessions-reconnect-stopped` (an attach that no retry mends, one action
+// Attach again), `sessions-record-dropped` (a new session whose terminal ended with a failing code is not saved, and why) and `sessions-opened-late` (creds opened a terminal after coai stopped waiting). The
+// reconnect notice is now three calls (gave-up, ended, stopped) instead of one call with a ternary, so the count rises by four; every call goes through the funnel.
+const PLACES_THIS_SPEAKS = 190;
 
 test('E2S4-T9: the one notice of the accounts tab is in the inventory by its code, and the two of E1.S4 are not', () => {
   const { codes } = count();

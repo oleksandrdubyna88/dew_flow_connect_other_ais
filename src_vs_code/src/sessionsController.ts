@@ -109,7 +109,12 @@ export class SessionsController {
     return this.sessions().find((one) => one.id === rowId);
   }
 
-  /** Whether the session with this key (the id of its row, `session:<entry id>`) is still saved as a creds entry. */
+  /** The key (row id) of the session `session` on the host entry `hostEntryId`, or `undefined` when the view has none: a terminal that opened late is tracked by it. */
+  public rowKeyOf(hostEntryId: string, session: string): string | undefined {
+    return this.sessions().find((one) => one.hostEntryId === hostEntryId && one.name === session)?.id;
+  }
+
+  /** Whether the session with this key (the id of its row, `session:<entry id>` or `record:<host entry id>/<session>`) is still a row of the view (a creds entry or a coai record). */
   public isSaved(key: string): boolean {
     return this.sessionOfRow(key) !== undefined;
   }
@@ -121,8 +126,11 @@ export class SessionsController {
     return session === undefined ? undefined : this.targetFor(session);
   }
 
-  /** The target of a leaf: the host entry it records, else the one ssh entry that has its VM's name. */
+  /** The target of a leaf: the host entry it records, else the one ssh entry that has its VM's name. A session whose host entry this machine lacks has none: creds is never called with a stale id. */
   private targetFor(session: SessionLeaf): SessionTarget | undefined {
+    if (session.hostMissing) {
+      return undefined;
+    }
     const hostEntryId = session.hostEntryId === '' ? this.hostEntryId(session.vm) : session.hostEntryId;
 
     return hostEntryId === undefined ? undefined : { hostEntryId, session: session.name, saved: session.saved };

@@ -124,6 +124,8 @@ Dropped: `escalationWatcher.ts`, `consultationWatcher.ts`, `questionConsultWatch
 > paste upload and `tmux list-sessions` go through `creds_run`/`creds_exec` on the host entry, so secrets stay in creds.
 > Open check: whether a creds terminal's process exit code reaches `onDidCloseTerminal` (needed for reconnect).
 
+> **Epoch 4 E2 decided some of this differently (2026-12-12):** [e2-sessions-creds/SPEC.md](../epoch-4/e2-sessions-creds/SPEC.md) is the text that holds. What below is now false: the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]` and not `Creds: <host> / <session>`; a new session is a record in coai's own storage (`globalState`), not a `creds_create` entry (creds refuses a host on a terminal entry); the road is `creds_open_terminal` of the HOST entry with `session`, `sessionMode` and a structured `start`, not a command string; the image paste is not built; and the reconnect signal is the exit code of the session terminal (255 a drop, 0 a clean end).
+
 creds is a UI extension (`extensionKind: ["ui"]`, creds package.json:49) and owns Windows ssh, the vault and terminals
 (terminalManager.ts:33-61); its `activate` returns `Promise<void>` (creds extension.ts:121) — no API today. The API is
 **commands with JSON arguments/results** (they cross extension hosts; an exports object does not).

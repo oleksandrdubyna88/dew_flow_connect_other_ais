@@ -1,0 +1,109 @@
+import type { LateAnswer } from './credsMcpClient';
+import { readOpenAnswer, type SessionMode, type SessionStart } from './credsSessionContract';
+import type { CreateInput } from './sessionCommands';
+import type { PendingRecord } from './sessionRecordConfirm';
+import { recordOf } from './sessionRecords';
+
+/**
+ * What coai does with an "opened" that creds answers AFTER coai stopped waiting (re-review finding 5, 2026-12-12; epic E2 SPEC section C). A cancel or a deadline in coai does not cancel the dialog in creds,
+ * so the person may still answer it, and creds then opens a terminal. Such a terminal is never opened and forgotten:
+ * <ul>
+ *   <li>a create that was waited for becomes a PROVISIONAL record with that terminal (it is written when the terminal has proved itself, as for any new session);</li>
+ *   <li>an attach of a row that coai knows is tracked by the reconnect, so its drop is seen;</li>
+ *   <li>any other terminal is only said.</li>
+ * </ul>
+ * An answer that is not an opened session of the call (a refusal, an older creds, a closed child, another tool, another session) is not a terminal: nothing is recorded, tracked or said. The module
+ * keeps no other state than the creates that may still be answered.
+ */
+
+/** A late answer: the same shape as the client's `LateAnswer`. */
+export type Late = LateAnswer;
+
+export interface LateDeps {
+  /** Starts the provisional record of a new session whose terminal opened late. */
+  readonly provisional: { readonly start: (pending: PendingRecord, terminal: string) => void };
+  /** The key of the row of the session on the host entry, or `undefined` when coai knows none. */
+  readonly rowKeyOf: (hostEntryId: string, session: string) => string | undefined;
+  /** The reconnect tracks the terminal of a row. */
+  readonly attached: (key: string, session: string, terminal: string, started: boolean) => void;
+  /** The one message that a terminal opened late. */
+  readonly say: (message: string) => void;
+}
+
+const keyOf = (hostEntryId: string, session: string): string => `${hostEntryId}/${session}`;
+
+/** What the person is told when a create was answered after they stopped waiting. */
+export const LATE_CREATED_SENTENCE = (terminal: string): string =>
+  `A terminal opened after you stopped waiting (${terminal}). The new session is kept and saved in coai once its terminal has stayed up for a few seconds.`;
+
+/** What the person is told when another session's terminal opened late. */
+export const LATE_OPENED_SENTENCE = (terminal: string): string => `A terminal opened after you stopped waiting (${terminal}). It is the session you asked for earlier.`;
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+
+/** The start that the call sent, when it sent one (the client carries only flat objects of texts). */
+const startOf = (value: unknown): SessionStart | undefined => (typeof value === 'object' && value !== null && (value as { program?: unknown }).program === 'claude' ? (value as SessionStart) : undefined);
+
+/** The body of an answer of `creds_open_terminal` that is ok, or `undefined`. */
+const bodyOf = (late: Late): unknown => (late.tool === 'creds_open_terminal' && late.outcome.kind === 'ok' ? late.outcome.body : undefined);
+
+/** The texts of the named arguments, all of them, or `undefined`. */
+const textsOf = (args: LateAnswer['args'], names: readonly string[]): readonly string[] | undefined => {
+  const found = names.map((name) => args[name]).filter(isText);
+
+  return found.length === names.length ? found : undefined;
+};
+
+/** The session that a late answer opened, or `undefined` when it is not an opened session of the call. */
+function openedOf(late: Late): { readonly entry: string; readonly session: string; readonly terminal: string; readonly reused: boolean; readonly started: boolean } | undefined {
+  const texts = textsOf(late.args, ['entry', 'session', 'sessionMode']);
+  const body = bodyOf(late);
+  if (texts === undefined || body === undefined) {
+    return undefined;
+  }
+  const start = startOf(late.args.start);
+  const read = readOpenAnswer(body, { session: texts[1], sessionMode: texts[2] as SessionMode, start });
+
+  return read.kind === 'opened' ? { entry: texts[0], session: texts[1], terminal: read.terminal, reused: read.reused, started: start !== undefined } : undefined;
+}
+
+export class LateOpens {
+  private readonly creates = new Map<string, CreateInput>();
+
+  public constructor(private readonly deps: LateDeps) {}
+
+  /** A create is being waited for: if creds answers it late, the record is made then. */
+  public expectCreate(input: CreateInput): void {
+    this.creates.set(keyOf(input.hostEntryId, input.sessionName), input);
+  }
+
+  /** The create ended in time (opened, or refused): there is nothing to reconcile. */
+  public forgetCreate(hostEntryId: string, sessionName: string): void {
+    this.creates.delete(keyOf(hostEntryId, sessionName));
+  }
+
+  /** An answer that came late. */
+  public answer(late: Late): void {
+    const opened = openedOf(late);
+    if (opened !== undefined) {
+      this.reconcile(opened.entry, opened.session, opened.terminal, opened.reused, opened.started);
+    }
+  }
+
+  private reconcile(hostEntryId: string, session: string, terminal: string, reused: boolean, started: boolean): void {
+    const create = this.creates.get(keyOf(hostEntryId, session));
+    const record = create === undefined ? undefined : recordOf(create);
+    if (record !== undefined) {
+      this.creates.delete(keyOf(hostEntryId, session));
+      this.deps.provisional.start({ record, reused, started }, terminal);
+      this.deps.say(LATE_CREATED_SENTENCE(terminal));
+
+      return;
+    }
+    const row = this.deps.rowKeyOf(hostEntryId, session);
+    if (row !== undefined) {
+      this.deps.attached(row, session, terminal, started);
+    }
+    this.deps.say(LATE_OPENED_SENTENCE(terminal));
+  }
+}

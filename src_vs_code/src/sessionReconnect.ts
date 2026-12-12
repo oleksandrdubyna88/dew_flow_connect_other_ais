@@ -11,8 +11,9 @@ import type { Clock } from './credsMcpSession';
  * <ul>
  *   <li><b>A drop</b> (a close with exit code {@link DROP_CODE}, which {@link classifyClose} calls `drop`) asks for an attach after 1, 2, 4, 8, 16, 30 and 60 s, then 60 s again; at most
  *       {@link MAX_TRIES} tries; after the last one fails there is ONE message ({@link giveUpMessage}) and no more tries.</li>
- *   <li><b>An attach that fails before a terminal opens</b> (a refusal, a deadline, no creds MCP) counts as a try, and the next try comes by the same backoff and
- *       the same limit.</li>
+ *   <li><b>An attach that fails before a terminal opens</b> counts as a try when a retry could mend it (a deadline, a child of creds that ended), and the next try comes by the same backoff and
+ *       the same limit. One that no retry mends (a refusal or a decline, a cancel, no creds MCP, an older creds, a session that is gone) is `stopped`: the tries end at once and ONE message ({@link stoppedMessage})
+ *       names why and offers the manual attach (re-review finding 2, 2026-12-12).</li>
  *   <li><b>A session that stayed alive {@link ALIVE_RESET_MS}</b> resets the count. A terminal that closes earlier does not.</li>
  *   <li><b>No try</b> after exit code 0 (the person detached, or tmux ended), after any other code (it says why: {@link endedMessage}), after a close by the person, after a session the person removed.</li>
  *   <li>Nothing is stored: a window reload starts from zero when the terminal comes back (SPEC section H).</li>
@@ -70,14 +71,14 @@ const NO_CLAUDE = 'Claude Code (“claude”) was not found on the host: it is n
 const NO_PROGRAM = 'A program was not found on the host: tmux, or one that the session runs, is not on the PATH of the host\'s login shell.';
 
 /** The reason for a code, said after "exit code N": a start of Claude makes 127 mean "claude was not found". */
-const reasonFor = (code: number, started: boolean): string => (code === 127 ? (started ? NO_CLAUDE : NO_PROGRAM) : reasonOf(code));
+export const reasonFor = (code: number, started: boolean): string => (code === 127 ? (started ? NO_CLAUDE : NO_PROGRAM) : reasonOf(code));
 
 /** The ONE message after a close with a code that is neither 0 nor 255: no try is made, and the way out is named. `started` is whether the open asked for Claude Code. */
 export const endedMessage = (label: string, code: number, started = false): string =>
   `The session “${label}” ended with exit code ${code}, so it is not attached again by itself. ${reasonFor(code, started)} Use “Attach” on its node when the cause is gone.`;
 
-/** What `attach` answers: a terminal opened, or it did not (a refusal, a deadline, no creds MCP). */
-export type AttachResult = 'opened' | 'failed';
+/** What `attach` answers: a terminal opened; it did not and a retry may mend that (`failed`); or it did not and no retry mends it (`stopped`). */
+export type AttachResult = 'opened' | 'failed' | 'stopped';
 
 /** Where the machine is. */
 export type ReconnectState =
@@ -85,7 +86,12 @@ export type ReconnectState =
   | { readonly phase: 'waiting'; readonly tries: number; readonly inMs: number }
   | { readonly phase: 'attaching'; readonly tries: number }
   | { readonly phase: 'alive'; readonly tries: number }
-  | { readonly phase: 'gave-up'; readonly tries: number };
+  | { readonly phase: 'gave-up'; readonly tries: number }
+  | { readonly phase: 'stopped'; readonly tries: number };
+
+/** The ONE message when an attach is `stopped`: the sentence of why (creds' own words, or the client's), and the way out. */
+export const stoppedMessage = (label: string, sentence: string): string =>
+  `The session “${label}” dropped and is not attached again by itself: ${sentence} Use “Attach” on its node, or the button of this message, when the cause is gone.`;
 
 /** The ONE message after the last try; it names the way out. */
 export const giveUpMessage = (label: string): string =>
@@ -97,6 +103,8 @@ export interface ReconnectOptions {
   readonly attach: () => Promise<AttachResult>;
   /** Called once when the limit is reached. */
   readonly onGiveUp: (message: string) => void;
+  /** Called once when an attach is `stopped`: no retry mends it. */
+  readonly onStopped?: () => void;
   /** The name that the message shows. */
   readonly label: string;
   /** Called when the state changes (the tree may show it). */
@@ -106,7 +114,7 @@ export interface ReconnectOptions {
 }
 
 /** The phases in which a new drop signal changes nothing. */
-const BUSY: ReadonlySet<string> = new Set(['waiting', 'attaching', 'gave-up']);
+const BUSY: ReadonlySet<string> = new Set(['waiting', 'attaching', 'gave-up', 'stopped']);
 
 /** The delay of try number `tries` (1-based). */
 export const delayOfTry = (tries: number): number => BACKOFF_MS[Math.min(tries, BACKOFF_MS.length) - 1];
@@ -200,6 +208,14 @@ export class SessionReconnect {
     this.timer = this.options.clock.setTimeout(() => { void this.attempt(epoch); }, this.pendingMs);
   }
 
+  /** An attach that no retry mends: no timer is left, and the one message is asked for. */
+  private stop(): void {
+    this.clearTimers();
+    this.epoch += 1;
+    this.enter('stopped');
+    this.options.onStopped?.();
+  }
+
   private async attempt(epoch: number): Promise<void> {
     if (epoch !== this.epoch) {
       return;
@@ -209,8 +225,15 @@ export class SessionReconnect {
     if (epoch !== this.epoch) {
       return;
     }
+    this.after(result);
+  }
+
+  /** What an attach came to: the session is alive, no retry mends the failure, or another try is scheduled. */
+  private after(result: AttachResult): void {
     if (result === 'opened') {
       this.opened();
+    } else if (result === 'stopped') {
+      this.stop();
     } else {
       this.schedule();
     }

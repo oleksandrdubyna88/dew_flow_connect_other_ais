@@ -1,6 +1,7 @@
 import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode, type SessionStart } from './credsSessionContract';
+import type { PendingRecord } from './sessionRecordConfirm';
 import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecords } from './sessionRecords';
 import type { SavedStart } from './sessionsTmux';
 import type { SessionLeaf } from './sessionsTree';
@@ -59,12 +60,21 @@ export interface CommandResult {
   readonly started?: boolean | undefined;
   /** True when the creds is older than the session road: the person is told to update it, in a notice of its own. */
   readonly update?: boolean | undefined;
+  /** True when creds showed a terminal that was already open (the session is real). */
+  readonly reused?: boolean | undefined;
+  /** The record of a new session that opened a terminal: provisional until its terminal proves itself (`sessionRecordConfirm.ts`). */
+  readonly pending?: PendingRecord | undefined;
 }
 
 /** What the commands need of the creds client. */
 export interface CredsPort {
   readonly call: (tool: string, args: CredsArgs) => Pick<CredsCall, 'result'>;
+  /** Whether a call of `tool` with these arguments that coai gave up may still be answered by creds (a local cancel or deadline does not cancel creds' dialog). */
+  readonly lingering?: (tool: string, args: CredsArgs) => boolean;
 }
+
+/** What a call says when an earlier one for the same host entry and session may still be answered: a second call could open a second terminal. */
+export const LATE_SENTENCE = 'An earlier open of this session may still be answered by creds (you stopped waiting, but its dialog is still open there). Answer or close that dialog, and try again in a few minutes: another terminal is not opened meanwhile.';
 
 /** An outcome that is not a success, in the words the person reads: creds' error and hint as they came, or the client's own sentence. */
 function problemOf(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): string {
@@ -83,16 +93,17 @@ export const rowIdOf = (row: unknown): string | undefined => (isObject(row) && t
 const newStart = (resumeId: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', resumeId?.toLowerCase()) });
 
 /** What a person is told when the session is opened and saved in coai. */
-export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal. The session “${name}” is saved in coai (not in creds); a new session starts Claude Code there, an existing one is only attached.`;
+export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal. The session “${name}” is saved in coai (not in creds) once its terminal has stayed up for a few seconds; a new session starts Claude Code there, an existing one is only attached.`;
 
 /** What a person is told when the terminal opened but the record could not be written (it cannot be: the fields were checked first). */
 const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be saved in coai.';
 
 /**
- * Makes a session: opens it (`creds_open_terminal`, which asks the person), and only when creds answers that the terminal opened writes the record in coai's own storage. A declined dialog, a refusal, a
- * deadline, an old creds or a failed start changes nothing: the sentence is creds' own, and no record is written.
+ * Makes a session: opens it (`creds_open_terminal`, which asks the person), and when creds answers that the terminal opened hands back the record as PROVISIONAL (`pending`): `opened` is not proof that
+ * ssh connected or that Claude started, so the record is written when the terminal has proved itself (`sessionRecordConfirm.ts`). A declined dialog, a refusal, a deadline, an old creds or a failed start
+ * hands back no record: the sentence is creds' own.
  */
-export async function createSession(port: CredsPort, records: SavedRecords, input: CreateInput): Promise<CommandResult> {
+export async function createSession(port: CredsPort, input: CreateInput): Promise<CommandResult> {
   const refusal = refusalOf(input);
   if (refusal !== undefined) {
     return { sentence: refusal, changed: false };
@@ -101,9 +112,9 @@ export async function createSession(port: CredsPort, records: SavedRecords, inpu
   if (attached.opened !== true) {
     return attached;
   }
-  const saved = await records.add({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user });
+  const record = recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user });
 
-  return saved ? { ...attached, sentence: CREATED_SENTENCE(input.sessionName), changed: true } : { ...attached, sentence: NOT_SAVED_SENTENCE };
+  return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true } };
 }
 
 const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
@@ -141,6 +152,12 @@ export const REUSED_SENTENCE = 'The terminal of this session is already open: it
 /** What attach says when the host entry of a session is not one entry of creds: the tool takes the host entry, and the tree does not guess one. */
 export const NO_HOST_SENTENCE = 'The host entry of this session is not one entry of creds, so it is not opened. Open the host entry in creds, then refresh the view.';
 
+/** What is said for a session whose host entry this machine lacks (a record synced from another machine, or a host entry no longer opened to agents): creds is never called with an id that is not listed here. */
+export const HOST_MISSING_SENTENCE = 'The host entry of this session is not found on this machine: creds does not list it here (a session saved on another machine, or a host entry that is no longer opened to agents). Open that host in creds and refresh the view, or use Remove.';
+
+/** Why a session has no target: its host entry is not listed on this machine, or it is not one entry of creds. */
+export const noTargetSentence = (session: SessionLeaf): string => (session.hostMissing ? HOST_MISSING_SENTENCE : NO_HOST_SENTENCE);
+
 /** What attach says when a new session starts Claude Code (and an existing one is only attached). */
 export const OPENED_STARTS_SENTENCE = 'Opened in a terminal. A new session starts Claude Code there; an existing session is only attached.';
 
@@ -161,13 +178,37 @@ export interface SessionTarget {
  * "update creds" state and never a success.
  */
 export async function attachSession(port: CredsPort, target: SessionTarget, mode: SessionMode, start: SessionStart | undefined = savedStartOf(target, mode)): Promise<CommandResult> {
-  const built = argsOf(target, mode, start);
-  if (built.kind === 'refused') {
-    return { sentence: built.sentence, changed: false };
-  }
-  const outcome = await port.call('creds_open_terminal', built.args).result;
+  return (await attachDetailed(port, target, mode, start)).result;
+}
 
-  return outcome.kind === 'ok' ? answered(readOpenAnswer(outcome.body, { session: target.session, sessionMode: mode, start }), target.saved, start !== undefined) : problem(outcome);
+/** The result of an attach, and whether no retry mends it (`stop`): a refusal or a decline, a cancel, no creds MCP, an older creds, an answer that is not understood. A deadline, a child of creds that ended and a held-back open are not. */
+interface Attached {
+  readonly result: CommandResult;
+  readonly stop: boolean;
+}
+
+async function attachDetailed(port: CredsPort, target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): Promise<Attached> {
+  const built = argsOf(target, mode, start);
+  const before = beforeCall(port, built);
+  if (before !== undefined) {
+    return before;
+  }
+  const outcome = await port.call('creds_open_terminal', (built as { readonly args: CredsArgs }).args).result;
+  if (outcome.kind !== 'ok') {
+    return { result: problem(outcome), stop: !isTransient(outcome) };
+  }
+  const answer = readOpenAnswer(outcome.body, { session: target.session, sessionMode: mode, start });
+
+  return { result: answered(answer, target.saved, start !== undefined), stop: answer.kind !== 'opened' };
+}
+
+/** What is answered with no call: a host entry, a name or a start that is refused (no retry mends it), or an earlier open that may still be answered (a later try may). `undefined` when the call goes. */
+function beforeCall(port: CredsPort, built: SessionArgs): Attached | undefined {
+  if (built.kind === 'refused') {
+    return { result: { sentence: built.sentence, changed: false }, stop: true };
+  }
+
+  return port.lingering?.('creds_open_terminal', built.args) === true ? { result: { sentence: LATE_SENTENCE, changed: false }, stop: false } : undefined;
 }
 
 /** The saved command when it starts Claude Code, else `undefined`. */
@@ -185,11 +226,14 @@ const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | 
   ? sessionArgs(target.hostEntryId, target.session, mode, start)
   : { kind: 'refused', sentence: 'The host entry of this session is not one that creds can name safely, so it is not opened.' });
 
+/** `{name: true}` when `on`, else nothing: the result carries a flag only when it is set. */
+const flag = (name: 'reused' | 'started' | 'update', on: boolean): Partial<Record<'reused' | 'started' | 'update', true>> => (on ? { [name]: true } : {});
+
 /** What a read answer comes to: an opened terminal, or the sentence of why not (the "update creds" flag for an older creds). */
 function answered(answer: OpenAnswer, saved: SavedStart | undefined, started: boolean): CommandResult {
   return answer.kind === 'opened'
-    ? { sentence: openedSentence(answer.reused, saved), changed: false, opened: true, terminal: answer.terminal, ...(started ? { started } : {}) }
-    : { sentence: answer.sentence, changed: false, ...(answer.kind === 'old-creds' ? { update: true } : {}) };
+    ? { sentence: openedSentence(answer.reused, saved), changed: false, opened: true, terminal: answer.terminal, ...flag('reused', answer.reused), ...flag('started', started) }
+    : { sentence: answer.sentence, changed: false, ...flag('update', answer.kind === 'old-creds') };
 }
 
 /** What attach says by what the saved command starts (a person's attach, when the terminal opened and was not already open). */
@@ -199,17 +243,36 @@ const OPENED_BY_SAVED: Readonly<Record<SavedStart['kind'], string>> = { claude: 
 const openedSentence = (reused: boolean, saved: SavedStart | undefined): string => (reused ? REUSED_SENTENCE : OPENED_BY_SAVED[saved?.kind ?? 'none']);
 
 /** What the reconnect asks of the attach: a terminal that creds named, or none. The same shape as `AttachAnswer` of `sessionsReconnector.ts`. */
-export type ReconnectAttach = { readonly kind: 'opened'; readonly terminal: string } | { readonly kind: 'failed' };
+export type ReconnectAttach =
+  | { readonly kind: 'opened'; readonly terminal: string }
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'stopped'; readonly sentence: string };
 
-/** The attach of the reconnect: attach only, so a host that was restarted ends the terminal with a code (which is said) and never gets a new, empty session. No target (the session is gone or its host is not one entry) is a failed try with no call. */
+/** What is said when the session of a reconnect is gone (removed, or its host is not one entry): nothing is tried again. */
+export const GONE_SENTENCE = 'This session is no longer in the list, or its host entry is not one that creds lists.';
+
+/** The attach of the reconnect: attach only, so a host that was restarted ends the terminal with a code (which is said) and never gets a new, empty session. No target (the session is gone or its host is not one entry) is `stopped` with no call; so is every failure that no retry mends (re-review finding 2). */
 export async function reconnectAttach(port: CredsPort, target: SessionTarget | undefined): Promise<ReconnectAttach> {
   if (target === undefined) {
-    return { kind: 'failed' };
+    return { kind: 'stopped', sentence: GONE_SENTENCE };
   }
-  const attached = await attachSession(port, target, 'attach-only');
-
-  return attached.opened === true && attached.terminal !== undefined ? { kind: 'opened', terminal: attached.terminal } : { kind: 'failed' };
+  return reconnectAnswer(await attachDetailed(port, target, 'attach-only', undefined));
 }
+
+/** What the reconnect makes of an attach: the terminal, a stop that no retry mends, or a failed try. */
+function reconnectAnswer(attached: Attached): ReconnectAttach {
+  const { result } = attached;
+  if (result.opened === true && result.terminal !== undefined) {
+    return { kind: 'opened', terminal: result.terminal };
+  }
+
+  return attached.stop ? { kind: 'stopped', sentence: result.sentence } : { kind: 'failed' };
+}
+
+/** The failures that a retry may mend: a deadline, a child of creds that ended, a child that did not answer. Everything else (a refusal, a cancel, no creds MCP, an older creds, an answer not understood) is not. */
+const TRANSIENT: ReadonlySet<string> = new Set(['deadline', 'closed', 'silent']);
+
+const isTransient = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'failed' && TRANSIENT.has(outcome.why);
 
 /** An outcome that is not a success as a result: its sentence, and the "update creds" flag when the creds is older than the session road. */
 function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult {

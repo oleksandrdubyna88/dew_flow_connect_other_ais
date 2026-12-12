@@ -14,6 +14,6 @@ files:
   - v2/architecture/extension.md
 dod:
   - id: d1
-    item: "README.md says what the view shows (the sessions saved in creds, not a live list of the sessions of a VM), what the person must open in creds first, the consent wait and the reconnect rule; research/module_tests.md lists the new scenario"
+    item: "README.md says what the view shows (the sessions saved in creds and the records of sessions made from the view, not a live list of the sessions of a VM), what the person must open in creds first (one ssh host entry), the consent wait, the reconnect rule and that creds 1.28.0 or newer is needed; research/module_tests.md lists the new scenario"
   - id: d2
-    item: "extension.md gets the section \"What epoch 4 E2 decided differently from section 5\": the road to the creds MCP, the signal of a drop, and that the image paste is not built here"
+    item: "extension.md gets the section \"What epoch 4 E2 decided differently from section 5\": the road to the creds MCP, the signal of a drop, and that the image paste is not built here; the title `Creds SSH: [folder / ]<entry> [<session>]` and the coai record in place of a creds entry are named as what is now false in section 5"

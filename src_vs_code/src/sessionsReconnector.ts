@@ -1,6 +1,6 @@
 import type { Clock } from './credsMcpSession';
 import { terminalMatches } from './credsSessionContract';
-import { classifyClose, endedMessage, SessionReconnect, type AttachResult, type CloseKind } from './sessionReconnect';
+import { classifyClose, endedMessage, SessionReconnect, stoppedMessage, type AttachResult, type CloseKind } from './sessionReconnect';
 
 /**
  * The wiring of the reconnect machines to the terminals of a window (epoch 4 E2, story s3, tasks t2 and t3): one {@link SessionReconnect} for each SAVED session that has been
@@ -34,10 +34,15 @@ export interface TerminalWindow {
 }
 
 /** What an attach of a machine answers: a terminal that creds named, or no terminal (a refusal, a deadline, no creds MCP). */
-export type AttachAnswer = { readonly kind: 'opened'; readonly terminal: string } | { readonly kind: 'failed' };
+export type AttachAnswer =
+  | { readonly kind: 'opened'; readonly terminal: string }
+  /** No terminal, and a retry may mend it (a deadline, a child of creds that ended). */
+  | { readonly kind: 'failed' }
+  /** No terminal, and no retry mends it (a refusal or decline, a cancel, no creds MCP, an older creds, a session that is gone): `sentence` says why. */
+  | { readonly kind: 'stopped'; readonly sentence: string };
 
 /** Why a message is said: the tries ran out, or the session ended with a code that no retry would mend. */
-export type SayWhy = 'gave-up' | 'ended';
+export type SayWhy = 'gave-up' | 'ended' | 'stopped';
 
 export interface ReconnectDeps {
   readonly window: TerminalWindow;
@@ -47,7 +52,7 @@ export interface ReconnectDeps {
   /** The attach of the node for the session of `key`, as the reconnect asks it (attach only). */
   readonly attach: (key: string) => Promise<AttachAnswer>;
   /** The one message after the last try, or after a close that is not a drop. */
-  readonly say: (message: string, why: SayWhy) => void;
+  readonly say: (message: string, why: SayWhy, key?: string) => void;
   /** See `ReconnectOptions.aliveMs`. */
   readonly aliveMs?: number;
 }
@@ -59,6 +64,8 @@ interface Tracked {
   terminal: string;
   /** Whether the open that made this terminal asked for Claude Code (a `start`); a reconnect never does. */
   started: boolean;
+  /** The sentence of the last `stopped` attach, for the one message. */
+  stoppedBecause: string;
 }
 
 /** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
@@ -112,10 +119,11 @@ export class SessionsReconnector {
       return known;
     }
     const machine = new SessionReconnect({
-      clock: this.deps.clock, label: session, attach: () => this.attemptOf(key), onGiveUp: (message) => { this.deps.say(message, 'gave-up'); },
+      clock: this.deps.clock, label: session, attach: () => this.attemptOf(key), onGiveUp: (message) => { this.deps.say(message, 'gave-up', key); },
+      onStopped: () => { this.deps.say(stoppedMessage(session, this.machines.get(key)?.stoppedBecause ?? ''), 'stopped', key); },
       ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
     });
-    const tracked: Tracked = { label: session, terminal, machine, started: false };
+    const tracked: Tracked = { label: session, terminal, machine, started: false, stoppedBecause: '' };
     this.machines.set(key, tracked);
 
     return tracked;
@@ -125,8 +133,13 @@ export class SessionsReconnector {
   private async attemptOf(key: string): Promise<AttachResult> {
     const answer = await this.deps.attach(key);
     const tracked = this.machines.get(key);
-    if (answer.kind !== 'opened' || tracked === undefined) {
+    if (tracked === undefined || answer.kind === 'failed') {
       return 'failed';
+    }
+    if (answer.kind === 'stopped') {
+      tracked.stoppedBecause = answer.sentence;
+
+      return 'stopped';
     }
     tracked.terminal = answer.terminal;
     tracked.started = false;

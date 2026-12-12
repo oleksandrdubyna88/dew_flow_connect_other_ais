@@ -52,6 +52,8 @@ export interface SessionLeaf {
   readonly entryId: string;
   /** The id of the host entry the session runs on (what `creds_open_terminal` takes); empty when the entry has no host entry (a folder of the sessions folder). */
   readonly hostEntryId: string;
+  /** True when creds was read and does not list the host entry of this saved session on this machine (a record synced from another machine): it has no target, and creds is never called with its id. */
+  readonly hostMissing: boolean;
   readonly source: SessionSource;
   readonly vm: string;
   /** `<vm> [<session>]`: what creds answers as the `terminal` of the call, the last part of the editor terminal's title (`Creds SSH: [folder / ]<vm> [<session>]`). */
@@ -209,7 +211,7 @@ function sessionLeaf(entry: Entry, read: { readonly host: string; readonly sessi
   const terminal = `${read.host} [${read.session}]`;
 
   return {
-    kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, hostEntryId: around.hostId, source: 'creds', vm: read.host, terminal,
+    kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, hostMissing: false, hostEntryId: around.hostId, source: 'creds', vm: read.host, terminal,
     saved: readSavedStart(entry.command ?? ''),
     state: stateOf(around.open, terminal),
   };
@@ -305,7 +307,7 @@ const noSessions = (count: number): TreeResult => ({
 });
 
 /** Puts the records among the placed sessions: a record of a session that creds saves too marks that row, any other is a row of its own under the VM of its host entry. */
-function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: readonly Entry[], open: readonly string[] | undefined): void {
+function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: readonly Entry[] | undefined, open: readonly string[] | undefined): void {
   for (const record of records) {
     if (!markedBoth(placed, record)) {
       placeRecord(placed.vms, record, hosts, open);
@@ -335,19 +337,20 @@ const recordVm = (record: SavedRecord, host: Entry | undefined): Vm => (host ===
   : { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user, hostId: host.id });
 
 /** The row of a record, as it is shown under the VM named `label`. */
-function recordLeaf(record: SavedRecord, label: string, open: readonly string[] | undefined): SessionLeaf {
+function recordLeaf(record: SavedRecord, label: string, open: readonly string[] | undefined, hostMissing: boolean): SessionLeaf {
   const terminal = `${label} [${record.sessionName}]`;
 
   return {
-    kind: 'session', id: `record:${record.hostEntryId}/${record.sessionName}`, name: record.sessionName, entryName: '', entryId: '', hostEntryId: record.hostEntryId, source: 'coai',
+    kind: 'session', id: `record:${record.hostEntryId}/${record.sessionName}`, name: record.sessionName, entryName: '', entryId: '', hostEntryId: record.hostEntryId, hostMissing, source: 'coai',
     vm: label, terminal, saved: { kind: 'claude' }, state: stateOf(open, terminal),
   };
 }
 
-/** The row of a record that creds does not save: under the VM of its host entry, under the user of the host entry or of the record. */
-function placeRecord(vms: Map<string, Group>, record: SavedRecord, hosts: readonly Entry[], open: readonly string[] | undefined): void {
-  const vm = recordVm(record, hosts.find((one) => one.id === record.hostEntryId));
-  placeUnder(vms, vm, vm.user, recordLeaf(record, vm.label, open));
+/** The row of a record that creds does not save (`hosts` is `undefined` when no list of creds was read: then no record is marked as missing its host): under the VM of its host entry, under the user of the host entry or of the record. */
+function placeRecord(vms: Map<string, Group>, record: SavedRecord, hosts: readonly Entry[] | undefined, open: readonly string[] | undefined): void {
+  const host = hosts?.find((one) => one.id === record.hostEntryId);
+  const vm = recordVm(record, host);
+  placeUnder(vms, vm, vm.user, recordLeaf(record, vm.label, open, hosts !== undefined && host === undefined));
 }
 
 type PlacedTree = Extract<TreeResult, { readonly kind: 'tree' }>;
@@ -374,10 +377,17 @@ function treeOfCreds(input: TreeInput): TreeResult {
   return entryList.length === 0 ? { kind: 'nothing-opened', sentence: NOTHING_OPENED_SENTENCE } : treeOfEntries(readAll(entryList, entryOf), input);
 }
 
+/** The ssh host entries of a list of creds that was read, or `undefined` when none was (locked, refused, unreachable, not a list): only a list that was read can say that a host is not on this machine. */
+function hostsRead(input: TreeInput): readonly Entry[] | undefined {
+  const list = listIn(input.entries, 'entries');
+
+  return list === undefined ? undefined : readAll(list, entryOf).items.filter((entry) => entry.kind === 'ssh');
+}
+
 /** The tree of the records alone (no list of creds was read: it is locked, refused, unreachable or not read yet), or `undefined` when there is no record. Nothing here says anything of creds. */
-export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined): PlacedTree | undefined {
+export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined, hosts?: readonly Entry[]): PlacedTree | undefined {
   const placed: Placed = { vms: new Map(), noVm: [] };
-  placeRecords(placed, records, [], openTerminals);
+  placeRecords(placed, records, hosts, openTerminals);
 
   return treeOfPlaced(placed, 0);
 }
@@ -392,7 +402,7 @@ export function buildSessionsTree(input: TreeInput): TreeResult {
   if (creds.kind === 'tree') {
     return creds;
   }
-  const only = buildRecordsTree(input.records ?? [], input.openTerminals);
+  const only = buildRecordsTree(input.records ?? [], input.openTerminals, hostsRead(input));
 
   return only === undefined ? creds : { ...only, notice: creds.sentence };
 }

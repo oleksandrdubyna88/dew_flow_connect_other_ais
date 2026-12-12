@@ -1,7 +1,6 @@
 # Budget — coai v2 epoch 4 "Operator": at most 50 hours
 
-> Status: **plan only, nothing built. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). NOT
-> started: hour 0 is the first code of epoch 4, and it is not set.** Written by the planner with the five SPECs.
+> Status: **in progress. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). Started 2026-12-02 20:56 +0100 (hour 0); E1, E3, E4 and E5 are released; E2 is the last one and merges last (the owner said on 2026-12-12 to finish E2 before epoch 5).** Written by the planner with the five SPECs.
 > Plan gate 2026-12-02: proceed for all five epics (codex only; the agy quota was spent). The accepted findings are in the
 > SPECs and the tasks; section 9 says what they did to the hours.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into main,
@@ -68,7 +67,7 @@ Where the lanes meet:
    `package.json`, `shell/ids.ts`, `scripts/bundle-entries.json` (E2, E4, E5); `BandJsonMode.cs` (E3 only);
    `RoleJobNotices.cs` and `RolePrompts.cs` (E4 only). Each lane adds lines and removes none. The later merge takes main
    and adds its lines again.
-3. **Merges are serial**, in this order: E3, E2, E1, E4, E5. A merge takes 0.75 hour and the next lane is ready 1 hour
+3. **Merges are serial**, in this order: E3, E1, E4, E5, and E2 last (E2 waits for the owner's real run and for the re-review after ledger entry 3.2; the order that was planned put E2 second). A merge takes 0.75 hour and the next lane is ready 1 hour
    or more after the one before it, so no merge waits for another, except E5.
 4. **The step after the last merge** (0.25 hour, the lead): the script of E5 s3 runs again on main, and the baseline
    table gets the rows of E5 and of every epic that merged after the first run, as one docs commit.
@@ -102,7 +101,7 @@ flaky tests named in section 8. It is not for new scope.
 The next cuts, in this order. Each one is said to the owner when it is made.
 
 **A cut that takes away a part of a `doneWhen` line is made only with the approval of the owner.** It is a plan
-change: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
+change: ledger epoch 3 has two changes (entries 3.1 and 3.2), so such a change is the third one. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
 such cuts.
 
 1. E3 s3 (the installer of the mod, 5.5 h): the mod is installed by hand with the lines of the README. `doneWhen` line 1
@@ -154,7 +153,7 @@ Folded in, not cut:
 No epic was removed. Three `doneWhen` lines were changed (E1 line 4, E3 line 1, E5 line 3) and one epic title (E4); each
 SPEC has the table "Changes to doneWhen". They are ONE ledger entry, 3.1 of `v2/PLAN.md`, which came with the approval
 of the owner on 2026-12-02 (answer 5, «да»). Two more changes are possible later, by the rules R1 and R2 of the E2 SPEC;
-each would be the second change of ledger epoch 3.
+each would be the third change of ledger epoch 3 (entry 3.2 of 2026-12-12 is the second).
 
 ## 7. Before hour 0
 
@@ -165,7 +164,7 @@ The actor of each line is the owner. The lead ticks a line when the action is se
 
 - [ ] **owner** — gives this repository read access to the package `@oleksandrdubyna88/vscode-webview-kit` on GitHub
       Packages (E4 s1, E5 s2). Without it E4 and E5 s2 stop.
-- [ ] **owner** — opens in creds one host entry and one sessions folder to agents, with the right to create (E2).
+- [ ] **owner** — opens in creds one ssh host entry to agents (E2; its consent setting decides the dialog of `creds_open_terminal`). No sessions folder and no right to create are needed: a session made from the view is a coai record, not a creds entry (entry 3.2).
 - [ ] **owner** — gives a scratch claude sign-in for the three real sessions of E3 (s1 t2, s4 t1), through the
       environment of the runner. No task copies it from the real config folder.
 - [ ] **owner** — names two slots of 30 minutes at the Windows window: one for the E2 spike (s1 t2), one for the E2

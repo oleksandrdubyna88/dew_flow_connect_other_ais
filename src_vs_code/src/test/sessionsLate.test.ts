@@ -1,0 +1,84 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { CredsOutcome } from '../credsMcpWire';
+import type { PendingRecord } from '../sessionRecordConfirm';
+import { LateOpens, type Late } from '../sessionsLate';
+
+/**
+ * Re-review finding 5 (2026-12-12): creds can answer "opened" after coai stopped waiting (a local cancel or deadline does not cancel the dialog in creds). What coai does with such an answer:
+ * a create that was waited for becomes a PROVISIONAL record with its terminal (so a terminal is never opened and forgotten); an attach of a known row is tracked by the reconnect; any other
+ * terminal is said. A late answer that is not an opened session is not a terminal and says nothing.
+ */
+
+const OPEN_ARGS = { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude' } } as const;
+const answer = (over: Record<string, unknown> = {}): CredsOutcome => ({
+  kind: 'ok', body: { opened: true, session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude' }, reused: false, terminal: 'prod [work]', window: { pid: 4242, remote: 'wsl' }, ...over },
+});
+const late = (outcome: CredsOutcome, args: Late['args'] = OPEN_ARGS): Late => ({ tool: 'creds_open_terminal', args, outcome });
+
+function rig(rowKey: string | undefined = undefined) {
+  const started: [PendingRecord, string][] = [];
+  const tracked: [string, string, string, boolean][] = [];
+  const said: string[] = [];
+  const opens = new LateOpens({
+    provisional: { start: (pending, terminal) => { started.push([pending, terminal]); } },
+    rowKeyOf: () => rowKey,
+    attached: (key, session, terminal, startedWithClaude) => { tracked.push([key, session, terminal, startedWithClaude]); },
+    say: (message) => { said.push(message); },
+  });
+
+  return { opens, started, tracked, said };
+}
+
+test('a late "opened" for a create that was waited for becomes a provisional record with its terminal, and the person is told that a terminal opened after they stopped waiting', () => {
+  const r = rig();
+  r.opens.expectCreate({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', user: 'deploy' });
+
+  r.opens.answer(late(answer()));
+
+  assert.deepEqual(r.started, [[{ record: { hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', user: 'deploy' }, reused: false, started: true }, 'prod [work]']]);
+  assert.equal(r.said.length, 1);
+  assert.match(r.said[0], /after you stopped waiting/u);
+  assert.deepEqual(r.tracked, []);
+  r.opens.answer(late(answer()));
+  assert.equal(r.started.length, 1, 'the create is reconciled once');
+});
+
+test('a late "opened" for an attach of a known row is tracked by the reconnect, so its drop is seen; for a session coai does not know it is only said', () => {
+  const known = rig('record:h-1/work');
+  known.opens.answer(late(answer()));
+  assert.deepEqual(known.tracked, [['record:h-1/work', 'work', 'prod [work]', true]]);
+  assert.equal(known.said.length, 1);
+  assert.deepEqual(known.started, []);
+
+  const unknown = rig(undefined);
+  unknown.opens.answer(late(answer()));
+  assert.deepEqual(unknown.tracked, []);
+  assert.equal(unknown.said.length, 1);
+  assert.match(unknown.said[0], /prod \[work\]/u);
+});
+
+test('a late answer that is not an opened session of the call (a refusal, an old creds, a closed child, another tool, another session) is not a terminal: nothing is recorded, tracked or said', () => {
+  const r = rig('record:h-1/work');
+  r.opens.expectCreate({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod' });
+
+  r.opens.answer(late({ kind: 'refused', error: 'No.', hint: '' }));
+  r.opens.answer(late({ kind: 'ok', body: { opened: true } }));
+  r.opens.answer(late({ kind: 'failed', why: 'closed', sentence: 'ended' }));
+  r.opens.answer({ tool: 'creds_list', args: {}, outcome: answer() });
+  r.opens.answer(late(answer({ session: 'other' })));
+
+  assert.deepEqual([r.started, r.tracked, r.said], [[], [], []]);
+});
+
+test('a create that was given up is forgotten: a late answer after forget is said, never recorded', () => {
+  const r = rig();
+  r.opens.expectCreate({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod' });
+  r.opens.forgetCreate('h-1', 'work');
+
+  r.opens.answer(late(answer()));
+
+  assert.deepEqual(r.started, []);
+  assert.equal(r.said.length, 1);
+});

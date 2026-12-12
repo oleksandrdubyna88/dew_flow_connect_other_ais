@@ -7,9 +7,9 @@ import { CredsMcpClient, type CredsArgs } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
 import { START_FOLDER_SENTENCE, UPDATE_CREDS_SENTENCE, UPDATE_CREDS_START_SENTENCE } from '../credsSessionContract';
 import { SPIKE_FACTS } from '../credsSpikeFacts';
-import { SavedRecords, SAVED_RECORDS_KEY, type RecordMemento, type SavedRecord } from '../sessionRecords';
+import { SavedRecords, type RecordMemento, type SavedRecord } from '../sessionRecords';
 import type { SessionLeaf } from '../sessionsTree';
-import { attachSession, createSession, removeSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_OTHER_SENTENCE, OPENED_SENTENCE, OPENED_STARTS_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
+import { attachSession, createSession, HOST_MISSING_SENTENCE, noTargetSentence, removeSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_OTHER_SENTENCE, OPENED_SENTENCE, OPENED_STARTS_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 
@@ -82,17 +82,17 @@ test('attach: a refusal of creds is shown in its own words; an old creds is the 
   assert.match(unreadable.sentence, /cannot read/u);
 });
 
-test('the reconnect asks attach-only and nothing else: it never makes a session; no target or a refusal is a failed try', async () => {
+test('the reconnect asks attach-only and nothing else: it never makes a session; no target, a refusal or an old creds is a stopped try', async () => {
   const stub = port({});
   assert.deepEqual(await reconnectAttach(stub.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'opened', terminal: 'h-1 [work]' });
   assert.deepEqual(stub.sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work', sessionMode: 'attach-only' } }]);
   const none = port({});
-  assert.deepEqual(await reconnectAttach(none.port, undefined), { kind: 'failed' });
+  assert.equal((await reconnectAttach(none.port, undefined)).kind, 'stopped');
   assert.deepEqual(none.sent, [], 'no call without a target');
   const refused = port({ creds_open_terminal: { kind: 'refused', error: 'No.', hint: '' } });
-  assert.deepEqual(await reconnectAttach(refused.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'failed' });
+  assert.deepEqual(await reconnectAttach(refused.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'stopped', sentence: 'No.' });
   const old = port({ creds_open_terminal: { kind: 'ok', body: { opened: true } } });
-  assert.deepEqual(await reconnectAttach(old.port, { hostEntryId: 'h-1', session: 'work' }), { kind: 'failed' }, 'an old creds opened a plain shell: not an attach');
+  assert.equal((await reconnectAttach(old.port, { hostEntryId: 'h-1', session: 'work' })).kind, 'stopped', 'an old creds opened a plain shell: not an attach, and no retry mends it');
 });
 
 const SAVED_CLAUDE = { kind: 'claude', folder: '/srv/my app' } as const;
@@ -237,21 +237,20 @@ class Held implements RecordMemento {
 
 const NEW = { hostEntryId: 'h-1', sessionName: 'work_1', hostName: 'prod', user: 'deploy' } as const;
 
-test('create: the session is opened through creds_open_terminal of the host entry, with a start for Claude Code, and NO creds_create is ever sent; the record is written after the terminal opened', async () => {
-  const held = new Held();
+test('create: the session is opened through creds_open_terminal of the host entry, with a start for Claude Code, and NO creds_create is ever sent; the record is PROVISIONAL: it is handed back, and nothing is written yet', async () => {
   const { port: stub, sent } = port({});
 
-  const result = await createSession(stub, new SavedRecords(held), { ...NEW, resumeId: UUID.toUpperCase() });
+  const result = await createSession(stub, { ...NEW, resumeId: UUID.toUpperCase() });
 
   assert.deepEqual(sent, [{ tool: 'creds_open_terminal', args: { entry: 'h-1', session: 'work_1', sessionMode: 'create-or-attach', start: { program: 'claude', resume: UUID } } }]);
   assert.equal(result.opened, true);
-  assert.equal(result.changed, true);
+  assert.equal(result.changed, false, 'nothing is saved by the open itself: "opened" says the editor made a terminal, not that ssh connected or Claude started');
   assert.equal(result.terminal, 'h-1 [work_1]');
-  assert.match(result.sentence, /saved in coai/u);
-  assert.deepEqual(held.values.get(SAVED_RECORDS_KEY), [{ hostEntryId: 'h-1', sessionName: 'work_1', hostName: 'prod', user: 'deploy' }]);
+  assert.deepEqual(result.pending, { record: { hostEntryId: 'h-1', sessionName: 'work_1', hostName: 'prod', user: 'deploy' }, reused: false, started: true });
+  assert.match(result.sentence, /saved in coai \(not in creds\) once/u);
 });
 
-test('create: a dialog the person declined, a refusal, a deadline, an old creds or a failed start leave NO record (no phantom), and say why in creds\' own words', async () => {
+test('create: a dialog the person declined, a refusal, a deadline, a cancelled wait, an old creds or a failed start hand back NO record (no phantom), and say why in creds\' own words', async () => {
   const cases: readonly CredsOutcome[] = [
     { kind: 'refused', error: 'You said no.', hint: 'Ask again when you mean it.' },
     { kind: 'failed', why: 'deadline', sentence: 'No answer came from creds in 5 minutes.' },
@@ -259,38 +258,34 @@ test('create: a dialog the person declined, a refusal, a deadline, an old creds 
     { kind: 'ok', body: { opened: true } },
   ];
   for (const outcome of cases) {
-    const held = new Held();
     const { port: stub } = port({ creds_open_terminal: outcome });
 
-    const result = await createSession(stub, new SavedRecords(held), NEW);
+    const result = await createSession(stub, NEW);
 
     assert.equal(result.changed, false, JSON.stringify(outcome));
-    assert.equal(held.writes, 0, `a record was written after ${JSON.stringify(outcome)}`);
+    assert.equal(result.pending, undefined, `a record was handed back after ${JSON.stringify(outcome)}`);
     assert.notEqual(result.opened, true);
   }
 });
 
-test('create: free text never reaches a call; a field that fails its class is refused before any call and no record is written', async () => {
-  const held = new Held();
+test('create: free text never reaches a call; a field that fails its class is refused before any call and no record is handed back', async () => {
   const { port: stub, sent } = port({});
-  const store = new SavedRecords(held);
 
-  for (const bad of [{ ...NEW, sessionName: 'a;b' }, { ...NEW, sessionName: '$(id)' }, { ...NEW, sessionName: 'a.b' }, { ...NEW, sessionName: '' }, { ...NEW, sessionName: 'a'.repeat(65) }, { ...NEW, hostEntryId: 'h 1' }, { ...NEW, hostEntryId: '' }, { ...NEW, resumeId: `${UUID}; id` }, { ...NEW, resumeId: 'x' }]) {
-    const result = await createSession(stub, store, bad);
+  for (const bad of [{ ...NEW, sessionName: 'a;b' }, { ...NEW, sessionName: '$(id)' }, { ...NEW, sessionName: 'a.b' }, { ...NEW, sessionName: '' }, { ...NEW, sessionName: 'a'.repeat(65) }, { ...NEW, hostEntryId: 'h 1' }, { ...NEW, hostEntryId: '' }, { ...NEW, hostName: '' }, { ...NEW, resumeId: `${UUID}; id` }, { ...NEW, resumeId: 'x' }]) {
+    const result = await createSession(stub, bad);
     assert.equal(result.changed, false, JSON.stringify(bad));
+    assert.equal(result.pending, undefined);
   }
   assert.deepEqual(sent, []);
-  assert.equal(held.writes, 0);
 });
 
-test('create: a terminal that creds only showed (it was already open) is an opened session and is saved too', async () => {
-  const held = new Held();
+test('create: a terminal that creds only showed (it was already open) is handed back as reused: the session is real, so it is confirmed at once', async () => {
   const shown = port({ creds_open_terminal: { kind: 'ok', body: opened({ entry: 'h-1', session: 'work_1', sessionMode: 'create-or-attach', start: { program: 'claude' } }, true) } });
 
-  const result = await createSession(shown.port, new SavedRecords(held), NEW);
+  const result = await createSession(shown.port, NEW);
 
   assert.equal(result.opened, true);
-  assert.equal(held.writes, 1);
+  assert.equal(result.pending?.reused, true);
 });
 
 test('create: the request reaches the creds MCP as one creds_open_terminal call with the names of the checked fields only', async (t) => {
@@ -302,14 +297,57 @@ test('create: the request reaches the creds MCP as one creds_open_terminal call 
     reapOurs(existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
   });
 
-  const result = await createSession(client, new SavedRecords(new Held()), { ...NEW, resumeId: UUID });
+  const result = await createSession(client, { ...NEW, resumeId: UUID });
 
   assert.equal(result.opened, true, result.sentence);
   const calls = readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; tool?: string; argumentNames?: string[] }).filter((one) => one.method === 'tools/call');
   assert.deepEqual(calls.map((one) => [one.tool, [...(one.argumentNames ?? [])].sort()]), [['creds_open_terminal', ['entry', 'session', 'sessionMode', 'start']]]);
 });
 
-const leaf = (over: Partial<SessionLeaf>): SessionLeaf => ({ kind: 'session', id: 'record:h-1/mine', name: 'mine', entryName: '', entryId: '', hostEntryId: 'h-1', source: 'coai', vm: 'prod', terminal: 'prod [mine]', saved: { kind: 'claude' }, state: 'not-known', ...over });
+// ── Re-review finding 2 (2026-12-12): what a retry cannot mend is "stopped" ───────────────────────────────────────────────────────────────────────────────────────
+
+test('the reconnect: a refusal, a decline, a cancel, no creds MCP, an old creds and a missing session are STOPPED (no retry mends them); a deadline and a dropped child are a failed try', async () => {
+  const stopped: readonly CredsOutcome[] = [
+    { kind: 'refused', error: 'The person said no.', hint: 'Ask again.' },
+    { kind: 'failed', why: 'cancelled', sentence: 'You cancelled the wait.' },
+    { kind: 'failed', why: 'absent', sentence: 'The creds MCP was not found.' },
+    { kind: 'failed', why: 'too-old', sentence: 'Update creds.' },
+    { kind: 'failed', why: 'too-old-argument', sentence: 'Update creds.' },
+    { kind: 'failed', why: 'protocol', sentence: 'creds answered something that is not understood.' },
+    { kind: 'ok', body: { opened: true } },
+  ];
+  for (const outcome of stopped) {
+    const answer = await reconnectAttach(port({ creds_open_terminal: outcome }).port, TARGET);
+    assert.equal(answer.kind, 'stopped', JSON.stringify(outcome));
+    assert.ok(answer.kind === 'stopped' && answer.sentence !== '');
+  }
+  for (const outcome of [{ kind: 'failed', why: 'deadline', sentence: 'No answer.' }, { kind: 'failed', why: 'closed', sentence: 'The creds MCP ended.' }, { kind: 'failed', why: 'silent', sentence: 'No answer to initialize.' }] as const) {
+    assert.deepEqual(await reconnectAttach(port({ creds_open_terminal: outcome }).port, TARGET), { kind: 'failed' }, JSON.stringify(outcome));
+  }
+  assert.equal((await reconnectAttach(port({}).port, undefined)).kind, 'stopped', 'a session that is gone is not tried again');
+  assert.deepEqual((await reconnectAttach(port({}).port, TARGET)).kind, 'opened');
+});
+
+// ── Re-review finding 5 (2026-12-12): a late answer is possible: no second terminal meanwhile ────────────────────────────────────────────────────────────────────
+
+test('a session call while an earlier open for the SAME host entry and session may still be answered late is not sent: the person is told, and the reconnect counts a failed try (not stopped)', async () => {
+  const stub = port({});
+  const lingering: CredsPort = { call: stub.port.call, lingering: (tool, args) => tool === 'creds_open_terminal' && args.entry === 'h-1' && args.session === 'work' };
+
+  const attach = await attachSession(lingering, TARGET, 'attach-only');
+  const create = await createSession(lingering, { ...NEW, sessionName: 'work', hostEntryId: 'h-1' });
+  const reconnect = await reconnectAttach(lingering, TARGET);
+  const other = await attachSession(lingering, { hostEntryId: 'h-1', session: 'other' }, 'attach-only');
+
+  assert.equal(attach.opened, undefined);
+  assert.match(attach.sentence, /may still be answered/u);
+  assert.equal(create.pending, undefined);
+  assert.deepEqual(reconnect, { kind: 'failed' }, 'a wait is a failed try, never a stop');
+  assert.equal(other.opened, true, 'another session of the same host is not held');
+  assert.equal(stub.sent.length, 1, 'only the other session was sent');
+});
+
+const leaf = (over: Partial<SessionLeaf>): SessionLeaf => ({ kind: 'session', id: 'record:h-1/mine', name: 'mine', entryName: '', entryId: '', hostEntryId: 'h-1', hostMissing: false, source: 'coai', vm: 'prod', terminal: 'prod [mine]', saved: { kind: 'claude' }, state: 'not-known', ...over });
 
 async function stored(): Promise<{ readonly held: Held; readonly store: SavedRecords; readonly seed: SavedRecord }> {
   const held = new Held();
@@ -352,4 +390,11 @@ test('remove, a session in both: the coai record goes, the entry of creds stays,
   assert.equal(result.changed, true);
   assert.deepEqual(store.list(), []);
   assert.match(result.sentence, /creds still has the entry “claude one”/u);
+});
+
+test('re-review 8: a session that has no target says why: a host entry that this machine lacks has its own sentence (Remove, or open the host in creds), any other has the one of the tree', () => {
+  assert.equal(noTargetSentence(leaf({ hostMissing: true })), HOST_MISSING_SENTENCE);
+  assert.equal(noTargetSentence(leaf({ hostMissing: false })), NO_HOST_SENTENCE);
+  assert.match(HOST_MISSING_SENTENCE, /not found on this machine/u);
+  assert.match(HOST_MISSING_SENTENCE, /Remove/u);
 });
