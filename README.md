@@ -241,6 +241,20 @@ The Plans page shows every plan (a folder with `feature.yaml`) of your open work
 
 Only what was recorded in this repository counts: a checkout of it, or a removed one whose commit is in it, and the answer says how many events it left out. Another repository with the same plan path does not change your status, with one exception: a removed checkout is placed only by its commit, so a removed checkout of another clone that holds the same commits (a second clone or a fork) counts here too. The latest one decides: a later failed job, or a later round that does not advance, takes `done` away and the row says why. A gate that ended `not_reviewed` counts, and the report says "not reviewed". A story, epic or epoch is `done` only when every task below it is done. When the file declares one status and the rule gives another, the answer holds both and the page shows both. The design is in [v2/architecture/server.md](v2/architecture/server.md) (section 28).
 
+## Restoring a backup of your data folder
+
+coai backs up its data folder to a folder you choose, as the newest seven restore points (a dated folder each, with a `manifest.json` that names every file and its SHA-256). A restore never writes into a data folder in place: it makes a NEW one.
+
+```
+coai-mcp --backup-restore --list --from <backup home>
+coai-mcp --backup-restore --verify-only --from <backup home> [--id <restore point>]
+coai-mcp --backup-restore --from <backup home> [--id <restore point>] --to <new or empty folder>
+```
+
+The backup home is the folder that holds `coai-backup.json` (`<your backup folder>/coai-backups/<name>`). Without `--id` the newest restore point is used. The restore reads every file by a no-follow open (a link in the backup is refused), checks every hash, unpacks the database and checks it, writes into a staging folder beside the target and renames it into place only when every file passed; a failed restore leaves the target as it was and can be tried again. `keys/` and `servers/` are never in a backup and never written. Then point coai at the new folder (**Change where your data lives…**) and press **Continue this series here**. Exit codes: 0 done, 65 a wrong argument, 74 refused or failed (the sentence on stderr names the file or the folder).
+
+**By hand, without coai.** `scripts/backup/restore-by-hand.sh <backup home> <restore point> <new or empty folder>` (needs `sh`, `jq`, `gzip`, `sha256sum`) or `scripts/backup/restore-by-hand.ps1 -BackupHome <backup home> -Id <restore point> -To <new or empty folder>` (PowerShell 7) read the chosen `manifest.json` and copy exactly the files it names, each from `<home>/<in>/data/<path>`, check every SHA-256, unpack `coai.db.gz` and put the result in place. They refuse a path or a dated-folder name the manifest rules refuse, a link in the way and a folder that is not empty. A file deleted before that backup is in no restore. Then the same two steps: point coai at the folder and press **Continue this series here**. The steps are exactly these: read `manifest.json`; for each entry copy `<in>/data/<path>` (`<path>.gz` for the database, then gunzip it); compare the hashes; nothing else.
+
 ## Security lane
 
 The optional **Security lane** adds reviewer/prompt pairs beside ordinary code and feature reviews.

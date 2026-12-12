@@ -568,6 +568,14 @@ cache that answers the read-back, a run of hours, a worker the kernel will not e
   road, the carry test asks the home once and by folder, a detach wait that ended says `outcome-unknown`, the role jobs' own terminal
   states and id shape, the look's fault observed first and logged through the seams' logger, no `partial`, and every method of
   `Server/Backup/*.cs` within complexity 4 (CA1502 on the whole folder). No story changed.
+- 2026-12-12 E3 implemented (deviations): `--backup-restore` is one mode with `--list`, `--verify-only` and a restore (`--from <home> [--id] --to <folder>`), exit 0 / 65 / 74, never 64;
+  it is not a writer of the data folder (it works where there is none yet) and refuses a target that is, is inside or holds the live data folder (`target-overlaps-data`) or is not
+  empty (`target-not-empty`); `--verify-only` cannot run `integrity_check` (no file is made). Every read from the share goes through `HandleRead.Open` (`BackupShare`), also the home
+  marker, `complete.json`, `manifest.json` and the incremental reference check. E3.S1.T5 DECIDED the open question of D8: a start does NOT repair review rounds (a session made or
+  extended between the snapshot and the file copy is missing from `--log` after a restore), so the restore ends with the pass `BackupRestoreRounds` that writes the missing settled rounds
+  from the restored session files with the server's own projection (findings only for a session's last round, caller = the checkout). E3.S2: the by-hand script is `sh` with `jq`
+  (the plan said `python3`, which the machine that built this does not run), plus a PowerShell script; the test runs the `sh` one here and the PowerShell one where `pwsh` is. The
+  script cannot know the inventory, so it refuses the D19 path rules but not an unknown first folder.
 
 ## Epics
 
