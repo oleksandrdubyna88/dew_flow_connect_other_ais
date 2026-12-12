@@ -108,7 +108,9 @@ test('the child leads a group of its own, so the extension host is never in the 
   if (!existsSync('/proc/self/stat')) {
     return;
   }
-  const child = launch('sh', ['-c', 'echo $$; wait']);
+  // The shell stays up on a sleep of its own, so that its stat is still there to be read when its pid arrives: a shell with no job returns from `wait` at once and
+  // can be reaped before the line reaches the test.
+  const child = launch('sh', ['-c', 'sleep 300 & echo $$; wait']);
   try {
     const pid = await pidPrinted(child, 'the shell that names itself');
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');

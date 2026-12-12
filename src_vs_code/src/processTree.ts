@@ -137,11 +137,11 @@ export const SNAPSHOT_CONCURRENCY = 32;
  * {@link ProcReadError}), read with `fs/promises` in batches of {@link SNAPSHOT_CONCURRENCY}, so that a table of thousands of entries never holds the extension
  * host's event loop — the sync {@link snapshot} reads them all in one turn, and stays only for the exit path, where nothing can be awaited.
  */
-export async function snapshotAsync(source: AsyncProcSource = REAL_ASYNC_SOURCE, concurrency: number = SNAPSHOT_CONCURRENCY): Promise<ReadonlyMap<number, ProcEntry>> {
+export async function snapshotAsync(source: AsyncProcSource = REAL_ASYNC_SOURCE): Promise<ReadonlyMap<number, ProcEntry>> {
   const names = await listedAsync(source);
   const entries: ProcEntry[] = [];
-  for (let from = 0; from < names.length; from += concurrency) {
-    const batch = await Promise.all(names.slice(from, from + concurrency).map((name) => entryOfAsync(source, name)));
+  for (let from = 0; from < names.length; from += SNAPSHOT_CONCURRENCY) {
+    const batch = await Promise.all(names.slice(from, from + SNAPSHOT_CONCURRENCY).map((name) => entryOfAsync(source, name)));
     entries.push(...batch.flat());
   }
 

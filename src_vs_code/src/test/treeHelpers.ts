@@ -11,6 +11,9 @@ export const GONE_WITHIN_MS = KILL_GRACE_MS + 4_000;
 
 /** Whether the process still runs. A zombie does not: it has finished and only awaits its parent's `wait`. */
 export function alive(pid: number): boolean {
+  if (!isPid(pid)) {
+    return false;
+  }
   try {
     process.kill(pid, 0);
   } catch (reason) {
@@ -50,15 +53,27 @@ export function pidPrinted(child: ProcessHandle, whatFor: string, ms = 10_000): 
   });
 }
 
-/** Ends whatever is left of a test's tree, quietly: the grandchild by number, and the whole group of the leader it was started under. */
-export function reap(...pids: readonly number[]): void {
-  for (const pid of pids) {
-    for (const target of [pid, -pid]) {
-      try {
-        process.kill(target, 'SIGKILL');
-      } catch {
-        // Already gone is the outcome the test wanted.
-      }
+/**
+ * A pid a test may signal: a positive integer. `0` is a fixture that never published its pid (`let grandchild = 0` in a `try` whose wait timed out), and `kill(0)` /
+ * `kill(-0)` is the CALLER'S OWN group — the test runner's, which does not isolate it.
+ */
+export const isPid = (pid: number): boolean => Number.isInteger(pid) && pid > 0;
+
+/** The targets of a reap: each pid and its group, and nothing for a value that is no pid. */
+export const reapTargets = (pids: readonly number[]): number[] => pids.filter(isPid).flatMap((pid) => [pid, -pid]);
+
+/** {@link reap} with the signal sender injected, so that the targets it aims at are a test. */
+export function reapWith(send: (target: number, signal: NodeJS.Signals) => unknown, ...pids: readonly number[]): void {
+  for (const target of reapTargets(pids)) {
+    try {
+      send(target, 'SIGKILL');
+    } catch {
+      // Already gone is the outcome the test wanted.
     }
   }
+}
+
+/** Ends whatever is left of a test's tree, quietly: the grandchild by number, and the whole group of the leader it was started under. */
+export function reap(...pids: readonly number[]): void {
+  reapWith((target, signal) => process.kill(target, signal), ...pids);
 }

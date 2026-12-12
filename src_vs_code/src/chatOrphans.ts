@@ -214,7 +214,8 @@ async function startTicksOf(pid: number): Promise<number> {
  *
  * <p><b>The tree, not one pid.</b> The first version ended one pid on the evidence that on Linux a vendor CLI is not behind a shell
  * (`cliVersions.needsShell` gates that to `win32`). The launcher's rule is the whole tree (`common/security.md`), and a vendor can start
- * helpers of its own, so the default `end` is `endVerifiedTree`: the pid first (so its ESRCH or EPERM still decides the row), then its
+ * helpers of its own, so the default `end` is `endVerifiedTree`: the pid first (its EPERM still decides the row, and so does ESRCH for a pid that was reused;
+ * a leader that exited since the read does not stop the cleanup: its group and the descendants captured before are still ended), then its
  * process group and every descendant found by the parent chain, `setsid` ones included. The chat child was launched in a group of its
  * own, so the group is the vendor's, never the host's.</p>
  *

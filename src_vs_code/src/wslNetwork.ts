@@ -174,8 +174,10 @@ function versionIn(body: string): string {
  */
 export async function interop(command: string, args: readonly string[], timeoutMs: number, cwd = '/mnt/c'): Promise<string> {
   return new Promise((resolve) => {
-    // Through the ONE launcher (`common/security.md`): the Windows program's tree is ended on the ceiling and the answer waits for that. It
-    // was a `spawn` of its own with `child.kill('SIGKILL')`, which reached the Linux-side stub only. stdin is closed at once, as it was.
+    // Through the ONE launcher (`common/security.md`): on the ceiling the LINUX side — the interop stub and the process group it leads — is ended, and the answer
+    // waits for that. The Windows program behind the stub, and what it started, are NOT ended: from WSL the launcher has no Windows-side kill
+    // (`todo/PLAN_the_wsl_interop_kill_reaches_the_windows_side.md`). It was a `spawn` of its own with `child.kill('SIGKILL')`, which reached the stub only.
+    // stdin is closed at once, as it was.
     const child = launch(command, args, { cwd });
     let output = '';
     let settled = false;

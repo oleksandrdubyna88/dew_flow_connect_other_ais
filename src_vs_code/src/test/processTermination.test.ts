@@ -1,8 +1,8 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import {
-  CONFIRM_MS, KILL_GRACE_MS, type TreeOps, endVerifiedTree, killTreeNow, killTreesNow, reachOf, signalReach, terminateTree,
+  CONFIRM_MS, KILL_GRACE_MS, REAL_OPS, type TreeOps, endVerifiedTree, killTreeNow, killTreesNow, reachOf, signalReach, terminateTree,
 } from '../processTermination';
 import { type AsyncProcSource, type ProcEntry, type ProcSource, ProcReadError, SNAPSHOT_CONCURRENCY, descendantsOf, entryOfPid, parseStat, snapshot, snapshotAsync } from '../processTree';
 
@@ -247,9 +247,6 @@ test('endVerifiedTree signals the process FIRST and lets its refusal throw, then
   endVerifiedTree(100, LEADER_START, w.ops);
 
   assert.deepEqual(w.sent, [[100, 'SIGKILL'], [-100, 'SIGKILL'], [102, 'SIGKILL']], 'the leader must be first: its ESRCH or EPERM is the caller\'s answer');
-  const gone = world([], () => []);
-  assert.throws(() => endVerifiedTree(100, LEADER_START, gone.ops), { code: 'ESRCH' });
-  assert.deepEqual(gone.sent, [], 'a process that is gone was followed by a signal');
   const refused = world([entry(100, 1, 100)], () => [], { [100]: 'ESRCH' });
   assert.throws(() => endVerifiedTree(100, LEADER_START, refused.ops), { code: 'ESRCH' }, 'the refusal of the leader is still thrown as process.kill throws it');
 });
@@ -257,7 +254,7 @@ test('endVerifiedTree signals the process FIRST and lets its refusal throw, then
 test('signalReach reports every refusal, and only refusals', () => {
   const w = world([entry(102, 100, 102)], () => [], { [-100]: 'EPERM', [102]: 'ESRCH' });
 
-  const failures = signalReach({ pgid: 100, outside: [entry(102, 100, 102)] }, 'SIGTERM', w.ops);
+  const failures = signalReach({ pgid: 100, outside: [entry(102, 100, 102)], grouped: [] }, 'SIGTERM', w.ops);
 
   assert.deepEqual(failures, ['kill EPERM']);
 });
@@ -561,7 +558,117 @@ test('the async snapshot reads at most SNAPSHOT_CONCURRENCY files at once, howev
 
   const processes = await snapshotAsync(fake.source);
 
-  assert.ok(processes.size >= 1);
+  // Every listed pid but 3, whose fixture answers an empty text (a process that exited): the LATER batches are in the table, not only the first.
+  assert.deepEqual([...processes.keys()].sort((one, other) => one - other), many.map(Number).filter((pid) => pid !== 3));
   assert.ok(fake.inFlight() <= SNAPSHOT_CONCURRENCY, `${fake.inFlight()} reads were open at once`);
   assert.ok(fake.inFlight() > 1, 'the reads were not concurrent at all: the fixture is wrong');
+});
+
+// ---------- the third review round of #1105 (2026-12-12) ----------
+
+test('a pid that is no pid is never aimed at: 0 and -0 are the caller\'s own group (1)', () => {
+  const w = world([entry(100, 1, 100)], () => []);
+
+  for (const bad of [0, -0, -5, 1.5, Number.NaN]) {
+    const refused = endVerifiedTree(bad, LEADER_START, w.ops);
+
+    assert.equal(refused.length, 1, `${bad} was accepted`);
+    assert.match(refused[0] ?? '', /is not a process id/u);
+  }
+  assert.deepEqual(w.sent, [], 'a signal was sent for a pid that is no pid');
+  assert.deepEqual(signalReach({ pgid: 0, outside: [], grouped: [] }, 'SIGKILL', w.ops), ['no process id to signal']);
+  assert.deepEqual(w.sent, []);
+});
+
+test('a leader that exited after the table was read does not stop the cleanup: its group and the captured descendants are still ended (4)', () => {
+  // The sweep verified 100; by the signal it has exited. Its group still holds 101, and 102 left the group by setsid.
+  const w = world([entry(101, 100, 100), entry(102, 101, 102)], () => []);
+
+  const refused = endVerifiedTree(100, LEADER_START, w.ops);
+
+  assert.deepEqual(refused, []);
+  assert.deepEqual(w.sent, [[-100, 'SIGKILL'], [102, 'SIGKILL']], 'the leader is gone so it is not signalled, but its group and its setsid descendant are');
+});
+
+test('a leader that exited and a descendant that REFUSES the signal is an answer with the refusal, so the row is kept (4, 5)', () => {
+  const w = world([entry(101, 100, 100), entry(102, 101, 102)], () => [], { [102]: 'EPERM' });
+
+  const refused = endVerifiedTree(100, LEADER_START, w.ops);
+
+  assert.deepEqual(refused, ['kill EPERM']);
+});
+
+test('a member of the group that calls setsid AFTER the table was read, whose parent then exits, is still waited for and forced (12)', async () => {
+  // 101 is in the group of 100 when the table is read. At SIGTERM the leader and the middle member (102) end, and 101 has by then left the group (its own
+  // group, its parent gone): no group probe and no parent chain names it any more — only its identity does. It ignores SIGTERM.
+  let left = false;
+  let alive101 = true;
+  const sent: Array<[number, NodeJS.Signals | 0]> = [];
+  let clock = 0;
+  const e101 = (): ProcEntry => entry(101, left ? 1 : 100, left ? 101 : 100);
+  const ops: TreeOps = {
+    send: (target, signal) => {
+      sent.push([target, signal]);
+      if (target === -100 && signal === 0) {
+        if (left) {
+          throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+        }
+
+        return true;
+      }
+      if (target === -100 && signal === 'SIGTERM') {
+        left = true;
+      }
+      if (target === 101 && signal === 'SIGKILL') {
+        alive101 = false;
+      }
+
+      return true;
+    },
+    snapshot: () => undefined,
+    snapshotAsync: () => Promise.resolve(table(...(left ? [] : [entry(100, 1, 100)]), ...(alive101 ? [e101()] : []))),
+    entry: (pid) => (pid === 101 && alive101 ? e101() : undefined),
+    pause: (ms) => {
+      clock += ms;
+
+      return Promise.resolve();
+    },
+    now: () => clock,
+  };
+
+  const end = await terminateTree(100, () => undefined, ops);
+
+  assert.ok(sent.some(([target, signal]) => target === 101 && signal === 'SIGKILL'), 'the member that left the group was never forced');
+  assert.deepEqual(end, { clean: true }, 'the member that left the group was forced, so the answer is clean');
+  assert.ok(clock >= KILL_GRACE_MS, 'the wait ended while the member that left the group still ran');
+});
+
+test('the single-process fallback that THROWS is a failure of the answer, and the escalation still runs (22)', async () => {
+  const w = world([entry(100, 1, 100)], (signal, target) => (signal === 'SIGKILL' && target === -100 ? [100] : []), { [-100]: 'EPERM' });
+  const end = await terminateTree(100, () => { throw new Error('the fallback broke'); }, w.ops);
+
+  assert.equal(end.clean, false);
+  assert.match(end.clean ? '' : end.failed, /fallback that ends the child alone failed: the fallback broke/u);
+  assert.ok(w.sent.some(([, signal]) => signal === 'SIGKILL'), 'the SIGKILL escalation never ran after the fallback threw');
+});
+
+test('the real clock is monotonic: a wall clock set back does not stretch a grace or a confirmation (21)', () => {
+  const dates = [1_800_000_000_000, 1_800_000_000_000 - 60_000];
+  const spy = mock.method(Date, 'now', () => dates.shift() ?? 0);
+  try {
+    const first = REAL_OPS.now();
+    const second = REAL_OPS.now();
+
+    assert.ok(second >= first, `the clock went back by ${first - second} ms`);
+  } finally {
+    spy.mock.restore();
+  }
+});
+
+test('the snapshot has no batch size to get wrong: the batch size is a constant, not a parameter that can be 0 (23)', async () => {
+  assert.ok(Number.isInteger(SNAPSHOT_CONCURRENCY) && SNAPSHOT_CONCURRENCY >= 1);
+  assert.doesNotMatch(snapshotAsync.toString(), /\bconcurrency\b/u, 'snapshotAsync takes a batch size again: a 0 never advances');
+  const one = asyncProcWith({}, ['1']);
+
+  assert.deepEqual([...await snapshotAsync(one.source)].map(([pid]) => pid), [1]);
 });

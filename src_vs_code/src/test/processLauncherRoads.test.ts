@@ -37,11 +37,17 @@ function sourceFiles(dir: string): string[] {
  */
 const CHILD_PROCESS_IMPORT = /(?:from|import|require)\s*\(?\s*['"`](?:node:)?child_process['"`]/u;
 
+/** The text with its comments removed: a module that only MENTIONS an import in a comment imports nothing. */
+const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '');
+
+/** Whether the text of a module (comments aside) imports `child_process`. */
+const importsChildProcess = (text: string): boolean => CHILD_PROCESS_IMPORT.test(withoutComments(text));
+
 /** The files that import `node:child_process`, by path under the extension — across lines, quotes of either kind, `require` too. */
 function importersOfChildProcess(): string[] {
   return ['src', 'shell', 'pages']
     .flatMap((folder) => sourceFiles(join(EXTENSION, folder)))
-    .filter((file) => CHILD_PROCESS_IMPORT.test(readFileSync(file, 'utf8')))
+    .filter((file) => importsChildProcess(readFileSync(file, 'utf8')))
     .map((file) => relative(EXTENSION, file).replaceAll('\\', '/'))
     .sort();
 }
@@ -64,22 +70,32 @@ test('and the scan can find an importer: it names the launcher, and it matches t
     "const cp = await import(`child_process`);",
     "import 'node:child_process';",
   ]) {
-    assert.ok(CHILD_PROCESS_IMPORT.test(bypass), `the scan misses ${bypass}`);
+    assert.ok(importsChildProcess(bypass), `the scan misses ${bypass}`);
   }
-  for (const innocent of ["import { x } from './child_processes';", "// the child_process module", "import('node:child_processor')"]) {
-    assert.ok(!CHILD_PROCESS_IMPORT.test(innocent), `the scan flags ${innocent}`);
+  for (const innocent of [
+    "import { x } from './child_processes';", "// the child_process module", "import('node:child_processor')",
+    "// import 'node:child_process';", "/* const cp = require('node:child_process'); */", "/**\n * import { spawn } from 'node:child_process';\n */\nexport const x = 1;",
+  ]) {
+    assert.ok(!importsChildProcess(innocent), `the scan flags ${innocent}`);
   }
 });
 
 // ---------- who may end every live child ----------
 
-/** The non-test files that CALL `killLiveGroups` or `killLiveGroupsAndSay`, comments removed. */
-function callersOfKillLiveGroups(): string[] {
-  const shape = /\bkillLiveGroups(?:AndSay)?\s*\(/u;
+/**
+ * Whether a module's text (comments aside) CALLS the process-wide kill, or takes it in by name.
+ *
+ * <p>The call by its own name, and the two ways to rename it: an import `{ killLiveGroups as kill }` — whatever it is then called, importing the function is what
+ * makes the module able to end children it does not own — and a namespace member, `launcher.killLiveGroupsAndSay(...)`.</p>
+ */
+const reachesKillLiveGroups = (text: string): boolean =>
+  /\bkillLiveGroups(?:AndSay)?\s*\(|\.\s*killLiveGroups(?:AndSay)?\b|\{[^}]*\bkillLiveGroups(?:AndSay)?\b[^}]*\}\s*from/u.test(withoutComments(text));
 
+/** The non-test files that CALL or IMPORT `killLiveGroups` or `killLiveGroupsAndSay`, comments removed. */
+function callersOfKillLiveGroups(): string[] {
   return ['src', 'shell', 'pages']
     .flatMap((folder) => sourceFiles(join(EXTENSION, folder)))
-    .filter((file) => shape.test(readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '').replace(/^\s*\/\/.*$/gmu, '')))
+    .filter((file) => reachesKillLiveGroups(readFileSync(file, 'utf8')))
     .map((file) => relative(EXTENSION, file).replaceAll('\\', '/'))
     .sort();
 }
@@ -87,6 +103,20 @@ function callersOfKillLiveGroups(): string[] {
 test('the process-wide kill of every live child is the extension\'s deactivate and the exit hook — never a module\'s deactivate (the chat module\'s is not process-wide)', () => {
   assert.deepEqual(callersOfKillLiveGroups(), ['src/extension.ts', 'src/processLauncher.ts'],
     'a module that ends every live child on its own deactivate ends the children of modules that are still running');
+});
+
+test('and the scan sees the shapes that bypass the name: an aliased import, a namespace member — and not a comment', () => {
+  for (const reaching of [
+    "import { killLiveGroups as kill } from './processLauncher';\nkill();",
+    "import { launch,\n  killLiveGroupsAndSay as say } from './processLauncher';",
+    "import * as launcher from './processLauncher';\nlauncher.killLiveGroupsAndSay();",
+    "killLiveGroups();",
+  ]) {
+    assert.ok(reachesKillLiveGroups(reaching), `the scan misses ${reaching}`);
+  }
+  for (const innocent of ["// killLiveGroups() is called by deactivate", "/* import { killLiveGroups } from './processLauncher'; */", "import { liveGroups } from './processLauncher';"]) {
+    assert.ok(!reachesKillLiveGroups(innocent), `the scan flags ${innocent}`);
+  }
 });
 
 // ---------- the Windows interop helper, through the launcher ----------
@@ -114,11 +144,16 @@ test('interop on its ceiling ends the program\'s WHOLE tree, and answers only wh
 
 // ---------- the orphan sweep ----------
 
-test('an orphan the previous host left is ended with its tree, descendants that left the group included', { skip: SKIP }, async () => {
-  const child = launch('sh', ['-c', 'sleep 300 & echo $!; wait']);
+/** The sweep reads `/proc/<pid>/stat` for the orphan's identity, and the walk of descendants is Linux's: on macOS the same call answers `gone` for want of a `/proc`. */
+const LINUX_ONLY = process.platform === 'linux' ? false : 'the orphan sweep and the walk of descendants read /proc, which only Linux has';
+
+test('an orphan the previous host left is ended with its tree, a descendant that LEFT the group (setsid) included', { skip: LINUX_ONLY }, async () => {
+  const child = launch('sh', ['-c', 'setsid sleep 300 & echo $!; wait']);
   let grandchild = 0;
   try {
     grandchild = await pidPrinted(child, 'the orphaned vendor');
+    // `$!` is printed BEFORE the new process has called setsid(): wait until it has, or the fixture is a member that never left.
+    assert.ok(await leftItsGroup(grandchild), 'the fixture is wrong: the descendant did not leave the group of its shell');
 
     const outcome = await endIfOursPosix({ pid: child.pid, image: 'sh', startedMs: Date.now() });
 
@@ -129,11 +164,34 @@ test('an orphan the previous host left is ended with its tree, descendants that 
   }
 });
 
-test('endVerifiedTree on a process that is gone throws ESRCH, which the sweep reads as "gone"', { skip: SKIP }, async () => {
+/** The kernel's process group of a pid (field 5 of `/proc/<pid>/stat`), or 0. */
+function groupOfPid(pid: number): number {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+
+    return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[2]);
+  } catch {
+    return 0;
+  }
+}
+
+/** Polls until the pid leads a group of its own, up to three seconds. */
+async function leftItsGroup(pid: number): Promise<boolean> {
+  for (let waited = 0; waited < 3_000; waited += 25) {
+    if (groupOfPid(pid) === pid) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+
+  return false;
+}
+
+test('endVerifiedTree on a process that is gone ends nothing and does not throw: the sweep reads that as done', { skip: SKIP }, async () => {
   const done = launch(process.execPath, ['-e', '']);
   await new Promise<void>((resolve) => done.onExit(() => resolve()));
 
-  assert.throws(() => endVerifiedTree(done.pid, 1), { code: 'ESRCH' });
+  assert.deepEqual(endVerifiedTree(done.pid, 1), []);
 });
 
 // ---------- WSL interop ----------

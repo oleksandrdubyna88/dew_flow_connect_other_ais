@@ -7,10 +7,10 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import test, { mock } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { CLEAN, KILL_GRACE_MS, type LaunchOptions, REAL_OPS, SHUTDOWN_BUDGET_MS, type ShutdownOps, type Termination, type TreeOps, launch, killLiveGroups, liveGroups, spawnTaskkill } from '../processLauncher';
+import { CLEAN, GROUP_WATCH_MS, KILL_GRACE_MS, type LaunchOptions, REAL_OPS, ROOT_GONE_WAIT_MS, SHUTDOWN_BUDGET_MS, type ShutdownOps, type Termination, type TreeOps, launch, killLiveGroups, liveGroups, spawnTaskkill, taskkillSyncAnswer } from '../processLauncher';
 import { capture } from '../versionProbe';
 import { ownedTemp } from './ownedTemp';
-import { GONE_WITHIN_MS, SKIP, alive, goneWithin, pidPrinted, reap } from './treeHelpers';
+import { GONE_WITHIN_MS, SKIP, alive, goneWithin, pidPrinted, reap, reapWith } from './treeHelpers';
 
 /**
  * A termination is AWAITABLE, a refusal is a VALUE, a member that left the group is reached, and a host that goes away takes its children.
@@ -100,7 +100,9 @@ test('terminate() answers clean only when the tree is gone, after the grace a SI
 });
 
 test('a tree that obeys SIGTERM is answered in a moment, not after the grace', { skip: SKIP }, async () => {
-  const child = launch('sh', ['-c', 'sleep 300 & echo $!; wait']);
+  // The shell REAPS its sleep before it exits (the trap kills it and waits for it): a descendant left a zombie, on a host with no reaping init, keeps
+  // the group probe answering "a member is there" and would make this a test of the host's init, not of the launcher.
+  const child = launch('sh', ['-c', "trap 'kill $p; wait $p; exit 0' TERM; sleep 300 & p=$!; echo $p; wait"]);
   let grandchild = 0;
   try {
     grandchild = await pidPrinted(child, 'the obedient shell');
@@ -281,7 +283,7 @@ test('terminate() and kill() AFTER the child has closed send nothing: its pid ma
   child.kill();
 
   assert.deepEqual(end, { clean: true });
-  assert.deepEqual(seen.sent, [], 'a signal was aimed at the pid or the group of a child that had already closed');
+  assert.deepEqual(seen.sent.filter(([, signal]) => signal !== 0), [], 'a signal was aimed at the pid or the group of a child that had already closed');
 });
 
 test('and the same handle, still running, IS signalled — so the silence above is the closed flag and not a seam that sends nothing', { skip: SKIP }, async () => {
@@ -389,7 +391,7 @@ test('spawnTaskkill clears its five-second timer when it settles, whichever way 
     // Off Windows there is no taskkill.exe: the spawn answers 'error', which is one of the ways out.
     const end = await spawnTaskkill(2_147_483_000);
 
-    assert.equal(end.clean, false);
+    assert.ok(typeof end === 'object' && !end.clean);
     assert.match(end.clean ? '' : end.failed, /^taskkill: /u);
     assert.ok(cleared.some((handle) => typeof handle === 'object' && handle !== null), 'the timeout was left pending after the taskkill answered');
   } finally {
@@ -499,4 +501,139 @@ test('on win32 a taskkill that succeeded is not followed by child.kill(): the tr
   } finally {
     reap(child.pid);
   }
+});
+
+// ---------- the third review round of #1105 (2026-12-12) ----------
+
+test('the cleanup of a test aims at positive pids only: a fixture that never published its pid (0) is not the runner\'s own group (1)', () => {
+  const targets: number[] = [];
+
+  reapWith((target) => { targets.push(target); }, 0, -0, -7, Number.NaN, 2.5, 4242);
+
+  assert.deepEqual(targets, [4242, -4242], 'a target that is 0, -0 or no pid was built — kill(0) is the group of the test runner itself');
+  assert.equal(alive(0), false);
+});
+
+/** Polls until `ok` holds, up to `ms`. */
+async function untilTrue(ok: () => boolean, ms: number): Promise<boolean> {
+  for (let waited = 0; waited < ms; waited += 25) {
+    if (ok()) {
+      return true;
+    }
+    await wait(25);
+  }
+
+  return ok();
+}
+
+/** A shell that prints the pid of a descendant with REDIRECTED stdio and exits at once: its `close` fires while the descendant still sleeps in its group. */
+const LEAVES_A_DESCENDANT = 'sleep 300 </dev/null >/dev/null 2>&1 & echo $!; exit 0';
+
+test('a leader that closed while a descendant with redirected stdio still runs is NOT written off: terminate() ends the descendant (3)', { skip: SKIP }, async () => {
+  const child = launch('sh', ['-c', LEAVES_A_DESCENDANT]);
+  let descendant = 0;
+  try {
+    descendant = await pidPrinted(child, 'the shell that leaves a descendant');
+    await new Promise<void>((resolve) => child.onExit(() => resolve()));
+    assert.ok(alive(descendant), 'the fixture is wrong: the descendant did not outlive its shell');
+    assert.ok(liveGroups().includes(child.pid), 'the group of a closed leader that still has a member was struck out of the registry');
+
+    const end = await child.terminate();
+
+    assert.deepEqual(end, { clean: true });
+    assert.equal(alive(descendant), false, 'terminate() answered clean after the leader had closed, and the descendant still ran');
+    assert.ok(await untilTrue(() => !liveGroups().includes(child.pid), GROUP_WATCH_MS * 3), 'the emptied group stayed in the registry');
+  } finally {
+    reap(descendant, child.pid);
+  }
+});
+
+test('and the end of the host ends that descendant too: killLiveGroups reaches a group whose leader has closed (3)', { skip: SKIP }, async () => {
+  const child = launch('sh', ['-c', LEAVES_A_DESCENDANT]);
+  let descendant = 0;
+  try {
+    descendant = await pidPrinted(child, 'the shell that leaves a descendant');
+    await new Promise<void>((resolve) => child.onExit(() => resolve()));
+
+    assert.deepEqual(killLiveGroups(), []);
+
+    assert.ok(await goneWithin(descendant, GONE_WITHIN_MS), 'the shutdown left a descendant of a closed leader running');
+  } finally {
+    reap(descendant, child.pid);
+  }
+});
+
+test('a leader that closed with its group EMPTY is written off at once: registry struck, nothing signalled (3)', { skip: SKIP }, async () => {
+  const seen = recording();
+  const child = launch(process.execPath, ['-e', ''], { treeOps: seen.ops });
+  await new Promise<void>((resolve) => child.onExit(() => resolve()));
+
+  assert.equal(liveGroups().includes(child.pid), false);
+  assert.deepEqual(await child.terminate(), { clean: true });
+  assert.deepEqual(seen.sent.filter(([, signal]) => signal !== 0), []);
+});
+
+// ---------- taskkill: exit 128 is the ROOT being gone, not the tree (2, 6) ----------
+
+/** A fake `spawn` for `spawnTaskkill`: a helper that closes with `code` (or never closes, when `code` is undefined) and records what was asked of it. */
+function fakeTaskkill(code: number | undefined): { readonly start: typeof spawn; readonly killed: () => number } {
+  let killed = 0;
+  const start = (() => {
+    const helper = Object.assign(new EventEmitter(), { unref: () => helper, kill: () => { killed += 1; return true; } });
+    if (code !== undefined) {
+      queueMicrotask(() => helper.emit('close', code));
+    }
+
+    return helper;
+  }) as unknown as typeof spawn;
+
+  return { start, killed: () => killed };
+}
+
+test('taskkill exit 0 ended the tree; exit 128 is "not found" — the root had gone — and any other code is a failure (2, 6)', async () => {
+  assert.deepEqual(await spawnTaskkill(1, fakeTaskkill(0).start), { clean: true });
+  assert.equal(await spawnTaskkill(1, fakeTaskkill(128).start), 'not-found');
+  assert.deepEqual(await spawnTaskkill(1, fakeTaskkill(5).start), { clean: false, failed: 'taskkill: exit code 5' });
+});
+
+test('a taskkill that has not answered is ASKED TO STOP when its wait runs out, and the answer says it failed (20)', async () => {
+  const fake = fakeTaskkill(undefined);
+
+  const end = await spawnTaskkill(1, fake.start, 30);
+
+  assert.equal(fake.killed(), 1, 'the helper was left running behind an answer that said it failed');
+  assert.ok(typeof end === 'object' && !end.clean);
+  assert.match(end.clean ? '' : end.failed, /no answer within 30 ms, so the helper was stopped/u);
+});
+
+test('on win32 a taskkill that found no root is clean only when the output pipes close; with a descendant holding them it is NOT clean (2, 6)', { skip: SKIP }, async () => {
+  // The root exits at once; its descendant keeps the pipes open, so `close` has not fired when terminate() is called.
+  const holding = launch('sh', ['-c', 'sleep 300 & echo $!; exit 0'], { endOps: { platform: () => 'win32', taskkill: () => Promise.resolve('not-found') } });
+  let descendant = 0;
+  try {
+    descendant = await pidPrinted(holding, 'the root that leaves a pipe holder');
+    const began = Date.now();
+
+    const end = await holding.terminate();
+
+    assert.equal(end.clean, false, 'a taskkill that found no root was believed to have ended a tree whose descendant holds the pipes');
+    assert.match(end.clean ? '' : end.failed, /exit code 128.*output pipes are still open/u);
+    assert.ok(Date.now() - began >= ROOT_GONE_WAIT_MS - 100, 'the answer did not wait for the pipes');
+  } finally {
+    reap(descendant, holding.pid);
+  }
+  // And the same root with nothing holding the pipes: its close comes, and the answer is clean.
+  const alone = launch('sh', ['-c', 'sleep 0.4'], { endOps: { platform: () => 'win32', taskkill: () => Promise.resolve('not-found') } });
+  try {
+    assert.deepEqual(await alone.terminate(), { clean: true }, 'a root whose pipes closed within the wait was not clean');
+  } finally {
+    reap(alone.pid);
+  }
+});
+
+test('the end of a host on win32 reports a taskkill that found no root: the tree of an unclosed child cannot be said to be gone (2)', () => {
+  assert.match(taskkillSyncAnswer({ status: 128 }) ?? '', /exit code 128.*descendant of it could not be looked for/u);
+  assert.equal(taskkillSyncAnswer({ status: 0 }), undefined);
+  assert.equal(taskkillSyncAnswer({ status: 5 }), 'exit code 5');
+  assert.equal(taskkillSyncAnswer({ status: null, error: new Error('spawn taskkill ENOENT') }), 'spawn taskkill ENOENT');
 });

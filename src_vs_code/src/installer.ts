@@ -21,7 +21,8 @@ import {
   versionFromTag,
 } from './coaiInstall';
 import { notify } from './notify';
-import { type Captured, askVersion, capture } from './versionProbe';
+import { runTool } from './installTool';
+import { askVersion } from './versionProbe';
 
 /**
  * Putting the published `coai-mcp` on this machine. The decisions are next door in
@@ -358,25 +359,6 @@ async function placeCompanions(from: vscode.Uri, storage: vscode.Uri, rid: CoaiR
       detail: failed.map((one) => `${one.name}: ${one.why}`).join('\n'),
     });
   }
-}
-
-/** How long `tar` or `chmod` may take: the archive is a few megabytes and `chmod` is instant; a tool that is still running then is wedged. */
-const TOOL_CAP_MS = 120_000;
-
-/**
- * One helper program of the install, through the shared launcher (`processLauncher.ts` via `capture`): exe + argv, no shell, a ceiling, and on
- * a timeout the whole tree ended before the answer (`common/security.md`). It was an `execFile` with no timeout at all.
- */
-async function runTool(program: string, args: readonly string[], what: string): Promise<void> {
-  const done = await capture(program, args, false, TOOL_CAP_MS, undefined, undefined, '', {});
-  if (done.code !== 0) {
-    throw new Error(`${what} failed: ${whyNot(done)}`);
-  }
-}
-
-/** How a tool did not finish: its end (`timeout`, `not-started`) or its exit code, then what it said. */
-function whyNot(done: Captured): string {
-  return [done.ended ?? `exit ${done.code}`, (done.stderrTail ?? '').trim()].filter((part) => part !== '').join(': ');
 }
 
 function extract(archive: vscode.Uri, into: vscode.Uri): Promise<void> {

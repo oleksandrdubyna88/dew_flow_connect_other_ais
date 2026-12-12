@@ -92,7 +92,7 @@ export interface LaunchOptions {
 export interface EndOps {
   readonly tree: TreeOps;
   readonly platform: () => NodeJS.Platform;
-  readonly taskkill: (pid: number) => Promise<Termination>;
+  readonly taskkill: (pid: number) => Promise<Taskkilled>;
 }
 
 const REAL_END: EndOps = { tree: REAL_OPS, platform: () => process.platform, taskkill: (pid) => spawnTaskkill(pid) };
@@ -423,8 +423,8 @@ function liveHandle(child: ReturnType<typeof spawn>, ops: EndOps): ProcessHandle
     errored.fire(reason.message);
   });
   child.on('close', (code) => {
-    // BEFORE anything listens: a listener that ends the child in its own exit callback must already find it closed.
-    closed.done = true;
+    // BEFORE anything listens: a listener that ends the child in its own exit callback must already know whether anything is left to end.
+    settleAfterClose(child, ops, closed);
     splitter.flush();
     exited.fire(code ?? -1);
   });
@@ -481,20 +481,20 @@ function writeLine(child: ReturnType<typeof spawn>, line: string): boolean {
  * <p>A termination that was not clean is written into the stderr tail through `note`, so the sentence is where a caller already looks,
  * and it is ALSO the value `terminate` answers — the tail alone was not enough for a caller to act on.</p>
  *
- * <p><b>A child that has CLOSED is never signalled again.</b> `close` means it was reaped: its pid is free for any new process, and its group id too once
- * the last member is gone. A `kill()` or `terminate()` that arrives after it — a timer that fires in the same tick the child ended, a tab closing late —
- * would aim SIGTERM at a stranger. It answers clean and sends nothing. (An ending that started BEFORE the close runs on: the group may still hold a
- * member that holds no pipe.)</p>
+ * <p><b>A child whose tree is GONE is never signalled again.</b> `close` means the leader was reaped, and the leader's pid is free for any new process once its
+ * group has no member left. A `kill()` or `terminate()` that arrives after the tree is gone — a timer that fires in the same tick the child ended, a tab closing late —
+ * would aim SIGTERM at a stranger. It answers clean and sends nothing. `close` alone is not that proof: a descendant that redirected its output outlives the leader's
+ * `close`, and the group id stays the group's for as long as it does — see {@link settleAfterClose}.</p>
  */
 function terminator(
   child: ReturnType<typeof spawn>,
   ops: EndOps,
-  closed: { readonly done: boolean },
+  closed: { done: boolean },
   note: (failed: string) => void,
 ): Pick<ProcessHandle, 'kill' | 'terminate'> {
   let ending: Promise<Termination> | undefined;
   const terminate = (): Promise<Termination> => {
-    ending ??= (closed.done ? Promise.resolve(CLEAN) : endTree(child, ops)).then((outcome) => {
+    ending ??= (closed.done ? Promise.resolve(CLEAN) : endTree(child, ops, closed)).then((outcome) => {
       if (!outcome.clean) {
         note(outcome.failed);
       }
@@ -524,7 +524,7 @@ function terminator(
  * <p><b>`taskkill` by ABSOLUTE path.</b> `CreateProcess` searches the application directory and the working directory before the system
  * one, so a bare `taskkill` could be a file planted in an opened workspace, run with the extension host's privileges.</p>
  */
-function endTree(child: ReturnType<typeof spawn>, ops: EndOps): Promise<Termination> {
+function endTree(child: ReturnType<typeof spawn>, ops: EndOps, closed: { readonly done: boolean }): Promise<Termination> {
   const pid = child.pid;
   if (pid === undefined) {
     child.kill();
@@ -535,7 +535,38 @@ function endTree(child: ReturnType<typeof spawn>, ops: EndOps): Promise<Terminat
     return terminateTree(pid, () => void child.kill(), ops.tree);
   }
 
-  return ops.taskkill(pid).then(aloneIfFailed(child));
+  return ops.taskkill(pid).then((outcome) => (outcome === 'not-found' ? rootGone(child, closed) : aloneIfFailed(child)(outcome)));
+}
+
+/** How long after `taskkill` found no root process the leader's output pipes get to close, before the answer says a descendant may still run. */
+export const ROOT_GONE_WAIT_MS = 1000;
+
+/**
+ * `taskkill /pid N /t /f` found no process N (exit code 128): the root had exited already. That is NOT proof that its tree is gone — `taskkill` walks the tree from
+ * the root, and a descendant of a root that has gone is out of its reach. What can be seen from here is the root's output pipes: when they close within
+ * {@link ROOT_GONE_WAIT_MS} nothing that holds them is left (a descendant that redirected its output is still invisible — the limit of this platform, stated in
+ * `module_extension.md`); when they stay open a descendant holds them, and the answer says so instead of claiming a tree that was not looked at.
+ */
+async function rootGone(child: ReturnType<typeof spawn>, closed: { readonly done: boolean }): Promise<Termination> {
+  return await closedWithin(child, closed, ROOT_GONE_WAIT_MS)
+    ? CLEAN
+    : { clean: false, failed: `taskkill: process ${String(child.pid)} was not found (exit code 128) but its output pipes are still open, so a descendant of it may still run and cannot be found from here` };
+}
+
+/** Whether the child's `close` has happened, or does within `ms`. */
+function closedWithin(child: ReturnType<typeof spawn>, closed: { readonly done: boolean }, ms: number): Promise<boolean> {
+  if (closed.done) {
+    return Promise.resolve(true);
+  }
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    timer.unref();
+    child.once('close', () => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
 }
 
 /** `child.kill()` only after a `taskkill` that failed, and the answer passes through unchanged — a failed tree kill is never reported clean. */
@@ -636,14 +667,48 @@ function trackLive(child: ReturnType<typeof spawn>): void {
   if (pid === undefined) {
     return;
   }
-  const { children } = live();
-  children.set(pid, child);
+  live().children.set(pid, child);
   hookExit();
-  child.once('close', () => {
-    if (children.get(pid) === child) {
-      children.delete(pid);
+}
+
+/** Struck out of the registry — only when its tree is gone. */
+function forget(child: ReturnType<typeof spawn>): void {
+  const { children } = live();
+  if (child.pid !== undefined && children.get(child.pid) === child) {
+    children.delete(child.pid);
+  }
+}
+
+/** How often a group that outlived its leader is looked at, to learn that it is gone. */
+export const GROUP_WATCH_MS = 1000;
+
+/**
+ * The leader has closed. Whether its tree is gone decides whether it is written off — and not `close` alone.
+ *
+ * <p>`close` fires when the leader has exited and its stdio pipes have closed. A descendant that redirected its own stdio (`sleep 30 >/dev/null 2>&1 &`) outlives
+ * it, still in the group, and a registry that forgot the child at `close` would leave that descendant to `deactivate`, the exit hook and a late `terminate()`
+ * alike. So off win32 the group is probed with signal 0: **empty — the child is written off** (`closed.done`, struck out of the registry, never signalled again, because
+ * its pid is free for a stranger); **not empty — the child stays registered and signalling it stays right**: the kernel keeps the group id, so the pid cannot be
+ * given to another process while a member is left. The group is then looked at every {@link GROUP_WATCH_MS} (an unreferenced timer) and written off when it empties,
+ * which bounds the instant in which an emptied group's id could be reused and still be aimed at. On win32 `taskkill /t` is the tree and the leader's
+ * `close` is all there is to see.</p>
+ */
+function settleAfterClose(child: ReturnType<typeof spawn>, ops: EndOps, closed: { done: boolean }): void {
+  const pid = child.pid;
+  if (pid === undefined || ops.platform() === 'win32' || signalGroup(pid, 0, ops.tree.send) === 'gone') {
+    closed.done = true;
+    forget(child);
+
+    return;
+  }
+  const watcher = setInterval(() => {
+    if (signalGroup(pid, 0, ops.tree.send) === 'gone') {
+      clearInterval(watcher);
+      closed.done = true;
+      forget(child);
     }
-  });
+  }, GROUP_WATCH_MS);
+  watcher.unref();
 }
 
 function hookExit(): void {
@@ -676,26 +741,41 @@ function hookExit(): void {
  * <p>Awaited, since the termination is: it answers when `taskkill` has exited (0, or 128 for a tree that was already gone), failed to start, or
  * has not answered in {@link TASKKILL_WAIT_MS}. Not exercised on this machine (no Windows): see `module_tests.md`.</p>
  */
-export function spawnTaskkill(pid: number, start: typeof spawn = spawn): Promise<Termination> {
+export function spawnTaskkill(pid: number, start: typeof spawn = spawn, waitMs: number = TASKKILL_WAIT_MS): Promise<Taskkilled> {
   return new Promise((resolve) => {
     let timer: NodeJS.Timeout | undefined;
     // ONE way out, whichever of exit, error, timeout or a throwing spawn comes first: the timer is cleared there, so a taskkill that answered does not leave
     // a five-second handle behind (`unref` keeps it from holding the host open, not from firing).
-    const settle = (outcome: Termination): void => {
+    const settle = (outcome: Taskkilled): void => {
       clearTimeout(timer);
       resolve(outcome);
     };
     const failed = (why: string): void => settle({ clean: false, failed: `taskkill: ${why}` });
     try {
-      start(taskkillPath(), ['/pid', String(pid), '/t', '/f'], { windowsHide: true, cwd: tmpdir(), stdio: 'ignore' })
-        .on('error', (reason: Error) => failed(reason.message))
-        .on('close', (code) => (code === 0 || code === TASKKILL_NOT_FOUND ? settle(CLEAN) : failed(`exit code ${String(code)}`)))
-        .unref();
-      timer = setTimeout(() => failed(`no answer within ${TASKKILL_WAIT_MS} ms`), TASKKILL_WAIT_MS).unref();
+      const helper = start(taskkillPath(), ['/pid', String(pid), '/t', '/f'], { windowsHide: true, cwd: tmpdir(), stdio: 'ignore' });
+      helper.on('error', (reason: Error) => failed(reason.message));
+      helper.on('close', (code) => settle(taskkillAnswer(code)));
+      helper.unref();
+      // A helper that has not answered is asked to stop, so that no taskkill is left running behind an answer that says it failed.
+      timer = setTimeout(() => {
+        helper.kill();
+        failed(`no answer within ${waitMs} ms, so the helper was stopped`);
+      }, waitMs).unref();
     } catch (reason) {
       failed(reason instanceof Error ? reason.message : String(reason));
     }
   });
+}
+
+/** What `taskkill` answered, as a value: 0 ended the tree; 128 found no such process (the root had exited, which says nothing about its descendants); anything else is a failure. */
+export type Taskkilled = Termination | 'not-found';
+
+function taskkillAnswer(code: number | null): Taskkilled {
+  if (code === 0) {
+    return CLEAN;
+  }
+
+  return code === TASKKILL_NOT_FOUND ? 'not-found' : { clean: false, failed: `taskkill: exit code ${String(code)}` };
 }
 
 /**
@@ -703,15 +783,22 @@ export function spawnTaskkill(pid: number, start: typeof spawn = spawn): Promise
  * (128), else the reason — an exit code, a spawn error, or the timeout.
  */
 function taskkillNow(pid: number, ms: number): string | undefined {
-  const ran = spawnSync(taskkillPath(), ['/pid', String(pid), '/t', '/f'], { windowsHide: true, cwd: tmpdir(), timeout: ms, stdio: 'ignore' });
+  return taskkillSyncAnswer(spawnSync(taskkillPath(), ['/pid', String(pid), '/t', '/f'], { windowsHide: true, cwd: tmpdir(), timeout: ms, stdio: 'ignore' }));
+}
+
+/** What a synchronous `taskkill` came to, in words: `undefined` when it ended the tree, else why not — a spawn error, 128 (the root had exited), or its exit code. */
+export function taskkillSyncAnswer(ran: { readonly status: number | null; readonly error?: Error | undefined }): string | undefined {
   if (ran.error !== undefined) {
     return ran.error.message;
   }
+  if (ran.status === TASKKILL_NOT_FOUND) {
+    return 'the process was not found (exit code 128): its root had already exited, so a descendant of it could not be looked for';
+  }
 
-  return ran.status === 0 || ran.status === TASKKILL_NOT_FOUND ? undefined : `exit code ${String(ran.status)}`;
+  return ran.status === 0 ? undefined : `exit code ${String(ran.status)}`;
 }
 
-/** `taskkill` answers 128 for a process that is no longer there: the tree is gone, which is what was asked. */
+/** `taskkill` answers 128 for a process that is no longer there. That is the ROOT; whether anything it started still runs is not something 128 says. */
 const TASKKILL_NOT_FOUND = 128;
 
 /** How long the awaited `taskkill` may take before the termination says it did not answer. */

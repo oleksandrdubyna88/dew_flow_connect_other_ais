@@ -57,6 +57,7 @@ export interface TreeOps {
   /** One process as it is NOW (`/proc/<pid>/stat`): `undefined` when it is gone or there is no `/proc`; throws as `snapshot` does. The start-tick check before a pid is signalled. */
   readonly entry: (pid: number) => ProcEntry | undefined;
   readonly pause: (ms: number) => Promise<void>;
+  /** Milliseconds on a MONOTONIC clock (only differences are used): a wall clock that is set back would stretch a grace or a confirmation by as much. */
   readonly now: () => number;
 }
 
@@ -67,7 +68,7 @@ export const REAL_OPS: TreeOps = {
   snapshotAsync: async () => (canWalkTree() ? nonEmpty(await snapshotAsync()) : undefined),
   entry: (pid) => (canWalkTree() ? entryOfPid(pid) : undefined),
   pause: (ms) => sleep(ms),
-  now: () => Date.now(),
+  now: () => performance.now(),
 };
 
 /** A snapshot that has processes in it: a `/proc` that answered nothing at all is no `/proc`, because there is always an `init`. */
@@ -140,15 +141,24 @@ export function signalGroup(pid: number, signal: NodeJS.Signals | 0, send: Send 
   return isProcessId(pid) ? signalTarget(-pid, signal, send) : { failed: 'no process id to signal' };
 }
 
-/** What a termination reaches: the group the child leads, and the descendants that are not in it. */
+/**
+ * What a termination reaches: the group the child leads, the descendants that are not in it, and the descendants that are.
+ *
+ * <p>The members of the group are signalled by the group signal and need no signal of their own — but their identities (pid and start tick) are KEPT, because a
+ * member can call `setsid` after the table was read and leave the group, and if its parent then exits it is in no group of ours and on no parent chain: only the
+ * identity still says that it runs, and the forced end signals it by pid.</p>
+ */
 export interface Reach {
   readonly pgid: number;
   readonly outside: readonly ProcEntry[];
+  readonly grouped: readonly ProcEntry[];
 }
 
 /** The tree of `pid` as it is NOW — taken before any signal, because a parent that dies hands its children to `init`. */
 export function reachOf(pid: number, processes: ReadonlyMap<number, ProcEntry>): Reach {
-  return { pgid: pid, outside: descendantsOf(pid, processes).filter((one) => one.pgid !== pid) };
+  const descendants = descendantsOf(pid, processes);
+
+  return { pgid: pid, outside: descendants.filter((one) => one.pgid !== pid), grouped: descendants.filter((one) => one.pgid === pid) };
 }
 
 /**
@@ -187,7 +197,7 @@ const sameProcess = (seen: ProcEntry, now: ProcEntry | undefined): boolean => ru
  * A member whose entry cannot be read is taken as still running — the answer then says so, which is the safe way to be wrong.</p>
  */
 function stillRunning(reach: Reach, ops: TreeOps): boolean {
-  return signalGroup(reach.pgid, 0, ops.send) !== 'gone' || reach.outside.some((one) => memberRuns(one, ops));
+  return signalGroup(reach.pgid, 0, ops.send) !== 'gone' || reach.outside.some((one) => memberRuns(one, ops)) || reach.grouped.some((one) => memberRuns(one, ops));
 }
 
 function memberRuns(seen: ProcEntry, ops: TreeOps): boolean {
@@ -206,7 +216,7 @@ function memberRuns(seen: ProcEntry, ops: TreeOps): boolean {
  * A table that could not be read says nothing is gone.</p>
  */
 function runsAfterAll(reach: Reach, table: Table): boolean {
-  return !table.known || membersOfGroup(reach.pgid, table.processes).some(running) || reach.outside.some((one) => sameProcess(one, table.processes.get(one.pid)));
+  return !table.known || membersOfGroup(reach.pgid, table.processes).some(running) || [...reach.outside, ...reach.grouped].some((one) => sameProcess(one, table.processes.get(one.pid)));
 }
 
 /** How a wait ended: the tree went, or it did not and THIS is the table that was read to find out (the forced end reuses it — no second read of `/proc` back to back). */
@@ -230,9 +240,12 @@ const afterLastLook = (reach: Reach, table: Table): Waited => (runsAfterAll(reac
 
 /** The members to force: those seen before (each checked again when it is signalled), and anything that joined the chain since — read from the table the wait ended with. */
 function forcible(pid: number, before: Reach, table: Table): Table & { readonly reach: Reach } {
-  const joined = reachOf(pid, table.processes).outside.filter((one) => !before.outside.some((seen) => seen.pid === one.pid && seen.start === one.start));
+  const seen = (one: ProcEntry): boolean => before.outside.some((known) => known.pid === one.pid && known.start === one.start);
+  const joined = reachOf(pid, table.processes).outside.filter((one) => !seen(one));
+  // A member of the group that LEFT it since is signalled by pid now: it is still the process that was seen (the same start tick), and no longer in the group.
+  const left = before.grouped.filter((one) => sameProcess(one, table.processes.get(one.pid)) && table.processes.get(one.pid)?.pgid !== pid);
 
-  return { ...table, reach: { pgid: pid, outside: [...before.outside, ...joined] } };
+  return { ...table, reach: { pgid: pid, outside: [...before.outside, ...joined, ...left], grouped: before.grouped } };
 }
 
 /** The termination as a value: clean only when no signal was refused and the tree is gone. */
@@ -248,10 +261,7 @@ export async function terminateTree(pid: number, leaderOnly: () => void, ops: Tr
   const table = await tableOfAsync(ops);
   const reach = reachOf(pid, table.processes);
   const refused = signalReach(reach, 'SIGTERM', ops);
-  if (refused.length > 0) {
-    leaderOnly();
-  }
-  const failures = [...table.unreadable, ...refused];
+  const failures = [...table.unreadable, ...refused, ...(refused.length > 0 ? fallback(leaderOnly) : [])];
   const grace = await waitGone(reach, ops, KILL_GRACE_MS);
   if (!grace.gone) {
     const forced = forcible(pid, reach, grace.table);
@@ -261,6 +271,17 @@ export async function terminateTree(pid: number, leaderOnly: () => void, ops: Tr
   }
 
   return outcomeOf(failures);
+}
+
+/** The single-process fallback after a refused signal, as a value: a callback that throws is a failure of the answer, and the termination goes on to the escalation. */
+function fallback(leaderOnly: () => void): readonly string[] {
+  try {
+    leaderOnly();
+
+    return [];
+  } catch (reason) {
+    return [`the fallback that ends the child alone failed: ${messageOf(reason)}`];
+  }
 }
 
 /** After SIGKILL: no sentence when the tree is gone within the wait, one that says something still runs when it is not. */
@@ -303,31 +324,40 @@ export const killTreeNow = (pid: number, ops: TreeOps = REAL_OPS): readonly stri
  * reported a tree as ended that it may not have ended** — the orphan sweep keeps such a row.</p>
  */
 export function endVerifiedTree(pid: number, startTick: number, ops: TreeOps = REAL_OPS): readonly string[] {
+  if (!isProcessId(pid)) {
+    return [`${String(pid)} is not a process id, so nothing was signalled`];
+  }
   const table = tableOf(ops);
   const reach = reachOf(pid, table.processes);
-  const unchecked = stillVerified(pid, startTick, ops);
-  if (unchecked !== undefined) {
-    return [unchecked];
+  const verified = stillVerified(pid, startTick, ops);
+  if (typeof verified === 'object') {
+    return [verified.refusal];
   }
-  ops.send(pid, 'SIGKILL');
+  if (verified === 'running') {
+    ops.send(pid, 'SIGKILL');
+  }
 
   return [...table.unreadable, ...signalReach(reach, 'SIGKILL', ops)];
 }
 
 /**
- * The last look before the leader is signalled: `undefined` when it is still the process that was verified. A pid that is gone, or has another start tick,
- * throws what `process.kill` throws for a process that is not there (`ESRCH`); an entry that cannot be read is a sentence, and the caller signals nothing.
+ * The last look before the leader is signalled: `'running'` when it is still the process that was verified, `'gone'` when it has exited since (its group and the
+ * descendants that were captured are still ended: the leader's exit does not end them), a `{ refusal }` in words when its entry cannot be read (nothing is signalled).
+ * A pid that now has ANOTHER start tick was reused: it throws what `process.kill` throws for a process that is not there (`ESRCH`), and nothing is signalled.
  */
-function stillVerified(pid: number, startTick: number, ops: TreeOps): string | undefined {
+function stillVerified(pid: number, startTick: number, ops: TreeOps): 'running' | 'gone' | { readonly refusal: string } {
   let now: ProcEntry | undefined;
   try {
     now = ops.entry(pid);
   } catch (reason) {
-    return `process ${pid} could not be checked before the signal, so it was not signalled: ${messageOf(reason)}`;
+    return { refusal: `process ${pid} could not be checked before the signal, so it was not signalled: ${messageOf(reason)}` };
   }
-  if (now?.start !== startTick) {
+  if (now === undefined) {
+    return 'gone';
+  }
+  if (now.start !== startTick) {
     throw Object.assign(new Error(`kill ESRCH: process ${pid} is no longer the one that was verified`), { code: 'ESRCH' });
   }
 
-  return undefined;
+  return 'running';
 }
