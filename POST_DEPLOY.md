@@ -19,7 +19,22 @@ one of them arriving wrong.
 
 Target: the released **extension** version — `--target 0.33.1`. The MCP binary ships on its own tag and its own number, so item 1 reads `MCP_VERSION` (`mcp-v<version>`) rather than the target.
 
-Last verified: 2026-12-04 · extension **2.3.0** (released: `extension-v2.3.0` on 373255f9, cut by a release-please
+Last verified: 2026-12-11 · extension **2.4.0** (released: `extension-v2.4.0` on 85c5afb3, release PR #1108; release run
+48775390262 green) · mcp **2.1.0** (released: `mcp-v2.1.0` on 5b7ae2ee, release PR #1056; release run 48775390100 green) ·
+server **0.16.3** unchanged. Run locally: `MCP_VERSION=2.1.0 SERVER_VERSION=0.16.3 node
+.agents/conventions/tools/post-deploy-check.mjs --target 2.4.0`; at 12:28:54 UTC on 2026-12-11 it printed every
+automated item PASS: `PASS 1`, `PASS 2`, `PASS 6`, `PASS 9` and `PASS 10`. The released vsix
+(`connect-other-ais-2.4.0.vsix`, sha256 `4900c1d90a022b4de204be431fddc5609f3238d52f732ec4e4d38544b6b6661b`) was downloaded
+from the release and opened: its `package.json` says 2.4.0, and `dist/modules/pages.js` holds `--plan-tree`,
+`--prompts-json` and `--commands-json` (the Plans and Prompts & Commands pages), `dist/modules/legacy.js` holds `Secret
+findings` and `phrases.json`. It is installed in the owner's VS Code on Windows and in WSL
+(`remsoftdev.connect-other-ais@2.4.0`): both installed folders were read, and each `package.json` says 2.4.0 and each
+`pages.js` holds `--plan-tree`. The release carries #1094 (the `coai-band` mod), #1095 (the Claude Code ask hook), #1097
+(the Prompts & Commands page, the Secret findings tab) and #1102 (the Plans page). Manual items 3, 4, 5, 6, 8, 11 and 12 of
+the table were not run (the checker numbers the rows by position, so its `PASS 6` is the table's item 7), and no page of
+2.4.0 was opened in a window for this record.
+
+Previously verified: 2026-12-04 · extension **2.3.0** (released: `extension-v2.3.0` on 373255f9, cut by a release-please
 dispatch after release PR #1073; release run 47304211366 green, Marketplace publish at 09:17:18 UTC) · mcp **2.0.0**
 unchanged · server **0.16.3** served by the box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node
 .agents/conventions/tools/post-deploy-check.mjs --target 2.3.0`. The first run printed `FAIL 2 — marketplace serves
