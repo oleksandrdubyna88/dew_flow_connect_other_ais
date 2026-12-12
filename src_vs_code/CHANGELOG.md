@@ -16,6 +16,29 @@ languages.
 Update the server and the extension together: with an older server the extension sends only the first consultant, and the
 Cons tab says that the installed server asks only the first model.
 
+## Server 2.2.0 — 2026-12-12
+
+**`cons` asks several consultants at once (#1109).** A caller's first consultant plus up to two more (`also`) are asked as
+one group, at the same time, on the same working tree, each with its own deadline. One that is slow, fails or is refused does
+not stop the others, and they never see each other's advice. With one consultant nothing changes: the reply is the same, byte
+for byte.
+- **The reply.** With several consultants it adds a `status` (`complete`, `partial` or `failed`) and a `consultants` list that
+  says, for each one, how it ended and why. Each answer is in its own fence, in the order you set, and the cost is the sum of
+  those that are known.
+- **The count.** One call counts once against `coai.consultCallsPerSession`, however many answer, so the most one session can
+  launch is that cap times the number of consultants. The call is given back only when nobody answered.
+- **Records and follow-up.** Every consultant has its own record, and the group has an index file. A follow-up on the
+  consultation's id goes to every consultant that can still answer, and says which ones it skipped and why; a follow-up on a
+  consultant's own id continues with that one.
+- **Closing.** `cons_close` on the consultation's id records the outcome on every consultant that has none yet; on a
+  consultant's own id it closes that one alone, so "codex solved it, antigravity did not" can be written down.
+- **Safe to read.** A consultant's advice is withheld when the working tree changed before it finished.
+- **Health.** Every consultant has its own health file and its own check. A consultant that was removed from the list is
+  refused by name, and a name is looked up only in its own caller's list.
+
+`coai-mcp --features` lists `consultantsMany`, which tells the extension that this server can take the list. Update the
+server and the extension together.
+
 ## Extension 2.4.0 — 2026-12-11
 
 **Two new pages in the editor: Prompts & Commands, and Plans.** Both open in their own tab and load only the first time
