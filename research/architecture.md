@@ -1967,4 +1967,6 @@ flowchart LR
     X["--backup-status"] -.->|"local files only"| L
 ```
 
-The detached run outlives its session (a `systemd-run --user` unit on Linux, `setsid` where there is none, `CreateProcess` on Windows) and finds its settings because the launcher gives them to the unit; the serving process does not wait for it, so a backup, a slow share or a missing folder cannot delay the start. Details: [module_server.md](module_server.md), the start-budget tests in [module_tests.md](module_tests.md).
+The detached run outlives its session (a `systemd-run --user` unit on Linux, `setsid` where there is none, `CreateProcess` on Windows) and finds its settings because the launcher gives them to the unit on every road (the spec's value over the caller's); the serving process does not wait for it, so a backup, a slow share or a missing folder cannot delay the start. Details: [module_server.md](module_server.md), the start-budget tests in [module_tests.md](module_tests.md).
+
+The database is read by SQLite by path, so the worker first opens `coai.db` by the no-follow handle road and refuses `source-redirected` when SQLite's connection is not on that file (Linux; the Windows and macOS limit is in module_server.md). A folder of the data folder that is there but cannot be read fails the run `source-unreadable` and is never dropped silently.

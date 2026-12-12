@@ -7396,3 +7396,39 @@ Each fix was written as a failing test first (6 red of 61 in the four touched cl
 - **`AGroupFollowUpRulesTests`**: a named member whose entry exists only under ANOTHER caller (same name and vendor, other executable and endpoint) is `Unavailable`, "no longer configured", never resumed; with the entry under its own caller it still resumes on that one while another caller's same-named entry differs. The old test that asserted the fallback was replaced.
 - **`ConsultHealthKeysTests.AFurtherKeysNameIsSpelledWithTheWindowsSetOnEveryOs`** (5 rows) and `consultantHealthMove.test.ts`: the same vectors on both halves (`a/b:c`, `row:1|x`, `q?*<>"\`, a tab, a plain name). The seam leg's second consultant is now `seam:b|c`: the real Linux server files its health under `also-other-seam_b_c`, which the extension reads, checks and moves — run 2026-12-11, passed.
 - Not covered: a Windows server's own file names for these ids (Windows is not run here); the colliding case of two ids that differ only in an unsafe character (they share a key, as `FileName.Safe` always made them).
+
+## The data folder backup — code gate of E2: the fix tests and the observed RED (2026-12-12)
+
+RED first: the twelve fixes were run once together before they were written (`bk-e2fixred4`: 23 tests of three new classes, 16 failed; the stubs compiled so every failure is the behaviour, not a build error). Finding 2 and 11 had their own RED: widening the CA1502 section of `.editorconfig` to `src_mcp/src/Server/Backup/*.cs` failed the build with 47 errors (`bk-ca.errors.red`). GREEN: the touched classes, 661 tests, 0 failed (`bk-e2fixg1`). A mutation proof of the security fix: with `SqliteHasIt` answering `true`, the swap test failed with the message below and the other five of its class passed (`bk-e2fixmut`).
+
+| Fix | Test | Observed RED message (first line) | GREEN |
+|---|---|---|---|
+| 0 | `BackupE2GateFolderTests.ALookGivenUpOnBecauseTheCallerCancelled…` | `System.TimeoutException : gave up waiting for: the abandoned fault to be logged through the seams' logger` | observed and logged |
+| 3 | `BackupE2GateFolderTests.ALookGivenUpOnAtItsBoundIsLoggedThroughTheSeams_AndNotToTheConsole` | `System.TimeoutException : gave up waiting for: the abandoned fault to be logged` | logged, console empty |
+| 5 | `…EveryRoadOfTheLauncherIsGivenTheEnvironment…` | `Expected launcher.Requests[1].Environment to contain value "/mnt/v/b" at key "COAI_BACKUP_DIR" … but the key was not found.` | all three roads |
+| 5 | `…OnTheSetsidRoadTheProgramReallyFindsTheValue…` | `Expected File.ReadAllText(output) to be the same string, but they differ at index 9` | a real run finds the spec's value |
+| 5 | `…TheWindowsEnvironmentBlockIsTheCallersWithTheSpecsValuesOverIt…` | `Expected string to be "COAI_BACKUP_DIR=V:\b … Zeta=z" … but "" has a length of 0` | the block is exact |
+| 7 | `BackupE2GateSourceTests.ACoaiDbThatIsALinkToAnotherDatabaseIsRefused…` | `Expected object to be <null>, but found CoaiMcp.Server.BackupPackedDatabase` | `source-redirected`, nothing staged |
+| 7 | `…ACoaiDbSwappedForALinkAfterItWasChecked…` (the `AfterCheck` seam) | `Expected object to be <null> because the connection that was opened is not the file that was checked, but found CoaiMcp.Server.BackupPackedDatabase` | refused; mutation `true` fails it again |
+| 8 | `…AFolderOfTheSetThatCannotBeSearchedIsAProblemOfTheListing…` | `System.UnauthorizedAccessException : Access to the path '…/sessions' is denied` (thrown out of the old `Walk`, with no named reason); the variant that silently drops (a folder that may be read but not searched, where `Directory.Exists` and `File.Exists` answer false for every child) is a test added after the fix, so its RED is by reading the old code, not by a run | `Problem.Path` is `sessions` |
+| 8 | `…ARunWhoseSourceCannotBeListedFailsWithItsOwnReason…` | `Expected string to be the same string, but they differ at index 0` (the reason) | `source-unreadable`, no restore point |
+| 9 | `…TheShareIsAskedOnceAndOnlyAboutEntriesThatCouldBeCarried` | `Expected calls to contain a single item because one batch, not one question for every file, but found {{"sessions/same.json"}, {"sessions/changed.json"}}` | one question, one entry |
+| 9 | `…PresentInHomeKnowsWhichBytesAreThere…` | `Expected … to be a collection with 7 item(s) because every file was just written, but found an empty collection` | by folder; a deleted or resized file is absent |
+| 10 | `BackupE2GateRulesTests.AWaitThatEndedWithoutAnAnswer…` | `Expected answer.GetProperty("reason").GetString() to be the same string, but they differ at index 0` | `outcome-unknown`, names `--backup-status` |
+| 6 and 1 | `…TheListerJudgesAJobByTheRoleJobsOwnTerminalStates…`, `…NoFileOfTheBackupIsAPartialClass…` | `Could not find file '…/BackupJobRule.cs'`; `Did not expect string "using System.Text.Json; …" to contain "GeneratedRegex"` | shared decisions, no `partial` |
+
+Green at once (the code already did it): a fault the caller waited for is not logged as abandoned; a spec with no environment adds nothing to any road; a folder that is not there is no problem; an ordinary `coai.db` is still packed; the systemd road finds the value. `BackupDiffTests` lost the test of the old per-entry question and its harness now answers the batch. The existing `BackupDetachTests` row for a child that never takes its lease now expects `outcome-unknown`.
+
+### The observed RED of the first round (code gate of E1, `bk-fixred`: 77 tests, 15 failed; GREEN `bk-fixg2`: 490, 0 failed)
+
+| Fix | Test | Observed RED message |
+|---|---|---|
+| 0 | `BackupFolderSeamsTests.AFaultOfALookAbandonedAtItsBoundIsObserved_NotLeftUnobserved` | `Expected unobserved to be empty because the fault of an abandoned look is read … but found at least one item {"bk-abandoned-…"}` |
+| 2 | `BackupManifestFormatTests.AnEntryTheCurrentSetNoLongerIncludesStillValidates`, `…ARestorePointWithAnEntryTheSetNoLongerHasIsAdoptedAndKeptAsAPoint` | `Expected object to be <null>, but found CoaiMcp.Server.BackupRefusal`; `Expected type to be BackupSeriesAnswer+Started, but found BackupSeriesAnswer+Refused` |
+| 3 | `BackupSourceSwapTests.AFileSwappedForALinkToKeysIsRefused…`, `…AFolderSwapped…`, `…ASwapBetweenTheListAndTheOpen…` | `Expected type to be CoaiMcp.Server.FileCopyOutcome+Redirected, but found CoaiMcp.Server.FileCopyOutcome+Stored.` |
+| 3 | `…ADestinationThatIsALinkIsReplaced_NotWrittenThrough` | `Expected (File.ReadAllTextAsync(data.At("sessions", "b.json"))) to be "{"b":2}" because the data folder's own file is never overwritten through a link … but "{"a":1}" differs` |
+| 3 | `…ARunWhoseFileIsSwappedAfterThePlanFailsWithItsReason_AndPublishesNothing` | `Expected boolean to be False, but found True.` |
+| 4 | `BackupStagingTests.EachRunHasAStagingFolderOfItsOwn…`, `…ARunsOwnStagingGoesWhenTheRunEnds`, `…ARunRemovesTheStagingOfAnEarlierRunWhoseWorkerIsKnownDead`, `…ARunLeavesTheStagingOfAnEarlierRunWhoseWorkerIsNotKnownDead` | `Expected layout.StagingOf(…) not to be "/data/backup/staging".`; `Expected Directory.Exists(…) to be False, but found True.` (twice); `System.IO.FileNotFoundException : Could not find file '…/backup/staging/coai.db'` |
+| 5 | `BackupDatabaseAccessTests.ADatabaseInAFolderThatCannotBeSearchedIsASnapshotError_NotAMissingDatabase` | `Expected object not to be <null> because an access error is not a missing file.` |
+| 6 | `BackupProgressTests.ThePlannerReportsTheBytesItHashesAsItGoes`, `…TheDatabasePackReportsTheBytesItHashesAndCompresses` | `Expected hashed to be 300051L, but found 0L`; `Expected seen to be greater than or equal to 671744L because the snapshot is hashed once and compressed once, but found 0L` |
+| 1 | `BackupArgsTests` | the build: CA1502 on `BackupArgs.cs` (`Parse` 13, `Contradiction` 10) |

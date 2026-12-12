@@ -238,7 +238,8 @@ slow or failed. It never makes the start slow.
 - A failed run writes one `ServerNotice`: a new code `backup-failed`, the subject is the reason word, the title
   says what failed and the cure.
 - The reasons: `folder-missing`, `folder-not-writable`, `folder-overlaps-data`, `home-vanished`,
-  `other-installation`, `write-failed`, `stalled`, `too-long`, `verify-failed`, `snapshot-failed`, `bad-manifest`.
+  `other-installation`, `write-failed`, `stalled`, `too-long`, `verify-failed`, `snapshot-failed`, `bad-manifest`,
+  `source-unreadable` (a folder of the data folder is there but cannot be read; added by the E2 code gate).
 - At most one notice per reason per backup day while the failures go on.
 - Not failures, no notice: nothing due, a lease held, no folder chosen, schedule `off`, a success, one interrupted
   run. Two interrupted runs in a row are `write-failed`.
@@ -561,6 +562,12 @@ cache that answers the read-back, a run of hours, a worker the kernel will not e
   does not inherit the caller's environment (`DetachSpec.Environment`, `--setenv`, also fixes E1.S6's `--detach`); the
   failure notice of E2.S3 was written in E1.S4, E2 adds the tests the story names; the extension's Backup block is E4. The 10-minute outliving measurement of E2.S1.T3 is done on WSL (the `systemd-run` road:
   a run of 11 min 29 s ended in a success 10 min 23 s after its session ended); the Windows half is open.
+- 2026-12-12 E2 code gate (good_enough): 12 findings accepted and done — the database snapshot is bound to the verified `coai.db` (a link
+  swapped in is `source-redirected`; Linux checked, Windows and macOS bracket-only, a known limit), a folder that cannot be looked into
+  fails the run `source-unreadable` (a new D14 reason) and an unreadable pins folder counts as a pin, `DetachSpec.Environment` on every
+  road, the carry test asks the home once and by folder, a detach wait that ended says `outcome-unknown`, the role jobs' own terminal
+  states and id shape, the look's fault observed first and logged through the seams' logger, no `partial`, and every method of
+  `Server/Backup/*.cs` within complexity 4 (CA1502 on the whole folder). No story changed.
 
 ## Epics
 
