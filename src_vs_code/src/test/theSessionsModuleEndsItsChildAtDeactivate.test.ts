@@ -1,6 +1,6 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -20,27 +20,34 @@ import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, w
 
 const FAKE = join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs');
 
-/** The sessions bundle's facts with a road to the fake child. */
+/** The sessions bundle's road resolver (`credsRoad.ts`) with a road to the fake child: what the module does with the answer is the real code, where the program is looked for is not (that is `credsRoad.test.ts`). */
 const roadTo = (record: string): Plugin => ({
-  name: 'facts-with-a-road',
+  name: 'resolver-with-a-road',
   setup(build) {
-    build.onLoad({ filter: /credsSpikeFacts\.ts$/ }, (args) => {
+    build.onLoad({ filter: /credsRoad\.ts$/ }, (args) => {
       const text = readFileSync(args.path, 'utf8');
-      assert.ok(text.includes('road: undefined,'), 'the facts file still says that the road is not measured');
+      const head = 'export function findCredsRoad(ports: RoadPorts): RoadAnswer {';
+      assert.ok(text.includes(head), 'the road resolver still has the signature that this test replaces');
+      const road = JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, '--ignore-term', '--grandchild'] });
 
-      return { contents: text.replace('road: undefined,', `road: ${JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, '--ignore-term', '--grandchild'] })},`), loader: 'ts' };
+      return { contents: text.replace(head, `${head}\n  if (ports.platform !== '') { return { found: true, road: ${road}, envNames: [] }; }`), loader: 'ts' };
     });
   },
 });
 
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-test('the view starts the creds MCP child, and the entry\'s deactivate ends it (module deactivate -> client.dispose)', async () => {
-  const dir = ownedTemp('sessions-deactivate');
-  const record = join(dir, 'record.jsonl');
+interface Started {
+  readonly entry: { readonly activate: (context: unknown) => unknown; readonly deactivate: () => Thenable<void> | undefined };
+  readonly provider: { readonly getChildren: (element: undefined) => Thenable<unknown[]> };
+  readonly restore: () => void;
+}
+
+/** The REAL entry, activated against a recording editor, with the sessions bundle built with `plugins`. */
+async function startWindow(dir: string, plugins: readonly Plugin[]): Promise<Started> {
   await writeShell(dir);
   mkdirSync(join(dir, 'modules'), { recursive: true });
-  writeFileSync(join(dir, 'modules', 'sessions.js'), await bundleText('sessions', [roadTo(record)]));
+  writeFileSync(join(dir, 'modules', 'sessions.js'), await bundleText('sessions', [...plugins]));
   const data = join(dir, 'data');
   mkdirSync(data, { recursive: true });
   process.env['COAI_DATA_DIR'] = data;
@@ -49,17 +56,27 @@ test('the view starts the creds MCP child, and the entry\'s deactivate ends it (
   holder[Symbol.for('coai.shell')] = undefined;
   const editor = recordingEditor();
   const restoreEditor = installEditor(editor);
-  const entry = createRequire(__filename)(join(dir, 'extension.js')) as { readonly activate: (context: unknown) => unknown; readonly deactivate: () => Thenable<void> | undefined };
+  const entry = createRequire(__filename)(join(dir, 'extension.js')) as Started['entry'];
+  entry.activate(extensionContext(dir, 3));
+  const provider = editor.treeProviders.get('coai.sessions') as Started['provider'] | undefined;
+  assert.ok(provider !== undefined, 'the entry registered the view');
+
+  return { entry, provider, restore: () => { restoreEditor(); delete process.env['COAI_DATA_DIR']; } };
+}
+
+const recordOf = (record: string): readonly Record<string, unknown>[] => (existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
+
+test('the view starts the creds MCP child, and the entry\'s deactivate ends it (module deactivate -> client.dispose)', async () => {
+  const dir = ownedTemp('sessions-deactivate');
+  const record = join(dir, 'record.jsonl');
+  const { entry, provider, restore } = await startWindow(dir, [roadTo(record)]);
   try {
-    entry.activate(extensionContext(dir, 3));
     assert.equal(existsSync(record), false, 'activate starts no child');
-    const provider = editor.treeProviders.get('coai.sessions') as { readonly getChildren: (element: undefined) => Thenable<unknown[]> } | undefined;
-    assert.ok(provider !== undefined, 'the entry registered the view');
 
     const rows = await provider.getChildren(undefined);
 
     assert.ok(rows.length > 0, 'the view answered rows');
-    const pid = Number((readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { method: string; pid: number }).find((one) => one.method === 'start'))?.pid);
+    const pid = Number(recordOf(record).find((one) => one.method === 'start')?.pid);
     assert.ok(alive(pid), 'the child is running while the window is open');
 
     await entry.deactivate();
@@ -71,8 +88,44 @@ test('the view starts the creds MCP child, and the entry\'s deactivate ends it (
     assert.equal(alive(pid), false, 'the child outlived the answer of deactivate: it ignores SIGTERM, so only the SIGKILL that deactivate waits for ends it');
   } finally {
     // A broken wiring must fail this test, not leave the child holding the runner: what is still ours is ended here.
-    reapOurs(existsSync(record) ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
-    restoreEditor();
-    delete process.env['COAI_DATA_DIR'];
+    reapOurs(recordOf(record));
+    restore();
+  }
+});
+
+/** A Linux host: the program of creds in `~/.local/bin` of a HOME of its own is the fake child, written as the shebang script that the installer's file is. */
+function installedInHome(dir: string, record: string): void {
+  const bin = join(dir, 'home', '.local', 'bin');
+  mkdirSync(bin, { recursive: true });
+  const target = join(bin, 'creds-mcp');
+  writeFileSync(target, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "--record=${record}" --ignore-term --grandchild "$@"\n`);
+  chmodSync(target, 0o755);
+}
+
+test('a Linux host: the module finds the creds MCP in the HOME of the editor, and a window without it says so and finds it when the view is read again', { skip: process.platform === 'win32' }, async () => {
+  const dir = ownedTemp('sessions-road-home');
+  const record = join(dir, 'record.jsonl');
+  const savedHome = process.env['HOME'];
+  const savedWsl = process.env['WSL_DISTRO_NAME'];
+  process.env['HOME'] = join(dir, 'home');
+  delete process.env['WSL_DISTRO_NAME'];
+  mkdirSync(process.env['HOME'], { recursive: true });
+  const { entry, provider, restore } = await startWindow(dir, []);
+  try {
+    const before = await provider.getChildren(undefined);
+    assert.equal(existsSync(record), false, 'no program of creds in the HOME: no child is started');
+    assert.match(JSON.stringify(before), /The creds MCP was not found\. .*Install the MCP Server/u, 'the view says what to install');
+
+    installedInHome(dir, record);
+    await provider.getChildren(undefined);
+
+    const started = recordOf(record).find((one) => one.method === 'start');
+    assert.ok(started !== undefined, 'the program found in the HOME is started when the view is read again');
+    await entry.deactivate();
+  } finally {
+    reapOurs(recordOf(record));
+    restore();
+    if (savedHome === undefined) { delete process.env['HOME']; } else { process.env['HOME'] = savedHome; }
+    if (savedWsl !== undefined) { process.env['WSL_DISTRO_NAME'] = savedWsl; }
   }
 });

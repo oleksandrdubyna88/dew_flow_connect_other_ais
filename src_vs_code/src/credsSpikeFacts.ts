@@ -30,8 +30,10 @@ export type HostArg = 'host';
 
 /** What the spike records; every field says in its remark which measure (S1 to S4) gives it. */
 export interface CredsSpikeFacts {
-  /** S1: the road. `undefined` = not measured: the client then answers that the creds MCP was not found. */
+  /** S1: the road. `undefined` = not found: the client then answers that the creds MCP was not found. `credsRoad.ts` finds it for the host the extension runs on. */
   readonly road: CredsRoad | undefined;
+  /** What `credsRoad.ts` knows about the missing road, as the cure the person is told (appended to "The creds MCP was not found."); empty = the general cure. */
+  readonly roadSentence?: string;
   /** S4: the calls that can open a consent dialog. The plan's list until the spike has measured it. */
   readonly consentTools: readonly string[];
   /** S4: creds answers no second call while a dialog is open, so the client queues its calls. MEASURED `false` (2026-12-05: the second call was answered while a dialog waited; RESULTS_s1_spike.md row 19). */

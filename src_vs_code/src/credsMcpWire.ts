@@ -43,7 +43,7 @@ const CURE_INSTALL = 'Install the CredsForDevs extension in VS Code, open its va
 
 /** The sentence of each failure: one sentence, and a failure that has a cure names it. `detail` is a tool name or a length of time. */
 const SENTENCES: { readonly [K in CredsFailureKind]: (detail: string) => string } = {
-  'absent': () => `The creds MCP was not found. ${CURE_INSTALL}`,
+  'absent': (detail) => `The creds MCP was not found. ${detail === '' ? CURE_INSTALL : detail}`,
   'too-old': (detail) => `The creds MCP is too old: it has no tool “${detail}”. Update the CredsForDevs extension in VS Code, reload its window, and try again.`,
   'too-old-argument': () => UPDATE_CREDS_SENTENCE,
   'silent': () => 'The creds MCP does not answer. Open the CredsForDevs window, unlock the vault, and refresh.',

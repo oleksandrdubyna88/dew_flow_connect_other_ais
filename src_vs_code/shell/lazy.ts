@@ -86,7 +86,7 @@ export interface PagesModule extends Pick<ShellModule, 'command' | 'deactivate'>
  */
 export interface SessionsModule extends Pick<ShellModule, 'command' | 'deactivate'> {
   /** The rows under `element` (the root rows when it is `undefined`). `changed` asks the view to read its rows again; it is the same function every call. */
-  readonly children: (element: object | undefined, changed: () => void) => Thenable<object[]>;
+  readonly children: (element: object | undefined, changed: () => void, context: vscode.ExtensionContext) => Thenable<object[]>;
   /** The `TreeItem` of a row this module made. */
   readonly item: (element: object) => vscode.TreeItem;
 }
@@ -96,7 +96,7 @@ export interface SessionsModule extends Pick<ShellModule, 'command' | 'deactivat
  * module (the creds MCP client, the controller) loads when the view first asks for its rows. `onDidChangeTreeData` only keeps the listeners, so the editor's
  * subscription at registration loads nothing either; the module fires them through the `changed` it is given.
  */
-export function sessionsProvider(): vscode.TreeDataProvider<object> {
+export function sessionsProvider(context: vscode.ExtensionContext): vscode.TreeDataProvider<object> {
   let listeners: readonly ((row: undefined) => void)[] = [];
   const changed = (): void => { for (const listener of listeners) { listener(undefined); } };
   const module = (): Promise<SessionsModule> => lazy<SessionsModule>(MODULE_SESSIONS);
@@ -107,7 +107,7 @@ export function sessionsProvider(): vscode.TreeDataProvider<object> {
 
       return { dispose: () => { listeners = listeners.filter((known) => known !== listener); } };
     },
-    getChildren: (element) => module().then((loaded) => loaded.children(element, changed)),
+    getChildren: (element) => module().then((loaded) => loaded.children(element, changed, context)),
     getTreeItem: (element) => module().then((loaded) => loaded.item(element)),
   };
 }

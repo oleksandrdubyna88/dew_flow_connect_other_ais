@@ -5,9 +5,11 @@
 // window's one creds MCP client and one controller on first use; opening the view is one `creds_folders` call and one `creds_list` call and no ssh connection.
 // The client's child (the creds MCP and its tree) ends in `deactivate`. This bundle holds no once-per-host state (`forbidInputs` of its bundle).
 import { mark } from '../../measure';
+import { homedir } from 'node:os';
 import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
+import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
 import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify } from '../../../src/notify';
@@ -22,6 +24,8 @@ mark('sessionsBody');
 
 interface Window {
   readonly client: CredsMcpClient;
+  /** Whether the road to the creds MCP was found when this window was made; a window without one is made again when the view is read again (the person may have installed creds meanwhile). */
+  readonly roadFound: boolean;
   readonly controller: SessionsController;
   readonly reconnector: SessionsReconnector;
   readonly subscriptions: readonly vscode.Disposable[];
@@ -31,10 +35,30 @@ let window: Window | undefined;
 /** The provider's own "read again" (set by `children`): the controller and the client's waiting list reach the view only through it. */
 let fire: () => void = () => undefined;
 
+/** Where the creds MCP is for this host (`credsRoad.ts`): the Windows storage folder of the creds extension, or the Linux half of a Remote-WSL host. */
+const roadOf = (context: vscode.ExtensionContext): RoadAnswer => findCredsRoad(hostRoadPorts(context.globalStorageUri.fsPath, homedir()));
+
+/** Ends a window that has no road and no child: its listeners go and its client is disposed. */
+function retire(old: Window): void {
+  old.reconnector.dispose();
+  old.subscriptions.forEach((subscription) => { subscription.dispose(); });
+  old.client.dispose();
+}
+
+/** A window that was made without a road is ended when the road is there now (the person installed creds meanwhile); its child never started, so nothing else ends with it. */
+function retireWhenRoadAppeared(context: vscode.ExtensionContext): void {
+  if (window !== undefined && !window.roadFound && roadOf(context).found) {
+    retire(window);
+    window = undefined;
+  }
+}
+
 /** The window's one client and controller, made on first use. */
-function windowOf(): Window {
+function windowOf(context: vscode.ExtensionContext): Window {
+  retireWhenRoadAppeared(context);
   if (window === undefined) {
-    const client = new CredsMcpClient();
+    const road = roadOf(context);
+    const client = new CredsMcpClient({ facts: factsWithRoad(SPIKE_FACTS, road) });
     const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); });
     // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). The signal is the close of the session terminal with ssh's exit code (255 = lost
     // connection; `sessionReconnect.ts`); the attach asks for `attach-only`, so a reconnect never makes a session that the host no longer has.
@@ -51,6 +75,7 @@ function windowOf(): Window {
     });
     window = {
       client,
+      roadFound: road.found,
       controller,
       reconnector,
       subscriptions: [
@@ -180,19 +205,19 @@ const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[])
   ['coai.resumeSession', (open, id, args) => nodeCommand(open, id, args[0])],
 ]);
 
-export const command: SessionsModule['command'] = (_context, id, args) => {
+export const command: SessionsModule['command'] = (context, id, args) => {
   const run = RUN.get(id);
   if (run === undefined) {
     throw new Error(`ConnectOtherAIs: the command ${id} is registered by the shell for the sessions module, but the module does not run it`);
   }
 
-  return run(windowOf(), id, args);
+  return run(windowOf(context), id, args);
 };
 
-export const children: SessionsModule['children'] = (element, changed) => {
+export const children: SessionsModule['children'] = (element, changed, context) => {
   fire = changed;
 
-  return element === undefined ? windowOf().controller.items().then((rows) => [...rows]) : Promise.resolve([...(element as ViewItem).children]);
+  return element === undefined ? windowOf(context).controller.items().then((rows) => [...rows]) : Promise.resolve([...(element as ViewItem).children]);
 };
 
 export const item: SessionsModule['item'] = (element) => treeItem(element as ViewItem);

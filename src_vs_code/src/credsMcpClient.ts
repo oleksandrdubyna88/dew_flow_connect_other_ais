@@ -79,10 +79,10 @@ const OBJECT_ARGUMENTS: ReadonlyMap<string, string> = new Map([['creds_create', 
 const objectsAllowed = (tool: string, args: CredsArgs): boolean => Object.entries(args).every(([key, value]) => typeof value !== 'object' || (OBJECT_ARGUMENTS.get(tool) === key && isPlainObject(value)));
 
 /** How a failed `initialize` is said, by how it ended (a result is not a failure). A child that never started is a creds MCP that is not there. */
-const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (session: CredsSession) => CredsOutcome } = {
+const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (session: CredsSession, cure: string) => CredsOutcome } = {
   error: () => failed('protocol'),
   timeout: () => failed('silent'),
-  closed: (session) => (session.startFailure !== '' ? failed('absent') : failed('closed')),
+  closed: (session, cure) => (session.startFailure !== '' ? failed('absent', cure) : failed('closed')),
   cancelled: () => failed('closed'),
 };
 
@@ -103,6 +103,11 @@ export class CredsMcpClient {
     this.facts = options.facts ?? SPIKE_FACTS;
     this.clock = options.clock ?? realClock;
     this.timing = options;
+  }
+
+  /** What the road says about its miss: the cure that the "not found" sentence names, or empty. */
+  private get cure(): string {
+    return this.facts.roadSentence ?? '';
   }
 
   /** The calls that wait for the person, or for another call: what the view shows. */
@@ -278,10 +283,10 @@ export class CredsMcpClient {
   private async start(): Promise<CredsSession | CredsOutcome> {
     const session = this.newSession();
     if (session === undefined) {
-      return failed('absent');
+      return failed('absent', this.cure);
     }
     this.live = session;
-    const outcome = initializeFailure(session, await session.initialize(PLAIN_DEADLINE_MS).reply);
+    const outcome = initializeFailure(session, await session.initialize(PLAIN_DEADLINE_MS).reply, this.cure);
     if (outcome !== undefined) {
       this.forget(session);
 
@@ -355,13 +360,13 @@ export class CredsMcpClient {
 }
 
 /** The outcome of an `initialize` that was not answered with a result (the child is ended), or `undefined` when it was. */
-function initializeFailure(session: CredsSession, answered: Reply): CredsOutcome | undefined {
+function initializeFailure(session: CredsSession, answered: Reply, cure: string): CredsOutcome | undefined {
   if (answered.kind === 'result') {
     return undefined;
   }
   session.kill();
 
-  return INITIALIZE_FAILURES[answered.kind](session);
+  return INITIALIZE_FAILURES[answered.kind](session, cure);
 }
 
 /** Why `tool` cannot be asked with `args` of this creds MCP: it lacks the tool, or one of its arguments. `undefined` when it can. */

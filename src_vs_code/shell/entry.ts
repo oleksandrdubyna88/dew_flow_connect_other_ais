@@ -61,7 +61,7 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
   const sessions = () => lazy<SessionsModule>(MODULE_SESSIONS);
   context.subscriptions.push(
     ...registerCommands(context, { legacy, chat, install, pages, sessions }, startInstall),
-    vscode.window.registerTreeDataProvider(VIEW_SESSIONS, sessionsProvider()),
+    vscode.window.registerTreeDataProvider(VIEW_SESSIONS, sessionsProvider(context)),
     vscode.window.registerWebviewViewProvider(VIEW_PANEL, {
       resolveWebviewView: (view, resolveContext, token) => {
         mark('viewResolve');
