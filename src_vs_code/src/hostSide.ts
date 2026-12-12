@@ -1,5 +1,6 @@
 import { familyOf, installedFileProbe, systemDriveOf, type ExecutableSide, type PathFamily } from './pathFamily';
-import { isWsl, namesWsl2, readProcVersion, runningUnderWsl } from './wslNetwork';
+import { readProcVersion, runningUnderWsl } from './wslBanner';
+import { isWsl, namesWsl2 } from './wslConfig';
 
 /**
  * Which side this extension host is on, and what it can reach from there.

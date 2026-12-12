@@ -107,6 +107,7 @@ function fakeChild(): FakeChild {
         errorListeners = [...errorListeners, listener];
       },
       stderrTail: () => stderr,
+      terminate: () => Promise.resolve({ clean: true }),
       kill: () => {
         kills += 1;
         alive = false;

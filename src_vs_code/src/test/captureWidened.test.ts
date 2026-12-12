@@ -148,7 +148,12 @@ test('S2-T8 companion: after the cap the child is killed ONCE, however many chun
   const pidFile = join(runFolder(), `pid-${randomUUID()}`);
   // A child that ignores SIGTERM and keeps writing 600-byte chunks: more chunks arrive after the cap has answered.
   const stubborn = ['-e', 'require("node:fs").writeFileSync(process.argv[1], String(process.pid)); process.on("SIGTERM", () => {}); setInterval(() => process.stdout.write("é".repeat(300)), 30);', pidFile];
-  const kills = mock.method(ChildProcess.prototype, 'kill');
+  // The kill is what the launcher does on this platform: `ChildProcess.kill` on win32 (a lone child, or taskkill beside it), the SIGTERM to the child's group elsewhere.
+  const onWindows = process.platform === 'win32';
+  const kills = onWindows ? mock.method(ChildProcess.prototype, 'kill') : mock.method(process, 'kill');
+  const killsAsked = (): number => onWindows
+    ? kills.mock.callCount()
+    : kills.mock.calls.filter((call) => call.arguments[1] === 'SIGTERM' && Number(call.arguments[0]) < 0).length;
   let pid = 0;
   try {
     const answer = await capture(NODE, stubborn, false, 5_000, undefined, undefined, '', { maxStdoutBytes: 400 });
@@ -156,7 +161,7 @@ test('S2-T8 companion: after the cap the child is killed ONCE, however many chun
     await after(300);
     pid = Number(readFileSync(pidFile, 'utf8'));
 
-    assert.equal(kills.mock.callCount(), 1, 'every further chunk after the cap killed the child again (on win32 with killTree: one more taskkill each)');
+    assert.equal(killsAsked(), 1, 'every further chunk after the cap killed the child again (on win32 with killTree: one more taskkill each)');
   } finally {
     kills.mock.restore();
     if (pid > 0 && alive(pid)) {

@@ -10,7 +10,7 @@ import { type HostKind, hostKind, hostKindOf, hostKindOfPlatform } from '../host
 import { cardContextFor, type PanelState } from '../panelView';
 import { KIMI_ON_LINUX_SINCE, ON_LINUX_SINCE, VIBE_ON_LINUX_SINCE, VIBE_RUNTIME_SINCE, runtimeOnLinuxSide, runtimeSkewNote } from '../runtimeSince';
 import { vendorInstall, vendorUpdate, vibeNoteFor } from '../vendorTerminal';
-import { namesWsl2 } from '../wslNetwork';
+import { namesWsl2 } from '../wslConfig';
 import { DEFAULT_VENDORS, VENDOR_PRESETS, type Vendor } from '../vendors';
 import { pageTree } from './pageTree';
 import { panelState, runPanel } from './panelPageHarness';

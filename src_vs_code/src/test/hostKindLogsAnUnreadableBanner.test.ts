@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { hostKind } from '../hostSide';
-import { readProcVersion } from '../wslNetwork';
+import { readProcVersion } from '../wslBanner';
 
 /**
  * An unreadable /proc/version is said, once (E3 of research/PLAN_kimi_and_vibe_on_linux.md, code gate).

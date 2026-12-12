@@ -541,7 +541,7 @@
   },
   "src/localEngines.ts": {
     "complexity": {
-      "count": 5
+      "count": 4
     }
   },
   "src/measureStreamArgs.ts": {
@@ -919,7 +919,7 @@
   },
   "src/wslNetwork.ts": {
     "complexity": {
-      "count": 5
+      "count": 2
     }
   }
 }

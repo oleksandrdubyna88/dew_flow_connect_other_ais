@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import { execFile } from 'node:child_process';
 import * as crypto from 'node:crypto';
 import { hostname } from 'node:os';
 import {
@@ -22,6 +21,7 @@ import {
   versionFromTag,
 } from './coaiInstall';
 import { notify } from './notify';
+import { runTool } from './installTool';
 import { askVersion } from './versionProbe';
 
 /**
@@ -362,20 +362,12 @@ async function placeCompanions(from: vscode.Uri, storage: vscode.Uri, rid: CoaiR
 }
 
 function extract(archive: vscode.Uri, into: vscode.Uri): Promise<void> {
-  return new Promise((resolve, reject) => {
-    execFile('tar', ['-xf', archive.fsPath, '-C', into.fsPath], (error) =>
-      error ? reject(new Error(`extracting the archive failed: ${error.message}`)) : resolve(),
-    );
-  });
+  return runTool('tar', ['-xf', archive.fsPath, '-C', into.fsPath], 'extracting the archive');
 }
 
 async function makeExecutable(target: vscode.Uri): Promise<void> {
   if (process.platform === 'win32') {
     return;
   }
-  await new Promise<void>((resolve, reject) => {
-    execFile('chmod', ['+x', target.fsPath], (error) =>
-      error ? reject(new Error(`chmod +x failed: ${error.message}`)) : resolve(),
-    );
-  });
+  await runTool('chmod', ['+x', target.fsPath], 'chmod +x');
 }
