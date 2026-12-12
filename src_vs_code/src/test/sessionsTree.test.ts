@@ -347,10 +347,12 @@ test('with no records the tree is what it was: the same result, record for recor
   assert.deepEqual(buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined, records: [] }), buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined }));
 });
 
-test('a record that holds a Claude session id is a row whose saved start resumes it; a record with none starts a new session', () => {
+test('a record that holds a Claude session id is a row that carries it (the row\'s claudeSessionId, apart from the saved command); one with none carries none; a session in both keeps the id of the record and the saved command of the creds entry', () => {
   const held = tree(withRecords([HOST], [{ ...REC, claudeSessionId: '123e4567-e89b-12d3-a456-426614174000' }, { ...REC, sessionName: 'other' }])).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
 
-  assert.deepEqual(held.map((one) => [one.name, one.saved]).sort(), [['mine', { kind: 'claude', resume: '123e4567-e89b-12d3-a456-426614174000' }], ['other', { kind: 'claude' }]]);
+  assert.deepEqual(held.map((one) => [one.name, one.claudeSessionId, one.saved]).sort(), [['mine', '123e4567-e89b-12d3-a456-426614174000', { kind: 'claude' }], ['other', undefined, { kind: 'claude' }]]);
+  const both = tree(buildSessionsTree({ entries: [HOST, SESSION], folders: FOLDERS, openTerminals: undefined, records: [{ ...REC, sessionName: 'claude-1', claudeSessionId: '123e4567-e89b-12d3-a456-426614174000' }] })).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+  assert.deepEqual(both.map((one) => [one.source, one.claudeSessionId]), [['both', '123e4567-e89b-12d3-a456-426614174000']]);
 });
 
 test('re-review 8: a record whose host entry creds does not list (a synced record on a machine without that host, a partial list, nothing opened) is a row marked hostMissing; one whose host is listed, or whose list could not be read at all, is not', () => {

@@ -9,6 +9,7 @@ import { START_FOLDER_SENTENCE, UPDATE_CREDS_SENTENCE, UPDATE_CREDS_START_SENTEN
 import { SPIKE_FACTS } from '../credsSpikeFacts';
 import { SavedRecords, type RecordMemento, type SavedRecord } from '../sessionRecords';
 import type { SessionLeaf } from '../sessionsTree';
+import type { SessionTarget } from '../sessionCommands';
 import { attachSession, createSession, HOST_MISSING_SENTENCE, noTargetSentence, removeSession, NO_HOST_SENTENCE, NO_ID_SENTENCE, OPENED_OTHER_SENTENCE, OPENED_SENTENCE, OPENED_STARTS_SENTENCE, reconnectAttach, RESUME_SENTENCE, resumeSession, REUSED_SENTENCE, rowIdOf, type CredsPort } from '../sessionCommands';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
@@ -269,12 +270,30 @@ test('resume: an id that the reader read is handed back as learned (lower case) 
   assert.equal(junk.learnedId, undefined);
 });
 
-test('resume of a record: the id that the record holds is the resume field of the start when the reader reads none', async () => {
+test('resume: ONE order of the id: the id that the reader read, then the id of the record, then the id of the saved command of the creds entry, else attach only with the message that none was found', async () => {
+  const target: SessionTarget = { hostEntryId: 'h-1', session: 'work', recordId: '123e4567-e89b-12d3-a456-426614174001', saved: { kind: 'claude', resume: '123e4567-e89b-12d3-a456-426614174002' } };
+  const startOf = async (over: Partial<SessionTarget>, read: string | undefined): Promise<{ start: unknown; sentence: string }> => {
+    const stub = port({});
+    const result = await resumeSession(stub.port, { target: { ...target, ...over }, readId: () => Promise.resolve(read) });
+
+    return { start: stub.sent[0].args.start, sentence: result.sentence };
+  };
+
+  assert.deepEqual((await startOf({}, '123e4567-e89b-12d3-a456-426614174000')).start, { program: 'claude', resume: '123e4567-e89b-12d3-a456-426614174000' }, 'the read id comes first');
+  assert.deepEqual((await startOf({}, undefined)).start, { program: 'claude', resume: '123e4567-e89b-12d3-a456-426614174001' }, 'the record\'s id comes second');
+  assert.deepEqual((await startOf({ recordId: undefined }, undefined)).start, { program: 'claude', resume: '123e4567-e89b-12d3-a456-426614174002' }, 'the saved command\'s id comes third');
+  const none = await startOf({ recordId: undefined, saved: { kind: 'claude' } }, undefined);
+  assert.deepEqual(none.start, { program: 'claude' });
+  assert.equal(none.sentence, NO_ID_SENTENCE);
+  assert.deepEqual((await startOf({ recordId: 'not a uuid' }, undefined)).start, { program: 'claude', resume: '123e4567-e89b-12d3-a456-426614174002' }, 'a record id that is not a UUID is no id');
+});
+
+test('attach by a person: a record\'s Claude session id is the resume field of a new session\'s start, before the id of the saved command', async () => {
   const stub = port({});
 
-  await resumeSession(stub.port, { target: { hostEntryId: 'h-1', session: 'work', saved: { kind: 'claude', resume: UUID } }, readId: () => Promise.resolve(undefined) });
+  await attachSession(stub.port, { hostEntryId: 'h-1', session: 'work', recordId: '123e4567-e89b-12d3-a456-426614174001', saved: { kind: 'claude', resume: '123e4567-e89b-12d3-a456-426614174002' } }, 'create-or-attach');
 
-  assert.deepEqual(stub.sent[0].args.start, { program: 'claude', resume: UUID });
+  assert.deepEqual(stub.sent[0].args.start, { program: 'claude', resume: '123e4567-e89b-12d3-a456-426614174001' });
 });
 
 test('create: a dialog the person declined, a refusal, a deadline, a cancelled wait, an old creds or a failed start hand back NO record (no phantom), and say why in creds\' own words', async () => {

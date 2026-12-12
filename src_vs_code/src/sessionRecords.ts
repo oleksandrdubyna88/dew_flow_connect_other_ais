@@ -124,9 +124,16 @@ export class SavedRecords {
     if (clean === undefined || (record.claudeSessionId !== undefined && clean.claudeSessionId === undefined)) {
       return false;
     }
-    await this.store.update(SAVED_RECORDS_KEY, withRecord(this.raw(), clean));
+    await this.store.update(SAVED_RECORDS_KEY, withRecord(this.raw(), this.keepingId(clean)));
 
     return true;
+  }
+
+  /** A save with no Claude session id keeps the id that the record of the same (host entry id, session name) holds: a blank id is not a wish to forget it. */
+  private keepingId(record: SavedRecord): SavedRecord {
+    const held = this.list().find((one) => one.hostEntryId === record.hostEntryId && one.sessionName === record.sessionName)?.claudeSessionId;
+
+    return record.claudeSessionId === undefined && held !== undefined ? { ...record, claudeSessionId: held } : record;
   }
 
   /** A later resume or attach learned the Claude session id of a session: it is written into the record of the same session. `false` (and nothing written) when the id is not a UUID, the record is not there, or it holds this id already. What a newer coai wrote beside it stays. */

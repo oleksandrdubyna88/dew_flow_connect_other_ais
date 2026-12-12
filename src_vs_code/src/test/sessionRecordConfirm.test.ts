@@ -54,12 +54,13 @@ function rig() {
   const added: SavedRecord[] = [];
   const said: string[] = [];
   let redraws = 0;
+  const alive: boolean[] = [];
   const records = new ProvisionalRecords({
-    window, clock, add: (record) => { added.push(record); return Promise.resolve(true); }, say: (message) => { said.push(message); }, saved: () => { redraws += 1; },
+    window, clock, add: (record) => { added.push(record); return Promise.resolve(true); }, say: (message) => { said.push(message); }, confirmed: (info) => { redraws += 1; alive.push(info.alive); },
   });
   const close = (name: string, exitStatus?: TerminalLike['exitStatus']): void => { closes.forEach((listener) => { listener({ name, exitStatus }); }); };
 
-  return { clock, records, added, said, close, redraws: () => redraws, listeners: () => closes.size };
+  return { clock, records, added, said, close, alive, redraws: () => redraws, listeners: () => closes.size };
 }
 
 test('a terminal that stays up for the confirm time confirms the record: it is written ONCE, the view is drawn again, nothing is said', async () => {

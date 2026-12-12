@@ -63,6 +63,9 @@ export interface RecordsSource {
 const leavesOf = (tree: TreeResult | undefined): readonly SessionLeaf[] =>
   (tree?.kind === 'tree' ? tree.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions.flatMap((one) => (one.kind === 'session' ? [one] : [])))) : []);
 
+/** The Claude session id of the coai record of a session, as the field of its target: the resume takes it before the id of the saved command. */
+const recordIdOf = (session: SessionLeaf): { readonly recordId?: string } => (session.claudeSessionId === undefined ? {} : { recordId: session.claudeSessionId });
+
 export class SessionsController {
   private loading: Promise<Read> | undefined;
   private tree: TreeResult | undefined;
@@ -133,7 +136,7 @@ export class SessionsController {
     }
     const hostEntryId = session.hostEntryId === '' ? this.hostEntryId(session.vm) : session.hostEntryId;
 
-    return hostEntryId === undefined ? undefined : { hostEntryId, session: session.name, saved: session.saved };
+    return hostEntryId === undefined ? undefined : { hostEntryId, session: session.name, saved: session.saved, ...recordIdOf(session) };
   }
 
   /** The `ssh` host entries of the last list: what a new session can be bound to. */

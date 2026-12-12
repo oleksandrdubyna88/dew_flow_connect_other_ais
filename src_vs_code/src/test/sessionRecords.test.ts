@@ -53,6 +53,20 @@ test('the Claude session id is checked on write and on read: a value that is not
   assert.deepEqual(store.list().map((one) => [one.sessionName, one.claudeSessionId]), [['work', undefined], ['b', undefined], ['c', '123e4567-e89b-12d3-a456-426614174000']]);
 });
 
+test('re-review round 2, finding 2: the key is (host entry id, session name) and a save is an upsert: a blank Claude session id keeps the stored one, a new id replaces it, and the shown text follows the last save', async () => {
+  const held = new Held();
+  const store = new SavedRecords(held);
+  await store.add(record({ claudeSessionId: '123e4567-e89b-12d3-a456-426614174000' }));
+
+  await store.add(record({ hostName: 'prod (renamed)' }));
+  assert.deepEqual(store.list().map((one) => [one.hostName, one.claudeSessionId]), [['prod (renamed)', '123e4567-e89b-12d3-a456-426614174000']], 'a blank id lost the stored one');
+  await store.add(record({ claudeSessionId: '123e4567-e89b-12d3-a456-426614174001' }));
+  assert.deepEqual(store.list().map((one) => one.claudeSessionId), ['123e4567-e89b-12d3-a456-426614174001']);
+  await store.add(record({ hostEntryId: 'h-2' }));
+
+  assert.deepEqual(store.list().map((one) => [one.hostEntryId, one.claudeSessionId]), [['h-1', '123e4567-e89b-12d3-a456-426614174001'], ['h-2', undefined]], 'another host entry is another record with its own id');
+});
+
 test('learn: a Claude session id that a later resume or attach read is written into the record of the same session; one that is not a UUID, a record that is not there and an id that is already held write nothing; what a newer coai wrote beside it stays', async () => {
   const held = new Held();
   held.values.set(SAVED_RECORDS_KEY, [{ ...record(), extra: 'from a newer coai' }, 'junk']);

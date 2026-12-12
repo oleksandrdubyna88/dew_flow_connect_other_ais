@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
 import { CredsSession, type Clock } from '../credsMcpSession';
-import { CONSENT_DEADLINE_MS, failureSentence, LATE_LINGER_MS, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
+import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
 import { ownedTemp } from './ownedTemp';
@@ -633,8 +633,8 @@ test('re-review 5: after a LOCAL cancel the call is still possible: lingering() 
   assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'answered: no longer possible');
 });
 
-test('re-review 5: the deadline of coai (5 minutes) leaves the call possible too; it stops being possible after the lingering time, with no answer', async (t) => {
-  const { client, clock, received } = rig(t);
+test('re-review round 2, finding 6: the deadline of coai leaves the call possible, and the guard of the same session has NO time cut-off: it holds a day later, until creds answers (the late answer is announced, the guard ends) or the child ends', async (t) => {
+  const { client, clock, release, received } = rig(t);
   const late = lateOf(client);
 
   const call = client.call('creds_open_terminal', OPEN);
@@ -644,11 +644,29 @@ test('re-review 5: the deadline of coai (5 minutes) leaves the call possible too
 
   assert.equal(outcome.kind === 'failed' && outcome.why, 'deadline');
   assert.equal(client.lingering('creds_open_terminal', OPEN), true);
-  clock.advance(LATE_LINGER_MS - 1);
+  clock.advance(24 * 60 * 60_000);
+  assert.equal(client.lingering('creds_open_terminal', OPEN), true, 'a time cut-off ended the guard while the dialog may still be open');
+  assert.equal(late.length, 0, 'nothing came yet');
+  writeFileSync(release, 'yes');
+  await until('the late answer was announced', () => late.length === 1);
+
+  assert.equal(late[0].outcome.kind, 'ok');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'answered: no longer possible');
+});
+
+test('re-review round 2, finding 6: when the child ends, the guard of a call that was given up ends with it and nothing is announced as opened', async (t) => {
+  const { client, clock, received } = rig(t);
+  const late = lateOf(client);
+  const call = client.call('creds_open_terminal', OPEN);
+  await until('the open call reached the child', () => received().some((one) => one.tool === 'creds_open_terminal'));
+  clock.advance(CONSENT_DEADLINE_MS);
+  await call.result;
   assert.equal(client.lingering('creds_open_terminal', OPEN), true);
-  clock.advance(1);
-  assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'the window of a late answer is over');
-  assert.deepEqual(late, [], 'nothing was announced: nothing came');
+
+  await client.stop();
+
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false);
+  assert.ok(late.every((one) => one.outcome.kind !== 'ok'));
 });
 
 test('re-review 5: a call that was answered in time is never lingering; dispose ends every lingering call with nothing announced as opened', async (t) => {

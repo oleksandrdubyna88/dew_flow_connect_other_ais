@@ -174,6 +174,8 @@ export interface SessionTarget {
   readonly hostEntryId: string;
   readonly session: string;
   readonly saved?: SavedStart | undefined;
+  /** The Claude session id of the coai record of this session (a UUID): it comes before the id of the saved command. */
+  readonly recordId?: string | undefined;
 }
 
 /**
@@ -223,7 +225,7 @@ const savedClaude = (target: SessionTarget): Extract<SavedStart, { readonly kind
 function savedStartOf(target: SessionTarget, mode: SessionMode): SessionStart | undefined {
   const saved = savedClaude(target);
 
-  return mode === 'create-or-attach' && saved !== undefined ? { program: 'claude', ...optional('resume', saved.resume), ...optional('folder', saved.folder) } : undefined;
+  return mode === 'create-or-attach' && saved !== undefined ? { program: 'claude', ...optional('resume', claudeIdOf(target.recordId) ?? saved.resume), ...optional('folder', saved.folder) } : undefined;
 }
 
 /** The arguments of the call, or the sentence that refuses the host entry, the name or the start. */
@@ -320,11 +322,11 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
   return attached.opened === true ? { ...attached, sentence: ids.id === undefined ? NO_ID_SENTENCE : RESUME_SENTENCE(ids.id), ...learned(ids.read) } : attached;
 }
 
-/** The id that the reader read, and the id to resume: the read one, else the one the saved command (or the record) has. Anything that is not a UUID is no id. */
+/** The id that the reader read, and the id to resume, in ONE order: the id the reader read (`readRemoteSession`), then the id of the coai record, then the id of the saved command of the creds entry; with none, attach only and say so. Anything that is not a UUID is no id. */
 async function resumeIds(target: SessionTarget, readId: () => Promise<string | undefined>): Promise<{ readonly read: string | undefined; readonly id: string | undefined }> {
   const read = claudeIdOf(await readId().catch(() => undefined));
 
-  return { read, id: read ?? claudeIdOf(savedClaude(target)?.resume) };
+  return { read, id: read ?? claudeIdOf(target.recordId) ?? claudeIdOf(savedClaude(target)?.resume) };
 }
 
 /** The id that a resume read, as the field of the result: the record of the session keeps it. */

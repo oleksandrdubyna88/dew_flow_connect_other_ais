@@ -14,7 +14,7 @@ import { isSessionName } from '../../../src/credsSession';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
-import { ProvisionalRecords } from '../../../src/sessionRecordConfirm';
+import { armWhenAlive, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
 import { LateOpens } from '../../../src/sessionsLate';
@@ -46,6 +46,18 @@ let fire: () => void = () => undefined;
 
 /** Where the creds MCP is for this host (`credsRoad.ts`): the Windows storage folder of the creds extension, or the Linux half of a Remote-WSL host. */
 const roadOf = (context: vscode.ExtensionContext): RoadAnswer => findCredsRoad(hostRoadPorts(context.globalStorageUri.fsPath, homedir()));
+
+/** A record of a new session was written: the view is drawn again, and when its terminal is still open the reconnect is armed for the row (re-review round 2, finding 0). */
+function confirmedRecord(info: Confirmed): void {
+  const open = window;
+  if (open === undefined) {
+    return;
+  }
+  open.controller.recordsChanged();
+  void open.controller.items().then(() => {
+    armWhenAlive(info, (record) => open.controller.rowKeyOf(record.hostEntryId, record.sessionName) ?? `record:${record.hostEntryId}/${record.sessionName}`, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); });
+  });
+}
 
 /** The label of the button of the one message of a stopped reconnect. */
 const ATTACH_AGAIN = 'Attach again';
@@ -122,7 +134,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       clock: realClock,
       add: (record) => records.add(record),
       say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-record-dropped', title: 'A new session was not saved.', shown: message }); },
-      saved: () => { controller.recordsChanged(); },
+      confirmed: (info) => { confirmedRecord(info); },
     });
     const late = new LateOpens({
       provisional,

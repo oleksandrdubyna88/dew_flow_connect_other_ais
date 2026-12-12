@@ -33,9 +33,6 @@ export const PLAIN_DEADLINE_MS = 30_000;
 /** The deadline of a call that can open a consent dialog: the person may take their time. */
 export const CONSENT_DEADLINE_MS = 5 * 60_000;
 
-/** How long a call that coai gave up (a cancel, or its own deadline) may still be answered late: creds' dialog is not cancelled by coai, so the answer of the person can come after. The same five minutes again. */
-export const LATE_LINGER_MS = 5 * 60_000;
-
 /** A consent call is shown as waiting only after this long: a call that creds answers from its policy never flickers in the view. */
 export const WAITING_SHOWN_AFTER_MS = 1_500;
 

@@ -29,8 +29,6 @@ export const realClock: Clock = {
 
 /** A request in flight: its answer, and the way to give it up. */
 export interface Request {
-  /** The id of the request on the wire: a late answer is known by it. */
-  readonly id: number;
   readonly reply: Promise<Reply>;
   readonly cancel: () => void;
 }
@@ -111,7 +109,7 @@ export class CredsSession {
    */
   public request(method: string, params: unknown, ms: number, onLate?: (reply: Reply) => void): Request {
     if (this.isUnusable) {
-      return { id: 0, reply: Promise.resolve({ kind: 'closed' }), cancel: () => undefined };
+      return { reply: Promise.resolve({ kind: 'closed' }), cancel: () => undefined };
     }
     const id = this.nextId;
     this.nextId += 1;
@@ -130,10 +128,10 @@ export class CredsSession {
       finish({ kind: 'closed' });
     }
 
-    return { id, reply, cancel: () => { this.cancel(id, finish); } };
+    return { reply, cancel: () => { this.cancel(id, finish); } };
   }
 
-  /** A request that ended by a cancel or by its deadline may still be answered: its handler is kept until the answer, the end of the child or {@link dropLate}. */
+  /** A request that ended by a cancel or by its deadline may still be answered: its handler is kept until the answer or the end of the child (no time cut-off: creds does not cancel its dialog). */
   private keepLate(id: number, value: Reply, onLate: ((reply: Reply) => void) | undefined): void {
     if (onLate !== undefined && (value.kind === 'timeout' || value.kind === 'cancelled')) {
       this.late.set(id, onLate);
@@ -156,7 +154,7 @@ export class CredsSession {
   public initialize(ms: number): Request {
     const request = this.request('initialize', { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: CLIENT_INFO }, ms);
 
-    return { id: request.id, cancel: request.cancel, reply: request.reply.then((reply) => this.afterInitialize(reply)) };
+    return { cancel: request.cancel, reply: request.reply.then((reply) => this.afterInitialize(reply)) };
   }
 
   private afterInitialize(reply: Reply): Reply {
@@ -209,10 +207,6 @@ export class CredsSession {
     }
   }
 
-  /** Forgets a request that may still be answered late: its time is over. */
-  public dropLate(id: number): void {
-    this.late.delete(id);
-  }
 
 
   /** An answer line that never ends is a child to end: its requests end as an answer that cannot be read. */

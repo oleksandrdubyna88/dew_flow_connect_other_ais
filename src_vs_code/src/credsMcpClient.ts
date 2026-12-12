@@ -1,6 +1,6 @@
 import { CredsSession, realClock, type Clock } from './credsMcpSession';
 import {
-  CONSENT_DEADLINE_MS, failed, LATE_LINGER_MS, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
+  CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
 import { SESSION_ARGS } from './credsSessionContract';
@@ -100,7 +100,7 @@ export class CredsMcpClient {
   private readonly slots = new Map<number, Slot>();
   private listeners: readonly (() => void)[] = [];
   /** Calls that coai gave up and creds may still answer (a local cancel or deadline does not cancel creds' dialog): by the call's id. */
-  private readonly lingeringCalls = new Map<number, { readonly tool: string; readonly args: CredsArgs; readonly timer: unknown; readonly session: CredsSession }>();
+  private readonly lingeringCalls = new Map<number, { readonly tool: string; readonly args: CredsArgs; readonly session: CredsSession }>();
   private lateListeners: readonly ((late: LateAnswer) => void)[] = [];
 
   public constructor(options: CredsClientOptions = {}) {
@@ -178,9 +178,6 @@ export class CredsMcpClient {
 
   private closeAll(): void {
     this.disposed = true;
-    for (const held of this.lingeringCalls.values()) {
-      this.clock.clearTimeout(held.timer);
-    }
     this.lingeringCalls.clear();
     this.live = undefined;
     this.session = undefined;
@@ -256,7 +253,7 @@ export class CredsMcpClient {
     slot.cancelRequest = () => { request.cancel(); this.end(id, slot, failed('cancelled')); };
     this.armWaiting(slot, consent);
     const reply = await request.reply;
-    this.lingerIfGivenUp(consent, reply, request.id, { id, tool: slot.tool, args, session });
+    this.lingerIfGivenUp(consent, reply, { id, tool: slot.tool, args, session });
     this.end(id, slot, this.outcomeOf(reply, slot.tool, consent, session));
   }
 
@@ -265,22 +262,20 @@ export class CredsMcpClient {
     return (late) => { this.lateReply(id, tool, args, late); };
   }
 
-  /** A call that coai gave up (a cancel, or its own deadline) stays possible for {@link LATE_LINGER_MS}: nothing else is opened for the same session meanwhile. */
-  private lingerIfGivenUp(consent: boolean, reply: Reply, requestId: number, call: { readonly id: number; readonly tool: string; readonly args: CredsArgs; readonly session: CredsSession }): void {
+  /**
+   * A call that coai gave up (a cancel, or its own deadline) stays tracked, with the guard of its session, until creds answers it or the child ends (re-review round 2, finding 6): creds does not cancel
+   * its dialog, so no time cut-off is right, and nothing else is opened for the same host entry and session meanwhile.
+   */
+  private lingerIfGivenUp(consent: boolean, reply: Reply, call: { readonly id: number; readonly tool: string; readonly args: CredsArgs; readonly session: CredsSession }): void {
     if (!consent || (reply.kind !== 'timeout' && reply.kind !== 'cancelled')) {
       return;
     }
-    const timer = this.clock.setTimeout(() => { this.lingeringCalls.delete(call.id); call.session.dropLate(requestId); }, LATE_LINGER_MS);
-    this.lingeringCalls.set(call.id, { tool: call.tool, args: call.args, timer, session: call.session });
+    this.lingeringCalls.set(call.id, { tool: call.tool, args: call.args, session: call.session });
   }
 
   /** creds answered a call that coai had given up (or the child ended first, which is `closed`). */
   private lateReply(id: number, tool: string, args: CredsArgs, reply: Reply): void {
-    const held = this.lingeringCalls.get(id);
-    if (held !== undefined) {
-      this.clock.clearTimeout(held.timer);
-      this.lingeringCalls.delete(id);
-    }
+    this.lingeringCalls.delete(id);
     if (reply.kind === 'result') {
       const outcome = outcomeOfReply(reply, { tool, consent: true });
       for (const listener of this.lateListeners) {

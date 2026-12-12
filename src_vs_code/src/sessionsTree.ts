@@ -54,6 +54,8 @@ export interface SessionLeaf {
   readonly hostEntryId: string;
   /** True when creds was read and does not list the host entry of this saved session on this machine (a record synced from another machine): it has no target, and creds is never called with its id. */
   readonly hostMissing: boolean;
+  /** The Claude session id that the coai record of this session holds (a UUID), apart from the id of the saved command of a creds entry. */
+  readonly claudeSessionId?: string | undefined;
   readonly source: SessionSource;
   readonly vm: string;
   /** `<vm> [<session>]`: what creds answers as the `terminal` of the call, the last part of the editor terminal's title (`Creds SSH: [folder / ]<vm> [<session>]`). */
@@ -315,13 +317,16 @@ function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: re
   }
 }
 
+/** The Claude session id of a record, as the field of its row: none when the record holds none. */
+const idOf = (record: SavedRecord): { readonly claudeSessionId?: string } => (record.claudeSessionId === undefined ? {} : { claudeSessionId: record.claudeSessionId });
+
 /** Marks the row of creds that is the session of `record` as saved in both; `false` when creds has no such row. */
 function markedBoth(placed: Placed, record: SavedRecord): boolean {
   for (const group of placed.vms.values()) {
     for (const user of group.users.values()) {
       const at = user.leaves.findIndex((one) => one.kind === 'session' && one.hostEntryId === record.hostEntryId && one.name === record.sessionName);
       if (at >= 0) {
-        user.leaves[at] = { ...(user.leaves[at] as SessionLeaf), source: 'both' };
+        user.leaves[at] = { ...(user.leaves[at] as SessionLeaf), source: 'both', ...idOf(record) };
 
         return true;
       }
@@ -342,7 +347,7 @@ function recordLeaf(record: SavedRecord, label: string, open: readonly string[] 
 
   return {
     kind: 'session', id: `record:${record.hostEntryId}/${record.sessionName}`, name: record.sessionName, entryName: '', entryId: '', hostEntryId: record.hostEntryId, hostMissing, source: 'coai',
-    vm: label, terminal, saved: record.claudeSessionId === undefined ? { kind: 'claude' } : { kind: 'claude', resume: record.claudeSessionId }, state: stateOf(open, terminal),
+    vm: label, terminal, saved: { kind: 'claude' }, ...idOf(record), state: stateOf(open, terminal),
   };
 }
 
