@@ -238,7 +238,7 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
 
 - 3.4 · 2026-12-13 · owner · epics, dod, scope — the plan of product epoch 5 is approved with four changed lines that have one cause (Rust and Python are built now; PHP and Java stay refused by name and move to a later epoch): the title and the one `doneWhen` line of E3 ("php, rust, python, java adapters" becomes "rust and python adapters (php and java stay refused by name)"; "each stack's fixture repo goes green end to end" becomes "the rust and the python fixture repo each go from red to green end to end in the real check unit; php and java manifests are still refused by name"), and the title and the `proves` line of epoch 5 ("Reach: studio and every listed language" becomes "Reach: studio review through frames, Rust and Python, pull requests and CI"; the `proves` line names the Studio, Rust and Python beside C# and Node, and the pull request with CI). The other three epics keep their `doneWhen` lines word for word. The "was" and "now" of each line: [epoch-5/BUDGET.md](epoch-5/BUDGET.md) section 0 and the E3 SPEC, "Changes to doneWhen"
   (The answers of the owner of 2026-12-13, as the lead gave them to the planner, in the lead's words: question 1 yes;
-  question 2 yes, and the scratch repository exists; question 3 yes for all three vendors, frames of episode 1 only,
+  question 2 yes, and the scratch repository exists (public since the same day, see below); question 3 yes for all three vendors, frames of episode 1 only,
   after the two synthetic security proofs; question 4 no direct answer, so the recommendation is the default of the
   plan, approved with the plan; question 5 the agent merges the pull requests of `jinx_studio` after green local
   tests on the exact head and the coai gate; question 6 the owner approved the plan. The answers are in the last
@@ -253,9 +253,15 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   the owner if the plan got smaller. The plan got smaller, and the owner was asked and said yes (question 1). **The
   whole-plan re-review follows; the lead runs it.** Until its line "re-reviewed" stands below this entry, the plan is
   stopped for new changes.)
-  (Open at the approval, and no change of the plan: the required checks of the private scratch repository cannot be
-  set or read without GitHub Pro, so a delivery there ends `checks-unverified` as the plan is written. The lead
-  settles it with the consultants and the owner; epoch-5/BUDGET.md section 7, line 3, and risk 15.)
+  (Question 2, settled on the same day and a part of this entry, not an entry of its own: a ruleset on a private
+  repository needs GitHub Pro, so a delivery to the private scratch repository could only end `checks-unverified`.
+  Both consultants recommended a new public repository that holds fixtures only, and the owner chose it. The scratch
+  repository of E4 is therefore public, with a ruleset that requires the check of its one workflow. Two tasks of E4
+  changed for it, s1 t1 and s5 t3: fixture commits only, from a fresh temp directory; a fixed neutral commit author;
+  no local path in a pull request body; a public check before every push; the required context compared with the
+  registered check. No `doneWhen` line and no hour changed. The E4 SPEC, section A and its last section;
+  epoch-5/BUDGET.md section 7, line 3, and risks 15 and 16. Still open: the push and re-run rights of `gh` there,
+  which the tasks confirm first.)
   (Approved is not started. Hour 0 of the 50 hours is the first code of epoch 5, after epoch 4 E2 closes; it is not
   set here.)
 
@@ -345,8 +351,8 @@ E3 (Rust and Python are built; PHP and Java stay refused by name and move later)
 of [epoch-5/epoch.yaml](epoch-5/epoch.yaml). Each is listed with "was" and "now" in the E3 SPEC and in section 0 of
 the budget. They have one cause and are one ledger entry. The row of epoch 5 in the table above holds the approved
 text. The other three epics keep their `doneWhen` lines word for word. Each epic folder has `EPIC_BUNDLE.md`, the one
-file that the plan gate reads. One point is open and changes nothing yet: the required checks of the scratch
-repository of E4 (section 7 of the budget, line 3).
+file that the plan gate reads. The scratch repository of the E4 proof is public and fixture-only since 2026-12-13
+(the E4 SPEC, section A; section 7 of the budget, line 3); the rights of `gh` there are confirmed by the tasks.
 
 ## Growth surfaces (named in the architecture)
 

@@ -2,8 +2,8 @@
 
 > Status: **plan only, nothing built. Approved by the owner on 2026-12-13** (ledger entry 3.4 of
 > [PLAN.md](../PLAN.md); the answers are in the question table). **A whole-plan re-review follows** (it is the second
-> ledger change since the re-review of 2026-12-12); the lead runs it. One point is open: the required checks of the
-> scratch repository cannot be read (section 7, line 3). The lead ran two rounds of the plan gate on
+> ledger change since the re-review of 2026-12-12); the lead runs it. Question 2 was settled the same day: the scratch
+> repository is public and fixture-only (section 7, line 3). The lead ran two rounds of the plan gate on
 > 2026-12-13. Round 1: revise; every finding accepted (section 10). Round 2: E1 good_enough, E2 good_enough, E3
 > proceed, E4 good_enough; 33 findings accepted and 1 rejected with its reason; all are in the SPECs and the tasks
 > (section 11).
@@ -19,7 +19,7 @@
 | # | Question | Recommendation | Why, and what the consultants said | The answer of the owner, 2026-12-13 (as the lead gave it to the planner) |
 |---|---|---|---|---|
 | 1 | **E3: build Rust and Python now, and move PHP and Java later?** This changes the title and the doneWhen line of E3 and the title and the `proves` line of the epoch (the lines are in section 0). | **Yes.** | Four stacks are about 52 h of story work for E3 alone; with the other epics that leaves no reserve inside 50 h. PHP and Java need tools that are not on this machine, and none of your 73 repositories is a PHP or Java project. Both consultants chose this cut (consult `1ee604e4…`). Know this: Python is built for uv projects with a lock file, and **none of your repositories has a `uv.lock` today** (4 have a `Cargo.lock`). If you want only what you use now, the smaller answer is "Rust only" (about 10 h less). | **Yes.** E3 is Rust and Python; PHP and Java move to a later epoch. The consultant (codex) agreed: Python does not move the planned end, because E4 is the longest lane. The four changed lines are ledger entry 3.4. |
-| 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). | **Yes.** The scratch repository `oleksandrdubyna88/coai-delivery-scratch` exists: private, with a README, and `.github/workflows/check.yml` runs one job named "check" on `pull_request` in about a minute. **Open:** a ruleset or a branch protection on a private repository needs GitHub Pro (the API answered 403 "Upgrade to GitHub Pro or make this repository public"), and the read of the rules of `main` answers 403 too. So, as the plan is written, every delivery there ends `checks-unverified`. The lead settles this with the consultants and the owner; the plan is not changed for it yet (section 7, line 3; risk 15). |
+| 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). | **Yes, and settled the same day as a public repository.** A ruleset on a private repository needs GitHub Pro (403), so a private one could never show a green delivery. Both consultants recommended a new **public, fixture-only** repository and the owner chose it. `oleksandrdubyna88/coai-delivery-scratch` is public, has a ruleset that requires a pull request and the check `check`, and its rules can be read. What is binding because it is public: E4 SPEC §A. Not verified yet: the push and re-run rights of `gh` there (section 7, line 3). |
 | 3 | **May frames of episode 1 go to outside vendors for review, and to which: Claude (Anthropic), agy (Google), codex (OpenAI)?** Your study says you decide this for each vendor before the first picture round. Planned: two frames in a call, at most 60 calls for the measure, 6 for the E1 proof and about 6 for the end-to-end proof of E2. | **Yes for all three, episode 1 only.** | The measure compares vendors; with one vendor it says little. Episodes 1 to 4 are material you allowed to be public (2026-11-10). Without a yes, E1 is proven on synthetic pictures only and the visual half of E2 doneWhen line 1 stays open. Two measures run **before** any frame is sent, on synthetic material: whether a vendor's picture launch can read files outside its folder (E1 SPEC §D), and whether a vendor's launch is closed for a role file of a repository (E2 SPEC §A). A vendor that fails the second is not asked in the Studio measure; the results name it. | **Yes, all three vendors** (Claude, agy, codex), frames of episode 1 only, and only after the two synthetic security proofs (E1 P6, E2 s1 t4). |
 | 4 | **When may `studio review ingest` write into the real issue log?** | **Not inside the epoch.** The measure and the write proof use a scratch copy of the Studio. The real database is only **read**: the dossier of the known seam is made from it, reviewed, and kept for you with a hold (a file in the dossier folder, not a row). You read the results; then the same command writes the same recorded round. | The log cannot delete a row and is your work queue, and the measure contains clean seams on purpose, so some accepted findings can be wrong. Both consultants (consult `13d2b3d3…`). | No direct answer. The recommendation stands as **the default of the plan, approved with the plan**: the real database is only read, and the write is proven on a scratch copy. |
 | 5 | **Who merges the pull requests of `jinx_studio` in this epoch?** The repository has no CI. | **The agent merges its own pull request** after the Studio tests are green and the coai gate of that pull request ended, as in this repository. | Waiting for a person for each of about 4 pull requests would use the reserve. | **The agent merges**, after green local Studio tests on the exact head that is merged, and the coai gate. Both consultants (codex, gemini) chose this. The body of the pull request records the tested head and base commits, the commands, the exit code, the counts of passed and skipped tests and the gate outcomes; when either commit moves, the tests run again (E2 SPEC §I). |
@@ -75,7 +75,7 @@ sections "Build order".
 | **The owner's limit** | **50.0** |
 
 Work of all agents together: 136.5 h of story work and 37.75 h of gates, CI and merges, in 4 lanes with at most 7
-agents. **The plan fits, with the whole reserve of 10 h and 0.25 h to spare.** No cut of section 5 was taken. Before
+agents. **The plan fits, with the whole reserve of 10 h and 0.25 h to spare.** (The public scratch repository of 2026-12-13 changed two tasks of E4 and no hour: the real proof uses a fixture run and no coder run, which pays for its public check.) No cut of section 5 was taken. Before
 round 1 of the plan gate it ended at hour 35.25, after round 1 at hour 39.25 (section 10), after round 2 at hour 39.75
 (section 11). Round 2 added 15.25 h of story work and half an hour of wall clock: two changes of the lanes pay for the
 rest (section 11). **Nothing is left to absorb a third round**: more scope now means a cut of section 5.
@@ -197,18 +197,25 @@ The checklist of the owner (each line is a thing only the owner can do or say), 
 1. Epoch 4 E2 is closed (the decision of 2026-12-12). **Open.**
 2. The answers to the six questions above. **Done 2026-12-13** (the last column of the question table). Question 4
    had no direct answer: the recommendation is the default of the plan, approved with the plan.
-3. For question 2: the scratch repository exists; `gh` on this machine is logged in with the right to push there, to
-   re-run a workflow and to read the rules of its default branch (without that read no delivery can end green: E4 SPEC
-   §D, `checks-unverified`).
-   - **Done:** the repository `oleksandrdubyna88/coai-delivery-scratch` exists, private, with a README and
-     `.github/workflows/check.yml` (one job named "check" on `pull_request`, about a minute).
-   - **OPEN: the rules of the default branch.** A ruleset or a branch protection on a private repository needs GitHub
-     Pro: the API answered 403 "Upgrade to GitHub Pro or make this repository public". The read of the rules
-     (`GET /repos/{owner}/{repo}/rules/branches/main`) answers 403 too. So the repository has no required check and
-     none can be read, and **as the plan is written every delivery there ends `checks-unverified`**: the real proof
-     of E4 (s5 t3) could not show a green delivery. The lead settles this with the consultants and the owner. **The
-     plan is not changed for it yet**; no task and no SPEC line was edited for this point.
-   - Not reported to the planner: that `gh` on this machine can push there and re-run a workflow.
+3. For question 2: the scratch repository exists and its required check can be read. **Done 2026-12-13.**
+   - **How it was settled.** A ruleset or a branch protection on a private repository needs GitHub Pro (the API
+     answered 403), so a private repository could only end `checks-unverified`. Both consultants recommended a new
+     **public, fixture-only** repository, and the owner chose it.
+   - **The facts, as the lead reported them:** `oleksandrdubyna88/coai-delivery-scratch` is public. It has a README and
+     `.github/workflows/check.yml` with the job `check` on `pull_request` (`permissions: {}`, `echo ok`). The default
+     workflow token is read-only; a pull request from a fork of an outside contributor needs approval; issues and the
+     wiki are off. Ruleset 29432201 on the default branch is active: a pull request is required, the required status
+     check is `check` (GitHub Actions, integration 15368), a non-fast-forward push and a deletion are blocked.
+     `GET /repos/{owner}/{repo}/rules/branches/main` answers: the rules read works, and a delivery can end green.
+   - **Binding because it is public** (E4 SPEC §A): only fixture commits from a fresh temp directory; a fixed neutral
+     commit author; no local path and no detail of the environment in a pull request body; the public check before
+     every push; the required context of the ruleset must equal the check that GitHub registers.
+   - The first, private repository was renamed and is not used; this login may not delete a repository, so the owner
+     deletes it.
+   - **OPEN: the rights of `gh` there.** That `gh` on this machine may push to the scratch repository and re-run a
+     workflow is not verified. The measure of E4 records it first (s1 t1) and the real proof confirms it before its
+     first push (s5 t3). Without a right the proof says "not proven live".
+
 4. For question 3: **yes for all three vendors** (Claude, agy, codex), frames of episode 1 only, after the two
    synthetic security proofs.
 5. The agy quota is there (the plan gate of epoch 4 ran with codex only, because it was spent). **Open.**
@@ -220,7 +227,7 @@ The checklist of the lead:
    (question 6): **follows; the lead runs it.** It ends with the line "re-reviewed" in the ledger.
 3. The row of epoch 5 in the table "Epochs" of PLAN.md: **written with entry 3.4** (the yes to question 1).
 4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine.
-5. The open point of line 3 of the owner checklist (the required checks of the scratch repository).
+5. The open point of line 3 of the owner checklist is now only the rights of `gh` on the scratch repository; the tasks of E4 confirm them (s1 t1, s5 t3).
 6. When this branch meets the branch of epoch 4 E2: the ledger lines go in the order 3.2, "re-reviewed 2026-12-12",
    3.3, 3.4, and the status line at the top of PLAN.md counts them (risk 11).
 
@@ -242,7 +249,8 @@ The checklist of the lead:
 | 12 | **Private material in a public repository.** | The results files of E1 and E2 in this repository hold numbers, labels and hashes only; scenes are named by number |
 | 13 | **A vendor fails a real security test** (the closed launch of E2, the confinement of E1). | It is a result, not a stop: that vendor runs no repository role, or gets pictures by the flag road with no read tool; the Studio measure then runs on fewer vendors and says so |
 | 14 | **No float is left for scope.** The plan ends at hour 39.75 with 0.25 h outside the reserve. | A third round of findings, or a slip of the E4 lane, takes cut 1 first; the reserve stays for CI and gates |
-| 15 | **A delivery can end `checks-unverified` on every repository where the rules of the base branch cannot be read.** **A fact since 2026-12-13:** the scratch repository of question 2 is such a repository. It is private, a ruleset or a branch protection there needs GitHub Pro (403), and the read of its rules answers 403. As the plan is written, every delivery there ends `checks-unverified`, and the real proof of E4 cannot show green. | The measure of E4 looks for a read that works without the admin right; the README says what the outcome means. **For the scratch repository this is open**: the lead settles it with the consultants and the owner, and the plan is not changed for it yet (section 7, line 3) |
+| 15 | **A delivery can end `checks-unverified` on every repository where the rules of the base branch cannot be read.** The private scratch repository was such a one on 2026-12-13 (a ruleset there needs GitHub Pro; the read answered 403). **Settled the same day for the proof**: the scratch repository is now public, has a ruleset with the required check `check`, and the rules read answers, so a delivery there can end green. The risk stays for other repositories. | The measure of E4 looks for a read that works without the admin right; the README says what the outcome means |
+| 16 | **The proof repository of E4 is public**: every push, branch name, commit author and pull request body there is public for ever. | Fixture commits only, made in a fresh temp directory, never from a real worktree and never by a model; a fixed neutral author; no local path and no detail of the environment in a pull request body; a public check with its own test runs before every push (E4 SPEC §A, s5 t3) |
 
 ## 9. How this plan was made, and what was not checked
 

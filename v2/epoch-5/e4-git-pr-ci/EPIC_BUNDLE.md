@@ -10,7 +10,7 @@
 > Scope: `src_mcp` (one new tool, one new detached role job, a git push with guards, a `gh` client, a pure verdict). No file of `src_vs_code` changes.
 > Written by the planner from `v2/`, the code at main `62f7dc2c` and the family tool `.agents/conventions/tools/pr-gate.mjs`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §11; the work run it follows: [epoch 3 E5](../../epoch-3/e5-work-scheduler/SPEC.md), section K.
-> Stories and tasks: the YAML tree under `stories/` (6 stories, 14 tasks, complexity sum 77, no task above complexity 7; story 6 holds the verdict task that was s4 t1).
+> Stories and tasks: the YAML tree under `stories/` (6 stories, 14 tasks, complexity sum 78, no task above complexity 7; story 6 holds the verdict task that was s4 t1).
 
 ## 0. Goal, and what is there today
 
@@ -67,6 +67,34 @@ right; how do the failures of `gh` look (no login, not found, rate limit, no net
 
 The pushes of the measure go only to the scratch repository of the owner checklist, or to a bare repository on this
 disk. The reads use pull requests of public repositories, read only.
+
+**The scratch repository** (question 2 of [BUDGET.md](../BUDGET.md); settled on 2026-12-13: both consultants
+recommended a new public repository that holds fixtures only, and the owner chose it). The measure (s1 t1) and the
+real proof (s5 t3) use it and no other.
+
+| Fact, as the lead reported it on 2026-12-13 | Value |
+|---|---|
+| The repository | `oleksandrdubyna88/coai-delivery-scratch`, **public** |
+| What it holds | a README and `.github/workflows/check.yml`: one job named `check` on `pull_request`, with `permissions: {}`, that runs `echo ok` |
+| Its settings | the default workflow token is read-only; a pull request from a fork of any outside contributor needs approval before a workflow runs; issues and the wiki are off |
+| The ruleset | number 29432201 on the default branch, active: a pull request is required; the required status check is `check` (GitHub Actions, integration 15368); a non-fast-forward push and a deletion are blocked |
+| The rules read | `GET /repos/{owner}/{repo}/rules/branches/main` answers: the required checks can be read, so a delivery there can end `green` |
+| **Not verified yet** | that `gh` on this machine may push there and may re-run a workflow. The measure records it first (s1 t1), and the proof confirms it before its first push (s5 t3) |
+
+**What is binding because the repository is public.** Every push, branch name, commit author and pull request body
+there is public for ever. So, for the measure and the proof:
+
+| Rule | How it is kept |
+|---|---|
+| Only fixture commits are pushed | each is made in a **fresh temp directory** that is a clone of the scratch repository, with fixed contents; never in a worktree of real work, and never by a model. The run of the proof is a fixture run, built by the run builder of the acceptance (s5 t2) |
+| A fixed neutral commit author | author and committer are `coai delivery proof <proof@coai.invalid>` (a reserved domain: the address belongs to nobody), set in the configuration of the temp clone only. No personal name, e-mail address or path is in a commit |
+| The pull request body holds no local path and no detail of the environment | the fixture run holds none; **the public check** runs on the title and the body that the pure builder of story 2 makes from the same run, before the push, and on the text read back from GitHub after it |
+| **The public check** (s5 t3) | before every push, over every commit the push would add (author, committer, message, blobs), the branch name, the title and the body: an identity that is not the neutral one, another e-mail address, an absolute path of this machine, the login name of the user, the host name, an IP address. A hit stops the proof before the push; the results name the place and the class, never the value. The check has a test that plants each class |
+| The required context is the registered check | the proof reads the required context of the ruleset and the name of the check that GitHub registered for a pull request commit; they must be equal (`check`). If they differ, no delivery could end green: the proof stops and names both |
+| An outside pull request | is never touched: the reuse rule of section C wants the head to be exactly the branch of the run, in this repository |
+
+These rules bind the measure and the proof of this epic. They are not a new rule of the product: what `deliver_work`
+pushes for a person is that person's branch, and section F says what the product itself guards.
 
 From the recordings: **FakeGh** (a small program like FakeCli: a script file says which recorded answer follows which
 argv; an unexpected argv ends with exit 99) and **BareRemote** (a bare repository in the test folder as `origin`; it
@@ -240,6 +268,10 @@ published binary.
   pushed, and the code gate of each task ran before.
 - No login value is read, logged, stored or passed. An error text of `gh` or git is cut and scanned before it reaches
   a notice or the log.
+- **The proof repository is public** (section A). The measure and the proof push fixture commits only, from a fresh
+  temp directory, with a fixed neutral author; the public check runs before every push and stops it on a personal
+  name, address, path, host or user name; the body of a pull request holds no local path and no detail of the
+  environment. Nothing of a real worktree and no output of a model goes there.
 - The security verify covers the eight tasks marked `security: true`.
 
 ## G. Growth, interruption, and what is not in E4
@@ -267,8 +299,10 @@ published binary.
    When only the https form works, the refusal for an ssh origin says so and names the fix. No login variable is
    added to the environment of a role job in this epic; if the measure shows that one is needed, that is a widening
    and goes to the owner as a question.
-2. **No real GitHub proof without a scratch repository** (question 2). Then the epic says "not proven live" and rests
-   on the doubles. The proof never runs against this repository or another repository of the owner.
+2. **The real GitHub proof needs the scratch repository and two rights there** (question 2). The repository exists and
+   is public (section A). Not verified yet: that this login may push there and re-run a workflow; the proof confirms
+   it first. Without a right the epic says "not proven live" and rests on the doubles. The proof never runs against
+   this repository or another repository of the owner.
 3. **A pull request made by coai counts in the pull request cap of a repository that has one.** The delivery is off by
    default and is one explicit call, so the caller decides.
 4. **`gh` changes its JSON.** The recordings carry the version as history; a field that is missing is a `bad-read`,
@@ -277,11 +311,14 @@ published binary.
    re-run was refused".
 6. **The required checks cannot be read without the admin right.** The measure (s1) looks for a read that works
    without it. When there is none for a repository, no delivery there is ever `green`: the best outcome is
-   `checks-unverified`. That is the price of never claiming green without proof; the README says so.
+   `checks-unverified`. That is the price of never claiming green without proof; the README says so. The scratch
+   repository is not such a repository since 2026-12-13: it is public, it has a ruleset, and the rules read answers.
 7. **The first delivery of a large repository** scans its whole history (the target branch is new on the remote, and
    no other head may shorten the scan). Above 5000 commits or 500 MB it takes more than one `deliver_work` call; the
    memory of the scan makes each later call shorter. The results of s1 name the size of the repositories of this
    machine.
+8. **The proof repository is public for ever.** A personal address, path or name that is pushed there cannot be taken
+   back. The rules and the public check of section A are the defence; the check runs before every push.
 
 ## I. Build order, test plan, Definition of Done
 
@@ -350,6 +387,19 @@ Two things in this round are the planner's own, and are marked so for the code g
 its whole history; the memory keeps that to one time. **Story 6**: the verdict task moved out of story 4 so that the
 second agent builds it beside story 3; this is the option that section 5 of the budget named after round 1.
 
+## After the approval, 2026-12-13: the scratch repository is public
+
+Question 2 was settled on the day of the approval and belongs to ledger entry 3.4 (no entry of its own). A ruleset on
+a private repository needs GitHub Pro, and without a ruleset every delivery of the proof would end
+`checks-unverified`. Both consultants recommended a new public repository that holds fixtures only; the owner chose
+it. No doneWhen line and no hour changed.
+
+| What changed | Where |
+|---|---|
+| The facts of the repository, and the five rules that are binding because it is public | section A (two tables), section F, risks 2, 6 and 8 |
+| The push of the measure is one fixture commit from a temp clone, with the neutral author; the rights of this login are recorded first | s1 t1 |
+| The real proof: a fixture run and no model; the neutral author; **the public check with its test**; the required context against the registered check; the rights confirmed first | s5 t3 |
+
 ## epic.yaml
 
 ```yaml
@@ -389,16 +439,20 @@ dod:
   - id: d1
     item: "the process is started with the environment that RoleRunEnvironment gives a detached job (the passthrough names and the coai prefixes, nothing else): the file records for a remote in the https form and in the ssh form if git ls-remote and a push of a scratch branch work without a prompt, and which name of the environment each one misses when it fails"
   - id: d2
-    item: "the push of the measure goes only to the scratch repository of the owner checklist (BUDGET.md section 7), or, when there is none, to a bare repository on this disk: no branch is pushed to this repository or to any other repository of the owner"
+    item: "the push of the measure goes only to the scratch repository of the owner checklist (oleksandrdubyna88/coai-delivery-scratch, BUDGET.md section 7), or, when the push there is refused, to a bare repository on this disk: no branch is pushed to this repository or to any other repository of the owner"
   - id: d3
-    item: "gh in the same environment: gh auth status exits 0 or not; the file records the exit code and the names of the hosts only, never a line that holds a login value"
+    item: "the scratch repository is PUBLIC, so the push of the measure is public for ever: it is one fixture commit (one fixed text file) made in a fresh temp directory that is a clone of the scratch repository, never in a worktree of real work; its author and committer are the fixed neutral identity of the SPEC (section A), and its branch has a fixed neutral name under work/; the public check of the SPEC runs before the push and stops it on a hit"
   - id: d4
-    item: "the reads are recorded as files, from pull requests of public repositories that exist (read only): gh pr view with the fields state, mergeable, headRefOid, baseRefName, statusCheckRollup for a pull request that is green, red, pending, conflicting and one with no check; gh pr list by head branch with zero and one result; gh run view of a run that was cancelled with zero steps, when one can be found"
+    item: "the file records first if this login may push to the scratch repository and may re-run a workflow there (the permissions that gh reports for the repository, and the answer of a dry push): this was not verified before hour 0; a no is a result, and the file then says which right is missing"
   - id: d5
-    item: "the file records which read gives the expected checks of a base branch (the rules of the branch, the classic protection) and what each answers without the admin right"
+    item: "gh in the same environment: gh auth status exits 0 or not; the file records the exit code and the names of the hosts only, never a line that holds a login value"
   - id: d6
-    item: "the file records the exit codes and the error text of gh for: no login, a repository that is not found, a rate limit answer, no network (5 s timeout); these are the shapes the product must tell apart"
+    item: "the reads are recorded as files, from pull requests of public repositories that exist (read only): gh pr view with the fields state, mergeable, headRefOid, baseRefName, statusCheckRollup for a pull request that is green, red, pending, conflicting and one with no check; gh pr list by head branch with zero and one result; gh run view of a run that was cancelled with zero steps, when one can be found"
   - id: d7
+    item: "the file records which read gives the expected checks of a base branch (the rules of the branch, the classic protection) and what each answers without the admin right"
+  - id: d8
+    item: "the file records the exit codes and the error text of gh for: no login, a repository that is not found, a rate limit answer, no network (5 s timeout); these are the shapes the product must tell apart"
+  - id: d9
     item: "the file ends with the table \"the product may rely on\": the remote form, the argv of each call, the fields, and the gh version as history only"
 ```
 
@@ -804,30 +858,42 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t3-real-proof
-title: "One real proof on the private scratch repository of the owner checklist, or the words \"not proven live\""
+title: "One real proof on the public, fixture-only scratch repository of the owner checklist, or the words \"not proven live\""
 kind: measure
-complexity: 4
+complexity: 5
 dependsOn:
   - t2-epic-acceptance
 parallel: false
 security: true
 files:
   - v2/epoch-5/e4-git-pr-ci/RESULTS_e4_proof.md
+  - src_mcp/tests/Support/ProofPublicCheck.cs
+  - src_mcp/tests/TheProofPublicCheckTests.cs
 dod:
   - id: d1
-    item: "the scratch repository is private, holds nothing of value, has one workflow on pull requests that ends in under a minute and a rule of the default branch that requires it; the proof runs only there"
+    item: "the proof runs only on oleksandrdubyna88/coai-delivery-scratch: a PUBLIC repository that holds fixtures only (a README and one workflow whose job \"check\" runs on pull requests in about a minute), with a ruleset on the default branch that requires a pull request and the status check \"check\"; everything the proof puts there (every commit, branch name, commit author, title and body of a pull request) is public for ever, and the proof is written for that"
   - id: d2
-    item: "a work run of one small task on a clone of it, then deliver_work from the detached job: the branch is pushed, the pull request is opened without a prompt, the check appears and passes, the outcome is green; the file records the times and the pull request number"
+    item: "first, before anything is pushed: the file records that this login may push there and may re-run a workflow (not verified before hour 0; the measure of s1 looked first); when a right is missing the proof is not run, the file says \"not proven live\" with the missing right, and the acceptance of t2 stands"
   - id: d3
-    item: "a second commit and a second deliver_work: the same pull request, and the verdict waits for the checks of the new commit"
+    item: "the required check is the registered check: the proof reads the rules of the default branch (the read of s1) and the check runs that GitHub registered for a commit of a pull request there, and the required context of the ruleset must equal the name of the registered check (\"check\"); when they differ no delivery could end green, so the proof stops and the file names both names"
   - id: d4
-    item: "a branch made to conflict with the default branch: the outcome conflict; a workflow made to fail: the outcome red"
+    item: "only fixture commits are pushed: the run of the proof is a fixture run, built by the run builder of the acceptance (t2) in a fresh temp directory that is a clone of the scratch repository: fixed file contents, fixed dod answers, no model and no worktree of real work; then deliver_work from the detached job: the branch is pushed, the pull request is opened without a prompt, the check appears and passes, the outcome is green; the file records the times and the pull request number"
   - id: d5
-    item: "the no-runner case is not forced on GitHub: it stays proven by the recording and the file says so"
+    item: "the commit author and the committer of every commit of the proof are one fixed neutral identity (the name and the address of the SPEC, section A; the address is in a reserved domain and belongs to nobody), set in the configuration of the temp clone only; no personal name, e-mail address or path is in a commit"
   - id: d6
-    item: "when the owner made no scratch repository, this task is not run against any other repository: the file says \"not proven live\", lists what the doubles proved, and the epic report repeats the words"
+    item: "the public check, a named check of the proof that runs BEFORE the first push and again before each later push: over every commit the push would add (author, committer, message, every blob), the branch name, and the title and the body that the pure builder of s2 makes from the same run, it searches for: an author or committer that is not the neutral identity, an e-mail address other than the neutral one, an absolute path of this machine (a home folder, a temp folder, a drive path), the login name of the user, the host name, an IP address; a hit stops the proof before the push, and the file names the place and the class of the hit, never the value; a test of the check plants each class in a fixture and finds it, and passes on the clean fixture"
   - id: d7
-    item: "the file holds no login value; the pull requests of the proof stay open or are closed by hand by the owner: coai closes nothing"
+    item: "after each delivery the title and the body of the pull request are read back from GitHub and the public check runs on them once more; the file records the result; the body holds no local path and no detail of the environment (no host name, no user name, no version of the system)"
+  - id: d8
+    item: "a second commit and a second deliver_work: the same pull request, and the verdict waits for the checks of the new commit"
+  - id: d9
+    item: "a branch made to conflict with the default branch: the outcome conflict; a workflow made to fail: the outcome red (both by fixture commits; when this login may not push a workflow file, the red case stays proven by the doubles and the file says so)"
+  - id: d10
+    item: "the no-runner case is not forced on GitHub: it stays proven by the recording and the file says so"
+  - id: d11
+    item: "this task is never run against another repository; when the scratch repository cannot be used (a missing right, a hit of the public check, a required context that differs), the file says \"not proven live\", lists what the doubles proved, and the epic report repeats the words"
+  - id: d12
+    item: "the file holds no login value; a pull request that somebody else opened in the public repository is never touched (the reuse rule: the head is exactly the branch of the run, in this repository); the pull requests of the proof stay open or are closed by hand by the owner: coai closes nothing"
 ```
 
 ## stories/s5-notices-proof/tasks/t4-docs/task.yaml
@@ -910,8 +976,8 @@ dod:
 
 > Status: **plan only, nothing built. Approved by the owner on 2026-12-13** (ledger entry 3.4 of
 > [PLAN.md](../PLAN.md); the answers are in the question table). **A whole-plan re-review follows** (it is the second
-> ledger change since the re-review of 2026-12-12); the lead runs it. One point is open: the required checks of the
-> scratch repository cannot be read (section 7, line 3). The lead ran two rounds of the plan gate on
+> ledger change since the re-review of 2026-12-12); the lead runs it. Question 2 was settled the same day: the scratch
+> repository is public and fixture-only (section 7, line 3). The lead ran two rounds of the plan gate on
 > 2026-12-13. Round 1: revise; every finding accepted (section 10). Round 2: E1 good_enough, E2 good_enough, E3
 > proceed, E4 good_enough; 33 findings accepted and 1 rejected with its reason; all are in the SPECs and the tasks
 > (section 11).
@@ -927,7 +993,7 @@ dod:
 | # | Question | Recommendation | Why, and what the consultants said | The answer of the owner, 2026-12-13 (as the lead gave it to the planner) |
 |---|---|---|---|---|
 | 1 | **E3: build Rust and Python now, and move PHP and Java later?** This changes the title and the doneWhen line of E3 and the title and the `proves` line of the epoch (the lines are in section 0). | **Yes.** | Four stacks are about 52 h of story work for E3 alone; with the other epics that leaves no reserve inside 50 h. PHP and Java need tools that are not on this machine, and none of your 73 repositories is a PHP or Java project. Both consultants chose this cut (consult `1ee604e4…`). Know this: Python is built for uv projects with a lock file, and **none of your repositories has a `uv.lock` today** (4 have a `Cargo.lock`). If you want only what you use now, the smaller answer is "Rust only" (about 10 h less). | **Yes.** E3 is Rust and Python; PHP and Java move to a later epoch. The consultant (codex) agreed: Python does not move the planned end, because E4 is the longest lane. The four changed lines are ledger entry 3.4. |
-| 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). | **Yes.** The scratch repository `oleksandrdubyna88/coai-delivery-scratch` exists: private, with a README, and `.github/workflows/check.yml` runs one job named "check" on `pull_request` in about a minute. **Open:** a ruleset or a branch protection on a private repository needs GitHub Pro (the API answered 403 "Upgrade to GitHub Pro or make this repository public"), and the read of the rules of `main` answers 403 too. So, as the plan is written, every delivery there ends `checks-unverified`. The lead settles this with the consultants and the owner; the plan is not changed for it yet (section 7, line 3; risk 15). |
+| 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). | **Yes, and settled the same day as a public repository.** A ruleset on a private repository needs GitHub Pro (403), so a private one could never show a green delivery. Both consultants recommended a new **public, fixture-only** repository and the owner chose it. `oleksandrdubyna88/coai-delivery-scratch` is public, has a ruleset that requires a pull request and the check `check`, and its rules can be read. What is binding because it is public: E4 SPEC §A. Not verified yet: the push and re-run rights of `gh` there (section 7, line 3). |
 | 3 | **May frames of episode 1 go to outside vendors for review, and to which: Claude (Anthropic), agy (Google), codex (OpenAI)?** Your study says you decide this for each vendor before the first picture round. Planned: two frames in a call, at most 60 calls for the measure, 6 for the E1 proof and about 6 for the end-to-end proof of E2. | **Yes for all three, episode 1 only.** | The measure compares vendors; with one vendor it says little. Episodes 1 to 4 are material you allowed to be public (2026-11-10). Without a yes, E1 is proven on synthetic pictures only and the visual half of E2 doneWhen line 1 stays open. Two measures run **before** any frame is sent, on synthetic material: whether a vendor's picture launch can read files outside its folder (E1 SPEC §D), and whether a vendor's launch is closed for a role file of a repository (E2 SPEC §A). A vendor that fails the second is not asked in the Studio measure; the results name it. | **Yes, all three vendors** (Claude, agy, codex), frames of episode 1 only, and only after the two synthetic security proofs (E1 P6, E2 s1 t4). |
 | 4 | **When may `studio review ingest` write into the real issue log?** | **Not inside the epoch.** The measure and the write proof use a scratch copy of the Studio. The real database is only **read**: the dossier of the known seam is made from it, reviewed, and kept for you with a hold (a file in the dossier folder, not a row). You read the results; then the same command writes the same recorded round. | The log cannot delete a row and is your work queue, and the measure contains clean seams on purpose, so some accepted findings can be wrong. Both consultants (consult `13d2b3d3…`). | No direct answer. The recommendation stands as **the default of the plan, approved with the plan**: the real database is only read, and the write is proven on a scratch copy. |
 | 5 | **Who merges the pull requests of `jinx_studio` in this epoch?** The repository has no CI. | **The agent merges its own pull request** after the Studio tests are green and the coai gate of that pull request ended, as in this repository. | Waiting for a person for each of about 4 pull requests would use the reserve. | **The agent merges**, after green local Studio tests on the exact head that is merged, and the coai gate. Both consultants (codex, gemini) chose this. The body of the pull request records the tested head and base commits, the commands, the exit code, the counts of passed and skipped tests and the gate outcomes; when either commit moves, the tests run again (E2 SPEC §I). |
@@ -983,7 +1049,7 @@ sections "Build order".
 | **The owner's limit** | **50.0** |
 
 Work of all agents together: 136.5 h of story work and 37.75 h of gates, CI and merges, in 4 lanes with at most 7
-agents. **The plan fits, with the whole reserve of 10 h and 0.25 h to spare.** No cut of section 5 was taken. Before
+agents. **The plan fits, with the whole reserve of 10 h and 0.25 h to spare.** (The public scratch repository of 2026-12-13 changed two tasks of E4 and no hour: the real proof uses a fixture run and no coder run, which pays for its public check.) No cut of section 5 was taken. Before
 round 1 of the plan gate it ended at hour 35.25, after round 1 at hour 39.25 (section 10), after round 2 at hour 39.75
 (section 11). Round 2 added 15.25 h of story work and half an hour of wall clock: two changes of the lanes pay for the
 rest (section 11). **Nothing is left to absorb a third round**: more scope now means a cut of section 5.
@@ -1105,18 +1171,25 @@ The checklist of the owner (each line is a thing only the owner can do or say), 
 1. Epoch 4 E2 is closed (the decision of 2026-12-12). **Open.**
 2. The answers to the six questions above. **Done 2026-12-13** (the last column of the question table). Question 4
    had no direct answer: the recommendation is the default of the plan, approved with the plan.
-3. For question 2: the scratch repository exists; `gh` on this machine is logged in with the right to push there, to
-   re-run a workflow and to read the rules of its default branch (without that read no delivery can end green: E4 SPEC
-   §D, `checks-unverified`).
-   - **Done:** the repository `oleksandrdubyna88/coai-delivery-scratch` exists, private, with a README and
-     `.github/workflows/check.yml` (one job named "check" on `pull_request`, about a minute).
-   - **OPEN: the rules of the default branch.** A ruleset or a branch protection on a private repository needs GitHub
-     Pro: the API answered 403 "Upgrade to GitHub Pro or make this repository public". The read of the rules
-     (`GET /repos/{owner}/{repo}/rules/branches/main`) answers 403 too. So the repository has no required check and
-     none can be read, and **as the plan is written every delivery there ends `checks-unverified`**: the real proof
-     of E4 (s5 t3) could not show a green delivery. The lead settles this with the consultants and the owner. **The
-     plan is not changed for it yet**; no task and no SPEC line was edited for this point.
-   - Not reported to the planner: that `gh` on this machine can push there and re-run a workflow.
+3. For question 2: the scratch repository exists and its required check can be read. **Done 2026-12-13.**
+   - **How it was settled.** A ruleset or a branch protection on a private repository needs GitHub Pro (the API
+     answered 403), so a private repository could only end `checks-unverified`. Both consultants recommended a new
+     **public, fixture-only** repository, and the owner chose it.
+   - **The facts, as the lead reported them:** `oleksandrdubyna88/coai-delivery-scratch` is public. It has a README and
+     `.github/workflows/check.yml` with the job `check` on `pull_request` (`permissions: {}`, `echo ok`). The default
+     workflow token is read-only; a pull request from a fork of an outside contributor needs approval; issues and the
+     wiki are off. Ruleset 29432201 on the default branch is active: a pull request is required, the required status
+     check is `check` (GitHub Actions, integration 15368), a non-fast-forward push and a deletion are blocked.
+     `GET /repos/{owner}/{repo}/rules/branches/main` answers: the rules read works, and a delivery can end green.
+   - **Binding because it is public** (E4 SPEC §A): only fixture commits from a fresh temp directory; a fixed neutral
+     commit author; no local path and no detail of the environment in a pull request body; the public check before
+     every push; the required context of the ruleset must equal the check that GitHub registers.
+   - The first, private repository was renamed and is not used; this login may not delete a repository, so the owner
+     deletes it.
+   - **OPEN: the rights of `gh` there.** That `gh` on this machine may push to the scratch repository and re-run a
+     workflow is not verified. The measure of E4 records it first (s1 t1) and the real proof confirms it before its
+     first push (s5 t3). Without a right the proof says "not proven live".
+
 4. For question 3: **yes for all three vendors** (Claude, agy, codex), frames of episode 1 only, after the two
    synthetic security proofs.
 5. The agy quota is there (the plan gate of epoch 4 ran with codex only, because it was spent). **Open.**
@@ -1128,7 +1201,7 @@ The checklist of the lead:
    (question 6): **follows; the lead runs it.** It ends with the line "re-reviewed" in the ledger.
 3. The row of epoch 5 in the table "Epochs" of PLAN.md: **written with entry 3.4** (the yes to question 1).
 4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine.
-5. The open point of line 3 of the owner checklist (the required checks of the scratch repository).
+5. The open point of line 3 of the owner checklist is now only the rights of `gh` on the scratch repository; the tasks of E4 confirm them (s1 t1, s5 t3).
 6. When this branch meets the branch of epoch 4 E2: the ledger lines go in the order 3.2, "re-reviewed 2026-12-12",
    3.3, 3.4, and the status line at the top of PLAN.md counts them (risk 11).
 
@@ -1150,7 +1223,8 @@ The checklist of the lead:
 | 12 | **Private material in a public repository.** | The results files of E1 and E2 in this repository hold numbers, labels and hashes only; scenes are named by number |
 | 13 | **A vendor fails a real security test** (the closed launch of E2, the confinement of E1). | It is a result, not a stop: that vendor runs no repository role, or gets pictures by the flag road with no read tool; the Studio measure then runs on fewer vendors and says so |
 | 14 | **No float is left for scope.** The plan ends at hour 39.75 with 0.25 h outside the reserve. | A third round of findings, or a slip of the E4 lane, takes cut 1 first; the reserve stays for CI and gates |
-| 15 | **A delivery can end `checks-unverified` on every repository where the rules of the base branch cannot be read.** **A fact since 2026-12-13:** the scratch repository of question 2 is such a repository. It is private, a ruleset or a branch protection there needs GitHub Pro (403), and the read of its rules answers 403. As the plan is written, every delivery there ends `checks-unverified`, and the real proof of E4 cannot show green. | The measure of E4 looks for a read that works without the admin right; the README says what the outcome means. **For the scratch repository this is open**: the lead settles it with the consultants and the owner, and the plan is not changed for it yet (section 7, line 3) |
+| 15 | **A delivery can end `checks-unverified` on every repository where the rules of the base branch cannot be read.** The private scratch repository was such a one on 2026-12-13 (a ruleset there needs GitHub Pro; the read answered 403). **Settled the same day for the proof**: the scratch repository is now public, has a ruleset with the required check `check`, and the rules read answers, so a delivery there can end green. The risk stays for other repositories. | The measure of E4 looks for a read that works without the admin right; the README says what the outcome means |
+| 16 | **The proof repository of E4 is public**: every push, branch name, commit author and pull request body there is public for ever. | Fixture commits only, made in a fresh temp directory, never from a real worktree and never by a model; a fixed neutral author; no local path and no detail of the environment in a pull request body; a public check with its own test runs before every push (E4 SPEC §A, s5 t3) |
 
 ## 9. How this plan was made, and what was not checked
 

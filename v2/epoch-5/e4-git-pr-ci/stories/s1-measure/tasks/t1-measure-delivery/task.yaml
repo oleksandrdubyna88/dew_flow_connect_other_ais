@@ -12,14 +12,18 @@ dod:
   - id: d1
     item: "the process is started with the environment that RoleRunEnvironment gives a detached job (the passthrough names and the coai prefixes, nothing else): the file records for a remote in the https form and in the ssh form if git ls-remote and a push of a scratch branch work without a prompt, and which name of the environment each one misses when it fails"
   - id: d2
-    item: "the push of the measure goes only to the scratch repository of the owner checklist (BUDGET.md section 7), or, when there is none, to a bare repository on this disk: no branch is pushed to this repository or to any other repository of the owner"
+    item: "the push of the measure goes only to the scratch repository of the owner checklist (oleksandrdubyna88/coai-delivery-scratch, BUDGET.md section 7), or, when the push there is refused, to a bare repository on this disk: no branch is pushed to this repository or to any other repository of the owner"
   - id: d3
-    item: "gh in the same environment: gh auth status exits 0 or not; the file records the exit code and the names of the hosts only, never a line that holds a login value"
+    item: "the scratch repository is PUBLIC, so the push of the measure is public for ever: it is one fixture commit (one fixed text file) made in a fresh temp directory that is a clone of the scratch repository, never in a worktree of real work; its author and committer are the fixed neutral identity of the SPEC (section A), and its branch has a fixed neutral name under work/; the public check of the SPEC runs before the push and stops it on a hit"
   - id: d4
-    item: "the reads are recorded as files, from pull requests of public repositories that exist (read only): gh pr view with the fields state, mergeable, headRefOid, baseRefName, statusCheckRollup for a pull request that is green, red, pending, conflicting and one with no check; gh pr list by head branch with zero and one result; gh run view of a run that was cancelled with zero steps, when one can be found"
+    item: "the file records first if this login may push to the scratch repository and may re-run a workflow there (the permissions that gh reports for the repository, and the answer of a dry push): this was not verified before hour 0; a no is a result, and the file then says which right is missing"
   - id: d5
-    item: "the file records which read gives the expected checks of a base branch (the rules of the branch, the classic protection) and what each answers without the admin right"
+    item: "gh in the same environment: gh auth status exits 0 or not; the file records the exit code and the names of the hosts only, never a line that holds a login value"
   - id: d6
-    item: "the file records the exit codes and the error text of gh for: no login, a repository that is not found, a rate limit answer, no network (5 s timeout); these are the shapes the product must tell apart"
+    item: "the reads are recorded as files, from pull requests of public repositories that exist (read only): gh pr view with the fields state, mergeable, headRefOid, baseRefName, statusCheckRollup for a pull request that is green, red, pending, conflicting and one with no check; gh pr list by head branch with zero and one result; gh run view of a run that was cancelled with zero steps, when one can be found"
   - id: d7
+    item: "the file records which read gives the expected checks of a base branch (the rules of the branch, the classic protection) and what each answers without the admin right"
+  - id: d8
+    item: "the file records the exit codes and the error text of gh for: no login, a repository that is not found, a rate limit answer, no network (5 s timeout); these are the shapes the product must tell apart"
+  - id: d9
     item: "the file ends with the table \"the product may rely on\": the remote form, the argv of each call, the fields, and the gh version as history only"
