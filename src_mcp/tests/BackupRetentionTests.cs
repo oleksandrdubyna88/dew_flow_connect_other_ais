@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S5.T3 of <c>todo/PLAN_data_folder_backup.md</c> — the prune of D12 over every folder that is not kept: the order (a restore point stops being one before its bytes go),
+/// E1.S5.T3 of <c>research/PLAN_data_folder_backup.md</c> — the prune of D12 over every folder that is not kept: the order (a restore point stops being one before its bytes go),
 /// the newest never touched, a pin that stops it, a path that is checked before it is deleted, and a link it never follows.
 /// </summary>
 public sealed class BackupRetentionTests

@@ -34,7 +34,7 @@ internal sealed record BackupRunOutcome(int Exit, string Result, string Reason, 
 }
 
 /// <summary>
-/// The supervisor of a backup run (D5 of <c>todo/PLAN_data_folder_backup.md</c>): it takes the lease, writes a new run id, starts the worker, and enforces the three
+/// The supervisor of a backup run (D5 of <c>research/PLAN_data_folder_backup.md</c>): it takes the lease, writes a new run id, starts the worker, and enforces the three
 /// limits. It touches only LOCAL files; every call on the backup folder is the worker's.
 /// </summary>
 /// <remarks>

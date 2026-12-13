@@ -1,6 +1,6 @@
 namespace CoaiMcp.Server;
 
-/// <summary>Where one installation's backups live inside the folder a person named (D3 of <c>todo/PLAN_data_folder_backup.md</c>): <c>&lt;folder&gt;/coai-backups/&lt;name&gt;/</c>.</summary>
+/// <summary>Where one installation's backups live inside the folder a person named (D3 of <c>research/PLAN_data_folder_backup.md</c>): <c>&lt;folder&gt;/coai-backups/&lt;name&gt;/</c>.</summary>
 /// <param name="Name">The data side when one is set, else <see cref="DefaultName"/>.</param>
 /// <param name="Location">The home's path. Never made by this type — a home is made only by a person's press.</param>
 public sealed record BackupHome(string Name, string Location)

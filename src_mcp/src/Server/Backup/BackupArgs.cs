@@ -2,7 +2,7 @@ using CoaiMcp.Store;
 
 namespace CoaiMcp.Server;
 
-/// <summary>What <c>--backup</c> was asked to do (D13 of <c>todo/PLAN_data_folder_backup.md</c>).</summary>
+/// <summary>What <c>--backup</c> was asked to do (D13 of <c>research/PLAN_data_folder_backup.md</c>).</summary>
 /// <param name="PassedFlags">The flags the supervisor hands its worker, spelled as they were given, so the worker reads the settings the same way.</param>
 internal sealed record BackupArgs(
     bool IfDue, bool Detach, bool StartNew, bool AllowSameVolume, bool Adopt, bool Worker, string RunId, string DataDir, string To, IReadOnlyList<string> PassedFlags)

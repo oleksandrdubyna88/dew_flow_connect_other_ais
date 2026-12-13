@@ -7,7 +7,7 @@ import { type TestContext, test } from 'node:test';
 import { backupHomeInside, backupOfferAfterMove, backupOfferOf, deleteRefusalForBackup, deleteRefusalForRealPaths } from '../dataMove';
 
 /**
- * E4.S4 of `todo/PLAN_data_folder_backup.md` (D17): after a move, the last notice offers **Back up to the old drive**; and the delete of the old folder refuses while a backup home is inside it. Both are
+ * E4.S4 of `research/PLAN_data_folder_backup.md` (D17): after a move, the last notice offers **Back up to the old drive**; and the delete of the old folder refuses while a backup home is inside it. Both are
  * pure rules over paths, tested with the platform's own comparison handed in.
  */
 

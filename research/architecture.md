@@ -1952,7 +1952,7 @@ at once and returns one reply (a single consultant's reply is unchanged, byte fo
 first, `also-<kind>-<name>` for a further one), `--consultants` has one row per consultant with a `consultant` member (the first row of a kind keeps its place), and `--check-consultant` takes `--consultant <name>`.
 Moving the `<kind>` health files when the person changes which consultant is first is the extension's, in the same write as its settings save (E2), and the Cons tab draws one health block and one Check per consultant. The two halves spell the health key alike on every OS. Details: [module_server.md](module_server.md) and [module_extension.md](module_extension.md).
 
-### The data folder is backed up by a detached process (2026-12-11, E1 and E2 of `todo/PLAN_data_folder_backup.md`)
+### The data folder is backed up by a detached process (2026-12-11, E1 and E2 of `research/PLAN_data_folder_backup.md`)
 
 The serving `coai-mcp` never copies a byte and never opens the backup folder. After its start is ready and a delay it looks at local files and, when a backup is due, starts a detached `coai-mcp --backup --if-due`; that process is the supervisor, it holds the lease on this side's data folder, and it starts the worker that makes every call on the backup folder. A person's press (`--backup --start-new-series`, `--backup --detach`) enters through the same two processes.
 

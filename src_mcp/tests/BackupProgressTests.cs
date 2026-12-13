@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate fix 6 of E1 (<c>todo/PLAN_data_folder_backup.md</c>): bytes count as progress while a file is being copied and read back (not when it is done), and also while the
+/// Code-gate fix 6 of E1 (<c>research/PLAN_data_folder_backup.md</c>): bytes count as progress while a file is being copied and read back (not when it is done), and also while the
 /// run hashes and compresses its own local files, so the stall limit ends a blocked call and never a healthy long one.
 /// </summary>
 public sealed class BackupProgressTests

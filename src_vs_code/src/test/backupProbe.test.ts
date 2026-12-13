@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { BACKUP_LIVE_EVERY_MS, BACKUP_RETRY_LIMIT, BackupProbe, type BackupProbeHost } from '../backupProbe';
 
 /**
- * E4.S2.T2 of `todo/PLAN_data_folder_backup.md` (D15): the probe reads the state when the block is drawn and, while a run is live, again on a timer. A read that FAILS while the last known status was live is tried
+ * E4.S2.T2 of `research/PLAN_data_folder_backup.md` (D15): the probe reads the state when the block is drawn and, while a run is live, again on a timer. A read that FAILS while the last known status was live is tried
  * again a bounded number of times; a terminal status or a hidden block ends the timer.
  */
 

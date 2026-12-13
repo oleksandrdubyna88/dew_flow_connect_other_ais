@@ -8,7 +8,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S6.T5 of <c>todo/PLAN_data_folder_backup.md</c> — <c>--backup</c> and <c>--backup-status</c> through the REAL binary, the way a person's scheduler runs them: a series, a first
+/// E1.S6.T5 of <c>research/PLAN_data_folder_backup.md</c> — <c>--backup</c> and <c>--backup-status</c> through the REAL binary, the way a person's scheduler runs them: a series, a first
 /// backup with a live writer, a second run that copies only what changed, a slow folder that makes a second run exit 75, and a killed run that reads <c>interrupted</c>.
 /// Every folder is a temp folder named to the child; only processes this test started are ever killed, by their own handle.
 /// </summary>

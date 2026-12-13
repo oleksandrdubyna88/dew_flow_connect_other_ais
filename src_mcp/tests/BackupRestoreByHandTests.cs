@@ -7,7 +7,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E3.S2 of <c>todo/PLAN_data_folder_backup.md</c> (D16): the procedure by hand gives exactly the files of the chosen manifest. A series with a file added, one changed and one deleted is restored by
+/// E3.S2 of <c>research/PLAN_data_folder_backup.md</c> (D16): the procedure by hand gives exactly the files of the chosen manifest. A series with a file added, one changed and one deleted is restored by
 /// the command and by the script; the two results are the same set of files, hash by hash, and the deleted file is in neither. The script refuses what the manifest rules refuse and names a damaged file.
 /// The README and the help text say how.
 /// </summary>

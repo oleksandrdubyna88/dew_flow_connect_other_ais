@@ -22,7 +22,7 @@ internal sealed record BackupWorkerOptions(BackupSettings Settings, string RunId
 }
 
 /// <summary>
-/// The worker of a backup run (D5, D8 to D11 of <c>todo/PLAN_data_folder_backup.md</c>): the only process that calls the backup folder. It checks the folder (D3),
+/// The worker of a backup run (D5, D8 to D11 of <c>research/PLAN_data_folder_backup.md</c>): the only process that calls the backup folder. It checks the folder (D3),
 /// tidies what earlier runs left, snapshots the database, lists the set, copies every file with its proof (<see cref="BackupFileCopy"/>), writes the manifest and
 /// <c>complete.json</c> last, and renames its folder. Everything it writes goes into its OWN <c>&lt;id&gt;.partial</c>.
 /// </summary>

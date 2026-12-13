@@ -1,7 +1,7 @@
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// How often a serving process looks at whether a backup is due (D4 of <c>todo/PLAN_data_folder_backup.md</c>): once, 2 to 3 minutes after the start is ready — the random minute keeps seven
+/// How often a serving process looks at whether a backup is due (D4 of <c>research/PLAN_data_folder_backup.md</c>): once, 2 to 3 minutes after the start is ready — the random minute keeps seven
 /// sessions that start together from launching together — and then every 30 minutes while the server lives.
 /// </summary>
 /// <remarks>

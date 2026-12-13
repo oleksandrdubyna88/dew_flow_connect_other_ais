@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4.T4 and T6 of <c>todo/PLAN_data_folder_backup.md</c> — what one worker run does to the home (D5, D10): its own <c>.partial</c> folder, <c>manifest.json</c>, then
+/// E1.S4.T4 and T6 of <c>research/PLAN_data_folder_backup.md</c> — what one worker run does to the home (D5, D10): its own <c>.partial</c> folder, <c>manifest.json</c>, then
 /// <c>complete.json</c> LAST, then the rename; a run stopped after any step leaves no restore point and the next run completes; a worker that is not known dead has its
 /// folder quarantined; a worker that is superseded stops.
 /// </summary>

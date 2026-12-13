@@ -959,7 +959,7 @@ const SCENARIOS: readonly Scenario[] = [
     run: twoCliPathFieldsKeepThisSidesValueInARealEditor,
   },
   {
-    // E4.S3 of todo/PLAN_data_folder_backup.md: the two backup settings reach the file the server reads, and the defaults write nothing.
+    // E4.S3 of research/PLAN_data_folder_backup.md: the two backup settings reach the file the server reads, and the defaults write nothing.
     // What it does and does not drive is in `backupSettingsScenario.ts`.
     name: 'the backup schedule and folder reach the server\'s settings file, and the defaults write nothing',
     run: theBackupSettingsReachTheServerInARealEditor,

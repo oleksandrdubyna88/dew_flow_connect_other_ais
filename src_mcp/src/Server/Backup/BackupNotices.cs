@@ -3,7 +3,7 @@ using CoaiMcp.Core.Notices;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The one notice a failed backup writes (D14 of <c>todo/PLAN_data_folder_backup.md</c>): code <c>backup-failed</c>, the subject is the reason word, the title says what
+/// The one notice a failed backup writes (D14 of <c>research/PLAN_data_folder_backup.md</c>): code <c>backup-failed</c>, the subject is the reason word, the title says what
 /// failed and the cure says what to do. At most one for each reason for each backup day while the failures go on. Nothing else here writes a notice: a success, "nothing due",
 /// a lease held, no folder chosen and one interrupted run are not failures.
 /// </summary>

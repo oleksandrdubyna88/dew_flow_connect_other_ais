@@ -1,6 +1,6 @@
 namespace CoaiMcp.Server;
 
-/// <summary>What a backup does with one entry of the data folder (D7 of <c>todo/PLAN_data_folder_backup.md</c>) — the <c>backup</c> field of <c>shared/data-inventory.json</c>.</summary>
+/// <summary>What a backup does with one entry of the data folder (D7 of <c>research/PLAN_data_folder_backup.md</c>) — the <c>backup</c> field of <c>shared/data-inventory.json</c>.</summary>
 public enum BackupFate
 {
     /// <summary>Never in a backup: <c>"backup": false</c>.</summary>
@@ -28,7 +28,7 @@ public sealed record BackupEntry(string Path, bool IsDirectory, BackupFate Fate,
 
 /// <summary>
 /// The server's backup set, as code, held level with <c>shared/data-inventory.json</c> by <c>BackupSetTests</c> (E1.S3.T2 of
-/// <c>todo/PLAN_data_folder_backup.md</c>). The one road that answers "may this path be in a backup": the manifest, the incremental
+/// <c>research/PLAN_data_folder_backup.md</c>). The one road that answers "may this path be in a backup": the manifest, the incremental
 /// reference check, the prune and the restore all ask <see cref="Includes"/> (D19).
 /// </summary>
 /// <remarks>

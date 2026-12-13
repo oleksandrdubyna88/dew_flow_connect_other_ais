@@ -1,7 +1,7 @@
 import type { SpawnServer } from './setupClients';
 
 /**
- * The window's one backup check at start — E4.S5.T1 of `todo/PLAN_data_folder_backup.md` (D6, D13).
+ * The window's one backup check at start — E4.S5.T1 of `research/PLAN_data_folder_backup.md` (D6, D13).
  *
  * <p>Run by the install module after its own work (`installWork.ts`), never by `activate`: the budget of the cold start stays what it was. The server decides everything: with `--if-due` it evaluates the
  * schedule first and exits 0 at once when nothing is due (no supervisor is started, nothing waits); when a backup is due it starts the supervisor detached, which outlives this window. A backup that fails

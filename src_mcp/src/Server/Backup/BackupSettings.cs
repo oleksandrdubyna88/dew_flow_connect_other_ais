@@ -15,7 +15,7 @@ public static class BackupKeys
 }
 
 /// <summary>
-/// The backup settings (D2 and D3 of <c>todo/PLAN_data_folder_backup.md</c>), read from the layered settings — the environment a server is started with, which
+/// The backup settings (D2 and D3 of <c>research/PLAN_data_folder_backup.md</c>), read from the layered settings — the environment a server is started with, which
 /// the extension's settings file becomes. <b>Nothing here asks the disk</b>: the folder is often a network share, and a check of one can hang. What the
 /// disk says is the business of the last backup attempt.
 /// </summary>

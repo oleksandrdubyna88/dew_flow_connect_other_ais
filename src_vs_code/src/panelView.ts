@@ -210,7 +210,7 @@ export interface PanelState {
    * for the reason {@link teamServers} is.
    */
   readonly consultantHealth?: ConsultantHealthState | undefined;
-  /** The Backup block of Setup › MCP server (E4.S2 of todo/PLAN_data_folder_backup.md): what `--backup-status` last said, with the last press's answer — `undefined` while that tab is not showing. */
+  /** The Backup block of Setup › MCP server (E4.S2 of research/PLAN_data_folder_backup.md): what `--backup-status` last said, with the last press's answer — `undefined` while that tab is not showing. */
   readonly backup?: BackupViewInput | undefined;
   /** The last `also` this extension wrote for each caller — what lets the Consultant tab notice an older window took it away (D14). */
   readonly consultAlsoMemory?: AlsoMemory | undefined;

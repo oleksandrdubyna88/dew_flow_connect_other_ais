@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate fix 4 of E1 (<c>todo/PLAN_data_folder_backup.md</c>): the database snapshot of a run is staged in a folder of that run's own, so a late, abandoned worker can only
+/// Code-gate fix 4 of E1 (<c>research/PLAN_data_folder_backup.md</c>): the database snapshot of a run is staged in a folder of that run's own, so a late, abandoned worker can only
 /// ever empty its own; a stale folder of another run goes only when that run's worker is known gone; and a run's own folder goes when the run ends.
 /// </summary>
 public sealed class BackupStagingTests

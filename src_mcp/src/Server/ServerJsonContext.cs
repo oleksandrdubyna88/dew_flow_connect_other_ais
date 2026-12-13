@@ -390,7 +390,7 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(Migrations.MigrateV2Report))]
 [JsonSerializable(typeof(Migrations.MigrateV2Notice))]
 [JsonSerializable(typeof(Migrations.MigrateV2Marker))]
-// The data folder backup (todo/PLAN_data_folder_backup.md, E1.S4): its local files and the files of a restore point.
+// The data folder backup (research/PLAN_data_folder_backup.md, E1.S4): its local files and the files of a restore point.
 [JsonSerializable(typeof(BackupState))]
 [JsonSerializable(typeof(BackupIdentity))]
 [JsonSerializable(typeof(BackupProgress))]

@@ -1,7 +1,7 @@
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The restore of D16 of <c>todo/PLAN_data_folder_backup.md</c>: a restore point of a backup home comes back as a NEW data folder, every file checked, from a manifest that is not
+/// The restore of D16 of <c>research/PLAN_data_folder_backup.md</c>: a restore point of a backup home comes back as a NEW data folder, every file checked, from a manifest that is not
 /// trusted. It never writes into a data folder in place; it writes a staging folder (beside a target that is new, inside one that exists and is empty) and puts it in place only when every file passed.
 /// </summary>
 /// <remarks>

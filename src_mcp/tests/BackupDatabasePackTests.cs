@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4 of <c>todo/PLAN_data_folder_backup.md</c> — the owner's compression rule for the database snapshot (decided 2026-12-11): gzip, fastest, when THIS snapshot
+/// E1.S4 of <c>research/PLAN_data_folder_backup.md</c> — the owner's compression rule for the database snapshot (decided 2026-12-11): gzip, fastest, when THIS snapshot
 /// compresses 2 to 1 or better, else the plain file; the manifest says which; both hashes are kept.
 /// </summary>
 public sealed class BackupDatabasePackTests

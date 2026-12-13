@@ -3,7 +3,7 @@ using CoaiMcp.Runners.Processes;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// What a run does to the folders an earlier run left in the home (D5 of <c>todo/PLAN_data_folder_backup.md</c>). It is the worker's job — it is the only
+/// What a run does to the folders an earlier run left in the home (D5 of <c>research/PLAN_data_folder_backup.md</c>). It is the worker's job — it is the only
 /// process that calls the backup folder — and it runs before the new run writes anything.
 /// </summary>
 /// <remarks>

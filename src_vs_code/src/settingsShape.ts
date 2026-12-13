@@ -122,7 +122,7 @@ export interface CoaiSettings {
   readonly vibeHomesDirectory: string;
 
   /**
-   * How often the data folder is backed up — `COAI_BACKUP_SCHEDULE` on the wire (D2 of `todo/PLAN_data_folder_backup.md`): `off`, `daily` (the first check after 05:00) or
+   * How often the data folder is backed up — `COAI_BACKUP_SCHEDULE` on the wire (D2 of `research/PLAN_data_folder_backup.md`): `off`, `daily` (the first check after 05:00) or
    * `every12h`. Kept as the WORD the person saved, whatever it is: the server refuses an unknown word and says so (the page shows its sentence), so an unknown one is carried and never read as `daily`.
    * Written only when it is not `daily`, the server's own default.
    */
@@ -491,7 +491,7 @@ export function envBlock(
   if (settings.vibeHomesDirectory) {
     env['COAI_CONSULTANT_HOMES'] = settings.vibeHomesDirectory;
   }
-  // The data folder backup (D2 of todo/PLAN_data_folder_backup.md): the schedule only when it is not the server's own default, the folder only when there is one. With no folder nothing is backed up.
+  // The data folder backup (D2 of research/PLAN_data_folder_backup.md): the schedule only when it is not the server's own default, the folder only when there is one. With no folder nothing is backed up.
   if (settings.backupSchedule !== BACKUP_SCHEDULE_DEFAULT) {
     env['COAI_BACKUP_SCHEDULE'] = settings.backupSchedule;
   }

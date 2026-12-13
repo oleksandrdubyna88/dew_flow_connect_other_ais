@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S5.T2 of <c>todo/PLAN_data_folder_backup.md</c> — what a worker does with the last restore point (D11): the local copies of the manifests, the <c>holds</c>
+/// E1.S5.T2 of <c>research/PLAN_data_folder_backup.md</c> — what a worker does with the last restore point (D11): the local copies of the manifests, the <c>holds</c>
 /// files, the check that the bytes a carried entry names are still in the home, and the fall back to the home when a local copy is lost or does not match.
 /// </summary>
 public sealed class BackupIncrementalTests

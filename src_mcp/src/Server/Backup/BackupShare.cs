@@ -19,7 +19,7 @@ internal abstract record ShareText
 }
 
 /// <summary>
-/// The one road from the backup share to this process for a restore (D16, D19 of <c>todo/PLAN_data_folder_backup.md</c>). The share is not trusted: other software can write
+/// The one road from the backup share to this process for a restore (D16, D19 of <c>research/PLAN_data_folder_backup.md</c>). The share is not trusted: other software can write
 /// it, so a file there may be a link to something else. Every read opens the file by the no-follow road (<see cref="HandleRead.Open"/>: <c>O_NOFOLLOW</c> and a regular file on
 /// Linux and macOS, the handle's final path on Windows) and shows the OPENED handle to be the entry under the home's real path, so a link in the file or in any folder above it
 /// is refused — not found by a check that a swap could pass.

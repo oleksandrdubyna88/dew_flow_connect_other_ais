@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate fixes 0 and 3 of E2 (<c>todo/PLAN_data_folder_backup.md</c>): the observer of a look is registered BEFORE the caller's cancellation can be thrown, and the fault of a look
+/// Code-gate fixes 0 and 3 of E2 (<c>research/PLAN_data_folder_backup.md</c>): the observer of a look is registered BEFORE the caller's cancellation can be thrown, and the fault of a look
 /// that was given up on is told through the logger the seams carry — never to the console.
 /// </summary>
 public sealed class BackupE2GateFolderTests

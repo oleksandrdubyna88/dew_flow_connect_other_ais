@@ -3,7 +3,7 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The ONE validator of a manifest (D19 of <c>todo/PLAN_data_folder_backup.md</c>), used by the restore, the prune, the incremental reference check and
+/// The ONE validator of a manifest (D19 of <c>research/PLAN_data_folder_backup.md</c>), used by the restore, the prune, the incremental reference check and
 /// <c>--adopt-series</c>. A manifest is read from a share that other software can write: every path, id and hash in it is untrusted until this has said yes.
 /// One bad entry refuses the whole manifest (<c>bad-manifest</c>) before anything is written or deleted.
 /// </summary>

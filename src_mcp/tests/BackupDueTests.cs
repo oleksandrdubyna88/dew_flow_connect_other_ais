@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S1.T1 of <c>todo/PLAN_data_folder_backup.md</c> — the due rule of D4, as a table. It is one pure function over the schedule, the history and a clock, so
+/// E1.S1.T1 of <c>research/PLAN_data_folder_backup.md</c> — the due rule of D4, as a table. It is one pure function over the schedule, the history and a clock, so
 /// every row is a moment typed in local time of a zone the test builds: the rule is about the person's calendar, and a machine in another zone must not change a row.
 /// </summary>
 public sealed class BackupDueTests

@@ -7,7 +7,7 @@ import { InstallWork, type InstallPorts } from '../installWork';
 import type { SpawnServer } from '../setupClients';
 
 /**
- * E4.S5.T1 of `todo/PLAN_data_folder_backup.md`: the install module's one spawn of `--backup --detach --if-due`, after its work. It exits at once when nothing is due (no spawn of a supervisor, no wait),
+ * E4.S5.T1 of `research/PLAN_data_folder_backup.md`: the install module's one spawn of `--backup --detach --if-due`, after its work. It exits at once when nothing is due (no spawn of a supervisor, no wait),
  * and an older binary (exit 64) is silent. Everything the server has to say about a failed backup it says itself, as a notice; the extension never tells a person about this spawn.
  */
 

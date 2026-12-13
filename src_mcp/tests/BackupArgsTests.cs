@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CoaiMcp.Tests;
 
-/// <summary>E1.S6.T1 of <c>todo/PLAN_data_folder_backup.md</c> — the arguments of <c>--backup</c> (D13): an unknown, repeated or contradictory one is a refusal that says so, never ignored.</summary>
+/// <summary>E1.S6.T1 of <c>research/PLAN_data_folder_backup.md</c> — the arguments of <c>--backup</c> (D13): an unknown, repeated or contradictory one is a refusal that says so, never ignored.</summary>
 public sealed class BackupArgsTests
 {
     private static readonly string Id = BackupKit.Id(1);

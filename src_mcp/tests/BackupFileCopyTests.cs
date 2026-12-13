@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S3.T4 and T5 of <c>todo/PLAN_data_folder_backup.md</c> — copy ONE file and prove it (D9): the stamp around the read, the hash, the write, the read-back, the
+/// E1.S3.T4 and T5 of <c>research/PLAN_data_folder_backup.md</c> — copy ONE file and prove it (D9): the stamp around the read, the hash, the write, the read-back, the
 /// three tries, the append-only exception. The seams stand where a live writer and a bad disk would act. The definition of done is the first test of the damaged copy:
 /// no file is counted as stored without an equal read-back hash.
 /// </summary>

@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate findings 5, 6, 9, 10 and 1 of E2 (<c>todo/PLAN_data_folder_backup.md</c>): the settings of a detached run reach it on EVERY launch road with one override rule; the carry
+/// Code-gate findings 5, 6, 9, 10 and 1 of E2 (<c>research/PLAN_data_folder_backup.md</c>): the settings of a detached run reach it on EVERY launch road with one override rule; the carry
 /// test asks the share about entries that can be carried, a folder at a time; a wait that ended is "outcome unknown" and names <c>--backup-status</c>; the lister takes the role jobs'
 /// own decision of a terminal state; and no backup file is a <c>partial</c> class.
 /// </summary>

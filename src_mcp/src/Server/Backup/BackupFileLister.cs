@@ -10,7 +10,7 @@ internal sealed record BackupListProblem(string Path, string Sentence);
 internal sealed record BackupListing(IReadOnlyList<BackupListed> Files, IReadOnlyList<BackupLeftOut> LeftOut, BackupListProblem? Problem = null);
 
 /// <summary>
-/// The manifest builder's list (E1.S4 of <c>todo/PLAN_data_folder_backup.md</c>): every file of the data folder that <see cref="BackupSet"/> says is copied, minus
+/// The manifest builder's list (E1.S4 of <c>research/PLAN_data_folder_backup.md</c>): every file of the data folder that <see cref="BackupSet"/> says is copied, minus
 /// the files that mean something only to a process that is alive. Each left-out file is named with its reason, in the manifest, so a person reading it can see what
 /// a backup does not hold and why.
 /// </summary>

@@ -6,7 +6,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 
 namespace CoaiMcp.Tests;
 
-/// <summary>E3.S1.T2 of <c>todo/PLAN_data_folder_backup.md</c> (D16, D13): the arguments of <c>--backup-restore</c>, what it prints and the exit codes (0, 65, 74 — never 64), and where the mode is classified.</summary>
+/// <summary>E3.S1.T2 of <c>research/PLAN_data_folder_backup.md</c> (D16, D13): the arguments of <c>--backup-restore</c>, what it prints and the exit codes (0, 65, 74 — never 64), and where the mode is classified.</summary>
 public sealed class BackupRestoreModeTests
 {
     private static async Task<(int Code, JsonElement Answer, string Err)> Run(Bed bed, params string[] args)

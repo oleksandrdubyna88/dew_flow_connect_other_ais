@@ -517,7 +517,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       await deleteTheOldDataFolder(context, (directory) => countStorage(context, directory));
       await panel.render();
     }),
-    // The data folder's backup (E4.S3 of todo/PLAN_data_folder_backup.md): each press is the panel's own flow, so the palette and the Backup block are one road.
+    // The data folder's backup (E4.S3 of research/PLAN_data_folder_backup.md): each press is the panel's own flow, so the palette and the Backup block are one road.
     bridge.registerCommand('coai.backupNow', () => panel.backupNow()),
     // The argument is the move's own (`backupOfferAfterMove`), never a person's: a palette press has none and asks with the picker.
     bridge.registerCommand('coai.changeBackupDirectory', (offer?: unknown) => panel.changeBackupDirectory(backupOfferOf(offer))),

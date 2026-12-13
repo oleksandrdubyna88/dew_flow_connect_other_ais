@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Restores ONE restore point of a coai backup by hand (D16 of todo/PLAN_data_folder_backup.md), without coai-mcp.
+Restores ONE restore point of a coai backup by hand (D16 of research/PLAN_data_folder_backup.md), without coai-mcp.
 
 .DESCRIPTION
 restore-by-hand.ps1 -BackupHome <folder with coai-backup.json> -Id <dated folder, like 2026-12-11T04-12-08Z> -To <new or empty folder>

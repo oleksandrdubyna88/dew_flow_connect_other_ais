@@ -1,5 +1,5 @@
 #!/bin/sh
-# Restores ONE restore point of a coai backup by hand (D16 of todo/PLAN_data_folder_backup.md), without coai-mcp.
+# Restores ONE restore point of a coai backup by hand (D16 of research/PLAN_data_folder_backup.md), without coai-mcp.
 #
 #   restore-by-hand.sh <backup-home> <restore-point-id> <new-or-empty-folder>
 #

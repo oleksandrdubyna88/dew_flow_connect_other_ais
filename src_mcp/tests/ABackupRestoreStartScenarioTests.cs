@@ -10,7 +10,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E3.S1.T5 of <c>todo/PLAN_data_folder_backup.md</c> (D8): a restored folder STARTS with a right history. Sessions are created, changed and deleted between the snapshot of the database and the copy
+/// E3.S1.T5 of <c>research/PLAN_data_folder_backup.md</c> (D8): a restored folder STARTS with a right history. Sessions are created, changed and deleted between the snapshot of the database and the copy
 /// of the files (the snapshot is taken first, the files after), the point is restored, and the REAL binary is started on the restored folder: <c>--log</c> gives every round once, and the
 /// <c>status</c> tool loads every session — none is refused. A round whose file the snapshot did not yet know is written into the restored database by the restore's own pass
 /// (<see cref="BackupRestoreRounds"/>), with the server's own projection.

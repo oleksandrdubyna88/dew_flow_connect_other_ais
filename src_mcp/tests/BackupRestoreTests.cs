@@ -7,7 +7,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E3.S1.T2 and T3 of <c>todo/PLAN_data_folder_backup.md</c> (D16): a restore point comes back as a data folder through a staging folder beside the target, with every hash checked; a
+/// E3.S1.T2 and T3 of <c>research/PLAN_data_folder_backup.md</c> (D16): a restore point comes back as a data folder through a staging folder beside the target, with every hash checked; a
 /// damaged or missing file is named and leaves the target as it was, so a second try works; a target that is not empty or that overlaps the live data folder is refused; the series is
 /// pinned while it reads; <c>--list</c> and <c>--verify-only</c>.
 /// </summary>

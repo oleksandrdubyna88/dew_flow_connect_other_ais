@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { RESTORE_STALE_MS, endedMark, isTerminal, parseRestoreStatus, restoreEndText, restoreProgressText, yetToTell } from '../backupRestoreStatus';
 
-/** The durable status of a detached restore, read exactly (E4.S3 of `todo/PLAN_data_folder_backup.md`): the server writes it, this reads it. */
+/** The durable status of a detached restore, read exactly (E4.S3 of `research/PLAN_data_folder_backup.md`): the server writes it, this reads it. */
 
 const NOW = Date.parse('2026-12-13T12:00:00Z');
 const RUN = { runId: 'r1', id: '2026-12-01T10-01-00Z', target: '/home/me/restored', startedUtc: '2026-12-13T11:59:00Z', filesPlaced: 3 };

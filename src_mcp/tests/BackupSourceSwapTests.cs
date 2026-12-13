@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate fix 3 of E1 (<c>todo/PLAN_data_folder_backup.md</c>, SECURITY): a file listed in the data folder and swapped for a link to <c>keys/</c> before it is opened must
+/// Code-gate fix 3 of E1 (<c>research/PLAN_data_folder_backup.md</c>, SECURITY): a file listed in the data folder and swapped for a link to <c>keys/</c> before it is opened must
 /// never be followed. The open is by a handle that is shown to be the listed file (<see cref="HandleRead"/>): <c>O_NOFOLLOW</c> on the final component, and the handle's
 /// own real path compared with the listed path under the data folder's real path, so a linked FOLDER above the file is refused too. Nothing from <c>keys/</c> may reach
 /// the destination or the share. A destination that is a link is replaced, never written through.

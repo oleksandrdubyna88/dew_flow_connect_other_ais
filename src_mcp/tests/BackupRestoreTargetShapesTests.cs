@@ -7,7 +7,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Plan gate finding 1 (D16 of <c>todo/PLAN_data_folder_backup.md</c>): the targets a folder picker really returns. A picker returns an EXISTING empty folder, often inside a parent the person
+/// Plan gate finding 1 (D16 of <c>research/PLAN_data_folder_backup.md</c>): the targets a folder picker really returns. A picker returns an EXISTING empty folder, often inside a parent the person
 /// may not write to (a drive's root, a mount point). The restore stages INSIDE such a target and moves the entries up, so it never renames or deletes the target itself; it cleans up after a
 /// failure; and a target that does not exist yet in a parent that cannot be written fails with a sentence, not an exception.
 /// </summary>

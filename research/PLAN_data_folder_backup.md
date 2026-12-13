@@ -1,15 +1,15 @@
 # PLAN — the data folder is backed up on a schedule
 
-> Status: **plan gate passed (round 2, `proceed`, 2026-12-11); owner approved the drafts 2026-12-11; nothing implemented yet. Both rounds are folded in
-> (11 and 8 findings, see Changes).**
+> Status: **IMPLEMENTED, 2026-12-13.** Every part of E1 to E4 is built and passed its code gate; the deviations are the dated lines of Changes (the live check on the owner's machine waits for the
+> release: `POST_DEPLOY.md` item 14; the PowerShell scripts, the Windows detach and the host scenarios were not run on the machine that built this).
 > Scope: `src_mcp` (three new one-shot modes, a background scheduler after the start, the backup run with its
 > supervisor, its state and notices), `src_vs_code` (two settings, the Backup block on Setup › MCP server, three
 > commands, one offer in the move), `shared/data-inventory.json`, the documents. Not in scope: the Team server, the
 > hub (epoch 2), an operating-system scheduled task, making the start itself fast on a slow data folder.
 >
-> Related docs: [PLAN_paths_per_side.md](../research/PLAN_paths_per_side.md),
-> [module_extension.md](../research/module_extension.md), [module_server.md](../research/module_server.md),
-> [module_tests.md](../research/module_tests.md); the two plans of section 5.
+> Related docs: [PLAN_paths_per_side.md](PLAN_paths_per_side.md),
+> [module_extension.md](module_extension.md), [module_server.md](module_server.md),
+> [module_tests.md](module_tests.md); the two plans of section 5.
 
 ## 1. Why
 
@@ -368,8 +368,8 @@ Not done: using the old NAS copy as the first backup. It would lose the untouche
 
 | Item | Which plan builds it | The other plan's part |
 |---|---|---|
-| A fast start on a slow data folder: the writes before the transport (`Program.cs:2257-2317`) | not this plan; a follow-up of [the idle-server plan](PLAN_an_idle_server_is_idle_and_starts_at_once.md) | this plan adds nothing before the transport, only one background job after `Ready` (E2.S1) |
-| A named folder that is never created | this plan, for the backup folder (D3) | [the named-root plan](PLAN_a_named_root_that_goes_away_while_serving.md) keeps the data folder; `backup/` inside it is one more creation site for its census |
+| A fast start on a slow data folder: the writes before the transport (`Program.cs:2257-2317`) | not this plan; a follow-up of [the idle-server plan](../todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md) | this plan adds nothing before the transport, only one background job after `Ready` (E2.S1) |
+| A named folder that is never created | this plan, for the backup folder (D3) | [the named-root plan](../todo/PLAN_a_named_root_that_goes_away_while_serving.md) keeps the data folder; `backup/` inside it is one more creation site for its census |
 | The online backup of `coai.db` | this plan moves it into one shared unit, E1.S2 | `--backfill-authors` keeps its stricter "the source was quiet" check and calls the shared unit |
 
 Order: this plan can go first. The same rows are written into the two other plans in the commit that adds this
@@ -594,12 +594,12 @@ cache that answers the read-back, a run of hours, a worker the kernel will not e
 
 ## 11. Definition of Done
 
-- [ ] Every `doneWhen` line of the four epics holds, and every story's `dod`.
+- [x] Every `doneWhen` line of the four epics holds, and every story's `dod` (each epic passed its code gate).
 - [ ] On the owner's machine: with the data on the local disk and a series started on V:, the first start after
       05:00 makes a backup that the page shows as complete, with its time, its files and its size. The live check
-      is in `POST_DEPLOY.md`.
-- [ ] No key and no sign-in is in any backup.
-- [ ] The documents of D18 are written; `plan-lifecycle.mjs` is clean; the plan is promoted in the last task.
+      is in `POST_DEPLOY.md` (item 14) and runs after the release.
+- [x] No key and no sign-in is in any backup.
+- [x] The documents of D18 are written; `plan-lifecycle.mjs` is clean; the plan is promoted in the last task.
 
 ## Changes
 
@@ -687,3 +687,4 @@ Cornerstones: 3 of 17 — E1.S3, E1.S4, E2.S2.
   - the page tests run the page, and "Back up now" reports a failure of the first seconds;
   - the measured start is inside its limits with a backup due and the folder missing.
 - 2026-12-13 focused code round on 0ebc259e..b2a423c9 (proceed), 11 findings accepted and built, each RED first where a test can show it: the status read is exact (an unknown run word is unanswered and lists the legal ones; a missing or invalid count is unknown and drawn `—`); the scan of launch sites also matches a direct `Process.Start(`; `backupSchedule` is never exported; the delete of the old folder compares real paths and refuses when it cannot resolve them; the restore is durable background work (`--backup-restore --detach --status-file`, a staging folder an interrupted restore leaves is removed on the next try, a progress notification and a final notice outside the block, read back from the status file after a reload); a failed status read while the last status was live is retried up to 12 times; the PowerShell script allocates its one megabyte buffer once. Not run: the PowerShell script (no `pwsh` here).
+- 2026-12-13 promoted to `research/`: every part of E1 to E4 is built. Not proven on the machine that built it: the PowerShell scripts, a real Windows detach of the backup and of the restore, the host scenarios and `measure` (no `pwsh`, no `libnspr4`); the live check of the Definition of Done waits for the release.

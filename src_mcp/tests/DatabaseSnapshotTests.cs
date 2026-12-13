@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S2 of <c>todo/PLAN_data_folder_backup.md</c> — the one online copy of <c>coai.db</c> (D8): its inspection, the writer that commits while it is taken, the
+/// E1.S2 of <c>research/PLAN_data_folder_backup.md</c> — the one online copy of <c>coai.db</c> (D8): its inspection, the writer that commits while it is taken, the
 /// scan that says there is ONE implementation, and the measurement the plan asks for (skipped unless it is given a COPY of a real database).
 /// </summary>
 public sealed class DatabaseSnapshotTests

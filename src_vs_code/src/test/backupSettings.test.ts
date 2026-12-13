@@ -11,7 +11,7 @@ import { ALWAYS_PER_SIDE, DEFAULTS, envBlock, keptPerSide, settingsFrom } from '
 import { DEFAULT_VENDORS } from '../vendors';
 
 /**
- * E4.S1 of `todo/PLAN_data_folder_backup.md`: the two settings, and how they travel. The wire is the settings file the server reads (`COAI_BACKUP_SCHEDULE`, `COAI_BACKUP_DIR`); a pristine configuration
+ * E4.S1 of `research/PLAN_data_folder_backup.md`: the two settings, and how they travel. The wire is the settings file the server reads (`COAI_BACKUP_SCHEDULE`, `COAI_BACKUP_DIR`); a pristine configuration
  * still writes nothing, so a window that never chose a folder is byte for byte what it was.
  */
 

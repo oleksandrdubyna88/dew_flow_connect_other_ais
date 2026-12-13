@@ -7,7 +7,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Plan gate finding 6 and the jq decision (D16, D19 of <c>todo/PLAN_data_folder_backup.md</c>): the scripts of the restore by hand enforce the boundary the command enforces — no link on the way
+/// Plan gate finding 6 and the jq decision (D16, D19 of <c>research/PLAN_data_folder_backup.md</c>): the scripts of the restore by hand enforce the boundary the command enforces — no link on the way
 /// to a source file, none at the target, every destination below the staging folder by its real path — and each script, given a hostile link, refuses and writes nothing. The shell script needs
 /// <c>jq</c> and says so first, before it looks at anything else. The PowerShell script's test runs wherever <c>pwsh</c> is and a link can be made (the Windows runner of CI).
 /// </summary>

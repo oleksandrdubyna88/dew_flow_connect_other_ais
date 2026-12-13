@@ -471,7 +471,7 @@ const SETTING_ALIAS: Record<string, string> = {
   'coai.qconsultPrompts': 'base prompts',
   'coai.qconsultRoots': 'folders a disk row may read',
   'coai.vibeHomesDirectory': 'vibe and kimi homes folder',
-  // E4.S1 of todo/PLAN_data_folder_backup.md: the two backup settings, by the words the backup article uses for them.
+  // E4.S1 of research/PLAN_data_folder_backup.md: the two backup settings, by the words the backup article uses for them.
   'coai.backupDirectory': 'choose the backup folder',
   'coai.backupSchedule': 'every 12 hours',
   // E6 of PLAN_kimi_and_vibe_on_linux.md (DL6): the Kimi card's tick-box, by its own label, said in the choose-reviewers article.

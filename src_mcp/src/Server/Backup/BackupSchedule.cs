@@ -2,7 +2,7 @@ using CoaiMcp.Store;
 
 namespace CoaiMcp.Server;
 
-/// <summary>When a backup is due (D2 of <c>todo/PLAN_data_folder_backup.md</c>).</summary>
+/// <summary>When a backup is due (D2 of <c>research/PLAN_data_folder_backup.md</c>).</summary>
 public enum BackupSchedule
 {
     /// <summary>No scheduled backup.</summary>

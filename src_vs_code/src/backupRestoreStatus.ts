@@ -1,5 +1,5 @@
 /**
- * The durable record of a restore that runs detached — what `coai-mcp --backup-restore … --detach --status-file <file>` writes (E4.S3 of `todo/PLAN_data_folder_backup.md`, the backup code gate's findings on the
+ * The durable record of a restore that runs detached — what `coai-mcp --backup-restore … --detach --status-file <file>` writes (E4.S3 of `research/PLAN_data_folder_backup.md`, the backup code gate's findings on the
  * restore). The server writes it whole (a file beside it, renamed over), every few seconds while the restore lives and once more when it ends; this module only READS it. Free of `vscode`.
  *
  * <p>Read exactly: a state word that is none of `running`, `done`, `failed` is unreadable and says the legal ones; a count that is missing is unknown (absent is not zero). A `running` file whose last write is

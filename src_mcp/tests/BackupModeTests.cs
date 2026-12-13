@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S6.T1 of <c>todo/PLAN_data_folder_backup.md</c> — <c>--backup</c> in this process (D13): the one JSON object on stdout, the exit codes (never 64), the refusals of the
+/// E1.S6.T1 of <c>research/PLAN_data_folder_backup.md</c> — <c>--backup</c> in this process (D13): the one JSON object on stdout, the exit codes (never 64), the refusals of the
 /// settings, <c>--if-due</c>, the lease, the two presses, and the worker the supervisor starts. The real binary has its own scenario (<c>ABackupCliScenarioTests</c>).
 /// </summary>
 public sealed class BackupModeTests

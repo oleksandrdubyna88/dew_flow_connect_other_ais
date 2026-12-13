@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S1.T2 and T3 of <c>todo/PLAN_data_folder_backup.md</c> — the backup settings read from the layered settings (the environment the extension's settings
+/// E1.S1.T2 and T3 of <c>research/PLAN_data_folder_backup.md</c> — the backup settings read from the layered settings (the environment the extension's settings
 /// file becomes), the overlap rule on the SPELLED paths, and the home path. Nothing here may ask the disk: a backup folder is often a network share that hangs.
 /// </summary>
 public sealed class BackupSettingsTests

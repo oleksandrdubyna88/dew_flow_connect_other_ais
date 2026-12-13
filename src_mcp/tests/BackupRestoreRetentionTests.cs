@@ -5,7 +5,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 
 namespace CoaiMcp.Tests;
 
-/// <summary>E3.S1.T6 of <c>todo/PLAN_data_folder_backup.md</c> (D12): a restore that overlaps a backup's prune — the prune stops while the pin lives, the restore is exact, a later run prunes, and a pin older than 24 hours blocks nothing.</summary>
+/// <summary>E3.S1.T6 of <c>research/PLAN_data_folder_backup.md</c> (D12): a restore that overlaps a backup's prune — the prune stops while the pin lives, the restore is exact, a later run prunes, and a pin older than 24 hours blocks nothing.</summary>
 public sealed class BackupRestoreRetentionTests
 {
     private static void Change(TempDir data, int minute) => BackupKit.Put(data, "sessions/a.json", $"{{\"a\":{minute}}}");

@@ -26,7 +26,7 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
   bugzServer: 'https://bugs.example/',
   // D8 of PLAN_vibe_live_round_fixes.md: a folder the person made, short and local; reaches the server as COAI_CONSULTANT_HOMES.
   vibeHomesDirectory: 'C:/coai-homes',
-  // D2 of todo/PLAN_data_folder_backup.md: a schedule word the server accepts and a folder; they reach it as COAI_BACKUP_SCHEDULE and COAI_BACKUP_DIR.
+  // D2 of research/PLAN_data_folder_backup.md: a schedule word the server accepts and a folder; they reach it as COAI_BACKUP_SCHEDULE and COAI_BACKUP_DIR.
   backupSchedule: 'every12h',
   backupDirectory: 'V:/backups',
   // DL6 of PLAN_kimi_and_vibe_on_linux.md (E6): the default-off admission of a Kimi sign-in folder on network storage; reaches the server as COAI_KIMI_ALLOW_NETWORK_SIGNIN.

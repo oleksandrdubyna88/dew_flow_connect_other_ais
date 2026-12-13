@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S6.T3 of <c>todo/PLAN_data_folder_backup.md</c> — <c>--backup-status</c> (D13): local files only, nothing made on disk, a <c>running</c> record with a free lease reads
+/// E1.S6.T3 of <c>research/PLAN_data_folder_backup.md</c> — <c>--backup-status</c> (D13): local files only, nothing made on disk, a <c>running</c> record with a free lease reads
 /// <c>interrupted</c> and with a held lease <c>live</c>, and an unknown schedule word is shown rather than hidden.
 /// </summary>
 public sealed class BackupStatusModeTests

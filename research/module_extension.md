@@ -14407,7 +14407,7 @@ Under each picker of the Cons tab the page now draws that consultant's own healt
 
 **Tests.** `consultantFurther.test.ts`, `consultantHealthMany.test.ts`, `consultantManyHealthPage.test.ts` (the page RUN), additions to `consultantHealth.test.ts`, `consultantHealthHost.test.ts`, `consultantCheckRun.test.ts` and `helpCoverage.test.ts`, and the seam leg (see `research/module_tests.md`).
 
-## The Backup block in Settings, its commands and the start check (2026-12-13, E4 of `todo/PLAN_data_folder_backup.md`)
+## The Backup block in Settings, its commands and the start check (2026-12-13, E4 of `research/PLAN_data_folder_backup.md`)
 
 The server makes the backups (`module_server.md`, *The data folder backup*); the extension lets a person choose the folder and the schedule, see what happened, restore, and start a due backup at a window start. It never copies a byte and never opens the backup folder itself: everything it knows comes from `coai-mcp --backup-status` and the answers of `--backup`, `--backup-restore`.
 

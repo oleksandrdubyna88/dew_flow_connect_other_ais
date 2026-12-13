@@ -43,7 +43,7 @@
     "rounds there, and a copy of coai.db alone loses exactly those - the newest ones - and reports",
     "that it worked.",
     "",
-    "THE `backup` FIELD IS WHAT A BACKUP OF THE DATA FOLDER DOES WITH THE ENTRY (todo/PLAN_data_folder_backup.md, D7).",
+    "THE `backup` FIELD IS WHAT A BACKUP OF THE DATA FOLDER DOES WITH THE ENTRY (research/PLAN_data_folder_backup.md, D7).",
     "  true       - copied, file by file, each proved by its SHA-256. Everything with move: true is backup: true, except the database.",
     "  \"snapshot\" - coai.db only: taken by SQLite's online backup into a local staging file, never copied as a file. The two sidecars are false:",
     "               the snapshot holds the rows of the write-ahead log.",

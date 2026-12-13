@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4.T1, T5 and T6 of <c>todo/PLAN_data_folder_backup.md</c> — the supervisor (D5): the lease and its three tries, <c>state.json</c> as the supervisor's own file, the
+/// E1.S4.T1, T5 and T6 of <c>research/PLAN_data_folder_backup.md</c> — the supervisor (D5): the lease and its three tries, <c>state.json</c> as the supervisor's own file, the
 /// three limits ended from outside, a worker that never returns, and the interrupted run recorded once and then as a failure. The workers here are the real worker
 /// run in this process, or fakes that hang, beat without moving, or never finish.
 /// </summary>

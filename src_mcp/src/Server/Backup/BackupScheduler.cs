@@ -31,7 +31,7 @@ internal sealed record BackupSchedulerOptions(
     Func<string, string?> Env, TimeProvider Clock, BackupPace Pace, Serilog.ILogger Log, Func<DetachSpec, CancellationToken, Task<DetachResult>>? Launch = null);
 
 /// <summary>
-/// The scheduler of a serving process (D4 and D6 of <c>todo/PLAN_data_folder_backup.md</c>): after the start is READY and the delay, it decides whether a backup is due, probes the lease, and starts
+/// The scheduler of a serving process (D4 and D6 of <c>research/PLAN_data_folder_backup.md</c>): after the start is READY and the delay, it decides whether a backup is due, probes the lease, and starts
 /// <c>coai-mcp --backup --if-due</c> detached; then it looks again every 30 minutes until serving ends. Nothing is added before the transport.
 /// </summary>
 /// <remarks>

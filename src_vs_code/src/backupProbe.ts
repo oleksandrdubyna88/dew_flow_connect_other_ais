@@ -2,7 +2,7 @@ import { type BackupStatus, parseBackupStatus } from './backupStatus';
 import type { BackupProbeShown } from './backupView';
 
 /**
- * `coai-mcp --backup-status`, asked by a render and NEVER awaited by one — E4.S2.T2 of `todo/PLAN_data_folder_backup.md` (D15).
+ * `coai-mcp --backup-status`, asked by a render and NEVER awaited by one — E4.S2.T2 of `research/PLAN_data_folder_backup.md` (D15).
  *
  * <p>The `consultantsProbe.ts` shape, for its reason: {@link BackupProbe.shown} answers from what is already known and starts a spawn for what is stale; the spawn asks for a repaint only when what is drawn
  * CHANGED, so a repaint cannot start the next read for ever. The state is read when the block is drawn, and — the one thing the consultant probe does not do — again every 5 seconds while a run is live and

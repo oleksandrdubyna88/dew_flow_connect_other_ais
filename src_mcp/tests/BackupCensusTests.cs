@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S6 of <c>todo/PLAN_data_folder_backup.md</c>, the coordinator's decision on the two top-level files outside the inventory: a top-level name in a data folder the tests
+/// E1.S6 of <c>research/PLAN_data_folder_backup.md</c>, the coordinator's decision on the two top-level files outside the inventory: a top-level name in a data folder the tests
 /// build that no backup entry covers is red. Read from folders the PRODUCT's own writers made (never the owner's live folder), so a new file a writer starts to make is caught
 /// here before a backup silently leaves it out.
 /// </summary>

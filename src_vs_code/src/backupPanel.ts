@@ -18,7 +18,7 @@ import { notify } from './notify';
 import { reportRefusal, saveSetting } from './sideConfig';
 
 /**
- * The Backup block's host half — probe, last answer, and the presses — composed with `vscode` (E4.S2 and E4.S3 of `todo/PLAN_data_folder_backup.md`).
+ * The Backup block's host half — probe, last answer, and the presses — composed with `vscode` (E4.S2 and E4.S3 of `research/PLAN_data_folder_backup.md`).
  *
  * <p>Wiring only, like `consultantHealthPanel.ts`: every decision is in a module a test reaches — `backupProbe.ts` (never awaited by a render, polled only while a run is live and the block is showing),
  * `backupFlows.ts` (each press over fake ports), `backupView.ts` (what each state says). What is here is the ports: the spawn through `serverRun` (the door that carries this window's data folder), the

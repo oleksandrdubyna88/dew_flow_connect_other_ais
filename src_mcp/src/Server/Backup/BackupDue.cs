@@ -12,7 +12,7 @@ public sealed record BackupHistory(DateTimeOffset? LastSuccessStartUtc, DateTime
 public readonly record struct BackupDueAnswer(bool Due, string Reason);
 
 /// <summary>
-/// The due rule (D4 of <c>todo/PLAN_data_folder_backup.md</c>): ONE pure function over the schedule, the history and a clock. It reads no file and asks no disk;
+/// The due rule (D4 of <c>research/PLAN_data_folder_backup.md</c>): ONE pure function over the schedule, the history and a clock. It reads no file and asks no disk;
 /// the caller reads the state file and passes what it says.
 /// </summary>
 /// <remarks>

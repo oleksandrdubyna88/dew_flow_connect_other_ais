@@ -1,7 +1,7 @@
 import { spelledForTheOtherOs } from './pathFamily';
 
 /**
- * The three words of `coai.backupSchedule` (D2 of `todo/PLAN_data_folder_backup.md`), the one list the setting, the page's select and the server's own refusal agree on.
+ * The three words of `coai.backupSchedule` (D2 of `research/PLAN_data_folder_backup.md`), the one list the setting, the page's select and the server's own refusal agree on.
  *
  * <p>Pure and `vscode`-free, like `settingsShape.ts`, which reads the default from here. The server decides what an unknown word means: it refuses it, lists these three and writes
  * nothing, and `--backup-status` carries that sentence, so the extension carries an unknown word to it and never reads one as `daily`.</p>

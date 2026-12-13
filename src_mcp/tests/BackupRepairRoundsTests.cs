@@ -9,7 +9,7 @@ using static CoaiMcp.Tests.BackupByHandKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Plan gate finding 5 (D16 of <c>todo/PLAN_data_folder_backup.md</c>): a restore by hand must repair the rounds too. A backup takes the database snapshot first and the session files after it, so
+/// Plan gate finding 5 (D16 of <c>research/PLAN_data_folder_backup.md</c>): a restore by hand must repair the rounds too. A backup takes the database snapshot first and the session files after it, so
 /// a restored session file can hold a round the restored database does not; the command repairs that before it puts the folder in place. By hand there is one more step that does the same on any
 /// folder — <c>coai-mcp --backup-restore --repair-rounds &lt;data folder&gt;</c> — which the script runs (when <c>coai-mcp</c> is on the path) or names.
 /// </summary>

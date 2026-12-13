@@ -1,5 +1,5 @@
 /**
- * What `coai-mcp --backup-status` and the other `--backup` modes answer, read for the extension (E4 of `todo/PLAN_data_folder_backup.md`, D13).
+ * What `coai-mcp --backup-status` and the other `--backup` modes answer, read for the extension (E4 of `research/PLAN_data_folder_backup.md`, D13).
  *
  * <p>Pure and `vscode`-free. One JSON object on stdout, camelCase. A field that is not there is not guessed: a status that does not carry its `schedule` and `folder` is no status, and
  * what is drawn from it says the server answered something this extension cannot read. Exit codes: `--backup-status` answers 0 for every request it understands and never 64 when the

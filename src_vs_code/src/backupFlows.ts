@@ -4,7 +4,7 @@ import { parseBackupStatus, parseModeAnswer, restorePointsOf, type AnswerRead, t
 import { bytesText, filesText, whenText, type BackupActionShown } from './backupView';
 
 /**
- * The presses of the Backup block as flows over ports — E4.S3 and E4.S4 of `todo/PLAN_data_folder_backup.md`. Free of `vscode`, so every branch is a test with a fake server and fake pickers;
+ * The presses of the Backup block as flows over ports — E4.S3 and E4.S4 of `research/PLAN_data_folder_backup.md`. Free of `vscode`, so every branch is a test with a fake server and fake pickers;
  * `backupPanel.ts` wires the real ones.
  *
  * <p>Every spawn is `coai-mcp` as a program with an argument list (never a shell string), under a cap, through the same door as every other server mode (`serverRun`, which carries this window's data

@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4 of <c>todo/PLAN_data_folder_backup.md</c> — the manifest builder's list: the set, minus the files that mean something only to a live process, each left out
+/// E1.S4 of <c>research/PLAN_data_folder_backup.md</c> — the manifest builder's list: the set, minus the files that mean something only to a live process, each left out
 /// with its reason (the coordinator's decision of 2026-12-11), the finished role jobs, and the links a backup never follows.
 /// </summary>
 public sealed class BackupFileListerTests

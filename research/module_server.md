@@ -8902,7 +8902,7 @@ The security verify of E3 (`briefs/RESULTS_ep4_e3_security_verify.md`) found 1 h
 - **The install** is the target `ClaudeAskHook` (`src/Install/ClaudeAskHook.cs`). It and `ClaudeHook` (SessionStart) share the abstract `ClaudeSettingsHook`: the same text splice (`JsonSpan`, `JsonSplice`, `FileEdit`), the same re-read cycle (three tries), the same backup kind. `ClientPlan` plans it only when the record is `measured`; otherwise the target is reported as skipped with the reason. Each target judges its own event: a wrongly shaped `SessionStart` does not stop the `PreToolUse` group, and the other way round. A group that is not ours is never touched; remove is never gated by the record (it is always available, and it takes our group out even when the record is not measured); restore puts the ask-hook group back only when the record says `measured` (when it does not, an existing group is not restored and the plan says why).
 - **Proof.** `RESULTS_s1_spike.md` (the measures M0 to M4 in a real session) and `RESULTS_e1_proof.md` (the proof run; its first runs had a row that could not log in, and the fourth attempt of 2026-12-05 completed it). In a real session with a codex consask row: question 1 was answered by the row in about 5.7 s with no widget; question 2 got the native widget (the window was open). A wrong binary path fails open (the widget is shown). In `dontAsk` mode the client denies the tool itself. `bypassPermissions` was not run.
 
-## The data folder backup — E1.S1: the settings and the due rule (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E1.S1: the settings and the due rule (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 Nothing here makes a backup yet; this is the part that says WHETHER and WHERE. It is pure: it reads no file and asks no disk, because the backup folder is usually a share and a check of one can hang.
 
@@ -8912,7 +8912,7 @@ Nothing here makes a backup yet; this is the part that says WHETHER and WHERE. I
 - **`BackupDue.Of(schedule, history, clock)`** is the due rule of D4 over a `BackupHistory` (when the last success STARTED, when the newest attempt failed) and a `TimeProvider` (its `LocalTimeZone` is the process's zone). The backup day is the local date of the moment minus five hours ON THE WALL CLOCK, so it begins at 05:00 on the clock a person reads on the two days a year the clock changes; twelve hours are real elapsed time. After a failure nothing is due for one hour. **A last success or a failure that is after now means the clock was set back since: it is not trusted** (a success like that counts as none, reason `clock-set-back`; a failure like that as none), so a clock set back never holds the backups until the old date returns. This rule is not in the plan's text; it is written here and tested.
 - **Proof:** `BackupDueTests` (the table, with a hand-built zone with a clock change, so it holds on a machine without that zone) and `BackupSettingsTests` (including a scan that no settings code names `File`, `Directory`, `DriveInfo` or a file stream, with a companion that proves the scan finds one).
 
-## The data folder backup — E1.S2: the database snapshot (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E1.S2: the database snapshot (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 `src/Server/Backup/DatabaseSnapshot.cs` is the ONE place that takes an online copy of a SQLite database and inspects it. Before this it lived inside `BackfillBackup`; that class and `BackfillAuthorsMode` now call it, so the author backfill and the data folder backup share one implementation.
 
@@ -8935,7 +8935,7 @@ Nothing here makes a backup yet; this is the part that says WHETHER and WHERE. I
 
 What it means: the snapshot is a few tenths of a second for a database of this size, so the staging file and the check add nothing a person would notice, and a 10 to 100 times larger database is still under a minute. Compression would save about two thirds of the bytes but costs ten to thirty times more than the copy itself; whether a backup is compressed is decided in a later story, with the NAS speed, not by this number. The numbers come from a warm file cache, so the first read of a cold disk is slower; they are not a promise for another disk. The test that took them (`DatabaseSnapshotTests.Measure_TheSnapshotOfACopyOfARealDatabase`) is skipped unless `COAI_BACKUP_MEASURE_DB` (a COPY, never the live file) and `COAI_BACKUP_MEASURE_OUT` are set. The copy was deleted afterwards.
 
-## The data folder backup — E1.S3: the backup set and the copy with verify (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E1.S3: the backup set and the copy with verify (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 **The set, in two places that must agree.** `shared/data-inventory.json` has a `backup` field on every entry: `true` (copied), `false` (never) or `"snapshot"` (`coai.db` only: an online copy, not a file copy; its `-wal` and `-shm` are `false`). What moves with the data folder (`move: true`) is backed up; `keys/` and `servers/` are `false`; the new entry `backup/` (a backup is never moved, never backed up into itself) is `false`. `src/Server/Backup/BackupSet.cs` is the same set as code, level with the file; `BackupSetTests` requires them equal in both directions, so an entry in one and not the other fails. Both census tests (`theInventoryIsComplete.test.ts` in the extension and `BackupSetTests`) fail on an entry that lacks the field. **`keys/` and `servers/` can never be in a manifest:** `BackupSet.Includes` refuses them by name first, case-insensitively, before the table is consulted, so adding a `true` to the JSON does not change it.
 
@@ -8989,7 +8989,7 @@ What this fixes in the copy (D9 and `BackupSet`):
 - Lock files sit inside entries (`sessions/*.turn`, `consultations/locks/*.lock`, `chat-conversations/*.lock`, job `lease` and `job.lock`). On Windows an exclusively held one cannot be opened. They carry no content. **Decided in E1.S4: the manifest builder leaves them out, each named with its reason** (below). `roles/jobs/` already left `lease`, `heartbeat`, `job.lock` and `env.json`.
 - Not verified: who passes the output folder for ordinary review rounds, the `ApiRuntime.cs` write site, and Serilog's share mode (the in-place and append classes above come from the code read, not from a live run).
 
-## The data folder backup — E1.S4: the run (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E1.S4: the run (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 **What a run is.** A supervisor takes the lease, writes a run id, starts a worker and ends it from outside when a limit comes; the worker is the only process that calls the backup folder.
 
@@ -9039,7 +9039,7 @@ flowchart TD
 - `no-series` and `no-folder` exit 78 and write no notice (nothing failed: nothing was set up).
 - Not proven here: a real NAS, a cache answering the read-back, a run of hours, a worker the kernel will not end (a fake that never returns stands for it), Windows.
 
-## The data folder backup — E1.S5: incremental, and seven restore points (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E1.S5: incremental, and seven restore points (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 **Incremental by hash (D11).** After the snapshot and the list, `BackupPlanner` hashes every local file (a local disk) and `BackupDiffer` — a pure function with a table test — compares it with the last restore point's manifest. A file whose path, size and hash are there, and whose bytes the home still holds, is not copied: its entry keeps the old `in`. The database is compared by the hash of the plain snapshot and the encoding (SQLite's online copy of an unchanged database is byte for byte the same, which the tests rely on; if a real database ever differed between two copies of the same content, it would only be copied again: a cost, never an error). A file read while it grew (`ChangedWhileRead`) is never carried. A file that is copied this time and was in the last restore point names that earlier entry as a fallback: when it never holds still, the restore point keeps the copy it had (a file with no earlier copy goes to `skipped`).
 
@@ -9053,7 +9053,7 @@ flowchart TD
 
 **Known limits.** The prune and the incremental check list only the top of the home and stat the files they carry, so a share that answers slowly makes a slow run, not a wrong one. A prune that the disk refuses part of (a read-only file on the share) leaves those bytes for the next run and does not fail the backup.
 
-## The data folder backup — E1.S6: the modes (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E1.S6: the modes (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 **`--backup` and `--backup-status`** are in `Program.Classify` (`Startup.Backup`, `Startup.BackupStatus`); `--backup` is a writer mode (`Program.WriterModes`: a named data folder that is missing is refused with 74 before it runs, and nothing is made), `--backup-status` is a reader. Both are named in `.agents/PROJECT.md` and in the help text, and `--features` lists `dataBackup` from this commit on. Stdout is one JSON object (`BackupModeAnswer`, `BackupStatusAnswer`, registered in `ServerJsonContext`); a sentence for a person goes to stderr.
 
@@ -9071,7 +9071,7 @@ flowchart TD
 
 **Deviations and limits.** `--backup-restore` is E3's (the E3 section below), not this story's. The two presses run under the lease but not under a supervisor (nothing to supervise). The 78/74 split is by reason word (`BackupMode.ExitOf`): a refusal about how this is set up is 78, one the disk gave is 74. `no-series` and `no-folder` exit 78 with no notice. The extension's own Backup block (E4) is not part of this story.
 
-## The data folder backup — code gate of E1: seven fixes (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — code gate of E1: seven fixes (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 **0. An abandoned folder look is observed.** `BackupFolderSeams.Bounded` leaves a look that missed its 15 second bound running (the thread of a blocked call cannot be ended). When it is given up on, a continuation that waits for nothing reads its fault and writes one line to stderr, so a look that fails later is never an unobserved task exception reported by the finalizer.
 
@@ -9097,7 +9097,7 @@ The parent folders of the DESTINATION on a share a hostile writer controls are n
 
 **6. Progress while hashing and compressing.** The copy and the read-back already counted every block through the throttle (so the supervisor's stall limit, which reads that count, never ended a healthy long copy); the new tests hold that. The two phases before the copy did not count: the planner's hash of every local file and the pack's hash and compression of the snapshot now report each block (`BackupHashing`, `Action<int> onBytes`). The snapshot call itself (`BackupDatabase` of SQLite) has no progress hook and is still silent for its whole duration; a database whose snapshot takes longer than the stall limit would be ended (known limit, 10 minutes against a snapshot measured at 0.6 s for 61 MB).
 
-## The data folder backup — E2: the schedule, and the start stays fast (2026-12-11, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E2: the schedule, and the start stays fast (2026-12-11, `research/PLAN_data_folder_backup.md`)
 
 **The scheduler (E2.S1, `BackupScheduler`).** One background job beside `sweepingRoles` in the serving path of `Program.cs` (a single call and the name added to the bounded end-wait; nothing is added before the transport). It waits for `starting.Ready` (the start's own signal), then a delay, then looks, and again every 30 minutes until serving ends; a start that failed, or serving ending first, ends it before any look. A look (`CheckOnceAsync`) reads LOCAL files only: the settings (`BackupSettings.Read`), `state.json` (`BackupStateStore`), the due rule (`BackupDue.Of`) and one non-blocking probe of the lease (`BackupLease.IsHeld`). It answers a `BackupCheck`: `NotDue`, `NothingToRun` (schedule off, no folder, no data folder), `Refused` (an unknown schedule word and the other refusals: no run, the status says why), `Held` (a live run holds the lease), `Launched`, `LaunchFailed`. It never opens the backup folder and never passes a series flag: it starts `coai-mcp --backup --if-due` detached through `DetachedLauncher` and does not wait for it, so the run's own findings (a missing folder, a home that vanished) are the detached run's, written into `state.json` and its notice. A look that throws is a log line and the next one is on time (the detached edge). Only a held lease stops a look, never a `running` record: a run its process left behind does not stop the next due one (D5).
 
@@ -9113,7 +9113,7 @@ The parent folders of the DESTINATION on a share a hostile writer controls are n
 
 **Deviations.** The plan's wording `BackupSchedule.RunInBackground` is `BackupScheduler.RunInBackground` (`BackupSchedule` is the enum). `COAI_BACKUP_FIRST_CHECK_SECONDS` and `COAI_BACKUP_CHECK_SECONDS` are new and not in the plan; the plan's E2.S2 tests need a first look that is not 2 to 3 minutes away. The extension's Backup block is E4 in the plan, not E2.
 
-## The data folder backup — code gate of E2: twelve fixes (2026-12-12, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — code gate of E2: twelve fixes (2026-12-12, `research/PLAN_data_folder_backup.md`)
 
 **7. The database snapshot is bound to the verified `coai.db` (SECURITY).** SQLite opens by path and follows a link, so a `coai.db` swapped for a link to another valid database passed the snapshot's own integrity check and was copied. `BackupVerifiedDatabase` opens `coai.db` first by the no-follow handle road every other source file takes (`HandleRead.Open`: a link or a non-file is refused `source-redirected`) and keeps that handle open while SQLite opens the same path; `DatabaseSnapshot.TakeBound` asks, once the connection has read from its file and BEFORE the copy, whether the connection is on the verified file. On Linux the answer is `HandleRead.DescriptorsNaming`: a second descriptor of this process must name the verified handle's final path (`/proc/self/fd`, read where `HandleRead` already reads it, so the link-resolver census gains no reader). A `coai.db` replaced after the check leaves the held handle naming a path that is gone or moved, no second descriptor names it, and the run refuses `source-redirected` with nothing staged. Why not hand SQLite `/proc/self/fd/N`: a WAL database needs its `-wal` and `-shm` beside the path. **Known limit, Windows and macOS:** the check there is the open before SQLite's (a link at the file is refused), and a swap in the instant between that open and SQLite's is not detected, because SQLite's own handle cannot be named from here; the snapshot's integrity check and the manifest's plain hash remain.
 
@@ -9131,7 +9131,7 @@ The parent folders of the DESTINATION on a share a hostile writer controls are n
 
 **2 and 11. Every method of `Server/Backup/*.cs` is within cyclomatic complexity 4.** `.editorconfig` now enforces CA1502 on the whole folder (`Backfill/*.cs` does too; the earlier note that it did not was wrong). 47 methods were over it. Each was split into named units with its behaviour unchanged (the existing suite is the net): `BackupCopyRun` (what a run collects while it copies), `BackupWatch` (the supervisor's follow of the worker's progress and limits), `BackupJobRule`, `BackupListingBuilder`, `BackupHomePresence`, `BackupVerifiedDatabase`; the copy of one file is a job record and four small steps; the validator is a chain of small checks; the modes dispatch in steps.
 
-## The data folder backup — E3: the restore (2026-12-12, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — E3: the restore (2026-12-12, `research/PLAN_data_folder_backup.md`)
 
 **`--backup-restore` (`BackupRestoreMode`, `BackupRestoreArgs`).** One mode, three uses: `--list --from <home>` (the restore points newest first, with the dated folders whose `complete.json` is no restore point), `--verify-only --from <home> [--id]` (every hash checked, nothing written, so no `integrity_check`), and `--from <home> [--id] --to <new or empty folder>`. `--data-dir` only names the live data folder. One JSON object on stdout (`BackupRestoreAnswer`, registered in `ServerJsonContext`), the sentence on stderr; exit 0 done, 65 a wrong argument (unknown, repeated or contradictory flag, a bad id), 74 a refusal or a failure — never 64. It is not in `Program.WriterModes`: it never reaches the data folder (it only compares paths with it), writes one new folder, and must work on a machine that has no data folder yet; `EveryModeIsClassifiedForAMissingNamedRootTests` names it with that reason.
 
@@ -9143,7 +9143,7 @@ The parent folders of the DESTINATION on a share a hostile writer controls are n
 
 **By hand (E3.S2).** `scripts/backup/restore-by-hand.sh` (`sh`, `jq`, `gzip`, `sha256sum`) and `restore-by-hand.ps1` (PowerShell 7) do the steps of the README with the same refusals of D19 for a path or a dated-folder name (an unknown first folder cannot be judged: the script has no inventory), a link in the way and a folder that is not empty; the result equals the command's, hash by hash, without `backup/identity.json`, which only the command writes.
 
-## The data folder backup — the plan gate's seven fixes (2026-12-12, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — the plan gate's seven fixes (2026-12-12, `research/PLAN_data_folder_backup.md`)
 
 The plan gate that was re-run on the E3 plan accepted seven findings; each is in the plan's D-sections and built, RED first (`module_tests.md` has the observed messages).
 
@@ -9161,7 +9161,7 @@ The plan gate that was re-run on the E3 plan accepted seven findings; each is in
 
 **The scripts enforce the boundary (finding 6, D16, D19) and `jq` stays (decision).** Both scripts refuse a target that is a link, stage inside an existing empty target (like the command), check that each destination's real path is below the staging folder and is no link, and (as before) refuse a link anywhere on the way to a source. The `sh` script checks `jq` before anything else, even before its arguments, and stops with a sentence naming it (exit 74).
 
-## The data folder backup — the code gate of E1 to E3: eight findings (2026-12-12, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — the code gate of E1 to E3: eight findings (2026-12-12, `research/PLAN_data_folder_backup.md`)
 
 The backup code gate of E1 to E3 passed with "proceed" and eight accepted findings; each is built, RED first (`research/module_tests.md`).
 
@@ -9367,7 +9367,7 @@ The server's half of D13 is now read by a client that exists, and what that clie
 - **A named member resumes only on its own caller's list.** `ConsultantResolver.NamedToday` no longer falls back to another caller's entry of the same name and vendor id. A record with no consultant name still resumes on its vendor id, its own caller first and any other's last (`VendorToday`), as every older record does.
 - **The health key is spelled the same on every OS.** `ConsultHealthKeys.Of` swaps the Windows set of unsafe characters (`<>:"/\|?*`) and every control character for `_` in a further consultant's name, as the extension's `healthKey` does; before, a Linux server kept a colon that the extension swapped, and the two disagreed on the file name. The same vectors are tests on both sides (`ConsultHealthKeysTests`, `consultantHealthMove.test.ts`) and the seam leg runs a row id with a colon and a pipe.
 
-## The data folder backup — the key pool stays out of the Windows detach too (2026-12-13, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — the key pool stays out of the Windows detach too (2026-12-13, `research/PLAN_data_folder_backup.md`)
 
 Found while building E4 and fixed first, as a security fix. `WindowsDetach.EnvironmentBlock` gave the detached program the caller's whole environment, `COAI_CLAUDE_KEY_*`, `COAI_CLAUDE_ACCOUNT_*` and `COAI_CLAUDE_KEYS_FILE` included — and a spec with no environment passed a null block, so the child inherited all of it. Every POSIX road already took the family out (`ProcessLauncher.Started`, the systemd names).
 
@@ -9376,7 +9376,7 @@ Found while building E4 and fixed first, as a security fix. `WindowsDetach.Envir
 - **Sweep, by grep over `src_mcp/src` and `src_mcp/runners`:** `ProcessStartInfo|Process.Start|CreateProcess` for every launch site, and `setenv|SetEnvironment|EnvironmentBlock|.Environment|EnvironmentVariables` for every site that builds an environment. Result: every launcher goes through `ProcessLauncher.Started` (which strips the family last); the systemd road names variables one by one through `SystemdEnvironment`; the check and coder units use `env -i` and allow-lists (the one chosen key crosses as `CLAUDE_CODE_OAUTH_TOKEN` on stdin, on purpose); `RoleRunEnvironment.Allowed` is an allow-list without the family; `KeyStartup` removes the variables after reading. `WindowsDetach` was the only site that built an environment without the filter.
 - **Tests:** `ADetachedEnvironmentNeverCarriesTheKeyPoolTests` (`research/module_tests.md`).
 
-## The data folder backup — the restore as durable background work (2026-12-13, the code gate of E4, `todo/PLAN_data_folder_backup.md`)
+## The data folder backup — the restore as durable background work (2026-12-13, the code gate of E4, `research/PLAN_data_folder_backup.md`)
 
 The extension had run `--backup-restore` under a fixed ten-minute kill. A restore of a big home off a share can take longer, and a kill leaves the staging folder behind. The restore now has the same shape as the backup: detached, with a status file, and an interrupted one cleans up after itself on the next try.
 

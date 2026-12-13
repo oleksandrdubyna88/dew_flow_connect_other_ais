@@ -109,7 +109,7 @@ family checks.
 
 ## Boundaries
 
-With [PLAN_data_folder_backup.md](PLAN_data_folder_backup.md), which adds a backup folder that a person names.
+With [PLAN_data_folder_backup.md](../research/PLAN_data_folder_backup.md), which adds a backup folder that a person names.
 
 | Item | Which plan builds it | The other plan's part |
 |---|---|---|

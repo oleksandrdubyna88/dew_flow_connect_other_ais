@@ -335,7 +335,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The Consultant tab's health blocks — probe, watcher, Check and Copy — composed in `consultantHealthPanel.ts`. */
   private readonly consultantHealth: ConsultantHealthPanel;
 
-  /** The Backup block of Setup › MCP server — probe, last answer and the presses — composed in `backupPanel.ts` (E4 of todo/PLAN_data_folder_backup.md). */
+  /** The Backup block of Setup › MCP server — probe, last answer and the presses — composed in `backupPanel.ts` (E4 of research/PLAN_data_folder_backup.md). */
   private readonly backup: BackupPanel;
 
   private readonly consultPrompt: ConsultPromptFile;

@@ -1,7 +1,7 @@
 import { type RestoreStatus, isTerminal, parseRestoreStatus } from './backupRestoreStatus';
 
 /**
- * Following a detached restore through its status file — E4.S3 of `todo/PLAN_data_folder_backup.md`. A pure loop over ports, so every branch is a test with a fake file and a fake clock; `backupPanel.ts` gives it
+ * Following a detached restore through its status file — E4.S3 of `research/PLAN_data_folder_backup.md`. A pure loop over ports, so every branch is a test with a fake file and a fake clock; `backupPanel.ts` gives it
  * the real ones and wraps it in a progress notification. It reads the durable file, never the process: a window that was closed and reopened follows the same restore the same way.
  */
 

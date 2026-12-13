@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E2.S2 of <c>todo/PLAN_data_folder_backup.md</c> (D6, the cornerstone) — a due backup never delays the start. The REAL binary is started with a backup due: <c>initialize</c> answers inside
+/// E2.S2 of <c>research/PLAN_data_folder_backup.md</c> (D6, the cornerstone) — a due backup never delays the start. The REAL binary is started with a backup due: <c>initialize</c> answers inside
 /// ten seconds and a tool call answers, first with the backup folder missing, then with a folder slowed by <c>COAI_BACKUP_MAX_KBPS</c> while <c>--backup-status</c> says a run is live. The
 /// scheduler's first look is moved to one second after the start is ready by <c>COAI_BACKUP_FIRST_CHECK_SECONDS</c>, so a run really is launched while the client talks to the server.
 /// Only the server this test started is ever ended, by its own handle; the detached run ends by itself and the test waits for it before it deletes a folder.

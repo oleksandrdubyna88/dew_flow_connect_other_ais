@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E3.S1.T1 of <c>todo/PLAN_data_folder_backup.md</c> (D19): the one validator, with table tests, and every reader of a manifest — the restore, the prune, the incremental reference check and
+/// E3.S1.T1 of <c>research/PLAN_data_folder_backup.md</c> (D19): the one validator, with table tests, and every reader of a manifest — the restore, the prune, the incremental reference check and
 /// <c>--adopt-series</c> — goes through it. The paths and ids of the tables are the hostile ones the restore and the script are shown to refuse (<c>BackupRestoreHostileTests</c>).
 /// </summary>
 public sealed class BackupRestoreValidatorTests

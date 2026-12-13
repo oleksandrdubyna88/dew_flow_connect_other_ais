@@ -3,7 +3,7 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The one lock of the retention and the pins of a home (D12 of <c>todo/PLAN_data_folder_backup.md</c>): <c>&lt;home&gt;/pins/.lock</c>, made with <see cref="FileMode.CreateNew"/> so that exactly one party holds it.
+/// The one lock of the retention and the pins of a home (D12 of <c>research/PLAN_data_folder_backup.md</c>): <c>&lt;home&gt;/pins/.lock</c>, made with <see cref="FileMode.CreateNew"/> so that exactly one party holds it.
 /// A restore takes it to write its pin; a prune takes it for each folder it decides on, and looks for a pin and deletes INSIDE it. So a pin is either written before a decision — and the decision
 /// sees it and stops — or after the decision ended, and then the restore reads its point again and finds it gone (<c>restore-point-expired</c>): never in between, where the delete that follows the
 /// look could take what the restore is about to read.

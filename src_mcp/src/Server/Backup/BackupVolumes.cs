@@ -3,7 +3,7 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// Which volume a folder is on (D3 of <c>todo/PLAN_data_folder_backup.md</c>). Linux: the mount point, the file system type and the device the kernel names for it
+/// Which volume a folder is on (D3 of <c>research/PLAN_data_folder_backup.md</c>). Linux: the mount point, the file system type and the device the kernel names for it
 /// (<see cref="MountLocality.Identify"/> and the mount table). Windows: the drive or share root, the drive's format and its type. Anything else, or any answer that
 /// cannot be got, is <see cref="BackupVolume.Unknown"/>, which equals only itself.
 /// </summary>

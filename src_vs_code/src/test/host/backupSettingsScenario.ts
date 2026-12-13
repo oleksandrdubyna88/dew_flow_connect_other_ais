@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 import { activated, until } from './missingDataRootScenario';
 
 /**
- * The two backup settings in a real editor (E4.S3 of `todo/PLAN_data_folder_backup.md`): a person sets `coai.backupSchedule` and
+ * The two backup settings in a real editor (E4.S3 of `research/PLAN_data_folder_backup.md`): a person sets `coai.backupSchedule` and
  * `coai.backupDirectory`, and the settings file the shipped extension writes for ITS server — the one `--backup` reads — carries
  * `COAI_BACKUP_SCHEDULE` and `COAI_BACKUP_DIR`; put back to the defaults, the file carries neither (the server's own defaults hold).
  *

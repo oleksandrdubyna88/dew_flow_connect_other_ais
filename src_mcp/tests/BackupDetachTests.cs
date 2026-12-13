@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S6.T2 of <c>todo/PLAN_data_folder_backup.md</c> — <c>--backup --detach</c> (D13): with <c>--if-due</c> and nothing due, exit 0 with no spawn and no wait; the five-second wait on
+/// E1.S6.T2 of <c>research/PLAN_data_folder_backup.md</c> — <c>--backup --detach</c> (D13): with <c>--if-due</c> and nothing due, exit 0 with no spawn and no wait; the five-second wait on
 /// local files; and the cases of a run that started, a lease that is held, a child that fails at once, a child that never takes its lease, and a launcher that starts nothing.
 /// </summary>
 public sealed class BackupDetachTests

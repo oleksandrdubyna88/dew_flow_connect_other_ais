@@ -7,7 +7,7 @@ namespace CoaiMcp.Server;
 internal sealed record BackupRoundsRepair(int Written, string Note, bool Failed = false);
 
 /// <summary>
-/// The pass of D8 (E3.S1.T5 of <c>todo/PLAN_data_folder_backup.md</c>): a backup takes the snapshot of the database FIRST and copies the session files after it, so a restored session file can
+/// The pass of D8 (E3.S1.T5 of <c>research/PLAN_data_folder_backup.md</c>): a backup takes the snapshot of the database FIRST and copies the session files after it, so a restored session file can
 /// hold a round the restored database never heard of, and <c>--log</c> would not list it. A start repairs that direction for consultations only; for review rounds nothing did, and the
 /// restore's start scenario showed it. After the files are placed and before the folder is put in place, every settled round of every restored session file that the database lacks is
 /// written with the server's own projection (<see cref="RoundsDb.RecordRound"/>), the same call the engine makes when a round ends. A round the database has is never touched.

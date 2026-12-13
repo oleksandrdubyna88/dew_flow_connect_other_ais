@@ -221,7 +221,7 @@ test('the archived v1 stores travel with the data folder, and the marker, the jo
   assert.ok(named.get('claims/')!.move === false, 'a lease and claims are handles, never content');
 });
 
-// ---------- what a backup of the data folder does with each entry (todo/PLAN_data_folder_backup.md, D7) ----------
+// ---------- what a backup of the data folder does with each entry (research/PLAN_data_folder_backup.md, D7) ----------
 
 test('every entry says what a backup does with it: true, false, or "snapshot"', () => {
   // The server's half of this census is BackupSetTests.cs, which also holds BackupSet.cs level with this file. An entry

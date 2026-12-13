@@ -13,7 +13,7 @@ internal sealed record BackupModeSeams(
     BackupFolderSeams? Folder = null);
 
 /// <summary>
-/// <c>--backup</c> (D13 of <c>todo/PLAN_data_folder_backup.md</c>): one supervised run in the foreground, the same detached, the two presses of D3 that copy no data, and the
+/// <c>--backup</c> (D13 of <c>research/PLAN_data_folder_backup.md</c>): one supervised run in the foreground, the same detached, the two presses of D3 that copy no data, and the
 /// worker the supervisor starts. Stdout is one JSON object; a sentence for a person goes to stderr.
 /// </summary>
 /// <remarks>

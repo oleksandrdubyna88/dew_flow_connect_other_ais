@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S5.T4 and T5 of <c>todo/PLAN_data_folder_backup.md</c> — runs after runs against a changing data folder: eight runs give seven restore points that each restore
+/// E1.S5.T4 and T5 of <c>research/PLAN_data_folder_backup.md</c> — runs after runs against a changing data folder: eight runs give seven restore points that each restore
 /// exactly; thirty runs with files added, changed and deleted keep, after every prune, exactly the bytes the kept manifests name and no folder nobody refers to.
 /// </summary>
 public sealed class BackupRetentionScenarioTests

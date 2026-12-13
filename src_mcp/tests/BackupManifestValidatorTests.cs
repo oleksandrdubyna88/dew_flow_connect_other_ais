@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4 of <c>todo/PLAN_data_folder_backup.md</c> — D19: a manifest is read from a share other software can write, so every path, id and hash is untrusted until
+/// E1.S4 of <c>research/PLAN_data_folder_backup.md</c> — D19: a manifest is read from a share other software can write, so every path, id and hash is untrusted until
 /// the one validator says yes, and one bad entry refuses the whole manifest before anything is written or deleted.
 /// </summary>
 public sealed class BackupManifestValidatorTests

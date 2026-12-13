@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CoaiMcp.Tests;
 
-/// <summary>E1.S5.T1 of <c>todo/PLAN_data_folder_backup.md</c> — the manifest difference of D11 as a pure function, as a table.</summary>
+/// <summary>E1.S5.T1 of <c>research/PLAN_data_folder_backup.md</c> — the manifest difference of D11 as a pure function, as a table.</summary>
 public sealed class BackupDiffTests
 {
     private static readonly string Old = BackupKit.Id(1);

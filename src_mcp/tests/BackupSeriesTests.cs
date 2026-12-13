@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4.T3 of <c>todo/PLAN_data_folder_backup.md</c> — what a person's press makes (D3): a home with a marker and the local identity, never on the same disk
+/// E1.S4.T3 of <c>research/PLAN_data_folder_backup.md</c> — what a person's press makes (D3): a home with a marker and the local identity, never on the same disk
 /// without a word to that effect, never over another series; and adopting a series that is already in a home. None of them copies a byte of data.
 /// </summary>
 public sealed class BackupSeriesTests

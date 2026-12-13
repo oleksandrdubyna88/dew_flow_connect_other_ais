@@ -1,7 +1,7 @@
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The one-backup-at-a-time lease (D5 of <c>todo/PLAN_data_folder_backup.md</c>): a file on the DATA folder's own disk, held open with
+/// The one-backup-at-a-time lease (D5 of <c>research/PLAN_data_folder_backup.md</c>): a file on the DATA folder's own disk, held open with
 /// <see cref="FileShare.None"/> for as long as the run lives. The kernel frees it when the process dies, however it dies, so nobody trusts a
 /// <c>running</c> record: a free lease with such a record is an interrupted run.
 /// </summary>

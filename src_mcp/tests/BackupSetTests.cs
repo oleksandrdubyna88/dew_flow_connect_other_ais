@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S3.T1 and T2 of <c>todo/PLAN_data_folder_backup.md</c> — the <c>backup</c> field on every entry of <c>shared/data-inventory.json</c> (a census: an entry without
+/// E1.S3.T1 and T2 of <c>research/PLAN_data_folder_backup.md</c> — the <c>backup</c> field on every entry of <c>shared/data-inventory.json</c> (a census: an entry without
 /// it is red), the server's set as code held level with that file in both directions, and the two folders that can never be in a manifest. The extension's half of the
 /// census is <c>theInventoryIsComplete.test.ts</c>.
 /// </summary>

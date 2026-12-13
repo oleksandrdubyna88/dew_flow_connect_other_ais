@@ -1,7 +1,7 @@
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// Where a backup keeps its LOCAL files: <c>&lt;data&gt;/backup/</c> (D5, D8, D11, D12 of <c>todo/PLAN_data_folder_backup.md</c>). Everything here is on the data
+/// Where a backup keeps its LOCAL files: <c>&lt;data&gt;/backup/</c> (D5, D8, D11, D12 of <c>research/PLAN_data_folder_backup.md</c>). Everything here is on the data
 /// folder's own disk; nothing here is ever on the backup folder. Pure: it makes no folder.
 /// </summary>
 internal sealed record BackupLayout(string DataDir)

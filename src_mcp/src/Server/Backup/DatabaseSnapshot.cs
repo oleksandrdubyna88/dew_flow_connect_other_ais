@@ -20,7 +20,7 @@ internal sealed record SnapshotInspection(bool Opened, bool Integrity, bool User
 internal sealed record DatabaseSnapshotResult(long SourceUserVersion, SnapshotInspection Inspection);
 
 /// <summary>
-/// The one online copy of <c>coai.db</c> (E1.S2 of <c>todo/PLAN_data_folder_backup.md</c>, D8) — taken out of <see cref="BackfillBackup"/> so that
+/// The one online copy of <c>coai.db</c> (E1.S2 of <c>research/PLAN_data_folder_backup.md</c>, D8) — taken out of <see cref="BackfillBackup"/> so that
 /// <c>--backfill-authors</c> and the scheduled backup call the same code, and a fix to one is a fix to both.
 /// </summary>
 /// <remarks>

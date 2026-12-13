@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Plan gate finding 3 (D5 of <c>todo/PLAN_data_folder_backup.md</c>): a worker that lost its lease cannot publish. The check of "am I current" and the rename that publishes are two steps,
+/// Plan gate finding 3 (D5 of <c>research/PLAN_data_folder_backup.md</c>): a worker that lost its lease cannot publish. The check of "am I current" and the rename that publishes are two steps,
 /// so a worker stopped exactly between them could resume after a new run started and publish its folder. A later run now FENCES every earlier run's folder whose worker is not known dead
 /// by making a file at the dated name, before it does anything else; a rename onto a name that is taken fails in the file system, so the late rename cannot win a race it has lost.
 /// </summary>

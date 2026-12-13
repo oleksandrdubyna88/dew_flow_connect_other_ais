@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate fix 2 of E1 (<c>todo/PLAN_data_folder_backup.md</c>): a stored manifest is judged by the rules of ITS OWN format, not by today's inventory. A restore point made when
+/// Code-gate fix 2 of E1 (<c>research/PLAN_data_folder_backup.md</c>): a stored manifest is judged by the rules of ITS OWN format, not by today's inventory. A restore point made when
 /// the backup set held an entry that a later build dropped still validates and adopts; the paths that are never safe (<c>keys/</c>, <c>servers/</c>, <c>..</c>, a drive) are
 /// refused whatever the set says.
 /// </summary>

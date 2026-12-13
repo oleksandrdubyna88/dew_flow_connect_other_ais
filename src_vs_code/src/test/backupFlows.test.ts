@@ -7,7 +7,7 @@ import { type BackupPorts, DETACH_CAP_MS, adoptSeries, backupNow, chooseFolder, 
 import type { RestorePoint } from '../backupStatus';
 
 /**
- * E4.S3 of `todo/PLAN_data_folder_backup.md`: every press as a flow over fake ports — the server answers what a table says, the pickers answer what a test says, and what each press SPAWNED is the
+ * E4.S3 of `research/PLAN_data_folder_backup.md`: every press as a flow over fake ports — the server answers what a table says, the pickers answer what a test says, and what each press SPAWNED is the
  * assertion. Each test says what it would see if the behaviour were deleted.
  */
 

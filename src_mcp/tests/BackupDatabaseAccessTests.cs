@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate fix 5 of E1 (<c>todo/PLAN_data_folder_backup.md</c>): a database that is missing is no failure and a run goes on with the files alone, but a database that
+/// Code-gate fix 5 of E1 (<c>research/PLAN_data_folder_backup.md</c>): a database that is missing is no failure and a run goes on with the files alone, but a database that
 /// cannot be LOOKED AT or opened (a folder that may not be searched, a file that may not be read) is a named snapshot error, never "missing".
 /// </summary>
 [UnsupportedOSPlatform("windows")]

@@ -5,7 +5,7 @@ import type { BackupAttempt, BackupStatus } from './backupStatus';
 import { escapeHtml } from './escapeHtml';
 
 /**
- * The Backup block of Setup › MCP server — E4.S2 of `todo/PLAN_data_folder_backup.md` (D15), built from what `coai-mcp --backup-status` last said.
+ * The Backup block of Setup › MCP server — E4.S2 of `research/PLAN_data_folder_backup.md` (D15), built from what `coai-mcp --backup-status` last said.
  *
  * <p>Pure and `vscode`-free. {@link backupModel} decides what is SAID and which buttons may be pressed, one value per state of D15, so each state is a row of a table test; {@link backupBlockHtml}
  * draws that value and nothing else. A button that cannot be pressed is drawn disabled with the reason beside it (`studio-disabled-with-reason`'s rule: never a dead control that says nothing).</p>

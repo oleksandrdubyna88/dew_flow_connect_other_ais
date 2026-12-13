@@ -6,7 +6,7 @@ import type { BackupAttempt, BackupStatus } from '../backupStatus';
 import { type BackupViewInput, DATA_BACKUP_FEATURE, backupBlockHtml, backupModel, bytesText, whenText } from '../backupView';
 
 /**
- * E4.S2.T1 of `todo/PLAN_data_folder_backup.md`: every state of D15 as a table. The question each row answers: what would the person see, and what could they press, if the state were drawn wrongly.
+ * E4.S2.T1 of `research/PLAN_data_folder_backup.md`: every state of D15 as a table. The question each row answers: what would the person see, and what could they press, if the state were drawn wrongly.
  */
 
 function status(over: Partial<BackupStatus> = {}): BackupStatus {

@@ -6,7 +6,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E3.S1.T4 of <c>todo/PLAN_data_folder_backup.md</c> (D19): a manifest on the share is not trusted. Each hostile one is refused, and nothing is written or deleted outside the two roots
+/// E3.S1.T4 of <c>research/PLAN_data_folder_backup.md</c> (D19): a manifest on the share is not trusted. Each hostile one is refused, and nothing is written or deleted outside the two roots
 /// (the home, which a restore only reads and pins, and the target's staging folder). A file, a folder or a restore point that is a link leaving the home is refused when the bytes are
 /// opened, not found by a check that a swap could pass.
 /// </summary>

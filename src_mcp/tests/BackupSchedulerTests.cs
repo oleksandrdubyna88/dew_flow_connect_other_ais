@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E2.S1.T1 and T2 of <c>todo/PLAN_data_folder_backup.md</c> — the scheduler of a serving process (D4, D6): it waits for the start to be ready, waits the delay, looks at local files
+/// E2.S1.T1 and T2 of <c>research/PLAN_data_folder_backup.md</c> — the scheduler of a serving process (D4, D6): it waits for the start to be ready, waits the delay, looks at local files
 /// only, probes the lease, and launches <c>--backup --if-due</c> detached, then looks again every 30 minutes. It never passes a series flag and never opens the backup folder.
 /// </summary>
 public sealed class BackupSchedulerTests : IDisposable

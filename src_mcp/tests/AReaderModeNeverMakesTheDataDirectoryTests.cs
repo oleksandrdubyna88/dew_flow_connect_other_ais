@@ -47,7 +47,7 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         new[] { "--round-counts-merged" },
         new[] { "--round-authors" },
         new[] { "--features" },
-        // The data folder backup's status (todo/PLAN_data_folder_backup.md E1.S6): local files and one probe of the lease; a data folder that is not there is answered as `none` and made nowhere.
+        // The data folder backup's status (research/PLAN_data_folder_backup.md E1.S6): local files and one probe of the lease; a data folder that is not there is answered as `none` and made nowhere.
         new[] { "--backup-status" },
         // The data folder backup's restore points listed (E3 of the same plan): reads the backup home it is given and writes nothing; it never opens the data directory, so a root that is not there stays absent.
         new[] { "--backup-restore", "--list", "--from", Path.Combine(AppContext.BaseDirectory, "no-such-backup-home") },

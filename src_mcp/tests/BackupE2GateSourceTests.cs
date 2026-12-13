@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Code-gate fixes 7 and 8 of E2 (<c>todo/PLAN_data_folder_backup.md</c>): SQLite is bound to the VERIFIED <c>coai.db</c> — a swap to a link to another database is refused
+/// Code-gate fixes 7 and 8 of E2 (<c>research/PLAN_data_folder_backup.md</c>): SQLite is bound to the VERIFIED <c>coai.db</c> — a swap to a link to another database is refused
 /// <c>source-redirected</c> and nothing from it reaches the staging or the share — and a folder that cannot be looked into is a named failure, not a silent hole.
 /// </summary>
 [UnsupportedOSPlatform("windows")]

@@ -55,7 +55,7 @@ internal static class BackupReasons
 }
 
 /// <summary>
-/// Copy one file and PROVE it (E1.S3.T4 of <c>todo/PLAN_data_folder_backup.md</c>, D9): stamp the source, read it once with the sharing a live writer allows
+/// Copy one file and PROVE it (E1.S3.T4 of <c>research/PLAN_data_folder_backup.md</c>, D9): stamp the source, read it once with the sharing a live writer allows
 /// while hashing and writing, stamp it again — any difference reads it again, at most <see cref="MaxReads"/> times — then read the written file back and hash it.
 /// A different hash deletes the file and writes it again, at most <see cref="MaxWrites"/> times.
 /// </summary>

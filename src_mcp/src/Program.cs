@@ -370,7 +370,7 @@ internal static class Program
         BackfillAuthors,
 
         /// <summary>
-        /// One verified backup of this side's data folder to the backup folder a person chose (D13 of <c>todo/PLAN_data_folder_backup.md</c>): a supervised run, the same detached,
+        /// One verified backup of this side's data folder to the backup folder a person chose (D13 of <c>research/PLAN_data_folder_backup.md</c>): a supervised run, the same detached,
         /// the two presses that start or adopt a series, and the worker the supervisor starts. See <see cref="Server.BackupMode"/>.
         /// </summary>
         /// <remarks>Its own <c>args[0]</c> and a WRITER mode: a named data folder that is missing is refused before it runs. Never exits 64.</remarks>
@@ -379,7 +379,7 @@ internal static class Program
         /// <summary>The schedule, the folder, the home, whether a backup is due, the last success and attempt, and a live or interrupted run — from local files only. See <see cref="Server.BackupStatusMode"/>. Read-only; never exits 64.</summary>
         BackupStatus,
 
-        /// <summary>Restores a restore point of a backup home into a new folder, lists the points, or only verifies one (D16 of <c>todo/PLAN_data_folder_backup.md</c>). See <see cref="Server.BackupRestoreMode"/>. Never reaches the data folder; never exits 64.</summary>
+        /// <summary>Restores a restore point of a backup home into a new folder, lists the points, or only verifies one (D16 of <c>research/PLAN_data_folder_backup.md</c>). See <see cref="Server.BackupRestoreMode"/>. Never reaches the data folder; never exits 64.</summary>
         BackupRestore,
 
         /// <summary>
@@ -2448,7 +2448,7 @@ internal static class Program
                 var surveying = ConsultantsReadMode.WriteInBackground(settings, launcher, log, noticing, serving.Token);
                 // The role jobs a dead runner left (epoch 3 E1 s1): one look at each job not over, then the retention. Background, never fatal.
                 var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
-                // The data folder backup (todo/PLAN_data_folder_backup.md, E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
+                // The data folder backup (research/PLAN_data_folder_backup.md, E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
                 // Nothing here runs before the transport, and it opens no backup folder.
                 var scheduling = Server.BackupScheduler.RunInBackground(
                     starting.Ready, new Server.BackupSchedulerOptions(Environment.GetEnvironmentVariable, TimeProvider.System, Server.BackupPace.Of(Environment.GetEnvironmentVariable), log), serving.Token);

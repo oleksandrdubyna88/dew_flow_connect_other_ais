@@ -1,6 +1,6 @@
 namespace CoaiMcp.Server;
 
-/// <summary>What a person asks of <c>--backup-restore</c> (D16 of <c>todo/PLAN_data_folder_backup.md</c>).</summary>
+/// <summary>What a person asks of <c>--backup-restore</c> (D16 of <c>research/PLAN_data_folder_backup.md</c>).</summary>
 /// <param name="Home">The backup home to restore from. Untrusted: it is on a share other software can write.</param>
 /// <param name="Id">The dated folder to restore; empty for the newest restore point.</param>
 /// <param name="To">The folder to restore into: new or empty. Empty for a verification, which writes nothing.</param>

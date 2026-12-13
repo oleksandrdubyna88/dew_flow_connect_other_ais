@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4.T2 of <c>todo/PLAN_data_folder_backup.md</c> — the folder rules of D3, in their order: a folder that is missing, that overlaps the data once links are
+/// E1.S4.T2 of <c>research/PLAN_data_folder_backup.md</c> — the folder rules of D3, in their order: a folder that is missing, that overlaps the data once links are
 /// followed, that holds no series of ours, that is another installation's, that is another disk, that cannot be written. Every refusal writes nothing, and the root of
 /// a folder that is not there stays absent.
 /// </summary>

@@ -6,7 +6,7 @@ using static CoaiMcp.Tests.BackupRestoreKit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Plan gate finding 4 (D12 of <c>todo/PLAN_data_folder_backup.md</c>): the pin of a restore and the decisions of a prune are atomic with respect to each other — one lock file in the home
+/// Plan gate finding 4 (D12 of <c>research/PLAN_data_folder_backup.md</c>): the pin of a restore and the decisions of a prune are atomic with respect to each other — one lock file in the home
 /// that a pin takes to be written and a prune takes for each folder it decides on, with a lease so that a holder that died blocks nobody — and a restore that runs longer than 24 hours
 /// keeps its pin alive for its whole life.
 /// </summary>

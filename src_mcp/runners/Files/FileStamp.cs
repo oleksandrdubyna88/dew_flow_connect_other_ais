@@ -4,7 +4,7 @@ namespace CoaiMcp.Runners.Files;
 
 /// <summary>
 /// What a file looked like at one moment: its size, its modification time and — where the platform will say — its change time. Two stamps of one path
-/// that are equal mean nothing was written between them, as far as the platform can tell (E1.S3.T4 of <c>todo/PLAN_data_folder_backup.md</c>, D9).
+/// that are equal mean nothing was written between them, as far as the platform can tell (E1.S3.T4 of <c>research/PLAN_data_folder_backup.md</c>, D9).
 /// </summary>
 /// <param name="Size">Bytes.</param>
 /// <param name="ModifiedTicks">The modification time in 100 ns units — on Linux since the epoch, elsewhere as <see cref="DateTime.Ticks"/>. Compared only with another stamp of the same path.</param>

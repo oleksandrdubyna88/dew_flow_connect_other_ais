@@ -1,7 +1,7 @@
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// <c>--backup-restore</c> (D16 of <c>todo/PLAN_data_folder_backup.md</c>): restores a restore point of a backup home into a NEW folder, lists the restore points of a home, or only
+/// <c>--backup-restore</c> (D16 of <c>research/PLAN_data_folder_backup.md</c>): restores a restore point of a backup home into a NEW folder, lists the restore points of a home, or only
 /// verifies one. Stdout is one JSON object; a sentence for a person goes to stderr.
 /// </summary>
 /// <remarks>
