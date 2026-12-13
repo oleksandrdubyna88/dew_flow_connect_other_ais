@@ -516,11 +516,12 @@ test('a plan chosen again is sent its tree again, even when a newer read that is
   w.answers.next = () => new Promise<RunResult>((resolve) => { waiting.push(resolve); });
   const from = w.sent.length;
 
-  // b again: the page clears its tree of b, and the forced read of b runs; a change of the view starts a newer read that is not forced.
+  // b again: the page clears its tree of b, and the forced read of b runs; the Plans tab hidden and shown again starts a newer read that is not forced.
   const again = w.say({ type: 'select', folder: at('/work/b') });
   for (let n = 0; n < 50 && waiting.length < 1; n += 1) {
     await settle();
   }
+  w.panel.hide();
   w.panel.show();
   for (let n = 0; n < 50 && waiting.length < 2; n += 1) {
     await settle();

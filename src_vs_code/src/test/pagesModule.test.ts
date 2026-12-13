@@ -87,7 +87,7 @@ test('a restored coaiPage tab of an older window is closed and Settings opens on
   const pages = await loadPagesModule(editor);
   const context = pagesContext();
 
-  for (const [page, place] of [['prompts', 'prompts'], ['plans', 'plans']] as const) {
+  for (const [page, place] of [['prompts', 'promptsCommands'], ['plans', 'plans']] as const) {
     const old = fakePanel('coaiPage', 'old title');
     await pages.restorePanel(context, old, { page });
     assert.equal(old.disposed, true, `a restored ${page} tab was kept`);

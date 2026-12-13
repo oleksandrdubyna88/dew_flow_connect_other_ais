@@ -12,12 +12,12 @@ export const EDITOR_PLACES = {
   'coai.editRoles': 'reviews/roles',
   'coai.editChatPresets': 'chat',
   // The Prompts and Commands page and the Plans page are tabs of the Settings page (todo/PLAN_settings_tabs.md, D6): their toolbar buttons are gone, their commands stay.
-  'coai.openPromptsPage': 'prompts',
+  'coai.openPromptsPage': 'promptsCommands',
   'coai.showPlans': 'plans',
 } as const satisfies Readonly<Record<string, string>>;
 
 /** `coai.openPage` takes the id of a page; each id the old pages module listed is a tab of the Settings page now. */
-export const PAGE_IDS = { prompts: 'prompts', plans: 'plans' } as const satisfies Readonly<Record<string, string>>;
+export const PAGE_IDS = { prompts: 'promptsCommands', plans: 'plans' } as const satisfies Readonly<Record<string, string>>;
 
 /** The command that opens a page by its id. */
 export const OPEN_PAGE_COMMAND = 'coai.openPage';

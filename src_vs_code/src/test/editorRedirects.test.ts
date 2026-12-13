@@ -17,7 +17,7 @@ import { sourceOf } from './sourceReading';
 const ROWS: readonly (readonly [command: string, place: string])[] = [
   ['coai.editRoles', 'reviews/roles'],
   ['coai.editChatPresets', 'chat'],
-  ['coai.openPromptsPage', 'prompts'],
+  ['coai.openPromptsPage', 'promptsCommands'],
   ['coai.showPlans', 'plans'],
 ];
 
@@ -54,11 +54,11 @@ test('coai.openPage opens the Settings tab of the page its argument names, and r
   run('plans');
   run('prompts');
 
-  assert.deepEqual(opened, ['plans', 'prompts']);
+  assert.deepEqual(opened, ['plans', 'promptsCommands']);
   for (const stray of [undefined, 'nonsense', '', 42, 'constructor', '__proto__']) {
     assert.throws(() => { run(stray); }, /legal pages: prompts, plans/, `${JSON.stringify(stray)} was not refused`);
   }
-  assert.deepEqual(opened, ['plans', 'prompts'], 'a refused id opened a place');
+  assert.deepEqual(opened, ['plans', 'promptsCommands'], 'a refused id opened a place');
   assert.equal(placeOfPage('plans'), 'plans');
 });
 

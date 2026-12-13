@@ -49,7 +49,7 @@ export const CATALOG_TABS: readonly CatalogTab[] = [
       { id: 'side', label: 'This side' },
     ],
   },
-  { id: 'prompts', label: 'Prompts & Commands', subs: [], module: 'prompts' },
+  { id: 'promptsCommands', label: 'Prompts & Commands', subs: [], module: 'prompts' },
   { id: 'plans', label: 'Plans', subs: [], module: 'plans' },
 ];
 

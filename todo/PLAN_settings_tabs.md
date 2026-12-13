@@ -235,7 +235,8 @@ One pull request is enough (about 25 files, most of them small); the extension r
 2. **The prompts detail has a Cancel button** for an editable row (order: Copy, Save, Cancel, Restore). Finding 7 needed a way to drop a draft without saving; Cancel puts back the text the server uses and clears `embedded.prompts.draft`.
 3. **The end-to-end check is a contract leg, `theEmbeddedTabsRunEndToEnd.contract.ts`, run by `npm run test:contract`** in the dotnet job (which builds `coai-mcp`), not by `npm test`: the extension's own test job builds no server, and the other checks that drive the real binary (`providersAnswer.contract.ts`, the seam) live there for the same reason. It refuses, never skips, when no binary is built, and runs on Linux (it writes a launcher script for the built dll).
 4. **The old commands** are registered by `editorRedirects` in the old activation (the legacy module owns Settings); the shell therefore registers them and hands them to the legacy module, and the pages module has no command at all (`PAGE_COMMANDS` is gone from `shell/ids.ts`).
-5. **`pages.css`** lost its global `body` rule; a test scans both stylesheets for selectors that name nothing of their own.
+5. **The place id of the Prompts & Commands tab is `promptsCommands`, not `prompts`.** The old Settings tab id `prompts` is a live deep link (`OLD_TAB_PLACES` takes it to `reviews/stages`: Roles & prompts), and the first test run showed the new row would have shadowed it. The module name (the page bundle) stays `prompts`; `coai.openPage prompts` and `coai.openPromptsPage` open place `promptsCommands`.
+6. **`pages.css`** lost its global `body` rule; a test scans both stylesheets for selectors that name nothing of their own.
 
 ## Changes
 

@@ -1,11 +1,13 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { EmbeddedPages } from '../embeddedPages';
+import { createRuntime } from '../runtimeState';
 import { coaiMcpBinary, REPOSITORY } from './coaiMcpBinary';
 import { world } from './embeddedWorld';
 import { fakeEditor, loadPagesModule, pagesContext } from './pagesHarness';
@@ -28,11 +30,11 @@ import type { DomElement } from './pageDom';
 const WAIT_MS = 45_000;
 const FIXTURE_PLAN = join(REPOSITORY, 'src_mcp', 'tests', 'fixtures', 'plan-status', 'plan');
 
-async function until(what: string, ready: () => boolean): Promise<void> {
+async function until(what: string, ready: () => boolean, seen: () => string = () => ''): Promise<void> {
   const began = Date.now();
   while (!ready()) {
     if (Date.now() - began > WAIT_MS) {
-      throw new Error(`gave up waiting for ${what}`);
+      throw new Error(`gave up waiting for ${what}; what the page and the channel held: ${seen()}`);
     }
     await new Promise((resolve) => { setTimeout(resolve, 25); });
   }
@@ -51,13 +53,16 @@ test('the Prompts tab lists the real prompts and commands, a Save reaches the ov
   mkdirSync(storage, { recursive: true });
   mkdirSync(data, { recursive: true });
   cpSync(FIXTURE_PLAN, join(work, 'fixture plan'), { recursive: true });
+  // The server reads a plan only inside a git checkout (exit 65 otherwise), as a plan of a real workspace is.
+  execFileSync('git', ['init', '-q', work]);
   const server = join(storage, 'coai-mcp');
   writeFileSync(server, `#!/bin/sh\nexec dotnet ${JSON.stringify(binary)} "$@"\n`);
   chmodSync(server, 0o755);
   const before = { COAI_DATA_DIR: process.env['COAI_DATA_DIR'] };
   process.env['COAI_DATA_DIR'] = data;
   const holder = globalThis as unknown as Record<symbol, unknown>;
-  holder[Symbol.for('coai.shell')] = { runtime: () => ({}), module: () => Promise.reject(new Error('no module here')) };
+  const runtime = createRuntime();
+  holder[Symbol.for('coai.shell')] = { runtime: () => runtime, module: () => Promise.reject(new Error('no module here')) };
   let pages: EmbeddedPages | undefined;
   try {
     const editor = fakeEditor();
@@ -96,14 +101,15 @@ test('the Prompts tab lists the real prompts and commands, a Save reaches the ov
     w.loadAll('prompts');
     const prompts = w.paneRoot('prompts');
     const dataRows = (): DomElement[] => prompts.querySelectorAll('tr[data-kit-row]').filter((row) => row.closest('[hidden]') === null);
-    await until('the prompt list', () => dataRows().length > 0);
+    await until('the prompt list', () => dataRows().length > 0, () => `${prompts.textContent.slice(0, 400)} | ${JSON.stringify(carried).slice(0, 800)}`);
     assert.ok(dataRows().length >= 5, `the real server listed only ${dataRows().length} prompts`);
     assert.equal(prompts.textContent.includes('Reading the list from the server'), false, 'the page still waits for the server');
 
+    const inDetail = (tag: string): DomElement[] => prompts.querySelector('.coai-detail')?.querySelectorAll(tag) ?? [];
     const editable = ((): DomElement => {
       for (const row of dataRows()) {
         row.click();
-        if (prompts.querySelector('.coai-detail textarea') !== null) {
+        if (inDetail('textarea').length > 0) {
           return row;
         }
       }
@@ -112,10 +118,10 @@ test('the Prompts tab lists the real prompts and commands, a Save reaches the ov
     const idText = /\((?<id>[a-z0-9._-]+)\)/.exec(prompts.querySelector('.coai-detail__title')?.textContent ?? '')?.groups?.['id'] ?? '';
     assert.notEqual(idText, '', `the open row names no id: ${editable.textContent}`);
     const saved = `An override written by the end-to-end check ${String(Date.now())}\nSecond line.`;
-    const box = prompts.querySelector('.coai-detail textarea') as DomElement;
+    const box = inDetail('textarea')[0] as DomElement;
     box.value = saved;
     w.document.dispatch('input', box);
-    const save = prompts.querySelectorAll('.coai-detail button').find((one) => one.textContent === 'Save') as DomElement;
+    const save = inDetail('button').find((one) => one.textContent === 'Save') as DomElement;
     save.click();
     await until('the Saved sentence', () => /Saved\./.test(prompts.querySelector('.coai-detail')?.textContent ?? ''));
 
@@ -123,8 +129,8 @@ test('the Prompts tab lists the real prompts and commands, a Save reaches the ov
     assert.equal(readFileSync(file, 'utf8'), saved, 'the override file differs from what was saved');
     const again: Record<string, unknown>[] = [];
     await door.hear('prompts', { type: 'ready' }, (message) => { again.push(message); });
-    const answer = again.find((one) => one['type'] === 'data') as { prompts: { id: string; effective: string; source: string }[] } | undefined;
-    const row = answer?.prompts.find((one) => one.id === idText);
+    const answer = again.find((one) => one['type'] === 'data') as { prompts: { prompts: { id: string; effective: string; source: string }[] } } | undefined;
+    const row = answer?.prompts.prompts.find((one) => one.id === idText);
     assert.equal(row?.effective, saved, 'a fresh ready did not read the saved text back from the server');
     assert.equal(row?.source, 'override');
 
@@ -132,7 +138,7 @@ test('the Prompts tab lists the real prompts and commands, a Save reaches the ov
     w.host.show('plans');
     w.loadAll('plans');
     const plans = w.paneRoot('plans');
-    await until('the plan tree', () => plans.textContent.includes('A plan whose status follows the rule'));
+    await until('the plan tree', () => plans.textContent.includes('A plan whose status follows the rule'), () => `${plans.textContent.slice(0, 400)} | ${JSON.stringify(carried).slice(0, 800)}`);
     assert.ok(plans.querySelectorAll('tr').length > 1, 'the plan tree has no rows');
 
     assert.deepEqual(carried.filter((one) => one['type'] === 'failed' || one['failed'] === true || (one['message'] as { type?: string } | undefined)?.type === 'failed'), [], 'the channel carried a failure');

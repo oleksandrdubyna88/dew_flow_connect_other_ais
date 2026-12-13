@@ -12,7 +12,7 @@ import { CATALOG_TABS, OLD_TAB_PLACES, placeLabel, placeOf } from '../catalogPla
 const PLACES = CATALOG_TABS.flatMap((tab) => (tab.subs.length === 0 ? [tab.id] : tab.subs.map((sub) => `${tab.id}/${sub.id}`)));
 
 test('the seven tabs, in order, with the sub-tabs the design gives them', () => {
-  assert.deepEqual(CATALOG_TABS.map((tab) => tab.id), ['models', 'reviews', 'consultants', 'chat', 'setup', 'prompts', 'plans']);
+  assert.deepEqual(CATALOG_TABS.map((tab) => tab.id), ['models', 'reviews', 'consultants', 'chat', 'setup', 'promptsCommands', 'plans']);
   assert.deepEqual(CATALOG_TABS.find((tab) => tab.id === 'reviews')?.subs.map((sub) => sub.id),
     ['stages', 'roles', 'gate', 'limits']);
   assert.deepEqual(CATALOG_TABS.find((tab) => tab.id === 'setup')?.subs.map((sub) => sub.id), ['keys', 'team', 'mcp', 'side']);
@@ -52,7 +52,7 @@ test('an old id, a new place or a bare tab is taken; anything else leaves the he
 test('the Prompts & Commands tab and the Plans tab each name the embedded page they show, and no other tab names one', () => {
   const modules = Object.fromEntries(CATALOG_TABS.filter((tab) => tab.module !== undefined).map((tab) => [tab.id, tab.module]));
 
-  assert.deepEqual(modules, { prompts: 'prompts', plans: 'plans' }, 'a tab row without its module shows an empty pane');
+  assert.deepEqual(modules, { promptsCommands: 'prompts', plans: 'plans' }, 'a tab row without its module shows an empty pane');
   for (const tab of CATALOG_TABS.filter((one) => one.module !== undefined)) {
     assert.deepEqual(tab.subs, [], `${tab.id} is one pane: a tab with a module has no sub-tabs`);
   }
@@ -60,8 +60,9 @@ test('the Prompts & Commands tab and the Plans tab each name the embedded page t
 
 test('the two embedded tabs are places: they open by name, hold, and read back as sentences', () => {
   assert.equal(placeOf('plans', 'models'), 'plans');
-  assert.equal(placeOf('prompts', 'models'), 'prompts');
+  assert.equal(placeOf('promptsCommands', 'models'), 'promptsCommands');
+  assert.equal(placeOf('prompts', 'models'), 'reviews/stages', 'the old Settings id prompts still opens Roles & prompts: a deep link of an older build keeps its place');
   assert.equal(placeOf('plans/anything', 'chat'), 'chat', 'a tab with no sub-tabs has no sub-place');
-  assert.equal(placeLabel('prompts'), 'Prompts & Commands');
+  assert.equal(placeLabel('promptsCommands'), 'Prompts & Commands');
   assert.equal(placeLabel('plans'), 'Plans');
 });
