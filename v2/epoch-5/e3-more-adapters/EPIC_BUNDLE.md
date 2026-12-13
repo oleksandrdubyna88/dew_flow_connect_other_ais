@@ -6,7 +6,7 @@
 
 # Spec — epoch 5, E3 "rust and python adapters (php and java stay refused by name)"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved. No plan gate was run yet: the lead runs it.** This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
+> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text (the last section). Round 2 was not run yet. This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
 > Scope: `src_mcp/core/Toolchain`, `src_mcp/runners/Toolchain`, `shared/toolchains.json`, test fixtures. No file of `src_vs_code` changes.
 > Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §10; the model: [epoch 3 E4](../../epoch-3/e4-adapters-coder-hardening/SPEC.md).
@@ -66,6 +66,9 @@ repositories each rule accepts (M5). The console output of the failing cases is 
 
 The other stories read the table "the product may rely on" at the end of that file. Nothing is built on a guess.
 
+**M4 and M5 are mandatory.** The storage bound of section F is built from the sizes of M4. No cut of the budget removes
+them: without them the bound is not stated, s3 t3 is not done and the epic is not done.
+
 ## B. The stack table (story 2)
 
 One static table, keyed by the adapter id of `shared/toolchains.json`:
@@ -73,7 +76,7 @@ One static table, keyed by the adapter id of `shared/toolchains.json`:
 | Member of a row | dotnet | node | rust | python |
 |---|---|---|---|---|
 | Detector | `DotnetDetector` | `NodeDetector` | `RustDetector` | `PythonDetector` |
-| Requires beside the manifest | — | a lock file (as today) | `Cargo.lock` | `uv.lock`, pytest in it |
+| Requires at the root of the workspace | — | a lock file (as today) | `Cargo.lock` | `uv.lock`, pytest in it |
 | Steps | restore, build, test | restore, build, test | restore, build, test | restore, test |
 | Failure readers | MSBuild, VSTest, MTP | npm, tsc, jest, vitest, node test | rustc, cargo test | uv, pytest |
 | Skipped folders (today one shared list, and every folder whose name starts with a dot) | `bin`, `obj` | `node_modules` | adds `target` | adds `__pycache__` |
@@ -85,25 +88,46 @@ Rules: static functions and data, no interface with one implementation, no refle
 
 ## C. Rust (story 4)
 
-- **Detect**: `Cargo.toml` is read as text by a small reader (package name, workspace members and exclude). No TOML
-  package is added and cargo is not started. A workspace root needs `Cargo.lock`; without it the tree is refused and
-  the sentence names `cargo generate-lockfile`.
-- **Steps** (fixed argv; a package name is one item): `cargo fetch --locked` with the network; `cargo build --locked
-  --offline`; `cargo test --locked --offline`, for one package or for the workspace.
-- **Read**: a compile error (file, line, message), a failed test (name, first lines), zero tests (its own result, not
-  green), a fetch that cannot resolve (a restore failure).
+- **Detect**: `Cargo.toml` is read as text by a small reader (package name, workspace members and exclude, the path
+  dependencies). No TOML package is added and cargo is not started.
+- **The lock file belongs to the workspace root.** A `Cargo.lock` at the root covers every member; a member without a
+  lock of its own is valid; a member manifest that is found first is resolved to its root. A root (or a stand-alone
+  package) without `Cargo.lock` is refused, and the sentence names the root and `cargo generate-lockfile`.
+- **Affected packages** of a changed file: the package that holds it **and every member that depends on it through
+  path dependencies, also through other members** (the reverse closure). A change of `Cargo.lock` or of the root
+  manifest affects every member. A dependency form that the reader does not know makes every member affected: the safe
+  side. Golden tree: `app` depends on `lib`; a change in `lib` must test `app`.
+- **Steps** (fixed argv; a package name is one item): `cargo fetch --locked` with the network; build and test with
+  `--locked --offline`. **The whole workspace is named with `--workspace`**, never the default members only; a
+  selection names each affected package with `-p`. Golden tree: default-members that leave out a crate with a failing
+  test: the whole-workspace check is red.
+- **Read**: a compile error (file, line, message), a failed test (name, first lines), a fetch that cannot resolve (a
+  restore failure).
+- **Zero tests are not green, also on exit 0.** `cargo test` exits 0 when no test ran. The step runner reads the test
+  count from the output of every test step after it ended, also on exit 0; a sum of zero is the result "no tests ran"
+  and the check is not green (the road the dotnet and node stacks use for zero tests).
 - **A build script (`build.rs`) and a proc macro run code of the repository and of its dependencies at build time.**
   That is the same trust as an npm script or an MSBuild target today: it runs inside the unit, without the network and
   without the home. The detector names a build script as a note in the answer.
 
 ## D. Python (story 5)
 
-- **Detect**: `pyproject.toml` with `uv.lock`. A uv workspace is read from the text. The lock file must name pytest.
+- **Detect**: `pyproject.toml` with a `uv.lock` **at its workspace root**. A uv workspace is read from the text; a
+  member has no lock of its own and is valid.
+- **Where pytest is.** The detector finds where pytest is named: the project dependencies, a dependency group or an
+  extra, and that the lock file holds it. The definition records the place. Refused, each with its own sentence: pytest
+  named nowhere ("add pytest to a dependency group"); pytest named but not in the lock file ("run uv lock").
 - **Steps**: `uv sync --locked` with the network, into the environment folder **of the job** (never a `.venv` in the
-  checkout, and one that lies there is not used); `uv run --no-sync pytest` without the network. No build step.
-- **The interpreter** is the one uv manages and the lock file asks for. One that is not installed is a restore failure
-  that names the version. The system Python is never started by a check.
-- **Read**: a failed test (id, file, line, the assert), a collection error, zero tests, a lock file that does not match.
+  checkout, and one that lies there is not used). **The sync installs what holds pytest**: for a dependency group the
+  argv names it (`--group <name>`), for an extra it names the extra. Then `uv run --no-sync pytest` without the
+  network. No build step. The test: pytest only in a group that a plain sync does not install.
+- **The interpreter is only one that uv manages, and it is never downloaded by a check.** The unit of every python
+  step holds `UV_PYTHON_PREFERENCE=only-managed` and `UV_PYTHON_DOWNLOADS=never`, and both argv hold
+  `--python-preference only-managed` and `--no-python-downloads`: the pin is there twice on purpose, so one mistake
+  does not open it. A version that is not installed fails the **restore** step with a sentence that names the version
+  and the command the person runs (`uv python install`). The system Python is never started.
+- **Read**: a failed test (id, file, line, the assert), a collection error, zero tests (not green), a lock file that
+  does not match.
 
 ## E. The boundary (story 3) and the security judgement
 
@@ -111,13 +135,21 @@ The judgement that the security verify of this epic must confirm, line by line (
 
 1. A rust check binds read-only **only** the toolchain folders of the measure; a python check only the uv binary and
    the interpreter folder. Never the cargo home, the uv data folder or the home.
-2. The login files (the cargo credentials file, the uv and pip configuration files) are not readable in the unit.
+2. The login files (the cargo credentials file, the uv and pip configuration files, the netrc file, the ssh folder,
+   the hosts file of gh) are not readable in the unit.
 3. The registry cache, the target folder, the uv cache and the environment are folders of the job. Two jobs never
    share one. The checkout is never a cache.
 4. The environment gets only the measured names, and every value is a path that coai made.
 5. Only restore has the network. Build and test run with the offline switches and cannot open a connection.
 6. A bind source that is a link, or that resolves outside the measured folder, is refused before the unit starts.
 7. A dotnet or node check gets none of the new binds and names (a recording made before the change proves it).
+8. uv never starts the system Python and never downloads an interpreter, also in restore (section D).
+
+**The witness probes the layout of production.** It builds its binds with the function that production uses, over a
+synthetic home that has the same relative layout as the real one: the toolchain folders, and marker files where the
+login files are their neighbours. A step in the unit that reads a marker must fail. A control case widens one bind by
+one level (the whole cargo home) and must turn the witness red: so the witness is proven to fail when a bind widens to
+the neighbour login files.
 
 ## F. Growth and interruption
 
@@ -127,7 +159,8 @@ The judgement that the security verify of this epic must confirm, line by line (
 | The uv cache and the environment of a python job | measured in s1 | with the job | the same |
 | Recorded console output (fixtures) | below 200 KiB together | in the repository | — |
 
-The retention row names the count of kept jobs and the sum in GiB at most (s3 t3). A killed check leaves its folders
+The retention row names the count of kept jobs and the sum in GiB at most (s3 t3). These numbers come from M4, which
+is mandatory (section A). A killed check leaves its folders
 to the same retention, like a killed dotnet check today.
 
 ## G. Not in E3
@@ -176,6 +209,22 @@ The `proves` line of [epoch.yaml](../epoch.yaml) changes with it (BUDGET.md, sec
 **smaller**, so they need the owner's yes. With a no, the stub lines come back and this epic is planned again for four
 stacks (about 52 hours of story work; it does not fit the epoch with a reserve).
 
+## Plan gate round 1 (2026-12-13): the accepted findings, and where each one is
+
+The lead accepted every finding (10, given to the planner in eight groups). The words of the doneWhen line did not
+change.
+
+| Finding | Where |
+|---|---|
+| 1. The affected packages of Rust include the members that depend on the changed one through path dependencies, also through others; golden test: a change in lib must test app | section C; s4 t1, s6 t1 (the fixture) |
+| 2. A whole-workspace build and test names every member (`--workspace`), not the default members; test: default-members that leave out a failing crate | section C; s4 t2 |
+| 3. `cargo test` with exit 0 and zero tests is not green: the count is checked after the step also on exit 0 | section C; s4 t3 (and s5 t3 for pytest) |
+| 4. pytest must be in what the sync installs: the detected group or extra is named in the sync, or the project is refused with a sentence; test: pytest only in a group that is not selected | section D; s5 t1, s5 t2, s6 t1 |
+| 5. uv is pinned to managed interpreters and no downloads, in the environment and in the argv; a missing version fails restore and is named; never the system Python | section D, section E line 8; s3 t1, s5 t2 |
+| 6. The lock file belongs to the workspace root, for Cargo and for uv; a member without its own lock is valid | section B (the table), sections C and D; s2 t2, s4 t1, s5 t1 |
+| 7. Budget cut 4 must not remove M4 and M5: they are mandatory, or the storage bound and the epic stay unfinished | section A, section F; s1 t1, s3 t3; BUDGET.md section 5 |
+| 8. The security witness probes the bind layout of production (a synthetic home with the same relative layout) and must fail when a bind widens to neighbour login files | section E; s3 t2 |
+
 ## epic.yaml
 
 ```yaml
@@ -221,7 +270,7 @@ dod:
   - id: d4
     item: "M3: the file says for each tool which files under its home folder hold a login (the cargo credentials file, the uv and pip configuration files) and proves with one command in the unit that the smallest set does not make any of them readable"
   - id: d5
-    item: "M4: the same run twice: the second run writes nothing into the checkout and its time is recorded; the size of each cache folder after one fixture run is recorded (growth)"
+    item: "M4: the same run twice: the second run writes nothing into the checkout and its time is recorded; the size of each cache folder after one fixture run is recorded (growth); M4 and M5 are mandatory: no cut of the budget removes them, because the storage bound of s3 t3 is built from M4"
   - id: d6
     item: "M5: which of the Python repositories of this machine the rule \"a pyproject.toml with a uv.lock beside it\" accepts today (the count; 0 was found at plan time) and which the Rust rule \"a Cargo.toml with a Cargo.lock\" accepts (4 were found)"
   - id: d7
@@ -317,7 +366,7 @@ dod:
   - id: d1
     item: "red first; a stack row of shared/toolchains.json may leave the build step out: the check then runs restore and test, and the checks report shows no build row for it (it does not show a build that passed)"
   - id: d2
-    item: "a stack row may name \"requires\": files that must lie beside the manifest (a lock file); a manifest without them is refused with a sentence that names the missing file and the command that makes it"
+    item: "a stack row may name \"requires\": files that must lie at the ROOT of the workspace of a manifest (a lock file); a stand-alone project is its own root; a member of a workspace has no such file of its own and is valid; a root without the file is refused with a sentence that names the missing file, the root and the command that makes it"
   - id: d3
     item: "the reader of the data file refuses a row with an unknown member and a step with an empty argv; the vectors of the data file get the two new members"
   - id: d4
@@ -385,10 +434,12 @@ dod:
   - id: d3
     item: "the environment of the unit gets only the names of the table of s1 (the homes and cache paths of the tools, the offline switches); every value is a path that coai made; no name of the caller environment is passed through for these stacks"
   - id: d4
-    item: "the PATH of the unit gets the bound toolchain folders after the system folders; a dotnet or node check gets none of the new binds and none of the new names: a test compares its unit properties with a recording made before the change"
+    item: "the unit of every python step, restore too, gets UV_PYTHON_PREFERENCE=only-managed and UV_PYTHON_DOWNLOADS=never: uv never starts the system Python and never downloads an interpreter, also when the network is open for restore"
   - id: d5
-    item: "a bind source that is a link, or that resolves outside the folder the measure named, is refused before the unit starts, with the reason"
+    item: "the PATH of the unit gets the bound toolchain folders after the system folders; a dotnet or node check gets none of the new binds and none of the new names: a test compares its unit properties with a recording made before the change"
   - id: d6
+    item: "a bind source that is a link, or that resolves outside the folder the measure named, is refused before the unit starts, with the reason"
+  - id: d7
     item: "only the restore step has the network, as today; build and test of both stacks run with the offline switches of the measure"
 ```
 
@@ -410,12 +461,14 @@ dod:
   - id: d1
     item: "the tests run a real unit and are skipped with a named reason where systemd-run or the toolchain is missing (CI); the skip is counted in the test output"
   - id: d2
-    item: "a marker file is placed where the cargo login file lives and where the uv and pip configuration files live, in a scratch home: a step inside the unit that tries to read each one fails"
+    item: "the witness builds its binds with the function that production uses, not with a copy of the list, over a synthetic home that has the same relative layout as the real one: the toolchain folders of the measure, and marker files at the places of the login files that are their neighbours (the cargo credentials file beside the bin and registry folders of the cargo home, the uv and pip configuration files, the netrc file, the ssh folder, the hosts file of gh); a step inside the unit that tries to read each marker fails"
   - id: d3
-    item: "a step that tries to write into the bound toolchain folder, into the checkout of another job and into the home fails; a write into its own job cache works"
+    item: "the witness can fail: a control case widens one bind by one level (the whole cargo home in the place of its toolchain folders) and the same test then reads a marker and is red; so a later change that widens a bind to the neighbour login files turns the witness red"
   - id: d4
-    item: "the test and build steps of each stack cannot open a network connection: a step that tries gets an error"
+    item: "a step that tries to write into the bound toolchain folder, into the checkout of another job and into the home fails; a write into its own job cache works"
   - id: d5
+    item: "the test and build steps of each stack cannot open a network connection: a step that tries gets an error"
+  - id: d6
     item: "the security judgement of the epic (SPEC section E) is the list these tests prove; each line of the list names its test"
 ```
 
@@ -441,6 +494,8 @@ dod:
   - id: d2
     item: "growth: the SPEC names the measured size of each folder for the fixture and for the largest Rust repository of this machine; the retention row says how many jobs are kept and what that is in GiB at most"
   - id: d3
+    item: "the sizes of M4 and the retained total are mandatory inputs of this task: without them the storage bound is not stated, this task is not done and the epic is not done; the budget may not cut them"
+  - id: d4
     item: "a target folder is never shared between two jobs: two jobs at once on the same repository each build in their own folder (the test starts two)"
 ```
 
@@ -474,13 +529,15 @@ dod:
   - id: d1
     item: "red first, on golden trees: one package; a workspace with two members; a workspace with a member glob; a virtual workspace; a package inside a folder that the workspace excludes; a Cargo.toml without a Cargo.lock"
   - id: d2
-    item: "the detector reads Cargo.toml as text with a small reader of the members it needs (package name, workspace members and exclude): no TOML package is added, no cargo process is started, and a file above 1 MiB or with a member it cannot read is refused by name"
+    item: "the detector reads Cargo.toml as text with a small reader of the members it needs (package name, workspace members and exclude, the path dependencies of a member and of the workspace): no TOML package is added, no cargo process is started, and a file above 1 MiB or with a member it cannot read is refused by name"
   - id: d3
-    item: "a Cargo.toml without a Cargo.lock at the workspace root is refused: the sentence names the file and the command cargo generate-lockfile"
+    item: "the lock file belongs to the workspace root: a Cargo.lock at the root covers every member, a member without a lock of its own is valid, and a member manifest that is found first is resolved to its root; a root (or a stand-alone package) without a Cargo.lock is refused: the sentence names the root and the command cargo generate-lockfile; golden trees: members without locks under a root with one (accepted), and a root without one (refused)"
   - id: d4
     item: "a manifest with a build script (build.rs) or a path dependency outside the repository is detected and named in the answer as a note; the check still runs, inside the same unit"
   - id: d5
-    item: "the affected projects of a changed file are the packages whose folder holds it; a change of Cargo.lock or of the root Cargo.toml affects every package"
+    item: "the affected packages of a changed file are the package whose folder holds it AND every workspace member that depends on it through path dependencies, also through other members (the reverse closure; the small reader reads the path dependencies of each member manifest and the path entries of the workspace dependencies); a change of Cargo.lock or of the root Cargo.toml affects every member; a dependency form that the reader does not know makes every member affected (the safe side), with a note"
+  - id: d6
+    item: "golden tree: a workspace of the crates lib and app, where app depends on lib by a path: a change of a file in lib selects lib and app, and the test step runs the tests of app; a change in app selects app only"
 ```
 
 ## stories/s4-rust/tasks/t2-rust-steps/task.yaml
@@ -503,12 +560,14 @@ dod:
   - id: d1
     item: "red first; the row of rust in shared/toolchains.json says built and holds the three argv of the measure: fetch with the lock file and the network, build and test with the lock file and offline; each is a fixed argv, and a package name is one item of it, never a part of a shell line"
   - id: d2
-    item: "the test step of one package runs that package only; the test step of the whole workspace runs the workspace"
+    item: "the build and the test of the whole workspace name every member with --workspace, never the default members only; the steps of a selection name each affected package with its own -p item"
   - id: d3
-    item: "the resolved definition of each golden tree of t1 is stored and compared"
+    item: "golden tree: a workspace whose default-members leave out a crate with a failing test: the whole-workspace definition holds --workspace, and the recorded run of it is red"
   - id: d4
-    item: "--validate-toolchain accepts the row and the definition of the rust fixture"
+    item: "the resolved definition of each golden tree of t1 is stored and compared"
   - id: d5
+    item: "--validate-toolchain accepts the row and the definition of the rust fixture"
+  - id: d6
     item: "the row names no format, lint or audit step: those stay with the defaults topic of later work and the SPEC says so"
 ```
 
@@ -532,10 +591,12 @@ dod:
   - id: d1
     item: "red first, on the recordings of s1: a compile error gives the file, the line and the message; a failed test gives the test name and the first lines of its output; zero tests is its own result and is not green; a fetch that could not resolve is a restore failure with the cargo message"
   - id: d2
-    item: "a reader takes at most the limits of the digest of today (rows and bytes); output beyond them is counted, not dropped silently"
+    item: "the count of tests is read from the output of every test step also when the step exits 0: when the sum over all test binaries of the step is zero, the result is \"no tests ran\" and the check is NOT green, by the road that the dotnet and node stacks use for zero tests; the test: a recorded cargo test that exits 0 with zero tests, in one package and in a workspace"
   - id: d3
-    item: "text of the console is data: control characters are removed, and nothing of it is used as a path that is opened"
+    item: "a reader takes at most the limits of the digest of today (rows and bytes); output beyond them is counted, not dropped silently"
   - id: d4
+    item: "text of the console is data: control characters are removed, and nothing of it is used as a path that is opened"
+  - id: d5
     item: "an output that no reader knows gives the row \"the step failed; the output was not understood\" with the last lines, like the other stacks"
 ```
 
@@ -554,7 +615,7 @@ dependsOn:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t1-python-detector
-title: "PythonDetector: a project is a pyproject.toml with a uv.lock beside it; the other layouts get their own sentence"
+title: "PythonDetector: a project is a pyproject.toml with a uv.lock at its workspace root; the other layouts get their own sentence"
 kind: code
 complexity: 5
 dependsOn: []
@@ -567,14 +628,16 @@ files:
   - src_mcp/tests/fixtures/toolchain/trees/README.md
 dod:
   - id: d1
-    item: "red first, on golden trees: one project with uv.lock; a uv workspace with two members; a pyproject.toml without uv.lock; requirements.txt alone; setup.py alone; a Pipfile; a project with a poetry.lock"
+    item: "red first, on golden trees: one project with uv.lock; a uv workspace with two members that have no lock of their own (accepted: the lock belongs to the workspace root); a pyproject.toml without uv.lock; requirements.txt alone; setup.py alone; a Pipfile; a project with a poetry.lock"
   - id: d2
     item: "the detector reads pyproject.toml as text with a small reader (project name, the uv workspace members, the dependency groups): no package is added and no Python process is started"
   - id: d3
     item: "each layout that is not taken is refused with its own sentence that names what was found and the one command that makes the project acceptable (uv lock), or says that the layout has no adapter"
   - id: d4
-    item: "a project whose lock file does not hold pytest is refused: \"no test runner in the lock file: add pytest to a dependency group\"; coai never installs a tool that the lock file does not name"
+    item: "the detector finds WHERE pytest is named: the project dependencies, a dependency group or an extra of pyproject.toml, and that the lock file holds it; the definition records the place; pytest in two groups: the first by name is taken and the answer names it"
   - id: d5
+    item: "refused, each with its own sentence: pytest named nowhere in pyproject.toml (\"no test runner: add pytest to a dependency group\"), and pytest in pyproject.toml but not in the lock file (\"the lock file is behind: run uv lock\"); coai never installs a tool that the lock file does not name"
+  - id: d6
     item: "the folders that are never searched for manifests get __pycache__ from the row of the stack; a folder whose name starts with a dot (.venv) is skipped already"
 ```
 
@@ -598,12 +661,14 @@ dod:
   - id: d1
     item: "red first; the row of python says built, has no build step and holds the two argv of the measure: sync with the lock file into the environment folder of the job, and pytest through uv without a sync and without the network"
   - id: d2
-    item: "the interpreter is the one uv manages and the lock file asks for; an interpreter that is not installed is a restore failure that names the version, and coai does not download one in a step without the network"
+    item: "the sync installs what holds pytest: for pytest in a dependency group the restore argv names that group (--group <name>), for an extra it names the extra, for the project dependencies nothing is added; the test: a project with pytest only in a group that a plain sync does not install: the stored definition names the group, and the fixture run of it finds pytest"
   - id: d3
-    item: "the environment folder is the job folder of s3: no .venv is made in the checkout, and a .venv that lies in the checkout is not used"
+    item: "the interpreter is the one uv manages and the project asks for: both argv hold --python-preference only-managed and --no-python-downloads, and the unit holds the two names of s3 t1; a version that is not installed fails the RESTORE step with a sentence that names the version and the command the person runs to install it (uv python install); it is never the system Python and never a download; the test: a project that asks for a version that is not there"
   - id: d4
-    item: "the resolved definition of each golden tree of t1 is stored and compared; --validate-toolchain accepts the row and the definition of the python fixture"
+    item: "the environment folder is the job folder of s3: no .venv is made in the checkout, and a .venv that lies in the checkout is not used"
   - id: d5
+    item: "the resolved definition of each golden tree of t1 is stored and compared; --validate-toolchain accepts the row and the definition of the python fixture"
+  - id: d6
     item: "the system Python of the machine is never started by a check"
 ```
 
@@ -625,7 +690,7 @@ files:
   - src_mcp/tests/ThePythonFailureReaderTests.cs
 dod:
   - id: d1
-    item: "red first, on the recordings of s1: a failed pytest gives the test id, the file, the line and the first lines of the assert; a collection error is a row of its own; zero tests is its own result and is not green; a sync whose lock file does not match is a restore failure with the uv message"
+    item: "red first, on the recordings of s1: a failed pytest gives the test id, the file, the line and the first lines of the assert; a collection error is a row of its own; zero tests is its own result and is not green (pytest says so with its own exit code, and the count is read also on exit 0); a sync whose lock file does not match is a restore failure with the uv message"
   - id: d2
     item: "the limits, the control characters and the row for an output that no reader knows are the same as for rust (s4 t3)"
   - id: d3
@@ -660,7 +725,7 @@ files:
   - src_mcp/tests/TheStackFixturesGoGreenTests.cs
 dod:
   - id: d1
-    item: "each fixture is a small repository in the test folder with a lock file and one dependency from the public registry, so that restore is real; the rust one is a workspace of two crates, the python one a package with a tests folder"
+    item: "each fixture is a small repository in the test folder with a lock file and one dependency from the public registry, so that restore is real; the rust one is a workspace of two crates where app depends on lib, and its planted failure is a test of app that fails for a line in lib, so the repair in lib must run the tests of app; the python one keeps pytest in a group of its own; the python one a package with a tests folder"
   - id: d2
     item: "red: with the planted failure the check ends red and the digest names the test; green: with the one-line repair the check of the same job road ends green; both in a real unit with the boundary of s3"
   - id: d3
@@ -730,7 +795,9 @@ dod:
 
 # Budget — coai v2 epoch 5 "Reach": at most 50 hours
 
-> Status: **plan only, nothing built, 2026-12-13. NOT approved. The coai plan gate was not run yet: the lead runs it.**
+> Status: **plan only, nothing built, 2026-12-13. NOT approved.** Plan gate round 1 (2026-12-13, run by the lead): every
+> finding on the four epics was accepted and is in the SPECs and the tasks; section 10 says what that did to the hours.
+> Round 2 was not run yet.
 > Written by the planner with the four SPECs, while epoch 4 is being finished. **No product code of epoch 5 is written
 > before epoch 4 E2 closes** (the owner's decision of 2026-12-12). Hour 0 is the first code of epoch 5; it is not set.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into
@@ -783,71 +850,80 @@ sections "Build order".
 | At most 50 h | this file |
 | Start in VS Code at most 2 s | no epic changes `src_vs_code`. The one place where the extension reads a changed answer (`providers`, E1) is proven with the released parser |
 | The existing UI kit | no new page in this epoch. Every later page that the SPECs name uses kit 0.2.0 |
-| Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (11 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
+| Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (13 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
 | Questions go to a consultant first | seven consultations were made for this plan (section 9); six questions are left for the owner (above) |
 
 ## 1. The result
 
 | | Hours |
 |---|---|
-| The longest lane (E2), wall clock | 33.25 |
+| The longest lanes (E2 and E4), wall clock | 37.25 |
 | The merge tail (four merges into main in a row; the last check of main) | 2.0 |
-| **Planned end** | **35.25** |
+| **Planned end** | **39.25** |
 | Reserve for CI and gates, 20% of 50 | 10.0 |
-| End with the whole reserve used | 45.25 |
-| Not assigned | 4.75 |
+| End with the whole reserve used | 49.25 |
+| Not assigned | 0.75 |
 | **The owner's limit** | **50.0** |
 
-Work of all agents together: 103 h of story work and 37.5 h of gates, CI and merges, in 4 lanes with at most 7 agents.
+Work of all agents together: 121.25 h of story work and 37.5 h of gates, CI and merges, in 4 lanes with at most 7
+agents. **The plan fits, with 0.75 h to spare outside the reserve.** Before round 1 of the plan gate it ended at hour
+35.25 (section 10). A later round that adds hours needs a cut of section 5, or the option of section 5 for the E4 lane.
 
 ## 2. The hours of each story
 
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
-| [E1 picture attachments](e1-attachments/SPEC.md) (MVP) | s1-measure 3 · s2-intake 6 · s3-delivery 8 · s4-proof 4 | 21.0 | 12 |
-| [E2 Studio review roles](e2-studio-roles/SPEC.md) | s1-roles-on-request 6 · s2-studio-dossier 5 · s3-studio-ingest 5.5 · s4-seam-roles-text 3 · s5-visual-measure-proof 6 | 25.5 | 14 |
-| [E3 rust and python](e3-more-adapters/SPEC.md) | s1-measure 3.5 · s2-stack-table 6 · s3-boundary 6 · s4-rust 5.5 · s5-python 5.5 · s6-proof 4 | 30.5 | 17 |
-| [E4 git, PR, CI](e4-git-pr-ci/SPEC.md) | s1-measure 4 · s2-pr-text 4.5 · s3-push-and-pr 7 · s4-ci-wait 5.5 · s5-notices-proof 5 | 26.0 | 13 |
-| **Sum** | 20 stories | **103.0** | **56** |
+| [E1 picture attachments](e1-attachments/SPEC.md) (MVP) | s1-measure 3.5 · s2-intake 7.5 · s3-delivery 9.5 · s4-proof 4.5 | 25.0 | 12 |
+| [E2 Studio review roles](e2-studio-roles/SPEC.md) | s1-roles-on-request 6.5 · s2-studio-dossier 6 · s3-studio-ingest 8 · s4-seam-roles-text 3 · s5-visual-measure-proof 6.5 | 30.0 | 15 |
+| [E3 rust and python](e3-more-adapters/SPEC.md) | s1-measure 3.5 · s2-stack-table 6.25 · s3-boundary 6.5 · s4-rust 7 · s5-python 6.5 · s6-proof 4.25 | 34.0 | 17 |
+| [E4 git, PR, CI](e4-git-pr-ci/SPEC.md) | s1-measure 4 · s2-pr-text 5 · s3-push-and-pr 9 · s4-ci-wait 8.5 · s5-notices-proof 5.75 | 32.25 | 14 |
+| **Sum** | 20 stories | **121.25** | **58** |
 
 The hours of a lane outside the stories:
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|
-| E1 | 1 | 1.25 | 2 | 2 | 1.75 | 0.75 | 8.75 | **29.75** |
-| E2 | 1 | 1.25 | 3 (2 here, 1 for the Studio pull requests) | 2 | 1.75 | 1.25 (0.75 here, 0.5 Studio) | 10.25 | **33.25** |
-| E3 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **31.0** |
-| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **31.0** |
+| E1 | 1 | 1.25 | 2 | 2 | 1.75 | 0.75 | 8.75 | **33.75** |
+| E2 | 1 | 1.25 | 3 (2 here, 1 for the Studio pull requests) | 2 | 1.75 | 1.25 (0.75 here, 0.5 Studio) | 10.25 | **37.25** |
+| E3 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **33.5** |
+| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **37.25** |
 | **Sum** | | | | | | | **37.5** | |
 
-A lane is not story work plus the sum where stories run side by side (section 3).
+A lane is not story work plus the sum where stories run side by side (section 3). The hour of the plan gate in each
+lane is the gate of the epic plan; its two rounds of 2026-12-13 ran before hour 0 and are not counted twice.
 
 ## 3. The lanes, and where they meet
 
 | Lane | Agents | How the hours run |
 |---|---|---|
-| E1 | 1 | plan gate 0–1 · s1 1–4 · s2 4–10 · s3 10–18 · s4 18–22 · gates, CI, merge 22–29.75 |
-| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–7, s4 7–10 · B: s2 1–6, s3 6–11.5 · **wait for E1 s3 (hour 18)** · s5 18–24 · gates, CI, merges 24–33.25 |
-| E3 | 2 | plan gate 0–1 · A: s1 1–4.5 · B: s2 1–7 · s3 7–13 · A: s4, B: s5 13–18.5 · s6 18.5–22.5 · gates, CI, merge 22.5–31 |
-| E4 | 2 for the first stories, then 1 | plan gate 0–1 · A: s1 1–5 · B: s2 1–5.5 · s3 5.5–12.5 · s4 12.5–18 · s5 18–23 · gates, CI, merge 23–31 |
+| E1 | 1 | plan gate 0–1 · s1 1–4.5 · s2 4.5–12 · s3 12–21.5 · s4 21.5–26 · gates, CI, merge 26–33.75 |
+| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–7.5, s4 7.5–10.5 · B: s2 1–7, s3 7–15 · **wait for E1 s3 (hour 21.5)** · s5 21.5–28 · gates, CI, merges 28–37.25 |
+| E3 | 2 | plan gate 0–1 · A: s1 1–4.5 · B: s2 1–7.25 · s3 7.25–13.75 · A: s4, B: s5 13.75–20.75 · s6 20.75–25 · gates, CI, merge 25–33.5 |
+| E4 | 2 for the first stories, then 1 | plan gate 0–1 · A: s1 1–5 · B: s2 1–6 · s3 6–15 · s4 15–23.5 · s5 23.5–29.25 · gates, CI, merge 29.25–37.25 |
 
 - At most 7 agents work at once, in the first 7 hours; the owner's limit is 8 (2026-12-06). The memory of WSL is
   watched; every test run has the memory cap of the owner (2026-12-05).
 - **The build lock**: one full test run of `src_mcp` at a time on this machine. The lanes plan about 3 full runs each;
   the hours "behind the lock" hold the queue.
-- **E1 → E2**: E2 story 5 needs the picture round of E1 (E1 s3). In the wait (hours 10 to 18) the E2 agents run the
-  code gate of the coai half and the gates of the Studio pull requests; that slack is not counted as a gain.
-- **Shared files**: E1 and E2 both change `Tools.cs`, `PanelService.cs` and `ServerJsonContext.cs` (two arguments of
-  one tool). E1 merges first; E2 merges main and solves it. E3 and E4 share no file with them or with each other,
-  apart from the documents (`README.md`, `ARCHITECTURE.md`, `server.md`), which are merged by hand.
+- **E1 → E2**: E2 story 5 needs the picture round of E1 (E1 s3). In the wait (hours 10.5 to 21.5 for agent A, 15 to
+  21.5 for agent B) the E2 agents run the code gate of the coai half and the gates of the Studio pull requests; that
+  slack is not counted as a gain.
+- **Shared files**: E1 and E2 both change `Tools.cs`, `PanelService.cs`, `ServerJsonContext.cs` and `SessionState.cs`
+  (two arguments of one tool, and the record of a round). E1 merges first; E2 merges main and solves it. E3 and E4
+  share no file with them or with each other, apart from the documents (`README.md`, `ARCHITECTURE.md`, `server.md`),
+  which are merged by hand.
 - **`jinx_studio`** is a second repository: its pull requests do not wait for the lock of this one. Its agent works in
   a worktree and with a scratch instance, never in the main checkout.
 
 ## 4. The critical path
 
-`E1 s1 → E1 s2 → E1 s3 → E2 s5 → E2 gates → E2 merge` : 33.25 h, then the tail.
+Two paths of the same length, 37.25 h, then the tail:
 
-One hour lost on E1 before hour 18 is one hour lost for the epoch. The other three lanes have 2.25 to 3.5 h of float.
+- `E1 s1 → E1 s2 → E1 s3 → E2 s5 → E2 gates → E2 merge`: one hour lost on E1 before hour 21.5 is one hour lost for
+  the epoch.
+- the whole E4 lane: one agent after hour 6.
+
+E1 has 3.5 h of float after its story 3, and E3 has 3.75 h.
 
 ## 5. The reserve, the checkpoints, the next cuts
 
@@ -855,25 +931,31 @@ The reserve is 10 h (20% of 50). It is for CI rounds and gate rounds beyond the 
 
 | Checkpoint | What must be true | If not |
 |---|---|---|
-| Hour 5.5 | the three measure stories (story 1 of E1, E3 and E4) have their results files | the lane whose measure failed takes its fallback: codex skipped (E1); "ssh origin refused, https only" or the owner question about the environment (E4); the stack whose boundary is not safe stops (E3) |
-| Hour 18 | E1 s3 works: a picture round with FakeCli rows | E2 s5 starts later; cut 1 and cut 2 below are taken |
-| Hour 24 | all story work is done | the cuts below, in order |
-| Hour 40 | everything is merged, or the list of what is not | stop: report, and ask the owner before hour 50 |
+| Hour 6 | the three measure stories (story 1 of E1, E3 and E4) have their results files | the lane whose measure failed takes its fallback: codex skipped (E1); "ssh origin refused, https only" or the owner question about the environment (E4); the stack whose boundary is not safe stops (E3) |
+| Hour 21.5 | E1 s3 works: a picture round with FakeCli rows | E2 s5 starts later; cut 1 and cut 2 below are taken |
+| Hour 29.25 | all story work is done | the cuts below, in order |
+| Hour 42 | everything is merged, or the list of what is not | stop: report, and ask the owner before hour 50 |
 
 The next cuts, in this order. None of them changes a `doneWhen` line:
 
 | # | Cut | Saves | What is said then |
 |---|---|---|---|
 | 1 | E4 s5 t3: the real proof on GitHub | 1.5 h | "not proven live", as the task itself allows |
-| 2 | E2: `studio review dossier --prune` | 0.5 h | the growth row says "removed by hand" and a todo is written |
-| 3 | E1 P5 (the 20 MB measure): the limit of one picture goes down to the largest size that was tried | 0.5 h | the limit in the README is the tried one |
-| 4 | E3 M4 and M5 of the measure, and the warm times of the proof | 0.75 h | the results name what was not measured |
-| 5 | E1 s3 t4: the note when the pictures differ from the round before | 0.5 h | the answer lists the pictures of each round; a caller compares them itself |
+| 2 | E2 s3 t4: `studio review prune` and the hold | 1.5 h | nothing is pruned in this epoch, so no bundle that waits can be lost; the growth row says "removed by hand" and a todo is written |
+| 3 | E1 P5 at 20 MB: the sizes 1 MB and 5 MB stay, and `maxBytes` is then at most 5 MB | 0.5 h | the limit in the README is the tried one |
+| 4 | E3 s6 t2: the warm times of the proof (the second runs) | 0.25 h | the results name what was not measured |
+
+**Not a cut: M4 and M5 of the E3 measure** (the cache sizes, the retained total, which repositories are accepted).
+They are mandatory: the storage bound of E3 is built from them. Without them s3 t3 of E3 is not done and the epic is
+not done (plan gate round 1).
+
+An option that is not a cut: the pure `CiVerdict` of E4 (s4 t1, about 3 h) can be built by the second E4 agent while
+story 3 runs, when the lead moves that task before story 3. It shortens the E4 lane by about 3 h and changes no
+content. It is not done in this plan, because the findings of round 1 name the tasks by their numbers.
 
 A cut that **needs the owner** (it changes a `doneWhen` line or the meaning of a result): Python out of E3 (about
-10 h); one round for each case of the visual measure and not two (4 h of calls and reading, and the rule of use loses
-its meaning); the Studio half of E2 without the ingest. The Studio epics E1 and E2 are cut last ("work with my jinx
-studio first").
+11 h); one round for each case of the visual measure and not two (the rule of use then has no meaning); the Studio
+half of E2 without the ingest. The Studio epics E1 and E2 are cut last ("work with my jinx studio first").
 
 ## 6. Cut to fit: what moves later
 
@@ -900,8 +982,7 @@ The checklist of the owner (each line is a thing only the owner can do or say):
 
 The checklist of the lead:
 
-1. The coai plan gate on the four `EPIC_BUNDLE.md` files; the accepted findings go into the SPECs and the tasks, and
-   this file gets a section "What the plan gate did to the hours".
+1. The coai plan gate on the four `EPIC_BUNDLE.md` files. Round 1 is done and folded in (section 10); round 2 is next.
 2. The whole-plan re-review (question 6) and the ledger entry of the approval in [PLAN.md](../PLAN.md).
 3. The row of epoch 5 in the table "Epochs" of PLAN.md, with the yes to question 1.
 4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine. With a no to question 1:
@@ -915,7 +996,7 @@ The checklist of the lead:
 | 2 | **The hours are estimates.** None was measured; two earlier epochs took longer than planned. | The checkpoints of section 5; the cuts are listed before they are needed |
 | 3 | **E2 hangs on E1 and on a second, private repository without CI.** | Stories 1 to 4 of E2 do not wait; the Studio half is proven by its own tests and a scratch instance |
 | 4 | **Codex cannot read a picture as a reviewer.** | It is skipped with a note; the doneWhen line allows it ("if measured") |
-| 5 | **The boundary of the check unit is widened** for two toolchains. | Measured first; narrow read-only binds; witness tests; a security judgement of seven lines (E3 SPEC §E). A stack whose bind would open a login file stops |
+| 5 | **The boundary of the check unit is widened** for two toolchains. | Measured first; narrow read-only binds; witness tests; a security judgement of eight lines (E3 SPEC §E). A stack whose bind would open a login file stops |
 | 6 | **The real toolchain tests and the real GitHub proof do not run on CI.** | They run on this machine and are quoted in results files; skipped tests are counted in the output |
 | 7 | **A push is the first thing coai does that leaves the machine with code.** | Off by default; one branch, one remote, never forced; a secret scan before; no merge (E4 SPEC §C, §F) |
 | 8 | **A repository role file is repository text in the place of reviewer instructions.** | Only on a named call; the frame is coai text; the hash is shown; a reviewer has no write tool (E2 SPEC §E) |
@@ -934,13 +1015,31 @@ The checklist of the lead:
   them the agy row timed out): where the Studio roles live `6e16b9d8…`; the scope of E3 `1ee604e4…`; the delivery
   switch and guards `694c2386…`; which findings become issues `6c53414b…`; the design of the measure `f6485b69…`
   (codex only); the real proof of E4 `5aed5905…`; the first write into the real log `13d2b3d3…`.
-- `validate_work` accepts the tree (5 epochs, 24 epics, 92 stories, 309 tasks; the limits hold). It was run with a
+- `validate_work` accepts the tree (5 epochs, 24 epics, 92 stories, 311 tasks; the limits hold). It was run with a
   binary built from another branch of this repository on 2026-12-13, because the released binaries do not have the
   mode. One note stays: the word "key" in the task of the `review_run` table (it is the column `client_key`).
 - A trial merge of this branch with `origin/feat/v2-ep4-e2` (at `82a80442`) and with `origin/main` (at `62f7dc2c`) was
   clean (`git merge-tree`, nothing written to a branch): the new subsection of PLAN.md lands between "The plan of
   epoch 4" and "Growth surfaces", and the ledger lines of the E2 branch are untouched.
-- **Not done:** the coai plan gate (the lead runs it); a security verify of the plan; any measurement. No hour is
+- **Not done:** round 2 of the coai plan gate (the lead runs it); a security verify of the plan; any measurement. No hour is
   measured. The EPIC_BUNDLE.md files were made by a small script of the planner in the shape of the epoch 4 bundles
   (the repository has no generator for them); `v2/_gen/v2-spec.json` was not updated (it was not updated for epoch 4
   either).
+
+## 10. What plan gate round 1 (2026-12-13) did to the hours
+
+The lead ran round 1 on the four epic bundles and accepted every finding: 11 on E1, 9 on E2, 10 on E3, 12 on E4. Each
+SPEC lists its findings and where each one is, in its last section. No `doneWhen` line changed.
+
+| Epic | Story work before | After | Change | Tasks | The main cost |
+|---|---|---|---|---|---|
+| E1 | 21.0 | 25.0 | +4.0 | 12 → 12 | the completeness check of a picture and the open without a gap between check and use; the limits of each vendor and the mixed roster; the refusal of a text-only later round; the sweep on a timer |
+| E2 | 25.5 | 30.0 | +4.5 | 14 → 15 | the inputs of a round recorded in coai and compared by the ingest; the two identities of a dossier and the retry of a failed frame; one transaction; the hold and the prune (new task s3 t4) |
+| E3 | 30.5 | 34.0 | +3.5 | 17 → 17 | the reverse path dependencies of a Rust workspace; pytest in its group; the uv pins; the witness over the layout of production |
+| E4 | 26.0 | 32.25 | +6.25 | 13 → 14 | the recovery from each persisted state (new task s4 t3); the scan of every commit and the push of the exact commit; the coai section of a body; the test seam |
+| **Sum** | 103.0 | 121.25 | **+18.25** | 56 → 58 | |
+
+The planned end went from hour 35.25 to hour 39.25 (the E2 lane +4.0 through E1 story 3 and its own story 5; the E4
+lane +6.25). The reserve stays 10 hours. Nothing was cut to pay for the findings. One cut of section 5 was changed
+(cut 4 no longer touches M4 and M5 of the E3 measure) and one was replaced (the note of E1 s3 t4 is now a rule of the
+gate; the prune of E2 is cut together with its hold). 0.75 h is left outside the reserve.

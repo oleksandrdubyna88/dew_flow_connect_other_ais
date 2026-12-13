@@ -1,6 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t4-round-record
-title: "The answer and the round record say which pictures were sent and which were skipped; a later round is checked against the earlier one"
+title: "The answer and the round record say which pictures were sent and which were skipped; a later round without them is refused unless the caller says so on purpose"
 kind: code
 complexity: 5
 dependsOn:
@@ -8,6 +8,7 @@ dependsOn:
 parallel: false
 security: false
 files:
+  - src_mcp/src/Tools.cs
   - src_mcp/src/Server/ServerJsonContext.cs
   - src_mcp/src/Server/Rounds/RoundEngine.cs
   - src_mcp/core/Rounds/SessionState.cs
@@ -20,6 +21,12 @@ dod:
   - id: d3
     item: "the identity of a document session does not change: it is the document path or name; the pictures are not part of it"
   - id: d4
-    item: "a later round of the same document must be given its attachments again; when the set of labels or a hash differs from the round before, the answer has one note that says what changed; it is not a refusal"
+    item: "a later round of a document session whose round before had sent pictures must get the attachments again: a call without attachments is refused before a round is made, unless it passes noAttachments: true (a new optional argument: the explicit word that this round is text only on purpose); the refusal lists the labels of the round before and names the two ways on"
   - id: d5
+    item: "noAttachments: true together with attachments is refused; in a session that never had a picture round the argument changes nothing; a round made with it records that the pictures were left out on purpose, and the reviewers sentence says so"
+  - id: d6
+    item: "when the attachments are sent again and the set of labels or a hash differs from the round before, the answer has one note that says what changed; it is not a refusal"
+  - id: d7
+    item: "a test walks one session: a picture round; a call without attachments (refused, and no round is made); the same with noAttachments: true (a text round); the pictures again with one changed file (a round with the note)"
+  - id: d8
     item: "a session file that an older coai-mcp reads still loads: the new member is optional and a test reads a new file with the reader of the released version"

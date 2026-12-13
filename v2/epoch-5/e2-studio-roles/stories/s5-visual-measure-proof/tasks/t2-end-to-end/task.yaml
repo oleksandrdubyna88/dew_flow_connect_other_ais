@@ -15,9 +15,9 @@ dod:
   - id: d2
     item: "the issue list of the scratch instance shows the accepted findings with author kind consultant, the vendors as the author name, the category, the clip and the frame; the count is the count of accepted findings"
   - id: d3
-    item: "the same ingest again writes nothing; --dry-run before the first ingest printed the same issues that were then written"
+    item: "the same ingest again writes nothing; --dry-run before the first ingest printed the same issues that were then written; an ingest of that round against the bundle of another seam is refused"
   - id: d4
-    item: "a round of the measure on a clean pair that had a false accepted finding is NOT ingested into any real log; the results file lists, with their client keys, the issues that an ingest into the real log would write for the known seam, for the owner to read"
+    item: "a round of the measure on a clean pair that had a false accepted finding is NOT ingested into any real log; the results file lists, with their client keys, the issues that an ingest into the real log would write for the known seam, for the owner to read; the bundle of the known seam in the real output folder is claimed with --hold at this point, so a prune cannot remove what the owner has not decided about, and the file names the hold"
   - id: d5
     item: "the first write into the real issue log is not part of this epic: it happens when the owner said so after reading the results, with the same command and the same recorded round"
   - id: d6

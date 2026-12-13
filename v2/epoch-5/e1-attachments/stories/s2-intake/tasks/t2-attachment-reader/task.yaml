@@ -14,16 +14,20 @@ files:
   - src_mcp/tests/ALinkCannotCarryTheReaderOutsideTests.cs
 dod:
   - id: d1
-    item: "red first; a path is resolved by the road of DocumentReader (Canonical, CanonicalUnder): it must be a regular file inside the repository of the session after every link is followed; a path outside, a folder, a device, a FIFO and a link that leaves the repository refuse the WHOLE call, and nothing of the file is read"
+    item: "red first; the checks of one entry run in this order, and the tests hold the order: (1) the path is made canonical by the road of DocumentReader (Canonical, CanonicalUnder) and confined: a path that leaves the repository, also through a link and also through a dangling link whose target is outside, refuses the WHOLE call and nothing is opened; (2) a confined target that does not exist is skipped with a note; (3) a confined target that exists and is not a regular file (a folder, a FIFO, a device, a socket) refuses the whole call and is never opened"
   - id: d2
-    item: "the type is decided by the first bytes of the file, never by the name and never by the mime argument: png, jpeg and webp are legal; svg, gif, bmp, a video and every other type are not pictures here; a mime argument that differs from the bytes makes the picture skipped"
+    item: "no time between the check and the use: the file is opened once, without following a link in the last part of the path, and the open handle is verified before the first byte is read: it is a regular file, and its real location, read from the handle and not from the name, is the canonical path of check 1 inside the repository; a difference refuses the whole call; a test swaps the file for a link to a file outside the repository between the check and the open (a hook of the test at that point) and gets the refusal and not one byte of the outside file"
   - id: d3
-    item: "skipped with a note, and the round goes on: a file that is missing, has zero bytes, is not one of the three types by its bytes, has a header that cannot be read to the width and height, or is larger than 20 MB; the note names the label and the reason and never the bytes"
+    item: "the type is decided by the first bytes of the file, never by the name and never by the mime argument: png, jpeg and webp are legal; svg, gif, bmp, a video and every other type are not pictures here; a mime argument that differs from the bytes makes the picture skipped"
   - id: d4
-    item: "the pictures that are ready may hold 50 MB together: a picture that would pass the sum is skipped with that reason, in list order"
+    item: "a picture must be complete to its end: a png is walked chunk by chunk by the chunk lengths to IEND, and IEND ends the file; a jpeg starts with its start marker and its last two bytes are the end marker FF D9; a webp has a RIFF length that equals the file size minus 8, and the WEBP mark; the width and height are read from the header; no pixel is decoded and no chunk checksum is computed (the SPEC says why); the tests use the png cut after its header, a jpeg without its end marker and a webp with a wrong length"
   - id: d5
-    item: "when no picture of the list is ready the call is refused: the answer says that no picture could be read, lists each label with its reason, and says to send the document without attachments or to repair the files"
+    item: "skipped with a note, and the round goes on: a confined file that is missing (check 2), has zero bytes, is not one of the three types by its bytes, is not complete (the reason says truncated or incomplete), or is larger than 20 MB; the note names the label and the reason and never the bytes"
   - id: d6
-    item: "each ready picture has its sha256, its size in bytes, its type and its width and height; the file is opened once, read with a limit and never read again by a later step (the staged copy is the bytes that were hashed)"
+    item: "the pictures that are ready may hold 50 MB together: a picture that would pass the sum is skipped with that reason, in list order"
   - id: d7
+    item: "when no picture of the list is ready the call is refused: the answer says that no picture could be read, lists each label with its reason, and says to send the document without attachments or to repair the files"
+  - id: d8
+    item: "each ready picture has its sha256, its size in bytes, its type and its width and height; the file is opened once, read with a limit and never read again by a later step (the staged copy is the bytes that were hashed)"
+  - id: d9
     item: "the test of links (ALinkCannotCarryTheReaderOutsideTests) gets the same cases for an attachment as it has for a document"

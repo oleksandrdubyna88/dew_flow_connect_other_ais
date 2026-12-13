@@ -17,12 +17,12 @@ dod:
   - id: d3
     item: "P2 (codex, the measurement that server.md section 13 owes): the file says for the flag -i and for a path named in the prompt if the answer holds the word, and which of the two the product uses; when neither works the file says so and codex stays not measured"
   - id: d4
-    item: "P3: two pictures in one launch: the answer names both words and says which label holds which; 8 pictures in one launch: how many words come back"
+    item: "P3 (the count): 2, 4 and 8 pictures in one launch, 3 runs each; a count passes for a vendor when in 3 of 3 runs the answer holds the word of every picture and pairs each word with the right label; the largest count that passed is the verified count of that vendor (maxPictures); a count that was not tried or did not pass is not verified"
   - id: d5
-    item: "P4: a truncated png, a file of zero bytes and a text file named .png: what the CLI does (an error, a refusal, an invented description), for each vendor; this is the fact behind the rule that coai checks a picture itself before a launch"
+    item: "P4: a png cut after its header (its first 8 bytes and its first chunk are whole, the picture data is cut off), a jpeg without its end marker, a file of zero bytes and a text file named .png: what the CLI does with each (an error, a refusal, an invented description), for each vendor; this is the fact behind the rule that coai checks a picture to its end itself before a launch"
   - id: d6
-    item: "P5: one png of 20 MB: the time of the launch and if the vendor accepts it; the file names the largest size that every measured vendor accepted"
+    item: "P5 (the size): one png of 1 MB, of 5 MB and of 20 MB, each with its word; a size passes for a vendor when the launch is accepted and the answer holds the word; the largest size that passed is the verified size of that vendor (maxBytes); the time of each launch is recorded"
   - id: d7
-    item: "the measure makes at most 40 paid model calls, counts them in the file, and names the CLI version of each vendor as history only (ledger entry 1.8)"
+    item: "the measure makes at most 70 paid model calls (P3 alone is 27), counts them in the file, and names the CLI version of each vendor as history only (ledger entry 1.8)"
   - id: d8
-    item: "the file ends with the table \"the product may rely on\": for each vendor the status (measured or failed), the delivery road and the formats; every later story reads that table"
+    item: "the file ends with the table \"the product may rely on\": for each vendor the status (measured or failed), the delivery road, the formats that passed, maxBytes and maxPictures; every later story reads that table"

@@ -302,19 +302,20 @@ lists its change and the reason in the section "Changes to doneWhen". They are l
 are possible later, only with the approval of the owner (rules R1 and R2 of the E2 SPEC); each would be the second change
 of ledger epoch 3. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
 
-### The plan of epoch 5 (written 2026-12-13; NOT approved; no plan gate yet; not started)
+### The plan of epoch 5 (written 2026-12-13; NOT approved; plan gate round 1 folded in; not started)
 
 Status: **plan only, nothing built.** The owner asked on 2026-12-13 to plan epoch 5 while epoch 4 is being finished;
 no product code of epoch 5 is written before epoch 4 E2 closes (the owner's decision of 2026-12-12). The stories and
-tasks of the four epics are written and `validate_work` accepts the tree. **The coai plan gate was not run and the
-owner did not approve the plan.** The limit of the owner for an epoch is 50 hours of wall clock; the plan ends at hour
-35.25 with a reserve of 10 hours. All hours are estimates.
+tasks of the four epics are written and `validate_work` accepts the tree. **The owner did not approve the plan.** Round 1
+of the coai plan gate (2026-12-13) is folded in: every finding was accepted, and each SPEC lists them in its last
+section; round 2 was not run yet. The limit of the owner for an epoch is 50 hours of wall clock; the plan ends at hour
+39.25 with a reserve of 10 hours. All hours are estimates.
 
 - The six open questions for the owner, the budget, the lanes, the cuts and the risks: [epoch-5/BUDGET.md](epoch-5/BUDGET.md).
 - E1 picture attachments on `review_document` (MVP): [SPEC](epoch-5/e1-attachments/SPEC.md), 4 stories, 12 tasks.
-- E2 Studio review roles in `jinx_studio`, seam first: [SPEC](epoch-5/e2-studio-roles/SPEC.md), 5 stories, 14 tasks.
+- E2 Studio review roles in `jinx_studio`, seam first: [SPEC](epoch-5/e2-studio-roles/SPEC.md), 5 stories, 15 tasks.
 - E3 rust and python adapters: [SPEC](epoch-5/e3-more-adapters/SPEC.md), 6 stories, 17 tasks.
-- E4 git, pull request and CI: [SPEC](epoch-5/e4-git-pr-ci/SPEC.md), 5 stories, 13 tasks.
+- E4 git, pull request and CI: [SPEC](epoch-5/e4-git-pr-ci/SPEC.md), 5 stories, 14 tasks.
 
 **Proposed changes that wait for the owner** (question 1 of the budget). The files of epoch 5 already hold the proposed
 text; the row of epoch 5 in the table above still holds the old text, and this ledger has no entry for them:

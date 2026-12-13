@@ -13,10 +13,12 @@ dod:
   - id: d1
     item: "four document rounds, one for each defect, with roles repo:StudioSeamText and the dossier made with --no-frames: 12 reviewer calls; each round is resolved by the main AI and every finding gets its decision"
   - id: d2
-    item: "a defect is \"named\" by a vendor when one of its findings states the change of the answer sheet; \"continuity looks wrong\" and a pixel number do not count; the judge of this is the sheet, written before"
+    item: "a round with a reviewer that failed or timed out is repeated once from the reserve; a vendor that still has no answer is recorded as \"no answer\", never as \"not named\""
   - id: d3
-    item: "jinx_studio · docs/studio/review/RESULTS_seam_roles.md holds the full record (private): each finding, the vendor, named or not"
+    item: "a defect is \"named\" by a vendor when one of its findings states the change of the answer sheet; \"continuity looks wrong\" and a pixel number do not count; the judge of this is the sheet, written before"
   - id: d4
-    item: "the results file in this repository holds numbers only: for each defect number and each vendor named yes or no, the count of other findings and how many of them the main AI accepted; no scene text, no finding text and no frame"
+    item: "jinx_studio · docs/studio/review/RESULTS_seam_roles.md holds the full record (private): each finding, the vendor, named or not"
   - id: d5
+    item: "the results file in this repository holds numbers only: for each defect number and each vendor named yes or no, the count of other findings and how many of them the main AI accepted; no scene text, no finding text and no frame"
+  - id: d6
     item: "the file says what a text-only run cannot see, and makes no claim beyond these four cases"

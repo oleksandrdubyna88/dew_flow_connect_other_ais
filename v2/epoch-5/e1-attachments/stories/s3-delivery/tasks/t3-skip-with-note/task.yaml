@@ -17,12 +17,16 @@ dod:
   - id: d1
     item: "red first; in a picture round a row whose runtime is not measured (local, api, vibe, kimi, an unmeasured or failed vendor) and every Team server row is not launched; it is a SkippedRole with the reason, and the reviewers sentence of the answer says \"<provider>/<role> was not asked: it cannot read pictures (<status>)\""
   - id: d2
-    item: "a skipped row is not a failed reviewer: it does not count as launched and it does not make the round red"
+    item: "a measured vendor that cannot take the complete set is skipped in the same way, and its note names the first reason: the format with the label (\"it does not read webp: B-first\"), the size with the label and the limit, or the count with the limit (\"3 pictures, verified for 2\")"
   - id: d3
-    item: "when every row is skipped the round ends not_reviewed and the answer names the reason; it never ends proceed"
+    item: "tests with a capability record of the test: a roster of mixed capability (one vendor reads webp and one does not; one vendor has maxPictures 2 against 3 pictures; one vendor has a lower maxBytes than one picture) launches or skips each vendor by its own row; with eight pictures a vendor verified for 8 is launched with all eight and a vendor verified for 4 is skipped with the count note"
   - id: d4
-    item: "the providers answer gets one optional field for each row, pictures, with the status of the shipped record; the tool description says that it is a shipped measurement and not a live probe"
+    item: "a skipped row is not a failed reviewer: it does not count as launched and it does not make the round red"
   - id: d5
-    item: "the released extension still reads the providers answer with the new field: its parser is run against a recorded answer that holds the field"
+    item: "when every row is skipped the round ends not_reviewed and the answer names the reason; it never ends proceed"
   - id: d6
+    item: "the providers answer gets one optional field for each row, pictures, with the status of the shipped record; the tool description says that it is a shipped measurement and not a live probe"
+  - id: d7
+    item: "the released extension still reads the providers answer with the new field: its parser is run against a recorded answer that holds the field"
+  - id: d8
     item: "a round without pictures skips nobody for this reason: a test with a local row and a Team server row holds that"

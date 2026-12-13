@@ -3,7 +3,8 @@ id: t1-deliver-tool-and-switch
 title: "The tool deliver_work starts a detached job of the role deliver; the switch COAI_WORK_DELIVER is off by default and only this machine can set it"
 kind: code
 complexity: 6
-dependsOn: []
+dependsOn:
+  - t2-guarded-push
 parallel: false
 security: true
 files:
@@ -26,3 +27,5 @@ dod:
     item: "the start is refused before a job is made for: a run that is not ended, a run with no merged task, a second deliver job of the same run that is still alive, and a repository whose origin the rules of t2 do not take"
   - id: d6
     item: "the deliver job takes no heavy slot and starts no model; it is one more row of the role table, and the roles answer lists it as a role that needs no model"
+  - id: d7
+    item: "order: the pure rules of the push (DeliveryRules, task t2) are built first and this task depends on them: the start refusal for an origin that the rules do not take calls that code, it does not repeat it"

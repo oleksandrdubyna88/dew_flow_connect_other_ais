@@ -17,4 +17,6 @@ dod:
   - id: d2
     item: "growth: the SPEC names the measured size of each folder for the fixture and for the largest Rust repository of this machine; the retention row says how many jobs are kept and what that is in GiB at most"
   - id: d3
+    item: "the sizes of M4 and the retained total are mandatory inputs of this task: without them the storage bound is not stated, this task is not done and the epic is not done; the budget may not cut them"
+  - id: d4
     item: "a target folder is never shared between two jobs: two jobs at once on the same repository each build in their own folder (the test starts two)"

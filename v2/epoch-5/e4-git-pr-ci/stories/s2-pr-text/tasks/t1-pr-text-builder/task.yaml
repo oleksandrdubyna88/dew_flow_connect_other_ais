@@ -17,12 +17,16 @@ dod:
   - id: d2
     item: "the body has fixed parts in a fixed order: what was run (the scope and the work id), one section for each merged task (the title, each dod item with met or not met and its evidence), the tasks that were not merged with their reason, the checks of the last candidate, and one last line that says coai made the text; the title is the scope title, cut at 120 characters"
   - id: d3
-    item: "a closing word before an issue reference (close, closes, closed, fix, fixes, fixed, resolve, resolves, resolved, in any case, also with a colon or a full repository name) is made harmless so that GitHub closes nothing, and a name with @ is written so that nobody is notified; the vectors hold each form, also \"does not close #12\""
+    item: "the body that coai writes is ONE section between two marker lines that only coai writes (an opening and a closing HTML comment with a fixed name); a second pure function merges it into a body that exists: exactly one well-formed pair of markers: only the text between them is replaced; no marker: the section is added after the text that is there; a broken pair (one marker, two pairs, a nested pair): the body is NOT changed and the result says so; every word a person wrote outside the section stays, byte for byte; the vectors hold each case"
   - id: d4
-    item: "a secret shape in any text of the input (the shapes of the instructions scan that exists) is replaced by a fixed marker and counted; the count is part of the result, and the caller makes a notice of it"
+    item: "the limit of 60000 characters holds for the whole merged body: the section is cut further when the text of a person is long, and the text of a person is never cut"
   - id: d5
-    item: "the body is at most 60000 characters: tasks are cut from the last one, each cut task leaves one line with its id, and the body says how many were cut; evidence of one dod item is cut at 600 characters"
+    item: "a closing word before an issue reference (close, closes, closed, fix, fixes, fixed, resolve, resolves, resolved, in any case, also with a colon or a full repository name) is made harmless so that GitHub closes nothing, and a name with @ is written so that nobody is notified; the vectors hold each form, also \"does not close #12\""
   - id: d6
-    item: "control characters are removed; an HTML comment and a details tag of the input are written as text; Markdown of the input stays inside its own section and cannot close it"
+    item: "a secret shape in any text of the input (the shapes of the instructions scan that exists) is replaced by a fixed marker and counted; the count is part of the result, and the caller makes a notice of it"
   - id: d7
+    item: "the body is at most 60000 characters: tasks are cut from the last one, each cut task leaves one line with its id, and the body says how many were cut; evidence of one dod item is cut at 600 characters"
+  - id: d8
+    item: "control characters are removed; an HTML comment and a details tag of the input are written as text; Markdown of the input stays inside its own section and cannot close it"
+  - id: d9
     item: "the vectors file has at least 30 cases with the expected text, and the test reads only that file"

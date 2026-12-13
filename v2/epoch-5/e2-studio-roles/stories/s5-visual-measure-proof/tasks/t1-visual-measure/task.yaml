@@ -14,12 +14,14 @@ dod:
   - id: d2
     item: "frames go only to the vendors that the owner allowed for frames (BUDGET.md question 3): the provider rows of the other vendors are switched off, the planned calls shrink with them, and the file names who was asked; with no allowed vendor this task is not run and the epic report says that the visual half of doneWhen line 1 is open"
   - id: d3
-    item: "the whole measure of E2 (s4 t2 and this task) makes at most 60 reviewer calls; a call that failed for delivery is repeated from the 18 calls of reserve; the file counts the calls for each vendor"
+    item: "a round COUNTS only when all of this holds: every vendor that was asked answered (no failed and no timed out reviewer), every finding of the round is resolved, and the attachments list of the answer shows both intended labels as sent with the hashes of the bundle; a round that does not count is repeated from the 18 calls of reserve and is listed in the file with the reason"
   - id: d4
-    item: "for the known seam the file records for each round and vendor: named yes or no by the answer sheet, before the findings were merged and after the main AI resolved them"
+    item: "the whole measure of E2 (s4 t2 and this task) makes at most 60 reviewer calls; the file counts the calls for each vendor and the rounds that did not count"
   - id: d5
-    item: "for each clean pair the file records for each round: the count of accepted findings of severity major or higher; a real defect that a review finds on a \"clean\" pair is recorded, the pair is replaced by another one and the file says so"
+    item: "for the known seam the file records for each round and vendor: named yes or no by the answer sheet, before the findings were merged and after the main AI resolved them"
   - id: d6
-    item: "the rule of use is written in the file with its result: the visual role is offered for the flow of the Studio only when the accepted findings name the known seam in BOTH rounds and at most one of the four clean pairs gets an accepted false finding of severity major or higher; a failed rule is a result, not a failure of the epic, and the SPEC says what follows"
+    item: "for each clean pair the file records for each round: the count of accepted findings of severity major or higher; a real defect that a review finds on a \"clean\" pair is recorded, the pair is replaced by another one and the file says so"
   - id: d7
+    item: "the rule of use has three results, and the file states one of them: PASS when the accepted findings name the known seam in BOTH counted rounds and at most one of the four clean pairs gets an accepted false finding of severity major or higher; FAIL when the counted rounds show the opposite; INCONCLUSIVE when any of the five cases has fewer than two counted rounds, also when the reserve is spent: then nothing is concluded from the rounds that exist; the visual role is offered for the flow of the Studio only on PASS; FAIL and INCONCLUSIVE are results, not failures of the epic, and the SPEC says what follows from each"
+  - id: d8
     item: "the file in this repository holds numbers only; the full record with the findings is in jinx_studio"

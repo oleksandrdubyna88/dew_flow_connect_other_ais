@@ -12,7 +12,7 @@ files:
   - src_mcp/tests/TheStackFixturesGoGreenTests.cs
 dod:
   - id: d1
-    item: "each fixture is a small repository in the test folder with a lock file and one dependency from the public registry, so that restore is real; the rust one is a workspace of two crates, the python one a package with a tests folder"
+    item: "each fixture is a small repository in the test folder with a lock file and one dependency from the public registry, so that restore is real; the rust one is a workspace of two crates where app depends on lib, and its planted failure is a test of app that fails for a line in lib, so the repair in lib must run the tests of app; the python one keeps pytest in a group of its own; the python one a package with a tests folder"
   - id: d2
     item: "red: with the planted failure the check ends red and the digest names the test; green: with the one-line repair the check of the same job road ends green; both in a real unit with the boundary of s3"
   - id: d3

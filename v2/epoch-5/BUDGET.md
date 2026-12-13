@@ -1,6 +1,8 @@
 # Budget — coai v2 epoch 5 "Reach": at most 50 hours
 
-> Status: **plan only, nothing built, 2026-12-13. NOT approved. The coai plan gate was not run yet: the lead runs it.**
+> Status: **plan only, nothing built, 2026-12-13. NOT approved.** Plan gate round 1 (2026-12-13, run by the lead): every
+> finding on the four epics was accepted and is in the SPECs and the tasks; section 10 says what that did to the hours.
+> Round 2 was not run yet.
 > Written by the planner with the four SPECs, while epoch 4 is being finished. **No product code of epoch 5 is written
 > before epoch 4 E2 closes** (the owner's decision of 2026-12-12). Hour 0 is the first code of epoch 5; it is not set.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into
@@ -53,71 +55,80 @@ sections "Build order".
 | At most 50 h | this file |
 | Start in VS Code at most 2 s | no epic changes `src_vs_code`. The one place where the extension reads a changed answer (`providers`, E1) is proven with the released parser |
 | The existing UI kit | no new page in this epoch. Every later page that the SPECs name uses kit 0.2.0 |
-| Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (11 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
+| Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (13 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
 | Questions go to a consultant first | seven consultations were made for this plan (section 9); six questions are left for the owner (above) |
 
 ## 1. The result
 
 | | Hours |
 |---|---|
-| The longest lane (E2), wall clock | 33.25 |
+| The longest lanes (E2 and E4), wall clock | 37.25 |
 | The merge tail (four merges into main in a row; the last check of main) | 2.0 |
-| **Planned end** | **35.25** |
+| **Planned end** | **39.25** |
 | Reserve for CI and gates, 20% of 50 | 10.0 |
-| End with the whole reserve used | 45.25 |
-| Not assigned | 4.75 |
+| End with the whole reserve used | 49.25 |
+| Not assigned | 0.75 |
 | **The owner's limit** | **50.0** |
 
-Work of all agents together: 103 h of story work and 37.5 h of gates, CI and merges, in 4 lanes with at most 7 agents.
+Work of all agents together: 121.25 h of story work and 37.5 h of gates, CI and merges, in 4 lanes with at most 7
+agents. **The plan fits, with 0.75 h to spare outside the reserve.** Before round 1 of the plan gate it ended at hour
+35.25 (section 10). A later round that adds hours needs a cut of section 5, or the option of section 5 for the E4 lane.
 
 ## 2. The hours of each story
 
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
-| [E1 picture attachments](e1-attachments/SPEC.md) (MVP) | s1-measure 3 · s2-intake 6 · s3-delivery 8 · s4-proof 4 | 21.0 | 12 |
-| [E2 Studio review roles](e2-studio-roles/SPEC.md) | s1-roles-on-request 6 · s2-studio-dossier 5 · s3-studio-ingest 5.5 · s4-seam-roles-text 3 · s5-visual-measure-proof 6 | 25.5 | 14 |
-| [E3 rust and python](e3-more-adapters/SPEC.md) | s1-measure 3.5 · s2-stack-table 6 · s3-boundary 6 · s4-rust 5.5 · s5-python 5.5 · s6-proof 4 | 30.5 | 17 |
-| [E4 git, PR, CI](e4-git-pr-ci/SPEC.md) | s1-measure 4 · s2-pr-text 4.5 · s3-push-and-pr 7 · s4-ci-wait 5.5 · s5-notices-proof 5 | 26.0 | 13 |
-| **Sum** | 20 stories | **103.0** | **56** |
+| [E1 picture attachments](e1-attachments/SPEC.md) (MVP) | s1-measure 3.5 · s2-intake 7.5 · s3-delivery 9.5 · s4-proof 4.5 | 25.0 | 12 |
+| [E2 Studio review roles](e2-studio-roles/SPEC.md) | s1-roles-on-request 6.5 · s2-studio-dossier 6 · s3-studio-ingest 8 · s4-seam-roles-text 3 · s5-visual-measure-proof 6.5 | 30.0 | 15 |
+| [E3 rust and python](e3-more-adapters/SPEC.md) | s1-measure 3.5 · s2-stack-table 6.25 · s3-boundary 6.5 · s4-rust 7 · s5-python 6.5 · s6-proof 4.25 | 34.0 | 17 |
+| [E4 git, PR, CI](e4-git-pr-ci/SPEC.md) | s1-measure 4 · s2-pr-text 5 · s3-push-and-pr 9 · s4-ci-wait 8.5 · s5-notices-proof 5.75 | 32.25 | 14 |
+| **Sum** | 20 stories | **121.25** | **58** |
 
 The hours of a lane outside the stories:
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|
-| E1 | 1 | 1.25 | 2 | 2 | 1.75 | 0.75 | 8.75 | **29.75** |
-| E2 | 1 | 1.25 | 3 (2 here, 1 for the Studio pull requests) | 2 | 1.75 | 1.25 (0.75 here, 0.5 Studio) | 10.25 | **33.25** |
-| E3 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **31.0** |
-| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **31.0** |
+| E1 | 1 | 1.25 | 2 | 2 | 1.75 | 0.75 | 8.75 | **33.75** |
+| E2 | 1 | 1.25 | 3 (2 here, 1 for the Studio pull requests) | 2 | 1.75 | 1.25 (0.75 here, 0.5 Studio) | 10.25 | **37.25** |
+| E3 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **33.5** |
+| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **37.25** |
 | **Sum** | | | | | | | **37.5** | |
 
-A lane is not story work plus the sum where stories run side by side (section 3).
+A lane is not story work plus the sum where stories run side by side (section 3). The hour of the plan gate in each
+lane is the gate of the epic plan; its two rounds of 2026-12-13 ran before hour 0 and are not counted twice.
 
 ## 3. The lanes, and where they meet
 
 | Lane | Agents | How the hours run |
 |---|---|---|
-| E1 | 1 | plan gate 0–1 · s1 1–4 · s2 4–10 · s3 10–18 · s4 18–22 · gates, CI, merge 22–29.75 |
-| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–7, s4 7–10 · B: s2 1–6, s3 6–11.5 · **wait for E1 s3 (hour 18)** · s5 18–24 · gates, CI, merges 24–33.25 |
-| E3 | 2 | plan gate 0–1 · A: s1 1–4.5 · B: s2 1–7 · s3 7–13 · A: s4, B: s5 13–18.5 · s6 18.5–22.5 · gates, CI, merge 22.5–31 |
-| E4 | 2 for the first stories, then 1 | plan gate 0–1 · A: s1 1–5 · B: s2 1–5.5 · s3 5.5–12.5 · s4 12.5–18 · s5 18–23 · gates, CI, merge 23–31 |
+| E1 | 1 | plan gate 0–1 · s1 1–4.5 · s2 4.5–12 · s3 12–21.5 · s4 21.5–26 · gates, CI, merge 26–33.75 |
+| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–7.5, s4 7.5–10.5 · B: s2 1–7, s3 7–15 · **wait for E1 s3 (hour 21.5)** · s5 21.5–28 · gates, CI, merges 28–37.25 |
+| E3 | 2 | plan gate 0–1 · A: s1 1–4.5 · B: s2 1–7.25 · s3 7.25–13.75 · A: s4, B: s5 13.75–20.75 · s6 20.75–25 · gates, CI, merge 25–33.5 |
+| E4 | 2 for the first stories, then 1 | plan gate 0–1 · A: s1 1–5 · B: s2 1–6 · s3 6–15 · s4 15–23.5 · s5 23.5–29.25 · gates, CI, merge 29.25–37.25 |
 
 - At most 7 agents work at once, in the first 7 hours; the owner's limit is 8 (2026-12-06). The memory of WSL is
   watched; every test run has the memory cap of the owner (2026-12-05).
 - **The build lock**: one full test run of `src_mcp` at a time on this machine. The lanes plan about 3 full runs each;
   the hours "behind the lock" hold the queue.
-- **E1 → E2**: E2 story 5 needs the picture round of E1 (E1 s3). In the wait (hours 10 to 18) the E2 agents run the
-  code gate of the coai half and the gates of the Studio pull requests; that slack is not counted as a gain.
-- **Shared files**: E1 and E2 both change `Tools.cs`, `PanelService.cs` and `ServerJsonContext.cs` (two arguments of
-  one tool). E1 merges first; E2 merges main and solves it. E3 and E4 share no file with them or with each other,
-  apart from the documents (`README.md`, `ARCHITECTURE.md`, `server.md`), which are merged by hand.
+- **E1 → E2**: E2 story 5 needs the picture round of E1 (E1 s3). In the wait (hours 10.5 to 21.5 for agent A, 15 to
+  21.5 for agent B) the E2 agents run the code gate of the coai half and the gates of the Studio pull requests; that
+  slack is not counted as a gain.
+- **Shared files**: E1 and E2 both change `Tools.cs`, `PanelService.cs`, `ServerJsonContext.cs` and `SessionState.cs`
+  (two arguments of one tool, and the record of a round). E1 merges first; E2 merges main and solves it. E3 and E4
+  share no file with them or with each other, apart from the documents (`README.md`, `ARCHITECTURE.md`, `server.md`),
+  which are merged by hand.
 - **`jinx_studio`** is a second repository: its pull requests do not wait for the lock of this one. Its agent works in
   a worktree and with a scratch instance, never in the main checkout.
 
 ## 4. The critical path
 
-`E1 s1 → E1 s2 → E1 s3 → E2 s5 → E2 gates → E2 merge` : 33.25 h, then the tail.
+Two paths of the same length, 37.25 h, then the tail:
 
-One hour lost on E1 before hour 18 is one hour lost for the epoch. The other three lanes have 2.25 to 3.5 h of float.
+- `E1 s1 → E1 s2 → E1 s3 → E2 s5 → E2 gates → E2 merge`: one hour lost on E1 before hour 21.5 is one hour lost for
+  the epoch.
+- the whole E4 lane: one agent after hour 6.
+
+E1 has 3.5 h of float after its story 3, and E3 has 3.75 h.
 
 ## 5. The reserve, the checkpoints, the next cuts
 
@@ -125,25 +136,31 @@ The reserve is 10 h (20% of 50). It is for CI rounds and gate rounds beyond the 
 
 | Checkpoint | What must be true | If not |
 |---|---|---|
-| Hour 5.5 | the three measure stories (story 1 of E1, E3 and E4) have their results files | the lane whose measure failed takes its fallback: codex skipped (E1); "ssh origin refused, https only" or the owner question about the environment (E4); the stack whose boundary is not safe stops (E3) |
-| Hour 18 | E1 s3 works: a picture round with FakeCli rows | E2 s5 starts later; cut 1 and cut 2 below are taken |
-| Hour 24 | all story work is done | the cuts below, in order |
-| Hour 40 | everything is merged, or the list of what is not | stop: report, and ask the owner before hour 50 |
+| Hour 6 | the three measure stories (story 1 of E1, E3 and E4) have their results files | the lane whose measure failed takes its fallback: codex skipped (E1); "ssh origin refused, https only" or the owner question about the environment (E4); the stack whose boundary is not safe stops (E3) |
+| Hour 21.5 | E1 s3 works: a picture round with FakeCli rows | E2 s5 starts later; cut 1 and cut 2 below are taken |
+| Hour 29.25 | all story work is done | the cuts below, in order |
+| Hour 42 | everything is merged, or the list of what is not | stop: report, and ask the owner before hour 50 |
 
 The next cuts, in this order. None of them changes a `doneWhen` line:
 
 | # | Cut | Saves | What is said then |
 |---|---|---|---|
 | 1 | E4 s5 t3: the real proof on GitHub | 1.5 h | "not proven live", as the task itself allows |
-| 2 | E2: `studio review dossier --prune` | 0.5 h | the growth row says "removed by hand" and a todo is written |
-| 3 | E1 P5 (the 20 MB measure): the limit of one picture goes down to the largest size that was tried | 0.5 h | the limit in the README is the tried one |
-| 4 | E3 M4 and M5 of the measure, and the warm times of the proof | 0.75 h | the results name what was not measured |
-| 5 | E1 s3 t4: the note when the pictures differ from the round before | 0.5 h | the answer lists the pictures of each round; a caller compares them itself |
+| 2 | E2 s3 t4: `studio review prune` and the hold | 1.5 h | nothing is pruned in this epoch, so no bundle that waits can be lost; the growth row says "removed by hand" and a todo is written |
+| 3 | E1 P5 at 20 MB: the sizes 1 MB and 5 MB stay, and `maxBytes` is then at most 5 MB | 0.5 h | the limit in the README is the tried one |
+| 4 | E3 s6 t2: the warm times of the proof (the second runs) | 0.25 h | the results name what was not measured |
+
+**Not a cut: M4 and M5 of the E3 measure** (the cache sizes, the retained total, which repositories are accepted).
+They are mandatory: the storage bound of E3 is built from them. Without them s3 t3 of E3 is not done and the epic is
+not done (plan gate round 1).
+
+An option that is not a cut: the pure `CiVerdict` of E4 (s4 t1, about 3 h) can be built by the second E4 agent while
+story 3 runs, when the lead moves that task before story 3. It shortens the E4 lane by about 3 h and changes no
+content. It is not done in this plan, because the findings of round 1 name the tasks by their numbers.
 
 A cut that **needs the owner** (it changes a `doneWhen` line or the meaning of a result): Python out of E3 (about
-10 h); one round for each case of the visual measure and not two (4 h of calls and reading, and the rule of use loses
-its meaning); the Studio half of E2 without the ingest. The Studio epics E1 and E2 are cut last ("work with my jinx
-studio first").
+11 h); one round for each case of the visual measure and not two (the rule of use then has no meaning); the Studio
+half of E2 without the ingest. The Studio epics E1 and E2 are cut last ("work with my jinx studio first").
 
 ## 6. Cut to fit: what moves later
 
@@ -170,8 +187,7 @@ The checklist of the owner (each line is a thing only the owner can do or say):
 
 The checklist of the lead:
 
-1. The coai plan gate on the four `EPIC_BUNDLE.md` files; the accepted findings go into the SPECs and the tasks, and
-   this file gets a section "What the plan gate did to the hours".
+1. The coai plan gate on the four `EPIC_BUNDLE.md` files. Round 1 is done and folded in (section 10); round 2 is next.
 2. The whole-plan re-review (question 6) and the ledger entry of the approval in [PLAN.md](../PLAN.md).
 3. The row of epoch 5 in the table "Epochs" of PLAN.md, with the yes to question 1.
 4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine. With a no to question 1:
@@ -185,7 +201,7 @@ The checklist of the lead:
 | 2 | **The hours are estimates.** None was measured; two earlier epochs took longer than planned. | The checkpoints of section 5; the cuts are listed before they are needed |
 | 3 | **E2 hangs on E1 and on a second, private repository without CI.** | Stories 1 to 4 of E2 do not wait; the Studio half is proven by its own tests and a scratch instance |
 | 4 | **Codex cannot read a picture as a reviewer.** | It is skipped with a note; the doneWhen line allows it ("if measured") |
-| 5 | **The boundary of the check unit is widened** for two toolchains. | Measured first; narrow read-only binds; witness tests; a security judgement of seven lines (E3 SPEC §E). A stack whose bind would open a login file stops |
+| 5 | **The boundary of the check unit is widened** for two toolchains. | Measured first; narrow read-only binds; witness tests; a security judgement of eight lines (E3 SPEC §E). A stack whose bind would open a login file stops |
 | 6 | **The real toolchain tests and the real GitHub proof do not run on CI.** | They run on this machine and are quoted in results files; skipped tests are counted in the output |
 | 7 | **A push is the first thing coai does that leaves the machine with code.** | Off by default; one branch, one remote, never forced; a secret scan before; no merge (E4 SPEC §C, §F) |
 | 8 | **A repository role file is repository text in the place of reviewer instructions.** | Only on a named call; the frame is coai text; the hash is shown; a reviewer has no write tool (E2 SPEC §E) |
@@ -204,13 +220,31 @@ The checklist of the lead:
   them the agy row timed out): where the Studio roles live `6e16b9d8…`; the scope of E3 `1ee604e4…`; the delivery
   switch and guards `694c2386…`; which findings become issues `6c53414b…`; the design of the measure `f6485b69…`
   (codex only); the real proof of E4 `5aed5905…`; the first write into the real log `13d2b3d3…`.
-- `validate_work` accepts the tree (5 epochs, 24 epics, 92 stories, 309 tasks; the limits hold). It was run with a
+- `validate_work` accepts the tree (5 epochs, 24 epics, 92 stories, 311 tasks; the limits hold). It was run with a
   binary built from another branch of this repository on 2026-12-13, because the released binaries do not have the
   mode. One note stays: the word "key" in the task of the `review_run` table (it is the column `client_key`).
 - A trial merge of this branch with `origin/feat/v2-ep4-e2` (at `82a80442`) and with `origin/main` (at `62f7dc2c`) was
   clean (`git merge-tree`, nothing written to a branch): the new subsection of PLAN.md lands between "The plan of
   epoch 4" and "Growth surfaces", and the ledger lines of the E2 branch are untouched.
-- **Not done:** the coai plan gate (the lead runs it); a security verify of the plan; any measurement. No hour is
+- **Not done:** round 2 of the coai plan gate (the lead runs it); a security verify of the plan; any measurement. No hour is
   measured. The EPIC_BUNDLE.md files were made by a small script of the planner in the shape of the epoch 4 bundles
   (the repository has no generator for them); `v2/_gen/v2-spec.json` was not updated (it was not updated for epoch 4
   either).
+
+## 10. What plan gate round 1 (2026-12-13) did to the hours
+
+The lead ran round 1 on the four epic bundles and accepted every finding: 11 on E1, 9 on E2, 10 on E3, 12 on E4. Each
+SPEC lists its findings and where each one is, in its last section. No `doneWhen` line changed.
+
+| Epic | Story work before | After | Change | Tasks | The main cost |
+|---|---|---|---|---|---|
+| E1 | 21.0 | 25.0 | +4.0 | 12 → 12 | the completeness check of a picture and the open without a gap between check and use; the limits of each vendor and the mixed roster; the refusal of a text-only later round; the sweep on a timer |
+| E2 | 25.5 | 30.0 | +4.5 | 14 → 15 | the inputs of a round recorded in coai and compared by the ingest; the two identities of a dossier and the retry of a failed frame; one transaction; the hold and the prune (new task s3 t4) |
+| E3 | 30.5 | 34.0 | +3.5 | 17 → 17 | the reverse path dependencies of a Rust workspace; pytest in its group; the uv pins; the witness over the layout of production |
+| E4 | 26.0 | 32.25 | +6.25 | 13 → 14 | the recovery from each persisted state (new task s4 t3); the scan of every commit and the push of the exact commit; the coai section of a body; the test seam |
+| **Sum** | 103.0 | 121.25 | **+18.25** | 56 → 58 | |
+
+The planned end went from hour 35.25 to hour 39.25 (the E2 lane +4.0 through E1 story 3 and its own story 5; the E4
+lane +6.25). The reserve stays 10 hours. Nothing was cut to pay for the findings. One cut of section 5 was changed
+(cut 4 no longer touches M4 and M5 of the E3 measure) and one was replaced (the note of E1 s3 t4 is now a rule of the
+gate; the prune of E2 is cut together with its hold). 0.75 h is left outside the reserve.

@@ -15,7 +15,7 @@ dod:
   - id: d1
     item: "red first; the tool review_document gets the optional argument attachments: a list of objects with path, label and an optional mime; the tool description says what it is for, the limits and that a call without it behaves as before"
   - id: d2
-    item: "a call without attachments, or with an empty list, sends every reviewer the same prompt bytes and the same argv as before this epic: a test compares them with a recording made before the change"
+    item: "a call without attachments, or with an empty list, in a session that never had a picture round sends every reviewer the same prompt bytes and the same argv as before this epic: a test compares them with a recording made before the change (what such a call does after a picture round is s3 t4)"
   - id: d3
     item: "the list holds at most 8 entries (a named constant, the number of doneWhen line 3); a ninth entry refuses the call and the refusal names the limit"
   - id: d4

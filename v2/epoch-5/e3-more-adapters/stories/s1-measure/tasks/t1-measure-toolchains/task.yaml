@@ -18,7 +18,7 @@ dod:
   - id: d4
     item: "M3: the file says for each tool which files under its home folder hold a login (the cargo credentials file, the uv and pip configuration files) and proves with one command in the unit that the smallest set does not make any of them readable"
   - id: d5
-    item: "M4: the same run twice: the second run writes nothing into the checkout and its time is recorded; the size of each cache folder after one fixture run is recorded (growth)"
+    item: "M4: the same run twice: the second run writes nothing into the checkout and its time is recorded; the size of each cache folder after one fixture run is recorded (growth); M4 and M5 are mandatory: no cut of the budget removes them, because the storage bound of s3 t3 is built from M4"
   - id: d6
     item: "M5: which of the Python repositories of this machine the rule \"a pyproject.toml with a uv.lock beside it\" accepts today (the count; 0 was found at plan time) and which the Rust rule \"a Cargo.toml with a Cargo.lock\" accepts (4 were found)"
   - id: d7

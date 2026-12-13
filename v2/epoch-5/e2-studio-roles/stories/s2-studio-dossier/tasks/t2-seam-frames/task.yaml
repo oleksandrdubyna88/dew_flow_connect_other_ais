@@ -16,6 +16,6 @@ dod:
   - id: d3
     item: "a clip that cannot be read, or a frame that cannot be cut in 120 seconds, leaves the dossier without that picture: bundle.json lists the label with the reason, and the command still ends 0 when the text dossier is written"
   - id: d4
-    item: "the switch --no-frames writes the text dossier only (for the text-only role) and cuts nothing; its inputs sha differs from the one with frames"
+    item: "the switch --no-frames writes the text dossier only (for the text-only role) and cuts nothing; its inputs sha differs from the one with frames, and its bundle.json still names the media id and the frame number of both sides"
   - id: d5
-    item: "growth: one folder for each distinct input, two png files of one frame each (measured size in the handoff note, about 2 MB a pair at 1280 wide); the folder is under output/, which the Studio does not commit; the command studio review dossier --prune removes folders older than 30 days that no review_run row names"
+    item: "growth: one folder for each distinct input, two png files of one frame each (measured size in the handoff note, about 2 MB a pair at 1280 wide); the folder is under output/, which the Studio does not commit; folders are removed by studio review prune, which is built in s3 after the run table (s3 t4)"

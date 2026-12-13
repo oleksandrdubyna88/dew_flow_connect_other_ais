@@ -14,8 +14,12 @@ dod:
   - id: d2
     item: "the same inputs give the same folder name and the same bytes of dossier.md and bundle.json; a changed scene text gives another folder"
   - id: d3
-    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
+    item: "a replaced clip (the same media id with other bytes, and a new current clip) gives another folder; a changed verdict of the seam check and a changed continuity row give another folder"
   - id: d4
-    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+    item: "a cut that fails once and then works (the fake frame tool fails the first call): the first run leaves the label missing with the reason, the second run adds the frame to the same folder with a new content sha, and a third run writes nothing"
   - id: d5
+    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
+  - id: d6
+    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+  - id: d7
     item: "dotnet build -m:4 and dotnet test --no-build are green in tools/studio, with the memory cap that the owner set for test runs"

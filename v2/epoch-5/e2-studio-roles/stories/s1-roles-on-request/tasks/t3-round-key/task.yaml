@@ -1,8 +1,8 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t3-round-key
-title: "The answer of a document round names its round, so that another program can read the recorded findings back"
+title: "The answer of a document round names its round and what the round reviewed, so that another program can read the recorded findings back"
 kind: code
-complexity: 4
+complexity: 5
 dependsOn:
   - t2-repository-role-file
 parallel: false
@@ -10,11 +10,17 @@ security: false
 files:
   - src_mcp/src/Server/ServerJsonContext.cs
   - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/core/Rounds/SessionState.cs
+  - src_mcp/src/FindingsMode.cs
   - src_mcp/tests/ADocumentRoundNamesItsRoundTests.cs
 dod:
   - id: d1
     item: "red first; the answer of review_document has the field round with sessionId, stage and number: the three values that the one-shot mode --findings takes"
   - id: d2
-    item: "a test runs a document round with FakeCli, resolves it, and reads the findings back with --findings and the three values: the same findings, each with its resolution, its reason and its providers"
+    item: "the round record keeps what the round reviewed, written when the round starts: the sha256 of the document text as it was sent, each attachment with its label, its state and its sha256 (the list of E1 s3 t4, when it is there), and each role with its name, its kind and the sha256 of a repository role; the answer of review_document and the answer of --findings both show it as the field inputs"
   - id: d3
+    item: "a caller can so prove that a recorded round reviewed exactly the files it holds; a round recorded before this task has no inputs field, and --findings says so with the field absent, never with empty values"
+  - id: d4
+    item: "a test runs a document round with FakeCli, resolves it, and reads the findings back with --findings and the three values: the same findings, each with its resolution, its reason and its providers, and the inputs with the hashes of the document and of the role file that the test wrote"
+  - id: d5
     item: "the field is absent on a refusal; the answers of the plan, code and feature tools are not changed"

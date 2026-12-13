@@ -19,6 +19,6 @@ dod:
   - id: d2
     item: "server.md gets the section \"What epoch 5 E2 decided differently\": the roles of the Studio are files of jinx_studio and not built-in roles, and the review_document answer names its round"
   - id: d3
-    item: "jinx_studio · tools/studio/README.md lists studio review dossier and studio review ingest with their switches; docs/studio/HANDOFF_review_roles.md says what was built, what was measured and what was not; PLAN_coai_studio_review.md gets a status line that names this plan (coai · v2/epoch-5/e2-studio-roles/SPEC.md) and which of its parts are built"
+    item: "jinx_studio · tools/studio/README.md lists studio review dossier, ingest, prune and hold with their switches; docs/studio/HANDOFF_review_roles.md says what was built, what was measured and what was not; PLAN_coai_studio_review.md gets a status line that names this plan (coai · v2/epoch-5/e2-studio-roles/SPEC.md) and which of its parts are built"
   - id: d4
     item: "research/module_tests.md lists the new scenarios of the coai half"

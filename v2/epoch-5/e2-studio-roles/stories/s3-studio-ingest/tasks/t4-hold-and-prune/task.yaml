@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-hold-and-prune
+title: "studio review prune removes old dossier folders, and never one that waits for a decision of the owner"
+kind: code
+complexity: 4
+dependsOn:
+  - t3-ingest-tests
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/ReviewRetention.cs, tests in Studio.Tests/ReviewRetentionTests.cs, red first: studio review prune [--dry-run] removes a dossier folder when it has no hold and its bundle.json is older than 30 days; it prints each folder it removes and each it keeps with the reason"
+  - id: d2
+    item: "a hold is the retention claim of a bundle that waits: the file hold.json in the bundle folder with the coai session, the round, the content sha, the reason and the date; it is written by studio review ingest --dry-run --hold <reason> when the dry run passed, so the claim names exactly the round that waits; a folder with a hold is never pruned, whatever its age"
+  - id: d3
+    item: "a real ingest that committed removes the hold of its bundle: the claim is met; studio review hold --list shows every hold with its age, and studio review hold --release <dir> removes one on purpose"
+  - id: d4
+    item: "a run row does not keep a folder: the row holds the hashes, and the frames can be cut again; so the folders stay bounded"
+  - id: d5
+    item: "growth: a hold has no end date, so prune prints at each run the count and the bytes of the held folders; about 2 MB for each hold"
+  - id: d6
+    item: "tests with a clock of the test: a bundle of 31 days with a hold stays after a prune, and the delayed ingest of its recorded round then works and removes the hold; the same bundle without a hold is removed, and the ingest is refused with the words to make the dossier and the review again; --dry-run removes nothing"

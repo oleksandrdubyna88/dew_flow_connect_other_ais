@@ -15,10 +15,12 @@ dod:
   - id: d1
     item: "red first, on golden trees: one package; a workspace with two members; a workspace with a member glob; a virtual workspace; a package inside a folder that the workspace excludes; a Cargo.toml without a Cargo.lock"
   - id: d2
-    item: "the detector reads Cargo.toml as text with a small reader of the members it needs (package name, workspace members and exclude): no TOML package is added, no cargo process is started, and a file above 1 MiB or with a member it cannot read is refused by name"
+    item: "the detector reads Cargo.toml as text with a small reader of the members it needs (package name, workspace members and exclude, the path dependencies of a member and of the workspace): no TOML package is added, no cargo process is started, and a file above 1 MiB or with a member it cannot read is refused by name"
   - id: d3
-    item: "a Cargo.toml without a Cargo.lock at the workspace root is refused: the sentence names the file and the command cargo generate-lockfile"
+    item: "the lock file belongs to the workspace root: a Cargo.lock at the root covers every member, a member without a lock of its own is valid, and a member manifest that is found first is resolved to its root; a root (or a stand-alone package) without a Cargo.lock is refused: the sentence names the root and the command cargo generate-lockfile; golden trees: members without locks under a root with one (accepted), and a root without one (refused)"
   - id: d4
     item: "a manifest with a build script (build.rs) or a path dependency outside the repository is detected and named in the answer as a note; the check still runs, inside the same unit"
   - id: d5
-    item: "the affected projects of a changed file are the packages whose folder holds it; a change of Cargo.lock or of the root Cargo.toml affects every package"
+    item: "the affected packages of a changed file are the package whose folder holds it AND every workspace member that depends on it through path dependencies, also through other members (the reverse closure; the small reader reads the path dependencies of each member manifest and the path entries of the workspace dependencies); a change of Cargo.lock or of the root Cargo.toml affects every member; a dependency form that the reader does not know makes every member affected (the safe side), with a note"
+  - id: d6
+    item: "golden tree: a workspace of the crates lib and app, where app depends on lib by a path: a change of a file in lib selects lib and app, and the test step runs the tests of app; a change in app selects app only"

@@ -1,6 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t1-python-detector
-title: "PythonDetector: a project is a pyproject.toml with a uv.lock beside it; the other layouts get their own sentence"
+title: "PythonDetector: a project is a pyproject.toml with a uv.lock at its workspace root; the other layouts get their own sentence"
 kind: code
 complexity: 5
 dependsOn: []
@@ -13,12 +13,14 @@ files:
   - src_mcp/tests/fixtures/toolchain/trees/README.md
 dod:
   - id: d1
-    item: "red first, on golden trees: one project with uv.lock; a uv workspace with two members; a pyproject.toml without uv.lock; requirements.txt alone; setup.py alone; a Pipfile; a project with a poetry.lock"
+    item: "red first, on golden trees: one project with uv.lock; a uv workspace with two members that have no lock of their own (accepted: the lock belongs to the workspace root); a pyproject.toml without uv.lock; requirements.txt alone; setup.py alone; a Pipfile; a project with a poetry.lock"
   - id: d2
     item: "the detector reads pyproject.toml as text with a small reader (project name, the uv workspace members, the dependency groups): no package is added and no Python process is started"
   - id: d3
     item: "each layout that is not taken is refused with its own sentence that names what was found and the one command that makes the project acceptable (uv lock), or says that the layout has no adapter"
   - id: d4
-    item: "a project whose lock file does not hold pytest is refused: \"no test runner in the lock file: add pytest to a dependency group\"; coai never installs a tool that the lock file does not name"
+    item: "the detector finds WHERE pytest is named: the project dependencies, a dependency group or an extra of pyproject.toml, and that the lock file holds it; the definition records the place; pytest in two groups: the first by name is taken and the answer names it"
   - id: d5
+    item: "refused, each with its own sentence: pytest named nowhere in pyproject.toml (\"no test runner: add pytest to a dependency group\"), and pytest in pyproject.toml but not in the lock file (\"the lock file is behind: run uv lock\"); coai never installs a tool that the lock file does not name"
+  - id: d6
     item: "the folders that are never searched for manifests get __pycache__ from the row of the stack; a folder whose name starts with a dot (.venv) is skipped already"

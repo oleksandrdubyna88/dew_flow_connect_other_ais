@@ -15,10 +15,12 @@ dod:
   - id: d1
     item: "red first; the row of rust in shared/toolchains.json says built and holds the three argv of the measure: fetch with the lock file and the network, build and test with the lock file and offline; each is a fixed argv, and a package name is one item of it, never a part of a shell line"
   - id: d2
-    item: "the test step of one package runs that package only; the test step of the whole workspace runs the workspace"
+    item: "the build and the test of the whole workspace name every member with --workspace, never the default members only; the steps of a selection name each affected package with its own -p item"
   - id: d3
-    item: "the resolved definition of each golden tree of t1 is stored and compared"
+    item: "golden tree: a workspace whose default-members leave out a crate with a failing test: the whole-workspace definition holds --workspace, and the recorded run of it is red"
   - id: d4
-    item: "--validate-toolchain accepts the row and the definition of the rust fixture"
+    item: "the resolved definition of each golden tree of t1 is stored and compared"
   - id: d5
+    item: "--validate-toolchain accepts the row and the definition of the rust fixture"
+  - id: d6
     item: "the row names no format, lint or audit step: those stay with the defaults topic of later work and the SPEC says so"

@@ -3,8 +3,7 @@ id: t2-guarded-push
 title: "DeliveryGit: one push, of one named branch, to origin on GitHub, never forced, after the outgoing diff was scanned"
 kind: security
 complexity: 7
-dependsOn:
-  - t1-deliver-tool-and-switch
+dependsOn: []
 parallel: false
 security: true
 files:
@@ -16,16 +15,20 @@ dod:
   - id: d1
     item: "red first; the only branch that can be pushed is the integration branch of the run (work/<feature id>/<epoch id>), read from the run record and never from an argument; the default branch of the remote, a branch that does not start with work/ and a tag are refused by a pure rule with vectors"
   - id: d2
-    item: "the push is one argv: the remote origin and one refspec with the full name on both sides and no plus sign; no --force, no --force-with-lease, no --all, no --mirror, no --tags and no --delete can be built: a test builds every legal request and searches the argv"
+    item: "the push names the EXACT commit that was scanned: one argv with the remote origin and one refspec of the form <sha>:refs/heads/work/<feature id>/<epoch id>, the full commit id on the left, no plus sign; no --force, no --force-with-lease, no --all, no --mirror, no --tags and no --delete can be built: a test builds every legal request and searches the argv"
   - id: d3
-    item: "the remote must be named origin and its URL must be a github.com repository in the form the measure proved; another host, a second push URL, a URL with a login inside it and a pushurl that differs from the fetch URL are refused before any network call, and the refusal never prints the URL with a login"
+    item: "the commit is fixed once, when the facts of the run are read; the scan covers it; just before the push the local branch is read again, and when it is not that commit the job ends push-refused with the words \"the branch moved after the scan\"; because the refspec names the commit, a move that comes even later cannot put an unscanned commit on the remote; a test moves the branch between the scan and the push (a hook of the test) and finds the refusal, and in a second case the remote holds exactly the scanned commit"
   - id: d4
-    item: "configuration of the repository itself that names a program or rewrites the address (core.sshCommand, a credential helper, url insteadOf, a pushurl) is never used for the push: a repository that sets one of them is refused with the name of the member; only the configuration of the person of this machine counts"
+    item: "the remote must be named origin and its URL must be a github.com repository in the form the measure proved; another host, a second push URL, a URL with a login inside it and a pushurl that differs from the fetch URL are refused before any network call, and the refusal never prints the URL with a login"
   - id: d5
-    item: "git runs with the hardening of the coder git (no prompt, no hook of the repository, no pager, a fixed identity is not needed since nothing is committed); a pre-push hook of the repository is not run, and the SPEC says so"
+    item: "configuration of the repository itself that names a program or rewrites the address (core.sshCommand, a credential helper, url insteadOf, a pushurl) is never used for the push: a repository that sets one of them is refused with the name of the member; only the configuration of the person of this machine counts"
   - id: d6
-    item: "before the push the diff from the merge base with the default branch to the head is scanned for secret shapes with the scan of the coder instructions; a hit refuses the push, makes a notice that names the file and the shape and never the value, and ends the job push-refused"
+    item: "git runs with the hardening of the coder git (no prompt, no hook of the repository, no pager, a fixed identity is not needed since nothing is committed); a pre-push hook of the repository is not run, and the SPEC says so"
   - id: d7
-    item: "a push that the remote rejects (the remote branch holds commits the run does not have, a rule of the repository) ends the job push-refused with the remote message; coai never fetches and merges to make it pass, and never retries with force"
+    item: "before the push EVERY commit that the push would add to the remote is scanned for secret shapes with the scan of the coder instructions: the commits that are reachable from the scanned commit and from no head that the remote reports now (a remote head that is unknown here hides nothing: more is scanned, never less); for each of them the blobs it adds or changes against each parent, and its message; a hit refuses the push, makes a notice that names the commit, the file and the shape and never the value, and ends the job push-refused"
   - id: d8
+    item: "the test \"added and then removed\": one commit adds a file with a secret shape and the next commit removes it, so the diff of the two ends is clean: the push is refused and the notice names the first commit; the scan has an end: more than 5000 commits or more than 500 MB of blobs to scan refuses the push with the words \"too much to scan\" and the numbers"
+  - id: d9
+    item: "a push that the remote rejects (the remote branch holds commits the run does not have, a rule of the repository) ends the job push-refused with the remote message; coai never fetches and merges to make it pass, and never retries with force"
+  - id: d10
     item: "the whole product has one place that can build a push argv; a test of the source searches for the word in every other argv builder"

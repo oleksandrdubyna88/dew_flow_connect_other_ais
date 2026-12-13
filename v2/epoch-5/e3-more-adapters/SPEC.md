@@ -1,6 +1,6 @@
 # Spec — epoch 5, E3 "rust and python adapters (php and java stay refused by name)"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved. No plan gate was run yet: the lead runs it.** This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
+> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text (the last section). Round 2 was not run yet. This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
 > Scope: `src_mcp/core/Toolchain`, `src_mcp/runners/Toolchain`, `shared/toolchains.json`, test fixtures. No file of `src_vs_code` changes.
 > Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §10; the model: [epoch 3 E4](../../epoch-3/e4-adapters-coder-hardening/SPEC.md).
@@ -60,6 +60,9 @@ repositories each rule accepts (M5). The console output of the failing cases is 
 
 The other stories read the table "the product may rely on" at the end of that file. Nothing is built on a guess.
 
+**M4 and M5 are mandatory.** The storage bound of section F is built from the sizes of M4. No cut of the budget removes
+them: without them the bound is not stated, s3 t3 is not done and the epic is not done.
+
 ## B. The stack table (story 2)
 
 One static table, keyed by the adapter id of `shared/toolchains.json`:
@@ -67,7 +70,7 @@ One static table, keyed by the adapter id of `shared/toolchains.json`:
 | Member of a row | dotnet | node | rust | python |
 |---|---|---|---|---|
 | Detector | `DotnetDetector` | `NodeDetector` | `RustDetector` | `PythonDetector` |
-| Requires beside the manifest | — | a lock file (as today) | `Cargo.lock` | `uv.lock`, pytest in it |
+| Requires at the root of the workspace | — | a lock file (as today) | `Cargo.lock` | `uv.lock`, pytest in it |
 | Steps | restore, build, test | restore, build, test | restore, build, test | restore, test |
 | Failure readers | MSBuild, VSTest, MTP | npm, tsc, jest, vitest, node test | rustc, cargo test | uv, pytest |
 | Skipped folders (today one shared list, and every folder whose name starts with a dot) | `bin`, `obj` | `node_modules` | adds `target` | adds `__pycache__` |
@@ -79,25 +82,46 @@ Rules: static functions and data, no interface with one implementation, no refle
 
 ## C. Rust (story 4)
 
-- **Detect**: `Cargo.toml` is read as text by a small reader (package name, workspace members and exclude). No TOML
-  package is added and cargo is not started. A workspace root needs `Cargo.lock`; without it the tree is refused and
-  the sentence names `cargo generate-lockfile`.
-- **Steps** (fixed argv; a package name is one item): `cargo fetch --locked` with the network; `cargo build --locked
-  --offline`; `cargo test --locked --offline`, for one package or for the workspace.
-- **Read**: a compile error (file, line, message), a failed test (name, first lines), zero tests (its own result, not
-  green), a fetch that cannot resolve (a restore failure).
+- **Detect**: `Cargo.toml` is read as text by a small reader (package name, workspace members and exclude, the path
+  dependencies). No TOML package is added and cargo is not started.
+- **The lock file belongs to the workspace root.** A `Cargo.lock` at the root covers every member; a member without a
+  lock of its own is valid; a member manifest that is found first is resolved to its root. A root (or a stand-alone
+  package) without `Cargo.lock` is refused, and the sentence names the root and `cargo generate-lockfile`.
+- **Affected packages** of a changed file: the package that holds it **and every member that depends on it through
+  path dependencies, also through other members** (the reverse closure). A change of `Cargo.lock` or of the root
+  manifest affects every member. A dependency form that the reader does not know makes every member affected: the safe
+  side. Golden tree: `app` depends on `lib`; a change in `lib` must test `app`.
+- **Steps** (fixed argv; a package name is one item): `cargo fetch --locked` with the network; build and test with
+  `--locked --offline`. **The whole workspace is named with `--workspace`**, never the default members only; a
+  selection names each affected package with `-p`. Golden tree: default-members that leave out a crate with a failing
+  test: the whole-workspace check is red.
+- **Read**: a compile error (file, line, message), a failed test (name, first lines), a fetch that cannot resolve (a
+  restore failure).
+- **Zero tests are not green, also on exit 0.** `cargo test` exits 0 when no test ran. The step runner reads the test
+  count from the output of every test step after it ended, also on exit 0; a sum of zero is the result "no tests ran"
+  and the check is not green (the road the dotnet and node stacks use for zero tests).
 - **A build script (`build.rs`) and a proc macro run code of the repository and of its dependencies at build time.**
   That is the same trust as an npm script or an MSBuild target today: it runs inside the unit, without the network and
   without the home. The detector names a build script as a note in the answer.
 
 ## D. Python (story 5)
 
-- **Detect**: `pyproject.toml` with `uv.lock`. A uv workspace is read from the text. The lock file must name pytest.
+- **Detect**: `pyproject.toml` with a `uv.lock` **at its workspace root**. A uv workspace is read from the text; a
+  member has no lock of its own and is valid.
+- **Where pytest is.** The detector finds where pytest is named: the project dependencies, a dependency group or an
+  extra, and that the lock file holds it. The definition records the place. Refused, each with its own sentence: pytest
+  named nowhere ("add pytest to a dependency group"); pytest named but not in the lock file ("run uv lock").
 - **Steps**: `uv sync --locked` with the network, into the environment folder **of the job** (never a `.venv` in the
-  checkout, and one that lies there is not used); `uv run --no-sync pytest` without the network. No build step.
-- **The interpreter** is the one uv manages and the lock file asks for. One that is not installed is a restore failure
-  that names the version. The system Python is never started by a check.
-- **Read**: a failed test (id, file, line, the assert), a collection error, zero tests, a lock file that does not match.
+  checkout, and one that lies there is not used). **The sync installs what holds pytest**: for a dependency group the
+  argv names it (`--group <name>`), for an extra it names the extra. Then `uv run --no-sync pytest` without the
+  network. No build step. The test: pytest only in a group that a plain sync does not install.
+- **The interpreter is only one that uv manages, and it is never downloaded by a check.** The unit of every python
+  step holds `UV_PYTHON_PREFERENCE=only-managed` and `UV_PYTHON_DOWNLOADS=never`, and both argv hold
+  `--python-preference only-managed` and `--no-python-downloads`: the pin is there twice on purpose, so one mistake
+  does not open it. A version that is not installed fails the **restore** step with a sentence that names the version
+  and the command the person runs (`uv python install`). The system Python is never started.
+- **Read**: a failed test (id, file, line, the assert), a collection error, zero tests (not green), a lock file that
+  does not match.
 
 ## E. The boundary (story 3) and the security judgement
 
@@ -105,13 +129,21 @@ The judgement that the security verify of this epic must confirm, line by line (
 
 1. A rust check binds read-only **only** the toolchain folders of the measure; a python check only the uv binary and
    the interpreter folder. Never the cargo home, the uv data folder or the home.
-2. The login files (the cargo credentials file, the uv and pip configuration files) are not readable in the unit.
+2. The login files (the cargo credentials file, the uv and pip configuration files, the netrc file, the ssh folder,
+   the hosts file of gh) are not readable in the unit.
 3. The registry cache, the target folder, the uv cache and the environment are folders of the job. Two jobs never
    share one. The checkout is never a cache.
 4. The environment gets only the measured names, and every value is a path that coai made.
 5. Only restore has the network. Build and test run with the offline switches and cannot open a connection.
 6. A bind source that is a link, or that resolves outside the measured folder, is refused before the unit starts.
 7. A dotnet or node check gets none of the new binds and names (a recording made before the change proves it).
+8. uv never starts the system Python and never downloads an interpreter, also in restore (section D).
+
+**The witness probes the layout of production.** It builds its binds with the function that production uses, over a
+synthetic home that has the same relative layout as the real one: the toolchain folders, and marker files where the
+login files are their neighbours. A step in the unit that reads a marker must fail. A control case widens one bind by
+one level (the whole cargo home) and must turn the witness red: so the witness is proven to fail when a bind widens to
+the neighbour login files.
 
 ## F. Growth and interruption
 
@@ -121,7 +153,8 @@ The judgement that the security verify of this epic must confirm, line by line (
 | The uv cache and the environment of a python job | measured in s1 | with the job | the same |
 | Recorded console output (fixtures) | below 200 KiB together | in the repository | — |
 
-The retention row names the count of kept jobs and the sum in GiB at most (s3 t3). A killed check leaves its folders
+The retention row names the count of kept jobs and the sum in GiB at most (s3 t3). These numbers come from M4, which
+is mandatory (section A). A killed check leaves its folders
 to the same retention, like a killed dotnet check today.
 
 ## G. Not in E3
@@ -169,3 +202,19 @@ Done: the doneWhen line of `epic.yaml` with `RESULTS_e3_proof.md`; the security 
 The `proves` line of [epoch.yaml](../epoch.yaml) changes with it (BUDGET.md, section 0). These changes make the plan
 **smaller**, so they need the owner's yes. With a no, the stub lines come back and this epic is planned again for four
 stacks (about 52 hours of story work; it does not fit the epoch with a reserve).
+
+## Plan gate round 1 (2026-12-13): the accepted findings, and where each one is
+
+The lead accepted every finding (10, given to the planner in eight groups). The words of the doneWhen line did not
+change.
+
+| Finding | Where |
+|---|---|
+| 1. The affected packages of Rust include the members that depend on the changed one through path dependencies, also through others; golden test: a change in lib must test app | section C; s4 t1, s6 t1 (the fixture) |
+| 2. A whole-workspace build and test names every member (`--workspace`), not the default members; test: default-members that leave out a failing crate | section C; s4 t2 |
+| 3. `cargo test` with exit 0 and zero tests is not green: the count is checked after the step also on exit 0 | section C; s4 t3 (and s5 t3 for pytest) |
+| 4. pytest must be in what the sync installs: the detected group or extra is named in the sync, or the project is refused with a sentence; test: pytest only in a group that is not selected | section D; s5 t1, s5 t2, s6 t1 |
+| 5. uv is pinned to managed interpreters and no downloads, in the environment and in the argv; a missing version fails restore and is named; never the system Python | section D, section E line 8; s3 t1, s5 t2 |
+| 6. The lock file belongs to the workspace root, for Cargo and for uv; a member without its own lock is valid | section B (the table), sections C and D; s2 t2, s4 t1, s5 t1 |
+| 7. Budget cut 4 must not remove M4 and M5: they are mandatory, or the storage bound and the epic stay unfinished | section A, section F; s1 t1, s3 t3; BUDGET.md section 5 |
+| 8. The security witness probes the bind layout of production (a synthetic home with the same relative layout) and must fail when a bind widens to neighbour login files | section E; s3 t2 |

@@ -18,7 +18,7 @@ dod:
   - id: d2
     item: "a cancelled job with zero steps and no runner is re-run once (the rerun of failed jobs of that run); the record keeps that it was done; a second one of the same kind ends red with the words \"no runner twice\""
   - id: d3
-    item: "the states of the job are written to its record before each step that has an effect (pushing, pushed with the commit, pull request number, waiting, re-run asked): a job that is killed and started again by the recovery does not push a second time and does not ask for a second re-run"
+    item: "the record is written BEFORE each step that has an effect (the intent) and after it (the result): pushing, pushed with the commit, pr-creating, pr-open with the number, waiting, rerun-asking, rerun-asked; what a recovery does from each is task t3"
   - id: d4
     item: "a failed read (a timeout, a rate limit answer, no network) is repeated with a pause that grows to 2 minutes; 10 failed reads in a row end the job with the outcome bad read; nothing waits without an end"
   - id: d5
