@@ -238,7 +238,7 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
 
 - 3.4 · 2026-12-13 · owner · epics, dod, scope — the plan of product epoch 5 is approved with four changed lines that have one cause (Rust and Python are built now; PHP and Java stay refused by name and move to a later epoch): the title and the one `doneWhen` line of E3 ("php, rust, python, java adapters" becomes "rust and python adapters (php and java stay refused by name)"; "each stack's fixture repo goes green end to end" becomes "the rust and the python fixture repo each go from red to green end to end in the real check unit; php and java manifests are still refused by name"), and the title and the `proves` line of epoch 5 ("Reach: studio and every listed language" becomes "Reach: studio review through frames, Rust and Python, pull requests and CI"; the `proves` line names the Studio, Rust and Python beside C# and Node, and the pull request with CI). The other three epics keep their `doneWhen` lines word for word. The "was" and "now" of each line: [epoch-5/BUDGET.md](epoch-5/BUDGET.md) section 0 and the E3 SPEC, "Changes to doneWhen"
   (The answers of the owner of 2026-12-13, as the lead gave them to the planner, in the lead's words: question 1 yes;
-  question 2 yes, and the scratch repository exists (public since the same day, see below); question 3 yes for all three vendors, frames of episode 1 only,
+  question 2 yes, and the scratch repository exists (public since the same day: the re-review record below); question 3 yes for all three vendors, frames of episode 1 only,
   after the two synthetic security proofs; question 4 no direct answer, so the recommendation is the default of the
   plan, approved with the plan; question 5 the agent merges the pull requests of `jinx_studio` after green local
   tests on the exact head and the coai gate; question 6 the owner approved the plan. The answers are in the last
@@ -247,23 +247,46 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   rounds of 2026-12-13 were folded in before the approval; they are a part of what was approved and are no entries.)
   (Number: the entries 3.2 and 3.3 and the line "re-reviewed 2026-12-12" are on the branch `feat/v2-ep4-e2` and reach
   main with it. This entry is numbered after them and stands after one empty line, so that the two branches merge
-  in the order 3.2, re-reviewed, 3.3, 3.4. The status line at the top of this file is not edited on this branch.)
+  in the order 3.2, re-reviewed, 3.3, 3.4. **This branch merges into main after `feat/v2-ep4-e2`.** The status line at
+  the top of this file is not edited on this branch (that branch rewrites it). At the merge of this branch, after
+  both branches are in, the sentence of the status line that starts "Ledger epoch 3 has" is replaced, to its end, by
+  this exact text: "Ledger epoch 3 has FOUR changes: entry 3.1 of 2026-12-02 (the plan of product epoch 4, approved
+  by the owner), entry 3.2 of 2026-12-12 (E2: the saved record of a session lives in coai's storage), entry 3.3 of
+  2026-12-13 (E2 s3 t3: one dod item) and entry 3.4 of 2026-12-13 (the plan of product epoch 5, approved by the
+  owner). The rule of the second change was applied twice: the whole plan was re-reviewed on 2026-12-12, after entry
+  3.2, and on 2026-12-13, after entry 3.4, which was the second change since that line. The next change is the first
+  one after the line "re-reviewed 2026-12-13"; see the counts under entries 3.2 and 3.4." In the subsection of
+  epoch 4 E2, the words of that branch "Any change of a `doneWhen` line is now the third change" become "Any change
+  of a `doneWhen` line is the first change after the line "re-reviewed 2026-12-13"". On this branch the same sentence
+  still has the words of main, and is left alone so that the two branches merge without a conflict.)
   (Count: this is the second change since the re-review of 2026-12-12; entry 3.3 is the first. The rule of
   `common/planning-docs.md`, "Changes after approval": at the second line, stop and re-review the whole plan, and ask
   the owner if the plan got smaller. The plan got smaller, and the owner was asked and said yes (question 1). **The
-  whole-plan re-review follows; the lead runs it.** Until its line "re-reviewed" stands below this entry, the plan is
-  stopped for new changes.)
-  (Question 2, settled on the same day and a part of this entry, not an entry of its own: a ruleset on a private
-  repository needs GitHub Pro, so a delivery to the private scratch repository could only end `checks-unverified`.
-  Both consultants recommended a new public repository that holds fixtures only, and the owner chose it. The scratch
-  repository of E4 is therefore public, with a ruleset that requires the check of its one workflow. Two tasks of E4
-  changed for it, s1 t1 and s5 t3: fixture commits only, from a fresh temp directory; a fixed neutral commit author;
-  no local path in a pull request body; a public check before every push; the required context compared with the
-  registered check. No `doneWhen` line and no hour changed. The E4 SPEC, section A and its last section;
-  epoch-5/BUDGET.md section 7, line 3, and risks 15 and 16. Still open: the push and re-run rights of `gh` there,
-  which the tasks confirm first.)
+  whole-plan re-review ran on 2026-12-13** (the record below). Until the line "re-reviewed 2026-12-13" stands below
+  this entry, the plan is stopped for new changes; the lead writes that line after the second gate round on E2.)
   (Approved is not started. Hour 0 of the 50 hours is the first code of epoch 5, after epoch 4 E2 closes; it is not
   set here.)
+  Whole-plan re-review after 3.4 (run by the lead on commit `464b378e`, 2026-12-13): the coai gate on E4, proceed
+  (5 accepted: the push is conditional on the remote value that was scanned; a recovery keeps that baseline; an empty
+  set of required checks is not green; what the measure needs exists before its first push; one blob above the scan
+  limit is refused with words that say what to do); the coai gate on E2, revise (9 accepted: the order of story 1
+  without a cycle; a boundary test that does not depend on a model; the frame files hashed under the lock; the check
+  of the current seam atomic with the write; every pair of episode 1, with its provenance checked; the state of a
+  round in `--findings`; a hold pins its round; the claim removed on a retry; the live contract test required in
+  the delivery checks), and a second gate round on E2, which the lead runs; plus an Opus whole-plan read (15
+  findings, one blocking: the two neutral commit identities of the E4 proof). All are folded in: each SPEC lists them
+  in its last section, and section 12 of the budget has the hours (+2.5 h of story work; the planned end stays at
+  hour 39.75). No `doneWhen` line changed, and the plan did not get smaller.
+  A revision made during the stop, after the approval; the baseline, not an entry: the scratch repository of the E4
+  proof is public (question 2, settled on 2026-12-13). A ruleset on a private repository needs GitHub Pro, so a
+  delivery to the private scratch repository could only end `checks-unverified`. Both consultants recommended a new
+  public repository that holds fixtures only, and the owner chose it; it has a ruleset that requires the check of
+  its one workflow. Two tasks of E4 changed for it, s1 t1 and s5 t3: fixture commits only, from a fresh temp
+  directory; neutral commit identities; no local path in a pull request body; a public check before every push; the
+  required context compared with the registered check. No `doneWhen` line and no hour changed. The E4 SPEC, section
+  A; epoch-5/BUDGET.md section 7, line 3, and risks 15 and 16. Still open: the push and re-run rights of `gh`
+  there, which the tasks confirm first.
+<!-- re-reviewed 2026-12-13: the lead writes the ledger line "- re-reviewed 2026-12-13" on this line, in place of this comment, after the second gate round on E2. -->
 
 ## Goal
 
@@ -288,7 +311,7 @@ judgement half — faster, with quality kept.
 - AskUserQuestion hook: the first question in a session is answered by consask; later ones within 30 min reach the person.
 - Coder delegation to another AI with a strict JSON contract; coai runs build/tests itself after each coder task and
   keeps the coder's CLI session until green; coai runs everything parallel that can be parallel.
-- Toolchain adapters: C#, Node/JS/TS, PHP, Rust, Python, Java.
+- Toolchain adapters: C#, Node/JS/TS, PHP, Rust, Python, Java (PHP and Java after epoch 5; entry 3.4).
 - tmux Claude sessions through the existing creds MCP; Claude mod with phrases, active consults, notifications.
 - Studio (video) review mode with picture attachments; frames may go to Claude, Gemini (agy), Codex.
 - Security lane deferred. Conventions optional: coai no longer ships or enforces them; a repo that mounts them still has them read (reworked later).
@@ -331,11 +354,11 @@ lists its change and the reason in the section "Changes to doneWhen". They are l
 are possible later, only with the approval of the owner (rules R1 and R2 of the E2 SPEC); each would be the second change
 of ledger epoch 3. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
 
-### The plan of epoch 5 (written 2026-12-13; plan gate rounds 1 and 2 folded in; approved by the owner 2026-12-13; whole-plan re-review to follow; not started)
+### The plan of epoch 5 (written 2026-12-13; plan gate rounds 1 and 2 folded in; approved by the owner 2026-12-13; whole-plan re-review of 2026-12-13 folded in; not started)
 
 Status: **plan only, nothing built.** The owner asked on 2026-12-13 to plan epoch 5 while epoch 4 is being finished;
 no product code of epoch 5 is written before epoch 4 E2 closes (the owner's decision of 2026-12-12). The stories and
-tasks of the four epics are written and `validate_work` accepts the tree. **The owner approved the plan on 2026-12-13** (ledger entry 3.4); it is the second ledger change since the re-review of 2026-12-12, so a whole-plan re-review follows, which the lead runs. Round 1
+tasks of the four epics are written and `validate_work` accepts the tree. **The owner approved the plan on 2026-12-13** (ledger entry 3.4); it is the second ledger change since the re-review of 2026-12-12, so the whole plan was re-reviewed on 2026-12-13 (the coai gate on E4 and on E2, and a whole-plan read); its findings are folded in, and the lead runs the second gate round on E2. Round 1
 of the coai plan gate (2026-12-13) is folded in: every finding was accepted, and each SPEC lists them in its last
 section; round 2 (2026-12-13) ended good_enough on E1, E2 and E4 and proceed on E3, and its accepted findings are in the text too. The limit of the owner for an epoch is 50 hours of wall clock; the plan ends at hour
 39.75 with a reserve of 10 hours. All hours are estimates.

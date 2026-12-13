@@ -25,6 +25,8 @@ dod:
   - id: d8
     item: "bundle.json names the subject (the scene of --seam and the scene before it), the document path, the inputs sha, the content identity, and for each side (A-last, B-first) the media id, the content hash of the clip and the frame number: always, also for a label whose picture is missing and in a bundle without frames; it names no role"
   - id: d9
-    item: "the command opens the Studio database for reading only and writes no row; a test runs it on a scratch world and compares the row counts of every table before and after"
+    item: "provenance: the identity block and bundle.json hold the episode id of each of the two scenes (an id of the Studio data, never a text of it); the switch --only-episode <id> refuses a seam whose two scenes are not BOTH of that episode, before a frame is cut and before a file is written, with exit 1 and the reason; the measure and the proof of this epic pass it always (s4, s5)"
   - id: d10
+    item: "the command opens the Studio database for reading only and writes no row; a test runs it on a scratch world and compares the row counts of every table before and after"
+  - id: d11
     item: "a scene with no scene before it in its splice group, and a scene with no current clip, are refused with the reason"

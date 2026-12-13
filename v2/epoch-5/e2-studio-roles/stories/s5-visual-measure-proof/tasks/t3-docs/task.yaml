@@ -15,7 +15,7 @@ files:
   - v2/architecture/server.md
 dod:
   - id: d1
-    item: "README.md of this repository says how a call names roles, what a repository role file is, where it lives, its limits and that it is repository text in the place of reviewer instructions, so a change of such a file is reviewed like a change of a test; it lists which providers run a repository role (the table of s1 t4, with the result of the real test) and the note of a provider that does not; it documents the answer of --findings with the example of the SPEC"
+    item: "README.md of this repository says how a call names roles, what a repository role file is, where it lives, its limits and that it is repository text in the place of reviewer instructions, so a change of such a file is reviewed like a change of a test; it lists which providers run a repository role (the table of s1 t4, with the result of its test and the form that was used) and the note of a provider that does not; it documents the answer of --findings with the example of the SPEC"
   - id: d2
     item: "server.md gets the section \"What epoch 5 E2 decided differently\": the roles of the Studio are files of jinx_studio and not built-in roles, and the review_document answer names its round"
   - id: d3

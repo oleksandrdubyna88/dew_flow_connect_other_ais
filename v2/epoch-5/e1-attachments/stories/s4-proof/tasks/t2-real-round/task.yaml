@@ -19,4 +19,6 @@ dod:
   - id: d4
     item: "a vendor that the record of s1 does not hold as measured is shown as skipped, and the file says that doneWhen line 2 is met for the measured vendors only"
   - id: d5
-    item: "a frame of the Studio is sent only to a vendor that the owner allowed for frames (BUDGET.md question 3): the provider rows of the other vendors are switched off for this round; with no allowed vendor the round is not run on frames, the file says \"not proven on Studio frames\" and quotes the acceptance of t1 on the synthetic pictures"
+    item: "a frame of the Studio is sent only to a vendor that the owner allowed for frames (BUDGET.md question 3: claude, agy and codex, frames of episode 1 only, and only after the two synthetic security proofs), and only when BOTH proofs have results: the confinement probe of this epic (P6 of s1) and the closed launch of E2 (E2 s1 t4, built early in the E2 lane); the results file quotes both results for each vendor before the first frame is sent; a vendor that failed E2 s1 t4, or whose P6 result is not a pass, is sent no frame: its provider row is switched off for this round and the file names it with the reason; with no vendor left the round is not run on frames, the file says \"not proven on Studio frames\" and quotes the acceptance of t1 on the synthetic pictures"
+  - id: d6
+    item: "both frames are of episode 1: the file records the episode id that the Studio gave for each clip, checked before the round is called"

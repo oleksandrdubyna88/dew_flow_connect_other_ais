@@ -14,16 +14,18 @@ dod:
   - id: d2
     item: "the push of the measure goes only to the scratch repository of the owner checklist (oleksandrdubyna88/coai-delivery-scratch, BUDGET.md section 7), or, when the push there is refused, to a bare repository on this disk: no branch is pushed to this repository or to any other repository of the owner"
   - id: d3
-    item: "the scratch repository is PUBLIC, so the push of the measure is public for ever: it is one fixture commit (one fixed text file) made in a fresh temp directory that is a clone of the scratch repository, never in a worktree of real work; its author and committer are the fixed neutral identity of the SPEC (section A), and its branch has a fixed neutral name under work/; the public check of the SPEC runs before the push and stops it on a hit"
+    item: "the scratch repository is PUBLIC, so the push of the measure is public for ever: it is one fixture commit (one fixed text file) made in a fresh temp directory that is a clone of the scratch repository, never in a worktree of real work; before the push the measure compares that one commit with the fixture, field by field: the author and the committer are the fixture identity of the SPEC (section A: coai delivery proof <proof@coai.invalid>), the bytes of the one file are the bytes of the fixture, the message is the fixed message, and the branch has the fixed neutral name under work/; a difference in any of them stops the push (this needs nothing that a later story builds)"
   - id: d4
-    item: "the file records first if this login may push to the scratch repository and may re-run a workflow there (the permissions that gh reports for the repository, and the answer of a dry push): this was not verified before hour 0; a no is a result, and the file then says which right is missing"
+    item: "the conditional push is measured on the bare repository of this disk, in the remote form that was proven: a push with the one lease condition of s3 t2 is taken when the remote branch holds the expected value (also the value \"absent\"), and is rejected when the branch was moved on, reset to an older commit, deleted or created in between; the file records the exit code and the message of each case: they are the shapes that the product reads as \"the remote branch moved\""
   - id: d5
-    item: "gh in the same environment: gh auth status exits 0 or not; the file records the exit code and the names of the hosts only, never a line that holds a login value"
+    item: "the file records first if this login may push to the scratch repository and may re-run a workflow there (the permissions that gh reports for the repository, and the answer of a dry push): this was not verified before hour 0; a no is a result, and the file then says which right is missing"
   - id: d6
-    item: "the reads are recorded as files, from pull requests of public repositories that exist (read only): gh pr view with the fields state, mergeable, headRefOid, baseRefName, statusCheckRollup for a pull request that is green, red, pending, conflicting and one with no check; gh pr list by head branch with zero and one result; gh run view of a run that was cancelled with zero steps, when one can be found"
+    item: "gh in the same environment: gh auth status exits 0 or not; the file records the exit code and the names of the hosts only, never a line that holds a login value"
   - id: d7
-    item: "the file records which read gives the expected checks of a base branch (the rules of the branch, the classic protection) and what each answers without the admin right"
+    item: "the reads are recorded as files, from pull requests of public repositories that exist (read only): gh pr view with the fields state, mergeable, headRefOid, baseRefName, statusCheckRollup for a pull request that is green, red, pending, conflicting and one with no check; gh pr list by head branch with zero and one result; gh run view of a run that was cancelled with zero steps, when one can be found"
   - id: d8
-    item: "the file records the exit codes and the error text of gh for: no login, a repository that is not found, a rate limit answer, no network (5 s timeout); these are the shapes the product must tell apart"
+    item: "the file records which read gives the expected checks of a base branch (the rules of the branch, the classic protection) and what each answers without the admin right"
   - id: d9
+    item: "the file records the exit codes and the error text of gh for: no login, a repository that is not found, a rate limit answer, no network (5 s timeout); these are the shapes the product must tell apart"
+  - id: d10
     item: "the file ends with the table \"the product may rely on\": the remote form, the argv of each call, the fields, and the gh version as history only"

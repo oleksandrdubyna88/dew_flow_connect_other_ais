@@ -16,18 +16,24 @@ dod:
   - id: d3
     item: "a round with no accepted finding writes the run row and no issue"
   - id: d4
-    item: "the binding: a round whose document hash differs from the bundle, a round with one attachment hash that differs, a round that reviewed one frame while the bundle now has two (a retried cut), and an answer with no inputs field are each refused with the difference named, and every table is as it was"
+    item: "the round state: an unresolved round with findings, an unresolved round with zero findings and an answer without roundState are each refused with no row; a resolved round with zero findings writes the run row with every count 0 and no issue"
   - id: d5
-    item: "each field of the destination: one case for each field of bundle.json that is changed after the round (the subject scene, the scene before, and for each side the media id, the clip hash and the frame number: eight cases); each is refused and names its field, and every table is as it was"
+    item: "the files: with bundle.json untouched, a frame file replaced by other bytes of the same size, a frame cut short, a frame removed and a dossier.md edited after the round are each refused by the ingest and by the hold, with the label or the file named"
   - id: d6
-    item: "the current seam: a scene text edited in the scratch database after the round, and a clip file replaced after the round, are each refused as a changed seam"
+    item: "the binding: a round whose document hash differs from the bundle, a round with one attachment hash that differs, a round that reviewed one frame while the bundle now has two (a retried cut), and an answer with no inputs field are each refused with the difference named, and every table is as it was"
   - id: d7
-    item: "the contract: the answer of the fake coai-mcp is the fixture findings-contract.json that coai s1 t3 generated (a copy, with its hash in the test); one more test runs the built coai-mcp when its path is given and compares the shape, and is skipped with a named reason when it is not given"
+    item: "each field of the destination: one case for each field of bundle.json that is changed after the round (the subject scene, the scene before, and for each side the media id, the clip hash and the frame number: eight cases); each is refused and names its field, and every table is as it was"
   - id: d8
-    item: "the mapping: a finding that names A-last gets the media id and frame of the side before and the scene of --seam; one that names both labels, and one that names none, get B-first; in a bundle without frames a finding gets the media id and frame of B-first from bundle.json"
+    item: "the current seam: a scene text edited in the scratch database after the round, and a clip file replaced after the round, are each refused as a changed seam; and a change BETWEEN the check and the commit (a hook of the test right after the check): the edit of the scene text from a second connection cannot land inside the transaction (it waits for the lock or fails busy, and the rows of the ingest are those of the checked seam), and a clip file replaced at the hook rolls the transaction back, with no run row and no issue"
   - id: d9
-    item: "the transaction: a failure injected after the second issue of three leaves no run row and no issue, and the next ingest writes all three; two ingests of the same round started at the same time write one run row and three issues, and one of them says \"already ingested\""
+    item: "the contract: the fake coai-mcp answers the fixture findings-contract.json that coai s1 t3 generated (a copy, its hash in the test); the live contract test runs the BUILT coai-mcp and compares the shape and the round state: outside a delivery it is skipped with a named reason when no path is given; in the delivery checks of a Studio pull request (the merge rule of the SPEC) and in the proof (s5 t2) the path is required: a missing path or binary FAILS the run, it never skips, and the result, with the commit of the coai binary, is recorded in the body of the pull request and in the results file"
   - id: d10
-    item: "a finding with an unknown tag gets the category other; a title of 9000 characters is cut; a text with a control character is written without it"
+    item: "the mapping: a finding that names A-last gets the media id and frame of the side before and the scene of --seam; one that names both labels, and one that names none, get B-first; in a bundle without frames a finding gets the media id and frame of B-first from bundle.json"
   - id: d11
+    item: "the transaction: a failure injected after the second issue of three leaves no run row and no issue, and the next ingest writes all three; two ingests of the same round started at the same time write one run row and three issues, and one of them says \"already ingested\"; an ingest that is killed right after its commit (a hook of the test) leaves its claim behind, and the next ingest of the same round says \"already ingested\", writes no row and removes that claim and its kept copy"
+  - id: d12
+    item: "a finding with an unknown tag gets the category other; a title of 9000 characters is cut; a text with a control character is written without it"
+  - id: d13
+    item: "the pull request of this story in jinx_studio is merged by the agent only under the merge rule of the SPEC (section I, the answer of the owner to question 5): the Studio tests and the coai gate on the exact head, recorded in the body with the head and the base; a moved commit means a new run before the merge"
+  - id: d14
     item: "the three exit codes of the fake (64, 69, 74) each end with exit 1 and no row; --dry-run leaves every table as it was"

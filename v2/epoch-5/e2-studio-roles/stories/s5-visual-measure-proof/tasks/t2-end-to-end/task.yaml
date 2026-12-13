@@ -23,4 +23,6 @@ dod:
   - id: d6
     item: "the first write into the real issue log is not part of this epic: it happens when the owner said so after reading the results, with the same command and the same recorded round"
   - id: d7
+    item: "the live contract test of the Studio (s3 t3) runs in this proof against the coai-mcp binary that the proof uses, with the path required: a missing binary fails the proof, it never skips; the results file records the commit of that binary and the result; every dossier of the proof is made with --only-episode and the id of episode 1"
+  - id: d8
     item: "the results file holds the commands, the counts and the round values; no finding text and no frame"

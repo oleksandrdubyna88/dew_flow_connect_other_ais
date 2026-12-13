@@ -1,6 +1,6 @@
 # Spec — epoch 5, E1 "Picture attachments on review_document"
 
-> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); a whole-plan re-review follows. Plan gate round 1 (2026-12-13): revise; every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; 7 findings accepted and in the text, 1 rejected with its reason (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
+> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); the whole-plan re-review of 2026-12-13 is folded in (section H, the real round). Plan gate round 1 (2026-12-13): revise; every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; 7 findings accepted and in the text, 1 rejected with its reason (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
 > Scope: `src_mcp` (the tool `review_document`, the document round, the three vendor launches), one new file in `shared/`. No file of `src_server` changes. In `src_vs_code` one test file is added (s3 t3); no packaged file of the extension changes.
 > Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §13.
@@ -267,8 +267,12 @@ the real round, docs). E2 story 5 needs s3.
 Tests: every code task is red first. The unit tests use the synthetic pictures of s1. The acceptance (s4 t1) runs the
 real binary with FakeCli rows. One real round (s4 t2) uses two frames that the Studio cut from episode 1, in a session
 opened on the `jinx_studio` repository; this repository gets the labels, sizes and hashes only, and no frame. A frame is
-sent only to a vendor the owner allowed for frames (question 3 of [BUDGET.md](../BUDGET.md)); without a yes the real
-round is not run on frames, and the results say "not proven on Studio frames".
+sent only to a vendor the owner allowed for frames (question 3 of [BUDGET.md](../BUDGET.md): claude, agy and codex,
+frames of episode 1, after the two synthetic security proofs), and only when both proofs have results: the confinement
+probe P6 of this epic and the closed launch of E2 (E2 s1 t4). The results file quotes both for each vendor before the
+first frame is sent. A vendor that failed E2 s1 t4, or has no pass of P6, is sent no frame. With no vendor left the
+real round is not run on frames, and the results say "not proven on Studio frames". (Whole-plan re-review, 2026-12-13,
+judge F8: the owner's yes was given for after the proofs, so the proofs gate the send.)
 
 Done: the three doneWhen lines of `epic.yaml`, each with its evidence in `RESULTS_e1_proof.md`; the security verify of
 the four tasks marked `security: true`; the code gate; CI green; the documents of s4 t3.

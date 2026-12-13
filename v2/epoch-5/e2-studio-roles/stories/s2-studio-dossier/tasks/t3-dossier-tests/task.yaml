@@ -20,8 +20,12 @@ dod:
   - id: d5
     item: "an interrupted run (the test stops the command after dossier.md and before bundle.json) is written again in full by the next run, and its bytes are those of a clean run"
   - id: d6
-    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
+    item: "--only-episode with the episode of both scenes writes the bundle with that id in the identity block and in bundle.json; with a seam whose scene before is of another episode it is refused and no folder, no file and no frame is made"
   - id: d7
-    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+    item: "the pull request of this story in jinx_studio is merged by the agent only under the merge rule of the SPEC (section I, the answer of the owner to question 5): the Studio tests and the coai gate on the exact head, recorded in the body with the head and the base; a moved commit means a new run before the merge"
   - id: d8
+    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
+  - id: d9
+    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+  - id: d10
     item: "dotnet build -m:4 and dotnet test --no-build are green in tools/studio, with the memory cap that the owner set for test runs"

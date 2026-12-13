@@ -17,7 +17,7 @@ dod:
   - id: d2
     item: "queued and checking (nothing has an effect yet): the recovery runs the read-only checks again from the start (the switch, the facts of the run, the rules of the push, the scan) before any push; a branch that moved while the job was dead is found by them; the test kills the job in each of the two states and finds no push before the checks passed again"
   - id: d3
-    item: "pushing (the intent, the effect unknown): the remote branch is read: it is the scanned commit: go on as pushed; it is absent or an ancestor of the scanned commit: push the same commit again (the same refspec; nothing is forced); it holds other commits: push-refused"
+    item: "pushing (the intent, the effect unknown): the record holds the scanned commit and the remote baseline of the scan; the remote branch is read: it is the scanned commit: go on as pushed; it is exactly the recorded baseline (absent included): push the same commit again with the same condition; it is ANY other value: the baseline changed, so nothing is pushed from the record: the job goes back to checking, scans again against the new value and pushes only with a condition on that new value; a value that the scanned commit does not descend from ends push-refused; the tests cover each of the four cases, and the one where the branch was deleted while the job was dead"
   - id: d4
     item: "pushed and pr-creating: the open pull request of the branch is looked for: one that matches (s3 t3) is adopted and none is created; none: it is created; so a kill between the create and the record makes no second pull request"
   - id: d5

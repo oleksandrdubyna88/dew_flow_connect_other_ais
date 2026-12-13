@@ -11,7 +11,7 @@ files:
   - v2/epoch-5/e2-studio-roles/RESULTS_e2_measure.md
 dod:
   - id: d1
-    item: "four document rounds, one for each defect, with roles repo:StudioSeamText and the dossier made with --no-frames: 12 reviewer calls; each round is resolved by the main AI and every finding gets its decision"
+    item: "one document round for each seam defect of episode 1 (four are known), with roles repo:StudioSeamText and the dossier made with --no-frames and --only-episode: at most 12 reviewer calls; each round is resolved by the main AI and every finding gets its decision"
   - id: d2
     item: "a round with a reviewer that failed or timed out is repeated once from the reserve; a vendor that still has no answer is recorded as \"no answer\", never as \"not named\""
   - id: d3

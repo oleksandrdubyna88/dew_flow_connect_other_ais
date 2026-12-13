@@ -1,10 +1,10 @@
 # Spec — epoch 5, E4 "Git/PR/CI takeovers"
 
-> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); a whole-plan re-review follows. Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; all 10 findings accepted and in the text (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
+> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); the whole-plan re-review of 2026-12-13 is folded in (the last section). Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; all 10 findings accepted and in the text (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
 > Scope: `src_mcp` (one new tool, one new detached role job, a git push with guards, a `gh` client, a pure verdict). No file of `src_vs_code` changes.
 > Written by the planner from `v2/`, the code at main `62f7dc2c` and the family tool `.agents/conventions/tools/pr-gate.mjs`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §11; the work run it follows: [epoch 3 E5](../../epoch-3/e5-work-scheduler/SPEC.md), section K.
-> Stories and tasks: the YAML tree under `stories/` (6 stories, 14 tasks, complexity sum 78, no task above complexity 7; story 6 holds the verdict task that was s4 t1).
+> Stories and tasks: the YAML tree under `stories/` (6 stories, 14 tasks, complexity sum 78, no task above complexity 7; 16 outcomes; story 6 holds the verdict task that was s4 t1).
 
 ## 0. Goal, and what is there today
 
@@ -46,7 +46,8 @@ What is there today:
 5. **Green is stricter than in `pr-gate`.** An expected check must conclude `success`. `pr-gate` counts `skipped` and
    `neutral` as a pass; the doneWhen line says "pass". For a check that is not expected, `skipped` and `neutral` do not
    block, but only when the expected set could be read: when it could not, the verdict is **never green**: a check
-   that is not `success` is red, and all `success` is the outcome `checks-unverified` (section D).
+   that is not `success` is red, and all `success` is the outcome `checks-unverified` (section D). A base branch that
+   requires **no** check can never give green either: the outcome is `no-required-checks`.
 6. **The verdict rules are ported, not called**: a pure function in `src_mcp/core` with a vectors file. The vectors
    name the `pr-gate` tests they come from, and each difference has its reason.
 7. Not built from server.md §11 in this epic: the coverage step, the audit step, the lock file drift check, the
@@ -60,7 +61,9 @@ conflicting and check-less pull request; which read gives the expected checks of
 right; how do the failures of `gh` look (no login, not found, rate limit, no network).
 
 The pushes of the measure go only to the scratch repository of the owner checklist, or to a bare repository on this
-disk. The reads use pull requests of public repositories, read only.
+disk. On the bare repository it also records the conditional push (the lease form of section C): taken when the
+remote branch holds the expected value, the absent branch included; rejected after a move, a reset, a deletion or a
+creation in between, with the exit code and the message of each. The reads use pull requests of public repositories, read only.
 
 **The scratch repository** (question 2 of [BUDGET.md](../BUDGET.md); settled on 2026-12-13: both consultants
 recommended a new public repository that holds fixtures only, and the owner chose it). The measure (s1 t1) and the
@@ -80,10 +83,12 @@ there is public for ever. So, for the measure and the proof:
 
 | Rule | How it is kept |
 |---|---|
-| Only fixture commits are pushed | each is made in a **fresh temp directory** that is a clone of the scratch repository, with fixed contents; never in a worktree of real work, and never by a model. The run of the proof is a fixture run, built by the run builder of the acceptance (s5 t2) |
-| A fixed neutral commit author | author and committer are `coai delivery proof <proof@coai.invalid>` (a reserved domain: the address belongs to nobody), set in the configuration of the temp clone only. No personal name, e-mail address or path is in a commit |
+| Only fixture commits are pushed | each is made in a **fresh temp directory** that is a clone of the scratch repository, with fixed contents; never in a worktree of real work, and never by a model. The run of the proof is a real work run **whose coder is FakeCli** (through `COAI_ROLE_*_CLI`): fixture tasks with fixed file contents and fixed dod answers. Every later change of the proof (the second delivery, the failing workflow) is one more fixture task of the same run, merged by the run with its trailers |
+| **Two neutral identities, and no other** | `coai delivery proof <proof@coai.invalid>` on the fixture commits (the setup of the clone, the commits of the FakeCli coder), set in the configuration of the temp clone only; and `coai <coai@invalid>` on the merge commits of the run, which the product fixes itself (`CandidateGit`). Both addresses are in reserved domains and belong to nobody. Any other author or committer is a hit of the public check. No personal name, e-mail address or path is in a commit |
 | The pull request body holds no local path and no detail of the environment | the fixture run holds none; **the public check** runs on the title and the body that the pure builder of story 2 makes from the same run, before the push, and on the text read back from GitHub after it |
-| **The public check** (s5 t3) | before every push, over every commit the push would add (author, committer, message, blobs), the branch name, the title and the body: an identity that is not the neutral one, another e-mail address, an absolute path of this machine, the login name of the user, the host name, an IP address. A hit stops the proof before the push; the results name the place and the class, never the value. The check has a test that plants each class |
+| **The public check** (s5 t3) | before every push, over every commit the push would add (author, committer, message, blobs), the branch name, the title and the body: an identity that is neither of the two neutral ones, an e-mail address other than their two, an absolute path of this machine, the login name of the user, the host name, an IP address. A hit stops the proof before the push; the results name the place and the class, never the value. The results record for each push the result of the check and the commit range it covered. The check has a test that plants each class |
+| The push of the measure (s1 t1), which runs before the public check exists | one fixture commit; the measure compares it with the fixture field by field (the identity, the exact bytes of the one file, the message, the branch name) and does not push on a difference |
+| The conflict case of the proof | a second fixture run that starts from an **older** commit of the default branch whose README line a later commit changed. The proof never pushes to the default branch. With only one commit on the default branch the case stays proven by the doubles |
 | The required context is the registered check | the proof reads the required context of the ruleset and the name of the check that GitHub registered for a pull request commit; they must be equal (`check`). If they differ, no delivery could end green: the proof stops and names both |
 | An outside pull request | is never touched: the reuse rule of section C wants the head to be exactly the branch of the run, in this repository |
 
@@ -145,14 +150,14 @@ The guards of the push (`DeliveryGit`, the one place in the product that can bui
 | Which branch | the integration branch of the run record. Never an argument. Never the default branch, a tag, or a branch outside `work/` |
 | **Which commit** | the commit is fixed once, when the facts of the run are read, and the scan covers it. The refspec is `<sha>:refs/heads/work/<feature id>/<epoch id>`: the full commit id on the left, no plus sign. Just before the push the local branch is read again: when it moved, the job ends `push-refused` ("the branch moved after the scan"). Because the refspec names the commit, a later move cannot put an unscanned commit on the remote |
 | Which remote | `origin`, a github.com repository, in the form the measure proved. No second push URL, no URL with a login in it |
-| How | one refspec. No force, no lease, no `--all`, `--mirror`, `--tags`, `--delete` can be built |
+| How | one refspec, and **one condition**: `--force-with-lease=<ref>:<baseline>`, where the baseline is the exact remote value that the scan used, or empty when the remote had no such branch. A pure rule builds the request only when the baseline is absent or an ancestor of the scanned commit, so the update is always a fast forward and **nothing is ever overwritten**: the option only makes the remote refuse when its value is another one. No bare `--force`, no lease without an explicit value, no plus sign, no `--all`, `--mirror`, `--tags`, `--delete` can be built |
 | Hooks | the hardening of the coder git: no prompt, no hook of the repository (a pre-push hook is **not** run; the README says so) |
 | Configuration of the repository | a repository that sets `core.sshCommand`, a credential helper, `url.….insteadOf` or a `pushurl` is refused with the name of the member. Only the configuration of the person of this machine counts |
 | **The scan** | **every commit that the push would add** is scanned for secret shapes; for each, the blobs it adds or changes against each parent, and its message. A secret that one commit adds and a later commit removes is found (a test). A hit refuses the push; the notice names the commit, the file and the shape, never the value |
 | **What the scan may leave out** | decided by **one value only**: the commit that the remote holds for the **target branch** right now. The commits reachable from it are not scanned again. Nothing is left out because another head of the remote holds it. No such branch on the remote: every commit reachable from the scanned commit is in the scan |
-| **The value did not move** | it is read once more right before the push and must be the value the scan used; else `push-refused`, "the remote branch moved". The push is never forced, so the remote takes it only as a fast forward from that value: what the push adds is inside what was scanned. (`--force-with-lease` would give the same guarantee, but it is a force option, and guard "How" builds none) |
+| **The push is conditional on the scanned value** | the remote takes the push only while the target branch holds exactly the baseline of the scan, **the absent branch included**. A branch that was moved on, reset to an older commit, deleted or created between the last read and the push is rejected: `push-refused`, "the remote branch moved". So a reset or a deletion cannot make the push publish history that this scan left out (two tests: a plain push would publish the commits between, or the whole history). The measure records the lease form on a bare repository first (s1 t1) |
 | **The memory of the scan** | the ids of commits that were scanned clean are kept in the data folder for each repository, under the version of the scan rules. A commit id fixes its content, so a clean commit stays clean under the same rules. It is the evidence of coai itself, never a head of the remote. So the first delivery of a repository scans its history once; a later one scans what is new |
-| **The end of the scan** | one job scans at most 5000 commits or 500 MB of blobs, then ends `push-refused`, "too much to scan in one job", with the count that is left; the clean commits are remembered and the next `deliver_work` goes on from there |
+| **The end of the scan** | one job scans at most 5000 commits or 500 MB of blobs. A history that is only long ends `push-refused`, "too much to scan in one job", with the count that is left; the clean commits are remembered. **One commit whose blobs are above the limit of a job** can never be scanned: it is refused by name, with the commit, the file, its size and the words to take the file out of the history of the branch. No message promises that a retry gets further |
 | A rejected push | the outcome `push-refused` with the message of the remote. coai never fetches and merges to make it pass |
 
 The pull request (`GitHubClient`, `gh` as an argv, 60 s, prompts off, 4 MB):
@@ -178,13 +183,14 @@ The pull request (`GitHubClient`, `gh` as an argv, 60 s, prompts off, 4 MB):
 ## D. The wait for CI (stories 6 and 4)
 
 `CiVerdict` (story 6, built beside story 3) is a pure function from one read to one of: wait, green, red, conflict,
-no-checks, checks-unverified, head-moved, pr-closed, pr-merged, bad-read.
+no-checks, no-required-checks, checks-unverified, head-moved, pr-closed, pr-merged, bad-read.
 
 | Clause of the doneWhen line | Rule |
 |---|---|
 | "checks must exist" | green needs at least one check **on the commit coai pushed**, and every expected check of the base branch present. No check after 10 minutes, or an expected check that never appears, is `no-checks`. It is never green |
 | "then pass" | every expected check `success`; every other check `success`, `skipped` or `neutral`. A failed, timed out or cancelled check is `red` and is named |
 | "then pass", **when the expected checks cannot be read** (a missing right) | **never green.** A reported check that is not `success` (`skipped` and `neutral` too) is `red`. All reported checks `success`: the outcome **`checks-unverified`**, with its own notice: "the required checks could not be read, so green is not proven" |
+| "then pass", **when the base branch requires no check** (the set was read and is empty) | **never green.** A failed, timed out or cancelled check is `red`. Every reported check ended and none failed: the outcome **`no-required-checks`**, with its own notice: "the base branch requires no check, so green is not proven". The acceptance has the case of one optional check that succeeds |
 | "no-runner re-run once" | a cancelled job with zero steps and no runner: one re-run of the failed jobs of that run, recorded. The same again: `red`, "no runner twice" |
 | "conflicting PR reported" | `CONFLICTING` at the first read: `conflict`, a notice that says how to resolve it (section E). `UNKNOWN` is waited for 3 reads |
 
@@ -200,7 +206,7 @@ branch and the pull request first:
 | Persisted state | What the recovery reads | What it does |
 |---|---|---|
 | `queued`, `checking` (nothing has an effect yet) | — | **the read-only checks run again from the start** (the switch, the facts of the run, the rules of the push, the scan) before any push. A branch that moved while the job was dead is found by them |
-| `pushing` (the effect is unknown) | the remote branch | it is the scanned commit: go on as `pushed`. Absent, or an ancestor of the scanned commit: push the same commit again (nothing is forced). Other commits: `push-refused` |
+| `pushing` (the effect is unknown); the record holds the scanned commit **and the remote baseline of the scan** (a commit, or absent) | the remote branch | it is the scanned commit: go on as `pushed`. It is exactly the recorded baseline (absent included): push the same commit again with the same condition. **Any other value: the baseline changed**: nothing is pushed from the record; the job goes back to `checking`, scans again against the new value and pushes only with a condition on it. A value that the scanned commit does not descend from: `push-refused` |
 | `pushed`, `pr-creating` | the open pull request of the branch | one that matches: adopt it, create none. None: create. A mismatch: `pr-failed` |
 | `pr-open`, `waiting` | the pull request | wait on, with the deadline of the first start and the pushed commit of the record |
 | `rerun-asking` (the effect is unknown) | the attempt number of the run | above the recorded one: the re-run is known to have happened: `rerun-asked`, the wait goes on. **In every other case the re-run is uncertain and is never asked again**: the job ends with the outcome **`rerun-uncertain`**; its notice says that a re-run may or may not have been asked and names the run |
@@ -214,7 +220,7 @@ one create, at most one re-run that was asked.
 
 ## E. The outcomes and the notices (story 5)
 
-A closed list of 15: `green`, `red`, `no-checks`, `checks-unverified`, `conflict`, `deadline`, `head-moved`,
+A closed list of 16: `green`, `red`, `no-checks`, `no-required-checks`, `checks-unverified`, `conflict`, `deadline`, `head-moved`,
 `pr-closed`, `pr-merged`, `rerun-uncertain`, `push-refused`, `pr-failed`, `bad-read`, `cancelled`, `failed`.
 **Each one is a notice** with its own code (a constant of `ServerNoticeCodes`) and a sentence that says what to do
 next, and a field of `role_status`. A test walks the list. Nothing waits for a person and nothing ends in silence (the
@@ -225,8 +231,8 @@ branch on this machine, resolve the conflict, call `deliver_work` again. The fac
 B), the scan covers it, and the pull request is reused. coai itself never fetches and merges.
 
 **The test seam of the acceptance** (s5 t2). The acceptance must prove the guards, so it keeps the production
-address: `origin` of the test repository is a github.com address, and the address rules, the branch rules, the refspec
-and the scan run on it unchanged. Only the transport of git is routed to the bare remote, by a rewrite that the seam
+address: `origin` of the test repository is a github.com address, and the address rules, the branch rules, the refspec,
+the push condition and the scan run on it unchanged. Only the transport of git is routed to the bare remote, by a rewrite that the seam
 adds to the git argv. The seam is compiled only with a symbol that the test build of the binary defines.
 
 That the seam cannot be switched on in the shipped binary is proven in two places:
@@ -246,10 +252,12 @@ published binary.
 - One push argv builder in the product; a source test searches every other builder. The no-push tests of the work run
   stay and still pass: a run does not push.
 - What is pushed is what was scanned: the refspec names the commit, and the scan covers every commit the push adds,
-  not only the last tree. What the scan leaves out is decided by the remote value of the target branch alone, read
-  again right before the push, and by the scan's own memory of clean commits; never by another head of the remote
-  (section C).
-- Green is never claimed without proof: with unreadable required checks the best outcome is `checks-unverified`.
+  not only the last tree. What the scan leaves out is decided by the remote value of the target branch alone and by
+  the scan's own memory of clean commits; never by another head of the remote. **The push is conditional on that
+  exact value**, the absent branch included, and a recovery pushes only on the recorded baseline: a reset or a
+  deletion of the remote branch cannot publish history that was not scanned (section C, section D).
+- Green is never claimed without proof: with unreadable required checks the best outcome is `checks-unverified`,
+  and with a base branch that requires no check it is `no-required-checks`.
 - A re-run whose effect is not known is never asked a second time (`rerun-uncertain`).
 - A recovery looks before it acts: no effect is repeated from a record alone (section D).
 - coai changes only its own marked section of a pull request body; the text of a person is never rewritten.
@@ -263,7 +271,7 @@ published binary.
 - No login value is read, logged, stored or passed. An error text of `gh` or git is cut and scanned before it reaches
   a notice or the log.
 - **The proof repository is public** (section A). The measure and the proof push fixture commits only, from a fresh
-  temp directory, with a fixed neutral author; the public check runs before every push and stops it on a personal
+  temp directory, with the two neutral identities of section A and no other; the public check runs before every push and stops it on a personal
   name, address, path, host or user name; the body of a pull request holds no local path and no detail of the
   environment. Nothing of a real worktree and no output of a model goes there.
 - The security verify covers the eight tasks marked `security: true`.
@@ -313,6 +321,9 @@ published binary.
    machine.
 8. **The proof repository is public for ever.** A personal address, path or name that is pushed there cannot be taken
    back. The rules and the public check of section A are the defence; the check runs before every push.
+9. **A repository whose base branch requires no check never gives green** (`no-required-checks`). That is the gate's
+   reading of "checks must exist then pass": a check that nothing requires proves nothing. The README says so, and
+   says how to require a check.
 
 ## I. Build order, test plan, Definition of Done
 
@@ -393,3 +404,26 @@ it. No doneWhen line and no hour changed.
 | The facts of the repository, and the five rules that are binding because it is public | section A (two tables), section F, risks 2, 6 and 8 |
 | The push of the measure is one fixture commit from a temp clone, with the neutral author; the rights of this login are recorded first | s1 t1 |
 | The real proof: a fixture run and no model; the neutral author; **the public check with its test**; the required context against the registered check; the rights confirmed first | s5 t3 |
+
+## Whole-plan re-review, 2026-12-13: the accepted findings, and where each one is
+
+After the approval (ledger entry 3.4) the lead ran the whole-plan re-review on commit `464b378e`: the coai gate on
+this epic (**proceed**, 5 findings accepted) and a judge over the whole plan. No doneWhen line changed.
+
+| Finding | Where |
+|---|---|
+| Gate 1. The push is conditional on the exact remote value the scan used, the absent branch included; a reset or a deletion between the last read and the push publishes nothing that was not scanned; both tested | section C (rows "How" and "The push is conditional"), section F; s3 t2, s1 t1 (the lease form measured), s5 t2 |
+| Gate 2. A recovery of an interrupted push keeps the remote baseline of the scan and pushes only on that exact value; a changed baseline means a new scan | section D (the recovery table, row `pushing`); s4 t2, s4 t3 |
+| Gate 3. An empty set of required checks is not green: the outcome `no-required-checks`; an acceptance case with one optional check that succeeds | section 1 decision 5, sections D and E, risk 9; s6 t1, s5 t1, s5 t2 |
+| Gate 4. What the measure needs before its scratch push exists before s1 t1: the measure compares its one commit with the fixture and needs no later story | section A; s1 t1 |
+| Gate 5. One blob above the scan limit is refused with a message that says what to do; no text promises that a retry gets further | section C (the end of the scan); s3 t2 |
+| Judge F1. Two neutral identities and no other: the fixture commits and the merge commits of the run | section A; s5 t3 |
+| Judge F2. The measure does not use the public check; it compares its commit with the fixture | section A; s1 t1 |
+| Judge F3. The later changes of the proof are more fixture tasks of the run, merged with trailers | section A; s5 t3 |
+| Judge F4. The run of the proof has FakeCli as its coder | section A; s5 t3 |
+| Judge F7. The verdict task names s4 t2 for the no-runner case | s6 t1 |
+| Judge F15. The conflict case starts from an older commit of the default branch; the results record the check and the commit range of each push | section A; s5 t3 |
+
+One thing changed against round 2 on purpose: round 2 (finding e) allowed "a check right before the push" in place
+of a lease. The re-review showed the gap of that check (a reset or a deletion after it), so the push now carries the
+lease condition. It is the one force option that can be built, and the rule beside it makes it unable to overwrite.
