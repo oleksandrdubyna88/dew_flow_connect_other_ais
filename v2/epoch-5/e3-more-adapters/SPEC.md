@@ -1,6 +1,6 @@
 # Spec — epoch 5, E3 "rust and python adapters (php and java stay refused by name)"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **proceed**; all 6 findings accepted and in the text (the last section). This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
+> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); a whole-plan re-review follows. Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **proceed**; all 6 findings accepted and in the text (the last section). This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: the owner said yes on 2026-12-13 (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
 > Scope: `src_mcp/core/Toolchain`, `src_mcp/runners/Toolchain`, `shared/toolchains.json`, test fixtures. No file of `src_vs_code` changes.
 > Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §10; the model: [epoch 3 E4](../../epoch-3/e4-adapters-coder-hardening/SPEC.md).
@@ -234,8 +234,9 @@ Done: the doneWhen line of `epic.yaml` with `RESULTS_e3_proof.md`; the security 
 | 1 | "each stack's fixture repo goes green end to end" | "the rust and the python fixture repo each go from red to green end to end in the real check unit; php and java manifests are still refused by name" | decision 1; "red to green" and "the real check unit" make the line testable |
 
 The `proves` line of [epoch.yaml](../epoch.yaml) changes with it (BUDGET.md, section 0). These changes make the plan
-**smaller**, so they need the owner's yes. With a no, the stub lines come back and this epic is planned again for four
-stacks (about 52 hours of story work; it does not fit the epoch with a reserve).
+**smaller**, so they needed the owner's yes. **The owner said yes on 2026-12-13** (ledger entry 3.4 of PLAN.md): PHP
+and Java move to a later epoch. (Four stacks would have been about 52 hours of story work, which does not fit the
+epoch with a reserve.)
 
 ## Plan gate round 1 (2026-12-13): the accepted findings, and where each one is
 

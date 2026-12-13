@@ -236,6 +236,29 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   section 5, each change a `doneWhen` line; each would be that second change.)
   (Approved is not started. Hour 0 of the 50 hours is the first code of epoch 4; it is not set here.)
 
+- 3.4 · 2026-12-13 · owner · epics, dod, scope — the plan of product epoch 5 is approved with four changed lines that have one cause (Rust and Python are built now; PHP and Java stay refused by name and move to a later epoch): the title and the one `doneWhen` line of E3 ("php, rust, python, java adapters" becomes "rust and python adapters (php and java stay refused by name)"; "each stack's fixture repo goes green end to end" becomes "the rust and the python fixture repo each go from red to green end to end in the real check unit; php and java manifests are still refused by name"), and the title and the `proves` line of epoch 5 ("Reach: studio and every listed language" becomes "Reach: studio review through frames, Rust and Python, pull requests and CI"; the `proves` line names the Studio, Rust and Python beside C# and Node, and the pull request with CI). The other three epics keep their `doneWhen` lines word for word. The "was" and "now" of each line: [epoch-5/BUDGET.md](epoch-5/BUDGET.md) section 0 and the E3 SPEC, "Changes to doneWhen"
+  (The answers of the owner of 2026-12-13, as the lead gave them to the planner, in the lead's words: question 1 yes;
+  question 2 yes, and the scratch repository exists; question 3 yes for all three vendors, frames of episode 1 only,
+  after the two synthetic security proofs; question 4 no direct answer, so the recommendation is the default of the
+  plan, approved with the plan; question 5 the agent merges the pull requests of `jinx_studio` after green local
+  tests on the exact head and the coai gate; question 6 the owner approved the plan. The answers are in the last
+  column of the question table of the budget.)
+  (One cause, one entry: the cause is the plan of epoch 5 as the owner approved it. The findings of the two plan gate
+  rounds of 2026-12-13 were folded in before the approval; they are a part of what was approved and are no entries.)
+  (Number: the entries 3.2 and 3.3 and the line "re-reviewed 2026-12-12" are on the branch `feat/v2-ep4-e2` and reach
+  main with it. This entry is numbered after them and stands after one empty line, so that the two branches merge
+  in the order 3.2, re-reviewed, 3.3, 3.4. The status line at the top of this file is not edited on this branch.)
+  (Count: this is the second change since the re-review of 2026-12-12; entry 3.3 is the first. The rule of
+  `common/planning-docs.md`, "Changes after approval": at the second line, stop and re-review the whole plan, and ask
+  the owner if the plan got smaller. The plan got smaller, and the owner was asked and said yes (question 1). **The
+  whole-plan re-review follows; the lead runs it.** Until its line "re-reviewed" stands below this entry, the plan is
+  stopped for new changes.)
+  (Open at the approval, and no change of the plan: the required checks of the private scratch repository cannot be
+  set or read without GitHub Pro, so a delivery there ends `checks-unverified` as the plan is written. The lead
+  settles it with the consultants and the owner; epoch-5/BUDGET.md section 7, line 3, and risk 15.)
+  (Approved is not started. Hour 0 of the 50 hours is the first code of epoch 5, after epoch 4 E2 closes; it is not
+  set here.)
+
 ## Goal
 
 Make coai one product the owner can run on every machine from one Windows VS Code, that never waits for a person, starts
@@ -278,7 +301,7 @@ judgement half — faster, with quality kept.
 | [2 Hub](epoch-2/epoch.yaml) | E1 hub slice (MVP), E2 VM shared instance (MVP), E3 device agent + sync, E4 update + rollout, E5 kit 0.3.0 + Devices page | one Windows window sees and controls every device |
 | [3 Deterministic work](epoch-3/epoch.yaml) | E1 external-role jobs + router + failover + BA (MVP), E2 coder one task to green (MVP), E3 roles complete, E4 adapters + coder hardening, E5 work scheduler | an external role does a task that coai routes, checks and keeps green |
 | [4 Operator](epoch-4/epoch.yaml) | E1 AskUserQuestion hook (MVP), E2 tmux sessions via creds (MVP), E3 Claude mod, E4 local pages, E5 Features page | the person works through coai |
-| [5 Reach](epoch-5/epoch.yaml) | E1 studio attachments (MVP), E2 studio roles, E3 php/rust/python/java adapters, E4 git/PR/CI takeovers | video review through frames and every listed language |
+| [5 Reach](epoch-5/epoch.yaml) | E1 picture attachments (MVP), E2 Studio review roles, E3 rust and python adapters (php and java stay refused by name), E4 git/PR/CI takeovers | video review through extracted frames in the Studio; Rust and Python work beside C# and Node (PHP and Java stay refused by name); coai opens the pull request and waits for CI itself |
 
 ### The plan of epoch 4 (written 2026-12-02; plan gate proceed; approved by the owner 2026-12-02; not started)
 
@@ -302,28 +325,28 @@ lists its change and the reason in the section "Changes to doneWhen". They are l
 are possible later, only with the approval of the owner (rules R1 and R2 of the E2 SPEC); each would be the second change
 of ledger epoch 3. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
 
-### The plan of epoch 5 (written 2026-12-13; NOT approved; plan gate rounds 1 and 2 folded in; not started)
+### The plan of epoch 5 (written 2026-12-13; plan gate rounds 1 and 2 folded in; approved by the owner 2026-12-13; whole-plan re-review to follow; not started)
 
 Status: **plan only, nothing built.** The owner asked on 2026-12-13 to plan epoch 5 while epoch 4 is being finished;
 no product code of epoch 5 is written before epoch 4 E2 closes (the owner's decision of 2026-12-12). The stories and
-tasks of the four epics are written and `validate_work` accepts the tree. **The owner did not approve the plan.** Round 1
+tasks of the four epics are written and `validate_work` accepts the tree. **The owner approved the plan on 2026-12-13** (ledger entry 3.4); it is the second ledger change since the re-review of 2026-12-12, so a whole-plan re-review follows, which the lead runs. Round 1
 of the coai plan gate (2026-12-13) is folded in: every finding was accepted, and each SPEC lists them in its last
 section; round 2 (2026-12-13) ended good_enough on E1, E2 and E4 and proceed on E3, and its accepted findings are in the text too. The limit of the owner for an epoch is 50 hours of wall clock; the plan ends at hour
 39.75 with a reserve of 10 hours. All hours are estimates.
 
-- The six open questions for the owner, the budget, the lanes, the cuts and the risks: [epoch-5/BUDGET.md](epoch-5/BUDGET.md).
+- The six questions for the owner with the answers of 2026-12-13, the budget, the lanes, the cuts and the risks: [epoch-5/BUDGET.md](epoch-5/BUDGET.md).
 - E1 picture attachments on `review_document` (MVP): [SPEC](epoch-5/e1-attachments/SPEC.md), 4 stories, 12 tasks.
 - E2 Studio review roles in `jinx_studio`, seam first: [SPEC](epoch-5/e2-studio-roles/SPEC.md), 5 stories, 16 tasks.
 - E3 rust and python adapters: [SPEC](epoch-5/e3-more-adapters/SPEC.md), 6 stories, 17 tasks.
 - E4 git, pull request and CI: [SPEC](epoch-5/e4-git-pr-ci/SPEC.md), 6 stories, 14 tasks.
 
-**Proposed changes that wait for the owner** (question 1 of the budget). The files of epoch 5 already hold the proposed
-text; the row of epoch 5 in the table above still holds the old text, and this ledger has no entry for them:
-the title and the one `doneWhen` line of E3 (Rust and Python are built; PHP and Java stay refused by name and move
-later), and the title and the `proves` line of [epoch-5/epoch.yaml](epoch-5/epoch.yaml). Each is listed with "was" and
-"now" in the E3 SPEC and in section 0 of the budget. They have one cause and would be one ledger entry, written with
-the approval. With a no, the four lines go back to the stub text. The other three epics keep their `doneWhen` lines
-word for word. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
+**The changed lines** (question 1 of the budget; ledger entry 3.4, 2026-12-13): the title and the one `doneWhen` line of
+E3 (Rust and Python are built; PHP and Java stay refused by name and move later), and the title and the `proves` line
+of [epoch-5/epoch.yaml](epoch-5/epoch.yaml). Each is listed with "was" and "now" in the E3 SPEC and in section 0 of
+the budget. They have one cause and are one ledger entry. The row of epoch 5 in the table above holds the approved
+text. The other three epics keep their `doneWhen` lines word for word. Each epic folder has `EPIC_BUNDLE.md`, the one
+file that the plan gate reads. One point is open and changes nothing yet: the required checks of the scratch
+repository of E4 (section 7 of the budget, line 3).
 
 ## Growth surfaces (named in the architecture)
 

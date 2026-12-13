@@ -6,7 +6,7 @@
 
 # Spec — epoch 5, E3 "rust and python adapters (php and java stay refused by name)"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **proceed**; all 6 findings accepted and in the text (the last section). This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
+> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); a whole-plan re-review follows. Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **proceed**; all 6 findings accepted and in the text (the last section). This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: the owner said yes on 2026-12-13 (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
 > Scope: `src_mcp/core/Toolchain`, `src_mcp/runners/Toolchain`, `shared/toolchains.json`, test fixtures. No file of `src_vs_code` changes.
 > Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §10; the model: [epoch 3 E4](../../epoch-3/e4-adapters-coder-hardening/SPEC.md).
@@ -240,8 +240,9 @@ Done: the doneWhen line of `epic.yaml` with `RESULTS_e3_proof.md`; the security 
 | 1 | "each stack's fixture repo goes green end to end" | "the rust and the python fixture repo each go from red to green end to end in the real check unit; php and java manifests are still refused by name" | decision 1; "red to green" and "the real check unit" make the line testable |
 
 The `proves` line of [epoch.yaml](../epoch.yaml) changes with it (BUDGET.md, section 0). These changes make the plan
-**smaller**, so they need the owner's yes. With a no, the stub lines come back and this epic is planned again for four
-stacks (about 52 hours of story work; it does not fit the epoch with a reserve).
+**smaller**, so they needed the owner's yes. **The owner said yes on 2026-12-13** (ledger entry 3.4 of PLAN.md): PHP
+and Java move to a later epoch. (Four stacks would have been about 52 hours of story work, which does not fit the
+epoch with a reserve.)
 
 ## Plan gate round 1 (2026-12-13): the accepted findings, and where each one is
 
@@ -853,10 +854,13 @@ dod:
 
 # Budget — coai v2 epoch 5 "Reach": at most 50 hours
 
-> Status: **plan only, nothing built, 2026-12-13. NOT approved.** The lead ran two rounds of the plan gate on
+> Status: **plan only, nothing built. Approved by the owner on 2026-12-13** (ledger entry 3.4 of
+> [PLAN.md](../PLAN.md); the answers are in the question table). **A whole-plan re-review follows** (it is the second
+> ledger change since the re-review of 2026-12-12); the lead runs it. One point is open: the required checks of the
+> scratch repository cannot be read (section 7, line 3). The lead ran two rounds of the plan gate on
 > 2026-12-13. Round 1: revise; every finding accepted (section 10). Round 2: E1 good_enough, E2 good_enough, E3
 > proceed, E4 good_enough; 33 findings accepted and 1 rejected with its reason; all are in the SPECs and the tasks
-> (section 11). This is the text for the owner.
+> (section 11).
 > Written by the planner with the four SPECs, while epoch 4 is being finished. **No product code of epoch 5 is written
 > before epoch 4 E2 closes** (the owner's decision of 2026-12-12). Hour 0 is the first code of epoch 5; it is not set.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into
@@ -864,16 +868,16 @@ dod:
 > The hours below are estimates. **No hour of this table was measured.** Epoch 3 took about 5 days. Epoch 4 was planned
 > to end at hour 35.75; it started on 2026-12-02 and its E2 was still open on 2026-12-13 (section 8, risks 1 and 2).
 
-## Open questions for the owner (each with the planner's recommendation)
+## The questions for the owner, each with the planner's recommendation and the answer of 2026-12-13
 
-| # | Question | Recommendation | Why, and what the consultants said |
-|---|---|---|---|
-| 1 | **E3: build Rust and Python now, and move PHP and Java later?** This changes the title and the doneWhen line of E3 and the title and the `proves` line of the epoch (the lines are in section 0). | **Yes.** | Four stacks are about 52 h of story work for E3 alone; with the other epics that leaves no reserve inside 50 h. PHP and Java need tools that are not on this machine, and none of your 73 repositories is a PHP or Java project. Both consultants chose this cut (consult `1ee604e4…`). Know this: Python is built for uv projects with a lock file, and **none of your repositories has a `uv.lock` today** (4 have a `Cargo.lock`). If you want only what you use now, the smaller answer is "Rust only" (about 10 h less). |
-| 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). |
-| 3 | **May frames of episode 1 go to outside vendors for review, and to which: Claude (Anthropic), agy (Google), codex (OpenAI)?** Your study says you decide this for each vendor before the first picture round. Planned: two frames in a call, at most 60 calls for the measure, 6 for the E1 proof and about 6 for the end-to-end proof of E2. | **Yes for all three, episode 1 only.** | The measure compares vendors; with one vendor it says little. Episodes 1 to 4 are material you allowed to be public (2026-11-10). Without a yes, E1 is proven on synthetic pictures only and the visual half of E2 doneWhen line 1 stays open. Two measures run **before** any frame is sent, on synthetic material: whether a vendor's picture launch can read files outside its folder (E1 SPEC §D), and whether a vendor's launch is closed for a role file of a repository (E2 SPEC §A). A vendor that fails the second is not asked in the Studio measure; the results name it. |
-| 4 | **When may `studio review ingest` write into the real issue log?** | **Not inside the epoch.** The measure and the write proof use a scratch copy of the Studio. The real database is only **read**: the dossier of the known seam is made from it, reviewed, and kept for you with a hold (a file in the dossier folder, not a row). You read the results; then the same command writes the same recorded round. | The log cannot delete a row and is your work queue, and the measure contains clean seams on purpose, so some accepted findings can be wrong. Both consultants (consult `13d2b3d3…`). |
-| 5 | **Who merges the pull requests of `jinx_studio` in this epoch?** The repository has no CI. | **The agent merges its own pull request** after the Studio tests are green and the coai gate of that pull request ended, as in this repository. | Waiting for a person for each of about 4 pull requests would use the reserve. |
-| 6 | **The plan ledger.** Your yes to question 1 is one ledger entry with the approval. It is the second change since the re-review of 2026-12-12 (entry 3.3 on the E2 branch is the first), so the rule stops the plan for a whole re-review. | **The lead does the re-review together with the plan gate of epoch 5, before hour 0.** No extra action from you, apart from the yes to question 1 (the plan gets smaller, and the rule asks you then). | `common/planning-docs.md`: at the second change the whole plan is read again. |
+| # | Question | Recommendation | Why, and what the consultants said | The answer of the owner, 2026-12-13 (as the lead gave it to the planner) |
+|---|---|---|---|---|
+| 1 | **E3: build Rust and Python now, and move PHP and Java later?** This changes the title and the doneWhen line of E3 and the title and the `proves` line of the epoch (the lines are in section 0). | **Yes.** | Four stacks are about 52 h of story work for E3 alone; with the other epics that leaves no reserve inside 50 h. PHP and Java need tools that are not on this machine, and none of your 73 repositories is a PHP or Java project. Both consultants chose this cut (consult `1ee604e4…`). Know this: Python is built for uv projects with a lock file, and **none of your repositories has a `uv.lock` today** (4 have a `Cargo.lock`). If you want only what you use now, the smaller answer is "Rust only" (about 10 h less). | **Yes.** E3 is Rust and Python; PHP and Java move to a later epoch. The consultant (codex) agreed: Python does not move the planned end, because E4 is the longest lane. The four changed lines are ledger entry 3.4. |
+| 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). | **Yes.** The scratch repository `oleksandrdubyna88/coai-delivery-scratch` exists: private, with a README, and `.github/workflows/check.yml` runs one job named "check" on `pull_request` in about a minute. **Open:** a ruleset or a branch protection on a private repository needs GitHub Pro (the API answered 403 "Upgrade to GitHub Pro or make this repository public"), and the read of the rules of `main` answers 403 too. So, as the plan is written, every delivery there ends `checks-unverified`. The lead settles this with the consultants and the owner; the plan is not changed for it yet (section 7, line 3; risk 15). |
+| 3 | **May frames of episode 1 go to outside vendors for review, and to which: Claude (Anthropic), agy (Google), codex (OpenAI)?** Your study says you decide this for each vendor before the first picture round. Planned: two frames in a call, at most 60 calls for the measure, 6 for the E1 proof and about 6 for the end-to-end proof of E2. | **Yes for all three, episode 1 only.** | The measure compares vendors; with one vendor it says little. Episodes 1 to 4 are material you allowed to be public (2026-11-10). Without a yes, E1 is proven on synthetic pictures only and the visual half of E2 doneWhen line 1 stays open. Two measures run **before** any frame is sent, on synthetic material: whether a vendor's picture launch can read files outside its folder (E1 SPEC §D), and whether a vendor's launch is closed for a role file of a repository (E2 SPEC §A). A vendor that fails the second is not asked in the Studio measure; the results name it. | **Yes, all three vendors** (Claude, agy, codex), frames of episode 1 only, and only after the two synthetic security proofs (E1 P6, E2 s1 t4). |
+| 4 | **When may `studio review ingest` write into the real issue log?** | **Not inside the epoch.** The measure and the write proof use a scratch copy of the Studio. The real database is only **read**: the dossier of the known seam is made from it, reviewed, and kept for you with a hold (a file in the dossier folder, not a row). You read the results; then the same command writes the same recorded round. | The log cannot delete a row and is your work queue, and the measure contains clean seams on purpose, so some accepted findings can be wrong. Both consultants (consult `13d2b3d3…`). | No direct answer. The recommendation stands as **the default of the plan, approved with the plan**: the real database is only read, and the write is proven on a scratch copy. |
+| 5 | **Who merges the pull requests of `jinx_studio` in this epoch?** The repository has no CI. | **The agent merges its own pull request** after the Studio tests are green and the coai gate of that pull request ended, as in this repository. | Waiting for a person for each of about 4 pull requests would use the reserve. | **The agent merges**, after green local Studio tests on the exact head that is merged, and the coai gate. Both consultants (codex, gemini) chose this. The body of the pull request records the tested head and base commits, the commands, the exit code, the counts of passed and skipped tests and the gate outcomes; when either commit moves, the tests run again (E2 SPEC §I). |
+| 6 | **The plan ledger.** Your yes to question 1 is one ledger entry with the approval. It is the second change since the re-review of 2026-12-12 (entry 3.3 on the E2 branch is the first), so the rule stops the plan for a whole re-review. | **The lead does the re-review together with the plan gate of epoch 5, before hour 0.** No extra action from you, apart from the yes to question 1 (the plan gets smaller, and the rule asks you then). | `common/planning-docs.md`: at the second change the whole plan is read again. | **The owner approved the plan on 2026-12-13.** Ledger entry 3.4 in [PLAN.md](../PLAN.md). It is the second change since the re-review of 2026-12-12, so a whole-plan re-review follows; the lead runs it. |
 
 Decided by the planner with the consultants, and **not** questions unless you overrule them: the roles of the Studio
 are files of `jinx_studio` picked by each call (E2 SPEC §1); the delivery is off by default, switched on per machine,
@@ -889,12 +893,12 @@ file, and: the full test runs of `src_mcp` are green on main; no packaged file o
 start measurements M1 and M2 were taken again and the start stays under 2 seconds; nothing in the new code waits for a
 person; every failure that a person must know about is a notice.
 
-| Line of `epoch.yaml` | Was (stub) | Now (proposed, needs question 1) |
+| Line of `epoch.yaml` | Was (stub) | Now (approved 2026-12-13, question 1, ledger entry 3.4) |
 |---|---|---|
 | title | "Reach: studio and every listed language" | "Reach: studio review through frames, Rust and Python, pull requests and CI" |
 | proves | "video review through extracted frames, and C#/Node/PHP/Rust/Python/Java all work" | "video review through extracted frames in the Studio; Rust and Python work beside C# and Node (PHP and Java stay refused by name); coai opens the pull request and waits for CI itself" |
 
-With a no to question 1 these two lines and the two lines of E3 go back to the stub text, and E3 is planned again.
+The owner said yes to question 1 on 2026-12-13: these two lines and the two lines of E3 are the approved text.
 
 **The four epics stay.** The reading showed no reason to add or to drop one. E1 is the one MVP epic (it leads; E2 needs
 it). `dependsOn` of the epoch stays epoch 3.
@@ -910,7 +914,7 @@ sections "Build order".
 | Start in VS Code at most 2 s | no epic changes a packaged file of `src_vs_code`. The one place where the extension reads a changed answer (`providers`, E1) is proven with the parser of the extension itself: one test file is added under `src_vs_code/src/test` (E1 s3 t3), which the package leaves out |
 | The existing UI kit | no new page in this epoch. Every later page that the SPECs name uses kit 0.2.0 |
 | Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (15 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
-| Questions go to a consultant first | seven consultations were made for this plan (section 9); six questions are left for the owner (above) |
+| Questions go to a consultant first | seven consultations were made for this plan (section 9); six questions were left for the owner, and are answered (above) |
 
 ## 1. The result
 
@@ -1042,23 +1046,37 @@ half of E2 without the ingest. The Studio epics E1 and E2 are cut last ("work wi
 
 ## 7. Before hour 0
 
-The checklist of the owner (each line is a thing only the owner can do or say):
+The checklist of the owner (each line is a thing only the owner can do or say), with its state on 2026-12-13:
 
-1. Epoch 4 E2 is closed (the decision of 2026-12-12).
-2. The answers to the six questions above.
+1. Epoch 4 E2 is closed (the decision of 2026-12-12). **Open.**
+2. The answers to the six questions above. **Done 2026-12-13** (the last column of the question table). Question 4
+   had no direct answer: the recommendation is the default of the plan, approved with the plan.
 3. For question 2: the scratch repository exists; `gh` on this machine is logged in with the right to push there, to
    re-run a workflow and to read the rules of its default branch (without that read no delivery can end green: E4 SPEC
    §D, `checks-unverified`).
-4. For question 3: the yes for each vendor, or the no.
-5. The agy quota is there (the plan gate of epoch 4 ran with codex only, because it was spent).
+   - **Done:** the repository `oleksandrdubyna88/coai-delivery-scratch` exists, private, with a README and
+     `.github/workflows/check.yml` (one job named "check" on `pull_request`, about a minute).
+   - **OPEN: the rules of the default branch.** A ruleset or a branch protection on a private repository needs GitHub
+     Pro: the API answered 403 "Upgrade to GitHub Pro or make this repository public". The read of the rules
+     (`GET /repos/{owner}/{repo}/rules/branches/main`) answers 403 too. So the repository has no required check and
+     none can be read, and **as the plan is written every delivery there ends `checks-unverified`**: the real proof
+     of E4 (s5 t3) could not show a green delivery. The lead settles this with the consultants and the owner. **The
+     plan is not changed for it yet**; no task and no SPEC line was edited for this point.
+   - Not reported to the planner: that `gh` on this machine can push there and re-run a workflow.
+4. For question 3: **yes for all three vendors** (Claude, agy, codex), frames of episode 1 only, after the two
+   synthetic security proofs.
+5. The agy quota is there (the plan gate of epoch 4 ran with codex only, because it was spent). **Open.**
 
 The checklist of the lead:
 
 1. The coai plan gate on the four `EPIC_BUNDLE.md` files. Rounds 1 and 2 are done and folded in (sections 10 and 11).
-2. The whole-plan re-review (question 6) and the ledger entry of the approval in [PLAN.md](../PLAN.md).
-3. The row of epoch 5 in the table "Epochs" of PLAN.md, with the yes to question 1.
-4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine. With a no to question 1:
-   php, composer, a JDK, maven and gradle must be installed first, and E3 is planned again.
+2. The ledger entry of the approval in [PLAN.md](../PLAN.md): **written, entry 3.4**. The whole-plan re-review
+   (question 6): **follows; the lead runs it.** It ends with the line "re-reviewed" in the ledger.
+3. The row of epoch 5 in the table "Epochs" of PLAN.md: **written with entry 3.4** (the yes to question 1).
+4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine.
+5. The open point of line 3 of the owner checklist (the required checks of the scratch repository).
+6. When this branch meets the branch of epoch 4 E2: the ledger lines go in the order 3.2, "re-reviewed 2026-12-12",
+   3.3, 3.4, and the status line at the top of PLAN.md counts them (risk 11).
 
 ## 8. Risks
 
@@ -1072,13 +1090,13 @@ The checklist of the lead:
 | 6 | **The real toolchain tests and the real GitHub proof do not run on CI.** | They run on this machine and are quoted in results files; skipped tests are counted in the output |
 | 7 | **A push is the first thing coai does that leaves the machine with code.** | Off by default; one branch, one remote, never forced; a secret scan before; no merge (E4 SPEC §C, §F) |
 | 8 | **A repository role file is repository text in the place of reviewer instructions.** | Only on a named call; the frame is coai text; the hash is shown; the launch is closed outside the model (no write, no network), proven for each vendor by a real test; a vendor without the proof runs no repository role (E2 SPEC §A, §E) |
+| 9 | **The agy quota.** | A vendor without quota is recorded as unmeasured or not asked; the results say so |
+| 10 | **The ledger**: the approval of this plan (entry 3.4, 2026-12-13) is the second change since the re-review of 2026-12-12. | The rule stops the plan for a whole re-review; the lead runs it before hour 0 (question 6) |
+| 11 | **`v2/PLAN.md` is changed on the branch of epoch 4 E2 too**, and that branch holds the ledger entries 3.2 and 3.3 and the line "re-reviewed 2026-12-12", which this branch does not have. | This branch adds one subsection, the row of epoch 5 in the table "Epochs" and the ledger entry 3.4, which stands after one empty line so that the two branches merge without a conflict and in the right order (a trial merge, section 9). The status line at the top of PLAN.md is not edited here (the E2 branch rewrites it); the lead brings it up to date at the re-review |
+| 12 | **Private material in a public repository.** | The results files of E1 and E2 in this repository hold numbers, labels and hashes only; scenes are named by number |
 | 13 | **A vendor fails a real security test** (the closed launch of E2, the confinement of E1). | It is a result, not a stop: that vendor runs no repository role, or gets pictures by the flag road with no read tool; the Studio measure then runs on fewer vendors and says so |
 | 14 | **No float is left for scope.** The plan ends at hour 39.75 with 0.25 h outside the reserve. | A third round of findings, or a slip of the E4 lane, takes cut 1 first; the reserve stays for CI and gates |
-| 15 | **A delivery can end `checks-unverified` on every repository where the rules of the base branch cannot be read.** | The measure of E4 looks for a read that works without the admin right; the README says what the outcome means |
-| 9 | **The agy quota.** | A vendor without quota is recorded as unmeasured or not asked; the results say so |
-| 10 | **The ledger**: this plan is the second change since the last re-review. | Question 6: the re-review is done before hour 0 |
-| 11 | **`v2/PLAN.md` is changed on the branch of epoch 4 E2 too.** | This plan adds one new subsection only and touches no line that the E2 branch changes; a trial merge was clean (section 9) |
-| 12 | **Private material in a public repository.** | The results files of E1 and E2 in this repository hold numbers, labels and hashes only; scenes are named by number |
+| 15 | **A delivery can end `checks-unverified` on every repository where the rules of the base branch cannot be read.** **A fact since 2026-12-13:** the scratch repository of question 2 is such a repository. It is private, a ruleset or a branch protection there needs GitHub Pro (403), and the read of its rules answers 403. As the plan is written, every delivery there ends `checks-unverified`, and the real proof of E4 cannot show green. | The measure of E4 looks for a read that works without the admin right; the README says what the outcome means. **For the scratch repository this is open**: the lead settles it with the consultants and the owner, and the plan is not changed for it yet (section 7, line 3) |
 
 ## 9. How this plan was made, and what was not checked
 
@@ -1095,7 +1113,9 @@ The checklist of the lead:
   mode. One note stays: the word "key" in the task of the `review_run` table (it is the column `client_key`).
 - A trial merge of this branch with `origin/feat/v2-ep4-e2` (at `82a80442` for the first plan, at `b5876db5` after round 2) and with `origin/main` (at `62f7dc2c`) was
   clean (`git merge-tree`, nothing written to a branch): the new subsection of PLAN.md lands between "The plan of
-  epoch 4" and "Growth surfaces", and the ledger lines of the E2 branch are untouched.
+  epoch 4" and "Growth surfaces", and the ledger lines of the E2 branch are untouched. With the ledger entry 3.4 and
+  the new row of epoch 5 (the owner's answers of 2026-12-13) the trial merge with the E2 branch at `b5876db5` is still
+  clean, and the merged ledger reads 3.1, 3.2, "re-reviewed 2026-12-12", 3.3, 3.4.
 - **Not done:** a third round of the coai plan gate on the text as it is now (round 2 ended good_enough or proceed on all four, so the gate asks for none); a security verify of the plan; any measurement. No hour is
   measured. The EPIC_BUNDLE.md files were made by a small script of the planner in the shape of the epoch 4 bundles
   (the repository has no generator for them); `v2/_gen/v2-spec.json` was not updated (it was not updated for epoch 4

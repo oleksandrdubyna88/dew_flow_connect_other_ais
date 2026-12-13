@@ -1,6 +1,6 @@
 # Spec — epoch 5, E2 "Studio review roles in jinx_studio (seam first)"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): revise; every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; all 10 findings accepted and in the text (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
+> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); a whole-plan re-review follows. Plan gate round 1 (2026-12-13): revise; every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; all 10 findings accepted and in the text (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
 > Scope: two repositories. In this one: `src_mcp` (the tool `review_document`, role files of a repository, the round in the answer). In the private repository `jinx_studio`: two commands of the `studio` CLI, one migration, two role files, the measure. No file of `src_vs_code` changes.
 > Written by the planner from `v2/`, the code at main `62f7dc2c`, `jinx_studio` at `origin/main` `cc9f88e` and the owner's study `jinx_studio · PLAN_coai_studio_review.md`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §13.
@@ -354,7 +354,8 @@ next prune deletes.
    those. With no yes, story 5 task 1 is not run and the visual half of doneWhen line 1 stays open: the epic is then
    not done, and the report says so.
 2. **A second repository with no CI.** The Studio half is proven by its own tests on a scratch database and by the
-   end-to-end run on a scratch instance. Who merges the pull requests of `jinx_studio` is a line of the owner checklist.
+   end-to-end run on a scratch instance. The agent merges the pull requests of `jinx_studio` itself, under the rule
+   of section I (the owner's answer to question 5).
 3. **The clean pairs.** A pair that a person calls clean can hold a real defect. Then the pair is replaced and the
    results say so; this is why 18 calls are in reserve.
 4. **The measure may say that the visual role is not good enough.** That is a result (section D).
@@ -398,9 +399,21 @@ from the real database (opened for reading) into the real output folder, reviewe
 before and after. **The write on a scratch instance**: the same recorded round is ingested into a copy of the data.
 The frames go to a vendor only after the owner's yes (question 3).
 
+**The merge of a pull request of `jinx_studio`** (the owner's answer to question 5 of [BUDGET.md](../BUDGET.md),
+2026-12-13; both consultants, codex and gemini, chose it). The repository has no CI, so the local test run is the
+check, and it must be a check of exactly what is merged:
+
+| Rule | What it means |
+|---|---|
+| Who merges | the agent that owns the pull request; it does not wait for a person |
+| Before the merge | the Studio tests are green **on the exact head commit that is merged**, run on this machine; and the coai gate of that pull request ended |
+| What the body of the pull request records | the tested **head** commit and the **base** commit, the commands that were run, the exit code, the counts of passed and skipped tests, and the outcomes of the coai gates |
+| When a commit moves | when the head or the base is another commit than the recorded one (a new push, a base that moved), the tests run again on the new pair and the body is written again, before the merge |
+| A red or a missing run | no merge |
+
 Done: the two doneWhen lines of `epic.yaml`, with `RESULTS_e2_measure.md` and `RESULTS_e2_proof.md`; the security
 verify of the five tasks marked `security: true`; the code gate of the coai half; the coai gate of each Studio pull
-request by the practice of `jinx_studio · research/coai_gates/README.md`; CI green in this repository; the documents.
+request by the practice of `jinx_studio · research/coai_gates/README.md`, and its merge by the rule above; CI green in this repository; the documents.
 
 ## Changes to doneWhen
 
