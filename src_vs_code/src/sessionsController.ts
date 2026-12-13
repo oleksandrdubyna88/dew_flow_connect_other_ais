@@ -47,7 +47,13 @@ export interface HostChoice {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The elements of the body of `creds_list` (an array, or an object with `entries`). */
-const listOf = (body: unknown): readonly unknown[] => (Array.isArray(body) ? body : (isObject(body) && Array.isArray(body.entries) ? body.entries : []));
+function listOf(body: unknown): readonly unknown[] {
+  if (Array.isArray(body)) {
+    return body;
+  }
+
+  return isObject(body) && Array.isArray(body.entries) ? body.entries : [];
+}
 
 /** The host choice an `ssh` entry makes, when it has an id and a name. */
 const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.kind === 'ssh' ? named(one) : undefined);

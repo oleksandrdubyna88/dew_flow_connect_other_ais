@@ -405,8 +405,13 @@ async function leg(trip: Trip, call: RemoteCall): Promise<RemoteAnswer> {
 }
 
 /** The sentence for a name that is not a session: the malformed name's own, or "not a creds terminal". */
-const notSession = (name: Exclude<CredsName, { readonly kind: 'session' }>): string =>
-  (name.kind === 'malformed' ? name.refusal : (name.kind === 'creds-ssh' ? SAID.credsSsh : SAID.notCreds));
+function notSession(name: Exclude<CredsName, { readonly kind: 'session' }>): string {
+  if (name.kind === 'malformed') {
+    return name.refusal;
+  }
+
+  return name.kind === 'creds-ssh' ? SAID.credsSsh : SAID.notCreds;
+}
 
 /** The kept id, only when it was picked for THIS host and session. Another one is not sent and not dropped: it stays for the terminal it belongs to. */
 const pickedFor = (picked: Picked | undefined, where: Where): Picked | undefined =>

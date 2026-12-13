@@ -199,7 +199,13 @@ function vmOf(session: Entry, hosts: readonly Entry[], folders: readonly Folder[
   return host === 'ambiguous' ? AMBIGUOUS_HOSTS : (host ?? folderVm(session, folders) ?? NO_HOST);
 }
 
-const byLabel = (a: { readonly label: string }, b: { readonly label: string }): number => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
+function byLabel(a: { readonly label: string }, b: { readonly label: string }): number {
+  if (a.label === b.label) {
+    return 0;
+  }
+
+  return a.label < b.label ? -1 : 1;
+}
 
 const textLeaf = (entry: Entry, reason: string): TextLeaf => ({ kind: 'text', id: `text:${entry.id}`, label: entry.name, reason });
 
@@ -362,7 +368,14 @@ type PlacedTree = Extract<TreeResult, { readonly kind: 'tree' }>;
 
 /** The tree of the placed rows, or `undefined` when nothing was placed. */
 const treeOfPlaced = (placed: Placed, unreadable: number): PlacedTree | undefined =>
-  (placed.vms.size === 0 && placed.noVm.length === 0 ? undefined : { kind: 'tree', vms: [...placed.vms.entries()].map(([key, group]) => toVm(key, group)).sort(byLabel), noVm: placed.noVm.sort(byLabel), unreadable });
+  (placed.vms.size === 0 && placed.noVm.length === 0 ? undefined : { kind: 'tree', vms: sortedByLabel([...placed.vms.entries()].map(([key, group]) => toVm(key, group))), noVm: sortedByLabel(placed.noVm), unreadable });
+
+/** The nodes in the order of their labels; the list that was given is sorted in place. */
+function sortedByLabel<T extends { readonly label: string }>(nodes: T[]): T[] {
+  nodes.sort(byLabel);
+
+  return nodes;
+}
 
 function treeOfEntries(entries: { readonly items: readonly Entry[]; readonly skipped: number }, input: TreeInput): TreeResult {
   const folders = readAll(listIn(input.folders, 'folders') ?? [], folderOf).items;

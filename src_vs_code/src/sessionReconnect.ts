@@ -55,9 +55,24 @@ export function classifyClose(info: CloseInfo): CloseKind {
 }
 
 /** The closes that no code can change: a removed session, a close by the person, and a clean end. */
-const fixedKind = (info: CloseInfo): CloseKind | undefined => (info.removed === true ? 'removed' : (info.byPerson ? 'person' : (info.code === 0 ? 'clean' : undefined)));
+function fixedKind(info: CloseInfo): CloseKind | undefined {
+  if (info.removed === true) {
+    return 'removed';
+  }
+  if (info.byPerson) {
+    return 'person';
+  }
 
-const codeKind = (code: number | undefined): CloseKind => (typeof code !== 'number' ? 'no-signal' : (code === DROP_CODE ? 'drop' : 'failed'));
+  return info.code === 0 ? 'clean' : undefined;
+}
+
+function codeKind(code: number | undefined): CloseKind {
+  if (typeof code !== 'number') {
+    return 'no-signal';
+  }
+
+  return code === DROP_CODE ? 'drop' : 'failed';
+}
 
 /** The reason that is said for a code that is not a drop: the one number whose meaning is known, and a plain line for the rest. */
 const reasonOf = (code: number): string => (code === 1
@@ -71,7 +86,13 @@ const NO_CLAUDE = 'Claude Code (“claude”) was not found on the host: it is n
 const NO_PROGRAM = 'A program was not found on the host: tmux, or one that the session runs, is not on the PATH of the host\'s login shell.';
 
 /** The reason for a code, said after "exit code N": a start of Claude makes 127 mean "claude was not found". */
-export const reasonFor = (code: number, started: boolean): string => (code === 127 ? (started ? NO_CLAUDE : NO_PROGRAM) : reasonOf(code));
+export function reasonFor(code: number, started: boolean): string {
+  if (code !== 127) {
+    return reasonOf(code);
+  }
+
+  return started ? NO_CLAUDE : NO_PROGRAM;
+}
 
 /** The ONE message after a close with a code that is neither 0 nor 255: no try is made, and the way out is named. `started` is whether the open asked for Claude Code. */
 export const endedMessage = (label: string, code: number, started = false): string =>

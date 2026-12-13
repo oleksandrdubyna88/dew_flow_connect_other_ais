@@ -37,7 +37,7 @@ export const UPDATE_CREDS_START_SENTENCE =
   `Update creds: this CredsForDevs opened the tmux session but did not start Claude Code in it, because it does not know the start request. Install the CredsForDevs extension ${CREDS_SESSION_SINCE.extension} or newer (its creds-mcp ${CREDS_SESSION_SINCE.mcp} or newer), reload its window, close that terminal and try again.`;
 
 /** The name rule of creds: 1 to 64 letters, digits, `_` and `-`, never a leading `-` (no `.` and no `:`: tmux changes them). */
-const NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/u;
+const NAME = /^\w[\w-]{0,63}$/u;
 
 /** The longest `terminal` text that is believed: a title is an entry name plus a session, and a long text is not one. */
 const TERMINAL_MAX = 300;
@@ -161,9 +161,12 @@ export interface Asked {
 /** How the answer's `start` stands against the one that was sent: the same, absent (a window that does not know it), or different. */
 type StartEcho = 'same' | 'absent' | 'different';
 
+/** The keys of an object, in one order, as one text: two objects with the same fields give the same text. */
+const namesOf = (value: object): string => Object.keys(value).sort((left, right) => left.localeCompare(right)).join();
+
 /** Whether an echoed start is the sent one: an object with exactly the fields that were sent and the same texts. */
 const sameStart = (echoed: Record<string, unknown>, sent: Readonly<Record<string, string>>): boolean =>
-  Object.keys(echoed).sort().join() === Object.keys(sent).sort().join() && Object.entries(sent).every(([key, value]) => echoed[key] === value);
+  namesOf(echoed) === namesOf(sent) && Object.entries(sent).every(([key, value]) => echoed[key] === value);
 
 function startEcho(answer: Record<string, unknown>, sent: SessionStart | undefined): StartEcho {
   if (sent === undefined) {

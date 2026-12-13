@@ -81,7 +81,7 @@ if (options['ignore-term'] === 'true') {
 }
 if (options.grandchild === 'true') {
   // It says when it is ready (its SIGTERM handler is in place), so a test never signals a grandchild that has not started yet.
-  const ready = "require('fs').appendFileSync(process.argv[1],JSON.stringify({method:'grandchild-ready'})+'\\n');setInterval(()=>{},1000);setTimeout(()=>process.exit(),120000)";
+  const ready = String.raw`require('fs').appendFileSync(process.argv[1],JSON.stringify({method:'grandchild-ready'})+'\n');setInterval(()=>{},1000);setTimeout(()=>process.exit(),120000)`;
   const script = options['ignore-term'] === 'true' ? `process.on('SIGTERM',()=>{});${ready}` : ready;
   const child = spawn(process.execPath, ['-e', script, options.record ?? (process.platform === 'win32' ? 'NUL' : '/dev/null')], { stdio: 'ignore' });
   record({ method: 'grandchild', pid: child.pid });
@@ -114,7 +114,7 @@ const BAD_MODE = 'sessionMode must be "create-or-attach" or "attach-only".';
 const MODE_NEEDS_SESSION = 'sessionMode needs session.';
 const OLD_WINDOW = "A terminal opened, but it is a plain shell and not the tmux session: that window's CredsForDevs is older than the session argument.";
 const OLD_WINDOW_HINT = 'Ask the person to update the CredsForDevs extension and to close that terminal, then call again.';
-const NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/u;
+const NAME = /^\w[\w-]{0,63}$/u;
 // The start sentences of creds plan section 16, word for word those of `SessionRule.cs`.
 const START_NEEDS_SESSION = 'start needs session.';
 const START_ATTACH_ONLY = 'start cannot be used with sessionMode "attach-only": a reconnect never starts anything.';
@@ -153,6 +153,17 @@ function startRefusal(session, mode, start) {
 /** The start as creds-mcp puts it on the wire and a window echoes it: the id in lower case. */
 const wireStart = (start) => ({ program: 'claude', ...(start.resume === undefined ? {} : { resume: start.resume.toLowerCase() }), ...(start.folder === undefined ? {} : { folder: start.folder }) });
 
+/**
+ * The `terminal` of an answer: creds titles a tab with the NAME of the entry it opened, though the call may name the entry by its id (coai sends the id). The fake reads the name from the list it
+ * was given (`--list`), the way creds reads it from the vault; an entry that the list does not hold is echoed as it was sent.
+ */
+function terminalOf(entry, session) {
+  const listed = decode(options.list);
+  const known = (Array.isArray(listed) ? listed : []).find((one) => one?.id === entry || one?.name === entry);
+
+  return `${typeof known?.name === 'string' ? known.name : String(entry)} [${session}]`;
+}
+
 /** The answer of creds_open_terminal: what the creds repository's contract says, or a plain {opened: true} for a call with no session or an older creds. */
 function openAnswer(args) {
   const session = args?.session ?? null;
@@ -184,7 +195,7 @@ function openAnswer(args) {
 
   return {
     opened: true, ...echo, session, sessionMode: mode ?? 'create-or-attach', reused: options.reused === 'true',
-    terminal: `${String(args.entry)} [${session}]`, window: { pid: Number(options['window-pid'] ?? 4242), remote: options['window-remote'] ?? 'wsl' },
+    terminal: terminalOf(args.entry, session), window: { pid: Number(options['window-pid'] ?? 4242), remote: options['window-remote'] ?? 'wsl' },
   };
 }
 
@@ -260,7 +271,8 @@ function run(id, name) {
 function onCall(id, params) {
   const name = String(params?.name);
   const args = params?.arguments ?? {};
-  const command = typeof args.command === 'string' ? args.command : (typeof args.fields?.command === 'string' ? args.fields.command : undefined);
+  const fieldCommand = typeof args.fields?.command === 'string' ? args.fields.command : undefined;
+  const command = typeof args.command === 'string' ? args.command : fieldCommand;
   record({ method: 'tools/call', tool: name, argumentNames: Object.keys(args), ...(typeof args.entry === 'string' ? { entry: args.entry } : {}), ...(command === undefined ? {} : { commandSha256: createHash('sha256').update(command).digest('hex') }) });
   argsById.set(id, params?.arguments);
   if (dies(name)) {

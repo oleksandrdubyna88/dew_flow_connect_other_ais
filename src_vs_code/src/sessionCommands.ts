@@ -80,7 +80,11 @@ export const LATE_SENTENCE = 'An earlier open of this session may still be answe
 
 /** An outcome that is not a success, in the words the person reads: creds' error and hint as they came, or the client's own sentence. */
 function problemOf(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): string {
-  return outcome.kind === 'refused' ? (outcome.hint === '' ? outcome.error : `${outcome.error} ${outcome.hint}`) : outcome.sentence;
+  if (outcome.kind !== 'refused') {
+    return outcome.sentence;
+  }
+
+  return outcome.hint === '' ? outcome.error : `${outcome.error} ${outcome.hint}`;
 }
 
 /**

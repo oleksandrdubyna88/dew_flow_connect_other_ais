@@ -185,7 +185,13 @@ function treeItem(row: ViewItem): vscode.TreeItem {
 }
 
 /** How a command ended, for the notice: a creds older than the session road, something done (a terminal opened, or creds changed something), or a refusal. */
-const endOf = (result: CommandResult): 'update' | 'done' | 'refused' => (result.update === true ? 'update' : (result.changed || result.opened === true ? 'done' : 'refused'));
+function endOf(result: CommandResult): 'update' | 'done' | 'refused' {
+  if (result.update === true) {
+    return 'update';
+  }
+
+  return result.changed || result.opened === true ? 'done' : 'refused';
+}
 
 /**
  * Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words; a creds that is older than

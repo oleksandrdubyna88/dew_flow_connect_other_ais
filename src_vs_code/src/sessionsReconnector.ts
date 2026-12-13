@@ -156,7 +156,9 @@ export class SessionsReconnector {
   private find(name: string): [string, Tracked] | undefined {
     const fits = [...this.machines.entries()].filter(([, tracked]) => terminalMatches(name, tracked.terminal));
 
-    return fits.sort((left, right) => right[1].terminal.length - left[1].terminal.length)[0];
+    fits.sort((left, right) => right[1].terminal.length - left[1].terminal.length);
+
+    return fits[0];
   }
 
   private kindOf(key: string, terminal: TerminalLike): CloseKind {

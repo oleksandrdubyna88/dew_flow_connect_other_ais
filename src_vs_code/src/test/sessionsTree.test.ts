@@ -211,6 +211,20 @@ test('a refresh reads again, and a change of the open terminals draws again from
   assert.equal(changes(), 2, 'both asked the view to draw again');
 });
 
+test('the terminal that creds answers for a call by entry ID carries the entry NAME, and the row of that session reads "open in this window" from the title built of it', async (t) => {
+  const client = new CredsMcpClient({ facts: { ...SPIKE_FACTS, road: { target: process.execPath, args: [join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs'), `--list=${b64([HOST, SESSION])}`, `--folders=${b64(FOLDERS)}`] } } });
+  t.after(() => { client.dispose(); });
+
+  const answered = await client.call('creds_open_terminal', { entry: 'h-1', session: 'claude-1', sessionMode: 'create-or-attach' }).result;
+
+  assert.equal(answered.kind, 'ok', JSON.stringify(answered));
+  const terminal = answered.kind === 'ok' ? (answered.body as { readonly terminal?: unknown }).terminal : undefined;
+  assert.equal(terminal, 'prod [claude-1]', 'the host entry is named `prod`; its id `h-1` is what was sent');
+  const states = (names: readonly string[]): string | undefined => sessionsOf(tree(treeOf([HOST, SESSION], FOLDERS, names)).vms[0]?.users[0] as UserNode)[0]?.state;
+  assert.equal(states([`Creds SSH: ssh connections / ${String(terminal)}`]), 'open-here');
+  assert.equal(states(['Creds SSH: ssh connections / h-1 [claude-1]']), 'not-known', 'a title built of the entry id is no title that creds gives');
+});
+
 test('an empty list shows the sentence of creds about opening entries; a refusal shows error and hint; a missing creds MCP shows its sentence, not an empty tree', async (t) => {
   const empty = await rig(t, [`--list=${b64([])}`]).controller.items();
   assert.ok(flat(empty).some((row) => row.label === NOTHING_OPENED_SENTENCE));

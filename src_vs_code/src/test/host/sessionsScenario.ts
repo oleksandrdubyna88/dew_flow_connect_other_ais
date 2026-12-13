@@ -47,8 +47,11 @@ function nodeBinary(): string {
 
   return found;
 }
-/** The `terminal` of the fake's answer for the host entry `h1` and the session `work` (the fake answers `<entry> [<session>]`), and the title creds gives that terminal. */
-const ANSWER = 'h1 [work]';
+/**
+ * The `terminal` of the fake's answer for the host entry `h1` and the session `work`, and the title creds gives that terminal. creds titles a tab with the NAME of the entry (`vm1`), though the
+ * call names the entry by its id (`h1`), and the fake answers the same: `<entry name> [<session>]`. It is also what the tree reads as the terminal of the row.
+ */
+const ANSWER = 'vm1 [work]';
 const KEY = 'session:t1';
 const titleOf = (terminal: string): string => `Creds SSH: ssh connections / ${terminal}`;
 const NAME = titleOf(ANSWER);
@@ -206,8 +209,13 @@ export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<voi
     assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal' && one.args.session === 'work').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: START }], 'the host entry, the session, the mode and the start of a person\'s attach');
     await until(() => vscode.window.terminals.some((one) => terminalMatches(one.name, ANSWER)), 'the attached terminal did not open in the editor under the title of the contract', 5000);
     run.controller.terminalsChanged();
-    const drawn = flat(await run.controller.items()).find((one) => one.contextValue === 'coai.session' && one.label === 'work');
-    assert.equal((drawn as { readonly description?: string } | undefined)?.description, 'open in this window', 'the tree knows the terminal by the title that creds gave it');
+    const stateOfWork = async (): Promise<string | undefined> => (flat(await run.controller.items()).find((one) => one.contextValue === 'coai.session' && one.label === 'work') as { readonly description?: string } | undefined)?.description;
+    // The editor lists a new terminal at once, but the row is read again after the view's own refresh: poll the row, bounded, and then assert what it says.
+    const deadline = Date.now() + 5000;
+    while (await stateOfWork() !== 'open in this window' && Date.now() < deadline) {
+      await settle(100);
+    }
+    assert.equal(await stateOfWork(), 'open in this window', 'the tree knows the terminal by the title that creds gave it');
   } finally {
     await run.dispose();
   }

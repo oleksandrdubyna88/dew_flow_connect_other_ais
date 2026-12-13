@@ -84,7 +84,7 @@ export const recordsIn = (raw: unknown): readonly SavedRecord[] => (Array.isArra
 const sameKey = (value: unknown, hostEntryId: string, sessionName: string): boolean => {
   const one = recordOf(value);
 
-  return one !== undefined && one.hostEntryId === hostEntryId && one.sessionName === sessionName;
+  return one?.hostEntryId === hostEntryId && one.sessionName === sessionName;
 };
 
 /** The raw list with `record` in it: it takes the place of the record with the same (host entry id, session name), else it is the last. The given list is not changed. */

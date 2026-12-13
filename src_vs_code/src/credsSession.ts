@@ -47,7 +47,7 @@ const SSH_PREFIX = 'Creds SSH: ';
 const SSH_TITLE_MAX = 300;
 
 /** A session of the creds rule (`SessionRule.cs`): 1 to 64 letters, digits, `_` and `-`, not starting with `-`; read from the END of the title. */
-const SSH_NAME = /^(.+) \[([A-Za-z0-9_][A-Za-z0-9_-]{0,63})\]$/u;
+const SSH_NAME = /^(.+) \[(\w[\w-]{0,63})\]$/u;
 
 /** A control character anywhere in a text (the `\p{Cc}` class). */
 const hasControl = (text: string): boolean => /\p{Cc}/u.test(text);
