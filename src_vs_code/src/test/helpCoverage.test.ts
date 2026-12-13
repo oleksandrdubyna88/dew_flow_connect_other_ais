@@ -471,6 +471,9 @@ const SETTING_ALIAS: Record<string, string> = {
   'coai.qconsultPrompts': 'base prompts',
   'coai.qconsultRoots': 'folders a disk row may read',
   'coai.vibeHomesDirectory': 'vibe and kimi homes folder',
+  // E4.S1 of todo/PLAN_data_folder_backup.md: the two backup settings, by the words the backup article uses for them.
+  'coai.backupDirectory': 'choose the backup folder',
+  'coai.backupSchedule': 'every 12 hours',
   // E6 of PLAN_kimi_and_vibe_on_linux.md (DL6): the Kimi card's tick-box, by its own label, said in the choose-reviewers article.
   'coai.kimiAllowNetworkSignIn': 'allow a kimi sign-in on network storage',
   'coai.qconsultRowMinutes': 'minutes one row may run',
@@ -1013,4 +1016,19 @@ test('E2.S5: the help of a caller’s picker is written for one model or several
   assert.match(HELP.consultCaller, /up to three/u);
   assert.match(HELP.consultCaller, /counts once/u);
   assert.match(HELP.consultCaller, /own fence/u);
+});
+
+test('every language says what the Backup block offers, by the controls own English labels (E4.S6 of the data folder backup)', () => {
+  // The control names are English in every language, as every control name in this catalogue is, so they are what all five are asked for;
+  // `bodyFor` marks a missing translation, not one written before the block existed.
+  const article = HELP_ARTICLES.find((one) => one.id === 'backing-up-your-data');
+  assert.ok(article !== undefined, 'the backup article has been renamed, and this test is now asserting nothing');
+  for (const language of HELP_LANGUAGES) {
+    const { body, fallback } = bodyFor(article, language);
+    const said = Object.values(body).join(' ');
+    assert.equal(fallback, false, `the ${language} backup article is missing`);
+    for (const label of ['**Choose…**', '**Back up now**', '**Restore a backup…**', '**Continue this series here**', '**Use it anyway**', '`coai.backupDirectory`', '`coai.backupSchedule`', '`COAI_BACKUP_DIR`', '--repair-rounds', 'restore-by-hand']) {
+      assert.ok(said.includes(label), `the ${language} backup article never says ${label}`);
+    }
+  }
 });

@@ -11,6 +11,7 @@ import { ChatDoorRecord } from './chatDoors';
 import { ChatPriceOf, ChatSpendRow, ChatVendorOf, chatSpend } from './chatSpendRows';
 import { ChatTurnRecord } from './chatUsage';
 import { escapeHtml } from './escapeHtml';
+import { type BackupViewInput, backupBlockHtml, backupModel } from './backupView';
 import { describedBy } from './catalogShell';
 import { jsonForScript } from './webviewHtml';
 import { activeQuestionsBody } from './activeQuestions';
@@ -209,6 +210,8 @@ export interface PanelState {
    * for the reason {@link teamServers} is.
    */
   readonly consultantHealth?: ConsultantHealthState | undefined;
+  /** The Backup block of Setup › MCP server (E4.S2 of todo/PLAN_data_folder_backup.md): what `--backup-status` last said, with the last press's answer — `undefined` while that tab is not showing. */
+  readonly backup?: BackupViewInput | undefined;
   /** The last `also` this extension wrote for each caller — what lets the Consultant tab notice an older window took it away (D14). */
   readonly consultAlsoMemory?: AlsoMemory | undefined;
   readonly vendors: readonly Vendor[];
@@ -1788,7 +1791,8 @@ export function serverBody(state: PanelState): string {
 ${published}
 <div class="hint">Changes here are saved for the server straight away; it reads them when your MCP client next starts it. The config block in the ⋯ menu of the ConnectOtherAIs sidebar is pasted once, when you first set it up.</div>
 <button class="link" data-command="checkForUpdate">Check again</button>
-${storageBlock(state.storage, storagePathsOf(state))}`;
+${storageBlock(state.storage, storagePathsOf(state))}
+${state.backup === undefined ? '' : backupBlockHtml(backupModel(state.backup), HELP.backup)}`;
 }
 
 /**
@@ -3060,6 +3064,9 @@ ${ROLE_TONE_CSS}
     border-left: 3px solid var(--tone-limits); padding: 6px 8px; margin: 6px 0;
     font-size: calc(11rem / 13); background: var(--vscode-textBlockQuote-background);
   }
+  /* The Backup block: a failure is said in the error colour (the last attempt, a setting that stops it), a finished backup in the quiet green. */
+  .stale.backup-error { border-left-color: var(--vscode-errorForeground); color: var(--vscode-errorForeground); }
+  .hint.backup-ok { color: var(--vscode-charts-green); }
   .spend .forget:hover { opacity: 1; color: var(--tone-keys); }
   /* The tokens are what the section is FOR, so they are read at full strength; the durations
      underneath stay a .hint, because they are context rather than the answer. */
@@ -3156,6 +3163,13 @@ export const PANEL_COMMANDS = [
   'moveDataDirectory',
   // And deleting what a VERIFIED move left behind, offered on the Settings page's MCP server tab after a reload (E4.5).
   'deleteOldDataFolder',
+  // The Backup block's buttons (E4.S3): the first three run a registered command, so a press from the palette and one from the page are one flow; the series buttons are the page's own.
+  'backupNow',
+  'chooseBackupFolder',
+  'restoreBackup',
+  'startBackupSeries',
+  'startBackupSeriesAnyway',
+  'adoptBackupSeries',
   // Setup › This side: one side's record dropped from the side registry (research/PLAN_paths_per_side.md E2.4). Its id is the
   // side's key; the host refuses this window's own.
   'forgetSide',
@@ -3198,6 +3212,9 @@ export const VSCODE_COMMAND_FOR = {
   changeDataDirectory: 'coai.changeDataDirectory',
   moveDataDirectory: 'coai.moveDataDirectory',
   deleteOldDataFolder: 'coai.deleteOldDataFolder',
+  backupNow: 'coai.backupNow',
+  chooseBackupFolder: 'coai.changeBackupDirectory',
+  restoreBackup: 'coai.restoreBackup',
   showNotifications: 'coai.showNotifications',
 } as const satisfies Partial<Record<PanelCommand, string>>;
 

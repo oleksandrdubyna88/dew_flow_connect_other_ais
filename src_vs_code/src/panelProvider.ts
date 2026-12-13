@@ -62,6 +62,9 @@ import {
 import { rememberCliStatus } from './cliVersionMemory';
 import { askVersion, capture } from './versionProbe';
 import { ConsultantHealthPanel } from './consultantHealthPanel';
+import { BackupPanel } from './backupPanel';
+import type { BackupOffer } from './dataMove';
+import { backupBlockShowing } from './backupProbe';
 import { consultantTabShowing } from './consultantHealthWatcher';
 import { ClaudeProbeCache } from './claudeProbeCache';
 import { ConsultPromptFile } from './consultPromptFile';
@@ -339,6 +342,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The Consultant tab's health blocks — probe, watcher, Check and Copy — composed in `consultantHealthPanel.ts`. */
   private readonly consultantHealth: ConsultantHealthPanel;
 
+  /** The Backup block of Setup › MCP server — probe, last answer and the presses — composed in `backupPanel.ts` (E4 of todo/PLAN_data_folder_backup.md). */
+  private readonly backup: BackupPanel;
+
   private readonly consultPrompt: ConsultPromptFile;
   /** The Question consultant tab's host half — its buttons, its writes, its prompt files (todo/PLAN_question_consultant.md, S4). */
   /**
@@ -557,6 +563,12 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       watched: () => anyHeld(this.slots),
     });
     this.consultantHealth = this.healthPanel(dataDir);
+    this.backup = new BackupPanel({
+      context: this.context,
+      storage: this.context.globalStorageUri,
+      render: () => { void this.render(); },
+      currentFolder: () => settingsFrom(this.read(vscode.workspace.getConfiguration('coai'))).backupDirectory,
+    });
   }
 
   /**
@@ -1197,6 +1209,21 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
+  /** Back up now (`coai.backupNow`): the answer of `--backup --detach`, kept in the Backup block. */
+  backupNow(): Promise<void> {
+    return this.backup.backupNow();
+  }
+
+  /** Choose… (`coai.changeBackupDirectory`): pick a folder, save it for this side, start the series and the first backup. */
+  changeBackupDirectory(offer?: BackupOffer): Promise<void> {
+    return this.backup.chooseFolder(offer);
+  }
+
+  /** Restore a backup… (`coai.restoreBackup`): into an empty folder, never into live data. */
+  restoreBackup(): Promise<void> {
+    return this.backup.restore();
+  }
+
   /** The Settings tab was opened: it is painted like the sidebar, and heard like it. */
   attachSettings(panel: vscode.WebviewPanel): void {
     this.settingsTab.attach(panel);
@@ -1205,11 +1232,12 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     panel.onDidDispose(() => {
       this.settingsTab.detach(panel);
       this.consultantHealth.pause();
+      this.backup.pause();
       void Promise.all([flushRoleEdits(), flushChatPresetEdits()]);
     });
     // Hidden behind another editor tab: nobody is reading the Consultant tab, so its watcher pauses; shown again, a render
     // decides whether it resumes (the whole-branch review, N2).
-    panel.onDidChangeViewState(() => { if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); } });
+    panel.onDidChangeViewState(() => { if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); this.backup.pause(); } });
     panel.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.settingsTab, m); });
     // The litter rows an older build wrote are cleared when the page that lists the chat's models opens, as the presets
     // tab cleared them (E5.1c's code round) — awaited before the first paint, so it never draws a row being removed. A
@@ -1342,6 +1370,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   dispose(): void {
     settleEverything(this.inFlight);
     this.consultantHealth.dispose();
+    this.backup.dispose();
     this.rolesRedraw.dispose();
     this.chatPresetsRedraw.dispose();
   }
@@ -1545,6 +1574,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // Never awaited: the probe and the watcher land on their own and repaint (epic 5 of the consultant plan). Only while
       // the Consultant tab is SHOWING — --consultants asks every CLI its version — and paused otherwise (the review, N2).
       consultantHealth: this.consultantHealth.stateWhile(consultantTabShowing(this.settingsTab.view?.visible === true, heldSettingsTab())),
+      // Never awaited, like the line above: the probe lands on its own and repaints; only while Setup › MCP server is SHOWING, paused otherwise (E4.S2).
+      backup: this.backup.stateWhile(backupBlockShowing(this.settingsTab.view?.visible === true, heldSettingsTab()), settledFeatures(features), settings.backupSchedule, settings.backupDirectory),
       consultAlsoMemory: this.alsoMemory(asRecord(this.read(config)('consultants'))),
       usage: this.remembered(after('renderUsage', await this.readUsage())),
       usageWindow: this.usageWindow,
@@ -2563,6 +2594,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     try {
       const write = (): Promise<void> => this.foldAndWrite(config, key, value);
       await (MIGRATION_TRIGGERS.includes(key) ? inCatalogTurn(write) : write());
+      this.backup.keySaved(key);
 
       return true;
     } catch (error: unknown) {
@@ -2783,6 +2815,21 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         break;
       case 'moveDataDirectory':
         await vscode.commands.executeCommand(VSCODE_COMMAND_FOR.moveDataDirectory);
+        break;
+      case 'backupNow':
+      case 'chooseBackupFolder':
+      case 'restoreBackup':
+        // Delegated like the data folder's commands: the press runs the registered command, so the palette and the page are one flow (E4.S3).
+        await vscode.commands.executeCommand(VSCODE_COMMAND_FOR[command]);
+        break;
+      case 'startBackupSeries':
+        await this.backup.startSeries(false);
+        break;
+      case 'startBackupSeriesAnyway':
+        await this.backup.startSeries(true);
+        break;
+      case 'adoptBackupSeries':
+        await this.backup.adoptSeries();
         break;
       case 'deleteOldDataFolder':
         // The command keeps every check of its own (the record verified, nothing written to the old folder since).

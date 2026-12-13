@@ -27,6 +27,7 @@ import { aWithdrawalOfAnotherWindowReachesTheOpenTab, aWriteIntoAFolderMadeAfter
 import { theConsentOfAHostIsKeptInTheRealGlobalState, theHostsStoreWritesTheListAndTheRefusalsFile, thePermissionIsGivenAndWithdrawnThroughTheRealStores } from './terminalHostsScenario';
 import { theSkipListAddAppendsToTheUserSettingOnce } from './skipShellScenario';
 import { twoCliPathFieldsKeepThisSidesValueInARealEditor } from './twoPathFieldsScenario';
+import { theBackupSettingsReachTheServerInARealEditor } from './backupSettingsScenario';
 
 /**
  * The scenarios that run INSIDE a real extension host, against the extension as it ships.
@@ -956,6 +957,12 @@ const SCENARIOS: readonly Scenario[] = [
     // `twoPathFieldsScenario.ts`.
     name: 'with two CLI-path fields, saving the other side\'s value leaves this side\'s server with this side\'s own',
     run: twoCliPathFieldsKeepThisSidesValueInARealEditor,
+  },
+  {
+    // E4.S3 of todo/PLAN_data_folder_backup.md: the two backup settings reach the file the server reads, and the defaults write nothing.
+    // What it does and does not drive is in `backupSettingsScenario.ts`.
+    name: 'the backup schedule and folder reach the server\'s settings file, and the defaults write nothing',
+    run: theBackupSettingsReachTheServerInARealEditor,
   },
   {
     // R7 of research/PLAN_one_model_catalog.md (epic 5 prerequisite (a)), its code round's finding 0: the shipped migration

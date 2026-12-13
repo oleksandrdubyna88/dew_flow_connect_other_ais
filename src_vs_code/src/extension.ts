@@ -52,7 +52,7 @@ import { sideHereOf, sidesIn, stampThisSide, type SeenSide } from './sidesSeen';
 import { type TerminalAccountsTestDoor } from './remoteAccountsHost';
 import { type RemoteSessionsTestDoor } from './remoteSessionHost';
 import { type SkipShellTestDoor } from './skipShellHost';
-import { StorageFingerprint } from './dataMove';
+import { backupOfferOf, StorageFingerprint } from './dataMove';
 import { flushChatUsage } from './chatUsageFile';
 import { RoundsLogPanel } from './roundsLogPanel';
 import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
@@ -516,6 +516,11 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       await deleteTheOldDataFolder(context, (directory) => countStorage(context, directory));
       await panel.render();
     }),
+    // The data folder's backup (E4.S3 of todo/PLAN_data_folder_backup.md): each press is the panel's own flow, so the palette and the Backup block are one road.
+    bridge.registerCommand('coai.backupNow', () => panel.backupNow()),
+    // The argument is the move's own (`backupOfferAfterMove`), never a person's: a palette press has none and asks with the picker.
+    bridge.registerCommand('coai.changeBackupDirectory', (offer?: unknown) => panel.changeBackupDirectory(backupOfferOf(offer))),
+    bridge.registerCommand('coai.restoreBackup', () => panel.restoreBackup()),
     bridge.registerCommand('coai.help', showHelp),
     // The gear in the panel's title bar: everything configured once, in an editor tab of its own, painted by
     // the same provider as the sidebar (research/PLAN_settings_page.md). The argument, when there is one, is a

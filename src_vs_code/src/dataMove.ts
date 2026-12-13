@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path';
 import { HISTORY_THAT_CLASHES } from './dataDir';
 
 /**
@@ -329,4 +330,58 @@ export function verificationFailure(before: StorageFingerprint, after: StorageFi
  */
 export function mayDeleteTheOldCopy(record: MoveRecord | undefined): boolean {
   return record !== undefined && record.verified && record.from !== record.to;
+}
+
+/**
+ * Whether the backup home of `backupFolder` — `<folder>/coai-backups/<name>` — sits inside `oldFolder`, the folder a delete would remove (D17 step 5).
+ *
+ * <p>The home's own name is not needed: a backup folder that is the old folder or inside it puts the home inside it, and one above it (the old ROOT of a side that lives beside the home) does not. `within`
+ * is the platform's comparison, handed in so this is a test without a filesystem.</p>
+ */
+export function backupHomeInside(oldFolder: string, backupFolder: string, within: (outer: string, inner: string) => boolean): boolean {
+  return backupFolder.trim() !== '' && within(oldFolder, join(backupFolder, 'coai-backups'));
+}
+
+/** The sentence that refuses deleting the old data folder while a backup home is inside it, or empty when it may go on. */
+export function deleteRefusalForBackup(oldFolder: string, backupFolder: string, within: (outer: string, inner: string) => boolean): string {
+  return backupHomeInside(oldFolder, backupFolder, within)
+    ? `${oldFolder} holds your backup (${join(backupFolder, 'coai-backups')}), so deleting it would delete the backup with it. Choose the backup folder somewhere else first (the command Choose the backup folder), then delete the old folder.`
+    : '';
+}
+
+/** What the move's last notice offers as **Back up to the old drive**: this folder as the backup folder, or — when the home would sit inside the old data — a pick beside it. */
+export type BackupOffer =
+  | { readonly kind: 'folder'; readonly folder: string }
+  | { readonly kind: 'pick'; readonly start: string };
+
+/**
+ * D17 step 3 and 5: the old ROOT becomes the backup folder when the old data lives in a side beside where the home goes; an old folder with no side (or the default location, which has no named root) would
+ * put the home inside the folder to delete, so the person picks a folder beside the old one, the picker starting in its parent.
+ */
+export function backupOfferAfterMove(oldRoot: string, oldDirectory: string, within: (outer: string, inner: string) => boolean): BackupOffer {
+  return oldRoot !== '' && !backupHomeInside(oldDirectory, oldRoot, within)
+    ? { kind: 'folder', folder: oldRoot }
+    : { kind: 'pick', start: dirname(oldDirectory) };
+}
+
+/** The offer a command argument carries, validated at the boundary: anything that is not exactly one of the two shapes is no offer (the palette passes none). */
+export function backupOfferOf(argument: unknown): BackupOffer | undefined {
+  if (typeof argument !== 'object' || argument === null) {
+    return undefined;
+  }
+  const one = argument as Readonly<Record<string, unknown>>;
+
+  return folderOffer(one) ?? pickOffer(one);
+}
+
+function folderOffer(one: Readonly<Record<string, unknown>>): BackupOffer | undefined {
+  const folder = one['folder'];
+
+  return one['kind'] === 'folder' && typeof folder === 'string' && folder.trim() !== '' ? { kind: 'folder', folder } : undefined;
+}
+
+function pickOffer(one: Readonly<Record<string, unknown>>): BackupOffer | undefined {
+  const start = one['start'];
+
+  return one['kind'] === 'pick' && typeof start === 'string' ? { kind: 'pick', start } : undefined;
 }

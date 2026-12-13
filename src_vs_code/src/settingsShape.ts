@@ -10,6 +10,7 @@
  * configuration crosses over, regenerated whenever the person copies it again.</p>
  */
 
+import { BACKUP_SCHEDULE_DEFAULT, backupFolderHere } from './backupSettings';
 import { rowsOnTheWire } from './catalogRules';
 import { catalogRowOnTheWire, consultantsEnv } from './consultantsWire';
 import { DEFAULT_VENDORS, Vendor } from './vendors';
@@ -121,6 +122,19 @@ export interface CoaiSettings {
   readonly vibeHomesDirectory: string;
 
   /**
+   * How often the data folder is backed up — `COAI_BACKUP_SCHEDULE` on the wire (D2 of `todo/PLAN_data_folder_backup.md`): `off`, `daily` (the first check after 05:00) or
+   * `every12h`. Kept as the WORD the person saved, whatever it is: the server refuses an unknown word and says so (the page shows its sentence), so an unknown one is carried and never read as `daily`.
+   * Written only when it is not `daily`, the server's own default.
+   */
+  readonly backupSchedule: string;
+
+  /**
+   * The folder the backup goes to — `COAI_BACKUP_DIR` on the wire. Empty means no backup is made, whatever the schedule says. Always kept per side (`ALWAYS_PER_SIDE`): the same NAS is `V:\\` in a Windows
+   * window and `/mnt/v` in a WSL one, and each side has its own data and so its own backup home.
+   */
+  readonly backupDirectory: string;
+
+  /**
    * Whether a Kimi sign-in folder on network storage (nfs, cifs, sshfs …) may be used — `COAI_KIMI_ALLOW_NETWORK_SIGNIN` on the wire (DL6 and Q7 of
    * `research/PLAN_kimi_and_vibe_on_linux.md`). OFF by default: a Kimi on another machine that shares the folder can refresh the same rotating sign-in
    * and sign this one out, and coai cannot see it. Only a stored boolean `true` turns it on. Written only when ON, like every switch here.
@@ -210,6 +224,8 @@ export const DEFAULTS: CoaiSettings = {
   bugzModel: '',
   bugzServer: '',
   vibeHomesDirectory: '',
+  backupSchedule: BACKUP_SCHEDULE_DEFAULT,
+  backupDirectory: '',
   kimiAllowNetworkSignIn: false,
   onExhausted: 'auto',
   maxConcurrency: 3,
@@ -253,6 +269,8 @@ export const OVERLAID_SETTINGS: readonly string[] = [
   'vibeHomesDirectory',
   // Whether THIS side's home may hold a Kimi sign-in on network storage — the home is this side's (a WSL home is not a Windows one).
   'kimiAllowNetworkSignIn',
+  // The backup schedule is the work's (a side may back up on its own rhythm), and the folder is a path on THIS side — the same drive is 'V:\\' here and '/mnt/v' there.
+  'backupSchedule', 'backupDirectory',
   // Which chat presets this side's catalog moved (E4.6a) — beside its `vendors`, which hold the rows they became.
   'chatPresetsMoved',
   // Which chat model this side opens on, and its model name (D8: chat models are per side) — they name this side's rows.
@@ -282,7 +300,7 @@ export const OVERLAID_SETTINGS: readonly string[] = [
  * server reads out of its data directory, and these two are the only settings that cannot live
  * there — the file is inside the directory they select.</p>
  */
-export const ALWAYS_PER_SIDE: readonly string[] = ['dataDirectory', 'dataSide'];
+export const ALWAYS_PER_SIDE: readonly string[] = ['dataDirectory', 'dataSide', 'backupDirectory'];
 
 /**
  * Whether a key is saved into THIS side's own settings rather than the shared layer — the decision `sideConfig.saveSetting`
@@ -347,6 +365,8 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     bugzModel: asString(read('bugzModel')),
     bugzServer: asString(read('bugzServer')),
     vibeHomesDirectory: asString(read('vibeHomesDirectory')).trim(),
+    backupSchedule: asString(read('backupSchedule')) || BACKUP_SCHEDULE_DEFAULT,
+    backupDirectory: backupFolderHere(asString(read('backupDirectory')), process.platform === 'win32'),
     kimiAllowNetworkSignIn: read('kimiAllowNetworkSignIn') === true,
 
     codeWorkspace: read('codeWorkspace') === 'worktree' ? 'worktree' : 'none',
@@ -470,6 +490,13 @@ export function envBlock(
   // (a full local path that exists, made private by coai) — the environment still wins over this key.
   if (settings.vibeHomesDirectory) {
     env['COAI_CONSULTANT_HOMES'] = settings.vibeHomesDirectory;
+  }
+  // The data folder backup (D2 of todo/PLAN_data_folder_backup.md): the schedule only when it is not the server's own default, the folder only when there is one. With no folder nothing is backed up.
+  if (settings.backupSchedule !== BACKUP_SCHEDULE_DEFAULT) {
+    env['COAI_BACKUP_SCHEDULE'] = settings.backupSchedule;
+  }
+  if (settings.backupDirectory) {
+    env['COAI_BACKUP_DIR'] = settings.backupDirectory;
   }
   // Only when ON: off is the server's own default, and a file carries only what differs. The server reads it like every COAI_* switch
   // (`PanelSettings.KimiAllowNetworkSignIn`); a variable in the client's config wins over this file.

@@ -4,12 +4,12 @@
     "The plan, the todo/README row and the Definition of Done quote THIS file, so that a call",
     "site added tomorrow turns a test red instead of making three documents quietly wrong."
   ],
-  "sites": 179,
+  "sites": 180,
   "direct": 0,
   "modal": 24,
-  "events": 155,
+  "events": 156,
   "inTheFunnel": 3,
-  "routed": 179,
+  "routed": 180,
   "byApi": {
     "showInformationMessage": 0,
     "showWarningMessage": 0,
@@ -80,6 +80,7 @@
     "copy-not-acknowledged-on-the-page",
     "copy-the-data-directory",
     "data-directory-moved",
+    "delete-refused-a-backup-is-inside",
     "delete-refused-the-old-folder-changed",
     "delete-the-old-data-folder",
     "discard-a-pending-key",
