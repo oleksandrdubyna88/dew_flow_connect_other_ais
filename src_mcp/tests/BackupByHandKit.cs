@@ -62,6 +62,24 @@ internal static class BackupByHandKit
     internal static (int Code, string Out, string Err) PowerShell(string home, string id, string target) =>
         RunOn(PathWithoutCoai(), "pwsh", "-NoProfile", "-File", Path.Combine(Scripts, "restore-by-hand.ps1"), "-BackupHome", home, "-Id", id, "-To", target);
 
+    /// <summary>The PowerShell script with extra variables in the environment of the child.</summary>
+    internal static (int Code, string Out, string Err) PowerShellWith(string home, string id, string target, IReadOnlyDictionary<string, string> environment)
+    {
+        var info = new ProcessStartInfo("pwsh") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var arg in new[] { "-NoProfile", "-File", Path.Combine(Scripts, "restore-by-hand.ps1"), "-BackupHome", home, "-Id", id, "-To", target })
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        info.Environment["PATH"] = PathWithoutCoai();
+        foreach (var (name, value) in environment)
+        {
+            info.Environment[name] = value;
+        }
+
+        return OneShotProcess.Run(info, TimeSpan.FromMinutes(10));
+    }
+
     /// <summary>Makes a folder read-only for its owner (a drive's root, a share's mount point); the tests that need it skip where a read-only folder is not one.</summary>
     internal static void ReadOnly(string folder)
     {

@@ -11,7 +11,10 @@ target. Nothing else is copied, so a file that was deleted before that backup is
 path or a drive, one under keys/ or servers/ (in any letter case), an id that is not a dated folder's, a link or reparse point anywhere on the way to a source file, a target
 that is a link, and a destination that is not below the staging folder. The staging folder has a name nobody chose and is made by this run or the run stops: a folder that was
 already there is never taken for ours and never removed. The unpacked database may not grow past the size the manifest declares for it (a stream that expands further is
-stopped). Progress goes to stderr about every 1000 files or every 10 seconds (COAI_RESTORE_PROGRESS_SECONDS changes the seconds). After it: if coai-mcp is on the path the
+stopped). Progress goes to stderr about every 1000 files or every 10 seconds (COAI_RESTORE_PROGRESS_SECONDS changes the seconds), and while ONE big file is copied, hashed or
+unpacked (4 MiB or more; COAI_RESTORE_HEARTBEAT_BYTES changes that) a line "still working on <file>" every 10 seconds, from chunks of a megabyte, so a database of many gigabytes
+on a slow share is never a silent hang. It never writes into the data folder in use: a target that is it, inside it or around it (COAI_DATA_DIR and COAI_DATA_SIDE, else the
+default folder; real paths compared) is refused before anything is made. After it: if coai-mcp is on the path the
 script brings the history up to date with "coai-mcp --backup-restore --repair-rounds <folder>" (rounds of the session files that the database snapshot did not hold);
 otherwise it prints that line for you to run. Then point coai at the folder ("Change where your data lives..."), and press "Continue this series here".
 #>
@@ -26,13 +29,101 @@ $sha256Text = '^[0-9a-f]{64}$'
 $progressFiles = 1000
 $progressSeconds = 10
 if ($env:COAI_RESTORE_PROGRESS_SECONDS -cmatch '^[0-9]+$') { $progressSeconds = [int]$env:COAI_RESTORE_PROGRESS_SECONDS }
+[long]$heartbeatBytes = 4194304
+if ($env:COAI_RESTORE_HEARTBEAT_BYTES -cmatch '^[0-9]{1,15}$') { $heartbeatBytes = [long]$env:COAI_RESTORE_HEARTBEAT_BYTES }
+$beatWatch = [Diagnostics.Stopwatch]::StartNew()
+$script:beatEnabled = $false
+$script:beatFile = ''
+$script:beatBegan = 0.0
+$script:beatLast = 0.0
+$script:count = 0
+$script:total = 0
 
 function Stop-Restore([string]$why) {
     [Console]::Error.WriteLine("restore-by-hand: $why")
     exit 74
 }
 
-function Get-Sha([string]$file) { (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant() }
+# One file's work begins (a file under the bound says nothing between the lines of the whole restore) and, in every chunk of it, a line when the interval has passed.
+function Start-Beat([string]$path, [long]$bytes) {
+    $script:beatEnabled = $bytes -ge $heartbeatBytes
+    $script:beatFile = $path
+    $script:beatBegan = $beatWatch.Elapsed.TotalSeconds
+    $script:beatLast = $script:beatBegan
+}
+
+function Step-Beat {
+    if (-not $script:beatEnabled) { return }
+    $now = $beatWatch.Elapsed.TotalSeconds
+    if (($now - $script:beatLast) -ge $progressSeconds) {
+        [Console]::Error.WriteLine("restore-by-hand: still working on $($script:beatFile) ($([int]($now - $script:beatBegan)) s; $($script:count) of $($script:total) files done)")
+        $script:beatLast = $now
+    }
+}
+
+# The SHA-256 of a file, read in chunks of a megabyte so that a big one can say it is alive.
+function Get-Sha([string]$file) {
+    $hash = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)
+    $stream = [IO.File]::OpenRead($file)
+    try {
+        $buffer = New-Object byte[] 1048576
+        while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) { $hash.AppendData($buffer, 0, $read); Step-Beat }
+        return [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').ToLowerInvariant()
+    }
+    finally { $stream.Dispose(); $hash.Dispose() }
+}
+
+function Copy-Chunked([string]$from, [string]$to) {
+    $reader = [IO.File]::OpenRead($from)
+    try {
+        $writer = [IO.File]::Create($to)
+        try {
+            $buffer = New-Object byte[] 1048576
+            while (($read = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) { $writer.Write($buffer, 0, $read); Step-Beat }
+        }
+        finally { $writer.Dispose() }
+    }
+    finally { $reader.Dispose() }
+}
+
+# The data folder in use, as coai-mcp names it: COAI_DATA_DIR (with COAI_DATA_SIDE under it), else the default folder of the user. Empty when none can be told.
+function Get-LiveDataFolder {
+    $named = "$($env:COAI_DATA_DIR)".Trim()
+    if ($named -eq '') {
+        $base = [Environment]::GetFolderPath('LocalApplicationData')
+        if ($base -eq '') { return '' }
+        return (Join-Path $base 'coai-mcp')
+    }
+    $side = "$($env:COAI_DATA_SIDE)".Trim()
+    if ($side -ne '') { return (Join-Path $named $side) }
+    return $named
+}
+
+# The real path of a folder that may not be there yet: every part that exists is looked at, and a link in any of them is followed; the names below the last existing part stay as spelled.
+function Get-RealPath([string]$path) {
+    $full = [IO.Path]::GetFullPath($path)
+    $root = [IO.Path]::GetPathRoot($full)
+    $current = $root
+    foreach ($part in $full.Substring($root.Length).Split([char[]]@('\', '/'), [StringSplitOptions]::RemoveEmptyEntries)) {
+        $current = Join-Path $current $part
+        if (Test-Path -LiteralPath $current) {
+            $item = Get-Item -LiteralPath $current -Force
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $resolved = $item.ResolveLinkTarget($true)
+                if ($null -ne $resolved) { $current = $resolved.FullName }
+            }
+        }
+    }
+    return $current.TrimEnd('\', '/')
+}
+
+# Whether two real paths are the same folder, one is inside the other, or one holds the other, by whole path parts (/data-backup is not inside /data).
+function Test-Overlap([string]$first, [string]$second) {
+    $comparison = if ($IsWindows -or $IsMacOS) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    $x = $first.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $y = $second.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    return $x.StartsWith($y, $comparison) -or $y.StartsWith($x, $comparison)
+}
 
 function Test-Link([string]$path) {
     $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -47,6 +138,7 @@ function Copy-Within([IO.Stream]$from, [IO.Stream]$to, [long]$limit) {
         [long]$take = [Math]::Min([long]$read, $limit + 1 - $written)
         $to.Write($buffer, 0, [int]$take)
         $written += $take
+        Step-Beat
         if ($written -gt $limit) { break }
     }
     return $written
@@ -73,6 +165,16 @@ $entries = @($manifest.files)
 
 $target = [IO.Path]::GetFullPath($To)
 if (Test-Link $target) { Stop-Restore "$target is a link; name the folder itself, not a link to it" }
+# Before anything is made: a restore never writes into the data folder in use, into one inside it, or around it (the same rule as coai-mcp --backup-restore).
+$live = Get-LiveDataFolder
+if ($live -ne '') {
+    try { $targetReal = Get-RealPath $target; $liveReal = Get-RealPath $live }
+    catch { Stop-Restore "$target or the data folder in use ($live) could not be resolved to a real path, so it cannot be told whether they overlap. Nothing was changed." }
+    if (Test-Overlap $targetReal $liveReal) {
+        Stop-Restore "$target is the data folder in use ($live), is inside it, or holds it. A restore never writes into a data folder: restore into a new folder, then point coai at it with `"Change where your data lives...`". Nothing was changed."
+    }
+}
+
 $inside = Test-Path -LiteralPath $target
 if ($inside) {
     if (-not (Test-Path -LiteralPath $target -PathType Container)) { Stop-Restore "$target is a file" }
@@ -94,6 +196,7 @@ try {
     catch { Stop-Restore "cannot make a staging folder in $stageRoot; restore into an existing empty folder you can write to, or a new folder in a parent you can write to" }
     $stageFull = [IO.Path]::GetFullPath($stage).TrimEnd('\', '/')
     $count = 0
+    $script:total = $entries.Count
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $lastReport = 0.0
     foreach ($entry in $entries) {
@@ -135,8 +238,10 @@ try {
         }
 
         if (Test-Link $destination) { Stop-Restore "refused: the destination of $path is a link" }
+        $storedSize = if (($null -ne $entry.size) -and ($entry.size -is [ValueType])) { [long]$entry.size } else { [long]0 }
+        Start-Beat $path ([Math]::Max($storedSize, $plainSize))
         if ($null -eq $encoding) {
-            Copy-Item -LiteralPath $source -Destination $destination
+            Copy-Chunked $source $destination
             if ((Get-Sha $destination) -ne [string]$entry.sha256) { Stop-Restore "$path in the backup is damaged: its hash is not the one that was stored" }
         }
         else {
@@ -153,7 +258,9 @@ try {
             if ($written -ne $plainSize) { Stop-Restore "$path in the backup does not unpack: it gives $written bytes, not the $plainSize declared" }
             if ((Get-Sha $destination) -ne [string]$entry.plainSha256) { Stop-Restore "$path in the backup is damaged: it unpacks to bytes that are not the ones that were packed" }
         }
+        $script:beatEnabled = $false
         $count++
+        $script:count = $count
         if (($count % $progressFiles -eq 0) -or (($watch.Elapsed.TotalSeconds - $lastReport) -ge $progressSeconds)) {
             [Console]::Error.WriteLine("restore-by-hand: $count of $($entries.Count) files: $path")
             $lastReport = $watch.Elapsed.TotalSeconds

@@ -12,7 +12,10 @@
 # below the staging folder. The staging folder is made by a mkdir that fails on a name that is already there, so a folder that was there is never taken for ours and never removed; the unpacked database may
 # not grow past the size the manifest declares for it (a stream that expands further is stopped). The manifest is read in ONE jq pass, which also does every check of
 # an entry's names, so a backup of tens of thousands of files does not start several programs per file. Progress goes to stderr about every 1000 files or every 10
-# seconds (COAI_RESTORE_PROGRESS_SECONDS changes the seconds). It needs: sh, jq, gzip, head, wc, and sha256sum (or shasum).
+# seconds (COAI_RESTORE_PROGRESS_SECONDS changes the seconds), and while ONE big file is copied, hashed or unpacked (4 MiB or more; COAI_RESTORE_HEARTBEAT_BYTES changes
+# that) a line "still working on <file>" every 10 seconds, so a database of many gigabytes on a slow share is never a silent hang. It never writes into the data folder in
+# use: a target that is it, inside it or around it (COAI_DATA_DIR and COAI_DATA_SIDE, else the default folder; real paths compared) is refused before anything is made.
+# It needs: sh, jq, gzip, head, wc, and sha256sum (or shasum).
 # After it: if coai-mcp is on the path the script brings the history up to date with "coai-mcp --backup-restore --repair-rounds <folder>" (rounds of the session
 # files that the database snapshot did not hold); otherwise it prints that line for you to run. Then point coai at the folder ("Change where your data lives..."),
 # and press "Continue this series here".
@@ -45,6 +48,56 @@ sha256() {
     printf '%s' "${line%% *}"
 }
 
+# The real path of a folder that may not be there yet: the real path of its deepest existing part (a link in any existing part is resolved), then the names below it.
+real_of() {
+    p=$1
+    case $p in /*) ;; *) p="$PWD/$p" ;; esac
+    while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
+    rest=""
+    while [ ! -e "$p" ]; do
+        name=${p##*/}
+        case $name in "" | . | ..) return 1 ;; esac
+        rest="/$name$rest"
+        p=${p%/*}
+        [ -n "$p" ] || p=/
+    done
+    base=$(cd "$p" 2>/dev/null && pwd -P) || return 1
+    [ "$base" = / ] && base=""
+    printf '%s%s' "$base" "$rest"
+}
+
+# Whether two real paths are the same folder, one is inside the other, or one holds the other: by whole path parts, so /data-backup is not inside /data. A file system that
+# does not tell Data from data (macOS) is compared without the case.
+overlaps() {
+    first=$1
+    second=$2
+    if [ "$(uname -s 2>/dev/null)" = Darwin ]; then
+        first=$(printf '%s' "$first" | tr '[:upper:]' '[:lower:]')
+        second=$(printf '%s' "$second" | tr '[:upper:]' '[:lower:]')
+    fi
+    first="$first/"
+    second="$second/"
+    case $first in "$second"*) return 0 ;; esac
+    case $second in "$first"*) return 0 ;; esac
+    return 1
+}
+
+# The data folder in use, as coai-mcp names it: COAI_DATA_DIR (with COAI_DATA_SIDE under it), else the default folder of the user. Empty when none can be told.
+live_data_dir() {
+    named=${COAI_DATA_DIR:-}
+    named=${named#"${named%%[![:space:]]*}"}
+    named=${named%"${named##*[![:space:]]}"}
+    if [ -z "$named" ]; then
+        [ -n "${XDG_DATA_HOME:-${HOME:-}}" ] || return 0
+        if [ -n "${XDG_DATA_HOME:-}" ]; then printf '%s/coai-mcp' "$XDG_DATA_HOME"; else printf '%s/.local/share/coai-mcp' "$HOME"; fi
+        return 0
+    fi
+    side=${COAI_DATA_SIDE:-}
+    side=${side#"${side%%[![:space:]]*}"}
+    side=${side%"${side##*[![:space:]]}"}
+    printf '%s' "$named${side:+/$side}"
+}
+
 printf '%s' "$id" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}Z$' || fail "'$id' is not the name of a dated folder (like 2026-12-11T04-12-08Z)"
 [ -d "$home" ] || fail "$home is not a folder"
 home_real=$(cd "$home" && pwd -P)
@@ -58,6 +111,15 @@ done
 [ "$(jq -r '.id' "$folder/manifest.json")" = "$id" ] || fail "the manifest is not the manifest of $id"
 
 [ ! -L "$target" ] || fail "$target is a link; name the folder itself, not a link to it"
+# Before anything is made: a restore never writes into the data folder in use, into one inside it, or around it (the same rule as coai-mcp --backup-restore).
+live=$(live_data_dir)
+if [ -n "$live" ]; then
+    target_real=$(real_of "$target") || fail "$target could not be resolved to a real path, so it cannot be told whether it overlaps the data folder in use. Nothing was changed."
+    live_real=$(real_of "$live") || fail "the data folder in use ($live) could not be resolved to a real path, so it cannot be told whether $target overlaps it. Nothing was changed."
+    if overlaps "$target_real" "$live_real"; then
+        fail "$target is the data folder in use ($live), is inside it, or holds it. A restore never writes into a data folder: restore into a new folder, then point coai at it with \"Change where your data lives...\". Nothing was changed."
+    fi
+fi
 inside=0
 if [ -e "$target" ]; then
     [ -d "$target" ] || fail "$target is a file"
@@ -84,7 +146,37 @@ while [ -z "$stage" ]; do
 done
 done_ok=0
 moved=""
+beat_pid=""
+# A line every interval while ONE file is being worked on (copied, hashed, unpacked), for files of $heartbeat_bytes or more: a background loop that names the file and says how long it has
+# been going, ended by beat_stop (and by the cleanup, so a failure never leaves it running; it also ends by itself when this shell is gone). Its sleeps give their output to nobody, so
+# one that outlives the loop holds no pipe of the caller open.
+beat_start() {
+    [ "$1" -ge "$heartbeat_bytes" ] || return 0
+    (
+        began=$(date +%s)
+        last=$began
+        while :; do
+            if [ "$progress_seconds" -eq 0 ]; then sleep 0.1 >/dev/null 2>&1 || sleep 1 >/dev/null 2>&1; else sleep 1 >/dev/null 2>&1; fi
+            kill -0 "$$" 2>/dev/null || exit 0
+            now=$(date +%s)
+            if [ "$progress_seconds" -eq 0 ] || [ $((now - last)) -ge "$progress_seconds" ]; then
+                echo "restore-by-hand: still working on $2 ($((now - began)) s; $count of $total files done)" >&2
+                last=$now
+            fi
+        done
+    ) &
+    beat_pid=$!
+}
+beat_stop() {
+    if [ -n "$beat_pid" ]; then
+        kill "$beat_pid" 2>/dev/null || true
+        wait "$beat_pid" 2>/dev/null || true
+        beat_pid=""
+    fi
+    return 0
+}
 cleanup() {
+    beat_stop
     [ "$done_ok" -eq 1 ] && return 0
     printf '%s' "$moved" | while IFS= read -r name; do [ -z "$name" ] || rm -rf "${target:?}/$name"; done
     rm -rf "$stage"
@@ -96,6 +188,8 @@ stage_real=$(cd "$stage" && pwd -P)
 
 progress_seconds=${COAI_RESTORE_PROGRESS_SECONDS:-10}
 case "$progress_seconds" in '' | *[!0-9]*) progress_seconds=10 ;; esac
+heartbeat_bytes=${COAI_RESTORE_HEARTBEAT_BYTES:-4194304}
+case "$heartbeat_bytes" in '' | *[!0-9]*) heartbeat_bytes=4194304 ;; esac
 
 # ONE jq pass: every name an entry carries is checked here, so the loop below runs no grep, dirname or basename. A line is "count", the number of entries; "err", the sentence of the
 # first refusal; or "ok" with path, folder, hash, encoding, plain hash and plain size (a "-" stands for no value: a tab is whitespace to read, and empty fields would run together).
@@ -118,7 +212,7 @@ list=$(jq -r '
     (["count", (.files | length)] | @tsv),
     (.files[] | (refusal) as $why
         | if $why != null then ["err", $why] | @tsv
-          else ["ok", .path, .in, .sha256, (.encoding // "-"), (.plainSha256 // "-"), (.plainSize // 0)] | @tsv end)
+          else ["ok", .path, .in, .sha256, (.encoding // "-"), (.plainSha256 // "-"), (.plainSize // 0), (if (.size | type) == "number" and .size >= 0 then ([.size, 1099511627776] | min | floor) else 0 end)] | @tsv end)
 ' "$folder/manifest.json") || fail "the manifest could not be read"
 tab=$(printf '\t')
 count=0
@@ -127,7 +221,7 @@ checked_source=""
 checked_destination=""
 last_report=$(date +%s)
 # The loop reads from a here-document so that a failure inside it ends the script, not a subshell.
-while IFS="$tab" read -r kind path from sum encoding plain plain_size; do
+while IFS="$tab" read -r kind path from sum encoding plain plain_size stored_size; do
     case "$kind" in
         count) total=$path; continue ;;
         err) fail "$path" ;;
@@ -159,6 +253,9 @@ while IFS="$tab" read -r kind path from sum encoding plain plain_size; do
     fi
 
     [ ! -L "$destination" ] || fail "refused: the destination of $path is a link"
+    work_bytes=$stored_size
+    [ "$plain_size" -le "$work_bytes" ] || work_bytes=$plain_size
+    beat_start "$work_bytes" "$path"
     if [ "$encoding" = "-" ]; then
         cp "$source" "$destination"
         [ "$(sha256 "$destination")" = "$sum" ] || fail "$path in the backup is damaged: its hash is not the one that was stored"
@@ -172,6 +269,7 @@ while IFS="$tab" read -r kind path from sum encoding plain plain_size; do
         [ "$written" -eq "$plain_size" ] || fail "$path in the backup does not unpack: it gives $written bytes, not the $plain_size declared"
         [ "$(sha256 "$destination")" = "$plain" ] || fail "$path in the backup is damaged: it unpacks to bytes that are not the ones that were packed"
     fi
+    beat_stop
 
     count=$((count + 1))
     report=0
