@@ -1,3 +1,4 @@
+using CoaiMcp.Runners.Processes;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -46,11 +47,13 @@ internal static partial class WindowsDetach
 
     /// <summary>
     /// The environment block of a <c>CreateProcess</c> call — <c>NAME=value</c> entries sorted by name (case-insensitively, as Windows requires), each ended by a NUL, and the block by one more — made of the
-    /// caller's environment with the spec's values standing over it (the one override rule of every road); null when the spec names nothing, so the child inherits the caller's own.
+    /// caller's environment with the spec's values standing over it (the one override rule of every road), and with no variable of the key pool's sources in it, the caller's or the spec's (<see cref="ProcessEnvironment.IsPoolKey"/>, the one list the POSIX roads use too).
+    /// Null only when there is nothing to put in and nothing to take out — the spec names nothing and the caller has no pool variable — so the child inherits the caller's own, which is then the same block.
     /// </summary>
     internal static string? EnvironmentBlock(DetachSpec spec, IReadOnlyDictionary<string, string> caller)
     {
-        if (spec.Environment is not { Count: > 0 } overrides)
+        var overrides = spec.Environment ?? new Dictionary<string, string>();
+        if (overrides.Count == 0 && !caller.Keys.Any(ProcessEnvironment.IsPoolKey))
         {
             return null;
         }
@@ -61,7 +64,7 @@ internal static partial class WindowsDetach
             merged[name] = value;
         }
 
-        return string.Concat(merged.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Key}={pair.Value}\0")) + "\0";
+        return string.Concat(merged.Where(pair => !ProcessEnvironment.IsPoolKey(pair.Key)).OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Key}={pair.Value}\0")) + "\0";
     }
 
     /// <summary>The command line of a <c>CreateProcess</c> call: every argument quoted by the rules of <c>CommandLineToArgvW</c>, so the runner reads back exactly the list.</summary>

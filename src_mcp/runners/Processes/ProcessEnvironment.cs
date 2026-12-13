@@ -45,6 +45,15 @@ public static class ProcessEnvironment
     public static StringComparer ComparerFor(bool isWindows) =>
         isWindows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    /// <summary>The prefix of every variable of the claude key pool's sources (<c>COAI_CLAUDE_KEY_*</c>, <c>COAI_CLAUDE_ACCOUNT_*</c>, <c>COAI_CLAUDE_KEYS_FILE</c>).</summary>
+    public const string PoolKeyPrefix = "COAI_CLAUDE_";
+
+    /// <summary>
+    /// Whether <paramref name="name"/> belongs to the key pool's sources — in any letter case, as the pool reads them. No such variable reaches ANY child, whatever the road that starts it: the one list that <c>ProcessLauncher</c>, the <c>systemd-run</c> road and
+    /// the Windows environment block all ask (the product audit's rule of one road in).
+    /// </summary>
+    public static bool IsPoolKey(string name) => name.StartsWith(PoolKeyPrefix, StringComparison.OrdinalIgnoreCase);
+
     private static readonly string[] Everywhere =
     [
         "PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "TMPDIR", "TMP", "TEMP", "NO_COLOR",

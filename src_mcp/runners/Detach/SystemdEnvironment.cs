@@ -19,8 +19,8 @@ internal static class SystemdEnvironment
     public static IEnumerable<string> Options(IEnumerable<string> callerNames, IEnumerable<string> specNames) =>
         callerNames.Concat(specNames).Where(Takes).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(name => $"--setenv={name}");
 
-    /// <summary>A name a unit can take and may have: the key pool's variables are never passed (<see cref="ProcessLauncher.PoolKeyPrefix"/>: no child of this server gets one), nor are the names of <see cref="Owned"/>.</summary>
-    private static bool Takes(string name) => IsAName(name) && !Owned.Contains(name) && !name.StartsWith(ProcessLauncher.PoolKeyPrefix, StringComparison.OrdinalIgnoreCase);
+    /// <summary>A name a unit can take and may have: the key pool's variables are never passed (<see cref="ProcessEnvironment.IsPoolKey"/>: no child of this server gets one), nor are the names of <see cref="Owned"/>.</summary>
+    private static bool Takes(string name) => IsAName(name) && !Owned.Contains(name) && !ProcessEnvironment.IsPoolKey(name);
 
     /// <summary>Letters, digits and underscores, not starting with a digit — what a unit's environment accepts (a bash function exported as <c>BASH_FUNC_f%%</c> is not one).</summary>
     private static bool IsAName(string name) =>
