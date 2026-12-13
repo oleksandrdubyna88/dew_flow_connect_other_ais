@@ -221,13 +221,21 @@ One pull request is enough (about 25 files, most of them small); the extension r
 - A draft in the Prompts detail is written at every input and survives a Settings repaint that follows at once; the restored draft is not overwritten by server data; Save, Cancel and closing the row clear it; the selected plan survives a repaint (§5.8).
 - A tab whose script, stylesheet or `mount` fails shows a visible error with Retry, is `failed` (never `mounted`), and a later press retries; duplicate presses while loading load once (§5.3).
 - A Settings opened straight onto Plans arms the watcher and poll with no later visibility event (§5.5).
-- The end-to-end check of §5.9 is green in the extension's test job on Linux and Windows: both tabs show real data and a saved prompt reads back.
+- The end-to-end check of §5.9 is green in the Linux job that builds the server (`npm run test:contract`; see Deviations 3): both tabs show real data and a saved prompt reads back.
 - The Settings document's policy differs from today's by `cspSource` in `script-src` and `style-src` only, and the Settings webview is created with `localResourceRoots` exactly `[<extension>/dist/pages]` (§5.7); no global rule in `pages.css`.
 - A Save is cleared from the draft only by the host's `note`; a failed Save keeps it through a repaint and a retry (§5.8 d).
 - A load that never completes ends in `failed` with Retry; a failed mount leaves no listener; a late stylesheet error fails the attempt; `save` touches only `embedded[id]` (§5.3 c to f).
 - A Settings panel disposed during the module load posts nothing; a rejected module load shows `failed` with Retry (§5.3).
 - `entry-firewall`, the budgets in `scripts/bundle-entries.json`, `shellIds`, `helpCoverage`, the notification-sites guard and all tests of §5 are green on Linux and Windows; the real-editor scenarios S-A to S-D pass.
 - README and ARCHITECTURE say "tab of Settings", not "entry in the title bar"; the plan is promoted to `research/` with its deviations in the same task.
+
+## Deviations (recorded while building, 2026-12-13)
+
+1. **The plans filter is not kept across a repaint.** Only the selected plan, the folds, the opened reports and the known set are written with `save`; the two filter chips start clear after a repaint. The plan's own wording asked for the selection and the folds; the filter was not named.
+2. **The prompts detail has a Cancel button** for an editable row (order: Copy, Save, Cancel, Restore). Finding 7 needed a way to drop a draft without saving; Cancel puts back the text the server uses and clears `embedded.prompts.draft`.
+3. **The end-to-end check is a contract leg, `theEmbeddedTabsRunEndToEnd.contract.ts`, run by `npm run test:contract`** in the dotnet job (which builds `coai-mcp`), not by `npm test`: the extension's own test job builds no server, and the other checks that drive the real binary (`providersAnswer.contract.ts`, the seam) live there for the same reason. It refuses, never skips, when no binary is built, and runs on Linux (it writes a launcher script for the built dll).
+4. **The old commands** are registered by `editorRedirects` in the old activation (the legacy module owns Settings); the shell therefore registers them and hands them to the legacy module, and the pages module has no command at all (`PAGE_COMMANDS` is gone from `shell/ids.ts`).
+5. **`pages.css`** lost its global `body` rule; a test scans both stylesheets for selectors that name nothing of their own.
 
 ## Changes
 

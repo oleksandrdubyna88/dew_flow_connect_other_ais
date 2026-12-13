@@ -2,7 +2,7 @@
 // and the facet chips of E4. The host (`src/plansPageHost.ts`) finds the plans and runs `coai-mcp --plan-tree`; this page only shows what it is sent and says three things to it: `ready`,
 // which plan to show, and "open a plan by path". The kit has no tree component in 0.2.0, so the fold is local: the table is given the rows that show, and the first cell of each is made here.
 import { createDataTable, type DataTableView } from '@oleksandrdubyna88/vscode-webview-kit/components';
-import { connect, type Connection } from './connect';
+import { register, type Connection } from './connect';
 import { createFacetChips, type FacetChipsView } from './facetChips';
 import { childrenOf, depthOf, LEVELS, nameOf, progressOf, shown, startFolded, statusTone, statusWord, type Item, type Tree } from './planModel';
 import { reportOf } from './planReport';
@@ -23,6 +23,11 @@ const STATUSES = ['open', 'in-progress', 'done'] as const;
 
 /** Said when the server listed only the first of the validator's errors or notes (`truncated`): the reports of the items do not show them all. */
 const TRUNCATED = 'The plan has more errors or notes than the server lists, so the reports of the items show only the first of them.';
+
+/** What a mount is handed as saved state, read defensively: it came out of the webview's saved state, so each part is checked. */
+const recordOf = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? value as Record<string, unknown> : {});
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+const stringsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : []);
 
 function make(tag: string, text = '', className = ''): HTMLElement {
   const made = document.createElement(tag);
@@ -87,7 +92,8 @@ class PlansPage {
   private readonly table: DataTableView<HTMLElement, Item>;
   private readonly chips: FacetChipsView<HTMLElement, Item>;
 
-  constructor(root: HTMLElement, private readonly host: Connection) {
+  constructor(root: HTMLElement, private readonly host: Connection, saved: unknown) {
+    this.restore(saved);
     this.notice.setAttribute('role', 'status');
     this.notice.hidden = true;
     this.stale.setAttribute('role', 'alert');
@@ -126,6 +132,20 @@ class PlansPage {
     this.drawChooser();
     host.onMessage((message) => { this.hear(message); });
     host.post({ type: 'ready' });
+  }
+
+  /** What an earlier mount of this page kept (`keep`): the plan shown, the rows the person folded or opened, the item whose report was open. It came out of the saved state, so each part is checked. */
+  private restore(saved: unknown): void {
+    const kept = recordOf(saved);
+    this.selected = textOf(kept['selected']);
+    this.folded = new Set(stringsOf(kept['folded']));
+    this.known = new Set(stringsOf(kept['known']));
+    this.reported = textOf(kept['reported']) || undefined;
+  }
+
+  /** Keeps what a repaint of the Settings document would lose, at the moment it changes. */
+  private keep(): void {
+    this.host.save({ selected: this.selected, folded: [...this.folded], known: [...this.known], reported: this.reported ?? null });
   }
 
   /** What the host says: the plans, a tree, or a sentence to show. */
@@ -187,6 +207,7 @@ class PlansPage {
       this.markFresh();
       this.reported = undefined;
       this.known = new Set();
+      this.keep();
       // The chips count the plan on the page; the plan before must not be counted beside the next one while it loads, or beside its failure.
       this.chips.setRows([]);
     }
@@ -211,6 +232,7 @@ class PlansPage {
     this.treeText = text;
     this.tree = tree;
     this.foldNew(tree.items);
+    this.keep();
     this.chips.setRows(tree.items);
     this.say(this.notices());
     this.draw();
@@ -355,6 +377,7 @@ class PlansPage {
       this.toggle(path);
     } else if (what === 'item') {
       this.reported = this.reported === path ? undefined : path;
+      this.keep();
       this.draw();
     }
   }
@@ -363,6 +386,7 @@ class PlansPage {
     if (!this.folded.delete(path)) {
       this.folded.add(path);
     }
+    this.keep();
     this.draw();
   }
 
@@ -382,7 +406,4 @@ class PlansPage {
   }
 }
 
-const root = document.getElementById('root');
-if (root !== null) {
-  new PlansPage(root, connect(window, document));
-}
+register(window, 'plans', { mount: (root, connection, saved) => { new PlansPage(root, connection, saved); } });

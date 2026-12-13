@@ -11,7 +11,7 @@ import { ownedTemp } from './ownedTemp';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeShell } from './shellHarness';
 
 /**
- * The pages module through the SHELL (v2 epoch 4 E4 s1 t2): the real entry, the real `pages` module (its list of pages replaced by a fixture), a tripwire in place
+ * The pages module through the SHELL (v2 epoch 4 E4 s1 t2; its pages are tabs of the Settings page since todo/PLAN_settings_tabs.md): the real entry, the real `pages` module (its list of pages replaced by a fixture), a tripwire in place
  * of the legacy and the sidebar modules. What a test reads is which modules the loader required and what the fake editor was asked to make.
  */
 
@@ -33,14 +33,15 @@ async function shell(what: string): Promise<{ readonly editor: ReturnType<typeof
   return { editor, context, entry, loaded: () => [...((holder[LOADED] as string[] | undefined) ?? [])], restore };
 }
 
-test('activation registers the page command and the coaiPage serializer, and loads nothing: no module, no panel', async () => {
+test('activation registers the three page commands and the coaiPage serializer, and loads nothing: no module, no panel', async () => {
   const world = await shell('pages-activate');
   try {
-    const { PAGE_COMMANDS, PANEL_PAGE } = ids();
-    assert.deepEqual([...PAGE_COMMANDS], ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']);
+    const { COMMANDS, PANEL_PAGE } = ids();
     assert.equal(PANEL_PAGE, 'coaiPage');
-    assert.ok(world.editor.commands.has('coai.openPage'), 'the shell registers no coai.openPage');
-    assert.ok(world.editor.commands.has('coai.openPromptsPage'), 'the shell registers no coai.openPromptsPage');
+    for (const command of ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']) {
+      assert.ok(COMMANDS.includes(command), `${command} is not in COMMANDS of shell/ids.ts`);
+      assert.ok(world.editor.commands.has(command), `the shell registers no ${command}`);
+    }
     assert.ok(world.editor.serializers.has('coaiPage'), 'the shell registers no coaiPage serializer');
     assert.deepEqual(world.loaded(), [], 'activation loaded a module');
     assert.deepEqual(world.editor.calls.filter((call) => /createWebviewPanel/.test(call)), [], 'activation made a panel');
@@ -50,42 +51,32 @@ test('activation registers the page command and the coaiPage serializer, and loa
   }
 });
 
-test('the page command reaches the pages module and nothing else, and the page it opens is one panel of the one type', async () => {
+test('the three page commands are run by the legacy module, which owns Settings, and by no other module: the pages module has no command', async () => {
   const world = await shell('pages-command');
-  const made: ReturnType<typeof fakePanel>[] = [];
-  (world.editor.vscode.window as Record<string, unknown>)['createWebviewPanel'] = (type: string, title: string, _column: unknown, options: Record<string, unknown>) => {
-    const panel = fakePanel(type, title, options);
-    made.push(panel);
-
-    return panel;
-  };
   try {
-    const open = world.editor.commands.get('coai.openPage') as Handler;
-    await open('demo');
-    await open('demo');
-
-    assert.deepEqual(world.loaded(), [], 'the page command loaded the legacy module or the sidebar');
-    assert.equal(made.length, 1);
-    assert.equal(made[0]?.viewType, 'coaiPage');
-    await assert.rejects(async () => open('no-such-page'), /legal pages: demo, second/);
+    for (const command of ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']) {
+      const run = world.editor.commands.get(command) as Handler;
+      await assert.rejects(async () => run('prompts'), /the legacy module was loaded/, `${command} did not go to the legacy module`);
+    }
+    assert.deepEqual(world.loaded().filter((one) => one !== 'legacy'), [], 'a page command loaded a module other than the legacy one');
+    assert.equal(world.loaded().includes('pages'), false, 'a page command loaded the pages module');
   } finally {
     await world.entry.deactivate();
     world.restore();
   }
 });
 
-test('a restored page tab is taken over through the serializer the shell registered, with no other module', async () => {
+test('a restored coaiPage tab is closed through the serializer the shell registered, Settings opens on its tab, and no module other than pages is loaded', async () => {
   const world = await shell('pages-restore');
   try {
     const serializer = world.editor.serializers.get('coaiPage');
     assert.ok(serializer !== undefined);
     const panel = fakePanel('coaiPage', 'Old');
-    await serializer.deserializeWebviewPanel(panel, { page: 'demo' });
+    await serializer.deserializeWebviewPanel(panel, { page: 'plans' });
 
-    assert.equal(panel.disposed, false);
-    assert.equal(panel.title, 'Demo page');
-    assert.match(panel.webview.html, /<script nonce="[^"]+" src="[^"]*dist\/pages\/demo\.js"><\/script>/);
-    assert.deepEqual(world.loaded(), []);
+    assert.equal(panel.disposed, true, 'the old tab was kept');
+    assert.ok(world.editor.calls.includes('commands.executeCommand:coai.openSettings'), 'Settings was not opened on the tab of the restored page');
+    assert.deepEqual(world.loaded(), [], 'a restore loaded a tripwire module');
   } finally {
     await world.entry.deactivate();
     world.restore();

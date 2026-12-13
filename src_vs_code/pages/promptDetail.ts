@@ -2,7 +2,7 @@
 // for everything else the server's reason and nothing to press but Copy (a chat preset also gets a button to its setting). The page decides nothing about what may be written: it
 // posts the id and the text, and the host asks the server again and refuses what the server did not call editable. The cap is the SERVER's (`overrideCapBytes` of its answer, the most it reads of
 // an override file) and it is checked here too, so a text the server would not read posts nothing and the override in force stays.
-import { keyOf, type Row } from './promptsRows';
+import { isRecord, keyOf, type Row } from './promptsRows';
 
 const BYTES_PER_KIB = 1024;
 
@@ -10,6 +10,12 @@ const BYTES_PER_KIB = 1024;
 export const NO_CAP = 'The server did not say how large an override it reads, so nothing was saved: update the server.';
 
 export type Post = (message: Readonly<Record<string, unknown>>) => void;
+
+/** Keeps something across a repaint of the Settings document (`Connection.save`): written the moment it is known, never later. */
+export type Remember = (record: Readonly<Record<string, unknown>>) => void;
+
+/** Said under the box while the text in it is not the text the server uses. */
+export const DRAFT_NOTE = 'This text is not saved yet. Save keeps it; Cancel puts back the text the server uses.';
 
 export interface Detail {
   readonly root: HTMLElement;
@@ -19,6 +25,12 @@ export interface Detail {
   openKey(): string;
   /** A line under the buttons: what happened to the last press. */
   say(text: string): void;
+  /** What an earlier mount kept (`{ open, draft }`): the open row and its unsaved text. Draws nothing — the row is drawn when the host's data arrives. */
+  restore(saved: unknown): void;
+  /** Whether there is text in the box that the host has not confirmed as saved. */
+  hasDraft(): boolean;
+  /** The host confirmed that the row `id` was saved or restored: its draft is dropped. True when there was one. */
+  confirmed(id: string): boolean;
 }
 
 /** The bytes of a text as UTF-8: one to four for each character. */
@@ -66,13 +78,13 @@ function button(doc: Document, label: string, press: () => void): HTMLButtonElem
 }
 
 /** The text of the row: a box to edit for an editable prompt, a block to read for the rest. Either way it is set as text, never as markup. */
-function textOf(doc: Document, row: Row): HTMLTextAreaElement | HTMLElement {
+function textOf(doc: Document, row: Row, draft: string | undefined): HTMLTextAreaElement | HTMLElement {
   if (!row.editable) {
     return made(doc, 'pre', 'coai-detail__text', row.text);
   }
   const box = made(doc, 'textarea', 'coai-detail__box');
   box.setAttribute('aria-label', `Text of ${row.title}`);
-  box.value = row.text;
+  box.value = draft ?? row.text;
 
   return box;
 }
@@ -96,11 +108,12 @@ function saveOf(row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, sa
 }
 
 /** The buttons of a row: Copy for every row, Save and Restore for an editable prompt, the setting for a chat preset. */
-function actionsOf(doc: Document, row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void, capOf: CapOf): HTMLElement {
+function actionsOf(doc: Document, row: Row, box: HTMLTextAreaElement | HTMLElement, post: Post, say: (text: string) => void, capOf: CapOf, cancel: () => void): HTMLElement {
   const actions = made(doc, 'div', 'coai-detail__actions');
   actions.appendChild(button(doc, 'Copy', () => { post({ type: 'copy', kind: row.kind, id: row.id }); }));
   if (row.editable) {
     actions.appendChild(button(doc, 'Save', saveOf(row, box, post, say, capOf)));
+    actions.appendChild(button(doc, 'Cancel', cancel));
     actions.appendChild(button(doc, 'Restore', () => { post({ type: 'restore', id: row.id }); }));
   }
   if (row.kind === 'chat') {
@@ -128,29 +141,118 @@ function shippedOf(doc: Document, row: Row): HTMLElement[] {
   return row.source === 'override' ? [made(doc, 'div', 'coai-detail__title', 'Shipped text'), made(doc, 'pre', 'coai-detail__text', row.shipped)] : [];
 }
 
-export function createDetail(doc: Document, post: Post, capOf: CapOf): Detail {
-  const root = made(doc, 'div', 'coai-detail');
-  const note = made(doc, 'p', 'coai-detail__note');
-  note.setAttribute('role', 'status');
-  let open = '';
-  const say = (text: string): void => { note.textContent = text; };
-
-  return {
-    root,
-    show: (row) => {
-      root.textContent = '';
-      open = row === undefined ? '' : keyOf(row);
-      root.hidden = row === undefined;
-      if (row === undefined) {
-        return;
-      }
-      const box = textOf(doc, row);
-      for (const part of [...factsOf(doc, row), box, actionsOf(doc, row, box, post, say, capOf), note, ...shippedOf(doc, row)]) {
-        root.appendChild(part);
-      }
-      say('');
-    },
-    openKey: () => open,
-    say,
-  };
+/** The text a draft is kept as: an open row's key, and what was typed. */
+interface Draft {
+  readonly key: string;
+  readonly text: string;
 }
+
+const textOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+const draftOf = (open: string, text: string | undefined): Draft | undefined => (open !== '' && text !== undefined ? { key: open, text } : undefined);
+
+/** What an earlier mount kept, read defensively: it came out of the webview's saved state. */
+function savedOf(saved: unknown): { readonly open: string; readonly draft: Draft | undefined } {
+  const record = isRecord(saved) ? saved : {};
+  const open = textOrUndefined(record.open) ?? '';
+
+  return { open, draft: draftOf(open, textOrUndefined(record.draft)) };
+}
+
+/**
+ * The open row. The text in the box that the host has not confirmed as saved (the draft) is written to the saved state at every input, before the handler returns, and it is dropped only by a
+ * confirmation of the host (`note` for this row), by Cancel, or by opening another row — never by pressing Save, so a failed Save keeps it.
+ */
+class DetailPane implements Detail {
+  readonly root: HTMLElement;
+  private readonly note: HTMLElement;
+  private open = '';
+  private draft: Draft | undefined;
+
+  constructor(private readonly doc: Document, private readonly post: Post, private readonly capOf: CapOf, private readonly remember: Remember) {
+    this.root = made(doc, 'div', 'coai-detail');
+    this.root.hidden = true;
+    this.note = made(doc, 'p', 'coai-detail__note');
+    this.note.setAttribute('role', 'status');
+  }
+
+  readonly say = (text: string): void => { this.note.textContent = text; };
+
+  openKey(): string {
+    return this.open;
+  }
+
+  hasDraft(): boolean {
+    return this.draft !== undefined;
+  }
+
+  restore(saved: unknown): void {
+    const kept = savedOf(saved);
+    this.open = kept.open;
+    this.draft = kept.draft;
+  }
+
+  confirmed(id: string): boolean {
+    const had = this.draft !== undefined && this.draft.key === `prompt:${id}`;
+    if (had) {
+      this.drop();
+    }
+
+    return had;
+  }
+
+  show(row: Row | undefined): void {
+    const key = row === undefined ? '' : keyOf(row);
+    this.settle(key);
+    this.root.textContent = '';
+    this.root.hidden = row === undefined;
+    if (row !== undefined) {
+      this.draw(row, key);
+    }
+  }
+
+  private drop(): void {
+    if (this.draft !== undefined) {
+      this.draft = undefined;
+      this.remember({ draft: null });
+    }
+  }
+
+  /** Another row (or none) than the one the draft belongs to drops the draft; a new open row is kept. */
+  private settle(key: string): void {
+    if (this.draft !== undefined && this.draft.key !== key) {
+      this.drop();
+    }
+    if (key !== this.open) {
+      this.open = key;
+      this.remember({ open: key });
+    }
+  }
+
+  private draw(row: Row, key: string): void {
+    const box = textOf(this.doc, row, this.draft?.text);
+    if (row.editable) {
+      this.watch(box as HTMLTextAreaElement, key);
+    }
+    const cancel = (): void => { this.drop(); (box as HTMLTextAreaElement).value = row.text; this.say(''); };
+    for (const part of [...factsOf(this.doc, row), box, actionsOf(this.doc, row, box, this.post, this.say, this.capOf, cancel), this.note, ...shippedOf(this.doc, row)]) {
+      this.root.appendChild(part);
+    }
+    this.tell();
+  }
+
+  /** Every input is a draft, kept before the handler returns. */
+  private watch(box: HTMLTextAreaElement, key: string): void {
+    box.addEventListener('input', () => {
+      this.draft = { key, text: box.value };
+      this.remember({ open: key, draft: box.value });
+      this.say(DRAFT_NOTE);
+    });
+  }
+
+  private tell(): void {
+    this.say(this.draft === undefined ? '' : DRAFT_NOTE);
+  }
+}
+
+export const createDetail = (doc: Document, post: Post, capOf: CapOf, remember: Remember): Detail => new DetailPane(doc, post, capOf, remember);

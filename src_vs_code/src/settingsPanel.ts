@@ -15,6 +15,8 @@ import { pushTextControlsTo } from './textControlsHost';
 export interface SettingsHost {
   attachSettings(panel: vscode.WebviewPanel): void;
   showSettingsTab(tab: string): void;
+  /** The one folder of the extension the Settings webview may read files from: `dist/pages`, where the pages of its Prompts & Commands and Plans tabs are (todo/PLAN_settings_tabs.md, D2). */
+  settingsResourceRoot(): vscode.Uri;
 }
 
 let panel: vscode.WebviewPanel | undefined;
@@ -62,7 +64,7 @@ export function openSettings(host: SettingsHost, requested?: unknown): void {
     'coaiSettings',
     'ConnectOtherAIs — Settings',
     vscode.ViewColumn.Active,
-    { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [], enableFindWidget: true },
+    { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [host.settingsResourceRoot()], enableFindWidget: true },
   );
   // Until the first paint: gathering the state runs CLI and network probes, and a blank tab would read as
   // a broken one.

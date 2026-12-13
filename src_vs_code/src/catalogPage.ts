@@ -54,10 +54,17 @@ function subPanes(tab: CatalogTab, state: PanelState): string {
 
 /** What a tab holds: Models is built here; every other place draws its builder (`catalogSections.ts`). */
 function paneBody(tab: CatalogTab, state: PanelState): string {
-  if (tab.id === 'models') {
-    return modelsTabHtml(state);
+  if (tab.module !== undefined) {
+    return embeddedRoot(tab.module);
   }
 
+  return tab.id === 'models' ? modelsTabHtml(state) : placesBody(tab, state);
+}
+
+/** An embedded page (todo/PLAN_settings_tabs.md): an empty root until the tab is first shown, then the page's own script fills it (`embeddedPageScript.ts`). Nothing of the page is in this markup, which is the paint key. */
+const embeddedRoot = (module: string): string => `<div class="embedded" data-module="${module}"></div>`;
+
+function placesBody(tab: CatalogTab, state: PanelState): string {
   return tab.subs.length === 0 ? placeContent(tab.id, state) : `${subStrip(tab, state.pathFindings ?? [])}\n${subPanes(tab, state)}`;
 }
 
@@ -71,6 +78,15 @@ export function catalogBody(state: PanelState): string {
   const tabs = CATALOG_TABS.map((tab) => ({ key: tab.id, label: tab.label, ...markFor(tab.id, state.pathFindings ?? []) }));
 
   return ['<main class="settings catalog">', tabStrip(tabs, '', TOP_STRIP), ...CATALOG_TABS.map((tab) => pane(tab, state)), '</main>'].join('\n');
+}
+
+const baseOf = (embedded: EmbeddedSource | undefined): string => embedded?.base ?? '';
+const policyOf = (embedded: EmbeddedSource | undefined): { readonly cspSource?: string } => (embedded === undefined ? {} : { cspSource: embedded.cspSource });
+
+/** Where the embedded pages' files come from: the address of `dist/pages` in the webview, and the webview's `cspSource`. */
+export interface EmbeddedSource {
+  readonly base: string;
+  readonly cspSource: string;
 }
 
 /** What the slot paints on. */
@@ -90,12 +106,14 @@ function catalogHead(state: PanelState): string {
  *
  * @param place the place the host holds (`catalogPlaces.ts`); it reaches the script, never the markup
  * @param body the body when the caller has already built it (it is the paint key) — built here otherwise
+ * @param embedded where the embedded pages' files are served from (`dist/pages` as a webview address) and the webview's `cspSource`; without it a module tab says it has no files to load
  */
-export function catalogHtml(state: PanelState, nonce: string, place: string, body = catalogBody(state)): string {
+export function catalogHtml(state: PanelState, nonce: string, place: string, body = catalogBody(state), embedded?: EmbeddedSource): string {
   const { size, tone } = textOf(state);
 
   return pageDocument(`${catalogHead(state)}\n${body}\n${CONFIRM_DIALOG}`, nonce, state.focus, {
     css: CATALOG_CSS + settingsTextCss(size, tone),
-    script: catalogScript(place),
+    script: catalogScript(place, baseOf(embedded)),
+    ...policyOf(embedded),
   }, state.busy ?? IDLE);
 }

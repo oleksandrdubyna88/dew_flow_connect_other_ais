@@ -20,7 +20,9 @@ import { savedModels } from './chatConfig';
 import { anyHeld, paintEach, SurfaceSlot } from './surfaceSlot';
 import { filledSidebarState, paintSidebarInStages, sidebarState, type SidebarReads } from './firstPaint';
 import { chooseSettingsTab, heldSettingsTab, type SettingsHost } from './settingsPanel';
-import { catalogHtml, catalogKey } from './catalogPage';
+import { EmbeddedPages, type EmbeddedDoor } from './embeddedPages';
+import { loadShellModule, MODULE_PAGES } from './hostRuntime';
+import { catalogHtml, catalogKey, type EmbeddedSource } from './catalogPage';
 import { FIRST_SEEN_KEY } from './newTags';
 import { forgetSide, pathFieldsModeOf, sideHereOf, sidesIn, type SideHere } from './sidesSeen';
 import { appliedTextControl } from './textControlsHost';
@@ -292,6 +294,9 @@ interface PanelMessage {
   readonly seq?: number;
   /** The document that numbered it — echoed in `settled`, so a predecessor's number cannot clear this one's mark. */
   readonly doc?: string;
+  /** An `embedded` message's page (the id of a tab's page) and what that page posted, which the pages module checks (`embeddedPages.ts`). */
+  readonly page?: unknown;
+  readonly message?: unknown;
 }
 
 export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
@@ -1190,19 +1195,55 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
+  /** The pages of the Settings tab's Prompts & Commands and Plans tabs: of the open panel, made with it and ended with it (`embeddedPages.ts`). */
+  private embedded: EmbeddedPages | undefined;
+
+  /** The folder of the extension the Settings webview reads the pages' files from (`settingsPanel.ts`). */
+  settingsResourceRoot(): vscode.Uri {
+    return vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'pages');
+  }
+
+  /** Where the pages' files are served from in the Settings webview, and its `cspSource`; none until the panel exists. */
+  private embeddedSource(): EmbeddedSource | undefined {
+    const webview = this.settingsTab.view?.webview;
+
+    return webview === undefined ? undefined : { base: webview.asWebviewUri(this.settingsResourceRoot()).toString(), cspSource: webview.cspSource };
+  }
+
+  /** A page in a tab of the Settings page talking to its host; only that page asks (the sidebar has no such tab). */
+  private pageSaid(from: SurfaceSlot, m: PanelMessage): void {
+    if (from === this.settingsTab) {
+      void this.embedded?.hear(m.page, m.message);
+    }
+  }
+
   /** The Settings tab was opened: it is painted like the sidebar, and heard like it. */
   attachSettings(panel: vscode.WebviewPanel): void {
     this.settingsTab.attach(panel);
+    const embedded = new EmbeddedPages({
+      load: () => loadShellModule<{ readonly embedded: (context: vscode.ExtensionContext) => EmbeddedDoor }>(MODULE_PAGES).then((module) => module.embedded(this.context)),
+      post: (message) => { this.settingsTab.post(message); },
+      plansShown: () => panel.visible && heldSettingsTab() === 'plans',
+      log: (message, error) => { console.error(`ConnectOtherAIs: ${message}`, error); },
+    });
+    this.embedded = embedded;
     // The Consultant tab's watcher pauses with the tab: nobody is reading its stores (epic 5's review). What was still
     // settling in an editor on it is written now, as each editing tab did on its own close (E5.1c's code round).
     panel.onDidDispose(() => {
+      embedded.dispose();
+      if (this.embedded === embedded) {
+        this.embedded = undefined;
+      }
       this.settingsTab.detach(panel);
       this.consultantHealth.pause();
       void Promise.all([flushRoleEdits(), flushChatPresetEdits()]);
     });
     // Hidden behind another editor tab: nobody is reading the Consultant tab, so its watcher pauses; shown again, a render
     // decides whether it resumes (the whole-branch review, N2).
-    panel.onDidChangeViewState(() => { if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); } });
+    panel.onDidChangeViewState(() => {
+      embedded.changed();
+      if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); }
+    });
     panel.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.settingsTab, m); });
     // The litter rows an older build wrote are cleared when the page that lists the chat's models opens, as the presets
     // tab cleared them (E5.1c's code round) — awaited before the first paint, so it never draws a row being removed. A
@@ -1215,6 +1256,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The command asked for a tab of a Settings page already open: the page is told, and nothing repaints. */
   showSettingsTab(tab: string): void {
     this.settingsTab.post({ type: 'showTab', id: tab });
+    this.embedded?.changed();
   }
 
   /**
@@ -1228,6 +1270,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       return;
     }
     if (m.type === 'menuReady') { this.markSidebarMenuReady(from); return; }
+    if (m.type === 'embedded') { this.pageSaid(from, m); return; }
     if (m.type === 'section' && m.id !== undefined) {
       this.openSections = m.open === true
         ? [...new Set([...this.openSections, m.id])]
@@ -1260,6 +1303,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       const before = heldSettingsTab();
       const shown = chooseSettingsTab(m.id);
       from.post({ type: 'showTab', id: shown });
+      this.embedded?.changed();
       // Onto or off the Consultant tab: a render decides whether its health is watched (the whole-branch review, N2).
       if (consultantTabShowing(true, before) !== consultantTabShowing(true, shown)) {
         void this.render();
@@ -1296,7 +1340,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
       return {
         key: body,
-        html: () => catalogHtml({ ...withCaret(), uiScale: currentUiScale(), textTone: currentTextTone() }, this.nonce, heldSettingsTab(), body),
+        html: () => catalogHtml({ ...withCaret(), uiScale: currentUiScale(), textTone: currentTextTone() }, this.nonce, heldSettingsTab(), body, this.embeddedSource()),
       };
     }
 

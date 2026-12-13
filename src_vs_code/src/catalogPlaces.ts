@@ -17,6 +17,11 @@ export interface CatalogTab {
   readonly id: string;
   readonly label: string;
   readonly subs: readonly CatalogSub[];
+  /**
+   * The id of an EMBEDDED page this tab shows (`pages/<module>.ts`, bundled to `dist/pages/<module>.js`): the pane is an empty root, and the page's script is loaded and mounted
+   * when the tab is first shown, never with the Settings page (todo/PLAN_settings_tabs.md, D1). A tab with a module has no sub-tabs.
+   */
+  readonly module?: string;
 }
 
 /** The tabs, in the order the redesign gave them (research/PLAN_one_model_catalog.md, E3). */
@@ -44,6 +49,8 @@ export const CATALOG_TABS: readonly CatalogTab[] = [
       { id: 'side', label: 'This side' },
     ],
   },
+  { id: 'prompts', label: 'Prompts & Commands', subs: [], module: 'prompts' },
+  { id: 'plans', label: 'Plans', subs: [], module: 'plans' },
 ];
 
 /**

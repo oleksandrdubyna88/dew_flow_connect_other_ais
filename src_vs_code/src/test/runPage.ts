@@ -10,10 +10,11 @@ import { compileScript, mappedBundle } from './mappedScript';
 /**
  * Runs a page of the kit as it SHIPS (v2 epoch 4 E4 s1 t3): the minified browser bundle of its row in `scripts/bundle-entries.json` — built with the options of that row, the
  * ones `npm run bundle` uses, and written where `npm run bundle` writes it — against a DOM. A test clicks, types, presses a key, delivers a message from the host and reads
- * what a person would read; it never reads the page's source. The DOM is `pageDom.ts`, the one every page test of this package shares, and the html is the REAL
- * `pageHtml.ts` (bundled and called), so the body, the root and the page id are what the webview gets. It follows `bundledPage.test.ts`: bundled and minified, not compiled.
+ * what a person would read; it never reads the page's source. The DOM is `pageDom.ts`, the one every page test of this package shares. A page is a tab of the Settings page
+ * (todo/PLAN_settings_tabs.md): its bundle registers `window.coaiEmbedded[id]`, and this harness does what the Settings page's script does — calls `mount(root, connection, saved)` with a
+ * connection of its own, so `posted` is what the page said, `deliver` is what the host says to it and `states` is what it asked to keep. It follows `bundledPage.test.ts`: bundled and minified, not compiled.
  *
- * <p>E5 uses this for its page. The page is given three names, `document`, `window` and `acquireVsCodeApi`, and models nothing else of a browser. It runs in the test's own
+ * <p>E5 uses this for its page. The page is given three names, `document`, `window` and `acquireVsCodeApi` (which THROWS: a page never takes the editor's API), and models nothing else of a browser. It runs in the test's own
  * process and realm (`new Function`, or `vm.compileFunction` for the mapped bundle: `mappedScript.ts`), so a global of Node is still reachable from it: that is not a sandbox, and a page script is the repository's own code.</p>
  *
  * <p><b>Every step has a ceiling of time that THROWS</b> ({@link bounded}): starting the page, a message, a click, a text typed, a key — and every scenario that
@@ -109,38 +110,18 @@ export function pageBundleMapped(id: string): { readonly text: string; readonly 
   return mappedBundle(ROOT, row.id, row.entry, optionsOf(row, config()));
 }
 
-/** The origin the editor's webview host gives a page, and so what a genuine host message carries as `event.origin` (`pages/connect.ts` says where this is read from). */
-export const PAGE_ORIGIN = 'https://3f6a1c52-9b1e-4a07-8d2c-5e7b0a4d9c31.vscode-cdn.net';
-
-/** Who a message is from, as an event of the `message` type carries it; a delivery names only what differs from the host's. */
-export interface MessageFrom {
-  readonly origin?: string;
-  readonly source?: unknown;
-}
-
-/** The outer frame of the webview: what `event.source` is for a message the editor forwarded. A page cannot reach it (the editor sets `window.parent = window`). */
-const OUTER_FRAME = { name: 'the webview host\'s outer frame' };
-
-/** The html the webview gets for a page, from the real `pageHtml.ts`. */
-async function htmlOf(id: string): Promise<string> {
-  const result = await build({ absWorkingDir: ROOT, entryPoints: ['shell/modules/pages/pageHtml.ts'], outfile: 'unused.js', bundle: true, write: false, logLevel: 'silent', platform: 'node', format: 'cjs' });
-  const holder = { exports: {} as { pageHtml?: (options: unknown) => string } };
-  new Function('module', 'exports', 'require', result.outputFiles[0]?.text ?? '')(holder, holder.exports, () => { throw new Error('pageHtml.ts must import nothing outside the extension\'s own escaper'); });
-  assert.equal(typeof holder.exports.pageHtml, 'function');
-
-  return holder.exports.pageHtml?.({ page: { id, title: `Page ${id}` }, nonce: 'test-nonce', script: `webview/${id}.js`, kitStyles: 'webview/kit.css', pageStyles: 'webview/pages.css' }) ?? '';
-}
-
-type Listener = (event: unknown) => void;
-
 export interface PageRun {
   readonly document: DomDocument;
   /** Everything the page posted to the host, in order. */
   readonly posted: Record<string, unknown>[];
-  /** What the page gave `setState`, in order. */
-  readonly states: unknown[];
-  /** The host says something to the page, as `postMessage` delivers it: from the webview's own origin, by the outer frame. `from` changes who it is from, to see a page refuse a message that is not the host's. */
-  deliver: (message: unknown, from?: MessageFrom) => void;
+  /** What the page asked to keep (`connection.save`), in order, each as the page gave it. */
+  readonly states: Record<string, unknown>[];
+  /** What the Settings page would hand the NEXT mount of this page: every record kept so far, merged the way `connection.save` merges (a key given again replaces the one before; `null` clears a key). */
+  saved: () => Record<string, unknown>;
+  /** How many listeners the page has asked the connection to hear the host with. */
+  listening: () => number;
+  /** The host says something to the page, as the Settings page hands it on. */
+  deliver: (message: unknown) => void;
   /** A press, as a browser delivers it: the element, every ancestor, then the document. */
   click: (element: DomElement) => void;
   /** Sets the value of an input and fires `input`. */
@@ -161,27 +142,36 @@ export interface PageRun {
  * Runs the page. `plugins` plants a defect into the build (see {@link pageBundle}); `script` runs a bundle you already have; `stepMs` is the ceiling of each step
  * ({@link PAGE_STEP_MS} when not given; a test of the bound gives a short one).
  */
-export async function runPage(id: string, options: { readonly plugins?: readonly Plugin[]; readonly script?: string; readonly stepMs?: number } = {}): Promise<PageRun> {
+export async function runPage(id: string, options: { readonly plugins?: readonly Plugin[]; readonly script?: string; readonly stepMs?: number; readonly saved?: unknown } = {}): Promise<PageRun> {
   // The bundle `npm run bundle` makes runs from a file with a source map, so the coverage reaches the page's sources; a defect planted in memory, or a script handed in, has no file.
   const mapped = options.script === undefined && (options.plugins ?? []).length === 0 ? pageBundleMapped(id) : undefined;
   const script = options.script ?? mapped?.text ?? await pageBundle(id, options.plugins ?? []);
-  const document = new DomDocument(await htmlOf(id));
+  const document = new DomDocument('<html><body><div id="root"></div></body></html>');
   const posted: Record<string, unknown>[] = [];
-  const states: unknown[] = [];
-  const windowListeners = new Map<string, Listener[]>();
-  const win = { origin: PAGE_ORIGIN, addEventListener: (type: string, listener: Listener): void => { windowListeners.set(type, [...(windowListeners.get(type) ?? []), listener]); } };
-  const api = { postMessage: (message: Record<string, unknown>): void => { posted.push(message); }, setState: (state: unknown): void => { states.push(state); }, getState: (): unknown => states.at(-1) };
-  let acquired = 0;
-  const acquireVsCodeApi = (): typeof api => {
-    acquired += 1;
-    assert.equal(acquired, 1, 'the page called acquireVsCodeApi more than once: the webview refuses the second call');
-
-    return api;
+  const states: Record<string, unknown>[] = [];
+  const listeners: ((message: unknown) => void)[] = [];
+  const win: { coaiEmbedded?: Record<string, { mount: (root: unknown, connection: unknown, saved: unknown) => void }> } = {};
+  const acquireVsCodeApi = (): never => { throw new Error('a page must never call acquireVsCodeApi: the Settings page hands it a connection'); };
+  const kept: Record<string, unknown> = typeof options.saved === 'object' && options.saved !== null ? structuredClone(options.saved) as Record<string, unknown> : {};
+  const connection = {
+    post: (message: Record<string, unknown>): void => { posted.push(message); },
+    onMessage: (listener: (message: unknown) => void): void => { listeners.push(listener); },
+    save: (record: Record<string, unknown>): void => {
+      states.push(structuredClone(record));
+      for (const [key, value] of Object.entries(record)) {
+        if (value === null) { delete kept[key]; } else { kept[key] = structuredClone(value); }
+      }
+    },
   };
 
   const stepMs = options.stepMs ?? PAGE_STEP_MS;
   const step = <T>(what: string, work: () => T): T => bounded(what, stepMs, work);
   step('starting the page', () => compileScript(script, ['document', 'window', 'acquireVsCodeApi'], mapped?.url)(document, win, acquireVsCodeApi));
+  const entry = win.coaiEmbedded?.[id];
+  assert.ok(entry !== undefined, `the bundle of page-${id} registered no window.coaiEmbedded.${id}`);
+  const root = document.getElementById('root');
+  assert.ok(root !== null);
+  step('mounting the page', () => { entry.mount(root, connection, options.saved); });
 
   const all = (selector: string): DomElement[] => document.querySelectorAll(selector);
   const one = (selector: string): DomElement => {
@@ -201,9 +191,10 @@ export async function runPage(id: string, options: { readonly plugins?: readonly
 
   return {
     document, posted, states,
-    deliver: (message, from = {}) => {
-      const event = { data: message, origin: from.origin ?? PAGE_ORIGIN, source: 'source' in from ? from.source : OUTER_FRAME };
-      step('delivering a message to the page', () => { for (const listener of windowListeners.get('message') ?? []) { listener(event); } });
+    saved: () => structuredClone(kept),
+    listening: () => listeners.length,
+    deliver: (message) => {
+      step('delivering a message to the page', () => { for (const listener of listeners) { listener(message); } });
     },
     click: (element) => { step('a click on the page', () => { element.click(); }); },
     type: (element, text) => { step('typing into the page', () => { element.value = text; document.dispatch('input', element); }); },

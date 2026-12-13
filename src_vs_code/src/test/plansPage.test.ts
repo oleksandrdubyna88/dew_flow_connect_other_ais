@@ -57,11 +57,11 @@ const firstRows = (tree: Tree): Item[] => {
   return tree.items.filter((one) => one.level === 'feature' || one.level === 'epoch' || (open !== undefined && one.path.startsWith(`${open.path}/`)));
 };
 
-test('the page says ready once, keeps its id as its state, and shows no table body of its own before the host answers', async () => {
+test('the page says ready once, keeps nothing before anything happened, and shows no table body of its own before the host answers', async () => {
   const page = await runPage('plans');
 
   assert.deepEqual(page.posted, [{ type: 'ready' }]);
-  assert.deepEqual(page.states, [{ page: 'plans' }]);
+  assert.deepEqual(page.states, [], 'the page kept something before the person did anything');
   assert.equal(rowsOf(page).length, 0);
   assert.ok(page.button('Open a plan by path'));
   assert.equal(page.text().includes('No plan was found'), false, 'the page says there is no plan before the host said which plans there are');

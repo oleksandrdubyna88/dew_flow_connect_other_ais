@@ -372,7 +372,7 @@ function longScenario(page: PageRun): void {
 
 function saveScenario(page: PageRun): void {
   open(page, 'The scout');
-  assert.deepEqual(buttons(page), ['Copy', 'Save', 'Restore']);
+  assert.deepEqual(buttons(page), ['Copy', 'Save', 'Cancel', 'Restore']);
   const box = inDetail(page, 'textarea')[0] as DomElement;
   page.type(box, 'My own scout text');
   page.click(page.button('Save'));
@@ -531,6 +531,86 @@ test('page and host together: a Save with a script tag in its text is written by
   assert.equal(page.all('script').length, scripts);
   assert.equal([detail(page)].map((one) => one.innerHTML).filter((html) => html.includes('<script')).length, 0, 'a script tag is in the markup of the open row');
   assert.match(detailText(page), /Saved\. The server now uses this text\./);
+});
+
+// ----- an unsaved text survives a repaint of the Settings document (todo/PLAN_settings_tabs.md, D3): kept before the input handler returns, dropped only by the host's confirmation, Cancel or another row
+
+/** What the next mount of the page would be handed, after the page was repainted: a fresh page given what the old one kept. */
+async function repainted(old: PageRun): Promise<PageRun> {
+  const page = await runPage('prompts', { saved: old.saved() });
+  page.deliver(dataMessage());
+
+  return page;
+}
+
+test('a text typed in the box is kept the moment it is typed, with the open row; an immediate repaint shows the same row with the same text and says it is not saved', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'half a sentence');
+
+  assert.deepEqual(page.saved(), { open: 'prompt:scout', draft: 'half a sentence' }, 'the draft was not kept by the time the input handler returned');
+  const again = await repainted(page);
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'half a sentence');
+  assert.match(detailText(again), /not saved yet/);
+  assert.match(detailText(again), /The scout \(scout\)/);
+});
+
+test('the host\'s data does not overwrite a restored draft; a row that is gone says so and drops the draft', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'my draft');
+  const again = await repainted(page);
+  again.deliver(dataMessage());
+  again.deliver(dataMessage());
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'my draft', 'a second answer of the host replaced the draft');
+
+  const gone = promptsJson();
+  gone.prompts = gone.prompts.filter((row) => row.id !== 'scout');
+  again.deliver(dataMessage(JSON.stringify(gone)));
+  assert.equal(inDetail(again, 'textarea').length, 0);
+  assert.match(again.text(), /no longer in the list, so the text you had typed in it was dropped/);
+  assert.equal('draft' in again.saved(), false, 'a draft of a row that is gone was kept');
+});
+
+test('a Save the host refused keeps the draft and the box, and says the host\'s sentence; after a repaint the retry saves it', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'my text');
+  page.click(page.button('Save'));
+  assert.deepEqual(last(page), { type: 'save', id: 'scout', text: 'my text' });
+  assert.equal(page.saved().draft, 'my text', 'pressing Save dropped the draft before the host confirmed');
+
+  page.deliver({ type: 'refused', id: 'scout', text: 'The disk said no.' });
+  assert.match(detailText(page), /The disk said no\./);
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, 'my text');
+  assert.equal(page.saved().draft, 'my text', 'a refused Save dropped the draft');
+
+  const again = await repainted(page);
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'my text');
+  again.click(again.button('Save'));
+  assert.deepEqual(last(again), { type: 'save', id: 'scout', text: 'my text' });
+  again.deliver(dataMessage(withOverride('scout', 'my text')));
+  again.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT });
+  assert.equal('draft' in again.saved(), false, 'a confirmed Save left the draft behind');
+  assert.match(detailText(again), /Saved\./);
+});
+
+test('Cancel puts back the text the server uses and drops the draft; opening another row and closing the pane drop it too; the open row itself stays kept', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  const shippedText = (inDetail(page, 'textarea')[0] as DomElement).value;
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'changed');
+  page.click(page.button('Cancel'));
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, shippedText);
+  assert.equal('draft' in page.saved(), false, 'Cancel left the draft');
+  assert.equal(page.saved().open, 'prompt:scout');
+
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'changed again');
+  open(page, 'The BA');
+  assert.equal('draft' in page.saved(), false, 'opening another row kept the draft of the first');
+  assert.equal(page.saved().open, 'prompt:ba');
+  open(page, 'The scout');
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, shippedText, 'the draft came back after another row was opened');
 });
 
 // ----- WHAT THE TEST SAW WHEN THE BEHAVIOUR WAS REMOVED

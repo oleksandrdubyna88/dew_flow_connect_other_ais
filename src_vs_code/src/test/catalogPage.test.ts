@@ -85,7 +85,7 @@ function told(running: Running): readonly unknown[] {
   return running.page.posted.filter((m) => m['type'] === 'tab').map((m) => m['id']);
 }
 
-test('the body draws the six tabs and every sub-tab, place-neutral — no place in the paint key', () => {
+test('the body draws every tab and every sub-tab, place-neutral — no place in the paint key', () => {
   const body = catalogBody(state());
 
   for (const tab of CATALOG_TABS) {

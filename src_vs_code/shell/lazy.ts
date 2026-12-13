@@ -72,12 +72,21 @@ export interface ChatModule extends Pick<ShellModule, 'command' | 'start' | 'dea
  */
 export type InstallModule = Pick<ShellModule, 'command' | 'start' | 'deactivate'>;
 
+/** What the pages module gives the Settings host (`src/embeddedPages.ts` uses it; it is declared here because the shell may import nothing of `src`). */
+export interface EmbeddedDoor {
+  /** Takes what a page posted: the page id and the raw message; the answer goes through `send`. A handler's own failure is answered to the page; this rejects only for a defect. */
+  readonly hear: (page: unknown, raw: unknown, send: (message: Readonly<Record<string, unknown>>) => void) => Promise<void>;
+  /** Whether the Plans tab is the shown tab of a visible Settings panel. */
+  readonly plansShown: (shown: boolean) => void;
+}
+
 /**
- * What the pages module exports (v2 epoch 4 E4 s1): `command` runs `coai.openPage`, and `restorePanel` takes over a `coaiPage` tab after a reload. There is no `start`: nothing of
- * the pages runs until a person opens one.
+ * What the pages module exports. The pages are tabs of the Settings page (v2 epoch 4 E4 and E5, moved by todo/PLAN_settings_tabs.md): `embedded` gives the Settings page the door to their hosts, and
+ * `restorePanel` takes a `coaiPage` editor tab that an older window left behind, closes it and opens Settings on its tab. There is no `command` and no `start`: nothing of the pages runs until a tab is shown.
  */
-export interface PagesModule extends Pick<ShellModule, 'command' | 'deactivate'> {
+export interface PagesModule extends Pick<ShellModule, 'deactivate'> {
   readonly restorePanel: (context: vscode.ExtensionContext, panel: vscode.WebviewPanel, state: unknown) => void | Thenable<void>;
+  readonly embedded: (context: vscode.ExtensionContext) => EmbeddedDoor;
 }
 
 /** What a `runtime` module exports: the one `HostRuntime` of the host (`src/runtimeState.ts`); this file never names its type. */

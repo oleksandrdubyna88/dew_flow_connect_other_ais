@@ -2,11 +2,11 @@ import { basename, isAbsolute, join, relative } from 'node:path';
 
 /**
  * The host of the Plans page (v2 epoch 4 E5 s2 t1): it finds the plans of the open folders, starts `coai-mcp --plan-tree` for the plan the page shows, and reads it again when a plan file
- * changes or on a poll — while the page is visible, and never otherwise. The editor's own objects (the folders, the disk, git, the server, the clock, the file watcher, the folder dialog) arrive
+ * changes or on a poll — while the Plans tab of the Settings page is the shown tab of a visible Settings panel, and never otherwise. The editor's own objects (the folders, the disk, git, the server, the clock, the file watcher, the folder dialog) arrive
  * through {@link PlansPorts}, so everything here runs in a test with a fake of each.
  *
  * <p><b>Nothing here starts until a page says `ready`.</b> The module that holds this class is loaded by the first open of the page (never at activation), and a page that has never said
- * `ready` has no watcher, no timer and no process. A hidden page is the same: the panel's `visible` is read, and a panel that is not shown has everything stopped.</p>
+ * `ready` has no watcher, no timer and no process. A hidden tab is the same: the Settings page tells this host through {@link PlansHost.shown} whether its panel is visible AND the Plans tab is the held place, and a tab that is not shown has everything stopped.</p>
  *
  * <p><b>Security (SPEC section E).</b> A folder is one element of an argument list, never a part of a shell line; and a folder is read only when this host listed it (found in a workspace folder, or
  * chosen by the person in the folder dialog), so a page cannot make the server read a folder it names itself. A plan's own text is data: it is passed on as it came, and the page shows it as text.</p>
@@ -48,13 +48,6 @@ export interface RunResult {
   readonly code: number;
   readonly output: string;
   readonly ended?: string;
-}
-
-/** The part of a panel this host reads: whether it is shown, and when that changes or it is closed. */
-export interface Tracked {
-  readonly visible: boolean;
-  onDidChangeViewState(listener: () => unknown): Disposable;
-  onDidDispose(listener: () => unknown): Disposable;
 }
 
 export interface PlansPorts {
@@ -231,7 +224,8 @@ function labelOf(ports: PlansPorts, path: string): string {
 }
 
 export class PlansHost {
-  private readonly panels = new Set<Tracked>();
+  /** Whether the Plans tab is the shown tab of a visible Settings panel, as the Settings page last said ({@link PlansHost.shown}). */
+  private shownNow = false;
   private say: Say | undefined;
   private ready = false;
   private plans: Plan[] = [];
@@ -254,20 +248,20 @@ export class PlansHost {
 
   constructor(private readonly ports: PlansPorts) {}
 
-  /** Tells the host of a panel of the page: it is read for `visible`, and a change of it or its closing stops or restarts the watching. */
-  track(panel: Tracked): void {
-    this.panels.add(panel);
-    const changed = panel.onDidChangeViewState(() => { this.viewChanged(); });
-    const closed = panel.onDidDispose(() => {
-      this.panels.delete(panel);
-      changed.dispose();
-      closed.dispose();
-      this.viewChanged();
-    });
+  /**
+   * The Settings page says whether the Plans tab is the shown tab of a visible Settings panel: a change stops or restarts the watching (a hidden tab has no watcher, no timer and no process, and a
+   * search it stopped runs again at the next show). The same value twice changes nothing.
+   */
+  shown(visible: boolean): void {
+    if (visible === this.shownNow) {
+      return;
+    }
+    this.shownNow = visible;
+    this.viewChanged();
   }
 
   private visible(): boolean {
-    return [...this.panels].some((one) => one.visible);
+    return this.shownNow;
   }
 
   private viewChanged(): void {
@@ -467,11 +461,11 @@ export class PlansHost {
 
       return;
     }
-    this.shown(folder, await this.ports.run(executable, ['--plan-tree', folder, '--json'], READ_TIMEOUT_MS), force, ticket);
+    this.told(folder, await this.ports.run(executable, ['--plan-tree', folder, '--json'], READ_TIMEOUT_MS), force, ticket);
   }
 
   /** What the page is told of one run of the server: the tree, or the sentence of what went wrong. */
-  private shown(folder: string, result: RunResult, force: boolean, ticket: number): void {
+  private told(folder: string, result: RunResult, force: boolean, ticket: number): void {
     const tree = result.code === 0 ? treeOf(result.output) : undefined;
     if (tree === undefined) {
       this.problem(folder, result.code === 0 ? 'The server answered with text that is not a plan tree.' : sentenceOf(result), force, ticket);
