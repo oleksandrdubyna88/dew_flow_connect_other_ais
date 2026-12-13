@@ -22,7 +22,7 @@ dod:
   - id: d6
     item: "--only-episode with the episode of both scenes writes the bundle with that id in the identity block and in bundle.json; with a seam whose scene before is of another episode it is refused and no folder, no file and no frame is made"
   - id: d7
-    item: "the pull request of this story in jinx_studio is merged by the agent only under the merge rule of the SPEC (section I, the answer of the owner to question 5): the Studio tests and the coai gate on the exact head, recorded in the body with the head and the base; a moved commit means a new run before the merge"
+    item: "the pull request of this story is opened and gated when the story is done, and is NOT merged then: it waits for the live contract test of story 3 and merges at the end of story 3, under the merge rule (SPEC, section I; s3 t4); story 3 is built on this branch, and s4 takes the dossier command from it and names the commit"
   - id: d8
     item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
   - id: d9

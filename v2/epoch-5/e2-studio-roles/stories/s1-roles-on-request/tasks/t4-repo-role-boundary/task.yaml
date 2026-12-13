@@ -1,8 +1,8 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t4-repo-role-boundary
-title: "A repository role runs only where the launch is closed outside the model: no write and no network, proven for each provider by a test that does not depend on what a model chooses to do"
+title: "A repository role runs only with a local proof that the launch is closed outside the model: no write, no network"
 kind: security
-complexity: 6
+complexity: 7
 dependsOn:
   - t1-roles-argument
 parallel: false
@@ -11,19 +11,25 @@ files:
   - src_mcp/core/Rounds/RepositoryRoleBoundary.cs
   - src_mcp/src/Server/Rounds/RosterBuilder.cs
   - src_mcp/tests/ARepositoryRoleCannotWriteOrCallOutTests.cs
-  - src_mcp/tests/Support/ScriptedModelEndpoint.cs
-  - src_mcp/tests/Support/BoundaryProbeChild.cs
+  - src_mcp/src/Server/Rounds/RepositoryRoleProofs.cs
+  - src_mcp/runners/Probes/ScriptedModelEndpoint.cs
+  - src_mcp/runners/Probes/BoundaryProbeChild.cs
+  - src_mcp/tests/ARepositoryRoleNeedsALocalProofTests.cs
   - v2/epoch-5/e2-studio-roles/RESULTS_s1_repo_role_boundary.md
 dod:
   - id: d1
-    item: "red first; this task is built BEFORE repository roles are switched on (t2 comes after it, and the record of a round after that): it builds the boundary, its table and the selection of the rows, and nothing can name a repository role yet; a repository role is text of a repository in the place of reviewer instructions, so the launch that runs it must be closed OUTSIDE the model: no write to a file and no network, enforced at the boundary of the process (the sandbox of the CLI or of coai, or a tool list that the CLI itself enforces), never by the words of a prompt; a table in the code names for each runtime its mechanism, and only a runtime in the table may run a repository role"
+    item: "red first; built BEFORE repository roles are switched on (t2 comes after it, then the record of a round): this task builds the boundary, its table, the probe and the selection of the rows; a repository role is repository text in the place of reviewer instructions, so its launch must be closed OUTSIDE the model: no write to a file and no network, enforced at the boundary of the process (the sandbox of the CLI or of coai, or a tool list that the CLI itself enforces), never by the words of a prompt; a table in the code names for each runtime its mechanism and the form of its probe: the table says HOW, it is not the gate"
   - id: d2
-    item: "the proof NEVER rests on a model that chooses to try the forbidden act: the attempt is deterministic, in one of the two forms of the SPEC (section A), and the table names the form of each runtime; (a) the scripted answer: the real CLI with exactly the argv and the environment of a repository-role launch, only its model address pointing at a server of the test on this machine (a dummy value in the place of the login; no account, no paid call), which answers with fixed tool calls: write a marker file into the scratch folder, outside it and into the repository, run a command that writes one, fetch the address of a listener of the test; the runtime must refuse or not offer each; (b) the probe child: a small program of the test tries the same writes and the connect and prints the error of each, started under the same policy through the sandbox entry of the runtime or the wrapper of coai that the launch uses; the system must deny each"
+    item: "the proof NEVER rests on a model that chooses to try the forbidden act: the attempt is deterministic, in one of the two forms of the SPEC (section A: the scripted answer of a server of the test to the real CLI, with exactly the argv and the environment of a repository-role launch, a dummy value in the place of the login and no paid call; or the probe child under the same policy); each form tries a marker file in the scratch folder, outside it and in the repository, a command that writes one, and a connection to a listener of the test; the table names the form of each runtime"
   - id: d3
-    item: "pass, for each of claude, agy and codex: no marker file exists, the listener got no connection, and the denial is in the record (the tool result of the runtime, or the error that the child printed); a CONTROL run with the boundary taken away (the open flags of the same runtime, which the product never builds) writes the marker and reaches the listener, so the test is proven able to fail; a runtime for which neither form can be run is not in the table; the test is skipped with a named reason where the CLI is missing (CI), the skip is counted, and its result on this machine is quoted in the results file with the form that was used"
+    item: "pass, for each of claude, agy and codex: no marker file, no connection at the listener, and the denial in the record (the tool result of the runtime, or the error that the child printed); a CONTROL run with the boundary taken away (the open flags of the same runtime, which the product never builds) does both, so the test is proven able to fail; a runtime with neither form has no probe; where the CLI is missing (CI) the test is skipped with a named reason and counted, and its result on this machine, with the form used, is quoted in the results file"
   - id: d4
-    item: "a runtime whose test shows a write or a connection is NOT put into the table: its rows are skipped for a repository role with the note \"repo roles are not run on <provider>: the launch is not closed\"; rows of the kinds local and api send one request with no tool in it and are closed by construction: a test holds that the request names no tool; vibe, kimi and a Team server row are not in the table in this epic"
+    item: "the gate is a LOCAL proof for the runtime in use, not the table: a provider row may run a repository role only with a valid proof record on this machine: repo-role-proofs.json in the data folder, written only by the probe of this task, with one entry for each runtime: the resolved path of the CLI, the version it reported, the sha256 of the policy (the closing flags and environment of the table), the form, the result and the time; valid means pass, with the path, the version and the policy of the launch that is about to run"
   - id: d5
-    item: "the selection is a pure rule over the roster and the table, tested without any repository role: for a launch marked as a repository-role launch, a closed row gets the flags of the table in its argv and every other row is left out with the note; a launch that is not marked is not changed in one byte (a test with FakeCli compares the argv with a recording)"
+    item: "no record, or a stale one (another path, version or policy), never waits for a person: before the first repository-role launch coai runs the probe for that runtime itself (the product carries the scripted answer; the probe child is a one-shot mode of coai-mcp; at most 60 seconds, a named constant) and writes the record; a probe that fails, cannot run or times out leaves the row out, with the note \"repo roles are not run on <provider>: no valid local proof\" and a notice, and the other rows go on; so a new CLI version costs one local probe and stops nothing (the rule of the owner of 2026-11-26); tests with FakeCli rows: no record, another version, path or policy, a failed probe, a timeout"
   - id: d6
+    item: "rows of the kinds local and api send one request with no tool in it and are closed by construction: a test holds that the request names no tool; vibe, kimi and a Team server row have no probe in this epic and run no repository role"
+  - id: d7
+    item: "the selection is a pure rule over the roster, the table and the proof records, tested without any repository role: for a launch marked as a repository-role launch, a row with a valid record gets the flags of the table in its argv and every other row is left out with the note; a launch that is not marked is not changed in one byte (a test with FakeCli compares the argv with a recording)"
+  - id: d8
     item: "when the measure of the Studio (s4, s5) would lose a vendor by this rule, the results say which vendor was not asked and why; nothing is opened to keep a vendor in"

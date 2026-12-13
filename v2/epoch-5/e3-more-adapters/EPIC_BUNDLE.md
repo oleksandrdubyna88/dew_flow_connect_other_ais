@@ -1,7 +1,7 @@
 # Plan bundle: v2 epoch 5 e3-more-adapters
 
-> Generated for the coai plan gate from the files next to this one. It holds the plan as it is now: SPEC.md, epic.yaml, every story.yaml and task.yaml in full, and the lines of the epoch BUDGET.md with the 50 h fit of this epic (the owner's limit of 2026-12-02).
-> **Left out, to stay under 90 KB; none of it changes what is built:** the sections of SPEC.md that only record how the plan got here ("Plan gate round 1 (2026-12-13)", "Plan gate round 2 (2026-12-13)"); of [BUDGET.md](../BUDGET.md) the owner's questions and answers, the lanes and cuts of the other epics, and sections 6 to 12 (what moves later, the checklists, the risks of the epoch, how the plan was made, what each gate round did to the hours); and the first comment line of each YAML file.
+> Generated for the coai plan gate from the files next to this one: SPEC.md, epic.yaml, every story.yaml and task.yaml in full, and the lines of the epoch BUDGET.md with the 50 h fit of this epic.
+> **Left out, to stay under 90 KB; none of it changes what is built:** the sections of SPEC.md that only record how the plan got here ("Plan gate round 1 (2026-12-13)", "Plan gate round 2 (2026-12-13)"); of [BUDGET.md](../BUDGET.md) everything else (the owner's questions and answers, the other epics, sections 0 and 6 to 12); the first comment line of each YAML file.
 
 ## SPEC.md
 
@@ -754,7 +754,7 @@ dod:
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
 | [E3 rust and python](../e3-more-adapters/SPEC.md) | s1-measure 3.75 · s2-stack-table 6.25 · s3-boundary 7.25 · s4-rust 7.25 · s5-python 7.5 · s6-proof 4.5 | 36.5 | 17 |
-| **Sum** | 21 stories | **139.0** | **59** |
+| **Sum** | 21 stories | **140.0** | **60** |
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|

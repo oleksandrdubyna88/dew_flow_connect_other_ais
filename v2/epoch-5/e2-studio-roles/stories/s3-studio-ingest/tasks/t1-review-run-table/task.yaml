@@ -9,12 +9,14 @@ security: false
 files: []
 dod:
   - id: d1
-    item: "jinx_studio · tools/studio/Studio.Db/Migrations/550_review_run.sql (the highest migration today is 540): review_run with id, at, subject, inputs_sha, content_sha, bundle_dir, coai_session, round_no, verdict, providers_json, accepted, rejected, written, client_key UNIQUE and tx_id; STRICT and insert-only by triggers, like scene_issue"
+    item: "jinx_studio · tools/studio/Studio.Db/Migrations/550_review_run.sql (the highest migration today is 540): review_run with id, at, subject, inputs_sha, content_sha, bundle_dir, coai_session, round_no, verdict, providers_json, source (live or hold_copy: where the round was read from), accepted, rejected, written, client_key UNIQUE and tx_id; STRICT and insert-only by triggers, like scene_issue"
   - id: d2
     item: "the client_key of a run is the round key, made from the coai session and the round number, and it is UNIQUE: one round has one run row, whoever writes first"
   - id: d3
-    item: "a store type (ReviewRunStore) adds and reads rows; \"was this input reviewed\" is one query by inputs_sha"
+    item: "every column that comes from coai is a member of the --findings contract (coai s1 t3): verdict, providers_json (its top-level providers as a JSON array; [] for a round with zero findings), coai_session and round_no; a test fails when the contract fixture lacks a member for one of them"
   - id: d4
-    item: "growth: one row of about 400 bytes for each ingested round; at 20 reviews a day that is about 3 MB a year; kept forever, with the database"
+    item: "a store type (ReviewRunStore) adds and reads rows; \"was this input reviewed\" is one query by inputs_sha"
   - id: d5
+    item: "growth: one row of about 400 bytes for each ingested round; at 20 reviews a day that is about 3 MB a year; kept forever, with the database"
+  - id: d6
     item: "tests on a scratch database: the migration runs on an empty database and on a copy of the schema at 540; an update and a delete of a row are refused"

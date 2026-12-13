@@ -17,6 +17,6 @@ dod:
   - id: d4
     item: "the four clean pairs are joins that a person looked at and found smooth: two that look alike and two with a change that is allowed (a camera move that keeps the place); they are not chosen by the best pixel number alone"
   - id: d5
-    item: "every pair of the measure is of ONE episode, episode 1 (the condition of the owner, 2026-12-13): the answer sheet names the episode id of each defect and of each clean pair, and each dossier of the measure is made with --only-episode and that id; a seam defect of the log that is not of episode 1 is not measured, and the sheet and the results say how many defects were measured"
+    item: "every pair of the measure is of episode 1 (the condition of the owner, 2026-12-13): the answer sheet names the episode id of each defect and each clean pair, each dossier is made with --only-episode, and a seam defect of the log that is not of episode 1 is not measured (the sheet and the results say how many were)"
   - id: d6
     item: "no role file and no answer sheet is copied into the coai repository"

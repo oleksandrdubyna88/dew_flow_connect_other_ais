@@ -1,6 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-end-to-end
-title: "The whole road: the dossier and the review read-only on the real data, then the ingest on a scratch Studio instance: issues as consultant, and a second ingest that writes nothing"
+title: "The whole road: dossier and review read-only on the real data, then the ingest on a scratch Studio: issues as consultant, written once"
 kind: test
 complexity: 5
 dependsOn:
@@ -11,7 +11,7 @@ files:
   - v2/epoch-5/e2-studio-roles/RESULTS_e2_proof.md
 dod:
   - id: d1
-    item: "the bundle that waits for the owner is made from the REAL data, read-only: studio review dossier --seam for the known seam against the real database, which the command opens for reading, into the real output folder; review_document reviews that bundle with roles repo:StudioSeam and the round is resolved; then studio review ingest --dry-run --hold against the real database, opened for reading: it proves the binding, prints the issues it would write, and writes the claim of this round into the bundle folder; the row counts of every table of the real database are the same before and after, and the proof compares them; at most 6 paid model calls; the frames go only to a vendor the owner allowed (BUDGET.md question 3), and with no allowed vendor this round is run with --no-frames and the text role repo:StudioSeamText, and the file says so"
+    item: "the bundle that waits for the owner is made from the REAL data, read-only: studio review dossier --seam for the known seam against the real database (opened for reading) into the real output folder; review_document reviews that bundle with roles repo:StudioSeam and the round is resolved; then studio review ingest --dry-run --hold against the real database, opened for reading: it proves the binding, prints the issues it would write, and writes the claim of this round; the proof compares the row counts of every table of the real database before and after; at most 6 paid model calls; frames go only under the yes of the owner (BUDGET.md question 3; SPEC, section E), and with no vendor that may get frames this round is run with --no-frames and the text role repo:StudioSeamText, and the file says so"
   - id: d2
     item: "the WRITE is proven on a scratch instance of the Studio (scratch-instance.sh, a copy of the same data, so the same seam gives the same inputs sha): the same recorded round is ingested there, against the copy of the bundle"
   - id: d3

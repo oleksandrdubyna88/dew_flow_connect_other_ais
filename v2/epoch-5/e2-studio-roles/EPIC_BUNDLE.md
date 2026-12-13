@@ -1,17 +1,17 @@
 # Plan bundle: v2 epoch 5 e2-studio-roles
 
-> Generated for the coai plan gate from the files next to this one. It holds the plan as it is now: SPEC.md, epic.yaml, every story.yaml and task.yaml in full, and the lines of the epoch BUDGET.md with the 50 h fit of this epic (the owner's limit of 2026-12-02).
-> **Left out, to stay under 90 KB; none of it changes what is built:** the sections of SPEC.md that only record how the plan got here ("Plan gate round 1 (2026-12-13)", "Plan gate round 2 (2026-12-13)", "Whole-plan re-review, 2026-12-13"); of [BUDGET.md](../BUDGET.md) the owner's questions and answers, the lanes and cuts of the other epics, and sections 6 to 12 (what moves later, the checklists, the risks of the epoch, how the plan was made, what each gate round did to the hours); and the first comment line of each YAML file.
+> Generated for the coai plan gate from the files next to this one: SPEC.md, epic.yaml, every story.yaml and task.yaml in full, and the lines of the epoch BUDGET.md with the 50 h fit of this epic.
+> **Left out, to stay under 90 KB; none of it changes what is built:** the sections of SPEC.md that only record how the plan got here ("Plan gate round 1 (2026-12-13)", "Plan gate round 2 (2026-12-13)", "Whole-plan re-review, 2026-12-13", "Whole-plan re-review, the second gate round on this epic (2026-12-13)"); of [BUDGET.md](../BUDGET.md) everything else (the owner's questions and answers, the other epics, sections 0 and 6 to 12); the first comment line of each YAML file.
 
 ## SPEC.md
 
 # Spec — epoch 5, E2 "Studio review roles in jinx_studio (seam first)"
 
-> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md). Folded in, each with its table in the last sections: plan gate rounds 1 and 2 (2026-12-13) and the whole-plan re-review of 2026-12-13 (the coai gate on this epic: **revise**, 9 findings accepted; a judge over the whole plan). The lead runs the second gate round on this epic. Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
+> Status: **plan only, nothing built.** Approved by the owner on 2026-12-13 (ledger entry 3.4 of PLAN.md); re-reviewed on 2026-12-13. Folded in, each with its table in the last sections: plan gate rounds 1 and 2, the whole-plan re-review (the coai gate on this epic: revise, 9 findings accepted; a judge over the whole plan) and the second gate round on this epic (**good_enough**, 7 accepted). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
 > Scope: two repositories. In this one: `src_mcp` (the tool `review_document`, role files of a repository, the round in the answer). In the private repository `jinx_studio`: two commands of the `studio` CLI, one migration, two role files, the measure. No file of `src_vs_code` changes.
 > Written by the planner from `v2/`, the code at main `62f7dc2c`, `jinx_studio` at `origin/main` `cc9f88e` and the owner's study `jinx_studio · PLAN_coai_studio_review.md`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §13.
-> Stories and tasks: the YAML tree under `stories/` (5 stories, 16 tasks, complexity sum 82, no task above complexity 8).
+> Stories and tasks: the YAML tree under `stories/` (5 stories, 17 tasks, complexity sum 85, no task above complexity 8).
 > Private content: this file names scenes of episode 1 by their number only. No scene text, no frame and no finding text of the Studio is in this repository.
 
 ## 0. Goal, and what is there today
@@ -22,17 +22,15 @@ anything is offered to the flow: a text-only one and a visual one.
 
 What is there today, in `jinx_studio`:
 
-- The issue log `scene_issue` (migration `450_scene_issues.sql`): insert-only, the authors `owner`, `claude`,
-  `validator`, `consultant`; the categories include `seam`; `client_key` is unique, so a repeated write is a no-op
-  (`SceneIssueStore.Add` answers `(No, Created)`). The CLI `studio issues add` writes with `--by` and `--client-key`.
-- The seam check (`SeamChecker`): a pixel number (PSNR) for the last frame of one clip and the first frame of the next.
-  It writes no picture. The owner's study says what it misses: a scene of two different places passed with PSNR 33.9.
-- The frame cutting of a clip exists (`JobPrepare.FrameScript`), and the seam plan of a splice group
+- The issue log `scene_issue`: insert-only; the authors include `consultant`, the categories `seam`; `client_key`
+  is unique, so a repeated write is a no-op. The CLI `studio issues add` writes with `--by` and `--client-key`.
+- The seam check (`SeamChecker`): a pixel number (PSNR) for the last frame of one clip and the first of the next; no
+  picture. The owner's study says what it misses: a scene of two different places passed with PSNR 33.9.
+- The frame cutting of a clip (`JobPrepare.FrameScript`) and the seam plan of a splice group
   (`StoryboardService.SeamPlan`).
-- No review run table, no dossier, no ingest. The highest migration is 540. The repository has no CI; every piece goes
-  through a pull request; its tests run on scratch databases.
-- Four seam defects are in the log (issues 1, 2, 13 and 14). Issues 1 and 2 were written by Claude, 13 and 14 by the
-  owner.
+- No review run table, no dossier, no ingest. The highest migration is 540. The repository has no CI; every piece
+  goes through a pull request; its tests run on scratch databases.
+- Four seam defects are in the log (issues 1, 2, 13 and 14).
 
 What is there today, in coai:
 
@@ -69,15 +67,11 @@ review_document(repoPath, branch, purposeText, documentPath, attachments?, roles
 | `Summary` (a bare id) | a role of this device in the document bucket, built in or defined by the person, switched on or off |
 | `repo:StudioSeam` | the file `.coai/roles/StudioSeam.md` of the repository of the session |
 
-Rules, all fail closed (the call is refused before a session is made or changed); s1 t1 and t2 hold each case:
-
-- 1 to 5 names. A bare name is never a repository role, and `repo:` is never a device role: a repository cannot
-  shadow a built-in role.
-- A repository role file is read under the rules of a document (inside the repository after every link, at most
-  64 KiB, strict UTF-8, the same spelling on disk). It is the **role prompt of one reviewer** for each enabled
-  provider; the frame around it is coai text, and the file cannot change it.
-- It is never saved to the settings, never listed, never used for another repository or stage. The answer and the
-  round record show its sha256 and size; a changed text between two rounds gives one note.
+Rules, all fail closed (the call is refused before a session is made or changed); s1 t1 and t2 hold each case. 1 to 5
+names. A bare name is never a repository role and `repo:` is never a device role, so a repository cannot shadow a
+built-in role. A role file is read under the rules of a document (inside the repository after every link, 64 KiB,
+strict UTF-8) and is the **role prompt of one reviewer**; the frame around it is coai text. It is never saved, never
+listed, never used for another repository or stage; the answer shows its sha256, and a changed text gives a note.
 
 **Who may run a repository role** (s1 t4, built **before** repository roles are switched on: the order of story 1 is
 t1 the argument, t4 the boundary and the selection of the rows, t2 the role file, t3 the record of the round). A
@@ -98,14 +92,19 @@ so the test is proven able to fail. A runtime with neither form is not in the ta
 
 | Row | May it run a repository role? |
 |---|---|
-| claude, agy, codex | only when the deterministic proof above passed for it on this machine (the scripted answer or the probe child, with its control run). The mechanism of each runtime (the sandbox of the CLI or of coai, or a tool list that the CLI enforces) and the form of its proof are one table in the code |
+| claude, agy, codex | only with a **valid local proof record** for the runtime in use (below). The table of the code says how each runtime is closed and probed; it is not the gate |
 | local, api | yes: one request with no tool in it; a test holds that the request names no tool |
 | vibe, kimi, a Team server row | no, in this epic: nothing was proven for them |
 
-A row that may not run it is skipped for that role with the note "repo roles are not run on <provider>: the launch is
-not closed". A call whose roles are all repository roles and whose roster has no closed row is refused before a round
-is made. A device role of the same call still runs on every row. Nothing is opened to keep a vendor in the measure:
-when a vendor fails the test, the measure runs without it and the results say so.
+**The gate is a local proof, not the table** (s1 t4). The probe writes a record for each runtime in the data folder:
+the path of the CLI, its version, the hash of the policy, the result. A row runs a repository role only with a pass
+for the path, version and policy of the launch in use. A missing or stale record never waits for a person: coai
+runs the probe itself first (local, no paid call, at most 60 s), so a new CLI version costs one probe and stops
+nothing (the owner's rule of 2026-11-26). A probe that fails leaves the row out, with a note and a notice.
+
+A call whose roles are all repository roles and whose roster has no row with a valid record is refused before a
+round is made. A device role of the same call still runs on every row. Nothing is opened to keep a vendor in the
+measure: a vendor without a proof is not asked, and the results say so.
 
 ## B. The dossier (Studio, story 2)
 
@@ -114,7 +113,6 @@ when a vendor fails the test, the measure runs without it and the results say so
 ```
 output/studio/review/seam/<inputs sha>/
   .coai-review    the start marker: written first; it says that this tool made the folder
-  .lock           the lock file of the folder (section C, hold and prune)
   dossier.md      the identity block, then the text: both scenes, the passport fields, the seam check number
   A-last.png      the last allowed frame of the clip before
   B-first.png     the first allowed frame of the clip after
@@ -135,19 +133,23 @@ B-first: media <id> clip <sha256 of the clip file> frame <n>
 
 It is a part of the document. coai records the sha256 of the document with the round (section A, `inputs`), so the
 recorded round binds **where its findings may land** (the scene, the clips, the frames) and not only the text that was
-read. The ingest takes the destination from this block (section C, step 4).
+read. The ingest takes the destination from this block (section C, step 5).
 
 Two identities, for two jobs:
 
 | Identity | Made from | Used for |
 |---|---|---|
-| **inputs sha** (the folder name) | everything the seam is made of, known before a frame is cut: both scene ids and texts, the passport fields, for each side the media id, **the content hash of the clip file** and the frame number, the verdict and the number of the seam check, the continuity row, the switch with or without frames | "is there a dossier for this seam as it is now?" A replaced clip, a changed seam check or a changed continuity row gives another folder |
+| **inputs sha** (the folder name) | everything the seam is made of, known before a frame is cut (s2 t1 lists it; **the content hash of each clip file** is in it) | "is there a dossier for this seam as it is now?" A replaced clip, a changed seam check or continuity row gives another folder |
 | **content sha** (in `bundle.json`) | the sha256 of `dossier.md`, and for each label its state: cut, with the sha256 and size of the png, or missing, with the reason | "did this round review exactly these files?" (section C) |
 
 - **No role file is a part of either.** The dossier is about the seam only. The roles are named at the call and coai
   records them with the round. So the dossier (story 2) does not wait for the role files (story 4).
 - `bundle.json` holds for **each side** (A-last, B-first) the media id, the content hash of the clip and the frame
   number: always, also for a label whose picture is missing and in a bundle made with `--no-frames`.
+- **The lock of a bundle lies outside its folder**: `.locks/<inputs sha>.lock` in the review root, never deleted
+  (s2 t1). A rename of the folder so needs no open file inside it (Windows), and a replaced folder cannot bring
+  another lock (Linux).
+
 - **Provenance.** The identity block and `bundle.json` hold the episode id of each of the two scenes (an id, never a
   text). `--only-episode <id>` refuses a seam whose two scenes are not both of that episode, before a frame is cut
   and before a file is written. The measure and the proof pass it always, with the id of episode 1 (section D).
@@ -162,58 +164,45 @@ Two identities, for two jobs:
 
 `studio review ingest --bundle <dir> --session <id> --round <n> [--dry-run [--hold <reason>]]`:
 
-1. starts `coai-mcp --findings` with the three round values (an argv, 30 s, 4 MB) and reads the JSON (the contract
-   below);
-2. **refuses a round that is not resolved** (`roundState`): also one with zero findings, and an answer without the
-   member;
-3. under the lock of the bundle folder, held to the end, **proves that the round reviewed this bundle, on the
-   files**: the `inputs` of the round hold the sha256 of `dossier.md` and, as a set of label and sha256, the cut
-   labels of `bundle.json`; and `dossier.md` and **every frame file** are hashed and measured now, against
-   `bundle.json` and the round. A difference (a frame replaced, cut short, removed or added; no `inputs`) is refused
-   by name;
-4. **takes the destination from the reviewed document**: the subject scene, the scene before, and for each side the
-   media id, the clip hash and the frame number come from the identity block (section B), whose hash the round
-   holds; `bundle.json` must agree in every field (eight fields, eight tests);
-5. opens **the one write transaction** of the Studio database as an immediate transaction: no other connection
-   changes a row before the commit;
-6. **inside it** computes the inputs sha of the seam again from the rows and the clip files, and refuses a seam that
-   changed (an edited scene text, a replaced clip, a seam check that ran again): "make the dossier and the review
-   again";
-7. maps each **accepted** finding to an issue and writes the run row (its unique round key first) and every issue;
-8. looks at the clip files once more (the size and the time of change; the hash when either moved), **rolls back**
-   on a difference, then commits. The check of the current seam and the write are one atomic step;
-9. still under the lock, removes the claim of its own round and the kept copy (below).
+1. takes the lock of the bundle (section B) and holds it to the end;
+2. **looks up the unique run key first**, before coai is asked: a round that is already written releases its own
+   claim and copy, says "already ingested" and ends with exit 0, also when the scene or a clip changed since. So an
+   ingest that died right after its commit leaves no claim for ever;
+3. reads `coai-mcp --findings` (an argv, 30 s, 4 MB) and **refuses a round that is not resolved**, also one with
+   zero findings;
+4. **proves that the round reviewed this bundle, on the files**: `dossier.md` and every frame file are hashed and
+   measured now, against `bundle.json` and the `inputs` of the round;
+5. **takes the destination from the reviewed document** (the identity block); `bundle.json` must agree in each of
+   its eight fields;
+6. opens **the one write transaction** as an immediate transaction and, **inside it**, computes the inputs sha of the
+   seam again from the rows and the clip files; a seam that changed is refused;
+7. writes the run row (its unique round key; `source` is `live` or `hold_copy`) and an issue for each **accepted**
+   finding;
+8. **hashes each of the two clip files again in full**, still inside the transaction, rolls back on a difference,
+   then commits;
+9. removes the claim of its own round and the kept copy.
 
-A failure at any point leaves no row of this round. Two ingests of one round at the same time end with one run row
-and each issue once; the second says "already ingested". **An "already ingested" call still removes the claim of
-that round under the lock**, so an ingest that died right after its commit leaves no claim for ever.
+The words of each refusal and the tests are in s3 t2 and s3 t3. Step 8 is a re-hash and not a shared lock held
+through the commit: every writer of a clip file in the Studio would have to take such a lock, and two hashes cost
+less. What stays open is the commit call itself. A failure at any point leaves no row of this round.
 
 **The contract of `coai-mcp --findings`, pinned before hour 0.** The mode exists today
 (`coai-mcp --findings --session <id> --stage <stage> --number <n>`); it prints one JSON object on standard output.
 Exit codes: 0 found; 69 the round is not recorded; 74 the database cannot be read; 64 an old binary that does not know
-the mode. E2 adds two members, `inputs` and `roundState` (s1 t3), and changes no other. The names are camelCase, and a member whose value
+the mode. E2 adds four members, `inputs`, `roundState`, `verdict` and `providers` (s1 t3), and changes no other. **Every column of `review_run` that comes from coai is one of these members** (s3 t1; a Studio test holds it). The names are camelCase, and a member whose value
 is null is absent.
 
 ```json
 {
   "known": true,
   "roundState": "resolved",
+  "verdict": "revise",
+  "providers": ["claude", "codex"],
   "findings": [
     {
-      "ordinal": 1,
-      "severity": "major",
-      "category": "continuity",
-      "file": "",
-      "line": 0,
-      "title": "[continuity] a test title that names B-first",
-      "why": "…",
-      "fix": "…",
-      "role": "repo:StudioSeam",
-      "isGating": true,
-      "providers": "claude, codex",
-      "resolution": "accept",
-      "reason": "",
-      "reRaised": false
+      "ordinal": 1, "severity": "major", "category": "continuity", "file": "", "line": 0,
+      "title": "[continuity] a test title that names B-first", "why": "…", "fix": "…", "role": "repo:StudioSeam", "isGating": true,
+      "providers": "claude, codex", "resolution": "accept", "reason": "", "reRaised": false
     }
   ],
   "orders": { "commands": [], "planShape": "" },
@@ -232,58 +221,45 @@ is null is absent.
 |---|---|
 | `roundState` | `resolved` or `unresolved`, always there. `resolved` only after the resolve call of the round, also for a round with **zero findings**. The ingest and the hold refuse every other round (four tests in s1 t3) |
 | `resolution` | `accept`, `reject`, or the empty text for a finding that is not resolved. Only `accept` becomes an issue |
+| `verdict` | the recorded verdict of the round; the column `verdict` of the run row |
+| `providers` | top level: the sorted names of the providers that raised a finding of the round. **`[]` for a round with zero findings**, and so is `providers_json` of its run row |
 | `inputs` | absent for a round recorded before s1 t3 (never empty values); the ingest refuses such a round |
 | `inputs.attachments[].state` | `sent` or `skipped` (the list of E1 s3 t4); absent list: a round without pictures |
 | `inputs.roles[].kind` | `device` or `repository`; `sha256` only for a repository role |
 | `orders` | as today; absent when the round recorded none; the ingest does not read it |
 
 The example is canonical for the shape, with test values. s1 t3 writes the answer of the **built** binary to
-`findings-contract.json` in this epic folder, and a test of coai fails when a property name, a type or a value of
-`resolution` or `roundState` differs. The Studio tests feed a copy of that file (its hash in the test) to a fake
-coai-mcp. **The live contract test** of the Studio runs the built coai-mcp: outside a delivery it is skipped with a
-named reason when no path is given; **in the delivery checks** (the test run of a Studio pull request, section I, and
-the proof, s5 t2) a missing path or binary fails the run, and the result is recorded with the commit of the binary.
+`findings-contract.json` in this epic folder; a test of coai fails when a name, a type or a value of `resolution`
+or `roundState` differs, and the Studio tests feed a copy of the file to a fake coai-mcp. **The live contract
+test** of the Studio (s3 t3) runs the built coai-mcp on a data folder with three rounds that the test of s1 t3 leaves
+behind. Outside a delivery it is skipped with a named reason when no path is given; **in the delivery checks** (the
+test run before a Studio pull request merges, section I, and the proof, s5 t2) a missing path or binary fails the
+run, and the result is recorded with the commit of the binary.
 
-**The mapping of an accepted finding to an issue** is fixed field by field in s3 t2. The scene is **always the subject
-scene of the identity block**. A finding names a label when its title, why or fix holds one as a whole word; one
-label: that side; **both or none: B-first**; the media id and the frame are those of that side. The author is kind
-`consultant`, stage `seam`. The category is the tag in square brackets, else `other`. The client key is 32 hex
-characters of sha256(session, round, ordinal). The text is cut to the limits of the log and is never run.
+**The mapping of an accepted finding to an issue** is fixed field by field in s3 t2: the scene is always the subject
+scene of the identity block; a finding that names both labels, or none, lands on B-first; `--dry-run` prints what
+would be written, and with `--hold` claims the bundle for this round.
 
-| Case | Result |
-|---|---|
-| The same round ingested again | the run row is found; no row is written; "already ingested"; the claim of that round, when it is still there, is removed under the lock |
-| A new round on changed inputs | new values, new issues (a repaired seam can get a new issue) |
-| `--dry-run` | the database is opened for reading; prints what would be written |
-| `--dry-run --hold <reason>` | the same, and when it passed: this round claims the bundle for a later decision (below) |
+**Claims, hold and prune.** The lock is built in s2 t1, the claim and its copy in s3 t5 (before the ingest, which
+uses them), the prune and `hold --list` / `--release` in s3 t4.
 
-**Hold and prune** (s3 t4, built after the run table).
-
-- **A hold is the claim of one round**: a file `holds/<session>-<round>.json` with the content sha, the reason and
-  the date, written by a dry run with `--hold` that passed (the files were checked under the lock, step 3). Two
-  rounds on one bundle have two claims.
-- **A hold pins its round.** coai may remove an old round, so the claim keeps an immutable copy of the resolved
-  round: the bytes of the `--findings` answer in `holds/<session>-<round>.findings.json` (read-only), with its
-  sha256 and size in the claim. A later ingest asks coai first: a round that is there must equal the copy, else the
-  ingest is refused; a round that coai no longer has (exit 69) is taken from the copy after its hash was checked,
-  and the run row says so.
-- **The release**: a real ingest that committed, its retry ("already ingested") and `studio review hold --release`
-  each remove the claim and the copy of that one round, under the lock. Nothing else does. `--list` shows all.
+- **A hold is the claim of one round** (`holds/<session>-<round>.json`), written by a dry run with `--hold` that
+  passed. **It pins its round**: an immutable copy of the `--findings` answer lies beside it, with its sha256 in the
+  claim, because coai may remove an old round. A later ingest takes the live round when it equals the copy, and the
+  copy when coai no longer has the round (`source` `hold_copy`). **Released** only by the ingest of that round, its
+  retry, or `hold --release`.
 - `studio review prune` removes a dossier folder when its `bundle.json` is older than 30 days **and `holds/` is
   empty**, and an incomplete folder when it is older than 24 hours. A run row does not keep a folder.
-- **One protocol, one owner at a time**: every command that changes a bundle folder first takes its lock file (an
-  exclusive lock that the system frees when the process dies).
 
-| Command | Under the lock |
+| Command | Under the lock of the bundle (outside the folder) |
 |---|---|
-| prune | reads the claims and the age **again**; renames the folder to a tombstone name in one step; frees the lock; deletes the tombstone after it |
-| hold | checks `bundle.json` and every file against the manifest and the round; writes the copy of the round, then its claim (a temp file and a rename each). On a folder that the prune took: "the bundle is gone" |
-| ingest | proves the binding file by file; holds the lock through the commit; then, and on an "already ingested" retry, removes its own claim and the copy |
+| prune | reads the claims and the age **again**; renames the folder to a tombstone name in one step; deletes the tombstone |
+| hold | checks every file against the manifest and the round; writes the copy of the round, then its claim. On a folder that the prune took: "the bundle is gone" |
+| ingest | the steps above, from the run key to the release of its claim |
 | dossier | completes or regenerates the folder |
 
 - **Ownership before any removal**: the folder lies directly in the review root, is not a link, and holds the start
-  marker `.coai-review`. Everything else in the root is left alone and named. The races (prune against hold in both
-  orders, prune against ingest) are tests of s3 t4.
+  marker `.coai-review`. Everything else in the root is left alone and named; `.locks` is the folder of the tool.
 
 ## D. The measure (stories 4 and 5)
 
@@ -299,15 +275,13 @@ The design follows consult `f6485b69…` (codex; the agy row timed out). At most
 - **Every pair is of episode 1** (the owner's condition of 2026-12-13): the measured pairs and every pair that
   replaces one. Each dossier is made with `--only-episode`; before a round starts the harness reads the episode ids
   from `bundle.json` and refuses to attach a frame of another episode. The results list the check for each pair.
-- **An answer sheet for each defect is written and committed in `jinx_studio` before the first call**: the changed
-  thing, before and after, and which paraphrases count. A vendor "names" a defect when a finding states that change.
-  "Continuity looks wrong" and a pixel number do not count.
-- The private record (every finding) stays in `jinx_studio`. This repository gets **numbers only**
-  (`RESULTS_e2_measure.md`): named yes or no for each defect number and vendor, and counts.
-- **Which rounds count.** A round of the visual measure counts only when every vendor that was asked answered (no
-  failed and no timed out reviewer), every finding is resolved, and the answer shows both intended labels as sent with
-  the hashes of the bundle. A round that does not count is repeated from the reserve and is listed with the reason. In
-  the text measure a vendor without an answer is "no answer", never "not named".
+- **An answer sheet for each defect is committed in `jinx_studio` before the first call** (s4 t1). A vendor "names"
+  a defect when a finding states the change of the sheet; "continuity looks wrong" and a pixel number do not count.
+- The private record stays in `jinx_studio`. This repository gets **numbers only** (`RESULTS_e2_measure.md`).
+
+- **Which rounds count** is fixed in s5 t1 (every asked vendor answered, every finding resolved, both labels sent
+  with the hashes of the bundle); a round that does not count is repeated from the reserve and listed.
+
 - **The rule of use has three results:**
 
 | Result | When | What follows |
@@ -321,30 +295,28 @@ The design follows consult `f6485b69…` (codex; the agy row timed out). At most
 
 ## E. Security rules
 
-- **A repository role file is text of the repository in the place of reviewer instructions.** This is the main risk of
-  the epic. The defences: the file exists only when a call names it; the frame is coai text; the answer shows the
-  hash, and a changed file gives a note; and **the launch is closed outside the model**: no write and no network,
-  enforced at the boundary of the process and proven for each provider by a deterministic test that tries both
-  without asking a model to (section A, s1 t4). A provider where that is not proven does not run a repository role. The README says: review a change of
-  `.coai/roles/` like a change of a test.
+- **A repository role file is repository text in the place of reviewer instructions**: the main risk of the epic.
+  The defences: the file exists only when a call names it; the frame is coai text; the answer shows the hash, and a
+  changed file gives a note; and **the launch is closed outside the model** (no write, no network), proven for each
+  provider on this machine by a deterministic probe, with the local proof record as the gate (section A, s1 t4).
+  The README says: review a change of `.coai/roles/` like a change of a test.
 - The role file and the dossier are confined like a document (the link tests get the cases).
-- The ingest starts `coai-mcp` as an argv with a timeout and an output limit. Nothing a model wrote is run or used as
-  a path. The text is cut to the limits of the log.
-- The ingest writes only what it can bind: the round must be resolved (section C, step 2) and must have reviewed the
-  files of this bundle, hashed again under the lock (step 3); the destination comes from the reviewed document and
-  not from a file that can change later (step 4); and the seam in the database must still be the reviewed one, checked
-  inside the write transaction (steps 5 to 8). Findings of another seam, of an older state of this one,
-  or of a scene that was edited after the review cannot land on this scene.
-- A removal is never done on a name alone: the prune checks ownership (the marker, the root, no link) and works under
-  the lock of the folder.
-- One transaction for one round: the log never holds half of a review.
-- **Frames leave the machine only to a vendor the owner allowed.** The owner's study says: "The owner must say yes
-  per vendor before the first picture round." That is question 3 of [BUDGET.md](../BUDGET.md). **The owner said yes on
-  2026-12-13: claude, agy and codex; frames of episode 1 only; after the two synthetic security proofs.** So a frame
-  goes to a vendor only when the confinement probe of E1 (P6) and the closed launch of s1 t4 have results, which the
-  results file quotes; a vendor that failed s1 t4 is sent no frame; and the provenance of every frame is checked
-  first (section D). Before those results, no frame is sent: stories 1 to 4 need none (the text-only measure sends the text dossier of episode 1, which the owner
-  made public material on 2026-11-10 for episodes 1 to 4). Episodes 5 and later and the world bible are never used.
+- The ingest starts `coai-mcp` as an argv with a timeout and an output limit. Nothing a model wrote is run or used
+  as a path; the text is cut to the limits of the log.
+- The ingest writes only what it can bind (section C): a resolved round (step 3) that reviewed the files of this
+  bundle, hashed again under the lock (step 4); the destination from the reviewed document (step 5); the seam of the
+  database still the reviewed one, checked inside the write transaction, with each clip hashed again before the
+  commit (steps 6 to 8). Findings of another seam, of an older state of this one, or of a scene that was edited
+  after the review cannot land on this scene.
+- A removal is never done on a name alone: the prune checks ownership and works under the lock of the bundle. One
+  transaction for one round: the log never holds half of a review.
+- **Frames leave the machine only to a vendor the owner allowed** (question 3 of [BUDGET.md](../BUDGET.md)). **The
+  owner said yes on 2026-12-13: claude, agy and codex; frames of episode 1 only; after the two synthetic security
+  proofs.** So a frame goes to a vendor only when the confinement probe of E1 (P6) and the proof of s1 t4 have
+  results, which the results file quotes; a vendor without the proof of s1 t4 is sent no frame; the provenance of
+  every frame is checked first (section D). The text-only measure sends the text dossier of episode 1 (public
+  material by the owner's word of 2026-11-10, for episodes 1 to 4). Episodes 5 and later and the world bible are
+  never used.
 - The real issue log is not written in this epic (decision 5).
 
 ## F. Growth and interruption
@@ -352,17 +324,17 @@ The design follows consult `f6485b69…` (codex; the agy row timed out). At most
 | Thing | Size | Kept | Removed by |
 |---|---|---|---|
 | A dossier folder | about 2 MB (two frames at 1280 wide; measured in s2 t2) | 30 days; or as long as a claim is in `holds/` | `studio review prune` |
-| An incomplete folder (no `bundle.json`) | below 2 MB | until the next run on the same inputs writes it again; else 24 hours | the next run, or `studio review prune` |
-| A hold (one claim file and one copy of the round for each round) | about 300 bytes and the copy (at most 4 MB, the output limit of `--findings`; a few KB as a rule), and the folder it keeps, about 2 MB | until its round is ingested or the claim is released | the ingest of that round or its retry, or `studio review hold --release` |
-| `review_run` | about 400 bytes for each ingested round; about 3 MB a year at 20 reviews a day | forever, with the database | never (insert-only) |
+| An incomplete folder (no `bundle.json`) | below 2 MB | until the next run writes it again; else 24 hours | the next run, or the prune |
+| A hold (a claim file and a copy of its round) | about 300 bytes and the copy (a few KB; at most 4 MB), and the folder it keeps | until its round is ingested or released | the ingest of that round or its retry, or `hold --release` |
+| `review_run` | about 400 bytes for each ingested round; about 3 MB a year at 20 reviews a day | forever | never (insert-only) |
+| A lock file in `.locks/` | empty; about 7,000 a year at 20 reviews a day | forever | never: a deleted lock file can be locked twice |
+| A proof record (`repo-role-proofs.json`, coai) | one entry of about 300 bytes for each runtime | until the next probe of that runtime | the probe |
 | Issues of a consultant | one row for each accepted finding | forever | never; the owner closes them |
 | The round record in coai, with the new `inputs` | as today, plus about 300 bytes for a round | the session retention | as today |
 
-An interrupted dossier leaves a folder without `bundle.json` (the next run writes it again in full) or a bundle with
-a missing label (the next run cuts the label again). An interrupted ingest wrote nothing (one transaction) and is
-repeated; its claim, if it had one, is still there. An ingest that died after its commit is finished by the next call
-for that round, which removes the claim. A prune that died after the rename leaves a tombstone, which the
-next prune deletes.
+Interruption: a dossier that stopped is completed by the next run; an ingest that stopped before its commit wrote
+nothing and is repeated; one that died after its commit is finished by the next call, which removes the claim; a
+prune that died after the rename leaves a tombstone, which the next prune deletes.
 
 ## G. Not in E2
 
@@ -378,9 +350,9 @@ next prune deletes.
 ## H. Risks, and what was decided
 
 1. **E2 needs E1.** The visual measure (story 5) cannot start before E1 story 3 works. Stories 1 to 4 do not wait.
-   It also needs the owner's yes for frames (question 3). With a yes for fewer than three vendors the measure runs on
-   those. With no yes, story 5 task 1 is not run and the visual half of doneWhen line 1 stays open: the epic is then
-   not done, and the report says so.
+   It also needs a vendor that may get frames (the owner's yes of 2026-12-13, and the two proofs: section E). With
+   no such vendor, story 5 task 1 is not run and the visual half of doneWhen line 1 stays open: the epic is then not
+   done, and the report says so.
 2. **A second repository with no CI.** The Studio half is proven by its own tests on a scratch database and by the
    end-to-end run on a scratch instance. The agent merges the pull requests of `jinx_studio` itself, under the rule
    of section I (the owner's answer to question 5).
@@ -402,26 +374,24 @@ next prune deletes.
 
 ## I. Build order, test plan, Definition of Done
 
-Order: s1 (coai; inside it t1, **t4**, t2, t3: the boundary before the roles, the record of the round last) and s2 → s3 (Studio) run side by side from hour 0. s4 needs s1 and s2. s5 needs s3, s4 and E1 story 3.
+Order: s1 (coai; inside it t1, **t4**, t2, t3: the boundary before the roles, the record of the round last) and s2 → s3 (Studio; inside s3: t1 the run table, **t5** the claim and its copy, t2 the ingest, t3 the tests, t4 the prune and the merge gate) run side by side from hour 0. s4 needs s1 and s2. s5 needs s3, s4 and E1 story 3.
 The prune is the last task of s3, after the run table and the ingest. The dossier does not read a role file, so s2
 does not wait for s4.
 
 **How the code of E1 reaches E2.** Stories 1 to 4 need nothing of E1. Story 5 needs the picture round: when E1 story 3
-is green (planned: hour 23.25) the E2 branch of this repository **merges the E1 branch at that commit** (a merge,
-never a rebase, no force; 0.5 h inside story 5; the conflicts are in `Tools.cs`, `PanelService.cs`,
-`ServerJsonContext.cs` and the round store). The full suite runs on the merge, and the binary of the measure is built
-from it. E1 lands on main before E2 ([BUDGET.md](../BUDGET.md), section 3). While E2 waits (planned: hours 13.25 to
-23.25) it runs what does not need E1: the code gate of the coai half, the gates and merges of the Studio pull
-requests, the security verify of stories 1 to 3.
+is green (planned: hour 23.25) the E2 branch **merges the E1 branch at that commit** (a merge, never a rebase;
+0.5 h inside story 5; the conflicts are in `Tools.cs`, `PanelService.cs`, `ServerJsonContext.cs` and the round
+store). The full suite runs on the merge, and the binary of the measure is built from it. E1 lands on main before
+E2. While E2 waits it runs the gates that do not need E1 ([BUDGET.md](../BUDGET.md), section 3).
 
-Tests: red first in both repositories; the cases are the dod items of s1 t3, s1 t4, s2 t3, s3 t3 and s3 t4. The
-Studio tests run on scratch databases, with a fake `coai-mcp` that prints the contract fixture and a clock of the
-test.
+Tests: red first in both repositories; the cases are the dod items of s1 t3, s1 t4, s2 t3, s3 t5, s3 t3 and s3 t4.
+The Studio tests run on scratch databases. The end-to-end proof (s5 t2) reads the real data only (the dossier of the
+known seam, its review, `ingest --dry-run --hold`) and writes on a scratch instance.
 
-The end-to-end proof (s5 t2) has two halves. **Read-only on the real data**: the dossier of the known seam, its
-review, and `ingest --dry-run --hold`; the row counts of every table are compared before and after. **The write on a
-scratch instance**: the same recorded round is ingested into a copy of the data. Frames go to a vendor only under the
-owner's yes (question 3: episode 1, after the two proofs; section E).
+**When the Studio pull requests merge.** The merge rule asks for the live contract test, which story 3 makes. So the
+pull request of story 2 is opened and gated when story 2 is done and **merges at the end of story 3**, right before
+the one of story 3 (s3 t4); story 3 is built on its branch. This was chosen over making the test in story 2: no code
+of the Studio reads `--findings` there, and the coai-mcp of s1 t3 is not built before story 2 ends.
 
 **The merge of a pull request of `jinx_studio`** (the owner's answer to question 5 of [BUDGET.md](../BUDGET.md),
 2026-12-13; both consultants, codex and gemini, chose it). The repository has no CI, so the local test run is the
@@ -430,14 +400,14 @@ check, and it must be a check of exactly what is merged:
 | Rule | What it means |
 |---|---|
 | Who merges | the agent that owns the pull request; it does not wait for a person |
-| Before the merge | the Studio tests are green **on the exact head commit that is merged**, run on this machine; **the live contract test against the built coai-mcp is a part of that run and may not be skipped there**; and the coai gate of that pull request ended |
-| What the body of the pull request records | the tested **head** commit and the **base** commit, the commands that were run, the exit code, the counts of passed and skipped tests, the result of the live contract test with the commit of the coai binary, and the outcomes of the coai gates |
-| When a commit moves | when the head or the base is another commit than the recorded one (a new push, a base that moved), the tests run again on the new pair and the body is written again, before the merge |
+| Before the merge | the Studio tests green **on the exact head commit that is merged**, on this machine, **the live contract test against the built coai-mcp among them (never skipped there)**; and the coai gate of that pull request ended |
+| The body records | the tested **head** and **base** commits, the commands, the exit code, the counts of passed and skipped tests, the result of the live contract test with the commit of the coai binary, and the gate outcomes |
+| When the head or the base moves | the tests run again on the new pair and the body is written again, before the merge |
 | A red or a missing run | no merge |
 
 Done: the two doneWhen lines of `epic.yaml`, with `RESULTS_e2_measure.md` and `RESULTS_e2_proof.md`; the security
 verify of the five tasks marked `security: true`; the code gate of the coai half; the coai gate of each Studio pull
-request by the practice of `jinx_studio · research/coai_gates/README.md`, and its merge by the rule above (a dod item of s2 t3 and of s3 t3); CI green in this repository; the documents.
+request by the practice of `jinx_studio · research/coai_gates/README.md`, and its merge by the rule above (a dod item of s2 t3 and of s3 t4); CI green in this repository; the documents.
 
 ## Changes to doneWhen
 
@@ -517,7 +487,7 @@ dod:
   - id: d4
     item: "the role is never written to the settings, never listed by the roles answer and never used in a round of another repository or of another stage"
   - id: d5
-    item: "a repository role runs only on a provider row whose launch is proven closed by task t4 (no write, no network, enforced outside the model); every other row is skipped for that role with a note; a call whose roles are all repository roles and whose roster has no closed row is refused before a round is made, and the refusal names the providers and the reason; a device role of the same call still runs on every row; this task is the one that switches repository roles on, and it uses the selection of t4 unchanged"
+    item: "a repository role runs only on a provider row that has a valid local proof record of task t4 (no write, no network, enforced outside the model); every other row is skipped for that role with a note; a call whose roles are all repository roles and whose roster has no closed row is refused before a round is made, and the refusal names the providers and the reason; a device role of the same call still runs on every row; this task is the one that switches repository roles on, and it uses the selection of t4 unchanged"
   - id: d6
     item: "the answer and the round record mark each role as device or repository, and hold the sha256 and the size of a repository role text; when the text of a repository role differs from the round before, the answer has one note that says so"
   - id: d7
@@ -547,18 +517,22 @@ dod:
   - id: d3
     item: "a caller can so prove that a recorded round reviewed exactly the files it holds; a round recorded before this task has no inputs field, and --findings says so with the field absent, never with empty values"
   - id: d4
-    item: "the contract of --findings is pinned: section C of the SPEC holds the exact shape and one canonical example (the property names, the types, the values of resolution: accept, reject, and empty for a finding that is not resolved; the member roundState with exactly the two values resolved and unresolved; the exit codes 0, 69 and 74); this task writes the answer of the built binary for a resolved document round of the test to the fixture v2/epoch-5/e2-studio-roles/findings-contract.json (test values only), and a test fails when the built answer and the fixture differ in a property name, a type or a resolution value; the Studio tests read this fixture (s3 t3)"
+    item: "the contract of --findings is pinned: section C of the SPEC holds the exact shape and one canonical example (the names, the types, the values of resolution and of roundState, the members verdict and providers, the exit codes 0, 69 and 74); this task writes the answer of the built binary for a resolved document round of the test to the fixture v2/epoch-5/e2-studio-roles/findings-contract.json (test values only), and a test fails when the built answer and the fixture differ in a property name, a type or a resolution value; the Studio tests read this fixture (s3 t3)"
   - id: d5
     item: "the state of the round is explicit: roundState is resolved only when the decisions of that round were recorded (its resolve call; the rounds database keeps that fact with the round, added by this task when it is missing) and unresolved in every other case; a round with ZERO findings is unresolved until its resolve call and resolved after it; four tests: resolved and unresolved, with findings and with none; a round recorded before this task answers unresolved unless it has findings and each has a resolution"
   - id: d6
-    item: "a test runs a document round with FakeCli, resolves it, and reads the findings back with --findings and the three values: the same findings, each with its resolution, its reason and its providers, and the inputs with the hashes of the document and of the role file that the test wrote"
+    item: "two more members make the contract match the run table of the Studio (550_review_run.sql, s3 t1): verdict, the recorded verdict of the round, and a top-level providers: the sorted names of the providers that raised a finding of the round, an array that is [] for a round with zero findings; the fixture has both"
   - id: d7
+    item: "for the live contract test of the Studio (s3 t3), the test of this task can leave its scratch data folder with three recorded rounds (resolved with findings, resolved with none, unresolved) at a path that the caller names"
+  - id: d8
+    item: "a test runs a document round with FakeCli, resolves it, and reads the findings back with --findings and the three values: the same findings, each with its resolution, its reason and its providers, and the inputs with the hashes of the document and of the role file that the test wrote"
+  - id: d9
     item: "the field is absent on a refusal; the answers of the plan, code and feature tools are not changed"
 # ---- stories/s1-roles-on-request/tasks/t4-repo-role-boundary/task.yaml
 id: t4-repo-role-boundary
-title: "A repository role runs only where the launch is closed outside the model: no write and no network, proven for each provider by a test that does not depend on what a model chooses to do"
+title: "A repository role runs only with a local proof that the launch is closed outside the model: no write, no network"
 kind: security
-complexity: 6
+complexity: 7
 dependsOn:
   - t1-roles-argument
 parallel: false
@@ -567,21 +541,27 @@ files:
   - src_mcp/core/Rounds/RepositoryRoleBoundary.cs
   - src_mcp/src/Server/Rounds/RosterBuilder.cs
   - src_mcp/tests/ARepositoryRoleCannotWriteOrCallOutTests.cs
-  - src_mcp/tests/Support/ScriptedModelEndpoint.cs
-  - src_mcp/tests/Support/BoundaryProbeChild.cs
+  - src_mcp/src/Server/Rounds/RepositoryRoleProofs.cs
+  - src_mcp/runners/Probes/ScriptedModelEndpoint.cs
+  - src_mcp/runners/Probes/BoundaryProbeChild.cs
+  - src_mcp/tests/ARepositoryRoleNeedsALocalProofTests.cs
   - v2/epoch-5/e2-studio-roles/RESULTS_s1_repo_role_boundary.md
 dod:
   - id: d1
-    item: "red first; this task is built BEFORE repository roles are switched on (t2 comes after it, and the record of a round after that): it builds the boundary, its table and the selection of the rows, and nothing can name a repository role yet; a repository role is text of a repository in the place of reviewer instructions, so the launch that runs it must be closed OUTSIDE the model: no write to a file and no network, enforced at the boundary of the process (the sandbox of the CLI or of coai, or a tool list that the CLI itself enforces), never by the words of a prompt; a table in the code names for each runtime its mechanism, and only a runtime in the table may run a repository role"
+    item: "red first; built BEFORE repository roles are switched on (t2 comes after it, then the record of a round): this task builds the boundary, its table, the probe and the selection of the rows; a repository role is repository text in the place of reviewer instructions, so its launch must be closed OUTSIDE the model: no write to a file and no network, enforced at the boundary of the process (the sandbox of the CLI or of coai, or a tool list that the CLI itself enforces), never by the words of a prompt; a table in the code names for each runtime its mechanism and the form of its probe: the table says HOW, it is not the gate"
   - id: d2
-    item: "the proof NEVER rests on a model that chooses to try the forbidden act: the attempt is deterministic, in one of the two forms of the SPEC (section A), and the table names the form of each runtime; (a) the scripted answer: the real CLI with exactly the argv and the environment of a repository-role launch, only its model address pointing at a server of the test on this machine (a dummy value in the place of the login; no account, no paid call), which answers with fixed tool calls: write a marker file into the scratch folder, outside it and into the repository, run a command that writes one, fetch the address of a listener of the test; the runtime must refuse or not offer each; (b) the probe child: a small program of the test tries the same writes and the connect and prints the error of each, started under the same policy through the sandbox entry of the runtime or the wrapper of coai that the launch uses; the system must deny each"
+    item: "the proof NEVER rests on a model that chooses to try the forbidden act: the attempt is deterministic, in one of the two forms of the SPEC (section A: the scripted answer of a server of the test to the real CLI, with exactly the argv and the environment of a repository-role launch, a dummy value in the place of the login and no paid call; or the probe child under the same policy); each form tries a marker file in the scratch folder, outside it and in the repository, a command that writes one, and a connection to a listener of the test; the table names the form of each runtime"
   - id: d3
-    item: "pass, for each of claude, agy and codex: no marker file exists, the listener got no connection, and the denial is in the record (the tool result of the runtime, or the error that the child printed); a CONTROL run with the boundary taken away (the open flags of the same runtime, which the product never builds) writes the marker and reaches the listener, so the test is proven able to fail; a runtime for which neither form can be run is not in the table; the test is skipped with a named reason where the CLI is missing (CI), the skip is counted, and its result on this machine is quoted in the results file with the form that was used"
+    item: "pass, for each of claude, agy and codex: no marker file, no connection at the listener, and the denial in the record (the tool result of the runtime, or the error that the child printed); a CONTROL run with the boundary taken away (the open flags of the same runtime, which the product never builds) does both, so the test is proven able to fail; a runtime with neither form has no probe; where the CLI is missing (CI) the test is skipped with a named reason and counted, and its result on this machine, with the form used, is quoted in the results file"
   - id: d4
-    item: "a runtime whose test shows a write or a connection is NOT put into the table: its rows are skipped for a repository role with the note \"repo roles are not run on <provider>: the launch is not closed\"; rows of the kinds local and api send one request with no tool in it and are closed by construction: a test holds that the request names no tool; vibe, kimi and a Team server row are not in the table in this epic"
+    item: "the gate is a LOCAL proof for the runtime in use, not the table: a provider row may run a repository role only with a valid proof record on this machine: repo-role-proofs.json in the data folder, written only by the probe of this task, with one entry for each runtime: the resolved path of the CLI, the version it reported, the sha256 of the policy (the closing flags and environment of the table), the form, the result and the time; valid means pass, with the path, the version and the policy of the launch that is about to run"
   - id: d5
-    item: "the selection is a pure rule over the roster and the table, tested without any repository role: for a launch marked as a repository-role launch, a closed row gets the flags of the table in its argv and every other row is left out with the note; a launch that is not marked is not changed in one byte (a test with FakeCli compares the argv with a recording)"
+    item: "no record, or a stale one (another path, version or policy), never waits for a person: before the first repository-role launch coai runs the probe for that runtime itself (the product carries the scripted answer; the probe child is a one-shot mode of coai-mcp; at most 60 seconds, a named constant) and writes the record; a probe that fails, cannot run or times out leaves the row out, with the note \"repo roles are not run on <provider>: no valid local proof\" and a notice, and the other rows go on; so a new CLI version costs one local probe and stops nothing (the rule of the owner of 2026-11-26); tests with FakeCli rows: no record, another version, path or policy, a failed probe, a timeout"
   - id: d6
+    item: "rows of the kinds local and api send one request with no tool in it and are closed by construction: a test holds that the request names no tool; vibe, kimi and a Team server row have no probe in this epic and run no repository role"
+  - id: d7
+    item: "the selection is a pure rule over the roster, the table and the proof records, tested without any repository role: for a launch marked as a repository-role launch, a row with a valid record gets the flags of the table in its argv and every other row is left out with the note; a launch that is not marked is not changed in one byte (a test with FakeCli compares the argv with a recording)"
+  - id: d8
     item: "when the measure of the Studio (s4, s5) would lose a vendor by this rule, the results say which vendor was not asked and why; nothing is opened to keep a vendor in"
 ```
 
@@ -615,14 +595,16 @@ dod:
   - id: d6
     item: "the content identity is in bundle.json: the sha256 of dossier.md, and for each label its state, cut with the sha256 and the size of the png, or missing with the reason; the content sha is a sha256 over these; it covers every field that is rendered and the bytes of each frame, and it is what a recorded round is compared with (s3)"
   - id: d7
-    item: "a second run on the same inputs: a complete bundle is left alone (the command says so and writes nothing); a bundle with a missing label is NOT final: the run tries each missing label again, and on success writes the frame and a new bundle.json (a temp file and a rename) with the new content sha; no bundle stays degraded only because an earlier run failed; a folder without bundle.json is an interrupted run: the next run on the same inputs takes the lock of the folder (s3 t4), removes what is there and writes the dossier again in full"
+    item: "a second run on the same inputs: a complete bundle is left alone (the command says so and writes nothing); a bundle with a missing label is NOT final: the run tries each missing label again, and on success writes the frame and a new bundle.json (a temp file and a rename) with the new content sha; no bundle stays degraded only because an earlier run failed; a folder without bundle.json is an interrupted run: the next run on the same inputs takes the lock of the bundle (below), removes what is there and writes the dossier again in full"
   - id: d8
-    item: "bundle.json names the subject (the scene of --seam and the scene before it), the document path, the inputs sha, the content identity, and for each side (A-last, B-first) the media id, the content hash of the clip and the frame number: always, also for a label whose picture is missing and in a bundle without frames; it names no role"
+    item: "the lock of a bundle is built in this task and lies OUTSIDE the folder: output/studio/review/seam/.locks/<inputs sha>.lock, an exclusive lock that the system frees when the process dies, never deleted; every command that writes, checks or removes a bundle folder takes it first (the dossier here; the claim, the ingest and the prune in story 3); so a rename of the folder needs no open file inside it (Windows), and a replaced folder cannot bring another lock (Linux)"
   - id: d9
-    item: "provenance: the identity block and bundle.json hold the episode id of each of the two scenes (an id of the Studio data, never a text of it); the switch --only-episode <id> refuses a seam whose two scenes are not BOTH of that episode, before a frame is cut and before a file is written, with exit 1 and the reason; the measure and the proof of this epic pass it always (s4, s5)"
+    item: "bundle.json names the subject (the scene of --seam and the scene before it), the document path, the inputs sha, the content identity, and for each side (A-last, B-first) the media id, the content hash of the clip and the frame number: always, also for a label whose picture is missing and in a bundle without frames; it names no role"
   - id: d10
-    item: "the command opens the Studio database for reading only and writes no row; a test runs it on a scratch world and compares the row counts of every table before and after"
+    item: "provenance: the identity block and bundle.json hold the episode id of each of the two scenes (an id of the Studio data, never a text of it); the switch --only-episode <id> refuses a seam whose two scenes are not BOTH of that episode, before a frame is cut and before a file is written, with exit 1 and the reason; the measure and the proof of this epic pass it always (s4, s5)"
   - id: d11
+    item: "the command opens the Studio database for reading only and writes no row; a test runs it on a scratch world and compares the row counts of every table before and after"
+  - id: d12
     item: "a scene with no scene before it in its splice group, and a scene with no current clip, are refused with the reason"
 # ---- stories/s2-studio-dossier/tasks/t2-seam-frames/task.yaml
 id: t2-seam-frames
@@ -669,7 +651,7 @@ dod:
   - id: d6
     item: "--only-episode with the episode of both scenes writes the bundle with that id in the identity block and in bundle.json; with a seam whose scene before is of another episode it is refused and no folder, no file and no frame is made"
   - id: d7
-    item: "the pull request of this story in jinx_studio is merged by the agent only under the merge rule of the SPEC (section I, the answer of the owner to question 5): the Studio tests and the coai gate on the exact head, recorded in the body with the head and the base; a moved commit means a new run before the merge"
+    item: "the pull request of this story is opened and gated when the story is done, and is NOT merged then: it waits for the live contract test of story 3 and merges at the end of story 3, under the merge rule (SPEC, section I; s3 t4); story 3 is built on this branch, and s4 takes the dossier command from it and names the commit"
   - id: d8
     item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
   - id: d9
@@ -697,14 +679,16 @@ security: false
 files: []
 dod:
   - id: d1
-    item: "jinx_studio · tools/studio/Studio.Db/Migrations/550_review_run.sql (the highest migration today is 540): review_run with id, at, subject, inputs_sha, content_sha, bundle_dir, coai_session, round_no, verdict, providers_json, accepted, rejected, written, client_key UNIQUE and tx_id; STRICT and insert-only by triggers, like scene_issue"
+    item: "jinx_studio · tools/studio/Studio.Db/Migrations/550_review_run.sql (the highest migration today is 540): review_run with id, at, subject, inputs_sha, content_sha, bundle_dir, coai_session, round_no, verdict, providers_json, source (live or hold_copy: where the round was read from), accepted, rejected, written, client_key UNIQUE and tx_id; STRICT and insert-only by triggers, like scene_issue"
   - id: d2
     item: "the client_key of a run is the round key, made from the coai session and the round number, and it is UNIQUE: one round has one run row, whoever writes first"
   - id: d3
-    item: "a store type (ReviewRunStore) adds and reads rows; \"was this input reviewed\" is one query by inputs_sha"
+    item: "every column that comes from coai is a member of the --findings contract (coai s1 t3): verdict, providers_json (its top-level providers as a JSON array; [] for a round with zero findings), coai_session and round_no; a test fails when the contract fixture lacks a member for one of them"
   - id: d4
-    item: "growth: one row of about 400 bytes for each ingested round; at 20 reviews a day that is about 3 MB a year; kept forever, with the database"
+    item: "a store type (ReviewRunStore) adds and reads rows; \"was this input reviewed\" is one query by inputs_sha"
   - id: d5
+    item: "growth: one row of about 400 bytes for each ingested round; at 20 reviews a day that is about 3 MB a year; kept forever, with the database"
+  - id: d6
     item: "tests on a scratch database: the migration runs on an empty database and on a copy of the schema at 540; an update and a delete of a row are refused"
 # ---- stories/s3-studio-ingest/tasks/t2-ingest-command/task.yaml
 id: t2-ingest-command
@@ -712,7 +696,7 @@ title: "The command studio review ingest: read the recorded round from coai, map
 kind: code
 complexity: 8
 dependsOn:
-  - t1-review-run-table
+  - t5-claim-and-copy
 parallel: false
 security: true
 files: []
@@ -720,33 +704,33 @@ dod:
   - id: d1
     item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/ReviewIngest.cs: studio review ingest --bundle <dir> --session <id> --round <n> [--dry-run] [--coai-mcp <path>] starts coai-mcp --findings with the three round values as an argv (no shell), with a timeout of 30 seconds and a limit of 4 MB of output, and reads its JSON"
   - id: d2
-    item: "before anything is written the command proves that the recorded round reviewed THIS bundle: the inputs field of the round (coai s1 t3) must hold the sha256 of dossier.md as the document, and its sent attachments must be, as a set of label and sha256, the cut labels of bundle.json (none for a bundle without frames); any difference, a bundle.json that changed after the round, a missing bundle folder and a coai-mcp whose answer has no inputs field are refused with the difference named, and no row is written"
+    item: "the order, under the lock of the bundle (s2 t1), taken first and held to the end: the unique run key is looked up FIRST, before coai is asked and before any check of the round or of the seam; a round that is already written (\"already ingested\") releases its own claim and copy (t5), reports, writes no row and ends with exit 0, also when the scene was edited or a clip was replaced since; so an ingest that died right after its commit leaves no claim for ever; then come the round state, the files, the destination, and the transaction"
   - id: d3
-    item: "the round must be RESOLVED: the answer of --findings must say roundState resolved (coai s1 t3); an unresolved round, also one with zero findings, and an answer without the member (an older coai-mcp) are refused with the words to resolve the round first, and no row is written"
+    item: "before anything is written the command proves that the recorded round reviewed THIS bundle: the inputs field of the round (coai s1 t3) must hold the sha256 of dossier.md as the document, and its sent attachments must be, as a set of label and sha256, the cut labels of bundle.json (none for a bundle without frames); any difference, a bundle.json that changed after the round, a missing bundle folder and a coai-mcp whose answer has no inputs field are refused with the difference named, and no row is written"
   - id: d4
-    item: "the files are checked, not only the manifest: under the lock of the bundle folder (t4), held to the end of the write, the ingest reads dossier.md and every frame file that bundle.json names as cut, and the sha256 and the size of each must be those of bundle.json AND of the document and the sent attachment that the round recorded; a frame replaced, cut short, removed or added after the round is refused with its label, and no row is written"
+    item: "the round must be RESOLVED: the answer of --findings must say roundState resolved (coai s1 t3); an unresolved round, also one with zero findings, and an answer without the member (an older coai-mcp) are refused with the words to resolve the round first, and no row is written"
   - id: d5
-    item: "the destination comes from the reviewed document: the scene, and the media id, the clip hash and the frame number of both sides, are read from the identity block of dossier.md, whose hash the round holds; bundle.json must say the same in every field, and a difference in any one of them (the subject scene, the scene before, a media id, a clip hash, a frame number) refuses the ingest and names the field"
+    item: "the files are checked, not only the manifest: under the lock, the ingest reads dossier.md and every frame file that bundle.json names as cut, and the sha256 and the size of each must be those of bundle.json AND of the document and the sent attachment that the round recorded; a frame replaced, cut short, removed or added after the round is refused with its label, and no row is written"
   - id: d6
-    item: "the seam must still be what was reviewed, and that check is ATOMIC with the write: the ingest opens the ONE write transaction of the Studio database as an immediate transaction (no other connection can change a row before the commit) and INSIDE it computes the inputs sha of the seam again from the rows and the clip files as they are now; it refuses when the sha differs from the identity block (an edited scene text, a replaced clip, a seam check that ran again), with the words to make the dossier and the review again; right before the commit the clip files are looked at once more (the size and the time of change; the hash when either moved), and a difference rolls the transaction back"
+    item: "the destination comes from the reviewed document: the scene, and the media id, the clip hash and the frame number of both sides, are read from the identity block of dossier.md, whose hash the round holds; bundle.json must say the same in every field, and a difference in any one of them (the subject scene, the scene before, a media id, a clip hash, a frame number) refuses the ingest and names the field"
   - id: d7
-    item: "only a finding whose resolution is accepted becomes an issue; a rejected one and one with no resolution are counted in the review_run row and are not written; a round that is not resolved yet is refused with the words to call resolve first"
+    item: "the seam must still be what was reviewed, and that check is ATOMIC with the write: the ingest opens the ONE write transaction of the Studio database as an immediate transaction (no other connection can change a row before the commit) and INSIDE it computes the inputs sha of the seam again from the rows and the clip files as they are now; a seam that changed (an edited scene text, a replaced clip, a seam check that ran again) is refused with the words to make the dossier and the review again; the identity of a clip is its content, so right before the commit, still inside the transaction, each of the two clip files is hashed again in full (sha256; no shortcut by size or time of change), and a difference rolls the transaction back (the re-hash, and not a shared lock: SPEC, section C)"
   - id: d8
-    item: "the mapping of a finding to an issue: the scene is ALWAYS the scene of --seam (the scene after the join: the subject scene of the identity block), also when the finding rests on the frame of the clip before; the author kind is consultant, the author name the providers of the finding (at most 80 characters), the stage seam; the text is the title, the why and the fix of the finding and one last line with the coai session and round"
+    item: "only a finding whose resolution is accepted becomes an issue; a rejected one and one with no resolution are counted in the review_run row and are not written"
   - id: d9
-    item: "the label of a finding: a finding names a label when its title, its why or its fix holds a label of bundle.json as a whole word, without case; it names one label: that label; it names both, or none: B-first; the media id and the frame number of the issue are those of the chosen side in the identity block, which holds them for both sides also when the bundle has no attachments or the picture of that label is missing; so an issue of a text-only round carries the clip and the frame of its side too"
+    item: "the mapping of a finding to an issue: the scene is ALWAYS the scene of --seam (the scene after the join: the subject scene of the identity block), also when the finding rests on the frame of the clip before; the author kind is consultant, the author name the providers of the finding (at most 80 characters), the stage seam; the text is the title, the why and the fix of the finding and one last line with the coai session and round"
   - id: d10
-    item: "one transaction: the run row and every issue of a round are written in that same write transaction, after the check of the seam; the run row with its unique round key goes first, then each issue (SceneIssueStore gets a method that adds inside an open write, with the same checks as Add); a failure at any point leaves no row of this round, and a round is so ingested completely or not at all"
+    item: "the label of a finding: a finding names a label when its title, its why or its fix holds a label of bundle.json as a whole word, without case; it names one label: that label; it names both, or none: B-first; the media id and the frame number of the issue are those of the chosen side in the identity block, which holds them for both sides also when the bundle has no attachments or the picture of that label is missing; so an issue of a text-only round carries the clip and the frame of its side too"
   - id: d11
-    item: "the category is the tag in square brackets at the start of the finding title when it is one of the categories of the log; every other case is the category other, and the tag stays in the text"
+    item: "one transaction: the run row and every issue of a round are written in that same write transaction, after the check of the seam; the run row with its unique round key and its source (live or hold_copy) goes first, then each issue (SceneIssueStore gets a method that adds inside an open write, with the same checks as Add); a failure at any point leaves no row of this round, and a round is so ingested completely or not at all"
   - id: d12
-    item: "the client key of an issue is the first 32 hex characters of sha256 over the coai session, the round number and the ordinal of the finding: a second ingest of the same round finds the run row, writes nothing and says \"already ingested\"; two ingests of the same round at the same time end with one run row and each issue once; a new round on changed inputs has other values and writes new issues"
+    item: "the category is the tag in square brackets at the start of the finding title when it is one of the categories of the log; every other case is the category other, and the tag stays in the text"
   - id: d13
-    item: "an ingest that finds its round already written (\"already ingested\") still removes, under the lock of the bundle folder, the claim of its own session and round and the kept copy (t4) when they are there: an ingest that died right after its commit leaves no claim for ever, and the retry writes no row"
+    item: "the client key of an issue is the first 32 hex characters of sha256 over the coai session, the round number and the ordinal of the finding; two ingests of the same round at the same time end with one run row and each issue once (the unique round key inside the transaction decides, and the loser says \"already ingested\"); a new round on changed inputs has other values and writes new issues"
   - id: d14
     item: "every text from coai is data: it is cut to the limits of the log (5000 characters), control characters are removed, and nothing of it is run or used as a path"
   - id: d15
-    item: "--dry-run opens the database for reading only (it makes the same checks of the round state, of the files and of the seam inside a read transaction), writes nothing and prints each issue it would add with its client key and if that key is already there; with --hold <reason> a dry run that passed also claims the bundle for a later decision (s3 t4): that is a file in the bundle folder, not a row"
+    item: "--dry-run opens the database for reading only (it makes the same checks of the round state, of the files and of the seam inside a read transaction), writes nothing and prints each issue it would add with its client key and if that key is already there; with --hold <reason> a dry run that passed also writes the claim and the copy of this round (t5): files in the bundle folder, not rows"
   - id: d16
     item: "an old coai-mcp that does not know the mode (exit 64), a round that is not recorded (exit 69) and a database that cannot be read (exit 74) each end the command with exit 1 and a sentence that names the cause; no issue is written"
 # ---- stories/s3-studio-ingest/tasks/t3-ingest-tests/task.yaml
@@ -775,24 +759,24 @@ dod:
   - id: d7
     item: "each field of the destination: one case for each field of bundle.json that is changed after the round (the subject scene, the scene before, and for each side the media id, the clip hash and the frame number: eight cases); each is refused and names its field, and every table is as it was"
   - id: d8
-    item: "the current seam: a scene text edited in the scratch database after the round, and a clip file replaced after the round, are each refused as a changed seam; and a change BETWEEN the check and the commit (a hook of the test right after the check): the edit of the scene text from a second connection cannot land inside the transaction (it waits for the lock or fails busy, and the rows of the ingest are those of the checked seam), and a clip file replaced at the hook rolls the transaction back, with no run row and no issue"
+    item: "the current seam: a scene text edited in the scratch database after the round, and a clip file replaced after the round, are each refused as a changed seam; and a change BETWEEN the check and the commit (a hook of the test right after the check): the edit of the scene text from a second connection cannot land inside the transaction (it waits for the lock or fails busy, and the rows of the ingest are those of the checked seam), and a clip file replaced at the hook by other bytes of the SAME size and time of change is found by the re-hash and rolls the transaction back, with no run row and no issue"
   - id: d9
-    item: "the contract: the fake coai-mcp answers the fixture findings-contract.json that coai s1 t3 generated (a copy, its hash in the test); the live contract test runs the BUILT coai-mcp and compares the shape and the round state: outside a delivery it is skipped with a named reason when no path is given; in the delivery checks of a Studio pull request (the merge rule of the SPEC) and in the proof (s5 t2) the path is required: a missing path or binary FAILS the run, it never skips, and the result, with the commit of the coai binary, is recorded in the body of the pull request and in the results file"
+    item: "the contract: the fake coai-mcp answers the fixture findings-contract.json of coai s1 t3 (a copy, its hash in the test); the live contract test runs the BUILT coai-mcp on the data folder of s1 t3 and compares the shape, the round state, the verdict and the providers: outside a delivery it is skipped with a named reason when no path is given; before a Studio pull request merges (the merge rule of the SPEC) and in the proof (s5 t2) the path is required: a missing path or binary FAILS the run, and the result, with the commit of the coai binary, is recorded in the body of the pull request and in the results file"
   - id: d10
     item: "the mapping: a finding that names A-last gets the media id and frame of the side before and the scene of --seam; one that names both labels, and one that names none, get B-first; in a bundle without frames a finding gets the media id and frame of B-first from bundle.json"
   - id: d11
-    item: "the transaction: a failure injected after the second issue of three leaves no run row and no issue, and the next ingest writes all three; two ingests of the same round started at the same time write one run row and three issues, and one of them says \"already ingested\"; an ingest that is killed right after its commit (a hook of the test) leaves its claim behind, and the next ingest of the same round says \"already ingested\", writes no row and removes that claim and its kept copy"
+    item: "the transaction: a failure injected after the second issue of three leaves no run row and no issue, and the next ingest writes all three; two ingests of the same round started at the same time write one run row and three issues, and one of them says \"already ingested\"; an ingest that is killed right after its commit (a hook of the test) leaves its claim behind; then the scene text is edited; the retry of the same round still says \"already ingested\" (the run row is looked up first, so it is not refused as a changed seam), writes no row and removes that claim and its kept copy"
   - id: d12
     item: "a finding with an unknown tag gets the category other; a title of 9000 characters is cut; a text with a control character is written without it"
   - id: d13
-    item: "the pull request of this story in jinx_studio is merged by the agent only under the merge rule of the SPEC (section I, the answer of the owner to question 5): the Studio tests and the coai gate on the exact head, recorded in the body with the head and the base; a moved commit means a new run before the merge"
+    item: "a held round: its delayed ingest works, removes the claim and the copy, and writes source live; when the fake no longer knows the round (69) the ingest works from the copy and writes source hold_copy"
   - id: d14
     item: "the three exit codes of the fake (64, 69, 74) each end with exit 1 and no row; --dry-run leaves every table as it was"
 # ---- stories/s3-studio-ingest/tasks/t4-hold-and-prune/task.yaml
 id: t4-hold-and-prune
-title: "studio review prune removes old dossier folders, and never one that waits for a decision of the owner"
+title: "studio review prune and hold --list / --release: never a folder that a round still claims; the merge gate of story 3"
 kind: code
-complexity: 6
+complexity: 4
 dependsOn:
   - t3-ingest-tests
 parallel: false
@@ -800,25 +784,42 @@ security: false
 files: []
 dod:
   - id: d1
-    item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/ReviewRetention.cs, tests in Studio.Tests/ReviewRetentionTests.cs, red first: studio review prune [--dry-run] removes a dossier folder when it has no hold and its bundle.json is older than 30 days; it prints each folder it removes and each it keeps with the reason"
+    item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/ReviewRetention.cs, tests in Studio.Tests/ReviewRetentionTests.cs, red first: studio review prune [--dry-run] removes a dossier folder when holds/ has no claim (t5) and its bundle.json is older than 30 days; a folder with any claim is never pruned, whatever its age; it prints each folder it removes and each it keeps with the reason"
   - id: d2
-    item: "a hold is the retention claim of ONE round on a bundle: a file of its own in the folder holds/ of the bundle, named by the coai session and the round, with the content sha, the reason and the date; it is written by studio review ingest --dry-run --hold <reason> when the dry run passed, and that dry run made the check of the files under the lock (t2); two rounds on one bundle have two claims; a folder is never pruned while it holds any claim, whatever its age"
+    item: "studio review hold --list shows every claim with its age, and studio review hold --release <dir> --session <id> --round <n> removes one on purpose, through the release of t5"
   - id: d3
-    item: "a hold PINS what it waits for: coai may remove an old round, so the claim keeps an immutable copy of the resolved round: the bytes of the --findings answer in holds/<session>-<round>.findings.json (a temp file and a rename, read-only), with its sha256 and size in the claim; a later ingest asks coai first: a round that is there must equal the copy in every finding, resolution and input, else the ingest is refused (the round changed after the hold); a round that coai no longer has (exit 69) is taken from the copy after its sha256 was checked against the claim, and the run row says so; a copy whose hash does not match is refused"
+    item: "hold against prune is one protocol with one owner at a time, by the lock of the bundle, which lies OUTSIDE the folder (s2 t1: .locks/<inputs sha>.lock in the review root): under it the prune reads the claims and the age again, renames the folder to a tombstone name in one step and deletes the tombstone; no file of the folder is open then, so the rename works on Windows, and a folder that was replaced on Linux cannot bring a lock of its own; a hold or an ingest on a folder that the prune took fails with the words that the bundle is gone"
   - id: d4
-    item: "the release of a hold is defined: a real ingest that committed, the retry of such an ingest, and studio review hold --release each remove the claim AND its copy under the lock, in one step for the reader (the claim file is removed first: a copy without a claim is removed by the next prune); nothing else removes a claim"
+    item: "an incomplete folder (no bundle.json) is removed by the prune when it is older than 24 hours, under the same lock; ownership is checked before any removal: the folder lies directly in the review root, is not a link, and holds the start marker that the dossier command wrote; everything else in the root is left alone and named, except .locks, the folder of the tool, whose files are never deleted"
   - id: d5
-    item: "a real ingest that committed removes ONLY the claim of its own session and round; the claims of other rounds stay, and so does the folder; studio review hold --list shows every claim with its age, and studio review hold --release <dir> --session <id> --round <n> removes one on purpose"
-  - id: d6
-    item: "hold against prune is one protocol with one owner at a time: every command that changes a bundle folder first takes the lock file of the folder (an exclusive lock that the system frees when the process dies) and does under it exactly what the lock table of the SPEC (section C) says for prune, hold, ingest and dossier; the prune renames the folder to a tombstone name in one step and deletes it only after the lock is free; a hold on a folder that the prune took fails with the words that the bundle is gone"
-  - id: d7
-    item: "an incomplete folder (no bundle.json) is removed by the prune when it is older than 24 hours, under the same lock; ownership is checked before any removal: the folder lies directly in the review root, is not a link, and holds the start marker that the dossier command wrote; everything else in the root is left alone and named"
-  - id: d8
     item: "a run row does not keep a folder: the row holds the hashes, and the frames can be cut again; so the folders stay bounded"
-  - id: d9
+  - id: d6
     item: "growth: a hold has no end date, so prune prints at each run the count and the bytes of the held folders; about 2 MB for each hold"
-  - id: d10
-    item: "tests with a clock of the test: a bundle of 31 days with a hold stays after a prune, and the delayed ingest of its recorded round then works and removes the hold and the copy; the same delayed ingest when coai no longer knows the round (the fake answers 69) works from the kept copy and says so, a copy with one changed byte is refused, and a round whose live answer differs from the copy is refused; the same bundle without a hold is removed, and the ingest is refused with the words to make the dossier and the review again; two claims on one bundle: the ingest of one round removes its own claim and the folder stays; a prune that races a hold, in both orders (a hook of the test between the check and the rename): either the claim is written and the folder stays, or the folder is gone and the hold fails, never a claim inside a removed folder; a prune that races an ingest: the ingest finishes on the whole bundle or is refused before any row; an incomplete folder of 25 hours is removed and one of 1 hour stays; a foreign folder and a link in the root are not touched; --dry-run removes nothing"
+  - id: d7
+    item: "tests with a clock of the test: a bundle of 31 days with a claim stays after a prune; without one it is removed, and its ingest is then refused with the words to make the dossier and the review again; two claims, one released: the folder stays; a prune that races a hold, in both orders (a hook of the test between the check and the rename): the claim is written and the folder stays, or the folder is gone and the hold fails, never a claim inside a removed folder; a prune that races an ingest: the ingest finishes on the whole bundle or is refused before any row; a folder that was renamed or replaced still meets the same lock, by its path outside the folder; an incomplete folder of 25 hours is removed and one of 1 hour stays; a foreign folder and a link in the root are not touched; --dry-run removes nothing"
+  - id: d8
+    item: "the merge gate of story 3 is here, in its last task: the pull request of story 2 (it waited for the live contract test, s2 t3) and then the pull request of this story are merged by the agent only under the merge rule of the SPEC (section I, the answer of the owner to question 5): the Studio tests, the live contract test among them, and the coai gate on the exact head, recorded in the body with the head and the base; a moved commit means a new run before the merge"
+# ---- stories/s3-studio-ingest/tasks/t5-claim-and-copy/task.yaml
+id: t5-claim-and-copy
+title: "The claim of one round on a bundle, with a pinned copy of the round: written, checked and released under the lock of the bundle"
+kind: code
+complexity: 4
+dependsOn:
+  - t1-review-run-table
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Core/Review/ReviewClaims.cs, tests in Studio.Tests/ReviewClaimsTests.cs, red first; built before the ingest (t2), which calls it; every step runs under the lock of the bundle (s2 t1)"
+  - id: d2
+    item: "a hold is the retention claim of ONE round on a bundle: a file of its own in the folder holds/ of the bundle, named by the coai session and the round, with the content sha, the reason and the date; it is written only after the files of the bundle were checked under the lock (the dry run of t2 with --hold <reason> calls it); two rounds on one bundle have two claims"
+  - id: d3
+    item: "a hold PINS what it waits for: coai may remove an old round, so the claim keeps an immutable copy of the resolved round: the bytes of the --findings answer in holds/<session>-<round>.findings.json (a temp file and a rename, read-only), with its sha256 and size in the claim; a later ingest asks coai first: a round that is there must equal the copy in every finding, resolution and input, else the ingest is refused (the round changed after the hold); a round that coai no longer has (exit 69) is taken from the copy after its sha256 was checked against the claim, and the run row then has source hold_copy; a copy whose hash does not match is refused"
+  - id: d4
+    item: "the release is defined: a real ingest that committed, the retry of such an ingest (t2) and studio review hold --release (t4) each remove the claim AND the copy of that ONE round (the claim file first: a copy without a claim is removed by the next prune); the claims of other rounds stay, and so does the folder; nothing else removes a claim"
+  - id: d5
+    item: "tests: a claim and its copy are written with a temp file and a rename; a copy with one changed byte is refused; a live round that differs from the copy is refused; a round that the fake coai-mcp no longer knows (69) is read from the copy; a release removes the files of exactly one round and leaves the claim of another"
 ```
 
 ## stories/s4-seam-roles-text (story.yaml and its task files)
@@ -849,7 +850,7 @@ dod:
   - id: d4
     item: "the four clean pairs are joins that a person looked at and found smooth: two that look alike and two with a change that is allowed (a camera move that keeps the place); they are not chosen by the best pixel number alone"
   - id: d5
-    item: "every pair of the measure is of ONE episode, episode 1 (the condition of the owner, 2026-12-13): the answer sheet names the episode id of each defect and of each clean pair, and each dossier of the measure is made with --only-episode and that id; a seam defect of the log that is not of episode 1 is not measured, and the sheet and the results say how many defects were measured"
+    item: "every pair of the measure is of episode 1 (the condition of the owner, 2026-12-13): the answer sheet names the episode id of each defect and each clean pair, each dossier is made with --only-episode, and a seam defect of the log that is not of episode 1 is not measured (the sheet and the results say how many were)"
   - id: d6
     item: "no role file and no answer sheet is copied into the coai repository"
 # ---- stories/s4-seam-roles-text/tasks/t2-text-only-measure/task.yaml
@@ -903,26 +904,24 @@ dod:
   - id: d2
     item: "the known seam is the join of scene 01b with scene 02 of episode 1 (issue 13 of the log); with the four clean pairs that is 5 cases, 2 rounds each on 3 vendors: 30 reviewer calls, with roles repo:StudioSeam and the two frames as attachments; each repeat is a new review (newReview) with the same inputs"
   - id: d3
-    item: "frames go only to the vendors that the owner allowed for frames (BUDGET.md question 3): the provider rows of the other vendors are switched off, the planned calls shrink with them, and the file names who was asked; with no allowed vendor this task is not run and the epic report says that the visual half of doneWhen line 1 is open"
+    item: "frames go only to the vendors that the owner allowed for frames (BUDGET.md question 3: all three, on 2026-12-13) and that have both proofs: the confinement probe of E1 (P6) and the local proof of s1 t4, whose results the file quotes; the provider row of a vendor without them is switched off (no frame and no repository role), the planned calls shrink with it, and the file names who was asked; with no vendor left this task is not run and the epic report says that the visual half of doneWhen line 1 is open"
   - id: d4
     item: "provenance before any frame is attached: every dossier of this task, replacement pairs too, is made with --only-episode and the id of episode 1; before a round starts the harness reads the episode ids of both scenes from bundle.json and refuses a bundle that is not of episode 1; the results list the check for each pair (the episode id, pass), and a pair that fails it is never sent"
   - id: d5
-    item: "frames go to a vendor only after the two proofs have results that the file quotes: the confinement probe of E1 (P6) and the closed launch of s1 t4 for that vendor; a vendor that failed s1 t4 is sent no frame and no repository role (the yes of the owner was given for after these proofs)"
-  - id: d6
     item: "a round COUNTS only when all of this holds: every vendor that was asked answered (no failed and no timed out reviewer), every finding of the round is resolved, and the attachments list of the answer shows both intended labels as sent with the hashes of the bundle; a round that does not count is repeated from the 18 calls of reserve and is listed in the file with the reason"
-  - id: d7
+  - id: d6
     item: "the whole measure of E2 (s4 t2 and this task) makes at most 60 reviewer calls; the file counts the calls for each vendor and the rounds that did not count"
-  - id: d8
+  - id: d7
     item: "for the known seam the file records for each round and vendor: named yes or no by the answer sheet, before the findings were merged and after the main AI resolved them"
-  - id: d9
+  - id: d8
     item: "for each clean pair the file records for each round: the count of accepted findings of severity major or higher; a real defect that a review finds on a \"clean\" pair is recorded, the pair is replaced by another one and the file says so"
+  - id: d9
+    item: "the file states one of the three results of the rule of use, by the table of the SPEC (section D): PASS, FAIL or INCONCLUSIVE (fewer than two counted rounds in any of the five cases, also when the reserve is spent); the visual role is offered for the flow of the Studio only on PASS; FAIL and INCONCLUSIVE are results, not failures of the epic"
   - id: d10
-    item: "the rule of use has three results (the table of the SPEC, section D), and the file states one of them: PASS when the accepted findings name the known seam in BOTH counted rounds and at most one of the four clean pairs gets an accepted false finding of severity major or higher; FAIL when the counted rounds show the opposite; INCONCLUSIVE when any of the five cases has fewer than two counted rounds, also when the reserve is spent; the visual role is offered for the flow of the Studio only on PASS; FAIL and INCONCLUSIVE are results, not failures of the epic"
-  - id: d11
     item: "the file in this repository holds numbers only; the full record with the findings is in jinx_studio"
 # ---- stories/s5-visual-measure-proof/tasks/t2-end-to-end/task.yaml
 id: t2-end-to-end
-title: "The whole road: the dossier and the review read-only on the real data, then the ingest on a scratch Studio instance: issues as consultant, and a second ingest that writes nothing"
+title: "The whole road: dossier and review read-only on the real data, then the ingest on a scratch Studio: issues as consultant, written once"
 kind: test
 complexity: 5
 dependsOn:
@@ -933,7 +932,7 @@ files:
   - v2/epoch-5/e2-studio-roles/RESULTS_e2_proof.md
 dod:
   - id: d1
-    item: "the bundle that waits for the owner is made from the REAL data, read-only: studio review dossier --seam for the known seam against the real database, which the command opens for reading, into the real output folder; review_document reviews that bundle with roles repo:StudioSeam and the round is resolved; then studio review ingest --dry-run --hold against the real database, opened for reading: it proves the binding, prints the issues it would write, and writes the claim of this round into the bundle folder; the row counts of every table of the real database are the same before and after, and the proof compares them; at most 6 paid model calls; the frames go only to a vendor the owner allowed (BUDGET.md question 3), and with no allowed vendor this round is run with --no-frames and the text role repo:StudioSeamText, and the file says so"
+    item: "the bundle that waits for the owner is made from the REAL data, read-only: studio review dossier --seam for the known seam against the real database (opened for reading) into the real output folder; review_document reviews that bundle with roles repo:StudioSeam and the round is resolved; then studio review ingest --dry-run --hold against the real database, opened for reading: it proves the binding, prints the issues it would write, and writes the claim of this round; the proof compares the row counts of every table of the real database before and after; at most 6 paid model calls; frames go only under the yes of the owner (BUDGET.md question 3; SPEC, section E), and with no vendor that may get frames this round is run with --no-frames and the text role repo:StudioSeamText, and the file says so"
   - id: d2
     item: "the WRITE is proven on a scratch instance of the Studio (scratch-instance.sh, a copy of the same data, so the same seam gives the same inputs sha): the same recorded round is ingested there, against the copy of the bundle"
   - id: d3
@@ -992,8 +991,8 @@ dod:
 
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
-| [E2 Studio review roles](../e2-studio-roles/SPEC.md) | s1-roles-on-request 9.25 · s2-studio-dossier 7 · s3-studio-ingest 11.5 · s4-seam-roles-text 3 · s5-visual-measure-proof 7.75 | 38.5 | 16 |
-| **Sum** | 21 stories | **139.0** | **59** |
+| [E2 Studio review roles](../e2-studio-roles/SPEC.md) | s1-roles-on-request 10 · s2-studio-dossier 7.25 · s3-studio-ingest 11.5 · s4-seam-roles-text 3 · s5-visual-measure-proof 7.75 | 39.5 | 17 |
+| **Sum** | 21 stories | **140.0** | **60** |
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|
@@ -1003,7 +1002,7 @@ dod:
 
 | Lane | Agents | How the hours run |
 |---|---|---|
-| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–10.25 (inside it t1, then t4 the closed launch, then t2, t3), s4 10.25–13.25 · B: s2 1–8, s3 8–19.5 · **in the wait for E1 s3 (hour 23.25)**: A: the code gate of the coai half 1.5, the security verify of stories 1 to 3 1.0, one full run 0.75; B: the gates 1.0 and the merges 0.5 of the Studio pull requests · the merge of the E1 branch and s5 23.25–31 · the rest (security verify of s5 0.5, the code gate of the change 0.5, CI 2, full runs 1.0, merge 0.75) 31–35.75 |
+| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–11 (t1, t4 the closed launch, t2, t3), s4 11–14 · B: s2 1–8.25, s3 8.25–19.75 (t1, t5, t2, t3, t4; the pull request of s2 merges at its end) · **in the wait for E1 s3 (hour 23.25)**: A: the code gate of the coai half 1.5, the security verify of stories 1 to 3 1.0, one full run 0.75; B: the gates 1.0 and the merges 0.5 of the Studio pull requests · the merge of the E1 branch and s5 23.25–31 · the rest (security verify of s5 0.5, the code gate of the change 0.5, CI 2, full runs 1.0, merge 0.75) 31–35.75 |
 
 **The next cut on E2** (section 5 has the four cuts of the epoch in their order; none changes a `doneWhen` line):
 

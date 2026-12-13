@@ -1,7 +1,7 @@
 # Plan bundle: v2 epoch 5 e4-git-pr-ci
 
-> Generated for the coai plan gate from the files next to this one. It holds the plan as it is now: SPEC.md, epic.yaml, every story.yaml and task.yaml in full, and the lines of the epoch BUDGET.md with the 50 h fit of this epic (the owner's limit of 2026-12-02).
-> **Left out, to stay under 90 KB; none of it changes what is built:** the sections of SPEC.md that only record how the plan got here ("Plan gate round 1 (2026-12-13)", "Plan gate round 2 (2026-12-13)", "After the approval, 2026-12-13", "Whole-plan re-review, 2026-12-13"); of [BUDGET.md](../BUDGET.md) the owner's questions and answers, the lanes and cuts of the other epics, and sections 6 to 12 (what moves later, the checklists, the risks of the epoch, how the plan was made, what each gate round did to the hours); and the first comment line of each YAML file.
+> Generated for the coai plan gate from the files next to this one: SPEC.md, epic.yaml, every story.yaml and task.yaml in full, and the lines of the epoch BUDGET.md with the 50 h fit of this epic.
+> **Left out, to stay under 90 KB; none of it changes what is built:** the sections of SPEC.md that only record how the plan got here ("Plan gate round 1 (2026-12-13)", "Plan gate round 2 (2026-12-13)", "After the approval, 2026-12-13", "Whole-plan re-review, 2026-12-13"); of [BUDGET.md](../BUDGET.md) everything else (the owner's questions and answers, the other epics, sections 0 and 6 to 12); the first comment line of each YAML file.
 
 ## SPEC.md
 
@@ -884,7 +884,7 @@ dod:
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
 | [E4 git, PR, CI](../e4-git-pr-ci/SPEC.md) | s1-measure 4.25 · s2-pr-text 5.5 · s3-push-and-pr 10.75 · s6-ci-verdict 3.5 · s4-ci-wait 6.5 · s5-notices-proof 6.5 | 37.0 | 14 |
-| **Sum** | 21 stories | **139.0** | **59** |
+| **Sum** | 21 stories | **140.0** | **60** |
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|

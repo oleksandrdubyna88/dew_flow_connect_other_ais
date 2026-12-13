@@ -23,7 +23,7 @@ dod:
   - id: d4
     item: "the role is never written to the settings, never listed by the roles answer and never used in a round of another repository or of another stage"
   - id: d5
-    item: "a repository role runs only on a provider row whose launch is proven closed by task t4 (no write, no network, enforced outside the model); every other row is skipped for that role with a note; a call whose roles are all repository roles and whose roster has no closed row is refused before a round is made, and the refusal names the providers and the reason; a device role of the same call still runs on every row; this task is the one that switches repository roles on, and it uses the selection of t4 unchanged"
+    item: "a repository role runs only on a provider row that has a valid local proof record of task t4 (no write, no network, enforced outside the model); every other row is skipped for that role with a note; a call whose roles are all repository roles and whose roster has no closed row is refused before a round is made, and the refusal names the providers and the reason; a device role of the same call still runs on every row; this task is the one that switches repository roles on, and it uses the selection of t4 unchanged"
   - id: d6
     item: "the answer and the round record mark each role as device or repository, and hold the sha256 and the size of a repository role text; when the text of a repository role differs from the round before, the answer has one note that says so"
   - id: d7

@@ -23,10 +23,14 @@ dod:
   - id: d3
     item: "a caller can so prove that a recorded round reviewed exactly the files it holds; a round recorded before this task has no inputs field, and --findings says so with the field absent, never with empty values"
   - id: d4
-    item: "the contract of --findings is pinned: section C of the SPEC holds the exact shape and one canonical example (the property names, the types, the values of resolution: accept, reject, and empty for a finding that is not resolved; the member roundState with exactly the two values resolved and unresolved; the exit codes 0, 69 and 74); this task writes the answer of the built binary for a resolved document round of the test to the fixture v2/epoch-5/e2-studio-roles/findings-contract.json (test values only), and a test fails when the built answer and the fixture differ in a property name, a type or a resolution value; the Studio tests read this fixture (s3 t3)"
+    item: "the contract of --findings is pinned: section C of the SPEC holds the exact shape and one canonical example (the names, the types, the values of resolution and of roundState, the members verdict and providers, the exit codes 0, 69 and 74); this task writes the answer of the built binary for a resolved document round of the test to the fixture v2/epoch-5/e2-studio-roles/findings-contract.json (test values only), and a test fails when the built answer and the fixture differ in a property name, a type or a resolution value; the Studio tests read this fixture (s3 t3)"
   - id: d5
     item: "the state of the round is explicit: roundState is resolved only when the decisions of that round were recorded (its resolve call; the rounds database keeps that fact with the round, added by this task when it is missing) and unresolved in every other case; a round with ZERO findings is unresolved until its resolve call and resolved after it; four tests: resolved and unresolved, with findings and with none; a round recorded before this task answers unresolved unless it has findings and each has a resolution"
   - id: d6
-    item: "a test runs a document round with FakeCli, resolves it, and reads the findings back with --findings and the three values: the same findings, each with its resolution, its reason and its providers, and the inputs with the hashes of the document and of the role file that the test wrote"
+    item: "two more members make the contract match the run table of the Studio (550_review_run.sql, s3 t1): verdict, the recorded verdict of the round, and a top-level providers: the sorted names of the providers that raised a finding of the round, an array that is [] for a round with zero findings; the fixture has both"
   - id: d7
+    item: "for the live contract test of the Studio (s3 t3), the test of this task can leave its scratch data folder with three recorded rounds (resolved with findings, resolved with none, unresolved) at a path that the caller names"
+  - id: d8
+    item: "a test runs a document round with FakeCli, resolves it, and reads the findings back with --findings and the three values: the same findings, each with its resolution, its reason and its providers, and the inputs with the hashes of the document and of the role file that the test wrote"
+  - id: d9
     item: "the field is absent on a refusal; the answers of the plan, code and feature tools are not changed"

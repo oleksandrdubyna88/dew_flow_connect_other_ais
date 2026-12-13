@@ -262,8 +262,8 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   (Count: this is the second change since the re-review of 2026-12-12; entry 3.3 is the first. The rule of
   `common/planning-docs.md`, "Changes after approval": at the second line, stop and re-review the whole plan, and ask
   the owner if the plan got smaller. The plan got smaller, and the owner was asked and said yes (question 1). **The
-  whole-plan re-review ran on 2026-12-13** (the record below). Until the line "re-reviewed 2026-12-13" stands below
-  this entry, the plan is stopped for new changes; the lead writes that line after the second gate round on E2.)
+  whole-plan re-review ran on 2026-12-13** (the record below). The line "re-reviewed 2026-12-13" stands below
+  this entry since the second gate round on E2; the next change is the first one after it.)
   (Approved is not started. Hour 0 of the 50 hours is the first code of epoch 5, after epoch 4 E2 closes; it is not
   set here.)
   Whole-plan re-review after 3.4 (run by the lead on commit `464b378e`, 2026-12-13): the coai gate on E4, proceed
@@ -273,9 +273,13 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   without a cycle; a boundary test that does not depend on a model; the frame files hashed under the lock; the check
   of the current seam atomic with the write; every pair of episode 1, with its provenance checked; the state of a
   round in `--findings`; a hold pins its round; the claim removed on a retry; the live contract test required in
-  the delivery checks), and a second gate round on E2, which the lead runs; plus an Opus whole-plan read (15
+  the delivery checks), then on `f37765e6` good_enough (7 accepted: each clip hashed again inside the write
+  transaction; a local proof record as the gate of a repository role; the run key looked up first; the pull request
+  of Studio story 2 merges when the live contract test exists; `verdict`, `providers` and `source` make the
+  contract and the run table match; the lock of a bundle outside its folder; the order of the tasks, with the new
+  task s3 t5); plus an Opus whole-plan read (15
   findings, one blocking: the two neutral commit identities of the E4 proof). All are folded in: each SPEC lists them
-  in its last section, and section 12 of the budget has the hours (+2.5 h of story work; the planned end stays at
+  in its last section, and section 12 of the budget has the hours (+3.5 h of story work, one task more in E2; the planned end stays at
   hour 39.75). No `doneWhen` line changed, and the plan did not get smaller.
   A revision made during the stop, after the approval; the baseline, not an entry: the scratch repository of the E4
   proof is public (question 2, settled on 2026-12-13). A ruleset on a private repository needs GitHub Pro, so a
@@ -286,7 +290,7 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   required context compared with the registered check. No `doneWhen` line and no hour changed. The E4 SPEC, section
   A; epoch-5/BUDGET.md section 7, line 3, and risks 15 and 16. Still open: the push and re-run rights of `gh`
   there, which the tasks confirm first.
-<!-- re-reviewed 2026-12-13: the lead writes the ledger line "- re-reviewed 2026-12-13" on this line, in place of this comment, after the second gate round on E2. -->
+- re-reviewed 2026-12-13
 
 ## Goal
 
@@ -358,14 +362,14 @@ of ledger epoch 3. Each epic folder has `EPIC_BUNDLE.md`, the one file that the 
 
 Status: **plan only, nothing built.** The owner asked on 2026-12-13 to plan epoch 5 while epoch 4 is being finished;
 no product code of epoch 5 is written before epoch 4 E2 closes (the owner's decision of 2026-12-12). The stories and
-tasks of the four epics are written and `validate_work` accepts the tree. **The owner approved the plan on 2026-12-13** (ledger entry 3.4); it is the second ledger change since the re-review of 2026-12-12, so the whole plan was re-reviewed on 2026-12-13 (the coai gate on E4 and on E2, and a whole-plan read); its findings are folded in, and the lead runs the second gate round on E2. Round 1
+tasks of the four epics are written and `validate_work` accepts the tree. **The owner approved the plan on 2026-12-13** (ledger entry 3.4); it is the second ledger change since the re-review of 2026-12-12, so the whole plan was re-reviewed on 2026-12-13 (the coai gate on E4 and on E2, and a whole-plan read); its findings are folded in, and so are those of the second gate round on E2 (good_enough). The ledger has the line "re-reviewed 2026-12-13". Round 1
 of the coai plan gate (2026-12-13) is folded in: every finding was accepted, and each SPEC lists them in its last
 section; round 2 (2026-12-13) ended good_enough on E1, E2 and E4 and proceed on E3, and its accepted findings are in the text too. The limit of the owner for an epoch is 50 hours of wall clock; the plan ends at hour
 39.75 with a reserve of 10 hours. All hours are estimates.
 
 - The six questions for the owner with the answers of 2026-12-13, the budget, the lanes, the cuts and the risks: [epoch-5/BUDGET.md](epoch-5/BUDGET.md).
 - E1 picture attachments on `review_document` (MVP): [SPEC](epoch-5/e1-attachments/SPEC.md), 4 stories, 12 tasks.
-- E2 Studio review roles in `jinx_studio`, seam first: [SPEC](epoch-5/e2-studio-roles/SPEC.md), 5 stories, 16 tasks.
+- E2 Studio review roles in `jinx_studio`, seam first: [SPEC](epoch-5/e2-studio-roles/SPEC.md), 5 stories, 17 tasks.
 - E3 rust and python adapters: [SPEC](epoch-5/e3-more-adapters/SPEC.md), 6 stories, 17 tasks.
 - E4 git, pull request and CI: [SPEC](epoch-5/e4-git-pr-ci/SPEC.md), 6 stories, 14 tasks.
 
