@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s5-notices-proof
+title: "A notice for every end, the epic acceptance with the doubles, one real proof on a scratch repository, the documents"
+dependsOn:
+  - s4-ci-wait

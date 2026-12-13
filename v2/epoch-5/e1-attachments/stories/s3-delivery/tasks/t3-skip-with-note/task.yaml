@@ -1,0 +1,28 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-skip-with-note
+title: "A row that cannot read pictures is not asked, says why, and the providers answer shows the capability"
+kind: code
+complexity: 5
+dependsOn:
+  - t2-vendor-delivery
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/Rounds/RosterBuilder.cs
+  - src_mcp/src/Server/Rounds/RosterAssembly.cs
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/ARowThatCannotReadPicturesIsSkippedTests.cs
+dod:
+  - id: d1
+    item: "red first; in a picture round a row whose runtime is not measured (local, api, vibe, kimi, an unmeasured or failed vendor) and every Team server row is not launched; it is a SkippedRole with the reason, and the reviewers sentence of the answer says \"<provider>/<role> was not asked: it cannot read pictures (<status>)\""
+  - id: d2
+    item: "a skipped row is not a failed reviewer: it does not count as launched and it does not make the round red"
+  - id: d3
+    item: "when every row is skipped the round ends not_reviewed and the answer names the reason; it never ends proceed"
+  - id: d4
+    item: "the providers answer gets one optional field for each row, pictures, with the status of the shipped record; the tool description says that it is a shipped measurement and not a live probe"
+  - id: d5
+    item: "the released extension still reads the providers answer with the new field: its parser is run against a recorded answer that holds the field"
+  - id: d6
+    item: "a round without pictures skips nobody for this reason: a test with a local row and a Team server row holds that"

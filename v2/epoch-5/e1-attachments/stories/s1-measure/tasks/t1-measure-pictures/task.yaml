@@ -1,0 +1,28 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-measure-pictures
+title: "Measure in real launches: does each vendor read a staged picture, by which road, in which formats, and what does it do with a broken one"
+kind: measure
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e1-attachments/RESULTS_s1_pictures.md
+  - src_mcp/tests/fixtures/pictures
+dod:
+  - id: d1
+    item: "the pictures are synthetic and made for this measure: each one shows a random word of 8 letters and a simple shape, one picture in each of png, jpg and webp, and a second png with another word; no frame of the Studio and no other private picture is used or stored in this repository"
+  - id: d2
+    item: "P1: for each of claude, agy and codex the launch is the argv of a document reviewer of today plus only what the measure names, in an empty scratch folder that holds the pictures; the file records the argv, the tool the model used to open a picture, and if the answer holds the word of each picture (read: yes or no, 3 of 3 runs)"
+  - id: d3
+    item: "P2 (codex, the measurement that server.md section 13 owes): the file says for the flag -i and for a path named in the prompt if the answer holds the word, and which of the two the product uses; when neither works the file says so and codex stays not measured"
+  - id: d4
+    item: "P3: two pictures in one launch: the answer names both words and says which label holds which; 8 pictures in one launch: how many words come back"
+  - id: d5
+    item: "P4: a truncated png, a file of zero bytes and a text file named .png: what the CLI does (an error, a refusal, an invented description), for each vendor; this is the fact behind the rule that coai checks a picture itself before a launch"
+  - id: d6
+    item: "P5: one png of 20 MB: the time of the launch and if the vendor accepts it; the file names the largest size that every measured vendor accepted"
+  - id: d7
+    item: "the measure makes at most 40 paid model calls, counts them in the file, and names the CLI version of each vendor as history only (ledger entry 1.8)"
+  - id: d8
+    item: "the file ends with the table \"the product may rely on\": for each vendor the status (measured or failed), the delivery road and the formats; every later story reads that table"

@@ -1,0 +1,27 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-staging
+title: "PictureStaging: the ready pictures are written into the scratch folder of the round under fixed names, and leave with it"
+kind: code
+complexity: 6
+dependsOn:
+  - t2-attachment-reader
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/Rounds/PictureStaging.cs
+  - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/src/Server/ScratchDirectory.cs
+  - src_mcp/tests/ThePictureStagingTests.cs
+dod:
+  - id: d1
+    item: "red first; the pictures are written into the scratch folder that is the working folder of the reviewers of a document round (ScratchDirectory, prefix coai-plan-); the name of a staged file is picture-NN and the extension of its type, never a part of the path or the label that the caller gave"
+  - id: d2
+    item: "a staged file is written from the bytes that were hashed, with a mode that others cannot write, and its sha256 is checked after the write"
+  - id: d3
+    item: "the folder is deleted when the round ends, on every road: an answer, a failure, a cancel; a test ends a round in each way and finds no staged file"
+  - id: d4
+    item: "growth: one round holds at most 50 MB of staged pictures; a process that is killed leaves its folder to the six-hour scratch sweep that exists (PanelService.PruneOldScratchDirs, shared/temp-sweep.json); the test names the limit"
+  - id: d5
+    item: "a document round without pictures makes the same empty folder as before: no new folder, no new file"
+  - id: d6
+    item: "the path of a staged file is never written to a log line with the path of the source file beside it; the log holds the label, the size and the first 12 characters of the hash"

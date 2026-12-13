@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-rust-steps
+title: "The rust row: restore, build and test as argv, and the row is switched to built"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-rust-detector
+parallel: false
+security: false
+files:
+  - shared/toolchains.json
+  - src_mcp/core/Toolchain/ToolchainStacks.cs
+  - src_mcp/tests/TheRustStepsTests.cs
+dod:
+  - id: d1
+    item: "red first; the row of rust in shared/toolchains.json says built and holds the three argv of the measure: fetch with the lock file and the network, build and test with the lock file and offline; each is a fixed argv, and a package name is one item of it, never a part of a shell line"
+  - id: d2
+    item: "the test step of one package runs that package only; the test step of the whole workspace runs the workspace"
+  - id: d3
+    item: "the resolved definition of each golden tree of t1 is stored and compared"
+  - id: d4
+    item: "--validate-toolchain accepts the row and the definition of the rust fixture"
+  - id: d5
+    item: "the row names no format, lint or audit step: those stay with the defaults topic of later work and the SPEC says so"

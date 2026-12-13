@@ -1,0 +1,23 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-epic-acceptance
+title: "The epic acceptance on the real binary with FakeCli rows: sent, skipped, refused, and unchanged without pictures"
+kind: test
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/tests/ThePictureRoundEpicAcceptanceTests.cs
+dod:
+  - id: d1
+    item: "a document round with 3 pictures and rows of claude, agy, codex, one api row and one Team server row: the three measured vendors are launched with the pictures, the two other rows are skipped with their notes, and the answer lists 3 sent pictures"
+  - id: d2
+    item: "one picture of the three is a truncated png: it is skipped with a note, the other two are sent, and the prompt says which label was not sent"
+  - id: d3
+    item: "all pictures unreadable, 9 pictures, a path outside the repository and a link that leaves it: each call is refused, and no session, no round and no folder is left"
+  - id: d4
+    item: "a round whose rows are all skipped ends not_reviewed"
+  - id: d5
+    item: "a document round without attachments answers the same bytes as the recording made before the epic"
+  - id: d6
+    item: "after each case the temp folder holds no staged picture"

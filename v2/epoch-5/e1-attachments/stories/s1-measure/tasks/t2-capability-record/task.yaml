@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-capability-record
+title: "Record the result as shared/picture-capabilities.json and keep the synthetic pictures as test fixtures"
+kind: config
+complexity: 3
+dependsOn:
+  - t1-measure-pictures
+parallel: false
+security: false
+files:
+  - shared/picture-capabilities.json
+  - src_mcp/core/Rounds/PictureCapabilities.cs
+  - src_mcp/core/CoaiMcp.Core.csproj
+  - src_mcp/tests/ThePictureCapabilityRecordTests.cs
+dod:
+  - id: d1
+    item: "shared/picture-capabilities.json has one row for each runtime of shared/runtime-capabilities.json (claude, codex, antigravity, local, api, vibe, kimi) and one for a Team server row: status measured, failed or unmeasured, the date, the delivery road, the formats, the heading of the results file and the measured version as history; no code reads the version to decide something"
+  - id: d2
+    item: "a runtime that t1 did not launch is unmeasured, never failed; only claude, agy and codex can be measured in this epic"
+  - id: d3
+    item: "the file is embedded in coai-mcp and read by one type (PictureCapabilities); nothing reads it from a repository or the data folder at run time"
+  - id: d4
+    item: "red first: a test fails when a status is not one of the three legal words, when a measured row names no delivery road or no format, and when a runtime of the runtime list has no row"
+  - id: d5
+    item: "the fixture folder holds the synthetic pictures of t1 (each below 20 KiB) and the three broken files of P4"

@@ -1,0 +1,28 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-vendor-delivery
+title: "claude, agy and codex get the pictures by the road that the record names; no other launch changes"
+kind: code
+complexity: 7
+dependsOn:
+  - t1-prompt-and-material
+parallel: false
+security: true
+files:
+  - src_mcp/runners/Reviewers/ClaudeRuntime.cs
+  - src_mcp/runners/Reviewers/AntigravityRuntime.cs
+  - src_mcp/runners/Reviewers/ReviewerRuntime.cs
+  - src_mcp/src/Server/Rounds/RosterBuilder.cs
+  - src_mcp/tests/APictureReachesAMeasuredVendorTests.cs
+dod:
+  - id: d1
+    item: "red first; the delivery of a vendor is the road of its row in shared/picture-capabilities.json and nothing else: a path named in the prompt, or the flag of P2 for codex; a row that is not measured gets no picture and no changed argv"
+  - id: d2
+    item: "the argv of a claude, an agy and a codex reviewer in a picture round is recorded by FakeCli and compared with the argv of the measure; the argv of a round without pictures is unchanged for every vendor"
+  - id: d3
+    item: "the reviewer of a picture round gets no tool and no folder that the same reviewer of a text round does not have, except what the measure named; the test lists the difference item for item"
+  - id: d4
+    item: "a picture round never starts a reviewer of the plan, code or feature stage with a picture: the staging is reachable only from the document stage"
+  - id: d5
+    item: "no value of the caller (a label, a source path) is an item of an argv: an argv holds only staged names, which coai made"
+  - id: d6
+    item: "a vendor whose launch fails in a picture round is a failed reviewer like in every round; it is not retried without the pictures"

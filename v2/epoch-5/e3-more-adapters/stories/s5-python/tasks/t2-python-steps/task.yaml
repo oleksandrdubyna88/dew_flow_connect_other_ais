@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-python-steps
+title: "The python row: restore and test as argv, no build step, and the row is switched to built"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-python-detector
+parallel: false
+security: false
+files:
+  - shared/toolchains.json
+  - src_mcp/core/Toolchain/ToolchainStacks.cs
+  - src_mcp/tests/ThePythonStepsTests.cs
+dod:
+  - id: d1
+    item: "red first; the row of python says built, has no build step and holds the two argv of the measure: sync with the lock file into the environment folder of the job, and pytest through uv without a sync and without the network"
+  - id: d2
+    item: "the interpreter is the one uv manages and the lock file asks for; an interpreter that is not installed is a restore failure that names the version, and coai does not download one in a step without the network"
+  - id: d3
+    item: "the environment folder is the job folder of s3: no .venv is made in the checkout, and a .venv that lies in the checkout is not used"
+  - id: d4
+    item: "the resolved definition of each golden tree of t1 is stored and compared; --validate-toolchain accepts the row and the definition of the python fixture"
+  - id: d5
+    item: "the system Python of the machine is never started by a check"

@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-python-failures
+title: "The failure readers of python: a failed test, a collection error and a lock file that does not match"
+kind: code
+complexity: 5
+dependsOn:
+  - t2-python-steps
+parallel: false
+security: false
+files:
+  - src_mcp/core/Toolchain/PythonFailures.cs
+  - src_mcp/core/Toolchain/FailureDigest.cs
+  - src_mcp/tests/ThePythonFailureReaderTests.cs
+dod:
+  - id: d1
+    item: "red first, on the recordings of s1: a failed pytest gives the test id, the file, the line and the first lines of the assert; a collection error is a row of its own; zero tests is its own result and is not green; a sync whose lock file does not match is a restore failure with the uv message"
+  - id: d2
+    item: "the limits, the control characters and the row for an output that no reader knows are the same as for rust (s4 t3)"
+  - id: d3
+    item: "the readers take the short summary of pytest and do not need a plugin or a report file"

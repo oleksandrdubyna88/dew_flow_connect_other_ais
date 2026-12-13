@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-role-files-and-answers
+title: "The role files StudioSeamText and StudioSeam in jinx_studio, and the answer sheet of each known defect, written before any model is asked"
+kind: docs
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · .coai/roles/StudioSeamText.md (reads the text dossier only) and .coai/roles/StudioSeam.md (reads the dossier and the two frames): each says what to compare (place, side of the building, camera axis, pose, costume, props, light), that a finding starts with one category tag of the log in square brackets, and that a finding names what differs between A and B"
+  - id: d2
+    item: "StudioSeam.md says: the two frames are of two clips; a finding names the label of each frame it rests on; the number of the seam check is a fact of the dossier and is not a finding by itself"
+  - id: d3
+    item: "jinx_studio · docs/studio/review/ANSWER_SHEETS_seam.md, private: for each of the four seam defects of the log (issues 1, 2, 13 and 14) the changed thing, before and after, and the paraphrases that count; and the list of the four clean pairs with the reason each one is clean; committed BEFORE the first measured call, and its commit is named in the results"
+  - id: d4
+    item: "the four clean pairs are joins that a person looked at and found smooth: two that look alike and two with a change that is allowed (a camera move that keeps the place); they are not chosen by the best pixel number alone"
+  - id: d5
+    item: "no role file and no answer sheet is copied into the coai repository"

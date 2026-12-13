@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-real-proof
+title: "One real proof on the private scratch repository of the owner checklist, or the words \"not proven live\""
+kind: measure
+complexity: 4
+dependsOn:
+  - t2-epic-acceptance
+parallel: false
+security: true
+files:
+  - v2/epoch-5/e4-git-pr-ci/RESULTS_e4_proof.md
+dod:
+  - id: d1
+    item: "the scratch repository is private, holds nothing of value, has one workflow on pull requests that ends in under a minute and a rule of the default branch that requires it; the proof runs only there"
+  - id: d2
+    item: "a work run of one small task on a clone of it, then deliver_work from the detached job: the branch is pushed, the pull request is opened without a prompt, the check appears and passes, the outcome is green; the file records the times and the pull request number"
+  - id: d3
+    item: "a second commit and a second deliver_work: the same pull request, and the verdict waits for the checks of the new commit"
+  - id: d4
+    item: "a branch made to conflict with the default branch: the outcome conflict; a workflow made to fail: the outcome red"
+  - id: d5
+    item: "the no-runner case is not forced on GitHub: it stays proven by the recording and the file says so"
+  - id: d6
+    item: "when the owner made no scratch repository, this task is not run against any other repository: the file says \"not proven live\", lists what the doubles proved, and the epic report repeats the words"
+  - id: d7
+    item: "the file holds no login value; the pull requests of the proof stay open or are closed by hand by the owner: coai closes nothing"

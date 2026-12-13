@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s4-proof
+title: "Proof: the epic acceptance on the real binary, one real round with two frames that the Studio extracted, the documents"
+dependsOn:
+  - s3-delivery

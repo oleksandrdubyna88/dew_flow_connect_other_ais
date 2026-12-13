@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-attachments-argument
+title: "review_document takes attachments, a list of path, label and an optional mime; the list rules are pure and refuse with the legal values"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Tools.cs
+  - src_mcp/core/Rounds/AttachmentRules.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/TheAttachmentRulesTests.cs
+dod:
+  - id: d1
+    item: "red first; the tool review_document gets the optional argument attachments: a list of objects with path, label and an optional mime; the tool description says what it is for, the limits and that a call without it behaves as before"
+  - id: d2
+    item: "a call without attachments, or with an empty list, sends every reviewer the same prompt bytes and the same argv as before this epic: a test compares them with a recording made before the change"
+  - id: d3
+    item: "the list holds at most 8 entries (a named constant, the number of doneWhen line 3); a ninth entry refuses the call and the refusal names the limit"
+  - id: d4
+    item: "a label is 1 to 32 characters of letters, digits, - and _ and is unique in the list without case; a path is given once; a bad or repeated label and a repeated path refuse the call and name the entry"
+  - id: d5
+    item: "attachments are accepted for a document round only: no other tool gets the argument, and a test of the tool list holds that"
+  - id: d6
+    item: "every list check runs before a file is opened and before a session is made or changed: a refused call leaves no session, no round and no folder"

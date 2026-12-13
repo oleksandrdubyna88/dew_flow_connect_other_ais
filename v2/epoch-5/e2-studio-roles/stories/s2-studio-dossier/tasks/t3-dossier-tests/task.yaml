@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-dossier-tests
+title: "Studio tests of the dossier on a scratch world"
+kind: test
+complexity: 4
+dependsOn:
+  - t2-seam-frames
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Tests/ReviewDossierTests.cs, on a scratch world and a scratch database, never on the real data/studio.db: the tests are written first and seen red"
+  - id: d2
+    item: "the same inputs give the same folder name and the same bytes of dossier.md and bundle.json; a changed scene text gives another folder"
+  - id: d3
+    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
+  - id: d4
+    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+  - id: d5
+    item: "dotnet build -m:4 and dotnet test --no-build are green in tools/studio, with the memory cap that the owner set for test runs"

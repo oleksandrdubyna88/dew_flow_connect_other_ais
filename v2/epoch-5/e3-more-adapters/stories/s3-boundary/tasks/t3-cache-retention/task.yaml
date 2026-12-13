@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-cache-retention
+title: "The new job folders leave with the job, and their size is measured and bounded"
+kind: code
+complexity: 4
+dependsOn:
+  - t1-binds-and-environment
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/RoleJobs/CoderJobFolders.cs
+  - src_mcp/src/Server/RoleJobs/RoleJobRetention.cs
+  - src_mcp/tests/TheStackCacheRetentionTests.cs
+dod:
+  - id: d1
+    item: "red first; the registry cache, the target folder, the uv cache and the environment folder of a job are removed by the retention that removes the NuGet and npm folders of a job today; a test ends a job in each way (done, failed, cancelled, lost) and finds none of them after the retention ran"
+  - id: d2
+    item: "growth: the SPEC names the measured size of each folder for the fixture and for the largest Rust repository of this machine; the retention row says how many jobs are kept and what that is in GiB at most"
+  - id: d3
+    item: "a target folder is never shared between two jobs: two jobs at once on the same repository each build in their own folder (the test starts two)"

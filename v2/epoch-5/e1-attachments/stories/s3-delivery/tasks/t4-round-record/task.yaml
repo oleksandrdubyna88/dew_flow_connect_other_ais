@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-round-record
+title: "The answer and the round record say which pictures were sent and which were skipped; a later round is checked against the earlier one"
+kind: code
+complexity: 5
+dependsOn:
+  - t3-skip-with-note
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/core/Rounds/SessionState.cs
+  - src_mcp/tests/APictureRoundIsRecordedTests.cs
+dod:
+  - id: d1
+    item: "red first; the answer of a picture round has the field attachments: for each entry the label, the state (sent or skipped), the reason of a skip, the type, the size and the sha256; the field is absent in a round without pictures"
+  - id: d2
+    item: "the session record of the round keeps the same list; it never keeps the bytes, a staged path or a source path"
+  - id: d3
+    item: "the identity of a document session does not change: it is the document path or name; the pictures are not part of it"
+  - id: d4
+    item: "a later round of the same document must be given its attachments again; when the set of labels or a hash differs from the round before, the answer has one note that says what changed; it is not a refusal"
+  - id: d5
+    item: "a session file that an older coai-mcp reads still loads: the new member is optional and a test reads a new file with the reader of the released version"

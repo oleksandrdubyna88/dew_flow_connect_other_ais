@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-epic-acceptance
+title: "The epic acceptance on the real binary with FakeGh and a bare remote: each clause of the doneWhen line and each refusal"
+kind: test
+complexity: 6
+dependsOn:
+  - t1-notices-and-status
+parallel: false
+security: true
+files:
+  - src_mcp/tests/TheDeliveryEpicAcceptanceTests.cs
+dod:
+  - id: d1
+    item: "a work run of two tasks made with FakeCli, then deliver_work: the branch arrives in the bare remote, FakeGh got one create call, and the body file holds the dod items of both tasks from task.yaml and the evidence from the envelopes (doneWhen: PR body)"
+  - id: d2
+    item: "checks absent, then pending, then green: the job waits and ends green; checks that never appear: no-checks; one red check: red with its name (doneWhen: checks must exist then pass)"
+  - id: d3
+    item: "a cancelled job with zero steps: one rerun call, then green; the same twice: red, and FakeGh got exactly one rerun call (doneWhen: no-runner re-run once)"
+  - id: d4
+    item: "a conflicting pull request: the outcome conflict at the first read and a notice (doneWhen: conflicting PR reported)"
+  - id: d5
+    item: "with the switch off, with a secret shape in the diff, with an origin on another host and with a remote that rejects the push: no push or no pull request, the named outcome, and the record of FakeGh and of the bare remote proves that nothing else happened"
+  - id: d6
+    item: "a second deliver_work after a new commit on the branch reuses the pull request (one edit call, no create) and waits for the checks of the new commit only"
+  - id: d7
+    item: "in every case the argv record holds no merge, no force and no call outside the table"

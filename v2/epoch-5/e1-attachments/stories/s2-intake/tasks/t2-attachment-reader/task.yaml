@@ -1,0 +1,29 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-attachment-reader
+title: "AttachmentReader: the path is confined like documentPath, the type is read from the bytes, and each file ends as ready, skipped with a reason, or a refusal of the call"
+kind: code
+complexity: 7
+dependsOn:
+  - t1-attachments-argument
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/AttachmentReader.cs
+  - src_mcp/core/Rounds/PictureType.cs
+  - src_mcp/tests/TheAttachmentReaderTests.cs
+  - src_mcp/tests/ALinkCannotCarryTheReaderOutsideTests.cs
+dod:
+  - id: d1
+    item: "red first; a path is resolved by the road of DocumentReader (Canonical, CanonicalUnder): it must be a regular file inside the repository of the session after every link is followed; a path outside, a folder, a device, a FIFO and a link that leaves the repository refuse the WHOLE call, and nothing of the file is read"
+  - id: d2
+    item: "the type is decided by the first bytes of the file, never by the name and never by the mime argument: png, jpeg and webp are legal; svg, gif, bmp, a video and every other type are not pictures here; a mime argument that differs from the bytes makes the picture skipped"
+  - id: d3
+    item: "skipped with a note, and the round goes on: a file that is missing, has zero bytes, is not one of the three types by its bytes, has a header that cannot be read to the width and height, or is larger than 20 MB; the note names the label and the reason and never the bytes"
+  - id: d4
+    item: "the pictures that are ready may hold 50 MB together: a picture that would pass the sum is skipped with that reason, in list order"
+  - id: d5
+    item: "when no picture of the list is ready the call is refused: the answer says that no picture could be read, lists each label with its reason, and says to send the document without attachments or to repair the files"
+  - id: d6
+    item: "each ready picture has its sha256, its size in bytes, its type and its width and height; the file is opened once, read with a limit and never read again by a later step (the staged copy is the bytes that were hashed)"
+  - id: d7
+    item: "the test of links (ALinkCannotCarryTheReaderOutsideTests) gets the same cases for an attachment as it has for a document"

@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-visual-measure
+title: "Measure the visual seam role: two rounds on the known seam and two rounds on each of four clean pairs"
+kind: measure
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e2-studio-roles/RESULTS_e2_measure.md
+dod:
+  - id: d1
+    item: "the known seam is the join of scene 01b with scene 02 of episode 1 (issue 13 of the log); with the four clean pairs that is 5 cases, 2 rounds each on 3 vendors: 30 reviewer calls, with roles repo:StudioSeam and the two frames as attachments; each repeat is a new review (newReview) with the same inputs"
+  - id: d2
+    item: "frames go only to the vendors that the owner allowed for frames (BUDGET.md question 3): the provider rows of the other vendors are switched off, the planned calls shrink with them, and the file names who was asked; with no allowed vendor this task is not run and the epic report says that the visual half of doneWhen line 1 is open"
+  - id: d3
+    item: "the whole measure of E2 (s4 t2 and this task) makes at most 60 reviewer calls; a call that failed for delivery is repeated from the 18 calls of reserve; the file counts the calls for each vendor"
+  - id: d4
+    item: "for the known seam the file records for each round and vendor: named yes or no by the answer sheet, before the findings were merged and after the main AI resolved them"
+  - id: d5
+    item: "for each clean pair the file records for each round: the count of accepted findings of severity major or higher; a real defect that a review finds on a \"clean\" pair is recorded, the pair is replaced by another one and the file says so"
+  - id: d6
+    item: "the rule of use is written in the file with its result: the visual role is offered for the flow of the Studio only when the accepted findings name the known seam in BOTH rounds and at most one of the four clean pairs gets an accepted false finding of severity major or higher; a failed rule is a result, not a failure of the epic, and the SPEC says what follows"
+  - id: d7
+    item: "the file in this repository holds numbers only; the full record with the findings is in jinx_studio"

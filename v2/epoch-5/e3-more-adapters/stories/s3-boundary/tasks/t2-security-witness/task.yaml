@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-security-witness
+title: "Witness tests in a real unit: a check of each stack cannot read a login file and cannot write outside its job folders"
+kind: test
+complexity: 5
+dependsOn:
+  - t1-binds-and-environment
+parallel: false
+security: true
+files:
+  - src_mcp/tests/TheStackBoundaryWitnessTests.cs
+dod:
+  - id: d1
+    item: "the tests run a real unit and are skipped with a named reason where systemd-run or the toolchain is missing (CI); the skip is counted in the test output"
+  - id: d2
+    item: "a marker file is placed where the cargo login file lives and where the uv and pip configuration files live, in a scratch home: a step inside the unit that tries to read each one fails"
+  - id: d3
+    item: "a step that tries to write into the bound toolchain folder, into the checkout of another job and into the home fails; a write into its own job cache works"
+  - id: d4
+    item: "the test and build steps of each stack cannot open a network connection: a step that tries gets an error"
+  - id: d5
+    item: "the security judgement of the epic (SPEC section E) is the list these tests prove; each line of the list names its test"

@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-notices-and-status
+title: "Every end of a deliver job is a notice and a field of role_status; nothing ends in silence"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/core/Notices/ServerNoticeCodes.cs
+  - src_mcp/src/Server/Delivery/DeliverNotices.cs
+  - src_mcp/src/Server/RoleJobs/RoleJobProjection.cs
+  - src_mcp/tests/EveryDeliveryEndIsANoticeTests.cs
+dod:
+  - id: d1
+    item: "red first; the outcomes are a closed list: green, red, no-checks, conflict, deadline, head-moved, push-refused, pr-failed, bad-read, cancelled, failed; a test walks the list and finds for each one a notice with its own code and a sentence that says what to do next"
+  - id: d2
+    item: "the codes are constants of ServerNoticeCodes and members of its All list; the class of each is chosen so that the notifications page shows it on an existing tab: no file of the extension changes"
+  - id: d3
+    item: "role_status of a deliver job shows the outcome, the branch, the pushed commit, the pull request number and address, the checks with their conclusions, and if a re-run was asked"
+  - id: d4
+    item: "a notice never holds a login value or a URL with a login; the body of a pull request is not copied into a notice"
+  - id: d5
+    item: "green is a notice too (class information): the main AI and the person learn that the pull request waits for a merge, which coai does not do"

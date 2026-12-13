@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-optional-build
+title: "A stack may have no build step and may name the files that make it acceptable; the data file says both"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-adapter-table
+parallel: false
+security: false
+files:
+  - shared/toolchains.json
+  - src_mcp/core/Toolchain/ToolchainTables.cs
+  - src_mcp/core/Toolchain/ToolchainParse.cs
+  - src_mcp/core/Toolchain/StepPlan.cs
+  - src_mcp/tests/TheToolchainDataTests.cs
+dod:
+  - id: d1
+    item: "red first; a stack row of shared/toolchains.json may leave the build step out: the check then runs restore and test, and the checks report shows no build row for it (it does not show a build that passed)"
+  - id: d2
+    item: "a stack row may name \"requires\": files that must lie beside the manifest (a lock file); a manifest without them is refused with a sentence that names the missing file and the command that makes it"
+  - id: d3
+    item: "the reader of the data file refuses a row with an unknown member and a step with an empty argv; the vectors of the data file get the two new members"
+  - id: d4
+    item: "dotnet and node rows are unchanged, and their resolved definitions are the same bytes as before"

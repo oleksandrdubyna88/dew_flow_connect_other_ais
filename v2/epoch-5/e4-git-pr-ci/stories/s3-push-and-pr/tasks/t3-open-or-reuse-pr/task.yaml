@@ -1,0 +1,27 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-open-or-reuse-pr
+title: "GitHubClient: find the open pull request of the branch or open one, through gh as an argv with timeouts; never merge"
+kind: code
+complexity: 6
+dependsOn:
+  - t2-guarded-push
+parallel: false
+security: true
+files:
+  - src_mcp/runners/Delivery/GitHubClient.cs
+  - src_mcp/runners/Delivery/GhAnswers.cs
+  - src_mcp/src/Server/Delivery/DeliverWork.cs
+  - src_mcp/tests/ThePullRequestIsOpenedOrReusedTests.cs
+dod:
+  - id: d1
+    item: "red first, with FakeGh; an open pull request whose head is exactly the pushed branch of the same repository is reused: its body is replaced by the new text and its number is the result; a closed or merged one is never reopened, and a new one is opened"
+  - id: d2
+    item: "a new pull request gets the title and the body through a file argument, the base is the default branch of the remote read by gh, and the head is the branch; it is opened as a normal pull request, not as a draft, and with no reviewer, no label and no assignee"
+  - id: d3
+    item: "every gh call is an argv through the process launcher with a timeout of 60 seconds, the prompts switched off and an output limit of 4 MB; an answer that is not the expected JSON is a failed read, never a guess"
+  - id: d4
+    item: "the client can build only the calls of the table of s1: view, list, create, edit of the body, checks, and the one rerun of s4; it has no call that merges, closes, approves, deletes a branch or switches auto-merge on, and a test searches the built argv of every method"
+  - id: d5
+    item: "no login value is read, logged or passed by coai: gh uses its own stored login; a failure for a missing login ends the job pr-failed with the sentence to log gh in on this machine"
+  - id: d6
+    item: "the body text and the title never pass through a shell and are never an argv item: they are written to a file of the job folder that is deleted with the job"

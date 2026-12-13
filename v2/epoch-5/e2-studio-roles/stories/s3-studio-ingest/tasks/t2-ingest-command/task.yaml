@@ -1,0 +1,27 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-ingest-command
+title: "The command studio review ingest: read the recorded round from coai, map the accepted findings to issues, write each once"
+kind: code
+complexity: 7
+dependsOn:
+  - t1-review-run-table
+parallel: false
+security: true
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/ReviewIngest.cs: studio review ingest --bundle <dir> --session <id> --round <n> [--dry-run] [--coai-mcp <path>] starts coai-mcp --findings with the three round values as an argv (no shell), with a timeout of 30 seconds and a limit of 4 MB of output, and reads its JSON"
+  - id: d2
+    item: "only a finding whose resolution is accepted becomes an issue; a rejected one and one with no resolution are counted in the review_run row and are not written; a round that is not resolved yet is refused with the words to call resolve first"
+  - id: d3
+    item: "an issue is added through SceneIssueStore.Add: the scene of the bundle, author kind consultant, author name the providers of the finding (at most 80 characters), stage seam, the media id and frame of the label that the finding names (the first label when it names none), and the text: the title, the why and the fix of the finding and one last line with the coai session and round"
+  - id: d4
+    item: "the category is the tag in square brackets at the start of the finding title when it is one of the categories of the log; every other case is the category other, and the tag stays in the text"
+  - id: d5
+    item: "the client key of an issue is the first 32 hex characters of sha256 over the coai session, the round number and the ordinal of the finding: a second ingest of the same round writes no issue and no run row and says \"already ingested\"; a new round on changed inputs has other values and writes new issues"
+  - id: d6
+    item: "every text from coai is data: it is cut to the limits of the log (5000 characters), control characters are removed, and nothing of it is run or used as a path"
+  - id: d7
+    item: "--dry-run opens the database for reading only, writes nothing and prints each issue it would add with its client key and if that key is already there"
+  - id: d8
+    item: "an old coai-mcp that does not know the mode (exit 64), a round that is not recorded (exit 69) and a database that cannot be read (exit 74) each end the command with exit 1 and a sentence that names the cause; no issue is written"

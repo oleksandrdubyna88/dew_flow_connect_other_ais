@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-rust-failures
+title: "The failure readers of rust: a compile error and a failed test become digest rows, from the recorded console output"
+kind: code
+complexity: 6
+dependsOn:
+  - t2-rust-steps
+parallel: false
+security: false
+files:
+  - src_mcp/core/Toolchain/RustFailures.cs
+  - src_mcp/core/Toolchain/FailureDigest.cs
+  - src_mcp/tests/TheRustFailureReaderTests.cs
+dod:
+  - id: d1
+    item: "red first, on the recordings of s1: a compile error gives the file, the line and the message; a failed test gives the test name and the first lines of its output; zero tests is its own result and is not green; a fetch that could not resolve is a restore failure with the cargo message"
+  - id: d2
+    item: "a reader takes at most the limits of the digest of today (rows and bytes); output beyond them is counted, not dropped silently"
+  - id: d3
+    item: "text of the console is data: control characters are removed, and nothing of it is used as a path that is opened"
+  - id: d4
+    item: "an output that no reader knows gives the row \"the step failed; the output was not understood\" with the last lines, like the other stacks"

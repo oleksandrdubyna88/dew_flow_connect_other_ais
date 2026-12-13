@@ -1,0 +1,28 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-adapter-table
+title: "ToolchainStacks: one row for each built stack (detector, step plan, failure readers, skipped folders); the switches on \"dotnet or node\" read the table"
+kind: code
+complexity: 7
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/core/Toolchain/ToolchainStacks.cs
+  - src_mcp/core/Toolchain/ToolchainResolve.cs
+  - src_mcp/core/Toolchain/FailureDigest.cs
+  - src_mcp/core/Toolchain/StepPlan.cs
+  - src_mcp/core/Toolchain/CheckDefinition.cs
+  - src_mcp/core/Toolchain/AffectedProjects.cs
+  - src_mcp/core/Toolchain/ManifestSet.cs
+  - src_mcp/tests/TheStackTableTests.cs
+dod:
+  - id: d1
+    item: "red first; a test lists every place that today decides by comparing an adapter id with \"dotnet\" or \"node\" (ToolchainResolve.DetectIn and DetectAll, FailureDigest.Readers, StepPlan, CheckDefinition, AffectedProjects, the list of skipped folders in ManifestSet.cs) and fails while one of them still holds such a comparison"
+  - id: d2
+    item: "the table is keyed by the adapter id of shared/toolchains.json; a row holds static functions and data only: no interface with one implementation is made, and no row is found by reflection"
+  - id: d3
+    item: "a stack whose row in shared/toolchains.json says built but has no row in the table, and a table row with no data row, each fail a test: the two lists cannot drift"
+  - id: d4
+    item: "every golden tree and every recorded output of dotnet and node gives the same bytes as before this task: the existing tests pass without a changed expectation"
+  - id: d5
+    item: "the public API guard of the core project is updated on purpose and its diff holds only the new type"

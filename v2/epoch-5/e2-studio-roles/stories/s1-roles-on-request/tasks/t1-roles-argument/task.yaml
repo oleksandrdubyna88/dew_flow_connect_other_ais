@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-roles-argument
+title: "review_document takes roles, a list of 1 to 5 role names; without it the call behaves as today"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Tools.cs
+  - src_mcp/core/Rounds/RequestedRoles.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/ADocumentRoundRunsTheRolesItWasAskedForTests.cs
+dod:
+  - id: d1
+    item: "red first; the tool review_document gets the optional argument roles: a list of names; a name is a role id of this device in the document bucket (built in or defined by the person, switched on or off), or repo:<Id> for a role file of the repository of the session"
+  - id: d2
+    item: "a call without roles runs the enabled roles of the document bucket and sends the same prompt bytes as before: a test compares them with a recording made before the change, and no role file of a repository is looked for or opened"
+  - id: d3
+    item: "a call with roles runs exactly the named roles, in the order given, and no other role; the per-device limit of five active roles is not changed and is not counted here: the limit of this argument is 5 names (a named constant)"
+  - id: d4
+    item: "an empty list, a name twice, more than 5 names, a name that is no role of the bucket, a device role that has no prompt text and a repo: name whose file does not pass the checks of t2 each refuse the call before a session is made or changed; the refusal lists the legal device roles and says where a repository role lives"
+  - id: d5
+    item: "a bare name never means a repository role and a repo: name never means a device role: a repository cannot shadow a built-in role, and a role of one machine cannot change the review of another"
+  - id: d6
+    item: "the rounds of one document review use the role list of each call; the answer and the round record name the roles that ran"

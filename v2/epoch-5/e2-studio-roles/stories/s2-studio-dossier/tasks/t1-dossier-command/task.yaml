@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-dossier-command
+title: "The command studio review dossier --seam <scene>: one dossier.md and one bundle.json for the join of a scene with the scene before it"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/SeamDossier.cs: the command takes a scene id, builds the seam with the code that the seam check uses (StoryboardService.SeamPlan), and writes output/studio/review/seam/<inputs sha>/dossier.md and bundle.json; exit codes 0, 1 refused with the reason, 2 usage, like studio issues"
+  - id: d2
+    item: "the dossier holds, for both scenes: the four text fields of the scene, the shot passport fields (place, state, anchors, light), the clip id and the frame number of each side, the verdict and the number of the seam check, and the continuity row; it is written in the language of the Studio data and is at most 200 KiB"
+  - id: d3
+    item: "the dossier does NOT hold the text of an issue of the log, an owner note or an answer sheet: a reviewer must find a defect, not read it"
+  - id: d4
+    item: "the inputs sha is a sha256 over the scene texts, the passport fields, the clip ids and frame numbers and the role file names and hashes; the same inputs give the same folder and the same bytes; a second run writes nothing and says so"
+  - id: d5
+    item: "bundle.json names the subject (the two scene ids), the document path, the attachments with their labels (A-last, B-first) and for each label the media id and the frame number, the role names, and the inputs sha"
+  - id: d6
+    item: "the command opens the Studio database for reading only and writes no row; a test runs it on a scratch world and compares the row counts of every table before and after"
+  - id: d7
+    item: "a scene with no scene before it in its splice group, and a scene with no current clip, are refused with the reason"

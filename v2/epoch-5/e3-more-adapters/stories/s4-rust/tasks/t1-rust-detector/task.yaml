@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-rust-detector
+title: "RustDetector: packages and workspaces from Cargo.toml, read as text, never by running cargo"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/core/Toolchain/RustDetector.cs
+  - src_mcp/core/Toolchain/CargoManifest.cs
+  - src_mcp/tests/TheRustDetectorTests.cs
+  - src_mcp/tests/fixtures/toolchain/trees/README.md
+dod:
+  - id: d1
+    item: "red first, on golden trees: one package; a workspace with two members; a workspace with a member glob; a virtual workspace; a package inside a folder that the workspace excludes; a Cargo.toml without a Cargo.lock"
+  - id: d2
+    item: "the detector reads Cargo.toml as text with a small reader of the members it needs (package name, workspace members and exclude): no TOML package is added, no cargo process is started, and a file above 1 MiB or with a member it cannot read is refused by name"
+  - id: d3
+    item: "a Cargo.toml without a Cargo.lock at the workspace root is refused: the sentence names the file and the command cargo generate-lockfile"
+  - id: d4
+    item: "a manifest with a build script (build.rs) or a path dependency outside the repository is detected and named in the answer as a note; the check still runs, inside the same unit"
+  - id: d5
+    item: "the affected projects of a changed file are the packages whose folder holds it; a change of Cargo.lock or of the root Cargo.toml affects every package"

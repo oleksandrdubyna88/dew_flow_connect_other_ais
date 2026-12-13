@@ -7,3 +7,4 @@ dependsOn:
 doneWhen:
   - "text-only seam role measured on the known defects; visual seam role on the known seam plus clean pairs"
   - "findings written to scene_issue as consultant, idempotent"
+spec: SPEC.md

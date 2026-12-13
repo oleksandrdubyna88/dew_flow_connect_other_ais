@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-end-to-end
+title: "The whole road on a scratch Studio instance: dossier, picture round, resolve, ingest, issues as consultant, and a second ingest that writes nothing"
+kind: test
+complexity: 5
+dependsOn:
+  - t1-visual-measure
+parallel: false
+security: true
+files:
+  - v2/epoch-5/e2-studio-roles/RESULTS_e2_proof.md
+dod:
+  - id: d1
+    item: "on a scratch instance of the Studio (scratch-instance.sh, a copy of the data), never on the real database: studio review dossier --seam for the known seam, review_document with the document, the attachments and roles repo:StudioSeam, resolve, then studio review ingest with the round of the answer"
+  - id: d2
+    item: "the issue list of the scratch instance shows the accepted findings with author kind consultant, the vendors as the author name, the category, the clip and the frame; the count is the count of accepted findings"
+  - id: d3
+    item: "the same ingest again writes nothing; --dry-run before the first ingest printed the same issues that were then written"
+  - id: d4
+    item: "a round of the measure on a clean pair that had a false accepted finding is NOT ingested into any real log; the results file lists, with their client keys, the issues that an ingest into the real log would write for the known seam, for the owner to read"
+  - id: d5
+    item: "the first write into the real issue log is not part of this epic: it happens when the owner said so after reading the results, with the same command and the same recorded round"
+  - id: d6
+    item: "the results file holds the commands, the counts and the round values; no finding text and no frame"

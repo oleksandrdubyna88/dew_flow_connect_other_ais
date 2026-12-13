@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-docs
+title: "Docs: the two stacks, what a repository needs to be accepted, the boundary rows, and what moved later"
+kind: docs
+complexity: 3
+dependsOn:
+  - t2-epic-acceptance
+parallel: false
+security: false
+files:
+  - README.md
+  - ARCHITECTURE.md
+  - research/module_core.md
+  - research/module_runners.md
+  - research/module_tests.md
+  - v2/architecture/server.md
+dod:
+  - id: d1
+    item: "README.md lists the four built stacks, says what a Rust and a Python repository needs to be accepted (the lock files, pytest in the lock file, the toolchain on the machine) and quotes the refusal sentences"
+  - id: d2
+    item: "the module documents describe the stack table, the two detectors and the boundary rows; the diagrams render"
+  - id: d3
+    item: "server.md gets the section \"What epoch 5 E3 decided differently\": two stacks and not four, Python through uv only, no default test selection, and the list of what moved to later work"
+  - id: d4
+    item: "research/module_tests.md lists the new scenarios and says which of them need a real unit"

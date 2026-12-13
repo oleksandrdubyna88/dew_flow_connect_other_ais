@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s5-python
+title: "The python adapter: a pyproject.toml with a uv.lock is detected, synced and tested with pytest; every other layout is refused by name"
+dependsOn:
+  - s3-boundary

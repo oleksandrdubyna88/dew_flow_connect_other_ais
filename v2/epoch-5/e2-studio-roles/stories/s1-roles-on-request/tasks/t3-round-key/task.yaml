@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-round-key
+title: "The answer of a document round names its round, so that another program can read the recorded findings back"
+kind: code
+complexity: 4
+dependsOn:
+  - t2-repository-role-file
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/tests/ADocumentRoundNamesItsRoundTests.cs
+dod:
+  - id: d1
+    item: "red first; the answer of review_document has the field round with sessionId, stage and number: the three values that the one-shot mode --findings takes"
+  - id: d2
+    item: "a test runs a document round with FakeCli, resolves it, and reads the findings back with --findings and the three values: the same findings, each with its resolution, its reason and its providers"
+  - id: d3
+    item: "the field is absent on a refusal; the answers of the plan, code and feature tools are not changed"

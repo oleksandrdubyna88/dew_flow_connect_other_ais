@@ -1,0 +1,841 @@
+# Plan bundle: v2 epoch 5 e1-attachments
+
+> Generated for the coai plan gate. It joins the epic's SPEC.md, epic.yaml, every story.yaml and task yaml, and the epoch BUDGET.md (the 50 h limit is the owner's rule of 2026-12-02). The sources are the files next to this one.
+
+## SPEC.md
+
+# Spec — epoch 5, E1 "Picture attachments on review_document"
+
+> Status: **plan only, nothing built, 2026-12-13. Not approved. No plan gate was run yet: the lead runs it.** Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
+> Scope: `src_mcp` (the tool `review_document`, the document round, the three vendor launches), one new file in `shared/`. No file of `src_vs_code` and no file of `src_server` changes.
+> Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
+> Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §13.
+> Stories and tasks: the YAML tree under `stories/` (4 stories, 12 tasks, complexity sum 60, no task above complexity 7).
+
+## 0. Goal, and what is there today
+
+Goal: a caller sends a document **and up to 8 pictures** to `review_document`, and the reviewers of the vendors that
+can read pictures look at them. This is the base of the video review of the Studio: the Studio cuts frames from its
+clips and sends them with a text dossier (E2).
+
+What is there today:
+
+- `review_document` takes `repoPath, branch, purposeText, documentPath, documentText, documentName, newReview, workItem`
+  (`src_mcp/src/Tools.cs`). It has no argument for a picture. A document is text of at most 256 KiB
+  (`DocumentRules.MaxBytes`), and `.png`, `.jpg` and `.webp` are on the list of files that are **not** a document.
+- A document path is confined to the repository of the session after every link is followed (`DocumentReader.Canonical`,
+  `CanonicalUnder`). This is the road a picture path must take too.
+- A document round runs each reviewer in an **empty** scratch folder (`ScratchDirectory`, prefix `coai-plan-`). The
+  prompt says: "no tool you can call … do not try to read a file" (`ReaderMaterial.Change` in `ReviewerPrompt.cs`). So a
+  picture round needs its own words.
+- The launches: claude gets `--add-dir <folder>` and a list of denied tools; codex runs `exec -s read-only -C <folder>`
+  and has no picture flag today; agy runs `--mode plan` with a reader agent. No launch of a reviewer was ever measured
+  with a picture.
+- `SkippedRole(Role, Reason)` exists and reaches the answer in the reviewers sentence. This is the place of "skipped
+  with a note".
+- The chat of the extension can already send a picture to claude and agy by a path
+  (`research/PLAN_a_picture_in_the_question.md`). That is another launch shape (a chat, not a reviewer), and codex was
+  not tested there. Nothing of it is reused as a fact: story 1 measures the reviewer shape.
+- `shared/runtime-capabilities.json` is the admission table of `consask`. Both halves generate code from it. It holds
+  nothing about pictures.
+
+## 1. Decisions that change server.md
+
+1. **The capability record is a file of its own**: `shared/picture-capabilities.json`. server.md §13 says "a capability
+   map in `runtime-capabilities.json`". That file is the consask table and both halves generate from it; a new column
+   there changes two generators for a fact that only the server reads.
+2. **The type of a picture is read from its bytes**, never from the name and never from the `mime` argument. A `mime`
+   that differs from the bytes makes the picture skipped.
+3. **The pictures are copied into the scratch folder of the round under fixed names** (`picture-01.png`). No reviewer
+   gets a path of the caller, and no folder of the repository is opened to a reviewer.
+4. **Video is not accepted.** The caller cuts the frames. (server.md §13 says the same; it is repeated because the
+   doneWhen line names the Studio as the one who cuts.)
+5. **A Team server row is skipped in a picture round.** Its wire (`ReviewRequestDto`) has one prompt string and no
+   place for a file. Sending pictures to a Team server is later work.
+
+## A. Story 1: the measure
+
+One measure decides what the product may do. It uses **synthetic** pictures only: each shows a random word of 8
+letters and a shape. A vendor "reads" a picture when its answer holds the word. Six points (P1 to P5 and the table):
+the launch shape, codex by `-i` and by a path, two and eight pictures in one launch, broken files, and a 20 MB file.
+At most 40 paid calls.
+
+The result is `RESULTS_s1_pictures.md` and the shipped record `shared/picture-capabilities.json`:
+
+| Member | Meaning |
+|---|---|
+| `status` | `measured`, `failed` or `unmeasured` |
+| `delivery` | the road that worked: `path-in-prompt` or `image-flag` |
+| `formats` | of png, jpg, webp |
+| `measuredOn`, `source`, `version` | the date, the heading of the results file, the CLI version (history only: ledger entry 1.8, no code reads it to decide) |
+
+A runtime that was not launched is `unmeasured`, never `failed`. Only claude, agy and codex can be measured here.
+
+**When codex fails the measure**: the record says `failed`, a codex row is skipped with a note in every picture round,
+and doneWhen line 2 is met by its own words ("codex (if measured)"). It is a result, not a failure of the epic.
+
+## B. The argument `attachments`
+
+```
+attachments: [ { path: "output/…/A-last.png", label: "A-last", mime: "image/png" (optional) }, … ]
+```
+
+| Rule | Value | When it fails |
+|---|---|---|
+| Entries | at most 8 | the call is refused |
+| Label | 1 to 32 characters of letters, digits, `-`, `_`; unique without case | the call is refused |
+| Path | a regular file inside the repository of the session, after every link | the **call** is refused, nothing is read |
+| Type | png, jpeg or webp by the first bytes | the picture is **skipped** with a note |
+| Size of one picture | at most 20 MB | skipped with a note |
+| Size of all ready pictures | at most 50 MB | the picture that passes the sum is skipped, in list order |
+| Header | the width and height can be read | skipped with a note |
+| Missing file, zero bytes | | skipped with a note |
+| No picture ready | | the call is refused, with each label and its reason |
+
+Two kinds of failure, on purpose. A path that tries to leave the repository is an attack or a caller bug: the whole
+call stops. A file that is there but is not a readable picture is the case of doneWhen line 3 ("an unreadable frame is
+skipped with a note"): the round goes on with the others, and the prompt tells the reviewers which label is missing.
+
+A call without `attachments` is unchanged, to the byte (a test compares the prompt and the argv with a recording made
+before the epic).
+
+## C. The picture round
+
+1. `AttachmentReader` opens each file **once**, with a size limit, hashes it (sha256) and decides ready or skipped.
+2. `PictureStaging` writes the ready pictures into the scratch folder of the round as `picture-NN.<ext>` from the bytes
+   that were hashed, and checks the hash after the write.
+3. The prompt uses a new reader material. It says: the working folder holds only the named pictures; open each one;
+   read and run nothing else. After the document it lists `Image 1 (A-last): picture-01.png`, and for a skipped one
+   `Image 3 (wide): not sent — not a png, jpg or webp file`. Then the evidence rule: describe each picture in two lines,
+   then judge; a finding that rests on a picture names its label.
+4. Each row of the roster is asked or skipped:
+
+| Row | In a picture round |
+|---|---|
+| claude, agy, codex with `status: measured` | launched, with the delivery of the record |
+| the same with `failed` or `unmeasured` | skipped: "it cannot read pictures (failed)" |
+| local, api, vibe, kimi | skipped: "it cannot read pictures (unmeasured)" |
+| a Team server row | skipped: "it cannot read pictures (a Team server gets no file)" |
+
+5. A skipped row is not a failed reviewer and does not make the round red. When **every** row is skipped the round ends
+   `not_reviewed` and says why. It never ends `proceed`.
+6. The folder is deleted when the round ends, on every road.
+
+The answer gets the field `attachments` (label, sent or skipped, the reason, type, size, sha256). The session record
+keeps the same list and never the bytes or a path. `providers` gets one optional field for each row, `pictures`, from
+the shipped record; the description says it is a measurement and not a live probe. The released extension must still
+read the answer: its parser runs against a recording with the new field (s3 t3).
+
+A later round of the same document must get its pictures again. When the labels or a hash differ from the round
+before, the answer has one note. It is not a refusal: a repaired frame is the normal case.
+
+## D. Security rules
+
+- A picture path takes the road of a document path. The test of links
+  (`ALinkCannotCarryTheReaderOutsideTests`) gets the same cases for a picture.
+- A file is opened once and never again by name: the staged copy is the bytes that were hashed (no time between the
+  check and the use).
+- No value of the caller is an item of an argv. An argv holds only staged names, which coai made.
+- The reviewer of a picture round gets no tool and no folder beyond what the measure named. The test lists the
+  difference to a text round item for item.
+- A picture can hold text that tries to give the reviewer orders. The prompt frame says that the pictures are material
+  to judge. The reviewer has no write tool and no network tool in a document round, as today.
+- SVG is refused (it is text that can load other things). So is every type outside the three.
+- The log holds the label, the size and 12 characters of the hash. It never holds a source path beside a staged path.
+- Pictures leave this machine only to the vendors that the person enabled, like the text of a document does today.
+  The README says so. Every measure of this epic uses synthetic pictures; the one round with real frames is the
+  last task and waits for the owner's yes.
+
+## E. Growth and interruption
+
+| Thing | Size | Kept | Removed by |
+|---|---|---|---|
+| Staged pictures of one round | at most 50 MB | while the round runs | the round, on every end |
+| The same after a kill | at most 50 MB for each killed round | at most 6 hours | the scratch sweep that exists (`PruneOldScratchDirs`, prefix `coai-plan-` in `shared/temp-sweep.json`) |
+| The attachments list in a session record | about 200 bytes for each picture, at most 8 for each round | with the session | the session retention that exists |
+
+A killed round leaves a session whose last round has no answer, like today. The next call starts a new round and must
+send the pictures again.
+
+## F. Not in E1
+
+| Thing | Where |
+|---|---|
+| Pictures on `review_plan`, `review_code`, `review_feature`, `consask`, `cons` | later, on evidence |
+| Pictures to a Team server | later (a wire change of `src_server`) |
+| Video, PDF, SVG, a picture by URL | not planned |
+| A picture field in the dialog or on a page of the extension | later; a page then uses the UI kit 0.2.0 |
+| The roles of the Studio and the write into its issue log | E2 |
+
+## G. Risks, and what was decided
+
+1. **Codex cannot read a picture in the reviewer shape.** Then it is skipped with a note (section A). Two vendors stay.
+2. **A vendor invents a description of a broken file.** P4 measures it; this is why coai checks the header itself and
+   never sends an unreadable file.
+3. **The agy quota** ended during the plan gate of epoch 4. The measure and the proof need about 20 agy calls. When
+   the quota is spent, agy stays `unmeasured` and the results say so.
+4. **The released extension reads `providers`.** A new optional field must not break it: s3 t3 proves it, and no file
+   of the extension changes, so the 2 s start limit is not touched.
+5. **A model reads a number in the dossier and reports it as a finding of the picture.** The evidence rule of the
+   prompt is the defence; E2 measures how well it holds.
+
+## H. Build order, test plan, Definition of Done
+
+Order: s1 (measure, record) → s2 (argument, reader, staging) → s3 (prompt, delivery, skip, record) → s4 (acceptance,
+the real round, docs). E2 story 5 needs s3.
+
+Tests: every code task is red first. The unit tests use the synthetic pictures of s1. The acceptance (s4 t1) runs the
+real binary with FakeCli rows. One real round (s4 t2) uses two frames that the Studio cut from episode 1, in a session
+opened on the `jinx_studio` repository; this repository gets the labels, sizes and hashes only, and no frame. A frame is
+sent only to a vendor the owner allowed for frames (question 3 of [BUDGET.md](../BUDGET.md)); without a yes the real
+round is not run on frames, and the results say "not proven on Studio frames".
+
+Done: the three doneWhen lines of `epic.yaml`, each with its evidence in `RESULTS_e1_proof.md`; the security verify of
+the four tasks marked `security: true`; the code gate; CI green; the documents of s4 t3.
+
+## Changes to doneWhen
+
+None. The three lines and the title are those of the stub of `epic.yaml`. Only the line `spec: SPEC.md` was added.
+
+## epic.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: e1-attachments
+title: "Picture attachments on review_document"
+mvp: true
+half: server
+dependsOn: []
+doneWhen:
+  - "codex attachment measurement recorded"
+  - "an image round runs on claude, agy and codex (if measured); others skipped with a note"
+  - "frames extracted by the Studio (≤ 8, png/jpg/webp); an unreadable frame is skipped with a note"
+spec: SPEC.md
+```
+
+## stories/s1-measure/story.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-measure
+title: "Measure first: each of claude, agy and codex reads a picture in the launch shape of a document reviewer, and the result is a shipped record"
+dependsOn: []
+```
+
+## stories/s1-measure/tasks/t1-measure-pictures/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-measure-pictures
+title: "Measure in real launches: does each vendor read a staged picture, by which road, in which formats, and what does it do with a broken one"
+kind: measure
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e1-attachments/RESULTS_s1_pictures.md
+  - src_mcp/tests/fixtures/pictures
+dod:
+  - id: d1
+    item: "the pictures are synthetic and made for this measure: each one shows a random word of 8 letters and a simple shape, one picture in each of png, jpg and webp, and a second png with another word; no frame of the Studio and no other private picture is used or stored in this repository"
+  - id: d2
+    item: "P1: for each of claude, agy and codex the launch is the argv of a document reviewer of today plus only what the measure names, in an empty scratch folder that holds the pictures; the file records the argv, the tool the model used to open a picture, and if the answer holds the word of each picture (read: yes or no, 3 of 3 runs)"
+  - id: d3
+    item: "P2 (codex, the measurement that server.md section 13 owes): the file says for the flag -i and for a path named in the prompt if the answer holds the word, and which of the two the product uses; when neither works the file says so and codex stays not measured"
+  - id: d4
+    item: "P3: two pictures in one launch: the answer names both words and says which label holds which; 8 pictures in one launch: how many words come back"
+  - id: d5
+    item: "P4: a truncated png, a file of zero bytes and a text file named .png: what the CLI does (an error, a refusal, an invented description), for each vendor; this is the fact behind the rule that coai checks a picture itself before a launch"
+  - id: d6
+    item: "P5: one png of 20 MB: the time of the launch and if the vendor accepts it; the file names the largest size that every measured vendor accepted"
+  - id: d7
+    item: "the measure makes at most 40 paid model calls, counts them in the file, and names the CLI version of each vendor as history only (ledger entry 1.8)"
+  - id: d8
+    item: "the file ends with the table \"the product may rely on\": for each vendor the status (measured or failed), the delivery road and the formats; every later story reads that table"
+```
+
+## stories/s1-measure/tasks/t2-capability-record/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-capability-record
+title: "Record the result as shared/picture-capabilities.json and keep the synthetic pictures as test fixtures"
+kind: config
+complexity: 3
+dependsOn:
+  - t1-measure-pictures
+parallel: false
+security: false
+files:
+  - shared/picture-capabilities.json
+  - src_mcp/core/Rounds/PictureCapabilities.cs
+  - src_mcp/core/CoaiMcp.Core.csproj
+  - src_mcp/tests/ThePictureCapabilityRecordTests.cs
+dod:
+  - id: d1
+    item: "shared/picture-capabilities.json has one row for each runtime of shared/runtime-capabilities.json (claude, codex, antigravity, local, api, vibe, kimi) and one for a Team server row: status measured, failed or unmeasured, the date, the delivery road, the formats, the heading of the results file and the measured version as history; no code reads the version to decide something"
+  - id: d2
+    item: "a runtime that t1 did not launch is unmeasured, never failed; only claude, agy and codex can be measured in this epic"
+  - id: d3
+    item: "the file is embedded in coai-mcp and read by one type (PictureCapabilities); nothing reads it from a repository or the data folder at run time"
+  - id: d4
+    item: "red first: a test fails when a status is not one of the three legal words, when a measured row names no delivery road or no format, and when a runtime of the runtime list has no row"
+  - id: d5
+    item: "the fixture folder holds the synthetic pictures of t1 (each below 20 KiB) and the three broken files of P4"
+```
+
+## stories/s2-intake/story.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-intake
+title: "The argument attachments: checked, confined to the repository, read once, staged under fixed names; an unreadable picture is skipped with a note"
+dependsOn:
+  - s1-measure
+```
+
+## stories/s2-intake/tasks/t1-attachments-argument/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-attachments-argument
+title: "review_document takes attachments, a list of path, label and an optional mime; the list rules are pure and refuse with the legal values"
+kind: code
+complexity: 5
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/src/Tools.cs
+  - src_mcp/core/Rounds/AttachmentRules.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/TheAttachmentRulesTests.cs
+dod:
+  - id: d1
+    item: "red first; the tool review_document gets the optional argument attachments: a list of objects with path, label and an optional mime; the tool description says what it is for, the limits and that a call without it behaves as before"
+  - id: d2
+    item: "a call without attachments, or with an empty list, sends every reviewer the same prompt bytes and the same argv as before this epic: a test compares them with a recording made before the change"
+  - id: d3
+    item: "the list holds at most 8 entries (a named constant, the number of doneWhen line 3); a ninth entry refuses the call and the refusal names the limit"
+  - id: d4
+    item: "a label is 1 to 32 characters of letters, digits, - and _ and is unique in the list without case; a path is given once; a bad or repeated label and a repeated path refuse the call and name the entry"
+  - id: d5
+    item: "attachments are accepted for a document round only: no other tool gets the argument, and a test of the tool list holds that"
+  - id: d6
+    item: "every list check runs before a file is opened and before a session is made or changed: a refused call leaves no session, no round and no folder"
+```
+
+## stories/s2-intake/tasks/t2-attachment-reader/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-attachment-reader
+title: "AttachmentReader: the path is confined like documentPath, the type is read from the bytes, and each file ends as ready, skipped with a reason, or a refusal of the call"
+kind: code
+complexity: 7
+dependsOn:
+  - t1-attachments-argument
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/AttachmentReader.cs
+  - src_mcp/core/Rounds/PictureType.cs
+  - src_mcp/tests/TheAttachmentReaderTests.cs
+  - src_mcp/tests/ALinkCannotCarryTheReaderOutsideTests.cs
+dod:
+  - id: d1
+    item: "red first; a path is resolved by the road of DocumentReader (Canonical, CanonicalUnder): it must be a regular file inside the repository of the session after every link is followed; a path outside, a folder, a device, a FIFO and a link that leaves the repository refuse the WHOLE call, and nothing of the file is read"
+  - id: d2
+    item: "the type is decided by the first bytes of the file, never by the name and never by the mime argument: png, jpeg and webp are legal; svg, gif, bmp, a video and every other type are not pictures here; a mime argument that differs from the bytes makes the picture skipped"
+  - id: d3
+    item: "skipped with a note, and the round goes on: a file that is missing, has zero bytes, is not one of the three types by its bytes, has a header that cannot be read to the width and height, or is larger than 20 MB; the note names the label and the reason and never the bytes"
+  - id: d4
+    item: "the pictures that are ready may hold 50 MB together: a picture that would pass the sum is skipped with that reason, in list order"
+  - id: d5
+    item: "when no picture of the list is ready the call is refused: the answer says that no picture could be read, lists each label with its reason, and says to send the document without attachments or to repair the files"
+  - id: d6
+    item: "each ready picture has its sha256, its size in bytes, its type and its width and height; the file is opened once, read with a limit and never read again by a later step (the staged copy is the bytes that were hashed)"
+  - id: d7
+    item: "the test of links (ALinkCannotCarryTheReaderOutsideTests) gets the same cases for an attachment as it has for a document"
+```
+
+## stories/s2-intake/tasks/t3-staging/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-staging
+title: "PictureStaging: the ready pictures are written into the scratch folder of the round under fixed names, and leave with it"
+kind: code
+complexity: 6
+dependsOn:
+  - t2-attachment-reader
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/Rounds/PictureStaging.cs
+  - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/src/Server/ScratchDirectory.cs
+  - src_mcp/tests/ThePictureStagingTests.cs
+dod:
+  - id: d1
+    item: "red first; the pictures are written into the scratch folder that is the working folder of the reviewers of a document round (ScratchDirectory, prefix coai-plan-); the name of a staged file is picture-NN and the extension of its type, never a part of the path or the label that the caller gave"
+  - id: d2
+    item: "a staged file is written from the bytes that were hashed, with a mode that others cannot write, and its sha256 is checked after the write"
+  - id: d3
+    item: "the folder is deleted when the round ends, on every road: an answer, a failure, a cancel; a test ends a round in each way and finds no staged file"
+  - id: d4
+    item: "growth: one round holds at most 50 MB of staged pictures; a process that is killed leaves its folder to the six-hour scratch sweep that exists (PanelService.PruneOldScratchDirs, shared/temp-sweep.json); the test names the limit"
+  - id: d5
+    item: "a document round without pictures makes the same empty folder as before: no new folder, no new file"
+  - id: d6
+    item: "the path of a staged file is never written to a log line with the path of the source file beside it; the log holds the label, the size and the first 12 characters of the hash"
+```
+
+## stories/s3-delivery/story.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-delivery
+title: "A picture round: the prompt names each picture, a measured vendor gets it by its measured road, every other row is skipped with a note"
+dependsOn:
+  - s2-intake
+```
+
+## stories/s3-delivery/tasks/t1-prompt-and-material/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-prompt-and-material
+title: "The reviewer prompt of a picture round: what you have, one line for each picture, and the evidence rule"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/Rounds/ReviewerPrompt.cs
+  - src_mcp/core/Rounds/Stages.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/ThePictureRoundPromptTests.cs
+dod:
+  - id: d1
+    item: "red first; a document round with at least one ready picture uses a new reader material (pictures): its text says that the working folder holds only the named picture files, that the reviewer opens each of them, and that nothing else may be read or run; the sentence \"no tool you can call\" of the text round is not sent in a picture round"
+  - id: d2
+    item: "the prompt holds, after the document, one line for each ready picture with its label and its staged file name, in list order, and one line for each skipped picture with its label and the words that it was not sent and why"
+  - id: d3
+    item: "the prompt holds the evidence rule: describe each picture in two lines first, then judge; a finding that rests on a picture names its label and what was seen; a finding that only repeats a number of the document is not a finding"
+  - id: d4
+    item: "the prompt holds no path outside the scratch folder and no source path of the caller"
+  - id: d5
+    item: "a test builds the prompt for 2 ready and 1 skipped picture and compares it with a stored text; a second test holds that a round without pictures still gets the old text, byte for byte"
+```
+
+## stories/s3-delivery/tasks/t2-vendor-delivery/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-vendor-delivery
+title: "claude, agy and codex get the pictures by the road that the record names; no other launch changes"
+kind: code
+complexity: 7
+dependsOn:
+  - t1-prompt-and-material
+parallel: false
+security: true
+files:
+  - src_mcp/runners/Reviewers/ClaudeRuntime.cs
+  - src_mcp/runners/Reviewers/AntigravityRuntime.cs
+  - src_mcp/runners/Reviewers/ReviewerRuntime.cs
+  - src_mcp/src/Server/Rounds/RosterBuilder.cs
+  - src_mcp/tests/APictureReachesAMeasuredVendorTests.cs
+dod:
+  - id: d1
+    item: "red first; the delivery of a vendor is the road of its row in shared/picture-capabilities.json and nothing else: a path named in the prompt, or the flag of P2 for codex; a row that is not measured gets no picture and no changed argv"
+  - id: d2
+    item: "the argv of a claude, an agy and a codex reviewer in a picture round is recorded by FakeCli and compared with the argv of the measure; the argv of a round without pictures is unchanged for every vendor"
+  - id: d3
+    item: "the reviewer of a picture round gets no tool and no folder that the same reviewer of a text round does not have, except what the measure named; the test lists the difference item for item"
+  - id: d4
+    item: "a picture round never starts a reviewer of the plan, code or feature stage with a picture: the staging is reachable only from the document stage"
+  - id: d5
+    item: "no value of the caller (a label, a source path) is an item of an argv: an argv holds only staged names, which coai made"
+  - id: d6
+    item: "a vendor whose launch fails in a picture round is a failed reviewer like in every round; it is not retried without the pictures"
+```
+
+## stories/s3-delivery/tasks/t3-skip-with-note/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-skip-with-note
+title: "A row that cannot read pictures is not asked, says why, and the providers answer shows the capability"
+kind: code
+complexity: 5
+dependsOn:
+  - t2-vendor-delivery
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/Rounds/RosterBuilder.cs
+  - src_mcp/src/Server/Rounds/RosterAssembly.cs
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/ARowThatCannotReadPicturesIsSkippedTests.cs
+dod:
+  - id: d1
+    item: "red first; in a picture round a row whose runtime is not measured (local, api, vibe, kimi, an unmeasured or failed vendor) and every Team server row is not launched; it is a SkippedRole with the reason, and the reviewers sentence of the answer says \"<provider>/<role> was not asked: it cannot read pictures (<status>)\""
+  - id: d2
+    item: "a skipped row is not a failed reviewer: it does not count as launched and it does not make the round red"
+  - id: d3
+    item: "when every row is skipped the round ends not_reviewed and the answer names the reason; it never ends proceed"
+  - id: d4
+    item: "the providers answer gets one optional field for each row, pictures, with the status of the shipped record; the tool description says that it is a shipped measurement and not a live probe"
+  - id: d5
+    item: "the released extension still reads the providers answer with the new field: its parser is run against a recorded answer that holds the field"
+  - id: d6
+    item: "a round without pictures skips nobody for this reason: a test with a local row and a Team server row holds that"
+```
+
+## stories/s3-delivery/tasks/t4-round-record/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-round-record
+title: "The answer and the round record say which pictures were sent and which were skipped; a later round is checked against the earlier one"
+kind: code
+complexity: 5
+dependsOn:
+  - t3-skip-with-note
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/core/Rounds/SessionState.cs
+  - src_mcp/tests/APictureRoundIsRecordedTests.cs
+dod:
+  - id: d1
+    item: "red first; the answer of a picture round has the field attachments: for each entry the label, the state (sent or skipped), the reason of a skip, the type, the size and the sha256; the field is absent in a round without pictures"
+  - id: d2
+    item: "the session record of the round keeps the same list; it never keeps the bytes, a staged path or a source path"
+  - id: d3
+    item: "the identity of a document session does not change: it is the document path or name; the pictures are not part of it"
+  - id: d4
+    item: "a later round of the same document must be given its attachments again; when the set of labels or a hash differs from the round before, the answer has one note that says what changed; it is not a refusal"
+  - id: d5
+    item: "a session file that an older coai-mcp reads still loads: the new member is optional and a test reads a new file with the reader of the released version"
+```
+
+## stories/s4-proof/story.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s4-proof
+title: "Proof: the epic acceptance on the real binary, one real round with two frames that the Studio extracted, the documents"
+dependsOn:
+  - s3-delivery
+```
+
+## stories/s4-proof/tasks/t1-epic-acceptance/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-epic-acceptance
+title: "The epic acceptance on the real binary with FakeCli rows: sent, skipped, refused, and unchanged without pictures"
+kind: test
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/tests/ThePictureRoundEpicAcceptanceTests.cs
+dod:
+  - id: d1
+    item: "a document round with 3 pictures and rows of claude, agy, codex, one api row and one Team server row: the three measured vendors are launched with the pictures, the two other rows are skipped with their notes, and the answer lists 3 sent pictures"
+  - id: d2
+    item: "one picture of the three is a truncated png: it is skipped with a note, the other two are sent, and the prompt says which label was not sent"
+  - id: d3
+    item: "all pictures unreadable, 9 pictures, a path outside the repository and a link that leaves it: each call is refused, and no session, no round and no folder is left"
+  - id: d4
+    item: "a round whose rows are all skipped ends not_reviewed"
+  - id: d5
+    item: "a document round without attachments answers the same bytes as the recording made before the epic"
+  - id: d6
+    item: "after each case the temp folder holds no staged picture"
+```
+
+## stories/s4-proof/tasks/t2-real-round/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-real-round
+title: "One real picture round on claude, agy and codex with two frames that the Studio extracted"
+kind: measure
+complexity: 3
+dependsOn:
+  - t1-epic-acceptance
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e1-attachments/RESULTS_e1_proof.md
+dod:
+  - id: d1
+    item: "the round is called through the MCP tool in a session opened on the jinx_studio repository, with two png frames that the Studio extracted from clips of episode 1 and a short text document; at most 6 paid model calls"
+  - id: d2
+    item: "the results file records for each vendor: asked or skipped, if its answer described both frames (yes or no) and the time; it holds the labels, the sizes and the hashes; it holds no frame, no description of a frame and no scene text"
+  - id: d3
+    item: "one more call sends the same two frames and a third file that is not a picture: the file records the note of the skipped label"
+  - id: d4
+    item: "a vendor that the record of s1 does not hold as measured is shown as skipped, and the file says that doneWhen line 2 is met for the measured vendors only"
+  - id: d5
+    item: "a frame of the Studio is sent only to a vendor that the owner allowed for frames (BUDGET.md question 3): the provider rows of the other vendors are switched off for this round; with no allowed vendor the round is not run on frames, the file says \"not proven on Studio frames\" and quotes the acceptance of t1 on the synthetic pictures"
+```
+
+## stories/s4-proof/tasks/t3-docs/task.yaml
+
+```yaml
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-docs
+title: "Docs: attachments in README.md, ARCHITECTURE.md and the knowledge base; server.md records what E1 decided differently"
+kind: docs
+complexity: 3
+dependsOn:
+  - t2-real-round
+parallel: false
+security: false
+files:
+  - README.md
+  - ARCHITECTURE.md
+  - research/module_server.md
+  - research/module_core.md
+  - research/module_runners.md
+  - research/module_tests.md
+  - v2/architecture/server.md
+dod:
+  - id: d1
+    item: "README.md says what attachments are for, the limits (8 pictures, 20 MB each, 50 MB together, png, jpg and webp), which vendors read them and what a skipped row and a skipped picture look like in the answer"
+  - id: d2
+    item: "research/module_tests.md lists the new scenarios; the module documents name AttachmentReader, PictureStaging and PictureCapabilities and their diagrams render"
+  - id: d3
+    item: "server.md gets the section \"What epoch 5 E1 decided differently from section 13\": the capability record is a file of its own, the type is read from the bytes, the staged names are fixed, video is not accepted, and the Team server is skipped"
+```
+
+## The epoch BUDGET.md
+
+# Budget — coai v2 epoch 5 "Reach": at most 50 hours
+
+> Status: **plan only, nothing built, 2026-12-13. NOT approved. The coai plan gate was not run yet: the lead runs it.**
+> Written by the planner with the four SPECs, while epoch 4 is being finished. **No product code of epoch 5 is written
+> before epoch 4 E2 closes** (the owner's decision of 2026-12-12). Hour 0 is the first code of epoch 5; it is not set.
+> The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into
+> main, with the coai gates, the CI fixes and the security verifies inside.
+> The hours below are estimates. **No hour of this table was measured.** Epoch 3 took about 5 days. Epoch 4 was planned
+> to end at hour 35.75; it started on 2026-12-02 and its E2 was still open on 2026-12-13 (section 8, risks 1 and 2).
+
+## Open questions for the owner (each with the planner's recommendation)
+
+| # | Question | Recommendation | Why, and what the consultants said |
+|---|---|---|---|
+| 1 | **E3: build Rust and Python now, and move PHP and Java later?** This changes the title and the doneWhen line of E3 and the title and the `proves` line of the epoch (the lines are in section 0). | **Yes.** | Four stacks are about 52 h of story work for E3 alone; with the other epics that leaves no reserve inside 50 h. PHP and Java need tools that are not on this machine, and none of your 73 repositories is a PHP or Java project. Both consultants chose this cut (consult `1ee604e4…`). Know this: Python is built for uv projects with a lock file, and **none of your repositories has a `uv.lock` today** (4 have a `Cargo.lock`). If you want only what you use now, the smaller answer is "Rust only" (about 10 h less). |
+| 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). |
+| 3 | **May frames of episode 1 go to outside vendors for review, and to which: Claude (Anthropic), agy (Google), codex (OpenAI)?** Your study says you decide this for each vendor before the first picture round. Planned: two frames in a call, at most 60 calls for the measure and 6 for the E1 proof. | **Yes for all three, episode 1 only.** | The measure compares vendors; with one vendor it says little. Episodes 1 to 4 are material you allowed to be public (2026-11-10). Without a yes, E1 is proven on synthetic pictures only and the visual half of E2 doneWhen line 1 stays open. |
+| 4 | **When may `studio review ingest` write into the real issue log?** | **Not inside the epoch.** The measure and the proof write into a scratch copy of the Studio. You read the results; then the same command writes the same recorded round. | The log cannot delete a row and is your work queue, and the measure contains clean seams on purpose, so some accepted findings can be wrong. Both consultants (consult `13d2b3d3…`). |
+| 5 | **Who merges the pull requests of `jinx_studio` in this epoch?** The repository has no CI. | **The agent merges its own pull request** after the Studio tests are green and the coai gate of that pull request ended, as in this repository. | Waiting for a person for each of about 4 pull requests would use the reserve. |
+| 6 | **The plan ledger.** Your yes to question 1 is one ledger entry with the approval. It is the second change since the re-review of 2026-12-12 (entry 3.3 on the E2 branch is the first), so the rule stops the plan for a whole re-review. | **The lead does the re-review together with the plan gate of epoch 5, before hour 0.** No extra action from you, apart from the yes to question 1 (the plan gets smaller, and the rule asks you then). | `common/planning-docs.md`: at the second change the whole plan is read again. |
+
+Decided by the planner with the consultants, and **not** questions unless you overrule them: the roles of the Studio
+are files of `jinx_studio` picked by each call (E2 SPEC §1); the delivery is off by default, switched on per machine,
+and never merges (E4 SPEC §1); only accepted findings become issues (E2 SPEC §1); the design of the measure (E2 SPEC §D).
+
+## 0. Goal, what the epoch proves, the order
+
+**Goal.** coai reaches further in three directions: it reviews what is not text (frames of a video, first for the
+Studio of the owner), it checks two more languages, and it delivers a finished work run to GitHub and waits for CI.
+
+**The epoch is done when** each epic meets every `doneWhen` line of its `epic.yaml`, each with evidence in a results
+file, and: the full test runs of `src_mcp` are green on main; no file of `src_vs_code` changed, or, if one changed, the
+start measurements M1 and M2 were taken again and the start stays under 2 seconds; nothing in the new code waits for a
+person; every failure that a person must know about is a notice.
+
+| Line of `epoch.yaml` | Was (stub) | Now (proposed, needs question 1) |
+|---|---|---|
+| title | "Reach: studio and every listed language" | "Reach: studio review through frames, Rust and Python, pull requests and CI" |
+| proves | "video review through extracted frames, and C#/Node/PHP/Rust/Python/Java all work" | "video review through extracted frames in the Studio; Rust and Python work beside C# and Node (PHP and Java stay refused by name); coai opens the pull request and waits for CI itself" |
+
+With a no to question 1 these two lines and the two lines of E3 go back to the stub text, and E3 is planned again.
+
+**The four epics stay.** The reading showed no reason to add or to drop one. E1 is the one MVP epic (it leads; E2 needs
+it). `dependsOn` of the epoch stays epoch 3.
+
+**Order.** All four epics start at hour 0, each on its own branch. E2 merges after E1. Inside the epics: the SPECs,
+sections "Build order".
+
+**The owner's constraints, and where they are kept:**
+
+| Constraint | Where |
+|---|---|
+| At most 50 h | this file |
+| Start in VS Code at most 2 s | no epic changes `src_vs_code`. The one place where the extension reads a changed answer (`providers`, E1) is proven with the released parser |
+| The existing UI kit | no new page in this epoch. Every later page that the SPECs name uses kit 0.2.0 |
+| Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (11 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
+| Questions go to a consultant first | seven consultations were made for this plan (section 9); six questions are left for the owner (above) |
+
+## 1. The result
+
+| | Hours |
+|---|---|
+| The longest lane (E2), wall clock | 33.25 |
+| The merge tail (four merges into main in a row; the last check of main) | 2.0 |
+| **Planned end** | **35.25** |
+| Reserve for CI and gates, 20% of 50 | 10.0 |
+| End with the whole reserve used | 45.25 |
+| Not assigned | 4.75 |
+| **The owner's limit** | **50.0** |
+
+Work of all agents together: 103 h of story work and 37.5 h of gates, CI and merges, in 4 lanes with at most 7 agents.
+
+## 2. The hours of each story
+
+| Epic | Stories (hours) | Story work | Tasks |
+|---|---|---|---|
+| [E1 picture attachments](e1-attachments/SPEC.md) (MVP) | s1-measure 3 · s2-intake 6 · s3-delivery 8 · s4-proof 4 | 21.0 | 12 |
+| [E2 Studio review roles](e2-studio-roles/SPEC.md) | s1-roles-on-request 6 · s2-studio-dossier 5 · s3-studio-ingest 5.5 · s4-seam-roles-text 3 · s5-visual-measure-proof 6 | 25.5 | 14 |
+| [E3 rust and python](e3-more-adapters/SPEC.md) | s1-measure 3.5 · s2-stack-table 6 · s3-boundary 6 · s4-rust 5.5 · s5-python 5.5 · s6-proof 4 | 30.5 | 17 |
+| [E4 git, PR, CI](e4-git-pr-ci/SPEC.md) | s1-measure 4 · s2-pr-text 4.5 · s3-push-and-pr 7 · s4-ci-wait 5.5 · s5-notices-proof 5 | 26.0 | 13 |
+| **Sum** | 20 stories | **103.0** | **56** |
+
+The hours of a lane outside the stories:
+
+| Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
+|---|---|---|---|---|---|---|---|---|
+| E1 | 1 | 1.25 | 2 | 2 | 1.75 | 0.75 | 8.75 | **29.75** |
+| E2 | 1 | 1.25 | 3 (2 here, 1 for the Studio pull requests) | 2 | 1.75 | 1.25 (0.75 here, 0.5 Studio) | 10.25 | **33.25** |
+| E3 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **31.0** |
+| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **31.0** |
+| **Sum** | | | | | | | **37.5** | |
+
+A lane is not story work plus the sum where stories run side by side (section 3).
+
+## 3. The lanes, and where they meet
+
+| Lane | Agents | How the hours run |
+|---|---|---|
+| E1 | 1 | plan gate 0–1 · s1 1–4 · s2 4–10 · s3 10–18 · s4 18–22 · gates, CI, merge 22–29.75 |
+| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–7, s4 7–10 · B: s2 1–6, s3 6–11.5 · **wait for E1 s3 (hour 18)** · s5 18–24 · gates, CI, merges 24–33.25 |
+| E3 | 2 | plan gate 0–1 · A: s1 1–4.5 · B: s2 1–7 · s3 7–13 · A: s4, B: s5 13–18.5 · s6 18.5–22.5 · gates, CI, merge 22.5–31 |
+| E4 | 2 for the first stories, then 1 | plan gate 0–1 · A: s1 1–5 · B: s2 1–5.5 · s3 5.5–12.5 · s4 12.5–18 · s5 18–23 · gates, CI, merge 23–31 |
+
+- At most 7 agents work at once, in the first 7 hours; the owner's limit is 8 (2026-12-06). The memory of WSL is
+  watched; every test run has the memory cap of the owner (2026-12-05).
+- **The build lock**: one full test run of `src_mcp` at a time on this machine. The lanes plan about 3 full runs each;
+  the hours "behind the lock" hold the queue.
+- **E1 → E2**: E2 story 5 needs the picture round of E1 (E1 s3). In the wait (hours 10 to 18) the E2 agents run the
+  code gate of the coai half and the gates of the Studio pull requests; that slack is not counted as a gain.
+- **Shared files**: E1 and E2 both change `Tools.cs`, `PanelService.cs` and `ServerJsonContext.cs` (two arguments of
+  one tool). E1 merges first; E2 merges main and solves it. E3 and E4 share no file with them or with each other,
+  apart from the documents (`README.md`, `ARCHITECTURE.md`, `server.md`), which are merged by hand.
+- **`jinx_studio`** is a second repository: its pull requests do not wait for the lock of this one. Its agent works in
+  a worktree and with a scratch instance, never in the main checkout.
+
+## 4. The critical path
+
+`E1 s1 → E1 s2 → E1 s3 → E2 s5 → E2 gates → E2 merge` : 33.25 h, then the tail.
+
+One hour lost on E1 before hour 18 is one hour lost for the epoch. The other three lanes have 2.25 to 3.5 h of float.
+
+## 5. The reserve, the checkpoints, the next cuts
+
+The reserve is 10 h (20% of 50). It is for CI rounds and gate rounds beyond the two planned ones, not for new scope.
+
+| Checkpoint | What must be true | If not |
+|---|---|---|
+| Hour 5.5 | the three measure stories (story 1 of E1, E3 and E4) have their results files | the lane whose measure failed takes its fallback: codex skipped (E1); "ssh origin refused, https only" or the owner question about the environment (E4); the stack whose boundary is not safe stops (E3) |
+| Hour 18 | E1 s3 works: a picture round with FakeCli rows | E2 s5 starts later; cut 1 and cut 2 below are taken |
+| Hour 24 | all story work is done | the cuts below, in order |
+| Hour 40 | everything is merged, or the list of what is not | stop: report, and ask the owner before hour 50 |
+
+The next cuts, in this order. None of them changes a `doneWhen` line:
+
+| # | Cut | Saves | What is said then |
+|---|---|---|---|
+| 1 | E4 s5 t3: the real proof on GitHub | 1.5 h | "not proven live", as the task itself allows |
+| 2 | E2: `studio review dossier --prune` | 0.5 h | the growth row says "removed by hand" and a todo is written |
+| 3 | E1 P5 (the 20 MB measure): the limit of one picture goes down to the largest size that was tried | 0.5 h | the limit in the README is the tried one |
+| 4 | E3 M4 and M5 of the measure, and the warm times of the proof | 0.75 h | the results name what was not measured |
+| 5 | E1 s3 t4: the note when the pictures differ from the round before | 0.5 h | the answer lists the pictures of each round; a caller compares them itself |
+
+A cut that **needs the owner** (it changes a `doneWhen` line or the meaning of a result): Python out of E3 (about
+10 h); one round for each case of the visual measure and not two (4 h of calls and reading, and the rule of use loses
+its meaning); the Studio half of E2 without the ingest. The Studio epics E1 and E2 are cut last ("work with my jinx
+studio first").
+
+## 6. Cut to fit: what moves later
+
+| Thing | Hours not spent now | Where it goes |
+|---|---|---|
+| PHP and Java adapters | about 22 | later; first when a repository of that stack exists (question 1) |
+| Python without uv; default test selection, lint, audit and coverage for the new stacks | about 10 | later, on evidence |
+| The todo "a solution owns only the projects it names" (the budget of epoch 4 moved it to this epic) | about 3 | later; it is a C# topic. It keeps its plan entry |
+| Studio screens (chips, column, button), the other Studio roles, a gate in the Studio flow | about 20 | later, in `jinx_studio`, after the measure |
+| Pictures on the other review tools and to a Team server; a one-shot review mode | about 8 | later |
+| Coverage, audit, lock file drift and change log steps of server.md §11; a delivery that a run starts by itself; other hosts than GitHub; review threads | about 15 | later epoch |
+| The first write into the real issue log | — | after the owner read the results (question 4) |
+
+## 7. Before hour 0
+
+The checklist of the owner (each line is a thing only the owner can do or say):
+
+1. Epoch 4 E2 is closed (the decision of 2026-12-12).
+2. The answers to the six questions above.
+3. For question 2: the scratch repository exists; `gh` on this machine is logged in with the right to push there and
+   to re-run a workflow.
+4. For question 3: the yes for each vendor, or the no.
+5. The agy quota is there (the plan gate of epoch 4 ran with codex only, because it was spent).
+
+The checklist of the lead:
+
+1. The coai plan gate on the four `EPIC_BUNDLE.md` files; the accepted findings go into the SPECs and the tasks, and
+   this file gets a section "What the plan gate did to the hours".
+2. The whole-plan re-review (question 6) and the ledger entry of the approval in [PLAN.md](../PLAN.md).
+3. The row of epoch 5 in the table "Epochs" of PLAN.md, with the yes to question 1.
+4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine. With a no to question 1:
+   php, composer, a JDK, maven and gradle must be installed first, and E3 is planned again.
+
+## 8. Risks
+
+| # | Risk | What the plan does |
+|---|---|---|
+| 1 | **Waiting for a person uses the wall clock.** Epoch 4 started on 2026-12-02 and its E2 was still open on 2026-12-13, with owner decisions of 2026-12-12 and 2026-12-13 in its ledger entries. The planner did not study how much of that time was waiting. | Every owner input of this epoch is asked **before** hour 0 (section 7). Inside the epoch nothing waits: each missing answer has a written fallback ("not proven live", "not proven on Studio frames") |
+| 2 | **The hours are estimates.** None was measured; two earlier epochs took longer than planned. | The checkpoints of section 5; the cuts are listed before they are needed |
+| 3 | **E2 hangs on E1 and on a second, private repository without CI.** | Stories 1 to 4 of E2 do not wait; the Studio half is proven by its own tests and a scratch instance |
+| 4 | **Codex cannot read a picture as a reviewer.** | It is skipped with a note; the doneWhen line allows it ("if measured") |
+| 5 | **The boundary of the check unit is widened** for two toolchains. | Measured first; narrow read-only binds; witness tests; a security judgement of seven lines (E3 SPEC §E). A stack whose bind would open a login file stops |
+| 6 | **The real toolchain tests and the real GitHub proof do not run on CI.** | They run on this machine and are quoted in results files; skipped tests are counted in the output |
+| 7 | **A push is the first thing coai does that leaves the machine with code.** | Off by default; one branch, one remote, never forced; a secret scan before; no merge (E4 SPEC §C, §F) |
+| 8 | **A repository role file is repository text in the place of reviewer instructions.** | Only on a named call; the frame is coai text; the hash is shown; a reviewer has no write tool (E2 SPEC §E) |
+| 9 | **The agy quota.** | A vendor without quota is recorded as unmeasured or not asked; the results say so |
+| 10 | **The ledger**: this plan is the second change since the last re-review. | Question 6: the re-review is done before hour 0 |
+| 11 | **`v2/PLAN.md` is changed on the branch of epoch 4 E2 too.** | This plan adds one new subsection only and touches no line that the E2 branch changes; a trial merge was clean (section 9) |
+| 12 | **Private material in a public repository.** | The results files of E1 and E2 in this repository hold numbers, labels and hashes only; scenes are named by number |
+
+## 9. How this plan was made, and what was not checked
+
+- Read: the plan, the architecture, the five SPECs and the budget of epoch 4 as the model, the code at main `62f7dc2c`,
+  `jinx_studio` at `cc9f88e` and the owner's study `PLAN_coai_studio_review.md`.
+- Four scouts (agent type Explore, model sonnet) searched the code for the four epics; the planner (model Fable 5.2)
+  read every fact that a decision rests on in the code itself.
+- Seven consultations through `consask`, one question each (codex gpt-6.2-astra and agy gemini-4-carbon-high; in one of
+  them the agy row timed out): where the Studio roles live `6e16b9d8…`; the scope of E3 `1ee604e4…`; the delivery
+  switch and guards `694c2386…`; which findings become issues `6c53414b…`; the design of the measure `f6485b69…`
+  (codex only); the real proof of E4 `5aed5905…`; the first write into the real log `13d2b3d3…`.
+- `validate_work` accepts the tree (5 epochs, 24 epics, 92 stories, 309 tasks; the limits hold). It was run with a
+  binary built from another branch of this repository on 2026-12-13, because the released binaries do not have the
+  mode. One note stays: the word "key" in the task of the `review_run` table (it is the column `client_key`).
+- A trial merge of this branch with `origin/feat/v2-ep4-e2` (at `82a80442`) and with `origin/main` (at `62f7dc2c`) was
+  clean (`git merge-tree`, nothing written to a branch): the new subsection of PLAN.md lands between "The plan of
+  epoch 4" and "Growth surfaces", and the ledger lines of the E2 branch are untouched.
+- **Not done:** the coai plan gate (the lead runs it); a security verify of the plan; any measurement. No hour is
+  measured. The EPIC_BUNDLE.md files were made by a small script of the planner in the shape of the epoch 4 bundles
+  (the repository has no generator for them); `v2/_gen/v2-spec.json` was not updated (it was not updated for epoch 4
+  either).

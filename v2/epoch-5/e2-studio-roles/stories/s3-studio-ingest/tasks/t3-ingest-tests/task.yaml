@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-ingest-tests
+title: "Studio tests of the ingest with a fake coai-mcp"
+kind: test
+complexity: 4
+dependsOn:
+  - t2-ingest-command
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Tests/ReviewIngestTests.cs, red first, on a scratch database; coai-mcp is a small fake program of the test that prints a stored answer"
+  - id: d2
+    item: "three findings (two accepted, one rejected) give two issues of author kind consultant and one run row with accepted 2, rejected 1, written 2; a second run gives 0 new issues and no new run row"
+  - id: d3
+    item: "a round with no accepted finding writes the run row and no issue"
+  - id: d4
+    item: "a finding with an unknown tag gets the category other; a title of 9000 characters is cut; a text with a control character is written without it"
+  - id: d5
+    item: "the three exit codes of the fake (64, 69, 74) each end with exit 1 and no row; --dry-run leaves every table as it was"

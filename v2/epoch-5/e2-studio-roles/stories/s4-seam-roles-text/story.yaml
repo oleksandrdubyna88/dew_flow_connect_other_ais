@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s4-seam-roles-text
+title: "The two seam roles as files of jinx_studio, and the text-only role measured on the four known seam defects"
+dependsOn:
+  - s1-roles-on-request
+  - s2-studio-dossier

@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-seam-frames
+title: "The two frames of the seam as png files: the last allowed frame of the clip before and the first allowed frame of the clip after"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-dossier-command
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · the frames are cut by the road that exists for a frame of a clip (the ffmpeg line of JobPrepare.FrameScript, in the CPU container, no GPU job) into the dossier folder as A-last.png and B-first.png; they are not registered as pictures of the Studio and no row is written"
+  - id: d2
+    item: "the frame numbers are the ones the seam check compares (the trims of the mount are applied): a test holds that the dossier and the seam check name the same two numbers"
+  - id: d3
+    item: "a clip that cannot be read, or a frame that cannot be cut in 120 seconds, leaves the dossier without that picture: bundle.json lists the label with the reason, and the command still ends 0 when the text dossier is written"
+  - id: d4
+    item: "the switch --no-frames writes the text dossier only (for the text-only role) and cuts nothing; its inputs sha differs from the one with frames"
+  - id: d5
+    item: "growth: one folder for each distinct input, two png files of one frame each (measured size in the handoff note, about 2 MB a pair at 1280 wide); the folder is under output/, which the Studio does not commit; the command studio review dossier --prune removes folders older than 30 days that no review_run row names"

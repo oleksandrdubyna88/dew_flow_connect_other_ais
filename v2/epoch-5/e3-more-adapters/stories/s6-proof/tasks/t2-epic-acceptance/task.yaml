@@ -1,0 +1,22 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-epic-acceptance
+title: "The epic acceptance: a coder job on each fixture ends with a green checks report; the refused stacks are still refused; C# and Node are unchanged"
+kind: measure
+complexity: 4
+dependsOn:
+  - t1-fixture-repos
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e3-more-adapters/RESULTS_e3_proof.md
+dod:
+  - id: d1
+    item: "one coder role job on the rust fixture and one on the python fixture, each with a task that repairs the planted failure: the envelope of each holds a checks report that is green, with the steps of its stack"
+  - id: d2
+    item: "a php tree and a java tree are refused by name by the same binary; the file quotes the two sentences"
+  - id: d3
+    item: "the checks of this repository (C# and Node) by the same binary give the same step list as before the epic"
+  - id: d4
+    item: "the file records the times of restore, build and test of each fixture, cold and warm, and the cache sizes; it says which lines of the proof CI does not run and why"
+  - id: d5
+    item: "at most 4 paid coder jobs; the file counts them"

@@ -1,0 +1,20 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-recorded-output
+title: "Record the console output of cargo and pytest for the failure readers, as fixture files"
+kind: config
+complexity: 3
+dependsOn:
+  - t1-measure-toolchains
+parallel: false
+security: false
+files:
+  - src_mcp/tests/fixtures/toolchain/README.md
+dod:
+  - id: d1
+    item: "the fixture folder gets recorded output, each from a real run of the measure: a rustc compile error, a failed cargo test (one test, and three tests in two crates), a cargo test with zero tests, a cargo fetch that could not resolve; a failed pytest (an assert, an exception, a collection error), a pytest with zero tests, a uv sync whose lock file does not match"
+  - id: d2
+    item: "each file starts with the command line and the tool version that made it, like the dotnet and node recordings do"
+  - id: d3
+    item: "the README of the folder lists the new files and what each one is for"
+  - id: d4
+    item: "no recording holds a home path of this machine: the paths are those inside the unit"
