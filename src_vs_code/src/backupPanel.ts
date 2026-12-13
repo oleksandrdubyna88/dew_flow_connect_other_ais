@@ -1,15 +1,20 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
 
 import { type BackupPorts, adoptSeries, backupNow, chooseFolder, restoreBackup, startSeries } from './backupFlows';
 import { BACKUP_READ_CAP_MS, BackupProbe } from './backupProbe';
+import { followRestore } from './backupRestoreFollow';
+import { type RestoreStatus, endedMark, isTerminal, parseRestoreStatus, restoreEndText, restoreProgressText, yetToTell } from './backupRestoreStatus';
 import type { RestorePoint } from './backupStatus';
-import { type BackupActionShown, type BackupViewInput, bytesText, whenText } from './backupView';
+import { type BackupActionShown, type BackupViewInput, bytesText, filesText, whenText } from './backupView';
 import { isInside } from './dataCommands';
 import type { BackupOffer } from './dataMove';
 import { coaiDataDir } from './dataDir';
 import { serverPath } from './installer';
 import { askPerson } from './personWait';
 import { serverRun } from './roundsDbRead';
+import { notify } from './notify';
 import { reportRefusal, saveSetting } from './sideConfig';
 
 /**
@@ -22,6 +27,12 @@ import { reportRefusal, saveSetting } from './sideConfig';
  * <p>Started by the first {@link stateWhile} that is SHOWING — the Settings tab visible with Setup › MCP server chosen — and paused by any render that is not: a window that is not showing the block spawns
  * nothing. Nothing here runs at activation (the start budget, D6 and E4.S5).</p>
  */
+
+/** The file the detached restore writes how it goes into, in this extension's storage: a window that is closed and reopened reads the same one. */
+const RESTORE_STATUS_FILE = 'backup-restore-status.json';
+
+/** The mark of the last restore end this window told the person about, kept so a reload does not tell them again. */
+const RESTORE_TOLD = 'coai.backupRestoreTold';
 
 /** How long the mirror of the settings into the server file may take, with room. */
 const SETTINGS_FILE_LAG_MS = 2_000;
@@ -42,6 +53,15 @@ export class BackupPanel {
   private working = '';
 
   private later: NodeJS.Timeout | undefined;
+
+  /** The last restore's durable status, as last read; nothing until the block is first shown (the start budget). */
+  private restoreState: RestoreStatus = { kind: 'none' };
+
+  private resumed = false;
+
+  private following = false;
+
+  private closing = false;
 
   constructor(private readonly deps: BackupPanelDeps) {
     this.probe = new BackupProbe({
@@ -66,7 +86,17 @@ export class BackupPanel {
       return undefined;
     }
 
-    return { probe: this.probe.shown(), features, scheduleSetting: schedule, folderSetting: folder, action: this.action, working: this.working };
+    this.resumeOnce();
+
+    return { probe: this.probe.shown(), features, scheduleSetting: schedule, folderSetting: folder, action: this.action, working: this.working, restore: this.restoreState };
+  }
+
+  /** The first time the block is shown (never at activation): a restore that went on without this window is picked up, and an end nobody was told of is told. */
+  private resumeOnce(): void {
+    if (!this.resumed) {
+      this.resumed = true;
+      this.resume();
+    }
   }
 
   pause(): void {
@@ -74,6 +104,7 @@ export class BackupPanel {
   }
 
   dispose(): void {
+    this.closing = true;
     clearTimeout(this.later);
     this.probe.pause();
   }
@@ -113,9 +144,96 @@ export class BackupPanel {
     return this.press('Continuing the series…', () => adoptSeries(this.ports()));
   }
 
-  /** Restore a backup…: from the home the status names, or one the person picks when there is none. */
-  restore(): Promise<void> {
-    return this.press('Restoring…', () => restoreBackup(this.ports(), this.shownHome()));
+  /** Restore a backup…: from the home the status names, or one the person picks when there is none. One restore at a time: a restore that is still running is said, not raced. */
+  async restore(): Promise<void> {
+    await this.refreshRestore();
+    const state = this.restoreState;
+    if (state.kind === 'running') {
+      this.action = { tone: 'problem', text: `A restore into ${state.target} is still running. Wait for it to end, then restore again.` };
+      this.deps.render();
+
+      return;
+    }
+    await this.press('Restoring…', () => restoreBackup(this.ports(), this.shownHome()));
+    this.resume();
+  }
+
+  private statusFile(): string {
+    return join(this.deps.storage.fsPath, RESTORE_STATUS_FILE);
+  }
+
+  private async readStatusFile(): Promise<string | undefined> {
+    try {
+      return await readFile(this.statusFile(), 'utf8');
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  private setRestore(status: RestoreStatus): void {
+    const changed = JSON.stringify(status) !== JSON.stringify(this.restoreState);
+    this.restoreState = status;
+    if (changed) {
+      this.deps.render();
+    }
+  }
+
+  private async refreshRestore(): Promise<void> {
+    try {
+      this.setRestore(parseRestoreStatus(await this.readStatusFile(), Date.now()));
+    } catch (error: unknown) {
+      this.setRestore({ kind: 'unreadable', why: String(error) });
+    }
+  }
+
+  /** Reads the durable status once: a live restore is followed in a progress notification, an end nobody was told of is announced. Never awaited by a render. */
+  private resume(): void {
+    this.resuming().then(undefined, (error: unknown) => console.warn(`ConnectOtherAIs: the restore status could not be followed: ${String(error)}`));
+  }
+
+  private async resuming(): Promise<void> {
+    await this.refreshRestore();
+    if (this.restoreState.kind === 'running') {
+      await this.follow();
+    } else if (isTerminal(this.restoreState)) {
+      await this.announce(this.restoreState);
+    }
+  }
+
+  /** Follows the file inside a progress notification until the restore ends, then says how it ended — outside the block too, through the notice funnel. */
+  private async follow(): Promise<void> {
+    if (this.following) {
+      return;
+    }
+    this.following = true;
+    try {
+      const ended = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: 'Restoring a backup…' },
+        (progress) => followRestore({
+          read: () => this.readStatusFile(),
+          now: Date.now,
+          sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
+          seen: (status) => { this.setRestore(status); progress.report({ message: restoreProgressText(status) }); },
+          stopped: () => this.closing,
+        }),
+      );
+      this.setRestore(ended);
+      await this.announce(ended);
+    } finally {
+      this.following = false;
+    }
+  }
+
+  /** Tells the person how a restore ended, once: the mark of what was told is kept in the global state, so a reload reads the result back without telling it twice. */
+  private async announce(status: RestoreStatus): Promise<void> {
+    if (!yetToTell(status, this.deps.context.globalState.get<string>(RESTORE_TOLD))) {
+      return;
+    }
+    await this.deps.context.globalState.update(RESTORE_TOLD, endedMark(status));
+    raise(status);
   }
 
   private shownHome(): string {
@@ -162,6 +280,7 @@ export class BackupPanel {
       pickPoint: (points) => pickPoint(points),
       pause: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
       changed: this.deps.render,
+      restoreStatusFile: () => this.statusFile(),
     };
   }
 
@@ -185,6 +304,20 @@ export class BackupPanel {
   }
 }
 
+/** The notice of a restore that ended: its outcome, or its failure (a restore that was interrupted is one). */
+function raise(status: RestoreStatus): void {
+  const words = restoreEndText(status, (files, bytes) => `${filesText(files)} files, ${bytesText(bytes)}.`);
+  if (words === undefined || !('target' in status)) {
+    return;
+  }
+  if (status.kind === 'done') {
+    void notify({ as: 'information', class: 'outcome', source: 'backupRestore', code: 'restore-finished', subject: status.target, ...words });
+
+    return;
+  }
+  void notify({ as: 'warning', class: 'failure', source: 'backupRestore', code: 'restore-did-not-finish', subject: status.target, ...words });
+}
+
 /** A flow that threw, said in the block: a press that answered nothing is the failure nobody can account for. */
 function unfinished(error: unknown): BackupActionShown {
   return { tone: 'problem', text: `The press did not finish: ${error instanceof Error ? error.message : String(error)}` };
@@ -192,7 +325,7 @@ function unfinished(error: unknown): BackupActionShown {
 
 async function pickPoint(points: readonly RestorePoint[]): Promise<RestorePoint | undefined> {
   const picked = await askPerson(() => vscode.window.showQuickPick(
-    points.map((point) => ({ label: whenText(point.startedUtc), description: `${point.files} files, ${bytesText(point.bytes)}`, point })),
+    points.map((point) => ({ label: whenText(point.startedUtc), description: `${filesText(point.files)} files, ${bytesText(point.bytes)}`, point })),
     { title: 'Choose the restore point', placeHolder: 'Newest first' },
   ));
 

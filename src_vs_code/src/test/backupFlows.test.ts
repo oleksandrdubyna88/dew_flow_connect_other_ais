@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { backupFolderRefusal } from '../backupFolderRule';
-import { type BackupPorts, adoptSeries, backupNow, chooseFolder, restoreBackup, startSeries } from '../backupFlows';
+import { type BackupPorts, DETACH_CAP_MS, adoptSeries, backupNow, chooseFolder, restoreBackup, startSeries } from '../backupFlows';
 import type { RestorePoint } from '../backupStatus';
 
 /**
@@ -41,6 +41,7 @@ function fake(answers: Readonly<Record<string, readonly [number, object]>>, over
     pickPoint: (points) => Promise.resolve(points[0]),
     pause: () => Promise.resolve(),
     changed: () => undefined,
+    restoreStatusFile: () => '/store/backup-restore-status.json',
     ...over,
   };
 
@@ -182,10 +183,38 @@ test('Restore: list the points, pick one, pick an empty folder, restore into it 
   const shown = await restoreBackup(ports, '/mnt/v/backups/coai-backups/default');
 
   assert.deepEqual(spawned[0], ['--backup-restore', '--from', '/mnt/v/backups/coai-backups/default', '--list']);
-  assert.deepEqual(spawned[1], ['--backup-restore', '--from', '/mnt/v/backups/coai-backups/default', '--id', 'p2', '--to', '/home/me/restored']);
+  assert.deepEqual(spawned[1], ['--backup-restore', '--from', '/mnt/v/backups/coai-backups/default', '--id', 'p2', '--to', '/home/me/restored', '--detach', '--status-file', '/store/backup-restore-status.json']);
   assert.equal(shown?.tone, 'ok');
   assert.match(shown?.text ?? '', /Restored 4 files, 2\.0 KB into \/home\/me\/restored\. Nothing was written to your live data folder\./u);
   assert.equal(picks.length, 1, 'the home is the status\'s, so only the target is asked');
+});
+
+test('a restore is durable background work: spawned detached under the short start cap, never under a cap that would kill a long copy, and answered as started', async () => {
+  const caps: number[] = [];
+  const ports = fake({}, {
+    run: (args, capMs) => {
+      caps.push(capMs);
+
+      return Promise.resolve({ code: 0, output: JSON.stringify(args.includes('--list') ? { result: 'list', points: POINTS } : { result: 'started', runId: 'r7' }) });
+    },
+    pickFolder: () => Promise.resolve('/home/me/restored'),
+  }).ports;
+
+  const shown = await restoreBackup(ports, '/home');
+
+  assert.equal(caps.at(-1), DETACH_CAP_MS, 'the start waits seconds, not the restore');
+  assert.ok(caps.every((cap) => cap <= 60_000), 'no spawn of the restore holds a ten-minute clock');
+  assert.equal(shown?.tone, 'ok');
+  assert.match(shown?.text ?? '', /The restore into \/home\/me\/restored has started\. It goes on if this window is closed/u);
+});
+
+test('a refusal of the target at the start is the restore\'s answer at once, in the server\'s words', async () => {
+  const ports = fake({}, {
+    run: (args) => Promise.resolve({ code: args.includes('--list') ? 0 : 74, output: JSON.stringify(args.includes('--list') ? { result: 'list', points: POINTS } : { result: 'failed', reason: 'target-not-empty', sentence: 'The target folder is not empty.' }) }),
+    pickFolder: () => Promise.resolve('/home/me/restored'),
+  }).ports;
+
+  assert.deepEqual(await restoreBackup(ports, '/home'), { tone: 'problem', text: 'The target folder is not empty.' });
 });
 
 test('Restore never targets the live data folder, inside it or above it', async () => {

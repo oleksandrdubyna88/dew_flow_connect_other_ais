@@ -19,7 +19,7 @@ internal static class BackupRestoreTarget
     {
         var target = Path.GetFullPath(request.To);
 
-        return OverlapRefusal(target, request.LiveDataDir) ?? ParentRefusal(target) ?? EmptyRefusal(target);
+        return OverlapRefusal(target, request.LiveDataDir) ?? ParentRefusal(target) ?? EmptyRefusal(Swept(target));
     }
 
     private static BackupRestoreResult? OverlapRefusal(string target, string liveDataDir)
@@ -43,6 +43,17 @@ internal static class BackupRestoreTarget
         Path.GetDirectoryName(target) is { Length: > 0 } parent && Directory.Exists(parent)
             ? null
             : BackupRestoreResult.Refuse(Unusable, $"The folder {target} has no existing parent folder to restore beside. Name a folder inside one that exists. Nothing was changed.");
+
+    /// <summary>
+    /// Before the target is judged: the staging folders that a restore left when it was killed, in the target (when it is there) or beside it, are removed, so an interrupted restore never makes the
+    /// next try "not empty". A folder that a live restore holds, or one this program did not make, stays.
+    /// </summary>
+    private static string Swept(string target)
+    {
+        BackupRestoreStaging.SweepDead(Directory.Exists(target) ? target : Path.GetDirectoryName(target)!);
+
+        return target;
+    }
 
     private static BackupRestoreResult? EmptyRefusal(string target)
     {

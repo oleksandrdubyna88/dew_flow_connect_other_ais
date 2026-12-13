@@ -197,3 +197,38 @@ test('a run under a minute and a half is said in seconds', () => {
 
   assert.match(text(backupModel(input({ kind: 'status', status: status({ lastSuccess: quick }) }))), /took 40 s\./u);
 });
+
+test('a count the server did not give is drawn as — and carries no number, in the last backup and in a running one; a real 0 is drawn as 0', () => {
+  const unknown = backupModel(input({ kind: 'status', status: status({ lastSuccess: { ...SUCCESS, files: undefined, bytes: undefined, copiedFiles: undefined, copiedBytes: undefined } }) }));
+  const zero = backupModel(input({ kind: 'status', status: status({ lastSuccess: { ...SUCCESS, files: 0, bytes: 0 } }) }));
+  const live = backupModel(input({ kind: 'status', status: status({ run: 'live', running: { phase: 'copying', files: undefined, bytes: undefined, startedUtc: '2026-12-12T05:00:00Z' } }) }));
+
+  assert.match(text(unknown), /— files, —/u);
+  assert.doesNotMatch(text(unknown), /\b0 files\b/u, 'absent is not zero');
+  assert.match(text(zero), /0 files, 0 B/u);
+  assert.match(text(live), /— files, — so far/u);
+  assert.equal(bytesText(undefined), '—');
+});
+
+test('a restore that runs says how far it is and waits the restore button, the others stay; its end stays in the block', () => {
+  const run = { runId: 'r1', id: 'p', target: '/home/me/restored', startedUtc: 's', updatedUtc: 'u', filesPlaced: 12 };
+  const probe = { kind: 'status' as const, status: status() };
+
+  const running = backupModel(input(probe, { restore: { kind: 'running', ...run } }));
+  const unknownCount = backupModel(input(probe, { restore: { kind: 'running', ...run, filesPlaced: undefined } }));
+  const done = backupModel(input(probe, { restore: { kind: 'done', ...run, files: 4, bytes: 2048, sentence: '', endedUtc: '2026-12-13T12:00:00Z' } }));
+  const failed = backupModel(input(probe, { restore: { kind: 'failed', ...run, reason: 'verify-failed', sentence: 'A file failed its hash.', endedUtc: '2026-12-13T12:00:00Z' } }));
+  const interrupted = backupModel(input(probe, { restore: { kind: 'interrupted', ...run } }));
+
+  assert.match(text(running), /A restore is running into \/home\/me\/restored — 12 files placed\. It goes on if this window is closed\./u);
+  assert.match(text(unknownCount), /— files placed/u);
+  assert.deepEqual(pressable(running), ['backupNow', 'chooseBackupFolder']);
+  assert.match(running.buttons.find((one) => one.command === 'restoreBackup')?.why ?? '', /already running/u);
+  assert.match(text(done), /Restored 4 files, 2\.0 KB into \/home\/me\/restored/u);
+  assert.match(text(failed), /did not finish.*A file failed its hash\. The target is as it was/u);
+  assert.match(text(interrupted), /was interrupted .*restore again/u);
+  for (const ended of [done, failed, interrupted]) {
+    assert.ok(pressable(ended).includes('restoreBackup'), 'an ended restore does not hold the button');
+  }
+  assert.doesNotMatch(text(backupModel(input(probe, { restore: { kind: 'none' } }))), /restore/iu);
+});

@@ -2788,6 +2788,8 @@ internal static class Program
         every hash and places nothing; `--backup-restore --from <home> [--id <point>] --to <new or empty folder>` restores a point into a NEW or EMPTY folder through a staging
         folder (beside a folder that is new, inside one that exists, so the target is never renamed), every file checked, never into the data folder (a target that is, is inside, or holds it is refused), never `keys/` or `servers/`; the
         series is pinned while it reads. One JSON object on stdout; exits 0 done, 65 a wrong argument, 74 refused or failed (the sentence names the file) — never 64.
+        `--backup-restore … --to <folder> --detach --status-file <file>` runs the same restore as background work that outlives the caller (the way `--backup --detach` runs a backup), and
+        writes how it goes — state running, done or failed, with files placed, the result and the sentence — to that file, replaced whole every few seconds; it answers `started` (exit 0) once the file shows the run, or at once what a refused target came to. A restore that was killed leaves a staging folder with a locked marker that the next restore into the folder removes.
         `--backup-restore --repair-rounds <data folder>` writes into the database of a folder restored by hand the settled rounds that its session files hold and the
         snapshot did not (idempotent; the by-hand scripts run it when coai-mcp is on the path, or print it).
         By hand, without coai: scripts/backup/restore-by-hand.sh or restore-by-hand.ps1 (see the README).

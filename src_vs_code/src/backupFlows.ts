@@ -1,7 +1,7 @@
 import { backupFolderRefusal } from './backupFolderRule';
 import type { BackupOffer } from './dataMove';
 import { parseBackupStatus, parseModeAnswer, restorePointsOf, type AnswerRead, type ModeAnswer, type RestorePoint } from './backupStatus';
-import { bytesText, whenText, type BackupActionShown } from './backupView';
+import { bytesText, filesText, whenText, type BackupActionShown } from './backupView';
 
 /**
  * The presses of the Backup block as flows over ports — E4.S3 and E4.S4 of `todo/PLAN_data_folder_backup.md`. Free of `vscode`, so every branch is a test with a fake server and fake pickers;
@@ -25,6 +25,8 @@ export interface BackupPorts {
   readonly within: (outer: string, inner: string) => boolean;
   /** The folder picker; `undefined` when it was cancelled. */
   readonly pickFolder: (title: string, start: string) => Promise<string | undefined>;
+  /** The file a detached restore writes how it goes into: the one place a window that was closed and reopened reads it back. */
+  readonly restoreStatusFile: () => string;
   /** Saves `coai.backupDirectory` for this side. */
   readonly saveFolder: (folder: string) => Promise<void>;
   readonly pickPoint: (points: readonly RestorePoint[]) => Promise<RestorePoint | undefined>;
@@ -42,9 +44,6 @@ export const DETACH_CAP_MS = 20_000;
 
 /** `--backup-status` reads local files only. */
 export const STATUS_CAP_MS = 15_000;
-
-/** `--backup-restore` copies a whole data folder back, off a drive that may be a share: ten minutes. */
-export const RESTORE_CAP_MS = 600_000;
 
 const SETTLE_TRIES = 12;
 
@@ -208,10 +207,13 @@ export async function chooseFolder(ports: BackupPorts, current: string, offer?: 
   return refusal === '' ? saveAndStart(ports, folder) : problem(refusal);
 }
 
-/** The words a restore says when it ends: what came back, where, and the way on. */
+/** The words a restore says when it starts or ends: it goes on without this window, or what came back, where, and the way on. */
 function restoredShown(answer: ModeAnswer, target: string): BackupActionShown {
+  if (answer.result === 'started') {
+    return { tone: 'ok', text: `The restore into ${target} has started. It goes on if this window is closed; this block and a notification show how far it is.` };
+  }
   if (answer.result === 'restored') {
-    return { tone: 'ok', text: `Restored ${answer.files} files, ${bytesText(answer.bytes)} into ${target}. Nothing was written to your live data folder. Use Change where your data lives… to point this window at it.` };
+    return { tone: 'ok', text: `Restored ${filesText(answer.files)} files, ${bytesText(answer.bytes)} into ${target}. Nothing was written to your live data folder. Use Change where your data lives… to point this window at it.` };
   }
 
   return problem(sentenceOf(answer, `The restore did not finish (${answer.reason || answer.result}). The target folder is empty and can be used again.`));
@@ -236,7 +238,8 @@ async function restoreInto(ports: BackupPorts, from: string, point: RestorePoint
   if (overlapsTheLiveData(ports, target)) {
     return problem(`${target} is your live data folder, inside it or above it. A restore goes into an empty folder of its own.`);
   }
-  const run = await spawned(ports, ['--backup-restore', '--from', from, '--id', point.id, '--to', target], RESTORE_CAP_MS);
+  // Detached: the server runs the restore as background work and answers once its status file shows the run (or at once, when the target is refused), so no cap here can kill a long restore.
+  const run = await spawned(ports, ['--backup-restore', '--from', from, '--id', point.id, '--to', target, '--detach', '--status-file', ports.restoreStatusFile()], DETACH_CAP_MS);
 
   return run.shown ?? restoredShown(run.answer!, target);
 }

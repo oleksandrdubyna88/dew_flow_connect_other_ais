@@ -202,4 +202,17 @@ public sealed class BackupRestoreByHandGuardTests
         ran.Code.Should().Be(0, ran.Err);
         ran.Err.Should().MatchRegex(@"restore-by-hand: still working on coai\.db \(\d+ s; \d+ of \d+ files done\)");
     }
+
+    /// <summary>The script cannot be run here without PowerShell, so what it must be is read from its text: ONE buffer of a megabyte, made at the start of the run and used by the hash and the copy, never one per file.</summary>
+    [Fact]
+    public void ThePowerShellScriptAllocatesItsMegabyteBufferOnce_AndTheHashAndTheCopyReuseIt()
+    {
+        var text = File.ReadAllText(Path.Combine(Scripts, "restore-by-hand.ps1"));
+        var code = string.Join('\n', text.Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+
+        Regex.Matches(code, @"New-Object byte\[\]\s+1048576").Should().HaveCount(1, "a second allocation is one per file again");
+        code.Should().Contain("$script:chunk = New-Object byte[] 1048576");
+        Regex.Matches(code, @"\.Read\(\$script:chunk, 0, \$script:chunk\.Length\)").Should().HaveCount(2, "Get-Sha and Copy-Chunked read through it");
+        code.IndexOf("$script:chunk = New", StringComparison.Ordinal).Should().BeLessThan(code.IndexOf("function Get-Sha", StringComparison.Ordinal), "made before the first function that uses it can run");
+    }
 }

@@ -61,13 +61,15 @@ function Step-Beat {
     }
 }
 
+# One buffer of a megabyte for the whole run: allocated once here, reused by every hash and every copy (a restore of thousands of files does not allocate one per file).
+$script:chunk = New-Object byte[] 1048576
+
 # The SHA-256 of a file, read in chunks of a megabyte so that a big one can say it is alive.
 function Get-Sha([string]$file) {
     $hash = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)
     $stream = [IO.File]::OpenRead($file)
     try {
-        $buffer = New-Object byte[] 1048576
-        while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) { $hash.AppendData($buffer, 0, $read); Step-Beat }
+        while (($read = $stream.Read($script:chunk, 0, $script:chunk.Length)) -gt 0) { $hash.AppendData($script:chunk, 0, $read); Step-Beat }
         return [BitConverter]::ToString($hash.GetHashAndReset()).Replace('-', '').ToLowerInvariant()
     }
     finally { $stream.Dispose(); $hash.Dispose() }
@@ -78,8 +80,7 @@ function Copy-Chunked([string]$from, [string]$to) {
     try {
         $writer = [IO.File]::Create($to)
         try {
-            $buffer = New-Object byte[] 1048576
-            while (($read = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) { $writer.Write($buffer, 0, $read); Step-Beat }
+            while (($read = $reader.Read($script:chunk, 0, $script:chunk.Length)) -gt 0) { $writer.Write($script:chunk, 0, $read); Step-Beat }
         }
         finally { $writer.Dispose() }
     }

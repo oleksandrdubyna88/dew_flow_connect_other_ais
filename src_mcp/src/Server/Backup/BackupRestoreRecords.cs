@@ -39,7 +39,11 @@ internal sealed record BackupRestoreResult(
 }
 
 /// <summary>Where a test may look into or stop a restore: called with the name of the step that is about to happen, and how often a live pin is refreshed.</summary>
-internal sealed record BackupRestoreSeams(Action<string>? At = null, TimeSpan? PinRefresh = null);
+/// <param name="Detach">How a detached restore is started (the shared launcher, unless a test gives another).</param>
+/// <param name="DetachWait">How long a detached start waits for the child's status file to show the run.</param>
+/// <param name="Heartbeat">How often a live run writes its status file again.</param>
+internal sealed record BackupRestoreSeams(
+    Action<string>? At = null, TimeSpan? PinRefresh = null, Func<CoaiMcp.Runners.Detach.DetachSpec, CancellationToken, Task<CoaiMcp.Runners.Detach.DetachResult>>? Detach = null, TimeSpan? DetachWait = null, TimeSpan? Heartbeat = null);
 
 /// <summary>One restore point of a home, as <c>--backup-restore --list</c> shows it.</summary>
 internal sealed record BackupListedPoint(string Id, DateTimeOffset StartedUtc, int Files, long Bytes);

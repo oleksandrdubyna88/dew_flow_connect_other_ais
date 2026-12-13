@@ -17,7 +17,11 @@ internal static class BackupLaunch
     /// <summary>The names a backup run reads its settings from: where the data is, which side, the folder, the schedule and the speed cap.</summary>
     public static readonly IReadOnlyList<string> CarriedKeys = ["COAI_DATA_DIR", "COAI_DATA_SIDE", BackupKeys.Directory, BackupKeys.Schedule, BackupKeys.MaxKbps];
 
-    public static DetachSpec SpecOf(IReadOnlyList<string> backupArguments, BackupSettings settings, Func<string, string?> env)
+    public static DetachSpec SpecOf(IReadOnlyList<string> backupArguments, BackupSettings settings, Func<string, string?> env) =>
+        SpecFor(backupArguments, settings.DataDir, env, "coai-backup");
+
+    /// <summary>This same program with <paramref name="arguments"/> (already complete, mode included), started in <paramref name="workingDirectory"/> with the settings it reads carried along.</summary>
+    public static DetachSpec SpecFor(IReadOnlyList<string> arguments, string workingDirectory, Func<string, string?> env, string unitPrefix)
     {
         var (executable, prefix) = LocalRuntime.SelfInvocation();
         var carried = CarriedKeys
@@ -25,6 +29,6 @@ internal static class BackupLaunch
             .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
             .ToDictionary(pair => pair.Name, pair => pair.Value!, StringComparer.Ordinal);
 
-        return new DetachSpec(executable, [.. prefix, .. backupArguments], settings.DataDir, $"coai-backup-{Guid.NewGuid().ToString("N")[..12]}", Megabytes, carried);
+        return new DetachSpec(executable, [.. prefix, .. arguments], workingDirectory, $"{unitPrefix}-{Guid.NewGuid().ToString("N")[..12]}", Megabytes, carried);
     }
 }

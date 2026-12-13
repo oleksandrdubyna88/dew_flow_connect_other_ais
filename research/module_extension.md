@@ -14314,3 +14314,25 @@ flowchart LR
 **Not in this build.** The block shows no "how much the home holds" figure (the status has none; the size of the last backup is shown). The three series buttons exist on the page only (they are not registered commands). The page is HTML strings like the rest of the Setup block, not a kit page.
 
 **Tests.** `backupSettings.test.ts`, `backupView.test.ts` (the table, and the markup), `backupStatus.test.ts`, `backupFlows.test.ts` (fake ports), `backupBlockPage.test.ts` (the page RUN: the schedule select posts, a failed state draws its cure, an older binary disables the buttons, the series buttons), `backupAtStart.test.ts`, `dataMoveBackup.test.ts`, additions to `installWork.test.ts`, `helpCoverage.test.ts`, `settingsReach.test.ts`, `everyServerModeTheExtensionLaunches.test.ts`, `settingRefusedWiring.test.ts`, and the host scenario `backupSettingsScenario.ts`.
+
+## The Backup block — the restore runs without a clock and tells how it ended (2026-12-13, the code gate of E4)
+
+**A restore is durable background work.** `restoreInto` (`backupFlows.ts`) no longer holds the server under a ten-minute kill (`RESTORE_CAP_MS` is gone): it spawns `--backup-restore … --detach --status-file <storage>/backup-restore-status.json` under the short `DETACH_CAP_MS` (the server waits at most five seconds for the child's file to show the run) and says `The restore into <folder> has started. It goes on if this window is closed`; a refusal of the target (not empty, the live data folder) comes back at once in the server's words. A restore that ends inside the wait is shown as `Restored …`.
+
+```mermaid
+flowchart LR
+  F["restoreInto<br/>--detach --status-file"] --> S["coai-mcp restore<br/>(detached, outlives the window)"]
+  S -->|"writes whole, every 5 s, and at the end"| J["backup-restore-status.json<br/>(globalStorage)"]
+  J --> R["backupRestoreStatus.ts<br/>parse: running / interrupted / done / failed"]
+  R --> W["backupRestoreFollow.ts<br/>read every 2 s until an end (bounded)"]
+  W --> N["backupPanel.ts<br/>progress notification, final notice, block lines"]
+  N -->|"once, by the mark in globalState"| T["notify: restore-finished / restore-did-not-finish"]
+```
+
+**The status is read, never guessed (`backupRestoreStatus.ts`).** A state word that is none of `running`, `done`, `failed` is unreadable and lists them; a count the file lacks is unknown (`—`, never 0); a `running` file silent for more than `RESTORE_STALE_MS` (a minute) is `interrupted`: the restore was killed, the target was never touched, and the next restore into the folder removes what it left (the server's staging marker).
+
+**Progress outside the block (`backupPanel.ts`, `backupRestoreFollow.ts`).** The panel follows the file every 2 s inside a progress notification (`vscode.window.withProgress`, `Notification`), independent of whether the block is showing, until the restore ends, is found interrupted, or the file cannot be read fifteen times in a row (bounded). The end is raised once through the notice funnel (`restore-finished` information, `restore-did-not-finish` warning, source `backupRestore`) and kept in the block: a live line (`A restore is running into <folder> — N files placed`) with **Restore a backup…** disabled and the reason beside it, then the result line. Nothing of this runs at activation (the start budget): the file is first read when the block is first shown or a restore command runs. After a window reload the same read finds a live restore (and follows it again) or an end nobody was told of; the mark `coai.backupRestoreTold` (`<runId>:<state>`, in `globalState`) keeps a reload from telling it twice. A second restore while one is running is said, not raced.
+
+**Other findings of the same gate, in this build.** The status words are exact: a run word that is none of `none`, `live`, `interrupted` makes the status unanswered and lists the legal ones (no fallback to none), and a missing or invalid `files` or `bytes` is unknown, drawn `—` (`filesText`, `bytesText`). A read that failed while the last known status was live is tried again on the same five-second beat up to `BACKUP_RETRY_LIMIT` (12) times in a row; a terminal status or the block being hidden ends the timer. `backupSchedule` joined `NEVER_TRANSFERRED` (an import never starts or stops this machine's backups). The delete of the old data folder compares real paths (`deleteRefusalForRealPaths`: links resolved for the old folder, the backup folder and its `coai-backups`) after the spelled-path rule, and refuses when any of them cannot be resolved.
+
+**Tests.** `backupRestoreStatus.test.ts`, `backupRestoreFollow.test.ts`, `backupProbe.test.ts` (new), and additions to `backupStatus.test.ts`, `backupView.test.ts`, `backupFlows.test.ts`, `backupSettings.test.ts`, `dataMoveBackup.test.ts` (a real symlink into the old folder). `backupPanel.ts` itself is wiring over `vscode` and stays on the coverage exclusion list.

@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
 import { adoptionSentence, defaultSideName, FolderReport, sideRefusal, sidesIn } from './dataChoice';
 import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './roleJobsMove';
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
-import { backupOfferAfterMove, deleteRefusalForBackup, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
+import { backupOfferAfterMove, deleteRefusalForBackup, deleteRefusalForRealPaths, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
 import { notify, notifyAndAsk, notifyThen } from './notify';
 import { backupFolderThisSide, reportRefusal, saveSetting, storageReadsThisSide } from './sideConfig';
 import { mcpServerBlock } from './mcpBlock';
@@ -683,7 +683,9 @@ export async function deleteTheOldDataFolder(
   const old = record!.from;
 
   // A backup home inside the folder to delete would go with it (D17 step 5): refused before anything is asked.
-  const backup = deleteRefusalForBackup(old, backupFolderThisSide(context), isInside);
+  // The spelled paths first, then the real ones: a link in either (a backup folder that is a link into the old folder) is no way round it, and a folder that cannot be resolved refuses.
+  const backupFolder = backupFolderThisSide(context);
+  const backup = deleteRefusalForBackup(old, backupFolder, isInside) || await deleteRefusalForRealPaths(old, backupFolder, isInside);
   if (backup.length > 0) {
     void notify({
       as: 'warning',

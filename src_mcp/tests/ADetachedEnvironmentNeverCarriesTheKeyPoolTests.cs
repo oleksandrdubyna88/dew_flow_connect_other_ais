@@ -61,7 +61,7 @@ public sealed class ADetachedEnvironmentNeverCarriesTheKeyPoolTests
 
     private const string TheList = "src_mcp/runners/Processes/ProcessEnvironment.cs";
 
-    private static readonly Regex LaunchSite = new(@"\bnew\s+ProcessStartInfo\b|\bCreateProcessW?\s*\(");
+    private static readonly Regex LaunchSite = new(@"\bnew\s+ProcessStartInfo\b|\bProcess\s*\.\s*Start\s*\(|\bCreateProcessW?\s*\(");
 
     /// <summary>The scan of the rule of one road in: the family's prefix is spelled once, and every site of <c>src_mcp</c> that starts a process asks that list.</summary>
     [Fact]
@@ -83,6 +83,8 @@ public sealed class ADetachedEnvironmentNeverCarriesTheKeyPoolTests
         ProductionSources.JoinedWithText("var prefix = \"COAI_CLAUDE_\";").Should().Contain("\"COAI_CLAUDE_\"");
         LaunchSite.IsMatch(ProductionSources.Joined("var info = new\n   ProcessStartInfo(x);")).Should().BeTrue();
         LaunchSite.IsMatch(ProductionSources.Joined("CreateProcessW (a);")).Should().BeTrue();
+        LaunchSite.IsMatch(ProductionSources.Joined("var started = Process.Start(\"tool\", \"arg\");")).Should().BeTrue("a direct Process.Start takes the caller's environment whole");
+        LaunchSite.IsMatch(ProductionSources.Joined("var started = System.Diagnostics.Process\n    .Start (info);")).Should().BeTrue("the shape does not hide behind a line break or the namespace");
     }
 
     [Fact]

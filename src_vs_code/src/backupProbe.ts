@@ -16,6 +16,9 @@ export const BACKUP_TTL_MS = 30_000;
 /** How often a live run is read again. */
 export const BACKUP_LIVE_EVERY_MS = 5_000;
 
+/** How many reads in a row may fail while the last known status was live before the run is no longer watched (about a minute): a run that is still going is not lost to one bad read, and a dead binary is not asked for ever. */
+export const BACKUP_RETRY_LIMIT = 12;
+
 /** The cap of one read. */
 export const BACKUP_READ_CAP_MS = 15_000;
 
@@ -44,6 +47,8 @@ export class BackupProbe {
   private generation = 0;
 
   private stopTimer: (() => void) | undefined;
+
+  private failures = 0;
 
   private readonly logged = new Set<string>();
 
@@ -85,6 +90,7 @@ export class BackupProbe {
   pause(): void {
     this.stopTimer?.();
     this.stopTimer = undefined;
+    this.failures = 0;
   }
 
   private stale(executable: string): boolean {
@@ -135,14 +141,28 @@ export class BackupProbe {
     }
   }
 
-  /** A live run is read again every 5 s; any other answer ends the timer, so an idle window polls nobody. */
+  /**
+   * A live run is read again every 5 s; a read that FAILED while the last known status was live is tried again on the same beat, up to {@link BACKUP_RETRY_LIMIT} times in a row; any terminal status ends the timer,
+   * and so does the block being hidden ({@link BackupProbe.pause}), so an idle window polls nobody.
+   */
   private keepWatching(shown: BackupProbeShown): void {
-    if (!isLive(shown)) {
+    if (!this.worthWatching(shown)) {
       this.pause();
 
       return;
     }
     this.stopTimer ??= this.host.every(BACKUP_LIVE_EVERY_MS, () => this.forgetAndRender());
+  }
+
+  private worthWatching(shown: BackupProbeShown): boolean {
+    this.failures = isLive(shown) ? 0 : this.failures + 1;
+
+    return isLive(shown) || this.retrying(shown);
+  }
+
+  /** A read that failed after a live status, still within the bound. */
+  private retrying(shown: BackupProbeShown): boolean {
+    return shown.kind === 'unanswered' && statusBehind(shown)?.run === 'live' && this.failures <= BACKUP_RETRY_LIMIT;
   }
 
   private forgetAndRender(): void {

@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { HISTORY_THAT_CLASHES } from './dataDir';
 
@@ -346,6 +347,45 @@ export function backupHomeInside(oldFolder: string, backupFolder: string, within
 export function deleteRefusalForBackup(oldFolder: string, backupFolder: string, within: (outer: string, inner: string) => boolean): string {
   return backupHomeInside(oldFolder, backupFolder, within)
     ? `${oldFolder} holds your backup (${join(backupFolder, 'coai-backups')}), so deleting it would delete the backup with it. Choose the backup folder somewhere else first (the command Choose the backup folder), then delete the old folder.`
+    : '';
+}
+
+/** The real path of a folder (every link resolved), or the reason it cannot be: a drive that is not there, a folder that was removed. */
+export type RealPathOf = (path: string) => Promise<string>;
+
+const realPathOnDisk: RealPathOf = (path) => realpath(path);
+
+/**
+ * The refusal of the delete again, on REAL paths: a spelled path says nothing when a link stands in it (a backup folder that is a link into the old folder, a `coai-backups` that is one, an old folder reached
+ * through one), so the old folder, the backup folder and the home are resolved first and compared as they are on the disk. When either cannot be resolved the delete is refused, never allowed: a backup that cannot
+ * be looked at cannot be promised to survive. Empty when no backup folder is set (nothing to protect) or the delete may go on.
+ */
+export async function deleteRefusalForRealPaths(
+  oldFolder: string,
+  backupFolder: string,
+  within: (outer: string, inner: string) => boolean,
+  resolveReal: RealPathOf = realPathOnDisk,
+): Promise<string> {
+  if (backupFolder.trim() === '') {
+    return '';
+  }
+  try {
+    return await realRefusal(oldFolder, backupFolder, within, resolveReal);
+  } catch (error: unknown) {
+    return unresolvable(oldFolder, backupFolder, error);
+  }
+}
+
+function unresolvable(oldFolder: string, backupFolder: string, error: unknown): string {
+  return `${oldFolder} or the backup folder ${backupFolder} could not be looked at (${error instanceof Error ? error.message : String(error)}), so it cannot be told whether deleting ${oldFolder} would delete the backup. Reconnect the drive or choose the backup folder again, then delete the old folder.`;
+}
+
+async function realRefusal(oldFolder: string, backupFolder: string, within: (outer: string, inner: string) => boolean, resolveReal: RealPathOf): Promise<string> {
+  const [oldReal, folderReal] = await Promise.all([resolveReal(oldFolder), resolveReal(backupFolder)]);
+  const home = await resolveReal(join(backupFolder, 'coai-backups')).catch(() => join(folderReal, 'coai-backups'));
+
+  return within(oldReal, home)
+    ? `${oldFolder} holds your backup (${home}), so deleting it would delete the backup with it. Choose the backup folder somewhere else first (the command Choose the backup folder), then delete the old folder.`
     : '';
 }
 

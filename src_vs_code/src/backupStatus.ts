@@ -14,10 +14,11 @@ export interface BackupSuccess {
   readonly id: string;
   readonly startedUtc: string;
   readonly endedUtc: string;
-  readonly files: number;
-  readonly bytes: number;
-  readonly copiedFiles: number;
-  readonly copiedBytes: number;
+  /** A count the server did not give, or gave as something that is not a count, is `undefined` (shown as `—`), never 0: absent is not zero. */
+  readonly files: number | undefined;
+  readonly bytes: number | undefined;
+  readonly copiedFiles: number | undefined;
+  readonly copiedBytes: number | undefined;
 }
 
 /** The last attempt, successful or not: `failed` and `interrupted` carry the reason word and the server's own sentence. */
@@ -32,8 +33,8 @@ export interface BackupAttempt {
 /** A run the lease says is alive, with what it has done so far. */
 export interface BackupRunning {
   readonly phase: string;
-  readonly files: number;
-  readonly bytes: number;
+  readonly files: number | undefined;
+  readonly bytes: number | undefined;
   readonly startedUtc: string;
 }
 
@@ -70,8 +71,8 @@ export interface ModeAnswer {
   readonly sentence: string;
   readonly runId: string;
   readonly home: string;
-  readonly files: number;
-  readonly bytes: number;
+  readonly files: number | undefined;
+  readonly bytes: number | undefined;
   readonly fields: Readonly<Record<string, unknown>>;
 }
 
@@ -101,15 +102,17 @@ function objectOf(text: string): Obj | undefined {
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
+/** A count the server gave: a finite number of at least 0; anything else is not known (`undefined`), and a total or a line skips it instead of counting it as nothing. */
+const known = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined);
+const count = (value: unknown): number => known(value) ?? 0;
 const sub = (value: unknown): Obj | undefined => (isObject(value) ? value : undefined);
 
 function successOf(value: unknown): BackupSuccess | undefined {
   const one = sub(value);
 
   return one === undefined ? undefined : {
-    id: text(one['id']), startedUtc: text(one['startedUtc']), endedUtc: text(one['endedUtc']), files: count(one['files']), bytes: count(one['bytes']),
-    copiedFiles: count(one['copiedFiles']), copiedBytes: count(one['copiedBytes']),
+    id: text(one['id']), startedUtc: text(one['startedUtc']), endedUtc: text(one['endedUtc']), files: known(one['files']), bytes: known(one['bytes']),
+    copiedFiles: known(one['copiedFiles']), copiedBytes: known(one['copiedBytes']),
   };
 }
 
@@ -124,12 +127,15 @@ function attemptOf(value: unknown): BackupAttempt | undefined {
 function runningOf(value: unknown): BackupRunning | undefined {
   const one = sub(value);
 
-  return one === undefined ? undefined : { phase: text(one['phase']), files: count(one['files']), bytes: count(one['bytes']), startedUtc: text(one['startedUtc']) };
+  return one === undefined ? undefined : { phase: text(one['phase']), files: known(one['files']), bytes: known(one['bytes']), startedUtc: text(one['startedUtc']) };
 }
 
-/** A run word the server may say; any other word is read as no run, never as a live one. */
-function runOf(value: unknown): BackupRun {
-  return value === 'live' || value === 'interrupted' ? value : 'none';
+/** The run words the server says. */
+export const BACKUP_RUNS: readonly BackupRun[] = ['none', 'live', 'interrupted'];
+
+/** The run word, or undefined when it is none of the legal ones: a word nobody knows is not read as no run, and not as a live one either. */
+function runOf(value: unknown): BackupRun | undefined {
+  return BACKUP_RUNS.find((word) => word === value);
 }
 
 /** An exit that is no status: a binary from before the mode (64), or any other non-zero exit; undefined when the exit is 0 and the body decides. */
@@ -146,11 +152,11 @@ function isStatus(one: Obj): one is Obj & { readonly schedule: string; readonly 
   return typeof one['schedule'] === 'string' && typeof one['folder'] === 'string';
 }
 
-function statusOf(one: Obj & { readonly schedule: string; readonly folder: string }): BackupStatus {
+function statusOf(one: Obj & { readonly schedule: string; readonly folder: string }, run: BackupRun): BackupStatus {
   return {
     schedule: one.schedule, problem: text(one['problem']), folder: one.folder, home: text(one['home']), hasSeries: one['hasSeries'] === true,
     due: one['due'] === true, dueReason: text(one['dueReason']), lastSuccess: successOf(one['lastSuccess']), lastAttempt: attemptOf(one['lastAttempt']),
-    run: runOf(one['run']), running: runningOf(one['running']),
+    run, running: runningOf(one['running']),
   };
 }
 
@@ -160,9 +166,17 @@ export function parseBackupStatus(code: number, output: string): StatusAnswer {
 }
 
 function statusAnswer(one: Obj | undefined): StatusAnswer {
-  return one !== undefined && isStatus(one)
-    ? { kind: 'status', status: statusOf(one) }
-    : { kind: 'unanswered', why: 'coai-mcp answered --backup-status with something that is not a status' };
+  if (one === undefined || !isStatus(one)) {
+    return { kind: 'unanswered', why: 'coai-mcp answered --backup-status with something that is not a status' };
+  }
+  const run = runOf(one['run']);
+
+  return run === undefined ? unknownRun(one['run']) : { kind: 'status', status: statusOf(one, run) };
+}
+
+/** A run word that is none of the legal ones fails and lists them: no fallback. */
+function unknownRun(word: unknown): StatusAnswer {
+  return { kind: 'unanswered', why: `coai-mcp answered --backup-status with the run word ${JSON.stringify(word ?? null)}, which is none of ${BACKUP_RUNS.join(', ')}` };
 }
 
 /** The answer of a `--backup …` or `--backup-restore …` mode: its exit code and its one object. */
@@ -179,7 +193,7 @@ export function parseModeAnswer(code: number, output: string): AnswerRead {
     kind: 'answered',
     answer: {
       code, result: one['result'], reason: text(one['reason']), sentence: text(one['sentence']), runId: text(one['runId']), home: text(one['home']),
-      files: count(one['files']), bytes: count(one['bytes']), fields: one,
+      files: known(one['files']), bytes: known(one['bytes']), fields: one,
     },
   };
 }
@@ -188,8 +202,8 @@ export function parseModeAnswer(code: number, output: string): AnswerRead {
 export interface RestorePoint {
   readonly id: string;
   readonly startedUtc: string;
-  readonly files: number;
-  readonly bytes: number;
+  readonly files: number | undefined;
+  readonly bytes: number | undefined;
 }
 
 /** The restore points a `--list` answer carries, newest first as the server gave them; points of another shape are left out. */
@@ -202,6 +216,6 @@ export function restorePointsOf(answer: ModeAnswer): readonly RestorePoint[] {
   return list.flatMap((one: unknown) => {
     const point = sub(one);
 
-    return point === undefined || text(point['id']) === '' ? [] : [{ id: text(point['id']), startedUtc: text(point['startedUtc']), files: count(point['files']), bytes: count(point['bytes']) }];
+    return point === undefined || text(point['id']) === '' ? [] : [{ id: text(point['id']), startedUtc: text(point['startedUtc']), files: known(point['files']), bytes: known(point['bytes']) }];
   });
 }

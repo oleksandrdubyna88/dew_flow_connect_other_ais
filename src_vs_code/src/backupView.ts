@@ -1,3 +1,4 @@
+import { type EndedStatus, type RestoreStatus, isTerminal } from './backupRestoreStatus';
 import { FEATURES } from './binaryFeatures';
 import { BACKUP_SCHEDULES, isBackupSchedule } from './backupSettings';
 import type { BackupAttempt, BackupStatus } from './backupStatus';
@@ -41,6 +42,8 @@ export interface BackupViewInput {
   readonly action: BackupActionShown | undefined;
   /** What a press in progress is doing, or empty: the buttons wait for it. */
   readonly working?: string;
+  /** The durable status of the last restore (it runs detached): a line while it lives, its end afterwards; none when no restore was started from this machine. */
+  readonly restore?: RestoreStatus;
 }
 
 export type BackupCommand = 'backupNow' | 'chooseBackupFolder' | 'restoreBackup' | 'startBackupSeries' | 'startBackupSeriesAnyway' | 'adoptBackupSeries';
@@ -74,8 +77,19 @@ export const DATA_BACKUP_FEATURE: string = FEATURES.dataBackup;
 
 const MIB = 1024 * 1024;
 
-/** Bytes as the page says them: a figure and a unit, one decimal under 10. */
-export function bytesText(bytes: number): string {
+/** What stands for a count the server did not give: absent is not zero. */
+export const UNKNOWN_COUNT = '—';
+
+/** A count of files as the page says it; `—` when the server did not give one. */
+export function filesText(files: number | undefined): string {
+  return files === undefined ? UNKNOWN_COUNT : String(files);
+}
+
+/** Bytes as the page says them: a figure and a unit, one decimal under 10; `—` when the server did not give a count. */
+export function bytesText(bytes: number | undefined): string {
+  if (bytes === undefined) {
+    return UNKNOWN_COUNT;
+  }
   const units: readonly (readonly [number, string])[] = [[1024 ** 3, 'GB'], [MIB, 'MB'], [1024, 'KB']];
   const unit = units.find(([size]) => bytes >= size);
   if (unit === undefined) {
@@ -154,7 +168,7 @@ function unknownWord(word: string): string {
 
 /** What the page says and offers in every state; while a press is in progress it says what is being done and presses nothing. */
 export function backupModel(input: BackupViewInput): BackupModel {
-  const model = modelOf(input);
+  const model = withRestore(modelOf(input), input.restore);
   if (input.working === undefined || input.working === '') {
     return model;
   }
@@ -163,6 +177,40 @@ export function backupModel(input: BackupViewInput): BackupModel {
     ...model,
     lines: [...model.lines, { tone: 'hint', text: input.working }],
     buttons: model.buttons.map((one) => ({ ...one, enabled: false, why: 'A press is being handled' })),
+  };
+}
+
+/** The lines a restore adds: its progress while it lives (and the restore button waits for it), what it came to afterwards. */
+function restoreLines(restore: RestoreStatus): readonly BackupLine[] {
+  if (restore.kind === 'running') {
+    return [{ tone: 'hint', text: `A restore is running into ${restore.target} — ${filesText(restore.filesPlaced)} files placed. It goes on if this window is closed.` }];
+  }
+
+  return isTerminal(restore) ? [endedLine(restore)] : [];
+}
+
+function endedLine(restore: EndedStatus): BackupLine {
+  if (restore.kind === 'done') {
+    return { tone: 'ok', text: `Restored ${filesText(restore.files)} files, ${bytesText(restore.bytes)} into ${restore.target} — ${whenText(restore.endedUtc)}. Nothing was written to your live data folder.` };
+  }
+  if (restore.kind === 'failed') {
+    return { tone: 'error', text: `The restore into ${restore.target} did not finish — ${whenText(restore.endedUtc)}: ${restore.sentence || restore.reason} The target is as it was.` };
+  }
+
+  return { tone: 'error', text: `The restore into ${restore.target} was interrupted (it stopped before it ended). The target was not touched; restore again, and what it left is removed.` };
+}
+
+function withRestore(model: BackupModel, restore: RestoreStatus | undefined): BackupModel {
+  const lines = restore === undefined ? [] : restoreLines(restore);
+  if (lines.length === 0) {
+    return model;
+  }
+  const running = restore?.kind === 'running';
+
+  return {
+    ...model,
+    lines: [...model.lines, ...lines],
+    buttons: model.buttons.map((one) => (running && one.command === 'restoreBackup' ? { ...one, enabled: false, why: 'A restore is already running' } : one)),
   };
 }
 
@@ -219,18 +267,18 @@ function successLine(status: BackupStatus): BackupLine {
     return { tone: 'hint', text: 'No backup has finished yet.' };
   }
   const took = durationText(one.startedUtc, one.endedUtc);
-  const copied = one.copiedFiles === 0 ? 'nothing new was copied' : `${one.copiedFiles} files, ${bytesText(one.copiedBytes)} copied`;
+  const copied = one.copiedFiles === 0 ? 'nothing new was copied' : `${filesText(one.copiedFiles)} files, ${bytesText(one.copiedBytes)} copied`;
 
   return {
     tone: 'ok',
-    text: `Last backup: ${whenText(one.endedUtc)} — complete. ${one.files} files, ${bytesText(one.bytes)}; ${copied}${took === '' ? '' : `; took ${took}`}.`,
+    text: `Last backup: ${whenText(one.endedUtc)} — complete. ${filesText(one.files)} files, ${bytesText(one.bytes)}; ${copied}${took === '' ? '' : `; took ${took}`}.`,
   };
 }
 
 function progressText(status: BackupStatus): string {
   const so = status.running;
   const last = status.lastSuccess;
-  const progress = so === undefined ? '' : `${so.phase === '' ? 'copying' : so.phase}: ${so.files} files, ${bytesText(so.bytes)} so far`;
+  const progress = so === undefined ? '' : `${so.phase === '' ? 'copying' : so.phase}: ${filesText(so.files)} files, ${bytesText(so.bytes)} so far`;
   const of = last === undefined ? '' : ` (the last backup was ${bytesText(last.bytes)})`;
 
   return `A backup is running — ${progress}${of}.`;

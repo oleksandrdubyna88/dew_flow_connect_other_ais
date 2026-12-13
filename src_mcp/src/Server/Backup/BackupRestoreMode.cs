@@ -30,13 +30,15 @@ internal static class BackupRestoreMode
             return BadArgument;
         }
 
-        if (parsed.Value.Repair.Length > 0)
-        {
-            return RepairAnswer(parsed.Value.Repair, output, note);
-        }
-
-        return parsed.Value.List ? ListAnswer(parsed.Value, output, note) : await RestoreAnswerAsync(parsed.Value, env, output, note, clock, ct, seams);
+        return await DispatchAsync(parsed.Value, env, output, note, clock, ct, seams);
     }
+
+    private static Task<int> DispatchAsync(
+        BackupRestoreArgs given, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock, CancellationToken ct, BackupRestoreSeams? seams) =>
+        given.Repair.Length > 0 ? Task.FromResult(RepairAnswer(given.Repair, output, note))
+        : given.Detach ? BackupRestoreDetach.RunAsync(given, env, output, note, clock, ct, seams)
+        : given.List ? Task.FromResult(ListAnswer(given, output, note))
+        : RestoreAnswerAsync(given, env, output, note, clock, ct, seams);
 
     public const string NotADataFolder = "not-a-data-folder";
 
@@ -78,12 +80,47 @@ internal static class BackupRestoreMode
     {
         var live = PanelSettings.DataDirectoryFor(given.Env(env)).Path;
         var request = new BackupRestoreRequest(given.From, given.Id, given.To, live, given.VerifyOnly);
-        var result = await BackupRestore.RunAsync(request, clock, seams, ct);
+        var result = await RunRecordedAsync(given, request, note, clock, ct, seams);
 
         return Answer(output, note, BackupRestoreAnswer.Of(result), result.Ok ? Done : Failed);
     }
 
-    private static int Answer(TextWriter output, Action<string> note, BackupRestoreAnswer answer, int exit)
+    /// <summary>The restore itself; with <c>--status-file</c> its state is written down while it runs and how it ended is written last, even when it ended by an exception (which then goes on).</summary>
+    private static async Task<BackupRestoreResult> RunRecordedAsync(
+        BackupRestoreArgs given, BackupRestoreRequest request, Action<string> note, TimeProvider clock, CancellationToken ct, BackupRestoreSeams? seams)
+    {
+        return given.StatusFile.Length == 0
+            ? await BackupRestore.RunAsync(request, clock, seams, ct)
+            : await RecordedAsync(new BackupRestoreStatusFile(given, clock, note), request, clock, ct, seams);
+    }
+
+    private static async Task<BackupRestoreResult> RecordedAsync(BackupRestoreStatusFile status, BackupRestoreRequest request, TimeProvider clock, CancellationToken ct, BackupRestoreSeams? seams)
+    {
+        status.Begin(seams?.Heartbeat);
+        try
+        {
+            var result = await BackupRestore.RunAsync(request, clock, Counting(status, seams), ct);
+            await status.EndAsync(result);
+
+            return result;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            await status.EndAsync(BackupRestoreResult.Fail("crashed", $"The restore stopped on an unexpected error: {e.Message}"));
+
+            throw;
+        }
+    }
+
+    /// <summary>The seams the restore was given, and the status file told of every step.</summary>
+    private static BackupRestoreSeams Counting(BackupRestoreStatusFile status, BackupRestoreSeams? seams)
+    {
+        var inner = seams?.At;
+
+        return new BackupRestoreSeams(step => { inner?.Invoke(step); status.Seen(step); }, seams?.PinRefresh);
+    }
+
+    internal static int Answer(TextWriter output, Action<string> note, BackupRestoreAnswer answer, int exit)
     {
         output.WriteLine(answer.ToJson());
         if (answer.Sentence is { Length: > 0 } sentence)
