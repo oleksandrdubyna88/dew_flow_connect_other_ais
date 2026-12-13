@@ -89,11 +89,12 @@ so the test is proven able to fail. A runtime with neither form is not in the ta
 | local, api | yes: one request with no tool in it; a test holds that the request names no tool |
 | vibe, kimi, a Team server row | no, in this epic: nothing was proven for them |
 
-**The gate is a local proof, not the table** (s1 t4). The probe writes a record for each runtime in the data folder:
-the path of the CLI, its version, the hash of the policy, the result. A row runs a repository role only with a pass
-for the path, version and policy of the launch in use. A missing or stale record never waits for a person: coai
-runs the probe itself first (local, no paid call, at most 60 s), so a new CLI version costs one probe and stops
-nothing (the owner's rule of 2026-11-26). A probe that fails leaves the row out, with a note and a notice.
+**The gate is a local proof, not the table** (s1 t4). The probe writes a record for each runtime in the data folder,
+keyed by the path of the CLI and the hash of the policy. A row runs a repository role only with a pass for the path
+and the policy of the launch in use. With no record, or one of another path or policy, coai runs the probe itself
+first (local, no paid call, at most 60 s, no person). **The CLI version is in the record as history only and is
+never compared**: a new version makes no probe and stops nothing (the owner's rule of 2026-11-26). A probe that
+fails leaves the row out, with a note and a notice.
 
 A call whose roles are all repository roles and whose roster has no row with a valid record is refused before a
 round is made. A device role of the same call still runs on every row. Nothing is opened to keep a vendor in the
@@ -472,7 +473,7 @@ the claim of a round and the lock; since this round the claim is s3 t5 and the l
 | Finding | Where |
 |---|---|
 | 1. A stat cannot make the clip check atomic: each clip file is hashed again in full inside the write transaction, before the commit. The re-hash was chosen over a shared lock (cheaper); the commit call itself stays open | section C (step 8 and the paragraph after the steps); s3 t2, s3 t3 |
-| 2. A provider runs a repository role only with a valid local proof record for the runtime in use, keyed by the CLI path, its version and the policy; the table of the code is not the gate. A missing or stale record makes coai run the probe itself, so nothing waits for a person and a new CLI version stops nothing | section A; s1 t4, s1 t2 |
+| 2. A provider runs a repository role only with a valid local proof record for the runtime in use, keyed by the CLI path and the policy; the table of the code is not the gate. With no record, or one of another path or policy, coai runs the probe itself, so nothing waits for a person. The finding asked for the CLI version in the key; the lead took it out after the round: the version is history only, and a new one makes no probe (the owner's rule of 2026-11-26) | section A; s1 t4, s1 t2 |
 | 3. Under the lock, the run key is looked up first: an ingested round releases its claim and reports before any check of the round or the seam. Tested: death after the commit, a scene edit, the retry | section C (step 2); s3 t2, s3 t3 |
 | 4. The live contract test exists before a Studio pull request merges: the pull request of story 2 merges at the end of story 3 (the cheaper of the three ways) | section I; s2 t3, s3 t3, s3 t4 |
 | 5. The contract and the run table match: `verdict` and a top-level `providers` in `--findings` (`[]` for a round with zero findings); the column `source` in `550_review_run.sql` | section C (the contract), section F; s1 t3, s3 t1, s3 t2 |

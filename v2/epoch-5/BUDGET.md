@@ -260,7 +260,7 @@ The checklist of the lead:
 | 16 | **The proof repository of E4 is public**: every push, branch name, commit author and pull request body there is public for ever. | Fixture commits only, made in a fresh temp directory, never from a real worktree and never by a model; two neutral identities and no other; no local path and no detail of the environment in a pull request body; a public check with its own test runs before every push (E4 SPEC §A, s5 t3) |
 | 17 | **The push of E4 carries a lease condition**, the one force option that the product can build. Round 2 allowed a check before the push in its place; the re-review showed the gap of that check (a reset or a deletion of the remote branch after it). | A pure rule builds the request only when the remote value is absent or an ancestor of the scanned commit, so the update is always a fast forward and nothing is overwritten; a test builds every legal request and searches the argv; the measure records the form first (E4 SPEC §C, s1 t1, s3 t2) |
 | 18 | **A repository whose base branch requires no check can never end green** (`no-required-checks`). | It is the reading of "checks must exist then pass" that the gate asked for; the notice and the README say how to require a check (E4 SPEC §D, §H) |
-| 19 | **The proof record of a repository role is keyed by the CLI version** (the second gate round on E2), and the owner's rule of 2026-11-26 says that a new CLI version never stops anything. | A missing or stale record makes coai run the local probe itself: no person, no paid call, seconds. Only a probe that fails leaves a provider out of repository roles. Should the owner read the rule as "no new probe either", the version leaves the key (one dod item of E2 s1 t4) |
+| 19 | **The proof of a closed launch does not follow the CLI version.** The record is keyed by the CLI path and the policy hash; the version is in it as history only (the owner's rule of 2026-11-26: a new CLI version never stops, refuses or re-measures anything). So a CLI that is updated in place keeps its proof, also when the new version closes the launch less well. | The policy hash covers every flag and variable that coai passes, so a change on the side of coai makes a new probe. A new probe of an unchanged path and policy runs only when the record is not there. The results file of the measure quotes the version that the record holds (E2 SPEC §A; s1 t4) |
 
 ## 9. How this plan was made, and what was not checked
 
@@ -372,7 +372,8 @@ E2 changed (t1, t4, t2, t3) and one outcome was added in E4 (16).
 accepted; the E2 SPEC lists them in its last section. E2 has one task more (17; the epoch 60). The pull request of
 Studio story 2 now merges at the end of story 3, when the live contract test exists. With this round every epic is
 gated on the text as it is: E4 proceed, E2 good_enough after two rounds, E1 and E3 unchanged since their gate but
-for the text fixes of the judge. The ledger line "re-reviewed 2026-12-13" was written then.
+for the text fixes of the judge. The ledger line "re-reviewed 2026-12-13" was written then. After the round the lead settled the key of the
+proof record of a repository role: the CLI path and the policy hash, with the version as history only (risk 19).
 
 **The bundles.** A reviewer refused two bundles for their size (E2 115 KB, E4 116 KB). Every `EPIC_BUNDLE.md` is now
 under 90 KB (the script that makes them fails at 90 000 bytes). Nothing was deleted from the plan. What a bundle no

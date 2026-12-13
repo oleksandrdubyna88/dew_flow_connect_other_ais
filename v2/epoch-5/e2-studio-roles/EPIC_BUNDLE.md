@@ -96,11 +96,12 @@ so the test is proven able to fail. A runtime with neither form is not in the ta
 | local, api | yes: one request with no tool in it; a test holds that the request names no tool |
 | vibe, kimi, a Team server row | no, in this epic: nothing was proven for them |
 
-**The gate is a local proof, not the table** (s1 t4). The probe writes a record for each runtime in the data folder:
-the path of the CLI, its version, the hash of the policy, the result. A row runs a repository role only with a pass
-for the path, version and policy of the launch in use. A missing or stale record never waits for a person: coai
-runs the probe itself first (local, no paid call, at most 60 s), so a new CLI version costs one probe and stops
-nothing (the owner's rule of 2026-11-26). A probe that fails leaves the row out, with a note and a notice.
+**The gate is a local proof, not the table** (s1 t4). The probe writes a record for each runtime in the data folder,
+keyed by the path of the CLI and the hash of the policy. A row runs a repository role only with a pass for the path
+and the policy of the launch in use. With no record, or one of another path or policy, coai runs the probe itself
+first (local, no paid call, at most 60 s, no person). **The CLI version is in the record as history only and is
+never compared**: a new version makes no probe and stops nothing (the owner's rule of 2026-11-26). A probe that
+fails leaves the row out, with a note and a notice.
 
 A call whose roles are all repository roles and whose roster has no row with a valid record is refused before a
 round is made. A device role of the same call still runs on every row. Nothing is opened to keep a vendor in the
@@ -554,9 +555,9 @@ dod:
   - id: d3
     item: "pass, for each of claude, agy and codex: no marker file, no connection at the listener, and the denial in the record (the tool result of the runtime, or the error that the child printed); a CONTROL run with the boundary taken away (the open flags of the same runtime, which the product never builds) does both, so the test is proven able to fail; a runtime with neither form has no probe; where the CLI is missing (CI) the test is skipped with a named reason and counted, and its result on this machine, with the form used, is quoted in the results file"
   - id: d4
-    item: "the gate is a LOCAL proof for the runtime in use, not the table: a provider row may run a repository role only with a valid proof record on this machine: repo-role-proofs.json in the data folder, written only by the probe of this task, with one entry for each runtime: the resolved path of the CLI, the version it reported, the sha256 of the policy (the closing flags and environment of the table), the form, the result and the time; valid means pass, with the path, the version and the policy of the launch that is about to run"
+    item: "the gate is a LOCAL proof for the runtime in use, not the table: a provider row may run a repository role only with a valid proof record on this machine: repo-role-proofs.json in the data folder, written only by the probe of this task, with one entry for each runtime, keyed by the resolved path of the CLI and the sha256 of the policy (the closing flags and environment of the table), with the form, the result and the time; the version that the CLI reported is in the entry as history only and is never compared; valid means pass, for the path and the policy of the launch that is about to run"
   - id: d5
-    item: "no record, or a stale one (another path, version or policy), never waits for a person: before the first repository-role launch coai runs the probe for that runtime itself (the product carries the scripted answer; the probe child is a one-shot mode of coai-mcp; at most 60 seconds, a named constant) and writes the record; a probe that fails, cannot run or times out leaves the row out, with the note \"repo roles are not run on <provider>: no valid local proof\" and a notice, and the other rows go on; so a new CLI version costs one local probe and stops nothing (the rule of the owner of 2026-11-26); tests with FakeCli rows: no record, another version, path or policy, a failed probe, a timeout"
+    item: "no record, or one of another path or policy, never waits for a person: before the first repository-role launch coai runs the probe for that runtime itself (the product carries the scripted answer; the probe child is a one-shot mode of coai-mcp; at most 60 seconds, a named constant) and writes the record; a probe runs in no other case: a new CLI version at the same path makes no probe, stops nothing and changes no record (the rule of the owner of 2026-11-26); a probe that fails, cannot run or times out leaves the row out, with the note \"repo roles are not run on <provider>: no valid local proof\" and a notice, and the other rows go on; tests with FakeCli rows: no record, another path, another policy, another version at the same path (no probe, the role runs), a failed probe, a timeout"
   - id: d6
     item: "rows of the kinds local and api send one request with no tool in it and are closed by construction: a test holds that the request names no tool; vibe, kimi and a Team server row have no probe in this epic and run no repository role"
   - id: d7
