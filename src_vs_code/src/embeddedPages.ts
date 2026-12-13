@@ -1,5 +1,5 @@
 /**
- * The Settings host's side of the pages that live in its tabs (todo/PLAN_settings_tabs.md, D3 and D4): what a tab posts goes to the lazy `pages` module, what the module answers goes back to the tab in
+ * The Settings host's side of the pages that live in its tabs (research/PLAN_settings_tabs.md, D3 and D4): what a tab posts goes to the lazy `pages` module, what the module answers goes back to the tab in
  * an envelope, and the Plans host is told whether its tab is the shown one. One of these belongs to one Settings panel and ends with it.
  *
  * <p>Pure: the editor's pieces arrive through {@link EmbeddedPorts}, so a test runs every branch — a panel that closes while the module loads, a module that fails to load — with a fake of each.</p>
@@ -9,8 +9,8 @@
 export interface EmbeddedDoor {
   /** Takes what a page posted: the page id and the raw message; the answer goes through `send`. A handler's own failure is answered to the page; this rejects only for a defect. */
   readonly hear: (page: unknown, raw: unknown, send: (message: Readonly<Record<string, unknown>>) => void) => Promise<void>;
-  /** Whether the Plans tab is the shown tab of a visible Settings panel. */
-  readonly plansShown: (shown: boolean) => void;
+  /** Which page is the shown tab of a visible Settings panel — its id — or `undefined` when none is. */
+  readonly shown: (activePage: string | undefined) => void;
 }
 
 export interface EmbeddedPorts {
@@ -18,8 +18,8 @@ export interface EmbeddedPorts {
   readonly load: () => Promise<EmbeddedDoor>;
   /** Posts to the Settings panel's webview. */
   readonly post: (message: Readonly<Record<string, unknown>>) => void;
-  /** True while the Settings panel is visible AND the held place is the Plans tab. */
-  readonly plansShown: () => boolean;
+  /** The id of the page whose tab is the shown tab of a visible Settings panel, or `undefined`. */
+  readonly active: () => string | undefined;
   readonly log: (message: string, error: unknown) => void;
 }
 
@@ -42,7 +42,7 @@ export class EmbeddedPages {
       (door) => {
         this.door = door;
         if (!this.disposed) {
-          door.plansShown(this.ports.plansShown());
+          door.shown(this.ports.active());
         }
 
         return door;
@@ -91,13 +91,13 @@ export class EmbeddedPages {
   /** Whether the Plans tab is shown may have changed (the panel's visibility, a tab pressed or told). Never loads the module. */
   changed(): void {
     if (this.door !== undefined && !this.disposed) {
-      this.door.plansShown(this.ports.plansShown());
+      this.door.shown(this.ports.active());
     }
   }
 
   /** The Settings panel is gone: nothing is posted to it any more, and the Plans host is told its tab is not shown. */
   dispose(): void {
     this.disposed = true;
-    this.door?.plansShown(false);
+    this.door?.shown(undefined);
   }
 }

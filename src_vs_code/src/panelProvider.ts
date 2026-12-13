@@ -20,6 +20,7 @@ import { savedModels } from './chatConfig';
 import { anyHeld, paintEach, SurfaceSlot } from './surfaceSlot';
 import { filledSidebarState, paintSidebarInStages, sidebarState, type SidebarReads } from './firstPaint';
 import { chooseSettingsTab, heldSettingsTab, type SettingsHost } from './settingsPanel';
+import { moduleOfPlace } from './catalogPlaces';
 import { EmbeddedPages, type EmbeddedDoor } from './embeddedPages';
 import { loadShellModule, MODULE_PAGES } from './hostRuntime';
 import { catalogHtml, catalogKey, type EmbeddedSource } from './catalogPage';
@@ -1223,7 +1224,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const embedded = new EmbeddedPages({
       load: () => loadShellModule<{ readonly embedded: (context: vscode.ExtensionContext) => EmbeddedDoor }>(MODULE_PAGES).then((module) => module.embedded(this.context)),
       post: (message) => { this.settingsTab.post(message); },
-      plansShown: () => panel.visible && heldSettingsTab() === 'plans',
+      active: () => (panel.visible ? moduleOfPlace(heldSettingsTab()) : undefined),
       log: (message, error) => { console.error(`ConnectOtherAIs: ${message}`, error); },
     });
     this.embedded = embedded;

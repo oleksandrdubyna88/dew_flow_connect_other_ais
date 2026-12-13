@@ -1,4 +1,4 @@
-// The page host (v2 epoch 4 E4 s1 t2; the pages became tabs of the Settings page in todo/PLAN_settings_tabs.md): the list of the pages and the check of every message a page posts. It imports
+// The page host (v2 epoch 4 E4 s1 t2; the pages became tabs of the Settings page in research/PLAN_settings_tabs.md): the list of the pages and the check of every message a page posts. It imports
 // nothing at run time and never names `vscode`, so what it does is something a test runs, and a page's handler is the only code in the module that knows what a page is for. It makes no panel
 // and no html: the Settings page shows the pages, and this host only hears them.
 

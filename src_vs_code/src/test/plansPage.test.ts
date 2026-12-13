@@ -454,3 +454,48 @@ test('an answer whose lists of errors and notes the server cut says so beside th
   show(whole, load('plan-tree-v2.json'));
   assert.equal(whole.one('.coai-page__failed').hidden, true, 'an answer that was not cut says nothing');
 });
+
+// ----- the pressed chips survive a repaint of the Settings document (research/PLAN_settings_tabs.md, D5)
+
+test('the pressed chips are kept the moment they are pressed, and a repainted page presses them again: the filtered rows come back with the tree', async () => {
+  const tree = load('plan-tree-v2.json');
+  const matching = tree.items.filter((one) => one.status === 'in-progress' && one.level === 'task');
+  assert.ok(matching.length > 0, 'the recorded answer has no task in progress');
+  const first = await runPage('plans');
+  show(first, tree);
+  first.click(chip(first, 'status', 'in-progress'));
+  first.click(chip(first, 'level', 'task'));
+  assert.deepEqual(first.saved()['filter'], { status: ['in-progress'], level: ['task'] }, 'the chips were not kept when they were pressed');
+
+  const again = await runPage('plans', { saved: first.saved() });
+  show(again, tree);
+  assert.equal(chip(again, 'status', 'in-progress').getAttribute('aria-pressed'), 'true');
+  assert.equal(chip(again, 'level', 'task').getAttribute('aria-pressed'), 'true');
+  assert.equal(rowsOf(again).length, matching.length, 'the repainted page did not show the filtered rows');
+
+  again.click(chip(again, 'status', 'in-progress'));
+  again.click(chip(again, 'level', 'task'));
+  assert.deepEqual(again.saved()['filter'], {}, 'releasing the chips kept them');
+});
+
+test('a chip of another build in the kept state is let go, and the page still starts', async () => {
+  const page = await runPage('plans', { saved: { filter: { status: ['no-such-status'], nonsense: ['x'], level: 'task' } } });
+
+  assert.deepEqual(page.posted, [{ type: 'ready' }]);
+  show(page, load('plan-tree-v2.json'));
+  assert.equal(page.all('button[aria-pressed="true"]').filter((one) => one.getAttribute('data-kit-group') !== null).length, 0, 'a chip nobody pressed is pressed');
+  assert.deepEqual(page.saved()['filter'], {}, 'what the page keeps still holds the chips of another build');
+});
+
+test('the kept chips are pressed again by one line of the page: planted away, the repainted page shows the whole tree, so the test above holds that line', async () => {
+  const tree = load('plan-tree-v2.json');
+  const matching = tree.items.filter((one) => one.status === 'in-progress' && one.level === 'task');
+  const first = await runPage('plans');
+  show(first, tree);
+  first.click(chip(first, 'status', 'in-progress'));
+  first.click(chip(first, 'level', 'task'));
+  const planted = await runPage('plans', { saved: first.saved(), plugins: [without(/pages[/\\]plans\.ts$/, '    this.pressChips();\n', '')] });
+  show(planted, tree);
+
+  assert.notEqual(rowsOf(planted).length, matching.length, 'the page showed the filtered rows without pressing the kept chips: the test does not hold that behaviour');
+});

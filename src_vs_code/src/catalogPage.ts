@@ -61,7 +61,7 @@ function paneBody(tab: CatalogTab, state: PanelState): string {
   return tab.id === 'models' ? modelsTabHtml(state) : placesBody(tab, state);
 }
 
-/** An embedded page (todo/PLAN_settings_tabs.md): an empty root until the tab is first shown, then the page's own script fills it (`embeddedPageScript.ts`). Nothing of the page is in this markup, which is the paint key. */
+/** An embedded page (research/PLAN_settings_tabs.md): an empty root until the tab is first shown, then the page's own script fills it (`embeddedPageScript.ts`). Nothing of the page is in this markup, which is the paint key. */
 const embeddedRoot = (module: string): string => `<div class="embedded" data-module="${module}"></div>`;
 
 function placesBody(tab: CatalogTab, state: PanelState): string {

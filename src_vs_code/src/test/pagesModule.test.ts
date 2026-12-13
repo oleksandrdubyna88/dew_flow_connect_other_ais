@@ -8,7 +8,7 @@ import { PAGE_IDS } from '../editorRedirects';
 import { fakeEditor, fakePanel, heardByTheFixture, loadPagesModule, pagesContext } from './pagesHarness';
 
 /**
- * The pages module, RUN as it ships (v2 epoch 4 E4 s1 t2; its pages became tabs of the Settings page in todo/PLAN_settings_tabs.md): it makes no panel and no html — it HEARS the pages. A message from a page is checked by type and by
+ * The pages module, RUN as it ships (v2 epoch 4 E4 s1 t2; its pages became tabs of the Settings page in research/PLAN_settings_tabs.md): it makes no panel and no html — it HEARS the pages. A message from a page is checked by type and by
  * field before the host acts on it, and a page that is not on the list is not heard. The fake editor records what the module asked of it.
  */
 

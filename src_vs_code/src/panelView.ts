@@ -606,7 +606,7 @@ export interface PageExtra {
   readonly css: string;
   readonly script: string;
   /**
-   * The webview's `cspSource`, for the ONE page that loads files of the extension (the Settings tab, for its Prompts & Commands and Plans tabs: todo/PLAN_settings_tabs.md, D2). It is added to `script-src` and
+   * The webview's `cspSource`, for the ONE page that loads files of the extension (the Settings tab, for its Prompts & Commands and Plans tabs: research/PLAN_settings_tabs.md, D2). It is added to `script-src` and
    * `style-src` and to nothing else; the files it can reach are the ones under the panel's `localResourceRoots`, which is `dist/pages` and nothing more. Absent on every other page.
    */
   readonly cspSource?: string;

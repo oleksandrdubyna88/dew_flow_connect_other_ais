@@ -533,7 +533,7 @@ test('page and host together: a Save with a script tag in its text is written by
   assert.match(detailText(page), /Saved\. The server now uses this text\./);
 });
 
-// ----- an unsaved text survives a repaint of the Settings document (todo/PLAN_settings_tabs.md, D3): kept before the input handler returns, dropped only by the host's confirmation, Cancel or another row
+// ----- an unsaved text survives a repaint of the Settings document (research/PLAN_settings_tabs.md, D3): kept before the input handler returns, dropped only by the host's confirmation, Cancel or another row
 
 /** What the next mount of the page would be handed, after the page was repainted: a fresh page given what the old one kept. */
 async function repainted(old: PageRun): Promise<PageRun> {
@@ -593,6 +593,29 @@ test('a Save the host refused keeps the draft and the box, and says the host\'s 
   again.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT });
   assert.equal('draft' in again.saved(), false, 'a confirmed Save left the draft behind');
   assert.match(detailText(again), /Saved\./);
+});
+
+test('a Save confirmation drops the draft only when the box still holds what was saved: text typed after the press survives the host\'s answer, also across a repaint in between', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first text');
+  page.click(page.button('Save'));
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first text and more typed while the host was writing');
+  page.deliver(dataMessage(withOverride('scout', 'first text')));
+  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT });
+
+  assert.equal(page.saved().draft, 'first text and more typed while the host was writing', 'the confirmation of the first Save threw away what was typed after it');
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, 'first text and more typed while the host was writing');
+  assert.match(detailText(page), /Saved\./);
+
+  const sent = await openedPage();
+  open(sent, 'The scout');
+  sent.type(inDetail(sent, 'textarea')[0] as DomElement, 'sent text');
+  sent.click(sent.button('Save'));
+  const again = await repainted(sent);
+  again.deliver(dataMessage(withOverride('scout', 'sent text')));
+  again.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT });
+  assert.equal('draft' in again.saved(), false, 'a Save confirmed after a repaint left its own text as a draft');
 });
 
 test('Cancel puts back the text the server uses and drops the draft; opening another row and closing the pane drop it too; the open row itself stays kept', async () => {

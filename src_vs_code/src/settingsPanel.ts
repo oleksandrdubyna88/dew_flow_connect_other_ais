@@ -15,7 +15,7 @@ import { pushTextControlsTo } from './textControlsHost';
 export interface SettingsHost {
   attachSettings(panel: vscode.WebviewPanel): void;
   showSettingsTab(tab: string): void;
-  /** The one folder of the extension the Settings webview may read files from: `dist/pages`, where the pages of its Prompts & Commands and Plans tabs are (todo/PLAN_settings_tabs.md, D2). */
+  /** The one folder of the extension the Settings webview may read files from: `dist/pages`, where the pages of its Prompts & Commands and Plans tabs are (research/PLAN_settings_tabs.md, D2). */
   settingsResourceRoot(): vscode.Uri;
 }
 

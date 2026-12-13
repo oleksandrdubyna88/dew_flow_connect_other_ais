@@ -11,7 +11,7 @@ import { ownedTemp } from './ownedTemp';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeShell } from './shellHarness';
 
 /**
- * The pages module through the SHELL (v2 epoch 4 E4 s1 t2; its pages are tabs of the Settings page since todo/PLAN_settings_tabs.md): the real entry, the real `pages` module (its list of pages replaced by a fixture), a tripwire in place
+ * The pages module through the SHELL (v2 epoch 4 E4 s1 t2; its pages are tabs of the Settings page since research/PLAN_settings_tabs.md): the real entry, the real `pages` module (its list of pages replaced by a fixture), a tripwire in place
  * of the legacy and the sidebar modules. What a test reads is which modules the loader required and what the fake editor was asked to make.
  */
 

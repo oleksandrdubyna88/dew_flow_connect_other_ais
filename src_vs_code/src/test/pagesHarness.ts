@@ -129,7 +129,7 @@ export function fakeEditor(): FakeEditor {
 }
 
 export interface PagesModule {
-  readonly embedded: (context: unknown) => { readonly hear: (page: unknown, raw: unknown, send: (message: Record<string, unknown>) => void) => Promise<void>; readonly plansShown: (shown: boolean) => void };
+  readonly embedded: (context: unknown) => { readonly hear: (page: unknown, raw: unknown, send: (message: Record<string, unknown>) => void) => Promise<void>; readonly shown: (activePage: string | undefined) => void };
   readonly restorePanel: (context: unknown, panel: unknown, state: unknown) => unknown;
   readonly deactivate: () => unknown;
 }

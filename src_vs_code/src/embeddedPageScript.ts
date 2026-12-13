@@ -1,7 +1,7 @@
 import { jsonForScript } from './webviewHtml';
 
 /**
- * The part of the Settings page's script that shows a page of the kit inside a tab (todo/PLAN_settings_tabs.md, D2 and D5): a pane that names a `data-module` is an empty root until the tab is
+ * The part of the Settings page's script that shows a page of the kit inside a tab (research/PLAN_settings_tabs.md, D2 and D5): a pane that names a `data-module` is an empty root until the tab is
  * first shown; then the page's bundle (`dist/pages/<id>.js`) and the two stylesheets are loaded, and the bundle's `mount` is called with the connection of THAT attempt.
  *
  * <p>It is a FACTORY, `createEmbeddedHost(env)`, so a test runs it against a DOM with the browser's pieces handed in (`env`): nothing here reads a global. {@link embeddedScript} is the factory and
@@ -39,17 +39,17 @@ const hostCheck = (): string => `
 
     function settle(record, ok) {
       const waiting = record.waiting.splice(0);
-      for (const done of waiting) { done(ok); }
+      for (const waiter of waiting) { waiter.done(ok); }
     }
 
     function dropElement(element) {
       if (element && typeof element.remove === 'function') { element.remove(); }
     }
 
-    // One shared asset: loaded once, made again after a failure, awaited by every attempt that needs it.
-    function loadAsset(name, kind, done) {
+    // One shared asset: loaded once, made again after a failure, awaited by every attempt that needs it. A waiter is { module, attempt, done }: it is live while that attempt of that module is still loading.
+    function loadAsset(name, kind, waiter) {
       let record = assets[name];
-      if (record && record.state === 'loaded') { done(true); return; }
+      if (record && record.state === 'loaded') { waiter.done(true); return; }
       if (!record || record.state === 'failed') {
         record = { state: 'loading', element: null, waiting: [] };
         assets[name] = record;
@@ -68,7 +68,7 @@ const hostCheck = (): string => `
         };
         headOf().appendChild(element);
       }
-      record.waiting.push(done);
+      record.waiting.push(waiter);
     }`;
 
 /** The connection of one mount attempt. */
@@ -127,18 +127,23 @@ const view = (): string => `
       module.root.appendChild(retry);
     }
 
-    // Ends the attempt in 'failed'. A timeout also takes away what the attempt still waits for, so a late answer finds nothing to change.
+    // An asset this module's attempt was waiting for, that nobody else waits for any more, is taken away so a late answer finds nothing to change; one another module still waits for stays loading.
+    function abandonAssets(module) {
+      for (const name of module.names) {
+        const record = assets[name];
+        if (!record || record.state !== 'loading') { continue; }
+        record.waiting = record.waiting.filter((waiter) => waiter.module.state === 'loading' && waiter.module.attempt === waiter.attempt);
+        if (record.waiting.length === 0) { dropElement(record.element); record.element = null; record.state = 'failed'; }
+      }
+    }
+
+    // Ends the attempt in 'failed'. A timeout also abandons what only this attempt waited for.
     function fail(module, reason, abandon) {
       env.clearTimeout(module.timer);
-      if (abandon) {
-        for (const name of module.names) {
-          const record = assets[name];
-          if (record && record.state === 'loading') { dropElement(record.element); record.element = null; record.state = 'failed'; record.waiting = []; }
-        }
-      }
       if (module.connection) { module.connection.dispose(); module.connection = null; }
       module.state = 'failed';
       module.attempt += 1;
+      if (abandon) { abandonAssets(module); }
       showError(module, reason);
     }
 `;
@@ -178,12 +183,12 @@ const mounting = (): string => `
         if (module.state === 'loading' && module.attempt === attempt) { fail(module, 'it did not finish loading in ' + Math.round(env.loadMs / 1000) + ' seconds', true); }
       }, env.loadMs);
       for (const one of needed) {
-        loadAsset(one[0], one[1], (ok) => {
+        loadAsset(one[0], one[1], { module, attempt, done: (ok) => {
           if (module.state !== 'loading' || module.attempt !== attempt) { return; }
           if (!ok) { fail(module, one[0] + ' could not be loaded', false); return; }
           left -= 1;
           if (left === 0) { mount(module); }
-        });
+        } });
       }
     }
 `;

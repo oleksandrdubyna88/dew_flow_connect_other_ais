@@ -1,4 +1,4 @@
-// The page's side of the conversation with the host (v2 epoch 4 E4 s1 t3; the pages are tabs of the Settings page since todo/PLAN_settings_tabs.md). A page does NOT take the editor's API: the Settings
+// The page's side of the conversation with the host (v2 epoch 4 E4 s1 t3; the pages are tabs of the Settings page since research/PLAN_settings_tabs.md). A page does NOT take the editor's API: the Settings
 // page already took it (the webview gives it out once per document), and it hands each page the connection of THIS mount — `post`, `onMessage` and `save` — and nothing else. A page never calls
 // `acquireVsCodeApi`, `getState` or `setState`; `save` is its one way to keep something across a repaint of the Settings document.
 

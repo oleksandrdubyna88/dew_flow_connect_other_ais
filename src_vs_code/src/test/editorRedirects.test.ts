@@ -1,7 +1,8 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { editorRedirects, placeOfPage } from '../editorRedirects';
+import { CATALOG_TABS, placeOf } from '../catalogPlaces';
+import { EDITOR_PLACES, PAGE_IDS, editorRedirects, placeOfPage } from '../editorRedirects';
 import { sourceOf } from './sourceReading';
 
 /**
@@ -70,4 +71,17 @@ test('the extension registers these commands through the redirects, never throug
   for (const [command] of ROWS) {
     assert.ok(!extension.includes(`registerCommand('${command}'`), `${command} is still registered to open a page of its own`);
   }
+});
+
+test('the page ids are derived from the tab rows: every tab that names a module maps that module to its own place, and nothing else is a page', () => {
+  const rows = CATALOG_TABS.filter((tab) => tab.module !== undefined);
+
+  assert.deepEqual(PAGE_IDS, Object.fromEntries(rows.map((tab) => [tab.module, tab.id])));
+  assert.ok(rows.length >= 2, 'the tab list names no page, so nothing was compared');
+  for (const [id, place] of Object.entries(PAGE_IDS)) {
+    assert.equal(placeOf(place, 'models'), place, `the place of the page ${id} is not a place of the Settings page`);
+    assert.equal(placeOfPage(id), place);
+  }
+  assert.equal(EDITOR_PLACES['coai.openPromptsPage'], PAGE_IDS['prompts']);
+  assert.equal(EDITOR_PLACES['coai.showPlans'], PAGE_IDS['plans']);
 });

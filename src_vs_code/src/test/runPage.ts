@@ -11,7 +11,7 @@ import { compileScript, mappedBundle } from './mappedScript';
  * Runs a page of the kit as it SHIPS (v2 epoch 4 E4 s1 t3): the minified browser bundle of its row in `scripts/bundle-entries.json` — built with the options of that row, the
  * ones `npm run bundle` uses, and written where `npm run bundle` writes it — against a DOM. A test clicks, types, presses a key, delivers a message from the host and reads
  * what a person would read; it never reads the page's source. The DOM is `pageDom.ts`, the one every page test of this package shares. A page is a tab of the Settings page
- * (todo/PLAN_settings_tabs.md): its bundle registers `window.coaiEmbedded[id]`, and this harness does what the Settings page's script does — calls `mount(root, connection, saved)` with a
+ * (research/PLAN_settings_tabs.md): its bundle registers `window.coaiEmbedded[id]`, and this harness does what the Settings page's script does — calls `mount(root, connection, saved)` with a
  * connection of its own, so `posted` is what the page said, `deliver` is what the host says to it and `states` is what it asked to keep. It follows `bundledPage.test.ts`: bundled and minified, not compiled.
  *
  * <p>E5 uses this for its page. The page is given three names, `document`, `window` and `acquireVsCodeApi` (which THROWS: a page never takes the editor's API), and models nothing else of a browser. It runs in the test's own

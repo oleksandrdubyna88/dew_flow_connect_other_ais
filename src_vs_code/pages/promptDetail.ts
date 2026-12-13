@@ -2,7 +2,7 @@
 // for everything else the server's reason and nothing to press but Copy (a chat preset also gets a button to its setting). The page decides nothing about what may be written: it
 // posts the id and the text, and the host asks the server again and refuses what the server did not call editable. The cap is the SERVER's (`overrideCapBytes` of its answer, the most it reads of
 // an override file) and it is checked here too, so a text the server would not read posts nothing and the override in force stays.
-import { isRecord, keyOf, type Row } from './promptsRows';
+import { isRecord, keyOf, promptKey, type Row } from './promptsRows';
 
 const BYTES_PER_KIB = 1024;
 
@@ -152,11 +152,11 @@ const textOrUndefined = (value: unknown): string | undefined => (typeof value ==
 const draftOf = (open: string, text: string | undefined): Draft | undefined => (open !== '' && text !== undefined ? { key: open, text } : undefined);
 
 /** What an earlier mount kept, read defensively: it came out of the webview's saved state. */
-function savedOf(saved: unknown): { readonly open: string; readonly draft: Draft | undefined } {
+function savedOf(saved: unknown): { readonly open: string; readonly draft: Draft | undefined; readonly sent: string | undefined } {
   const record = isRecord(saved) ? saved : {};
   const open = textOrUndefined(record.open) ?? '';
 
-  return { open, draft: draftOf(open, textOrUndefined(record.draft)) };
+  return { open, draft: draftOf(open, textOrUndefined(record.draft)), sent: textOrUndefined(record.sent) };
 }
 
 /**
@@ -168,6 +168,8 @@ class DetailPane implements Detail {
   private readonly note: HTMLElement;
   private open = '';
   private draft: Draft | undefined;
+  /** The text of the last Save or Restore pressed, until the host confirms: the confirmation clears the draft only when the box still holds exactly this. */
+  private submitted: string | undefined;
 
   constructor(private readonly doc: Document, private readonly post: Post, private readonly capOf: CapOf, private readonly remember: Remember) {
     this.root = made(doc, 'div', 'coai-detail');
@@ -190,15 +192,25 @@ class DetailPane implements Detail {
     const kept = savedOf(saved);
     this.open = kept.open;
     this.draft = kept.draft;
+    this.submitted = kept.sent;
   }
 
+  /** The host confirmed a Save or Restore of this prompt. The draft goes only if it is still what was submitted: what was typed after the press stays. */
   confirmed(id: string): boolean {
-    const had = this.draft !== undefined && this.draft.key === `prompt:${id}`;
+    const had = this.draft?.key === promptKey(id) && this.draft.text === this.submitted;
     if (had) {
       this.drop();
     }
+    this.forgetSent();
 
     return had;
+  }
+
+  private forgetSent(): void {
+    if (this.submitted !== undefined) {
+      this.submitted = undefined;
+      this.remember({ sent: null });
+    }
   }
 
   show(row: Row | undefined): void {
@@ -235,10 +247,21 @@ class DetailPane implements Detail {
       this.watch(box as HTMLTextAreaElement, key);
     }
     const cancel = (): void => { this.drop(); (box as HTMLTextAreaElement).value = row.text; this.say(''); };
-    for (const part of [...factsOf(this.doc, row), box, actionsOf(this.doc, row, box, this.post, this.say, this.capOf, cancel), this.note, ...shippedOf(this.doc, row)]) {
+    for (const part of [...factsOf(this.doc, row), box, actionsOf(this.doc, row, box, this.submitting(box), this.say, this.capOf, cancel), this.note, ...shippedOf(this.doc, row)]) {
       this.root.appendChild(part);
     }
     this.tell();
+  }
+
+  /** The post of this row's buttons: a Save or a Restore notes the text it was pressed with, so its confirmation can tell whether the person has typed since. */
+  private submitting(box: HTMLTextAreaElement | HTMLElement): Post {
+    return (message) => {
+      if (message.type === 'save' || message.type === 'restore') {
+        this.submitted = (box as HTMLTextAreaElement).value;
+        this.remember({ sent: this.submitted });
+      }
+      this.post(message);
+    };
   }
 
   /** Every input is a draft, kept before the handler returns. */

@@ -1,8 +1,8 @@
 # PLAN — the Prompts and Commands page and the Plans page become tabs of the Settings page
 
-> Status: **plan only, nothing implemented yet, 2026-12-13 — asked by the owner the same day, "right away".** Scope: `src_vs_code` only (no server, no wire change).
+> Status: **IMPLEMENTED, 2026-12-13.** Asked by the owner the same day, "right away". Scope: `src_vs_code` only (no server, no wire change); not released yet.
 
-Parent design: [research/architecture.md](../research/architecture.md) (the extension, the shell, the lazy modules) and the
+Parent design: [research/architecture.md](architecture.md) (the extension, the shell, the lazy modules) and the
 pages module of v2 epoch 4 (E4 the kit pages, E5 the Plans page; `v2/architecture/extension.md`). Paths below are in `src_vs_code/` unless
 they start with another folder.
 
@@ -231,13 +231,15 @@ One pull request is enough (about 25 files, most of them small); the extension r
 
 ## Deviations (recorded while building, 2026-12-13)
 
-1. **The plans filter is not kept across a repaint.** Only the selected plan, the folds, the opened reports and the known set are written with `save`; the two filter chips start clear after a repaint. The plan's own wording asked for the selection and the folds; the filter was not named.
-2. **The prompts detail has a Cancel button** for an editable row (order: Copy, Save, Cancel, Restore). Finding 7 needed a way to drop a draft without saving; Cancel puts back the text the server uses and clears `embedded.prompts.draft`.
-3. **The end-to-end check is a contract leg, `theEmbeddedTabsRunEndToEnd.contract.ts`, run by `npm run test:contract`** in the dotnet job (which builds `coai-mcp`), not by `npm test`: the extension's own test job builds no server, and the other checks that drive the real binary (`providersAnswer.contract.ts`, the seam) live there for the same reason. It refuses, never skips, when no binary is built, and runs on Linux (it writes a launcher script for the built dll).
-4. **The old commands** are registered by `editorRedirects` in the old activation (the legacy module owns Settings); the shell therefore registers them and hands them to the legacy module, and the pages module has no command at all (`PAGE_COMMANDS` is gone from `shell/ids.ts`).
-5. **The place id of the Prompts & Commands tab is `promptsCommands`, not `prompts`.** The old Settings tab id `prompts` is a live deep link (`OLD_TAB_PLACES` takes it to `reviews/stages`: Roles & prompts), and the first test run showed the new row would have shadowed it. The module name (the page bundle) stays `prompts`; `coai.openPage prompts` and `coai.openPromptsPage` open place `promptsCommands`.
-6. **`pages.css`** lost its global `body` rule; a test scans both stylesheets for selectors that name nothing of their own.
+1. **The prompts detail has a Cancel button** for an editable row (order: Copy, Save, Cancel, Restore). Finding 7 needed a way to drop a draft without saving; Cancel puts back the text the server uses and clears `embedded.prompts.draft`.
+2. **The end-to-end check is a contract leg, `theEmbeddedTabsRunEndToEnd.contract.ts`, run by `npm run test:contract`** in the dotnet job (which builds `coai-mcp`), not by `npm test`: the extension's own test job builds no server, and the other checks that drive the real binary (`providersAnswer.contract.ts`, the seam) live there for the same reason. It refuses, never skips, when no binary is built, and runs on Linux (it writes a launcher script for the built dll).
+3. **The old commands** are registered by `editorRedirects` in the old activation (the legacy module owns Settings); the shell therefore registers them and hands them to the legacy module, and the pages module has no command at all (`PAGE_COMMANDS` is gone from `shell/ids.ts`).
+4. **The place id of the Prompts & Commands tab is `promptsCommands`, not `prompts`.** The old Settings tab id `prompts` is a live deep link (`OLD_TAB_PLACES` takes it to `reviews/stages`: Roles & prompts), and the first test run showed the new row would have shadowed it. The module name (the page bundle) stays `prompts`; `coai.openPage prompts` and `coai.openPromptsPage` open place `promptsCommands`.
+5. **`pages.css`** lost its global `body` rule; a test scans both stylesheets for selectors that name nothing of their own.
+6. **The page ids of `coai.openPage` are derived from the tab rows** (`PAGE_IDS` in `editorRedirects.ts`: every tab that names a `module` maps it to its place), not listed a second time; the door the pages module gives the Settings host has one generic `shown(activePage)`, not a Plans-only call, and the module tells only the host that cares.
+7. **A Save or Restore confirmation drops the draft only if the box still holds the text that was sent** (the sent text is kept in the saved state too, so a repaint between the press and the answer does not lose it); text typed after the press survives the answer.
+8. **A tab whose time ran out takes away only its own waiters**: a stylesheet another tab still waits for stays loading.
 
 ## Changes
 
-- (none yet)
+- 2026-12-13: the Plans filter chips are kept across a repaint, with the selection and the folds (code gate).

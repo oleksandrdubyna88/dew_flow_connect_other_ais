@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 /**
- * The two stylesheets the Settings page links for its Prompts & Commands and Plans tabs (`kit.css` and `pages.css`, todo/PLAN_settings_tabs.md, D2 and risk "styles collide") are loaded into the document
+ * The two stylesheets the Settings page links for its Prompts & Commands and Plans tabs (`kit.css` and `pages.css`, research/PLAN_settings_tabs.md, D2 and risk "styles collide") are loaded into the document
  * of the Settings page, which has rules of its own. Nothing in them may therefore style an element it does not own: every selector must name a class or an attribute of its own family (`.coai-*`, `.kit-*`,
  * `[data-coai-*]`, `[data-kit-*]`), and none may name `body`, `html`, `:root` or `*`. The stylesheets are read as the build copies them (`scripts/bundle.mjs`), not as a copy of their text here.
  */

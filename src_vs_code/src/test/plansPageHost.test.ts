@@ -746,7 +746,7 @@ test('through the real ports: the tab says ready, the host lists the plan under 
 
     const door = pages.embedded(context);
     const posted: Record<string, unknown>[] = [];
-    door.plansShown(true);
+    door.shown('plans');
     await door.hear('plans', { type: 'ready' }, (message) => { posted.push(message); });
 
     const plans = posted.find((one) => (one as { type: string }).type === 'plans') as { plans: { path: string; label: string }[]; cuts: unknown[] };
@@ -758,7 +758,7 @@ test('through the real ports: the tab says ready, the host lists the plan under 
 
     assert.equal(polls.length, 1, 'a visible page did not start its poll through the real ports');
     assert.equal(polls[0]?.cleared, false);
-    door.plansShown(false);
+    door.shown('prompts');
     assert.ok(polls.every((one) => one.cleared), 'a hidden tab left its poll running');
     const before = posted.length;
     await new Promise((resolve) => { setTimeout(resolve, 50); });

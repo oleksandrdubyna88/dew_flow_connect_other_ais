@@ -76,12 +76,12 @@ export type InstallModule = Pick<ShellModule, 'command' | 'start' | 'deactivate'
 export interface EmbeddedDoor {
   /** Takes what a page posted: the page id and the raw message; the answer goes through `send`. A handler's own failure is answered to the page; this rejects only for a defect. */
   readonly hear: (page: unknown, raw: unknown, send: (message: Readonly<Record<string, unknown>>) => void) => Promise<void>;
-  /** Whether the Plans tab is the shown tab of a visible Settings panel. */
-  readonly plansShown: (shown: boolean) => void;
+  /** Which page is the shown tab of a visible Settings panel — its id (`plans`, `prompts`) — or `undefined` when none is; the module tells the hosts that care. */
+  readonly shown: (activePage: string | undefined) => void;
 }
 
 /**
- * What the pages module exports. The pages are tabs of the Settings page (v2 epoch 4 E4 and E5, moved by todo/PLAN_settings_tabs.md): `embedded` gives the Settings page the door to their hosts, and
+ * What the pages module exports. The pages are tabs of the Settings page (v2 epoch 4 E4 and E5, moved by research/PLAN_settings_tabs.md): `embedded` gives the Settings page the door to their hosts, and
  * `restorePanel` takes a `coaiPage` editor tab that an older window left behind, closes it and opens Settings on its tab. There is no `command` and no `start`: nothing of the pages runs until a tab is shown.
  */
 export interface PagesModule extends Pick<ShellModule, 'deactivate'> {

@@ -9,7 +9,7 @@ import { installEditor, type RecordingEditor } from './shellHarness';
 import { panelState } from './panelPageHarness';
 
 /**
- * What the Settings webview is allowed to read (todo/PLAN_settings_tabs.md, §5.7 and the definition of done): the tab loads the pages' scripts and stylesheets from ONE folder, `dist/pages`, and the policy
+ * What the Settings webview is allowed to read (research/PLAN_settings_tabs.md, §5.7 and the definition of done): the tab loads the pages' scripts and stylesheets from ONE folder, `dist/pages`, and the policy
  * names the webview's own source only so those files can load — it adds nothing else to what the page allowed before the tabs. Both halves are run: the panel is created through a fake editor and its
  * options read, and the policy of a painted document is read as the browser would read it.
  */

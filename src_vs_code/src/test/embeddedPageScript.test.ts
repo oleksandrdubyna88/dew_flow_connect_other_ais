@@ -6,7 +6,7 @@ import { LOAD_MS } from '../embeddedPageScript';
 import { BASE, ORIGIN, world } from './embeddedWorld';
 
 /**
- * The part of the Settings page's script that shows a page in a tab (todo/PLAN_settings_tabs.md, D2 and D5), RUN: the factory `createEmbeddedHost(env)` against the DOM of `pageDom.ts`, a
+ * The part of the Settings page's script that shows a page in a tab (research/PLAN_settings_tabs.md, D2 and D5), RUN: the factory `createEmbeddedHost(env)` against the DOM of `pageDom.ts`, a
  * clock a test advances and a window that records its listeners. A script or a stylesheet is an element appended to the head; the test is the network, and answers by calling its `onload` or
  * `onerror` — or by never answering.
  */
@@ -320,4 +320,34 @@ test('the document going away (pagehide) disposes every live connection', () => 
   connection.post({ type: 'ready' });
 
   assert.deepEqual(w.posted, [], 'a connection of a document that went away could still post');
+});
+
+test('a tab whose time ran out takes away only what nobody else waits for: a shared stylesheet that is slow stays loading for the other tab, which mounts when it comes', () => {
+  const w = world();
+  w.register('prompts');
+  w.register('plans');
+
+  w.host.show('prompts');
+  w.clock.advance(5_000);
+  w.host.show('plans');
+  w.answer(w.asset('pages.css'), 'onload');
+  w.answer(w.asset('plans.js'), 'onload');
+  const kit = w.asset('kit.css');
+
+  w.clock.advance(LOAD_MS - 5_000);
+  assert.match(w.paneRoot('prompts').textContent, /prompts tab could not be shown: it did not finish loading/, 'the first tab did not time out at its time');
+  assert.equal(w.assets().includes(kit), true, 'the slow shared stylesheet was taken away although the Plans tab still waited for it');
+  assert.equal(w.assets().some((one) => w.addressOf(one) === `${BASE}/prompts.js`), false, 'the script only the Prompts tab waited for stayed in the head');
+  assert.equal(w.paneRoot('plans').textContent.includes('could not be shown'), false, 'the Plans tab failed with the Prompts tab');
+
+  w.answer(kit, 'onload');
+  assert.equal(w.mounts.length, 1, 'the Plans tab did not mount when the shared stylesheet came');
+  assert.equal(w.mounts[0]?.root.parent, w.paneRoot('plans'));
+  w.clock.advance(LOAD_MS * 3);
+  assert.equal(w.paneRoot('plans').textContent.includes('could not be shown'), false, 'the timer of a mounted tab failed it');
+
+  w.retry('prompts').click();
+  assert.equal(w.assets().filter((one) => w.addressOf(one) === `${BASE}/prompts.js`).length, 1, 'Retry of the first tab did not load its script again');
+  w.answer(w.asset('prompts.js'), 'onload');
+  assert.equal(w.mounts.length, 2, 'the first tab did not mount after its Retry');
 });

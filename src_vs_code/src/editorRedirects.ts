@@ -6,26 +6,30 @@
  *
  * <p>Pure: the host hands in how to register a command and how to open the page, so a test runs every row.</p>
  */
+import { CATALOG_TABS } from './catalogPlaces';
+
+/**
+ * `coai.openPage` takes the id of a page; each page is a tab of the Settings page now, so the ids are DERIVED from the one list of tabs (`catalogPlaces.ts`): every tab that names a `module` maps that module to the
+ * tab's place. A new embedded tab is a new row there and nothing here.
+ */
+export const PAGE_IDS: Readonly<Record<string, string>> = Object.fromEntries(CATALOG_TABS.flatMap((tab) => (tab.module === undefined ? [] : [[tab.module, tab.id] as const])));
 
 /** Each redirected command, and the place of the Settings page that holds its editor (`catalogPlaces.ts`). */
-export const EDITOR_PLACES = {
+export const EDITOR_PLACES: Readonly<Record<string, string>> = {
   'coai.editRoles': 'reviews/roles',
   'coai.editChatPresets': 'chat',
-  // The Prompts and Commands page and the Plans page are tabs of the Settings page (todo/PLAN_settings_tabs.md, D6): their toolbar buttons are gone, their commands stay.
-  'coai.openPromptsPage': 'promptsCommands',
-  'coai.showPlans': 'plans',
-} as const satisfies Readonly<Record<string, string>>;
-
-/** `coai.openPage` takes the id of a page; each id the old pages module listed is a tab of the Settings page now. */
-export const PAGE_IDS = { prompts: 'promptsCommands', plans: 'plans' } as const satisfies Readonly<Record<string, string>>;
+  // The Prompts and Commands page and the Plans page are tabs of the Settings page (research/PLAN_settings_tabs.md, D6): their toolbar buttons are gone, their commands stay.
+  'coai.openPromptsPage': placeOfPage('prompts'),
+  'coai.showPlans': placeOfPage('plans'),
+};
 
 /** The command that opens a page by its id. */
 export const OPEN_PAGE_COMMAND = 'coai.openPage';
 
 /** The place `coai.openPage` opens for an argument; an id that is not a page is refused with the ids that are. */
 export function placeOfPage(id: unknown): string {
-  const place = typeof id === 'string' ? PAGE_IDS[id as keyof typeof PAGE_IDS] : undefined;
-  if (place !== undefined && Object.hasOwn(PAGE_IDS, String(id))) {
+  const place = typeof id === 'string' && Object.hasOwn(PAGE_IDS, id) ? PAGE_IDS[id] : undefined;
+  if (place !== undefined) {
     return place;
   }
 

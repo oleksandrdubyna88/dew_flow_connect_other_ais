@@ -5,14 +5,15 @@ import { test } from 'node:test';
 import { EmbeddedPages, NOT_LOADED, type EmbeddedDoor, type EmbeddedPorts } from '../embeddedPages';
 
 /**
- * The Settings host's side of the embedded pages (todo/PLAN_settings_tabs.md, D3 and D4), RUN with a fake of each editor piece: when the pages module loads, what a tab's message and the module's answer look like, what
+ * The Settings host's side of the embedded pages (research/PLAN_settings_tabs.md, D3 and D4), RUN with a fake of each editor piece: when the pages module loads, what a tab's message and the module's answer look like, what
  * the Plans host is told and when, and what happens when the Settings panel closes while the module loads, or the module cannot be loaded at all.
  */
 
 interface World {
   readonly pages: EmbeddedPages;
   readonly posted: Record<string, unknown>[];
-  readonly shown: boolean[];
+  /** What the module was told is the shown page, in order. */
+  readonly shown: (string | undefined)[];
   readonly heard: { page: unknown; raw: unknown }[];
   readonly logged: string[];
   readonly state: { visible: boolean; loads: number };
@@ -22,14 +23,14 @@ interface World {
 
 function world(options: { hold?: boolean; failFirst?: boolean; visible?: boolean } = {}): World {
   const posted: Record<string, unknown>[] = [];
-  const shown: boolean[] = [];
+  const shown: (string | undefined)[] = [];
   const heard: { page: unknown; raw: unknown }[] = [];
   const logged: string[] = [];
   const state = { visible: options.visible ?? false, loads: 0 };
   let release: (fail?: boolean) => void = () => undefined;
   const door: EmbeddedDoor = {
     hear: async (page, raw, send) => { heard.push({ page, raw }); send({ type: 'answer', of: raw }); },
-    plansShown: (on) => { shown.push(on); },
+    shown: (active) => { shown.push(active); },
   };
   const ports: EmbeddedPorts = {
     load: () => {
@@ -44,7 +45,7 @@ function world(options: { hold?: boolean; failFirst?: boolean; visible?: boolean
       return Promise.resolve(door);
     },
     post: (message) => { posted.push({ ...message }); },
-    plansShown: () => state.visible,
+    active: () => (state.visible ? 'plans' : undefined),
     log: (message, error) => { logged.push(`${message}: ${(error as Error).message}`); },
   };
 
@@ -77,11 +78,11 @@ test('a page id that is not text is ignored without loading anything', async () 
 test('first-load sync: the Plans host is told the state of NOW at the moment of the load, for a tab shown straight away and for one that is not', async () => {
   const shownNow = world({ visible: true });
   await shownNow.pages.hear('plans', { type: 'ready' });
-  assert.deepEqual(shownNow.shown, [true], 'a Settings panel opened straight onto Plans left the Plans host thinking it was hidden');
+  assert.deepEqual(shownNow.shown, ['plans'], 'a Settings panel opened straight onto Plans left the Plans host thinking it was hidden');
 
   const hiddenNow = world({ visible: false });
   await hiddenNow.pages.hear('prompts', { type: 'ready' });
-  assert.deepEqual(hiddenNow.shown, [false]);
+  assert.deepEqual(hiddenNow.shown, [undefined]);
 });
 
 test('changed() tells the Plans host only once the module is loaded; it never loads the module; dispose says the tab is not shown', async () => {
@@ -96,10 +97,10 @@ test('changed() tells the Plans host only once the module is loaded; it never lo
   w.pages.changed();
   w.state.visible = true;
   w.pages.changed();
-  assert.deepEqual(w.shown, [true, false, true]);
+  assert.deepEqual(w.shown, ['plans', undefined, 'plans']);
 
   w.pages.dispose();
-  assert.equal(w.shown.at(-1), false, 'closing the panel did not say the Plans tab is hidden');
+  assert.equal(w.shown.at(-1), undefined, 'closing the panel did not say the Plans tab is hidden');
   const told = w.shown.length;
   w.pages.changed();
   assert.equal(w.shown.length, told, 'a disposed controller still told the Plans host something');
@@ -115,16 +116,16 @@ test('the Settings panel closes while the module loads: nothing is posted, the P
 
   assert.deepEqual(w.posted, [], 'a closed panel was posted to');
   assert.deepEqual(w.heard, [], 'the module heard a message of a panel that was gone');
-  assert.equal(w.shown.includes(true), false, 'the Plans host was told its tab was shown after the panel closed');
+  assert.equal(w.shown.includes('plans'), false, 'the Plans host was told its tab was shown after the panel closed');
 });
 
 test('the Settings panel closes while an answer is on its way: the answer is dropped', async () => {
   const posted: unknown[] = [];
   let answer: (message: Record<string, unknown>) => void = () => undefined;
   const pages = new EmbeddedPages({
-    load: () => Promise.resolve({ hear: (_page, _raw, send) => { answer = send; return Promise.resolve(); }, plansShown: () => undefined }),
+    load: () => Promise.resolve({ hear: (_page, _raw, send) => { answer = send; return Promise.resolve(); }, shown: () => undefined }),
     post: (message) => { posted.push(message); },
-    plansShown: () => false,
+    active: () => undefined,
     log: () => undefined,
   });
 

@@ -19,7 +19,7 @@ export interface CatalogTab {
   readonly subs: readonly CatalogSub[];
   /**
    * The id of an EMBEDDED page this tab shows (`pages/<module>.ts`, bundled to `dist/pages/<module>.js`): the pane is an empty root, and the page's script is loaded and mounted
-   * when the tab is first shown, never with the Settings page (todo/PLAN_settings_tabs.md, D1). A tab with a module has no sub-tabs.
+   * when the tab is first shown, never with the Settings page (research/PLAN_settings_tabs.md, D1). A tab with a module has no sub-tabs.
    */
   readonly module?: string;
 }
@@ -72,6 +72,11 @@ export const OLD_TAB_PLACES: Readonly<Record<string, string>> = {
   side: 'setup/side',
   server: 'setup/mcp',
 };
+
+/** The page a place shows (the `module` of its tab), or nothing: `plans` shows the page `plans`; `reviews/gate` shows none. */
+export function moduleOfPlace(place: string): string | undefined {
+  return CATALOG_TABS.find((tab) => tab.id === place.split('/')[0])?.module;
+}
 
 /**
  * How a place is named in a sentence — `Consultants › Question consultant`, `Models` — from the one list that names the

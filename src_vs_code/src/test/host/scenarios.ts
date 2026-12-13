@@ -283,7 +283,7 @@ const SCENARIOS: readonly Scenario[] = [
       assert.ok(first.shell !== undefined, 'the legacy module offers no test door, so nothing below can be read');
       assert.equal(again.shell?.adoptedCommands().length, first.shell.adoptedCommands().length, 'a second start changed what was adopted');
       const manifest = JSON.parse(fs.readFileSync(path.join(extension.extensionPath, 'package.json'), 'utf8')) as { contributes: { commands: readonly { readonly command: string }[] } };
-      // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since todo/PLAN_settings_tabs.md: the old activation owns Settings, so it hands
+      // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since research/PLAN_settings_tabs.md: the old activation owns Settings, so it hands
       // the shell a handler for them like for every other command, and the manifest list is complete.
       const declared = manifest.contributes.commands.map((one) => one.command).sort((a, b) => a.localeCompare(b));
       for (const command of ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']) {
@@ -323,7 +323,7 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
-    // The two pages that became Settings tabs (todo/PLAN_settings_tabs.md, S-A..S-D), pressed for real. A host cannot read a webview's DOM, so what is asserted is what a host owns: which tabs exist, which
+    // The two pages that became Settings tabs (research/PLAN_settings_tabs.md, S-A..S-D), pressed for real. A host cannot read a webview's DOM, so what is asserted is what a host owns: which tabs exist, which
     // commands the manifest puts in the panel's title bar, and that the old commands still run. What a tab DRAWS and does is the page tests' (embeddedPageScript, promptsPage, plansPage).
     name: 'the old Prompts and Plans commands open the ONE Settings tab, never a coaiPage panel; the panel title bar has neither button; the three commands stay declared',
     run: async (): Promise<void> => {

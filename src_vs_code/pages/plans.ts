@@ -28,6 +28,8 @@ const TRUNCATED = 'The plan has more errors or notes than the server lists, so t
 const recordOf = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? value as Record<string, unknown> : {});
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 const stringsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : []);
+/** The chips a person had pressed, as `{ group: [values] }`, read defensively. */
+const filterOf = (value: unknown): Record<string, string[]> => Object.fromEntries(Object.entries(recordOf(value)).map(([group, values]) => [group, stringsOf(values)]));
 
 function make(tag: string, text = '', className = ''): HTMLElement {
   const made = document.createElement(tag);
@@ -83,6 +85,8 @@ class PlansPage {
   /** The item whose report is open; undefined when none is. An empty path is an item too: the feature of a plan at the top of a repository. */
   private reported: string | undefined;
   private filter: ((item: Item) => boolean) | undefined;
+  /** The chips an earlier mount had pressed (`keep`), pressed again once the chips exist. */
+  private wantedFilter: Record<string, string[]> = {};
   private visible: Item[] = [];
   private readonly notice = make('p', '', 'coai-page__failed');
   /** Above a tree that a later read could not refresh: it says that the tree may be out of date, and why. */
@@ -120,7 +124,7 @@ class PlansPage {
       ],
       rows: [],
       facetsOf: (item) => ({ status: [item.status], level: [item.level] }),
-      onChange: (keep) => { this.filter = Object.keys(this.chips.selected()).length === 0 ? undefined : keep; this.draw(); },
+      onChange: (keep) => { this.filter = Object.keys(this.chips.selected()).length === 0 ? undefined : keep; this.draw(); this.keep(); },
     });
     this.table.root.addEventListener('click', (event) => { this.pressed(event.target as HTMLElement | null); });
     this.chooser.addEventListener('click', (event) => { this.chosen(keyOf(event.target as HTMLElement | null)); });
@@ -130,6 +134,7 @@ class PlansPage {
       root.appendChild(part);
     }
     this.drawChooser();
+    this.pressChips();
     host.onMessage((message) => { this.hear(message); });
     host.post({ type: 'ready' });
   }
@@ -141,11 +146,21 @@ class PlansPage {
     this.folded = new Set(stringsOf(kept['folded']));
     this.known = new Set(stringsOf(kept['known']));
     this.reported = textOf(kept['reported']) || undefined;
+    this.wantedFilter = filterOf(kept['filter']);
+  }
+
+  /** Presses again the chips an earlier mount had pressed; a chip this build does not have is let go. */
+  private pressChips(): void {
+    for (const [group, values] of Object.entries(this.wantedFilter)) {
+      for (const value of values) {
+        try { this.chips.toggle(group, value); } catch { /* a chip of another build: nothing to press */ }
+      }
+    }
   }
 
   /** Keeps what a repaint of the Settings document would lose, at the moment it changes. */
   private keep(): void {
-    this.host.save({ selected: this.selected, folded: [...this.folded], known: [...this.known], reported: this.reported ?? null });
+    this.host.save({ selected: this.selected, folded: [...this.folded], known: [...this.known], reported: this.reported ?? null, filter: this.chips.selected() });
   }
 
   /** What the host says: the plans, a tree, or a sentence to show. */

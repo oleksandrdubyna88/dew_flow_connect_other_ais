@@ -10,7 +10,7 @@ import { pageBundleMapped } from './runPage';
 
 /**
  * A page hears the extension host and nothing else (v2 epoch 4 E4, SonarCloud typescript:S2819 "verify the origin of the received message"). Since the pages are tabs of the Settings page
- * (todo/PLAN_settings_tabs.md) the check is the Settings script's: `embeddedPageScript.test.ts` runs it on a fake page. Here it runs over a WHOLE page — the shipped Prompts bundle, mounted by that
+ * (research/PLAN_settings_tabs.md) the check is the Settings script's: `embeddedPageScript.test.ts` runs it on a fake page. Here it runs over a WHOLE page — the shipped Prompts bundle, mounted by that
  * script — which must stay as it was when a message that is not the host's reaches it, and must show its rows when the host sends the same message.
  */
 

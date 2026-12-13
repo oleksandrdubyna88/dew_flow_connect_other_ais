@@ -7168,10 +7168,10 @@ The page tests run the SHIPPED page: `dist/pages/<page>.js` (minified) through `
 
 | Suite | What it proves |
 |---|---|
-| `pagesModule.test.ts` | the host: one panel for each page id, the CSP and nonce, a message with a wrong field dropped, a handler failure answered as `failed` |
+| `pagesModule.test.ts` | the pages module's door for the Settings tabs: an unknown page id is not heard, a message with a wrong field or kind is dropped, a handler failure is logged and answered with one fixed sentence and the next message is heard; a restored `coaiPage` tab is closed and Settings opens on its tab; the module makes no panel and has no command, and the CSP and nonce are not its business (the Settings panel owns them) |
 | `thePagesRunFromTheirOwnModule.test.ts` | the entry loads nothing of pages at activation or on a page command (a redirect to Settings); the pages module is its own bundle; a restored `coaiPage` tab is closed and Settings opens on its tab |
 | `embeddedPageScript.test.ts`, `embeddedWorld.ts` | the Settings script's tab host on the DOM shim: lazy load, one load state for each module, timeout and Retry, a failed or late stylesheet, a mount that throws leaves one listener, `save` merges only into `embedded[id]`, the host-origin check |
-| `embeddedPages.test.ts` | the Settings host's controller: one lazy load, the envelope, first-load `plansShown` sync, a panel that closes while the module loads, a module that cannot be loaded |
+| `embeddedPages.test.ts` | the Settings host's controller: one lazy load, the envelope, first-load `shown(activePage)` sync, a panel that closes while the module loads, a module that cannot be loaded |
 | `theSettingsWebviewReadsOnlyThePages.test.ts` | the Settings webview is created with `localResourceRoots` exactly `[<extension>/dist/pages]`; the policy is today's plus exactly the `cspSource` |
 | `thePageStylesheetsTouchOnlyTheirOwnClasses.test.ts` | `kit.css` and `pages.css` name only `.coai-*`, `.kit-*` and their attributes, never `body`, `html` or `:root` |
 | `theEmbeddedTabsRunEndToEnd.contract.ts` (`npm run test:contract`) | both tabs against the real pages module, real hosts and the built `coai-mcp`: lists, a Save read back twice, the plan tree, no `failed` on the channel |
@@ -7182,6 +7182,30 @@ The page tests run the SHIPPED page: `dist/pages/<page>.js` (minified) through `
 | `aPageHearsOnlyTheHost.test.ts` | a message of another origin, with no source, from the page itself, or heard in an opaque-origin frame is not passed to the page's listener; the host's is; the Prompts page does not change on a message that is not the host's |
 | `theMappedBundleIsTheShippedBundle.test.ts` | the file the page tests run is the shipped bundle plus an inline source map that names the page's entry |
 | `pagesStylesheets.test.mjs` | the page stylesheets are shipped with the page bundles |
+
+### What was seen red for the Settings tabs (2026-12-13)
+
+The first build of the tabs wrote its tests AFTER the code, and no defect was planted then. After the code gate, each behaviour below was seen red the honest way: the one production line was changed (a copy of the file kept and put back after the run), the compiled test file was run, and the failures were read. Each failed (the count is the failed tests of the file):
+
+| Planted defect | Test file | Seen red |
+|---|---|---|
+| a tab shows every module, not only its own place (lazy mount) | `embeddedPageScript.test.ts` | 5 tests |
+| the Retry button has no click handler | `embeddedPageScript.test.ts` | 7 tests |
+| the load timeout is never set | `embeddedPageScript.test.ts` | 2 tests |
+| a timed-out tab removes the waiters of every tab (finding B) | `embeddedPageScript.test.ts` | 1 test (Prompts then Plans, slow shared stylesheet) |
+| the draft is not written at input | `promptsPage.test.ts` | 4 tests |
+| the restored draft is ignored when the row is drawn (draft winning over `ready`) | `promptsPage.test.ts` | 4 tests |
+| a refused Save drops the draft | `promptsPage.test.ts` | 1 test |
+| a confirmation drops the draft without comparing the text (finding A) | `promptsPage.test.ts` | 1 test |
+| `coai.showPlans` not registered as a redirect | `editorRedirects.test.ts` | 2 tests |
+| the page ids not read from the tab rows (finding D) | `editorRedirects.test.ts` | the file fails at load (the redirect table is built from them) |
+| the webview's `cspSource` left out of the policy | `theSettingsWebviewReadsOnlyThePages.test.ts` | 1 test |
+| `localResourceRoots` empty | `theSettingsWebviewReadsOnlyThePages.test.ts` | 1 test |
+| no first-load sync of the shown page | `embeddedPages.test.ts` | 2 tests |
+| the door tells the Plans host "shown" whatever page is shown (finding E) | `plansPageHost.test.ts` | 1 test (the poll of a hidden tab keeps running) |
+| the kept Plans chips not pressed again, or not written (finding H) | `plansPage.test.ts` | 2 tests each |
+
+Not planted: every other new test (for example the stylesheet scan, the contract leg and the real-editor scenario) — they were written after the code and are green, but were not seen red. The real-editor scenarios and the cold-start measurement run only in CI.
 
 ## Every test process has a heap cap, and a cap hit is a failure (2026-12-06)
 

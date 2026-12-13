@@ -1,10 +1,10 @@
-// The `pages` module (v2 epoch 4 E4 s1 t2; its pages became tabs of the Settings page in todo/PLAN_settings_tabs.md): the one lazy module that HEARS the pages built on the UI kit. The Settings page shows them (a tab,
+// The `pages` module (v2 epoch 4 E4 s1 t2; its pages became tabs of the Settings page in research/PLAN_settings_tabs.md): the one lazy module that HEARS the pages built on the UI kit. The Settings page shows them (a tab,
 // `dist/pages/<id>.js` read by its webview) and posts what they say; `embedded` gives it the door to their hosts. This module loads when a tab first talks (or when a `coaiPage` editor tab of an older window is
 // restored), never at activation, and a page's own bundle is read by the webview, not by the extension host.
 // `../../measure` FIRST: this bundle's own copy of the recorder evaluates before anything else here, and that moment is `moduleEval:pages`.
 import { mark } from '../../measure';
 import * as vscode from 'vscode';
-import { PlansHost } from '../../../src/plansPageHost';
+import { PLANS_PAGE_ID, PlansHost } from '../../../src/plansPageHost';
 import { PAGE_IDS } from '../../../src/editorRedirects';
 import type { EmbeddedDoor, PagesModule } from '../../lazy';
 import { PageHost } from './host';
@@ -37,14 +37,15 @@ const hostOf = (context: vscode.ExtensionContext): PageHost => {
 
 export const embedded: PagesModule['embedded'] = (context): EmbeddedDoor => ({
   hear: (page, raw, send) => hostOf(context).hear(page, raw, send),
-  plansShown: (shown) => { plansOf(context).shown(shown); },
+  // Which page is the shown tab (or none): each host that cares is told; today only the Plans host runs anything while its tab is shown.
+  shown: (active) => { plansOf(context).shown(active === PLANS_PAGE_ID); },
 });
 
 /** The Settings place a restored page tab stands for: the page its state names, or nothing. */
 const placeOfState = (state: unknown): string | undefined => {
   const page = (state as { page?: unknown } | null)?.page;
 
-  return typeof page === 'string' && Object.hasOwn(PAGE_IDS, page) ? PAGE_IDS[page as keyof typeof PAGE_IDS] : undefined;
+  return typeof page === 'string' && Object.hasOwn(PAGE_IDS, page) ? PAGE_IDS[page] : undefined;
 };
 
 /**

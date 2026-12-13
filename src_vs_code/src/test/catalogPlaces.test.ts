@@ -1,7 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CATALOG_TABS, OLD_TAB_PLACES, placeLabel, placeOf } from '../catalogPlaces';
+import { CATALOG_TABS, OLD_TAB_PLACES, moduleOfPlace, placeLabel, placeOf } from '../catalogPlaces';
 
 /**
  * Where the new Settings page opens (research/PLAN_one_model_catalog.md, E3.1; D11): the tabs, their sub-tabs, and a place
@@ -65,4 +65,12 @@ test('the two embedded tabs are places: they open by name, hold, and read back a
   assert.equal(placeOf('plans/anything', 'chat'), 'chat', 'a tab with no sub-tabs has no sub-place');
   assert.equal(placeLabel('promptsCommands'), 'Prompts & Commands');
   assert.equal(placeLabel('plans'), 'Plans');
+});
+
+test('moduleOfPlace names the page a place shows, from the tab row, and nothing for a place that shows none', () => {
+  assert.equal(moduleOfPlace('plans'), 'plans');
+  assert.equal(moduleOfPlace('promptsCommands'), 'prompts');
+  for (const place of ['models', 'reviews/gate', 'setup/mcp', 'nonsense', '']) {
+    assert.equal(moduleOfPlace(place), undefined, `${place} shows no page`);
+  }
 });
