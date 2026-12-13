@@ -126,7 +126,8 @@ async function main() {
   mkdirSync(join(runDir, 'workspace'), { recursive: true });
   mkdirSync(extDir, { recursive: true });
   mkdirSync(join(runDir, 'work'), { recursive: true });
-  copyFileSync(join(HERE, 'ext', 'package.json'), join(extDir, 'package.json'));
+  // The manifest is kept as manifest.json here: a package.json in the tree is a node project to the toolchain detection, which asks for a lock file beside it.
+  copyFileSync(join(HERE, 'ext', 'manifest.json'), join(extDir, 'package.json'));
   copyFileSync(join(HERE, 'ext', 'extension.cjs'), join(extDir, 'extension.cjs'));
   for (const name of FILES) { copyFileSync(join(HERE, name), join(extDir, name)); }
   const config = configFor(options, runDir, stamp);

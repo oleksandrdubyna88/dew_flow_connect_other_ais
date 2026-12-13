@@ -286,7 +286,7 @@ test('the driver is outside the product: no bundle reads it and the VSIX exclude
 
 test('a call that sends `id` instead of `entry` fails at once, as creds-mcp 0.11.1 did on Windows (the fake refuses it)', async (t) => {
   const dir = owned.ownedDir(t, 'wrongarg');
-  const mcp = new McpStdio({ target: process.execPath, args: [FAKE, `--record=${join(dir, 'r.jsonl')}`, '--exec-sha'] });
+  const mcp = new McpStdio({ target: process.execPath, args: [FAKE, `--record=${join(dir, 'r.jsonl')}`, '--exec-sha'], workParent: join(dir, 'work') });
   t.after(() => mcp.stop());
   await mcp.initialize();
   const wrong = await mcp.call('creds_exec', { id: 'h1', command: 'echo x' }, { consent: true });

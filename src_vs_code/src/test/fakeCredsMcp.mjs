@@ -24,6 +24,7 @@
 //   --window-pid=<n>          the `window.pid` of the answer of a session call (default 4242); --window-remote=<text> its `remote` (default wsl)
 //   --create-id=<id>          creds_create answers {id: <id>} (the id of the entry it made)
 //   --die-on=<tool>           exits (code 3) when that tool is called
+//   --die-first=<n>           with --die-on and --die-count=<file>: only the first <n> calls (over every child of the run: each death appends one byte to the file) end the child; later ones are answered
 //   --hold=<file>             a consent tool (creds_create, creds_run, creds_open_terminal, creds_exec) answers only when <file> exists:
 //                             the person has not answered the dialog until then
 //   --serialize               answers no second call while one waits (the fact S4 may record)
@@ -37,7 +38,7 @@
 //   --ignore-eof              does not end when its stdin ends (a child that ignores the end of stdin)
 //   --life=<ms>               exits by itself (code 4) after <ms> milliseconds, so a test that forgets to stop it leaves nothing running
 //                             (the records of a tools/call also hold `commandSha256`, the sha256 of its `command` argument or of `fields.command`, never the text)
-import { appendFileSync, existsSync } from 'node:fs';
+import { appendFileSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -90,6 +91,18 @@ let busy = false;
 const waiting = [];
 
 const argsById = new Map();
+
+/** Whether this call ends the child (`--die-on`, limited by `--die-first` over the deaths that the `--die-count` file has counted). */
+const dies = (name) => {
+  if (options['die-on'] !== name) { return false; }
+  const file = options['die-count'];
+  if (file === undefined || options['die-first'] === undefined) { return true; }
+  const seen = existsSync(file) ? statSync(file).size : 0;
+  if (seen >= Number(options['die-first'])) { return false; }
+  appendFileSync(file, 'x');
+
+  return true;
+};
 
 let refused = 0;
 
@@ -250,7 +263,7 @@ function onCall(id, params) {
   const command = typeof args.command === 'string' ? args.command : (typeof args.fields?.command === 'string' ? args.fields.command : undefined);
   record({ method: 'tools/call', tool: name, argumentNames: Object.keys(args), ...(typeof args.entry === 'string' ? { entry: args.entry } : {}), ...(command === undefined ? {} : { commandSha256: createHash('sha256').update(command).digest('hex') }) });
   argsById.set(id, params?.arguments);
-  if (options['die-on'] === name) {
+  if (dies(name)) {
     process.exit(3);
   }
   if (busy) {

@@ -3,7 +3,7 @@ id: t3-host-scenario
 title: "The host scenario in a real editor with the fake creds MCP: the tree, create, attach, a drop with code 255 and then a clean end"
 kind: test
 complexity: 6
-status: partial  # 2026-12-06: the scenario is updated to the creds contract (with the `start` request) against a fake creds MCP that speaks it (attach arguments with the structured start, 255 / 0 / 127 / other codes, refusals then attach, resume with the id as a field, an older creds in its three forms, the tree's open-here state), typechecked, NOT run: no real editor here (no libnss3); the CI job "extension - a real editor" on Linux and Windows is the proof (d6). d1 and d4 hold only as far as t1 does (the saved record of a new session is coai's own: provisional until its terminal has stayed up, then written). d5 is not built because rule R1 does not apply
+status: in-progress  # 2026-12-06: the scenario is updated to the creds contract (with the `start` request) against a fake creds MCP that speaks it (attach arguments with the structured start, 255 / 0 / 127 / other codes, refusals then attach, resume with the id as a field, an older creds in its three forms, the tree's open-here state), typechecked, NOT run: no real editor here (no libnss3); the CI job "extension - a real editor" on Linux and Windows is the proof (d6). d1 and d4 hold only as far as t1 does (the saved record of a new session is coai's own: provisional until its terminal has stayed up, then written). d5 is not built because rule R1 does not apply
 dependsOn:
   - t2-reconnect
 parallel: false
@@ -17,7 +17,7 @@ dod:
   - id: d2
     item: "the fake terminal ends with code 255: one attach follows after the first delay; it ends with code 0: no attach follows; ten drops in a row end with the one message"
   - id: d3
-    item: "an attach that the fake refuses two times and then accepts ends attached, with the first two delays of the backoff between the tries"
+    item: "an attach whose creds child ends two times and then answers ends attached; an attach that creds refuses is not tried again and shows one message"
   - id: d4
     item: "resume with a known session id opens the entry with that id; resume with no id attaches and shows the message"
   - id: d5

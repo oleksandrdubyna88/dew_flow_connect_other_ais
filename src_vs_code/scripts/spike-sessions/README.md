@@ -5,7 +5,7 @@ Outside the product: `scripts/**` is not in the VSIX and no bundle reads this fo
 | File | What it is |
 |---|---|
 | `start.mjs` | The one command. Copies the driver to a run folder under `out/`, opens one editor window with it as a development extension, waits for the draft. |
-| `ext/` | The thin development extension (`package.json`, `extension.cjs`). It does nothing without the `config.json` that `start.mjs` writes. |
+| `ext/` | The thin development extension (`manifest.json`, which `start.mjs` copies as the `package.json` of the run folder, and `extension.cjs`). It does nothing without the `config.json` that `start.mjs` writes. |
 | `driver.mjs` | The measures S1 to S4. The editor and the person are seams, so the unit tests run it with a fake creds MCP. |
 | `mcpStdio.mjs` | A small stdio client of the creds MCP, with the safety measures of the product client: an executable with an argument list (no shell), only the names of `ENV_NAMES` from the environment, a private working folder, a deadline for every call (30 s; 5 min for a call that can open a dialog), and the process tree ended at the end. |
 | `results.mjs` | Writes the results draft and its closing table "the product may rely on". |

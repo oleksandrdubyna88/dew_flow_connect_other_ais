@@ -615,6 +615,20 @@ test('re-review 3: when the child exits, EVERY call in flight ends as closed at 
   assert.equal(received().filter((one) => one.method === 'initialize').length, 2, 'and initialized again, not used as it was');
 });
 
+test('E2 s3 t3: --die-first ends the child on the first two calls of a tool only (counted over every child), so a retry after two failures meets a child that answers', async (t) => {
+  const counter = join(ownedTemp('coai-creds-client'), 'die-count');
+  const { client, release } = rig(t, ['--die-on=creds_open_terminal', '--die-first=2', `--die-count=${counter}`]);
+  writeFileSync(release, '');
+
+  const kinds: string[] = [];
+  for (let at = 0; at < 3; at += 1) {
+    const outcome = await client.call('creds_open_terminal', { entry: 'e-1', session: 'work', sessionMode: 'attach-only' }).result;
+    kinds.push(outcome.kind === 'failed' ? outcome.why : outcome.kind);
+  }
+
+  assert.deepEqual(kinds, ['closed', 'closed', 'ok'], 'two failures a retry may mend, then an answer');
+});
+
 // ── Re-review finding 5 (2026-12-12): a cancel or a deadline in coai does not cancel the dialog in creds ─────────────────────────────────────────────────────────
 
 const OPEN = { entry: 'e-1', session: 'work', sessionMode: 'create-or-attach' } as const;

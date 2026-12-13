@@ -4,8 +4,8 @@
 // that the security verifies of story s2 asked for: an executable with an argument list (no shell), a minimal environment, a private working folder, a deadline
 // for every call, a ceiling for one answer line (1 MiB), the whole process tree ended on stop, and a late SIGKILL only to a group that still exists (pid > 1).
 import { spawn, execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join, posix, win32 } from 'node:path';
 
 /** The names of the editor's environment that the child gets. Nothing else of it (no token, no key, no proxy password). */
@@ -93,14 +93,18 @@ export function killTree(child, graceMs) {
   setTimeout(() => { if (groupExists(pid)) { signal('SIGKILL'); } }, graceMs).unref();
 }
 
-/** A private working folder under `parent` (the run folder, so a killed window leaves nothing outside `out/`) or the temp folder. */
+/**
+ * A private working folder under `parent`, the run folder: a killed window leaves nothing outside `out/`, and no folder is made under the machine's temp folder (the leftovers guard of this repository
+ * refuses a raw temp call). The folder has a name that nobody can guess and is private to the owner (mode 0700).
+ */
 function privateFolder(parent) {
-  if (parent === undefined) {
-    return mkdtempSync(join(tmpdir(), 'coai-spike-'));
+  if (typeof parent !== 'string' || parent === '') {
+    throw new Error('a parent folder for the work folder is required (the run folder)');
   }
-  mkdirSync(parent, { recursive: true });
+  const folder = join(parent, `work-${randomUUID()}`);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
 
-  return mkdtempSync(join(parent, 'work-'));
+  return folder;
 }
 
 /** The spawn options common to every program the driver starts: no shell, only the allow-listed environment, a private working folder, its own group off Windows. */

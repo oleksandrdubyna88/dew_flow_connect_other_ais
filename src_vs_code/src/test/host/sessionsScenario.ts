@@ -185,7 +185,7 @@ export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<voi
     assert.ok(flat(await run.controller.items()).some((one) => one.label === 'work2' && one.contextValue === 'coai.session'), 'the new session is a row of the view');
 
     assert.equal(await run.attach(), true, 'attach: creds opened a terminal');
-    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: START }], 'the host entry, the session, the mode and the start of a person\'s attach');
+    assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal' && one.args.session === 'work').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: START }], 'the host entry, the session, the mode and the start of a person\'s attach');
     await until(() => vscode.window.terminals.some((one) => terminalMatches(one.name, ANSWER)), 'the attached terminal did not open in the editor under the title of the contract', 5000);
     run.controller.terminalsChanged();
     const drawn = flat(await run.controller.items()).find((one) => one.contextValue === 'coai.session');
@@ -260,22 +260,45 @@ export async function exit127AfterAStartSaysClaudeWasNotFoundInARealEditor(): Pr
   }
 }
 
-/** A dropped terminal whose first two tries creds refuses and whose third it accepts ends attached, with the first two delays of the backoff between the tries. */
+/** A dropped terminal whose first two tries fail for a reason that a retry may mend (the creds child ends) and whose third creds answers ends attached, with the first two delays of the backoff between the tries. */
 export async function anAttachRefusedTwiceEndsAttachedInARealEditor(): Promise<void> {
-  const run = rig([...lists, '--refuse=creds_open_terminal', '--refuse-first=2'], [0]);
+  const counter = path.join(process.env['COAI_DATA_DIR'] ?? '', `e2-die-count-${process.pid}`);
+  assert.ok(process.env['COAI_DATA_DIR'] !== undefined && process.env['COAI_DATA_DIR'] !== '', 'the launcher named no data directory for this launch');
+  const run = rig([...lists, '--die-on=creds_open_terminal', '--die-first=2', `--die-count=${counter}`], [0]);
   try {
     await run.controller.items();
-    // The terminal of a saved session was attached by the person (the call is made before the fake starts to refuse: the machine is told of it by hand), then it drops with code 255.
+    // The terminal of a saved session was attached by the person (the machine is told of it by hand), then it drops with code 255; the next two tries meet a creds child that ends (a failure a retry may mend).
     const close = new vscode.EventEmitter<number | void>();
     const terminal = vscode.window.createTerminal({ name: NAME, pty: { onDidWrite: new vscode.EventEmitter<string>().event, onDidClose: close.event, open: () => undefined, close: () => undefined } });
     run.opened.push(terminal);
     run.reconnector.attached(KEY, 'work', ANSWER);
     await until(() => run.reconnector.tracked().includes(KEY), 'the attached session has no reconnect machine', 5000);
     close.fire(255);
-    await until(() => attachCount(run) >= 3, 'two refused tries and a third were not made', 8000);
+    await until(() => attachCount(run) >= 3, 'two failed tries and a third were not made', 8000);
     assert.deepEqual(delaysOf(run).slice(0, 3), [1000, 2000, 4000], 'the first two delays of the backoff lie between the tries');
     await until(() => run.reconnector.stateOf(KEY)?.phase === 'alive', 'the machine did not end attached', 5000);
     assert.deepEqual(run.messages, []);
+  } finally {
+    await run.dispose();
+  }
+}
+
+/** A dropped terminal whose attach creds REFUSES (the person declined, a switch is off) is not tried again: the machine is stopped at once and says why, once. */
+export async function anAttachThatCredsRefusesStopsTheTriesInARealEditor(): Promise<void> {
+  const run = rig([...lists, '--refuse=creds_open_terminal'], [0]);
+  try {
+    await run.controller.items();
+    const close = new vscode.EventEmitter<number | void>();
+    const terminal = vscode.window.createTerminal({ name: NAME, pty: { onDidWrite: new vscode.EventEmitter<string>().event, onDidClose: close.event, open: () => undefined, close: () => undefined } });
+    run.opened.push(terminal);
+    run.reconnector.attached(KEY, 'work', ANSWER);
+    await until(() => run.reconnector.tracked().includes(KEY), 'the attached session has no reconnect machine', 5000);
+    close.fire(255);
+    await until(() => run.messages.length === 1, 'a refused attach did not end the tries with one message', 8000);
+    await settle(1500);
+    assert.equal(attachCount(run), 1, 'a refusal is tried once and never again');
+    assert.equal(run.reconnector.stateOf(KEY)?.phase, 'stopped');
+    assert.equal(run.messages.length, 1, 'one message');
   } finally {
     await run.dispose();
   }

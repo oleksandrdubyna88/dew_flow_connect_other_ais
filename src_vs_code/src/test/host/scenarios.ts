@@ -14,7 +14,7 @@ import { ids } from '../idsOfTheShell';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
-import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, anOldCredsIsTheUpdateStateInARealEditor, anotherNonZeroCodeAttachesNothingInARealEditor, exit127AfterAStartSaysClaudeWasNotFoundInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
+import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, anAttachThatCredsRefusesStopsTheTriesInARealEditor, anOldCredsIsTheUpdateStateInARealEditor, anotherNonZeroCodeAttachesNothingInARealEditor, exit127AfterAStartSaysClaudeWasNotFoundInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
 import { aBugzCollectIsRefusedInARealEditor } from './bugzCollectScenario';
 import { theDefaultPhrasesInARealEditor } from './defaultPhrasesScenario';
 import { theMigrationKeysAreKnownInARealEditor } from './migrationKeysScenario';
@@ -289,7 +289,10 @@ const SCENARIOS: readonly Scenario[] = [
       // shell/ids.ts, read from the extension under test, never a copy here (a copy missed coai.showPlans when E5 met E4).
       const pagesModuleCommands = ids(extension.extensionPath).PAGE_COMMANDS;
       assert.ok(pagesModuleCommands.includes('coai.openPage'), `PAGE_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
-      const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !pagesModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
+      // The same for the sessions module (epoch 4 E2): `SESSIONS_COMMANDS` of shell/ids.ts, read from the extension under test too.
+      const sessionsModuleCommands = ids(extension.extensionPath).SESSIONS_COMMANDS;
+      assert.ok(sessionsModuleCommands.includes('coai.createSession'), `SESSIONS_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
+      const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !pagesModuleCommands.includes(one) && !sessionsModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
 
       assert.deepEqual([...first.shell.adoptedCommands()].sort((a, b) => a.localeCompare(b)), declared, 'the old activation and the manifest disagree about which commands exist');
       assert.equal(first.shell.adoptedViewAndSerializer(), true, 'the old activation gave the shell no sidebar view provider or no chat serializer');
@@ -930,8 +933,12 @@ const SCENARIOS: readonly Scenario[] = [
     run: aDropAttachesAgainAndACleanEndDoesNotInARealEditor,
   },
   {
-    name: 'an attach that creds refuses two times and then accepts ends attached, with the first two delays between the tries',
+    name: 'an attach that fails two times for a reason a retry may mend and then succeeds ends attached, with the first two delays between the tries',
     run: anAttachRefusedTwiceEndsAttachedInARealEditor,
+  },
+  {
+    name: 'an attach that creds refuses is not tried again: the machine stops at once and says why, once',
+    run: anAttachThatCredsRefusesStopsTheTriesInARealEditor,
   },
   {
     name: 'a close with a code that is neither 0 nor 255 attaches nothing by itself and says why',
