@@ -17,7 +17,7 @@ files:
   - v2/architecture/server.md
 dod:
   - id: d1
-    item: "README.md says how to switch the delivery on, what deliver_work does step by step, each of the 13 outcomes with what to do next, that coai owns one marked section of the pull request body and leaves the rest, and the list of what coai never does: merge, force, push another branch, push to another remote, close or delete"
+    item: "README.md says how to switch the delivery on, what deliver_work does step by step, each of the 15 outcomes with what to do next, the steps to resolve a conflict and deliver again, that coai owns one marked section of the pull request body and leaves the rest (and the short moment in which an edit of a person at the same time can be lost), that the first delivery of a repository scans its whole history and remembers what was clean, what checks-unverified means and which right of gh avoids it, and the list of what coai never does: merge, force, push another branch, push to another remote, close or delete"
   - id: d2
     item: "the module documents describe DeliveryGit, GitHubClient, CiVerdict and the deliver job with its states; the diagrams render"
   - id: d3

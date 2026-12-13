@@ -1,6 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t1-verdict-core
-title: "CiVerdict: a pure function from one read of the pull request to wait, green, red, conflict, no checks, head moved, pr closed, pr merged or bad read, with the vectors of pr-gate"
+title: "CiVerdict: a pure function from one read of the pull request to wait, green, red, conflict, no checks, checks unverified, head moved, pr closed, pr merged or bad read, with the vectors of pr-gate"
 kind: code
 complexity: 7
 dependsOn: []
@@ -25,4 +25,4 @@ dod:
   - id: d6
     item: "mergeable CONFLICTING is conflict at the first read; UNKNOWN is wait for at most 3 reads in a row and then a bad read; a pull request that somebody closed is the verdict pr-closed and one that somebody merged is pr-merged: both end the wait at once, whatever the checks say, and each is an outcome of its own"
   - id: d7
-    item: "the expected set comes from the read of s1; when that read is refused for a missing right the set is unknown, and then EVERY reported check must conclude success: skipped and neutral do not count as a pass in this case; the answer says \"the required checks could not be read: every reported check had to pass\", and the vectors hold a skipped and a neutral check that make it red"
+    item: "the expected set comes from the read of s1; when that read is refused for a missing right the set is unknown, and the verdict can then NEVER be green: a reported check that did not conclude success (skipped and neutral too) is red, and when every reported check concluded success the verdict is checks-unverified, a non-green outcome of its own with the words \"the required checks could not be read, so green is not proven\"; the vectors hold each case"

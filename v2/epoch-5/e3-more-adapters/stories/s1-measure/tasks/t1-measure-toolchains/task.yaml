@@ -14,7 +14,7 @@ dod:
   - id: d2
     item: "M1 rust: cargo fetch --locked with the network; cargo build --locked --offline and cargo test --locked --offline without it; the file names each folder cargo and rustc read (the toolchain) and each folder they write (the registry cache, the target folder), and if this machine has a rustup folder or a plain toolchain"
   - id: d3
-    item: "M2 python: uv sync --locked with the network into a job folder; uv run --no-sync pytest without it; the file names the uv binary, the interpreter folder that uv manages, the cache folder and the environment folder"
+    item: "M2 python: uv sync --locked with the network into a job folder; uv run --no-sync pytest without it; the file names the uv binary, the interpreter folder that uv manages, the cache folder and the environment folder; and for a uv workspace of two members where the tests of one import the other: which sync installs every member, which runs the tests of one member and of all (--all-packages, --package), and what a sync without them leaves out"
   - id: d4
     item: "M3: the file says for each tool which files under its home folder hold a login (the cargo credentials file, the uv and pip configuration files) and proves with one command in the unit that the smallest set does not make any of them readable"
   - id: d5

@@ -1,8 +1,9 @@
 # Budget — coai v2 epoch 5 "Reach": at most 50 hours
 
-> Status: **plan only, nothing built, 2026-12-13. NOT approved.** Plan gate round 1 (2026-12-13, run by the lead): every
-> finding on the four epics was accepted and is in the SPECs and the tasks; section 10 says what that did to the hours.
-> Round 2 was not run yet.
+> Status: **plan only, nothing built, 2026-12-13. NOT approved.** The lead ran two rounds of the plan gate on
+> 2026-12-13. Round 1: revise; every finding accepted (section 10). Round 2: E1 good_enough, E2 good_enough, E3
+> proceed, E4 good_enough; 33 findings accepted and 1 rejected with its reason; all are in the SPECs and the tasks
+> (section 11). This is the text for the owner.
 > Written by the planner with the four SPECs, while epoch 4 is being finished. **No product code of epoch 5 is written
 > before epoch 4 E2 closes** (the owner's decision of 2026-12-12). Hour 0 is the first code of epoch 5; it is not set.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into
@@ -16,8 +17,8 @@
 |---|---|---|---|
 | 1 | **E3: build Rust and Python now, and move PHP and Java later?** This changes the title and the doneWhen line of E3 and the title and the `proves` line of the epoch (the lines are in section 0). | **Yes.** | Four stacks are about 52 h of story work for E3 alone; with the other epics that leaves no reserve inside 50 h. PHP and Java need tools that are not on this machine, and none of your 73 repositories is a PHP or Java project. Both consultants chose this cut (consult `1ee604e4…`). Know this: Python is built for uv projects with a lock file, and **none of your repositories has a `uv.lock` today** (4 have a `Cargo.lock`). If you want only what you use now, the smaller answer is "Rust only" (about 10 h less). |
 | 2 | **E4: will you make one private scratch repository on GitHub for the real proof?** It needs one workflow on pull requests that ends in under a minute, and a rule of the default branch that requires it. | **Yes.** Without it E4 is reported as "not proven live". | A fake `gh` cannot prove that a detached job pushes and opens a pull request with the stored login. Both consultants: a private scratch repository; never this public repository (consult `5aed5905…`). |
-| 3 | **May frames of episode 1 go to outside vendors for review, and to which: Claude (Anthropic), agy (Google), codex (OpenAI)?** Your study says you decide this for each vendor before the first picture round. Planned: two frames in a call, at most 60 calls for the measure and 6 for the E1 proof. | **Yes for all three, episode 1 only.** | The measure compares vendors; with one vendor it says little. Episodes 1 to 4 are material you allowed to be public (2026-11-10). Without a yes, E1 is proven on synthetic pictures only and the visual half of E2 doneWhen line 1 stays open. |
-| 4 | **When may `studio review ingest` write into the real issue log?** | **Not inside the epoch.** The measure and the proof write into a scratch copy of the Studio. You read the results; then the same command writes the same recorded round. | The log cannot delete a row and is your work queue, and the measure contains clean seams on purpose, so some accepted findings can be wrong. Both consultants (consult `13d2b3d3…`). |
+| 3 | **May frames of episode 1 go to outside vendors for review, and to which: Claude (Anthropic), agy (Google), codex (OpenAI)?** Your study says you decide this for each vendor before the first picture round. Planned: two frames in a call, at most 60 calls for the measure, 6 for the E1 proof and about 6 for the end-to-end proof of E2. | **Yes for all three, episode 1 only.** | The measure compares vendors; with one vendor it says little. Episodes 1 to 4 are material you allowed to be public (2026-11-10). Without a yes, E1 is proven on synthetic pictures only and the visual half of E2 doneWhen line 1 stays open. Two measures run **before** any frame is sent, on synthetic material: whether a vendor's picture launch can read files outside its folder (E1 SPEC §D), and whether a vendor's launch is closed for a role file of a repository (E2 SPEC §A). A vendor that fails the second is not asked in the Studio measure; the results name it. |
+| 4 | **When may `studio review ingest` write into the real issue log?** | **Not inside the epoch.** The measure and the write proof use a scratch copy of the Studio. The real database is only **read**: the dossier of the known seam is made from it, reviewed, and kept for you with a hold (a file in the dossier folder, not a row). You read the results; then the same command writes the same recorded round. | The log cannot delete a row and is your work queue, and the measure contains clean seams on purpose, so some accepted findings can be wrong. Both consultants (consult `13d2b3d3…`). |
 | 5 | **Who merges the pull requests of `jinx_studio` in this epoch?** The repository has no CI. | **The agent merges its own pull request** after the Studio tests are green and the coai gate of that pull request ended, as in this repository. | Waiting for a person for each of about 4 pull requests would use the reserve. |
 | 6 | **The plan ledger.** Your yes to question 1 is one ledger entry with the approval. It is the second change since the re-review of 2026-12-12 (entry 3.3 on the E2 branch is the first), so the rule stops the plan for a whole re-review. | **The lead does the re-review together with the plan gate of epoch 5, before hour 0.** No extra action from you, apart from the yes to question 1 (the plan gets smaller, and the rule asks you then). | `common/planning-docs.md`: at the second change the whole plan is read again. |
 
@@ -31,7 +32,7 @@ and never merges (E4 SPEC §1); only accepted findings become issues (E2 SPEC §
 Studio of the owner), it checks two more languages, and it delivers a finished work run to GitHub and waits for CI.
 
 **The epoch is done when** each epic meets every `doneWhen` line of its `epic.yaml`, each with evidence in a results
-file, and: the full test runs of `src_mcp` are green on main; no file of `src_vs_code` changed, or, if one changed, the
+file, and: the full test runs of `src_mcp` are green on main; no packaged file of `src_vs_code` changed (one test file is added by E1), or, if one changed, the
 start measurements M1 and M2 were taken again and the start stays under 2 seconds; nothing in the new code waits for a
 person; every failure that a person must know about is a notice.
 
@@ -53,46 +54,48 @@ sections "Build order".
 | Constraint | Where |
 |---|---|
 | At most 50 h | this file |
-| Start in VS Code at most 2 s | no epic changes `src_vs_code`. The one place where the extension reads a changed answer (`providers`, E1) is proven with the released parser |
+| Start in VS Code at most 2 s | no epic changes a packaged file of `src_vs_code`. The one place where the extension reads a changed answer (`providers`, E1) is proven with the parser of the extension itself: one test file is added under `src_vs_code/src/test` (E1 s3 t3), which the package leaves out |
 | The existing UI kit | no new page in this epoch. Every later page that the SPECs name uses kit 0.2.0 |
-| Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (13 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
+| Auto mode only; failures go to notifications | E4: every end of a delivery is a notice (15 outcomes, a test walks them). E1 and E2: a skipped row and a skipped picture are in the answer. Nothing waits for a person |
 | Questions go to a consultant first | seven consultations were made for this plan (section 9); six questions are left for the owner (above) |
 
 ## 1. The result
 
 | | Hours |
 |---|---|
-| The longest lanes (E2 and E4), wall clock | 37.25 |
+| The longest lane (E4), wall clock | 37.75 |
 | The merge tail (four merges into main in a row; the last check of main) | 2.0 |
-| **Planned end** | **39.25** |
+| **Planned end** | **39.75** |
 | Reserve for CI and gates, 20% of 50 | 10.0 |
-| End with the whole reserve used | 49.25 |
-| Not assigned | 0.75 |
+| End with the whole reserve used | 49.75 |
+| Not assigned | 0.25 |
 | **The owner's limit** | **50.0** |
 
-Work of all agents together: 121.25 h of story work and 37.5 h of gates, CI and merges, in 4 lanes with at most 7
-agents. **The plan fits, with 0.75 h to spare outside the reserve.** Before round 1 of the plan gate it ended at hour
-35.25 (section 10). A later round that adds hours needs a cut of section 5, or the option of section 5 for the E4 lane.
+Work of all agents together: 136.5 h of story work and 37.75 h of gates, CI and merges, in 4 lanes with at most 7
+agents. **The plan fits, with the whole reserve of 10 h and 0.25 h to spare.** No cut of section 5 was taken. Before
+round 1 of the plan gate it ended at hour 35.25, after round 1 at hour 39.25 (section 10), after round 2 at hour 39.75
+(section 11). Round 2 added 15.25 h of story work and half an hour of wall clock: two changes of the lanes pay for the
+rest (section 11). **Nothing is left to absorb a third round**: more scope now means a cut of section 5.
 
 ## 2. The hours of each story
 
 | Epic | Stories (hours) | Story work | Tasks |
 |---|---|---|---|
-| [E1 picture attachments](e1-attachments/SPEC.md) (MVP) | s1-measure 3.5 · s2-intake 7.5 · s3-delivery 9.5 · s4-proof 4.5 | 25.0 | 12 |
-| [E2 Studio review roles](e2-studio-roles/SPEC.md) | s1-roles-on-request 6.5 · s2-studio-dossier 6 · s3-studio-ingest 8 · s4-seam-roles-text 3 · s5-visual-measure-proof 6.5 | 30.0 | 15 |
-| [E3 rust and python](e3-more-adapters/SPEC.md) | s1-measure 3.5 · s2-stack-table 6.25 · s3-boundary 6.5 · s4-rust 7 · s5-python 6.5 · s6-proof 4.25 | 34.0 | 17 |
-| [E4 git, PR, CI](e4-git-pr-ci/SPEC.md) | s1-measure 4 · s2-pr-text 5 · s3-push-and-pr 9 · s4-ci-wait 8.5 · s5-notices-proof 5.75 | 32.25 | 14 |
-| **Sum** | 20 stories | **121.25** | **58** |
+| [E1 picture attachments](e1-attachments/SPEC.md) (MVP) | s1-measure 4.25 · s2-intake 7.75 · s3-delivery 10.25 · s4-proof 4.75 | 27.0 | 12 |
+| [E2 Studio review roles](e2-studio-roles/SPEC.md) | s1-roles-on-request 8.75 · s2-studio-dossier 6.75 · s3-studio-ingest 11 · s4-seam-roles-text 3 · s5-visual-measure-proof 7.5 | 37.0 | 16 |
+| [E3 rust and python](e3-more-adapters/SPEC.md) | s1-measure 3.75 · s2-stack-table 6.25 · s3-boundary 7.25 · s4-rust 7.25 · s5-python 7.5 · s6-proof 4.5 | 36.5 | 17 |
+| [E4 git, PR, CI](e4-git-pr-ci/SPEC.md) | s1-measure 4 · s2-pr-text 5.5 · s3-push-and-pr 10.5 · s6-ci-verdict 3.25 · s4-ci-wait 6.25 · s5-notices-proof 6.5 | 36.0 | 14 |
+| **Sum** | 21 stories | **136.5** | **59** |
 
 The hours of a lane outside the stories:
 
 | Epic | Plan gate | Security verify | Code gate | CI, 2 fix rounds | Full runs behind the lock | Merge | Sum | **Lane** |
 |---|---|---|---|---|---|---|---|---|
-| E1 | 1 | 1.25 | 2 | 2 | 1.75 | 0.75 | 8.75 | **33.75** |
-| E2 | 1 | 1.25 | 3 (2 here, 1 for the Studio pull requests) | 2 | 1.75 | 1.25 (0.75 here, 0.5 Studio) | 10.25 | **37.25** |
-| E3 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **33.5** |
-| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **37.25** |
-| **Sum** | | | | | | | **37.5** | |
+| E1 | 1 | 1.25 | 2 | 2 | 1.75 | 0.75 | 8.75 | **36.75** |
+| E2 | 1 | 1.5 | 3 (2 here, 1 for the Studio pull requests) | 2 | 1.75 | 1.25 (0.75 here, 0.5 Studio) | 10.5 | **35.5** |
+| E3 | 1 | 1.5 | 2 | 2 | 2.25 | 0.75 | 9.5 | **35.0** |
+| E4 | 1 | 1.5 | 2 | 2 | 1.75 | 0.75 | 9.0 | **37.75** |
+| **Sum** | | | | | | | **37.75** | |
 
 A lane is not story work plus the sum where stories run side by side (section 3). The hour of the plan gate in each
 lane is the gate of the epic plan; its two rounds of 2026-12-13 ran before hour 0 and are not counted twice.
@@ -101,34 +104,45 @@ lane is the gate of the epic plan; its two rounds of 2026-12-13 ran before hour 
 
 | Lane | Agents | How the hours run |
 |---|---|---|
-| E1 | 1 | plan gate 0–1 · s1 1–4.5 · s2 4.5–12 · s3 12–21.5 · s4 21.5–26 · gates, CI, merge 26–33.75 |
-| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–7.5, s4 7.5–10.5 · B: s2 1–7, s3 7–15 · **wait for E1 s3 (hour 21.5)** · s5 21.5–28 · gates, CI, merges 28–37.25 |
-| E3 | 2 | plan gate 0–1 · A: s1 1–4.5 · B: s2 1–7.25 · s3 7.25–13.75 · A: s4, B: s5 13.75–20.75 · s6 20.75–25 · gates, CI, merge 25–33.5 |
-| E4 | 2 for the first stories, then 1 | plan gate 0–1 · A: s1 1–5 · B: s2 1–6 · s3 6–15 · s4 15–23.5 · s5 23.5–29.25 · gates, CI, merge 29.25–37.25 |
+| E1 | 1 | plan gate 0–1 · s1 1–5.25 · s2 5.25–13 · s3 13–23.25 · s4 23.25–28 · gates, CI, merge 28–36.75 |
+| E2 | 2 (A in this repository, B in `jinx_studio`) | plan gate 0–1 · A: s1 1–9.75, s4 9.75–12.75 · B: s2 1–7.75, s3 7.75–18.75 · **in the wait for E1 s3 (hour 23.25)**: A: the code gate of the coai half 1.5, the security verify of stories 1 to 3 1.0, one full run 0.75; B: the gates 1.0 and the merges 0.5 of the Studio pull requests · the merge of the E1 branch and s5 23.25–30.75 · the rest (security verify of s5 0.5, the code gate of the change 0.5, CI 2, full runs 1.0, merge 0.75) 30.75–35.5 |
+| E3 | 2 | plan gate 0–1 · A: s1 1–4.75 · B: s2 1–7.25 · s3 7.25–14.5 · A: s4 14.5–21.75, B: s5 14.5–22 · s6 22–26.5 · gates, CI, merge 26.5–35.0 |
+| E4 | 2 until hour 9.75, then 1 | plan gate 0–1 · A: s1 1–5 · B: s2 1–6.5 · A: s3 6.5–17 · **B: s6 (the verdict) 6.5–9.75** · s4 17–23.25 · s5 23.25–29.75 · gates, CI, merge 29.75–37.75 |
 
-- At most 7 agents work at once, in the first 7 hours; the owner's limit is 8 (2026-12-06). The memory of WSL is
+- At most 7 agents work at once, in the first 9.75 hours; the owner's limit is 8 (2026-12-06). The memory of WSL is
   watched; every test run has the memory cap of the owner (2026-12-05).
 - **The build lock**: one full test run of `src_mcp` at a time on this machine. The lanes plan about 3 full runs each;
   the hours "behind the lock" hold the queue.
-- **E1 → E2**: E2 story 5 needs the picture round of E1 (E1 s3). In the wait (hours 10.5 to 21.5 for agent A, 15 to
-  21.5 for agent B) the E2 agents run the code gate of the coai half and the gates of the Studio pull requests; that
-  slack is not counted as a gain.
-- **Shared files**: E1 and E2 both change `Tools.cs`, `PanelService.cs`, `ServerJsonContext.cs` and `SessionState.cs`
-  (two arguments of one tool, and the record of a round). E1 merges first; E2 merges main and solves it. E3 and E4
-  share no file with them or with each other, apart from the documents (`README.md`, `ARCHITECTURE.md`, `server.md`),
-  which are merged by hand.
+- **E1 → E2**: E2 story 5 needs the picture round of E1 (E1 s3). At hour 23.25 the E2 branch of this repository
+  **merges the E1 branch at the commit where E1 s3 is green** (a merge, no rebase, no force; 0.5 h inside E2 s5); the
+  binary of the measure is built from that merge (E2 SPEC §I). In the wait (hours 12.75 to 23.25 for agent A, 18.75
+  to 23.25 for agent B) the E2 agents run the gates that do not need E1: 4.75 h of the lane's 10.5 h. Since round 2
+  this is counted (it was slack before): the wait is 10.5 h and 4.5 h long, so the work fits it with room.
+- **E4, two agents**: the pure verdict is story 6 and is built by the second agent beside story 3 (the option that
+  this budget named after round 1). The second agent is free after hour 9.75; that is not counted as a gain.
+- **The order of the merges into main: E3, E1, E2, E4.** E1 lands before E2. E4 lands last.
+- **Shared files.** `src_mcp/src/Tools.cs` is changed by **three** epics: E1 and E2 add arguments to
+  `review_document`, E4 adds the tool `deliver_work`. E1 and E2 also both change `PanelService.cs`,
+  `ServerJsonContext.cs`, `SessionState.cs` and `RosterBuilder.cs` (two arguments of one tool, the record of a
+  round, who is asked). Each epic merges main before it lands and solves what it meets: E2 after E1, E4 after both
+  (its part of `Tools.cs` is one new method). E3 shares no code file with the others. E4 alone changes
+  `.github/workflows/release.yml` (one step in the job that verifies the published binary). The documents
+  (`README.md`, `ARCHITECTURE.md`, `server.md`) are changed by all four and are merged by hand.
 - **`jinx_studio`** is a second repository: its pull requests do not wait for the lock of this one. Its agent works in
   a worktree and with a scratch instance, never in the main checkout.
 
 ## 4. The critical path
 
-Two paths of the same length, 37.25 h, then the tail:
+The whole E4 lane, 37.75 h, then the tail: one agent after hour 9.75.
 
-- `E1 s1 → E1 s2 → E1 s3 → E2 s5 → E2 gates → E2 merge`: one hour lost on E1 before hour 21.5 is one hour lost for
-  the epoch.
-- the whole E4 lane: one agent after hour 6.
+| Path | Ends at | Float against E4 |
+|---|---|---|
+| the E4 lane | 37.75 | 0 |
+| the E1 lane | 36.75 | 1.0 |
+| `E1 s1 → E1 s2 → E1 s3 → the merge into E2 → E2 s5 → E2 gates` | 35.5 | 2.25; it lands after E1, so 1.0 in practice |
+| the E3 lane | 35.0 | 2.75 |
 
-E1 has 3.5 h of float after its story 3, and E3 has 3.75 h.
+One hour lost on E1 before hour 23.25 is one hour lost for E2 too.
 
 ## 5. The reserve, the checkpoints, the next cuts
 
@@ -137,29 +151,28 @@ The reserve is 10 h (20% of 50). It is for CI rounds and gate rounds beyond the 
 | Checkpoint | What must be true | If not |
 |---|---|---|
 | Hour 6 | the three measure stories (story 1 of E1, E3 and E4) have their results files | the lane whose measure failed takes its fallback: codex skipped (E1); "ssh origin refused, https only" or the owner question about the environment (E4); the stack whose boundary is not safe stops (E3) |
-| Hour 21.5 | E1 s3 works: a picture round with FakeCli rows | E2 s5 starts later; cut 1 and cut 2 below are taken |
-| Hour 29.25 | all story work is done | the cuts below, in order |
+| Hour 10 | E2 s1 t4: the real test of the closed launch has a result for each vendor | a vendor that failed runs no repository role; the measure is planned without it |
+| Hour 23.25 | E1 s3 works: a picture round with FakeCli rows; the E2 branch merged it | E2 s5 starts later; cut 2 below is taken |
+| Hour 30.75 | all story work is done | the cuts below, in order |
 | Hour 42 | everything is merged, or the list of what is not | stop: report, and ask the owner before hour 50 |
 
-The next cuts, in this order. None of them changes a `doneWhen` line:
+The next cuts, in this order. None of them changes a `doneWhen` line. A cut helps the end only when it is on the lane
+that is late; the lane is named.
 
 | # | Cut | Saves | What is said then |
 |---|---|---|---|
-| 1 | E4 s5 t3: the real proof on GitHub | 1.5 h | "not proven live", as the task itself allows |
-| 2 | E2 s3 t4: `studio review prune` and the hold | 1.5 h | nothing is pruned in this epoch, so no bundle that waits can be lost; the growth row says "removed by hand" and a todo is written |
-| 3 | E1 P5 at 20 MB: the sizes 1 MB and 5 MB stay, and `maxBytes` is then at most 5 MB | 0.5 h | the limit in the README is the tried one |
-| 4 | E3 s6 t2: the warm times of the proof (the second runs) | 0.25 h | the results name what was not measured |
+| 1 | E4 s5 t3: the real proof on GitHub | 1.5 h (E4, the longest lane) | "not proven live", as the task itself allows |
+| 2 | E2 s3 t4: `studio review prune`; the claim of a round (`--hold`) stays | 2 h (E2) | nothing is pruned in this epoch, so no bundle that waits can be lost; the growth row says "removed by hand" and a todo is written |
+| 3 | E1 P5 at 20 MB and the total of 50 MB: the sizes 1 MB and 5 MB stay; `maxBytes` is then at most 5 MB and `maxTotalBytes` the largest sum that P3 delivered | 0.5 h (E1) | the limits in the README are the tried ones |
+| 4 | E3 s6 t2: the warm times of the proof (the second runs) | 0.25 h (E3) | the results name what was not measured |
 
 **Not a cut: M4 and M5 of the E3 measure** (the cache sizes, the retained total, which repositories are accepted).
 They are mandatory: the storage bound of E3 is built from them. Without them s3 t3 of E3 is not done and the epic is
-not done (plan gate round 1).
-
-An option that is not a cut: the pure `CiVerdict` of E4 (s4 t1, about 3 h) can be built by the second E4 agent while
-story 3 runs, when the lead moves that task before story 3. It shortens the E4 lane by about 3 h and changes no
-content. It is not done in this plan, because the findings of round 1 name the tasks by their numbers.
+not done (plan gate round 1). **Not a cut either: the real test of the closed launch** (E2 s1 t4) and **the
+confinement probe** (E1 P6): they are the proof behind two security rules.
 
 A cut that **needs the owner** (it changes a `doneWhen` line or the meaning of a result): Python out of E3 (about
-11 h); one round for each case of the visual measure and not two (the rule of use then has no meaning); the Studio
+12 h); one round for each case of the visual measure and not two (the rule of use then has no meaning); the Studio
 half of E2 without the ingest. The Studio epics E1 and E2 are cut last ("work with my jinx studio first").
 
 ## 6. Cut to fit: what moves later
@@ -180,14 +193,15 @@ The checklist of the owner (each line is a thing only the owner can do or say):
 
 1. Epoch 4 E2 is closed (the decision of 2026-12-12).
 2. The answers to the six questions above.
-3. For question 2: the scratch repository exists; `gh` on this machine is logged in with the right to push there and
-   to re-run a workflow.
+3. For question 2: the scratch repository exists; `gh` on this machine is logged in with the right to push there, to
+   re-run a workflow and to read the rules of its default branch (without that read no delivery can end green: E4 SPEC
+   §D, `checks-unverified`).
 4. For question 3: the yes for each vendor, or the no.
 5. The agy quota is there (the plan gate of epoch 4 ran with codex only, because it was spent).
 
 The checklist of the lead:
 
-1. The coai plan gate on the four `EPIC_BUNDLE.md` files. Round 1 is done and folded in (section 10); round 2 is next.
+1. The coai plan gate on the four `EPIC_BUNDLE.md` files. Rounds 1 and 2 are done and folded in (sections 10 and 11).
 2. The whole-plan re-review (question 6) and the ledger entry of the approval in [PLAN.md](../PLAN.md).
 3. The row of epoch 5 in the table "Epochs" of PLAN.md, with the yes to question 1.
 4. Nothing to install for Rust and Python: cargo 1.99.1 and uv 0.11.26 are on this machine. With a no to question 1:
@@ -204,7 +218,10 @@ The checklist of the lead:
 | 5 | **The boundary of the check unit is widened** for two toolchains. | Measured first; narrow read-only binds; witness tests; a security judgement of eight lines (E3 SPEC §E). A stack whose bind would open a login file stops |
 | 6 | **The real toolchain tests and the real GitHub proof do not run on CI.** | They run on this machine and are quoted in results files; skipped tests are counted in the output |
 | 7 | **A push is the first thing coai does that leaves the machine with code.** | Off by default; one branch, one remote, never forced; a secret scan before; no merge (E4 SPEC §C, §F) |
-| 8 | **A repository role file is repository text in the place of reviewer instructions.** | Only on a named call; the frame is coai text; the hash is shown; a reviewer has no write tool (E2 SPEC §E) |
+| 8 | **A repository role file is repository text in the place of reviewer instructions.** | Only on a named call; the frame is coai text; the hash is shown; the launch is closed outside the model (no write, no network), proven for each vendor by a real test; a vendor without the proof runs no repository role (E2 SPEC §A, §E) |
+| 13 | **A vendor fails a real security test** (the closed launch of E2, the confinement of E1). | It is a result, not a stop: that vendor runs no repository role, or gets pictures by the flag road with no read tool; the Studio measure then runs on fewer vendors and says so |
+| 14 | **No float is left for scope.** The plan ends at hour 39.75 with 0.25 h outside the reserve. | A third round of findings, or a slip of the E4 lane, takes cut 1 first; the reserve stays for CI and gates |
+| 15 | **A delivery can end `checks-unverified` on every repository where the rules of the base branch cannot be read.** | The measure of E4 looks for a read that works without the admin right; the README says what the outcome means |
 | 9 | **The agy quota.** | A vendor without quota is recorded as unmeasured or not asked; the results say so |
 | 10 | **The ledger**: this plan is the second change since the last re-review. | Question 6: the re-review is done before hour 0 |
 | 11 | **`v2/PLAN.md` is changed on the branch of epoch 4 E2 too.** | This plan adds one new subsection only and touches no line that the E2 branch changes; a trial merge was clean (section 9) |
@@ -220,13 +237,13 @@ The checklist of the lead:
   them the agy row timed out): where the Studio roles live `6e16b9d8…`; the scope of E3 `1ee604e4…`; the delivery
   switch and guards `694c2386…`; which findings become issues `6c53414b…`; the design of the measure `f6485b69…`
   (codex only); the real proof of E4 `5aed5905…`; the first write into the real log `13d2b3d3…`.
-- `validate_work` accepts the tree (5 epochs, 24 epics, 92 stories, 311 tasks; the limits hold). It was run with a
+- `validate_work` accepts the tree (5 epochs, 24 epics, 93 stories, 312 tasks; the limits hold). It was run with a
   binary built from another branch of this repository on 2026-12-13, because the released binaries do not have the
   mode. One note stays: the word "key" in the task of the `review_run` table (it is the column `client_key`).
-- A trial merge of this branch with `origin/feat/v2-ep4-e2` (at `82a80442`) and with `origin/main` (at `62f7dc2c`) was
+- A trial merge of this branch with `origin/feat/v2-ep4-e2` (at `82a80442` for the first plan, at `b5876db5` after round 2) and with `origin/main` (at `62f7dc2c`) was
   clean (`git merge-tree`, nothing written to a branch): the new subsection of PLAN.md lands between "The plan of
   epoch 4" and "Growth surfaces", and the ledger lines of the E2 branch are untouched.
-- **Not done:** round 2 of the coai plan gate (the lead runs it); a security verify of the plan; any measurement. No hour is
+- **Not done:** a third round of the coai plan gate on the text as it is now (round 2 ended good_enough or proceed on all four, so the gate asks for none); a security verify of the plan; any measurement. No hour is
   measured. The EPIC_BUNDLE.md files were made by a small script of the planner in the shape of the epoch 4 bundles
   (the repository has no generator for them); `v2/_gen/v2-spec.json` was not updated (it was not updated for epoch 4
   either).
@@ -248,3 +265,36 @@ The planned end went from hour 35.25 to hour 39.25 (the E2 lane +4.0 through E1 
 lane +6.25). The reserve stays 10 hours. Nothing was cut to pay for the findings. One cut of section 5 was changed
 (cut 4 no longer touches M4 and M5 of the E3 measure) and one was replaced (the note of E1 s3 t4 is now a rule of the
 gate; the prune of E2 is cut together with its hold). 0.75 h is left outside the reserve.
+
+## 11. What plan gate round 2 (2026-12-13) did to the hours
+
+The lead ran round 2 on the four bundles of commit `dd133bf0`. Verdicts: E1 good_enough, E2 good_enough, E3 proceed,
+E4 good_enough. Accepted: 7 of 8 on E1, 10 on E2, 6 on E3, 10 on E4. Rejected: one on E1 (a full decode of every
+picture; the reason is in E1 SPEC §B). Each SPEC lists its findings and where each one is, in its last section. No
+`doneWhen` line changed.
+
+| Epic | Story work before | After | Change | Tasks | The main cost |
+|---|---|---|---|---|---|
+| E1 | 25.0 | 27.0 | +2.0 | 12 → 12 | the confinement probe and what the delivery does with its result; the verified total of one launch; the non-blocking open; the two compatibility proofs by a named mechanism |
+| E2 | 30.0 | 37.0 | +7.0 | 15 → 16 | the closed launch of a repository role with a real test for each vendor (new task s1 t4, 2 h); the destination and the current seam bound at the ingest; a claim for each round, the lock and the races of hold and prune; the pinned contract of `--findings`; the merge of E1 and the read-only half of the proof |
+| E3 | 34.0 | 36.5 | +2.5 | 17 → 17 | the storage limit of a job, enforced; uv workspaces (measure, member selection, a real fixture); the reader for a missing interpreter |
+| E4 | 32.25 | 36.0 | +3.75 | 14 → 14 (5 → 6 stories) | the scan bound to the target branch with its memory; two new outcomes; the recovery of `queued` and `checking`; the merge commit of the base branch; the seam check in the release workflow |
+| **Sum** | 121.25 | 136.5 | **+15.25** | 58 → 59 | |
+
+The lane hours outside the stories went from 37.5 to 37.75 (the security verify of E2 has one more task).
+
+**How 15.25 h of work became half an hour of wall clock.** The planned end went from hour 39.25 to hour 39.75. Two
+changes of the lanes pay for the rest; neither removes content:
+
+| Change | Effect |
+|---|---|
+| E4: the pure verdict (it was s4 t1) is story 6, built by the second agent beside story 3. Section 5 named this option after round 1 | the E4 lane is 37.75 and not 41.0 |
+| E2: the gates that do not need E1 run in the wait for E1 story 3 (4.75 h). Before, that wait was slack that the plan did not count | the E2 lane is 35.5 and not 40.25 |
+
+**Nothing was cut.** The four cuts of section 5 are still there for the epoch itself; cut 2 changed (the claim of a
+round stays, because the proof of E2 uses it; only the prune can go). The reserve stays 10 hours. 0.25 h is left
+outside it, so the plan has no room for more scope (risk 14).
+
+Two things in the tasks are the planner's own and were not asked by the gate; the SPECs mark them: the memory of the
+secret scan (E4 SPEC §C; without it finding e makes every first delivery scan the whole history), and the test file
+under `src_vs_code/src/test` (E1; the mechanism that finding c asks for needs the parser of the extension).

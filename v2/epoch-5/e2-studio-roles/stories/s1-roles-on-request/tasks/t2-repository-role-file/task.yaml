@@ -23,6 +23,8 @@ dod:
   - id: d4
     item: "the role is never written to the settings, never listed by the roles answer and never used in a round of another repository or of another stage"
   - id: d5
-    item: "the answer and the round record mark each role as device or repository, and hold the sha256 and the size of a repository role text; when the text of a repository role differs from the round before, the answer has one note that says so"
+    item: "a repository role runs only on a provider row whose launch is proven closed by task t4 (no write, no network, enforced outside the model); every other row is skipped for that role with a note, and the call is refused when no row is left"
   - id: d6
+    item: "the answer and the round record mark each role as device or repository, and hold the sha256 and the size of a repository role text; when the text of a repository role differs from the round before, the answer has one note that says so"
+  - id: d7
     item: "the reviewers sentence of the answer names a repository role as repo:<Id>, so that a reader never takes it for a built-in check"

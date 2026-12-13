@@ -11,7 +11,7 @@ files:
   - src_mcp/tests/fixtures/toolchain/README.md
 dod:
   - id: d1
-    item: "the fixture folder gets recorded output, each from a real run of the measure: a rustc compile error, a failed cargo test (one test, and three tests in two crates), a cargo test with zero tests, a cargo fetch that could not resolve; a failed pytest (an assert, an exception, a collection error), a pytest with zero tests, a uv sync whose lock file does not match"
+    item: "the fixture folder gets recorded output, each from a real run of the measure: a rustc compile error, a failed cargo test (one test, and three tests in two crates), a cargo test with zero tests, a cargo fetch that could not resolve; a failed pytest (an assert, an exception, a collection error), a pytest with zero tests, a uv sync whose lock file does not match, and a uv sync and a uv run for an interpreter version that is not installed, with the pins of s3 t1 set (what uv prints when it may neither download one nor use the system Python)"
   - id: d2
     item: "each file starts with the command line and the tool version that made it, like the dotnet and node recordings do"
   - id: d3

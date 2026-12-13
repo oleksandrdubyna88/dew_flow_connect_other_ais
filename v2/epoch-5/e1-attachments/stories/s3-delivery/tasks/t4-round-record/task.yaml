@@ -29,4 +29,4 @@ dod:
   - id: d7
     item: "a test walks one session: a picture round; a call without attachments (refused, and no round is made); the same with noAttachments: true (a text round); the pictures again with one changed file (a round with the note)"
   - id: d8
-    item: "a session file that an older coai-mcp reads still loads: the new member is optional and a test reads a new file with the reader of the released version"
+    item: "a session file that the new code wrote is still read by the old reader, by a named mechanism: a frozen copy of the session types as they are at the start commit of the epic (one file of the test project, named with that commit) deserialises a session file with a picture round in it; the new member is skipped and no other value is lost"

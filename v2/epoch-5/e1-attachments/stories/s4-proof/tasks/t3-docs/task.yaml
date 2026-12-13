@@ -17,7 +17,7 @@ files:
   - v2/architecture/server.md
 dod:
   - id: d1
-    item: "README.md says what attachments are for, the limits (8 pictures, 20 MB each, 50 MB together, png, jpg and webp), the lower limits of each vendor from the shipped record, the argument noAttachments, how long a staged picture can stay after a kill (the bound of s2 t3), which vendors read them and what a skipped row and a skipped picture look like in the answer"
+    item: "README.md says what attachments are for, the limits (8 pictures, 20 MB each, 50 MB together, png, jpg and webp), the lower limits of each vendor from the shipped record (the size of one picture, the count and the total of one launch), the result of the confinement probe for each vendor and, for a vendor marked reads-outside, what its picture launch can read and with which flags it runs, the argument noAttachments, how long a staged picture can stay after a kill (the bound of s2 t3), which vendors read them and what a skipped row and a skipped picture look like in the answer"
   - id: d2
     item: "research/module_tests.md lists the new scenarios; the module documents name AttachmentReader, PictureStaging and PictureCapabilities and their diagrams render"
   - id: d3

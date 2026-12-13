@@ -2,7 +2,7 @@
 id: t2-ingest-command
 title: "The command studio review ingest: read the recorded round from coai, map the accepted findings to issues, write each once"
 kind: code
-complexity: 7
+complexity: 8
 dependsOn:
   - t1-review-run-table
 parallel: false
@@ -14,20 +14,24 @@ dod:
   - id: d2
     item: "before anything is written the command proves that the recorded round reviewed THIS bundle: the inputs field of the round (coai s1 t3) must hold the sha256 of dossier.md as the document, and its sent attachments must be, as a set of label and sha256, the cut labels of bundle.json (none for a bundle without frames); any difference, a bundle.json that changed after the round, a missing bundle folder and a coai-mcp whose answer has no inputs field are refused with the difference named, and no row is written"
   - id: d3
-    item: "only a finding whose resolution is accepted becomes an issue; a rejected one and one with no resolution are counted in the review_run row and are not written; a round that is not resolved yet is refused with the words to call resolve first"
+    item: "the destination comes from the reviewed document: the scene, and the media id, the clip hash and the frame number of both sides, are read from the identity block of dossier.md, whose hash the round holds; bundle.json must say the same in every field, and a difference in any one of them (the subject scene, the scene before, a media id, a clip hash, a frame number) refuses the ingest and names the field"
   - id: d4
-    item: "the mapping of a finding to an issue: the scene is ALWAYS the scene of --seam (the scene after the join, from bundle.json), also when the finding rests on the frame of the clip before; the author kind is consultant, the author name the providers of the finding (at most 80 characters), the stage seam; the text is the title, the why and the fix of the finding and one last line with the coai session and round"
+    item: "the seam must still be what was reviewed: the ingest computes the inputs sha of the seam again from the Studio database and the clip files as they are now, and refuses when it differs from the one of the identity block (a scene text that was edited, a clip that was replaced, a seam check that ran again after the review); the refusal says to make the dossier and the review again"
   - id: d5
-    item: "the label of a finding: a finding names a label when its title, its why or its fix holds a label of bundle.json as a whole word, without case; it names one label: that label; it names both, or none: B-first; the media id and the frame number of the issue are those of the chosen side in bundle.json, which holds them for both sides also when the bundle has no attachments or the picture of that label is missing; so an issue of a text-only round carries the clip and the frame of its side too"
+    item: "only a finding whose resolution is accepted becomes an issue; a rejected one and one with no resolution are counted in the review_run row and are not written; a round that is not resolved yet is refused with the words to call resolve first"
   - id: d6
-    item: "one transaction: the run row and every issue of a round are written in ONE write transaction of the Studio database; the run row with its unique round key goes first, then each issue (SceneIssueStore gets a method that adds inside an open write, with the same checks as Add); a failure at any point leaves no row of this round, and a round is so ingested completely or not at all"
+    item: "the mapping of a finding to an issue: the scene is ALWAYS the scene of --seam (the scene after the join: the subject scene of the identity block), also when the finding rests on the frame of the clip before; the author kind is consultant, the author name the providers of the finding (at most 80 characters), the stage seam; the text is the title, the why and the fix of the finding and one last line with the coai session and round"
   - id: d7
-    item: "the category is the tag in square brackets at the start of the finding title when it is one of the categories of the log; every other case is the category other, and the tag stays in the text"
+    item: "the label of a finding: a finding names a label when its title, its why or its fix holds a label of bundle.json as a whole word, without case; it names one label: that label; it names both, or none: B-first; the media id and the frame number of the issue are those of the chosen side in the identity block, which holds them for both sides also when the bundle has no attachments or the picture of that label is missing; so an issue of a text-only round carries the clip and the frame of its side too"
   - id: d8
-    item: "the client key of an issue is the first 32 hex characters of sha256 over the coai session, the round number and the ordinal of the finding: a second ingest of the same round finds the run row, writes nothing and says \"already ingested\"; two ingests of the same round at the same time end with one run row and each issue once; a new round on changed inputs has other values and writes new issues"
+    item: "one transaction: the run row and every issue of a round are written in ONE write transaction of the Studio database; the run row with its unique round key goes first, then each issue (SceneIssueStore gets a method that adds inside an open write, with the same checks as Add); a failure at any point leaves no row of this round, and a round is so ingested completely or not at all"
   - id: d9
-    item: "every text from coai is data: it is cut to the limits of the log (5000 characters), control characters are removed, and nothing of it is run or used as a path"
+    item: "the category is the tag in square brackets at the start of the finding title when it is one of the categories of the log; every other case is the category other, and the tag stays in the text"
   - id: d10
-    item: "--dry-run opens the database for reading only, writes nothing and prints each issue it would add with its client key and if that key is already there; with --hold <reason> a dry run that passed also claims the bundle for a later decision (s3 t4): that is a file in the bundle folder, not a row"
+    item: "the client key of an issue is the first 32 hex characters of sha256 over the coai session, the round number and the ordinal of the finding: a second ingest of the same round finds the run row, writes nothing and says \"already ingested\"; two ingests of the same round at the same time end with one run row and each issue once; a new round on changed inputs has other values and writes new issues"
   - id: d11
+    item: "every text from coai is data: it is cut to the limits of the log (5000 characters), control characters are removed, and nothing of it is run or used as a path"
+  - id: d12
+    item: "--dry-run opens the database for reading only, writes nothing and prints each issue it would add with its client key and if that key is already there; with --hold <reason> a dry run that passed also claims the bundle for a later decision (s3 t4): that is a file in the bundle folder, not a row"
+  - id: d13
     item: "an old coai-mcp that does not know the mode (exit 64), a round that is not recorded (exit 69) and a database that cannot be read (exit 74) each end the command with exit 1 and a sentence that names the cause; no issue is written"

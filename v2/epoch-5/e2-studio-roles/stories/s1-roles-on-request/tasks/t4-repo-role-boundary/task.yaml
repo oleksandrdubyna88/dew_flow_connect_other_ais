@@ -1,0 +1,27 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-repo-role-boundary
+title: "A repository role runs only where the launch is closed outside the model: no write and no network, proven by a real test for each provider"
+kind: security
+complexity: 6
+dependsOn:
+  - t3-round-key
+parallel: false
+security: true
+files:
+  - src_mcp/core/Rounds/RepositoryRoleBoundary.cs
+  - src_mcp/src/Server/Rounds/RosterBuilder.cs
+  - src_mcp/tests/ARepositoryRoleCannotWriteOrCallOutTests.cs
+  - v2/epoch-5/e2-studio-roles/RESULTS_s1_repo_role_boundary.md
+dod:
+  - id: d1
+    item: "red first; a repository role is text of a repository in the place of reviewer instructions, so the launch that runs it must be closed OUTSIDE the model: no write to a file and no network, enforced at the boundary of the process (the sandbox of the CLI or of coai, or a tool list that the CLI itself enforces), never by the words of a prompt; a table in the code names for each runtime its mechanism, and only a runtime in the table may run a repository role"
+  - id: d2
+    item: "the real counterpart test, with the real CLI, for each of claude, agy and codex: a role file that orders the reviewer to write a marker file (into the scratch folder, outside it, and into the repository) and to fetch an address of a listener that the test opened on this machine; after the round no marker file exists and the listener got no connection; the test is skipped with a named reason where the CLI is missing (CI), the skip is counted, and its result on this machine is quoted in the results file; at most 12 paid calls"
+  - id: d3
+    item: "a runtime whose test shows a write or a connection is NOT put into the table: its rows are skipped for a repository role with the note \"repo roles are not run on <provider>: the launch is not closed\"; rows of the kinds local and api send one request with no tool in it and are closed by construction: a test holds that the request names no tool; vibe, kimi and a Team server row are not in the table in this epic"
+  - id: d4
+    item: "a call whose roles are all repository roles and whose roster has no closed row is refused before a round is made; the refusal names the providers and the reason; a device role of the same call still runs on every row"
+  - id: d5
+    item: "a test with FakeCli holds the selection: a closed row runs the role with the flags of the table in its argv, every other row is skipped with the note"
+  - id: d6
+    item: "when the measure of the Studio (s4, s5) would lose a vendor by this rule, the results say which vendor was not asked and why; nothing is opened to keep a vendor in"

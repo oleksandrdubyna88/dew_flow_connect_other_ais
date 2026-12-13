@@ -13,7 +13,7 @@ files:
   - src_mcp/tests/ThePythonFailureReaderTests.cs
 dod:
   - id: d1
-    item: "red first, on the recordings of s1: a failed pytest gives the test id, the file, the line and the first lines of the assert; a collection error is a row of its own; zero tests is its own result and is not green (pytest says so with its own exit code, and the count is read also on exit 0); a sync whose lock file does not match is a restore failure with the uv message"
+    item: "red first, on the recordings of s1: a failed pytest gives the test id, the file, the line and the first lines of the assert; a collection error is a row of its own; zero tests is its own result and is not green (pytest says so with its own exit code, and the count is read also on exit 0); a sync whose lock file does not match is a restore failure with the uv message; a missing managed interpreter has a reader of its own: the digest row names the version that is asked for and the command uv python install, read from the recording of s1 t2, and a test holds it"
   - id: d2
     item: "the limits, the control characters and the row for an output that no reader knows are the same as for rust (s4 t3)"
   - id: d3

@@ -19,7 +19,7 @@ dod:
   - id: d3
     item: "the body that coai writes is ONE section between two marker lines that only coai writes (an opening and a closing HTML comment with a fixed name); a second pure function merges it into a body that exists: exactly one well-formed pair of markers: only the text between them is replaced; no marker: the section is added after the text that is there; a broken pair (one marker, two pairs, a nested pair): the body is NOT changed and the result says so; every word a person wrote outside the section stays, byte for byte; the vectors hold each case"
   - id: d4
-    item: "the limit of 60000 characters holds for the whole merged body: the section is cut further when the text of a person is long, and the text of a person is never cut"
+    item: "the limit of 60000 characters holds for the whole merged body: the section is cut further when the text of a person is long, down to a minimal section (the scope, the work id and the count of tasks); when the text of a person and the minimal section together pass the limit, or the text outside the markers alone already passes it, the body is NOT changed, the result says so and the caller makes a notice; the text of a person is never cut; the vectors hold both cases"
   - id: d5
     item: "a closing word before an issue reference (close, closes, closed, fix, fixes, fixed, resolve, resolves, resolved, in any case, also with a colon or a full repository name) is made harmless so that GitHub closes nothing, and a name with @ is written so that nobody is notified; the vectors hold each form, also \"does not close #12\""
   - id: d6

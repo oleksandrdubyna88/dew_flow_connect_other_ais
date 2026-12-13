@@ -14,12 +14,12 @@ files:
   - src_mcp/tests/ThePictureCapabilityRecordTests.cs
 dod:
   - id: d1
-    item: "shared/picture-capabilities.json has one row for each runtime of shared/runtime-capabilities.json (claude, codex, antigravity, local, api, vibe, kimi) and one for a Team server row: status measured, failed or unmeasured, the date, the delivery road, the formats, maxBytes (the verified size of P5), maxPictures (the verified count of P3), the heading of the results file and the measured version as history; no code reads the version to decide something"
+    item: "shared/picture-capabilities.json has one row for each runtime of shared/runtime-capabilities.json (claude, codex, antigravity, local, api, vibe, kimi) and one for a Team server row: status measured, failed or unmeasured, the date, the delivery road, the formats, maxBytes (the verified size of P5), maxPictures (the verified count of P3), maxTotalBytes (the verified sum of one launch, P5), the confinement of P6 (scratch-only or reads-outside), the heading of the results file and the measured version as history; no code reads the version to decide something"
   - id: d2
     item: "a runtime that t1 did not launch is unmeasured, never failed; only claude, agy and codex can be measured in this epic"
   - id: d3
     item: "the file is embedded in coai-mcp and read by one type (PictureCapabilities); nothing reads it from a repository or the data folder at run time"
   - id: d4
-    item: "red first: a test fails when a status is not one of the three legal words, when a measured row names no delivery road, no format, no maxBytes or no maxPictures, when maxBytes is above 20 MB or maxPictures above 8 (the limits of the intake), and when a runtime of the runtime list has no row"
+    item: "red first: a test fails when a status is not one of the three legal words, when a measured row names no delivery road, no format, no maxBytes, no maxPictures, no maxTotalBytes or no confinement, when maxTotalBytes is above 50 MB, when maxBytes is above 20 MB or maxPictures above 8 (the limits of the intake), and when a runtime of the runtime list has no row"
   - id: d5
     item: "the fixture folder holds the synthetic pictures of t1 (each below 20 KiB) and the broken files of P4, the png cut after its header among them"

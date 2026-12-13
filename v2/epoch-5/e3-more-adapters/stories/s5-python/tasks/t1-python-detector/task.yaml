@@ -21,6 +21,8 @@ dod:
   - id: d4
     item: "the detector finds WHERE pytest is named: the project dependencies, a dependency group or an extra of pyproject.toml, and that the lock file holds it; the definition records the place; pytest in two groups: the first by name is taken and the answer names it"
   - id: d5
-    item: "refused, each with its own sentence: pytest named nowhere in pyproject.toml (\"no test runner: add pytest to a dependency group\"), and pytest in pyproject.toml but not in the lock file (\"the lock file is behind: run uv lock\"); coai never installs a tool that the lock file does not name"
+    item: "member selection in a uv workspace, by the result of M2: the definition of a member check names the member for the sync and for the test (the package argument of the measure), and the definition of the whole workspace names every member (the all-packages argument); the affected members of a changed file are the member that holds it and the members that depend on it by a workspace source, as for rust; a change outside every member affects all"
   - id: d6
+    item: "refused, each with its own sentence: pytest named nowhere in pyproject.toml (\"no test runner: add pytest to a dependency group\"), and pytest in pyproject.toml but not in the lock file (\"the lock file is behind: run uv lock\"); coai never installs a tool that the lock file does not name"
+  - id: d7
     item: "the folders that are never searched for manifests get __pycache__ from the row of the stack; a folder whose name starts with a dot (.venv) is skipped already"

@@ -1,10 +1,10 @@
 # Spec — epoch 5, E4 "Git/PR/CI takeovers"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text (the last section). Round 2 was not run yet. Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
+> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; all 10 findings accepted and in the text (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
 > Scope: `src_mcp` (one new tool, one new detached role job, a git push with guards, a `gh` client, a pure verdict). No file of `src_vs_code` changes.
 > Written by the planner from `v2/`, the code at main `62f7dc2c` and the family tool `.agents/conventions/tools/pr-gate.mjs`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §11; the work run it follows: [epoch 3 E5](../../epoch-3/e5-work-scheduler/SPEC.md), section K.
-> Stories and tasks: the YAML tree under `stories/` (5 stories, 14 tasks, complexity sum 77, no task above complexity 7).
+> Stories and tasks: the YAML tree under `stories/` (6 stories, 14 tasks, complexity sum 77, no task above complexity 7; story 6 holds the verdict task that was s4 t1).
 
 ## 0. Goal, and what is there today
 
@@ -45,7 +45,8 @@ What is there today:
    login value.
 5. **Green is stricter than in `pr-gate`.** An expected check must conclude `success`. `pr-gate` counts `skipped` and
    `neutral` as a pass; the doneWhen line says "pass". For a check that is not expected, `skipped` and `neutral` do not
-   block, but only when the expected set could be read: when it could not, every reported check must be `success`.
+   block, but only when the expected set could be read: when it could not, the verdict is **never green**: a check
+   that is not `success` is red, and all `success` is the outcome `checks-unverified` (section D).
 6. **The verdict rules are ported, not called**: a pure function in `src_mcp/core` with a vectors file. The vectors
    name the `pr-gate` tests they come from, and each difference has its reason.
 7. Not built from server.md §11 in this epic: the coverage step, the audit step, the lock file drift check, the
@@ -74,7 +75,8 @@ checks flag; the tasks that were not merged, with the reason.
 | Rule | Value |
 |---|---|
 | Title | the scope title, at most 120 characters |
-| Body | fixed parts in a fixed order; at most 60000 characters for the whole merged body; tasks are cut from the end, each leaves one line; the text of a person is never cut |
+| Body | fixed parts in a fixed order; at most 60000 characters for the whole merged body; tasks are cut from the end, each leaves one line, down to a minimal section (the scope, the work id, the count of tasks); the text of a person is never cut |
+| **An overflow**: the text of a person and the minimal section together pass 60000 characters, or the text outside the markers alone passes it | the body is **not changed**; the result says so and the caller makes a notice |
 | A closing word before an issue reference ("closes #12", "fix: owner/repo#3", also "does not close #12") | made harmless: GitHub closes nothing |
 | A name with `@` | written so that nobody is notified |
 | A secret shape in any input text | replaced by a marker and counted; the caller makes a notice |
@@ -83,8 +85,13 @@ checks flag; the tasks that were not merged, with the reason.
 | Control characters, an HTML comment, a details tag | removed or written as text |
 | Evidence of one dod item | at most 600 characters |
 
-`DeliveryFacts` reads what the run merged from the run's own files and from the trailers of the first-parent line. A
-merge commit on the branch that the run did not make stops the delivery: the branch holds something else.
+`DeliveryFacts` reads what the run merged from the run's own files and from the trailers of the first-parent line.
+
+| A commit on the first-parent line | Result |
+|---|---|
+| has a trailer of this run, and its job is a job of this run | a task of the run |
+| a merge commit whose other parent is a commit of the base branch | **accepted without a trailer**: it is how a conflict with the base branch is resolved by hand. The facts list it as "merged the base branch", the body names it, and it is scanned like every commit |
+| anything else | the delivery stops: the branch holds something the run did not merge; the refusal names the commit |
 
 ## C. The deliver job (story 3)
 
@@ -113,7 +120,11 @@ The guards of the push (`DeliveryGit`, the one place in the product that can bui
 | How | one refspec. No force, no lease, no `--all`, `--mirror`, `--tags`, `--delete` can be built |
 | Hooks | the hardening of the coder git: no prompt, no hook of the repository (a pre-push hook is **not** run; the README says so) |
 | Configuration of the repository | a repository that sets `core.sshCommand`, a credential helper, `url.….insteadOf` or a `pushurl` is refused with the name of the member. Only the configuration of the person of this machine counts |
-| **The scan** | **every commit that the push would add to the remote** is scanned for secret shapes: the commits reachable from the scanned commit and from no head that the remote reports now; for each, the blobs it adds or changes against each parent, and its message. A secret that one commit adds and a later commit removes is found (a test). A hit refuses the push; the notice names the commit, the file and the shape, never the value. More than 5000 commits or 500 MB to scan: refused, "too much to scan" |
+| **The scan** | **every commit that the push would add** is scanned for secret shapes; for each, the blobs it adds or changes against each parent, and its message. A secret that one commit adds and a later commit removes is found (a test). A hit refuses the push; the notice names the commit, the file and the shape, never the value |
+| **What the scan may leave out** | decided by **one value only**: the commit that the remote holds for the **target branch** right now. The commits reachable from it are not scanned again. Nothing is left out because another head of the remote holds it. No such branch on the remote: every commit reachable from the scanned commit is in the scan |
+| **The value did not move** | it is read once more right before the push and must be the value the scan used; else `push-refused`, "the remote branch moved". The push is never forced, so the remote takes it only as a fast forward from that value: what the push adds is inside what was scanned. (`--force-with-lease` would give the same guarantee, but it is a force option, and guard "How" builds none) |
+| **The memory of the scan** | the ids of commits that were scanned clean are kept in the data folder for each repository, under the version of the scan rules. A commit id fixes its content, so a clean commit stays clean under the same rules. It is the evidence of coai itself, never a head of the remote. So the first delivery of a repository scans its history once; a later one scans what is new |
+| **The end of the scan** | one job scans at most 5000 commits or 500 MB of blobs, then ends `push-refused`, "too much to scan in one job", with the count that is left; the clean commits are remembered and the next `deliver_work` goes on from there |
 | A rejected push | the outcome `push-refused` with the message of the remote. coai never fetches and merges to make it pass |
 
 The pull request (`GitHubClient`, `gh` as an argv, 60 s, prompts off, 4 MB):
@@ -121,6 +132,11 @@ The pull request (`GitHubClient`, `gh` as an argv, 60 s, prompts off, 4 MB):
 - **Reuse** only when all of this holds: the pull request is open, its head is exactly this branch, its head
   repository is this repository (not a fork), and its base is the branch a new one would get (the default branch).
   Then only the coai section of its body is replaced (section B). A closed or merged one is never reopened.
+- **A body that a person changes at the same time.** The body is read once for the merge and once more right before
+  the edit. When the text outside the markers differs between the two reads, the edit is not made, a notice says so,
+  and the delivery goes on to the wait. GitHub has no write that depends on the old text: a change in the milliseconds
+  between the second read and the edit can still be lost. That window is stated here and in the README; it is not
+  closed.
 - **A mismatch** (another base, a head in another repository): the pull request is not touched; the job ends
   `pr-failed` with the reason "mismatch", the number, what differs, and the two ways on (retarget or close it by hand,
   then deliver again).
@@ -131,17 +147,18 @@ The pull request (`GitHubClient`, `gh` as an argv, 60 s, prompts off, 4 MB):
 - The client can build only: view, list, create, edit the body, read checks, and the one re-run. It has **no** call
   that merges, closes, approves, deletes a branch or switches auto-merge on.
 
-## D. The wait for CI (story 4)
+## D. The wait for CI (stories 6 and 4)
 
-`CiVerdict` is a pure function from one read to one of: wait, green, red, conflict, no-checks, head-moved, pr-closed,
-pr-merged, bad-read.
+`CiVerdict` (story 6, built beside story 3) is a pure function from one read to one of: wait, green, red, conflict,
+no-checks, checks-unverified, head-moved, pr-closed, pr-merged, bad-read.
 
 | Clause of the doneWhen line | Rule |
 |---|---|
 | "checks must exist" | green needs at least one check **on the commit coai pushed**, and every expected check of the base branch present. No check after 10 minutes, or an expected check that never appears, is `no-checks`. It is never green |
-| "then pass" | every expected check `success`; every other check `success`, `skipped` or `neutral`. **When the expected checks cannot be read** (a missing right), **every reported check must be `success`**: `skipped` and `neutral` do not count then, and the answer says "the required checks could not be read: every reported check had to pass". A failed, timed out or cancelled check is `red` and is named |
+| "then pass" | every expected check `success`; every other check `success`, `skipped` or `neutral`. A failed, timed out or cancelled check is `red` and is named |
+| "then pass", **when the expected checks cannot be read** (a missing right) | **never green.** A reported check that is not `success` (`skipped` and `neutral` too) is `red`. All reported checks `success`: the outcome **`checks-unverified`**, with its own notice: "the required checks could not be read, so green is not proven" |
 | "no-runner re-run once" | a cancelled job with zero steps and no runner: one re-run of the failed jobs of that run, recorded. The same again: `red`, "no runner twice" |
-| "conflicting PR reported" | `CONFLICTING` at the first read: `conflict`, a notice. `UNKNOWN` is waited for 3 reads |
+| "conflicting PR reported" | `CONFLICTING` at the first read: `conflict`, a notice that says how to resolve it (section E). `UNKNOWN` is waited for 3 reads |
 
 More rules: a read whose head is another commit is `head-moved` (somebody pushed; coai stops and says so). A pull
 request that somebody closed is `pr-closed`, one that somebody merged is `pr-merged`: both end the wait at once,
@@ -154,31 +171,45 @@ branch and the pull request first:
 
 | Persisted state | What the recovery reads | What it does |
 |---|---|---|
+| `queued`, `checking` (nothing has an effect yet) | — | **the read-only checks run again from the start** (the switch, the facts of the run, the rules of the push, the scan) before any push. A branch that moved while the job was dead is found by them |
 | `pushing` (the effect is unknown) | the remote branch | it is the scanned commit: go on as `pushed`. Absent, or an ancestor of the scanned commit: push the same commit again (nothing is forced). Other commits: `push-refused` |
 | `pushed`, `pr-creating` | the open pull request of the branch | one that matches: adopt it, create none. None: create. A mismatch: `pr-failed` |
 | `pr-open`, `waiting` | the pull request | wait on, with the deadline of the first start and the pushed commit of the record |
-| `rerun-asking` (the effect is unknown): the state **`rerun-uncertain`** | the attempt number of the run | above the recorded one: the re-run happened: `rerun-asked`, none is asked again. The same in two reads 20 seconds apart: it did not happen: ask once. A read that fails: stay, and count a failed read |
-| a `gh run rerun` that failed | the attempt number | it rose: `rerun-asked`. It did not: `red`, "no runner; the re-run failed", with the error. The one re-run is one request; it is not tried again |
+| `rerun-asking` (the effect is unknown) | the attempt number of the run | above the recorded one: the re-run is known to have happened: `rerun-asked`, the wait goes on. **In every other case the re-run is uncertain and is never asked again**: the job ends with the outcome **`rerun-uncertain`**; its notice says that a re-run may or may not have been asked and names the run |
+| a `gh run rerun` that failed | the attempt number, and the exit | it rose: `rerun-asked`. A recorded refusal of s1 (no right, not found): `red`, "no runner; the re-run was refused". Every other case: `rerun-uncertain`. The one re-run is one request; it is not tried again |
 | `rerun-asked` | the pull request | wait on; no second re-run |
 | a record that cannot be read, a state outside this table | — | `failed`, with a notice. The recovery never guesses |
 
-The tests kill the job in each state, recover it, and prove from the records of FakeGh and of the bare remote: at most
-one push that changed the remote, at most one create, at most one re-run that was accepted.
+The tests kill the job in each state, recover it, and prove from the records of FakeGh and of the bare remote: no push
+before the read-only checks passed again (`queued`, `checking`), at most one push that changed the remote, at most
+one create, at most one re-run that was asked.
 
 ## E. The outcomes and the notices (story 5)
 
-A closed list of 13: `green`, `red`, `no-checks`, `conflict`, `deadline`, `head-moved`, `pr-closed`, `pr-merged`,
-`push-refused`, `pr-failed`, `bad-read`, `cancelled`, `failed`. **Each one is a notice** with its own code (a constant
-of `ServerNoticeCodes`) and a sentence that says what to do next, and a field of `role_status`. A test walks the list.
-Nothing waits for a person and nothing ends in silence (the owner's rule: auto mode only, failures go to
-notifications).
+A closed list of 15: `green`, `red`, `no-checks`, `checks-unverified`, `conflict`, `deadline`, `head-moved`,
+`pr-closed`, `pr-merged`, `rerun-uncertain`, `push-refused`, `pr-failed`, `bad-read`, `cancelled`, `failed`.
+**Each one is a notice** with its own code (a constant of `ServerNoticeCodes`) and a sentence that says what to do
+next, and a field of `role_status`. A test walks the list. Nothing waits for a person and nothing ends in silence (the
+owner's rule: auto mode only, failures go to notifications).
+
+**After a conflict.** The notice of `conflict` and the README say how to go on: merge the base branch into the work
+branch on this machine, resolve the conflict, call `deliver_work` again. The facts accept that merge commit (section
+B), the scan covers it, and the pull request is reused. coai itself never fetches and merges.
 
 **The test seam of the acceptance** (s5 t2). The acceptance must prove the guards, so it keeps the production
 address: `origin` of the test repository is a github.com address, and the address rules, the branch rules, the refspec
 and the scan run on it unchanged. Only the transport of git is routed to the bare remote, by a rewrite that the seam
-adds to the git argv. The seam is compiled only with a symbol that the test build of the binary defines. A test proves
-that it cannot be switched on in the shipped binary: the release publish does not define the symbol, the published
-files do not hold the name of its setting, and a published binary that gets the setting adds no rewrite.
+adds to the git argv. The seam is compiled only with a symbol that the test build of the binary defines.
+
+That the seam cannot be switched on in the shipped binary is proven in two places:
+
+| Where | What is checked |
+|---|---|
+| The ordinary test suite | the Release configuration of the project does not define the symbol (the test reads the project files) |
+| **The release workflow**, in the job that verifies what it publishes (beside the step "Smoke the published binary" of `.github/workflows/release.yml`) | the published files do not hold the name of the setting; the published binary is run with the setting in its environment, **a fake git first on the PATH** that records its argv, and **no network**: the recorded argv holds no rewrite. A failure stops the release |
+
+The check of the published binary is not a test of the ordinary suite, because the ordinary suite does not have the
+published binary.
 
 ## F. Security rules
 
@@ -187,10 +218,15 @@ files do not hold the name of its setting, and a published binary that gets the 
 - One push argv builder in the product; a source test searches every other builder. The no-push tests of the work run
   stay and still pass: a run does not push.
 - What is pushed is what was scanned: the refspec names the commit, and the scan covers every commit the push adds,
-  not only the last tree (section C).
+  not only the last tree. What the scan leaves out is decided by the remote value of the target branch alone, read
+  again right before the push, and by the scan's own memory of clean commits; never by another head of the remote
+  (section C).
+- Green is never claimed without proof: with unreadable required checks the best outcome is `checks-unverified`.
+- A re-run whose effect is not known is never asked a second time (`rerun-uncertain`).
 - A recovery looks before it acts: no effect is repeated from a record alone (section D).
 - coai changes only its own marked section of a pull request body; the text of a person is never rewritten.
-- The test seam does not exist in the shipped binary (section E).
+- The test seam does not exist in the shipped binary; the release workflow proves it on the published binary
+  (section E).
 - The text that leaves the machine (title, body) is built from plan files and coder reports. Those hold text a model
   wrote. The rules of section B make it harmless for GitHub (closing words, mentions) and scan it for secret shapes.
 - The code that leaves the machine is the diff of the branch. It is scanned for secret shapes before the push. The
@@ -206,6 +242,7 @@ files do not hold the name of its setting, and a published binary that gets the 
 |---|---|---|---|
 | The record of a deliver job | at most 64 KiB | with the job | the retention of role jobs |
 | The body file of a job | at most 60000 characters | while the job runs | the job, on every end |
+| The memory of the scan (clean commit ids) | about 41 bytes for a commit; at most one million commits for a repository (about 41 MB) | in the data folder, with the repository entry | the oldest go first at the limit; all of it when the scan rules change |
 | Log lines | one for each change of the verdict, not one for each read | the log retention | as today |
 | Remote branches `work/…` and pull requests | one for each delivered scope | until a person merges or closes | **a person**; coai deletes and closes nothing |
 
@@ -232,16 +269,32 @@ files do not hold the name of its setting, and a published binary that gets the 
    never a guess.
 5. **The re-run needs the right to re-run a workflow.** Without it the outcome is `red` with the words "no runner; the
    re-run was refused".
+6. **The required checks cannot be read without the admin right.** The measure (s1) looks for a read that works
+   without it. When there is none for a repository, no delivery there is ever `green`: the best outcome is
+   `checks-unverified`. That is the price of never claiming green without proof; the README says so.
+7. **The first delivery of a large repository** scans its whole history (the target branch is new on the remote, and
+   no other head may shorten the scan). Above 5000 commits or 500 MB it takes more than one `deliver_work` call; the
+   memory of the scan makes each later call shorter. The results of s1 name the size of the repositories of this
+   machine.
 
 ## I. Build order, test plan, Definition of Done
 
-Order: s1 and s2 side by side → s3 (t2 the push rules, then t1 the tool, then t3 the pull request) → s4 (the verdict,
-the loop, the recovery) → s5.
+Order: s1 and s2 side by side → s3 (t2 the push rules, then t1 the tool, then t3 the pull request), and **beside s3
+the second agent builds s6** (the verdict, a pure function that needs only the recordings of s1) → s4 (the loop, the
+recovery; it needs s3 and s6) → s5.
+
+Story 6 holds the task that was s4 t1 (`t1-verdict-core`), unchanged in content apart from the rule of
+`checks-unverified`. It is a story of its own so that the story graph says what can run side by side. The task ids of
+story 4 stay `t2-wait-loop` and `t3-recovery`, so that the findings of both gate rounds still name them.
 
 Tests: red first. The text and the verdict by vectors files; the push guards by building every legal request and
 searching the argv; a recovery from each persisted state; the job by FakeGh and BareRemote on the test build of the
-real binary through the seam (s5 t2: each clause of the doneWhen line, each refusal, the reuse, the mismatch); one real
-proof on the scratch repository (s5 t3).
+real binary through the seam (s5 t2: each clause of the doneWhen line, each refusal, the reuse, the mismatch, a
+conflict resolved by hand, a body that cannot be changed); the seam check of the published binary in the release
+workflow; one real proof on the scratch repository (s5 t3).
+
+Shared files with other epics: `src_mcp/src/Tools.cs` (E1 and E2 add arguments to `review_document`; E4 adds the tool
+`deliver_work`) and `.github/workflows/release.yml` (E4 only). See [BUDGET.md](../BUDGET.md), section 3.
 
 Done: the doneWhen line of `epic.yaml` with `RESULTS_e4_proof.md`; the security verify; the code gate; CI green; the
 documents.
@@ -258,12 +311,35 @@ change.
 | Finding | Where |
 |---|---|
 | 1. `gh pr create` has no file argument for a title: the title is one argv item, the body goes through `--body-file` | section C; s3 t3 d2 and d6 (now the items on a new pull request and on the title), s5 t2 |
-| 2. `pr-closed` and `pr-merged` are verdicts, outcomes and notice codes | sections D and E; s4 t1, s5 t1, s5 t2 |
+| 2. `pr-closed` and `pr-merged` are verdicts, outcomes and notice codes | sections D and E; s6 t1 (it was s4 t1 in round 1), s5 t1, s5 t2 |
 | 3. The push names the exact scanned commit (`<sha>:refs/heads/work/…`) and is refused when the branch moved between the scan and the push; a test of a move | section C; s3 t2, s5 t2 |
 | 4. The secret scan covers every commit and blob the push would add, not only the last diff; test: added and then removed | section C; s3 t2, s5 t2 |
 | 5. The recovery reconciles each interrupted effect by reading the remote branch and the pull request first; an uncertain re-run is a state of its own; the transition of each persisted state is written and tested, with no second push or re-run | section D (the table); s4 t2, s4 t3 (new task) |
-| 6. When the required checks cannot be read, every reported check must be `success` | section 1 decision 5, section D; s4 t1, s5 t2 |
+| 6. When the required checks cannot be read, every reported check must be `success` (round 2 went further: all `success` is then `checks-unverified`, never green) | section 1 decision 5, section D; s6 t1 (it was s4 t1 in round 1), s5 t2 |
 | 7. A pull request is reused only when its repository and its base match the target; else an outcome that says what to do | section C; s3 t3, s5 t2 |
 | 8. Only a marked section of the body, which coai owns, is updated; the text of a person stays | section B; s2 t1, s3 t3, s5 t2 |
 | 9. The acceptance keeps the production address and guards and routes only the transport to the bare remote; a test proves the seam cannot be switched on in the shipped binary | section E; s5 t2 |
 | 10. Task order: the pure `DeliveryRules` of t2 depend on nothing, and t1 depends on t2 | section C, section I; s3 t1, s3 t2, s3 t3 (`dependsOn`) |
+
+## Plan gate round 2 (2026-12-13): the accepted findings, and where each one is
+
+The verdict was **good_enough**. The lead accepted all 10 findings. No doneWhen line changed.
+
+| Finding | Where |
+|---|---|
+| a. The seam check of the published binary moves to the release workflow (a fake git on the PATH, no network); the ordinary suite checks that the Release configuration lacks the symbol | section E (the table); s5 t2 |
+| b. A conflict can be resolved: the facts accept a merge commit of the base branch without a trailer (still scanned); the conflict notice and the README say how to resolve and deliver again | section B (the table), section E; s2 t2, s5 t1, s5 t2, s5 t4 |
+| c. A body overflow (the text of a person and the minimal section above 60000 characters, or the text outside the markers alone): the body is left unchanged, with a notice | section B; s2 t1, s5 t2 |
+| d. E4 shares `src_mcp/src/Tools.cs` with E1 and E2 | section I; [BUDGET.md](../BUDGET.md) section 3 |
+| e. The scan leaves out only what the remote value of the target branch holds, checked again right before the push that is not forced; never another head of the remote | section C (three rows of the guard table), section F; s3 t2 |
+| f. An uncertain re-run is never repeated: the explicit outcome `rerun-uncertain` | section D (the recovery table), section E; s4 t3, s5 t1 |
+| g. A body edit at the same time: read again right before the edit, refuse when the text outside the markers changed; the remaining window is stated | section C; s3 t3 |
+| h. Unknown required checks: the outcome `checks-unverified`, with its notice; never green | section 1 decision 5, section D; s6 t1, s5 t1, s5 t2 |
+| i. The recovery covers `queued` and `checking`: the read-only checks run again before any push, with a test | section D (the recovery table); s4 t2, s4 t3 |
+
+The gate counted ten findings; the lead gave them to the planner in the nine groups above.
+
+Two things in this round are the planner's own, and are marked so for the code gate. **The memory of the scan**
+(section C): finding e removes every other remote head from the scan, so the first delivery of a repository must scan
+its whole history; the memory keeps that to one time. **Story 6**: the verdict task moved out of story 4 so that the
+second agent builds it beside story 3; this is the option that section 5 of the budget named after round 1.

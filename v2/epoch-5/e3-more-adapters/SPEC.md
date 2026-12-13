@@ -1,10 +1,10 @@
 # Spec — epoch 5, E3 "rust and python adapters (php and java stay refused by name)"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text (the last section). Round 2 was not run yet. This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
+> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): every finding was accepted and is in the text. Round 2 (2026-12-13): **proceed**; all 6 findings accepted and in the text (the last section). This spec is written for the scope "Rust and Python" and so changes the doneWhen line of the stub: that needs the owner's yes (question 1 of [BUDGET.md](../BUDGET.md)). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes.
 > Scope: `src_mcp/core/Toolchain`, `src_mcp/runners/Toolchain`, `shared/toolchains.json`, test fixtures. No file of `src_vs_code` changes.
 > Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §10; the model: [epoch 3 E4](../../epoch-3/e4-adapters-coder-hardening/SPEC.md).
-> Stories and tasks: the YAML tree under `stories/` (6 stories, 17 tasks, complexity sum 83, no task above complexity 7).
+> Stories and tasks: the YAML tree under `stories/` (6 stories, 17 tasks, complexity sum 84, no task above complexity 7).
 
 ## 0. Goal, and what is there today
 
@@ -58,6 +58,13 @@ What is there today:
 open them (M3); that a second run writes nothing into the checkout, and the cache sizes (M4); which of the owner's
 repositories each rule accepts (M5). The console output of the failing cases is recorded for the readers (t2).
 
+Two more facts are measured, because the product is built on them (plan gate round 2):
+
+| Fact | Measured in | Used by |
+|---|---|---|
+| A uv workspace of two members where the tests of one import the other: which sync installs every member, which arguments run the tests of one member and of all (`--all-packages`, `--package`), and what a sync without them leaves out | M2 (s1 t1) | the member selection of section D; s5 t1, s5 t2 |
+| What uv prints for an interpreter version that is not installed, when it may neither download one nor use the system Python (the pins of section D) | the recording of s1 t2 | the reader of s5 t3 |
+
 The other stories read the table "the product may rely on" at the end of that file. Nothing is built on a guess.
 
 **M4 and M5 are mandatory.** The storage bound of section F is built from the sizes of M4. No cut of the budget removes
@@ -83,7 +90,9 @@ Rules: static functions and data, no interface with one implementation, no refle
 ## C. Rust (story 4)
 
 - **Detect**: `Cargo.toml` is read as text by a small reader (package name, workspace members and exclude, the path
-  dependencies). No TOML package is added and cargo is not started.
+  dependencies). No TOML package is added and cargo is not started. **A tree is refused only for two reasons**: a
+  manifest above 1 MiB, or structural fields that cannot be read (the package name, the workspace members and
+  exclude). A dependency form that the reader does not know is never a refusal: it makes every member affected.
 - **The lock file belongs to the workspace root.** A `Cargo.lock` at the root covers every member; a member without a
   lock of its own is valid; a member manifest that is found first is resolved to its root. A root (or a stand-alone
   package) without `Cargo.lock` is refused, and the sentence names the root and `cargo generate-lockfile`.
@@ -91,6 +100,10 @@ Rules: static functions and data, no interface with one implementation, no refle
   path dependencies, also through other members** (the reverse closure). A change of `Cargo.lock` or of the root
   manifest affects every member. A dependency form that the reader does not know makes every member affected: the safe
   side. Golden tree: `app` depends on `lib`; a change in `lib` must test `app`.
+- **A change outside every package that can be named uniquely affects the whole workspace**: a file of the root that
+  belongs to no member (`.cargo/config.toml`, `rust-toolchain.toml`), a shared file that a member includes from
+  outside its own folder, and a file that two packages could claim. Golden tree: a change of `.cargo/config.toml`
+  selects every member.
 - **Steps** (fixed argv; a package name is one item): `cargo fetch --locked` with the network; build and test with
   `--locked --offline`. **The whole workspace is named with `--workspace`**, never the default members only; a
   selection names each affected package with `-p`. Golden tree: default-members that leave out a crate with a failing
@@ -108,6 +121,11 @@ Rules: static functions and data, no interface with one implementation, no refle
 
 - **Detect**: `pyproject.toml` with a `uv.lock` **at its workspace root**. A uv workspace is read from the text; a
   member has no lock of its own and is valid.
+- **Members of a uv workspace**, by the result of M2. The check of one member names that member for the sync and
+  for the test (the package argument); the check of the whole workspace names every member (the all-packages
+  argument). The affected members of a changed file are the member that holds it and the members that depend on it by
+  a workspace source, as for rust; a change outside every member affects all. The fixture is a workspace of two
+  members where the tests of `app` import the package `lib`: a sync that leaves `lib` out fails the import.
 - **Where pytest is.** The detector finds where pytest is named: the project dependencies, a dependency group or an
   extra, and that the lock file holds it. The definition records the place. Refused, each with its own sentence: pytest
   named nowhere ("add pytest to a dependency group"); pytest named but not in the lock file ("run uv lock").
@@ -119,7 +137,8 @@ Rules: static functions and data, no interface with one implementation, no refle
   step holds `UV_PYTHON_PREFERENCE=only-managed` and `UV_PYTHON_DOWNLOADS=never`, and both argv hold
   `--python-preference only-managed` and `--no-python-downloads`: the pin is there twice on purpose, so one mistake
   does not open it. A version that is not installed fails the **restore** step with a sentence that names the version
-  and the command the person runs (`uv python install`). The system Python is never started.
+  and the command the person runs (`uv python install`). The system Python is never started. That failure has a
+  reader of its own (s5 t3), built on the real output that s1 t2 recorded, with a test.
 - **Read**: a failed test (id, file, line, the assert), a collection error, zero tests (not green), a lock file that
   does not match.
 
@@ -149,13 +168,26 @@ the neighbour login files.
 
 | Thing | Size | Kept | Removed by |
 |---|---|---|---|
-| The registry cache and target folder of a rust job | measured in s1 (a fixture, and the largest Rust repository of this machine) | with the job | the role job retention that removes the NuGet and npm folders today |
-| The uv cache and the environment of a python job | measured in s1 | with the job | the same |
+| The registry cache and target folder of a rust job | measured in s1 (a fixture, and the largest Rust repository of this machine); **at most the limit of one job** | with the job | the role job retention that removes the NuGet and npm folders today |
+| The uv cache and the environment of a python job | measured in s1; at most the limit of one job | with the job | the same |
 | Recorded console output (fixtures) | below 200 KiB together | in the repository | — |
 
-The retention row names the count of kept jobs and the sum in GiB at most (s3 t3). These numbers come from M4, which
-is mandatory (section A). A killed check leaves its folders
-to the same retention, like a killed dotnet check today.
+**A limit for each job, enforced** (s3 t3). The job folders of a check (the caches, the target folder, the
+environment) may hold at most a named number of bytes together. It is a setting; the first value is 8 GiB, and M4
+must justify it or change it (M4 is mandatory, section A).
+
+| When | What happens |
+|---|---|
+| after every step, before the next one starts | the size of the job folders is read |
+| the size is above the limit | the check ends with the outcome `storage-limit`: not green; it names the folder and the two numbers; the folders of the job are removed at once |
+| a step fills the disk before the check | a failed step with the error of the tool; the folders are removed in the same way |
+
+**The retained total is computed**: the limit of one job × the count of jobs that the retention keeps. The retention
+row names both numbers and the product in GiB; the README states it. A test runs a step that writes more than a small
+limit of the test and finds the outcome, the names and the removed folders.
+
+A killed check leaves its folders to the same retention, like a killed dotnet check today; each is inside the limit
+as it was at its last finished step.
 
 ## G. Not in E3
 
@@ -180,6 +212,8 @@ to the same retention, like a killed dotnet check today.
    net: they must pass with no changed expectation.
 5. **Two agents in one lane** (stories 4 and 5 side by side) both change `shared/toolchains.json` and
    `ToolchainStacks.cs`: these two tasks are not marked parallel, and the second one merges the first.
+6. **A uv workspace behaves differently from the plan** (M2 shows that a member cannot be named for the test). Then
+   the python check runs the whole workspace only, the answer says so, and the member selection moves later.
 
 ## I. Build order, test plan, Definition of Done
 
@@ -218,3 +252,17 @@ change.
 | 6. The lock file belongs to the workspace root, for Cargo and for uv; a member without its own lock is valid | section B (the table), sections C and D; s2 t2, s4 t1, s5 t1 |
 | 7. Budget cut 4 must not remove M4 and M5: they are mandatory, or the storage bound and the epic stay unfinished | section A, section F; s1 t1, s3 t3; BUDGET.md section 5 |
 | 8. The security witness probes the bind layout of production (a synthetic home with the same relative layout) and must fail when a bind widens to neighbour login files | section E; s3 t2 |
+
+## Plan gate round 2 (2026-12-13): the accepted findings, and where each one is
+
+The verdict was **proceed**. The lead accepted all 6 findings. No doneWhen line changed in this round.
+
+| Finding | Where |
+|---|---|
+| a. The output of uv for a missing managed interpreter is recorded, and the python failure reader has a reader and a test for it | section A (the table), section D; s1 t2, s5 t3 |
+| b. uv workspaces: how the members sync and test is measured; the detector and the steps select members; a real fixture whose tests import a member package | section A, section D; s1 t1 (M2), s5 t1, s5 t2, s6 t1 |
+| c. The rust detector refuses only a manifest above 1 MiB or unreadable structural fields; an unknown dependency form falls back to every member | section C; s4 t1 |
+| d. A storage limit for each job, enforced by a size check that ends the check with a clear outcome; the failure path is tested; the retained total is the limit times the retention | section F; s3 t3 |
+| e. Rust: a change outside a uniquely named package (`.cargo/config.toml`, shared included files) affects the whole workspace, with a test | section C; s4 t1 |
+
+The gate counted six findings; the lead gave them to the planner in the five groups above.

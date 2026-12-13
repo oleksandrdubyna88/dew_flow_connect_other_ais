@@ -15,16 +15,18 @@ dod:
   - id: d1
     item: "red first; the recovery never repeats an effect from the record alone: for each persisted state it reads the remote branch and the pull request first, and the SPEC holds the table of the transitions; the tests kill the job in each state (a hook of the test), recover it, and read the record of FakeGh and of the bare remote"
   - id: d2
-    item: "pushing (the intent, the effect unknown): the remote branch is read: it is the scanned commit: go on as pushed; it is absent or an ancestor of the scanned commit: push the same commit again (the same refspec; nothing is forced); it holds other commits: push-refused"
+    item: "queued and checking (nothing has an effect yet): the recovery runs the read-only checks again from the start (the switch, the facts of the run, the rules of the push, the scan) before any push; a branch that moved while the job was dead is found by them; the test kills the job in each of the two states and finds no push before the checks passed again"
   - id: d3
-    item: "pushed and pr-creating: the open pull request of the branch is looked for: one that matches (s3 t3) is adopted and none is created; none: it is created; so a kill between the create and the record makes no second pull request"
+    item: "pushing (the intent, the effect unknown): the remote branch is read: it is the scanned commit: go on as pushed; it is absent or an ancestor of the scanned commit: push the same commit again (the same refspec; nothing is forced); it holds other commits: push-refused"
   - id: d4
-    item: "pr-open and waiting: the wait goes on with the deadline of the first start (an absolute time in the record), and the head pin is the pushed commit of the record"
+    item: "pushed and pr-creating: the open pull request of the branch is looked for: one that matches (s3 t3) is adopted and none is created; none: it is created; so a kill between the create and the record makes no second pull request"
   - id: d5
-    item: "rerun-asking (the intent, the effect unknown) is the state rerun-uncertain: the attempt number of the run is read: it is above the recorded one: the re-run happened, the state is rerun-asked and none is asked again; it is the same in two reads 20 seconds apart: the re-run did not happen and it is asked once; a read that fails keeps the state and counts as a failed read"
+    item: "pr-open and waiting: the wait goes on with the deadline of the first start (an absolute time in the record), and the head pin is the pushed commit of the record"
   - id: d6
-    item: "a gh run rerun that fails (a non-zero exit, a timeout) is recorded as it is; the attempt number decides as above; when the re-run did not happen the outcome is red with the words \"no runner; the re-run failed\" and the error text: the one re-run is one request, it is not tried again"
+    item: "rerun-asking (the intent, the effect unknown): the attempt number of the run is read; it is above the recorded one: the re-run is known to have happened, the state is rerun-asked and the wait goes on; in every other case the re-run is uncertain and is NEVER asked again: the job ends with the outcome rerun-uncertain, and its notice says that a re-run may or may not have been asked and names the run to look at"
   - id: d7
-    item: "in every recovery test the records prove: at most one push that changed the remote, at most one create, at most one rerun call that was accepted"
+    item: "a gh run rerun that fails (a non-zero exit, a timeout) is recorded as it is and is not tried again: when the attempt number rose, the re-run happened and the wait goes on; when the exit is one of the recorded refusals of s1 (no right, not found) the outcome is red with the words \"no runner; the re-run was refused\"; in every other case the outcome is rerun-uncertain"
   - id: d8
+    item: "in every recovery test the records prove: at most one push that changed the remote, at most one create, at most one rerun call that was accepted"
+  - id: d9
     item: "a record that cannot be read, or a state that is not in the table, ends the job failed with a notice; the recovery never guesses"

@@ -1,6 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-end-to-end
-title: "The whole road on a scratch Studio instance: dossier, picture round, resolve, ingest, issues as consultant, and a second ingest that writes nothing"
+title: "The whole road: the dossier and the review read-only on the real data, then the ingest on a scratch Studio instance: issues as consultant, and a second ingest that writes nothing"
 kind: test
 complexity: 5
 dependsOn:
@@ -11,14 +11,16 @@ files:
   - v2/epoch-5/e2-studio-roles/RESULTS_e2_proof.md
 dod:
   - id: d1
-    item: "on a scratch instance of the Studio (scratch-instance.sh, a copy of the data), never on the real database: studio review dossier --seam for the known seam, review_document with the document, the attachments and roles repo:StudioSeam, resolve, then studio review ingest with the round of the answer"
+    item: "the bundle that waits for the owner is made from the REAL data, read-only: studio review dossier --seam for the known seam against the real database, which the command opens for reading, into the real output folder; review_document reviews that bundle with roles repo:StudioSeam and the round is resolved; then studio review ingest --dry-run --hold against the real database, opened for reading: it proves the binding, prints the issues it would write, and writes the claim of this round into the bundle folder; the row counts of every table of the real database are the same before and after, and the proof compares them; at most 6 paid model calls; the frames go only to a vendor the owner allowed (BUDGET.md question 3), and with no allowed vendor this round is run with --no-frames and the text role repo:StudioSeamText, and the file says so"
   - id: d2
-    item: "the issue list of the scratch instance shows the accepted findings with author kind consultant, the vendors as the author name, the category, the clip and the frame; the count is the count of accepted findings"
+    item: "the WRITE is proven on a scratch instance of the Studio (scratch-instance.sh, a copy of the same data, so the same seam gives the same inputs sha): the same recorded round is ingested there, against the copy of the bundle"
   - id: d3
-    item: "the same ingest again writes nothing; --dry-run before the first ingest printed the same issues that were then written; an ingest of that round against the bundle of another seam is refused"
+    item: "the issue list of the scratch instance shows the accepted findings with author kind consultant, the vendors as the author name, the category, the clip and the frame; the count is the count of accepted findings"
   - id: d4
-    item: "a round of the measure on a clean pair that had a false accepted finding is NOT ingested into any real log; the results file lists, with their client keys, the issues that an ingest into the real log would write for the known seam, for the owner to read; the bundle of the known seam in the real output folder is claimed with --hold at this point, so a prune cannot remove what the owner has not decided about, and the file names the hold"
+    item: "the same ingest again writes nothing; --dry-run before the first ingest printed the same issues that were then written; an ingest of that round against the bundle of another seam is refused"
   - id: d5
-    item: "the first write into the real issue log is not part of this epic: it happens when the owner said so after reading the results, with the same command and the same recorded round"
+    item: "a round of the measure on a clean pair that had a false accepted finding is NOT ingested into any real log; the results file lists, with their client keys, the issues that an ingest into the real log would write for the known seam, for the owner to read; the bundle of the known seam in the real output folder holds the claim of this round (the first item), so a prune cannot remove what the owner has not decided about, and the file names the claim"
   - id: d6
+    item: "the first write into the real issue log is not part of this epic: it happens when the owner said so after reading the results, with the same command and the same recorded round"
+  - id: d7
     item: "the results file holds the commands, the counts and the round values; no finding text and no frame"

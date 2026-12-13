@@ -18,8 +18,10 @@ dod:
   - id: d4
     item: "a cut that fails once and then works (the fake frame tool fails the first call): the first run leaves the label missing with the reason, the second run adds the frame to the same folder with a new content sha, and a third run writes nothing"
   - id: d5
-    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
+    item: "an interrupted run (the test stops the command after dossier.md and before bundle.json) is written again in full by the next run, and its bytes are those of a clean run"
   - id: d6
-    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
   - id: d7
+    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+  - id: d8
     item: "dotnet build -m:4 and dotnet test --no-build are green in tools/studio, with the memory cap that the owner set for test runs"

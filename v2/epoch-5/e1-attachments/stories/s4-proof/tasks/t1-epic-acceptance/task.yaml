@@ -14,14 +14,16 @@ dod:
   - id: d2
     item: "a roster of mixed capability and the case of eight pictures, as in s3 t3, on the real binary: a vendor below a limit is skipped with the note that names the format, the size or the count"
   - id: d3
-    item: "one picture of the three is the png cut after its header: it is skipped with a note, the other two are sent, and the prompt says which label was not sent"
+    item: "a combination beyond the evidence: every picture is inside maxBytes and the count is inside maxPictures of a vendor, but the sum is above its maxTotalBytes: that vendor is skipped with the note that names the total, and the other vendors are launched"
   - id: d4
-    item: "all pictures unreadable, 9 pictures, a path outside the repository and a link that leaves it: each call is refused, and no session, no round and no folder is left"
+    item: "one picture of the three is the png cut after its header: it is skipped with a note, the other two are sent, and the prompt says which label was not sent"
   - id: d5
-    item: "a round whose rows are all skipped ends not_reviewed"
+    item: "all pictures unreadable, 9 pictures, a path outside the repository and a link that leaves it: each call is refused, and no session, no round and no folder is left"
   - id: d6
-    item: "after a picture round a call without attachments is refused and makes no round; with noAttachments: true it runs as a text round"
+    item: "a round whose rows are all skipped ends not_reviewed"
   - id: d7
-    item: "a document round without attachments answers the same bytes as the recording made before the epic"
+    item: "after a picture round a call without attachments is refused and makes no round; with noAttachments: true it runs as a text round"
   - id: d8
+    item: "a document round without attachments answers the same bytes as the recording made before the epic"
+  - id: d9
     item: "after each case the temp folder holds no staged picture"

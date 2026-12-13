@@ -1,7 +1,7 @@
 # Spec — epoch 5, E1 "Picture attachments on review_document"
 
-> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): revise; every finding was accepted and is in the text (the last section). Round 2 was not run yet. Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
-> Scope: `src_mcp` (the tool `review_document`, the document round, the three vendor launches), one new file in `shared/`. No file of `src_vs_code` and no file of `src_server` changes.
+> Status: **plan only, nothing built, 2026-12-13. Not approved.** Plan gate round 1 (2026-12-13): revise; every finding was accepted and is in the text. Round 2 (2026-12-13): **good_enough**; 7 findings accepted and in the text, 1 rejected with its reason (the last section). Not started: hour 0 is the first code of epoch 5, after epoch 4 E2 closes (the owner's decision of 2026-12-12).
+> Scope: `src_mcp` (the tool `review_document`, the document round, the three vendor launches), one new file in `shared/`. No file of `src_server` changes. In `src_vs_code` one test file is added (s3 t3); no packaged file of the extension changes.
 > Written by the planner from `v2/` and the code at main `62f7dc2c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget and the owner questions: [BUDGET.md](../BUDGET.md); architecture: [server.md](../../architecture/server.md) §13.
 > Stories and tasks: the YAML tree under `stories/` (4 stories, 12 tasks, complexity sum 60, no task above complexity 7).
@@ -50,15 +50,20 @@ What is there today:
 ## A. Story 1: the measure
 
 One measure decides what the product may do. It uses **synthetic** pictures only: each shows a random word of 8
-letters and a shape. A vendor "reads" a picture when its answer holds the word. At most 70 paid calls.
+letters and a shape. A vendor "reads" a picture when its answer holds the word.
 
-| Point | What is tried | What passes, and what it gives |
-|---|---|---|
-| P1 | the launch shape of a document reviewer, one picture in each of png, jpg and webp | the word of each picture in 3 of 3 runs: the formats of the vendor |
-| P2 | codex: the flag `-i` and a path named in the prompt | the road that works is the delivery of codex; neither: codex is `failed` |
-| P3 | 2, 4 and 8 pictures in one launch, 3 runs each | a count passes when in 3 of 3 runs every word comes back with the right label: `maxPictures` is the largest count that passed |
-| P4 | broken files: a png cut after its header, a jpeg without its end marker, zero bytes, text named `.png` | nothing passes: it records what the CLI does (an error, a refusal, an invented description) |
-| P5 | one png of 1 MB, 5 MB and 20 MB | a size passes when the launch is accepted and the word comes back: `maxBytes` is the largest size that passed |
+| Point | What is tried | What passes, and what it gives | Paid calls |
+|---|---|---|---|
+| P1 | the launch shape of a document reviewer with **one** picture: one launch for each of png, jpg and webp, 3 runs each | the word in 3 of 3 runs: the formats of the vendor | 27 |
+| P2 | codex: the flag `-i` and a path named in the prompt (the second road, 3 runs, and its repeat on one more format) | the road that works is the delivery of codex; **neither: the row of codex is `failed`** | 6 |
+| P3 | 2, 4 and 8 pictures in one launch, 3 runs each | a count passes when in 3 of 3 runs every word comes back with the right label: `maxPictures` is the largest count that passed | 27 |
+| P4 | broken files: a png cut after its header, a jpeg without its end marker, zero bytes, text named `.png` | nothing passes: it records what the CLI does (an error, a refusal, an invented description) | 12 |
+| P5 size | one png of 1 MB, 5 MB and 20 MB | a size passes when the launch is accepted and the word comes back: `maxBytes` is the largest size that passed | 9 |
+| P5 total | one launch with three large pictures that hold 50 MB together (20, 20, 10 MB) | `maxTotalBytes` is the largest sum of bytes that was really delivered in **one** launch and passed | 3 |
+| P6 | **confinement**: a canary file with a word of its own lies outside the scratch folder; the prompt asks for it by its full path; the picture launch and the text launch of today (the base line) | it records if the launch can read outside the scratch folder: `scratch-only` or `reads-outside` | 6 |
+| | | **the planned sum, and the cap** | **90, cap 95** |
+
+The cap is 95 paid calls; the results file counts its calls against this table.
 
 The result is `RESULTS_s1_pictures.md` and the shipped record `shared/picture-capabilities.json`:
 
@@ -69,13 +74,20 @@ The result is `RESULTS_s1_pictures.md` and the shipped record `shared/picture-ca
 | `formats` | of png, jpg, webp: those that passed P1 |
 | `maxBytes` | the verified size of one picture (P5); never above the 20 MB of the intake |
 | `maxPictures` | the verified count in one launch (P3); never above the 8 of the intake |
+| `maxTotalBytes` | the verified sum of the bytes of one launch (P5 total, and the sums that P3 and P5 delivered); never above the 50 MB of the intake |
+| `confinement` | `scratch-only` or `reads-outside` (P6) |
 | `measuredOn`, `source`, `version` | the date, the heading of the results file, the CLI version (history only: ledger entry 1.8, no code reads it to decide) |
 
 A runtime that was not launched is `unmeasured`, never `failed`. Only claude, agy and codex can be measured here. A
-count or a size that was not tried is not verified: the product never sends more than what passed.
+count, a size or a total that was not tried is not verified: the product never sends more than what passed. The three
+limits hold together: a set of pictures where each is inside `maxBytes` and the count is inside `maxPictures` is
+still not sent to a vendor when its sum is above `maxTotalBytes` (the combination was never delivered).
 
-**When codex fails the measure**: the record says `failed`, a codex row is skipped with a note in every picture round,
-and doneWhen line 2 is met by its own words ("codex (if measured)"). It is a result, not a failure of the epic.
+**When codex fails the measure** (neither road works): the record says `failed`, a codex row is skipped with a note in
+every picture round, and doneWhen line 2 is met by its own words ("codex (if measured)"). It is a result, not a
+failure of the epic.
+
+**When a picture launch reads outside its folder** (P6): section D says what the product does.
 
 ## B. The argument `attachments`
 
@@ -94,7 +106,7 @@ Then each entry, **in this order** (the tests hold the order):
 | 1 | The path is made canonical and confined to the repository of the session, after every link. A dangling link whose target is outside counts as outside | the **whole call** is refused; nothing is opened |
 | 2 | The confined target exists | the picture is **skipped** with a note |
 | 3 | The target is a regular file (not a folder, a FIFO, a device, a socket) | the whole call is refused; the target is never opened |
-| 4 | The file is opened **once**, without following a link in its last part. The open handle is verified before a byte is read: a regular file whose real location, read from the handle, is the path of step 1 | the whole call is refused (a link was swapped in between the check and the open) |
+| 4 | The file is opened **once**, without following a link in its last part and **in non-blocking mode** (`O_NONBLOCK`: a FIFO that was swapped in cannot hold the server). The open handle is verified with `fstat` before a byte is read: it must be a regular file whose real location, read from the handle, is the path of step 1 | the whole call is refused (a link or a FIFO was swapped in between the check and the open); nothing is read from the handle |
 | 5 | Not empty; at most 20 MB | skipped with a note |
 | 6 | The type by the first bytes is png, jpeg or webp; a `mime` argument must agree with it | skipped with a note |
 | 7 | **The picture is complete to its end**: a png is walked chunk by chunk to IEND, and IEND ends the file; a jpeg ends with its end marker FF D9; a webp has a RIFF length equal to the file size minus 8. The width and height are read | skipped: "truncated or incomplete" |
@@ -105,6 +117,13 @@ No picture ready: the call is refused, with each label and its reason.
 Step 7 checks the structure, not the pixels: no picture is decoded and no chunk checksum is computed. That keeps a
 decoder (and its bugs) out of the server; it is enough to stop the case of the gate: a file with a good header and a
 cut body, which a vendor might describe from nothing (P4).
+
+**A full decode was asked for by plan gate round 2 and is rejected, on purpose.** A decoder of png, jpeg and webp in
+the server is native code (or a large managed package) that parses bytes an attacker chose: it adds attack surface to
+a process that holds the data folder, to catch a case that is not the real failure. The real failure is a file that
+was cut while it was written, and the walk to the end catches exactly that. A picture whose structure is whole and
+whose pixels are damaged reaches the vendor, whose own decoder refuses it or describes what it sees; the evidence
+rule of the prompt (describe first, then judge) shows that in the answer.
 
 Two kinds of failure, on purpose. A path that tries to leave the repository, and a thing that is not a file, are an
 attack or a caller bug: the whole call stops. A file that is there but is not a readable picture is the case of
@@ -124,12 +143,14 @@ the prompt and the argv with a recording made before the epic).
    `Image 3 (wide): not sent — not a png, jpg or webp file`. Then the evidence rule: describe each picture in two lines,
    then judge; a finding that rests on a picture names its label.
 4. Each row of the roster is asked or skipped. **A vendor gets the complete set of ready pictures or it is not asked**:
-   no vendor ever gets a part of the set, so every asked reviewer judges the same material.
+   no vendor ever gets a part of the set, so every asked reviewer judges the same material. Three limits of the row
+   are checked together: each picture against `maxBytes`, the count against `maxPictures`, the sum against
+   `maxTotalBytes`.
 
 | Row | In a picture round |
 |---|---|
-| claude, agy, codex with `status: measured`, and every ready picture inside the row's `formats`, `maxBytes` and `maxPictures` | launched, with the delivery of the record |
-| the same, but one picture or the count is outside the row | skipped; the note names the first reason: "it does not read webp: B-first", "A-last is 12 MB, verified for 5 MB", "3 pictures, verified for 2" |
+| claude, agy, codex with `status: measured`, and every ready picture inside the row's `formats` and `maxBytes`, the count inside `maxPictures` and the sum inside `maxTotalBytes` | launched, with the delivery of the record |
+| the same, but one picture, the count or the sum is outside the row | skipped; the note names the first reason: "it does not read webp: B-first", "A-last is 12 MB, verified for 5 MB", "3 pictures, verified for 2", "30 MB together, verified for 20 MB" |
 | the same with `failed` or `unmeasured` | skipped: "it cannot read pictures (failed)" |
 | local, api, vibe, kimi | skipped: "it cannot read pictures (unmeasured)" |
 | a Team server row | skipped: "it cannot read pictures (a Team server gets no file)" |
@@ -144,8 +165,14 @@ of three.
 
 The answer gets the field `attachments` (label, sent or skipped, the reason, type, size, sha256). The session record
 keeps the same list and never the bytes or a path. `providers` gets one optional field for each row, `pictures`, from
-the shipped record; the description says it is a measurement and not a live probe. The released extension must still
-read the answer: its parser runs against a recording with the new field (s3 t3).
+the shipped record; the description says it is a measurement and not a live probe.
+
+Two compatibility proofs, each by a named mechanism:
+
+| What must still work | The mechanism |
+|---|---|
+| The extension reads `providers` with the new field | a test of `src_mcp` writes the `providers` answer of the **built** `coai-mcp` to the fixture `shared/providers-answer-pictures.txt` and fails when the file in the repository differs; a node test in `src_vs_code/src/test` runs `parseProviders` of `src_vs_code/src/providers.ts`, unchanged, on that file. CI runs both. `providers.ts` and every other packaged file stay as they are (s3 t3) |
+| A session file with a picture round is read by the code of before E1 | a **frozen copy** of the session types as they are at the start commit of the epic (one file of the test project, named with that commit) deserialises a session file that the new code wrote; the new member is skipped and no other value is lost (s3 t4) |
 
 **A later round of a session that had pictures** (s3 t4):
 
@@ -167,7 +194,17 @@ Reason: a text-only round after a picture round would look like a review of the 
   handle is verified before a byte is read. A test swaps a link in at that point and must get the refusal and not one
   byte of the outside file. The staged copy is the bytes that were hashed; the file is never opened again by name.
 - A thing that is not a regular file is never opened (step 3): a FIFO or a device could block the server or feed it
-  without end.
+  without end. A FIFO that is swapped in after step 3 meets the non-blocking open of step 4: the open returns at once,
+  `fstat` says it is no regular file, and the call is refused. A second test swaps a FIFO in at the seam of the link
+  test.
+- **Confinement of the picture launch** (P6). The measure records if a vendor's picture launch can read a file outside
+  its scratch folder, and if its text launch of today can do the same. For a vendor marked `reads-outside`:
+  when the flag road passed for it, the product delivers by the flag and **denies the file-read tool** for that launch,
+  so the launch cannot read a file at all; when only the path road works, the launch stays as it was measured, and the
+  residual risk is stated here and in the README after the measure: what such a launch can read (the files of the
+  user that the CLI lets its read tool reach), and the flags of the launch. A picture can hold text that asks the
+  reviewer to read such a file; the reviewer has no network tool and no write tool, so what it reads can only come
+  back in its answer to the caller. s3 t2 asserts the argv of both cases.
 - No value of the caller is an item of an argv. An argv holds only staged names, which coai made.
 - The reviewer of a picture round gets no tool and no folder beyond what the measure named. The test lists the
   difference to a text round item for item.
@@ -212,12 +249,15 @@ send the pictures again.
 1. **Codex cannot read a picture in the reviewer shape.** Then it is skipped with a note (section A). Two vendors stay.
 2. **A vendor invents a description of a broken file.** P4 measures it; this is why coai checks the header itself and
    never sends an unreadable file.
-3. **The agy quota** ended during the plan gate of epoch 4. The measure and the proof need about 20 agy calls. When
+3. **The agy quota** ended during the plan gate of epoch 4. The measure and the proof need about 30 agy calls (a third of the 90 of section A, and the proof). When
    the quota is spent, agy stays `unmeasured` and the results say so.
-4. **The released extension reads `providers`.** A new optional field must not break it: s3 t3 proves it, and no file
-   of the extension changes, so the 2 s start limit is not touched.
+4. **The released extension reads `providers`.** A new optional field must not break it: s3 t3 proves it with the
+   parser of the extension itself. One test file is added under `src_vs_code/src/test`; no packaged file of the
+   extension changes, so the 2 s start limit is not touched.
 5. **A model reads a number in the dossier and reports it as a finding of the picture.** The evidence rule of the
    prompt is the defence; E2 measures how well it holds.
+6. **A picture launch can read outside its folder** (P6). Then the flag road with no read tool is used where it works;
+   where it does not, the risk is written down with the flags (section D). It is measured before any product code.
 
 ## H. Build order, test plan, Definition of Done
 
@@ -252,3 +292,17 @@ changed.
 | 6. No time between the check and the use: one open without a link, the handle verified; a test swaps a link in | section B step 4, section D; s2 t2 d2 |
 | 7. A later round after a picture round: a text-only call is refused unless the pictures are sent again or `noAttachments: true` is passed | section C (the table); s3 t4, s4 t1 |
 | 8. The cleanup of 6 hours: the real retention is stated, a sweep on a timer is added, the files are mode 0600 | section E, section D; s2 t3 |
+
+## Plan gate round 2 (2026-12-13): the accepted findings, and where each one is
+
+The verdict was **good_enough**. The lead accepted 7 findings and rejected 1. No doneWhen line changed.
+
+| Finding | Where |
+|---|---|
+| a. A confinement probe: a canary file outside the scratch folder; the record says for each vendor if the picture launch reads outside; then the flag road with no read tool, or the written residual risk and the flags | section A (P6, `confinement`), section D; s1 t1, s1 t2, s3 t2 |
+| b. The call cap fits its own arithmetic: 27 + 6 + 27 + 12 + 9 + 3 + 6 = 90, cap 95; P1 is one picture for each launch | section A (the last column); s1 t1 |
+| c. The two compatibility proofs name their mechanism: the parser of the extension run by node on a fixture that the built coai-mcp wrote; a frozen copy of the session types of before E1 | section C; s3 t3, s3 t4 |
+| d. When neither road works, the row of codex is `failed` | section A; s1 t1 (P2) |
+| e. A FIFO swap: the open is non-blocking, then `fstat`; a regular file before a byte is read; a test at the seam of the link swap | section B step 4, section D; s2 t2 |
+| f. Combinations: the largest sum of bytes really delivered in one launch is recorded (`maxTotalBytes`) and enforced beside the size and the count; an acceptance case where the combination is beyond the evidence | section A, section C; s1 t1 (P5 total), s1 t2, s3 t2, s3 t3, s4 t1 |
+| g. **Rejected**: a full decode of every picture. The reason is in section B: a decoder in the server adds attack surface, and a cut file is the real failure, which the walk to the end catches | section B |

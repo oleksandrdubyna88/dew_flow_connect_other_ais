@@ -17,14 +17,16 @@ dod:
   - id: d1
     item: "red first; the delivery of a vendor is the road of its row in shared/picture-capabilities.json and nothing else: a path named in the prompt, or the flag of P2 for codex; a row that is not measured gets no picture and no changed argv"
   - id: d2
-    item: "before a launch every ready picture is checked against the row of the vendor: its type is one of the formats of the row, its size is at most maxBytes of the row, and the count of ready pictures is at most maxPictures of the row; a vendor gets the COMPLETE set of ready pictures or it is not asked: no vendor ever gets a part of the set, so every asked reviewer judges the same material"
+    item: "before a launch every ready picture is checked against the row of the vendor: its type is one of the formats of the row, its size is at most maxBytes of the row, the count of ready pictures is at most maxPictures of the row, and the sum of their sizes is at most maxTotalBytes of the row; a vendor gets the COMPLETE set of ready pictures or it is not asked: no vendor ever gets a part of the set, so every asked reviewer judges the same material"
   - id: d3
-    item: "the argv of a claude, an agy and a codex reviewer in a picture round is recorded by FakeCli and compared with the argv of the measure; the argv of a round without pictures is unchanged for every vendor"
+    item: "a vendor whose row says reads-outside (P6): when the flag road passed for it in the measure, the product delivers by the flag and denies the file-read tool for that launch, so the launch cannot read a file at all; when only the path road works, the launch stays as it was measured, and the residual risk is written down: section D of the SPEC and the README name what such a launch can read outside the scratch folder and the flags of the launch; the test of this task asserts the argv of both cases"
   - id: d4
-    item: "the reviewer of a picture round gets no tool and no folder that the same reviewer of a text round does not have, except what the measure named; the test lists the difference item for item"
+    item: "the argv of a claude, an agy and a codex reviewer in a picture round is recorded by FakeCli and compared with the argv of the measure; the argv of a round without pictures is unchanged for every vendor"
   - id: d5
-    item: "a picture round never starts a reviewer of the plan, code or feature stage with a picture: the staging is reachable only from the document stage"
+    item: "the reviewer of a picture round gets no tool and no folder that the same reviewer of a text round does not have, except what the measure named; the test lists the difference item for item"
   - id: d6
-    item: "no value of the caller (a label, a source path) is an item of an argv: an argv holds only staged names, which coai made"
+    item: "a picture round never starts a reviewer of the plan, code or feature stage with a picture: the staging is reachable only from the document stage"
   - id: d7
+    item: "no value of the caller (a label, a source path) is an item of an argv: an argv holds only staged names, which coai made"
+  - id: d8
     item: "a vendor whose launch fails in a picture round is a failed reviewer like in every round; it is not retried without the pictures"

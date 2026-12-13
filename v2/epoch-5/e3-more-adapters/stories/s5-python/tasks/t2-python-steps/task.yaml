@@ -17,10 +17,12 @@ dod:
   - id: d2
     item: "the sync installs what holds pytest: for pytest in a dependency group the restore argv names that group (--group <name>), for an extra it names the extra, for the project dependencies nothing is added; the test: a project with pytest only in a group that a plain sync does not install: the stored definition names the group, and the fixture run of it finds pytest"
   - id: d3
-    item: "the interpreter is the one uv manages and the project asks for: both argv hold --python-preference only-managed and --no-python-downloads, and the unit holds the two names of s3 t1; a version that is not installed fails the RESTORE step with a sentence that names the version and the command the person runs to install it (uv python install); it is never the system Python and never a download; the test: a project that asks for a version that is not there"
+    item: "stored definitions for a uv workspace: of one member, and of the whole workspace, each with the member arguments of M2; the fixture run of the workspace proves that the tests of app import the package lib: a sync that leaves lib out fails the import, and the case of the test that does so is red"
   - id: d4
-    item: "the environment folder is the job folder of s3: no .venv is made in the checkout, and a .venv that lies in the checkout is not used"
+    item: "the interpreter is the one uv manages and the project asks for: both argv hold --python-preference only-managed and --no-python-downloads, and the unit holds the two names of s3 t1; a version that is not installed fails the RESTORE step with a sentence that names the version and the command the person runs to install it (uv python install); it is never the system Python and never a download; the test: a project that asks for a version that is not there"
   - id: d5
-    item: "the resolved definition of each golden tree of t1 is stored and compared; --validate-toolchain accepts the row and the definition of the python fixture"
+    item: "the environment folder is the job folder of s3: no .venv is made in the checkout, and a .venv that lies in the checkout is not used"
   - id: d6
+    item: "the resolved definition of each golden tree of t1 is stored and compared; --validate-toolchain accepts the row and the definition of the python fixture"
+  - id: d7
     item: "the system Python of the machine is never started by a check"

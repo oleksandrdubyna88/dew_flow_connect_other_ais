@@ -2,7 +2,7 @@
 id: t4-hold-and-prune
 title: "studio review prune removes old dossier folders, and never one that waits for a decision of the owner"
 kind: code
-complexity: 4
+complexity: 6
 dependsOn:
   - t3-ingest-tests
 parallel: false
@@ -12,12 +12,16 @@ dod:
   - id: d1
     item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/ReviewRetention.cs, tests in Studio.Tests/ReviewRetentionTests.cs, red first: studio review prune [--dry-run] removes a dossier folder when it has no hold and its bundle.json is older than 30 days; it prints each folder it removes and each it keeps with the reason"
   - id: d2
-    item: "a hold is the retention claim of a bundle that waits: the file hold.json in the bundle folder with the coai session, the round, the content sha, the reason and the date; it is written by studio review ingest --dry-run --hold <reason> when the dry run passed, so the claim names exactly the round that waits; a folder with a hold is never pruned, whatever its age"
+    item: "a hold is the retention claim of ONE round on a bundle: a file of its own in the folder holds/ of the bundle, named by the coai session and the round, with the content sha, the reason and the date; it is written by studio review ingest --dry-run --hold <reason> when the dry run passed; two rounds on one bundle have two claims; a folder is never pruned while it holds any claim, whatever its age"
   - id: d3
-    item: "a real ingest that committed removes the hold of its bundle: the claim is met; studio review hold --list shows every hold with its age, and studio review hold --release <dir> removes one on purpose"
+    item: "a real ingest that committed removes ONLY the claim of its own session and round; the claims of other rounds stay, and so does the folder; studio review hold --list shows every claim with its age, and studio review hold --release <dir> --session <id> --round <n> removes one on purpose"
   - id: d4
-    item: "a run row does not keep a folder: the row holds the hashes, and the frames can be cut again; so the folders stay bounded"
+    item: "hold against prune is one protocol with one owner at a time: every command that changes a bundle folder (the dossier, a hold, an ingest that removes its claim, the prune) first takes the lock file of the folder (an exclusive lock that the system frees when the process dies); the prune takes the lock, reads the claims and the age again under it, renames the folder to a tombstone name in one step, frees the lock, and only then deletes the tombstone; a hold takes the lock, checks that bundle.json is there, and writes its claim with a temp file and a rename; a hold on a folder that the prune took fails with the words that the bundle is gone"
   - id: d5
-    item: "growth: a hold has no end date, so prune prints at each run the count and the bytes of the held folders; about 2 MB for each hold"
+    item: "an incomplete folder (no bundle.json) is removed by the prune when it is older than 24 hours, under the same lock; ownership is checked before any removal: the folder lies directly in the review root, is not a link, and holds the start marker that the dossier command wrote; everything else in the root is left alone and named"
   - id: d6
-    item: "tests with a clock of the test: a bundle of 31 days with a hold stays after a prune, and the delayed ingest of its recorded round then works and removes the hold; the same bundle without a hold is removed, and the ingest is refused with the words to make the dossier and the review again; --dry-run removes nothing"
+    item: "a run row does not keep a folder: the row holds the hashes, and the frames can be cut again; so the folders stay bounded"
+  - id: d7
+    item: "growth: a hold has no end date, so prune prints at each run the count and the bytes of the held folders; about 2 MB for each hold"
+  - id: d8
+    item: "tests with a clock of the test: a bundle of 31 days with a hold stays after a prune, and the delayed ingest of its recorded round then works and removes the hold; the same bundle without a hold is removed, and the ingest is refused with the words to make the dossier and the review again; two claims on one bundle: the ingest of one round removes its own claim and the folder stays; a prune that races a hold, in both orders (a hook of the test between the check and the rename): either the claim is written and the folder stays, or the folder is gone and the hold fails, never a claim inside a removed folder; a prune that races an ingest: the ingest finishes on the whole bundle or is refused before any row; an incomplete folder of 25 hours is removed and one of 1 hour stays; a foreign folder and a link in the root are not touched; --dry-run removes nothing"
