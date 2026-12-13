@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { type HostKind, hostKindOf } from '../hostSide';
-import { isWsl, namesWsl2 } from '../wslNetwork';
+import { isWsl, namesWsl2 } from '../wslConfig';
 
 /**
  * ONE rule for which WSL a Linux kernel is, shared with the server (`shared/wsl-banner-vectors.json`, E3 of

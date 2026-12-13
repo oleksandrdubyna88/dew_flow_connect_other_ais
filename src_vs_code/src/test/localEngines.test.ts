@@ -1,8 +1,8 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { discoverEngine } from '../localEngineDiscovery';
 import {
-  discoverEngine,
   engineNote,
   LocalEngine,
   mergeModels,

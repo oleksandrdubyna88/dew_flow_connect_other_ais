@@ -19,7 +19,21 @@ one of them arriving wrong.
 
 Target: the released **extension** version — `--target 0.33.1`. The MCP binary ships on its own tag and its own number, so item 1 reads `MCP_VERSION` (`mcp-v<version>`) rather than the target.
 
-Last verified: 2026-12-11 · extension **2.4.0** (released: `extension-v2.4.0` on 85c5afb3, release PR #1108; release run
+Last verified: 2026-12-12 · extension **2.5.0** (released: `extension-v2.5.0` on d563af04, release PR #1113; release run
+48976160829 green) · mcp **2.2.0** (released: `mcp-v2.2.0` on 11d2565e, release PR #1112; release run 48976161573 green) ·
+server **0.16.3** unchanged. Run locally: `MCP_VERSION=2.2.0 SERVER_VERSION=0.16.3 node
+.agents/conventions/tools/post-deploy-check.mjs --target 2.5.0`; the first run, at 18:38:20 UTC on 2026-12-12, printed
+every automated item PASS, so no retry was needed for the Marketplace. The checker numbers the rows by position and the
+table does not, so its `PASS 1`, `PASS 2`, `PASS 5`, `PASS 8` and `PASS 9` are the table's items 1, 2, 7, 9 and 10. The
+released vsix (`connect-other-ais-2.5.0.vsix`, sha256 `fe55cdd94e57e76b4f7b7d1671081e13be2217162a27f171f7878b99989b4482`)
+was downloaded from the release and installed with `code --install-extension --force` in WSL and in the owner's VS Code on
+Windows; `--list-extensions --show-versions` prints `remsoftdev.connect-other-ais@2.5.0` on both sides, and the installed
+`package.json` of each says 2.5.0 and holds the `also` setting description of #1109 (the further consultants). The release
+carries #1109 (`cons` asks several consultants at once). Manual items 3, 4, 5, 8, 11, 12 and 13 of the table were not run
+(item 13 is the two-consultant `cons` call that #1109 ships), no page of 2.5.0 was opened in a window, and no `cons` call
+with two consultants was made for this record.
+
+Previously verified: 2026-12-11 · extension **2.4.0** (released: `extension-v2.4.0` on 85c5afb3, release PR #1108; release run
 48775390262 green) · mcp **2.1.0** (released: `mcp-v2.1.0` on 5b7ae2ee, release PR #1056; release run 48775390100 green) ·
 server **0.16.3** unchanged. Run locally: `MCP_VERSION=2.1.0 SERVER_VERSION=0.16.3 node
 .agents/conventions/tools/post-deploy-check.mjs --target 2.4.0`; at 12:28:54 UTC on 2026-12-11 it printed every

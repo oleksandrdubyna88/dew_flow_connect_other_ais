@@ -4,14 +4,8 @@ import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { ownedTemp } from './ownedTemp';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import {
-  isWsl,
-  mountPathOf,
-  networkingModeOf,
-  previewOf,
-  writeWslconfig,
-  wslconfigWith,
-} from '../wslNetwork';
+import { isWsl, mountPathOf, networkingModeOf, previewOf, wslconfigWith } from '../wslConfig';
+import { writeWslconfig } from '../wslNetwork';
 
 /**
  * The Windows-side half of a local reviewer running in WSL.
