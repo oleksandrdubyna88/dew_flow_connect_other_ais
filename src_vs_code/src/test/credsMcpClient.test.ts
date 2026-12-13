@@ -411,7 +411,8 @@ test('E2S-3: the child gets only the allow-listed names of the environment: a pl
   assert.equal(names.includes('path'), true, 'the names of the list are passed');
   if (process.platform !== 'win32') {
     // Windows adds names of its own to a child's environment (HOMEDRIVE, SYSTEMDRIVE and the like); elsewhere the list is the whole of it.
-    const allowed = SPIKE_FACTS.envNames.map((name) => name.toLowerCase());
+    // Node itself puts NODE_V8_COVERAGE into the environment of every child when the run is under a coverage tool (the CI scan runs these tests through c8): the name is the harness's, not the client's.
+    const allowed = [...SPIKE_FACTS.envNames.map((name) => name.toLowerCase()), 'node_v8_coverage'];
     assert.deepEqual(names.filter((name) => !allowed.includes(name)), [], 'nothing outside the list');
   }
 });

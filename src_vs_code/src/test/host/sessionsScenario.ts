@@ -80,21 +80,21 @@ const scaled = (delays: number[]): Clock => ({
   clearTimeout: (handle) => { clearTimeout(handle as ReturnType<typeof setTimeout>); },
 });
 
-/** A pseudoterminal that is opened and, shortly after, ends with `code` (what the extension host reports as `exitStatus.code`). */
-function endingWith(code: number): vscode.Pseudoterminal {
+/** A pseudoterminal that is opened and, shortly after, ends with `code` (what the extension host reports as `exitStatus.code`); with no code it stays open until the scenario disposes it. */
+function endingWith(code: number | undefined): vscode.Pseudoterminal {
   const write = new vscode.EventEmitter<string>();
   const close = new vscode.EventEmitter<number | void>();
 
   return {
     onDidWrite: write.event,
     onDidClose: close.event,
-    open: () => { setTimeout(() => { close.fire(code); }, 150); },
+    open: () => { if (code !== undefined) { setTimeout(() => { close.fire(code); }, 150); } },
     close: () => undefined,
   };
 }
 
 /** The pieces of one run: a client on the fake child, the real controller and reconnector, and the player of "creds opens the terminal". */
-function rig(extra: readonly string[], codes: readonly number[]): Rig {
+function rig(extra: readonly string[], codes: readonly (number | undefined)[]): Rig {
   const facts: CredsSpikeFacts = { ...SPIKE_FACTS, road: { target: nodeBinary(), args: [FAKE, ...extra] } };
   const client = new CredsMcpClient({ facts });
   const calls: Rig['calls'][number][] = [];
@@ -152,6 +152,24 @@ function rig(extra: readonly string[], codes: readonly number[]): Rig {
   };
 }
 
+/**
+ * A terminal of the saved session that the scenario ends BY HAND, with a code of its own choice. The editor starts a pseudoterminal's process a moment after the terminal is made, and an end that is fired
+ * before that start is lost (no close event reaches the window): so `end` waits until the editor has called `open`, and only then fires the code.
+ */
+function handTerminal(run: Rig): { readonly end: (code: number) => Promise<void> } {
+  const close = new vscode.EventEmitter<number | void>();
+  let started = false;
+  const terminal = vscode.window.createTerminal({ name: NAME, pty: { onDidWrite: new vscode.EventEmitter<string>().event, onDidClose: close.event, open: () => { started = true; }, close: () => undefined } });
+  run.opened.push(terminal);
+
+  return {
+    end: async (code) => {
+      await until(() => started, 'the editor did not start the terminal of the scenario', 5000);
+      close.fire(code);
+    },
+  };
+}
+
 /** What a new session starts, as the saved command says it: the structured `start` of the call, and nothing else. */
 const START = { program: 'claude', folder: '/srv/app' } as const;
 
@@ -163,7 +181,7 @@ const settle = (ms: number): Promise<void> => new Promise((wake) => { setTimeout
 /** The view is registered in the real host; the tree has the VM, the user and the session of the fake; a session is created and attached with the arguments of the contract. */
 export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<void> {
   await vscode.commands.executeCommand('coai.sessions.focus');
-  const run = rig(lists, [0]);
+  const run = rig(lists, [undefined]);
   try {
     const rows = await run.controller.items();
     const flat = (items: readonly { readonly label: string; readonly contextValue: string; readonly children: readonly unknown[] }[]): { readonly label: string; readonly contextValue: string }[] =>
@@ -188,7 +206,7 @@ export async function theSessionsTreeCreateAndAttachInARealEditor(): Promise<voi
     assert.deepEqual(run.calls.filter((one) => one.tool === 'creds_open_terminal' && one.args.session === 'work').map((one) => one.args), [{ entry: 'h1', session: 'work', sessionMode: 'create-or-attach', start: START }], 'the host entry, the session, the mode and the start of a person\'s attach');
     await until(() => vscode.window.terminals.some((one) => terminalMatches(one.name, ANSWER)), 'the attached terminal did not open in the editor under the title of the contract', 5000);
     run.controller.terminalsChanged();
-    const drawn = flat(await run.controller.items()).find((one) => one.contextValue === 'coai.session');
+    const drawn = flat(await run.controller.items()).find((one) => one.contextValue === 'coai.session' && one.label === 'work');
     assert.equal((drawn as { readonly description?: string } | undefined)?.description, 'open in this window', 'the tree knows the terminal by the title that creds gave it');
   } finally {
     await run.dispose();
@@ -264,16 +282,14 @@ export async function exit127AfterAStartSaysClaudeWasNotFoundInARealEditor(): Pr
 export async function anAttachRefusedTwiceEndsAttachedInARealEditor(): Promise<void> {
   const counter = path.join(process.env['COAI_DATA_DIR'] ?? '', `e2-die-count-${process.pid}`);
   assert.ok(process.env['COAI_DATA_DIR'] !== undefined && process.env['COAI_DATA_DIR'] !== '', 'the launcher named no data directory for this launch');
-  const run = rig([...lists, '--die-on=creds_open_terminal', '--die-first=2', `--die-count=${counter}`], [0]);
+  const run = rig([...lists, '--die-on=creds_open_terminal', '--die-first=2', `--die-count=${counter}`], [undefined]);
   try {
     await run.controller.items();
     // The terminal of a saved session was attached by the person (the machine is told of it by hand), then it drops with code 255; the next two tries meet a creds child that ends (a failure a retry may mend).
-    const close = new vscode.EventEmitter<number | void>();
-    const terminal = vscode.window.createTerminal({ name: NAME, pty: { onDidWrite: new vscode.EventEmitter<string>().event, onDidClose: close.event, open: () => undefined, close: () => undefined } });
-    run.opened.push(terminal);
+    const held = handTerminal(run);
     run.reconnector.attached(KEY, 'work', ANSWER);
     await until(() => run.reconnector.tracked().includes(KEY), 'the attached session has no reconnect machine', 5000);
-    close.fire(255);
+    await held.end(255);
     await until(() => attachCount(run) >= 3, 'two failed tries and a third were not made', 8000);
     assert.deepEqual(delaysOf(run).slice(0, 3), [1000, 2000, 4000], 'the first two delays of the backoff lie between the tries');
     await until(() => run.reconnector.stateOf(KEY)?.phase === 'alive', 'the machine did not end attached', 5000);
@@ -288,12 +304,10 @@ export async function anAttachThatCredsRefusesStopsTheTriesInARealEditor(): Prom
   const run = rig([...lists, '--refuse=creds_open_terminal'], [0]);
   try {
     await run.controller.items();
-    const close = new vscode.EventEmitter<number | void>();
-    const terminal = vscode.window.createTerminal({ name: NAME, pty: { onDidWrite: new vscode.EventEmitter<string>().event, onDidClose: close.event, open: () => undefined, close: () => undefined } });
-    run.opened.push(terminal);
+    const held = handTerminal(run);
     run.reconnector.attached(KEY, 'work', ANSWER);
     await until(() => run.reconnector.tracked().includes(KEY), 'the attached session has no reconnect machine', 5000);
-    close.fire(255);
+    await held.end(255);
     await until(() => run.messages.length === 1, 'a refused attach did not end the tries with one message', 8000);
     await settle(1500);
     assert.equal(attachCount(run), 1, 'a refusal is tried once and never again');
