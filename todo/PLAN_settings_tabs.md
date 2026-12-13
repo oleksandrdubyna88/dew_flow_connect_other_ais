@@ -40,15 +40,25 @@ After this change:
 
 `CatalogTab` gains an optional `module?: string`: the id of an embedded page (`prompts`, `plans`). A tab with a module has no sub-tabs and is one empty pane
 (`<section data-pane="plans" data-module="plans">`) — the placeholder is a few bytes of markup, so the paint key (the body) hardly grows. Everything else about a place is unchanged:
-`placeOf`, `canonical`, `placeLabel`, the held place, `coai.openSettings plans`. `CATALOG_TABS` gets two rows at the end: `{ id: 'prompts', label: 'Prompts & Commands' }` and
-`{ id: 'plans', label: 'Plans' }`. A later tab or block (the Backup block of `docs/plan-data-folder-backup` E4, which sits in `setup/mcp`, or a new tab) uses the same
+`placeOf`, `canonical`, `placeLabel`, the held place, `coai.openSettings plans`. `CATALOG_TABS` gets two rows at the end: `{ id: 'prompts', label: 'Prompts & Commands', module: 'prompts' }` and
+`{ id: 'plans', label: 'Plans', module: 'plans' }` (the `module` is what makes the pane lazy; a row without it is a plain tab, so a row that forgets it would show an empty pane — test §5.3 selects each of the two tabs
+and asserts that its page mounts). A later tab or block (the Backup block of `docs/plan-data-folder-backup` E4, which sits in `setup/mcp`, or a new tab) uses the same
 two lines: a row in `CATALOG_TABS`, and, for a lazy one, a `module` and an entry in the page list. Nothing in the mechanism names prompts or plans.
 
 ### D2. The page script mounts a module on its first display
 
 `catalogPageScript.ts` gets a small `embeddedScript()` beside `placesScript()`. When `showPlace` shows a pane with `data-module` for the first time in this document, it makes the
 pane's root, and loads `<base>/<id>.js` (plus `kit.css` and the scoped `pages.css`, once) as a `<script>`/`<link>` element. The loaded bundle does not run by itself any more: it registers
-`window.coaiEmbedded[id] = { mount(root, connection, saved) }`, and the script calls it. `connection` is the existing `Connection` shape of `pages/connect.ts` (`post`, `onMessage`),
+`window.coaiEmbedded[id] = { mount(root, connection, saved) }`, and the script calls it.
+
+Each module has a **load state**, `idle | loading | mounted | failed`, held in the script (never in the markup):
+- A trigger (the tab shown, a repaint's re-show, a Retry press) acts only in `idle` and `failed`; while `loading` or `mounted` it does nothing, so two quick presses load one script.
+- `loading` is left only by an outcome. The state becomes `mounted` only after `mount(...)` has returned without throwing. These end in `failed` with a visible error in the pane
+  (a sentence naming the page, and a **Retry** button that is a real button of the pane): the `<script>`'s `onerror`, the stylesheet's `onerror`, `window.coaiEmbedded[id]` missing or without `mount` after the
+  script's `onload`, and a `mount` that throws. The partly made root is emptied first, so a failed try leaves no half page.
+- Retry (and the next press of the tab) goes `failed` → `loading` and loads again, with a fresh element; a script or stylesheet that did load is not loaded twice.
+
+`connection` is the existing `Connection` shape of `pages/connect.ts` (`post`, `onMessage`),
 built by the Settings script, not by `acquireVsCodeApi` (which the Settings document already called):
 
 - `post(m)` sends `{ type: 'embedded', page: id, message: m }` through the Settings page's own `vscode.postMessage`;
@@ -59,8 +69,12 @@ Their inner code (`createTabs`, `createList`, `PlansPage`) stays. The bundles ar
 
 Content policy for the Settings document: the only change is that `pageDocument` takes an optional `csp` addition, and the Settings tab (only) passes `webview.cspSource` for `script-src` and `style-src`,
 and `settingsPanel.ts` sets `localResourceRoots: [<extension>/dist/pages]` (today `[]`). Nothing else gets a wider policy: the sidebar and every other page keep theirs. The scripts and
-stylesheets still come from one folder of the extension. (If the plan gate objects to widening the Settings policy, the fallback is that the host reads the two files on the first
-press and sends the text with the `nonce` of the page's script; it is more code and an executable string in a message, so it is not the first choice.)
+stylesheets still come from one folder of the extension.
+
+**Decision (2026-12-13): the `cspSource` widening is kept, on one condition.** `cspSource` names the webview's origin, not a folder, so the folder limit is the resource root: the host can serve
+nothing outside `dist/pages`, and that folder holds only bundles this build wrote (the page IIFEs and two stylesheets). A named test holds both halves: `localResourceRoots` of the Settings panel is exactly `[<extension>/dist/pages]`, and the
+Settings policy equals today's plus exactly `cspSource` in `script-src` and `style-src`. If either half cannot be held by a test, the fallback is used instead: the host reads the two files on the first press and sends their text, with the
+`nonce` of the page's script. The fallback is not chosen because it puts an executable string into a message and adds a second loading road to keep correct, while the widening adds one origin that serves one folder of our own files.
 
 `pages/pages.css` has a global `body { … }` rule meant for a page of its own. For the embedded use it is scoped: the rule is dropped (the Settings body styles itself) and the `.coai-*` classes
 stay; a test reads the built stylesheet for any rule that is not a `.coai-*` or `.kit-*` class, so a global rule cannot come back.
@@ -68,7 +82,8 @@ stay; a test reads the built stylesheet for any rule that is not a `.coai-*` or 
 ### D3. Messages: one envelope, checked by the pages module
 
 The Settings host (`panelProvider.receive`) gets one branch: `m.type === 'embedded'` → the envelope goes to the pages module through the shell's loader
-(`ShellHandle.module('pages')`, the same road the legacy sidebar uses for the chat), which is loaded on this first message and never earlier. The module's `PageHost` loses its panels and keeps what
+(`ShellHandle.module('pages')`, the same road the legacy sidebar uses for the chat), which is loaded on this first message and never earlier. **At the moment the module first loads, the host syncs at once:**
+the same step that hands the module the first envelope also calls `PlansHost.shown(panel.visible && heldPlace === 'plans')` (D4), so a Settings opened straight onto Plans, with no later visibility event, starts the watcher and the poll. The module's `PageHost` loses its panels and keeps what
 a page host is for: `legalIds`, `checkMessage` and the failure sentence. A new `PageHost.hear(id, raw, send)` runs `checkMessage(page.messages, raw)` and `page.handle` exactly as `hear` does today, with
 `send` posting `{type:'embedded', page, message}` to the Settings tab. An unknown page id or a message that is not in the page's list does nothing (the same refusal as today), so a page still cannot say anything its definition
 does not list. The page definitions (`promptsPage`, `plansPage`, `PROMPTS_MESSAGES`, `PLANS_MESSAGES`) and the two hosts (`promptsPageHost.ts`, `plansPageHost.ts`) are not changed.
@@ -76,8 +91,9 @@ does not list. The page definitions (`promptsPage`, `plansPage`, `PROMPTS_MESSAG
 ### D4. Plans refreshes only while its tab is shown
 
 Today the Plans host asks its panel whether it is visible. In Settings the panel is visible while ANOTHER tab is open, so the panel's flag is not enough. `PlansHost.track(panel)` becomes
-`PlansHost.shown(visible: boolean)` (and the `Tracked` set goes): the Settings host calls it, but only if the pages module is already loaded, whenever the answer to "the Settings panel is visible AND
-the held place is `plans`" changes — on `panel.onDidChangeViewState`, on the `tab` message, on `showTab`, and on the panel's disposal. The existing logic behind it (`viewChanged`, `arm`, `disarm`,
+`PlansHost.shown(visible: boolean)` (and the `Tracked` set goes): the Settings host calls it whenever the answer to "the Settings panel is visible AND
+the held place is `plans`" changes — on `panel.onDidChangeViewState`, on the `tab` message, on `showTab`, and on the panel's disposal — but only if the pages module is already loaded (a change never loads it), and ONCE MORE at the moment it first loads
+(D3: the first `embedded` message calls `shown(panel.visible && heldPlace === 'plans')` before the envelope is handled, because the events that came before the load were not delivered to anybody). The existing logic behind it (`viewChanged`, `arm`, `disarm`,
 `owed`, `skipped`) is unchanged, so the file watcher and the 30 s poll start when the tab is shown and stop when it is left, and a search stopped by hiding runs again at the next show.
 The Prompts host has no timer and no watcher; it only needs `ready` (the page asks again on every mount).
 
@@ -86,7 +102,13 @@ The Prompts host has no timer and no watcher; it only needs `ready` (the page as
 Settings repaints its whole document when its state changes (`catalogKey`), and a new document has no mounted module. On the next display of a module tab (or at once, when the held place is a
 module tab), the script mounts it again and the page posts `ready`; both hosts already answer `ready` as a fresh start (`PlansHost.start` forgets what it sent and rescans). What is local to the page
 and costs the person something to lose — the open row and the unsaved text of the Prompts detail, the selected plan, the folded rows and the filter of Plans — is handed back through `saved`:
-the mounted module keeps a small record under `vscode.getState().embedded[id]` (the Settings script already keeps `subs` there), written on change and given to `mount` on the next mount.
+the mounted module keeps a small record under `vscode.getState().embedded[id]` (the Settings script already keeps `subs` there), given to `mount` on the next mount.
+
+- **A draft is written at the moment it is typed.** On every `input` of the Prompts editor the record is written synchronously with `vscode.setState` (no timer, no debounce, no wait for `change` or blur), before the event handler returns,
+  so no repaint can replace the document between a keystroke and its record. The other fields (the selected plan, the folded rows, the filter) are written at their own change in the same way.
+- **The restored draft wins over the server.** The Prompts `ready` handler (the page's, on the answer to `ready`) keeps an active restored draft: when `saved` holds an open row with unsaved text, `data` from the host redraws the lists but does not overwrite the detail's text; the row
+  is shown with the draft, and a line says it is unsaved. A draft whose row no longer exists is dropped, with a sentence.
+- **A finished edit clears the record.** Save, Cancel and closing the row remove `embedded['prompts']`'s draft from the state in the same step, so a later repaint does not bring back what the person left.
 
 ### D6. The old commands become redirects; the separate pages go
 
@@ -127,15 +149,24 @@ Unit and page tests (run with the memory cap, MTP / `npm test` as the project sa
 2. `editorRedirects.test.ts`: every row, now including `coai.openPromptsPage` → `prompts`, `coai.showPlans` → `plans`, and `coai.openPage 'plans'` / `'nonsense'` (refused with the legal ids).
 3. `bundledPage.test.ts` style (the page is RUN against the DOM shim, no source assertions, per `.agents/PROJECT.md`): the Settings document with the two tabs; pressing `plans` loads the bundle once (a second
    press and a repaint-less re-show load nothing again), mounts it, posts `ready` inside the envelope; a host message of another page id is not heard; a message from a foreign origin is not heard; the nested kit tabs of Prompts (`Prompts`/`Commands`) do not move the Settings strip
-   (their markup must not carry `data-tab`/`data-pane`/`data-goto`) — the test presses them and asserts the held place is unchanged.
+   (their markup must not carry `data-tab`/`data-pane`/`data-goto`) — the test presses them and asserts the held place is unchanged. **Each of the two tabs is selected in turn and the test asserts its page mounted** (a tab row that lacks `module` fails here).
+   The load state of D2, both paths: (a) a `<script>` whose `onerror` fires, a stylesheet whose `onerror` fires, a script that loads but registers no `coaiEmbedded[id]`, and a `mount` that throws — each shows the visible error with Retry, the state is `failed`, `mounted` was never reached; Retry (and a second press of the tab) loads again and, with a good bundle, ends `mounted`;
+   (b) two presses while `loading` add one `<script>`, and a press while `mounted` adds none.
 4. `pagesModule.test.ts`: `PageHost.hear` — a legal message reaches the handler, a message not in the list or with an extra field does nothing, a handler that throws gets `FAILED_TEXT`, an unknown page id does nothing.
 5. `plansPageHost.test.ts`: `shown(false)` stops the watcher and the poll (the fake `every` is disposed), `shown(true)` restarts them and runs an owed search; the existing tests are moved from `track` to `shown`.
-   A new test: the Settings host passes `visible AND place == plans` (on view state, on `tab`, on `showTab`, on dispose).
+   A new test: the Settings host passes `visible AND place == plans` (on view state, on `tab`, on `showTab`, on dispose). **The first open straight onto Plans:** a Settings panel that is visible with the held place `plans`, the pages module not yet loaded, and NO visibility event after it; the first `embedded` message loads the module and the watcher and the poll are armed (the fake `every` and `watch` are called). The same with the panel hidden: nothing is armed.
 6. `thePagesRunFromTheirOwnModule.test.ts`: `PAGE_COMMANDS` no longer lists the three; opening Settings loads neither `pages` nor any bundle; the first `embedded` message loads `pages` once; a restored `coaiPage` panel is disposed and
    Settings is opened on its tab.
 7. A stylesheet test (extends `pagesStylesheets.test.mjs`): no rule of `pages.css` outside `.coai-*` / `.kit-*`; the Settings document's policy equals today's plus exactly the `cspSource` and nothing else, and the sidebar's is unchanged.
-8. `promptsPage.test.ts`, `plansPage.test.ts` (existing DOM tests): run through `mount(root, fakeConnection)`; one new case each for `saved` (a draft and a selected plan survive a remount).
-9. Existing guards stay green: `entryPurity`, `entry-firewall`, `shellIds.test.ts` (COMMANDS vs `package.json`), `helpCoverage.test.ts` (texts), the notification-sites guard, `catalogTabsInPlace`, `theSettingsTabKeepsWhatWasTyped`.
+8. `promptsPage.test.ts`, `plansPage.test.ts` (existing DOM tests): run through `mount(root, fakeConnection)`; one new case each for `saved` (a draft and a selected plan survive a remount). More cases:
+   (a) an `input` in the Prompts editor followed AT ONCE by a repaint (the document is replaced in the same turn, no timer allowed to run) — the new mount receives the draft from `getState`;
+   (b) the restored draft is kept when `data` arrives after `ready`: the server's text does not replace it, and the line that says it is unsaved is shown;
+   (c) Save, Cancel and closing the row each clear `embedded['prompts']`, and a repaint after any of them mounts with no draft.
+9. **A running end-to-end check of both tabs against the real host** (`theEmbeddedTabsRunEndToEnd.test.ts`). It runs in the extension's normal test job (`npm test`, Linux and Windows), after the step that builds `coai-mcp`, because it needs no editor window: it builds the REAL `pages` module (`bundleText('pages')`, the real registry, the real `PromptsHost` and `PlansHost` with real ports: the real built `coai-mcp` binary, a temporary data folder, a temporary workspace with a fixture plan) and the REAL page bundles `dist/pages/prompts.js` and `dist/pages/plans.js` run in the DOM shim of `bundledPage.test.ts`;
+   the two sides are joined by a recorded channel that carries the envelope both ways and is the same one the Settings script and `panelProvider.receive` use (the envelope code is the shared module, not a copy). It: mounts the Prompts tab and sees the prompts list and the commands list drawn from the server's answer; mounts the Plans tab and sees the plan tree of the fixture;
+   edits a prompt and Saves; reads the saved value back TWICE (from the file in the data folder, and from the next `data` message after a fresh `ready`). It FAILS (it never skips on CI: `CI` set and the binary missing is a failure) when the list or the tree is empty, when a message is dropped by the allow-list, when the file or the read-back differs from what was saved, or when the channel recorded a `failed` message.
+   What it does not cover, and the real-editor scenarios S-A to S-D do: the real webview, its policy and the real `localResourceRoots`; these are checked by the §5.7 test and by the post-deploy check of §6 step 5 in a built vsix.
+10. Existing guards stay green: `entryPurity`, `entry-firewall`, `shellIds.test.ts` (COMMANDS vs `package.json`), `helpCoverage.test.ts` (texts), the notification-sites guard, `catalogTabsInPlace`, `theSettingsTabKeepsWhatWasTyped`.
 
 Real-editor scenarios (`src/test/host/scenarios.ts`; a host cannot read a webview's DOM, so they assert what the host owns):
 
@@ -147,18 +178,18 @@ Real-editor scenarios (`src/test/host/scenarios.ts`; a host cannot read a webvie
 ## 6. Order of work
 
 1. Tab data, redirects, ids, manifest and the tests of §5.1-§5.2, §5.6 first (RED, then green); the commands already land on the right place with an empty pane.
-2. The embedded envelope and `PageHost.hear` (§5.4), then `mount` in the two page scripts and `embeddedScript` (§5.3, §5.8), then the policy and the resource root (§5.7).
+2. The embedded envelope and `PageHost.hear` (§5.4), then `mount` in the two page scripts and `embeddedScript` with its load state (D2, §5.3, §5.8), then the policy and the resource root (§5.7).
 3. The visibility of Plans (`shown`, §5.5), then `saved` (D5).
 4. Removal of the panel code and `pageHtml.ts`, the serializer redirect, the docs, the budgets.
-5. Real-editor scenarios; then the plan gate on the code, and the post-deploy check in a real editor of a built vsix (the two tabs open, a plan refreshes at 30 s on its tab and not on another).
+5. The end-to-end check (§5.9) as soon as both `mount`s exist, kept green from then on; real-editor scenarios; then the plan gate on the code, and the post-deploy check in a real editor of a built vsix (the two tabs open, a plan refreshes at 30 s on its tab and not on another).
 
 One pull request is enough (about 25 files, most of them small); the extension release is the owner's word.
 
 ## 7. Risks
 
-1. **Widening the Settings policy.** A Settings document that may load scripts from one folder of the extension is less closed than today's. Mitigation: only `dist/pages`, only `script-src` and `style-src`, a test that the rest of the policy is
+1. **Widening the Settings policy.** A Settings document that may load scripts from one folder of the extension is less closed than today's. Decision and reason in D2: kept, because the resource root limits it to `dist/pages` and a test names both halves (§5.7). Mitigation: only `dist/pages`, only `script-src` and `style-src`, a test that the rest of the policy is
    byte-equal, and the fallback in D2. Review this point first.
-2. **A repaint loses the open row.** Settings repaints on any state change. Mitigation: D5 (`saved`) and its tests; the remaining loss is only what the person typed in the same second as a repaint.
+2. **A repaint loses the open row.** Settings repaints on any state change. Mitigation: D5 (`saved`) and its tests; the draft is written at every input, synchronously, so no repaint can replace the document between a keystroke and its record (test §5.8 a); a restored draft is not overwritten by server data (§5.8 b).
 3. **Style leaks.** The kit and `pages.css` meet the Settings stylesheet (`.settings .pane { max-width: 760px }`, the `button` rules of the shared sheet, which draws every button full width). The tables of Plans are wide. Mitigation: scoped
    `pages.css`, an embedded root class, and a look at both tabs in a real editor (light, dark, the Settings zoom); the width limit is lifted for a module pane only.
 4. **Event collisions.** The Settings script has document-wide click handlers (`[data-tab]`, `[data-goto]`, `[data-asks]`) and shared `send`. The kit's own tabs must not use those names: test 3 presses them.
@@ -176,7 +207,10 @@ One pull request is enough (about 25 files, most of them small); the extension r
 - The title bar of the panel has neither button.
 - Opening Settings loads neither the `pages` module nor a page bundle nor the kit stylesheet (test §5.6); the first display of a tab loads them once.
 - The Plans watcher and 30 s poll run only while the Plans tab is the shown tab of a visible Settings panel (§5.5), and a plan shown again after another tab is read again.
-- A draft in the Prompts detail and the selected plan survive a Settings repaint (§5.8).
+- A draft in the Prompts detail is written at every input and survives a Settings repaint that follows at once; the restored draft is not overwritten by server data; Save, Cancel and closing the row clear it; the selected plan survives a repaint (§5.8).
+- A tab whose script, stylesheet or `mount` fails shows a visible error with Retry, is `failed` (never `mounted`), and a later press retries; duplicate presses while loading load once (§5.3).
+- A Settings opened straight onto Plans arms the watcher and poll with no later visibility event (§5.5).
+- The end-to-end check of §5.9 is green in the extension's test job on Linux and Windows: both tabs show real data and a saved prompt reads back.
 - The Settings document's policy differs from today's by `cspSource` in `script-src` and `style-src` only (§5.7); no global rule in `pages.css`.
 - `entry-firewall`, the budgets in `scripts/bundle-entries.json`, `shellIds`, `helpCoverage`, the notification-sites guard and all tests of §5 are green on Linux and Windows; the real-editor scenarios S-A to S-D pass.
 - README and ARCHITECTURE say "tab of Settings", not "entry in the title bar"; the plan is promoted to `research/` with its deviations in the same task.
