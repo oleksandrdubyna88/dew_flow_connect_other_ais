@@ -151,16 +151,28 @@ interface Draft {
 
 const textOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
-/** A Save or a Restore posted and not yet answered: the row it was for and the text of the box when it was pressed. */
+/** A Save or a Restore posted and not yet answered: the row it was for, the text of the box when it was pressed, and whether anything was typed since (then its answer can no longer clear a draft). */
 interface Sent {
   readonly key: string;
   readonly text: string;
+  readonly typedSince?: true;
+}
+
+const isSentShape = (one: unknown): one is { readonly key: string; readonly text: string; readonly typedSince?: unknown } =>
+  isRecord(one) && typeof one.key === 'string' && typeof one.text === 'string';
+
+/** One kept submission, or undefined for a record that is not the right shape. */
+function sentRecordOf(one: unknown): Sent | undefined {
+  if (!isSentShape(one)) {
+    return undefined;
+  }
+
+  return one.typedSince === true ? { key: one.key, text: one.text, typedSince: true } : { key: one.key, text: one.text };
 }
 
 /** The submissions an earlier mount kept, by their `ref`; a record that is not the right shape is left out. */
 function sentOf(value: unknown): Map<string, Sent> {
-  const read = (one: unknown): Sent | undefined => (isRecord(one) && typeof one.key === 'string' && typeof one.text === 'string' ? { key: one.key, text: one.text } : undefined);
-  const kept = (isRecord(value) ? Object.entries(value) : []).map(([ref, one]): [string, Sent | undefined] => [ref, read(one)]);
+  const kept = (isRecord(value) ? Object.entries(value) : []).map(([ref, one]): [string, Sent | undefined] => [ref, sentRecordOf(one)]);
 
   return new Map(kept.filter((entry): entry is [string, Sent] => entry[1] !== undefined));
 }
@@ -187,7 +199,7 @@ class DetailPane implements Detail {
   private readonly note: HTMLElement;
   private open = '';
   private draft: Draft | undefined;
-  /** Each Save or Restore pressed and not yet answered, by the `ref` the host echoes: its confirmation clears the draft of ITS row, and only when the box still holds exactly the text it sent. */
+  /** Each Save or Restore pressed and not yet answered, by the `ref` the host echoes: its confirmation clears the draft of ITS row, and only when nothing was typed since the press and the box still holds exactly the text it sent. */
   private sent = new Map<string, Sent>();
   private next = 1;
 
@@ -216,7 +228,7 @@ class DetailPane implements Detail {
     this.next = afterRefs(kept.sent);
   }
 
-  /** The host confirmed the submission `ref`. The draft goes only if it is the draft of that submission's row and is still what was submitted: what was typed after the press stays, and another row's confirmation touches nothing. */
+  /** The host confirmed the submission `ref`. The draft goes only if it is the draft of that submission's row, nothing was typed since the press, and it is still what was submitted: what was typed after the press stays, and another row's confirmation touches nothing. */
   confirmed(ref: string): boolean {
     const had = this.isDraftOf(this.sent.get(ref));
     this.settled(ref);
@@ -228,7 +240,19 @@ class DetailPane implements Detail {
   }
 
   private isDraftOf(one: Sent | undefined): boolean {
-    return one !== undefined && this.draft?.key === one.key && this.draft.text === one.text;
+    return one !== undefined && one.typedSince !== true && this.holds(one);
+  }
+
+  private holds(one: Sent): boolean {
+    return this.draft?.key === one.key && this.draft.text === one.text;
+  }
+
+  /** Something was typed: no submission pressed before it can clear the draft any more, even if the text comes back to what it sent (a late answer would throw away a newer edit). */
+  private typed(): void {
+    if ([...this.sent.values()].some((one) => one.typedSince !== true)) {
+      this.sent = new Map([...this.sent].map(([ref, one]): [string, Sent] => [ref, { ...one, typedSince: true }]));
+      this.keepSent();
+    }
   }
 
   settled(ref: string): void {
@@ -300,6 +324,7 @@ class DetailPane implements Detail {
   private watch(box: HTMLTextAreaElement, key: string): void {
     box.addEventListener('input', () => {
       this.draft = { key, text: box.value };
+      this.typed();
       this.remember({ open: key, draft: box.value });
       this.say(DRAFT_NOTE);
     });

@@ -663,6 +663,25 @@ test('two Saves of one prompt in flight: the answer of the first never clears th
   assert.equal('sent' in both.saved(), false, 'answered Saves were still waited for');
 });
 
+test('a late answer of an earlier Save never clears a draft typed after it, even when the person typed the same text again — also across a repaint', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first');
+  page.click(page.button('Save'));
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'second');
+  page.click(page.button('Save'));
+  page.deliver(dataMessage(withOverride('scout', 'second')));
+  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '2' });
+  assert.equal('draft' in page.saved(), false, 'the confirmation of the second Save left its own text as a draft');
+
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first');
+  const again = await repainted(page);
+  again.deliver(dataMessage(withOverride('scout', 'second')));
+  again.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+  assert.equal(again.saved().draft, 'first', 'the late answer of the FIRST Save threw away the same text typed again after the second was saved');
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'first');
+});
+
 test('Saves of two prompts in flight: the confirmation of one never touches the pending Save of the other', async () => {
   const page = await openedPage();
   open(page, 'The scout');
