@@ -73,7 +73,9 @@ internal static class AskHookProcess
         using var process = Process.Start(info)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        var writing = Task.Run(() => Feed(process, stdin, keepStdinOpen));
+        // A thread of its own, not the pool: the hook gives up on a stdin that stays empty for its StdinLimit (5 s), and a write queued behind blocked pool threads
+        // (ten of these runs wait here at once, on a runner with four cores) is delayed by the pool's one-new-thread-per-half-second growth until the hook has given up.
+        var writing = Task.Factory.StartNew(() => Feed(process, stdin, keepStdinOpen), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         if (!process.WaitForExit(limit ?? TimeSpan.FromMinutes(2)))
         {
             process.Kill(entireProcessTree: true);
