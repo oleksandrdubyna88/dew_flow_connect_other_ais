@@ -50,7 +50,7 @@ internal static class BackupRetention
     {
         try
         {
-            return Directory.EnumerateFiles(Path.Combine(home, PinsFolder), "*.json").Any(pin => IsFresh(pin, clock));
+            return FreshPinIn(Path.Combine(home, PinsFolder), clock);
         }
         catch (DirectoryNotFoundException)
         {
@@ -61,6 +61,10 @@ internal static class BackupRetention
             return true; // a pins folder that cannot be read is not proof that there is none: stop
         }
     }
+
+    /// <summary>A file where the pins folder should be is no pin on any host: Linux answers "not a folder" for it, Windows an I/O error, which would read as "cannot be read: stop".</summary>
+    private static bool FreshPinIn(string pins, TimeProvider clock) =>
+        !File.Exists(pins) && Directory.EnumerateFiles(pins, "*.json").Any(pin => IsFresh(pin, clock));
 
     private static bool IsFresh(string pin, TimeProvider clock) => clock.GetUtcNow() - new DateTimeOffset(File.GetLastWriteTimeUtc(pin), TimeSpan.Zero) < PinFresh;
 

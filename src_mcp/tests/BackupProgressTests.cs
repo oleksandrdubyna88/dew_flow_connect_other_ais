@@ -27,7 +27,7 @@ public sealed class BackupProgressTests
         var data = TempDir.For("bk-prog-");
         var share = TempDir.For("bk-prog-share-");
         BackupKit.Seed(data);
-        File.WriteAllBytes(data.At("sessions", "big.bin"), System.Security.Cryptography.RandomNumberGenerator.GetBytes(240 * 1024));
+        File.WriteAllBytes(data.At("sessions", "big.bin"), System.Security.Cryptography.RandomNumberGenerator.GetBytes(480 * 1024));
         var settings = BackupKit.Settings(data, share, kbps);
         await BackupKit.StartSeries(settings);
 
@@ -40,7 +40,7 @@ public sealed class BackupProgressTests
     [Fact]
     public async Task ASlowLargeCopyThatTakesLongerThanTheStallLimitIsNotCancelled_WhileItKeepsMoving()
     {
-        var (data, share, settings) = await Make(kbps: 100);
+        var (data, share, settings) = await Make(kbps: 400);
         using (data)
         using (share)
         {

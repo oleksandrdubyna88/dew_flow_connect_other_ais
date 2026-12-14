@@ -29,15 +29,17 @@ public sealed class ABackupLaunchCarriesItsSettingsTests
     [Fact]
     public void ALaunchCarriesTheFiveKeysItWasGiven_AndOnlyThose()
     {
-        var env = BackupKit.Env("/data", "/mnt/v/b", (BackupKeys.Schedule, "every12h"), (BackupKeys.MaxKbps, "250"), ("COAI_DATA_SIDE", "wsl-ubuntu"), ("COAI_OTHER", "x"));
+        using var data = TempDir.For("bk-launch-keys-data-");
+        using var share = TempDir.For("bk-launch-keys-share-");
+        var env = BackupKit.Env(data, share, (BackupKeys.Schedule, "every12h"), (BackupKeys.MaxKbps, "250"), ("COAI_DATA_SIDE", "wsl-ubuntu"), ("COAI_OTHER", "x"));
         var settings = ((BackupSettingsRead.Usable)BackupSettings.Read(env)).Settings;
 
         var spec = BackupLaunch.SpecOf(["--backup", "--if-due"], settings, env);
 
         spec.Environment.Should().BeEquivalentTo(new Dictionary<string, string>
         {
-            ["COAI_DATA_DIR"] = "/data",
-            [BackupKeys.Directory] = "/mnt/v/b",
+            ["COAI_DATA_DIR"] = data.Path,
+            [BackupKeys.Directory] = share.Path,
             [BackupKeys.Schedule] = "every12h",
             [BackupKeys.MaxKbps] = "250",
             ["COAI_DATA_SIDE"] = "wsl-ubuntu",

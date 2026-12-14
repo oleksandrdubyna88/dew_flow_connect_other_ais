@@ -47,9 +47,24 @@ public sealed class ADetachedLauncherEnvironmentTests
     {
         var seen = new List<ProcessRequest>();
         var spec = Spec(new Dictionary<string, string> { [OverriddenName] = "the-spec-value" });
+        DetachSpec? reachedWindows = null;
+        var windowsRoad = (DetachSpec given) =>
+        {
+            reachedWindows = given;
 
-        await new DetachedLauncher(new Recording(seen, exit: 1)).StartAsync(spec, LauncherChoice.Setsid, TestContext.Current.CancellationToken);
-        await new DetachedLauncher(new Recording(seen, exit: 1)).StartAsync(spec, LauncherChoice.SystemdRun, TestContext.Current.CancellationToken);
+            return new DetachResult(false, string.Empty, string.Empty, "not started on purpose");
+        };
+
+        await new DetachedLauncher(new Recording(seen, exit: 1), windowsRoad).StartAsync(spec, LauncherChoice.Setsid, TestContext.Current.CancellationToken);
+        await new DetachedLauncher(new Recording(seen, exit: 1), windowsRoad).StartAsync(spec, LauncherChoice.SystemdRun, TestContext.Current.CancellationToken);
+
+        if (OperatingSystem.IsWindows())
+        {
+            seen.Should().BeEmpty("Windows has no shell road: both asks went to its own road");
+            reachedWindows!.Environment.Should().Equal(new Dictionary<string, string> { [OverriddenName] = "the-spec-value" }, "and the spec's values are what that road is given");
+
+            return;
+        }
 
         seen.Should().HaveCount(3, "setsid, sh-nohup and systemd-run each asked once");
         seen.Should().OnlyContain(request => request.InheritsEnvironment, "every other name is the caller's");

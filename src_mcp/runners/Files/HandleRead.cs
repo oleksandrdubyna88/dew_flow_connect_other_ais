@@ -86,12 +86,13 @@ public static partial class HandleRead
     /// <remarks>An open that fails for any other reason (no permission, an I/O error) throws, as a plain open would; only a missing file and a refusal are values.</remarks>
     public static HandleOpen Open(ReadRoot root, string relative, StringComparison rule, FileShare share)
     {
-        var path = Path.Combine(root.Path, relative.Replace('/', Path.DirectorySeparatorChar));
+        var anchored = AnchoredOnMacOs(root);
+        var path = Path.Combine(anchored.Path, relative.Replace('/', Path.DirectorySeparatorChar));
         FileStream? stream = null;
         try
         {
             stream = OpenStream(path, share);
-            var verified = Verified(stream.SafeFileHandle, root, relative, path, rule);
+            var verified = Verified(stream.SafeFileHandle, anchored, relative, path, rule);
             if (verified.Length > 0)
             {
                 return new HandleOpen.Refused(verified);
@@ -115,6 +116,14 @@ public static partial class HandleRead
             stream?.Dispose();
         }
     }
+
+    /// <summary>
+    /// macOS only: the root a streaming open works from is the root's REAL path, fixed when the reader was made. The macOS proof walks the root down for links after the open, and a data folder that is itself a link
+    /// (a folder moved to another disk and linked back) would be refused by its own spelling although its real path is a plain folder; from the real path a link at the root means the root was swapped since it was fixed,
+    /// and that is refused. Elsewhere the handle's final path is compared with the real path already, so the root is left as it is.
+    /// </summary>
+    private static ReadRoot AnchoredOnMacOs(ReadRoot root) =>
+        OperatingSystem.IsMacOS() && root.Canonical.Length > 0 ? new ReadRoot(root.Canonical, root.Canonical) : root;
 
     private static FileStream OpenStream(string path, FileShare share) =>
         OperatingSystem.IsWindows()
@@ -318,6 +327,13 @@ public static partial class HandleRead
     /// </summary>
     internal static int DescriptorsNaming(string finalPath) =>
         OperatingSystem.IsLinux() && finalPath.Length > 0 ? Directory.EnumerateFileSystemEntries("/proc/self/fd").Count(entry => FinalPathOfDescriptor(entry) == finalPath) : 0;
+
+    /// <summary>
+    /// macOS: whether <paramref name="path"/>, looked at without following a link, is the very file <paramref name="handle"/> holds (device and inode). A path that was swapped for a link to another
+    /// file names that other file's identity, so it is not the held one. False elsewhere and when the identity cannot be read.
+    /// </summary>
+    internal static bool NamesTheHeldFile(SafeFileHandle handle, string path) =>
+        OperatingSystem.IsMacOS() && MacFileIdentity.SameEntry(handle, path);
 
     private static string FinalPathOfDescriptor(string entry)
     {

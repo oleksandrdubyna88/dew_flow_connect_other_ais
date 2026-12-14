@@ -40,25 +40,72 @@ public sealed class BackupE2GateRulesTests
     [Fact]
     public async Task EveryRoadOfTheLauncherIsGivenTheEnvironment_WithTheSpecsValueOverTheCallers()
     {
-        var launcher = new Recording(1, 1, 0);
+        if (OperatingSystem.IsWindows())
+        {
+            await TheWindowsRoadIsGivenTheSpecWhole();
+
+            return;
+        }
+
+        // The roads the host has: Linux tries systemd-run, setsid and the nohup shell; macOS has no systemd and tries the last two. The last one answers, so each earlier one was tried.
+        var systemd = OperatingSystem.IsLinux();
+        var launcher = systemd ? new Recording(1, 1, 0) : new Recording(1, 0);
         var result = await new DetachedLauncher(launcher).StartAsync(Spec("/bin/true", [], Settings));
 
         result.Started.Should().BeTrue();
-        launcher.Requests.Should().HaveCount(3, "systemd-run, setsid and the nohup shell were each tried");
-        launcher.Requests[0].Arguments.Should().Contain(["--setenv=COAI_BACKUP_DIR", "--setenv=COAI_BACKUP_SCHEDULE"], "the systemd-run road names them on the unit, by name only");
-        launcher.Requests[0].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_DIR", "/mnt/v/b"), "and the value is in the environment of systemd-run, which copies it");
-        launcher.Requests[1].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_DIR", "/mnt/v/b"), "the setsid road gives the shell the names, and the program inherits them");
-        launcher.Requests[2].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_SCHEDULE", "every12h"), "so does the nohup road");
+        launcher.Requests.Should().HaveCount(systemd ? 3 : 2, "every road this host has was tried");
+        if (systemd)
+        {
+            launcher.Requests[0].Arguments.Should().Contain(["--setenv=COAI_BACKUP_DIR", "--setenv=COAI_BACKUP_SCHEDULE"], "the systemd-run road names them on the unit, by name only");
+            launcher.Requests[0].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_DIR", "/mnt/v/b"), "and the value is in the environment of systemd-run, which copies it");
+        }
+
+        var shells = launcher.Requests.Skip(systemd ? 1 : 0).ToList();
+        shells[0].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_DIR", "/mnt/v/b"), "the setsid road gives the shell the names, and the program inherits them");
+        shells[1].Environment.Should().Contain(new KeyValuePair<string, string?>("COAI_BACKUP_SCHEDULE", "every12h"), "so does the nohup road");
+    }
+
+    /// <summary>Windows has no shell road: the launcher hands the whole spec, environment included, to the one road it has, and starts no process of its own through the launcher seam.</summary>
+    private static async Task TheWindowsRoadIsGivenTheSpecWhole()
+    {
+        var launcher = new Recording(1);
+        DetachSpec? reached = null;
+        var windows = new DetachedLauncher(launcher, spec =>
+        {
+            reached = spec;
+
+            return new DetachResult(true, "windows", string.Empty, string.Empty);
+        });
+
+        var result = await windows.StartAsync(Spec("coai-mcp.exe", [], Settings));
+
+        result.Started.Should().BeTrue();
+        launcher.Requests.Should().BeEmpty("no POSIX road is tried on Windows");
+        reached!.Environment.Should().BeEquivalentTo(Settings, "the spec's environment is the Windows road's own block, built where the process is created");
     }
 
     [Fact]
     public async Task ASpecWithNoEnvironmentAddsNothingToAnyRoad()
     {
         var launcher = new Recording(1, 1, 0);
+        DetachSpec? reached = null;
 
-        await new DetachedLauncher(launcher).StartAsync(Spec("/bin/true", [], null));
+        await new DetachedLauncher(launcher, spec =>
+        {
+            reached = spec;
 
-        launcher.Requests.Should().OnlyContain(request => request.Environment.Count == 0 && !request.Arguments.Any(argument => argument.StartsWith("--setenv=", StringComparison.Ordinal) && argument.IndexOf('=', "--setenv=".Length) >= 0), "no value of the spec's, and no value of anyone's, is on a command line");
+            return new DetachResult(true, "windows", string.Empty, string.Empty);
+        }).StartAsync(Spec("/bin/true", [], null));
+
+        if (OperatingSystem.IsWindows())
+        {
+            launcher.Requests.Should().BeEmpty("no POSIX road is tried on Windows");
+            reached!.Environment.Should().BeNull("the Windows road is given no names the spec did not name");
+
+            return;
+        }
+
+        launcher.Requests.Should().NotBeEmpty().And.OnlyContain(request => request.Environment.Count == 0 && !request.Arguments.Any(argument => argument.StartsWith("--setenv=", StringComparison.Ordinal) && argument.IndexOf('=', "--setenv=".Length) >= 0), "no value of the spec's, and no value of anyone's, is on a command line");
     }
 
     [Fact]

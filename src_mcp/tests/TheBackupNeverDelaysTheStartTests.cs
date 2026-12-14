@@ -79,6 +79,16 @@ public sealed class TheBackupNeverDelaysTheStartTests : IDisposable
         answer.ValueKind.Should().NotBe(JsonValueKind.Undefined, "a tool call answers while a backup is due or running");
     }
 
+    /// <summary>
+    /// Ends the server this test started and nothing else. <see cref="StdioServer.StopAsync"/> ends the whole tree, and on Windows a process tree is the parent-pid chain, which the detached run (a child of the server
+    /// that broke away from its job, not from its parent) is in: the run the test waits to see finish would be killed with the server and left as an interrupted record, never done.
+    /// </summary>
+    private static async Task StopTheServerOnly(Process server)
+    {
+        server.Kill(entireProcessTree: false);
+        await server.WaitForExitAsync();
+    }
+
     private async Task WaitUntilNoRunIsLive()
     {
         await BackupKit.Eventually(() => Status().GetProperty("run").GetString() == "none", "the detached run to end", seconds: 120);
@@ -126,7 +136,7 @@ public sealed class TheBackupNeverDelaysTheStartTests : IDisposable
         }
         finally
         {
-            await StdioServer.StopAsync(server);
+            await StopTheServerOnly(server);
         }
 
         await WaitUntilNoRunIsLive();

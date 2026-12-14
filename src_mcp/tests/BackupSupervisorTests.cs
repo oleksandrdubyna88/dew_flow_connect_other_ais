@@ -161,14 +161,16 @@ public sealed class BackupSupervisorTests
     {
         using var bed = await Make();
         var probe = BackupLease.TryTake(bed.Layout)!;
-        var release = Task.Run(async () =>
+        // A thread of its own, not the pool: on a loaded runner a pool continuation can run late, and the supervisor's three tries (at 0, 100 and 200 ms) are the only margin this test measures.
+        var release = new Thread(() =>
         {
-            await Task.Delay(120);
+            Thread.Sleep(40);
             probe.Dispose();
         });
+        release.Start();
 
         var outcome = await Run(bed, new InProcessHost(bed.Settings));
-        await release;
+        release.Join();
 
         outcome.Exit.Should().Be(0, outcome.Sentence);
     }
