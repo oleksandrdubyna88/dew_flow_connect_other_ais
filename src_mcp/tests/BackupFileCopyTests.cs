@@ -265,7 +265,8 @@ public sealed class BackupFileCopyTests
         var path = dir.At("callers.txt");
         await File.WriteAllTextAsync(path, "1\n");
         var round = 0;
-        var seams = new BackupCopySeams(AfterRead: _ => File.WriteAllText(path, $"{++round + 10}\n"));
+        // Each rewrite has a new size: off Linux a stamp is size + modification time, and two same-size writes inside one clock tick look still.
+        var seams = new BackupCopySeams(AfterRead: _ => File.WriteAllText(path, new string('7', ++round + 2) + "\n"));
 
         var outcome = await Copy(path, dir.At("destination"), appendOnly: false, seams: seams);
 
