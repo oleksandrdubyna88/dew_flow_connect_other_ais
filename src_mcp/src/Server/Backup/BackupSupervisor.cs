@@ -99,7 +99,7 @@ internal static class BackupSupervisor
         if (limit.Length > 0)
         {
             await workerEnd.CancelAsync();
-            await Task.WhenAny(host, Task.Delay(options.Limits.KillGrace, clock));
+            await Task.WhenAny(host, Task.Delay(options.Limits.KillGrace, clock, CancellationToken.None));
         }
 
         var attempt = Finish(options, layout, before, running, host, limit);

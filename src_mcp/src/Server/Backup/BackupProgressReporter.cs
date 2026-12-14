@@ -31,7 +31,7 @@ internal sealed class BackupProgressReporter(BackupLayout layout, string runId, 
     public void Begin()
     {
         Write(null);
-        _beat = Task.Run(BeatAsync);
+        _beat = Task.Run(BeatAsync, CancellationToken.None);
     }
 
     public void Phase(string phase)
@@ -89,7 +89,7 @@ internal sealed class BackupProgressReporter(BackupLayout layout, string runId, 
     private void Stop()
     {
         _stop.Cancel();
-        _beat.Wait(TimeSpan.FromSeconds(2));
+        _beat.Wait(TimeSpan.FromSeconds(2), CancellationToken.None);
     }
 
     public void Dispose()

@@ -52,7 +52,7 @@ internal sealed class BackupRestoreStatusFile
     public void Begin(TimeSpan? beat = null)
     {
         Write(Running, string.Empty, string.Empty, string.Empty, null, null, string.Empty);
-        _beating = Task.Run(() => BeatAsync(beat ?? Heartbeat));
+        _beating = Task.Run(() => BeatAsync(beat ?? Heartbeat), CancellationToken.None);
     }
 
     /// <summary>Counts a file placed (the restore says <c>place:&lt;path&gt;</c> before each one).</summary>
