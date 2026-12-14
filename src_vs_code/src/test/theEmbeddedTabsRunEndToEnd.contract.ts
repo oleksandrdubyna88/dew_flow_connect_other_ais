@@ -28,6 +28,8 @@ import type { DomElement } from './pageDom';
  */
 
 const WAIT_MS = 45_000;
+/** The git of the operating system, by absolute path: the leg runs only on Linux, and a PATH that a caller can extend never picks the executable (Sonar S4036). */
+const GIT = ['/usr/bin/git', '/usr/local/bin/git'].find((one) => existsSync(one)) ?? '';
 const FIXTURE_PLAN = join(REPOSITORY, 'src_mcp', 'tests', 'fixtures', 'plan-status', 'plan');
 
 async function until(what: string, ready: () => boolean, seen: () => string = () => ''): Promise<void> {
@@ -40,7 +42,7 @@ async function until(what: string, ready: () => boolean, seen: () => string = ()
   }
 }
 
-test('the Prompts tab lists the real prompts and commands, a Save reaches the override file and reads back twice; the Plans tab draws the fixture plan; nothing failed', async () => {
+void test('the Prompts tab lists the real prompts and commands, a Save reaches the override file and reads back twice; the Plans tab draws the fixture plan; nothing failed', async () => {
   assert.notEqual(process.platform, 'win32', 'this leg writes a launcher script for the built server; it runs on the Linux job that builds it');
   const binary = coaiMcpBinary();
   assert.ok(binary.length > 0, 'no coai-mcp build found. Run: dotnet build src_mcp/src/CoaiMcp.csproj — a check that quietly passes without its binary is the green tick this file exists to refuse');
@@ -53,8 +55,9 @@ test('the Prompts tab lists the real prompts and commands, a Save reaches the ov
   mkdirSync(storage, { recursive: true });
   mkdirSync(data, { recursive: true });
   cpSync(FIXTURE_PLAN, join(work, 'fixture plan'), { recursive: true });
+  assert.notEqual(GIT, '', 'no git at /usr/bin/git or /usr/local/bin/git; the server reads a plan only inside a git checkout');
   // The server reads a plan only inside a git checkout (exit 65 otherwise), as a plan of a real workspace is.
-  execFileSync('git', ['init', '-q', work]);
+  execFileSync(GIT, ['init', '-q', work]);
   const server = join(storage, 'coai-mcp');
   writeFileSync(server, `#!/bin/sh\nexec dotnet ${JSON.stringify(binary)} "$@"\n`);
   chmodSync(server, 0o755);

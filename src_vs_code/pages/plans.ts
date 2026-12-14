@@ -135,8 +135,12 @@ class PlansPage {
     }
     this.drawChooser();
     this.pressChips();
-    host.onMessage((message) => { this.hear(message); });
-    host.post({ type: 'ready' });
+  }
+
+  /** Starts listening to the host and asks it for the plans; the page is drawn by then, so no answer can arrive before the page can show it. */
+  connect(): void {
+    this.host.onMessage((message) => { this.hear(message); });
+    this.host.post({ type: 'ready' });
   }
 
   /** What an earlier mount of this page kept (`keep`): the plan shown, the rows the person folded or opened, the item whose report was open. It came out of the saved state, so each part is checked. */
@@ -421,4 +425,4 @@ class PlansPage {
   }
 }
 
-register(window, 'plans', { mount: (root, connection, saved) => { new PlansPage(root, connection, saved); } });
+register(window, 'plans', { mount: (root, connection, saved) => { new PlansPage(root, connection, saved).connect(); } });
