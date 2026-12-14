@@ -114,6 +114,13 @@ export function bugzServerThisSide(context: vscode.ExtensionContext): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** This side's backup folder (`backupDirectory` is always per side) — what the delete of an old data folder checks a backup home against (E4.S4). */
+export function backupFolderThisSide(context: vscode.ExtensionContext): string {
+  const value = readerFor(context, vscode.workspace.getConfiguration('coai'))('backupDirectory');
+
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 /**
  * Whether {@link saveSetting} writes this key into this side's own settings rather than the user layer. `ALWAYS_PER_SIDE`
  * ignores the switch on purpose — see its own remark. A data directory written to the shared layer would be handed to

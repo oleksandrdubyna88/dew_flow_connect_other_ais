@@ -33,6 +33,9 @@ export const NEVER_TRANSFERRED: Readonly<Record<string, string>> = {
   dataSide: 'which side of this machine this window is',
   alsoWatchDataDirectories: 'paths on this machine',
   vibeHomesDirectory: 'a path on this machine',
+  backupDirectory: 'a path on this machine',
+  // Whether THIS machine backs up and how often: carried to a machine whose backup folder is another drive (or none), an import would start or stop its backups without its person having chosen it there.
+  backupSchedule: 'whether and how often this machine backs up, decided for this machine',
   // A risk decision about THIS machine's home folder (DL6 of research/PLAN_kimi_and_vibe_on_linux.md): carried to a machine whose home is
   // somebody else's share, an import would switch the refusal off there without its person ever having said so.
   kimiAllowNetworkSignIn: 'a safety decision about the home folder of this machine',

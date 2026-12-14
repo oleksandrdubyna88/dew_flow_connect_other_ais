@@ -51,6 +51,8 @@ export const FEATURES = {
    * D3). An older binary skips the member without a word and asks the first alone, so `also` crosses only to a binary that lists this.
    */
   consultantsMany: 'consultantsMany',
+  /** The data folder backup: the `--backup`, `--backup-status` and `--backup-restore` modes (research/PLAN_data_folder_backup.md D13). An older binary exits 64 on them. */
+  dataBackup: 'dataBackup',
 } as const;
 
 export interface BinaryFeatures {

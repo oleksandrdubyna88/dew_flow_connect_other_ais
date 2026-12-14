@@ -303,7 +303,11 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // question `read-accounts-permission` (a modal) and the notice of an Allow that the file did not take `accounts-permission-not-kept` (a warning with the action Save now) come.
 // 180 -> 179 on 2026-11-26 (E2.S4 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md), three codes: the two notices of E1.S4 go (`accounts-hosts-allowed`, `accounts-read-every-ten-minutes`) and
 // the one notice of the tab comes (`accounts-can-be-shown`, one action Open).
-const PLACES_THIS_SPEAKS = 179;
+// 179 -> 180 on 2026-12-13 (E4.S4 of research/PLAN_data_folder_backup.md), one code: the delete of the old data folder refuses while a backup is inside it (`delete-refused-a-backup-is-inside`, a warning, no action);
+// the move's last notice (`data-directory-moved`) gains the action Back up to the old drive and stays one site.
+// 180 -> 182 on 2026-12-13 (the backup code gate of E4, research/PLAN_data_folder_backup.md), two codes: how a restore that runs detached ended, told once outside the Backup block
+// (`restore-finished`, information, and `restore-did-not-finish`, a warning; neither has an action).
+const PLACES_THIS_SPEAKS = 182;
 
 test('E2S4-T9: the one notice of the accounts tab is in the inventory by its code, and the two of E1.S4 are not', () => {
   const { codes } = count();

@@ -77,7 +77,9 @@ test('every host that saves a setting reports the refusal, because saveSetting n
     'chatPresetsHost.ts',
     // The per-side CLI-path keeper's **Restore** (paths per side, E3 as built) takes the panel's shape: the write a person
     // asked for from a notification button is caught and reported, never thrown out of the button's callback.
-    'cliPathKeepHost.ts'];
+    'cliPathKeepHost.ts',
+    // The Backup block's Choose… saves the folder through the one writer and reports a refusal by the reload offer, then stops (the panel's shape): a folder that was not saved must not start a series.
+    'backupPanel.ts'];
   for (const file of callers) {
     assert.match(
       source(file),

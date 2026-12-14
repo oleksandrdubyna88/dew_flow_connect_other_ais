@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using CoaiMcp.Core.Notices;
 using CoaiMcp.Runners.Detach;
+using CoaiMcp.Runners.Files;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Server.RoleJobs;
 using FluentAssertions;
@@ -50,6 +51,13 @@ public sealed class ARoleToolsTests
         internal async Task<JsonElement> Cancel(string id) => Parse(await Service.CancelAsync(id, TestContext.Current.CancellationToken));
 
         public void Dispose() => _world.Dispose();
+    }
+
+    private static bool LockIsFree(RoleJobFolder folder)
+    {
+        using var held = HeldFile.TryHold(folder.LockFile);
+
+        return held is not null;
     }
 
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
@@ -421,6 +429,10 @@ public sealed class ARoleToolsTests
         WaitForState(rig, id, job => job.Child is not null, "the runner to start its child");
         var before = rig.World.Store.Read(id)!;
         using var runnerProcess = Process.GetProcessById(before.Runner!.Pid);
+        // The runner records its child under job.lock, and the test sees that record the moment it is moved into place — while the runner may still hold the lock for an instant (CI, 2026-12-14: the stop
+        // landed there, the frozen runner held job.lock, the cancel's fence waited the 3 s of RoleJobFolder.LockWait for it and took the lease only after the kill: one raise of the generation, not two).
+        // The runner writes the job again only when its child ends, so a stop after the lock is seen free freezes it holding nothing.
+        RoleJobWorld.WaitFor(() => LockIsFree(rig.World.Store.FolderOf(id)!), "the runner to let go of job.lock after recording its child");
         RoleJobWorld.Signal("STOP", runnerProcess);
         var clock = Stopwatch.StartNew();
 

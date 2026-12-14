@@ -195,7 +195,7 @@ public sealed class ADetachedLauncherTests
     {
         var spec = new DetachSpec("/opt/coai-mcp", ["--role-run", "r20261123090000-00000000", "--data-dir", "/data"], "/data/roles/jobs/r20261123090000-00000000", "coai-role-r20261123090000-00000000", 2048);
 
-        var arguments = DetachedLauncher.SystemdRunArguments(spec);
+        var arguments = DetachedLauncher.SystemdRunArguments(spec, []);
 
         arguments.Should().ContainInOrder("--user", "--collect");
         arguments.Should().Contain("MemoryMax=2048M", "the ceiling");

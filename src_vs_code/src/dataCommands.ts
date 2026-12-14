@@ -7,9 +7,9 @@ import * as vscode from 'vscode';
 import { adoptionSentence, defaultSideName, FolderReport, sideRefusal, sidesIn } from './dataChoice';
 import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './roleJobsMove';
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
-import { destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
+import { backupOfferAfterMove, deleteRefusalForBackup, deleteRefusalForRealPaths, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
 import { notify, notifyAndAsk, notifyThen } from './notify';
-import { reportRefusal, saveSetting, storageReadsThisSide } from './sideConfig';
+import { backupFolderThisSide, reportRefusal, saveSetting, storageReadsThisSide } from './sideConfig';
 import { mcpServerBlock } from './mcpBlock';
 import { serverPath } from './installer';
 import { asText } from './asText';
@@ -409,6 +409,8 @@ export async function moveDataDirectory(
   countAt: (resolvedDirectory: string) => Promise<StorageFingerprint>,
 ): Promise<void> {
   const from = coaiDataDir();
+  // Read BEFORE the setting changes: the old ROOT is what the backup offer after the move may name (D17 step 3).
+  const oldRoot = chosenRoot();
 
   const activity = await whatIsRunningIn(from);
   const busy = sourceRefusal(activity);
@@ -587,16 +589,26 @@ export async function moveDataDirectory(
     held: before,
   } satisfies MoveRecord);
 
-  void notify({
-    as: 'information',
-    class: 'outcome',
-    source: 'dataDirectory',
-    code: 'data-directory-moved',
-    subject: landing.fsPath,
-    title: `Your data is in ${landing.fsPath} and reads back the same ${before.rounds} rounds. ${from} still `
-      + 'holds the original — delete it from the Command Palette, with "ConnectOtherAIs: Delete the old '
-      + 'data folder", once you are sure.',
-  });
+  // The last notice carries one more action (E4.S4, D17 step 3): the old drive becomes this side's backup folder.
+  const BACKUP = 'Back up to the old drive';
+  void notifyThen(
+    {
+      as: 'information',
+      class: 'outcome',
+      source: 'dataDirectory',
+      code: 'data-directory-moved',
+      subject: landing.fsPath,
+      title: `Your data is in ${landing.fsPath} and reads back the same ${before.rounds} rounds. ${from} still `
+        + 'holds the original — delete it from the Command Palette, with "ConnectOtherAIs: Delete the old '
+        + 'data folder", once you are sure.',
+      action: BACKUP,
+    },
+    (choice) => {
+      if (choice === BACKUP) {
+        void vscode.commands.executeCommand('coai.changeBackupDirectory', backupOfferAfterMove(oldRoot, from, isInside));
+      }
+    },
+  );
 
   if (stranded.length > 0) {
     // "Copy that folder yourself" named a path and offered nothing, which two reviewers called close
@@ -630,7 +642,7 @@ export async function moveDataDirectory(
  * <p>Case-insensitive on Windows, where `C:\Coai` and `c:\coai` are one directory, and a separator
  * is appended before the prefix test so `C:\coai2` is not read as living inside `C:\coai`.</p>
  */
-function isInside(outer: string, inner: string): boolean {
+export function isInside(outer: string, inner: string): boolean {
   const fold = (path: string): string => (process.platform === 'win32' ? path.toLowerCase() : path);
   const a = fold(resolve(outer));
   const b = fold(resolve(inner));
@@ -669,6 +681,23 @@ export async function deleteTheOldDataFolder(
   }
 
   const old = record!.from;
+
+  // A backup home inside the folder to delete would go with it (D17 step 5): refused before anything is asked.
+  // The spelled paths first, then the real ones: a link in either (a backup folder that is a link into the old folder) is no way round it, and a folder that cannot be resolved refuses.
+  const backupFolder = backupFolderThisSide(context);
+  const backup = deleteRefusalForBackup(old, backupFolder, isInside) || await deleteRefusalForRealPaths(old, backupFolder, isInside);
+  if (backup.length > 0) {
+    void notify({
+      as: 'warning',
+      class: 'refusal',
+      source: 'dataDirectory',
+      code: 'delete-refused-a-backup-is-inside',
+      subject: old,
+      title: backup,
+    });
+
+    return;
+  }
 
   const go = 'Delete it';
   // The most destructive question this product asks, so both the asking and the answer are written

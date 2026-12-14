@@ -370,6 +370,19 @@ internal static class Program
         BackfillAuthors,
 
         /// <summary>
+        /// One verified backup of this side's data folder to the backup folder a person chose (D13 of <c>research/PLAN_data_folder_backup.md</c>): a supervised run, the same detached,
+        /// the two presses that start or adopt a series, and the worker the supervisor starts. See <see cref="Server.BackupMode"/>.
+        /// </summary>
+        /// <remarks>Its own <c>args[0]</c> and a WRITER mode: a named data folder that is missing is refused before it runs. Never exits 64.</remarks>
+        Backup,
+
+        /// <summary>The schedule, the folder, the home, whether a backup is due, the last success and attempt, and a live or interrupted run — from local files only. See <see cref="Server.BackupStatusMode"/>. Read-only; never exits 64.</summary>
+        BackupStatus,
+
+        /// <summary>Restores a restore point of a backup home into a new folder, lists the points, or only verifies one (D16 of <c>research/PLAN_data_folder_backup.md</c>). See <see cref="Server.BackupRestoreMode"/>. Never reaches the data folder; never exits 64.</summary>
+        BackupRestore,
+
+        /// <summary>
         /// The v2 data migration of this side's data folder: held sessions leave their hold, open cards are withdrawn and archived, the cadence and question
         /// phase stores and the removed settings keys move to an archive (E1.S4). Without <c>--apply</c> it is a dry run that creates nothing. See
         /// <see cref="Server.Migrations.MigrateV2Mode"/>.
@@ -417,7 +430,7 @@ internal static class Program
     internal static readonly IReadOnlySet<Startup> WriterModes = new HashSet<Startup>
     {
         Startup.CheckConsultant, Startup.CheckModel, Startup.Collect, Startup.PairsKeep, Startup.PairsDecide,
-        Startup.UploadPairs, Startup.RequeueRefused, Startup.ProbeApi, Startup.Consultants, Startup.BackfillAuthors, Startup.MigrateV2, Startup.RoleRun, Startup.Keys,
+        Startup.UploadPairs, Startup.RequeueRefused, Startup.ProbeApi, Startup.Consultants, Startup.BackfillAuthors, Startup.Backup, Startup.MigrateV2, Startup.RoleRun, Startup.Keys,
     };
 
     /// <summary>Why <paramref name="startup"/> may not run here — empty when it may (not a writer, or its root is there).</summary>
@@ -459,6 +472,9 @@ internal static class Program
                 "--round-counts-merged" => Startup.RoundCountsMerged,
                 "--round-authors" => Startup.RoundAuthors,
                 "--backfill-authors" => Startup.BackfillAuthors,
+                "--backup" => Startup.Backup,
+                "--backup-status" => Startup.BackupStatus,
+                "--backup-restore" => Startup.BackupRestore,
                 "--findings" => Startup.Findings,
                 "--findings-many" => Startup.FindingsMany,
                 "--bugs-json" => Startup.Bugs,
@@ -635,6 +651,33 @@ internal static class Program
                 // A one-shot WRITER: the summary on stdout and nothing else, a refusal's sentence on stderr. It makes its own verified backup before it opens
                 // the store for writing, and deletes nothing.
                 return await Server.BackfillAuthorsMode.RunAsync(args, Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
+
+            case Startup.Backup:
+                // One JSON object on stdout, a sentence for a person on stderr; 0 done / nothing due / started / a series made, 65 a wrong argument, 74 failed, 75 the lease is held,
+                // 78 nothing to run with these settings — never 64. A stop signal ends the run (its tree is killed by the launcher); the lease is the kernel's and frees itself.
+                using (var stopping = new CancellationTokenSource())
+                using (Runners.Processes.StopSignals.Into(stopping))
+                {
+                    // The faults of a look at the backup folder that was given up on are told through the product's logger (beside the sessions), never to the console.
+                    using var backupLog = ServiceDefaults.CoaiLogging.CreateDewFlowLogger(
+                        AppName, consoleToStdErr: true, logsRoot: ServiceDefaults.CoaiLogPath.RootFor(SettingsFile.DataDirFrom(Environment.GetEnvironmentVariable).Path));
+
+                    return await Server.BackupMode.RunAsync(
+                        args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System, stopping.Token, new Server.BackupModeSeams(Folder: Server.BackupFolderSeams.RealWith(backupLog)));
+                }
+
+            case Startup.BackupStatus:
+                // Local files only (the settings, state.json, identity.json and one probe of the lease): never the backup folder, and nothing is made on disk.
+                return Server.BackupStatusMode.Run(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
+
+            case Startup.BackupRestore:
+                // One JSON object on stdout, a sentence for a person on stderr; 0 restored / verified / listed, 65 a wrong argument, 74 a refusal or a failure — never 64. It writes only the new folder it is
+                // told to (through a staging folder beside it) and never reaches the data folder; a stop signal removes the staging folder.
+                using (var stopping = new CancellationTokenSource())
+                using (Runners.Processes.StopSignals.Into(stopping))
+                {
+                    return await Server.BackupRestoreMode.RunAsync(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System, stopping.Token);
+                }
 
             case Startup.Findings:
                 return FindingsJson(args);
@@ -2405,6 +2448,10 @@ internal static class Program
                 var surveying = ConsultantsReadMode.WriteInBackground(settings, launcher, log, noticing, serving.Token);
                 // The role jobs a dead runner left (epoch 3 E1 s1): one look at each job not over, then the retention. Background, never fatal.
                 var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
+                // The data folder backup (research/PLAN_data_folder_backup.md, E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
+                // Nothing here runs before the transport, and it opens no backup folder.
+                var scheduling = Server.BackupScheduler.RunInBackground(
+                    starting.Ready, new Server.BackupSchedulerOptions(Environment.GetEnvironmentVariable, TimeProvider.System, Server.BackupPace.Of(Environment.GetEnvironmentVariable), log), serving.Token);
                 try
                 {
                     await server.RunAsync(stopping.Token);
@@ -2416,7 +2463,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, scheduling, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)
@@ -2727,6 +2774,25 @@ internal static class Program
         done (a missing store included), 65 a bad, repeated or unknown argument, 74 a store or session file that
         will not read or write, a side that has not run the release, or a backup that did not verify, 75 the run
         completed but something was deferred (run it again) — never 64.
+        `--backup [--if-due] [--detach] [--data-dir <d>] [--to <d>]` makes ONE verified backup of the data folder into the backup
+        folder a person chose (COAI_BACKUP_DIR, or --to), as restore points of the newest seven, each file proved by its SHA-256 read
+        back, the database as SQLite's online copy (gzip when it compresses 2 to 1). `--if-due` does nothing when the schedule says nothing
+        is due; `--detach` starts the run detached and waits up to 5 s for it to take its lease. `--backup --start-new-series
+        [--allow-same-volume]` makes the home in the chosen folder (never over another series, never on the data's own disk without that
+        flag) and `--backup --adopt-series` continues the series that is already in it; both copy no data. The folder itself is never made.
+        `--backup-status` prints, from local files only, the schedule, the folder, whether a backup is due, the last success and attempt, and
+        a live or interrupted run. One JSON object on stdout. `--backup` exits 0 done, nothing due, started or a series made, 65 a bad
+        argument, 74 the run failed, 75 another backup holds the lease, 78 nothing to run (no folder, one that overlaps the data, an
+        unknown schedule word, no series started) — never 64.
+        `--backup-restore --list --from <home>` shows the restore points of a backup home; `--backup-restore --verify-only --from <home> [--id <point>]` checks
+        every hash and places nothing; `--backup-restore --from <home> [--id <point>] --to <new or empty folder>` restores a point into a NEW or EMPTY folder through a staging
+        folder (beside a folder that is new, inside one that exists, so the target is never renamed), every file checked, never into the data folder (a target that is, is inside, or holds it is refused), never `keys/` or `servers/`; the
+        series is pinned while it reads. One JSON object on stdout; exits 0 done, 65 a wrong argument, 74 refused or failed (the sentence names the file) — never 64.
+        `--backup-restore … --to <folder> --detach --status-file <file>` runs the same restore as background work that outlives the caller (the way `--backup --detach` runs a backup), and
+        writes how it goes — state running, done or failed, with files placed, the result and the sentence — to that file, replaced whole every few seconds; it answers `started` (exit 0) once the file shows the run, or at once what a refused target came to. A restore that was killed leaves a staging folder with a locked marker that the next restore into the folder removes.
+        `--backup-restore --repair-rounds <data folder>` writes into the database of a folder restored by hand the settled rounds that its session files hold and the
+        snapshot did not (idempotent; the by-hand scripts run it when coai-mcp is on the path, or print it).
+        By hand, without coai: scripts/backup/restore-by-hand.sh or restore-by-hand.ps1 (see the README).
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding
         nothing.
