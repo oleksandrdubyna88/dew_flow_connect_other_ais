@@ -47,13 +47,16 @@ public sealed class DetachedLauncher(IProcessLauncher processes, Func<DetachSpec
     public static IReadOnlyList<string> MemoryProperties(int megabytes) => [$"MemoryMax={megabytes}M", "MemorySwapMax=0"];
 
     /// <summary>The arguments of the <c>systemd-run</c> road: the unit, the working folder and BOTH memory properties — without <c>MemorySwapMax=0</c> the swap absorbs the excess and nothing is killed.</summary>
-    public static IReadOnlyList<string> SystemdRunArguments(DetachSpec spec) =>
+    public static IReadOnlyList<string> SystemdRunArguments(DetachSpec spec, IEnumerable<string>? callerNames = null) =>
     [
         .. UnitPrefix(spec.UnitName, spec.WorkingDirectory),
         .. MemoryProperties(spec.MemoryMegabytes).SelectMany(property => new[] { "-p", property }),
         "-p", "OOMPolicy=continue",
         // A runner holds the environment of a keyed job: it never dumps core (the second judgement).
         "-p", "LimitCORE=0",
+        // A transient unit starts from the user manager's environment, not the caller's: every name the caller has (and the spec's own) is named on the unit WITHOUT a value — systemd-run copies it from its own environment, which the launcher
+        // made the caller's with the spec's values over it (TryAsync) — so no value, a secret among them, is in the argv (SystemdEnvironment). The names are not expanded (UnitPrefix).
+        .. SystemdEnvironment.Options(callerNames ?? CallersNames(), spec.Environment?.Keys ?? []),
         "--", spec.Executable, .. spec.Arguments,
     ];
 
@@ -101,9 +104,9 @@ public sealed class DetachedLauncher(IProcessLauncher processes, Func<DetachSpec
     {
         var request = road switch
         {
-            "systemd-run" => new ProcessRequest("systemd-run", SystemdRunArguments(spec), spec.WorkingDirectory),
-            "setsid" => new ProcessRequest("/bin/sh", SetsidShellArguments(spec), spec.WorkingDirectory),
-            _ => new ProcessRequest("/bin/sh", NohupShellArguments(spec), spec.WorkingDirectory),
+            "systemd-run" => new ProcessRequest("systemd-run", SystemdRunArguments(spec), spec.WorkingDirectory) with { Environment = OverridesOf(spec) },
+            "setsid" => new ProcessRequest("/bin/sh", SetsidShellArguments(spec), spec.WorkingDirectory) with { Environment = OverridesOf(spec) },
+            _ => new ProcessRequest("/bin/sh", NohupShellArguments(spec), spec.WorkingDirectory) with { Environment = OverridesOf(spec) },
         };
         try
         {
@@ -122,6 +125,17 @@ public sealed class DetachedLauncher(IProcessLauncher processes, Func<DetachSpec
             return (false, e.Message);
         }
     }
+
+    /// <summary>
+    /// The names a spec puts in the program's environment, as the override list of a <see cref="ProcessRequest"/>. The shell roads hand them to the <c>sh</c> that starts the program, which passes
+    /// its whole environment on, so the program finds them. The rule is the same on every road (<see cref="SystemdRunArguments"/>, <see cref="WindowsDetach.EnvironmentBlock"/>): the spec's value stands over the
+    /// caller's for its name, and every other name is the caller's — on the <c>systemd-run</c> road too, where <c>systemd-run</c> itself is started with this list over the caller's environment and names each variable on the unit.
+    /// </summary>
+    private static IEnumerable<string> CallersNames() =>
+        Environment.GetEnvironmentVariables().Keys.Cast<string>();
+
+    private static IReadOnlyDictionary<string, string?> OverridesOf(DetachSpec spec) =>
+        (spec.Environment ?? new Dictionary<string, string>()).ToDictionary(pair => pair.Key, pair => (string?)pair.Value, StringComparer.Ordinal);
 
     private static string Short(string text)
     {

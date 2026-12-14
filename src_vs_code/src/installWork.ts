@@ -1,10 +1,11 @@
 import type { Notice } from './notice';
+import type { StartCheck } from './backupAtStart';
 import { failuresNotice, setupClients, type ClientFailure, type SetupOutcome, type SpawnServer } from './setupClients';
 
 /**
  * The install module's work after the first `menuReady` (v2 E4, story s5-install-module): the binary check, `coai-mcp --setup-clients`, then the offer of a newer server.
  *
- * <p><b>Once per activation.</b> {@link InstallWork.start} runs the sequence one time however often it is asked (the sidebar asks after `menuReady`, the shell asks again
+ * <p><b>Once per activation.</b> {@link InstallWork.start} runs the sequence (the clients, the data folder backup's check, the update offer) one time however often it is asked (the sidebar asks after `menuReady`, the shell asks again
  * after the first command; both are the same run). The one thing that may run the mode again is a successful install or update in this window
  * ({@link InstallWork.serverInstalled}): the binary changed, and a new server may register itself differently — a run that finds nothing to do is silent.</p>
  *
@@ -27,6 +28,8 @@ export interface InstallPorts {
   readonly say: (notice: Notice) => Promise<void>;
   /** The console: for what the person is not told. */
   readonly log: (message: string, error?: unknown) => void;
+  /** One spawn of `--backup --detach --if-due` on that binary (`backupAtStart.ts`): optional, so a window without the backup check is a window like before. */
+  readonly backupIfDue?: (binary: string) => Promise<StartCheck>;
 }
 
 export class InstallWork {
@@ -55,8 +58,28 @@ export class InstallWork {
   private async firstRun(): Promise<void> {
     this.chain = this.chain.then(() => this.setUpClients());
     await this.chain;
-    // The update offer comes second, and a person's answer to it (or none, for ever) does not hold the mode back.
+    // The data folder backup's one check (E4.S5): before the offer, because the offer waits for a person for as long as they like.
+    await this.step('the backup check', () => this.checkBackup());
+    // The update offer comes next, and a person's answer to it (or none, for ever) does not hold the mode back.
     await this.step('the update offer', () => this.ports.offerUpdate(() => { void this.serverInstalled(); }));
+  }
+
+  /** Once per activation, only for an installed server: the server says whether a backup is due and starts it detached; the console hears about an exit nobody expects. */
+  private async checkBackup(): Promise<void> {
+    const check = this.ports.backupIfDue;
+    if (check === undefined) {
+      return;
+    }
+    const binary = await this.installedBinary();
+    if (binary !== undefined) {
+      this.sayStartCheck(await check(binary));
+    }
+  }
+
+  private sayStartCheck(checked: StartCheck): void {
+    if (checked.kind === 'unread') {
+      this.ports.log(checked.why);
+    }
   }
 
   private setUpClients(): Promise<void> {

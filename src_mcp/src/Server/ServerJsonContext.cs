@@ -390,4 +390,16 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(Migrations.MigrateV2Report))]
 [JsonSerializable(typeof(Migrations.MigrateV2Notice))]
 [JsonSerializable(typeof(Migrations.MigrateV2Marker))]
+// The data folder backup (research/PLAN_data_folder_backup.md, E1.S4): its local files and the files of a restore point.
+[JsonSerializable(typeof(BackupState))]
+[JsonSerializable(typeof(BackupIdentity))]
+[JsonSerializable(typeof(BackupProgress))]
+[JsonSerializable(typeof(BackupRunning))]
+[JsonSerializable(typeof(BackupManifest))]
+[JsonSerializable(typeof(BackupComplete))]
+[JsonSerializable(typeof(BackupHomeMarker))]
+[JsonSerializable(typeof(BackupHoldsRecord))]
+[JsonSerializable(typeof(BackupModeAnswer))]
+[JsonSerializable(typeof(BackupRestoreAnswer))]
+[JsonSerializable(typeof(BackupStatusAnswer))]
 internal sealed partial class ServerJsonContext : JsonSerializerContext;

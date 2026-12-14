@@ -7,6 +7,7 @@
 // `coai.installServer` is this module's one command; after it a (re)installed server is announced to the legacy panel, which repaints, and the mode runs again.
 import { mark } from '../../measure';
 import * as vscode from 'vscode';
+import { backupIfDue } from '../../../src/backupAtStart';
 import { InstallWork, type InstallPorts } from '../../../src/installWork';
 import { serverExists, serverPath } from '../../../src/installer';
 import { announceServerInstalled } from '../../../src/serverInstalled';
@@ -25,6 +26,8 @@ function realPorts(context: vscode.ExtensionContext): InstallPorts {
     exists: () => serverExists(context.globalStorageUri),
     offerUpdate: (installed) => offerUpdate(context, installed),
     spawn: spawnServer,
+    // The data folder backup's check, once, after the clients (E4.S5): the server exits at once when nothing is due.
+    backupIfDue: (binary) => backupIfDue(spawnServer(binary)),
     say: (notice) => notify(notice),
     log: (message, error) => { console.error(`ConnectOtherAIs: ${message}`, error ?? ''); },
   };
