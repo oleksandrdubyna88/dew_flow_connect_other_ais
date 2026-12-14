@@ -45,7 +45,25 @@ public sealed class BackupRestoreDetachedTests
         return (seams, children, specs);
     }
 
-    private static JsonElement ReadStatus(Bed bed) => JsonDocument.Parse(File.ReadAllText(StatusFile(bed))).RootElement.Clone();
+    /// <summary>
+    /// The status file as a reader sees it. On Windows the writer's rename over the file (temporary file + move) holds it for an instant, and an open then fails with a
+    /// sharing violation; the product's reader (<see cref="BackupRestoreStatusFile.Read"/>) reads that as "nothing yet" and asks again, so the test asks again too, for up to 2 s.
+    /// </summary>
+    private static JsonElement ReadStatus(Bed bed)
+    {
+        var until = DateTime.UtcNow.AddSeconds(2);
+        while (true)
+        {
+            try
+            {
+                return JsonDocument.Parse(File.ReadAllText(StatusFile(bed))).RootElement.Clone();
+            }
+            catch (IOException) when (DateTime.UtcNow < until)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     [Fact]
     public async Task ADetachedRestoreAnswersStarted_WhileItRuns_AndItsFileKeepsHowItWent_AndHowItEnded()
