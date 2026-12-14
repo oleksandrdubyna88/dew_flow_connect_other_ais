@@ -29,8 +29,10 @@ export interface Detail {
   restore(saved: unknown): void;
   /** Whether there is text in the box that the host has not confirmed as saved. */
   hasDraft(): boolean;
-  /** The host confirmed that the row `id` was saved or restored: its draft is dropped. True when there was one. */
-  confirmed(id: string): boolean;
+  /** The host confirmed the submission `ref` (a Save or a Restore this page posted): the draft of the row it was for is dropped when the box still holds what it sent. True when a draft was dropped. */
+  confirmed(ref: string): boolean;
+  /** The host answered the submission `ref` without confirming it (a refusal): nothing is dropped, the submission is no longer waited for. */
+  settled(ref: string): void;
 }
 
 /** The bytes of a text as UTF-8: one to four for each character. */
@@ -149,14 +151,31 @@ interface Draft {
 
 const textOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
+/** A Save or a Restore posted and not yet answered: the row it was for and the text of the box when it was pressed. */
+interface Sent {
+  readonly key: string;
+  readonly text: string;
+}
+
+/** The submissions an earlier mount kept, by their `ref`; a record that is not the right shape is left out. */
+function sentOf(value: unknown): Map<string, Sent> {
+  const read = (one: unknown): Sent | undefined => (isRecord(one) && typeof one.key === 'string' && typeof one.text === 'string' ? { key: one.key, text: one.text } : undefined);
+  const kept = (isRecord(value) ? Object.entries(value) : []).map(([ref, one]): [string, Sent | undefined] => [ref, read(one)]);
+
+  return new Map(kept.filter((entry): entry is [string, Sent] => entry[1] !== undefined));
+}
+
+/** The `ref` after the greatest one in use: a new mount never reuses the ref of an answer that is still to come. */
+const afterRefs = (sent: ReadonlyMap<string, Sent>): number => 1 + Math.max(0, ...[...sent.keys()].map(Number).filter(Number.isFinite));
+
 const draftOf = (open: string, text: string | undefined): Draft | undefined => (open !== '' && text !== undefined ? { key: open, text } : undefined);
 
 /** What an earlier mount kept, read defensively: it came out of the webview's saved state. */
-function savedOf(saved: unknown): { readonly open: string; readonly draft: Draft | undefined; readonly sent: string | undefined } {
+function savedOf(saved: unknown): { readonly open: string; readonly draft: Draft | undefined; readonly sent: Map<string, Sent> } {
   const record = isRecord(saved) ? saved : {};
   const open = textOrUndefined(record.open) ?? '';
 
-  return { open, draft: draftOf(open, textOrUndefined(record.draft)), sent: textOrUndefined(record.sent) };
+  return { open, draft: draftOf(open, textOrUndefined(record.draft)), sent: sentOf(record.sent) };
 }
 
 /**
@@ -168,8 +187,9 @@ class DetailPane implements Detail {
   private readonly note: HTMLElement;
   private open = '';
   private draft: Draft | undefined;
-  /** The text of the last Save or Restore pressed, until the host confirms: the confirmation clears the draft only when the box still holds exactly this. */
-  private submitted: string | undefined;
+  /** Each Save or Restore pressed and not yet answered, by the `ref` the host echoes: its confirmation clears the draft of ITS row, and only when the box still holds exactly the text it sent. */
+  private sent = new Map<string, Sent>();
+  private next = 1;
 
   constructor(private readonly doc: Document, private readonly post: Post, private readonly capOf: CapOf, private readonly remember: Remember) {
     this.root = made(doc, 'div', 'coai-detail');
@@ -192,25 +212,33 @@ class DetailPane implements Detail {
     const kept = savedOf(saved);
     this.open = kept.open;
     this.draft = kept.draft;
-    this.submitted = kept.sent;
+    this.sent = kept.sent;
+    this.next = afterRefs(kept.sent);
   }
 
-  /** The host confirmed a Save or Restore of this prompt. The draft goes only if it is still what was submitted: what was typed after the press stays. */
-  confirmed(id: string): boolean {
-    const had = this.draft?.key === promptKey(id) && this.draft.text === this.submitted;
+  /** The host confirmed the submission `ref`. The draft goes only if it is the draft of that submission's row and is still what was submitted: what was typed after the press stays, and another row's confirmation touches nothing. */
+  confirmed(ref: string): boolean {
+    const had = this.isDraftOf(this.sent.get(ref));
+    this.settled(ref);
     if (had) {
       this.drop();
     }
-    this.forgetSent();
 
     return had;
   }
 
-  private forgetSent(): void {
-    if (this.submitted !== undefined) {
-      this.submitted = undefined;
-      this.remember({ sent: null });
+  private isDraftOf(one: Sent | undefined): boolean {
+    return one !== undefined && this.draft?.key === one.key && this.draft.text === one.text;
+  }
+
+  settled(ref: string): void {
+    if (this.sent.delete(ref)) {
+      this.keepSent();
     }
+  }
+
+  private keepSent(): void {
+    this.remember({ sent: this.sent.size === 0 ? null : Object.fromEntries(this.sent) });
   }
 
   show(row: Row | undefined): void {
@@ -253,12 +281,16 @@ class DetailPane implements Detail {
     this.tell();
   }
 
-  /** The post of this row's buttons: a Save or a Restore notes the text it was pressed with, so its confirmation can tell whether the person has typed since. */
+  /** The post of this row's buttons: a Save or a Restore gets a `ref` and notes the row and the text it was pressed with, so its own answer can tell whether the person has typed since, and no other answer can be taken for it. */
   private submitting(box: HTMLTextAreaElement | HTMLElement): Post {
     return (message) => {
       if (message.type === 'save' || message.type === 'restore') {
-        this.submitted = (box as HTMLTextAreaElement).value;
-        this.remember({ sent: this.submitted });
+        const ref = String(this.next++);
+        this.sent.set(ref, { key: promptKey(String(message.id)), text: (box as HTMLTextAreaElement).value });
+        this.keepSent();
+        this.post({ ...message, ref });
+
+        return;
       }
       this.post(message);
     };

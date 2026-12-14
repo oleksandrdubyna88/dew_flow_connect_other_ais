@@ -149,7 +149,9 @@ class PlansPage {
     this.selected = textOf(kept['selected']);
     this.folded = new Set(stringsOf(kept['folded']));
     this.known = new Set(stringsOf(kept['known']));
-    this.reported = textOf(kept['reported']) || undefined;
+    // A feature at the top of the repository has the path "": an empty string is a report that was open, and only a non-string (the null `keep` writes for none) is none.
+    const reported = kept['reported'];
+    this.reported = typeof reported === 'string' ? reported : undefined;
     this.wantedFilter = filterOf(kept['filter']);
   }
 

@@ -188,6 +188,39 @@ test('a stylesheet whose error comes late, after the script loaded, fails the at
   assert.equal(w.mounts.length, 1);
 });
 
+test('an asset that failed abandons the ones its attempt still waits for, so the Retry asks for them again instead of waiting on a request nobody watches', () => {
+  const w = world();
+  w.register('plans');
+
+  w.host.show('plans');
+  w.answer(w.asset('kit.css'), 'onerror');
+  assert.match(w.paneRoot('plans').textContent, /kit\.css could not be loaded/);
+  assert.deepEqual(w.assets().map(w.addressOf), [], 'the stylesheet and the script that were still pending stayed in the head');
+
+  w.retry('plans').click();
+  assert.deepEqual(w.assets().map(w.addressOf).sort(), [`${BASE}/kit.css`, `${BASE}/pages.css`, `${BASE}/plans.js`], 'the retry did not ask again for what it had not got');
+  w.loadAll('plans');
+  assert.equal(w.mounts.length, 1, 'the retry did not end mounted');
+});
+
+test('an asset that failed takes away only what no other tab waits for: the files the other tab still needs stay loading, and the one that failed alone is made again by a Retry', () => {
+  const w = world();
+  w.register('plans');
+  w.register('prompts');
+
+  w.host.show('plans');
+  w.host.show('prompts');
+  w.answer(w.asset('plans.js'), 'onerror');
+  assert.match(w.paneRoot('plans').textContent, /plans\.js could not be loaded/);
+  assert.deepEqual(w.assets().map(w.addressOf).sort(), [`${BASE}/kit.css`, `${BASE}/pages.css`, `${BASE}/prompts.js`], 'the failure took away what the other tab still waits for, or left the dead script');
+
+  w.loadAll('prompts');
+  assert.equal(w.mounts.length, 1, 'the other tab did not mount');
+  w.retry('plans').click();
+  w.loadAll('plans');
+  assert.equal(w.mounts.length, 2, 'the retry did not end mounted');
+});
+
 test('a module with no address for its files fails with a sentence instead of loading nothing in silence', () => {
   const w = world({ base: '' });
   w.register('plans');

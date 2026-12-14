@@ -423,6 +423,28 @@ test('the report of a feature at the top of the repository (its path is empty) o
   await behaviour(t, 'plans', 'no report being a value of its own', without(/pages[/\\]plans\.ts$/, 'const item = this.reported === undefined ? undefined : byPath.get(this.reported);', 'const item = byPath.get(this.reported ?? \'\');'), toggled);
 });
 
+test('the open report of a feature at the top of the repository survives a repaint of the Settings document: the empty path is kept as a path, not as "none"', async () => {
+  const rooted = clone(load('plan-tree-v2.json'));
+  const strip = (path: string): string => (path === 'v2' ? '' : path.replace(/^v2\//u, ''));
+  for (const item of rooted.items) {
+    item.path = strip(item.path);
+    item.parent = strip(item.parent);
+  }
+  const first = await runPage('plans');
+  show(first, rooted);
+  first.click(itemButton(first, ''));
+  assert.equal(first.all('.coai-report').length, 1);
+  assert.equal(first.saved()['reported'], '');
+
+  const again = await runPage('plans', { saved: first.saved() });
+  show(again, rooted);
+  assert.equal(again.all('.coai-report').length, 1, 'the report of the feature at the top was closed by the repaint');
+
+  const none = await runPage('plans', { saved: { reported: null } });
+  show(none, rooted);
+  assert.equal(none.all('.coai-report').length, 0, 'a kept "no report" opened one');
+});
+
 test('choosing another plan clears the counts of the chips until its tree comes', async (t) => {
   const tree = load('plan-tree-v2.json');
   const two = [{ path: V2, label: 'v2', kept: false }, { path: '/work/other', label: 'other', kept: false }];

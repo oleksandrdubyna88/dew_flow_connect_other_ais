@@ -32,31 +32,57 @@ function setData(app: App, data: Data): void {
   app.prompts.setRows(data.prompts, data.problems.prompts);
   app.commands.setRows(data.commands, data.problems.commands);
   tellStatus(app, '');
-  const row = openRow(app, open);
-  // The open row is drawn again with the text of the box kept: a draft (typed here, or restored after a repaint) is NOT overwritten by what the server says now.
+  showOpen(app, openRow(app, open), unread(data, open), drafted);
+}
+
+/** The open row is drawn again with the text of the box kept: a draft (typed here, or restored after a repaint) is NOT overwritten by what the server says now. */
+function showOpen(app: App, row: Row | undefined, unreadList: boolean, drafted: boolean): void {
+  if (isUnknown(row, unreadList)) {
+    return;
+  }
   app.detail.show(row);
-  if (drafted && row === undefined) {
+  if (row === undefined) {
+    tellDropped(app, drafted);
+  }
+}
+
+/** The open row is not in the list, and the list could not be read: that is not the row being gone, so its draft and its key stay for the answer that can be read. */
+const isUnknown = (row: Row | undefined, unreadList: boolean): boolean => row === undefined && unreadList;
+
+function tellDropped(app: App, drafted: boolean): void {
+  if (drafted) {
     tellStatus(app, DROPPED);
   }
 }
 
+/** Whether the list that the row with this key belongs to could not be read (the host sent a problem for it): then a missing row says nothing about the row. */
+const unread = (data: Data, key: string): boolean => (key.startsWith('prompt:') && data.problems.prompts !== '') || (key.startsWith('command:') && data.problems.commands !== '');
+
 /** The row with this key in the host's last data. */
 const openRow = (app: App, key: string): Row | undefined => (app.data === undefined ? undefined : [...app.data.prompts, ...app.data.commands].find((row) => keyOf(row) === key));
 
-/** The host confirmed a Save or a Restore of the row `id`: its draft is dropped and the row is drawn again from what the server says, then the host's sentence is said. */
+/** The host confirmed a Save or a Restore (the `ref` it echoes names which): the draft of that row is dropped and the row is drawn again from what the server says, then the host's sentence is said. */
 function confirmed(app: App, message: Record<string, unknown>): void {
   const text = typeof message.text === 'string' ? message.text : '';
-  if (app.detail.confirmed(typeof message.id === 'string' ? message.id : '')) {
+  if (app.detail.confirmed(refOf(message))) {
     app.detail.show(openRow(app, app.detail.openKey()));
   }
   app.detail.say(text);
+}
+
+const refOf = (message: Record<string, unknown>): string => (typeof message.ref === 'string' ? message.ref : '');
+
+/** The host refused a Save or a Restore: the draft stays, the submission is no longer waited for, and the host's sentence is said. */
+function refused(app: App, message: Record<string, unknown>): void {
+  app.detail.settled(refOf(message));
+  app.detail.say(typeof message.text === 'string' ? message.text : '');
 }
 
 /** What the page does with each message of the host. */
 const HANDLERS: Readonly<Record<string, (app: App, message: Record<string, unknown>) => void>> = {
   data: (app, message) => { setData(app, dataOf(message)); },
   note: confirmed,
-  refused: (app, message) => { app.detail.say(typeof message.text === 'string' ? message.text : ''); },
+  refused,
   failed: (app, message) => { tellStatus(app, typeof message.text === 'string' ? message.text : 'This page could not finish that request.'); },
 };
 

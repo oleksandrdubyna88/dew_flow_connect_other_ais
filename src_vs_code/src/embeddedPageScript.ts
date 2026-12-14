@@ -137,7 +137,7 @@ const view = (): string => `
       }
     }
 
-    // Ends the attempt in 'failed'. A timeout also abandons what only this attempt waited for.
+    // Ends the attempt in 'failed'. What only this attempt waited for is abandoned (a timeout, an asset that failed, the host's word): else a Retry would wait on a request nobody is watching.
     function fail(module, reason, abandon) {
       env.clearTimeout(module.timer);
       if (module.connection) { module.connection.dispose(); module.connection = null; }
@@ -185,7 +185,7 @@ const mounting = (): string => `
       for (const one of needed) {
         loadAsset(one[0], one[1], { module, attempt, done: (ok) => {
           if (module.state !== 'loading' || module.attempt !== attempt) { return; }
-          if (!ok) { fail(module, one[0] + ' could not be loaded', false); return; }
+          if (!ok) { fail(module, one[0] + ' could not be loaded', true); return; }
           left -= 1;
           if (left === 0) { mount(module); }
         } });
