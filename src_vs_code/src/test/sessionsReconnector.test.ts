@@ -268,3 +268,30 @@ test('a transient failure (failed) still goes through the ten tries; only "stopp
   assert.equal(r.attaches.length, MAX_TRIES);
   assert.deepEqual(r.messages.map((one) => one[0]), ['gave-up']);
 });
+
+test('an automatic attach that answers after the person attached by hand does not take the tracking over: the terminal of the manual attach is still the one that is watched', async () => {
+  const clock = new FakeClock();
+  const closes = new Set<(terminal: TerminalLike) => void>();
+  const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
+  const answers: ((answer: AttachAnswer) => void)[] = [];
+  const attaches: string[] = [];
+  const reconnector = new SessionsReconnector({
+    window, clock, isSaved: () => true, say: () => undefined,
+    attach: (key) => { attaches.push(key); return new Promise<AttachAnswer>((resolve) => { answers.push(resolve); }); },
+  });
+  reconnector.attached(KEY, 'work', 'vm1 [first]');
+  const close = (name: string, code: number): void => { closes.forEach((listener) => { listener({ name, exitStatus: { code, reason: 2 } }); }); };
+
+  close('Creds SSH: vms / vm1 [first]', 255);
+  clock.advance(BACKOFF_MS[0]);
+  await flush();
+  assert.equal(attaches.length, 1, 'the automatic attach is waiting for creds');
+  reconnector.attached(KEY, 'work', 'vm1 [by hand]');
+  answers[0]?.({ kind: 'opened', terminal: 'vm1 [automatic]' });
+  await flush();
+  close('Creds SSH: vms / vm1 [by hand]', 255);
+  clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.equal(attaches.length, 2, 'the drop of the terminal the person attached is seen: it is still tracked under its own name');
+});

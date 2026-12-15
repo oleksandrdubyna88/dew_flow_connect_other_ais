@@ -66,6 +66,8 @@ interface Tracked {
   started: boolean;
   /** The sentence of the last `stopped` attach, for the one message. */
   stoppedBecause: string;
+  /** Counts the attaches by hand ({@link SessionsReconnector.attached}): an automatic attach that began before the latest one does not change the tracking when it answers. */
+  handAttaches: number;
 }
 
 /** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
@@ -94,6 +96,7 @@ export class SessionsReconnector {
     const tracked = this.trackedFor(key, session, terminal);
     tracked.terminal = terminal;
     tracked.started = started;
+    tracked.handAttaches += 1;
     tracked.machine.openedByPerson();
   }
 
@@ -123,7 +126,7 @@ export class SessionsReconnector {
       onStopped: () => { this.deps.say(stoppedMessage(session, this.machines.get(key)?.stoppedBecause ?? ''), 'stopped', key); },
       ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
     });
-    const tracked: Tracked = { label: session, terminal, machine, started: false, stoppedBecause: '' };
+    const tracked: Tracked = { label: session, terminal, machine, started: false, stoppedBecause: '', handAttaches: 0 };
     this.machines.set(key, tracked);
 
     return tracked;
@@ -131,9 +134,11 @@ export class SessionsReconnector {
 
   /** The attach of a machine: its terminal's name is kept from the answer, so the next close is found under the name creds gave this time. */
   private async attemptOf(key: string): Promise<AttachResult> {
+    const begun = this.machines.get(key)?.handAttaches;
     const answer = await this.deps.attach(key);
     const tracked = this.machines.get(key);
-    if (tracked === undefined || answer.kind === 'failed') {
+    if (tracked === undefined || answer.kind === 'failed' || tracked.handAttaches !== begun) {
+      // A person's attach since this try began owns the tracking now; the machine drops the answer of this try (its epoch moved), and so does the terminal name here.
       return 'failed';
     }
     if (answer.kind === 'stopped') {
