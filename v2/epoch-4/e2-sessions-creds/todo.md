@@ -21,7 +21,7 @@ A PNG of about 47 KB fails through `creds_exec` (RESULTS_s1_spike.md row 17). Th
 - OPEN: the chat does not read the Claude session of a `Creds SSH:` terminal: `remoteRead.ts` refuses it with its own sentence, because the reader needs an ssh host and a `Creds SSH:` title holds the name of a creds entry. A road from the entry to the host (for example `creds_exec` through the entry) is a later piece of work; so is reading the Claude session id of such a terminal for resume. Until then resume uses the id of the saved command.
 - DONE 2026-12-12 (owner chose option b): the saved record lives in coai storage; see the section "The saved record: DONE" below.
 - OPEN, measured only after the creds release: tmux versions other than 3.6, a folder that does not exist (tmux makes the session and starts elsewhere), `claude` on the PATH of the login shell (127), the exit codes of a real tab.
-- Real pass (s4 t2) waits for the creds release and for the owner.
+- Real pass (s4 t2) waits for the owner (creds 1.28.0 and creds-mcp 0.13.0 were released on 2026-12-12).
 - The chat cannot yet read the Claude session of a `Creds SSH:` terminal: it needs a road from the entry to the host (for example `creds_exec`).
 
 ## 2026-12-12: after the merge of main (the lead's follow-up round)
@@ -57,7 +57,7 @@ The owner's question, with the lead's recommendation to confirm:
 
 - s3 t2 (reconnect, done in code) and s3 t3 (the host scenario, written and typechecked, never run): the CI job "extension - a real editor" on Linux and Windows on a pull request of this branch; the real proof is s4 t2.
 - s4 t1 (start budget): the CI row for Linux and Windows (`measure:host`, job "Cold start in a real editor" of `.github/workflows/ci.yml`), no editor here. PREPARED 2026-12-12: the view `coai.sessions` is collapsed by default (no `getChildren`, no creds read, no sessions bundle while the sidebar is drawn), and `coldstart-lib.mjs` turns a `moduleEval:sessions` mark before `menuReady` into a problem of the sample, so d2 is a measured line of the row. Needs: a pull request of this branch (CI runs the job), then the lead copies the row with the commit into `research/RESULTS_v2_start.md`; if the row shows the problem, the sessions module is loaded in the way of the start and the cause is the first `getChildren`.
-- s4 t2 (the real pass): the owner at the Windows window, with a host entry and the sessions folder opened to agents; creds is released (extension 1.28.0, creds-mcp 0.13.0). s2 t2 d1: the real answer shape is CHECKED against the published source of those tags (2026-12-12) and matches; the real pass proves it live.
+- s4 t2 (the real pass): the owner at the Windows window, with one ssh host entry opened to agents (no sessions folder is needed: create uses `creds_open_terminal` and stores its record in coai, never a creds entry); creds is released (extension 1.28.0, creds-mcp 0.13.0). s2 t2 d1: the real answer shape is CHECKED against the published source of those tags (2026-12-12) and matches; the real pass proves it live.
 - s4 t3 (docs): after s4 t2.
 
 ### The saved record: DONE 2026-12-12 (owner: option (b), ledger entry 3.2 of v2/PLAN.md; supersedes the section "The saved record" above)
