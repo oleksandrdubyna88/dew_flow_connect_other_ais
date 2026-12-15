@@ -350,7 +350,8 @@ test('the close of a terminal of ANOTHER host entry of the same name does not dr
 
 test('a record that is removed while its confirmation is being written stays removed: the store takes a write at once, and the removal comes after it', async () => {
   let held: unknown;
-  const store = new SavedRecords({ get: <T>() => held as T, update: (_key, value) => { held = value; return new Promise((resolve) => { setImmediate(resolve); }); } } as RecordMemento);
+  const memento: RecordMemento = { get: <T>() => held as T, update: (_key, value) => { held = value; return new Promise((resolve) => { setImmediate(resolve); }); } };
+  const store = new SavedRecords(memento);
   const r = rig((record) => store.add(record));
   r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
 

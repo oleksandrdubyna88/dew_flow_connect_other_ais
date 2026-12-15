@@ -251,7 +251,7 @@ export interface TitleIdentity {
   /** `''` for none or not viewable; `undefined` when the host entry is not known. */
   readonly folder: string | undefined;
   /** `undefined` when the session has no host entry. */
-  readonly hostEntryId?: string | undefined;
+  readonly hostEntryId: string | undefined;
 }
 
 /** A host entry that creds lists: what else may own a title. */
@@ -264,43 +264,47 @@ export interface TitleHost {
 /** The part of a title between the prefix and the entry: the folder that creds shows, `''` when there is none. The title is known to be one of `terminal`. */
 const folderPartOf = (name: string, terminal: string): string => (name === `${TITLE_PREFIX}${terminal}` ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length));
 
-/** One that may own a title: a candidate, or (`candidate` is `undefined`) a host entry of the same name that is no candidate. */
+/** One that may own a title: a candidate, or (`candidate` is `undefined`) a host entry that creds lists and no candidate stands for. */
 interface Claim<T> {
   readonly candidate: T | undefined;
+  readonly terminal: string;
   readonly folder: string | undefined;
 }
 
-/** The candidates whose terminal text the title has; the longest text wins (an entry named like the end of another's). */
-function namedBy<T extends TitleIdentity>(name: string, candidates: readonly T[]): readonly T[] {
-  const fits = candidates.filter((one) => terminalMatches(name, one.terminal));
-  const longest = Math.max(0, ...fits.map((one) => one.terminal.length));
+/** The claims of the candidates whose terminal text the title has. */
+const claimsOf = <T extends TitleIdentity>(name: string, candidates: readonly T[]): readonly (Claim<T> & { readonly candidate: T })[] =>
+  candidates.filter((one) => terminalMatches(name, one.terminal)).map((one) => ({ candidate: one, terminal: one.terminal, folder: one.folder }));
 
-  return fits.filter((one) => one.terminal.length === longest);
+/** The claims of the host entries that can own the title too: a session of the title's name on them has a terminal text that fits. A host entry of a candidate that fits is that candidate. */
+function rivalsOf(name: string, hosts: readonly TitleHost[], fitting: ReadonlySet<string | undefined>): readonly Claim<never>[] {
+  const session = name.slice(name.lastIndexOf(' ['));
+
+  return hosts.filter((host) => !fitting.has(host.id) && terminalMatches(name, `${host.name}${session}`)).map((host) => ({ candidate: undefined, terminal: `${host.name}${session}`, folder: host.folder }));
 }
 
-/** The host entries of the same name that are no candidate: a session of the same name there has the same terminal text. */
-function rivalsOf(named: readonly TitleIdentity[], hosts: readonly TitleHost[]): readonly TitleHost[] {
-  const terminal = named[0]?.terminal ?? '';
-  const entryName = terminal.slice(0, terminal.lastIndexOf(' ['));
+/** The claims with the longest terminal text: an entry named like the end of another's does not own the other's terminal. */
+function longestOf<T>(claims: readonly Claim<T>[]): readonly Claim<T>[] {
+  const longest = Math.max(0, ...claims.map((one) => one.terminal.length));
 
-  return hosts.filter((host) => host.name === entryName && !named.some((one) => one.hostEntryId === host.id));
+  return claims.filter((one) => one.terminal.length === longest);
 }
 
 /**
  * The one of `candidates` that the title of an open terminal names, or `undefined`. Two host entries that share a name and have a session of the same name have the same terminal text, so a title
  * alone does not tell them apart (re-review SESSIONS-4). `hosts` is every host entry that creds lists: a caller that knows only SOME sessions (the tracked ones, the ones not saved yet) must not take
  * the terminal of another host entry for its own because it is the only one it knows. A title that only one can own is that one's, whatever its folder says. With several, the one whose listed folder
- * EQUALS the title's is the match, when it is the only one and the folder of none is unknown. What cannot be resolved is no match: a row that is "not known" is honest, and a row that is wrongly
- * "open" or a reconnect that follows the wrong terminal is not.
+ * EQUALS the title's is the match, when it is the only one and the folder of none is unknown. Known limit: of two host entries of one name, one may be listed under a folder higher up while its own
+ * folder has the same name as the other's; creds lists nothing that tells this, and refusing every pair of equal names would take the reconnect from everybody who has one. What cannot be
+ * resolved is no match: a row that is "not known" is honest, and a row that is wrongly "open" is not.
  */
 export function uniqueTitleMatch<T extends TitleIdentity>(name: string, candidates: readonly T[], hosts: readonly TitleHost[]): T | undefined {
-  const named = namedBy(name, candidates);
-  const claims: readonly Claim<T>[] = [
-    ...named.map((one) => ({ candidate: one, folder: one.folder })),
-    ...rivalsOf(named, hosts).map((host) => ({ candidate: undefined, folder: host.folder })),
-  ];
+  const own = claimsOf(name, candidates);
+  if (own.length === 0) {
+    return undefined;
+  }
+  const claims = longestOf<T>([...own, ...rivalsOf(name, hosts, new Set(own.map((one) => one.candidate.hostEntryId)))]);
 
-  return claims.length <= 1 ? named[0] : ownerByFolder(claims, folderPartOf(name, named[0].terminal));
+  return claims.length === 1 ? claims[0].candidate : ownerByFolder(claims, folderPartOf(name, claims[0].terminal));
 }
 
 /** The only claim whose folder is `part`; nobody when the folder of any claim is not known (it could be `part` too). */

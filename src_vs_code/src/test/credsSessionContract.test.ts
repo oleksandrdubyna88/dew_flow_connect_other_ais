@@ -153,10 +153,10 @@ test('the versions that know the session road are the first RELEASES that hold i
 });
 
 test('SESSIONS-4: a title names a host entry\'s session only when it resolves to one: the longest terminal text wins, the folder decides between host entries of one name, and a folder that is not known never decides', () => {
-  const staging = { id: 'staging', terminal: 'prod [work]', folder: 'staging' };
-  const live = { id: 'live', terminal: 'prod [work]', folder: 'live' };
-  const none = { id: 'none', terminal: 'prod [work]', folder: '' };
-  const unknown = { id: 'unknown', terminal: 'prod [work]', folder: undefined };
+  const staging = { id: 'staging', terminal: 'prod [work]', folder: 'staging', hostEntryId: undefined };
+  const live = { id: 'live', terminal: 'prod [work]', folder: 'live', hostEntryId: undefined };
+  const none = { id: 'none', terminal: 'prod [work]', folder: '', hostEntryId: undefined };
+  const unknown = { id: 'unknown', terminal: 'prod [work]', folder: undefined, hostEntryId: undefined };
 
   assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging], [])?.id, 'staging', 'a single candidate is the match, as it always was');
   assert.equal(uniqueTitleMatch('Creds SSH: eu / prod [work]', [staging], [])?.id, 'staging', 'also when the listed folder differs: creds lists the folder that gave the switches, not always the one in the title');
@@ -168,7 +168,7 @@ test('SESSIONS-4: a title names a host entry\'s session only when it resolves to
   assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [unknown, live], []), undefined, 'one folder is not known and the other does not fit: nobody');
   assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, staging], []), undefined, 'two that claim the same title cannot be told apart');
   assert.equal(uniqueTitleMatch('Creds SSH: other [work]', [staging, live], []), undefined);
-  assert.equal(uniqueTitleMatch('Creds SSH: a / b [work]', [{ id: 'short', terminal: 'b [work]', folder: undefined }, { id: 'long', terminal: 'a / b [work]', folder: undefined }], [])?.id, 'long', 'an entry named like the end of another\'s: the longest wins');
+  assert.equal(uniqueTitleMatch('Creds SSH: a / b [work]', [{ id: 'short', terminal: 'b [work]', folder: undefined, hostEntryId: undefined }, { id: 'long', terminal: 'a / b [work]', folder: undefined, hostEntryId: undefined }], [])?.id, 'long', 'an entry named like the end of another\'s: the longest wins');
 });
 
 test('the only known session of a name does not own the terminal of ANOTHER host entry of that name: the host entries that creds lists are asked too', () => {
@@ -178,4 +178,21 @@ test('the only known session of a name does not own the terminal of ANOTHER host
   assert.equal(uniqueTitleMatch('Creds SSH: us / prod [work]', [eu], hosts), undefined, 'the terminal of us');
   assert.equal(uniqueTitleMatch('Creds SSH: eu / prod [work]', [eu], hosts)?.id, 'eu');
   assert.equal(uniqueTitleMatch('Creds SSH: us / prod [work]', [eu], [hosts[0], hosts[2]])?.id, 'eu', 'no other host entry of the name: the title is its own, whatever the folder says');
+});
+
+test('the terminal of a listed host entry with a LONGER name is not taken by the known session of an entry that is named like its end', () => {
+  const short = { id: 'b', terminal: 'b [work]', folder: '', hostEntryId: 'h-b' };
+  const hosts = [{ id: 'h-b', name: 'b', folder: '' }, { id: 'h-ab', name: 'a / b', folder: '' }];
+
+  assert.equal(uniqueTitleMatch('Creds SSH: a / b [work]', [short], hosts), undefined);
+  assert.equal(uniqueTitleMatch('Creds SSH: b [work]', [short], hosts)?.id, 'b');
+});
+
+test('a host entry is a rival also when a session of another name on it is known; a title that no candidate fits is nobody\'s, whatever the host entries are called', () => {
+  const us = { id: 'us', terminal: 'prod [work]', folder: 'us', hostEntryId: 'h-us' };
+  const euOther = { id: 'eu-other', terminal: 'prod [other]', folder: 'eu', hostEntryId: 'h-eu' };
+  const hosts = [{ id: 'h-us', name: 'prod', folder: 'us' }, { id: 'h-eu', name: 'prod', folder: 'eu' }];
+
+  assert.equal(uniqueTitleMatch('Creds SSH: eu / prod [work]', [us, euOther], hosts), undefined, 'work on eu is not known, and it is not work on us');
+  assert.equal(uniqueTitleMatch('zsh', [us], [{ id: 'x', name: '', folder: '' }, { id: 'y', name: '', folder: '' }]), undefined);
 });
