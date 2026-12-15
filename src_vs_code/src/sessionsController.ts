@@ -2,7 +2,7 @@ import type { CredsMcpClient } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import type { SessionTarget } from './sessionCommands';
 import type { SavedRecord } from './sessionRecords';
-import { buildRecordsTree, buildSessionsTree, type SessionLeaf, type TreeResult } from './sessionsTree';
+import { buildRecordsTree, buildSessionsTree, uniqueByName, type SessionLeaf, type TreeResult } from './sessionsTree';
 import { viewItems, type Load, type ViewItem } from './sessionsView';
 
 /**
@@ -170,9 +170,7 @@ export class SessionsController {
 
   /** The id of the host entry named `name`, when exactly one `ssh` entry has that name. */
   public hostEntryId(name: string): string | undefined {
-    const found = this.hostChoices().filter((one) => one.name === name);
-
-    return found.length === 1 ? found[0].id : undefined;
+    return uniqueByName(this.hostChoices(), name)?.id;
   }
 
   private sessions(): readonly SessionLeaf[] {

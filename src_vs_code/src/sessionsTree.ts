@@ -268,11 +268,18 @@ function placeUnder(vms: Map<string, Group>, vm: Vm, userName: string | undefine
   user.leaves.push(leaf);
 }
 
+/** The one item that has this name; none or several give `undefined`: no host is guessed. The rule by which a folder or a VM name is resolved to its ssh host entry, for the tree and the controller alike. */
+export function uniqueByName<T extends { readonly name: string }>(items: readonly T[], name: string): T | undefined {
+  const named = items.filter((item) => item.name === name);
+
+  return named.length === 1 ? named[0] : undefined;
+}
+
 /** A VM that has no host entry (a folder of the sessions folder) gets the one ssh entry that has its name, as the controller resolves it; none or several leave it as it is: no host is guessed. */
 function withHost(vm: Vm, hosts: readonly Entry[]): Vm {
-  const named = vm.hostId === undefined ? hosts.filter((host) => host.name === vm.label) : [];
+  const host = vm.hostId === undefined ? uniqueByName(hosts, vm.label) : undefined;
 
-  return named.length === 1 ? { ...vm, hostId: named[0].id } : vm;
+  return host === undefined ? vm : { ...vm, hostId: host.id };
 }
 
 function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readonly Entry[]; readonly folders: readonly Folder[]; readonly open: readonly string[] | undefined }): void {

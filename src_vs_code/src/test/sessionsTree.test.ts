@@ -9,7 +9,7 @@ import { SPIKE_FACTS } from '../credsSpikeFacts';
 import type { SavedRecord } from '../sessionRecords';
 import { SessionsController } from '../sessionsController';
 import { readTmux } from '../sessionsTmux';
-import { buildSessionsTree, NOTHING_OPENED_SENTENCE, UNREADABLE_SENTENCE, type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type VmNode } from '../sessionsTree';
+import { buildSessionsTree, NOTHING_OPENED_SENTENCE, uniqueByName, UNREADABLE_SENTENCE, type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type VmNode } from '../sessionsTree';
 import { VIEW_DESCRIPTION, VIEW_NAME, viewItems, waitingCallOf, type ViewItem } from '../sessionsView';
 import { ownedTemp } from './ownedTemp';
 
@@ -401,4 +401,13 @@ test('the id of a waiting row is read back as the id of its call; a row that is 
   assert.equal(waitingCallOf(rows.find((row) => row.contextValue === 'coai.problem')), undefined);
   assert.equal(waitingCallOf({ id: 'waiting:x' }), undefined);
   assert.equal(waitingCallOf(undefined), undefined);
+});
+
+test('uniqueByName: the one entry that has the name, and nothing when none or several have it (no host is guessed)', () => {
+  const hosts = [{ id: 'h-1', name: 'prod' }, { id: 'h-2', name: 'stage' }, { id: 'h-3', name: 'dup' }, { id: 'h-4', name: 'dup' }];
+
+  assert.equal(uniqueByName(hosts, 'prod')?.id, 'h-1');
+  assert.equal(uniqueByName(hosts, 'dup'), undefined, 'two entries of one name');
+  assert.equal(uniqueByName(hosts, 'none'), undefined);
+  assert.equal(uniqueByName([], 'prod'), undefined);
 });
