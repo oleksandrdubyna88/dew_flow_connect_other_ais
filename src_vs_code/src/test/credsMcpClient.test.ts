@@ -1036,3 +1036,28 @@ childTest('WIRE-4: two session opens that meet a list that timed out share ONE n
   assert.deepEqual(both.map((one) => one.kind), ['ok', 'ok']);
   assert.equal(listsOf(received), 2, 'one retry for both calls');
 });
+
+/** The answer of `promise`, or a failure that says what did not come within `ms`: a ceiling for a FAILING run (a client that does not see a broken pipe waits for a fake clock for ever); a passing run never waits for it. */
+async function answered<T>(what: string, promise: Promise<T>, ms = 5_000): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const ceiling = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => { reject(new Error(`${what}: no answer within ${ms} ms`)); }, ms); });
+  try {
+    return await Promise.race([promise, ceiling]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+childTest('WIRE-5: a child that closes its stdin after initialize is a session that can take nothing: its calls end as closed, and the NEXT call starts a new child instead of reusing the dead pipe', async (t) => {
+  const { client, received } = rig(t, ['--close-stdin-after-init']);
+
+  const first = await answered('the call on a child whose pipe is gone', client.call('creds_list').result);
+  const second = await answered('the next call', client.call('creds_list').result);
+
+  assert.deepEqual([first, second].map((one) => one.kind === 'failed' && one.why), ['closed', 'closed']);
+  assert.equal(received().filter((one) => one.method === 'start').length, 2, 'the second call did not reuse the session whose pipe is gone');
+});
+
+test('WIRE-7: the session asks the launcher to bound its framing to the limit that it measures (the effect is proven in processLauncherWire.test.ts; this is the wiring)', () => {
+  assert.equal(/maxLineChars:\s*MAX_LINE_CHARS/u.test(readFileSync(join(process.cwd(), 'src', 'credsMcpSession.ts'), 'utf8')), true, 'the launch call of the session sets maxLineChars to the limit it measures');
+});

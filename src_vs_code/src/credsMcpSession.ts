@@ -95,9 +95,10 @@ export class CredsSession {
 
   public constructor(road: CredsRoad, private readonly clock: Clock, options: SessionOptions) {
     // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; a private
-    // folder as the working directory, so neither the opened workspace nor a shared temp folder is where a program is searched for.
+    // folder as the working directory, so neither the opened workspace nor a shared temp folder is where a program is searched for. The launcher's own line framing is bounded by the
+    // limit that the session measures (WIRE-7), and a write that fails after it was made (the child closed its stdin) ends the session: nothing can be sent to it (WIRE-5).
     this.handle = launch(road.target, road.args, {
-      killTree: true, onlyEnv: options.envNames, cwd: this.workDir,
+      killTree: true, onlyEnv: options.envNames, cwd: this.workDir, maxLineChars: MAX_LINE_CHARS, onStdinError: () => { this.kill(); },
     });
     // The raw stream is subscribed at once: the launcher keeps what nobody has read, and the child lives as long as the window. It also measures the line.
     this.handle.onStdout((chunk) => { this.measure(chunk); });

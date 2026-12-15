@@ -38,10 +38,11 @@
 //   --overflow=<tool>         answers that tool with two million characters and no newline
 //   --padded=<tool>           answers that tool with a VALID line of 1,048,570 spaces and then, in a second write, the JSON with ten more spaces: a completed line of 1,048,580 characters
 //   --unversioned=<tool>      before the real answer to that tool, writes two lines that are NOT JSON-RPC 2.0 answers: one with no `jsonrpc` member and one with `jsonrpc: "1.0"`, both for the same id (a client must ignore them)
+//   --close-stdin-after-init  closes its end of stdin (the descriptor) when `initialize` has been read and BEFORE it answers, records `stdin-closed`, and stays alive: every line that the client writes after the answer fails with EPIPE, never by a race
 //   --ignore-eof              does not end when its stdin ends (a child that ignores the end of stdin)
 //   --life=<ms>               exits by itself (code 4) after <ms> milliseconds, so a test that forgets to stop it leaves nothing running
 //                             (the records of a tools/call also hold `commandSha256`, the sha256 of its `command` argument or of `fields.command`, never the text)
-import { appendFileSync, existsSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -320,6 +321,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     record({ method: message.method });
   }
   if (message.method === 'initialize') {
+    if (options['close-stdin-after-init'] === 'true') {
+      process.stdin.on('error', () => undefined);
+      setInterval(() => undefined, 1000);
+      closeSync(0);
+      record({ method: 'stdin-closed' });
+    }
     if (options.silent !== 'true') {
       send({ id: message.id, result: { protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake-creds-mcp', version: '0' } } });
     }
