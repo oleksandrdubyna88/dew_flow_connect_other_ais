@@ -84,9 +84,16 @@ const objectsAllowed = (tool: string, args: CredsArgs): boolean => Object.entrie
 const INITIALIZE_FAILURES: { readonly [K in Exclude<Reply['kind'], 'result'>]: (session: CredsSession, cure: string) => CredsOutcome } = {
   error: () => failed('protocol'),
   timeout: () => failed('silent'),
-  closed: (session, cure) => (session.startFailure !== '' ? failed('absent', cure) : failed('closed')),
+  closed: (session, cure) => (session.startFailure !== '' ? startFailed(session.startFailure, cure) : failed('closed')),
   cancelled: () => failed('closed'),
 };
+
+/** A child that never started: only a program that is not there (`ENOENT`) is "not found"; any other reason (`EACCES`, `EPERM`, …) is said as it is, with its code and no cure of installing. */
+function startFailed(reason: string, cure: string): CredsOutcome {
+  const code = reason.match(/\bE[A-Z0-9]{3,}\b/u)?.[0];
+
+  return code === undefined || code === 'ENOENT' ? failed('absent', cure) : failed('not-started', code);
+}
 
 export class CredsMcpClient {
   private readonly facts: CredsSpikeFacts;

@@ -209,6 +209,19 @@ test('no creds MCP: an unknown road and a road that is not a program both give t
   }
 });
 
+test('a creds MCP that exists but may not be run is not said to be missing: the sentence names the failure and no cure of installing', { skip: process.platform === 'win32' }, async (t) => {
+  const program = join(ownedTemp('coai-creds-noexec'), 'creds-mcp');
+  writeFileSync(program, '#!/bin/sh\n', { mode: 0o644 });
+  const client = new CredsMcpClient({ clock: new FakeClock(), facts: { ...SPIKE_FACTS, road: { target: program, args: [] } } });
+  t.after(() => { client.dispose(); });
+
+  const outcome = await client.call('creds_list').result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'not-started');
+  assert.match(outcome.kind === 'failed' ? outcome.sentence : '', /could not be started.*EACCES/u);
+  assert.doesNotMatch(outcome.kind === 'failed' ? outcome.sentence : '', /was not found/u);
+});
+
 test('a creds MCP that is too old for a tool gives one sentence that names the tool and the update', async (t) => {
   const { client, received } = rig(t, ['--tools=creds_list,creds_folders']);
 
