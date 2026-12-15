@@ -58,7 +58,10 @@ function listOf(body: unknown): readonly unknown[] {
 /** The host choice an `ssh` entry makes, when it has an id and a name. */
 const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.kind === 'ssh' ? named(one) : undefined);
 
-const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name } : undefined);
+/** The user of a host entry as a field that is there only when it is a nonempty text. */
+const userOf = (one: Record<string, unknown>): { readonly user?: string } => (typeof one.user === 'string' && one.user !== '' ? { user: one.user } : {});
+
+const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name, ...userOf(one) } : undefined);
 
 /** What the controller needs of the records of coai's own storage. */
 export interface RecordsSource {
