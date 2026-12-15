@@ -1,11 +1,11 @@
-import { CredsSession, realClock, type Clock } from './credsMcpSession';
+import { CredsSession, realClock, type Clock, type LateHandling } from './credsMcpSession';
 import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
 import { SESSION_ARGS } from './credsSessionContract';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
-import type { Unsubscribe } from './processLauncher';
+import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
 /**
  * The one road from the extension to the creds MCP (epoch 4 E2, story s2, task t2; SPEC section C).
@@ -52,7 +52,18 @@ export interface LateAnswer {
 export interface CredsClientOptions {
   readonly facts?: CredsSpikeFacts;
   readonly clock?: Clock;
+  /** Where a stop that could not be confirmed is said (one sentence). Default: the console, the one surface left when a window goes away (as `killLiveGroupsAndSay`). */
+  readonly report?: (sentence: string) => void;
+  /** A test seam: the outside world of the end of a child's tree. Production never sets it. */
+  readonly treeOps?: TreeOps;
 }
+
+/** The options with what the client uses when one is not given. */
+const withDefaults = (options: CredsClientOptions): { readonly facts: CredsSpikeFacts; readonly clock: Clock; readonly report: (sentence: string) => void } =>
+  ({ facts: options.facts ?? SPIKE_FACTS, clock: options.clock ?? realClock, report: options.report ?? sayOnConsole });
+
+/** What is said, on the console, when the tree of a creds MCP child was not confirmed gone. No answer body is in it: only what the launcher says about signals and processes. */
+const sayOnConsole = (sentence: string): void => { console.error(sentence); };
 
 /** Whether the road's target is an absolute path of this system: a bare name would be looked for in the working directory and on a search path. */
 export function isAbsoluteTarget(target: string, platform: NodeJS.Platform = process.platform): boolean {
@@ -95,18 +106,23 @@ function startFailed(reason: string, cure: string): CredsOutcome {
   return code === undefined || code === 'ENOENT' ? failed('absent', cure) : failed('not-started', code);
 }
 
-/** A session that was let go of: its stop, which answers when its tree is gone. */
+/** A session that was let go of: its stop, which answers when its tree is gone (or says that it could not be confirmed). */
 interface Retired {
-  readonly stopped: Promise<void>;
+  readonly session: CredsSession;
+  readonly stopped: Promise<Termination>;
 }
 
 export class CredsMcpClient {
   private readonly facts: CredsSpikeFacts;
   private readonly clock: Clock;
+  private readonly report: (sentence: string) => void;
+  private readonly treeOps: TreeOps | undefined;
   private session: Promise<CredsSession | CredsOutcome> | undefined;
   private live: CredsSession | undefined;
   /** The sessions that were let go of, each with its stop that is under way: kept until that stop has finished (the tree is gone), so `stop()` waits for it, and then removed. */
   private retiring: readonly Retired[] = [];
+  /** The new `tools/list` that a session whose first one timed out is being asked for, shared by the calls that need it. */
+  private relisting: { readonly session: CredsSession; readonly done: Promise<CredsSession> } | undefined;
   private tail: Promise<unknown> = Promise.resolve();
   private nextId = 1;
   private ahead = 0;
@@ -118,8 +134,11 @@ export class CredsMcpClient {
   private lateListeners: readonly ((late: LateAnswer) => void)[] = [];
 
   public constructor(options: CredsClientOptions = {}) {
-    this.facts = options.facts ?? SPIKE_FACTS;
-    this.clock = options.clock ?? realClock;
+    const given = withDefaults(options);
+    this.facts = given.facts;
+    this.clock = given.clock;
+    this.report = given.report;
+    this.treeOps = options.treeOps;
   }
 
   /** How many sessions that were let go of are still being stopped. */
@@ -178,18 +197,22 @@ export class CredsMcpClient {
     return { id, tool, consent, result, cancel: () => { slot.cancelRequest?.(); } };
   }
 
-  /** Ends the child and its tree and every call in flight. Later calls end as `closed`. */
+  /** Ends the child and its tree and every call in flight, without waiting for the tree: the same shutdown as {@link stop}. Later calls end as `closed`. */
   public dispose(): void {
-    this.live?.kill();
-    this.closeAll();
+    void this.stop();
   }
 
   /**
-   * `dispose` for the end of the window: the answer ends when the child's tree is GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). The
-   * editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
+   * The end of the window, and the ONE shutdown that {@link dispose} is too: the live session joins the sessions that are being stopped, and every caller gets the answer that ends when ALL their trees are GONE
+   * (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it) — a second call while the first still waits, and a call after `dispose`, wait for the same trees (re-review WIRE-1).
+   * The tree is asked for also when the leader has already exited: a descendant may outlive it. On Windows that last case cannot be answered: there is no group and `taskkill /t` needs a living root, so a descendant
+   * of a child that exited BY ITSELF is neither ended nor seen there (the known limit of processClosed.ts; WIRE-10). The editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
    */
   public stop(): Promise<void> {
-    const ended = [...this.retiring.map((one) => one.stopped), ...(this.live === undefined ? [] : [this.live.stop()])];
+    if (this.live !== undefined) {
+      this.retire(this.live);
+    }
+    const ended = this.retiring.map((one) => one.stopped);
     this.closeAll();
 
     return Promise.all(ended).then(() => undefined);
@@ -250,7 +273,7 @@ export class CredsMcpClient {
     }
     this.clock.clearTimeout(slot.queueTimer);
     this.show(slot, undefined);
-    const opened = await this.open();
+    const opened = await this.listed(await this.open(), slot.tool, args);
     if (slot.done) {
       return;
     }
@@ -268,28 +291,24 @@ export class CredsMcpClient {
   }
 
   private async send(id: number, slot: Slot, session: CredsSession, args: CredsArgs, consent: boolean): Promise<void> {
-    const request = session.request('tools/call', { name: slot.tool, arguments: args }, consent ? CONSENT_DEADLINE_MS : PLAIN_DEADLINE_MS, consent ? this.lateHandler(id, slot.tool, args) : undefined);
+    const late = consent ? this.lateHandling(id, slot.tool, args, session) : undefined;
+    const request = session.request('tools/call', { name: slot.tool, arguments: args }, consent ? CONSENT_DEADLINE_MS : PLAIN_DEADLINE_MS, late);
     slot.cancelRequest = () => { request.cancel(); this.end(id, slot, failed('cancelled')); };
     this.armWaiting(slot, consent);
     const reply = await request.reply;
-    this.lingerIfGivenUp(consent, reply, { id, tool: slot.tool, args, session });
     this.end(id, slot, this.outcomeOf(reply, slot.tool, consent, session));
-  }
-
-  /** The handler of a late answer of the call `id`. */
-  private lateHandler(id: number, tool: string, args: CredsArgs): (reply: Reply) => void {
-    return (late) => { this.lateReply(id, tool, args, late); };
   }
 
   /**
    * A call that coai gave up (a cancel, or its own deadline) stays tracked, with the guard of its session, until creds answers it or the child ends (re-review round 2, finding 6): creds does not cancel
-   * its dialog, so no time cut-off is right, and nothing else is opened for the same host entry and session meanwhile.
+   * its dialog, so no time cut-off is right, and nothing else is opened for the same host entry and session meanwhile. The guard is set at the moment the session keeps the late handler — before anybody is told that
+   * the call is gone, and so before a listener can stop the client (re-review WIRE-2) — and it ends when that handler is drained: by the answer, or by `closed` when the child ends or the client stops.
    */
-  private lingerIfGivenUp(consent: boolean, reply: Reply, call: { readonly id: number; readonly tool: string; readonly args: CredsArgs; readonly session: CredsSession }): void {
-    if (!consent || (reply.kind !== 'timeout' && reply.kind !== 'cancelled')) {
-      return;
-    }
-    this.lingeringCalls.set(call.id, { tool: call.tool, args: call.args, session: call.session });
+  private lateHandling(id: number, tool: string, args: CredsArgs, session: CredsSession): LateHandling {
+    return {
+      kept: () => { this.lingeringCalls.set(id, { tool, args, session }); },
+      answered: (reply) => { this.lateReply(id, tool, args, reply); },
+    };
   }
 
   /** creds answered a call that coai had given up (or the child ended first, which is `closed`). */
@@ -329,10 +348,17 @@ export class CredsMcpClient {
     return [...this.slots.values()].some((slot) => !slot.done && this.facts.consentTools.includes(slot.tool));
   }
 
-  /** The session, started now when there is none or the last one is gone. One start is shared by every call that asks while it runs. */
+  /**
+   * The session, started now when there is none or the last one is gone. One start is shared by every call that asks while it runs. A start that REJECTS (no private folder could be made, so no
+   * child exists) is not remembered: a later call starts again, and only the attempt that failed is forgotten, never a newer one (re-review WIRE-3).
+   */
   private open(): Promise<CredsSession | CredsOutcome> {
     this.dropEnded();
-    this.session ??= this.start();
+    if (this.session === undefined) {
+      const attempt = this.start();
+      this.session = attempt;
+      void attempt.catch(() => { if (this.session === attempt) { this.session = undefined; } });
+    }
 
     return this.session;
   }
@@ -361,11 +387,31 @@ export class CredsMcpClient {
 
   /** The session, with the tools and the arguments that the child lists (when it can say). */
   private async withTools(session: CredsSession): Promise<CredsSession> {
-    const listed = await this.listTools(session);
-    session.tools = listed?.names;
-    session.toolArguments = listed?.arguments ?? new Map();
+    const listed = await session.request('tools/list', {}, PLAIN_DEADLINE_MS).reply;
+    const names = listed.kind === 'result' ? toolNames(listed.result) : undefined;
+    session.tools = names;
+    session.toolArguments = listed.kind === 'result' && names !== undefined ? toolArgumentNames(listed.result) : new Map();
+    session.listTimedOut = listed.kind === 'timeout';
 
     return session;
+  }
+
+  /**
+   * A call that carries an argument of the session road needs the list of the child (it is sent only when the list declares them). A list that got NO answer in time is not the final word on a child that
+   * answers other calls: such a call asks for it once more, and the calls that meet the same wait share that one request (re-review WIRE-4). An answer that lacks the arguments, or an error, is final, and
+   * a list that times out again leaves the call refused before it is sent, as before.
+   */
+  private listed(opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): Promise<CredsSession | CredsOutcome> {
+    if (!listIsWorthAsking(opened, tool, args)) {
+      return Promise.resolve(opened);
+    }
+    if (this.relisting?.session === opened) {
+      return this.relisting.done;
+    }
+    const done: Promise<CredsSession> = this.withTools(opened).finally(() => { if (this.relisting?.done === done) { this.relisting = undefined; } });
+    this.relisting = { session: opened, done };
+
+    return done;
   }
 
   /** A session on the road of the facts, or `undefined` when there is no road or its target is not an absolute path. */
@@ -375,22 +421,25 @@ export class CredsMcpClient {
       return undefined;
     }
 
-    return new CredsSession(road, this.clock, { envNames: this.facts.envNames });
-  }
-
-  private async listTools(session: CredsSession): Promise<{ readonly names: ReadonlySet<string>; readonly arguments: ReadonlyMap<string, ReadonlySet<string>> } | undefined> {
-    const listed = await session.request('tools/list', {}, PLAIN_DEADLINE_MS).reply;
-    const names = listed.kind === 'result' ? toolNames(listed.result) : undefined;
-
-    return names === undefined || listed.kind !== 'result' ? undefined : { names, arguments: toolArgumentNames(listed.result) };
+    return new CredsSession(road, this.clock, { envNames: this.facts.envNames, ...(this.treeOps === undefined ? {} : { treeOps: this.treeOps }) });
   }
 
   /** Ends the tree of a session that is let go of, also when its leader has exited and a descendant may still run; it stays listed until that has finished. */
   private retire(session: CredsSession): void {
-    const retired: Retired = { stopped: session.stop() };
-    const done = (): void => { this.retiring = this.retiring.filter((one) => one !== retired); };
+    if (this.retiring.some((one) => one.session === session)) {
+      return;
+    }
+    const retired: Retired = { session, stopped: session.stop() };
     this.retiring = [...this.retiring, retired];
-    void retired.stopped.then(done, done);
+    // Registered before any caller of `stop()` can wait on it, so a stop that is not clean has been SAID when `stop()` answers; and said once, though a session leaves `retiring` when its stop is over (WIRE-6).
+    void retired.stopped.then((outcome) => { this.finished(retired, outcome); }, (reason: unknown) => { this.finished(retired, { clean: false, failed: String(reason) }); });
+  }
+
+  private finished(retired: Retired, outcome: Termination): void {
+    this.retiring = this.retiring.filter((one) => one !== retired);
+    if (!outcome.clean) {
+      this.report(`ConnectOtherAIs: the tree of a creds MCP child was not confirmed gone when its stop ended: ${outcome.failed}`);
+    }
   }
 
   private forget(session: CredsSession): void {
@@ -450,6 +499,13 @@ function toolProblem(session: CredsSession, tool: string, args: CredsArgs): Cred
   return takesArguments(session, tool, args) ? undefined : failed('too-old-argument', tool);
 }
 
+/** Whether `opened` is a live session whose list got no answer in time and `tool` with `args` needs that list. */
+const listIsWorthAsking = (opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): opened is CredsSession =>
+  opened instanceof CredsSession && opened.listTimedOut && !opened.isUnusable && carriedSessionArguments(tool, args).length > 0;
+
+/** The arguments of the session road that a call of `tool` carries: only `creds_open_terminal` has them. */
+const carriedSessionArguments = (tool: string, args: CredsArgs): readonly string[] => (tool === 'creds_open_terminal' ? SESSION_ARGS.filter((name) => name in args) : []);
+
 /**
  * Whether the creds MCP's own list of arguments for `tool` has every argument of the session road that `args` carries (`session`, `sessionMode`, `start` of `creds_open_terminal`). An older creds does not list them
  * and ignores them, so it would open a plain shell and say nothing: the call is ended here, before any dialog is raised. FAIL CLOSED (code gate finding 7): a call that carries one of them is sent only
@@ -457,8 +513,8 @@ function toolProblem(session: CredsSession, tool: string, args: CredsArgs): Cred
  * none of them is not judged.
  */
 function takesArguments(session: CredsSession, tool: string, args: CredsArgs): boolean {
-  const carried = SESSION_ARGS.filter((name) => name in args);
-  if (tool !== 'creds_open_terminal' || carried.length === 0) {
+  const carried = carriedSessionArguments(tool, args);
+  if (carried.length === 0) {
     return true;
   }
   const known = session.toolArguments.get(tool);

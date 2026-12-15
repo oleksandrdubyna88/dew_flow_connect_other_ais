@@ -12,6 +12,7 @@
 //   --refuse=<tool>           answers that tool with {error, hint}
 //   --refuse-first=<n>        with --refuse: only the first <n> calls of that tool are refused, the next ones are answered
 //   --old-creds               a creds-mcp from before the tmux session road: tools/list lists no `session` argument of creds_open_terminal, and the tool ignores it and answers {opened: true}
+//   --list-silent-first=<n>   the first <n> tools/list requests (counted over this child) get no answer at all, the next ones are answered: a list that times out and then works
 //   --list-fails              tools/list is answered with a JSON-RPC error (the list cannot be read)
 //   --no-schema               tools/list lists every tool with no `inputSchema` at all
 //   --no-properties           tools/list gives every tool an `inputSchema` with no `properties`
@@ -36,10 +37,12 @@
 //   --exec-sha                creds_exec answers {stdout: "<sha256 of the PNG in its printf line>  <file>", exitCode: 0} (the spike's PNG road)
 //   --overflow=<tool>         answers that tool with two million characters and no newline
 //   --padded=<tool>           answers that tool with a VALID line of 1,048,570 spaces and then, in a second write, the JSON with ten more spaces: a completed line of 1,048,580 characters
+//   --unversioned=<tool>      before the real answer to that tool, writes two lines that are NOT JSON-RPC 2.0 answers: one with no `jsonrpc` member and one with `jsonrpc: "1.0"`, both for the same id (a client must ignore them)
+//   --close-stdin-after-init  closes its end of stdin (the descriptor) when `initialize` has been read and BEFORE it answers, records `stdin-closed`, and stays alive: every line that the client writes after the answer fails with EPIPE, never by a race
 //   --ignore-eof              does not end when its stdin ends (a child that ignores the end of stdin)
 //   --life=<ms>               exits by itself (code 4) after <ms> milliseconds, so a test that forgets to stop it leaves nothing running
 //                             (the records of a tools/call also hold `commandSha256`, the sha256 of its `command` argument or of `fields.command`, never the text)
-import { appendFileSync, existsSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -89,6 +92,7 @@ if (options.grandchild === 'true') {
 }
 
 let busy = false;
+let lists = 0;
 const waiting = [];
 
 const argsById = new Map();
@@ -250,6 +254,10 @@ function answer(id, name) {
 
     return;
   }
+  if (options.unversioned === name) {
+    const bogus = text({ bogus: true });
+    process.stdout.write(`${JSON.stringify({ id, result: bogus })}\n${JSON.stringify({ jsonrpc: '1.0', id, result: bogus })}\n`);
+  }
   send({ id, result: text(body(name, argsById.get(id))) });
   argsById.delete(id);
   busy = false;
@@ -313,11 +321,20 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     record({ method: message.method });
   }
   if (message.method === 'initialize') {
+    if (options['close-stdin-after-init'] === 'true') {
+      process.stdin.on('error', () => undefined);
+      setInterval(() => undefined, 1000);
+      closeSync(0);
+      record({ method: 'stdin-closed' });
+    }
     if (options.silent !== 'true') {
       send({ id: message.id, result: { protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake-creds-mcp', version: '0' } } });
     }
   } else if (message.method === 'tools/list') {
-    send(listAnswer(message.id));
+    lists += 1;
+    if (lists > Number(options['list-silent-first'] ?? 0)) {
+      send(listAnswer(message.id));
+    }
   } else if (message.method === 'tools/call') {
     onCall(message.id, message.params);
   } else {

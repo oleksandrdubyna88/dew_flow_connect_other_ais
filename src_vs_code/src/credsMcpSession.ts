@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch, type ProcessHandle } from './processLauncher';
+import { launch, type ProcessHandle, type Termination, type TreeOps } from './processLauncher';
 import { readLine, replyOf, type Reply } from './credsMcpWire';
 import type { CredsRoad } from './credsSpikeFacts';
 
@@ -36,6 +36,8 @@ export interface Request {
 /** What the session needs besides the road: the names of the environment the child is given. */
 export interface SessionOptions {
   readonly envNames: readonly string[];
+  /** A test seam: the outside world of the end of the tree (signals, process table), as the launcher's. Production never sets it. */
+  readonly treeOps?: TreeOps;
 }
 
 /** One answer line may not be longer than this many characters: a child that sends an endless line is ended, and its calls end as unreadable answers. */
@@ -57,6 +59,15 @@ export const linesAfter = (before: number, chunk: string): { readonly longest: n
 
   return { longest: Math.max(longest, open + chunk.length - start), tail: open + chunk.length - start };
 };
+
+/**
+ * What a request that coai may give up needs besides its answer: `answered` gets the answer that comes after the request ended by a cancel or by its deadline (or `closed`, when the child ends first), once;
+ * `kept` is called at the moment the session starts to keep the request, BEFORE the one who waits for it is told that it ended, so the guard of the call exists whenever anybody can see that the call is gone.
+ */
+export interface LateHandling {
+  readonly answered: (reply: Reply) => void;
+  readonly kept: () => void;
+}
 
 /** The protocol version this client speaks. */
 const PROTOCOL_VERSION = '2025-06-18';
@@ -81,12 +92,16 @@ export class CredsSession {
   public tools: ReadonlySet<string> | undefined;
   /** For each listed tool that declares its arguments (`inputSchema.properties`): the names of the arguments it takes. A tool that does not say is not in the map. */
   public toolArguments: ReadonlyMap<string, ReadonlySet<string>> = new Map();
+  /** Whether the last `tools/list` of this child got NO answer in time (a timeout, not an answer that lacks the arguments): the list may still be read by asking again. */
+  public listTimedOut = false;
 
   public constructor(road: CredsRoad, private readonly clock: Clock, options: SessionOptions) {
     // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; a private
-    // folder as the working directory, so neither the opened workspace nor a shared temp folder is where a program is searched for.
+    // folder as the working directory, so neither the opened workspace nor a shared temp folder is where a program is searched for. The launcher's own line framing is bounded by the
+    // limit that the session measures (WIRE-7), and a write that fails after it was made (the child closed its stdin) ends the session: nothing can be sent to it (WIRE-5).
     this.handle = launch(road.target, road.args, {
-      killTree: true, onlyEnv: options.envNames, cwd: this.workDir,
+      killTree: true, onlyEnv: options.envNames, cwd: this.workDir, maxLineChars: MAX_LINE_CHARS, onStdinError: () => { this.kill(); },
+      ...(options.treeOps === undefined ? {} : { treeOps: options.treeOps }),
     });
     // The raw stream is subscribed at once: the launcher keeps what nobody has read, and the child lives as long as the window. It also measures the line.
     this.handle.onStdout((chunk) => { this.measure(chunk); });
@@ -114,10 +129,10 @@ export class CredsSession {
   }
 
   /**
-   * Sends a request. It ends by an answer, by `ms` on the clock, by `cancel` or by the end of the child — the first of these. With `onLate`, a request that ends by `cancel` or by the clock stays known:
-   * creds does not cancel a dialog because coai stopped waiting, so its answer may come later, and it is handed to `onLate` once (or `closed` when the child ends first). Re-review finding 5.
+   * Sends a request. It ends by an answer, by `ms` on the clock, by `cancel` or by the end of the child — the first of these. With `late`, a request that ends by `cancel` or by the clock stays known:
+   * creds does not cancel a dialog because coai stopped waiting, so its answer may come later, and it is handed to `late.answered` once (or `closed` when the child ends first). Re-review finding 5.
    */
-  public request(method: string, params: unknown, ms: number, onLate?: (reply: Reply) => void): Request {
+  public request(method: string, params: unknown, ms: number, late?: LateHandling): Request {
     if (this.isUnusable) {
       return { reply: Promise.resolve({ kind: 'closed' }), cancel: () => undefined };
     }
@@ -129,7 +144,7 @@ export class CredsSession {
     const finish = (value: Reply): void => {
       if (this.pending.delete(id)) {
         this.clock.clearTimeout(timer);
-        this.keepLate(id, value, onLate);
+        this.keepLate(id, value, late);
         settle(value);
       }
     };
@@ -142,9 +157,10 @@ export class CredsSession {
   }
 
   /** A request that ended by a cancel or by its deadline may still be answered: its handler is kept until the answer or the end of the child (no time cut-off: creds does not cancel its dialog). */
-  private keepLate(id: number, value: Reply, onLate: ((reply: Reply) => void) | undefined): void {
-    if (onLate !== undefined && (value.kind === 'timeout' || value.kind === 'cancelled')) {
-      this.late.set(id, onLate);
+  private keepLate(id: number, value: Reply, late: LateHandling | undefined): void {
+    if (late !== undefined && (value.kind === 'timeout' || value.kind === 'cancelled')) {
+      this.late.set(id, late.answered);
+      late.kept();
     }
   }
 
@@ -190,12 +206,13 @@ export class CredsSession {
   /**
    * Ends the child and its tree and answers when they are GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). For the end of the window.
    * It asks the launcher also when the child has exited: `ended` is the leader's close, and a descendant may outlive it. The launcher signals nothing for a tree it knows is gone.
+   * The answer is the launcher's: `clean: false` says that a signal was refused or that part of the tree was still running when the wait ended (WIRE-6) — never turned into success here.
    */
-  public stop(): Promise<void> {
+  public stop(): Promise<Termination> {
     this.killed = true;
     this.finishAll({ kind: 'closed' });
 
-    return this.handle.terminate().then(() => undefined);
+    return this.handle.terminate();
   }
 
   private end(): void {
