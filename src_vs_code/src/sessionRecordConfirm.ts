@@ -39,11 +39,15 @@ export interface Confirmed {
 
 /** The sentence when the record WAS written and a later step failed (the view, the arming): the session is saved, and only that step is not done. */
 export const savedButMessage = (name: string): string =>
-  `The session “${name}” was saved, but coai could not finish setting it up: refresh the view, and attach the session again to arm the automatic reconnect.`;
+  `The session “${name}” was saved, but coai could not finish setting it up. Refresh the view; if the connection drops and does not come back by itself, attach the session again.`;
 
-/** Waits for the view to be drawn again and then arms the reconnect: a view that could not be read does not keep the reconnect from being armed. Never rejects. */
-export function armAfterRefresh(info: Confirmed, refresh: Promise<unknown>, rowKey: (record: SavedRecord) => string, arm: (key: string, session: string, terminal: string, started: boolean) => void): Promise<void> {
-  return refresh.then(() => undefined, () => undefined).then(() => { armWhenAlive(info, rowKey, arm); });
+/** Waits for the view to be drawn again and then arms the reconnect: a view that could not be read does not keep the reconnect from being armed, and its failure is passed on after the arming, so that it is said. */
+export async function armAfterRefresh(info: Confirmed, refresh: Promise<unknown>, rowKey: (record: SavedRecord) => string, arm: (key: string, session: string, terminal: string, started: boolean) => void): Promise<void> {
+  try {
+    await refresh;
+  } finally {
+    armWhenAlive(info, rowKey, arm);
+  }
 }
 
 /** Arms the reconnect for a confirmed session whose terminal is still open: `rowKey` names its row, `arm` is the reconnect's `attached`. A terminal that already ended is not armed. */
@@ -81,8 +85,7 @@ export const notWrittenMessage = (name: string, terminalOpen: boolean): string =
 /** A record that is being written and handed over: the closes of its terminal that came meanwhile. */
 interface Confirming {
   readonly terminal: string;
-  /** The closes so far; a new array is set for each one. */
-  closes: readonly TerminalLike[];
+  readonly closes: readonly TerminalLike[];
 }
 
 interface Waiting {
@@ -93,7 +96,8 @@ interface Waiting {
 
 export class ProvisionalRecords {
   private readonly waiting = new Map<string, Waiting>();
-  private readonly confirming = new Set<Confirming>();
+  /** What is being confirmed, by a key of its own; a close puts a new value in its place. */
+  private readonly confirming = new Map<symbol, Confirming>();
   private readonly subscription: { readonly dispose: () => void };
 
   public constructor(private readonly deps: ConfirmDeps) {
@@ -136,9 +140,9 @@ export class ProvisionalRecords {
    * (a rejected write, or a store that refuses it) is said, and nothing is confirmed. Never rejects: it is the unit boundary of a record.
    */
   private async confirm(held: { readonly pending: PendingRecord; readonly terminal: string }, alive: boolean): Promise<void> {
-    const watch: Confirming = { terminal: held.terminal, closes: [] };
+    const watch = Symbol(held.terminal);
     if (alive) {
-      this.confirming.add(watch);
+      this.confirming.set(watch, { terminal: held.terminal, closes: [] });
     }
     try {
       if (await this.written(held.pending.record)) {
@@ -149,6 +153,11 @@ export class ProvisionalRecords {
     } finally {
       this.confirming.delete(watch);
     }
+  }
+
+  /** The closes that came while this confirmation ran. */
+  private closesOf(watch: symbol): readonly TerminalLike[] {
+    return this.confirming.get(watch)?.closes ?? [];
   }
 
   /** Writes the record: `true` only when the store took it; a rejected write and a store that refuses it are both `false`. Never rejects. */
@@ -164,25 +173,25 @@ export class ProvisionalRecords {
    * The record is written: the view is drawn again and the reconnect armed, and the closes that came meanwhile are delivered after. A failure of this part is its own boundary: it says
    * that the session was saved but not set up, never that the record is missing, and the closes are delivered all the same.
    */
-  private async handOver(held: { readonly pending: PendingRecord; readonly terminal: string }, alive: boolean, watch: Confirming): Promise<void> {
+  private async handOver(held: { readonly pending: PendingRecord; readonly terminal: string }, alive: boolean, watch: symbol): Promise<void> {
     try {
       await this.deps.confirmed({ record: held.pending.record, terminal: held.terminal, alive, started: held.pending.started });
     } catch {
       this.deps.say(savedButMessage(held.pending.record.sessionName));
     }
-    watch.closes.forEach((terminal) => { this.deps.closedWhileConfirming(terminal); });
+    this.closesOf(watch).forEach((terminal) => { this.deps.closedWhileConfirming(terminal); });
   }
 
   /** The record could not be written: the person is told, and the words follow the terminal's real state (open only when it was alive at the start and nothing has closed it since). */
-  private notWritten(name: string, alive: boolean, watch: Confirming): void {
-    this.deps.say(notWrittenMessage(name, alive && watch.closes.length === 0));
+  private notWritten(name: string, alive: boolean, watch: symbol): void {
+    this.deps.say(notWrittenMessage(name, alive && this.closesOf(watch).length === 0));
   }
 
   /** A terminal closed: when it is one of the waiting sessions', a failing number drops the record, anything else confirms it; when its record is being written, the close is kept for after the arming. */
   private closed(closing: TerminalLike): void {
     const found = [...this.waiting.entries()].find(([, held]) => terminalMatches(closing.name, held.terminal));
     if (found === undefined) {
-      [...this.confirming].filter((watch) => terminalMatches(closing.name, watch.terminal)).forEach((watch) => { watch.closes = [...watch.closes, closing]; });
+      [...this.confirming].filter(([, one]) => terminalMatches(closing.name, one.terminal)).forEach(([watch, one]) => { this.confirming.set(watch, { ...one, closes: [...one.closes, closing] }); });
 
       return;
     }

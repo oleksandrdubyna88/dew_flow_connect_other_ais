@@ -531,7 +531,7 @@ test('E2S-13d: a child that died in a call and left a descendant is not forgotte
 
   assert.equal(alive(grandchild), false, 'the descendant of the child that was replaced ended too');
   await new Promise((resolve) => { setImmediate(resolve); });
-  assert.equal((client as unknown as { readonly retiring: readonly unknown[] }).retiring.length, 0, 'a session whose stop has finished is not kept: the list stays bounded');
+  assert.equal(client.stopping, 0, 'a session whose stop has finished is not kept: the list stays bounded');
 });
 
 test('E2S-13c: stop() also waits for a child that was let go of earlier (an initialize that timed out): its tree is gone when stop() answers', async (t) => {

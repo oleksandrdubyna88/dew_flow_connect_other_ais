@@ -105,7 +105,6 @@ export class CredsMcpClient {
   private readonly clock: Clock;
   private session: Promise<CredsSession | CredsOutcome> | undefined;
   private live: CredsSession | undefined;
-  /** Sessions that were let go of (a failed handshake, a dropped one) and whose tree may still be on its way out: `stop()` waits for them. Ended ones leave it each time a session is let go of. */
   /** The sessions that were let go of, each with its stop that is under way: kept until that stop has finished (the tree is gone), so `stop()` waits for it, and then removed. */
   private retiring: readonly Retired[] = [];
   private tail: Promise<unknown> = Promise.resolve();
@@ -121,6 +120,11 @@ export class CredsMcpClient {
   public constructor(options: CredsClientOptions = {}) {
     this.facts = options.facts ?? SPIKE_FACTS;
     this.clock = options.clock ?? realClock;
+  }
+
+  /** How many sessions that were let go of are still being stopped. */
+  public get stopping(): number {
+    return this.retiring.length;
   }
 
   /** What the road says about its miss: the cure that the "not found" sentence names, or empty. */

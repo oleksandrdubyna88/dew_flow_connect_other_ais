@@ -227,14 +227,15 @@ test('a record that WAS written is never said to be missing: when the step after
 
 test('the reconnect is armed when only the view refresh failed, and when it worked', async () => {
   const info: Confirmed = { record: RECORD, terminal: TERMINAL, alive: true, started: true };
-  for (const refresh of [Promise.reject(new Error('the view failed')), Promise.resolve([])]) {
-    const armed: string[] = [];
+  const armed: string[] = [];
+  const arm = (key: string, session: string): void => { armed.push(`${key}/${session}`); };
 
-    await armAfterRefresh(info, refresh, () => 'row-1', (key, session) => { armed.push(`${key}/${session}`); });
+  await armAfterRefresh(info, Promise.resolve([]), () => 'row-1', arm);
+  assert.deepEqual(armed, ['row-1/work']);
+  await assert.rejects(armAfterRefresh(info, Promise.reject(new Error('the view failed')), () => 'row-2', arm), /the view failed/, 'the failure is passed on, so that the person is told');
+  assert.deepEqual(armed, ['row-1/work', 'row-2/work'], 'and the reconnect is armed all the same');
 
-    assert.deepEqual(armed, ['row-1/work']);
-  }
   const closed: string[] = [];
-  await armAfterRefresh({ ...info, alive: false }, Promise.reject(new Error('x')), () => 'row-1', (key) => { closed.push(key); });
+  await armAfterRefresh({ ...info, alive: false }, Promise.resolve([]), () => 'row-1', (key) => { closed.push(key); });
   assert.deepEqual(closed, [], 'a terminal that has ended is not armed');
 });
