@@ -234,7 +234,10 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
   /** Is a paint of this page called for, and may it land now? Nothing changed: nothing is wanted. */
   private due(key: string): boolean {
     if (key === this.painted) {
+      // The page is what is drawn: nothing is wanted, so no question, no timer and no clearance is left over for a later paint.
       this.wanted = false;
+      this.cleared = false;
+      this.cancelAsking();
 
       return false;
     }

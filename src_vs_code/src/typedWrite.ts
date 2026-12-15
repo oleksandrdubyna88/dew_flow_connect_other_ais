@@ -50,7 +50,7 @@ export function snapBackAfter<P extends TypedPage & { forceRepaint(): void }>(wr
  * belongs to, so one record is enough: it is set when a typed write starts and cleared when it ends.</p>
  */
 export class TypedWrites<P extends TypedPage> {
-  private current: { readonly page: P; readonly control: string } | undefined;
+  private current: { readonly page: P; readonly control: string; refused: boolean } | undefined;
 
   /** Stores one write of `page`'s setting. A typed one is the one a {@link refuse} in `store` is about. */
   async run(message: SettingMessage, page: P, store: () => Promise<void>): Promise<void> {
@@ -60,13 +60,17 @@ export class TypedWrites<P extends TypedPage> {
 
       return;
     }
-    // A write of this control is being stored: an earlier refusal stops holding, and a refusal of THIS one holds again.
-    page.stored(control);
-    this.current = { page, control };
+    const mine = { page, control, refused: false };
+    this.current = mine;
     try {
       await store();
     } finally {
       this.current = undefined;
+    }
+    // An earlier refusal of this control stops holding only now that the value IS stored: not before the write, not when it was refused
+    // (that refusal holds), and not when it threw (the line above never ran).
+    if (!mine.refused) {
+      page.stored(control);
     }
   }
 
@@ -79,6 +83,7 @@ export class TypedWrites<P extends TypedPage> {
     if (typed?.page !== page) {
       return false;
     }
+    typed.refused = true;
     page.refused(typed.control);
 
     return true;

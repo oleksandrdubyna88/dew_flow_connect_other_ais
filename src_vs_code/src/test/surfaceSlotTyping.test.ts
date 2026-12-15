@@ -324,3 +324,31 @@ test('A5 no question in the middle of typing: keys every half second for twenty 
   assert.deepEqual(cleared, []);
   assert.deepEqual(held.writes, ['first']);
 });
+
+test('A6 the page is back to what is painted: nothing is wanted any more, so the question and its timers are dropped', () => {
+  const { clock, slot, held, cleared, questions } = typingAfterALongFocus();
+  clock.advance(TYPING_QUIET_MS);
+  slot.paint('second', () => 'second');
+  assert.equal(questions().length, 1);
+
+  assert.equal(slot.paint('first', () => 'first'), 'patch', 'what is drawn is what is wanted');
+  slot.answered(1, false);
+  clock.advance(60_000);
+
+  assert.equal(questions().length, 1, 'a question went on being asked after nothing was wanted');
+  assert.deepEqual(cleared, [], 'a late answer made the host render for nothing');
+  assert.deepEqual(held.writes, ['first']);
+});
+
+test('A6 a clearance that nobody used does not survive the page coming back to what is painted', () => {
+  const { clock, slot, held, questions } = typingAfterALongFocus();
+  clock.advance(TYPING_QUIET_MS);
+  slot.paint('second', () => 'second');
+  slot.answered(1, false);
+
+  assert.equal(slot.paint('first', () => 'first'), 'patch');
+
+  assert.equal(slot.paint('third', () => 'third'), 'patch', 'an old clearance let a later, different paint through unasked');
+  assert.equal(questions().length, 2, 'the new paint was not asked of the page');
+  assert.deepEqual(held.writes, ['first']);
+});

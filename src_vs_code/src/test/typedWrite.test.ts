@@ -37,7 +37,7 @@ test('a refusal inside a typed write is that page\'s, and holds; outside one, or
 
     return Promise.resolve();
   });
-  assert.deepEqual(mine.seen, ['stored systemPrompt|codex|||', 'refused systemPrompt|codex|||']);
+  assert.deepEqual(mine.seen, ['refused systemPrompt|codex|||'], 'a refused write released the hold it had just made');
   assert.equal(writes.refuse(mine), false, 'the record outlived its write');
 });
 
@@ -65,4 +65,27 @@ test('the snap-back of a refused write: a dropdown forces the page and repaints,
 
   await writes.run({ key: 'systemPrompt', value: 'way too long', vendor: 'codex' }, mine, snap);
   assert.deepEqual([mine.forced, renders], [1, 1], 'typed words were forced out of the page');
+});
+
+test('an earlier refusal stops holding only AFTER the value is really stored', async () => {
+  const writes = new TypedWrites<ReturnType<typeof page>>();
+  const mine = page();
+
+  await writes.run({ key: 'systemPrompt', value: 'ok', vendor: 'codex' }, mine, () => {
+    mine.seen.push('storing');
+
+    return Promise.resolve();
+  });
+
+  assert.deepEqual(mine.seen, ['storing', 'stored systemPrompt|codex|||'], 'the hold was released before the write');
+});
+
+test('the hold is kept when the write throws', async () => {
+  const writes = new TypedWrites<ReturnType<typeof page>>();
+  const mine = page();
+
+  await assert.rejects(writes.run({ key: 'systemPrompt', value: 'x', vendor: 'codex' }, mine, () => Promise.reject(new Error('read-only'))), /read-only/u);
+
+  assert.deepEqual(mine.seen, [], 'a write that failed released the hold over the words');
+  assert.equal(writes.refuse(mine), false, 'the record outlived its write');
 });
