@@ -61,6 +61,8 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
   private readonly handle = new ViewHandle<V>();
 
   private painted = '';
+  /** Set by the first paint into the document held, cleared by a new document; a forced repaint does not clear it. */
+  private documentPainted = false;
 
   /** When focus was gained (0 = nobody is editing), which control, and where the caret was. */
   private since = 0;
@@ -115,10 +117,16 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
     return this.handle.view;
   }
 
+  /** Whether the document held now was painted at least once: somebody may have typed in it. A new document has not been. */
+  hasPainted(): boolean {
+    return this.view !== undefined && this.documentPainted;
+  }
+
   /** A new document: nothing in it is painted yet, and nothing in it is focused. */
   attach(view: V): void {
     this.handle.hold(view);
     this.painted = '';
+    this.documentPainted = false;
     this.forgetEditing();
   }
 
@@ -224,6 +232,7 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
       return 'gone';
     }
     this.painted = key;
+    this.documentPainted = true;
     this.cleared = false;
     this.wanted = false;
     this.cancelAsking();

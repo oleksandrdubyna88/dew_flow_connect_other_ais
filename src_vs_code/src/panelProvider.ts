@@ -132,7 +132,8 @@ import { askForContributorKey } from './bugzKeyFlows';
 import { BugzReviewPanel } from './bugzReviewPanel';
 import { BugChat } from './reviewChoose';
 import { ServerStatus, sideKey, sideLabel } from './coaiInstall';
-import { RENDER_RETRIES, quietTogether, readStillFresh, writeCount } from './writeCount';
+import { DeferredRender, renderFresh } from './freshRender';
+import { paintDecision, writeCount, type PaintDecision } from './writeCount';
 import { flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState, settleRoleEdits } from './rolesHost';
 import { roleEdit } from './rolesMessages';
 import { roleSwitchFollows } from './rolesSwitch';
@@ -1443,6 +1444,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.backup.dispose();
     this.rolesRedraw.dispose();
     this.chatPresetsRedraw.dispose();
+    this.laterRender.dispose();
   }
 
   /**
@@ -1476,7 +1478,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * @returns what the fill read, for the render's state to reuse; `undefined` when the sidebar needed no first paint
    */
   private async paintSidebarFirst(
-    number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void, fresh: () => boolean,
+    number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void, fillFresh: () => boolean,
   ): Promise<{ readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined> {
     if (this.sidebarPainted || this.sidebar.view === undefined) {
       return undefined;
@@ -1490,7 +1492,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         return state;
       },
       paintFirst: (state) => {
-        if (!this.sidebarPainted && fresh()) {
+        if (!this.sidebarPainted) {
           this.paintSidebarOnly(state);
           measureMark('firstPaint');
         }
@@ -1503,7 +1505,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         });
       },
       paintFill: (state) => {
-        if (!this.renders.superseded(number) && fresh()) {
+        if (!this.renders.superseded(number) && fillFresh()) {
           this.paintSidebarOnly(state);
           measureMark('firstData');
         }
@@ -1565,13 +1567,27 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.sidebarPainted = true;
   }
 
-  /** The render itself: the configuration, the sessions, the ledger and the probes, then the paint. */
-  private async renderNow(number: number, retries = RENDER_RETRIES): Promise<void> {
+  /**
+   * The render itself: wait for the queues, then attempt it — and attempt it again while a write queued during the reads makes them old, and
+   * leave it to a later render when the retries are spent (`freshRender.ts`).
+   */
+  private async renderNow(number: number): Promise<void> {
     if (!anyHeld(this.slots)) {
       return;
     }
     const step = this.measureStep(number);
     step('renderStart');
+    await renderFresh(writeCount, {
+      waits: [() => this.writes.settled(), () => this.settleEdits()],
+      attempt: (noted, left) => this.renderAttempt(number, step, noted, left),
+    }, this.laterRender);
+  }
+
+  /** The render deferred when steady writes made every read old: ONE timer, kept while pending, dropped with the panel. */
+  private readonly laterRender = new DeferredRender(() => { void this.render(); });
+
+  /** One attempt of the render: the configuration, the sessions, the ledger and the probes, then the paint — or the decision not to paint yet. */
+  private async renderAttempt(number: number, step: (name: OldMark) => void, noted: number, retries: number): Promise<PaintDecision> {
     // Never render from a configuration this panel has not finished writing. Blur fires `change`
     // and then `focusout`, and the render the release asks for would otherwise overtake the write
     // it followed and re-stamp the box with the value being replaced — the symptom, reintroduced by
@@ -1582,8 +1598,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // EVERY paint waits for what a person typed and the host is still settling (the roles and the presets, 300 ms after a pause),
     // so the settings read below are not behind the box — and a blur inside that window rolls nothing back. All the queues are waited for
     // TOGETHER and the count of writes is noted: a write queued from here to the paint (while the slow reads below ran) is seen by `fresh`.
-    const noted = await quietTogether(writeCount, [() => this.writes.settled(), () => this.settleEdits()]);
-    const fresh = (): boolean => readStillFresh(writeCount, noted, retries);
+    // (`renderFresh` has waited, and passes the count noted then.)
+    const decide = (): PaintDecision => paintDecision(writeCount, noted, retries, this.anyPainted());
     step('renderWrites');
     // The per-step table of the cold-start measurement: the FIRST render that finds a view marks each awaited read of the state (a cheap push, nothing else).
     const after = <T>(name: OldMark, value: T): T => {
@@ -1597,9 +1613,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const settings = settingsFrom(this.read(config));
     const vendors = vendorsFrom(this.read(config)('vendors'));
     // The sidebar is painted BEFORE the slow reads below, and filled when its own slow cards land (`firstPaint.ts`); what it read is kept for the state.
-    const staged = await this.paintSidebarFirst(number, settings, vendors, step, fresh);
-    if (!fresh()) {
-      return this.renderNow(number, retries - 1);
+    const staged = await this.paintSidebarFirst(number, settings, vendors, step, () => decide() === 'paint');
+    if (decide() === 'again') {
+      return 'again';
     }
     this.codexModels = await this.readCodexModels();
     this.agyModels = await this.readAgyModels(vendors);
@@ -1745,7 +1761,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // so the check at the top of this method proves nothing by the time we get here. Each slot answers
     // for its own view from here on, disposal included.
     if (!anyHeld(this.slots)) {
-      return;
+      return 'paint';
     }
 
     // Started here rather than inside the state assembly: it is two files and a watermark, and a
@@ -1763,14 +1779,17 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // And a fourth: SKIP. Renders run side by side, so a slow one that read the state early can finish after a newer
     // one has painted; painting it now would put the older state back (renderTracker.ts, the final E3 round).
     if (this.renders.superseded(number)) {
-      return;
-    }
-    // A write was queued while the slow reads ran: the settings in this state are older than it, and painting them would give the old
-    // text back to a person who has typed on. Read again — a bounded number of times (`writeCount.ts`).
-    if (!fresh()) {
-      return this.renderNow(number, retries - 1);
+      return 'paint';
     }
     const live = { type: 'live', ...liveRegions(state) };
+    // A write was queued while the slow reads ran: the settings in this state are older than it, and painting them over a page somebody may
+    // have typed in would give the old text back. Only a document NEVER painted is painted anyway (nobody can have typed in it, so it is
+    // not left blank); the rest is read again, or left to a later render (`writeCount.ts`, `freshRender.ts`).
+    const decision = decide();
+    if (decision !== 'paint') {
+      paintEach(this.slots.filter((slot) => !slot.hasPainted()), (slot) => this.pageFor(slot, state), live);
+      return decision;
+    }
     paintEach(this.slots, (slot) => this.pageFor(slot, state), live);
     this.sidebarPainted ||= this.sidebar.view !== undefined;
     // The first state with its data handed to the webview, which is where M3 (command -> first data) ends. The sidebar's own cards may have been filled earlier.
@@ -1779,6 +1798,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // Never awaited: the section draws from what is already known, and this repaints when it
     // lands. A render that waited on a Team server would be a panel that hangs when one is slow.
     void this.refreshTeamServers();
+
+    return 'paint';
+  }
+
+  /** Whether any document this render would paint has been painted before — somebody may have typed in it. */
+  private anyPainted(): boolean {
+    return this.slots.some((slot) => slot.hasPainted());
   }
 
   /**

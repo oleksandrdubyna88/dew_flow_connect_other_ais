@@ -36,7 +36,7 @@ test('the first stage awaits a read of local session files and the host kind —
 });
 
 test('the render paints the sidebar before it reads the models, the published version or the prices, and reuses what the fill read', () => {
-  const render = body('private async renderNow(number: number, retries = RENDER_RETRIES): Promise<void> {');
+  const render = body('private async renderAttempt(number: number, step: (name: OldMark) => void, noted: number, retries: number): Promise<PaintDecision> {');
   const staged = render.indexOf('await this.paintSidebarFirst(');
 
   assert.ok(staged >= 0, 'the render never paints the sidebar first');

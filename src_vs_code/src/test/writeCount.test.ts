@@ -1,7 +1,9 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WriteCount, quietTogether, readStillFresh } from '../writeCount';
+import { WriteCount, paintDecision, quietTogether } from '../writeCount';
+import { DeferredRender, renderFresh } from '../freshRender';
+import { PageClock } from './panelPageHarness';
 import { WriteQueue } from '../writeQueue';
 import { settledWrites } from '../settledWrites';
 
@@ -68,13 +70,124 @@ test('steady writes cannot hold the wait for ever: it is bounded', async () => {
   assert.equal(passes, 4);
 });
 
-test('a read is fresh while no write was queued since, and always once the retries are spent', () => {
+test('the decision: paint while nothing was queued since, or when nobody can have typed; else again, and later once the retries are spent', () => {
   const count = new WriteCount();
   const noted = count.count;
-  assert.equal(readStillFresh(count, noted, 3), true);
+  assert.equal(paintDecision(count, noted, 3, true), 'paint');
 
   count.note();
 
-  assert.equal(readStillFresh(count, noted, 3), false, 'a paint went ahead with settings older than a queued write');
-  assert.equal(readStillFresh(count, noted, 0), true, 'steady writes starved the paint for ever');
+  assert.equal(paintDecision(count, noted, 3, true), 'again', 'a paint went ahead with settings older than a queued write');
+  assert.equal(paintDecision(count, noted, 1, true), 'again');
+  assert.equal(paintDecision(count, noted, 0, true), 'later', 'the retries were spent and the old text was painted over a page somebody may have typed in');
+  assert.equal(paintDecision(count, noted, 3, false), 'paint', 'a document never painted waited for a write');
+  assert.equal(paintDecision(count, noted, 0, false), 'paint', 'a document never painted was left blank');
+});
+
+/** A timer of the test: a clock the test moves, and what was armed and cleared. */
+function timerRig() {
+  const clock = new PageClock();
+  const armed: number[] = [];
+  const cleared: number[] = [];
+  const timers = {
+    set: (run: () => void, ms: number): unknown => { armed.push(ms); return clock.setTimeout(run, ms); },
+    clear: (timer: unknown): void => { cleared.push(1); clock.clearTimeout(timer as number); },
+  };
+
+  return { clock, armed, cleared, timers };
+}
+
+test('the deferred render: one timer however often it is asked, which fires once and can be asked again', () => {
+  const { clock, armed, timers } = timerRig();
+  let rendered = 0;
+  const later = new DeferredRender(() => { rendered += 1; }, 1000, timers);
+
+  later.ask();
+  later.ask();
+  later.ask();
+  assert.deepEqual(armed, [1000], 'steady writes armed a timer each');
+  clock.advance(999);
+  assert.equal(rendered, 0);
+  clock.advance(1);
+  assert.equal(rendered, 1);
+
+  later.ask();
+  clock.advance(1000);
+  assert.deepEqual([armed.length, rendered], [2, 2], 'a spent timer was never armed again');
+});
+
+test('the deferred render is dropped with the panel', () => {
+  const { clock, timers } = timerRig();
+  let rendered = 0;
+  const later = new DeferredRender(() => { rendered += 1; }, 1000, timers);
+  later.ask();
+
+  later.dispose();
+  clock.advance(5000);
+
+  assert.equal(rendered, 0, 'a render ran after the panel was gone');
+});
+
+/** The render, with writes arriving during EVERY read: what is painted, and when. */
+function steadyWrites(options: { readonly writesDuringReads: () => boolean; readonly painted: boolean }) {
+  const count = new WriteCount();
+  const { clock, timers } = timerRig();
+  const stored = { text: 'typed 0' };
+  const painted: string[] = [];
+  let shown = options.painted;
+  let reads = 0;
+  const flow = {
+    waits: [() => Promise.resolve()],
+    attempt: async (noted: number, left: number): Promise<'paint' | 'again' | 'later'> => {
+      const read = stored.text;
+      reads += 1;
+      await Promise.resolve();
+      if (options.writesDuringReads()) {
+        count.note();
+        stored.text = `typed ${reads}`;
+      }
+      const decision = paintDecision(count, noted, left, shown);
+      if (decision === 'paint') {
+        painted.push(read);
+        shown = true;
+      }
+
+      return decision;
+    },
+  };
+  let renders = 0;
+  const later: DeferredRender = new DeferredRender(() => { renders += 1; void renderFresh(count, flow, later); }, 1000, timers);
+
+  return { count, flow, later, clock, painted, stored, reads: () => reads, renders: () => renders };
+}
+
+test('writes during every read: nothing stale is painted, one render waits, and the last text is painted once the writes stop', async () => {
+  let writing = true;
+  const rig = steadyWrites({ writesDuringReads: () => writing, painted: true });
+
+  const outcome = await renderFresh(rig.count, rig.flow, rig.later);
+
+  assert.equal(outcome, 'later');
+  assert.deepEqual(rig.painted, [], 'settings older than a queued write were painted over a page somebody typed in');
+  assert.equal(rig.reads(), 4, 'one attempt and its three retries');
+
+  rig.clock.advance(1000);
+  for (let turn = 0; turn < 40; turn += 1) { await Promise.resolve(); }
+  assert.deepEqual(rig.painted, [], 'the render that follows read while writes still arrived');
+  writing = false;
+  rig.clock.advance(1000);
+  for (let turn = 0; turn < 40; turn += 1) { await Promise.resolve(); }
+
+  assert.deepEqual(rig.painted, [rig.stored.text], 'the last text was not painted after the writes stopped');
+  assert.equal(rig.renders(), 2);
+});
+
+test('writes during every read, a document never painted: it is painted at once, not left blank', async () => {
+  const rig = steadyWrites({ writesDuringReads: () => true, painted: false });
+
+  const outcome = await renderFresh(rig.count, rig.flow, rig.later);
+
+  assert.equal(outcome, 'paint');
+  assert.equal(rig.painted.length, 1);
+  assert.equal(rig.reads(), 1, 'the cold start paid for retries');
 });

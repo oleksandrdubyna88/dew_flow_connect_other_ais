@@ -50,7 +50,20 @@ export async function quietTogether(count: WriteCount, waits: readonly (() => Pr
   return count.count;
 }
 
-/** May a paint go ahead with what was read when `noted` was taken? Always when no retries are left: the next write's own render follows it. */
-export function readStillFresh(count: WriteCount, noted: number, retriesLeft: number): boolean {
-  return retriesLeft <= 0 || !count.since(noted);
+/** What a render does with what it read: go ahead, read again, or leave the paint to a later render. */
+export type PaintDecision = 'paint' | 'again' | 'later';
+
+/**
+ * Whether what was read when `noted` was taken may be painted.
+ *
+ * <p>Nothing queued since: paint. Something queued since, but nobody can have typed in a document that was never painted (and the cold start
+ * must not wait): paint. Otherwise the text read is older than a write: read again while retries are left, and when they are spent paint
+ * NOTHING — `later`, a deferred render, never the old text.</p>
+ */
+export function paintDecision(count: WriteCount, noted: number, retriesLeft: number, paintedBefore: boolean): PaintDecision {
+  if (!count.since(noted) || !paintedBefore) {
+    return 'paint';
+  }
+
+  return retriesLeft > 0 ? 'again' : 'later';
 }
