@@ -1,17 +1,9 @@
 /*
- * The extension's own stylesheet for the pages built on the kit (v2 epoch 4 E4 s1). It is the second of the two stylesheets a page links with the page's
- * nonce (the first is the kit's, dist/pages/kit.css). Classes only: no url(), no @import, no inline style anywhere in the page.
+ * The extension's own stylesheet for the pages built on the kit (v2 epoch 4 E4 s1). It is the second of the two stylesheets the Settings page links when a page tab is first shown
+ * (the first is the kit's, dist/pages/kit.css). Classes only: no url(), no @import, no inline style anywhere in the page, and NO rule on an element, `body` included —
+ * a page is a tab of the Settings document, which styles its own body.
  * Colours are VS Code's own variables, so light, dark and high contrast are the editor's to set.
  */
-
-body {
-  margin: 0;
-  padding: 1em 1.5em;
-  color: var(--vscode-foreground, #cccccc);
-  background: var(--vscode-editor-background, #1f1f1f);
-  font-family: var(--vscode-font-family, sans-serif);
-  font-size: var(--vscode-font-size, 13px);
-}
 
 .coai-page__title {
   margin: 0 0 0.75em;

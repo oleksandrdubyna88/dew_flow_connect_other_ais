@@ -1154,11 +1154,6 @@
           "group": "navigation@0"
         },
         {
-          "command": "coai.showPlans",
-          "when": "view == coai.panel",
-          "group": "navigation@4"
-        },
-        {
           "command": "coai.openSettings",
           "when": "view == coai.panel",
           "group": "navigation@1"
@@ -1167,11 +1162,6 @@
           "command": "coai.showRounds",
           "when": "view == coai.panel",
           "group": "navigation@2"
-        },
-        {
-          "command": "coai.openPromptsPage",
-          "when": "view == coai.panel",
-          "group": "navigation@3"
         },
         {
           "command": "coai.installServer",

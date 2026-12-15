@@ -2,7 +2,7 @@
 // `dist/test-pages/demo.js` (a row of `scripts/bundle-entries.json`), is not in the list of pages and is not in the package. `src/test/facetChips.test.ts` runs the bundle, and
 // then runs it again with the line that gives the table its filtered rows taken out, and the same assertions must fail.
 import { createDataTable } from '@oleksandrdubyna88/vscode-webview-kit/components';
-import { connect } from './connect';
+import { register, type Connection } from './connect';
 import { createFacetChips } from './facetChips';
 
 interface Row {
@@ -21,8 +21,7 @@ const ROWS: readonly Row[] = [
   { name: 'document gate', facets: ['documents'], overridden: false, bytes: 2500 },
 ];
 
-const root = document.getElementById('root');
-if (root !== null) {
+function mount(root: HTMLElement, connection: Connection): void {
   const table = createDataTable(document, {
     label: 'Demo prompts',
     columns: [
@@ -47,5 +46,7 @@ if (root !== null) {
   });
   root.appendChild(chips.root);
   root.appendChild(table.root);
-  connect(window, document).post({ type: 'ready' });
+  connection.post({ type: 'ready' });
 }
+
+register(window, 'demo', { mount });

@@ -126,35 +126,47 @@ public sealed class APendingResolutionIsPersistedTests : IDisposable
     }
 
     [Fact]
-    public async Task D1_AWrite_IsATemporaryFileAndARename_AReaderSeesTheWholeOfAVersionOrNone_AndNoTemporaryFileStays()
+    public void D1_AWrite_IsATemporaryFileAndARename_AReaderSeesTheWholeOfAVersionOrNone_AndNoTemporaryFileStays()
     {
+        // The reader runs on a thread of its own, not the thread pool: on a loaded Windows runner the pool can hold the queued reader back until the writer is
+        // finished, and a reader that never began proved nothing ("reads 0"). The writer starts only when the reader has made a read, and goes on until
+        // it has made MinReadsAmongWrites more among the writes, so the test says what it proves: reads that overlapped the renames.
+        const int MinReadsAmongWrites = 20;
         var pending = Pending();
         pending.Write(Round()).Should().BeEmpty();
         var torn = 0;
         var reads = 0;
-        using var stop = new CancellationTokenSource();
-        var reader = System.Threading.Tasks.Task.Run(() =>
+        var stop = 0;
+        using var began = new ManualResetEventSlim();
+        var reader = new Thread(() =>
         {
             var other = Pending();
-            while (!stop.IsCancellationRequested)
+            while (Volatile.Read(ref stop) == 0)
             {
-                reads++;
                 if (other.Read(Task1) is null)
                 {
-                    torn++;
+                    Interlocked.Increment(ref torn);
                 }
-            }
-        }, TestContext.Current.CancellationToken);
 
-        for (var round = 1; round <= 150; round++)
+                Interlocked.Increment(ref reads);
+                began.Set();
+            }
+        })
+        { IsBackground = true, Name = "pending-reader" };
+        reader.Start();
+        began.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken).Should().BeTrue("the reader began");
+
+        var readsBeforeWrites = Volatile.Read(ref reads);
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+        for (var round = 1; round <= 150 || (Volatile.Read(ref reads) - readsBeforeWrites < MinReadsAmongWrites && deadline.Elapsed < TimeSpan.FromSeconds(60)); round++)
         {
             pending.Write(Round(round: round, findings: [.. Enumerable.Range(1, 40).Select(i => new PendingFinding($"f{i}", "minor", new string('t', 200)))])).Should().BeEmpty();
         }
 
-        await stop.CancelAsync();
-        await reader;
+        Volatile.Write(ref stop, 1);
+        reader.Join(TimeSpan.FromSeconds(60)).Should().BeTrue("the reader ended");
 
-        reads.Should().BeGreaterThan(0);
+        (reads - readsBeforeWrites).Should().BeGreaterThanOrEqualTo(MinReadsAmongWrites, "the reader read while the renames went on");
         torn.Should().Be(0, "a rename shows a reader the whole of a version or none of it");
         Directory.EnumerateFiles(PendingDir).Should().ContainSingle().Which.Should().EndWith(".json");
     }

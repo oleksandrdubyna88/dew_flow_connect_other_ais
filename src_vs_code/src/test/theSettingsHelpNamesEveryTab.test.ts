@@ -32,4 +32,17 @@ for (const language of HELP_LANGUAGES) {
       after = at;
     }
   });
+
+  test(`the ${language} Settings tab article names no tab or sub-tab the page does not draw, and every one it draws`, () => {
+    const article = HELP_ARTICLES.find((one) => one.id === 'the-settings-tab');
+    assert.ok(article, 'there is no the-settings-tab article');
+    const text = bodyFor(article, language).body.whatItIs;
+    // The tour runs from the first tab to the last; the bold names in it are tabs and sub-tabs, in every language, so a name the page does not draw is one the article invented or kept after the page dropped it.
+    const last = `**${CATALOG_TABS.at(-1)?.label}**`;
+    const tour = text.slice(text.indexOf(`**${CATALOG_TABS[0]?.label}**`), text.indexOf(last) + last.length);
+    const named = [...tour.matchAll(/\*\*([^*]+)\*\*/gu)].map((one) => one[1]);
+    const drawn = CATALOG_TABS.flatMap((tab) => [tab.label, ...tab.subs.map((sub) => sub.label)]);
+    assert.deepEqual(named.filter((name) => !drawn.includes(name ?? '')), [], `the ${language} article names tabs the page does not draw`);
+    assert.deepEqual(drawn.filter((name) => !named.includes(name)), [], `the ${language} article leaves out tabs the page draws`);
+  });
 }
