@@ -123,3 +123,26 @@ test('SESSIONS-11: tmux is a command, not the argument of another command: "echo
   assert.deepEqual(readSavedStart(`tmux new -s work claude${NEWLINE}`), { kind: 'claude' }, 'a newline at the end of the text is not another command');
   assert.deepEqual(readSavedStart(`tmux new -s work claude${NEWLINE}rm -rf x`), { kind: 'other' }, 'a second command line is not part of the first');
 });
+
+test('an operator outside quotes ends a word with no space around it, as a shell reads it: the tmux command after it is found, and the session name does not swallow it', () => {
+  const claude = { kind: 'claude' };
+  const work = { kind: 'named', name: 'work' };
+  for (const command of ['cd /srv; tmux new -s work claude', 'cd /srv;tmux new -s work claude', 'cd /srv&&tmux new -s work claude', 'tmux new -s work claude;']) {
+    assert.deepEqual([readTmux(command), readSavedStart(command)], [work, claude], command);
+  }
+  assert.deepEqual(readTmux('tmux attach -t work||tmux new -s work claude'), work, 'the name ends at the operator');
+});
+
+test('an operator that is quoted, escaped or a part of a redirection is no operator', () => {
+  for (const command of ["tmux new -s 'a;b' claude", String.raw`tmux new -s a\;b claude`]) {
+    assert.deepEqual(readTmux(command), { kind: 'named', name: 'a;b' }, command);
+  }
+  // "echo" writes these words: a redirection must not make the word after its "&" a command.
+  for (const command of ['echo 2>&tmux new -s work claude', 'echo &>tmux new -s work claude', "echo 'x;' tmux new -s work claude"]) {
+    assert.deepEqual(readTmux(command), { kind: 'none' }, command);
+  }
+  // More commands after the start are not "Claude alone": no start is guessed.
+  for (const command of ['tmux new -s work claude; exit', 'tmux new -s work claude 2>&1', String.raw`tmux new -s work claude \; split-window`]) {
+    assert.deepEqual(readSavedStart(command), { kind: 'other' }, command);
+  }
+});

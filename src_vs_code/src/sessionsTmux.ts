@@ -86,11 +86,24 @@ function readPiece(command: string, at: number): Part | undefined {
 
 const isSpace = (letter: string): boolean => /\s/u.test(letter);
 
-/** The word that starts at `from` (a letter that is not white space), up to white space outside quotes; `undefined` when a piece of it is not closed. */
+/** An operator that separates two commands, at a given place (sticky): it ends a word with no space before it. The `&` and the `|` of a redirection (`2>&1`, `&>file`, `>|file`) are no operators. */
+const OPERATOR = /(?<![<>])(?:&&|\|\||;|\||&(?!>))/uy;
+
+/** The operator that stands at `at`, outside quotes; `undefined` when there is none. */
+function operatorAt(command: string, at: number): string | undefined {
+  OPERATOR.lastIndex = at;
+
+  return OPERATOR.exec(command)?.[0];
+}
+
+/** Whether the word that is being read ends at `at`: at the end of the text, at white space or at an operator. */
+const endsWord = (command: string, at: number): boolean => at >= command.length || isSpace(command[at]) || operatorAt(command, at) !== undefined;
+
+/** The word that starts at `from` (no white space and no operator), up to white space or an operator outside quotes; `undefined` when a piece of it is not closed. */
 function readWord(command: string, from: number): { readonly token: Token; readonly end: number } | undefined {
   const parts: Part[] = [];
   let at = from;
-  while (at < command.length && !isSpace(command[at])) {
+  while (!endsWord(command, at)) {
     const part = readPiece(command, at);
     if (part === undefined) {
       return undefined;
@@ -110,7 +123,14 @@ const isSeparator = (token: Token): boolean => !token.quoted && SEPARATORS.has(t
 /** A newline outside quotes ends a command, as a semicolon does. */
 const NEWLINE_TOKEN: Token = { text: ';', quoted: false };
 
-/** What the reading found at `at`: a word (or white space, with no token) and where it ends; `undefined` when a piece of a word is not closed. */
+/** The word or the operator that starts at `at` (no white space), with where it ends; `undefined` when a piece of the word is not closed. */
+function readToken(command: string, at: number): { readonly token: Token; readonly end: number } | undefined {
+  const operator = operatorAt(command, at);
+
+  return operator === undefined ? readWord(command, at) : { token: { text: operator, quoted: false }, end: at + operator.length };
+}
+
+/** What the reading found at `at`: a word, an operator (or white space, with no token) and where it ends; `undefined` when a piece of a word is not closed. */
 function stepAt(command: string, at: number): { readonly token: Token | undefined; readonly end: number } | undefined {
   if (command[at] === '\n') {
     return { token: NEWLINE_TOKEN, end: at + 1 };
@@ -118,12 +138,11 @@ function stepAt(command: string, at: number): { readonly token: Token | undefine
   if (isSpace(command[at])) {
     return { token: undefined, end: at + 1 };
   }
-  const word = readWord(command, at);
 
-  return word === undefined ? undefined : { token: word.token, end: word.end };
+  return readToken(command, at);
 }
 
-/** The words of a command: split at white space outside quotes (a newline is a ';' word); a quote pair is removed, and a backslash keeps the next character. No expansion of any kind. The reading stops at a piece that is not closed. A trailing ';' (a newline at the end of the text) is no word. */
+/** The words of a command: split at white space and at operators outside quotes (an operator is a word of its own, a newline is a ';' word); a quote pair is removed, and a backslash keeps the next character. No expansion of any kind. The reading stops at a piece that is not closed. A trailing ';' (a newline at the end of the text) is no word. */
 function scan(command: string): Scanned {
   const tokens: Token[] = [];
   let at = 0;
