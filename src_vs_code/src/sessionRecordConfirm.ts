@@ -37,6 +37,15 @@ export interface Confirmed {
   readonly started: boolean;
 }
 
+/** The sentence when the record WAS written and a later step failed (the view, the arming): the session is saved, and only that step is not done. */
+export const savedButMessage = (name: string): string =>
+  `The session “${name}” was saved, but coai could not finish setting it up: refresh the view, and attach the session again to arm the automatic reconnect.`;
+
+/** Waits for the view to be drawn again and then arms the reconnect: a view that could not be read does not keep the reconnect from being armed. Never rejects. */
+export function armAfterRefresh(info: Confirmed, refresh: Promise<unknown>, rowKey: (record: SavedRecord) => string, arm: (key: string, session: string, terminal: string, started: boolean) => void): Promise<void> {
+  return refresh.then(() => undefined, () => undefined).then(() => { armWhenAlive(info, rowKey, arm); });
+}
+
 /** Arms the reconnect for a confirmed session whose terminal is still open: `rowKey` names its row, `arm` is the reconnect's `attached`. A terminal that already ended is not armed. */
 export function armWhenAlive(info: Confirmed, rowKey: (record: SavedRecord) => string, arm: (key: string, session: string, terminal: string, started: boolean) => void): void {
   if (info.alive) {
@@ -72,7 +81,8 @@ export const notWrittenMessage = (name: string, terminalOpen: boolean): string =
 /** A record that is being written and handed over: the closes of its terminal that came meanwhile. */
 interface Confirming {
   readonly terminal: string;
-  readonly closes: TerminalLike[];
+  /** The closes so far; a new array is set for each one. */
+  closes: readonly TerminalLike[];
 }
 
 interface Waiting {
@@ -131,17 +141,36 @@ export class ProvisionalRecords {
       this.confirming.add(watch);
     }
     try {
-      if (await this.deps.add(held.pending.record)) {
-        await this.deps.confirmed({ record: held.pending.record, terminal: held.terminal, alive, started: held.pending.started });
-        watch.closes.forEach((terminal) => { this.deps.closedWhileConfirming(terminal); });
+      if (await this.written(held.pending.record)) {
+        await this.handOver(held, alive, watch);
       } else {
         this.notWritten(held.pending.record.sessionName, alive, watch);
       }
-    } catch {
-      this.notWritten(held.pending.record.sessionName, alive, watch);
     } finally {
       this.confirming.delete(watch);
     }
+  }
+
+  /** Writes the record: `true` only when the store took it; a rejected write and a store that refuses it are both `false`. Never rejects. */
+  private async written(record: SavedRecord): Promise<boolean> {
+    try {
+      return await this.deps.add(record);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The record is written: the view is drawn again and the reconnect armed, and the closes that came meanwhile are delivered after. A failure of this part is its own boundary: it says
+   * that the session was saved but not set up, never that the record is missing, and the closes are delivered all the same.
+   */
+  private async handOver(held: { readonly pending: PendingRecord; readonly terminal: string }, alive: boolean, watch: Confirming): Promise<void> {
+    try {
+      await this.deps.confirmed({ record: held.pending.record, terminal: held.terminal, alive, started: held.pending.started });
+    } catch {
+      this.deps.say(savedButMessage(held.pending.record.sessionName));
+    }
+    watch.closes.forEach((terminal) => { this.deps.closedWhileConfirming(terminal); });
   }
 
   /** The record could not be written: the person is told, and the words follow the terminal's real state (open only when it was alive at the start and nothing has closed it since). */
@@ -153,7 +182,7 @@ export class ProvisionalRecords {
   private closed(closing: TerminalLike): void {
     const found = [...this.waiting.entries()].find(([, held]) => terminalMatches(closing.name, held.terminal));
     if (found === undefined) {
-      [...this.confirming].filter((watch) => terminalMatches(closing.name, watch.terminal)).forEach((watch) => { watch.closes.push(closing); });
+      [...this.confirming].filter((watch) => terminalMatches(closing.name, watch.terminal)).forEach((watch) => { watch.closes = [...watch.closes, closing]; });
 
       return;
     }

@@ -14,8 +14,8 @@ import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
 import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
-import { armWhenAlive, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
-import { keepRecordsInSync, SavedRecords } from '../../../src/sessionRecords';
+import { armAfterRefresh, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
+import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
 import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
@@ -55,9 +55,9 @@ function confirmedRecord(info: Confirmed): Promise<void> {
   }
   open.controller.recordsChanged();
 
-  return open.controller.items().then(() => {
-    armWhenAlive(info, (record) => open.controller.rowKeyOf(record.hostEntryId, record.sessionName) ?? `record:${record.hostEntryId}/${record.sessionName}`, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); });
-  });
+  const rowKey = (record: SavedRecord): string => open.controller.rowKeyOf(record.hostEntryId, record.sessionName) ?? `record:${record.hostEntryId}/${record.sessionName}`;
+
+  return armAfterRefresh(info, open.controller.items(), rowKey, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); });
 }
 
 /** The label of the button of the one message of a stopped reconnect. */

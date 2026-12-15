@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clock } from '../credsMcpSession';
-import { CONFIRM_MS, droppedMessage, notWrittenMessage, ProvisionalRecords } from '../sessionRecordConfirm';
+import { armAfterRefresh, CONFIRM_MS, droppedMessage, notWrittenMessage, ProvisionalRecords, savedButMessage, type Confirmed } from '../sessionRecordConfirm';
 import type { SavedRecord } from '../sessionRecords';
 import { EXIT_REASON_USER, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
 
@@ -47,7 +47,7 @@ const RECORD: SavedRecord = { hostEntryId: 'h-1', sessionName: 'work', hostName:
 const TERMINAL = 'prod [work]';
 const TITLE = 'Creds SSH: ssh connections / prod [work]';
 
-function rig(add?: (record: SavedRecord) => Promise<boolean>) {
+function rig(add?: (record: SavedRecord) => Promise<boolean>, confirmed?: (info: Confirmed) => void | Promise<void>) {
   const clock = new FakeClock();
   const closes = new Set<(terminal: TerminalLike) => void>();
   const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
@@ -59,7 +59,7 @@ function rig(add?: (record: SavedRecord) => Promise<boolean>) {
   const delivered: TerminalLike[] = [];
   const records = new ProvisionalRecords({
     window, clock, add: add ?? ((record) => { added.push(record); return Promise.resolve(true); }), say: (message) => { said.push(message); },
-    confirmed: (info) => { redraws += 1; alive.push(info.alive); order.push('confirmed'); },
+    confirmed: (info) => { redraws += 1; alive.push(info.alive); order.push('confirmed'); return confirmed?.(info); },
     closedWhileConfirming: (terminal) => { delivered.push(terminal); order.push('closed'); },
   });
   const close = (name: string, exitStatus?: TerminalLike['exitStatus']): void => { closes.forEach((listener) => { listener({ name, exitStatus }); }); };
@@ -207,4 +207,34 @@ test('a close that arrives while the record is being written is kept and deliver
   assert.deepEqual(r.alive, [true], 'the terminal was up when the record was confirmed');
   assert.equal(r.delivered[0]?.exitStatus?.code, 255);
   assert.equal(r.said.length, 0, 'the close is not a failure to start: the session lived through the confirm time');
+});
+
+test('a record that WAS written is never said to be missing: when the step after the write rejects (the view refresh, the arming), the person gets another sentence, and a close that came meanwhile is still delivered', async () => {
+  let finish: () => void = () => undefined;
+  const r = rig(undefined, () => new Promise<void>((_resolve, reject) => { finish = () => { reject(new Error('the view could not be read')); }; }));
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+  r.close(TITLE, { code: 255, reason: 2 });
+  finish();
+  await flush();
+
+  assert.deepEqual(r.added, [RECORD], 'the record was written');
+  assert.deepEqual(r.said, [savedButMessage('work')], 'one sentence, and it is not the one of a missing record');
+  assert.doesNotMatch(r.said[0], /not saved|create the session again/u);
+  assert.equal(r.delivered.length, 1, 'the close that came during the write is handed to the reconnect all the same');
+});
+
+test('the reconnect is armed when only the view refresh failed, and when it worked', async () => {
+  const info: Confirmed = { record: RECORD, terminal: TERMINAL, alive: true, started: true };
+  for (const refresh of [Promise.reject(new Error('the view failed')), Promise.resolve([])]) {
+    const armed: string[] = [];
+
+    await armAfterRefresh(info, refresh, () => 'row-1', (key, session) => { armed.push(`${key}/${session}`); });
+
+    assert.deepEqual(armed, ['row-1/work']);
+  }
+  const closed: string[] = [];
+  await armAfterRefresh({ ...info, alive: false }, Promise.reject(new Error('x')), () => 'row-1', (key) => { closed.push(key); });
+  assert.deepEqual(closed, [], 'a terminal that has ended is not armed');
 });
