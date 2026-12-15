@@ -27,6 +27,7 @@ import { theConsentOfAHostIsKeptInTheRealGlobalState, theHostsStoreWritesTheList
 import { theSkipListAddAppendsToTheUserSettingOnce } from './skipShellScenario';
 import { twoCliPathFieldsKeepThisSidesValueInARealEditor } from './twoPathFieldsScenario';
 import { theBackupSettingsReachTheServerInARealEditor } from './backupSettingsScenario';
+import { aTypedPromptIsWrittenBeforeAPaintReadsIt } from './typedPromptScenario';
 
 /**
  * The scenarios that run INSIDE a real extension host, against the extension as it ships.
@@ -994,6 +995,12 @@ const SCENARIOS: readonly Scenario[] = [
     // What it does and does not drive is in `backupSettingsScenario.ts`.
     name: 'the backup schedule and folder reach the server\'s settings file, and the defaults write nothing',
     run: theBackupSettingsReachTheServerInARealEditor,
+  },
+  {
+    // research/PLAN_typing_keeps_the_text.md point 4: what a person typed into a prompt is written before a paint reads the settings. What it
+    // drives and why it cannot type into the webview is in `typedPromptScenario.ts`. It cannot run on a machine without libnss3; CI runs it.
+    name: 'a prompt typed into the Chat tab is written to the real settings before a paint reads them',
+    run: aTypedPromptIsWrittenBeforeAPaintReadsIt,
   },
   {
     // R7 of research/PLAN_one_model_catalog.md (epic 5 prerequisite (a)), its code round's finding 0: the shipped migration
