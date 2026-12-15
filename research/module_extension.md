@@ -5196,6 +5196,8 @@ code. `roundsLogNotes.test.ts` runs the page.
 | `phrasesEdit.ts` | what each command does to the stored rows, pure: a `RowsOutcome` union where `unchanged` is a write the host must SKIP |
 | `phrasesPanel.ts` | the thin host: read the setting, write it through `saveSetting`, repaint, and post a failed save to the page rather than redrawing over it |
 | `settledWrites.ts` | one write at a time, and a typed field waits to settle — extracted out of `rolesPanel.ts` when the phrases tab needed the same two rules |
+| `settlingFields.ts` | the typed fields of one `settledWrites` queue that are still settling: newest command, timer, and everyone waiting on it |
+| `writeCount.ts` | the count of writes over all the queues, the bounded wait for them to be quiet together, and whether what a render read is still fresh |
 | `settingRefused.ts` | why a `coai.*` write was refused, in words, pure: VS Code's own reason verbatim, and the ONE recognised refusal — `declaresSetting` separating a stale window (reload cures it) from a key this build never declared (it does not) |
 | `panelView.ts` | the sidebar's HTML, pure: the section registry `PANEL_SECTIONS`, vendor cards with the green run button, the live regions (`live-questions`, `live-rounds`, `live-consultations`, `live-cadence`, `live-notifications`) |
 | `settingsPanel.ts` | the thin `vscode` host of the Settings tab: create or reveal the one panel, a loading page until the first paint, and the held tab (a module variable, as `rolesPanel.ts` holds its own). The provider attaches it as its second surface |
@@ -5315,9 +5317,11 @@ A repaint assigns new html and replaces every field of the document. The hold us
 
 ```mermaid
 flowchart TB
-  R[render] --> W[await the write queue, then settleEdits: roles, chat presets, commands]
+  R[render] --> W[wait for ALL the write queues together: panel, roles, chat presets, commands; note the count of writes]
   W --> S[read the settings afresh, build the state and the keys]
-  S --> P{SurfaceSlot.paint: key changed?}
+  S --> F{a write queued since the count was noted?}
+  F -->|yes, at most 3 times| R
+  F -->|no, or retries spent| P{SurfaceSlot.paint: key changed?}
   P -->|no| L[live regions only]
   P -->|yes| H{holds? refused write, focus under 30 s, key under 2 s}
   H -->|yes: wanted, arm ONE timer for what is left| T[timer fires: apply the rule again]
@@ -5333,7 +5337,7 @@ flowchart TB
   Q -->|no answer, hidden| C
 ```
 
-`settledWrites.settleForPaint` is what every paint waits for before it reads the settings: it writes what is settling and waits for the WRITES of the queue, never for a redraw. The chain of a queue holds writes and nothing else; a command's redraw starts after its own write has landed and runs beside the writes after it (the command's answer, and `flush`, still wait for it, so a busy mark lasts as long as the redraw). So a paint made by the redraw of one queue can wait for every typed write of every queue without ever waiting for itself, and no exemption or `AsyncLocalStorage` mark is needed. The residual: keys pressed in the milliseconds of the document swap itself, after two quiet seconds and a page that answered clear. Not covered: the Phrases tab and the Prompts detail box keep no caret over a redraw ([todo](../todo/PLAN_prompts_and_phrases_keep_the_caret_over_a_redraw.md)).
+One count of writes over all the queues (`writeCount.ts`; a write is counted when it is queued, a typed one from its first key) closes the gap after that wait: `renderNow` waits for every queue TOGETHER until a pass over them queued nothing (bounded to five passes), notes the count, reads the settings and the slow state, and before it paints the Settings page or the sidebar (`paintSidebarFirst` included) compares. A write queued since means the settings read are old, so it renders again, at most three times; after that it paints, and the write's own render follows. A quiet start costs one pass over the queues. `settledWrites.settleForPaint` is what every paint waits for before it reads the settings: it writes what is settling and waits for the WRITES of the queue, never for a redraw. The chain of a queue holds writes and nothing else; a command's redraw starts after its own write has landed and runs beside the writes after it (the command's answer, and `flush`, still wait for it, so a busy mark lasts as long as the redraw). So a paint made by the redraw of one queue can wait for every typed write of every queue without ever waiting for itself, and no exemption or `AsyncLocalStorage` mark is needed. The residual: keys pressed in the milliseconds of the document swap itself, after two quiet seconds and a page that answered clear. Not covered: the Phrases tab and the Prompts detail box keep no caret over a redraw ([todo](../todo/PLAN_prompts_and_phrases_keep_the_caret_over_a_redraw.md)).
 
 ### The Settings tab (2026-09-28)
 
@@ -9077,8 +9081,7 @@ The extraction also had a regression of its own, and the reviewer who found it w
 where: `settledWrites` awaits a render that returns a promise, but `rolesPanel` had been rewired to
 `void render().catch(...)`, which discards it — so a later write could begin while the roles page was
 still reading prompt files. It passes `render` directly again, the option's type says
-`void | Promise<void>` so that is legal rather than incidental, and a test pins that a redraw
-finishes before the next write starts.
+`void | Promise<void>` so that is legal rather than incidental. (Since the typing fix the redraw of a command is no longer part of the write chain: it starts after its own write has landed and the answer of `queue` waits for it, so a paint made by a redraw can wait for the writes without waiting for itself; prompt files are renamed over, so a redraw reading beside a write cannot read a torn file.)
 
 ### The Phrases section, and a button that only claims what happened (2026-09-14)
 

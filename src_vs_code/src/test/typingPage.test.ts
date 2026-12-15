@@ -159,12 +159,12 @@ test('a text area comes back with its selection\'s direction and how far it was 
   const tree = pageTree(html);
   const text = textOf(tree, 'p1');
   const selections: unknown[][] = [];
-  Object.assign(text, { setSelectionRange: (...args: unknown[]) => selections.push(args), scrollTop: 0 });
+  Object.assign(text, { setSelectionRange: (...args: unknown[]) => selections.push(args) });
   runPageHtml(html, { ...selectorsOf(tree, AT_LOAD), 'textarea, input': [text] }, new PageClock(), { value: undefined });
 
   assert.equal(text.focused, true);
   assert.deepEqual(selections, [[2, 6, 'backward']]);
-  assert.equal((text as unknown as { scrollTop: number }).scrollTop, 140);
+  assert.equal(text.scrollTop, 140);
 });
 
 test('a number field is focused and nothing more: its caret is never read or set, because Chromium throws on both', () => {
