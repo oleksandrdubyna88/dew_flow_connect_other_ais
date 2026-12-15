@@ -144,6 +144,13 @@ export class SessionsController {
     return this.sessions().find((one) => one.hostEntryId === hostEntryId && one.name === session)?.id;
   }
 
+  /** The id of the host entry of the session of a row, or `undefined` when the row is gone or has none (a creds entry whose VM is a folder): what keeps a session the same session when only its row key changes. */
+  public hostEntryIdOfRow(key: string): string | undefined {
+    const id = this.sessionOfRow(key)?.hostEntryId;
+
+    return id === undefined || id === '' ? undefined : id;
+  }
+
   /** Whether the session with this key (the id of its row, `session:<entry id>` or `record:<host entry id>/<session>`) is still a row of the view (a creds entry or a coai record). */
   public isSaved(key: string): boolean {
     return this.sessionOfRow(key) !== undefined;

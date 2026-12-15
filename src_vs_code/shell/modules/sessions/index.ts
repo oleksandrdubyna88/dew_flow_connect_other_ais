@@ -141,6 +141,8 @@ function windowOf(context: vscode.ExtensionContext): Window {
       window: vscode.window,
       clock: realClock,
       isSaved: (key) => controller.isSaved(key),
+      hostEntryOf: (key) => controller.hostEntryIdOfRow(key),
+      rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
       attach: (key) => reconnectAttach(client, controller.targetOf(key)),
       say: (message, why, key) => { sayReconnect(message, why, key); },
     });

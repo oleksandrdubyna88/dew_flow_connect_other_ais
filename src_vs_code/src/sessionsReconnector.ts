@@ -53,11 +53,19 @@ export interface ReconnectDeps {
   readonly attach: (key: string) => Promise<AttachAnswer>;
   /** The one message after the last try, or after a close that is not a drop. */
   readonly say: (message: string, why: SayWhy, key?: string) => void;
+  /** The id of the host entry of the row of `key` (a session is the same session when its host entry and its name are the same, whatever row shows it); `undefined` when the row has none. */
+  readonly hostEntryOf: (key: string) => string | undefined;
+  /** The key of the row that now shows the session `session` of the host entry `hostEntryId`, or `undefined` when no row does. */
+  readonly rowKeyOf: (hostEntryId: string, session: string) => string | undefined;
   /** See `ReconnectOptions.aliveMs`. */
   readonly aliveMs?: number;
 }
 
 interface Tracked {
+  /** The key of the row that shows the session now: it moves when only the row changes (`sessionsChanged`). */
+  key: string;
+  /** The host entry of the session, as the row said when it was attached; with the name it is the identity that outlives a change of the row key. */
+  readonly hostEntryId: string | undefined;
   readonly machine: SessionReconnect;
   readonly label: string;
   /** The `terminal` of creds' last answer for this session. */
@@ -100,13 +108,25 @@ export class SessionsReconnector {
     tracked.machine.openedByPerson();
   }
 
-  /** The tree was read again: a session that is no longer saved stops its tries. */
+  /** The tree was read again: a session that is no longer saved stops its tries; one that is saved under another row key (a creds entry came or went, the record stayed) is followed to that row. */
   public sessionsChanged(): void {
-    for (const [key, tracked] of this.machines) {
+    for (const [key, tracked] of [...this.machines]) {
       if (!this.deps.isSaved(key)) {
-        this.forget(key, tracked);
+        this.followOrForget(key, tracked);
       }
     }
+  }
+
+  private followOrForget(key: string, tracked: Tracked): void {
+    const now = tracked.hostEntryId === undefined ? undefined : this.deps.rowKeyOf(tracked.hostEntryId, tracked.label);
+    if (now === undefined || this.machines.has(now)) {
+      this.forget(key, tracked);
+
+      return;
+    }
+    this.machines.delete(key);
+    tracked.key = now;
+    this.machines.set(now, tracked);
   }
 
   /** The window ends: every timer is cleared and no try is made again. */
@@ -121,29 +141,29 @@ export class SessionsReconnector {
     if (known !== undefined) {
       return known;
     }
-    const machine = new SessionReconnect({
-      clock: this.deps.clock, label: session, attach: () => this.attemptOf(key), onGiveUp: (message) => { this.deps.say(message, 'gave-up', key); },
-      onStopped: () => { this.deps.say(stoppedMessage(session, this.machines.get(key)?.stoppedBecause ?? ''), 'stopped', key); },
-      ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
-    });
-    const tracked: Tracked = { label: session, terminal, machine, started: false, stoppedBecause: '', handAttaches: 0 };
+    const tracked: Tracked = {
+      key, hostEntryId: this.deps.hostEntryOf(key), label: session, terminal, started: false, stoppedBecause: '', handAttaches: 0,
+      machine: new SessionReconnect({
+        clock: this.deps.clock, label: session, attach: () => this.attemptOf(tracked), onGiveUp: (message) => { this.deps.say(message, 'gave-up', tracked.key); },
+        onStopped: () => { this.deps.say(stoppedMessage(session, tracked.stoppedBecause), 'stopped', tracked.key); },
+        ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
+      }),
+    };
     this.machines.set(key, tracked);
 
     return tracked;
   }
 
   /** The attach of a machine: its terminal's name is kept from the answer, so the next close is found under the name creds gave this time. */
-  private async attemptOf(key: string): Promise<AttachResult> {
-    const owner = this.machines.get(key);
-    const begun = owner?.handAttaches;
-    const answer = await this.deps.attach(key);
-    const tracked = this.machines.get(key);
+  private async attemptOf(owner: Tracked): Promise<AttachResult> {
+    const begun = owner.handAttaches;
+    const answer = await this.deps.attach(owner.key);
     // The answer belongs to the tracking that asked: a session that was forgotten and made again has another object under the same key, and its counter may be at the same number.
-    if (tracked === undefined || tracked !== owner || answer.kind === 'failed' || this.handAttachedSince(tracked, begun)) {
+    if (this.machines.get(owner.key) !== owner || answer.kind === 'failed' || this.handAttachedSince(owner, begun)) {
       return 'failed';
     }
 
-    return this.recordAnswer(tracked, answer);
+    return this.recordAnswer(owner, answer);
   }
 
   private recordAnswer(tracked: Tracked, answer: Exclude<AttachAnswer, { kind: 'failed' }>): AttachResult {
@@ -159,7 +179,7 @@ export class SessionsReconnector {
   }
 
   /** A person's attach since this try began owns the tracking now; the machine drops the answer of this try (its epoch moved), and so does the terminal name here. */
-  private handAttachedSince(tracked: Tracked, begun: number | undefined): boolean {
+  private handAttachedSince(tracked: Tracked, begun: number): boolean {
     return tracked.handAttaches !== begun;
   }
 

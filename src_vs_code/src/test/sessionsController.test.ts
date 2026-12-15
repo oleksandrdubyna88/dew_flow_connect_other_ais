@@ -170,3 +170,17 @@ test('SESSIONS-5: a host choice carries the host entry\'s user when it is a none
   assert.deepEqual(choices, [{ id: 'h1', name: 'with-user', user: 'dev' }, { id: 'h2', name: 'no-user' }, { id: 'h3', name: 'empty-user' }, { id: 'h4', name: 'number-user' }]);
   assert.equal('user' in choices[1], false, 'an absent user is absent, not undefined');
 });
+
+test('SESSIONS-7: the host entry of a row is what keeps a session the same session when only its row key changes: a creds row and a record row of one session name the same host entry; an unknown row names none', async () => {
+  const { one } = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? [...HOSTS, SAVED] : FOLDERS }), []);
+  await one.items();
+
+  assert.equal(one.hostEntryIdOfRow('session:t1'), 'h1');
+  assert.equal(one.hostEntryIdOfRow('session:other'), undefined);
+
+  const withRecord = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? HOSTS : FOLDERS }), [RECORD]);
+  await withRecord.one.items();
+
+  assert.equal(withRecord.one.hostEntryIdOfRow('record:h1/mine'), 'h1');
+  assert.equal(withRecord.one.rowKeyOf('h1', 'mine'), 'record:h1/mine');
+});

@@ -132,6 +132,8 @@ function rig(extra: readonly string[], codes: readonly (number | undefined)[]): 
     clock: scaled(delays),
     aliveMs: 3_600_000,
     isSaved: (key) => controller.isSaved(key),
+    hostEntryOf: (key) => controller.hostEntryIdOfRow(key),
+    rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
     attach: (key) => reconnectAttach(port, controller.targetOf(key)),
     say: (message) => { messages.push(message); },
   });
