@@ -1,4 +1,4 @@
-import { CredsSession, realClock, type Clock } from './credsMcpSession';
+import { CredsSession, realClock, type Clock, type LateHandling } from './credsMcpSession';
 import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
@@ -272,28 +272,24 @@ export class CredsMcpClient {
   }
 
   private async send(id: number, slot: Slot, session: CredsSession, args: CredsArgs, consent: boolean): Promise<void> {
-    const request = session.request('tools/call', { name: slot.tool, arguments: args }, consent ? CONSENT_DEADLINE_MS : PLAIN_DEADLINE_MS, consent ? this.lateHandler(id, slot.tool, args) : undefined);
+    const late = consent ? this.lateHandling(id, slot.tool, args, session) : undefined;
+    const request = session.request('tools/call', { name: slot.tool, arguments: args }, consent ? CONSENT_DEADLINE_MS : PLAIN_DEADLINE_MS, late);
     slot.cancelRequest = () => { request.cancel(); this.end(id, slot, failed('cancelled')); };
     this.armWaiting(slot, consent);
     const reply = await request.reply;
-    this.lingerIfGivenUp(consent, reply, { id, tool: slot.tool, args, session });
     this.end(id, slot, this.outcomeOf(reply, slot.tool, consent, session));
-  }
-
-  /** The handler of a late answer of the call `id`. */
-  private lateHandler(id: number, tool: string, args: CredsArgs): (reply: Reply) => void {
-    return (late) => { this.lateReply(id, tool, args, late); };
   }
 
   /**
    * A call that coai gave up (a cancel, or its own deadline) stays tracked, with the guard of its session, until creds answers it or the child ends (re-review round 2, finding 6): creds does not cancel
-   * its dialog, so no time cut-off is right, and nothing else is opened for the same host entry and session meanwhile.
+   * its dialog, so no time cut-off is right, and nothing else is opened for the same host entry and session meanwhile. The guard is set at the moment the session keeps the late handler — before anybody is told that
+   * the call is gone, and so before a listener can stop the client (re-review WIRE-2) — and it ends when that handler is drained: by the answer, or by `closed` when the child ends or the client stops.
    */
-  private lingerIfGivenUp(consent: boolean, reply: Reply, call: { readonly id: number; readonly tool: string; readonly args: CredsArgs; readonly session: CredsSession }): void {
-    if (!consent || (reply.kind !== 'timeout' && reply.kind !== 'cancelled')) {
-      return;
-    }
-    this.lingeringCalls.set(call.id, { tool: call.tool, args: call.args, session: call.session });
+  private lateHandling(id: number, tool: string, args: CredsArgs, session: CredsSession): LateHandling {
+    return {
+      kept: () => { this.lingeringCalls.set(id, { tool, args, session }); },
+      answered: (reply) => { this.lateReply(id, tool, args, reply); },
+    };
   }
 
   /** creds answered a call that coai had given up (or the child ended first, which is `closed`). */

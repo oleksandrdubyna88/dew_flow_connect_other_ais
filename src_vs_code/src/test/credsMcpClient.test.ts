@@ -929,3 +929,46 @@ childTest('WIRE-1: dispose() also ends a descendant of a child whose leader has 
 
   assert.equal(alive(grandchild), false, 'dispose() started the end of the tree although the leader was gone, and stop() waited for it');
 });
+
+childTest('WIRE-2: the guard of the same session is already there when the waiting list tells that the cancelled call has left it', async (t) => {
+  const { client, clock, received } = rig(t);
+  const call = client.call('creds_open_terminal', OPEN);
+  await until('the open call reached the child', () => received().some((one) => one.tool === 'creds_open_terminal'));
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  assert.equal(client.waiting().length, 1, 'the row is shown');
+  const seen: boolean[] = [];
+  client.onWaiting(() => { if (client.waiting().length === 0) { seen.push(client.lingering('creds_open_terminal', OPEN)); } });
+
+  call.cancel();
+  await call.result;
+
+  assert.deepEqual(seen, [true], 'a listener that is told the row is gone and then opens the same session again must be refused');
+});
+
+childTest('WIRE-2: a listener that stops the client while it is told of the cancel leaves no guard behind: the stop drains it, and nothing puts it back', async (t) => {
+  const { client, clock, received } = rig(t);
+  const call = client.call('creds_open_terminal', OPEN);
+  await until('the open call reached the child', () => received().some((one) => one.tool === 'creds_open_terminal'));
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  client.onWaiting(() => { if (client.waiting().length === 0) { client.dispose(); } });
+
+  call.cancel();
+  await call.result;
+  await new Promise((resolve) => { setImmediate(resolve); });
+
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'after the stop no late answer is possible, so no guard');
+});
+
+childTest('WIRE-2: a call that is cancelled before it was sent, and a call that was answered, leave no guard', async (t) => {
+  const { client, release } = rig(t);
+  writeFileSync(release, 'yes');
+
+  const early = client.call('creds_open_terminal', OPEN);
+  early.cancel();
+  const ended = await early.result;
+  assert.equal(ended.kind === 'failed' && ended.why, 'cancelled');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'nothing was sent, so nothing can be answered late');
+  const answered = await client.call('creds_open_terminal', OPEN).result;
+  assert.equal(answered.kind, 'ok');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'an answer in time is no late answer');
+});

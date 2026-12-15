@@ -58,6 +58,15 @@ export const linesAfter = (before: number, chunk: string): { readonly longest: n
   return { longest: Math.max(longest, open + chunk.length - start), tail: open + chunk.length - start };
 };
 
+/**
+ * What a request that coai may give up needs besides its answer: `answered` gets the answer that comes after the request ended by a cancel or by its deadline (or `closed`, when the child ends first), once;
+ * `kept` is called at the moment the session starts to keep the request, BEFORE the one who waits for it is told that it ended, so the guard of the call exists whenever anybody can see that the call is gone.
+ */
+export interface LateHandling {
+  readonly answered: (reply: Reply) => void;
+  readonly kept: () => void;
+}
+
 /** The protocol version this client speaks. */
 const PROTOCOL_VERSION = '2025-06-18';
 
@@ -114,10 +123,10 @@ export class CredsSession {
   }
 
   /**
-   * Sends a request. It ends by an answer, by `ms` on the clock, by `cancel` or by the end of the child — the first of these. With `onLate`, a request that ends by `cancel` or by the clock stays known:
-   * creds does not cancel a dialog because coai stopped waiting, so its answer may come later, and it is handed to `onLate` once (or `closed` when the child ends first). Re-review finding 5.
+   * Sends a request. It ends by an answer, by `ms` on the clock, by `cancel` or by the end of the child — the first of these. With `late`, a request that ends by `cancel` or by the clock stays known:
+   * creds does not cancel a dialog because coai stopped waiting, so its answer may come later, and it is handed to `late.answered` once (or `closed` when the child ends first). Re-review finding 5.
    */
-  public request(method: string, params: unknown, ms: number, onLate?: (reply: Reply) => void): Request {
+  public request(method: string, params: unknown, ms: number, late?: LateHandling): Request {
     if (this.isUnusable) {
       return { reply: Promise.resolve({ kind: 'closed' }), cancel: () => undefined };
     }
@@ -129,7 +138,7 @@ export class CredsSession {
     const finish = (value: Reply): void => {
       if (this.pending.delete(id)) {
         this.clock.clearTimeout(timer);
-        this.keepLate(id, value, onLate);
+        this.keepLate(id, value, late);
         settle(value);
       }
     };
@@ -142,9 +151,10 @@ export class CredsSession {
   }
 
   /** A request that ended by a cancel or by its deadline may still be answered: its handler is kept until the answer or the end of the child (no time cut-off: creds does not cancel its dialog). */
-  private keepLate(id: number, value: Reply, onLate: ((reply: Reply) => void) | undefined): void {
-    if (onLate !== undefined && (value.kind === 'timeout' || value.kind === 'cancelled')) {
-      this.late.set(id, onLate);
+  private keepLate(id: number, value: Reply, late: LateHandling | undefined): void {
+    if (late !== undefined && (value.kind === 'timeout' || value.kind === 'cancelled')) {
+      this.late.set(id, late.answered);
+      late.kept();
     }
   }
 
