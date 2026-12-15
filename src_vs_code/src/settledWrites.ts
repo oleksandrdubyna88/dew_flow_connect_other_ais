@@ -1,5 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-
 /**
  * Storing what a person types, once they have stopped typing it, and one write at a time.
  *
@@ -29,12 +27,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 /** How long to wait after the last keystroke before storing a typed field. */
 export const SETTLE_MS = 300;
 
-/**
- * Set for everything that runs inside the redraw of ANY queue. One store for all of them: two queues whose redraws overlap would otherwise each
- * wait on the other's, and neither would end.
- */
-const insideARedraw = new AsyncLocalStorage<boolean>();
-
 export interface SettledWrites<C> {
   /**
    * One message from the page: a typed field waits to settle, anything else goes straight through. Answers when THAT
@@ -43,14 +35,14 @@ export interface SettledWrites<C> {
    * answers when the write that finally carries it lands, later keystrokes included.
    */
   queue(command: C): Promise<void>;
-  /** Drained, and waited for — the tab is closing and nothing else will carry these. */
+  /** Drained, and waited for — the writes AND the redraws they asked for; the tab is closing and nothing else will carry these. */
   flush(): Promise<void>;
   /**
    * What is settling is written now, and waited for — before a paint reads the settings (`research/PLAN_typing_keeps_the_text.md`, point 4).
    *
-   * <p>Every paint waits for the writes, except the one call that comes from INSIDE a queue's own redraw (it runs in the context `render` was
-   * started in): that redraw is what the queue is waiting for, and a wait on itself never ends. Such a call only starts the writes, which land
-   * after the redraw. A paint that began somewhere else, while the queue awaits its redraw, waits like any other.</p>
+   * <p>Waits for WRITES only, never for a redraw, and every paint waits the same: the chain of this queue holds writes and nothing else (a
+   * command's redraw starts after its own write has landed and runs outside the chain). So a paint made by a redraw — of this queue or of
+   * another — can wait for every typed write of every queue without ever waiting for itself, and no exemption is needed.</p>
    */
   settleForPaint(): Promise<void>;
 }
@@ -81,8 +73,9 @@ export interface SettledWritesOptions<C> {
 }
 
 export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<C> {
-  // The redraw the host gave, run in a context of its own: a paint made BY it (and only that) must not wait for the queue it is part of.
-  const options: SettledWritesOptions<C> = { ...given, render: () => insideARedraw.run(true, () => given.render()) };
+  /** The redraws in flight: `flush` waits for them, `settleForPaint` never does. */
+  const redrawing = new Set<Promise<void>>();
+  const options: SettledWritesOptions<C> = { ...given, render: () => tracked(redrawing, given.render) };
   const settleMs = options.settleMs ?? SETTLE_MS;
   const setTimer = options.setTimer ?? ((run, ms): unknown => setTimeout(run, ms));
   const clearTimer = options.clearTimer ?? ((timer): void => { clearTimeout(timer as NodeJS.Timeout); });
@@ -91,18 +84,25 @@ export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<
    * included, because every one of them is carried by the write that finally lands.
    */
   const settling = new Map<string, { readonly command: C; readonly timer: unknown; readonly waiting: readonly (() => void)[] }>();
+  /** The WRITES, one after another — and nothing else: no redraw is ever part of this chain. */
   let working: Promise<void> = Promise.resolve();
 
-  /** One write and the redraw it asks for, after every write before it. Answers when both are done; never rejects. */
+  /**
+   * One write, after every write before it, and then the redraw it asks for. Answers when both are done; never rejects.
+   *
+   * <p>The redraw starts when THIS write has landed and runs beside the writes after it: a paint that waits for the writes (`settleForPaint`)
+   * then cannot be waiting for a redraw, and so cannot wait for itself. The redraw is AWAITED here, by the answer, so a busy mark lasts as long as
+   * the redraw does; what it shows is this command's own result, because it starts after it.</p>
+   */
   function run(command: C): Promise<void> {
-    working = working
+    const applied = working
       .then(() => options.apply(command))
-      // AWAITED, by returning it: a host whose redraw reads files (the roles tab does) would
-      // otherwise have the next write start while the redraw was still reading.
+      .then((again) => again, (error: unknown) => { options.report(error); return false; });
+    working = applied.then(() => undefined);
+
+    return applied
       .then((again) => (again ? options.render() : undefined))
       .catch((error: unknown) => { options.report(error); });
-
-    return working;
   }
 
   /** A settled field's write, and then everyone who was waiting on it is told. */
@@ -150,12 +150,22 @@ export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<
     async flush(): Promise<void> {
       drain();
       await working;
+      await Promise.all([...redrawing]);
     },
     async settleForPaint(): Promise<void> {
       drain();
-      if (insideARedraw.getStore() !== true) {
-        await working;
-      }
+      await working;
     },
   };
+}
+
+/** The redraw, remembered while it runs. It never rejects: a failure of it is the caller's to report. */
+function tracked(redrawing: Set<Promise<void>>, render: () => void | Promise<void>): Promise<void> {
+  const running = Promise.resolve().then(render);
+  const done = running.then(() => undefined, () => undefined);
+  redrawing.add(done);
+  const forget = (): void => { redrawing.delete(done); };
+  done.then(forget, forget);
+
+  return running;
 }

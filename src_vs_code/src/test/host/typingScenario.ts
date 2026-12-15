@@ -61,39 +61,46 @@ async function until(ready: () => Promise<boolean>, what: string, ms: number): P
   }
 }
 
-/** One piece typed as keys; if the box did not grow, as one insertion — and which road worked is said. */
-async function typePiece(driver: WebviewDriver, piece: string, before: string, road: { insert: boolean }): Promise<void> {
-  await driver.type(BOX, piece, road.insert);
-  const grew = async (): Promise<boolean> => ((await readBox(driver))?.value.length ?? 0) >= before.length + piece.length;
+/** What the box holds, read until it holds at least `length` characters; `full` is everything that will be typed, of which every sample must be a prefix. */
+async function readUntil(driver: WebviewDriver, length: number, confirmed: number, full: string, timeline: string[]): Promise<void> {
   const deadline = Date.now() + 3000;
-  while (!(await grew()) && Date.now() < deadline) {
-    await wait(100);
-  }
-  if (!(await grew()) && !road.insert) {
-    road.insert = true;
-    await driver.type(BOX, piece, true);
-    console.log('  typing: key events reached nothing; the text was inserted instead');
+  for (;;) {
+    const now = await readBox(driver);
+    timeline.push(`${now?.value.length ?? 'no box'}${now?.focused === true ? '' : 'u'}`);
+    assert.ok(now !== null && full.startsWith(now.value) && now.value.length >= confirmed,
+      `the box did not keep what was typed: it shows ${JSON.stringify(now?.value)} (focused: ${String(now?.focused)}) when at least ${confirmed} characters of ${JSON.stringify(full)} were confirmed. Samples: ${timeline.join(' ')}`);
+    if (now.value.length >= length) {
+      return;
+    }
+    assert.ok(Date.now() < deadline, `the key events reached nothing: after a key the box still shows ${now.value.length} of ${length} characters, with the focus ${String(now.focused)}. Samples: ${timeline.join(' ')}`);
+    await wait(50);
   }
 }
 
-/** Types the pieces with pauses, reading the box every 100 ms; the box may never hold less than was typed. */
+/**
+ * Types the pieces key by key, reading the box after EVERY key and every 100 ms in the pauses between pieces. A sample is a prefix of what is being
+ * typed and holds at least everything confirmed by the samples before it, so a text taken away and put back, in the middle of a piece or between
+ * two, is seen either way.
+ */
 async function typeAcross(driver: WebviewDriver): Promise<string> {
-  const road = { insert: false };
+  const full = START + PIECES.join('');
   const timeline: string[] = [];
   let typed = START;
   for (const piece of PIECES) {
-    const before = typed;
-    typed += piece;
-    await typePiece(driver, piece, before, road);
+    for (const key of piece) {
+      await driver.type(BOX, key);
+      typed += key;
+      await readUntil(driver, typed.length, typed.length - 1, full, timeline);
+    }
     for (let sample = 0; sample < 4; sample += 1) {
       await wait(100);
       const now = await readBox(driver);
-      timeline.push(`${now?.value.length ?? 'no box'}/${typed.length}${now?.focused === true ? '' : ' unfocused'}`);
+      timeline.push(`p${now?.value.length ?? 'no box'}${now?.focused === true ? '' : 'u'}`);
       assert.ok(now !== null && now.value === typed,
-        `the box did not hold what was typed. Expected ${JSON.stringify(typed)}, the page shows ${JSON.stringify(now?.value)} (focused: ${String(now?.focused)}). Samples so far: ${timeline.join(', ')}`);
+        `the box did not hold what was typed. Expected ${JSON.stringify(typed)}, the page shows ${JSON.stringify(now?.value)} (focused: ${String(now?.focused)}). Samples: ${timeline.join(' ')}`);
     }
   }
-  console.log(`  typing: ${PIECES.length} pieces, road ${road.insert ? 'insertText' : 'key events'}, samples ${timeline.join(' ')}`);
+  console.log(`  typing: ${PIECES.length} pieces, ${typed.length - START.length} keys, ${timeline.length} samples, the last: ${timeline.slice(-8).join(' ')}`);
 
   return typed;
 }

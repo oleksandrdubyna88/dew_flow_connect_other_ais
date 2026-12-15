@@ -5333,7 +5333,7 @@ flowchart TB
   Q -->|no answer, hidden| C
 ```
 
-`settledWrites.settleForPaint` is what every paint waits for before it reads the settings: it writes what is settling and awaits the queue, except for the one call that comes from inside a queue's own redraw (an `AsyncLocalStorage` mark, shared by all queues), which would wait on itself. The residual: keys pressed in the milliseconds of the document swap itself, after two quiet seconds and a page that answered clear. Not covered: the Phrases tab and the Prompts detail box keep no caret over a redraw ([todo](../todo/PLAN_prompts_and_phrases_keep_the_caret_over_a_redraw.md)).
+`settledWrites.settleForPaint` is what every paint waits for before it reads the settings: it writes what is settling and waits for the WRITES of the queue, never for a redraw. The chain of a queue holds writes and nothing else; a command's redraw starts after its own write has landed and runs beside the writes after it (the command's answer, and `flush`, still wait for it, so a busy mark lasts as long as the redraw). So a paint made by the redraw of one queue can wait for every typed write of every queue without ever waiting for itself, and no exemption or `AsyncLocalStorage` mark is needed. The residual: keys pressed in the milliseconds of the document swap itself, after two quiet seconds and a page that answered clear. Not covered: the Phrases tab and the Prompts detail box keep no caret over a redraw ([todo](../todo/PLAN_prompts_and_phrases_keep_the_caret_over_a_redraw.md)).
 
 ### The Settings tab (2026-09-28)
 

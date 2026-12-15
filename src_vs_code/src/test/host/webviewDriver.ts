@@ -12,6 +12,8 @@ import { Cdp, listTargets, type CdpMessage } from './cdp';
 
 interface Where {
   readonly cdp: Cdp;
+  /** Which connection: two top-level targets have contexts of the same numbers, and must not overwrite or clear each other. */
+  readonly connection: number;
   readonly session: string | undefined;
   readonly context: number;
 }
@@ -27,29 +29,41 @@ export class WebviewDriver {
 
   /** Connects to the editor's port, or says why it cannot, within `ms`. */
   static async open(port: number, ms = 60_000): Promise<WebviewDriver> {
-    const driver = new WebviewDriver();
     const deadline = Date.now() + ms;
     let lastReason = 'no target was listed';
     while (Date.now() < deadline) {
+      const driver = new WebviewDriver();
       try {
-        const targets = (await listTargets(port)).filter((one) => one.webSocketDebuggerUrl !== undefined && (one.type === 'page' || one.type === 'iframe'));
-        if (targets.some((one) => one.type === 'page')) {
-          for (const target of targets) {
-            await driver.attach(await Cdp.connect(target.webSocketDebuggerUrl ?? ''), undefined);
-          }
-
+        if (await driver.connectAll(port)) {
           return driver;
         }
       } catch (error) {
         lastReason = error instanceof Error ? error.message : String(error);
       }
+      // Whatever was opened before a later target failed is closed before the next try, and before the final error.
+      driver.close();
       await wait(500);
     }
     throw new Error(`no debuggable page on 127.0.0.1:${port} within ${Math.round(ms / 1000)}s (${lastReason}): did the editor honour --remote-debugging-port?`);
   }
 
+  /** Every listed page and iframe target connected; false while no page is listed yet. */
+  private async connectAll(port: number): Promise<boolean> {
+    const targets = (await listTargets(port)).filter((one) => one.webSocketDebuggerUrl !== undefined && (one.type === 'page' || one.type === 'iframe'));
+    if (!targets.some((one) => one.type === 'page')) {
+      return false;
+    }
+    for (const target of targets) {
+      await this.attach(await Cdp.connect(target.webSocketDebuggerUrl ?? ''), undefined, this.connections.length);
+    }
+
+    return true;
+  }
+
   close(): void {
     this.connections.forEach((one) => { one.close(); });
+    this.connections.length = 0;
+    this.contexts.clear();
   }
 
   /** Runs `expression` in the document that holds `marker` (a selector), found now; its value comes back as JSON. */
@@ -64,14 +78,9 @@ export class WebviewDriver {
     return (answer['result'] as { value: T }).value;
   }
 
-  /** Types `text` as keys, one key press per character; `insert` types it as one insertion instead (the road when keys reach nothing). */
-  async type(marker: string, text: string, insert = false): Promise<void> {
+  /** Types `text` as key presses, one per character. There is no other road: keys that reach nothing are the scenario's failure to report. */
+  async type(marker: string, text: string): Promise<void> {
     const where = await this.find(marker, 30_000);
-    if (insert) {
-      await where.cdp.send('Input.insertText', { text }, where.session);
-
-      return;
-    }
     for (const character of text) {
       await where.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: character, text: character, unmodifiedText: character }, where.session);
       await where.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: character }, where.session);
@@ -106,28 +115,29 @@ export class WebviewDriver {
   }
 
   /** One connection or one attached session: contexts remembered, children attached, the page made to believe it has focus. */
-  private async attach(cdp: Cdp, session: string | undefined): Promise<void> {
+  private async attach(cdp: Cdp, session: string | undefined, connection: number): Promise<void> {
     if (session === undefined) {
       this.connections.push(cdp);
-      cdp.onEvent((message) => { this.heard(cdp, message); });
+      cdp.onEvent((message) => { this.heard(cdp, connection, message); });
     }
     await cdp.send('Runtime.enable', {}, session);
     await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }, session).catch(() => undefined);
     await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, session).catch(() => undefined);
   }
 
-  private heard(cdp: Cdp, message: CdpMessage): void {
+  private heard(cdp: Cdp, connection: number, message: CdpMessage): void {
     const session = message.sessionId;
+    const prefix = `${connection}:${String(session)}:`;
     const params = message.params ?? {};
     if (message.method === 'Runtime.executionContextCreated') {
       const context = (params['context'] as { id: number }).id;
-      this.contexts.set(`${String(session)}:${context}`, { cdp, session, context });
+      this.contexts.set(`${prefix}${context}`, { cdp, connection, session, context });
     } else if (message.method === 'Runtime.executionContextDestroyed') {
-      this.contexts.delete(`${String(session)}:${String(params['executionContextId'])}`);
+      this.contexts.delete(`${prefix}${String(params['executionContextId'])}`);
     } else if (message.method === 'Runtime.executionContextsCleared') {
-      [...this.contexts.keys()].filter((key) => key.startsWith(`${String(session)}:`)).forEach((key) => { this.contexts.delete(key); });
+      [...this.contexts.keys()].filter((key) => key.startsWith(prefix)).forEach((key) => { this.contexts.delete(key); });
     } else if (message.method === 'Target.attachedToTarget') {
-      void this.attach(cdp, params['sessionId'] as string).catch(() => undefined);
+      void this.attach(cdp, params['sessionId'] as string, connection).catch(() => undefined);
     }
   }
 }
