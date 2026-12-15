@@ -302,19 +302,44 @@ public sealed class BackupSupervisorTests
         current.Should().BeTrue("the lock ended inside the window and the file names this run");
     }
 
+    /// <summary>
+    /// No clock decides this test: the token is cancelled already, and the state file is held for the whole test. A timer of 40 ms against the window of 500 ms failed once in CI, where a starved thread pool ran the timer
+    /// after the window had ended.
+    /// </summary>
     [Fact]
     public async Task ACancelledWorker_DoesNotSitOutTheWaitForAStateFile()
     {
         using var bed = await Make();
         PutRunning(bed, BackupKit.Id(5));
         using var held = new FileStream(bed.Layout.State, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(40));
-        var clock = Stopwatch.StartNew();
 
-        var wait = () => BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(5)), cancel.Token);
+        var wait = () => BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(5)), new CancellationToken(canceled: true));
 
-        wait.Should().Throw<OperationCanceledException>();
-        clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "the wait ends with the token, not at the end of its window");
+        wait.Should().Throw<OperationCanceledException>("the worker's own token reaches the wait");
+    }
+
+    [Fact]
+    public async Task ATokenCancelledDuringTheWait_EndsIt_LongBeforeTheWindow()
+    {
+        using var bed = await Make();
+        using var cancel = new CancellationTokenSource();
+        var reads = 0;
+        var read = () => BackupStateStore.ReadStateSettled(
+            bed.Layout,
+            TimeSpan.FromMinutes(5),
+            cancel.Token,
+            _ =>
+            {
+                if (++reads == 3)
+                {
+                    cancel.Cancel();
+                }
+
+                throw new IOException("held");
+            });
+
+        read.Should().Throw<OperationCanceledException>();
+        reads.Should().Be(3, "the wait ends with the token, not at the end of its window");
     }
 
     [Fact]
