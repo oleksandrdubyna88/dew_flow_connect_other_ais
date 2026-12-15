@@ -45,11 +45,17 @@ export const MAX_LINE_CHARS = 1_048_576;
  * The longest line that `chunk` finishes or leaves open, and the length of the unfinished tail, given the length of the open line before it. A line that this
  * chunk completes counts with what came before it: ten spaces and a newline can finish a line that is already over the limit.
  */
-const linesAfter = (before: number, chunk: string): { readonly longest: number; readonly tail: number } => {
-  const parts = chunk.split('\n');
-  const lengths = parts.map((part, index) => (index === 0 ? before + part.length : part.length));
+export const linesAfter = (before: number, chunk: string): { readonly longest: number; readonly tail: number } => {
+  let longest = 0;
+  let start = 0;
+  let open = before;
+  for (let end = chunk.indexOf('\n'); end !== -1; end = chunk.indexOf('\n', start)) {
+    longest = Math.max(longest, open + end - start);
+    start = end + 1;
+    open = 0;
+  }
 
-  return { longest: Math.max(...lengths), tail: lengths[lengths.length - 1] };
+  return { longest: Math.max(longest, open + chunk.length - start), tail: open + chunk.length - start };
 };
 
 /** The protocol version this client speaks. */

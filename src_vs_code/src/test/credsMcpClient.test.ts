@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 
 import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
-import { CredsSession, type Clock } from '../credsMcpSession';
+import { CredsSession, linesAfter, type Clock } from '../credsMcpSession';
 import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
@@ -811,4 +811,14 @@ test('re-review 5: a call that was answered in time is never lingering; dispose 
 
   assert.equal(held.client.lingering('creds_open_terminal', OPEN), false);
   assert.ok(heldLate.every((one) => one.outcome.kind !== 'ok'));
+});
+
+test('E2S-9c: the line measure takes a chunk of any number of lines (no argument spread, no split): the longest line and the open tail are right', () => {
+  const many = '\n'.repeat(400_000);
+
+  assert.deepEqual(linesAfter(5, many), { longest: 5, tail: 0 }, 'four hundred thousand empty lines');
+  assert.deepEqual(linesAfter(0, 'ab\ncdef\ng'), { longest: 4, tail: 1 });
+  assert.deepEqual(linesAfter(3, 'xy'), { longest: 5, tail: 5 }, 'no newline: the open line grows');
+  assert.deepEqual(linesAfter(3, 'xy\n'), { longest: 5, tail: 0 }, 'a newline closes it and it still counts with what came before');
+  assert.deepEqual(linesAfter(0, ''), { longest: 0, tail: 0 });
 });
