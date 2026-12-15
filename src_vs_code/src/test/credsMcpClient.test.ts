@@ -860,7 +860,7 @@ test('WIRE-8: a request of the server needs the version too; the same lines with
   assert.deepEqual([{ jsonrpc: '2.0', id: 1, method: 'roots/list' }, { jsonrpc: '2.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 1, error: { code: -1, message: 'x' } }].map((line) => readLine(JSON.stringify(line)).kind), ['request', 'result', 'error']);
 });
 
-/** Runs `action` with the temp folder of this process pointed at `folder` (the three names that `os.tmpdir()` reads), and puts them back. */
+/** Runs `action` with the temp folder of this process pointed at `folder` (the three names that the temp-folder lookup of node reads), and puts them back. */
 async function withTempFolderAt<T>(folder: string, action: () => Promise<T>): Promise<T> {
   const names = ['TMPDIR', 'TEMP', 'TMP'] as const;
   const saved = names.map((name) => process.env[name]);
