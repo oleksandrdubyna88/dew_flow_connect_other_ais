@@ -41,7 +41,7 @@ What is there today:
 
 ## A. Story 1: the spike (real Windows and WSL)
 
-A driver outside the product bundle (`src_vs_code/scripts/spike-sessions/`). It needs the owner at the Windows window for
+A driver outside the product bundle (`src_vs_code/scripts/spike-sessions/`; deleted when E2 closed, where to find it is the last section of `RESULTS_s1_spike.md`). It needs the owner at the Windows window for
 about 30 minutes, because creds shows consent dialogs. Before the run the owner opens one host entry and one sessions
 folder to agents in creds.
 

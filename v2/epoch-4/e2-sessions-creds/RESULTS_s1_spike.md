@@ -1,6 +1,6 @@
 # RESULTS of the spike (epic E2, story s1, task t2)
 
-Date: 2026-12-05. Measured by the driver of s1 t1 (`src_vs_code/scripts/spike-sessions/`) on the owner's Windows PC (VS Code 1.149.0, creds-mcp 0.11.1) and in a Remote-WSL window (creds-mcp 0.11.0). The drafts are in `C:\Users\strug\coai-spike-sessions\out\`; the run folders are named in the "Proof" column. Only names, numbers and sha256 values are written here: no secret, no key path, no command text.
+Date: 2026-12-05. Measured by the driver of s1 t1 (`src_vs_code/scripts/spike-sessions/`, deleted when E2 closed: see "Where the driver is" at the end) on the owner's Windows PC (VS Code 1.149.0, creds-mcp 0.11.1) and in a Remote-WSL window (creds-mcp 0.11.0). The drafts are in `C:\Users\strug\coai-spike-sessions\out\`; the run folders are named in the "Proof" column. Only names, numbers and sha256 values are written here: no secret, no key path, no command text.
 
 Runs used:
 
@@ -59,3 +59,7 @@ Rule R2 (no PNG road): a 1968 byte file has an equal hash, a 47832 byte file has
 
 - dod d3 of this task says "no change of the creds repository is made in this epic". The owner's decision above is a change in the creds repository, made outside this epic's code. The dod words were not touched.
 - The product keeps `dropSignal` at `'unknown'` (it acts as `'none'`: nothing reattaches by itself) until the creds change is measured.
+
+## Where the driver is
+
+The driver of s1 t1 (`src_vs_code/scripts/spike-sessions/`: `driver.mjs`, `start.mjs`, `mcpStdio.mjs`, `results.mjs`, `ext/`, `README.md`, `RUNBOOK.md`) and its test `src_vs_code/src/test/spikeDriver.test.mjs` were a measuring tool, never in the bundle or the VSIX. They were deleted when E2 closed, in the pull request #1116 of this repository, and nothing in the product reads them. The last commit that holds them is `7ef6aff8` (the head of the branch `feat/v2-ep4-e2` before the deletion): `git show 7ef6aff8:src_vs_code/scripts/spike-sessions/RUNBOOK.md`, or `git ls-tree -r 7ef6aff8 -- src_vs_code/scripts/spike-sessions`. If that commit is gone after a squash, read the pull request's commits (`refs/pull/1116/head`). The facts above are the result; `src_vs_code/src/credsSpikeFacts.ts` is the product code that keeps them.

@@ -70,4 +70,4 @@ Needs: CredsForDevs 1.28.0 (creds-mcp 0.13.0) in the Windows editor; a branch bu
 
 ## 2026-12-12: the code gate of E2
 
-- remove src_vs_code/scripts/spike-sessions when E2 closes
+- ~~remove src_vs_code/scripts/spike-sessions when E2 closes~~ done: deleted in #1116, found through RESULTS_s1_spike.md ("Where the driver is")

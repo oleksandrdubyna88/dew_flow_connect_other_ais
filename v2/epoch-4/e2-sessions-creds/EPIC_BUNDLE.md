@@ -47,7 +47,7 @@ What is there today:
 
 ## A. Story 1: the spike (real Windows and WSL)
 
-A driver outside the product bundle (`src_vs_code/scripts/spike-sessions/`). It needs the owner at the Windows window for
+A driver outside the product bundle (`src_vs_code/scripts/spike-sessions/`; deleted when E2 closed, where to find it is the last section of `RESULTS_s1_spike.md`). It needs the owner at the Windows window for
 about 30 minutes, because creds shows consent dialogs. Before the run the owner opens one host entry and one sessions
 folder to agents in creds.
 
@@ -262,7 +262,7 @@ id: t1-spike-driver
 title: "A spike driver outside the product bundle: it speaks to the creds MCP, opens a session terminal, records the close event and sends a PNG"
 kind: code
 complexity: 5
-status: done  # driver and RUNBOOK ready for the owner's run (task t2); it is .mjs, not driver.ts, so it runs with node only on the owner's machine
+status: done  # driver and RUNBOOK ready for the owner's run (task t2); it is .mjs, not driver.ts, so it runs with node only on the owner's machine. The files below were deleted when E2 closed (RESULTS_s1_spike.md, "Where the driver is")
 dependsOn: []
 parallel: false
 security: true
