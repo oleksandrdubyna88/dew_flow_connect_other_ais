@@ -1,6 +1,6 @@
 import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
-import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode, type SessionStart } from './credsSessionContract';
+import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionCallArgs, type SessionMode, type SessionStart } from './credsSessionContract';
 import type { PendingRecord } from './sessionRecordConfirm';
 import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecord, type SavedRecords } from './sessionRecords';
 import type { SavedStart } from './sessionsTmux';
@@ -66,6 +66,8 @@ export interface CommandResult {
   readonly pending?: PendingRecord | undefined;
   /** The Claude session id that a resume read (a UUID, lower case): the record of the session keeps it. */
   readonly learnedId?: string | undefined;
+  /** True when the call ended because coai gave up waiting (a deadline or a cancel): creds may still answer it, and a late answer is this call's. */
+  readonly gaveUp?: boolean | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -97,6 +99,13 @@ export const rowIdOf = (row: unknown): string | undefined => (isObject(row) && t
 
 /** The start of a new session: Claude Code, resuming the id when there is one. */
 const newStart = (resumeId: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', resumeId?.toLowerCase()) });
+
+/** The arguments that the create of `input` sends to `creds_open_terminal`, or `undefined` when the input is refused before any call: what a late answer of that call carries back, so that the answer is known for the call it answers (`sessionsLate.ts`). */
+export function createCallArgs(input: CreateInput): SessionCallArgs | undefined {
+  const built = refusalOf(input) === undefined ? sessionArgs(input.hostEntryId, input.sessionName, 'create-or-attach', newStart(input.resumeId)) : undefined;
+
+  return built?.kind === 'args' ? built.args : undefined;
+}
 
 /** What a person is told when the session is opened and saved in coai. */
 export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal. The session “${name}” is saved in coai (not in creds) once its terminal has stayed up for a few seconds; a new session starts Claude Code there, an existing one is only attached.`;
@@ -290,13 +299,16 @@ function reconnectAnswer(attached: Attached): ReconnectAttach {
 /** The failures that a retry may mend: a deadline, a child of creds that ended, a child that did not answer. Everything else (a refusal, a cancel, no creds MCP, an older creds, an answer not understood) is not. */
 const TRANSIENT: ReadonlySet<string> = new Set(['deadline', 'closed', 'silent']);
 
+/** Whether the call ended because coai stopped waiting (its deadline, or a cancel): creds may still answer it. A refusal or a failure of any other kind is an answer, or no call at all. */
+const gaveUp = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'failed' && (outcome.why === 'deadline' || outcome.why === 'cancelled');
+
 const isTransient = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'failed' && TRANSIENT.has(outcome.why);
 
 /** An outcome that is not a success as a result: its sentence, and the "update creds" flag when the creds is older than the session road. */
 function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult {
   const update = outcome.kind === 'failed' ? outcome.why === 'too-old-argument' : isOldWindowRefusal(outcome.error);
 
-  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}) };
+  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}), ...(gaveUp(outcome) ? { gaveUp: true } : {}) };
 }
 
 /** The sentence when no Claude session id was found: the command attaches and says so. */
