@@ -887,3 +887,45 @@ childTest('WIRE-3: a start that fails before any child exists (the private folde
   assert.deepEqual(retry, { kind: 'ok', body: [] }, 'the folder is back: the failure of the first start was not kept');
   assert.equal(received().filter((one) => one.method === 'start').length, 1);
 });
+
+childTest('WIRE-1: a second stop() while the first is still ending the tree answers only when that tree is gone too (one shared shutdown, not one per caller)', async (t) => {
+  const { client, received } = rig(t, ['--grandchild', '--ignore-term']);
+  await client.call('creds_list').result;
+  await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+
+  const first = client.stop();
+  const second = client.stop();
+  await second;
+
+  assert.equal(alive(child), false, 'the child ended before the SECOND stop() answered: they ignore SIGTERM, so SIGKILL had to come first');
+  assert.equal(alive(grandchild), false, 'the grandchild ended before the second stop() answered');
+  await first;
+});
+
+childTest('WIRE-1: stop() after dispose() answers only when the tree dispose() started to end is gone', async (t) => {
+  const { client, received } = rig(t, ['--grandchild', '--ignore-term']);
+  await client.call('creds_list').result;
+  await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+
+  client.dispose();
+  await client.stop();
+
+  assert.equal(alive(child) || alive(grandchild), false, 'dispose() is the same shutdown: the stop() that follows it waits for it');
+});
+
+childTest('WIRE-1: dispose() also ends a descendant of a child whose leader has already exited (the leader that is gone is not the end of its tree)', async (t) => {
+  const { client, received } = rig(t, ['--grandchild', '--die-on=creds_list', `--folders=${b64([])}`]);
+  await client.call('creds_folders').result;
+  await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+  assert.equal((await client.call('creds_list').result).kind, 'failed', 'the child exited in the call');
+  await gone('the child', child);
+  assert.ok(alive(grandchild), 'the descendant outlives the child that started it: this is the case of the test');
+
+  client.dispose();
+  await client.stop();
+
+  assert.equal(alive(grandchild), false, 'dispose() started the end of the tree although the leader was gone, and stop() waited for it');
+});

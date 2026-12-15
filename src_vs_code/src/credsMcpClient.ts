@@ -97,6 +97,7 @@ function startFailed(reason: string, cure: string): CredsOutcome {
 
 /** A session that was let go of: its stop, which answers when its tree is gone. */
 interface Retired {
+  readonly session: CredsSession;
   readonly stopped: Promise<void>;
 }
 
@@ -178,18 +179,21 @@ export class CredsMcpClient {
     return { id, tool, consent, result, cancel: () => { slot.cancelRequest?.(); } };
   }
 
-  /** Ends the child and its tree and every call in flight. Later calls end as `closed`. */
+  /** Ends the child and its tree and every call in flight, without waiting for the tree: the same shutdown as {@link stop}. Later calls end as `closed`. */
   public dispose(): void {
-    this.live?.kill();
-    this.closeAll();
+    void this.stop();
   }
 
   /**
-   * `dispose` for the end of the window: the answer ends when the child's tree is GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). The
-   * editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
+   * The end of the window, and the ONE shutdown that {@link dispose} is too: the live session joins the sessions that are being stopped, and every caller gets the answer that ends when ALL their trees are GONE
+   * (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it) — a second call while the first still waits, and a call after `dispose`, wait for the same trees (re-review WIRE-1).
+   * The tree is asked for also when the leader has already exited: a descendant may outlive it. The editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
    */
   public stop(): Promise<void> {
-    const ended = [...this.retiring.map((one) => one.stopped), ...(this.live === undefined ? [] : [this.live.stop()])];
+    if (this.live !== undefined) {
+      this.retire(this.live);
+    }
+    const ended = this.retiring.map((one) => one.stopped);
     this.closeAll();
 
     return Promise.all(ended).then(() => undefined);
@@ -394,7 +398,10 @@ export class CredsMcpClient {
 
   /** Ends the tree of a session that is let go of, also when its leader has exited and a descendant may still run; it stays listed until that has finished. */
   private retire(session: CredsSession): void {
-    const retired: Retired = { stopped: session.stop() };
+    if (this.retiring.some((one) => one.session === session)) {
+      return;
+    }
+    const retired: Retired = { session, stopped: session.stop() };
     const done = (): void => { this.retiring = this.retiring.filter((one) => one !== retired); };
     this.retiring = [...this.retiring, retired];
     void retired.stopped.then(done, done);
