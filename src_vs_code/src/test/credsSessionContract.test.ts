@@ -196,3 +196,15 @@ test('a host entry is a rival also when a session of another name on it is known
   assert.equal(uniqueTitleMatch('Creds SSH: eu / prod [work]', [us, euOther], hosts), undefined, 'work on eu is not known, and it is not work on us');
   assert.equal(uniqueTitleMatch('zsh', [us], [{ id: 'x', name: '', folder: '' }, { id: 'y', name: '', folder: '' }]), undefined);
 });
+
+test('FLOW-4: a root entry named "ops / prod" and the entry "prod" in the folder "ops" have the same title, so the title is nobody\'s; alone, or against a rival whose folder does not fit, the longest still wins', () => {
+  const root = { id: 'root', terminal: 'ops / prod [work]', folder: '', hostEntryId: 'h-root' };
+  const inFolder = { id: 'in-folder', terminal: 'prod [work]', folder: 'ops', hostEntryId: 'h-ops' };
+  const title = 'Creds SSH: ops / prod [work]';
+  const hosts = [{ id: 'h-root', name: 'ops / prod', folder: '' }, { id: 'h-ops', name: 'prod', folder: 'ops' }];
+
+  assert.equal(uniqueTitleMatch(title, [root, inFolder], hosts), undefined, 'both fit the title by their folders: the title cannot decide');
+  assert.equal(uniqueTitleMatch(title, [root], hosts), undefined, 'the entry in the folder is listed, though not tracked: it can own the title too');
+  assert.equal(uniqueTitleMatch(title, [root], [hosts[0]])?.id, 'root', 'the only entry that can own the title owns it');
+  assert.equal(uniqueTitleMatch(title, [root], [hosts[0], { id: 'h-x', name: 'prod', folder: 'other' }])?.id, 'root', 'an entry "prod" whose folder does not fit is no rival');
+});
