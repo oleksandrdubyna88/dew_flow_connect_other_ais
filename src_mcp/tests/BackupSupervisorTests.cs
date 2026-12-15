@@ -199,24 +199,42 @@ public sealed class BackupSupervisorTests
         BackupStateStore.WriteState(bed.Layout, BackupState.Empty with { Running = new BackupRunning(runId, Environment.ProcessId, now, 0, default, "copying", 0, 0, now, now) });
     }
 
+    /// <summary>
+    /// Reads the real file. What ends the trouble runs on the third refusal, so the order is fixed: no clock can make the file readable before the first read, or too late for the window.
+    /// </summary>
+    private static Func<string, string> ReadingTheFile_AndEndingTheTroubleOnTheThirdRefusal(Action end)
+    {
+        var refused = 0;
+
+        return file =>
+        {
+            try
+            {
+                return File.ReadAllText(file);
+            }
+            catch (IOException)
+            {
+                if (++refused == 3)
+                {
+                    end();
+                }
+
+                throw;
+            }
+        };
+    }
+
     [Fact]
-    public async Task AStateFileThatCannotBeReadForAMoment_IsWaitedFor_NotTakenAsAnotherRunTakingOver()
+    public async Task AStateFileThatIsMissingForAMoment_IsWaitedFor_NotTakenAsAnotherRunTakingOver()
     {
         // On Windows the supervisor replacing state.json can refuse a reader for an instant. The worker must not read that as "superseded".
         using var bed = await Make();
         var id = BackupKit.Id(5);
         File.Delete(bed.Layout.State);
-        var writer = new Thread(() =>
-        {
-            Thread.Sleep(120);
-            PutRunning(bed, id);
-        });
-        writer.Start();
 
-        var current = BackupWorker.IsCurrent(StateReadingWorker(bed, id));
-        writer.Join();
+        var state = BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMinutes(5), default, ReadingTheFile_AndEndingTheTroubleOnTheThirdRefusal(() => PutRunning(bed, id)));
 
-        current.Should().BeTrue("the state came back with this run in it");
+        state!.Running!.RunId.Should().Be(id, "the state came back with this run in it");
     }
 
     [Fact]
@@ -230,7 +248,9 @@ public sealed class BackupSupervisorTests
         clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "a state that was read is the answer; nothing is waited for");
 
         File.Delete(bed.Layout.State);
+        clock.Restart();
         BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(6))).Should().BeFalse("a state that never comes back closes the run, as before");
+        clock.Elapsed.Should().BeGreaterThanOrEqualTo(BackupWorker.StateWait - TimeSpan.FromMilliseconds(5), "the worker's own check waits its whole window first");
     }
 
     private static Func<string, string> RefusingThenReading(int times, Func<Exception> refusal, Action<int>? seen = null)
@@ -282,24 +302,17 @@ public sealed class BackupSupervisorTests
     }
 
     [Fact]
-    public async Task AStateFileHeldWithNoSharing_ForAMoment_IsWaitedFor_AndTheRunIsCurrent()
+    public async Task AStateFileHeldWithNoSharing_ForAMoment_IsWaitedFor_AndTheStateIsRead()
     {
         // A real lock: FileShare.None refuses a second open on Windows and (through the runtime's advisory lock) on Linux alike.
         using var bed = await Make();
         var id = BackupKit.Id(5);
         PutRunning(bed, id);
-        var held = new FileStream(bed.Layout.State, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var release = new Thread(() =>
-        {
-            Thread.Sleep(120);
-            held.Dispose();
-        });
-        release.Start();
+        using var held = new FileStream(bed.Layout.State, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        var current = BackupWorker.IsCurrent(BackupKit.Options(bed.Settings, id, new BackupWorkerSeams(KnownDead: _ => true)));
-        release.Join();
+        var state = BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMinutes(5), default, ReadingTheFile_AndEndingTheTroubleOnTheThirdRefusal(held.Dispose));
 
-        current.Should().BeTrue("the lock ended inside the window and the file names this run");
+        state!.Running!.RunId.Should().Be(id, "the lock ended inside the window and the file names this run");
     }
 
     /// <summary>
