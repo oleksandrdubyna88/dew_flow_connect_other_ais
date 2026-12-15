@@ -240,3 +240,39 @@ export function terminalMatches(name: string, terminal: string): boolean {
 
   return name === `${TITLE_PREFIX}${terminal}` || name.endsWith(` / ${terminal}`);
 }
+
+/** What a terminal title can be told apart by: the `terminal` text of the session (`<entry> [<session>]`, which names the entry by its NAME, never its id) and the folder of the host entry (`''` for none, `undefined` when it is not known). */
+export interface TitleIdentity {
+  readonly terminal: string;
+  readonly folder: string | undefined;
+}
+
+/** The part of a title between the prefix and the entry (the folder creds shows, `''` when there is none); `undefined` when the title is not the title of `terminal`. */
+function folderPartOf(name: string, terminal: string): string | undefined {
+  if (!terminalMatches(name, terminal)) {
+    return undefined;
+  }
+
+  return name === `${TITLE_PREFIX}${terminal}` ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length);
+}
+
+/** Whether the folder of the title is the folder of the host entry: the same text, or the last part of a longer path. A host entry in no folder is named by a title with none. */
+const folderFits = (part: string, folder: string): boolean => part === folder || (folder !== '' && part.endsWith(` / ${folder}`));
+
+/**
+ * The one of `candidates` that the title of an open terminal names, or `undefined`. A title holds an entry NAME and a folder, never a host entry id, so two host entries that share a name and
+ * have a session of the same name have the same `terminal` text: a title alone does not tell them apart (re-review SESSIONS-4). Of the candidates whose terminal fits (the longest text wins, as
+ * an entry named like the end of another's), a single one is the match; with several, only the folder can decide: the one whose folder fits the title, when exactly one does. A folder that is not
+ * known never fits. What cannot be resolved is no match: a row that is "not known" is honest, and a row that is wrongly "open" or a reconnect that follows the wrong terminal is not.
+ */
+export function uniqueTitleMatch<T extends TitleIdentity>(name: string, candidates: readonly T[]): T | undefined {
+  const fits = candidates.filter((one) => terminalMatches(name, one.terminal));
+  const longest = Math.max(0, ...fits.map((one) => one.terminal.length));
+  const named = fits.filter((one) => one.terminal.length === longest);
+  if (named.length <= 1) {
+    return named[0];
+  }
+  const claimed = named.filter((one) => one.folder !== undefined && folderFits(folderPartOf(name, one.terminal) ?? '', one.folder));
+
+  return claimed.length === 1 ? claimed[0] : undefined;
+}

@@ -31,6 +31,8 @@ export interface CreateInput {
   readonly user?: string | undefined;
   /** A UUID of an earlier Claude session; absent for a new one. */
   readonly resumeId?: string | undefined;
+  /** The folder of the host entry ('' for none), as the list of creds shows it: not stored and not sent, it only tells the terminal of this session from another host entry's of the same name. */
+  readonly hostFolder?: string | undefined;
 }
 
 /** The checks of a new session, in order; the first that fails gives its sentence. */
@@ -107,6 +109,9 @@ export function createCallArgs(input: CreateInput): SessionCallArgs | undefined 
   return built?.kind === 'args' ? built.args : undefined;
 }
 
+/** The folder of a pending record, as a field that is there only when it is known. */
+const optionalFolder = (folder: string | undefined): { readonly hostFolder?: string } => (folder === undefined ? {} : { hostFolder: folder });
+
 /** What a person is told when the session is opened and saved in coai. */
 export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal. The session “${name}” is saved in coai (not in creds) once its terminal has stayed up for a few seconds; a new session starts Claude Code there, an existing one is only attached.`;
 
@@ -132,7 +137,7 @@ export async function createSession(port: CredsPort, input: CreateInput): Promis
   }
   const record = recordOfInput(input);
 
-  return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true } };
+  return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
 }
 
 const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';

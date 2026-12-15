@@ -1,5 +1,5 @@
 import { credsSession, credsTerminalName } from './credsSession';
-import { terminalMatches } from './credsSessionContract';
+import { uniqueTitleMatch, type TitleIdentity } from './credsSessionContract';
 import type { SavedRecord } from './sessionRecords';
 import { readSavedStart, readTmux, type SavedStart, type TmuxReading } from './sessionsTmux';
 
@@ -56,6 +56,8 @@ export interface SessionLeaf {
   readonly hostMissing: boolean;
   /** The Claude session id that the coai record of this session holds (a UUID), apart from the id of the saved command of a creds entry. */
   readonly claudeSessionId?: string | undefined;
+  /** The folder of the host entry (`''` for none), as creds puts it in a terminal's title; `undefined` when the host entry is not known. Two host entries with one name differ only by it. */
+  readonly hostFolder?: string | undefined;
   readonly source: SessionSource;
   readonly vm: string;
   /** `<vm> [<session>]`: what creds answers as the `terminal` of the call, the last part of the editor terminal's title (`Creds SSH: [folder / ]<vm> [<session>]`). */
@@ -167,7 +169,7 @@ function readAll<T>(list: readonly unknown[], read: (value: Record<string, unkno
   return { items, skipped: list.length - items.length };
 }
 
-type Vm = { readonly kind: 'vm'; readonly key: string; readonly label: string; readonly user: string | undefined; readonly hostId?: string };
+type Vm = { readonly kind: 'vm'; readonly key: string; readonly label: string; readonly user: string | undefined; readonly hostId?: string; readonly folder?: string };
 
 /** Why a session has no VM, as a text node: it is shown, and nothing is guessed. */
 const AMBIGUOUS_HOSTS = 'This entry depends on more than one host entry, so coai does not know which VM the session runs on.';
@@ -181,7 +183,7 @@ function hostVm(session: Entry, hosts: readonly Entry[]): Vm | 'ambiguous' | und
     return named.length > 1 ? 'ambiguous' : undefined;
   }
 
-  return { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user, hostId: host.id };
+  return { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user, hostId: host.id, folder: host.folder };
 }
 
 /** The VM that a folder of the sessions folder is: the one folder of that name, when it has a parent. */
@@ -213,38 +215,35 @@ const UNNAMED = 'The saved command starts tmux without a session name, so coai c
 const UNREADABLE_COMMAND = 'The saved command has a quote or a backslash that is not closed, so coai does not read it and offers no action. Close the quote in the saved entry.';
 const NOT_A_CREDS_NAME = 'This name is not a creds terminal name.';
 
-/** "Open in this window" when a terminal of the editor is this session's, else not known. */
-const stateOf = (open: readonly string[] | undefined, terminal: string): SessionState => (open?.some((name) => terminalMatches(name, terminal)) === true ? 'open-here' : 'not-known');
-
-function sessionLeaf(entry: Entry, read: { readonly host: string; readonly session: string }, around: { readonly hostId: string; readonly open: readonly string[] | undefined }): SessionLeaf {
+function sessionLeaf(entry: Entry, read: { readonly host: string; readonly session: string }, around: { readonly hostId: string; readonly folder: string | undefined }): SessionLeaf {
   const terminal = `${read.host} [${read.session}]`;
 
   return {
     kind: 'session', id: `session:${entry.id}`, name: read.session, entryName: entry.name, entryId: entry.id, hostMissing: false, hostEntryId: around.hostId, source: 'creds', vm: read.host, terminal,
-    saved: readSavedStart(entry.command ?? ''),
-    state: stateOf(around.open, terminal),
+    saved: readSavedStart(entry.command ?? ''), hostFolder: around.folder,
+    state: 'not-known',
   };
 }
 
 /** The leaf of a session entry whose command starts the tmux session `name`, in the VM `vm`: a session when both names are legal, else text with the refusal. */
-function namedLeaf(entry: Entry, name: string, vm: Vm, open: readonly string[] | undefined): SessionLeaf | TextLeaf {
+function namedLeaf(entry: Entry, name: string, vm: Vm): SessionLeaf | TextLeaf {
   const read = credsSession(credsTerminalName(vm.label, name));
   if (read.kind === 'session') {
-    return sessionLeaf(entry, read, { hostId: vm.hostId ?? '', open });
+    return sessionLeaf(entry, read, { hostId: vm.hostId ?? '', folder: vm.folder });
   }
 
   return textLeaf(entry, read.kind === 'malformed' ? read.refusal : NOT_A_CREDS_NAME);
 }
 
 /** The leaf of a session entry whose command starts a tmux session (`reading`), in the VM `vm`. */
-const leafOf = (entry: Entry, reading: TmuxReading, vm: Vm, open: readonly string[] | undefined): SessionLeaf | TextLeaf =>
-  (reading.kind === 'named' ? namedLeaf(entry, reading.name, vm, open) : textLeaf(entry, reading.kind === 'unreadable' ? UNREADABLE_COMMAND : UNNAMED));
+const leafOf = (entry: Entry, reading: TmuxReading, vm: Vm): SessionLeaf | TextLeaf =>
+  (reading.kind === 'named' ? namedLeaf(entry, reading.name, vm) : textLeaf(entry, reading.kind === 'unreadable' ? UNREADABLE_COMMAND : UNNAMED));
 
 interface UserGroup { readonly label: string; readonly known: boolean; readonly leaves: (SessionLeaf | TextLeaf)[] }
 
 interface Group { readonly label: string; readonly users: Map<string, UserGroup> }
 
-interface Placed { readonly vms: Map<string, Group>; readonly noVm: TextLeaf[] }
+interface Placed { readonly vms: Map<string, Group>; readonly noVm: TextLeaf[]; readonly open: readonly string[] | undefined }
 
 /** The value under `key`, made and stored first when there is none. */
 function getOrCreate<K, V>(map: Map<K, V>, key: K, make: () => V): V {
@@ -280,10 +279,10 @@ export function uniqueByName<T extends { readonly name: string }>(items: readonl
 function withHost(vm: Vm, hosts: readonly Entry[]): Vm {
   const host = vm.hostId === undefined ? uniqueByName(hosts, vm.label) : undefined;
 
-  return host === undefined ? vm : { ...vm, hostId: host.id };
+  return host === undefined ? vm : { ...vm, hostId: host.id, folder: host.folder };
 }
 
-function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readonly Entry[]; readonly folders: readonly Folder[]; readonly open: readonly string[] | undefined }): void {
+function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readonly Entry[]; readonly folders: readonly Folder[] }): void {
   const reading = readTmux(entry.command ?? '');
   if (reading.kind === 'none') {
     return;
@@ -295,14 +294,14 @@ function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readon
     return;
   }
   const placedVm = withHost(vm, around.hosts);
-  place(placed.vms, placedVm, entry, leafOf(entry, reading, placedVm, around.open));
+  place(placed.vms, placedVm, entry, leafOf(entry, reading, placedVm));
 }
 
 const isTerminalWithCommand = (entry: Entry): boolean => entry.kind === 'terminal' && entry.command !== undefined;
 
 function placeAll(entries: readonly Entry[], folders: readonly Folder[], open: readonly string[] | undefined): Placed {
-  const placed: Placed = { vms: new Map(), noVm: [] };
-  const around = { hosts: entries.filter((entry) => entry.kind === 'ssh'), folders, open };
+  const placed: Placed = { vms: new Map(), noVm: [], open };
+  const around = { hosts: entries.filter((entry) => entry.kind === 'ssh'), folders };
   for (const entry of entries.filter(isTerminalWithCommand)) {
     placeOne(placed, entry, around);
   }
@@ -331,10 +330,10 @@ const noSessions = (count: number): TreeResult => ({
 });
 
 /** Puts the records among the placed sessions: a record of a session that creds saves too marks that row, any other is a row of its own under the VM of its host entry. */
-function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: readonly Entry[] | undefined, open: readonly string[] | undefined): void {
+function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: readonly Entry[] | undefined): void {
   for (const record of records) {
     if (!markedBoth(placed, record)) {
-      placeRecord(placed.vms, record, hosts, open);
+      placeRecord(placed.vms, record, hosts);
     }
   }
 }
@@ -362,30 +361,68 @@ function markedBoth(placed: Placed, record: SavedRecord): boolean {
 /** The VM of a record: the host entry when creds lists it (its name and user), else the record's own text. */
 const recordVm = (record: SavedRecord, host: Entry | undefined): Vm => (host === undefined
   ? { kind: 'vm', key: `host:${record.hostEntryId}`, label: record.hostName, user: record.user, hostId: record.hostEntryId }
-  : { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user, hostId: host.id });
+  : { kind: 'vm', key: `host:${host.id}`, label: host.name, user: host.user, hostId: host.id, folder: host.folder });
 
 /** The row of a record, as it is shown under the VM named `label`. */
-function recordLeaf(record: SavedRecord, label: string, open: readonly string[] | undefined, hostMissing: boolean): SessionLeaf {
+function recordLeaf(record: SavedRecord, vm: Vm, hostMissing: boolean): SessionLeaf {
+  const label = vm.label;
   const terminal = `${label} [${record.sessionName}]`;
 
   return {
     kind: 'session', id: `record:${record.hostEntryId}/${record.sessionName}`, name: record.sessionName, entryName: '', entryId: '', hostEntryId: record.hostEntryId, hostMissing, source: 'coai',
-    vm: label, terminal, saved: { kind: 'claude' }, ...idOf(record), state: stateOf(open, terminal),
+    vm: label, terminal, saved: { kind: 'claude' }, ...idOf(record), hostFolder: vm.folder, state: 'not-known',
   };
 }
 
 /** The row of a record that creds does not save (`hosts` is `undefined` when no list of creds was read: then no record is marked as missing its host): under the VM of its host entry, under the user of the host entry or of the record. */
-function placeRecord(vms: Map<string, Group>, record: SavedRecord, hosts: readonly Entry[] | undefined, open: readonly string[] | undefined): void {
+function placeRecord(vms: Map<string, Group>, record: SavedRecord, hosts: readonly Entry[] | undefined): void {
   const host = hosts?.find((one) => one.id === record.hostEntryId);
   const vm = recordVm(record, host);
-  placeUnder(vms, vm, vm.user, recordLeaf(record, vm.label, open, hosts !== undefined && host === undefined));
+  placeUnder(vms, vm, vm.user, recordLeaf(record, vm, hosts !== undefined && host === undefined));
 }
 
 type PlacedTree = Extract<TreeResult, { readonly kind: 'tree' }>;
 
+/** A session as a terminal title can tell it: its identity, the terminal text and the folder of its host entry. */
+interface RowIdentity extends TitleIdentity {
+  readonly key: string;
+}
+
+/** What two rows of one session share: the host entry and the session name (a row with no host entry id stands for itself). */
+const identityOf = (leaf: SessionLeaf): string => (leaf.hostEntryId === '' ? leaf.id : `${leaf.hostEntryId}/${leaf.name}`);
+
+/**
+ * Sets the state of every session row from the terminals that are open in this window: "open in this window" when the title of one of them names the session, else "not known". A title holds an entry
+ * NAME and a folder, not a host entry id, so it names a session only when no other host entry's session answers to it too (`uniqueTitleMatch`): two host entries that share a name are told apart by their
+ * folders, and when that does not decide, neither row is called open.
+ */
+function stated(placed: Placed): void {
+  const open = placed.open ?? [];
+  const leaves = [...placed.vms.values()].flatMap((group) => [...group.users.values()].flatMap((user) => user.leaves));
+  const identities = new Map<string, RowIdentity>();
+  for (const one of leaves) {
+    if (one.kind === 'session') {
+      identities.set(identityOf(one), { key: identityOf(one), terminal: one.terminal, folder: one.hostFolder });
+    }
+  }
+  const named = new Set(open.flatMap((name) => uniqueTitleMatch(name, [...identities.values()])?.key ?? []));
+  for (const group of placed.vms.values()) {
+    for (const user of group.users.values()) {
+      user.leaves.forEach((one, at) => {
+        if (one.kind === 'session' && named.has(identityOf(one))) {
+          user.leaves[at] = { ...one, state: 'open-here' };
+        }
+      });
+    }
+  }
+}
+
 /** The tree of the placed rows, or `undefined` when nothing was placed. */
-const treeOfPlaced = (placed: Placed, unreadable: number): PlacedTree | undefined =>
-  (placed.vms.size === 0 && placed.noVm.length === 0 ? undefined : { kind: 'tree', vms: sortedByLabel([...placed.vms.entries()].map(([key, group]) => toVm(key, group))), noVm: sortedByLabel(placed.noVm), unreadable });
+function treeOfPlaced(placed: Placed, unreadable: number): PlacedTree | undefined {
+  stated(placed);
+
+  return placed.vms.size === 0 && placed.noVm.length === 0 ? undefined : { kind: 'tree', vms: sortedByLabel([...placed.vms.entries()].map(([key, group]) => toVm(key, group))), noVm: sortedByLabel(placed.noVm), unreadable };
+}
 
 /** The nodes in the order of their labels; the list that was given is sorted in place. */
 function sortedByLabel<T extends { readonly label: string }>(nodes: T[]): T[] {
@@ -397,7 +434,7 @@ function sortedByLabel<T extends { readonly label: string }>(nodes: T[]): T[] {
 function treeOfEntries(entries: { readonly items: readonly Entry[]; readonly skipped: number }, input: TreeInput): TreeResult {
   const folders = readAll(listIn(input.folders, 'folders') ?? [], folderOf).items;
   const placed = placeAll(entries.items, folders, input.openTerminals);
-  placeRecords(placed, input.records ?? [], entries.items.filter((entry) => entry.kind === 'ssh'), input.openTerminals);
+  placeRecords(placed, input.records ?? [], entries.items.filter((entry) => entry.kind === 'ssh'));
 
   return treeOfPlaced(placed, entries.skipped) ?? noSessions(entries.items.length);
 }
@@ -421,8 +458,8 @@ function hostsRead(input: TreeInput): readonly Entry[] | undefined {
 
 /** The tree of the records alone (no list of creds was read: it is locked, refused, unreachable or not read yet), or `undefined` when there is no record. Nothing here says anything of creds. */
 export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined, hosts?: readonly Entry[]): PlacedTree | undefined {
-  const placed: Placed = { vms: new Map(), noVm: [] };
-  placeRecords(placed, records, hosts, openTerminals);
+  const placed: Placed = { vms: new Map(), noVm: [], open: openTerminals };
+  placeRecords(placed, records, hosts);
 
   return treeOfPlaced(placed, 0);
 }

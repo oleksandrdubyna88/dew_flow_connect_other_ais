@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CREDS_SESSION_SINCE, isOldWindowRefusal, readOpenAnswer, sessionArgs, START_ATTACH_ONLY_SENTENCE, START_FOLDER_SENTENCE, START_RESUME_SENTENCE, terminalMatches, UPDATE_CREDS_SENTENCE,
-  UPDATE_CREDS_START_SENTENCE,
+  UPDATE_CREDS_START_SENTENCE, uniqueTitleMatch,
   type OpenAnswer, type SessionStart,
 } from '../credsSessionContract';
 
@@ -150,4 +150,21 @@ test('start: the window that knows session and not start is told by its own refu
 test('the versions that know the session road are the first RELEASES that hold it (creds tags extension-v1.28.0 and mcp-v0.13.0, 2026-12-12), not the ones that were expected: 1.26.0 and 1.27.0 do not have it', () => {
   assert.deepEqual(CREDS_SESSION_SINCE, { extension: '1.28.0', mcp: '0.13.0' });
   assert.match(UPDATE_CREDS_SENTENCE, /1\.28\.0/u);
+});
+
+test('SESSIONS-4: a title names a host entry\'s session only when it resolves to one: the longest terminal text wins, the folder decides between host entries of one name, and a folder that is not known never decides', () => {
+  const staging = { id: 'staging', terminal: 'prod [work]', folder: 'staging' };
+  const live = { id: 'live', terminal: 'prod [work]', folder: 'live' };
+  const none = { id: 'none', terminal: 'prod [work]', folder: '' };
+  const unknown = { id: 'unknown', terminal: 'prod [work]', folder: undefined };
+
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging])?.id, 'staging', 'a single candidate is the match, as it always was');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, live])?.id, 'staging');
+  assert.equal(uniqueTitleMatch('Creds SSH: a / staging / prod [work]', [staging, live])?.id, 'staging', 'a folder path ends with the folder of the entry');
+  assert.equal(uniqueTitleMatch('Creds SSH: prod [work]', [none, staging])?.id, 'none', 'a host entry in no folder is the one that a title with no folder names');
+  assert.equal(uniqueTitleMatch('Creds SSH: prod [work]', [staging, live]), undefined, 'no folder in the title: neither');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [unknown, live]), undefined, 'one folder is not known and the other does not fit: nobody');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, staging]), undefined, 'two that claim the same title cannot be told apart');
+  assert.equal(uniqueTitleMatch('Creds SSH: other [work]', [staging, live]), undefined);
+  assert.equal(uniqueTitleMatch('Creds SSH: a / b [work]', [{ id: 'short', terminal: 'b [work]', folder: undefined }, { id: 'long', terminal: 'a / b [work]', folder: undefined }])?.id, 'long', 'an entry named like the end of another\'s: the longest wins');
 });

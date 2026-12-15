@@ -191,7 +191,7 @@ export class LateOpens {
     const record = create === undefined ? undefined : recordOfInput(create.input);
     if (record !== undefined) {
       this.creates.delete(keyOf(opened.entry, opened.session));
-      this.deps.provisional.start({ record, reused: opened.reused, started: opened.started }, opened.terminal);
+      this.deps.provisional.start({ record, reused: opened.reused, started: opened.started, ...(create?.input.hostFolder === undefined ? {} : { hostFolder: create.input.hostFolder }) }, opened.terminal);
       this.deps.say(LATE_CREATED_SENTENCE(opened.terminal));
 
       return;

@@ -299,3 +299,35 @@ test('SESSIONS-3: a removal that removed nothing (a creds-only row, or no record
   assert.equal(removed.changed, false);
   assert.deepEqual(r.store.list(), [RECORD]);
 });
+
+// ── SESSIONS-4: a terminal title is not a host entry id ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('SESSIONS-4: two new sessions of host entries that share a name and a session name wait together: the close of one terminal drops only the record of the host entry whose folder is in its title', async () => {
+  const r = rig();
+  const staging: SavedRecord = { hostEntryId: 'h-s', sessionName: 'work', hostName: 'prod' };
+  const live: SavedRecord = { hostEntryId: 'h-l', sessionName: 'work', hostName: 'prod' };
+  r.records.start({ record: staging, reused: false, started: true, hostFolder: 'staging' }, TERMINAL);
+  r.records.start({ record: live, reused: false, started: true, hostFolder: 'live' }, TERMINAL);
+
+  r.close('Creds SSH: live / prod [work]', { code: 255, reason: 2 });
+  await flush();
+  assert.equal(r.said.length, 1, 'the live record was dropped, with its reason');
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+
+  assert.deepEqual(r.added, [staging], 'only the staging session stayed up and was written');
+});
+
+test('SESSIONS-4: a close that cannot be told apart (the folders are not known) drops nobody\'s record; the timers decide as for any session that was not seen to end', async () => {
+  const r = rig();
+  const staging: SavedRecord = { hostEntryId: 'h-s', sessionName: 'work', hostName: 'prod' };
+  const live: SavedRecord = { hostEntryId: 'h-l', sessionName: 'work', hostName: 'prod' };
+  r.records.start({ record: staging, reused: false, started: true }, TERMINAL);
+  r.records.start({ record: live, reused: false, started: true }, TERMINAL);
+
+  r.close('Creds SSH: live / prod [work]', { code: 255, reason: 2 });
+  await flush();
+
+  assert.deepEqual(r.said, []);
+  assert.equal(r.clock.pending, 2, 'both still wait for their proof');
+});

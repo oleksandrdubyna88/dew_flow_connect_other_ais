@@ -436,3 +436,28 @@ test('SESSIONS-12: two creds entries that save the same host and tmux session ar
     ['session:t-3', 'creds', undefined],
   ], 'the second entry is the same session as the first, so the record marks it too');
 });
+
+// ── SESSIONS-4: a terminal title is not a host entry id ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('SESSIONS-4: two host entries with the same name and a session of the same name are told apart by the folder in the title; only the one whose folder is in the title is open here', () => {
+  const staging = entry({ id: 'h-s', name: 'prod', kind: 'ssh', user: 'deploy', folder: 'staging' });
+  const live = entry({ id: 'h-l', name: 'prod', kind: 'ssh', user: 'deploy', folder: 'live' });
+  const records: SavedRecord[] = [{ hostEntryId: 'h-s', sessionName: 'work', hostName: 'prod' }, { hostEntryId: 'h-l', sessionName: 'work', hostName: 'prod' }];
+  const openOf = (titles: readonly string[]): [string, string][] =>
+    tree(buildSessionsTree({ entries: [staging, live], folders: [], openTerminals: titles, records })).vms.flatMap((vm) => vm.users.flatMap(sessionsOf)).map((one): [string, string] => [one.hostEntryId, one.state]).sort();
+
+  assert.deepEqual(openOf(['Creds SSH: staging / prod [work]']), [['h-l', 'not-known'], ['h-s', 'open-here']], 'the staging terminal is the staging row\'s only');
+  assert.deepEqual(openOf(['Creds SSH: live / prod [work]']), [['h-l', 'open-here'], ['h-s', 'not-known']]);
+  assert.deepEqual(openOf(['Creds SSH: prod [work]']), [['h-l', 'not-known'], ['h-s', 'not-known']], 'a title with no folder names neither host entry: not known, never open for both');
+  assert.deepEqual(openOf(['Creds SSH: staging / prod [work]', 'Creds SSH: live / prod [work]']), [['h-l', 'open-here'], ['h-s', 'open-here']], 'both terminals open: both rows are open');
+});
+
+test('SESSIONS-4: a title that cannot be told from another host entry\'s (hosts that are not listed, so their folders are not known) leaves both rows "not known"; a host entry that is alone with its name is open by the plain title match as before', () => {
+  const records: SavedRecord[] = [{ hostEntryId: 'h-s', sessionName: 'work', hostName: 'prod' }, { hostEntryId: 'h-l', sessionName: 'work', hostName: 'prod' }];
+  const states = (entries: readonly unknown[], open: readonly string[]): string[] =>
+    tree(buildSessionsTree({ entries, folders: [], openTerminals: open, records })).vms.flatMap((vm) => vm.users.flatMap(sessionsOf)).map((one) => one.state);
+
+  assert.deepEqual(states([entry({ id: 'x', name: 'unrelated', kind: 'ssh' })], ['Creds SSH: staging / prod [work]']), ['not-known', 'not-known']);
+  const alone = entry({ id: 'h-s', name: 'prod', kind: 'ssh', folder: 'staging' });
+  assert.deepEqual(tree(buildSessionsTree({ entries: [alone], folders: [], openTerminals: ['Creds SSH: staging / prod [work]'], records: [records[0] as SavedRecord] })).vms.flatMap((vm) => vm.users.flatMap(sessionsOf)).map((one) => one.state), ['open-here']);
+});

@@ -141,7 +141,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       window: vscode.window,
       clock: realClock,
       isSaved: (key) => controller.isSaved(key),
-      hostEntryOf: (key) => controller.hostEntryIdOfRow(key),
+      hostOf: (key) => controller.hostOfRow(key),
       rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
       attach: (key) => reconnectAttach(client, controller.targetOf(key)),
       say: (message, why, key) => { sayReconnect(message, why, key); },
@@ -237,7 +237,7 @@ async function askNameAndResume(host: HostChoice): Promise<CreateInput | undefin
   }
   const resume = await vscode.window.showInputBox({ prompt: 'The id of a Claude session to resume (leave empty for a new one)', validateInput: resumeBoxProblem });
 
-  return resume === undefined ? undefined : { hostEntryId: host.id, sessionName: name, hostName: host.name, user: host.user, resumeId: resume === '' ? undefined : resume };
+  return resume === undefined ? undefined : { hostEntryId: host.id, sessionName: name, hostName: host.name, user: host.user, hostFolder: host.folder, resumeId: resume === '' ? undefined : resume };
 }
 
 /** Shows the loading state of the host list while it is read: a progress line in the status bar, which ends with the read. */
@@ -252,7 +252,7 @@ async function createCommand(open: Window): Promise<void> {
 
     return;
   }
-  const host = await vscode.window.showQuickPick(answer.hosts.map((one) => ({ label: one.name, id: one.id, name: one.name, user: one.user })), { placeHolder: 'The host entry of the new session' });
+  const host = await vscode.window.showQuickPick(answer.hosts.map((one) => ({ label: one.name, id: one.id, name: one.name, user: one.user, folder: one.folder })), { placeHolder: 'The host entry of the new session' });
   const input = host === undefined ? undefined : await askNameAndResume(host);
   if (input !== undefined) {
     await createWith(open, input);

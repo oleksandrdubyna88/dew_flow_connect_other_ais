@@ -1,5 +1,5 @@
 import type { Clock } from './credsMcpSession';
-import { terminalMatches } from './credsSessionContract';
+import { uniqueTitleMatch } from './credsSessionContract';
 import { classifyClose, endedMessage, SessionReconnect, stoppedMessage, type AttachResult, type CloseKind } from './sessionReconnect';
 
 /**
@@ -44,6 +44,13 @@ export type AttachAnswer =
 /** Why a message is said: the tries ran out, or the session ended with a code that no retry would mend. */
 export type SayWhy = 'gave-up' | 'ended' | 'stopped';
 
+/** The host entry of a session: what a terminal's title cannot give (it holds the entry's NAME). */
+export interface RowHost {
+  readonly hostEntryId: string;
+  /** The folder of the host entry ('' for none); `undefined` when it is not known. */
+  readonly folder: string | undefined;
+}
+
 export interface ReconnectDeps {
   readonly window: TerminalWindow;
   readonly clock: Clock;
@@ -53,8 +60,8 @@ export interface ReconnectDeps {
   readonly attach: (key: string) => Promise<AttachAnswer>;
   /** The one message after the last try, or after a close that is not a drop. */
   readonly say: (message: string, why: SayWhy, key?: string) => void;
-  /** The id of the host entry of the row of `key` (a session is the same session when its host entry and its name are the same, whatever row shows it); `undefined` when the row has none. */
-  readonly hostEntryOf: (key: string) => string | undefined;
+  /** The host entry of the row of `key`: its id (a session is the same session when its host entry and its name are the same, whatever row shows it) and its folder, which is what tells two host entries of one name apart in a terminal's title; `undefined` when the row has no host entry id. */
+  readonly hostOf: (key: string) => RowHost | undefined;
   /** The key of the row that now shows the session `session` of the host entry `hostEntryId`, or `undefined` when no row does. */
   readonly rowKeyOf: (hostEntryId: string, session: string) => string | undefined;
   /** See `ReconnectOptions.aliveMs`. */
@@ -65,7 +72,7 @@ interface Tracked {
   /** The key of the row that shows the session now: it moves when only the row changes (`sessionsChanged`). */
   key: string;
   /** The host entry of the session, as the row said when it was attached; with the name it is the identity that outlives a change of the row key. */
-  readonly hostEntryId: string | undefined;
+  readonly host: RowHost | undefined;
   readonly machine: SessionReconnect;
   readonly label: string;
   /** The `terminal` of creds' last answer for this session. */
@@ -118,7 +125,7 @@ export class SessionsReconnector {
   }
 
   private followOrForget(key: string, tracked: Tracked): void {
-    const now = tracked.hostEntryId === undefined ? undefined : this.deps.rowKeyOf(tracked.hostEntryId, tracked.label);
+    const now = tracked.host === undefined ? undefined : this.deps.rowKeyOf(tracked.host.hostEntryId, tracked.label);
     if (now === undefined || this.machines.has(now)) {
       this.forget(key, tracked);
 
@@ -142,7 +149,7 @@ export class SessionsReconnector {
       return known;
     }
     const tracked: Tracked = {
-      key, hostEntryId: this.deps.hostEntryOf(key), label: session, terminal, started: false, stoppedBecause: '', handAttaches: 0,
+      key, host: this.deps.hostOf(key), label: session, terminal, started: false, stoppedBecause: '', handAttaches: 0,
       machine: new SessionReconnect({
         clock: this.deps.clock, label: session, attach: () => this.attemptOf(tracked), onGiveUp: (message) => { this.deps.say(message, 'gave-up', tracked.key); },
         onStopped: () => { this.deps.say(stoppedMessage(session, tracked.stoppedBecause), 'stopped', tracked.key); },
@@ -188,13 +195,22 @@ export class SessionsReconnector {
     this.machines.delete(key);
   }
 
-  /** The session whose terminal this is: of the names that fit, the longest (an entry named like the end of another's). */
+  /**
+   * The session whose terminal this is. Of the names that fit, the longest wins (an entry named like the end of another's); two host entries that share a name and a session name have the same terminal text, and
+   * their folders in the title tell them apart; what a title cannot decide is no session (`uniqueTitleMatch`), so a close is never taken for the wrong session's. Two rows of ONE session (one host entry, one
+   * name) are one candidate.
+   */
   private find(name: string): [string, Tracked] | undefined {
-    const fits = [...this.machines.entries()].filter(([, tracked]) => terminalMatches(name, tracked.terminal));
+    const candidates = new Map<string, { readonly key: string; readonly tracked: Tracked; readonly terminal: string; readonly folder: string | undefined }>();
+    for (const [key, tracked] of this.machines) {
+      const identity = tracked.host === undefined ? key : `${tracked.host.hostEntryId}/${tracked.label}`;
+      if (!candidates.has(identity)) {
+        candidates.set(identity, { key, tracked, terminal: tracked.terminal, folder: tracked.host?.folder });
+      }
+    }
+    const found = uniqueTitleMatch(name, [...candidates.values()]);
 
-    fits.sort((left, right) => right[1].terminal.length - left[1].terminal.length);
-
-    return fits[0];
+    return found === undefined ? undefined : [found.key, found.tracked];
   }
 
   private kindOf(key: string, terminal: TerminalLike): CloseKind {

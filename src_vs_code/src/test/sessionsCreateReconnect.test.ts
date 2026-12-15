@@ -56,7 +56,7 @@ function rig(add?: (record: SavedRecord) => Promise<boolean>) {
   const said: string[] = [];
   const attaches: string[] = [];
   const reconnector = new SessionsReconnector({
-    window, clock, isSaved: (key) => key === KEY && added.length > 0, hostEntryOf: () => undefined, rowKeyOf: () => undefined, say: () => undefined,
+    window, clock, isSaved: (key) => key === KEY && added.length > 0, hostOf: () => undefined, rowKeyOf: () => undefined, say: () => undefined,
     attach: (key) => { attaches.push(key); return Promise.resolve({ kind: 'opened', terminal: TERMINAL }); },
   });
   const records = new ProvisionalRecords({
