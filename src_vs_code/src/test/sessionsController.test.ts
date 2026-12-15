@@ -111,3 +111,45 @@ test('a record added or removed redraws the view from what creds answered and as
   assert.deepEqual(asked.sort(), ['creds_folders', 'creds_list'], 'creds was asked once for each');
   assert.equal(one.isSaved('record:h1/mine'), false);
 });
+
+test('a read that was overtaken by a refresh does not overwrite the newer one: its late failure is not shown, and the rows are the newer ones', async () => {
+  const lists: ((outcome: CredsOutcome) => void)[] = [];
+  const call = (tool: string): CredsCall => ({
+    id: 1, tool, consent: false, cancel: () => undefined,
+    result: tool === 'creds_list' ? new Promise<CredsOutcome>((resolve) => { lists.push(resolve); }) : Promise.resolve<CredsOutcome>({ kind: 'ok', body: FOLDERS }),
+  });
+  const one = new SessionsController({ call, waiting: () => [] }, { terminalNames: () => [] }, () => undefined, () => undefined, { list: () => [RECORD] });
+
+  const older = one.items();
+  one.refresh();
+  const newer = one.items();
+  lists[1]?.({ kind: 'ok', body: HOSTS });
+  const newerRows = flat(await newer);
+  lists[0]?.({ kind: 'refused', error: 'No CredsForDevs window answered.', hint: 'Unlock the vault.' });
+  const olderRows = flat(await older);
+
+  assert.equal(one.readFailure(), undefined, 'the older read\'s failure is not the state of the view');
+  assert.ok(!olderRows.includes('problem:load'), 'the older call answers the newer rows, not its own failure');
+  assert.deepEqual(olderRows, newerRows);
+  assert.equal(one.isSaved('record:h1/mine'), true);
+});
+
+test('a removed record is gone for the reconnect also when the last read of creds failed after a good one: the retained tree is built again against the records now', async () => {
+  const held: SavedRecord[] = [RECORD];
+  let creds: CredsOutcome = { kind: 'ok', body: HOSTS };
+  const call = (tool: string): CredsCall => ({ id: 1, tool, consent: false, cancel: () => undefined, result: Promise.resolve<CredsOutcome>(tool === 'creds_list' ? creds : { kind: 'ok', body: FOLDERS }) });
+  const one = new SessionsController({ call, waiting: () => [] }, { terminalNames: () => [] }, () => undefined, () => undefined, { list: () => held });
+  await one.items();
+  assert.equal(one.isSaved('record:h1/mine'), true);
+  creds = { kind: 'refused', error: 'No CredsForDevs window answered.', hint: 'Unlock the vault.' };
+  one.refresh();
+  assert.ok(flat(await one.items()).includes('problem:load'), 'the read failed after a good one');
+
+  held.length = 0;
+  one.recordsChanged();
+  assert.ok(!flat(await one.items()).includes('record:h1/mine'), 'the row is gone');
+
+  assert.equal(one.isSaved('record:h1/mine'), false, 'a removed session is not saved: an exit 255 does not reconnect it');
+  assert.equal(one.targetOf('record:h1/mine'), undefined);
+  assert.equal(one.hostChoices().length, 1, 'the cached creds entries are kept: a new session can still be bound to a host');
+});

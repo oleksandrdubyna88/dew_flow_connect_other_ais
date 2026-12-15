@@ -78,6 +78,8 @@ const failureOf = (read: Read): string | undefined => (read.kind === 'failed' &&
 export class SessionsController {
   private loading: Promise<Read> | undefined;
   private tree: TreeResult | undefined;
+  /** What the last read that worked answered: kept so that a later read that fails can still build the creds half of the tree against the records of now. */
+  private lastGood: Kept | undefined;
   /** The records alone, built when the list of creds could not be read: they are still rows, and the reconnect still finds them. */
   private recordsTree: TreeResult | undefined;
   private entries: unknown;
@@ -96,8 +98,13 @@ export class SessionsController {
 
   /** The rows of the view. The first call reads; the next calls answer what was read, until {@link refresh}. */
   public async items(): Promise<readonly ViewItem[]> {
-    this.loading ??= this.read();
-    const read = await this.loading;
+    const loading = this.loading ?? this.read();
+    this.loading = loading;
+    const read = await loading;
+    if (this.loading !== loading) {
+      // A refresh began a newer read while this one waited, and creds may answer out of order: this one's result is not the state of the view. The caller gets the newer rows.
+      return this.items();
+    }
     this.failure = failureOf(read);
 
     return read.kind === 'failed' ? this.renderFailed(read.load) : this.render(read.kept);
@@ -175,6 +182,7 @@ export class SessionsController {
   private render(kept: Kept): readonly ViewItem[] {
     const tree = buildSessionsTree({ entries: kept.entries, folders: kept.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
     this.tree = tree;
+    this.lastGood = kept;
     this.recordsTree = undefined;
     this.entries = kept.entries;
     this.onTree();
@@ -182,10 +190,11 @@ export class SessionsController {
     return viewItems(this.client.waiting(), { kind: 'ready', tree, foldersNote: kept.foldersNote });
   }
 
-  /** The list could not be read: the problem, and the records of coai's own storage under it. The tree of the last good read is kept for the reconnect, not shown. */
+  /** The list could not be read: the problem, and the records of coai's own storage under it. The creds half of the last good read is kept for the reconnect (built again against the records of now), not shown. */
   private renderFailed(load: Load): readonly ViewItem[] {
     const records = buildRecordsTree(this.records.list(), this.host.terminalNames());
     this.recordsTree = records;
+    this.tree = this.lastGood === undefined ? this.tree : buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
     this.onTree();
 
     return viewItems(this.client.waiting(), load.kind === 'failed' ? { ...load, records } : load);
