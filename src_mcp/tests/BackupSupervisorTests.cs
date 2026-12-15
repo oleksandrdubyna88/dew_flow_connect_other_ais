@@ -183,8 +183,194 @@ public sealed class BackupSupervisorTests
         var first = await Run(bed, new InProcessHost(bed.Settings));
         var second = await Run(bed, new InProcessHost(bed.Settings));
 
+        first.Exit.Should().Be(0, $"{first.Reason}: {first.Sentence}");
+        second.Exit.Should().Be(0, $"{second.Reason}: {second.Sentence}");
+
         string.CompareOrdinal(second.RunId, first.RunId).Should().BePositive();
         BackupKit.Points(bed.Settings).Should().Equal(second.RunId, first.RunId);
+    }
+
+    private static BackupWorkerOptions StateReadingWorker(Bed bed, string runId) =>
+        BackupKit.Options(bed.Settings, runId, new BackupWorkerSeams(KnownDead: _ => true));
+
+    private static void PutRunning(Bed bed, string runId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        BackupStateStore.WriteState(bed.Layout, BackupState.Empty with { Running = new BackupRunning(runId, Environment.ProcessId, now, 0, default, "copying", 0, 0, now, now) });
+    }
+
+    /// <summary>
+    /// Reads the real file. What ends the trouble runs on the third refusal, so the order is fixed: no clock can make the file readable before the first read, or too late for the window.
+    /// </summary>
+    private static Func<string, string> ReadingTheFile_AndEndingTheTroubleOnTheThirdRefusal(Action end)
+    {
+        var refused = 0;
+
+        return file =>
+        {
+            try
+            {
+                return File.ReadAllText(file);
+            }
+            catch (IOException)
+            {
+                if (++refused == 3)
+                {
+                    end();
+                }
+
+                throw;
+            }
+        };
+    }
+
+    [Fact]
+    public async Task AStateFileThatIsMissingForAMoment_IsWaitedFor_NotTakenAsAnotherRunTakingOver()
+    {
+        // On Windows the supervisor replacing state.json can refuse a reader for an instant. The worker must not read that as "superseded".
+        using var bed = await Make();
+        var id = BackupKit.Id(5);
+        File.Delete(bed.Layout.State);
+
+        var state = BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMinutes(5), default, ReadingTheFile_AndEndingTheTroubleOnTheThirdRefusal(() => PutRunning(bed, id)));
+
+        state!.Running!.RunId.Should().Be(id, "the state came back with this run in it");
+    }
+
+    [Fact]
+    public async Task AStateThatWasReadIsTheAnswerAtOnce_AndOneThatNeverComesBackIsNotThisRuns()
+    {
+        using var bed = await Make();
+        PutRunning(bed, BackupKit.Id(6));
+        var clock = Stopwatch.StartNew();
+
+        BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(5))).Should().BeFalse("another run is current");
+        clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "a state that was read is the answer; nothing is waited for");
+
+        File.Delete(bed.Layout.State);
+        clock.Restart();
+        BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(6))).Should().BeFalse("a state that never comes back closes the run, as before");
+        clock.Elapsed.Should().BeGreaterThanOrEqualTo(BackupWorker.StateWait - TimeSpan.FromMilliseconds(5), "the worker's own check waits its whole window first");
+    }
+
+    private static Func<string, string> RefusingThenReading(int times, Func<Exception> refusal, Action<int>? seen = null)
+    {
+        var calls = 0;
+
+        return file =>
+        {
+            calls++;
+            seen?.Invoke(calls);
+            if (calls <= times)
+            {
+                throw refusal();
+            }
+
+            return File.ReadAllText(file);
+        };
+    }
+
+    [Theory]
+    [InlineData("io")]
+    [InlineData("denied")]
+    public async Task AReadThatIsRefusedAFewTimes_AsWindowsDoesWhileTheFileIsReplaced_IsTriedAgain_AndTheStateIsRead(string refusal)
+    {
+        using var bed = await Make();
+        var id = BackupKit.Id(5);
+        PutRunning(bed, id);
+        var calls = 0;
+        Func<Exception> refuse = refusal == "io" ? () => new IOException("The process cannot access the file because it is being used by another process.") : () => new UnauthorizedAccessException("Access to the path is denied.");
+
+        var state = BackupStateStore.ReadStateSettled(bed.Layout, BackupWorker.StateWait, default, RefusingThenReading(3, refuse, count => calls = count));
+
+        state!.Running!.RunId.Should().Be(id, "a refused read is waited out, not read as another run");
+        calls.Should().Be(4, "three refusals and the read that worked");
+    }
+
+    [Fact]
+    public async Task AReadThatIsRefusedForTheWholeWindow_IsNull_AndAStateThatIsNotTheShapeIsNullAtOnce()
+    {
+        using var bed = await Make();
+        var clock = Stopwatch.StartNew();
+
+        BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMilliseconds(60), default, _ => throw new IOException("held")).Should().BeNull();
+        clock.Elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(55), "the window was waited out");
+
+        clock.Restart();
+        BackupStateStore.ReadStateSettled(bed.Layout, BackupWorker.StateWait, default, _ => "{ not json").Should().BeNull();
+        clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "a damaged file does not get better by waiting");
+    }
+
+    [Fact]
+    public async Task AStateFileHeldWithNoSharing_ForAMoment_IsWaitedFor_AndTheStateIsRead()
+    {
+        // A real lock: FileShare.None refuses a second open on Windows and (through the runtime's advisory lock) on Linux alike.
+        using var bed = await Make();
+        var id = BackupKit.Id(5);
+        PutRunning(bed, id);
+        using var held = new FileStream(bed.Layout.State, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var state = BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMinutes(5), default, ReadingTheFile_AndEndingTheTroubleOnTheThirdRefusal(held.Dispose));
+
+        state!.Running!.RunId.Should().Be(id, "the lock ended inside the window and the file names this run");
+    }
+
+    /// <summary>
+    /// No clock decides this test: the token is cancelled already, and the state file is held for the whole test. A timer of 40 ms against the window of 500 ms failed once in CI, where a starved thread pool ran the timer
+    /// after the window had ended.
+    /// </summary>
+    [Fact]
+    public async Task ACancelledWorker_DoesNotSitOutTheWaitForAStateFile()
+    {
+        using var bed = await Make();
+        PutRunning(bed, BackupKit.Id(5));
+        using var held = new FileStream(bed.Layout.State, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var wait = () => BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(5)), new CancellationToken(canceled: true));
+
+        wait.Should().Throw<OperationCanceledException>("the worker's own token reaches the wait");
+    }
+
+    [Fact]
+    public async Task ATokenCancelledDuringTheWait_EndsIt_LongBeforeTheWindow()
+    {
+        using var bed = await Make();
+        using var cancel = new CancellationTokenSource();
+        var reads = 0;
+        var read = () => BackupStateStore.ReadStateSettled(
+            bed.Layout,
+            TimeSpan.FromMinutes(5),
+            cancel.Token,
+            _ =>
+            {
+                if (++reads == 3)
+                {
+                    cancel.Cancel();
+                }
+
+                throw new IOException("held");
+            });
+
+        read.Should().Throw<OperationCanceledException>();
+        reads.Should().Be(3, "the wait ends with the token, not at the end of its window");
+    }
+
+    [Fact]
+    public async Task ACancelledToken_ComesBeforeTheAnswerOfAWindowThatRanOut()
+    {
+        using var bed = await Make();
+        using var cancel = new CancellationTokenSource();
+        var read = () => BackupStateStore.ReadStateSettled(
+            bed.Layout,
+            TimeSpan.Zero,
+            cancel.Token,
+            _ =>
+            {
+                cancel.Cancel();
+                throw new IOException("held");
+            });
+
+        read.Should().Throw<OperationCanceledException>("the token was cancelled during the read; that is the answer, not a state that could not be read");
     }
 
     [Fact]
@@ -229,7 +415,8 @@ public sealed class BackupSupervisorTests
         BackupStateStore.ReadState(bed.Layout).Running.Should().BeNull();
         bed.Notices.Should().ContainSingle().Which.Subject.Should().Be("stalled");
         bed.Notices[0].Code.Should().Be(ServerNoticeCodes.BackupFailed);
-        (await Run(bed, new InProcessHost(bed.Settings))).Exit.Should().Be(0, "the next run takes the free lease and completes");
+        var next = await Run(bed, new InProcessHost(bed.Settings));
+        next.Exit.Should().Be(0, $"the next run takes the free lease and completes (reason {next.Reason}: {next.Sentence})");
     }
 
     [Fact]

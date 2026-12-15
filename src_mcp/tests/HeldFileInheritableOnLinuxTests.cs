@@ -114,14 +114,18 @@ public sealed class HeldFileInheritableOnLinuxTests : IDisposable
 
     [Fact]
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    public void ATakeWhoseStreamCannotBeMade_ClosesItsDescriptor_AndLeavesTheFileFree()
+    public async Task ATakeWhoseStreamCannotBeMade_ClosesItsDescriptor_AndLeavesTheFileFree()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "the native take is Linux's");
 
         var hold = LinuxHeldFile.TakeInheritable(LockFile, _ => throw new IOException("the stream could not be made"));
 
         hold.Should().BeOfType<Hold.Unusable>().Which.Cause.Message.Should().Contain("the stream could not be made");
-        HeldFile.Probe(LockFile).Should().Be(LockProbe.Free, "the descriptor leaked with its flock: nobody else can take the file until this process exits");
+        // Free is waited for, a short time, and not asked once. O_CLOEXEC closes a descriptor at exec, not at fork: a process that a test on another thread forks between our open and our close holds
+        // a copy of the open file description until its own exec, and the flock lives on for that moment after our close (run 49505767815: Held once, Free a moment later). A descriptor that REALLY
+        // leaked is never free, so a leak still fails here, after the wait.
+        (await Polls.Until(() => HeldFile.Probe(LockFile) == LockProbe.Free, TimeSpan.FromSeconds(2)))
+            .Should().BeTrue("the descriptor leaked with its flock: nobody else can take the file until this process exits");
     }
 
     /// <summary>
