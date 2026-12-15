@@ -100,6 +100,8 @@ export class CredsMcpClient {
   private readonly clock: Clock;
   private session: Promise<CredsSession | CredsOutcome> | undefined;
   private live: CredsSession | undefined;
+  /** Sessions that were let go of (a failed handshake, a dropped one) and whose tree may still be on its way out: `stop()` waits for them. Ended ones leave it each time a session is let go of. */
+  private retiring: readonly CredsSession[] = [];
   private tail: Promise<unknown> = Promise.resolve();
   private nextId = 1;
   private ahead = 0;
@@ -177,10 +179,10 @@ export class CredsMcpClient {
    * editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
    */
   public stop(): Promise<void> {
-    const ended = this.live?.stop() ?? Promise.resolve();
+    const ended = [...this.retiring, ...(this.live === undefined ? [] : [this.live])].map((session) => session.stop());
     this.closeAll();
 
-    return ended;
+    return Promise.all(ended).then(() => undefined);
   }
 
   private closeAll(): void {
@@ -374,6 +376,7 @@ export class CredsMcpClient {
   }
 
   private forget(session: CredsSession): void {
+    this.retiring = [...this.retiring.filter((one) => !one.isEnded), ...(session.isEnded ? [] : [session])];
     if (this.live === session) {
       this.live = undefined;
       this.session = undefined;

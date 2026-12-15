@@ -498,6 +498,21 @@ test('E2S-13b: stop() answers only when the tree is gone, also when the child it
   assert.equal(alive(grandchild), false, 'the descendant ended before stop() answered');
 });
 
+test('E2S-13c: stop() also waits for a child that was let go of earlier (an initialize that timed out): its tree is gone when stop() answers', async (t) => {
+  const { client, clock, received } = rig(t, ['--silent', '--grandchild', '--ignore-term']);
+  const call = client.call('creds_list');
+  await until('the child is started', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+
+  clock.advance(30_000);
+  const outcome = await call.result;
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'silent', 'the handshake timed out and the child was let go of');
+  await client.stop();
+
+  assert.equal(alive(child), false, 'the child that was let go of ended before stop() answered');
+  assert.equal(alive(grandchild), false, 'its descendant ended before stop() answered');
+});
+
 test('E2S-13: stop() answers only when the tree is gone: a child that ignores SIGTERM has had SIGKILL by then, with no timer left to do it', async (t) => {
   const { client, received } = rig(t, ['--grandchild', '--ignore-term']);
   await client.call('creds_list').result;
