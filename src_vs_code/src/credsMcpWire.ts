@@ -113,8 +113,9 @@ export function readLine(line: string): WireMessage {
 /** The version that every message of the wire carries: an object without it, or with another one, is not a message of this protocol. */
 const JSONRPC_VERSION = '2.0';
 
-const messageOf = (message: Record<string, unknown>): WireMessage =>
-  (message.jsonrpc === JSONRPC_VERSION ? asRequest(message) ?? asError(message) ?? asResult(message) ?? IGNORED : IGNORED);
+const kindOf = (message: Record<string, unknown>): WireMessage => asRequest(message) ?? asError(message) ?? asResult(message) ?? IGNORED;
+
+const messageOf = (message: Record<string, unknown>): WireMessage => (message.jsonrpc === JSONRPC_VERSION ? kindOf(message) : IGNORED);
 
 /** The id and the reply that a message of the child is, when it answers one of our requests. */
 export function replyOf(message: WireMessage): { readonly id: number; readonly reply: Reply } | undefined {
