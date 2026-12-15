@@ -1,6 +1,6 @@
 import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
-import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionMode, type SessionStart } from './credsSessionContract';
+import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionCallArgs, type SessionMode, type SessionStart } from './credsSessionContract';
 import type { PendingRecord } from './sessionRecordConfirm';
 import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecord, type SavedRecords } from './sessionRecords';
 import type { SavedStart } from './sessionsTmux';
@@ -31,6 +31,8 @@ export interface CreateInput {
   readonly user?: string | undefined;
   /** A UUID of an earlier Claude session; absent for a new one. */
   readonly resumeId?: string | undefined;
+  /** The folder of the host entry ('' for none), as the list of creds shows it: not stored and not sent, it only tells the terminal of this session from another host entry's of the same name. */
+  readonly hostFolder?: string | undefined;
 }
 
 /** The checks of a new session, in order; the first that fails gives its sentence. */
@@ -66,6 +68,8 @@ export interface CommandResult {
   readonly pending?: PendingRecord | undefined;
   /** The Claude session id that a resume read (a UUID, lower case): the record of the session keeps it. */
   readonly learnedId?: string | undefined;
+  /** True when the call ended because coai gave up waiting (a deadline or a cancel): creds may still answer it, and a late answer is this call's. */
+  readonly gaveUp?: boolean | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -98,6 +102,16 @@ export const rowIdOf = (row: unknown): string | undefined => (isObject(row) && t
 /** The start of a new session: Claude Code, resuming the id when there is one. */
 const newStart = (resumeId: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', resumeId?.toLowerCase()) });
 
+/** The arguments that the create of `input` sends to `creds_open_terminal`, or `undefined` when the input is refused before any call: what a late answer of that call carries back, so that the answer is known for the call it answers (`sessionsLate.ts`). */
+export function createCallArgs(input: CreateInput): SessionCallArgs | undefined {
+  const built = refusalOf(input) === undefined ? sessionArgs(input.hostEntryId, input.sessionName, 'create-or-attach', newStart(input.resumeId)) : undefined;
+
+  return built?.kind === 'args' ? built.args : undefined;
+}
+
+/** The folder of a pending record, as a field that is there only when it is known. */
+const optionalFolder = (folder: string | undefined): { readonly hostFolder?: string } => (folder === undefined ? {} : { hostFolder: folder });
+
 /** What a person is told when the session is opened and saved in coai. */
 export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal. The session “${name}” is saved in coai (not in creds) once its terminal has stayed up for a few seconds; a new session starts Claude Code there, an existing one is only attached.`;
 
@@ -123,7 +137,7 @@ export async function createSession(port: CredsPort, input: CreateInput): Promis
   }
   const record = recordOfInput(input);
 
-  return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true } };
+  return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
 }
 
 const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
@@ -136,14 +150,21 @@ const credsOnlySentence = (leaf: SessionLeaf): string =>
 const bothSentence = (leaf: SessionLeaf): string =>
   `The record of “${leaf.name}” is removed from coai, but the row stays because creds still has the entry “${leaf.entryName}”. Remove that entry in creds to remove the row. ${SESSION_UNTOUCHED}`;
 
+/** What remove needs of the saves that are still waiting for the proof of their terminal: the pending save of one host entry and session is called off. */
+export interface PendingSaves {
+  readonly cancel: (hostEntryId: string, sessionName: string) => void;
+}
+
 /**
  * Remove: what it does depends on where the session is saved. A coai record is deleted. A creds entry is never deleted by coai (the sentence says to do it in creds). A session in both loses its coai
  * record only. No call is made to creds, and the tmux session on the host is never touched.
  */
-export async function removeSession(records: SavedRecords, leaf: SessionLeaf): Promise<CommandResult> {
+export async function removeSession(records: SavedRecords, leaf: SessionLeaf, pending: PendingSaves): Promise<CommandResult> {
   if (leaf.source === 'creds') {
     return { sentence: credsOnlySentence(leaf), changed: false };
   }
+  // Called off BEFORE the write: a confirmation that fires while the removal is stored would write the record back.
+  pending.cancel(leaf.hostEntryId, leaf.name);
   const removed = await records.remove(leaf.hostEntryId, leaf.name);
   if (!removed) {
     return { sentence: `There is no record of “${leaf.name}” in coai any more. Refresh the view.`, changed: false };
@@ -283,13 +304,16 @@ function reconnectAnswer(attached: Attached): ReconnectAttach {
 /** The failures that a retry may mend: a deadline, a child of creds that ended, a child that did not answer. Everything else (a refusal, a cancel, no creds MCP, an older creds, an answer not understood) is not. */
 const TRANSIENT: ReadonlySet<string> = new Set(['deadline', 'closed', 'silent']);
 
+/** Whether the call ended because coai stopped waiting (its deadline, or a cancel): creds may still answer it. A refusal or a failure of any other kind is an answer, or no call at all. */
+const gaveUp = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'failed' && (outcome.why === 'deadline' || outcome.why === 'cancelled');
+
 const isTransient = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'failed' && TRANSIENT.has(outcome.why);
 
 /** An outcome that is not a success as a result: its sentence, and the "update creds" flag when the creds is older than the session road. */
 function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult {
   const update = outcome.kind === 'failed' ? outcome.why === 'too-old-argument' : isOldWindowRefusal(outcome.error);
 
-  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}) };
+  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}), ...(gaveUp(outcome) ? { gaveUp: true } : {}) };
 }
 
 /** The sentence when no Claude session id was found: the command attaches and says so. */

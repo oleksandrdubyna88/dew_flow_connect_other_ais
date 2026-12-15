@@ -42,6 +42,8 @@ export interface HostChoice {
   readonly name: string;
   /** The user of the host entry, when it has one: shown with the session. */
   readonly user?: string | undefined;
+  /** The folder of the host entry ('' for none): it is in the title of the terminal that creds opens, so it tells this host entry from another of the same name. */
+  readonly folder: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -58,7 +60,10 @@ function listOf(body: unknown): readonly unknown[] {
 /** The host choice an `ssh` entry makes, when it has an id and a name. */
 const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.kind === 'ssh' ? named(one) : undefined);
 
-const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name } : undefined);
+/** The user of a host entry as a field that is there only when it is a nonempty text. */
+const userOf = (one: Record<string, unknown>): { readonly user?: string } => (typeof one.user === 'string' && one.user !== '' ? { user: one.user } : {});
+
+const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name, folder: typeof one.folder === 'string' ? one.folder : '', ...userOf(one) } : undefined);
 
 /** What the controller needs of the records of coai's own storage. */
 export interface RecordsSource {
@@ -139,6 +144,13 @@ export class SessionsController {
   /** The key (row id) of the session `session` on the host entry `hostEntryId`, or `undefined` when the view has none: a terminal that opened late is tracked by it. */
   public rowKeyOf(hostEntryId: string, session: string): string | undefined {
     return this.sessions().find((one) => one.hostEntryId === hostEntryId && one.name === session)?.id;
+  }
+
+  /** The host entry of the session of a row (its id and its folder), or `undefined` when the row is gone or has no host entry id (a creds entry whose VM is a folder): what keeps a session the same session when only its row key changes, and what tells two host entries of one name apart in a terminal's title. */
+  public hostOfRow(key: string): { readonly hostEntryId: string; readonly folder: string | undefined } | undefined {
+    const session = this.sessionOfRow(key);
+
+    return session === undefined || session.hostEntryId === '' ? undefined : { hostEntryId: session.hostEntryId, folder: session.hostFolder };
   }
 
   /** Whether the session with this key (the id of its row, `session:<entry id>` or `record:<host entry id>/<session>`) is still a row of the view (a creds entry or a coai record). */

@@ -1,7 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readSavedStart, type SavedStart } from '../sessionsTmux';
+import { readSavedStart, readTmux, wordsOf, type SavedStart } from '../sessionsTmux';
 
 /**
  * What a saved command starts (creds plan section 16, epoch 4 E2): the saved text is READ into the structured fields of creds' `start` request, and never sent as a command line.
@@ -66,4 +66,60 @@ test('backslashes: inside double quotes only \\$ \\` \\" \\\\ and a newline are 
   assert.equal(at(`"/srv/a${BS}$q"`), '/srv/a$q', 'a double-quoted backslash-dollar is a dollar sign');
   assert.equal(at(`/srv/a${BS}q`), '/srv/aq', 'the control: an unquoted backslash keeps the next character');
   assert.equal(at(`'/srv/a${BS}q'`), `/srv/a${BS}q`, 'the control: single quotes keep everything');
+});
+
+// ── SESSIONS-9, 10 and 11: the reading of the saved text is complete, or it answers "other" ────────────────────────────────────────────────────────────────
+
+const BACKSLASH = '\\';
+const NEWLINE = '\n';
+const folderIn = (command: string): string | undefined => {
+  const start = readSavedStart(command);
+
+  return start.kind === 'claude' ? start.folder : undefined;
+};
+
+test('SESSIONS-9: a backslash and a newline inside double quotes are removed, as the shell removes them, so the folder is one folder; \\q stays \\q', () => {
+  const at = (folder: string): string | undefined => folderIn(`tmux new-session -A -s work -c ${folder} claude`);
+
+  assert.equal(at(`"/srv/a${BACKSLASH}${NEWLINE}b"`), '/srv/ab');
+  assert.equal(at(`"/srv/a${BACKSLASH}q"`), `/srv/a${BACKSLASH}q`, 'the control: a double-quoted backslash-q keeps its backslash');
+  assert.equal(at(`/srv/a${BACKSLASH}${NEWLINE}b`), '/srv/ab', 'outside quotes a backslash and a newline are a line continuation, which the shell removes too');
+  assert.deepEqual(readTmux(`tmux new -s "wo${BACKSLASH}${NEWLINE}rk" claude`), { kind: 'named', name: 'work' });
+  assert.deepEqual(wordsOf(`a "b${BACKSLASH}${NEWLINE}c"`), ['a', 'bc']);
+});
+
+test('SESSIONS-10: syntax that the reader does not consume to its end (an unclosed quote, a trailing backslash) is not read: no Claude start is guessed from the words before it, and the tmux reading says so', () => {
+  for (const command of ['tmux new -s work "claude', "tmux new -s work 'claude", `tmux new -s work claude${BACKSLASH}`, 'tmux new -s work -c "/srv/app claude']) {
+    assert.deepEqual(readSavedStart(command), { kind: 'other' }, command);
+    assert.deepEqual(readTmux(command), { kind: 'unreadable' }, command);
+  }
+  assert.equal(wordsOf('tmux new -s work "claude'), undefined, 'the words of an unclosed quote are not a list of words');
+  assert.deepEqual(readSavedStart('tmux new -s work "claude"'), { kind: 'claude' }, 'the control: the same words with the quote closed');
+  assert.deepEqual(readTmux('echo "no tmux in this one'), { kind: 'none' }, 'broken text that does not start tmux is not a tmux session either');
+  assert.deepEqual(readSavedStart('tmux attach -t work "x'), { kind: 'other' });
+});
+
+test('SESSIONS-11: tmux is a command, not the argument of another command: "echo tmux new -s work claude" is no session and starts nothing; the supported ways to reach tmux still are', () => {
+  for (const command of ['echo tmux new -s work claude', "echo '&&' tmux new -s work claude", 'echo hi; echo tmux new -s work claude', 'printf %s tmux new -s work claude', 'ls tmux attach -t work']) {
+    assert.deepEqual(readTmux(command), { kind: 'none' }, command);
+    assert.deepEqual(readSavedStart(command), { kind: 'none' }, command);
+  }
+  const named = (name: string) => ({ kind: 'named', name });
+  const reached: readonly (readonly [string, unknown])[] = [
+    ['cd work && tmux new -s work claude', named('work')],
+    ['cd work || tmux new -s work claude', named('work')],
+    ['cd work ; tmux new -s work claude', named('work')],
+    [`cd work${NEWLINE}tmux new -s work claude`, named('work')],
+    ['FOO=1 tmux new -s work claude', named('work')],
+    ['exec tmux new -s work claude', named('work')],
+    ['env TERM=xterm tmux new -s work claude', named('work')],
+    ['/usr/bin/tmux new -s work claude', named('work')],
+    [`tmux new -s work claude${NEWLINE}`, named('work')],
+  ];
+  for (const [command, reading] of reached) {
+    assert.deepEqual(readTmux(command), reading, command);
+  }
+  assert.deepEqual(readSavedStart('cd work && tmux new -s work claude'), { kind: 'claude' });
+  assert.deepEqual(readSavedStart(`tmux new -s work claude${NEWLINE}`), { kind: 'claude' }, 'a newline at the end of the text is not another command');
+  assert.deepEqual(readSavedStart(`tmux new -s work claude${NEWLINE}rm -rf x`), { kind: 'other' }, 'a second command line is not part of the first');
 });

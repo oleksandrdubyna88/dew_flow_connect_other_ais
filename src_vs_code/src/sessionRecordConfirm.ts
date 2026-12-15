@@ -1,5 +1,5 @@
 import type { Clock } from './credsMcpSession';
-import { terminalMatches } from './credsSessionContract';
+import { uniqueTitleMatch } from './credsSessionContract';
 import { reasonFor } from './sessionReconnect';
 import type { SavedRecord } from './sessionRecords';
 import type { TerminalLike, TerminalWindow } from './sessionsReconnector';
@@ -27,6 +27,8 @@ export interface PendingRecord {
   readonly reused: boolean;
   /** True when the open asked for Claude Code (a `start`): a 127 then means that `claude` was not found. */
   readonly started: boolean;
+  /** The folder of the host entry ('' for none), when it is known: the title of the terminal holds the entry's name and this folder, never its id, so it is what tells two host entries of one name apart. */
+  readonly hostFolder?: string | undefined;
 }
 
 /** What a confirmation tells: the record that was written, the terminal's name from creds' answer, whether the terminal is still open, and whether the open asked for Claude Code. */
@@ -85,6 +87,7 @@ export const notWrittenMessage = (name: string, terminalOpen: boolean): string =
 /** A record that is being written and handed over: the closes of its terminal that came meanwhile. */
 interface Confirming {
   readonly terminal: string;
+  readonly folder: string | undefined;
   readonly closes: readonly TerminalLike[];
 }
 
@@ -117,6 +120,11 @@ export class ProvisionalRecords {
     this.waiting.set(key, { pending, terminal, timer });
   }
 
+  /** A removal of the record of this host entry and session: the save that still waits for the proof of its terminal is called off, so the confirmation does not write the record back. Another session's save, and a later start for this one, are not touched. */
+  public cancel(hostEntryId: string, sessionName: string): void {
+    this.forget(`${hostEntryId}/${sessionName}`);
+  }
+
   /** The window ends: nothing is written, no timer or listener is left. */
   public dispose(): void {
     this.subscription.dispose();
@@ -142,7 +150,7 @@ export class ProvisionalRecords {
   private async confirm(held: { readonly pending: PendingRecord; readonly terminal: string }, alive: boolean): Promise<void> {
     const watch = Symbol(held.terminal);
     if (alive) {
-      this.confirming.set(watch, { terminal: held.terminal, closes: [] });
+      this.confirming.set(watch, { terminal: held.terminal, folder: held.pending.hostFolder, closes: [] });
     }
     try {
       if (await this.written(held.pending.record)) {
@@ -187,17 +195,29 @@ export class ProvisionalRecords {
     this.deps.say(notWrittenMessage(name, alive && this.closesOf(watch).length === 0));
   }
 
-  /** A terminal closed: when it is one of the waiting sessions', a failing number drops the record, anything else confirms it; when its record is being written, the close is kept for after the arming. */
+  /**
+   * A terminal closed: when it is one of the waiting sessions', a failing number drops the record, anything else confirms it; when its record is being written, the close is kept for after the arming.
+   * The title names an entry and a folder, not a host entry id: of two sessions that answer to it, only the folder decides (`uniqueTitleMatch`), and a close that cannot be told apart is nobody's.
+   */
   private closed(closing: TerminalLike): void {
-    const found = [...this.waiting.entries()].find(([, held]) => terminalMatches(closing.name, held.terminal));
+    const found = uniqueTitleMatch(closing.name, [...this.waiting.entries()].map(([key, held]) => ({ key, terminal: held.terminal, folder: held.pending.hostFolder })));
     if (found === undefined) {
-      [...this.confirming].filter(([, one]) => terminalMatches(closing.name, one.terminal)).forEach(([watch, one]) => { this.confirming.set(watch, { ...one, closes: [...one.closes, closing] }); });
+      this.keepWhileWriting(closing);
 
       return;
     }
-    const held = this.forget(found[0]);
+    const held = this.forget(found.key);
     if (held !== undefined) {
       this.settle(held, closing.exitStatus?.code);
+    }
+  }
+
+  /** The close of a terminal whose record is being written: kept for after the arming (only for the one confirmation that the title names). */
+  private keepWhileWriting(closing: TerminalLike): void {
+    const writing = uniqueTitleMatch(closing.name, [...this.confirming.entries()].map(([watch, one]) => ({ watch, terminal: one.terminal, folder: one.folder })));
+    const one = writing === undefined ? undefined : this.confirming.get(writing.watch);
+    if (writing !== undefined && one !== undefined) {
+      this.confirming.set(writing.watch, { ...one, closes: [...one.closes, closing] });
     }
   }
 

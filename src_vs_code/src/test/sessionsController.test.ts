@@ -153,3 +153,34 @@ test('a removed record is gone for the reconnect also when the last read of cred
   assert.equal(one.targetOf('record:h1/mine'), undefined);
   assert.equal(one.hostChoices().length, 1, 'the cached creds entries are kept: a new session can still be bound to a host');
 });
+
+// ── SESSIONS-5: the create picker keeps the user of the host entry ───────────────────────────────────────────────────────────────────────────────────────────────
+
+test('SESSIONS-5: a host choice carries the host entry\'s user when it is a nonempty text, and has no user field when it is missing, empty or not a text', async () => {
+  const one = controller([
+    { id: 'h1', name: 'with-user', kind: 'ssh', user: 'dev' },
+    { id: 'h2', name: 'no-user', kind: 'ssh' },
+    { id: 'h3', name: 'empty-user', kind: 'ssh', user: '' },
+    { id: 'h4', name: 'number-user', kind: 'ssh', user: 7 },
+  ]);
+  await one.items();
+
+  const choices = one.hostChoices();
+
+  assert.deepEqual(choices, [{ id: 'h1', name: 'with-user', folder: '', user: 'dev' }, { id: 'h2', name: 'no-user', folder: '' }, { id: 'h3', name: 'empty-user', folder: '' }, { id: 'h4', name: 'number-user', folder: '' }]);
+  assert.equal('user' in choices[1], false, 'an absent user is absent, not undefined');
+});
+
+test('SESSIONS-7: the host entry of a row is what keeps a session the same session when only its row key changes: a creds row and a record row of one session name the same host entry; an unknown row names none', async () => {
+  const { one } = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? [...HOSTS, SAVED] : FOLDERS }), []);
+  await one.items();
+
+  assert.equal(one.hostOfRow('session:t1')?.hostEntryId, 'h1');
+  assert.equal(one.hostOfRow('session:other'), undefined);
+
+  const withRecord = withRecords((tool) => ({ kind: 'ok', body: tool === 'creds_list' ? HOSTS : FOLDERS }), [RECORD]);
+  await withRecord.one.items();
+
+  assert.equal(withRecord.one.hostOfRow('record:h1/mine')?.hostEntryId, 'h1');
+  assert.equal(withRecord.one.rowKeyOf('h1', 'mine'), 'record:h1/mine');
+});

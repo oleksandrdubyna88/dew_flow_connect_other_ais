@@ -1,5 +1,5 @@
 import type { Clock } from './credsMcpSession';
-import { terminalMatches } from './credsSessionContract';
+import { uniqueTitleMatch, type TitleIdentity } from './credsSessionContract';
 import { classifyClose, endedMessage, SessionReconnect, stoppedMessage, type AttachResult, type CloseKind } from './sessionReconnect';
 
 /**
@@ -44,6 +44,13 @@ export type AttachAnswer =
 /** Why a message is said: the tries ran out, or the session ended with a code that no retry would mend. */
 export type SayWhy = 'gave-up' | 'ended' | 'stopped';
 
+/** The host entry of a session: what a terminal's title cannot give (it holds the entry's NAME). */
+export interface RowHost {
+  readonly hostEntryId: string;
+  /** The folder of the host entry ('' for none); `undefined` when it is not known. */
+  readonly folder: string | undefined;
+}
+
 export interface ReconnectDeps {
   readonly window: TerminalWindow;
   readonly clock: Clock;
@@ -53,11 +60,19 @@ export interface ReconnectDeps {
   readonly attach: (key: string) => Promise<AttachAnswer>;
   /** The one message after the last try, or after a close that is not a drop. */
   readonly say: (message: string, why: SayWhy, key?: string) => void;
+  /** The host entry of the row of `key`: its id (a session is the same session when its host entry and its name are the same, whatever row shows it) and its folder, which is what tells two host entries of one name apart in a terminal's title; `undefined` when the row has no host entry id. */
+  readonly hostOf: (key: string) => RowHost | undefined;
+  /** The key of the row that now shows the session `session` of the host entry `hostEntryId`, or `undefined` when no row does. */
+  readonly rowKeyOf: (hostEntryId: string, session: string) => string | undefined;
   /** See `ReconnectOptions.aliveMs`. */
   readonly aliveMs?: number;
 }
 
 interface Tracked {
+  /** The key of the row that shows the session now: it moves when only the row changes (`sessionsChanged`). */
+  key: string;
+  /** The host entry of the session, as the row said when it was attached; with the name it is the identity that outlives a change of the row key. */
+  readonly host: RowHost | undefined;
   readonly machine: SessionReconnect;
   readonly label: string;
   /** The `terminal` of creds' last answer for this session. */
@@ -68,6 +83,15 @@ interface Tracked {
   stoppedBecause: string;
   /** Counts the attaches by hand ({@link SessionsReconnector.attached}): an automatic attach that began before the latest one does not change the tracking when it answers. */
   handAttaches: number;
+}
+
+/** What two rows of one session share (its host entry and name); a session with no host entry id stands for its row. */
+const identityOf = (key: string, tracked: Tracked): string => (tracked.host === undefined ? key : `${tracked.host.hostEntryId}/${tracked.label}`);
+
+/** A tracked session as the title of a terminal can name it. */
+interface Candidate extends TitleIdentity {
+  readonly key: string;
+  readonly tracked: Tracked;
 }
 
 /** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
@@ -100,13 +124,25 @@ export class SessionsReconnector {
     tracked.machine.openedByPerson();
   }
 
-  /** The tree was read again: a session that is no longer saved stops its tries. */
+  /** The tree was read again: a session that is no longer saved stops its tries; one that is saved under another row key (a creds entry came or went, the record stayed) is followed to that row. */
   public sessionsChanged(): void {
-    for (const [key, tracked] of this.machines) {
+    for (const [key, tracked] of [...this.machines]) {
       if (!this.deps.isSaved(key)) {
-        this.forget(key, tracked);
+        this.followOrForget(key, tracked);
       }
     }
+  }
+
+  private followOrForget(key: string, tracked: Tracked): void {
+    const now = tracked.host === undefined ? undefined : this.deps.rowKeyOf(tracked.host.hostEntryId, tracked.label);
+    if (now === undefined || this.machines.has(now)) {
+      this.forget(key, tracked);
+
+      return;
+    }
+    this.machines.delete(key);
+    tracked.key = now;
+    this.machines.set(now, tracked);
   }
 
   /** The window ends: every timer is cleared and no try is made again. */
@@ -121,27 +157,29 @@ export class SessionsReconnector {
     if (known !== undefined) {
       return known;
     }
-    const machine = new SessionReconnect({
-      clock: this.deps.clock, label: session, attach: () => this.attemptOf(key), onGiveUp: (message) => { this.deps.say(message, 'gave-up', key); },
-      onStopped: () => { this.deps.say(stoppedMessage(session, this.machines.get(key)?.stoppedBecause ?? ''), 'stopped', key); },
-      ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
-    });
-    const tracked: Tracked = { label: session, terminal, machine, started: false, stoppedBecause: '', handAttaches: 0 };
+    const tracked: Tracked = {
+      key, host: this.deps.hostOf(key), label: session, terminal, started: false, stoppedBecause: '', handAttaches: 0,
+      machine: new SessionReconnect({
+        clock: this.deps.clock, label: session, attach: () => this.attemptOf(tracked), onGiveUp: (message) => { this.deps.say(message, 'gave-up', tracked.key); },
+        onStopped: () => { this.deps.say(stoppedMessage(session, tracked.stoppedBecause), 'stopped', tracked.key); },
+        ...(this.deps.aliveMs === undefined ? {} : { aliveMs: this.deps.aliveMs }),
+      }),
+    };
     this.machines.set(key, tracked);
 
     return tracked;
   }
 
   /** The attach of a machine: its terminal's name is kept from the answer, so the next close is found under the name creds gave this time. */
-  private async attemptOf(key: string): Promise<AttachResult> {
-    const begun = this.handAttachesOf(key);
-    const answer = await this.deps.attach(key);
-    const tracked = this.machines.get(key);
-    if (tracked === undefined || answer.kind === 'failed' || this.handAttachedSince(tracked, begun)) {
+  private async attemptOf(owner: Tracked): Promise<AttachResult> {
+    const begun = owner.handAttaches;
+    const answer = await this.deps.attach(owner.key);
+    // The answer belongs to the tracking that asked: a session that was forgotten and made again has another object under the same key, and its counter may be at the same number.
+    if (this.machines.get(owner.key) !== owner || answer.kind === 'failed' || this.handAttachedSince(owner, begun)) {
       return 'failed';
     }
 
-    return this.recordAnswer(tracked, answer);
+    return this.recordAnswer(owner, answer);
   }
 
   private recordAnswer(tracked: Tracked, answer: Exclude<AttachAnswer, { kind: 'failed' }>): AttachResult {
@@ -156,12 +194,8 @@ export class SessionsReconnector {
     return 'opened';
   }
 
-  private handAttachesOf(key: string): number | undefined {
-    return this.machines.get(key)?.handAttaches;
-  }
-
   /** A person's attach since this try began owns the tracking now; the machine drops the answer of this try (its epoch moved), and so does the terminal name here. */
-  private handAttachedSince(tracked: Tracked, begun: number | undefined): boolean {
+  private handAttachedSince(tracked: Tracked, begun: number): boolean {
     return tracked.handAttaches !== begun;
   }
 
@@ -170,13 +204,26 @@ export class SessionsReconnector {
     this.machines.delete(key);
   }
 
-  /** The session whose terminal this is: of the names that fit, the longest (an entry named like the end of another's). */
+  /**
+   * The session whose terminal this is. Of the names that fit, the longest wins (an entry named like the end of another's); two host entries that share a name and a session name have the same terminal text, and
+   * their folders in the title tell them apart; what a title cannot decide is no session (`uniqueTitleMatch`), so a close is never taken for the wrong session's. Two rows of ONE session (one host entry, one
+   * name) are one candidate.
+   */
   private find(name: string): [string, Tracked] | undefined {
-    const fits = [...this.machines.entries()].filter(([, tracked]) => terminalMatches(name, tracked.terminal));
+    const found = uniqueTitleMatch(name, this.candidates());
 
-    fits.sort((left, right) => right[1].terminal.length - left[1].terminal.length);
+    return found === undefined ? undefined : [found.key, found.tracked];
+  }
 
-    return fits[0];
+  /** The tracked sessions as a title can tell them apart: one candidate for each session (host entry and name); a session with no host entry id stands for its row. */
+  private candidates(): readonly Candidate[] {
+    const bySession = new Map<string, Candidate>();
+    for (const [key, tracked] of this.machines) {
+      const identity = identityOf(key, tracked);
+      bySession.set(identity, bySession.get(identity) ?? { key, tracked, terminal: tracked.terminal, folder: tracked.host?.folder });
+    }
+
+    return [...bySession.values()];
   }
 
   private kindOf(key: string, terminal: TerminalLike): CloseKind {

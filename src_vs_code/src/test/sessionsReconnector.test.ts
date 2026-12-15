@@ -60,7 +60,7 @@ function rig(options: { readonly answers?: readonly AttachAnswer[]; readonly sav
   const saved = options.saved ?? (() => true);
   let isSaved = saved;
   const reconnector = new SessionsReconnector({
-    window, clock, isSaved: (key) => key === KEY && isSaved(), say: (message, why, key) => { messages.push([why, message]); keys.push(key); },
+    window, clock, isSaved: (key) => key === KEY && isSaved(), hostOf: () => undefined, rowKeyOf: () => undefined, say: (message, why, key) => { messages.push([why, message]); keys.push(key); },
     attach: (key) => { attaches.push(key); return Promise.resolve(options.answers?.[attaches.length - 1] ?? { kind: 'opened', terminal: ANSWER }); },
   });
   const terminal = (name: string, exitStatus?: TerminalLike['exitStatus']): TerminalLike => ({ name, exitStatus });
@@ -276,7 +276,7 @@ test('an automatic attach that answers after the person attached by hand does no
   const answers: ((answer: AttachAnswer) => void)[] = [];
   const attaches: string[] = [];
   const reconnector = new SessionsReconnector({
-    window, clock, isSaved: () => true, say: () => undefined,
+    window, clock, isSaved: () => true, hostOf: () => undefined, rowKeyOf: () => undefined, say: () => undefined,
     attach: (key) => { attaches.push(key); return new Promise<AttachAnswer>((resolve) => { answers.push(resolve); }); },
   });
   reconnector.attached(KEY, 'work', 'vm1 [first]');
@@ -294,4 +294,151 @@ test('an automatic attach that answers after the person attached by hand does no
   await flush();
 
   assert.equal(attaches.length, 2, 'the drop of the terminal the person attached is seen: it is still tracked under its own name');
+});
+
+test('SESSIONS-8: an automatic attach that answers after its session was forgotten and made again does not write into the new tracking, even when both have counted one attach by hand', async () => {
+  const clock = new FakeClock();
+  const closes = new Set<(terminal: TerminalLike) => void>();
+  const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
+  const answers: ((answer: AttachAnswer) => void)[] = [];
+  const attaches: string[] = [];
+  let saved = true;
+  const reconnector = new SessionsReconnector({
+    window, clock, isSaved: () => saved, hostOf: () => undefined, rowKeyOf: () => undefined, say: () => undefined,
+    attach: (key) => { attaches.push(key); return new Promise<AttachAnswer>((resolve) => { answers.push(resolve); }); },
+  });
+  const close = (name: string, code: number): void => { closes.forEach((listener) => { listener({ name, exitStatus: { code, reason: 2 } }); }); };
+  reconnector.attached(KEY, 'work', 'vm1 [first]');
+  close('Creds SSH: vms / vm1 [first]', 255);
+  clock.advance(BACKOFF_MS[0]);
+  await flush();
+  assert.equal(attaches.length, 1, 'the automatic attach waits for creds; the old tracking has counted one attach by hand');
+
+  saved = false;
+  reconnector.sessionsChanged();
+  assert.deepEqual(reconnector.tracked(), [], 'the session was forgotten while the attach waits');
+  saved = true;
+  reconnector.attached(KEY, 'work', 'vm1 [replacement]');
+  answers[0]?.({ kind: 'opened', terminal: 'vm1 [stale]' });
+  await flush();
+  close('Creds SSH: vms / vm1 [replacement]', 255);
+  clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.equal(attaches.length, 2, 'the drop of the replacement terminal is seen: the stale answer did not rename the tracked terminal');
+});
+
+// ── SESSIONS-7: the row key of a session that stays saved changes (creds entry gone, record stays, or the reverse) ─────────────────────────────────────────────────
+
+/** A rig whose tree can change a session's row key: `rows` is the set of row keys the view shows now, all of them of host entry h1 and session work. */
+function movingRig() {
+  const clock = new FakeClock();
+  const closes = new Set<(terminal: TerminalLike) => void>();
+  const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
+  const attaches: string[] = [];
+  const rows = new Set<string>(['session:t1']);
+  const reconnector = new SessionsReconnector({
+    window, clock, isSaved: (key) => rows.has(key), say: () => undefined,
+    hostOf: (key) => (rows.has(key) ? { hostEntryId: 'h1', folder: undefined } : undefined),
+    rowKeyOf: (hostEntryId, session) => (hostEntryId === 'h1' && session === 'work' ? [...rows][0] : undefined),
+    attach: (key) => { attaches.push(key); return Promise.resolve({ kind: 'opened', terminal: ANSWER }); },
+  });
+  const close = (code: number): void => { closes.forEach((listener) => { listener({ name: TITLE, exitStatus: { code, reason: 2 } }); }); };
+
+  return { clock, reconnector, attaches, rows, close };
+}
+
+test('SESSIONS-7: a session that is saved in both stores keeps its reconnect when only its row key changes (its creds entry is gone and its record stays), and a later drop attaches under the new key', async () => {
+  const r = movingRig();
+  r.reconnector.attached('session:t1', 'work', ANSWER);
+
+  r.rows.clear();
+  r.rows.add('record:h1/work');
+  r.reconnector.sessionsChanged();
+  assert.deepEqual(r.reconnector.tracked(), ['record:h1/work'], 'the same session, under the key of the row that shows it now');
+  r.close(255);
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.deepEqual(r.attaches, ['record:h1/work'], 'the drop is seen and the attach asks for the row that exists');
+});
+
+test('SESSIONS-7: the reverse change (a record row becomes the row of a creds entry that was added) keeps the reconnect too', async () => {
+  const r = movingRig();
+  r.rows.clear();
+  r.rows.add('record:h1/work');
+  r.reconnector.attached('record:h1/work', 'work', ANSWER);
+
+  r.rows.clear();
+  r.rows.add('session:t1');
+  r.reconnector.sessionsChanged();
+  r.close(255);
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.deepEqual(r.attaches, ['session:t1']);
+});
+
+test('SESSIONS-7: a session that is removed from both sources still cancels its tracking', () => {
+  const r = movingRig();
+  r.reconnector.attached('session:t1', 'work', ANSWER);
+
+  r.rows.clear();
+  r.reconnector.sessionsChanged();
+
+  assert.deepEqual(r.reconnector.tracked(), []);
+});
+
+test('SESSIONS-7: a session whose row key moved onto a key that is tracked already leaves one machine, not two', () => {
+  const r = movingRig();
+  r.rows.add('record:h1/work');
+  r.reconnector.attached('session:t1', 'work', ANSWER);
+  r.reconnector.attached('record:h1/work', 'work', ANSWER);
+
+  r.rows.delete('session:t1');
+  r.reconnector.sessionsChanged();
+
+  assert.deepEqual(r.reconnector.tracked(), ['record:h1/work']);
+});
+
+// ── SESSIONS-4: a terminal title is not a host entry id ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Two sessions on two host entries that share a name ("prod", in the folders staging and live) and a session name ("work"): their terminal text is the same, only the folder in the title differs. */
+function twinRig(folders: readonly [string | undefined, string | undefined]) {
+  const clock = new FakeClock();
+  const closes = new Set<(terminal: TerminalLike) => void>();
+  const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
+  const attaches: string[] = [];
+  const hosts = new Map<string, { hostEntryId: string; folder: string | undefined }>([['record:h-s/work', { hostEntryId: 'h-s', folder: folders[0] }], ['record:h-l/work', { hostEntryId: 'h-l', folder: folders[1] }]]);
+  const reconnector = new SessionsReconnector({
+    window, clock, isSaved: (key) => hosts.has(key), say: () => undefined, hostOf: (key) => hosts.get(key), rowKeyOf: () => undefined,
+    attach: (key) => { attaches.push(key); return Promise.resolve({ kind: 'opened', terminal: 'prod [work]' }); },
+  });
+  reconnector.attached('record:h-s/work', 'work', 'prod [work]');
+  reconnector.attached('record:h-l/work', 'work', 'prod [work]');
+  const close = (title: string, code: number): void => { closes.forEach((listener) => { listener({ name: title, exitStatus: { code, reason: 2 } }); }); };
+
+  return { clock, reconnector, attaches, close };
+}
+
+test('SESSIONS-4: the drop of a terminal reconnects the session of the host entry whose folder is in the title (live), and not the other host entry\'s session of the same names', async () => {
+  const r = twinRig(['staging', 'live']);
+
+  r.close('Creds SSH: live / prod [work]', 255);
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.deepEqual(r.attaches, ['record:h-l/work'], 'the live session, only (the staging one is the first that the plain title match would find)');
+  assert.deepEqual([...r.reconnector.tracked()].sort(), ['record:h-l/work', 'record:h-s/work']);
+});
+
+test('SESSIONS-4: a title that cannot be told apart (the folders are not known) is no session: no reconnect and nothing forgotten for either', async () => {
+  const r = twinRig([undefined, undefined]);
+
+  r.close('Creds SSH: staging / prod [work]', 255);
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.deepEqual(r.attaches, []);
+  assert.equal(r.reconnector.tracked().length, 2);
 });

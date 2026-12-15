@@ -2,8 +2,9 @@
  * Which tmux session a saved command starts (epoch 4 E2, story s2, task t3): a READING of the text the person saved in a creds
  * `terminal` entry. Nothing here runs a command, builds one or sends one anywhere; the result only says what to show.
  *
- * <p>The command is split into words the way a shell splits it for plain words and quotes (no expansion, no substitution) and the
- * first word that is `tmux` starts the reading: its global options, its sub-command (`new`, `new-session`, `attach`,
+ * <p>The command is split into words the way a shell splits it for plain words and quotes (no expansion, no substitution; a backslash and a newline are a line continuation). A text that is not
+ * read to its end (a quote that never closes, a backslash that ends the text) is not guessed from: it is `unreadable` as a tmux command and `other` as a start. The first word that is the
+ * `tmux` COMMAND (at the start, after `&&`, `||`, `;`, `|`, `&` or a newline, and after `FOO=1`, `exec`, `command` or `env`; `echo tmux new` is no tmux command) starts the reading: its global options, its sub-command (`new`, `new-session`, `attach`,
  * `attach-session`, `a`) and its flags are read the way tmux's own option parser reads them, up to the first word that is not a
  * flag or the value of one (after that comes the shell command of the window).</p>
  *
@@ -17,7 +18,9 @@ export type TmuxReading =
   /** It starts or attaches a tmux session and names none (`tmux attach` takes the most recent one). */
   | { readonly kind: 'unnamed' }
   /** It starts or attaches the tmux session called `name`, as the command wrote it. */
-  | { readonly kind: 'named'; readonly name: string };
+  | { readonly kind: 'named'; readonly name: string }
+  /** It is a tmux command, and the text has a quote or a backslash that is not closed: nothing is read from it, and no action is offered. */
+  | { readonly kind: 'unreadable' };
 
 /** tmux's global options that take a value (`-L socket`, `-S path`, `-f file`, `-c shell-command`, `-T features`). */
 const GLOBAL_VALUED: ReadonlySet<string> = new Set(['L', 'S', 'f', 'c', 'T']);
@@ -30,22 +33,166 @@ const SUBCOMMANDS: ReadonlyMap<string, { readonly name: string; readonly valued:
   ['new', NEW_FLAGS], ['new-session', NEW_FLAGS], ['attach', ATTACH_FLAGS], ['attach-session', ATTACH_FLAGS], ['a', ATTACH_FLAGS],
 ]);
 
-/** One word of a shell command: plain characters, quoted pieces and backslash escapes, up to white space outside quotes. An unterminated quote is no piece. */
-const WORD = /(?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^\s"'\\])+/gu;
+/** One word of a shell command, as it was written: its text with the quotes and escapes taken out, and whether any quote or escape was in it (a quoted '&&' is a word, not an operator). */
+interface Token {
+  readonly text: string;
+  readonly quoted: boolean;
+}
 
-/** A piece of a word that has to be unquoted: a double-quoted piece, a single-quoted piece or a backslash escape. */
-const PIECE = /"((?:[^"\\]|\\.)*)"|'([^']*)'|\\(.)/gu;
+/** What a saved command is read into: its words, and whether the whole text was read (an unclosed quote, or a backslash that ends the text, is not). */
+interface Scanned {
+  readonly tokens: readonly Token[];
+  readonly complete: boolean;
+}
 
 /** Inside double quotes a backslash escapes only a dollar sign, a backtick, a double quote, a backslash and a newline (which it removes); before any other character it stays. */
 const unescapeDouble = (text: string): string => text.replace(/\\([$`"\\\n])/gu, (_escape, kept: string) => (kept === '\n' ? '' : kept));
 
-const unquotePiece = (_piece: string, double: string | undefined, single: string | undefined, escaped: string | undefined): string =>
-  (double !== undefined ? unescapeDouble(double) : (single ?? escaped ?? ''));
+/** A piece of a word that starts at a given place (sticky expressions): a double-quoted piece, a single-quoted piece, a backslash escape, or one plain letter. A quote that never closes, or a backslash that ends the text, matches none. */
+interface PieceKind {
+  readonly at: RegExp;
+  readonly text: (found: RegExpExecArray) => string;
+  /** Whether the piece is a quote or an escape (the word is then no operator). */
+  readonly quoted: boolean;
+}
 
-/** The words of a command: split at white space outside quotes; a quote pair is removed, and a backslash keeps the next character. No expansion of any kind. */
-export const wordsOf = (command: string): readonly string[] => (command.match(WORD) ?? []).map((word) => word.replace(PIECE, unquotePiece));
+const PIECES: readonly PieceKind[] = [
+  { at: /"((?:[^"\\]|\\[\s\S])*)"/uy, text: (found) => unescapeDouble(found[1]), quoted: true },
+  { at: /'([^']*)'/uy, text: (found) => found[1], quoted: true },
+  // A backslash and a newline outside quotes are a line continuation: the shell removes both.
+  { at: /\\([\s\S])/uy, text: (found) => (found[1] === '\n' ? '' : found[1]), quoted: true },
+  { at: /[^\s"'\\]/uy, text: (found) => found[0], quoted: false },
+];
+
+/** What a word is made of so far. */
+interface Part {
+  readonly text: string;
+  readonly end: number;
+  readonly quoted: boolean;
+}
+
+/** The piece of a word that starts at `at`; `undefined` when it is not closed (a quote that never ends, a backslash that ends the text). */
+function readPiece(command: string, at: number): Part | undefined {
+  for (const kind of PIECES) {
+    kind.at.lastIndex = at;
+    const found = kind.at.exec(command);
+    if (found !== null) {
+      return { text: kind.text(found), end: at + found[0].length, quoted: kind.quoted };
+    }
+  }
+
+  return undefined;
+}
+
+const isSpace = (letter: string): boolean => /\s/u.test(letter);
+
+/** The word that starts at `from` (a letter that is not white space), up to white space outside quotes; `undefined` when a piece of it is not closed. */
+function readWord(command: string, from: number): { readonly token: Token; readonly end: number } | undefined {
+  const parts: Part[] = [];
+  let at = from;
+  while (at < command.length && !isSpace(command[at])) {
+    const part = readPiece(command, at);
+    if (part === undefined) {
+      return undefined;
+    }
+    parts.push(part);
+    at = part.end;
+  }
+
+  return { token: { text: parts.map((one) => one.text).join(''), quoted: parts.some((one) => one.quoted) }, end: at };
+}
+
+/** The word that separates two commands: an operator that was written outside quotes. */
+const SEPARATORS: ReadonlySet<string> = new Set(['&&', '||', ';', '|', '&']);
+
+const isSeparator = (token: Token): boolean => !token.quoted && SEPARATORS.has(token.text);
+
+/** A newline outside quotes ends a command, as a semicolon does. */
+const NEWLINE_TOKEN: Token = { text: ';', quoted: false };
+
+/** What the reading found at `at`: a word (or white space, with no token) and where it ends; `undefined` when a piece of a word is not closed. */
+function stepAt(command: string, at: number): { readonly token: Token | undefined; readonly end: number } | undefined {
+  if (command[at] === '\n') {
+    return { token: NEWLINE_TOKEN, end: at + 1 };
+  }
+  if (isSpace(command[at])) {
+    return { token: undefined, end: at + 1 };
+  }
+  const word = readWord(command, at);
+
+  return word === undefined ? undefined : { token: word.token, end: word.end };
+}
+
+/** The words of a command: split at white space outside quotes (a newline is a ';' word); a quote pair is removed, and a backslash keeps the next character. No expansion of any kind. The reading stops at a piece that is not closed. A trailing ';' (a newline at the end of the text) is no word. */
+function scan(command: string): Scanned {
+  const tokens: Token[] = [];
+  let at = 0;
+  while (at < command.length) {
+    const step = stepAt(command, at);
+    if (step === undefined) {
+      return { tokens: withoutTrailingSemicolons(tokens), complete: false };
+    }
+    if (step.token !== undefined) {
+      tokens.push(step.token);
+    }
+    at = step.end;
+  }
+
+  return { tokens: withoutTrailingSemicolons(tokens), complete: true };
+}
+
+function withoutTrailingSemicolons(tokens: readonly Token[]): readonly Token[] {
+  let end = tokens.length;
+  while (end > 0 && !tokens[end - 1].quoted && tokens[end - 1].text === ';') {
+    end -= 1;
+  }
+
+  return tokens.slice(0, end);
+}
+
+/** The words of a command, or `undefined` when the text is not read to its end (an unclosed quote or a trailing backslash): such a text has no words, and nothing is guessed from the part that was read. */
+export function wordsOf(command: string): readonly string[] | undefined {
+  const scanned = scan(command);
+
+  return scanned.complete ? scanned.tokens.map((token) => token.text) : undefined;
+}
 
 const isTmux = (word: string): boolean => /(?:^|[\\/])tmux(?:\.exe)?$/u.test(word);
+
+/** A word before the command that does not change which command it is: a variable assignment (`FOO=1`), `exec`, `command` or `env` (then its assignments, then the command). */
+const isWrapper = (token: Token): boolean => !token.quoted && (/^[A-Za-z_][A-Za-z0-9_]*=/u.test(token.text) || ['exec', 'command', 'env'].includes(token.text));
+
+/** What a word is, by where it stands: a separator of commands, a wrapper before a command, the command itself, or an argument of it. */
+type WordRole = 'separator' | 'wrapper' | 'command' | 'argument';
+
+function roleOf(token: Token, atStart: boolean): WordRole {
+  if (isSeparator(token)) {
+    return 'separator';
+  }
+
+  return !atStart ? 'argument' : isWrapper(token) ? 'wrapper' : 'command';
+}
+
+/** After these words the next word is at the start of a command again. */
+const KEEPS_START: ReadonlySet<WordRole> = new Set<WordRole>(['separator', 'wrapper']);
+
+/** The places of the words that are commands: a command starts at the beginning, or after a separator (&&, ||, ;, |, &, a newline), and after the wrappers. */
+function commandPlaces(tokens: readonly Token[]): readonly number[] {
+  const places: number[] = [];
+  let atStart = true;
+  for (const [at, token] of tokens.entries()) {
+    const role = roleOf(token, atStart);
+    if (role === 'command') {
+      places.push(at);
+    }
+    atStart = KEEPS_START.has(role);
+  }
+
+  return places;
+}
+
+/** Where the first command of the words that is tmux is, or -1. `tmux` as an ARGUMENT (`echo tmux new`) is no command. */
+const tmuxCommandAt = (tokens: readonly Token[]): number => commandPlaces(tokens).find((at) => isTmux(tokens[at].text)) ?? -1;
 
 const isFlagWord = (word: string | undefined): word is string => word !== undefined && /^-[A-Za-z]+/u.test(word);
 
@@ -88,12 +235,13 @@ interface Subcommand {
   readonly flagsFrom: number;
 }
 
-/** The sub-command of the first tmux in the words, after tmux's own options; `undefined` when there is no tmux or the sub-command starts no session. */
-function subcommandOf(words: readonly string[]): Subcommand | undefined {
-  const start = words.findIndex(isTmux);
+/** The sub-command of the first tmux COMMAND of the words, after tmux's own options; `undefined` when there is no tmux command or the sub-command starts no session. */
+function subcommandOf(tokens: readonly Token[]): Subcommand | undefined {
+  const start = tmuxCommandAt(tokens);
   if (start < 0) {
     return undefined;
   }
+  const words = tokens.map((token) => token.text);
   const at = scanFlags(words, start + 1, GLOBAL_VALUED).next;
   const spec = SUBCOMMANDS.get(words[at]);
 
@@ -104,11 +252,15 @@ const readingOf = (name: string | undefined): TmuxReading => (name === undefined
 
 /** What the saved command says about tmux; see the file's remark. */
 export function readTmux(command: string): TmuxReading {
-  const words = wordsOf(command);
-  const sub = subcommandOf(words);
+  const scanned = scan(command);
+  const sub = subcommandOf(scanned.tokens);
   if (sub === undefined) {
     return { kind: 'none' };
   }
+  if (!scanned.complete) {
+    return { kind: 'unreadable' };
+  }
+  const words = scanned.tokens.map((token) => token.text);
   const named = scanFlags(words, sub.flagsFrom, sub.spec.valued).flags.filter(([flag]) => flag === sub.spec.name);
 
   return readingOf(named.at(-1)?.[1]);
@@ -163,8 +315,12 @@ function startOfNew(words: readonly string[], sub: Subcommand): SavedStart {
 
 /** What the saved command starts; see {@link SavedStart}. */
 export function readSavedStart(command: string): SavedStart {
-  const words = wordsOf(command);
-  const sub = subcommandOf(words);
+  const scanned = scan(command);
+  const sub = subcommandOf(scanned.tokens);
+  if (sub === undefined) {
+    return { kind: 'none' };
+  }
 
-  return sub === undefined || sub.spec !== NEW_FLAGS ? { kind: 'none' } : startOfNew(words, sub);
+  // A text that was not read to its end is not guessed from: it starts "other", which sends no start at all.
+  return !scanned.complete ? { kind: 'other' } : sub.spec === NEW_FLAGS ? startOfNew(scanned.tokens.map((token) => token.text), sub) : { kind: 'none' };
 }
