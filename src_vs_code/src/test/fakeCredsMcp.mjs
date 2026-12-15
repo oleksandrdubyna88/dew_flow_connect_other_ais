@@ -35,6 +35,7 @@
 //   --hold-command=<text>     with --hold: only a call whose `command` argument contains <text> waits (the others answer at once)
 //   --exec-sha                creds_exec answers {stdout: "<sha256 of the PNG in its printf line>  <file>", exitCode: 0} (the spike's PNG road)
 //   --overflow=<tool>         answers that tool with two million characters and no newline
+//   --padded=<tool>           answers that tool with a VALID line of 1,048,570 spaces and then, in a second write, the JSON with ten more spaces: a completed line of 1,048,580 characters
 //   --ignore-eof              does not end when its stdin ends (a child that ignores the end of stdin)
 //   --life=<ms>               exits by itself (code 4) after <ms> milliseconds, so a test that forgets to stop it leaves nothing running
 //                             (the records of a tools/call also hold `commandSha256`, the sha256 of its `command` argument or of `fields.command`, never the text)
@@ -237,6 +238,15 @@ function answer(id, name) {
   }
   if (options.overflow === name) {
     process.stdout.write('x'.repeat(2_000_000));
+
+    return;
+  }
+  if (options.padded === name) {
+    const line = JSON.stringify({ jsonrpc: '2.0', id, result: text(body(name, argsById.get(id))) });
+    process.stdout.write(' '.repeat(1_048_570));
+    setTimeout(() => { process.stdout.write(`${' '.repeat(10)}${line}\n`); }, 150);
+    argsById.delete(id);
+    busy = false;
 
     return;
   }

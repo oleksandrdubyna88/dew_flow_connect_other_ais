@@ -459,6 +459,17 @@ test('E2S-9: an answer line that never ends ends the child, and the call as an a
   await gone('the child', tree(received).child);
 });
 
+test('E2S-9b: a line that is finished by a chunk of spaces is measured as a whole: 1,048,580 characters end the child, as one that never ends does', async (t) => {
+  const { client, received } = rig(t, ['--padded=creds_list']);
+
+  const outcome = await Promise.race([client.call('creds_list').result, new Promise<'no answer'>((resolve) => setTimeout(() => { resolve('no answer'); }, 5_000))]);
+
+  assert.notEqual(outcome, 'no answer');
+  assert.equal(outcome !== 'no answer' && outcome.kind, 'failed', 'a line over the limit is not an answer, even when the JSON in it is valid');
+  assert.equal(outcome !== 'no answer' && outcome.kind === 'failed' && outcome.why, 'protocol');
+  await gone('the child', tree(received).child);
+});
+
 test('E2S-13: stop() answers only when the tree is gone: a child that ignores SIGTERM has had SIGKILL by then, with no timer left to do it', async (t) => {
   const { client, received } = rig(t, ['--grandchild', '--ignore-term']);
   await client.call('creds_list').result;

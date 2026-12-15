@@ -41,11 +41,15 @@ export interface SessionOptions {
 /** One answer line may not be longer than this many characters: a child that sends an endless line is ended, and its calls end as unreadable answers. */
 export const MAX_LINE_CHARS = 1_048_576;
 
-/** The length of the unfinished line after `chunk`, given its length before. */
-const lineLengthAfter = (before: number, chunk: string): number => {
-  const at = chunk.lastIndexOf('\n');
+/**
+ * The longest line that `chunk` finishes or leaves open, and the length of the unfinished tail, given the length of the open line before it. A line that this
+ * chunk completes counts with what came before it: ten spaces and a newline can finish a line that is already over the limit.
+ */
+const linesAfter = (before: number, chunk: string): { readonly longest: number; readonly tail: number } => {
+  const parts = chunk.split('\n');
+  const lengths = parts.map((part, index) => (index === 0 ? before + part.length : part.length));
 
-  return at < 0 ? before + chunk.length : chunk.length - at - 1;
+  return { longest: Math.max(...lengths), tail: lengths[lengths.length - 1] };
 };
 
 /** The protocol version this client speaks. */
@@ -211,8 +215,9 @@ export class CredsSession {
 
   /** An answer line that never ends is a child to end: its requests end as an answer that cannot be read. */
   private measure(chunk: string): void {
-    this.lineLength = lineLengthAfter(this.lineLength, chunk);
-    if (this.lineLength > MAX_LINE_CHARS && !this.killed) {
+    const { longest, tail } = linesAfter(this.lineLength, chunk);
+    this.lineLength = tail;
+    if (longest > MAX_LINE_CHARS && !this.killed) {
       this.finishAll({ kind: 'error', code: -32700, message: 'The answer line is too long.' });
       this.kill();
     }
