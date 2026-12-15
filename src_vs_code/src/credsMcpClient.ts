@@ -146,9 +146,9 @@ export class CredsMcpClient {
     return () => { this.lateListeners = this.lateListeners.filter((known) => known !== listener); };
   }
 
-  /** Cancels every call that `waiting()` lists. */
-  public cancelWaiting(): void {
-    for (const waiting of this.waiting()) {
+  /** Cancels the call `only` when it is one of those that `waiting()` lists; with no id, every call that it lists. */
+  public cancelWaiting(only?: number): void {
+    for (const waiting of this.waiting().filter((one) => only === undefined || one.id === only)) {
       this.slots.get(waiting.id)?.cancelRequest?.();
     }
   }

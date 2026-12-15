@@ -35,6 +35,16 @@ export type Load =
   /** The list could not be read: `sentence` is the one sentence, and `hint` the hint of a refusal ('' otherwise). */
   | { readonly kind: 'failed'; readonly sentence: string; readonly hint: string; /** The records of coai's own storage as a tree: shown under the problem, because a list that could not be read is no reason to hide them. */ readonly records?: TreeResult | undefined };
 
+/** The prefix of the id of a row that shows a waiting call; the rest is the id of the call. */
+const WAITING_ROW = 'waiting:';
+
+/** The call that a waiting row shows (the row's button cancels that call only), or `undefined` for anything that is not a waiting row. */
+export function waitingCallOf(row: unknown): number | undefined {
+  const id = typeof row === 'object' && row !== null ? (row as { readonly id?: unknown }).id : undefined;
+
+  return typeof id === 'string' && /^waiting:\d{1,9}$/u.test(id) ? Number(id.slice(WAITING_ROW.length)) : undefined;
+}
+
 const leaf = (id: string, label: string, description: string, tooltip: string, icon: string, contextValue: string): ViewItem =>
   ({ id, label, description, tooltip, icon, collapsible: 'none', contextValue, children: [] });
 
@@ -85,7 +95,7 @@ function treeItems(tree: TreeResult): readonly ViewItem[] {
 /** The rows of the view: its line, the calls that wait, then what was read (or why nothing was). */
 export function viewItems(waiting: readonly WaitingCall[], load: Load): readonly ViewItem[] {
   const note = leaf('note:view', 'Saved in creds and in coai', 'A tmux session started in another way is not listed.', VIEW_DESCRIPTION, 'info', 'coai.note');
-  const waits = waiting.map((call) => leaf(`waiting:${call.id}`, call.phase === 'consent' ? WAITING_SENTENCE : `Waiting for the call before it (${call.tool})`, call.tool, `${call.phase === 'consent' ? WAITING_SENTENCE : 'The call waits for another call to end'}: ${call.tool}. Cancel it with the button on this row.`, 'watch', 'coai.waiting'));
+  const waits = waiting.map((call) => leaf(`${WAITING_ROW}${call.id}`, call.phase === 'consent' ? WAITING_SENTENCE : `Waiting for the call before it (${call.tool})`, call.tool, `${call.phase === 'consent' ? WAITING_SENTENCE : 'The call waits for another call to end'}: ${call.tool}. Cancel it with the button on this row.`, 'watch', 'coai.waiting'));
   if (load.kind === 'failed') {
     return [note, ...waits, leaf('problem:load', load.sentence, load.hint, load.hint === '' ? load.sentence : `${load.sentence} ${load.hint}`, 'error', 'coai.problem'), ...recordRows(load.records)];
   }

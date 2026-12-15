@@ -209,6 +209,26 @@ test('no creds MCP: an unknown road and a road that is not a program both give t
   }
 });
 
+test('a cancel of ONE waiting call (the button of its row) ends that call only: the other consent call keeps waiting and is answered later', async (t) => {
+  const { client, clock, release, received } = rig(t);
+  const first = client.call('creds_exec', { entry: 'e-1' });
+  const second = client.call('creds_run', { entry: 'e-1' });
+  await until('both calls reached the child', () => received().filter((one) => one.method === 'tools/call').length === 2);
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  assert.deepEqual(client.waiting().map((one) => one.id).sort(), [first.id, second.id].sort());
+
+  client.cancelWaiting(first.id);
+
+  const outcome = await first.result;
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'cancelled');
+  assert.equal(await settled(second), 'pending', 'the call of the other row still waits for the person');
+  assert.deepEqual(client.waiting().map((one) => one.id), [second.id], 'its row is still there, with its button');
+  writeFileSync(release, 'yes');
+  assert.equal((await second.result).kind, 'ok', 'and it is answered when the person answers');
+  client.cancelWaiting(999);
+  assert.equal((await client.call('creds_folders').result).kind, 'ok', 'a call id that is not waiting is no error');
+});
+
 test('a creds MCP that exists but may not be run is not said to be missing: the sentence names the failure and no cure of installing', { skip: process.platform === 'win32' }, async (t) => {
   const program = join(ownedTemp('coai-creds-noexec'), 'creds-mcp');
   writeFileSync(program, '#!/bin/sh\n', { mode: 0o644 });

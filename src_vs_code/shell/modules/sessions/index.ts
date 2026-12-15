@@ -20,7 +20,7 @@ import { SessionsController, type HostChoice } from '../../../src/sessionsContro
 import { LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
 import type { SessionLeaf } from '../../../src/sessionsTree';
-import type { ViewItem } from '../../../src/sessionsView';
+import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
 import type { SessionsModule } from '../../lazy';
 
 mark('sessionsBody');
@@ -338,7 +338,7 @@ async function removeCommand(open: Window, row: unknown): Promise<void> {
 /** What each command of the module does, by its id. A Map: an id like `constructor` is no command. */
 const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[]) => unknown>([
   ['coai.refreshSessions', (open) => { open.controller.refresh(); }],
-  ['coai.cancelSessionsWait', (open) => { open.client.cancelWaiting(); }],
+  ['coai.cancelSessionsWait', (open, _id, args) => { open.client.cancelWaiting(waitingCallOf(args[0])); }],
   ['coai.createSession', (open) => createCommand(open)],
   ['coai.attachSession', (open, id, args) => nodeCommand(open, id, args[0])],
   ['coai.resumeSession', (open, id, args) => nodeCommand(open, id, args[0])],

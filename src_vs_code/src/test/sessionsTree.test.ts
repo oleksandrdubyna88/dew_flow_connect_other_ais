@@ -10,7 +10,7 @@ import type { SavedRecord } from '../sessionRecords';
 import { SessionsController } from '../sessionsController';
 import { readTmux } from '../sessionsTmux';
 import { buildSessionsTree, NOTHING_OPENED_SENTENCE, UNREADABLE_SENTENCE, type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type VmNode } from '../sessionsTree';
-import { VIEW_DESCRIPTION, VIEW_NAME, type ViewItem } from '../sessionsView';
+import { VIEW_DESCRIPTION, VIEW_NAME, viewItems, waitingCallOf, type ViewItem } from '../sessionsView';
 import { ownedTemp } from './ownedTemp';
 
 /**
@@ -391,4 +391,14 @@ test('a session in a folder that is named like ONE ssh entry has that host entry
   assert.deepEqual(leaves.map((one) => [one.name, one.source, one.hostEntryId, one.claudeSessionId]), [['claude-1', 'both', 'h-9', id]], 'one row for the target, carrying the saved id');
   const twin = tree(withRecords([folderHost, entry({ ...folderHost, id: 'h-10' }), inFolder], [record])).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
   assert.ok(twin.every((one) => one.hostEntryId !== 'h-9' || one.source === 'coai'), 'two ssh entries with that name: no host is guessed for the creds row');
+});
+
+test('the id of a waiting row is read back as the id of its call; a row that is not a waiting row has none', () => {
+  const rows = viewItems([{ id: 7, tool: 'creds_exec', phase: 'consent' }, { id: 12, tool: 'creds_run', phase: 'queued' }], { kind: 'failed', sentence: 'x', hint: '', records: undefined });
+
+  const waits = rows.filter((row) => row.contextValue === 'coai.waiting');
+  assert.deepEqual(waits.map((row) => waitingCallOf(row)), [7, 12], 'what the row says is the call that the button cancels');
+  assert.equal(waitingCallOf(rows.find((row) => row.contextValue === 'coai.problem')), undefined);
+  assert.equal(waitingCallOf({ id: 'waiting:x' }), undefined);
+  assert.equal(waitingCallOf(undefined), undefined);
 });
