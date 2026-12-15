@@ -295,6 +295,9 @@ export class CredsMcpClient {
   }
 
   private async send(id: number, slot: Slot, session: CredsSession, args: CredsArgs, consent: boolean): Promise<void> {
+    if (slot.done) {
+      return; // a listener that was told that the row is gone (the `starting` row) may have cancelled the call: nothing is sent for it
+    }
     const late = consent ? this.lateHandling(id, slot.tool, args, session) : undefined;
     const request = session.request('tools/call', { name: slot.tool, arguments: args }, consent ? CONSENT_DEADLINE_MS : PLAIN_DEADLINE_MS, late);
     slot.cancelRequest = () => { request.cancel(); this.end(id, slot, failed('cancelled')); };
@@ -318,7 +321,8 @@ export class CredsMcpClient {
   /** creds answered a call that coai had given up (or the child ended first, which is `closed`). */
   private lateReply(id: number, tool: string, args: CredsArgs, reply: Reply): void {
     this.lingeringCalls.delete(id);
-    if (reply.kind === 'result') {
+    // An answer of creds, a result or an error, reaches the command layer, which ends the create it answers; `closed` is only the child ending.
+    if (reply.kind === 'result' || reply.kind === 'error') {
       const outcome = outcomeOfReply(reply, { tool, consent: true });
       for (const listener of this.lateListeners) {
         listener({ tool, args, outcome });

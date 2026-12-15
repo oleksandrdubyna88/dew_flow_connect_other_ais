@@ -72,6 +72,16 @@ export interface LateHandling {
 /** The protocol version this client speaks. */
 const PROTOCOL_VERSION = '2025-06-18';
 
+/** The versions whose `initialize`, `tools/list` and `tools/call` are the ones this client speaks: the one it asks for, which the released server answers, and the other dated versions of that wire. */
+const SPOKEN_VERSIONS: readonly string[] = [PROTOCOL_VERSION, '2025-11-25', '2025-03-26', '2024-11-05'];
+
+/** Whether the result of `initialize` names a version that this client speaks. */
+const speaks = (result: unknown): boolean => {
+  const version = (result as { readonly protocolVersion?: unknown } | null)?.protocolVersion;
+
+  return typeof version === 'string' && SPOKEN_VERSIONS.includes(version);
+};
+
 /** The name the client gives itself in `initialize`: no person, project or machine in it. */
 const CLIENT_INFO = { name: 'coai-extension', version: '1' };
 
@@ -184,9 +194,14 @@ export class CredsSession {
   }
 
   private afterInitialize(reply: Reply): Reply {
-    if (reply.kind === 'result') {
-      this.sendNotification('notifications/initialized');
+    if (reply.kind !== 'result') {
+      return reply;
     }
+    if (!speaks(reply.result)) {
+      // A version that this client does not speak ends the session (MCP lifecycle): a protocol failure, before `notifications/initialized` and before any list.
+      return { kind: 'error', code: -32602, message: 'Unsupported protocol version' };
+    }
+    this.sendNotification('notifications/initialized');
 
     return reply;
   }

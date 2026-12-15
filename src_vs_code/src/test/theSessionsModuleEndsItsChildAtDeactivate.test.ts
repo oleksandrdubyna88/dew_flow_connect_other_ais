@@ -105,9 +105,13 @@ test('the view starts the creds MCP child, and the entry\'s deactivate ends it (
     }
     assert.equal(alive(pid), false, 'the child outlived the answer of deactivate: it ignores SIGTERM, so only the SIGKILL that deactivate waits for ends it');
   } finally {
-    // A broken wiring must fail this test, not leave the child holding the runner: what is still ours is ended here.
-    reapOurs(recordOf(record));
-    restore();
+    // A failed assertion must not leave the child running: the end of the window is asked first (it ends the child on every platform, `reapOurs` only on Linux), and what is still ours after that - a broken wiring - is ended by pid.
+    try {
+      await entry.deactivate();
+    } finally {
+      reapOurs(recordOf(record));
+      restore();
+    }
   }
 });
 
@@ -141,8 +145,12 @@ test('a Linux host: the module finds the creds MCP in the HOME of the editor, an
     assert.ok(started !== undefined, 'the program found in the HOME is started when the view is read again');
     await entry.deactivate();
   } finally {
-    reapOurs(recordOf(record));
-    restore();
+    try {
+      await entry.deactivate();
+    } finally {
+      reapOurs(recordOf(record));
+      restore();
+    }
     if (savedHome === undefined) { delete process.env['HOME']; } else { process.env['HOME'] = savedHome; }
     if (savedWsl !== undefined) { process.env['WSL_DISTRO_NAME'] = savedWsl; }
   }
