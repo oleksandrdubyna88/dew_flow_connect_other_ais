@@ -268,6 +268,13 @@ function placeUnder(vms: Map<string, Group>, vm: Vm, userName: string | undefine
   user.leaves.push(leaf);
 }
 
+/** A VM that has no host entry (a folder of the sessions folder) gets the one ssh entry that has its name, as the controller resolves it; none or several leave it as it is: no host is guessed. */
+function withHost(vm: Vm, hosts: readonly Entry[]): Vm {
+  const named = vm.hostId === undefined ? hosts.filter((host) => host.name === vm.label) : [];
+
+  return named.length === 1 ? { ...vm, hostId: named[0].id } : vm;
+}
+
 function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readonly Entry[]; readonly folders: readonly Folder[]; readonly open: readonly string[] | undefined }): void {
   const reading = readTmux(entry.command ?? '');
   if (reading.kind === 'none') {
@@ -279,7 +286,8 @@ function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readon
 
     return;
   }
-  place(placed.vms, vm, entry, leafOf(entry, reading, vm, around.open));
+  const placedVm = withHost(vm, around.hosts);
+  place(placed.vms, placedVm, entry, leafOf(entry, reading, placedVm, around.open));
 }
 
 const isTerminalWithCommand = (entry: Entry): boolean => entry.kind === 'terminal' && entry.command !== undefined;

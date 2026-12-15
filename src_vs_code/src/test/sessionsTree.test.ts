@@ -379,3 +379,16 @@ test('re-review 8: a record whose host entry creds does not list (a synced recor
   const [creds] = leaves(treeOf([HOST, SESSION]));
   assert.equal(creds?.hostMissing, false);
 });
+
+test('a session in a folder that is named like ONE ssh entry has that host entry\'s id, so the record of the same host and session is the same row (and its Claude id is on it)', () => {
+  const folderHost = entry({ id: 'h-9', name: 'prod-vm', kind: 'ssh', user: 'deploy', folder: 'vms' });
+  const inFolder = entry({ id: 't-9', name: 'in folder', command: 'tmux new -As claude-1', folder: 'prod-vm', user: 'alice' });
+  const id = '123e4567-e89b-12d3-a456-426614174000';
+  const record: SavedRecord = { hostEntryId: 'h-9', sessionName: 'claude-1', hostName: 'prod-vm', user: 'deploy', claudeSessionId: id };
+
+  const leaves = tree(withRecords([folderHost, inFolder], [record])).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+
+  assert.deepEqual(leaves.map((one) => [one.name, one.source, one.hostEntryId, one.claudeSessionId]), [['claude-1', 'both', 'h-9', id]], 'one row for the target, carrying the saved id');
+  const twin = tree(withRecords([folderHost, entry({ ...folderHost, id: 'h-10' }), inFolder], [record])).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+  assert.ok(twin.every((one) => one.hostEntryId !== 'h-9' || one.source === 'coai'), 'two ssh entries with that name: no host is guessed for the creds row');
+});
