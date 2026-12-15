@@ -132,6 +132,7 @@ import { askForContributorKey } from './bugzKeyFlows';
 import { BugzReviewPanel } from './bugzReviewPanel';
 import { BugChat } from './reviewChoose';
 import { ServerStatus, sideKey, sideLabel } from './coaiInstall';
+import { RENDER_RETRIES, quietTogether, readStillFresh, writeCount } from './writeCount';
 import { flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState, settleRoleEdits } from './rolesHost';
 import { roleEdit } from './rolesMessages';
 import { roleSwitchFollows } from './rolesSwitch';
@@ -530,7 +531,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * and a render could read a configuration a write had not finished applying. They queue now, and
    * `render` awaits the queue.</p>
    */
-  private readonly writes = new WriteQueue();
+  private readonly writes = new WriteQueue(writeCount);
 
   /**
    * The renders, numbered, so a write knows when one has carried it (`renderTracker.ts`). They still run side by side.
@@ -1475,7 +1476,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * @returns what the fill read, for the render's state to reuse; `undefined` when the sidebar needed no first paint
    */
   private async paintSidebarFirst(
-    number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void,
+    number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void, fresh: () => boolean,
   ): Promise<{ readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined> {
     if (this.sidebarPainted || this.sidebar.view === undefined) {
       return undefined;
@@ -1489,7 +1490,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         return state;
       },
       paintFirst: (state) => {
-        if (!this.sidebarPainted) {
+        if (!this.sidebarPainted && fresh()) {
           this.paintSidebarOnly(state);
           measureMark('firstPaint');
         }
@@ -1502,7 +1503,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         });
       },
       paintFill: (state) => {
-        if (!this.renders.superseded(number)) {
+        if (!this.renders.superseded(number) && fresh()) {
           this.paintSidebarOnly(state);
           measureMark('firstData');
         }
@@ -1565,7 +1566,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /** The render itself: the configuration, the sessions, the ledger and the probes, then the paint. */
-  private async renderNow(number: number): Promise<void> {
+  private async renderNow(number: number, retries = RENDER_RETRIES): Promise<void> {
     if (!anyHeld(this.slots)) {
       return;
     }
@@ -1578,11 +1579,12 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     //
     // Awaited until it is STABLE and bounded — see `WriteQueue.settled`. Never awaited FROM a write:
     // that is a wait on itself (`afterTheWrite`).
-    await this.writes.settled();
-    step('renderWrites');
     // EVERY paint waits for what a person typed and the host is still settling (the roles and the presets, 300 ms after a pause),
-    // so the settings read below are not behind the box — and a blur inside that window rolls nothing back.
-    await this.settleEdits();
+    // so the settings read below are not behind the box — and a blur inside that window rolls nothing back. All the queues are waited for
+    // TOGETHER and the count of writes is noted: a write queued from here to the paint (while the slow reads below ran) is seen by `fresh`.
+    const noted = await quietTogether(writeCount, [() => this.writes.settled(), () => this.settleEdits()]);
+    const fresh = (): boolean => readStillFresh(writeCount, noted, retries);
+    step('renderWrites');
     // The per-step table of the cold-start measurement: the FIRST render that finds a view marks each awaited read of the state (a cheap push, nothing else).
     const after = <T>(name: OldMark, value: T): T => {
       step(name);
@@ -1595,7 +1597,10 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const settings = settingsFrom(this.read(config));
     const vendors = vendorsFrom(this.read(config)('vendors'));
     // The sidebar is painted BEFORE the slow reads below, and filled when its own slow cards land (`firstPaint.ts`); what it read is kept for the state.
-    const staged = await this.paintSidebarFirst(number, settings, vendors, step);
+    const staged = await this.paintSidebarFirst(number, settings, vendors, step, fresh);
+    if (!fresh()) {
+      return this.renderNow(number, retries - 1);
+    }
     this.codexModels = await this.readCodexModels();
     this.agyModels = await this.readAgyModels(vendors);
     step('renderCliModels');
@@ -1759,6 +1764,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // one has painted; painting it now would put the older state back (renderTracker.ts, the final E3 round).
     if (this.renders.superseded(number)) {
       return;
+    }
+    // A write was queued while the slow reads ran: the settings in this state are older than it, and painting them would give the old
+    // text back to a person who has typed on. Read again — a bounded number of times (`writeCount.ts`).
+    if (!fresh()) {
+      return this.renderNow(number, retries - 1);
     }
     const live = { type: 'live', ...liveRegions(state) };
     paintEach(this.slots, (slot) => this.pageFor(slot, state), live);

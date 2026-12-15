@@ -420,7 +420,7 @@ test('the host never renders from a configuration it has not finished writing', 
   // class, which is exactly what a unit test could not see even if it could reach them.
   const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'panelProvider.ts'), 'utf8');
 
-  const awaits = source.indexOf('await this.writes.settled();');
+  const awaits = source.indexOf('await quietTogether(writeCount, [() => this.writes.settled()');
   const paints = source.indexOf('paintEach(this.slots, (slot) => this.pageFor(slot, state), live);');
   assert.ok(awaits > 0 && paints > awaits, 'render must await the write queue before it decides what to paint');
 
@@ -460,7 +460,7 @@ test('the hold is not renewed by moving between controls, and disposal forgets i
   // The wait itself moved into `WriteQueue` and is RUN in `snapBackQueue.test.ts` — a write appended while
   // it waited is waited for too. What stays read here is only that render is the one that waits — in `renderNow`, the
   // body every counted `render()` call runs (renderTracker.ts, research/PLAN_model_search_and_busy_marks.md §3.14).
-  assert.match(source, /async renderNow\(number: number\): Promise<void> \{[\s\S]{0,900}await this\.writes\.settled\(\);/,
+  assert.match(source, /async renderNow\(number: number, retries = RENDER_RETRIES\): Promise<void> \{[\s\S]{0,1500}await quietTogether\(writeCount, \[\(\) => this\.writes\.settled\(\)/,
     'render no longer waits for the write queue, so it paints a configuration it has not finished writing');
 });
 

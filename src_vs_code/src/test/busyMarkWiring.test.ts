@@ -55,8 +55,8 @@ test('every painted document carries what is in flight, beside the caret', () =>
 
 test('a render a newer one has already painted over skips its own paint, and renders are counted with a grace', () => {
   // Final E3 round: renders run side by side, so an older one finishing late would put its state back over the newer.
-  assert.match(body('private async renderNow(number: number): Promise<void> {'),
-    /if \(this\.renders\.superseded\(number\)\) \{\s*return;\s*\}\s*const live = /,
+  assert.match(body('private async renderNow(number: number, retries = RENDER_RETRIES): Promise<void> {'),
+    /if \(this\.renders\.superseded\(number\)\) \{\s*return;\s*\}[\s\S]{0,400}const live = /,
     'a superseded render paints its older state over the newer one');
   assert.match(source, /new RenderTracker\(\(number\) => this\.renderNow\(number\), SETTLE_GRACE_MS\)/,
     'renders are not numbered for the tracker, or a write starts its own render beside the listener’s');

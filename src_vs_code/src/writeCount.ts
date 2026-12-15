@@ -1,0 +1,56 @@
+/**
+ * The count of writes over ALL the queues of the panel — its own, the roles', the presets', the phrases' — and what a render does with it
+ * (`research/PLAN_typing_keeps_the_text.md`, point 4).
+ *
+ * <p>A render reads the settings, and then reads much else (models, the published version, the sessions) before it paints. A person who typed
+ * and left the field in that time would get the OLD text back for a moment. So a render waits until every queue is quiet together, notes the
+ * count, reads, and before it paints compares: a write queued since means the settings read are old, and it renders again — a bounded number
+ * of times, so steady writes cannot starve the paint.</p>
+ */
+
+/** How many times a render starts again because a write was queued while it read. */
+export const RENDER_RETRIES = 3;
+/** How many passes over the queues a render makes to find them quiet together. */
+export const QUIET_ROUNDS = 5;
+
+/** A count of the writes queued, never reset. A write is counted when it is QUEUED: a typed one is a write from its first key. */
+export class WriteCount {
+  private queued = 0;
+
+  get count(): number {
+    return this.queued;
+  }
+
+  note(): void {
+    this.queued += 1;
+  }
+
+  /** Was a write queued after `noted` was taken? */
+  since(noted: number): boolean {
+    return this.queued !== noted;
+  }
+}
+
+/** The one count the panel's queues and the hosts' queues share. */
+export const writeCount = new WriteCount();
+
+/**
+ * Waits for every queue until a whole pass over them queued nothing, then answers the count at that moment. Bounded: under steady writes it
+ * gives up after `rounds` passes and answers the count it has, so the paint that follows is late by a bounded time and no more.
+ */
+export async function quietTogether(count: WriteCount, waits: readonly (() => Promise<unknown>)[], rounds = QUIET_ROUNDS): Promise<number> {
+  for (let round = 0; round < rounds; round += 1) {
+    const before = count.count;
+    await Promise.all(waits.map((wait) => wait()));
+    if (!count.since(before)) {
+      return before;
+    }
+  }
+
+  return count.count;
+}
+
+/** May a paint go ahead with what was read when `noted` was taken? Always when no retries are left: the next write's own render follows it. */
+export function readStillFresh(count: WriteCount, noted: number, retriesLeft: number): boolean {
+  return retriesLeft <= 0 || !count.since(noted);
+}

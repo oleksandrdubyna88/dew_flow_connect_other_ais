@@ -24,6 +24,9 @@
  * somebody typed and then closed the tab on is the one data loss a page like this can cause.</p>
  */
 
+import { SettlingFields, type SettleTimers } from './settlingFields';
+import { writeCount, type WriteCount } from './writeCount';
+
 /** How long to wait after the last keystroke before storing a typed field. */
 export const SETTLE_MS = 300;
 
@@ -70,20 +73,15 @@ export interface SettledWritesOptions<C> {
   /** Overridable so a test can drive the timers it created. */
   readonly setTimer?: (run: () => void, ms: number) => unknown;
   readonly clearTimer?: (timer: unknown) => void;
+  /** The count of writes over all the queues (`writeCount.ts`); the shared one unless a test gives its own. */
+  readonly count?: WriteCount;
 }
 
 export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<C> {
   /** The redraws in flight: `flush` waits for them, `settleForPaint` never does. */
   const redrawing = new Set<Promise<void>>();
   const options: SettledWritesOptions<C> = { ...given, render: () => tracked(redrawing, given.render) };
-  const settleMs = options.settleMs ?? SETTLE_MS;
-  const setTimer = options.setTimer ?? ((run, ms): unknown => setTimeout(run, ms));
-  const clearTimer = options.clearTimer ?? ((timer): void => { clearTimeout(timer as NodeJS.Timeout); });
-  /**
-   * A field still settling: its newest command, its timer, and everyone waiting on it — each keystroke it replaced
-   * included, because every one of them is carried by the write that finally lands.
-   */
-  const settling = new Map<string, { readonly command: C; readonly timer: unknown; readonly waiting: readonly (() => void)[] }>();
+  const count = options.count ?? writeCount;
   /** The WRITES, one after another — and nothing else: no redraw is ever part of this chain. */
   let working: Promise<void> = Promise.resolve();
 
@@ -105,57 +103,40 @@ export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<
       .catch((error: unknown) => { options.report(error); });
   }
 
-  /** A settled field's write, and then everyone who was waiting on it is told. */
-  function land(command: C, waiting: readonly (() => void)[]): void {
+  const settling = new SettlingFields<C>(timersOf(options), (command, waiting) => {
+    // A settled field's write, and then everyone who was waiting on it is told.
     void run(command).then(() => { waiting.forEach((told) => { told(); }); });
-  }
-
-  function settle(field: string, command: C): Promise<void> {
-    const before = settling.get(field);
-    clearTimer(before?.timer);
-
-    return new Promise<void>((told) => {
-      const waiting = [...(before?.waiting ?? []), told];
-      settling.set(field, {
-        command,
-        waiting,
-        timer: setTimer(() => {
-          settling.delete(field);
-          land(command, waiting);
-        }, settleMs),
-      });
-    });
-  }
-
-  /** Everything still settling, stored now rather than when its timer would have fired. */
-  function drain(): void {
-    const pending = [...settling.values()];
-    settling.clear();
-    for (const { command, timer, waiting } of pending) {
-      clearTimer(timer);
-      land(command, waiting);
-    }
-  }
+  });
 
   return {
     queue(command: C): Promise<void> {
+      count.note();
       const field = options.fieldOf(command);
       if (field !== undefined) {
-        return settle(field, command);
+        return settling.settle(field, command);
       }
-      drain();
+      settling.drain();
 
       return run(command);
     },
     async flush(): Promise<void> {
-      drain();
+      settling.drain();
       await working;
       await Promise.all([...redrawing]);
     },
     async settleForPaint(): Promise<void> {
-      drain();
+      settling.drain();
       await working;
     },
+  };
+}
+
+/** The timers the options gave, and the real ones for whatever they left out. */
+function timersOf(options: Pick<SettledWritesOptions<never>, 'settleMs' | 'setTimer' | 'clearTimer'>): SettleTimers {
+  return {
+    settleMs: options.settleMs ?? SETTLE_MS,
+    setTimer: options.setTimer ?? ((later, ms): unknown => setTimeout(later, ms)),
+    clearTimer: options.clearTimer ?? ((timer): void => { clearTimeout(timer as NodeJS.Timeout); }),
   };
 }
 
