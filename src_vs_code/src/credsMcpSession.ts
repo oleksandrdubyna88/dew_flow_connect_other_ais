@@ -181,12 +181,15 @@ export class CredsSession {
     this.finishAll({ kind: 'closed' });
   }
 
-  /** Ends the child and its tree and answers when they are GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). For the end of the window. */
+  /**
+   * Ends the child and its tree and answers when they are GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). For the end of the window.
+   * It asks the launcher also when the child has exited: `ended` is the leader's close, and a descendant may outlive it. The launcher signals nothing for a tree it knows is gone.
+   */
   public stop(): Promise<void> {
     this.killed = true;
     this.finishAll({ kind: 'closed' });
 
-    return this.ended ? Promise.resolve() : this.handle.terminate().then(() => undefined);
+    return this.handle.terminate().then(() => undefined);
   }
 
   private end(): void {

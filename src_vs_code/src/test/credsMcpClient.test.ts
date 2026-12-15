@@ -483,6 +483,21 @@ test('E2S-9b: a line that is finished by a chunk of spaces is measured as a whol
   await gone('the child', tree(received).child);
 });
 
+test('E2S-13b: stop() answers only when the tree is gone, also when the child itself has exited and left a descendant that runs', async (t) => {
+  const { client, received } = rig(t, ['--grandchild', '--die-on=creds_list', `--folders=${b64([])}`]);
+  await client.call('creds_folders').result;
+  await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+
+  const outcome = await client.call('creds_list').result;
+
+  assert.equal(outcome.kind === 'failed' && outcome.why, 'closed', 'the child exited in the call');
+  await gone('the child', child);
+  assert.ok(alive(grandchild), 'the descendant outlives the child that started it: this is the case of the test');
+  await client.stop();
+  assert.equal(alive(grandchild), false, 'the descendant ended before stop() answered');
+});
+
 test('E2S-13: stop() answers only when the tree is gone: a child that ignores SIGTERM has had SIGKILL by then, with no timer left to do it', async (t) => {
   const { client, received } = rig(t, ['--grandchild', '--ignore-term']);
   await client.call('creds_list').result;
