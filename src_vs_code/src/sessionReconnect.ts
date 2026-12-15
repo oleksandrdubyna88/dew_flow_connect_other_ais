@@ -16,7 +16,7 @@ import type { Clock } from './credsMcpSession';
  *       names why and offers the manual attach (re-review finding 2, 2026-12-12).</li>
  *   <li><b>A session that stayed alive {@link ALIVE_RESET_MS}</b> resets the count. A terminal that closes earlier does not.</li>
  *   <li><b>No try</b> after exit code 0 (the person detached, or tmux ended), after any other code (it says why: {@link endedMessage}), after a close by the person, after a session the person removed.</li>
- *   <li>Nothing is stored: a window reload starts from zero when the terminal comes back (SPEC section H).</li>
+ *   <li>Nothing is stored: a window reload ends every machine and a restored terminal is not tracked; the person attaches the session again to arm the reconnect (SPEC section H).</li>
  * </ul>
  */
 

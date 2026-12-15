@@ -58,7 +58,7 @@ Rule R2 (no PNG road): a 1968 byte file has an equal hash, a 47832 byte file has
 ## Notes for the lead
 
 - dod d3 of this task says "no change of the creds repository is made in this epic". The owner's decision above is a change in the creds repository, made outside this epic's code. The dod words were not touched.
-- The product keeps `dropSignal` at `'unknown'` (it acts as `'none'`: nothing reattaches by itself) until the creds change is measured.
+- Historical, as of 2026-12-05: the product kept `dropSignal` at `'unknown'` (it acted as `'none'`: nothing reattached by itself) until the creds change was measured. Since 2026-12-06 there is no such gate: the signal is the exit code of the session terminal (255 is a drop), and the reconnect is automatic (SPEC section F).
 
 ## Where the driver is
 

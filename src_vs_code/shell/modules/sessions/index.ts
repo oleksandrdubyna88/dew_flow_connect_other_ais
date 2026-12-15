@@ -273,7 +273,10 @@ const sessionOf = (open: Window, row: unknown): ReturnType<SessionsController['s
   return id === undefined ? undefined : open.controller.sessionOfRow(id);
 };
 
-/** Resume: the id of the Claude session is read from the session's open terminal. The reader of `remoteSessionHost.ts` lives in the chat module's bundle and is not reachable from here yet, so the id is not read and resume attaches and says so (story s3 task t1, partial). */
+/**
+ * Resume's reader stage reads nothing, on purpose (owner's decision): creds cuts the output of `creds_exec` at 256 KB, so a read of a transcript would be cut, and every read opens a consent dialog; the resume road also refuses a
+ * `Creds SSH:` title. The id is kept in the coai record instead (typed at create, or learned), and `resumeSession` takes it after the reader's: the record, then the saved command, else it attaches and says so.
+ */
 const readNoId = (): Promise<string | undefined> => Promise.resolve(undefined);
 
 /** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
