@@ -36,7 +36,7 @@ test('the first stage awaits a read of local session files and the host kind —
 });
 
 test('the render paints the sidebar before it reads the models, the published version or the prices, and reuses what the fill read', () => {
-  const render = body('private async renderNow(number: number): Promise<void> {');
+  const render = body('private async renderAttempt(number: number, step: (name: OldMark) => void, noted: number, retries: number): Promise<PaintDecision> {');
   const staged = render.indexOf('await this.paintSidebarFirst(');
 
   assert.ok(staged >= 0, 'the render never paints the sidebar first');
@@ -50,6 +50,6 @@ test('the render paints the sidebar before it reads the models, the published ve
 
 test('the first paint goes to the sidebar alone, and a new document is unpainted', () => {
   assert.match(body('private paintSidebarOnly('), /paintEach\(\[this\.sidebar\], /u, 'the Settings page would be painted from the stand-in state');
-  assert.match(body('resolveWebviewView(view: vscode.WebviewView): void {'), /this\.sidebarPainted = false;/u,
+  assert.match(body('resolveWebviewView(view: vscode.WebviewView): void {'), /this\.sidebar\.attach\(view\);/u,
     'a re-created view is taken for a painted one and is never given its first paint');
 });

@@ -19,6 +19,7 @@ import { PresetCommand, editRepaints, editedRows, presetSettlesAs } from './chat
 import { applyRevisionChoice, type RevisionPorts } from './chatPresetRevision';
 import { userChatPresets } from './modelKeys';
 import { settledWrites } from './settledWrites';
+import { CountForwarder, type WriteCount } from './writeCount';
 import { teamServersFrom } from './teamServers';
 
 /**
@@ -174,7 +175,13 @@ async function redrawAll(): Promise<void> {
   await Promise.all([...redraws].map((redraw) => redraw()));
 }
 
+const counted = new CountForwarder();
+
+/** The count of writes of the provider whose render waits for this queue. */
+export const countChatPresetWrites = (count: WriteCount): (() => void) => counted.bind(count);
+
 const writes = settledWrites<PresetCommand>({
+  count: counted,
   apply,
   render: redrawAll,
   report: (error) => {
@@ -193,6 +200,9 @@ export const queueChatPresetEdit = (command: PresetCommand): Promise<void> => wr
 
 /** Whatever is still settling — written before a page that typed it goes away. */
 export const flushChatPresetEdits = (): Promise<void> => writes.flush();
+
+/** Whatever is still settling, written before a paint reads the presets — without waiting on a redraw this queue is itself awaiting. */
+export const settleChatPresetEdits = (): Promise<void> => writes.settleForPaint();
 
 type ListCommand = Extract<PresetCommand, { readonly list: 'prompt' | 'model' }>;
 

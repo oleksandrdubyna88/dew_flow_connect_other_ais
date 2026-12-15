@@ -74,8 +74,8 @@ export function rolesEmbedded(state: RolesEmbedState, roleEnabled: Readonly<Reco
 /**
  * The roles' wiring in the panel's document — block-scoped, on the panel's own `vscode` and `send` (a document may call
  * `acquireVsCodeApi` once). A pick and a press are numbered through `send`, so they carry the busy mark; typing posts
- * plainly and settles in the host. Focus is reported like the panel's own controls', so a repaint never lands under the
- * caret while somebody is typing a prompt.
+ * plainly and settles in the host. Focus and typing are reported by the shared page script (typingScript.ts), so a repaint waits while
+ * somebody is typing a prompt. What is not covered: a key pressed in the milliseconds of the document swap itself, after two quiet seconds.
  */
 export function rolesEmbeddedScript(): string {
   return `
@@ -91,10 +91,6 @@ function rolesFieldsScript(): string {
     const rolesPicked = (el) => el.type === 'checkbox' || el.tagName === 'SELECT';
     const rolesOwn = (el) => !!(el && el.dataset && typeof el.dataset.field === 'string' && typeof el.closest === 'function' && rolesRoleOf(el));
     const rolesPost = (edit, el, numbered) => (numbered ? send({ type: 'roles', edit: edit }, el) : vscode.postMessage({ type: 'roles', edit: edit }));
-    const rolesKey = (el) => {
-      const prompt = rolesPromptOf(el);
-      return 'roles|' + rolesRoleOf(el).dataset.id + '|' + (prompt ? prompt.dataset.rolePrompt : '') + '|' + el.dataset.field;
-    };
     const rolesField = (el) => {
       const id = rolesRoleOf(el).dataset.id;
       const prompt = rolesPromptOf(el);
@@ -107,16 +103,8 @@ function rolesFieldsScript(): string {
     // A checkbox and a select fire 'input' too: sent from 'change' alone, or one press is two commands.
     document.addEventListener('input', (event) => { const typed = event.target; if (rolesOwn(typed) && !rolesPicked(typed)) { rolesField(typed); } });
     document.addEventListener('change', (event) => { const field = event.target; if (rolesOwn(field) && rolesPicked(field)) { rolesField(field); } });
-    const rolesFocus = (el, editing) => vscode.postMessage({ type: 'focus', id: rolesKey(el), editing: editing,
-      start: typeof el.selectionStart === 'number' ? el.selectionStart : 0, end: typeof el.selectionEnd === 'number' ? el.selectionEnd : 0 });
-    document.addEventListener('focusin', (event) => { if (rolesOwn(event.target)) { rolesFocus(event.target, true); } });
-    document.addEventListener('focusout', (event) => {
-      const next = event.relatedTarget;
-      // Moving from one field to the next is not a moment to rebuild the page.
-      if (rolesOwn(event.target) && !(next && next.dataset && (next.dataset.field !== undefined || next.dataset.setting !== undefined))) {
-        rolesFocus(event.target, false);
-      }
-    });`;
+    // Focus, the caret and typing are reported by the page's one wiring for every text control (typingScript.ts), under the
+    // name 'focusKey' gives a role's box: its role's id and its prompt's, never their place in the list.`;
 }
 
 /** The buttons: each posts its edit, numbered, so it carries the busy mark. */

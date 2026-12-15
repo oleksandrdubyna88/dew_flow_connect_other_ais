@@ -10,6 +10,7 @@ import { promptBelongsTo, rowsAfter } from './rolesEdit';
 import { rolesFieldOf, type RolesCommand } from './rolesMessages';
 import { promptFile } from './rolesPrompts';
 import { settledWrites } from './settledWrites';
+import { CountForwarder, type WriteCount } from './writeCount';
 import { readerFor, reportRefusal, saveSetting } from './sideConfig';
 import { roleDeletions } from './roleDeletionsHost';
 import { isTextControl } from './textControls';
@@ -133,7 +134,13 @@ interface QueuedEdit {
  * Commands are applied ONE AT A TIME, and a typed field waits to settle before it is stored — `settledWrites.ts`'s two
  * rules. ONE queue, so one edit cannot overtake another.
  */
+const counted = new CountForwarder();
+
+/** The count of writes of the provider whose render waits for this queue. */
+export const countRoleWrites = (count: WriteCount): (() => void) => counted.bind(count);
+
 const writes = settledWrites<QueuedEdit>({
+  count: counted,
   apply,
   render: redrawAll,
   // Through `reportRefusal`, so the one refusal that HAS a cure — a window that has not caught up with an update cannot
@@ -153,6 +160,9 @@ export const queueRoleEdit = (command: RolesCommand, roleEnabled: SwitchesNow): 
 
 /** Whatever is still settling — written before a page that typed it goes away. */
 export const flushRoleEdits = (): Promise<void> => writes.flush();
+
+/** Whatever is still settling, written before a paint reads the roles — without waiting on a redraw this queue is itself awaiting. */
+export const settleRoleEdits = (): Promise<void> => writes.settleForPaint();
 
 /**
  * One command, applied. Answers whether the pages must be redrawn.

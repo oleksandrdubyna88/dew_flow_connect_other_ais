@@ -35,6 +35,8 @@ export class Node {
   parent: Node | undefined;
   /** Whether the page moved focus here — the arrow keys of a tab strip must. */
   focused: boolean;
+  /** How far a box was scrolled; a page that puts a caret back sets it. */
+  scrollTop = 0;
   /**
    * What a click on this node does: dispatch through the document's listeners, as a browser's
    * `element.click()` bubbles to a delegated handler. Wired by {@link runPageHtml} for the nodes it is

@@ -189,7 +189,8 @@ test('a control outside every role posts nothing at all', () => {
 
   page.fire('input', new Node({ field: 'name' }));
 
-  assert.deepStrictEqual(presses(page), [], 'there is no role for it to belong to');
+  // A box with no role to name it still says that somebody is typing (so the page is held), under no name: no edit, no focus.
+  assert.deepStrictEqual(presses(page), [{ type: 'typing', id: '', start: 0, end: 0 }], 'there is no role for it to belong to, so nothing but the typing report');
 });
 
 test('typing in a checkbox-less control does not fire on change', () => {

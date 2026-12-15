@@ -168,8 +168,9 @@ function refusalsHtml(list: ChatProviderList): string {
 
 /**
  * The chat's wiring in the panel's document — block-scoped, on the panel's own `vscode` and `send`. A pick, a tick and a
- * press are numbered (the busy mark); typing posts plainly and settles in the host. Focus is reported, so a repaint never
- * lands under the caret while somebody types.
+ * press are numbered (the busy mark); typing posts plainly and settles in the host. Focus and typing are reported by the shared
+ * page script (typingScript.ts), so a repaint waits while somebody types; only a key pressed in the milliseconds of the document
+ * swap itself, after two quiet seconds, is unprotected.
  */
 export function chatTabEmbeddedScript(): string {
   return `
@@ -198,13 +199,8 @@ function chatFieldsScript(): string {
       }
       if (t.type === 'checkbox') { chpPost(chpEdit(t, t.checked), t, true); }
     });
-    const chpFocus = (t, editing) => vscode.postMessage({ type: 'focus', id: 'chatPresets|' + chpRowOf(t) + '|' + (t.dataset.chpField || 'main'), editing: editing,
-      start: typeof t.selectionStart === 'number' ? t.selectionStart : 0, end: typeof t.selectionEnd === 'number' ? t.selectionEnd : 0 });
-    document.addEventListener('focusin', (event) => { if (chpOwn(event.target)) { chpFocus(event.target, true); } });
-    document.addEventListener('focusout', (event) => {
-      // Moving from one field to the next is not a moment to rebuild the page.
-      if (chpOwn(event.target) && !chpOwn(event.relatedTarget)) { chpFocus(event.target, false); }
-    });`;
+    // Focus, the caret and typing are reported by the page's one wiring for every text control (typingScript.ts), under the
+    // name 'focusKey' gives a preset: its row's id, never its place in the list.`;
 }
 
 /**

@@ -24,6 +24,9 @@
  * somebody typed and then closed the tab on is the one data loss a page like this can cause.</p>
  */
 
+import { SettlingFields, type SettleTimers } from './settlingFields';
+import type { WriteSink } from './writeCount';
+
 /** How long to wait after the last keystroke before storing a typed field. */
 export const SETTLE_MS = 300;
 
@@ -35,8 +38,16 @@ export interface SettledWrites<C> {
    * answers when the write that finally carries it lands, later keystrokes included.
    */
   queue(command: C): Promise<void>;
-  /** Drained, and waited for — the tab is closing and nothing else will carry these. */
+  /** Drained, and waited for — the writes AND the redraws they asked for; the tab is closing and nothing else will carry these. */
   flush(): Promise<void>;
+  /**
+   * What is settling is written now, and waited for — before a paint reads the settings (`research/PLAN_typing_keeps_the_text.md`, point 4).
+   *
+   * <p>Waits for WRITES only, never for a redraw, and every paint waits the same: the chain of this queue holds writes and nothing else (a
+   * command's redraw starts after its own write has landed and runs outside the chain). So a paint made by a redraw — of this queue or of
+   * another — can wait for every typed write of every queue without ever waiting for itself, and no exemption is needed.</p>
+   */
+  settleForPaint(): Promise<void>;
 }
 
 export interface SettledWritesOptions<C> {
@@ -62,76 +73,79 @@ export interface SettledWritesOptions<C> {
   /** Overridable so a test can drive the timers it created. */
   readonly setTimer?: (run: () => void, ms: number) => unknown;
   readonly clearTimer?: (timer: unknown) => void;
+  /** Told of every write queued here, for the count the render of the provider that waits for this queue keeps (`writeCount.ts`). */
+  readonly count?: WriteSink;
 }
 
-export function settledWrites<C>(options: SettledWritesOptions<C>): SettledWrites<C> {
-  const settleMs = options.settleMs ?? SETTLE_MS;
-  const setTimer = options.setTimer ?? ((run, ms): unknown => setTimeout(run, ms));
-  const clearTimer = options.clearTimer ?? ((timer): void => { clearTimeout(timer as NodeJS.Timeout); });
-  /**
-   * A field still settling: its newest command, its timer, and everyone waiting on it — each keystroke it replaced
-   * included, because every one of them is carried by the write that finally lands.
-   */
-  const settling = new Map<string, { readonly command: C; readonly timer: unknown; readonly waiting: readonly (() => void)[] }>();
+export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<C> {
+  /** The redraws in flight: `flush` waits for them, `settleForPaint` never does. */
+  const redrawing = new Set<Promise<void>>();
+  const options: SettledWritesOptions<C> = { ...given, render: () => tracked(redrawing, given.render) };
+  /** The WRITES, one after another — and nothing else: no redraw is ever part of this chain. */
   let working: Promise<void> = Promise.resolve();
 
-  /** One write and the redraw it asks for, after every write before it. Answers when both are done; never rejects. */
+  /**
+   * One write, after every write before it, and then the redraw it asks for. Answers when both are done; never rejects.
+   *
+   * <p>The redraw starts when THIS write has landed and runs beside the writes after it: a paint that waits for the writes (`settleForPaint`)
+   * then cannot be waiting for a redraw, and so cannot wait for itself. The redraw is AWAITED here, by the answer, so a busy mark lasts as long as
+   * the redraw does; what it shows is this command's own result, because it starts after it.</p>
+   */
   function run(command: C): Promise<void> {
-    working = working
+    const applied = working
       .then(() => options.apply(command))
-      // AWAITED, by returning it: a host whose redraw reads files (the roles tab does) would
-      // otherwise have the next write start while the redraw was still reading.
+      .then((again) => again, (error: unknown) => { options.report(error); return false; });
+    working = applied.then(() => undefined);
+
+    return applied
       .then((again) => (again ? options.render() : undefined))
       .catch((error: unknown) => { options.report(error); });
-
-    return working;
   }
 
-  /** A settled field's write, and then everyone who was waiting on it is told. */
-  function land(command: C, waiting: readonly (() => void)[]): void {
+  const settling = new SettlingFields<C>(timersOf(options), (command, waiting) => {
+    // A settled field's write, and then everyone who was waiting on it is told.
     void run(command).then(() => { waiting.forEach((told) => { told(); }); });
-  }
-
-  function settle(field: string, command: C): Promise<void> {
-    const before = settling.get(field);
-    clearTimer(before?.timer);
-
-    return new Promise<void>((told) => {
-      const waiting = [...(before?.waiting ?? []), told];
-      settling.set(field, {
-        command,
-        waiting,
-        timer: setTimer(() => {
-          settling.delete(field);
-          land(command, waiting);
-        }, settleMs),
-      });
-    });
-  }
-
-  /** Everything still settling, stored now rather than when its timer would have fired. */
-  function drain(): void {
-    const pending = [...settling.values()];
-    settling.clear();
-    for (const { command, timer, waiting } of pending) {
-      clearTimer(timer);
-      land(command, waiting);
-    }
-  }
+  });
 
   return {
     queue(command: C): Promise<void> {
+      options.count?.note();
       const field = options.fieldOf(command);
       if (field !== undefined) {
-        return settle(field, command);
+        return settling.settle(field, command);
       }
-      drain();
+      settling.drain();
 
       return run(command);
     },
     async flush(): Promise<void> {
-      drain();
+      settling.drain();
+      await working;
+      await Promise.all([...redrawing]);
+    },
+    async settleForPaint(): Promise<void> {
+      settling.drain();
       await working;
     },
   };
+}
+
+/** The timers the options gave, and the real ones for whatever they left out. */
+function timersOf(options: Pick<SettledWritesOptions<never>, 'settleMs' | 'setTimer' | 'clearTimer'>): SettleTimers {
+  return {
+    settleMs: options.settleMs ?? SETTLE_MS,
+    setTimer: options.setTimer ?? ((later, ms): unknown => setTimeout(later, ms)),
+    clearTimer: options.clearTimer ?? ((timer): void => { clearTimeout(timer as NodeJS.Timeout); }),
+  };
+}
+
+/** The redraw, remembered while it runs. It never rejects: a failure of it is the caller's to report. */
+function tracked(redrawing: Set<Promise<void>>, render: () => void | Promise<void>): Promise<void> {
+  const running = Promise.resolve().then(render);
+  const done = running.then(() => undefined, () => undefined);
+  redrawing.add(done);
+  const forget = (): void => { redrawing.delete(done); };
+  done.then(forget, forget);
+
+  return running;
 }
