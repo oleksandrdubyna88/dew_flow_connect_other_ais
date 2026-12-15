@@ -422,9 +422,9 @@ const SELF_EVIDENT: Record<string, string> = {
   'coai.removeSession': 'It is the “Remove the session from coai” entry of the menu of a session row of the “Saved sessions” view, hidden from the command palette because it needs the row; it removes coai’s own record after you confirm, and never deletes a creds entry or touches the tmux session on the host; the view has no article before the real pass of epoch 4 E2 story s4 writes one.',
   'coai.cancelSessionsWait': 'It is the cancel button on a row that says “Waiting for your answer in creds”; the row itself tells the person to use it, and the command is hidden from the command palette.',
   // The pages built on the kit (v2 epoch 4 E4): the command of a page needs no article, because the page says what it is for in its own title and its buttons say what they do.
-  'coai.openPage': 'It is hidden from the palette: it takes the id of a page as its argument, and a menu entry or another command gives it one, so there is nothing for a reader to type.',
-  'coai.openPromptsPage': 'It opens the page called Prompts and Commands, which lists every text coai sends to a model or gives to the main AI, with its size, and says on the page itself what each button does.',
-  'coai.showPlans': 'It opens the page called Plans, which shows every plan of the open folders as a tree with a status and a progress, and says on the page itself what each chip and button does.',
+  'coai.openPage': 'It is hidden from the palette: it takes the id of a page (prompts or plans) as its argument, opens Settings on that tab, and a menu entry or another command gives it one, so there is nothing for a reader to type.',
+  'coai.openPromptsPage': 'It opens Settings on the Prompts & Commands tab, which lists every text coai sends to a model or gives to the main AI, with its size, and says on the tab itself what each button does.',
+  'coai.showPlans': 'It opens Settings on the Plans tab, which shows every plan of the open folders as a tree with a status and a progress, and says on the tab itself what each chip and button does.',
 };
 
 const SETTING_ALIAS: Record<string, string> = {
@@ -477,6 +477,9 @@ const SETTING_ALIAS: Record<string, string> = {
   'coai.qconsultPrompts': 'base prompts',
   'coai.qconsultRoots': 'folders a disk row may read',
   'coai.vibeHomesDirectory': 'vibe and kimi homes folder',
+  // E4.S1 of research/PLAN_data_folder_backup.md: the two backup settings, by the words the backup article uses for them.
+  'coai.backupDirectory': 'choose the backup folder',
+  'coai.backupSchedule': 'every 12 hours',
   // E6 of PLAN_kimi_and_vibe_on_linux.md (DL6): the Kimi card's tick-box, by its own label, said in the choose-reviewers article.
   'coai.kimiAllowNetworkSignIn': 'allow a kimi sign-in on network storage',
   'coai.qconsultRowMinutes': 'minutes one row may run',
@@ -1019,4 +1022,19 @@ test('E2.S5: the help of a caller’s picker is written for one model or several
   assert.match(HELP.consultCaller, /up to three/u);
   assert.match(HELP.consultCaller, /counts once/u);
   assert.match(HELP.consultCaller, /own fence/u);
+});
+
+test('every language says what the Backup block offers, by the controls own English labels (E4.S6 of the data folder backup)', () => {
+  // The control names are English in every language, as every control name in this catalogue is, so they are what all five are asked for;
+  // `bodyFor` marks a missing translation, not one written before the block existed.
+  const article = HELP_ARTICLES.find((one) => one.id === 'backing-up-your-data');
+  assert.ok(article !== undefined, 'the backup article has been renamed, and this test is now asserting nothing');
+  for (const language of HELP_LANGUAGES) {
+    const { body, fallback } = bodyFor(article, language);
+    const said = Object.values(body).join(' ');
+    assert.equal(fallback, false, `the ${language} backup article is missing`);
+    for (const label of ['**Choose…**', '**Back up now**', '**Restore a backup…**', '**Continue this series here**', '**Use it anyway**', '`coai.backupDirectory`', '`coai.backupSchedule`', '`COAI_BACKUP_DIR`', '--repair-rounds', 'restore-by-hand']) {
+      assert.ok(said.includes(label), `the ${language} backup article never says ${label}`);
+    }
+  }
 });

@@ -442,6 +442,8 @@ public sealed class TheRefusalsAreWrittenDownTests : IDisposable
             [
                 // Epic 4 E1: the notes of the AskUserQuestion hook.
                 "src_mcp/src/Hooks/AskHookNotices.cs",
+                // Data folder backup E1.S4: the notice of a failed or twice-interrupted backup run.
+                "src_mcp/src/Server/Backup/BackupNotices.cs",
                 // Story 3.2's crash record: the exception nothing else caught, written as it leaves.
                 "src_mcp/src/Server/HostCrash.cs",
                 // E1.S4: the notice an answered hold gets when the v2 migration releases it.

@@ -210,6 +210,12 @@ export class DomElement {
     this.childNodes.push(node);
   }
 
+  /** Takes this element out of its parent, as the browser's `remove()` does; an element in no tree does nothing. */
+  remove(): void {
+    this.parent?.childNodes.splice(this.parent.childNodes.indexOf(this), 1);
+    this.parent = undefined;
+  }
+
   /** Moves a node here, from wherever it was — which is how a page reorders a list. */
   appendChild(node: DomElement): DomElement {
     node.parent?.childNodes.splice(node.parent.childNodes.indexOf(node), 1);
@@ -298,6 +304,11 @@ export class DomDocument {
 
     return element;
   }
+
+  /** The document's `head` and `body`, or null when the markup has none (a page that needs one then fails loudly rather than finding an invented stand-in). */
+  get head(): DomElement | null { return this.querySelector('head'); }
+
+  get body(): DomElement | null { return this.querySelector('body'); }
 
   /** A new element, in no tree until a page appends it — what a page that BUILDS its nodes needs. */
   createElement(tag: string): DomElement { return new DomElement(this, tag.toLowerCase()); }

@@ -112,6 +112,16 @@ export const DATA_DIRECTORY: PathSetting = {
   instead: ' and uses the next choice', asksDisk: false,
 };
 
+/**
+ * Where the data folder is backed up to (D2 of `research/PLAN_data_folder_backup.md`). The server judges it (it must not be, or contain, the data folder; it is not checked at every start: a check of a NAS can hang, so
+ * the verdict is the last backup attempt's) and the extension relays `--backup-status`. It must exist to be of use, but coai never creates it, only its own folders inside.
+ */
+export const BACKUP_DIRECTORY: PathSetting = {
+  id: 'coai.backupDirectory', setting: 'coai.backupDirectory', kind: 'folder', mustExist: true, saidBy: 'server',
+  place: 'setup/mcp', wireKey: 'COAI_BACKUP_DIR', noun: 'backup folder', there: 'its server backs up to its own folder there',
+  instead: ' and makes no backup', asksDisk: false,
+};
+
 /** Every path field this product reads — nine fields in eight settings (2026-10-15: the Vibe homes folder joined). */
 export const PATH_SETTINGS: readonly PathSetting[] = [
   QCONSULT_ROOTS,
@@ -123,6 +133,7 @@ export const PATH_SETTINGS: readonly PathSetting[] = [
   legacyCli('coai.chatModelPresets[].executablePath', 'coai.chatModelPresets'),
   WATCHED_DIRECTORIES,
   DATA_DIRECTORY,
+  BACKUP_DIRECTORY,
 ];
 
 /** The name a path field is recognised by — what the census looks for in the manifest. */

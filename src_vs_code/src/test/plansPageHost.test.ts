@@ -5,10 +5,10 @@ import { join, sep } from 'node:path';
 import { test } from 'node:test';
 
 import { ownedTemp } from './ownedTemp';
-import { fakeEditor, fakePanel, loadPagesModule, pagesContext, type FakeEditor, type FakePanel } from './pagesHarness';
+import { fakeEditor, loadPagesModule, pagesContext } from './pagesHarness';
 import { createRuntime } from '../runtimeState';
 import { runPlanTree, type Capture } from '../plansServerRun';
-import { MAX_DEPTH, MAX_PLANS, PlansHost, POLL_MS, QUIET_MS, READ_TIMEOUT_MS, type Disposable, type Entry, type PlansPorts, type RunResult, type Tracked } from '../plansPageHost';
+import { MAX_DEPTH, MAX_PLANS, PlansHost, POLL_MS, QUIET_MS, READ_TIMEOUT_MS, type Disposable, type Entry, type PlansPorts, type RunResult } from '../plansPageHost';
 
 /**
  * The host of the Plans page (v2 epoch 4 E5 s2 t1), RUN against a fake editor: a folder tree that is a plain object, a clock that only moves when a test moves it, a server that answers
@@ -75,18 +75,12 @@ function world(tree: Tree, options: { roots?: string[]; kept?: string[]; executa
   const ignored = { names: new Set<string>() };
   const gitRuns = { count: 0 };
   const listing: World["listing"] = { pause: undefined };
-  const closers: (() => void)[] = [];
-  const viewListeners: (() => void)[] = [];
+  // What the Settings page tells the host: whether the Plans tab is the shown tab of a visible Settings panel (`PlansHost.shown`). The tab is shown at first; closing the panel says it is not.
   const panel = {
     visible: true,
-    show() { panel.visible = true; for (const listener of viewListeners) { listener(); } },
-    hide() { panel.visible = false; for (const listener of viewListeners) { listener(); } },
-    close() { for (const listener of closers) { listener(); } },
-  };
-  const tracked: Tracked = {
-    get visible() { return panel.visible; },
-    onDidChangeViewState: (listener) => { viewListeners.push(listener); return { dispose: () => undefined }; },
-    onDidDispose: (listener) => { closers.push(listener); return { dispose: () => undefined }; },
+    show() { panel.visible = true; host.shown(true); },
+    hide() { panel.visible = false; host.shown(false); },
+    close() { panel.visible = false; host.shown(false); },
   };
   const timer = (list: Clock['intervals'], ms: number, fire: () => void): Disposable => {
     const entry = { ms, fire, live: true };
@@ -114,7 +108,7 @@ function world(tree: Tree, options: { roots?: string[]; kept?: string[]; executa
     log: () => undefined,
   };
   const host = new PlansHost(ports);
-  host.track(tracked);
+  host.shown(true);
   const say = (message: Record<string, unknown>): Promise<void> => host.handle(message, (answer) => { sent.push(answer as Sent); });
 
   return { host, sent, runs, clock, watchers, panel, kept, answers, dialog, ignored, gitRuns, listing, say };
@@ -422,6 +416,24 @@ test('a reader that hangs is killed at its limit by the real launcher, and it is
   }
 });
 
+test('a Settings tab told it is shown BEFORE the page says ready arms nothing until ready, then the watcher and the poll; told it is not shown, ready arms nothing — and the same value twice changes nothing', async () => {
+  const shown = world({ work: { v2: plan() } });
+  assert.equal(liveTimers(shown), 0, 'a host that has heard no ready is watching');
+  shown.panel.show();
+  assert.equal(liveTimers(shown), 0, 'being shown, with no ready yet, started the watching');
+  await shown.say({ type: 'ready' });
+  assert.ok(liveTimers(shown) >= 2, 'a tab shown straight away did not watch after ready');
+  const runs = shown.runs.length;
+  shown.panel.show();
+  assert.equal(shown.runs.length, runs, 'the same value twice read the plan again');
+
+  const hidden = world({ work: { v2: plan() } });
+  hidden.panel.hide();
+  await hidden.say({ type: 'ready' });
+  assert.equal(liveTimers(hidden), 0, 'a tab that is not shown watched after ready');
+  assert.equal(hidden.runs.length, 0, 'a tab that is not shown started the server');
+});
+
 test('a hidden page watches nothing, polls nothing and starts no process; shown again it reads once and watches again', async () => {
   const w = world({ work: { v2: plan() } });
   await w.say({ type: 'ready' });
@@ -504,11 +516,12 @@ test('a plan chosen again is sent its tree again, even when a newer read that is
   w.answers.next = () => new Promise<RunResult>((resolve) => { waiting.push(resolve); });
   const from = w.sent.length;
 
-  // b again: the page clears its tree of b, and the forced read of b runs; a change of the view starts a newer read that is not forced.
+  // b again: the page clears its tree of b, and the forced read of b runs; the Plans tab hidden and shown again starts a newer read that is not forced.
   const again = w.say({ type: 'select', folder: at('/work/b') });
   for (let n = 0; n < 50 && waiting.length < 1; n += 1) {
     await settle();
   }
+  w.panel.hide();
   w.panel.show();
   for (let n = 0; n < 50 && waiting.length < 2; n += 1) {
     await settle();
@@ -688,45 +701,17 @@ test('a read that threw does not stop the same tree from clearing the error: the
 
 const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { contributes: { commands: { command: string }[]; menus: Record<string, { command: string; when: string }[]> } };
 
-/** A panel of the fake editor that also says whether it is shown and tells when that changes, as a real panel does. */
-function shownPanel(editor: FakeEditor): { shown: () => FakePanel | undefined; show: (on: boolean) => void } {
-  const listeners: (() => unknown)[] = [];
-  let visible = true;
-  (editor.vscode['window'] as Record<string, unknown>)['createWebviewPanel'] = (type: string, title: string, _column: unknown, options: Record<string, unknown>) => {
-    const panel = Object.assign(fakePanel(type, title, options), { onDidChangeViewState: (listener: () => unknown) => { listeners.push(listener); return { dispose: () => undefined }; } });
-    Object.defineProperty(panel, 'visible', { get: () => visible });
-    editor.panels.push(panel);
-
-    return panel;
-  };
-
-  return { shown: () => editor.panels[0], show: (on) => { visible = on; for (const listener of listeners) { listener(); } } };
-}
-
-test('the page id plans is in the list of the pages module, and the menu command and coai.openPage both open it as one panel, shown again by the second call', async () => {
-  const editor = fakeEditor();
-  shownPanel(editor);
-  const pages = await loadPagesModule(editor, false);
-  const context = pagesContext();
-
-  await pages.command(context, 'coai.openPage', ['plans']);
-  await pages.command(context, 'coai.showPlans', []);
-  await pages.command(context, 'coai.openPage', ['plans']);
-
-  assert.equal(editor.panels.length, 1);
-  assert.equal(editor.panels[0]?.title, 'Plans');
-  assert.equal(editor.panels[0]?.reveals, 2);
-  assert.match(editor.panels[0]?.webview.html ?? '', /dist\/pages\/plans\.js/);
-  await assert.rejects(async () => pages.command(context, 'coai.openPage', ['nope']), /plans/, 'the refusal does not name the page that is there');
+test('the Plans page is one of the two pages the module hears, coai.openPage and the menu commands are declared, and the panel title bar has neither entry any more', () => {
+  for (const command of ['coai.showPlans', 'coai.openPromptsPage', 'coai.openPage']) {
+    assert.ok(manifest.contributes.commands.some((one) => one.command === command), `package.json declares no ${command}`);
+  }
+  const bar = manifest.contributes.menus['view/title'] ?? [];
+  for (const command of ['coai.showPlans', 'coai.openPromptsPage']) {
+    assert.equal(bar.some((one) => one.command === command), false, `the panel title bar still has a button for ${command}`);
+  }
 });
 
-test('a menu entry of the sidebar and one command open the page: package.json declares both, and the sidebar view menu has the entry', () => {
-  assert.ok(manifest.contributes.commands.some((one) => one.command === 'coai.showPlans'), 'package.json declares no coai.showPlans');
-  const entry = manifest.contributes.menus['view/title']?.find((one) => one.command === 'coai.showPlans');
-  assert.equal(entry?.when, 'view == coai.panel', 'the sidebar view has no menu entry for the Plans page');
-});
-
-test('through the real ports: the page says ready, the host lists the plan under the open folder, runs the stub server with the folder as one argument and the page gets the tree; hidden, its poll is cancelled', { skip: process.platform === 'win32' }, async () => {
+test('through the real ports: the tab says ready, the host lists the plan under the open folder, runs the stub server with the folder as one argument and the page gets the tree; hidden, its poll is cancelled', { skip: process.platform === 'win32' }, async () => {
   const dir = ownedTemp('plans-module');
   const work = join(dir, 'work');
   mkdirSync(join(work, 'my plan', 'epoch-1'), { recursive: true });
@@ -749,7 +734,6 @@ test('through the real ports: the page says ready, the host lists the plan under
   timers.clearInterval = (id: unknown) => { for (const one of polls) { if (one.id === id) { one.cleared = true; } } realClear(id); };
   try {
     const editor = fakeEditor();
-    const view = shownPanel(editor);
     const watched: string[] = [];
     editor.vscode['workspace'] = {
       workspaceFolders: [{ uri: { fsPath: work } }],
@@ -760,25 +744,25 @@ test('through the real ports: the page says ready, the host lists the plan under
     const context = { ...pagesContext(), globalStorageUri: (editor.vscode['Uri'] as { file: (p: string) => unknown }).file(storage), workspaceState: { get: (key: string, fallback: unknown) => kept[key] ?? fallback, update: async (key: string, value: unknown) => { kept[key] = value; } } };
     const pages = await loadPagesModule(editor, false);
 
-    await pages.command(context, 'coai.openPage', ['plans']);
-    const panel = view.shown();
-    assert.ok(panel !== undefined);
-    await panel.say({ type: 'ready' });
+    const door = pages.embedded(context);
+    const posted: Record<string, unknown>[] = [];
+    door.shown('plans');
+    await door.hear('plans', { type: 'ready' }, (message) => { posted.push(message); });
 
-    const plans = panel.posted.find((one) => (one as { type: string }).type === 'plans') as { plans: { path: string; label: string }[]; cuts: unknown[] };
+    const plans = posted.find((one) => (one as { type: string }).type === 'plans') as { plans: { path: string; label: string }[]; cuts: unknown[] };
     assert.deepEqual(plans.plans.map((one) => [one.path, one.label]), [[join(work, 'my plan'), 'my plan']]);
     assert.deepEqual(plans.cuts, []);
     assert.deepEqual(readFileSync(server + '.args', 'utf8').split('\n').filter((one) => one.length > 0), ['--plan-tree', join(work, 'my plan'), '--json']);
-    assert.equal((panel.posted.find((one) => (one as { type: string }).type === 'tree') as { folder: string }).folder, join(work, 'my plan'));
+    assert.equal((posted.find((one) => (one as { type: string }).type === 'tree') as { folder: string }).folder, join(work, 'my plan'));
     assert.deepEqual(watched, [join(work, 'my plan')]);
 
     assert.equal(polls.length, 1, 'a visible page did not start its poll through the real ports');
     assert.equal(polls[0]?.cleared, false);
-    view.show(false);
-    assert.ok(polls.every((one) => one.cleared), 'a hidden page left its poll running');
-    const before = panel.posted.length;
+    door.shown('prompts');
+    assert.ok(polls.every((one) => one.cleared), 'a hidden tab left its poll running');
+    const before = posted.length;
     await new Promise((resolve) => { setTimeout(resolve, 50); });
-    assert.equal(panel.posted.length, before, 'a hidden page was sent something');
+    assert.equal(posted.length, before, 'a hidden tab was sent something');
   } finally {
     timers.setInterval = realInterval;
     timers.clearInterval = realClear;

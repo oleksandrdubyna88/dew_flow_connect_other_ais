@@ -479,6 +479,7 @@ public sealed class PidfdLayerTests
         try
         {
             var pid = int.Parse((await parent.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken))!.Trim());
+            await ParentHasBecomeSleepAsync(parent.Id);
             var identity = new ProcessIdentity(pid, ProcessTracking.StartedAt(pid)!.Value);
             using (var child = Process.GetProcessById(pid))
             {
@@ -492,6 +493,21 @@ public sealed class PidfdLayerTests
         finally
         {
             EndAnyway(parent);
+        }
+    }
+
+    /// <summary>
+    /// The shell prints the pid of its child BEFORE it runs <c>exec sleep 600</c>, and until it has exec-ed it is still the shell: a shell reaps a child that died while it was still itself
+    /// (observed with dash: the pid is gone from /proc and never a zombie), which is not what this test is about. The child is killed only once its parent is the <c>sleep</c> that never waits,
+    /// which the parent's <c>comm</c> says. A loaded runner stretches the gap between the echo and the exec, and that was the flake (CI, 2026-12-14).
+    /// </summary>
+    private static async Task ParentHasBecomeSleepAsync(int parentPid)
+    {
+        var until = DateTime.UtcNow.AddSeconds(10);
+        while (File.ReadAllText($"/proc/{parentPid}/comm").Trim() != "sleep")
+        {
+            Assert.True(DateTime.UtcNow < until, "the shell never exec-ed into sleep, so its child could not be left as a zombie");
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
 

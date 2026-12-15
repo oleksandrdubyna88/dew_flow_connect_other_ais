@@ -222,6 +222,10 @@ and the notifications tab (s4) were added. Nothing was changed in the entry or i
 - Activating the shipped entry bundle against a recording editor (30 fresh requires, no real host): min 0.08 ms, median 0.19 ms, max 2.1 ms, and NO module was required during `activate` (the tripwire list of the harness was empty). This is not M1 or M2 — it has no host start and no sidebar — it only shows that registering the view adds no module load at activation. `entryPurity.test.ts` and the entry firewall hold the same fact on every run (both pass).
 - d2 of the task (no `moduleEval` of sessions before `menuReady`): holds by the two points above for the code; the marks of a real host are in the CI row.
 
+### Settings tabs (2026-12-13, research/PLAN_settings_tabs.md): the start cost does not grow
+
+Build-size measurement, not a cold-start run (the cold-start job runs in CI on the pull request and is added here by that run). After the change the shell no longer loads the `pages` module for a page command: `coai.openPromptsPage`, `coai.showPlans` and `coai.openPage` redirect to Settings, and the module is loaded by the Settings host on the first message of a Prompts & Commands or Plans tab. Opening Settings loads no `pages` module and no page bundle (`thePagesRunFromTheirOwnModule.test.ts`). Sizes from `npm run bundle`: `dist/extension.js` 4695 bytes (budget 16384), `dist/modules/pages.js` 39273 bytes (the budget went down from 43008 to 40960; it was 41727 before, since the panel and html half left the module), `dist/pages/prompts.js` 27609 bytes (budget 32768), `dist/pages/plans.js` 29829 bytes (budget 65536).
+
 ### 2026-12-07: M1 over 100 ms on Windows is a stall of the host, mostly of the first launch; a sample whose M1 is over the limit is now launched again (owner decision 2026-12-07)
 
 **The problem.** The required check "extension · cold start (windows-latest)" went red at the E3 merge (0a0d5822, run 47699639075: M1 316.9 ms) and then at the E5 branch (20da07bc: M1 433 ms, the second sample 120.4 ms). The first reading was that E3 caused it. It did not:

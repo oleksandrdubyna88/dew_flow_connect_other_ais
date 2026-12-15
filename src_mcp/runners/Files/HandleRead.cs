@@ -16,6 +16,22 @@ public abstract record FileRead
     public sealed record Refused(string Reason) : FileRead;
 }
 
+/// <summary>What opening a file by a verified handle came to: the stream, the file not being there, or why what was opened is not the file asked for.</summary>
+public abstract record HandleOpen
+{
+    private HandleOpen()
+    {
+    }
+
+    /// <summary>The handle is the file that was asked for, below the root's real path. The caller owns and disposes the stream.</summary>
+    public sealed record Opened(FileStream Stream) : HandleOpen;
+
+    public sealed record Missing : HandleOpen;
+
+    /// <summary>A link (or a folder that is one, or a file that is not a regular file) stood in the place of the file; nothing was read.</summary>
+    public sealed record Refused(string Reason) : HandleOpen;
+}
+
 /// <summary>
 /// A root as it was when a reader was made: the path it is reached by, and the place the kernel says that path was
 /// then. Made once, by <see cref="HandleRead.Trust"/>, and never asked again — a root renamed aside and replaced by a
@@ -59,6 +75,60 @@ public static partial class HandleRead
 
     /// <summary>The root a reader serves from, fixed now: its path, and the place that path is at this moment.</summary>
     public static ReadRoot Trust(string root) => new(root, CanonicalDirectory(root));
+
+    /// <summary>
+    /// Opens <paramref name="relative"/> under <paramref name="root"/> for a streaming read and shows the OPEN handle to be that file, or refuses: the same proof as
+    /// <see cref="Read(ReadRoot, string, long, StringComparison)"/>, for a caller that reads more than a cap (the backup, which copies and hashes a whole file). On Linux and
+    /// macOS the open is <see cref="RegularFiles.OpenRegularNoFollow"/> (<c>O_NOFOLLOW</c>: a final link is refused by the kernel, a FIFO is not waited on, a file that is
+    /// not regular is refused), and the handle's own real path must then be the expected entry under the root's real path, so a linked FOLDER above the file is refused too.
+    /// On Windows the open shares as <paramref name="share"/> says and the handle's final path is the check.
+    /// </summary>
+    /// <remarks>An open that fails for any other reason (no permission, an I/O error) throws, as a plain open would; only a missing file and a refusal are values.</remarks>
+    public static HandleOpen Open(ReadRoot root, string relative, StringComparison rule, FileShare share)
+    {
+        var anchored = AnchoredOnMacOs(root);
+        var path = Path.Combine(anchored.Path, relative.Replace('/', Path.DirectorySeparatorChar));
+        FileStream? stream = null;
+        try
+        {
+            stream = OpenStream(path, share);
+            var verified = Verified(stream.SafeFileHandle, anchored, relative, path, rule);
+            if (verified.Length > 0)
+            {
+                return new HandleOpen.Refused(verified);
+            }
+
+            var opened = stream;
+            stream = null;
+
+            return new HandleOpen.Opened(opened);
+        }
+        catch (NotRegularFileException e)
+        {
+            return new HandleOpen.Refused(e.Message);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new HandleOpen.Missing();
+        }
+        finally
+        {
+            stream?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// macOS only: the root a streaming open works from is the root's REAL path, fixed when the reader was made. The macOS proof walks the root down for links after the open, and a data folder that is itself a link
+    /// (a folder moved to another disk and linked back) would be refused by its own spelling although its real path is a plain folder; from the real path a link at the root means the root was swapped since it was fixed,
+    /// and that is refused. Elsewhere the handle's final path is compared with the real path already, so the root is left as it is.
+    /// </summary>
+    private static ReadRoot AnchoredOnMacOs(ReadRoot root) =>
+        OperatingSystem.IsMacOS() && root.Canonical.Length > 0 ? new ReadRoot(root.Canonical, root.Canonical) : root;
+
+    private static FileStream OpenStream(string path, FileShare share) =>
+        OperatingSystem.IsWindows()
+            ? new FileStream(path, FileMode.Open, FileAccess.Read, share, 80 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan)
+            : RegularFiles.OpenRegularNoFollow(path);
 
     /// <summary>
     /// The bytes of <paramref name="relative"/> (forward or native slashes) under <paramref name="root"/>, read from the
@@ -248,6 +318,33 @@ public static partial class HandleRead
         using var directory = CreateFileW(root, FileReadAttributes, ShareAll, 0, OpenExisting, BackupSemantics, 0);
 
         return directory.IsInvalid ? string.Empty : WindowsFinalPath(directory);
+    }
+
+    /// <summary>
+    /// How many descriptors of THIS process the kernel names <paramref name="finalPath"/> (Linux; 0 elsewhere). A caller that holds a verified handle to a file and hands the same
+    /// path to a library that opens it for itself asks, once the library has opened it, whether a second descriptor names the same final path: a path that was swapped for a link to
+    /// another file in between names another path, and the count stays at the caller's own one.
+    /// </summary>
+    internal static int DescriptorsNaming(string finalPath) =>
+        OperatingSystem.IsLinux() && finalPath.Length > 0 ? Directory.EnumerateFileSystemEntries("/proc/self/fd").Count(entry => FinalPathOfDescriptor(entry) == finalPath) : 0;
+
+    /// <summary>
+    /// macOS: whether <paramref name="path"/>, looked at without following a link, is the very file <paramref name="handle"/> holds (device and inode). A path that was swapped for a link to another
+    /// file names that other file's identity, so it is not the held one. False elsewhere and when the identity cannot be read.
+    /// </summary>
+    internal static bool NamesTheHeldFile(SafeFileHandle handle, string path) =>
+        OperatingSystem.IsMacOS() && MacFileIdentity.SameEntry(handle, path);
+
+    private static string FinalPathOfDescriptor(string entry)
+    {
+        try
+        {
+            return new FileInfo(entry).LinkTarget ?? string.Empty;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty; // the descriptor was closed since the folder was listed
+        }
     }
 
     /// <remarks>

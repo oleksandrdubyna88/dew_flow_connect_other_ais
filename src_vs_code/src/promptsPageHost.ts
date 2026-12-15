@@ -170,6 +170,21 @@ function rowsOf(mode: Mode, key: string): readonly Record<string, unknown>[] {
   return Array.isArray(list) ? list.filter(isObject) : [];
 }
 
+/**
+ * How one Save or Restore is answered: `send` is the page's own way, `verdict` is the `note` or the `refused` of THAT request, which carries back the `ref` the page put on it. Two requests may be
+ * in flight at once and the page cannot tell their answers apart by the prompt id alone (two Saves of one prompt, or of two prompts, answered out of order), so the answer names its request.
+ */
+interface Answer {
+  readonly send: Send;
+  readonly verdict: Send;
+}
+
+function echoing(message: Message, send: Send): Answer {
+  const ref = stringOf(message.ref);
+
+  return { send, verdict: (answer) => { send(ref === '' ? answer : { ...answer, ref }); } };
+}
+
 export class PromptsHost {
   private known = new Map<string, Known>();
 
@@ -181,8 +196,8 @@ export class PromptsHost {
   constructor(private readonly ports: PromptsPorts) {
     this.handlers = {
       ready: (_message, send) => this.refresh(send),
-      save: (message, send) => this.change(stringOf(message.id), stringOf(message.text), send),
-      restore: (message, send) => this.change(stringOf(message.id), '', send),
+      save: (message, send) => this.change(stringOf(message.id), stringOf(message.text), echoing(message, send)),
+      restore: (message, send) => this.change(stringOf(message.id), '', echoing(message, send)),
       copy: (message) => this.copy(stringOf(message.kind), stringOf(message.id)),
       openSetting: () => this.ports.openSetting(),
     };
@@ -251,22 +266,22 @@ export class PromptsHost {
   }
 
   /** A Save (text) or a Restore (no text; an empty text is the same): the file is written or deleted, then the server is asked again. */
-  private async change(id: string, text: string, send: Send): Promise<void> {
+  private async change(id: string, text: string, answer: Answer): Promise<void> {
     const refused = await this.refusal(id, text);
     if (refused !== '') {
-      send({ type: 'refused', id, text: refused });
+      answer.verdict({ type: 'refused', id, text: refused });
 
       return;
     }
     const restore = text.trim().length === 0;
     const failure = await this.apply(id, text, restore);
     if (failure !== '') {
-      send({ type: 'refused', id, text: failure });
+      answer.verdict({ type: 'refused', id, text: failure });
 
       return;
     }
-    await this.refresh(send);
-    send({ type: 'note', id, text: restore ? RESTORED_TEXT : SAVED_TEXT });
+    await this.refresh(answer.send);
+    answer.verdict({ type: 'note', id, text: restore ? RESTORED_TEXT : SAVED_TEXT });
   }
 
   /** The file written or deleted; the sentence of the failure, or empty. */

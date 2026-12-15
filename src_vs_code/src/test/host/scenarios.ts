@@ -9,8 +9,8 @@ import { backToSource } from '../../chatReturnCommand';
 import { conversationHooks } from '../../chatHooks';
 import { signatureOf } from '../../renderAnswer';
 import { threads, type Thread } from '../../chatThread';
-import { until, registeredChat, activated } from './hostHelpers';
 import { ids } from '../idsOfTheShell';
+import { until, registeredChat, activated } from './hostHelpers';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
@@ -28,6 +28,7 @@ import { aWithdrawalOfAnotherWindowReachesTheOpenTab, aWriteIntoAFolderMadeAfter
 import { theConsentOfAHostIsKeptInTheRealGlobalState, theHostsStoreWritesTheListAndTheRefusalsFile, thePermissionIsGivenAndWithdrawnThroughTheRealStores } from './terminalHostsScenario';
 import { theSkipListAddAppendsToTheUserSettingOnce } from './skipShellScenario';
 import { twoCliPathFieldsKeepThisSidesValueInARealEditor } from './twoPathFieldsScenario';
+import { theBackupSettingsReachTheServerInARealEditor } from './backupSettingsScenario';
 
 /**
  * The scenarios that run INSIDE a real extension host, against the extension as it ships.
@@ -285,14 +286,16 @@ const SCENARIOS: readonly Scenario[] = [
       assert.ok(first.shell !== undefined, 'the legacy module offers no test door, so nothing below can be read');
       assert.equal(again.shell?.adoptedCommands().length, first.shell.adoptedCommands().length, 'a second start changed what was adopted');
       const manifest = JSON.parse(fs.readFileSync(path.join(extension.extensionPath, 'package.json'), 'utf8')) as { contributes: { commands: readonly { readonly command: string }[] } };
-      // The commands of the pages module are run by that module, which the old activation never loads; the shell itself registers them. The list is `PAGE_COMMANDS` of
-      // shell/ids.ts, read from the extension under test, never a copy here (a copy missed coai.showPlans when E5 met E4).
-      const pagesModuleCommands = ids(extension.extensionPath).PAGE_COMMANDS;
-      assert.ok(pagesModuleCommands.includes('coai.openPage'), `PAGE_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
-      // The same for the sessions module (epoch 4 E2): `SESSIONS_COMMANDS` of shell/ids.ts, read from the extension under test too.
+      // The commands of the sessions module (epoch 4 E2) are run by that module, which the old activation never loads; the shell itself registers them. The list is `SESSIONS_COMMANDS` of
+      // shell/ids.ts, read from the extension under test, never a copy here.
       const sessionsModuleCommands = ids(extension.extensionPath).SESSIONS_COMMANDS;
       assert.ok(sessionsModuleCommands.includes('coai.createSession'), `SESSIONS_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
-      const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !pagesModuleCommands.includes(one) && !sessionsModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
+      // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since research/PLAN_settings_tabs.md: the old activation owns Settings, so it hands
+      // the shell a handler for them like for every other command, and only the sessions commands are left out.
+      const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !sessionsModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
+      for (const command of ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']) {
+        assert.ok(declared.includes(command), `package.json declares no ${command}`);
+      }
 
       assert.deepEqual([...first.shell.adoptedCommands()].sort((a, b) => a.localeCompare(b)), declared, 'the old activation and the manifest disagree about which commands exist');
       assert.equal(first.shell.adoptedViewAndSerializer(), true, 'the old activation gave the shell no sidebar view provider or no chat serializer');
@@ -324,6 +327,37 @@ const SCENARIOS: readonly Scenario[] = [
       await vscode.commands.executeCommand('coai.openSettings', { not: 'a tab' });
       await until(() => settingsTabs().length === 1, 'after closing, the gear opened nothing: the host kept a disposed panel');
       await vscode.window.tabGroups.close(settingsTabs());
+    },
+  },
+  {
+    // The two pages that became Settings tabs (research/PLAN_settings_tabs.md, S-A..S-D), pressed for real. A host cannot read a webview's DOM, so what is asserted is what a host owns: which tabs exist, which
+    // commands the manifest puts in the panel's title bar, and that the old commands still run. What a tab DRAWS and does is the page tests' (embeddedPageScript, promptsPage, plansPage).
+    name: 'the old Prompts and Plans commands open the ONE Settings tab, never a coaiPage panel; the panel title bar has neither button; the three commands stay declared',
+    run: async (): Promise<void> => {
+      const tabsOf = (viewType: string): vscode.Tab[] => vscode.window.tabGroups.all
+        .flatMap((group) => group.tabs)
+        .filter((one) => one.input instanceof vscode.TabInputWebview && one.input.viewType.endsWith(viewType));
+      const extension = vscode.extensions.getExtension('remsoftdev.connect-other-ais');
+      assert.ok(extension !== undefined, 'the extension under test is not installed in this host');
+      await activated(extension);
+      const manifest = JSON.parse(fs.readFileSync(path.join(extension.extensionPath, 'package.json'), 'utf8')) as { contributes: { commands: readonly { readonly command: string }[]; menus: Record<string, readonly { readonly command: string }[]> } };
+      const bar = (manifest.contributes.menus['view/title'] ?? []).map((one) => one.command);
+      for (const command of ['coai.openPromptsPage', 'coai.showPlans']) {
+        assert.ok(!bar.includes(command), `the panel title bar still has a button for ${command}`);
+        assert.ok(manifest.contributes.commands.some((one) => one.command === command), `${command} is no longer declared, so a keybinding or the palette loses it`);
+      }
+
+      for (const command of ['coai.openPromptsPage', 'coai.showPlans', 'coai.openPage']) {
+        await vscode.commands.executeCommand(command, command === 'coai.openPage' ? 'plans' : undefined);
+        await until(() => tabsOf('coaiSettings').length > 0, `${command} opened no Settings tab`);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal(tabsOf('coaiSettings').length, 1, `${command} opened a second Settings tab`);
+        assert.equal(tabsOf('coaiPage').length, 0, `${command} opened a separate page`);
+      }
+      await assert.rejects(async () => vscode.commands.executeCommand('coai.openPage', 'demo'), /legal pages: prompts, plans/);
+      assert.equal(tabsOf('coaiPage').length, 0);
+      await vscode.window.tabGroups.close(tabsOf('coaiSettings'));
+      await until(() => tabsOf('coaiSettings').length === 0, 'the Settings tab did not close');
     },
   },
   {
@@ -993,6 +1027,12 @@ const SCENARIOS: readonly Scenario[] = [
     // `twoPathFieldsScenario.ts`.
     name: 'with two CLI-path fields, saving the other side\'s value leaves this side\'s server with this side\'s own',
     run: twoCliPathFieldsKeepThisSidesValueInARealEditor,
+  },
+  {
+    // E4.S3 of research/PLAN_data_folder_backup.md: the two backup settings reach the file the server reads, and the defaults write nothing.
+    // What it does and does not drive is in `backupSettingsScenario.ts`.
+    name: 'the backup schedule and folder reach the server\'s settings file, and the defaults write nothing',
+    run: theBackupSettingsReachTheServerInARealEditor,
   },
   {
     // R7 of research/PLAN_one_model_catalog.md (epic 5 prerequisite (a)), its code round's finding 0: the shipped migration

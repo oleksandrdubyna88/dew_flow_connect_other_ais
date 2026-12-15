@@ -198,6 +198,21 @@
         "category": "ConnectOtherAIs"
       },
       {
+        "command": "coai.backupNow",
+        "title": "Back up your data now",
+        "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.changeBackupDirectory",
+        "title": "Choose the backup folder",
+        "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.restoreBackup",
+        "title": "Restore a backup",
+        "category": "ConnectOtherAIs"
+      },
+      {
         "command": "coai.help",
         "title": "Help",
         "category": "ConnectOtherAIs",
@@ -672,6 +687,26 @@
           "type": "string",
           "default": "",
           "markdownDescription": "Where the rounds database, the sessions and the chats are kept. Empty is the default folder (`%LOCALAPPDATA%\\coai-mcp`, or `~/.local/share/coai-mcp`). Point it at a **network drive or a NAS** and your history survives reinstalling the operating system: the same folder is picked up again the next time you install the MCP server. **Always kept per side of this machine**, whatever *Separate settings for each side* says — the same NAS is `Z:\\coai` in a Windows window and `/mnt/z/coai` in a WSL one, so one shared value would be wrong in one of them. A server only reads it from its own MCP client entry, which is why *Install the MCP server…* puts it in the block it copies."
+        },
+        "coai.backupDirectory": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The folder the **backup of your data folder** goes to — a NAS, a second drive. coai makes its own folder `coai-backups` inside it and never creates the folder you name. Empty means **no backup is made**, whatever the schedule says. It must not be your data folder, inside it, or contain it. **Always kept per side of this machine**, whatever *Separate settings for each side* says — the same drive is `V:\\` in a Windows window and `/mnt/v` in a WSL one, and each side backs up its own data. Choose it with *Settings › Setup › MCP server › Backup*; the first press starts a series there. Reaches the server as `COAI_BACKUP_DIR`."
+        },
+        "coai.backupSchedule": {
+          "type": "string",
+          "enum": [
+            "off",
+            "daily",
+            "every12h"
+          ],
+          "enumDescriptions": [
+            "No automatic backup. *Back up now* still works.",
+            "The first start of each day after 5 a.m. local time.",
+            "When the last backup began 12 hours ago or more."
+          ],
+          "default": "daily",
+          "markdownDescription": "How often the data folder is backed up to *Backup directory*. A backup happens only while coai-mcp or this extension is running; there is no operating-system task. An unknown word is refused by the server, never read as `daily`. Reaches the server as `COAI_BACKUP_SCHEDULE`."
         },
         "coai.vibeHomesDirectory": {
           "type": "string",
@@ -1160,11 +1195,6 @@
           "group": "navigation@0"
         },
         {
-          "command": "coai.showPlans",
-          "when": "view == coai.panel",
-          "group": "navigation@4"
-        },
-        {
           "command": "coai.openSettings",
           "when": "view == coai.panel",
           "group": "navigation@1"
@@ -1173,11 +1203,6 @@
           "command": "coai.showRounds",
           "when": "view == coai.panel",
           "group": "navigation@2"
-        },
-        {
-          "command": "coai.openPromptsPage",
-          "when": "view == coai.panel",
-          "group": "navigation@3"
         },
         {
           "command": "coai.installServer",

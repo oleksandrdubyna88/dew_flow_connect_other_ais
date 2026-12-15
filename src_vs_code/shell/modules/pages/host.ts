@@ -1,7 +1,6 @@
-// The page host (v2 epoch 4 E4 s1 t2): one panel for each page id, the content policy of its html, and the check of every message a page posts. It imports nothing at
-// run time and never names `vscode` — the editor's own objects arrive through `HostPorts` — so what it does is something a test runs, and a page's handler is the only
-// code in the module that knows what a page is for.
-import { pageHtml } from './pageHtml';
+// The page host (v2 epoch 4 E4 s1 t2; the pages became tabs of the Settings page in research/PLAN_settings_tabs.md): the list of the pages and the check of every message a page posts. It imports
+// nothing at run time and never names `vscode`, so what it does is something a test runs, and a page's handler is the only code in the module that knows what a page is for. It makes no panel
+// and no html: the Settings page shows the pages, and this host only hears them.
 
 /** The kind of one field of a message a page may post. Every field of a message is required; a string has a cap in characters. */
 export type FieldSpec =
@@ -22,45 +21,6 @@ export interface PageDefinition {
   /** Message type → its fields. A type that is not here, and a field that is not named, does nothing. */
   readonly messages: Readonly<Record<string, MessageSpec>>;
   readonly handle: (message: PageMessage, send: (message: PageMessage) => void) => void | Promise<void>;
-}
-
-/** What the host needs of a webview's address. */
-export interface UriLike {
-  toString(): string;
-}
-
-export interface Subscription {
-  dispose(): void;
-}
-
-/** What the host needs of a panel. */
-export interface PanelLike {
-  title: string;
-  readonly webview: {
-    html: string;
-    options: unknown;
-    readonly cspSource: string;
-    asWebviewUri(uri: UriLike): UriLike;
-    onDidReceiveMessage(listener: (message: unknown) => unknown): Subscription;
-    postMessage(message: unknown): PromiseLike<boolean>;
-  };
-  reveal(): void;
-  dispose(): void;
-  onDidDispose(listener: () => unknown): Subscription;
-}
-
-/** The editor, as the host uses it: the module's `index.ts` fills it with the real one, a test with a fake. */
-export interface HostPorts {
-  /** A new panel of the one view type, with the page's title and the options of {@link HostPorts.options}. */
-  createPanel(title: string): PanelLike;
-  /** The webview options every page panel has (scripts on, the one folder of the pages as the only local resource root). */
-  options(): unknown;
-  /** An address inside the folder of the pages: `<name>` of `dist/pages`. */
-  inPages(name: string): UriLike;
-  /** A fresh nonce for one html. */
-  nonce(): string;
-  /** Where a failure of a handler is written; the page is only told that it failed. */
-  log(message: string, error: unknown): void;
 }
 
 /** The sentence a page is given when a handler failed; the detail goes to the log, never to the page. */
@@ -100,17 +60,10 @@ export function checkMessage(messages: Readonly<Record<string, MessageSpec>>, ra
   return message === undefined ? undefined : fieldsOf(messages[String(message.type)] as MessageSpec, message);
 }
 
-/** The state a page keeps with the editor (`setState`), by which a panel is taken over after a reload. */
-export interface PageState {
-  readonly page: string;
-}
-
 export class PageHost {
-  private readonly open = new Map<string, PanelLike>();
+  constructor(private readonly log: (message: string, error: unknown) => void, private readonly pages: readonly PageDefinition[]) {}
 
-  constructor(private readonly ports: HostPorts, private readonly pages: readonly PageDefinition[]) {}
-
-  /** The ids a page may be opened by, in the order of the list. */
+  /** The ids a page may be heard by, in the order of the list. */
   legalIds(): readonly string[] {
     return this.pages.map((page) => page.id);
   }
@@ -119,70 +72,29 @@ export class PageHost {
     return typeof id === 'string' ? this.pages.find((page) => page.id === id) : undefined;
   }
 
-  /** Opens the page, or shows it again when it is open. An id that is not on the list is refused with the ids that are. */
-  openPage(id: unknown): void {
+  /**
+   * What a page posted: heard only when the page is on the list and the message is a legal one of its definition (an object whose `type` is its own, with exactly its fields, each of its kind). Anything else
+   * does nothing. A handler that fails is logged and the page is told only {@link FAILED_TEXT}. `send` is how the page is answered.
+   */
+  async hear(id: unknown, raw: unknown, send: (answer: PageMessage) => void): Promise<void> {
+    const heard = this.accepted(id, raw);
+    if (heard !== undefined) {
+      await this.run(heard.page, heard.message, send);
+    }
+  }
+
+  private accepted(id: unknown, raw: unknown): { readonly page: PageDefinition; readonly message: PageMessage } | undefined {
     const page = this.find(id);
-    if (page === undefined) {
-      throw this.refused(id);
-    }
-    const shown = this.open.get(page.id);
-    if (shown !== undefined) {
-      shown.reveal();
+    const message = page === undefined ? undefined : checkMessage(page.messages, raw);
 
-      return;
-    }
-    this.adopt(this.ports.createPanel(page.title), page);
+    return page === undefined || message === undefined ? undefined : { page, message };
   }
 
-  private refused(id: unknown): Error {
-    const named = typeof id === 'string' && id !== '' ? `"${id.slice(0, 40)}"` : 'no page id';
-
-    return new Error(`ConnectOtherAIs: ${named} is not a page of this extension; legal pages: ${this.legalIds().join(', ')}`);
-  }
-
-  /** Takes over a panel the editor restored, by the page its state names; a panel with no legal page is closed. */
-  restore(panel: PanelLike, state: unknown): void {
-    const page = this.find(isPlainObject(state) ? state.page : undefined);
-    if (page === undefined || this.open.has(page.id)) {
-      panel.dispose();
-
-      return;
-    }
-    panel.webview.options = this.ports.options();
-    panel.title = page.title;
-    this.adopt(panel, page);
-  }
-
-  private adopt(panel: PanelLike, page: PageDefinition): void {
-    this.open.set(page.id, panel);
-    const nonce = this.ports.nonce();
-    panel.webview.html = pageHtml({
-      page,
-      nonce,
-      script: panel.webview.asWebviewUri(this.ports.inPages(`${page.id}.js`)).toString(),
-      kitStyles: panel.webview.asWebviewUri(this.ports.inPages('kit.css')).toString(),
-      pageStyles: panel.webview.asWebviewUri(this.ports.inPages('pages.css')).toString(),
-    });
-    const heard = panel.webview.onDidReceiveMessage((raw) => this.hear(panel, page, raw));
-    const gone = panel.onDidDispose(() => {
-      if (this.open.get(page.id) === panel) {
-        this.open.delete(page.id);
-      }
-      heard.dispose();
-      gone.dispose();
-    });
-  }
-
-  private async hear(panel: PanelLike, page: PageDefinition, raw: unknown): Promise<void> {
-    const message = checkMessage(page.messages, raw);
-    if (message === undefined) {
-      return;
-    }
-    const send = (answer: PageMessage): void => { void panel.webview.postMessage(answer); };
+  private async run(page: PageDefinition, message: PageMessage, send: (answer: PageMessage) => void): Promise<void> {
     try {
       await page.handle(message, send);
     } catch (error) {
-      this.ports.log(`the page ${page.id} failed on a ${String(message.type)} message`, error);
+      this.log(`the page ${page.id} failed on a ${String(message.type)} message`, error);
       send({ type: 'failed', text: FAILED_TEXT });
     }
   }

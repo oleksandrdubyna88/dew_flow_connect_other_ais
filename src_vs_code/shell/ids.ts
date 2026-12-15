@@ -79,18 +79,10 @@ export const INSTALL_COMMANDS: readonly string[] = [
   'coai.installServer',
 ];
 
-/** `coai.openPage` opens the page its argument names (a fixed list); `coai.openPromptsPage` is the sidebar's menu entry for the Prompts and Commands page, which a menu cannot give an argument. */
-export const OPEN_PAGE = 'coai.openPage';
-export const OPEN_PROMPTS_PAGE = 'coai.openPromptsPage';
-/** The sidebar menu's entry for the Plans page (v2 epoch 4 E5 s2 t1): a command with no argument, which a menu entry needs. */
-export const SHOW_PLANS = 'coai.showPlans';
-
-/** The commands that belong to the pages module: the ones that open a page of the kit. `COMMANDS` holds them too, in `package.json` order. */
-export const PAGE_COMMANDS: readonly string[] = [
-  'coai.openPage',
-  'coai.openPromptsPage',
-  'coai.showPlans',
-];
+/**
+ * `coai.openPage`, `coai.openPromptsPage` and `coai.showPlans` are registered by the shell like every command, but the legacy module runs them: each opens the Settings page on the
+ * tab that holds the page (`src/editorRedirects.ts`; research/PLAN_settings_tabs.md, D6). The pages module has no command; it serves the tabs' messages (`shell/modules/pages/index.ts`).
+ */
 
 /** The commands that belong to the sessions module: the refresh of the saved-sessions view, and the cancel of a wait for creds. `COMMANDS` holds them too, in `package.json` order. */
 export const SESSIONS_COMMANDS: readonly string[] = [
@@ -102,14 +94,13 @@ export const SESSIONS_COMMANDS: readonly string[] = [
   'coai.removeSession',
 ];
 
-/** The module that runs a command: chat for the chat commands, install for the install command, pages for the page command, sessions for the sessions commands, legacy for everything else. */
+/** The module that runs a command: chat for the chat commands, install for the install command, sessions for the sessions commands, legacy for everything else. */
 export const moduleOf = (command: string): string => OWNERS.find(([commands]) => commands.includes(command))?.[1] ?? MODULE_LEGACY;
 
 /** Which module owns which commands, in the order they are asked; a command in none of them is the legacy module's. */
 const OWNERS: readonly (readonly [readonly string[], string])[] = [
   [CHAT_COMMANDS, MODULE_CHAT],
   [INSTALL_COMMANDS, MODULE_INSTALL],
-  [PAGE_COMMANDS, MODULE_PAGES],
   [SESSIONS_COMMANDS, MODULE_SESSIONS],
 ];
 
@@ -129,6 +120,9 @@ export const COMMANDS: readonly string[] = [
   'coai.changeDataDirectory',
   'coai.moveDataDirectory',
   'coai.deleteOldDataFolder',
+  'coai.backupNow',
+  'coai.changeBackupDirectory',
+  'coai.restoreBackup',
   'coai.help',
   'coai.openSettings',
   'coai.installServer',

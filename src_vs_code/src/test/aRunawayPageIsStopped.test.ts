@@ -24,7 +24,7 @@ const MIN_TURNS = 1_000_000_000;
 const loopingScript = (where: 'start' | 'message'): string => {
   const loop = `const start = Date.now(); let turns = 0; while (turns < ${MIN_TURNS} || Date.now() - start < ${LOOP_MS}) { turns += 1; /* a page that does not end */ }`;
 
-  return where === 'start' ? loop : `window.addEventListener('message', () => { ${loop} });`;
+  return where === 'start' ? loop : `window.coaiEmbedded = { demo: { mount: (root, connection) => { connection.onMessage(() => { ${loop} }); } } };`;
 };
 
 test('a page whose start runs past the step bound is stopped, and the failure names the bound', async () => {

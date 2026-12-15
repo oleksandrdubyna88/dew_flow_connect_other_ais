@@ -85,6 +85,10 @@ const LAUNCHES: Readonly<Record<string, Launch>> = {
   '--setup-clients': 'by the install module, outside the data directory',
   '--probe-api': 'a person acts, refused by the server',
   '--consultants': 'survey, held by the extension',
+  // The data folder backup (D13 of research/PLAN_data_folder_backup.md): the status reads local files only and never makes a folder; `--backup` acts on a person's press (or the install module's `--if-due`) and is a WriterModes member of the server; `--backup-restore` writes only into the empty folder it is given and never opens the data directory.
+  '--backup-status': 'reader',
+  '--backup': 'a person acts, refused by the server',
+  '--backup-restore': 'a person acts, makes no missing root',
   '--help': 'not a coai-mcp launch',
 };
 

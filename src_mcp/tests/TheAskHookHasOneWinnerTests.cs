@@ -37,13 +37,14 @@ public sealed class TheAskHookHasOneWinnerTests : IAsyncLifetime
         {
             using var data = TempDir.For("coai-askhook-win-data-");
             var gate = new Barrier(10);
-            var tasks = Enumerable.Range(0, 10).Select(_ => Task.Run(() =>
+            // Ten threads of their own: the barrier needs all ten blocked at once, and the pool starts only as many as the machine has cores.
+            var tasks = Enumerable.Range(0, 10).Select(_ => Task.Factory.StartNew(() =>
             {
                 var info = AskHookProcess.StartInfo(data.Path, _home, _repo.Path, AskHookProcess.RowsJson(1));
                 gate.SignalAndWait();
 
                 return AskHookProcess.Run(info, AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall()));
-            })).ToArray();
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
 
             var runs = await Task.WhenAll(tasks);
 

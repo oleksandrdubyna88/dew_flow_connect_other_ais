@@ -21,6 +21,20 @@ public abstract record StatxRead
     public sealed record Failed(int Errno) : StatxRead;
 }
 
+/// <summary>What asking the kernel for a file's size and times produced — a closed union, like <see cref="StatxRead"/>.</summary>
+public abstract record StampRead
+{
+    private StampRead()
+    {
+    }
+
+    /// <summary>The kernel filled in every field that was asked for: the size, and the modification and change times in nanoseconds since the epoch.</summary>
+    public sealed record Read(long Size, long ModifiedNs, long ChangedNs) : StampRead;
+
+    /// <summary>The call failed with this <c>errno</c> (<see cref="LinuxStatx.NoEntry"/>: the path names nothing), or answered without a field it was asked for (errno 0).</summary>
+    public sealed record Failed(int Errno) : StampRead;
+}
+
 /// <summary>
 /// The ONE <c>statx</c> import and decoder for the runners. <c>struct statx</c> has one layout on every Linux architecture (unlike <c>struct stat</c>), so
 /// the same offsets read it on x86-64 and arm64. The constants are the same on both: <c>AT_FDCWD</c> -100, <c>AT_EMPTY_PATH</c> 0x1000,
@@ -43,6 +57,14 @@ internal static partial class LinuxStatx
     public const uint StatxMntId = 0x1000;
     public const int StatxSize = 256;
 
+    /// <summary><c>STATX_MTIME</c>, <c>STATX_CTIME</c> and <c>STATX_SIZE</c>: the three fields a backup compares before and after it reads a file.</summary>
+    public const uint StatxMtime = 0x40;
+    public const uint StatxCtime = 0x80;
+    public const uint StatxSizeBit = 0x200;
+
+    /// <summary><c>ENOTDIR</c>: a parent on the way is a file, so the path names nothing either.</summary>
+    public const int NotADirectory = 20;
+
     /// <summary><c>ENOENT</c>.</summary>
     public const int NoEntry = 2;
 
@@ -54,6 +76,9 @@ internal static partial class LinuxStatx
     private const int DeviceMajorOffset = 136;
     private const int DeviceMinorOffset = 140;
     private const int MountIdOffset = 144;
+    private const int FileSizeOffset = 40;
+    private const int ChangeTimeOffset = 96;
+    private const int ModifiedTimeOffset = 112;
     private const int TypeMask = 0xF000;
 
     /// <summary><c>statx</c> of a PATH (a final link followed unless <paramref name="flags"/> say otherwise): the status, or the errno.</summary>
@@ -63,6 +88,27 @@ internal static partial class LinuxStatx
 
         return Statx(AtFdCwd, path, flags, mask, buffer) == 0 ? Answered(buffer, mask) : new StatxRead.Failed(Marshal.GetLastPInvokeError());
     }
+
+    /// <summary>
+    /// <c>statx</c> of a PATH, for what a backup compares around a read: <c>stx_size</c> (u64 at 40), <c>stx_ctime</c> (a <c>statx_timestamp</c> at 96) and
+    /// <c>stx_mtime</c> (at 112) — a timestamp is an s64 of seconds then a u32 of nanoseconds. The change time moves on every write, including a write that
+    /// puts the old size and the old modification time back; the kernel does not let a program set it.
+    /// </summary>
+    public static StampRead StampOfPath(string path)
+    {
+        const uint asked = StatxType | StatxSizeBit | StatxMtime | StatxCtime;
+        var buffer = new byte[StatxSize];
+        if (Statx(AtFdCwd, path, 0, asked, buffer) != 0)
+        {
+            return new StampRead.Failed(Marshal.GetLastPInvokeError());
+        }
+
+        return (asked & ~BitConverter.ToUInt32(buffer, MaskOffset)) != 0
+            ? new StampRead.Failed(0)
+            : new StampRead.Read((long)BitConverter.ToUInt64(buffer, FileSizeOffset), Nanoseconds(buffer, ModifiedTimeOffset), Nanoseconds(buffer, ChangeTimeOffset));
+    }
+
+    private static long Nanoseconds(byte[] statx, int at) => (BitConverter.ToInt64(statx, at) * 1_000_000_000L) + BitConverter.ToUInt32(statx, at + 8);
 
     /// <summary><c>statx</c> of an OPEN descriptor (<c>AT_EMPTY_PATH</c>): the status, or the errno. A reference is held across the call so the number cannot be closed and reused under it.</summary>
     public static StatxRead OfHandle(SafeFileHandle handle, uint mask)

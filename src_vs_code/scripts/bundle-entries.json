@@ -28,7 +28,7 @@
       "id": "chat",
       "entry": "shell/modules/chat/index.ts",
       "out": "dist/modules/chat.js",
-      "budgetBytes": 686080,
+      "budgetBytes": 690176,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
@@ -66,7 +66,7 @@
       "id": "pages",
       "entry": "shell/modules/pages/index.ts",
       "out": "dist/modules/pages.js",
-      "budgetBytes": 43008,
+      "budgetBytes": 45056,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
