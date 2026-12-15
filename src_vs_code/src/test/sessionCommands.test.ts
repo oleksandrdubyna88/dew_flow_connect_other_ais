@@ -209,7 +209,7 @@ test('E2S-24 e: the row gate: only an object with a text id is a row; anything a
 test('E2S-17: the module shows creds\' words with the notice field "shown" and keeps a fixed title: the title of every sessions notice that carries them is a literal', () => {
   const source = readFileSync(join(process.cwd(), 'shell', 'modules', 'sessions', 'index.ts'), 'utf8');
   assert.ok(!/title:\s*(result\.sentence|message|result\b)/u.test(source), 'no title is built from creds\' text or a sentence of a command');
-  for (const code of ['sessions-command-done', 'sessions-command-refused', 'sessions-creds-update', 'sessions-reconnect-gave-up', 'sessions-reconnect-ended']) {
+  for (const code of ['sessions-command-done', 'sessions-command-refused', 'sessions-creds-update', 'sessions-reconnect-gave-up', 'sessions-reconnect-ended', 'sessions-no-host-entry']) {
     const at = source.indexOf(`code: '${code}'`);
     assert.ok(at > 0, code);
     const call = source.slice(at, source.indexOf('})', at));

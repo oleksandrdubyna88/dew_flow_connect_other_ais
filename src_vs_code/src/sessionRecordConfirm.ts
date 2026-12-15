@@ -43,12 +43,17 @@ export interface Confirmed {
 export const savedButMessage = (name: string): string =>
   `The session “${name}” was saved, but coai could not finish setting it up. Refresh the view; if the connection drops and does not come back by itself, attach the session again.`;
 
-/** Waits for the view to be drawn again and then arms the reconnect: a view that could not be read does not keep the reconnect from being armed, and its failure is passed on after the arming, so that it is said. */
-export async function armAfterRefresh(info: Confirmed, refresh: Promise<unknown>, rowKey: (record: SavedRecord) => string, arm: (key: string, session: string, terminal: string, started: boolean) => void): Promise<void> {
+/**
+ * Waits for the view to be drawn again and then arms the reconnect: a view that could not be read does not keep the reconnect from being armed, and its failure is passed on after the arming, so that it is said.
+ * `open` says whether the window that asked is still the window (the wait may be a creds call, and the window may end meanwhile): an ended window arms nothing, so no machine and no timer outlive it.
+ */
+export async function armAfterRefresh(info: Confirmed, refresh: Promise<unknown>, rowKey: (record: SavedRecord) => string, arm: (key: string, session: string, terminal: string, started: boolean) => void, open: () => boolean = () => true): Promise<void> {
   try {
     await refresh;
   } finally {
-    armWhenAlive(info, rowKey, arm);
+    if (open()) {
+      armWhenAlive(info, rowKey, arm);
+    }
   }
 }
 

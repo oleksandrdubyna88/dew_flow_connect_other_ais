@@ -57,7 +57,7 @@ function confirmedRecord(info: Confirmed): Promise<void> {
 
   const rowKey = (record: SavedRecord): string => open.controller.rowKeyOf(record.hostEntryId, record.sessionName) ?? `record:${record.hostEntryId}/${record.sessionName}`;
 
-  return armAfterRefresh(info, open.controller.items(), rowKey, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); });
+  return armAfterRefresh(info, open.controller.items(), rowKey, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); }, () => window === open);
 }
 
 /** The label of the button of the one message of a stopped reconnect. */
@@ -66,11 +66,7 @@ const ATTACH_AGAIN = 'Attach again';
 /** The one message of a reconnect that ended: it gave up after its tries, the session ended by itself, or an attach that no retry mends was stopped (with the button for the manual attach). */
 function sayReconnect(message: string, why: SayWhy, key: string | undefined): void {
   if (why === 'stopped') {
-    void notifyThen({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-stopped', title: 'A saved session dropped and was not attached again.', shown: message, action: ATTACH_AGAIN }, (button) => {
-      if (button === ATTACH_AGAIN && key !== undefined) {
-        void attachAgain(key);
-      }
-    });
+    sayStopped(message, key);
   } else if (why === 'gave-up') {
     void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-gave-up', title: 'A saved session dropped and was not attached again.', shown: message });
   } else {
@@ -78,16 +74,35 @@ function sayReconnect(message: string, why: SayWhy, key: string | undefined): vo
   }
 }
 
-/** The manual attach of the button of a stopped reconnect: the same attach as the node's, for the session of the key. */
-async function attachAgain(key: string): Promise<void> {
+/** The message of an attach that no retry mends, with its button. The button may be pressed long after: the session is followed to the row that shows it then, which is not always the row of now. */
+function sayStopped(message: string, key: string | undefined): void {
+  const later = sessionLater(key);
+  void notifyThen({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-stopped', title: 'A saved session dropped and was not attached again.', shown: message, action: ATTACH_AGAIN }, (button) => {
+    if (button === ATTACH_AGAIN) {
+      void attachAgain(later());
+    }
+  });
+}
+
+/** Asked later: the session of the row `key` of this window, as the row shows it then; `undefined` when it is gone or this window ended. */
+function sessionLater(key: string | undefined): () => SessionLeaf | undefined {
   const open = window;
-  const session = open?.controller.sessionOfRow(key);
-  if (open === undefined || session === undefined) {
+  const follow = open === undefined || key === undefined ? undefined : open.controller.followRow(key);
+
+  return () => (window === open ? rowSession(follow?.()) : undefined);
+}
+
+/** The session of the row `key` of the window now. */
+const rowSession = (key: string | undefined): SessionLeaf | undefined => (key === undefined ? undefined : window?.controller.sessionOfRow(key));
+
+/** The manual attach of the button of a stopped reconnect: the same attach as the node's, for the session that its row shows now. */
+async function attachAgain(session: SessionLeaf | undefined): Promise<void> {
+  if (window === undefined || session === undefined) {
     saySessionRowNeeded();
 
     return;
   }
-  finishNode(open, session, await runNode(open, 'coai.attachSession', session));
+  await runAndFinish(window, 'coai.attachSession', session);
 }
 
 /** Ends a window that has no road and no child: its listeners go and its client is disposed. */
@@ -250,7 +265,7 @@ const showLoading = (work: Promise<unknown>): Promise<unknown> =>
 async function createCommand(open: Window): Promise<void> {
   const answer = await hostsForNew(open.controller, showLoading);
   if (answer.kind === 'none') {
-    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-host-entry', title: answer.sentence });
+    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-host-entry', title: 'Saved sessions, not done:', shown: answer.sentence });
 
     return;
   }
@@ -306,13 +321,20 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
 
     return;
   }
-  finishNode(open, session, await runNode(open, id, session));
+  await runAndFinish(open, id, session);
 }
 
-/** A node's command ended: a terminal that opened is tracked by the reconnect, and the person is told. */
-function finishNode(open: Window, session: SessionLeaf, result: CommandResult): void {
-  if (result.opened === true && result.terminal !== undefined) {
-    open.reconnector.attached(session.id, session.name, result.terminal, result.started === true);
+/** Runs the node's command and ends it. The row key of the session may change during the wait (a consent dialog): the row is asked again when the command has ended. */
+async function runAndFinish(open: Window, id: string, session: SessionLeaf): Promise<void> {
+  const follow = open.controller.followRow(session.id);
+  const result = await runNode(open, id, session);
+  finishNode(open, session, result, window === open ? follow() : undefined);
+}
+
+/** A node's command ended: a terminal that opened is tracked by the reconnect under the row `key` that shows the session now (none when it was removed, or the window ended: nothing is tracked), and the person is told. */
+function finishNode(open: Window, session: SessionLeaf, result: CommandResult, key: string | undefined): void {
+  if (result.opened === true && result.terminal !== undefined && key !== undefined) {
+    open.reconnector.attached(key, session.name, result.terminal, result.started === true);
   }
   report(result, open);
   void keepLearned(open, session, result);

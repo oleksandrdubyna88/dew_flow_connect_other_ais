@@ -2,7 +2,7 @@ import type { CredsMcpClient } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import type { SessionTarget } from './sessionCommands';
 import type { SavedRecord } from './sessionRecords';
-import { buildRecordsTree, buildSessionsTree, uniqueByName, type SessionLeaf, type TreeResult } from './sessionsTree';
+import { buildRecordsTree, buildSessionsTree, uniqueByName, UNREADABLE_SENTENCE, type SessionLeaf, type TreeResult } from './sessionsTree';
 import { viewItems, type Load, type ViewItem } from './sessionsView';
 
 /**
@@ -47,6 +47,9 @@ export interface HostChoice {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether the body of `creds_list` has a shape that is read: an array, or an object with an array `entries` (an empty one is a list that holds nothing). */
+const isList = (body: unknown): boolean => Array.isArray(body) || (isObject(body) && Array.isArray(body.entries));
 
 /** The elements of the body of `creds_list` (an array, or an object with `entries`). */
 function listOf(body: unknown): readonly unknown[] {
@@ -120,8 +123,12 @@ export class SessionsController {
     return this.failure;
   }
 
-  /** The records changed (one was added or removed): the view is built again from what was kept; creds is not asked. */
+  /**
+   * The records changed (one was added or removed): the trees are built again from what was kept at once, so a removed record stops being a row (and the reconnect hears of it) before the view reads again, which
+   * may be late or never (a hidden view); creds is not asked.
+   */
   public recordsChanged(): void {
+    this.rebuild();
     this.changed();
   }
 
@@ -151,6 +158,20 @@ export class SessionsController {
     const session = this.sessionOfRow(key);
 
     return session === undefined || session.hostEntryId === '' ? undefined : { hostEntryId: session.hostEntryId, folder: session.hostFolder };
+  }
+
+  /**
+   * The row of a session as it will be when it is used: the key (row id) of the row that shows the session of `key` NOW, asked later, because a row key changes while the session stays (a creds entry came or went, the
+   * record stayed) and a wait (a consent dialog, a button on a notice) is long enough for that. `undefined` when no row shows the session any more (it was removed). A session that has no host entry id stands for its row.
+   */
+  public followRow(key: string): () => string | undefined {
+    const session = this.sessionOfRow(key);
+    if (session === undefined || session.hostEntryId === '') {
+      return () => (this.isSaved(key) ? key : undefined);
+    }
+    const { hostEntryId, name } = session;
+
+    return () => this.rowKeyOf(hostEntryId, name);
   }
 
   /** Whether the session with this key (the id of its row, `session:<entry id>` or `record:<host entry id>/<session>`) is still a row of the view (a creds entry or a coai record). */
@@ -189,6 +210,17 @@ export class SessionsController {
     return [...leavesOf(this.tree), ...leavesOf(this.recordsTree)];
   }
 
+  /** The trees again, from the last read and the records of now: what `render` and `renderFailed` build, without the rows. Nothing was read yet, nothing is built. */
+  private rebuild(): void {
+    if (this.failure !== undefined) {
+      this.recordsTree = buildRecordsTree(this.records.list(), this.host.terminalNames());
+    }
+    if (this.lastGood !== undefined) {
+      this.tree = buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
+    }
+    this.onTree();
+  }
+
   private render(kept: Kept): readonly ViewItem[] {
     const tree = buildSessionsTree({ entries: kept.entries, folders: kept.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
     this.tree = tree;
@@ -212,11 +244,18 @@ export class SessionsController {
 
   private async read(): Promise<Read> {
     const [folders, entries] = await Promise.all([this.client.call('creds_folders').result, this.client.call('creds_list').result]);
-    if (entries.kind !== 'ok') {
-      return { kind: 'failed', load: { kind: 'failed', ...problemOf(entries) } };
+    // An answer that is no list is no read either: it must not replace the last good one, and the new-session command must say that the list could not be read.
+    if (entries.kind !== 'ok' || !isList(entries.body)) {
+      return { kind: 'failed', load: { kind: 'failed', ...(entries.kind === 'ok' ? { sentence: UNREADABLE_SENTENCE, hint: '' } : problemOf(entries)) } };
     }
-    const foldersNote = folders.kind === 'ok' ? '' : `The folders could not be read, so sessions are grouped by host entry only. ${joined(problemOf(folders))}`;
 
-    return { kind: 'ok', kept: { entries: entries.body, folders: folders.kind === 'ok' ? folders.body : undefined, foldersNote } };
+    return { kind: 'ok', kept: keptOf(entries.body, folders) };
   }
 }
+
+/** What a read that worked keeps: the list, and the folders when they were read (else the note that says why sessions are grouped by host entry only). */
+const keptOf = (entries: unknown, folders: CredsOutcome): Kept => ({
+  entries,
+  folders: folders.kind === 'ok' ? folders.body : undefined,
+  foldersNote: folders.kind === 'ok' ? '' : `The folders could not be read, so sessions are grouped by host entry only. ${joined(problemOf(folders))}`,
+});

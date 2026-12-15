@@ -184,3 +184,86 @@ test('SESSIONS-7: the host entry of a row is what keeps a session the same sessi
   assert.equal(withRecord.one.hostOfRow('record:h1/mine')?.hostEntryId, 'h1');
   assert.equal(withRecord.one.rowKeyOf('h1', 'mine'), 'record:h1/mine');
 });
+
+/** A controller over a mutable list of records, a list of creds that a test can change, and a count of the times the trees were built. */
+function mutable(initial: readonly SavedRecord[]) {
+  const held = [...initial];
+  const state = { entries: [...HOSTS] as unknown, trees: 0 };
+  const call = (tool: string): CredsCall => ({ id: 1, tool, consent: false, result: Promise.resolve<CredsOutcome>({ kind: 'ok', body: tool === 'creds_list' ? state.entries : FOLDERS }), cancel: () => undefined });
+  const one = new SessionsController({ call, waiting: () => [] }, { terminalNames: () => [] }, () => undefined, () => { state.trees += 1; }, { list: () => held });
+
+  return { one, held, state };
+}
+
+test('FLOW-6: a removed record stops being a saved session at once, and the reconnect is told, without waiting for the view to read the rows again', async () => {
+  const { one, held, state } = mutable([RECORD]);
+  await one.items();
+  assert.equal(one.isSaved('record:h1/mine'), true);
+  const trees = state.trees;
+  held.length = 0;
+
+  one.recordsChanged();
+
+  assert.equal(one.isSaved('record:h1/mine'), false, 'the last tree is the one without the record');
+  assert.equal(one.targetOf('record:h1/mine'), undefined, 'a retry that asks for the target finds none');
+  assert.equal(state.trees, trees + 1, 'the reconnect was told that the sessions changed');
+});
+
+test('FLOW-6: the same when the last read of creds failed: the records alone are built again', async () => {
+  const held: SavedRecord[] = [RECORD];
+  const call = (tool: string): CredsCall => ({ id: 1, tool, consent: false, result: Promise.resolve<CredsOutcome>(tool === 'creds_list' ? { kind: 'refused', error: 'Locked.', hint: 'Unlock.' } : { kind: 'ok', body: FOLDERS }), cancel: () => undefined });
+  const one = new SessionsController({ call, waiting: () => [] }, { terminalNames: () => [] }, () => undefined, () => undefined, { list: () => held });
+  await one.items();
+  assert.equal(one.isSaved('record:h1/mine'), true);
+  held.length = 0;
+
+  one.recordsChanged();
+
+  assert.equal(one.isSaved('record:h1/mine'), false);
+  held.push({ ...RECORD, sessionName: 'later' });
+  one.recordsChanged();
+  assert.equal(one.isSaved('record:h1/later'), true, 'a record that was added when the list is unread is a row too');
+});
+
+test('FLOW-2/3: followRow resolves the row of a session when it is used: the key moves with the sources, the session stays, and a removed session has no row', async () => {
+  const { one, held, state } = mutable([{ ...RECORD, sessionName: 'work' }]);
+  state.entries = [...HOSTS, SAVED];
+  await one.items();
+  const follow = one.followRow('session:t1');
+  assert.equal(follow(), 'session:t1');
+
+  state.entries = HOSTS;
+  one.refresh();
+  await one.items();
+  assert.equal(follow(), 'record:h1/work', 'the creds entry went and the record stayed: the same session, another row');
+
+  held.length = 0;
+  one.recordsChanged();
+  assert.equal(follow(), undefined, 'the session was removed');
+  assert.equal(one.followRow('session:other')(), undefined, 'a key that is no row has none');
+});
+
+test('FLOW-8: a list that is neither an array nor an object with entries is no read: the last good list is kept, and the new-session command is told that the list could not be read', async () => {
+  const { one, state } = mutable([]);
+  await one.items();
+  assert.equal(one.hostChoices().length, 1);
+  assert.equal(one.readFailure(), undefined);
+
+  state.entries = { unexpected: [] };
+  one.refresh();
+  await one.items();
+
+  assert.match(one.readFailure() ?? '', /shape that coai cannot read/u, 'said as a failed read');
+  assert.equal(one.hostChoices().length, 1, 'the host entries of the last good read are still what a new session can be bound to');
+
+  state.entries = [];
+  one.refresh();
+  await one.items();
+  assert.equal(one.readFailure(), undefined, 'a real empty array is a list that holds nothing');
+  assert.equal(one.hostChoices().length, 0);
+
+  state.entries = { entries: [...HOSTS] };
+  one.refresh();
+  await one.items();
+  assert.equal(one.hostChoices().length, 1, 'an object with entries is read');
+});
