@@ -32,6 +32,10 @@ export interface LateDeps {
   readonly lingering: (hostEntryId: string, session: string) => boolean;
 }
 
+/** What the person is told when a second create of the same host and session is asked while the first still waits for them in creds. */
+export const createBusySentence = (session: string): string =>
+  `A session named "${session}" is already being made on this host: answer its dialog in creds, or wait for it to end, then try again. Nothing was sent.`;
+
 const keyOf = (hostEntryId: string, session: string): string => `${hostEntryId}/${session}`;
 
 /** What the person is told when a create was answered after they stopped waiting. */
@@ -71,6 +75,8 @@ function openedOf(late: Late): { readonly entry: string; readonly session: strin
 
 export class LateOpens {
   private readonly creates = new Map<string, CreateInput>();
+  /** The host entries and sessions whose create has been sent and not answered yet (an answer, a deadline or a cancel ends it). */
+  private readonly inFlight = new Set<string>();
 
   public constructor(private readonly deps: LateDeps) {}
 
@@ -81,6 +87,34 @@ export class LateOpens {
   public expectCreate(input: CreateInput): void {
     if (!this.deps.lingering(input.hostEntryId, input.sessionName)) {
       this.creates.set(keyOf(input.hostEntryId, input.sessionName), input);
+    }
+  }
+
+  /**
+   * Runs `run` (the create) with its expectation, and ends the expectation with the create unless the create lingers (its late answer is still to come). A second create of a host entry and
+   * session whose first create is still IN FLIGHT is not run: it would replace the first's expectation, and the first one's late answer would then save the second's Claude session id.
+   * It returns `undefined` for that refusal, and the caller says so. An earlier open that already lingers is refused by the client's own guard and keeps its expectation.
+   */
+  public async expecting<T>(input: CreateInput, run: () => Promise<T>): Promise<T | undefined> {
+    const key = keyOf(input.hostEntryId, input.sessionName);
+    const lingered = this.deps.lingering(input.hostEntryId, input.sessionName);
+    if (!lingered && this.inFlight.has(key)) {
+      return undefined;
+    }
+    this.expectCreate(input);
+    this.inFlight.add(key);
+    try {
+      return await run();
+    } finally {
+      this.inFlight.delete(key);
+      this.endCreate(input, lingered);
+    }
+  }
+
+  /** The create ended: its expectation ends too, unless the create lingers now (its late answer is still to come) or an earlier lingering open owns the expectation. */
+  private endCreate(input: CreateInput, lingered: boolean): void {
+    if (!lingered && !this.deps.lingering(input.hostEntryId, input.sessionName)) {
+      this.forgetCreate(input.hostEntryId, input.sessionName);
     }
   }
 

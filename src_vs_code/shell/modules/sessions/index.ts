@@ -17,7 +17,7 @@ import { attachSession, createSession, noTargetSentence, reconnectAttach, remove
 import { armWhenAlive, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
-import { LateOpens } from '../../../src/sessionsLate';
+import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
@@ -262,26 +262,11 @@ async function createCommand(open: Window): Promise<void> {
  * has proved itself (`sessionRecordConfirm.ts`). The notice is the sentence of the command.
  */
 async function createWith(open: Window, input: CreateInput): Promise<void> {
-  const result = await expectedWhileCreating(open, input);
+  const result = await open.late.expecting(input, () => createSession(open.client, input)) ?? { sentence: createBusySentence(input.sessionName), changed: false };
   if (result.pending !== undefined && result.terminal !== undefined) {
     open.provisional.start(result.pending, result.terminal);
   }
   report(result, open);
-}
-
-/**
- * Runs the create with its expectation: a late answer of it is reconciled while it lingers. The expectation ends with the create unless it is a lingering one that this call found
- * (that one is the first open's, and its late answer is still to come).
- */
-async function expectedWhileCreating(open: Window, input: CreateInput): Promise<Awaited<ReturnType<typeof createSession>>> {
-  const earlier = lingers(open.client, input.hostEntryId, input.sessionName);
-  open.late.expectCreate(input);
-  const result = await createSession(open.client, input);
-  if (!earlier && !lingers(open.client, input.hostEntryId, input.sessionName)) {
-    open.late.forgetCreate(input.hostEntryId, input.sessionName);
-  }
-
-  return result;
 }
 
 /** The session of the row that a node's button was pressed on. */

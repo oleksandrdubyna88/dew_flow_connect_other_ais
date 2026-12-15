@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CredsOutcome } from '../credsMcpWire';
 import type { PendingRecord } from '../sessionRecordConfirm';
-import { LateOpens, type Late } from '../sessionsLate';
+import { createBusySentence, LateOpens, type Late } from '../sessionsLate';
 
 /**
  * Re-review finding 5 (2026-12-12): creds can answer "opened" after coai stopped waiting (a local cancel or deadline does not cancel the dialog in creds). What coai does with such an answer:
@@ -117,4 +117,38 @@ test('a late refusal of a create retires its expectation: a later late attach of
 
   assert.deepEqual(r.started, [], 'no provisional record from the old create');
   assert.deepEqual(r.tracked, [['record:h-1/work', 'work', 'prod [work]', false]], 'the attach is tracked by the reconnect');
+});
+
+test('a second create of the same host and session while the first still waits is refused and sends nothing; the late answer of the first saves the id that the FIRST sent', async () => {
+  const r = rig();
+  const first = '123e4567-e89b-12d3-a456-426614174001';
+  const second = '123e4567-e89b-12d3-a456-426614174002';
+  const sent: string[] = [];
+  let release: () => void = () => undefined;
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+
+  const one = r.opens.expecting({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', resumeId: first }, async () => { sent.push('first'); await waiting; r.lingering.now = true; return 'timed out'; });
+  const refused = await r.opens.expecting({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', resumeId: second }, () => { sent.push('second'); return Promise.resolve('sent'); });
+  const other = await r.opens.expecting({ hostEntryId: 'h-1', sessionName: 'other', hostName: 'prod' }, () => { sent.push('other'); return Promise.resolve('sent'); });
+  release();
+  assert.equal(await one, 'timed out');
+  r.opens.answer(late(answer()));
+
+  assert.equal(refused, undefined, 'the second create is refused');
+  assert.match(createBusySentence('work'), /"work" is already being made.*Nothing was sent/u);
+  assert.equal(other, 'sent', 'another session of the host is not held back');
+  assert.deepEqual(sent, ['first', 'other'], 'the second create sent nothing');
+  assert.equal(r.started.length, 1);
+  assert.equal(r.started[0][0].record.claudeSessionId, first);
+});
+
+test('a create that ended in time leaves nothing expected, and the next create of the same host and session goes through', async () => {
+  const r = rig();
+
+  assert.equal(await r.opens.expecting({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod' }, () => Promise.resolve('one')), 'one');
+  assert.equal(await r.opens.expecting({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod' }, () => Promise.resolve('two')), 'two');
+  await assert.rejects(r.opens.expecting({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod' }, () => Promise.reject(new Error('boom'))), /boom/u);
+  assert.equal(await r.opens.expecting({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod' }, () => Promise.resolve('three')), 'three', 'a create that threw is not in flight any more');
+  r.opens.answer(late(answer()));
+  assert.deepEqual(r.started, [], 'nothing is left to reconcile');
 });
