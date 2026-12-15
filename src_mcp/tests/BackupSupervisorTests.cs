@@ -233,6 +233,80 @@ public sealed class BackupSupervisorTests
         BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(6))).Should().BeFalse("a state that never comes back closes the run, as before");
     }
 
+    private static Func<string, string> RefusingThenReading(int times, Func<Exception> refusal, Action<int>? seen = null)
+    {
+        var calls = 0;
+
+        return file =>
+        {
+            calls++;
+            seen?.Invoke(calls);
+            if (calls <= times)
+            {
+                throw refusal();
+            }
+
+            return File.ReadAllText(file);
+        };
+    }
+
+    [Theory]
+    [InlineData("io")]
+    [InlineData("denied")]
+    public async Task AReadThatIsRefusedAFewTimes_AsWindowsDoesWhileTheFileIsReplaced_IsTriedAgain_AndTheRunIsCurrent(string refusal)
+    {
+        using var bed = await Make();
+        var id = BackupKit.Id(5);
+        PutRunning(bed, id);
+        var calls = 0;
+        Func<Exception> refuse = refusal == "io" ? () => new IOException("The process cannot access the file because it is being used by another process.") : () => new UnauthorizedAccessException("Access to the path is denied.");
+        var seams = new BackupWorkerSeams(KnownDead: _ => true, ReadText: RefusingThenReading(3, refuse, count => calls = count));
+
+        BackupStateStore.ReadStateSettled(bed.Layout, BackupWorker.StateWait, default, RefusingThenReading(3, refuse))!.Running!.RunId.Should().Be(id);
+        var current = BackupWorker.IsCurrent(BackupKit.Options(bed.Settings, id, seams));
+
+        current.Should().BeTrue("a refused read is waited out, not read as another run");
+        calls.Should().Be(4, "three refusals and the read that worked");
+    }
+
+    [Fact]
+    public async Task AStateFileHeldWithNoSharing_ForAMoment_IsWaitedFor_AndTheRunIsCurrent()
+    {
+        // A real lock: FileShare.None refuses a second open on Windows and (through the runtime's advisory lock) on Linux alike.
+        using var bed = await Make();
+        var id = BackupKit.Id(5);
+        PutRunning(bed, id);
+        var held = new FileStream(bed.Layout.State, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var release = new Thread(() =>
+        {
+            Thread.Sleep(120);
+            held.Dispose();
+        });
+        release.Start();
+
+        var current = BackupWorker.IsCurrent(BackupKit.Options(bed.Settings, id, new BackupWorkerSeams(KnownDead: _ => true)));
+        release.Join();
+
+        current.Should().BeTrue("the lock ended inside the window and the file names this run");
+    }
+
+    [Fact]
+    public async Task ACancelledWorker_DoesNotSitOutTheWaitForAStateFile()
+    {
+        using var bed = await Make();
+        var id = BackupKit.Id(5);
+        var seams = new BackupWorkerSeams(KnownDead: _ => true, ReadText: _ => throw new IOException("held"));
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(40));
+        var clock = Stopwatch.StartNew();
+
+        var wait = () => BackupWorker.IsCurrent(BackupKit.Options(bed.Settings, id, seams), cancel.Token);
+
+        wait.Should().Throw<OperationCanceledException>();
+        clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "the wait ends with the token, not at the end of its window");
+        var alreadyCancelled = () => BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMinutes(5), new CancellationToken(canceled: true), _ => throw new IOException("held"));
+        alreadyCancelled.Should().Throw<OperationCanceledException>("a five-minute window does not outlive a cancelled token");
+    }
+
     [Fact]
     public async Task NoFolderNoSeriesAndNoDataFolderAreExit78_WithNoWorkerAndNoNotice()
     {

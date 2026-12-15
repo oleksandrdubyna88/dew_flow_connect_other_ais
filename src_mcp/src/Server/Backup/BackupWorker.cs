@@ -6,7 +6,8 @@ namespace CoaiMcp.Server;
 /// <param name="At">Called with the name of each step AFTER it ends (<c>folder-checked</c>, <c>cleaned</c>, <c>snapshot</c>, <c>listed</c>, <c>planned</c>, <c>partial-made</c>, <c>copied:N</c>, <c>manifest-written</c>, <c>complete-written</c>, <c>publish-start</c> (after the last check, before the rename), <c>renamed</c>). A test throws from it to stop the run there, or waits in it.</param>
 /// <param name="IsCurrent">Whether this run is still the current one; the product reads the run id in <c>state.json</c>.</param>
 /// <param name="KnownDead">Whether the worker of an earlier run is known dead; the product asks the operating system.</param>
-internal sealed record BackupWorkerSeams(Action<string>? At = null, Func<bool>? IsCurrent = null, Func<BackupRunning?, bool>? KnownDead = null, BackupCopySeams? Copy = null);
+/// <param name="ReadText">How the worker reads <c>state.json</c> when it asks whether it is current; a test makes it refuse like Windows does. The product reads the file.</param>
+internal sealed record BackupWorkerSeams(Action<string>? At = null, Func<bool>? IsCurrent = null, Func<BackupRunning?, bool>? KnownDead = null, BackupCopySeams? Copy = null, Func<string, string>? ReadText = null);
 
 /// <summary>What a worker needs: the settings, the run id, a clock and the folder seams.</summary>
 internal sealed record BackupWorkerOptions(BackupSettings Settings, string RunId, TimeProvider Clock, BackupFolderSeams Folder, TimeSpan BeatEvery)
@@ -141,11 +142,11 @@ internal static class BackupWorker
             Step(options, $"copied:{at + 1}");
         }
 
-        return Publish(options, home, run.Partial, run.Entries, run.Skipped, listing, progress);
+        return Publish(options, home, run.Partial, run.Entries, run.Skipped, listing, progress, ct);
     }
 
     private static async Task<BackupWorkerResult?> Stopped(BackupWorkerOptions options, BackupCopyRun run, BackupPlanItem item, CancellationToken ct) =>
-        IsCurrent(options) ? await CopyOne(run, item, ct) : Fail(Superseded, "A newer backup run took over, so this one stopped without writing more.");
+        IsCurrent(options, ct) ? await CopyOne(run, item, ct) : Fail(Superseded, "A newer backup run took over, so this one stopped without writing more.");
 
     private static async Task<BackupWorkerResult?> CopyOne(BackupCopyRun run, BackupPlanItem item, CancellationToken ct)
     {
@@ -158,7 +159,7 @@ internal static class BackupWorker
     }
 
     private static BackupWorkerResult Publish(
-        BackupWorkerOptions options, string home, string partial, List<BackupManifestEntry> entries, List<BackupSkipped> skipped, BackupListing listing, BackupProgressReporter progress)
+        BackupWorkerOptions options, string home, string partial, List<BackupManifestEntry> entries, List<BackupSkipped> skipped, BackupListing listing, BackupProgressReporter progress, CancellationToken ct)
     {
         progress.Phase("publishing");
         var started = BackupIds.MomentOf(options.RunId) ?? options.Clock.GetUtcNow();
@@ -172,15 +173,15 @@ internal static class BackupWorker
         var hash = BackupPublisher.WriteManifest(partial, manifest);
         Step(options, "manifest-written");
 
-        return IsCurrent(options) ? Completed(options, home, partial, manifest, hash, entries) : Fail(Superseded, "A newer backup run took over, so this one stopped without publishing.");
+        return IsCurrent(options, ct) ? Completed(options, home, partial, manifest, hash, entries, ct) : Fail(Superseded, "A newer backup run took over, so this one stopped without publishing.");
     }
 
     /// <summary><c>complete.json</c> LAST, one more check, the rename; each ends the run <c>superseded</c> when a later run has taken over.</summary>
-    private static BackupWorkerResult Completed(BackupWorkerOptions options, string home, string partial, BackupManifest manifest, string hash, List<BackupManifestEntry> entries)
+    private static BackupWorkerResult Completed(BackupWorkerOptions options, string home, string partial, BackupManifest manifest, string hash, List<BackupManifestEntry> entries, CancellationToken ct)
     {
         var complete = BackupPublisher.WriteComplete(partial, manifest, hash, options.Clock.GetUtcNow());
         Step(options, "complete-written");
-        if (!IsCurrent(options))
+        if (!IsCurrent(options, ct))
         {
             return Fail(Superseded, "A newer backup run took over, so this one stopped without publishing.");
         }
@@ -240,10 +241,10 @@ internal static class BackupWorker
     /// Whether this run is still the one <c>state.json</c> names. A state file that cannot be read for a moment (the supervisor is replacing it; Windows refuses a reader then) is waited for, not
     /// taken as "another run took over": that would end a good backup <c>superseded</c>. One that stays unreadable for <see cref="StateWait"/> is not this run's (closed, as before).
     /// </summary>
-    internal static bool IsCurrent(BackupWorkerOptions options) =>
+    internal static bool IsCurrent(BackupWorkerOptions options, CancellationToken ct = default) =>
         options.Seams.IsCurrent is { } custom
             ? custom()
-            : BackupStateStore.ReadStateSettled(options.Layout, StateWait)?.Running?.RunId == options.RunId;
+            : BackupStateStore.ReadStateSettled(options.Layout, StateWait, ct, options.Seams.ReadText)?.Running?.RunId == options.RunId;
 
     /// <summary>How long a state file that cannot be read is waited for (the window of every move over a held file).</summary>
     internal static readonly TimeSpan StateWait = CoaiMcp.Runners.Files.AtomicFile.SharingRetry;

@@ -15,16 +15,17 @@ internal static class BackupStateStore
     /// The state as it is, or null when it could not be read within <paramref name="window"/>. <see cref="ReadState"/> answers "empty" for a file it cannot open, which is right for a
     /// status page and wrong for a worker that asks "am I still the current run?": on Windows a file that the supervisor is replacing at that very moment can refuse a reader
     /// (<see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>, or a name that is not there for an instant), and "empty" then reads as "another run took over". A file that cannot be read
-    /// is tried again until the window ends; a file that IS read is the answer at once, whatever it says.
+    /// is tried again until the window ends; a file that IS read is the answer at once, whatever it says. A cancelled <paramref name="ct"/> ends the wait with <see cref="OperationCanceledException"/>; <paramref name="readText"/> is a seam for a test.
     /// </summary>
-    public static BackupState? ReadStateSettled(BackupLayout layout, TimeSpan window)
+    public static BackupState? ReadStateSettled(BackupLayout layout, TimeSpan window, CancellationToken ct = default, Func<string, string>? readText = null)
     {
+        readText ??= File.ReadAllText;
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         while (true)
         {
             try
             {
-                return JsonSerializer.Deserialize(File.ReadAllText(layout.State), ServerJsonContext.Default.BackupState);
+                return JsonSerializer.Deserialize(readText(layout.State), ServerJsonContext.Default.BackupState);
             }
             catch (JsonException)
             {
@@ -37,7 +38,8 @@ internal static class BackupStateStore
                     return null;
                 }
 
-                Thread.Sleep(5);
+                ct.WaitHandle.WaitOne(5);
+                ct.ThrowIfCancellationRequested();
             }
         }
     }
