@@ -1,12 +1,13 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { CredsMcpClient } from '../credsMcpClient';
 import { realClock } from '../credsMcpSession';
 import { CREDS_EXTENSION_FOLDER, factsWithRoad, findCredsRoad, isFileOnDisk, WINDOWS_BINARY_VARIABLE, type RoadPorts } from '../credsRoad';
 import { SPIKE_FACTS } from '../credsSpikeFacts';
+import { shQuoted } from '../remoteScript';
 import { ownedTemp } from './ownedTemp';
 
 /**
@@ -99,12 +100,12 @@ test('a missing road reaches the person: the client\'s sentence has the cure of 
 });
 
 /** A program of the name creds installs, on a real disk, that is the fake creds MCP; started by the REAL client through the shared launcher. Not on Windows (a shebang script). */
-function installedFake(): { readonly home: string; readonly target: string } {
+function installedFake(fake = join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs')): { readonly home: string; readonly target: string } {
   const home = ownedTemp('coai-creds-road');
   const bin = join(home, '.local', 'bin');
   mkdirSync(bin, { recursive: true });
   const target = join(bin, 'creds-mcp');
-  writeFileSync(target, `#!/bin/sh\nexec "${process.execPath}" "${join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs')}" "$@"\n`);
+  writeFileSync(target, `#!/bin/sh\nexec ${shQuoted(process.execPath)} ${shQuoted(fake)} "$@"\n`);
   chmodSync(target, 0o755);
 
   return { home, target };
@@ -120,4 +121,19 @@ test('the road found on a real disk starts the real program through the real cli
   const outcome = await client.call('creds_folders').result;
 
   assert.deepEqual(outcome, { kind: 'ok', body: [] });
+});
+
+test('the program written for the road quotes its paths as literals: a folder with a dollar sign, a quote or a space in its name is the folder', { skip: process.platform === 'win32' }, async (t) => {
+  const odd = join(ownedTemp('coai-creds-road-odd'), "it's $HOME and `pwd` here");
+  mkdirSync(odd, { recursive: true });
+  const fake = join(odd, 'fakeCredsMcp.mjs');
+  copyFileSync(join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs'), fake);
+  const { home } = installedFake(fake);
+  const answer = findCredsRoad({ platform: process.platform, env: {}, home, storageFolder: undefined, isFile: isFileOnDisk });
+  const client = new CredsMcpClient({ clock: realClock, facts: factsWithRoad(SPIKE_FACTS, answer) });
+  t.after(() => { client.dispose(); });
+
+  const outcome = await client.call('creds_folders').result;
+
+  assert.deepEqual(outcome, { kind: 'ok', body: [] }, 'the shell did not expand the path');
 });

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Plugin } from 'esbuild';
+import { shQuoted } from '../remoteScript';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeShell } from './shellHarness';
@@ -115,7 +116,7 @@ function installedInHome(dir: string, record: string): void {
   const bin = join(dir, 'home', '.local', 'bin');
   mkdirSync(bin, { recursive: true });
   const target = join(bin, 'creds-mcp');
-  writeFileSync(target, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "--record=${record}" --ignore-term --grandchild "$@"\n`);
+  writeFileSync(target, `#!/bin/sh\nexec ${shQuoted(process.execPath)} ${shQuoted(FAKE)} ${shQuoted(`--record=${record}`)} --ignore-term --grandchild "$@"\n`);
   chmodSync(target, 0o755);
 }
 
