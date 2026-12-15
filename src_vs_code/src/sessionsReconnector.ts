@@ -134,10 +134,12 @@ export class SessionsReconnector {
 
   /** The attach of a machine: its terminal's name is kept from the answer, so the next close is found under the name creds gave this time. */
   private async attemptOf(key: string): Promise<AttachResult> {
-    const begun = this.handAttachesOf(key);
+    const owner = this.machines.get(key);
+    const begun = owner?.handAttaches;
     const answer = await this.deps.attach(key);
     const tracked = this.machines.get(key);
-    if (tracked === undefined || answer.kind === 'failed' || this.handAttachedSince(tracked, begun)) {
+    // The answer belongs to the tracking that asked: a session that was forgotten and made again has another object under the same key, and its counter may be at the same number.
+    if (tracked === undefined || tracked !== owner || answer.kind === 'failed' || this.handAttachedSince(tracked, begun)) {
       return 'failed';
     }
 
@@ -154,10 +156,6 @@ export class SessionsReconnector {
     tracked.started = false;
 
     return 'opened';
-  }
-
-  private handAttachesOf(key: string): number | undefined {
-    return this.machines.get(key)?.handAttaches;
   }
 
   /** A person's attach since this try began owns the tracking now; the machine drops the answer of this try (its epoch moved), and so does the terminal name here. */

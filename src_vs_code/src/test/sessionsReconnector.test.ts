@@ -295,3 +295,35 @@ test('an automatic attach that answers after the person attached by hand does no
 
   assert.equal(attaches.length, 2, 'the drop of the terminal the person attached is seen: it is still tracked under its own name');
 });
+
+test('SESSIONS-8: an automatic attach that answers after its session was forgotten and made again does not write into the new tracking, even when both have counted one attach by hand', async () => {
+  const clock = new FakeClock();
+  const closes = new Set<(terminal: TerminalLike) => void>();
+  const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
+  const answers: ((answer: AttachAnswer) => void)[] = [];
+  const attaches: string[] = [];
+  let saved = true;
+  const reconnector = new SessionsReconnector({
+    window, clock, isSaved: () => saved, say: () => undefined,
+    attach: (key) => { attaches.push(key); return new Promise<AttachAnswer>((resolve) => { answers.push(resolve); }); },
+  });
+  const close = (name: string, code: number): void => { closes.forEach((listener) => { listener({ name, exitStatus: { code, reason: 2 } }); }); };
+  reconnector.attached(KEY, 'work', 'vm1 [first]');
+  close('Creds SSH: vms / vm1 [first]', 255);
+  clock.advance(BACKOFF_MS[0]);
+  await flush();
+  assert.equal(attaches.length, 1, 'the automatic attach waits for creds; the old tracking has counted one attach by hand');
+
+  saved = false;
+  reconnector.sessionsChanged();
+  assert.deepEqual(reconnector.tracked(), [], 'the session was forgotten while the attach waits');
+  saved = true;
+  reconnector.attached(KEY, 'work', 'vm1 [replacement]');
+  answers[0]?.({ kind: 'opened', terminal: 'vm1 [stale]' });
+  await flush();
+  close('Creds SSH: vms / vm1 [replacement]', 255);
+  clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.equal(attaches.length, 2, 'the drop of the replacement terminal is seen: the stale answer did not rename the tracked terminal');
+});
