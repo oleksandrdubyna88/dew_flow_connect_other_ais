@@ -205,7 +205,8 @@ export class CredsMcpClient {
   /**
    * The end of the window, and the ONE shutdown that {@link dispose} is too: the live session joins the sessions that are being stopped, and every caller gets the answer that ends when ALL their trees are GONE
    * (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it) — a second call while the first still waits, and a call after `dispose`, wait for the same trees (re-review WIRE-1).
-   * The tree is asked for also when the leader has already exited: a descendant may outlive it. The editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
+   * The tree is asked for also when the leader has already exited: a descendant may outlive it. On Windows that last case cannot be answered: there is no group and `taskkill /t` needs a living root, so a descendant
+   * of a child that exited BY ITSELF is neither ended nor seen there (the known limit of processClosed.ts; WIRE-10). The editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
    */
   public stop(): Promise<void> {
     if (this.live !== undefined) {
