@@ -108,6 +108,8 @@ export class CredsMcpClient {
   private live: CredsSession | undefined;
   /** The sessions that were let go of, each with its stop that is under way: kept until that stop has finished (the tree is gone), so `stop()` waits for it, and then removed. */
   private retiring: readonly Retired[] = [];
+  /** The new `tools/list` that a session whose first one timed out is being asked for, shared by the calls that need it. */
+  private relisting: { readonly session: CredsSession; readonly done: Promise<CredsSession> } | undefined;
   private tail: Promise<unknown> = Promise.resolve();
   private nextId = 1;
   private ahead = 0;
@@ -254,7 +256,7 @@ export class CredsMcpClient {
     }
     this.clock.clearTimeout(slot.queueTimer);
     this.show(slot, undefined);
-    const opened = await this.open();
+    const opened = await this.listed(await this.open(), slot.tool, args);
     if (slot.done) {
       return;
     }
@@ -368,11 +370,31 @@ export class CredsMcpClient {
 
   /** The session, with the tools and the arguments that the child lists (when it can say). */
   private async withTools(session: CredsSession): Promise<CredsSession> {
-    const listed = await this.listTools(session);
-    session.tools = listed?.names;
-    session.toolArguments = listed?.arguments ?? new Map();
+    const listed = await session.request('tools/list', {}, PLAIN_DEADLINE_MS).reply;
+    const names = listed.kind === 'result' ? toolNames(listed.result) : undefined;
+    session.tools = names;
+    session.toolArguments = listed.kind === 'result' && names !== undefined ? toolArgumentNames(listed.result) : new Map();
+    session.listTimedOut = listed.kind === 'timeout';
 
     return session;
+  }
+
+  /**
+   * A call that carries an argument of the session road needs the list of the child (it is sent only when the list declares them). A list that got NO answer in time is not the final word on a child that
+   * answers other calls: such a call asks for it once more, and the calls that meet the same wait share that one request (re-review WIRE-4). An answer that lacks the arguments, or an error, is final, and
+   * a list that times out again leaves the call refused before it is sent, as before.
+   */
+  private listed(opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): Promise<CredsSession | CredsOutcome> {
+    if (!listIsWorthAsking(opened, tool, args)) {
+      return Promise.resolve(opened);
+    }
+    if (this.relisting?.session === opened) {
+      return this.relisting.done;
+    }
+    const done: Promise<CredsSession> = this.withTools(opened).finally(() => { if (this.relisting?.done === done) { this.relisting = undefined; } });
+    this.relisting = { session: opened, done };
+
+    return done;
   }
 
   /** A session on the road of the facts, or `undefined` when there is no road or its target is not an absolute path. */
@@ -383,13 +405,6 @@ export class CredsMcpClient {
     }
 
     return new CredsSession(road, this.clock, { envNames: this.facts.envNames });
-  }
-
-  private async listTools(session: CredsSession): Promise<{ readonly names: ReadonlySet<string>; readonly arguments: ReadonlyMap<string, ReadonlySet<string>> } | undefined> {
-    const listed = await session.request('tools/list', {}, PLAIN_DEADLINE_MS).reply;
-    const names = listed.kind === 'result' ? toolNames(listed.result) : undefined;
-
-    return names === undefined || listed.kind !== 'result' ? undefined : { names, arguments: toolArgumentNames(listed.result) };
   }
 
   /** Ends the tree of a session that is let go of, also when its leader has exited and a descendant may still run; it stays listed until that has finished. */
@@ -460,6 +475,13 @@ function toolProblem(session: CredsSession, tool: string, args: CredsArgs): Cred
   return takesArguments(session, tool, args) ? undefined : failed('too-old-argument', tool);
 }
 
+/** Whether `opened` is a live session whose list got no answer in time and `tool` with `args` needs that list. */
+const listIsWorthAsking = (opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): opened is CredsSession =>
+  opened instanceof CredsSession && opened.listTimedOut && !opened.isUnusable && carriedSessionArguments(tool, args).length > 0;
+
+/** The arguments of the session road that a call of `tool` carries: only `creds_open_terminal` has them. */
+const carriedSessionArguments = (tool: string, args: CredsArgs): readonly string[] => (tool === 'creds_open_terminal' ? SESSION_ARGS.filter((name) => name in args) : []);
+
 /**
  * Whether the creds MCP's own list of arguments for `tool` has every argument of the session road that `args` carries (`session`, `sessionMode`, `start` of `creds_open_terminal`). An older creds does not list them
  * and ignores them, so it would open a plain shell and say nothing: the call is ended here, before any dialog is raised. FAIL CLOSED (code gate finding 7): a call that carries one of them is sent only
@@ -467,8 +489,8 @@ function toolProblem(session: CredsSession, tool: string, args: CredsArgs): Cred
  * none of them is not judged.
  */
 function takesArguments(session: CredsSession, tool: string, args: CredsArgs): boolean {
-  const carried = SESSION_ARGS.filter((name) => name in args);
-  if (tool !== 'creds_open_terminal' || carried.length === 0) {
+  const carried = carriedSessionArguments(tool, args);
+  if (carried.length === 0) {
     return true;
   }
   const known = session.toolArguments.get(tool);

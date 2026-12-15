@@ -972,3 +972,67 @@ childTest('WIRE-2: a call that is cancelled before it was sent, and a call that 
   assert.equal(answered.kind, 'ok');
   assert.equal(client.lingering('creds_open_terminal', OPEN), false, 'an answer in time is no late answer');
 });
+
+const listsOf = (received: () => readonly Record<string, unknown>[]): number => received().filter((one) => one.method === 'tools/list').length;
+
+childTest('WIRE-4: a tools/list that TIMED OUT is not the final word on a child that answers: the next session open asks for the list again, and goes when it is read', async (t) => {
+  const { client, clock, release, received, tools } = rig(t, ['--list-silent-first=1']);
+  writeFileSync(release, '');
+  const plain = client.call('creds_folders');
+  await until('the first tools/list reached the child', () => listsOf(received) === 1);
+  clock.advance(PLAIN_DEADLINE_MS);
+  assert.equal((await plain.result).kind, 'ok', 'a plain call needs no list: it is answered although the list timed out');
+
+  const open = await client.call('creds_open_terminal', SESSION_CALL).result;
+
+  assert.equal(open.kind, 'ok', 'the list was read at the second try, and it declares the arguments');
+  assert.equal(listsOf(received), 2, 'the list was asked for again by the call that needs it');
+  assert.deepEqual(tools(), ['creds_folders', 'creds_open_terminal']);
+  assert.equal(received().filter((one) => one.method === 'start').length, 1, 'the same child: it answers, it is not started again');
+});
+
+childTest('WIRE-4: while the list cannot be read a session open is still refused BEFORE it is sent (fail closed), and every later open tries the list once more', async (t) => {
+  const { client, clock, release, received, tools } = rig(t, ['--list-silent-first=2']);
+  writeFileSync(release, '');
+  const plain = client.call('creds_folders');
+  await until('the first tools/list reached the child', () => listsOf(received) === 1);
+  clock.advance(PLAIN_DEADLINE_MS);
+  await plain.result;
+
+  const second = client.call('creds_open_terminal', SESSION_CALL);
+  await until('the second tools/list reached the child', () => listsOf(received) === 2);
+  clock.advance(PLAIN_DEADLINE_MS);
+  const refused = await second.result;
+
+  assert.equal(refused.kind === 'failed' && refused.why, 'too-old-argument', 'two lists that nobody answered: nothing declares the arguments');
+  assert.deepEqual(tools(), ['creds_folders'], 'nothing was sent, so no consent dialog was raised');
+  const third = await client.call('creds_open_terminal', SESSION_CALL).result;
+  assert.equal(third.kind, 'ok', 'the third list was answered: the open goes');
+  assert.equal(listsOf(received), 3);
+});
+
+childTest('WIRE-4: a tools/list that was ANSWERED with an error is a final answer: it is not asked again, and the session open stays refused', async (t) => {
+  const { client, release, received } = rig(t, ['--list-fails']);
+  writeFileSync(release, '');
+
+  for (let at = 0; at < 2; at += 1) {
+    const refused = await client.call('creds_open_terminal', SESSION_CALL).result;
+    assert.equal(refused.kind === 'failed' && refused.why, 'too-old-argument');
+  }
+
+  assert.equal(listsOf(received), 1, 'an answer is not a timeout: one list for the child');
+});
+
+childTest('WIRE-4: two session opens that meet a list that timed out share ONE new list request', async (t) => {
+  const { client, clock, release, received } = rig(t, ['--list-silent-first=1']);
+  writeFileSync(release, '');
+  const plain = client.call('creds_folders');
+  await until('the first tools/list reached the child', () => listsOf(received) === 1);
+  clock.advance(PLAIN_DEADLINE_MS);
+  await plain.result;
+
+  const both = await Promise.all([client.call('creds_open_terminal', SESSION_CALL).result, client.call('creds_open_terminal', SESSION_CALL).result]);
+
+  assert.deepEqual(both.map((one) => one.kind), ['ok', 'ok']);
+  assert.equal(listsOf(received), 2, 'one retry for both calls');
+});

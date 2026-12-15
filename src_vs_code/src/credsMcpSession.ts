@@ -90,6 +90,8 @@ export class CredsSession {
   public tools: ReadonlySet<string> | undefined;
   /** For each listed tool that declares its arguments (`inputSchema.properties`): the names of the arguments it takes. A tool that does not say is not in the map. */
   public toolArguments: ReadonlyMap<string, ReadonlySet<string>> = new Map();
+  /** Whether the last `tools/list` of this child got NO answer in time (a timeout, not an answer that lacks the arguments): the list may still be read by asking again. */
+  public listTimedOut = false;
 
   public constructor(road: CredsRoad, private readonly clock: Clock, options: SessionOptions) {
     // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; a private

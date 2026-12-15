@@ -12,6 +12,7 @@
 //   --refuse=<tool>           answers that tool with {error, hint}
 //   --refuse-first=<n>        with --refuse: only the first <n> calls of that tool are refused, the next ones are answered
 //   --old-creds               a creds-mcp from before the tmux session road: tools/list lists no `session` argument of creds_open_terminal, and the tool ignores it and answers {opened: true}
+//   --list-silent-first=<n>   the first <n> tools/list requests (counted over this child) get no answer at all, the next ones are answered: a list that times out and then works
 //   --list-fails              tools/list is answered with a JSON-RPC error (the list cannot be read)
 //   --no-schema               tools/list lists every tool with no `inputSchema` at all
 //   --no-properties           tools/list gives every tool an `inputSchema` with no `properties`
@@ -90,6 +91,7 @@ if (options.grandchild === 'true') {
 }
 
 let busy = false;
+let lists = 0;
 const waiting = [];
 
 const argsById = new Map();
@@ -322,7 +324,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       send({ id: message.id, result: { protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake-creds-mcp', version: '0' } } });
     }
   } else if (message.method === 'tools/list') {
-    send(listAnswer(message.id));
+    lists += 1;
+    if (lists > Number(options['list-silent-first'] ?? 0)) {
+      send(listAnswer(message.id));
+    }
   } else if (message.method === 'tools/call') {
     onCall(message.id, message.params);
   } else {
