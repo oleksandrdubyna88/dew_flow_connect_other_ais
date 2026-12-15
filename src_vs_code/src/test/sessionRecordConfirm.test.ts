@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clock } from '../credsMcpSession';
-import { CONFIRM_MS, droppedMessage, ProvisionalRecords } from '../sessionRecordConfirm';
+import { CONFIRM_MS, droppedMessage, notWrittenMessage, ProvisionalRecords } from '../sessionRecordConfirm';
 import type { SavedRecord } from '../sessionRecords';
 import { EXIT_REASON_USER, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
 
@@ -47,7 +47,7 @@ const RECORD: SavedRecord = { hostEntryId: 'h-1', sessionName: 'work', hostName:
 const TERMINAL = 'prod [work]';
 const TITLE = 'Creds SSH: ssh connections / prod [work]';
 
-function rig() {
+function rig(add?: (record: SavedRecord) => Promise<boolean>) {
   const clock = new FakeClock();
   const closes = new Set<(terminal: TerminalLike) => void>();
   const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
@@ -55,12 +55,16 @@ function rig() {
   const said: string[] = [];
   let redraws = 0;
   const alive: boolean[] = [];
+  const order: string[] = [];
+  const delivered: TerminalLike[] = [];
   const records = new ProvisionalRecords({
-    window, clock, add: (record) => { added.push(record); return Promise.resolve(true); }, say: (message) => { said.push(message); }, confirmed: (info) => { redraws += 1; alive.push(info.alive); },
+    window, clock, add: add ?? ((record) => { added.push(record); return Promise.resolve(true); }), say: (message) => { said.push(message); },
+    confirmed: (info) => { redraws += 1; alive.push(info.alive); order.push('confirmed'); },
+    closedWhileConfirming: (terminal) => { delivered.push(terminal); order.push('closed'); },
   });
   const close = (name: string, exitStatus?: TerminalLike['exitStatus']): void => { closes.forEach((listener) => { listener({ name, exitStatus }); }); };
 
-  return { clock, records, added, said, close, alive, redraws: () => redraws, listeners: () => closes.size };
+  return { clock, records, added, said, close, alive, order, delivered, redraws: () => redraws, listeners: () => closes.size };
 }
 
 test('a terminal that stays up for the confirm time confirms the record: it is written ONCE, the view is drawn again, nothing is said', async () => {
@@ -148,4 +152,37 @@ test('a second create of the same session while the first is provisional keeps o
   await flush();
 
   assert.deepEqual(r.added, [RECORD]);
+});
+
+test('a record that cannot be written (a rejected write, or a store that refuses it) is said as not saved, once, and is never confirmed: no unhandled rejection, no reconnect', async () => {
+  for (const failure of [() => Promise.reject(new Error('the store refused the write')), () => Promise.resolve(false)]) {
+    for (const reused of [true, false]) {
+      const r = rig(failure);
+      r.records.start({ record: RECORD, reused, started: true }, TERMINAL);
+      r.clock.advance(CONFIRM_MS);
+      await flush();
+
+      assert.deepEqual(r.said, [notWrittenMessage('work')], `reused ${reused}: the person is told that the session was not saved`);
+      assert.equal(r.redraws(), 0, 'an unsaved record is not confirmed, so the reconnect is never armed for it');
+    }
+  }
+});
+
+test('a close that arrives while the record is being written is kept and delivered after the confirmation, so the reconnect that is armed then sees it', async () => {
+  let finish: (written: boolean) => void = () => undefined;
+  const r = rig(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+
+  r.close(TITLE, { code: 255, reason: 2 });
+  await flush();
+  assert.equal(r.delivered.length, 0, 'not before the record is written and the reconnect armed');
+  finish(true);
+  await flush();
+
+  assert.deepEqual(r.order, ['confirmed', 'closed']);
+  assert.deepEqual(r.alive, [true], 'the terminal was up when the record was confirmed');
+  assert.equal(r.delivered[0]?.exitStatus?.code, 255);
+  assert.equal(r.said.length, 0, 'the close is not a failure to start: the session lived through the confirm time');
 });

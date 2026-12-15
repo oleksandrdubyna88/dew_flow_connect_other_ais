@@ -167,6 +167,11 @@ export class SessionsReconnector {
     return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER, removed: !this.deps.isSaved(key) });
   }
 
+  /** A close of a terminal, as the window's own event gives it; also what the confirmation of a record hands over when the close came before the session was armed. */
+  public terminalClosed(terminal: TerminalLike): void {
+    this.closed(terminal);
+  }
+
   private closed(terminal: TerminalLike): void {
     const found = this.find(terminal.name);
     if (found !== undefined) {

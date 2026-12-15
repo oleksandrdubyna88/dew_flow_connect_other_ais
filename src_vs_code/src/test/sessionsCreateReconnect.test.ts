@@ -48,7 +48,7 @@ const TERMINAL = 'prod [work]';
 const TITLE = 'Creds SSH: ssh connections / prod [work]';
 const KEY = 'record:h-1/work';
 
-function rig() {
+function rig(add?: (record: SavedRecord) => Promise<boolean>) {
   const clock = new FakeClock();
   const closes = new Set<(terminal: TerminalLike) => void>();
   const window = { onDidCloseTerminal: (listener: (terminal: TerminalLike) => void) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
@@ -60,7 +60,8 @@ function rig() {
     attach: (key) => { attaches.push(key); return Promise.resolve({ kind: 'opened', terminal: TERMINAL }); },
   });
   const records = new ProvisionalRecords({
-    window, clock, add: (record) => { added.push(record); return Promise.resolve(true); }, say: (message) => { said.push(message); },
+    window, clock, add: add ?? ((record) => { added.push(record); return Promise.resolve(true); }), say: (message) => { said.push(message); },
+    closedWhileConfirming: (terminal) => { reconnector.terminalClosed(terminal); },
     confirmed: (info) => { armWhenAlive(info, () => KEY, (key, session, terminal, started) => { reconnector.attached(key, session, terminal, started); }); },
   });
   const close = (code: number | undefined): void => { closes.forEach((listener) => { listener({ name: TITLE, exitStatus: code === undefined ? undefined : { code, reason: 2 } }); }); };
@@ -123,4 +124,21 @@ test('a create whose terminal ends cleanly (code 0) or by the person within the 
     assert.deepEqual(r.added, [RECORD], `code ${String(code)}`);
     assert.deepEqual(r.attaches, [], `code ${String(code)}`);
   }
+});
+
+test('a create whose terminal exits 255 while its record is being written is still a drop: the reconnect is armed, then told, and tries once', async () => {
+  let finish: (written: boolean) => void = () => undefined;
+  const r = rig((record) => new Promise<boolean>((resolve) => { r.added.push(record); finish = resolve; }));
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+  assert.deepEqual(r.added, [RECORD], 'the write has started and has not ended');
+
+  r.close(255);
+  finish(true);
+  await flush();
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.deepEqual(r.attaches, [KEY], 'the drop that came during the write made a reconnect try');
 });

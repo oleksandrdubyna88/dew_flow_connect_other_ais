@@ -48,13 +48,14 @@ let fire: () => void = () => undefined;
 const roadOf = (context: vscode.ExtensionContext): RoadAnswer => findCredsRoad(hostRoadPorts(context.globalStorageUri.fsPath, homedir()));
 
 /** A record of a new session was written: the view is drawn again, and when its terminal is still open the reconnect is armed for the row (re-review round 2, finding 0). */
-function confirmedRecord(info: Confirmed): void {
+function confirmedRecord(info: Confirmed): Promise<void> {
   const open = window;
   if (open === undefined) {
-    return;
+    return Promise.resolve();
   }
   open.controller.recordsChanged();
-  void open.controller.items().then(() => {
+
+  return open.controller.items().then(() => {
     armWhenAlive(info, (record) => open.controller.rowKeyOf(record.hostEntryId, record.sessionName) ?? `record:${record.hostEntryId}/${record.sessionName}`, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); });
   });
 }
@@ -134,7 +135,8 @@ function windowOf(context: vscode.ExtensionContext): Window {
       clock: realClock,
       add: (record) => records.add(record),
       say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-record-dropped', title: 'A new session was not saved.', shown: message }); },
-      confirmed: (info) => { confirmedRecord(info); },
+      confirmed: (info) => confirmedRecord(info),
+      closedWhileConfirming: (terminal) => { reconnector.terminalClosed(terminal); },
     });
     const late = new LateOpens({
       provisional,

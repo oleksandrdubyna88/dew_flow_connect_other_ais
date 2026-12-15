@@ -2,7 +2,7 @@ import type { Clock } from './credsMcpSession';
 import { terminalMatches } from './credsSessionContract';
 import { reasonFor } from './sessionReconnect';
 import type { SavedRecord } from './sessionRecords';
-import type { TerminalWindow } from './sessionsReconnector';
+import type { TerminalLike, TerminalWindow } from './sessionsReconnector';
 
 /**
  * The record of a NEW session is provisional (re-review finding 4, 2026-12-12; epoch 4 E2, story s3, task t1). `opened` from creds says that the editor made a terminal, not that ssh connected,
@@ -12,6 +12,9 @@ import type { TerminalWindow } from './sessionsReconnector';
  *
  * <p>The reconnect is armed for a new terminal only by a confirmation (re-review round 2, finding 0): a terminal that ended with a failing number within {@link CONFIRM_MS} is dropped and was never a
  * session that dropped, so it makes no reconnect try. A confirmation says if the terminal is still alive; only an alive one is armed ({@link armWhenAlive}).</p>
+ *
+ * <p>The terminal is watched until the reconnect has been armed, not only until the write starts: a close that arrives while the record is written, or while the confirmation is handed over, is kept and
+ * delivered after the arming ({@link ConfirmDeps.closedWhileConfirming}), so a drop in that time is a drop. A record that cannot be written is said as not saved and is never confirmed.</p>
  */
 
 /** How long the terminal of a new session must stay up for the record to be written. */
@@ -48,8 +51,10 @@ export interface ConfirmDeps {
   readonly add: (record: SavedRecord) => Promise<boolean>;
   /** The one message when a record is dropped. */
   readonly say: (message: string) => void;
-  /** A record was written: the view is drawn again, and the reconnect is armed when the terminal is alive. */
-  readonly confirmed: (info: Confirmed) => void;
+  /** A record was written: the view is drawn again, and the reconnect is armed when the terminal is alive. The answer ends when that is done. */
+  readonly confirmed: (info: Confirmed) => void | Promise<void>;
+  /** A close of the session's terminal that came while the record was written and the reconnect armed: the reconnect is told after it is armed, as if it had seen the close itself. */
+  readonly closedWhileConfirming: (terminal: TerminalLike) => void;
   readonly confirmMs?: number;
 }
 
@@ -60,6 +65,15 @@ const reasonOf = (code: number, started: boolean): string => (code === 255 ? 'ss
 export const droppedMessage = (name: string, code: number, started: boolean): string =>
   `The session “${name}” was not saved: its terminal ended with exit code ${code} within ${CONFIRM_MS / 1000} seconds. ${reasonOf(code, started)}`;
 
+/** The ONE message when a record could not be written: the session is not saved. */
+export const notWrittenMessage = (name: string): string => `The session “${name}” was not saved: coai could not write its record. The terminal stays open; create the session again to save it.`;
+
+/** A record that is being written and handed over: the closes of its terminal that came meanwhile. */
+interface Confirming {
+  readonly terminal: string;
+  readonly closes: TerminalLike[];
+}
+
 interface Waiting {
   readonly pending: PendingRecord;
   readonly terminal: string;
@@ -68,10 +82,11 @@ interface Waiting {
 
 export class ProvisionalRecords {
   private readonly waiting = new Map<string, Waiting>();
+  private readonly confirming = new Set<Confirming>();
   private readonly subscription: { readonly dispose: () => void };
 
   public constructor(private readonly deps: ConfirmDeps) {
-    this.subscription = deps.window.onDidCloseTerminal((terminal) => { this.closed(terminal.name, terminal.exitStatus?.code); });
+    this.subscription = deps.window.onDidCloseTerminal((terminal) => { this.closed(terminal); });
   }
 
   /** Starts to wait for the proof of the session's terminal (`terminal` is the `terminal` of creds' answer). */
@@ -105,21 +120,40 @@ export class ProvisionalRecords {
     return held;
   }
 
+  /**
+   * Writes the record and hands the confirmation over. The terminal is watched meanwhile when it is still alive: what closes it is delivered after the reconnect is armed. An unwritten record
+   * (a rejected write, or a store that refuses it) is said, and nothing is confirmed. Never rejects: it is the unit boundary of a record.
+   */
   private async confirm(held: { readonly pending: PendingRecord; readonly terminal: string }, alive: boolean): Promise<void> {
-    if (await this.deps.add(held.pending.record)) {
-      this.deps.confirmed({ record: held.pending.record, terminal: held.terminal, alive, started: held.pending.started });
+    const watch: Confirming = { terminal: held.terminal, closes: [] };
+    if (alive) {
+      this.confirming.add(watch);
+    }
+    try {
+      if (await this.deps.add(held.pending.record)) {
+        await this.deps.confirmed({ record: held.pending.record, terminal: held.terminal, alive, started: held.pending.started });
+        watch.closes.forEach((terminal) => { this.deps.closedWhileConfirming(terminal); });
+      } else {
+        this.deps.say(notWrittenMessage(held.pending.record.sessionName));
+      }
+    } catch {
+      this.deps.say(notWrittenMessage(held.pending.record.sessionName));
+    } finally {
+      this.confirming.delete(watch);
     }
   }
 
-  /** A terminal closed: when it is one of the waiting sessions', a failing number drops the record, anything else confirms it. */
-  private closed(name: string, code: number | undefined): void {
-    const found = [...this.waiting.entries()].find(([, held]) => terminalMatches(name, held.terminal));
+  /** A terminal closed: when it is one of the waiting sessions', a failing number drops the record, anything else confirms it; when its record is being written, the close is kept for after the arming. */
+  private closed(closing: TerminalLike): void {
+    const found = [...this.waiting.entries()].find(([, held]) => terminalMatches(closing.name, held.terminal));
     if (found === undefined) {
+      [...this.confirming].filter((watch) => terminalMatches(closing.name, watch.terminal)).forEach((watch) => { watch.closes.push(closing); });
+
       return;
     }
     const held = this.forget(found[0]);
     if (held !== undefined) {
-      this.settle(held, code);
+      this.settle(held, closing.exitStatus?.code);
     }
   }
 
