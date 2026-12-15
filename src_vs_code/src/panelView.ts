@@ -608,9 +608,21 @@ export function panelHtml(state: PanelState, nonce: string, nowMs: number = Date
 export interface PageExtra {
   readonly css: string;
   readonly script: string;
+  /**
+   * The webview's `cspSource`, for the ONE page that loads files of the extension (the Settings tab, for its Prompts & Commands and Plans tabs: research/PLAN_settings_tabs.md, D2). It is added to `script-src` and
+   * `style-src` and to nothing else; the files it can reach are the ones under the panel's `localResourceRoots`, which is `dist/pages` and nothing more. Absent on every other page.
+   */
+  readonly cspSource?: string;
 }
 
 const NO_EXTRA: PageExtra = { css: '', script: '' };
+
+/** The content policy of a panel page: the sidebar's, and the Settings tab's with its one added source. */
+export function pagePolicy(nonce: string, cspSource?: string): string {
+  const source = cspSource === undefined || cspSource === '' ? '' : ` ${cspSource}`;
+
+  return `default-src 'none'; style-src 'unsafe-inline'${source}; script-src 'nonce-${nonce}'${source};`;
+}
 
 /**
  * The document every panel page is: one CSP, one stylesheet, one script — the sidebar's, and the
@@ -626,7 +638,7 @@ export function pageDocument(
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+      content="${pagePolicy(nonce, extra.cspSource)}">
 <style>${CSS}${extra.css}</style>
 </head>
 <body>

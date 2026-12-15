@@ -57,11 +57,11 @@ const firstRows = (tree: Tree): Item[] => {
   return tree.items.filter((one) => one.level === 'feature' || one.level === 'epoch' || (open !== undefined && one.path.startsWith(`${open.path}/`)));
 };
 
-test('the page says ready once, keeps its id as its state, and shows no table body of its own before the host answers', async () => {
+test('the page says ready once, keeps nothing before anything happened, and shows no table body of its own before the host answers', async () => {
   const page = await runPage('plans');
 
   assert.deepEqual(page.posted, [{ type: 'ready' }]);
-  assert.deepEqual(page.states, [{ page: 'plans' }]);
+  assert.deepEqual(page.states, [], 'the page kept something before the person did anything');
   assert.equal(rowsOf(page).length, 0);
   assert.ok(page.button('Open a plan by path'));
   assert.equal(page.text().includes('No plan was found'), false, 'the page says there is no plan before the host said which plans there are');
@@ -423,6 +423,28 @@ test('the report of a feature at the top of the repository (its path is empty) o
   await behaviour(t, 'plans', 'no report being a value of its own', without(/pages[/\\]plans\.ts$/, 'const item = this.reported === undefined ? undefined : byPath.get(this.reported);', 'const item = byPath.get(this.reported ?? \'\');'), toggled);
 });
 
+test('the open report of a feature at the top of the repository survives a repaint of the Settings document: the empty path is kept as a path, not as "none"', async () => {
+  const rooted = clone(load('plan-tree-v2.json'));
+  const strip = (path: string): string => (path === 'v2' ? '' : path.replace(/^v2\//u, ''));
+  for (const item of rooted.items) {
+    item.path = strip(item.path);
+    item.parent = strip(item.parent);
+  }
+  const first = await runPage('plans');
+  show(first, rooted);
+  first.click(itemButton(first, ''));
+  assert.equal(first.all('.coai-report').length, 1);
+  assert.equal(first.saved()['reported'], '');
+
+  const again = await runPage('plans', { saved: first.saved() });
+  show(again, rooted);
+  assert.equal(again.all('.coai-report').length, 1, 'the report of the feature at the top was closed by the repaint');
+
+  const none = await runPage('plans', { saved: { reported: null } });
+  show(none, rooted);
+  assert.equal(none.all('.coai-report').length, 0, 'a kept "no report" opened one');
+});
+
 test('choosing another plan clears the counts of the chips until its tree comes', async (t) => {
   const tree = load('plan-tree-v2.json');
   const two = [{ path: V2, label: 'v2', kept: false }, { path: '/work/other', label: 'other', kept: false }];
@@ -453,4 +475,49 @@ test('an answer whose lists of errors and notes the server cut says so beside th
   const whole = await runPage('plans');
   show(whole, load('plan-tree-v2.json'));
   assert.equal(whole.one('.coai-page__failed').hidden, true, 'an answer that was not cut says nothing');
+});
+
+// ----- the pressed chips survive a repaint of the Settings document (research/PLAN_settings_tabs.md, D5)
+
+test('the pressed chips are kept the moment they are pressed, and a repainted page presses them again: the filtered rows come back with the tree', async () => {
+  const tree = load('plan-tree-v2.json');
+  const matching = tree.items.filter((one) => one.status === 'in-progress' && one.level === 'task');
+  assert.ok(matching.length > 0, 'the recorded answer has no task in progress');
+  const first = await runPage('plans');
+  show(first, tree);
+  first.click(chip(first, 'status', 'in-progress'));
+  first.click(chip(first, 'level', 'task'));
+  assert.deepEqual(first.saved()['filter'], { status: ['in-progress'], level: ['task'] }, 'the chips were not kept when they were pressed');
+
+  const again = await runPage('plans', { saved: first.saved() });
+  show(again, tree);
+  assert.equal(chip(again, 'status', 'in-progress').getAttribute('aria-pressed'), 'true');
+  assert.equal(chip(again, 'level', 'task').getAttribute('aria-pressed'), 'true');
+  assert.equal(rowsOf(again).length, matching.length, 'the repainted page did not show the filtered rows');
+
+  again.click(chip(again, 'status', 'in-progress'));
+  again.click(chip(again, 'level', 'task'));
+  assert.deepEqual(again.saved()['filter'], {}, 'releasing the chips kept them');
+});
+
+test('a chip of another build in the kept state is let go, and the page still starts', async () => {
+  const page = await runPage('plans', { saved: { filter: { status: ['no-such-status'], nonsense: ['x'], level: 'task' } } });
+
+  assert.deepEqual(page.posted, [{ type: 'ready' }]);
+  show(page, load('plan-tree-v2.json'));
+  assert.equal(page.all('button[aria-pressed="true"]').filter((one) => one.getAttribute('data-kit-group') !== null).length, 0, 'a chip nobody pressed is pressed');
+  assert.deepEqual(page.saved()['filter'], {}, 'what the page keeps still holds the chips of another build');
+});
+
+test('the kept chips are pressed again by one line of the page: planted away, the repainted page shows the whole tree, so the test above holds that line', async () => {
+  const tree = load('plan-tree-v2.json');
+  const matching = tree.items.filter((one) => one.status === 'in-progress' && one.level === 'task');
+  const first = await runPage('plans');
+  show(first, tree);
+  first.click(chip(first, 'status', 'in-progress'));
+  first.click(chip(first, 'level', 'task'));
+  const planted = await runPage('plans', { saved: first.saved(), plugins: [without(/pages[/\\]plans\.ts$/, '    this.pressChips();\n', '')] });
+  show(planted, tree);
+
+  assert.notEqual(rowsOf(planted).length, matching.length, 'the page showed the filtered rows without pressing the kept chips: the test does not hold that behaviour');
 });

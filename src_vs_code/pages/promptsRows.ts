@@ -92,5 +92,10 @@ export function dataOf(message: Record<string, unknown>): Data {
   };
 }
 
+const keyFor = (kind: string, id: string): string => `${kind}:${id}`;
+
 /** The key of a row among all rows: a prompt and a command may share an id, and the page must not confuse them. */
-export const keyOf = (row: Row): string => `${row.kind}:${row.id}`;
+export const keyOf = (row: Row): string => keyFor(row.kind, row.id);
+
+/** The key of the PROMPT row with this id: what the host's `note` names when it confirms a Save or a Restore. */
+export const promptKey = (id: string): string => keyFor('prompt', id);

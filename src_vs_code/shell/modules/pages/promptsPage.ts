@@ -19,6 +19,8 @@ const RUN_CAP_MS = 20_000;
 export const NOT_INSTALLED = 'The server is not installed on this side: install it from the sidebar menu, then open this page again.';
 
 const ID_FIELD = { kind: 'string', max: 120 } as const;
+/** The name the page gives one Save or Restore; the host's answer to it carries the same name back. */
+const REF_FIELD = { kind: 'string', max: 40 } as const;
 
 function realPorts(context: vscode.ExtensionContext): PromptsPorts {
   return {
@@ -52,8 +54,8 @@ export function promptsPage(context: vscode.ExtensionContext): PageDefinition {
     title: 'Prompts and Commands',
     messages: {
       ready: {},
-      save: { id: ID_FIELD, text: { kind: 'string', max: MAX_PROMPT_KIB * 1024 } },
-      restore: { id: ID_FIELD },
+      save: { id: ID_FIELD, text: { kind: 'string', max: MAX_PROMPT_KIB * 1024 }, ref: REF_FIELD },
+      restore: { id: ID_FIELD, ref: REF_FIELD },
       copy: { kind: { kind: 'string', max: 10 }, id: ID_FIELD },
       openSetting: {},
     },
