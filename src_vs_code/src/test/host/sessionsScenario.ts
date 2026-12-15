@@ -234,7 +234,12 @@ export async function aDropAttachesAgainAndACleanEndDoesNotInARealEditor(): Prom
     assert.deepEqual(delaysOf(one).slice(0, 1), [BACKOFF_MS[0]], 'the first delay is 1 s');
     assert.deepEqual(one.calls.filter((call) => call.tool === 'creds_open_terminal').map((call) => call.args.sessionMode), ['create-or-attach', 'attach-only'], 'the reconnect never makes a session');
     assert.equal(one.calls.filter((call) => call.tool === 'creds_open_terminal').map((call) => call.args.start !== undefined).join(), 'true,false', 'the reconnect never starts anything');
-    await settle(1500);
+    // The close is waited for, not guessed at: the editor makes the second terminal after creds' answer and ends it a moment after it starts, so the request alone proves nothing. Once that terminal has closed and
+    // the machine of the session is gone, no timer of it can be left, and a try could not follow.
+    await until(() => one.opened.length === 2, 'the second terminal (the attach of the machine) was not made by the editor', 8000);
+    const second = one.opened[1];
+    await until(() => !vscode.window.terminals.includes(second) && one.reconnector.tracked().length === 0, 'the second terminal (code 0) did not close, or its close did not make the machine forget the session', 8000);
+    assert.equal(one.reconnector.stateOf(KEY), undefined, 'a clean end (code 0) ends the machine: it has no try to make');
     assert.equal(attachCount(one), 2, 'a clean end (code 0) starts no attach');
     assert.deepEqual(one.messages, []);
   } finally {
