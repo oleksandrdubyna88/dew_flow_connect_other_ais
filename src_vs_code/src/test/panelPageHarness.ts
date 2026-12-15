@@ -448,6 +448,12 @@ export interface RunOptions {
 export class PageClock {
   private now = 0;
   private next = 0;
+
+  /** The time the clock stands at — what a host kept on the same clock reads as its own `now`. */
+  get time(): number {
+    return this.now;
+  }
+
   private timers: ReadonlyMap<number, { readonly at: number; readonly run: () => void }> = new Map();
 
   readonly setTimeout = (run: () => void, ms = 0): number => {
