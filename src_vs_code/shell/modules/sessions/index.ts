@@ -112,6 +112,20 @@ function retireWhenRoadAppeared(context: vscode.ExtensionContext): void {
 }
 
 /** The window's one client and controller, made on first use. */
+/** What becomes of an open that creds answers after coai stopped waiting. */
+function lateOpensOf(client: CredsMcpClient, controller: SessionsController, reconnector: SessionsReconnector, provisional: ProvisionalRecords): LateOpens {
+  return new LateOpens({
+    provisional,
+    rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
+    lingering: (hostEntryId, session) => lingers(client, hostEntryId, session),
+    attached: (key, session, terminal, started) => { reconnector.attached(key, session, terminal, started); },
+    say: (message) => { void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-opened-late', title: 'Saved sessions:', shown: message }); },
+  });
+}
+
+/** Whether an earlier open of this host entry and session was given up and may still be answered. */
+const lingers = (client: CredsMcpClient, hostEntryId: string, session: string): boolean => client.lingering('creds_open_terminal', { entry: hostEntryId, session });
+
 function windowOf(context: vscode.ExtensionContext): Window {
   retireWhenRoadAppeared(context);
   if (window === undefined) {
@@ -138,13 +152,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       confirmed: (info) => confirmedRecord(info),
       closedWhileConfirming: (terminal) => { reconnector.terminalClosed(terminal); },
     });
-    const late = new LateOpens({
-      provisional,
-      rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
-      lingering: (hostEntryId, session) => client.lingering('creds_open_terminal', { entry: hostEntryId, session }),
-      attached: (key, session, terminal, started) => { reconnector.attached(key, session, terminal, started); },
-      say: (message) => { void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-opened-late', title: 'Saved sessions:', shown: message }); },
-    });
+    const late = lateOpensOf(client, controller, reconnector, provisional);
     window = {
       client,
       roadFound: road.found,
@@ -254,16 +262,26 @@ async function createCommand(open: Window): Promise<void> {
  * has proved itself (`sessionRecordConfirm.ts`). The notice is the sentence of the command.
  */
 async function createWith(open: Window, input: CreateInput): Promise<void> {
-  const earlier = open.client.lingering('creds_open_terminal', { entry: input.hostEntryId, session: input.sessionName });
-  open.late.expectCreate(input);
-  const result = await createSession(open.client, input);
-  if (!earlier && !open.client.lingering('creds_open_terminal', { entry: input.hostEntryId, session: input.sessionName })) {
-    open.late.forgetCreate(input.hostEntryId, input.sessionName);
-  }
+  const result = await expectedWhileCreating(open, input);
   if (result.pending !== undefined && result.terminal !== undefined) {
     open.provisional.start(result.pending, result.terminal);
   }
   report(result, open);
+}
+
+/**
+ * Runs the create with its expectation: a late answer of it is reconciled while it lingers. The expectation ends with the create unless it is a lingering one that this call found
+ * (that one is the first open's, and its late answer is still to come).
+ */
+async function expectedWhileCreating(open: Window, input: CreateInput): Promise<Awaited<ReturnType<typeof createSession>>> {
+  const earlier = lingers(open.client, input.hostEntryId, input.sessionName);
+  open.late.expectCreate(input);
+  const result = await createSession(open.client, input);
+  if (!earlier && !lingers(open.client, input.hostEntryId, input.sessionName)) {
+    open.late.forgetCreate(input.hostEntryId, input.sessionName);
+  }
+
+  return result;
 }
 
 /** The session of the row that a node's button was pressed on. */

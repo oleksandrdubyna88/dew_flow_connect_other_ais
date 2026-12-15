@@ -40,9 +40,10 @@ const WAITING_ROW = 'waiting:';
 
 /** The call that a waiting row shows (the row's button cancels that call only), or `undefined` for anything that is not a waiting row. */
 export function waitingCallOf(row: unknown): number | undefined {
-  const id = typeof row === 'object' && row !== null ? (row as { readonly id?: unknown }).id : undefined;
+  const id = (row as { readonly id?: unknown } | undefined)?.id;
+  const call = /^waiting:(\d{1,9})$/u.exec(String(id));
 
-  return typeof id === 'string' && /^waiting:\d{1,9}$/u.test(id) ? Number(id.slice(WAITING_ROW.length)) : undefined;
+  return call === null ? undefined : Number(call[1]);
 }
 
 const leaf = (id: string, label: string, description: string, tooltip: string, icon: string, contextValue: string): ViewItem =>

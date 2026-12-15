@@ -134,13 +134,17 @@ export class SessionsReconnector {
 
   /** The attach of a machine: its terminal's name is kept from the answer, so the next close is found under the name creds gave this time. */
   private async attemptOf(key: string): Promise<AttachResult> {
-    const begun = this.machines.get(key)?.handAttaches;
+    const begun = this.handAttachesOf(key);
     const answer = await this.deps.attach(key);
     const tracked = this.machines.get(key);
-    if (tracked === undefined || answer.kind === 'failed' || tracked.handAttaches !== begun) {
-      // A person's attach since this try began owns the tracking now; the machine drops the answer of this try (its epoch moved), and so does the terminal name here.
+    if (tracked === undefined || answer.kind === 'failed' || this.handAttachedSince(tracked, begun)) {
       return 'failed';
     }
+
+    return this.recordAnswer(tracked, answer);
+  }
+
+  private recordAnswer(tracked: Tracked, answer: Exclude<AttachAnswer, { kind: 'failed' }>): AttachResult {
     if (answer.kind === 'stopped') {
       tracked.stoppedBecause = answer.sentence;
 
@@ -150,6 +154,15 @@ export class SessionsReconnector {
     tracked.started = false;
 
     return 'opened';
+  }
+
+  private handAttachesOf(key: string): number | undefined {
+    return this.machines.get(key)?.handAttaches;
+  }
+
+  /** A person's attach since this try began owns the tracking now; the machine drops the answer of this try (its epoch moved), and so does the terminal name here. */
+  private handAttachedSince(tracked: Tracked, begun: number | undefined): boolean {
+    return tracked.handAttaches !== begun;
   }
 
   private forget(key: string, tracked: Tracked): void {

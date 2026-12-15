@@ -57,10 +57,13 @@ test('backslashes: inside double quotes only \\$ \\` \\" \\\\ and a newline are 
     return start.kind === 'claude' ? start.folder : undefined;
   };
 
-  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\q" claude`), String.raw`/srv/a\q`, 'a double-quoted \q keeps its backslash: the shell passes /srv/a\q');
-  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\\q" claude`), String.raw`/srv/a\q`, 'a double-quoted \\ is one backslash');
-  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\"q" claude`), '/srv/a"q', 'a double-quoted \" is a quote');
-  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\$q" claude`), '/srv/a$q', 'a double-quoted \$ is a dollar sign');
-  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c /srv/a\q claude`), '/srv/aq', 'the control: an unquoted backslash keeps the next character');
-  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c '/srv/a\q' claude`), String.raw`/srv/a\q`, 'the control: single quotes keep everything');
+  const BS = '\\';
+  const at = (folder: string): string | undefined => folderOf(`tmux new-session -A -s work -c ${folder} claude`);
+
+  assert.equal(at(`"/srv/a${BS}q"`), `/srv/a${BS}q`, 'a double-quoted backslash-q keeps its backslash: the shell passes it on');
+  assert.equal(at(`"/srv/a${BS}${BS}q"`), `/srv/a${BS}q`, 'a double-quoted pair of backslashes is one backslash');
+  assert.equal(at(`"/srv/a${BS}"q"`), '/srv/a"q', 'a double-quoted backslash-quote is a quote');
+  assert.equal(at(`"/srv/a${BS}$q"`), '/srv/a$q', 'a double-quoted backslash-dollar is a dollar sign');
+  assert.equal(at(`/srv/a${BS}q`), '/srv/aq', 'the control: an unquoted backslash keeps the next character');
+  assert.equal(at(`'/srv/a${BS}q'`), `/srv/a${BS}q`, 'the control: single quotes keep everything');
 });
