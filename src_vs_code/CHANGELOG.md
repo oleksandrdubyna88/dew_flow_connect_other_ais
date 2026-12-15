@@ -12,6 +12,8 @@ model for that block; before, only a prompt you wrote asked for it.
 - **Yours stays yours.** Anyone who saved prompt presets, or wrote their own `coai.chatPrompt`, keeps exactly that. Nothing
   is written to your settings by this change: the default is built in memory on each read, so someone who never saved
   anything gets the new text after updating and nothing else moves.
+- **The hint under the prompt picker** shows the first line of the prompt in force, cut at 120 characters, with "…" when
+  the line was cut or more text follows; a short one-line prompt is shown as it is. The whole text is in *Prompt presets*.
 - **Add a prompt** still starts a new row with the short word *Explain*, because the row is a draft you are about to rewrite
   and the default is already on the list.
 - **The default `coai.chatPrompt`** in the settings editor shows the same text; a test holds it equal to the one in the code.

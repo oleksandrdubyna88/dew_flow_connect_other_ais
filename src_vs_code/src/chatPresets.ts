@@ -337,6 +337,26 @@ export function retryFrom(
 
 
 /**
+ * The rows the prompt list is written from: what is saved, or — while nothing is — what the page shows.
+ *
+ * <p>A person who never saved sees one prompt (the one they wrote in the old single setting, or the default) that
+ * exists only in memory. The first change to the list has to write THAT row down with the change, or the list would
+ * hold the edit alone and lose the prompt the page showed. Pure, so the host and the test read the same rule.</p>
+ */
+export function promptRowsToStore(saved: readonly SavedRow[], legacy: string): readonly SavedRow[] {
+  return saved.length > 0
+    ? saved
+    : chatPromptPresetsFrom(undefined, legacy).map((preset) => ({ id: preset.id, name: preset.name, text: preset.text, main: preset.main }));
+}
+
+/** What the list holds after *Add a prompt*: the rows to store, then the new one — not main, with an id of its own. */
+export function promptRowsAfterAdd(saved: readonly SavedRow[], legacy: string): readonly SavedRow[] {
+  const rows = promptRowsToStore(saved, legacy);
+
+  return [...rows, freshPromptRow(rows as { id: string }[])];
+}
+
+/**
  * The row *Add a prompt* writes: a short, plain starting point, NOT the default prompt.
  *
  * <p>Deliberately still the one word `Explain`. The row is a draft the person is about to rewrite, and the

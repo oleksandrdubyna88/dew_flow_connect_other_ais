@@ -10,6 +10,7 @@ import { CHAT_AUTO_SEND, ChatSettings, chatSettingsFrom } from '../chatSettings'
 import { ModelPreset, PromptPreset } from '../chatPresets';
 import { escapeHtml } from '../escapeHtml';
 import { DEFAULT_CHAT_PROMPT } from '../chatPrompt';
+import { promptPreview } from '../promptPreview';
 
 /**
  * The `Chat other AIs` section: the four settings, edited where everything else is edited.
@@ -151,18 +152,29 @@ test('a panel with no chat settings at all still renders the section, on the def
   // Team servers beside it — the alternative was sixteen whole-file CRLF diffs nobody can review.
   const body = chatSection(everyPageHtml(state({ chat: undefined }), 'n0nce'));
 
-  assert.ok(body.includes(`<div class="hint">${escapeHtml(DEFAULT_CHAT_PROMPT)}</div>`), 'the default prompt is not what an absent setting shows');
+  assert.ok(body.includes(`<div class="hint">${escapeHtml(promptPreview(DEFAULT_CHAT_PROMPT))}</div>`), 'the default prompt is not what an absent setting shows');
 });
 
-test('the preview under the picker shows the multi-line default whole, and the reply fence cannot break out of it', () => {
-  // The default holds newlines and a fence of backticks. The preview is one block of escaped text: nothing of it
-  // is lost and nothing of it is markup. (How the browser lays the newlines out is CSS, which a string cannot see.)
-  const body = chatSection(everyPageHtml(state({ chat: chatSettingsFrom(() => undefined) }), 'n0nce'));
-  const hint = /<div class="hint">([^]*?)<\/div>/.exec(body.slice(body.indexOf('data-setting="chatPromptChoice"')))?.[1] ?? '';
+/** The text of the hint under the picker, as the page draws it. */
+function hintOf(chatState: ChatSettings): string {
+  const body = chatSection(everyPageHtml(state({ chat: chatState }), 'n0nce'));
 
-  assert.strictEqual(hint, escapeHtml(DEFAULT_CHAT_PROMPT), 'the preview is not the whole default text, escaped');
-  assert.ok(hint.includes('```reply'), 'the reply fence did not reach the preview');
-  assert.ok(!/<[a-z]/i.test(hint), 'a tag came out of the default text');
+  return /<div class="hint">([^]*?)<\/div>/.exec(body.slice(body.indexOf('data-setting="chatPromptChoice"')))?.[1] ?? '';
+}
+
+test('the hint under the picker is ONE line for the multi-line default: its start, cut, and nothing of the fence', () => {
+  const hint = hintOf(chatSettingsFrom(() => undefined));
+
+  assert.strictEqual(hint, escapeHtml(promptPreview(DEFAULT_CHAT_PROMPT)));
+  assert.ok(hint.startsWith('You are a grizzled veteran'), hint);
+  assert.ok(hint.endsWith('…'), 'the hint does not say there is more');
+  assert.ok(!hint.includes('\n') && !hint.includes('```'), 'the hint is more than the first line');
+});
+
+test('the hint shows a short one-line prompt as it is, escaped', () => {
+  const hint = hintOf({ ...chat, prompt: 'Explain <b>simply</b> & short', prompts: [preset('p1', 'Short')] });
+
+  assert.strictEqual(hint, 'Explain &lt;b&gt;simply&lt;/b&gt; &amp; short');
 });
 
 test('the panel and the command read the same settings through the same reader', () => {

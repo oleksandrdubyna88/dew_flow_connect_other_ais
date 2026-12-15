@@ -18,7 +18,7 @@ import {
   type Composer,
 } from '../chatPrompt';
 import { chatMessagesHtml, markedTurn, turnParts, type TurnMarks } from '../chatPage';
-import { chatPromptPresetsFrom, freshPromptRow } from '../chatPresets';
+import { chatPromptPresetsFrom, freshPromptRow, promptRowsAfterAdd } from '../chatPresets';
 import { chatSettingsFrom } from '../chatSettings';
 import { escapeHtml } from '../escapeHtml';
 
@@ -327,4 +327,40 @@ test('a conversation that carries the default turn cannot close its own fence wi
   // Every line of the default is indented under its speaker, so none of them starts a line of the carried turn.
   assert.ok(carried.includes(`  ${DEFAULT_CHAT_PROMPT.split('\n').join('\n  ')}`), 'the default was not carried whole and indented');
   assert.ok(carried.endsWith('\n\nAnd the second one?'), 'the new question is not last');
+});
+
+// ------------------------------------------------------------------------------------------ Add a prompt from the unsaved state
+
+test('Add a prompt from the unsaved default state stores the default and the new row, with two different ids', () => {
+  // Nothing saved: the page shows the default, which exists only in memory. The press has to write it down WITH the
+  // new row, or the list would hold the new row alone and the default the page showed would vanish.
+  const stored = promptRowsAfterAdd([], manifestDefault() as string);
+
+  assert.strictEqual(stored.length, 2);
+  assert.deepStrictEqual(stored[0], { id: 'preset-1', name: 'Explain', text: DEFAULT_CHAT_PROMPT, main: true });
+  assert.strictEqual(stored[1]?.['name'], 'New prompt');
+  assert.strictEqual(stored[1]?.['main'], false, 'adding a prompt took the tick from the default');
+  assert.strictEqual(stored[1]?.['text'], 'Explain');
+  assert.notStrictEqual(stored[1]?.['id'], stored[0]?.['id'], 'two rows share an id, so a click on either is ambiguous');
+  // And what the reader makes of what was stored: both rows survive, the default stays the only main one.
+  const read = chatPromptPresetsFrom(stored);
+  assert.deepStrictEqual(read.map((one) => [one.name, one.main]), [['Explain', true], ['New prompt', false]]);
+});
+
+test('Add a prompt keeps a list somebody saved as it is and appends one row', () => {
+  const saved = [{ id: 'a', name: 'Mine', text: 'mine', main: true }];
+
+  const stored = promptRowsAfterAdd(saved, manifestDefault() as string);
+
+  assert.deepStrictEqual(stored.slice(0, 1), saved);
+  assert.strictEqual(stored.length, 2);
+  assert.ok(!stored.some((row) => row['text'] === DEFAULT_CHAT_PROMPT), 'the default was added to a list that has its own');
+});
+
+test('Add a prompt for somebody whose only prompt is their own legacy string stores that string first', () => {
+  const stored = promptRowsAfterAdd([], 'Say what worries the author.');
+
+  assert.strictEqual(stored[0]?.['text'], 'Say what worries the author.');
+  assert.strictEqual(stored[0]?.['main'], true);
+  assert.strictEqual(stored.length, 2);
 });
