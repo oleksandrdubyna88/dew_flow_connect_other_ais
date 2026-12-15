@@ -1,3 +1,5 @@
+import type { WriteSink } from './writeCount';
+
 /**
  * The panel's setting writes, one at a time and in order — and the wait a render makes for them.
  *
@@ -9,8 +11,12 @@
 export class WriteQueue {
   private queued: Promise<void> = Promise.resolve();
 
+  /** @param count the count of writes over all the queues (`writeCount.ts`): a write is counted when it is appended. */
+  constructor(private readonly count?: WriteSink) {}
+
   /** Appends one write. A failed write never stops the ones after it. */
   enqueue(work: () => Promise<void>): void {
+    this.count?.note();
     this.queued = this.queued.then(work, work).catch(() => undefined);
   }
 
@@ -23,6 +29,7 @@ export class WriteQueue {
    * (CodeRabbit on PR #615).</p>
    */
   run(work: () => Promise<void>): Promise<void> {
+    this.count?.note();
     const outcome = this.queued.then(work, work);
     this.queued = outcome.catch(() => undefined);
 

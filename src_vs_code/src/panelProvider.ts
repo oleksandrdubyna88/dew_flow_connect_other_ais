@@ -132,10 +132,14 @@ import { askForContributorKey } from './bugzKeyFlows';
 import { BugzReviewPanel } from './bugzReviewPanel';
 import { BugChat } from './reviewChoose';
 import { ServerStatus, sideKey, sideLabel } from './coaiInstall';
-import { flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState } from './rolesHost';
+import { DeferredRender, renderFresh } from './freshRender';
+import { paintDecision, WriteCount, type PaintDecision } from './writeCount';
+import { countRoleWrites, flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState, settleRoleEdits } from './rolesHost';
+import { countPhraseWrites, settlePhraseEdits } from './phrasesPanel';
 import { roleEdit } from './rolesMessages';
 import { roleSwitchFollows } from './rolesSwitch';
-import { flushChatPresetEdits, onChatPresetsRedraw, pruneDeadModelRows, queueChatPresetEdit } from './chatPresetsHost';
+import { countChatPresetWrites, flushChatPresetEdits, onChatPresetsRedraw, pruneDeadModelRows, queueChatPresetEdit, settleChatPresetEdits } from './chatPresetsHost';
+import { snapBackAfter, TypedWrites } from './typedWrite';
 import { presetEdit } from './chatPresetsMessages';
 import { ModelPrice, PriceTable, priceFor } from './modelPrices';
 import { billedRoute, cardPrices, PRICE_BOOK } from './priceBook';
@@ -292,6 +296,12 @@ interface PanelMessage {
   readonly editing?: boolean;
   readonly start?: number;
   readonly end?: number;
+  /** A `focus` or `typing` message's selection direction and a text area's scroll (`surfaceSlot.ts`). */
+  readonly direction?: string;
+  readonly scroll?: number;
+  /** A `repaintAnswer`: the number of the question it answers, and whether a key is being pressed on the page (`repaintQuestion.ts`). */
+  readonly n?: number;
+  readonly busy?: boolean;
   /** A `roles` message's edit — the Review roles tab's own message, read by `roleEdit` (PLAN_one_model_catalog.md E4.3). */
   readonly edit?: unknown;
   /** The page's own number for a setting, prompt or command, which the host settles it under (`inFlight.ts`). */
@@ -317,13 +327,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * seconds. Its painted key and its edit hold live in the slot too, beside the view they belong to
    * (`research/PLAN_settings_page.md`, F2 and F3).</p>
    */
-  private readonly sidebar = new SurfaceSlot<vscode.WebviewView>();
+  private readonly sidebar = new SurfaceSlot<vscode.WebviewView>(Date.now, { onCleared: () => { void this.render(); } });
 
   /**
    * The Settings editor tab (`settingsPanel.ts`): the sections configured once, drawn by the same
    * builders from the same state, and written through the same queue (`research/PLAN_settings_page.md`).
    */
-  private readonly settingsTab = new SurfaceSlot<vscode.WebviewPanel>();
+  private readonly settingsTab = new SurfaceSlot<vscode.WebviewPanel>(Date.now, { onCleared: () => { void this.render(); } });
 
   /** Every webview this panel paints. A render builds one state and paints each of them. */
   private readonly slots: readonly SurfaceSlot[] = [this.sidebar, this.settingsTab];
@@ -523,7 +533,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * and a render could read a configuration a write had not finished applying. They queue now, and
    * `render` awaits the queue.</p>
    */
-  private readonly writes = new WriteQueue();
+  /** The writes queued on every queue THIS provider's render waits for: its own, the roles', the chat presets' and the phrases'. */
+  private readonly writeCount = new WriteCount();
+  private readonly writes = new WriteQueue(this.writeCount);
+  /** What stops those queues telling this provider's count, when it is disposed. */
+  private readonly unbindCounts: readonly (() => void)[];
 
   /**
    * The renders, numbered, so a write knows when one has carried it (`renderTracker.ts`). They still run side by side.
@@ -552,6 +566,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // BUILT HERE rather than beside its declaration: a field initialiser runs before the constructor
     // parameters are assigned, so `this.dataDir` is undefined at that point and `tsc` says so
     // (TS2729). `dataDir` is a readonly parameter and never changes, so the snapshot is the value.
+    this.unbindCounts = [countRoleWrites, countChatPresetWrites, countPhraseWrites].map((bind) => bind(this.writeCount));
     this.consultPrompt = new ConsultPromptFile(dataDir);
     this.qconsult = new QconsultHost(dataDir);
     this.roundsLog_ = new RoundsLogCache(context);
@@ -615,8 +630,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // it is shown again, so a late callback from a replaced view must not blank the live one.
     this.sidebar.attach(view);
     // A new document has nothing in it: the render that finds it paints it first from what is known (`paintSidebarFirst`).
-    this.sidebarPainted = false;
     view.onDidDispose(() => { this.sidebar.detach(view); });
+    // Shown again: a paint a hidden document somebody typed in was refused is wanted now, and comes through the normal question.
+    view.onDidChangeVisibility(() => { if (view.visible) { void this.render(); } });
     view.webview.options = { enableScripts: true };
     view.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.sidebar, m); });
 
@@ -1271,7 +1287,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // decides whether it resumes (the whole-branch review, N2).
     panel.onDidChangeViewState(() => {
       embedded.changed();
-      if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); this.backup.pause(); }
+      if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); this.backup.pause(); void this.settleEdits(); }
     });
     panel.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.settingsTab, m); });
     // The litter rows an older build wrote are cleared when the page that lists the chat's models opens, as the presets
@@ -1307,12 +1323,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     } else if (m.type === 'setting') {
       this.enqueue(() => this.write(settingMessageFrom(m), from));
       this.settleQueued(from, m);
-    } else if (m.type === 'focus') {
-      if (from.edited(m.editing === true, m.id ?? '', Number(m.start), Number(m.end))) {
-        // A roles prompt still settling is written first: the repaint reads the prompt files, and one that overtook the
-        // write would draw the box from the text being replaced (E4.3).
-        void Promise.all([flushRoleEdits(), flushChatPresetEdits()]).then(() => this.render());
-      }
+    } else if (m.type === 'focus' || m.type === 'typing' || m.type === 'repaintAnswer') {
+      this.typingSaid(from, m);
     } else if (m.type === 'roles') {
       this.track(from, m, () => this.roleEdited(m.edit));
     } else if (m.type === 'chatPresets') {
@@ -1337,6 +1349,29 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       if (consultantTabShowing(true, before) !== consultantTabShowing(true, shown)) {
         void this.render();
       }
+    }
+  }
+
+  /** What a page says about the box a person is in: focus gained or lost, a key, the answer to `mayRepaint` (typingScript.ts). */
+  private typingSaid(from: SurfaceSlot, m: PanelMessage): void {
+    if (m.type === 'typing') {
+      from.typed(m.id ?? '', Number(m.start), Number(m.end), { direction: m.direction, scroll: m.scroll });
+
+      return;
+    }
+    if (m.type === 'repaintAnswer') {
+      from.answered(Number(m.n), m.busy !== false);
+
+      return;
+    }
+    this.focusSaid(from, m);
+  }
+
+  /** Focus gained or lost. When editing ENDED, the paint that was held may land. */
+  private focusSaid(from: SurfaceSlot, m: PanelMessage): void {
+    if (from.edited(m.editing === true, m.id ?? '', Number(m.start), Number(m.end), { direction: m.direction, scroll: m.scroll })) {
+      // The render settles what is still settling before it reads the settings (`settleEdits`), so no list of queues is kept here.
+      void this.render();
     }
   }
 
@@ -1404,6 +1439,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
+  /** What the roles and the presets are still settling, written now — before a paint reads them, or when the page goes out of sight. */
+  private settleEdits(): Promise<unknown> {
+    return Promise.all([settleRoleEdits(), settleChatPresetEdits(), settlePhraseEdits()]);
+  }
+
   /** The panel is going away: whatever is still in flight is settled as not done, so no page is left marked busy. */
   dispose(): void {
     settleEverything(this.inFlight);
@@ -1411,6 +1451,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.backup.dispose();
     this.rolesRedraw.dispose();
     this.chatPresetsRedraw.dispose();
+    this.laterRender.dispose();
+    this.unbindCounts.forEach((unbind) => { unbind(); });
   }
 
   /**
@@ -1430,9 +1472,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     return this.measuredRender === number ? (name) => { measureMark(name); } : () => undefined;
   }
 
-  /** Whether the held sidebar document has been painted at all — by the first paint or by a render's own. A new document starts unpainted. */
-  private sidebarPainted = false;
-
   /**
    * The sidebar's first paint and the fill of its slow cards (`firstPaint.ts`), before the render reads anything else.
    *
@@ -1444,9 +1483,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * @returns what the fill read, for the render's state to reuse; `undefined` when the sidebar needed no first paint
    */
   private async paintSidebarFirst(
-    number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void,
+    number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void, fillFresh: () => boolean,
   ): Promise<{ readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined> {
-    if (this.sidebarPainted || this.sidebar.view === undefined) {
+    if (this.sidebar.hasPainted() || this.sidebar.view === undefined) {
       return undefined;
     }
     let kept: { readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined;
@@ -1458,7 +1497,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         return state;
       },
       paintFirst: (state) => {
-        if (!this.sidebarPainted) {
+        if (!this.sidebar.hasPainted()) {
           this.paintSidebarOnly(state);
           measureMark('firstPaint');
         }
@@ -1471,7 +1510,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         });
       },
       paintFill: (state) => {
-        if (!this.renders.superseded(number)) {
+        if (!this.renders.superseded(number) && fillFresh()) {
           this.paintSidebarOnly(state);
           measureMark('firstData');
         }
@@ -1530,16 +1569,29 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** Paints the sidebar alone, from a state that never carries what the Settings page draws, and marks the document painted. */
   private paintSidebarOnly(state: PanelState): void {
     paintEach([this.sidebar], (slot) => this.pageFor(slot, state), { type: 'live', ...liveRegions(state) });
-    this.sidebarPainted = true;
   }
 
-  /** The render itself: the configuration, the sessions, the ledger and the probes, then the paint. */
+  /**
+   * The render itself: wait for the queues, then attempt it — and attempt it again while a write queued during the reads makes them old, and
+   * leave it to a later render when the retries are spent (`freshRender.ts`).
+   */
   private async renderNow(number: number): Promise<void> {
     if (!anyHeld(this.slots)) {
       return;
     }
     const step = this.measureStep(number);
     step('renderStart');
+    await renderFresh(this.writeCount, {
+      waits: [() => this.writes.settled(), () => this.settleEdits()],
+      attempt: (noted, left) => this.renderAttempt(number, step, noted, left),
+    }, this.laterRender);
+  }
+
+  /** The render deferred when steady writes made every read old: ONE timer, kept while pending, dropped with the panel. */
+  private readonly laterRender = new DeferredRender(() => { void this.render(); });
+
+  /** One attempt of the render: the configuration, the sessions, the ledger and the probes, then the paint — or the decision not to paint yet. */
+  private async renderAttempt(number: number, step: (name: OldMark) => void, noted: number, retries: number): Promise<PaintDecision> {
     // Never render from a configuration this panel has not finished writing. Blur fires `change`
     // and then `focusout`, and the render the release asks for would otherwise overtake the write
     // it followed and re-stamp the box with the value being replaced — the symptom, reintroduced by
@@ -1547,7 +1599,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     //
     // Awaited until it is STABLE and bounded — see `WriteQueue.settled`. Never awaited FROM a write:
     // that is a wait on itself (`afterTheWrite`).
-    await this.writes.settled();
+    // EVERY paint waits for what a person typed and the host is still settling (the roles and the presets, 300 ms after a pause),
+    // so the settings read below are not behind the box — and a blur inside that window rolls nothing back. All the queues are waited for
+    // TOGETHER and the count of writes is noted: a write queued from here to the paint (while the slow reads below ran) is seen by `fresh`.
+    // (`renderFresh` has waited, and passes the count noted then.)
+    const decide = (): PaintDecision => paintDecision(this.writeCount, noted, retries, this.anyPainted());
     step('renderWrites');
     // The per-step table of the cold-start measurement: the FIRST render that finds a view marks each awaited read of the state (a cheap push, nothing else).
     const after = <T>(name: OldMark, value: T): T => {
@@ -1561,7 +1617,10 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const settings = settingsFrom(this.read(config));
     const vendors = vendorsFrom(this.read(config)('vendors'));
     // The sidebar is painted BEFORE the slow reads below, and filled when its own slow cards land (`firstPaint.ts`); what it read is kept for the state.
-    const staged = await this.paintSidebarFirst(number, settings, vendors, step);
+    const staged = await this.paintSidebarFirst(number, settings, vendors, step, () => decide() === 'paint');
+    if (decide() === 'again') {
+      return 'again';
+    }
     this.codexModels = await this.readCodexModels();
     this.agyModels = await this.readAgyModels(vendors);
     step('renderCliModels');
@@ -1706,7 +1765,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // so the check at the top of this method proves nothing by the time we get here. Each slot answers
     // for its own view from here on, disposal included.
     if (!anyHeld(this.slots)) {
-      return;
+      return 'paint';
     }
 
     // Started here rather than inside the state assembly: it is two files and a watermark, and a
@@ -1717,22 +1776,38 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // A third answer, between the two: WITHHOLD. Assigning the html rebuilds the document, and a
     // document rebuilt under a focused control takes the caret and anything typed since the last
     // write with it — which is how `поясни` was lost, five times a minute, to probes and version
-    // checks nobody asked for. Each slot decides for its own page, with its own caret: a caret
-    // recorded on one page is never put back into another.
+    // checks nobody asked for. The hold lasts while the last key is younger than two quiet seconds, and a page with a focused
+    // text control is asked before it is painted over (surfaceSlot.ts, research/PLAN_typing_keeps_the_text.md). What remains
+    // unprotected is a key pressed in the milliseconds of the swap itself, after two quiet seconds: that key can be lost.
+    // Each slot decides for its own page, with its own caret: a caret recorded on one page is never put back into another.
     // And a fourth: SKIP. Renders run side by side, so a slow one that read the state early can finish after a newer
     // one has painted; painting it now would put the older state back (renderTracker.ts, the final E3 round).
     if (this.renders.superseded(number)) {
-      return;
+      return 'paint';
     }
     const live = { type: 'live', ...liveRegions(state) };
+    // A write was queued while the slow reads ran: the settings in this state are older than it, and painting them over a page somebody may
+    // have typed in would give the old text back. Only a document NEVER painted is painted anyway (nobody can have typed in it, so it is
+    // not left blank); the rest is read again, or left to a later render (`writeCount.ts`, `freshRender.ts`).
+    const decision = decide();
+    if (decision !== 'paint') {
+      paintEach(this.slots.filter((slot) => !slot.hasPainted()), (slot) => this.pageFor(slot, state), live);
+      return decision;
+    }
     paintEach(this.slots, (slot) => this.pageFor(slot, state), live);
-    this.sidebarPainted ||= this.sidebar.view !== undefined;
     // The first state with its data handed to the webview, which is where M3 (command -> first data) ends. The sidebar's own cards may have been filled earlier.
     measureMark('firstData');
 
     // Never awaited: the section draws from what is already known, and this repaints when it
     // lands. A render that waited on a Team server would be a panel that hangs when one is slow.
     void this.refreshTeamServers();
+
+    return 'paint';
+  }
+
+  /** Whether any document this render would paint has been painted before — somebody may have typed in it. */
+  private anyPainted(): boolean {
+    return this.slots.some((slot) => slot.hasPainted());
   }
 
   /**
@@ -2278,7 +2353,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
-  private async write(message: SettingMessage, from: SurfaceSlot): Promise<void> {
+  /** The typed write being stored, which a refusal of it reads (`snapBack`) — `typedWrite.ts`. */
+  private readonly typedWrites = new TypedWrites<SurfaceSlot>();
+
+  private write(message: SettingMessage, from: SurfaceSlot): Promise<void> {
+    return this.typedWrites.run(message, from, () => this.store(message, from));
+  }
+
+  private async store(message: SettingMessage, from: SurfaceSlot): Promise<void> {
     const write = settingWrite(message);
     if (write === undefined) {
       return;
@@ -2569,9 +2651,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * is not recorded, so the render after focus leaves still paints.</p>
    */
   private snapBack(from: SurfaceSlot): Promise<void> {
-    from.forceRepaint();
-
-    return this.render();
+    // Somebody's typed words, refused, are said and never painted over (`typedWrite.ts`); a dropdown goes back to what is stored.
+    return snapBackAfter(this.typedWrites, from, () => this.render());
   }
 
   /** What the Question consultant's host is handed for one write or one button: the side-aware reader, the rows, how to store and refuse. */

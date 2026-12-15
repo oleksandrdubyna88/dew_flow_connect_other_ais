@@ -146,7 +146,7 @@ test('the chat\'s controls post the presets\' own edits — a pick numbered, typ
   // Every one of them is a message the presets' own reader understands — the page invents no dialect of its own.
   assert.deepEqual(sent.map((one) => presetEdit(one['edit']).kind), ['edit', 'edit', 'edit', 'edit', 'add', 'remove']);
   const focus = page.posted.filter((one) => one['type'] === 'focus').map(({ id, editing }) => ({ id, editing }));
-  assert.deepEqual(focus, [{ id: 'chatPresets|p2|name', editing: true }]);
+  assert.deepEqual(focus, [{ id: 'chatPresets|p2|prompt|name', editing: true }]);
 });
 
 test('the chat and the roles never read each other\'s controls', () => {

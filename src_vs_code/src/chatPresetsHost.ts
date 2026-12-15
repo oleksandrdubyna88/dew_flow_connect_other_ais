@@ -5,7 +5,8 @@ import {
   ModelPreset,
   PromptPreset,
   chatPromptPresetsFrom,
-  freshPromptRow,
+  promptRowsAfterAdd,
+  promptRowsToStore,
   rowsAfterMain,
   deadModelRow,
 } from './chatPresets';
@@ -18,6 +19,7 @@ import { PresetCommand, editRepaints, editedRows, presetSettlesAs } from './chat
 import { applyRevisionChoice, type RevisionPorts } from './chatPresetRevision';
 import { userChatPresets } from './modelKeys';
 import { settledWrites } from './settledWrites';
+import { CountForwarder, type WriteCount } from './writeCount';
 import { teamServersFrom } from './teamServers';
 
 /**
@@ -147,11 +149,14 @@ function rowsOf(key: string): Record<string, unknown>[] {
  * setting still holds nothing.</p>
  */
 function promptRowsToWrite(): Record<string, unknown>[] {
-  const saved = rowsOf(PROMPTS_KEY);
+  return promptRowsToStore(rowsOf(PROMPTS_KEY), legacyPrompt()) as Record<string, unknown>[];
+}
 
-  return saved.length > 0
-    ? saved
-    : savedPromptPresets().map((preset) => ({ id: preset.id, name: preset.name, text: preset.text, main: preset.main }));
+/** The old single `coai.chatPrompt`, as a string — the host's default of it is the default prompt. */
+function legacyPrompt(): string {
+  const legacy = config().get('chatPrompt');
+
+  return typeof legacy === 'string' ? legacy : '';
 }
 
 // ---------------------------------------------------------------- the one queue
@@ -170,7 +175,13 @@ async function redrawAll(): Promise<void> {
   await Promise.all([...redraws].map((redraw) => redraw()));
 }
 
+const counted = new CountForwarder();
+
+/** The count of writes of the provider whose render waits for this queue. */
+export const countChatPresetWrites = (count: WriteCount): (() => void) => counted.bind(count);
+
 const writes = settledWrites<PresetCommand>({
+  count: counted,
   apply,
   render: redrawAll,
   report: (error) => {
@@ -189,6 +200,9 @@ export const queueChatPresetEdit = (command: PresetCommand): Promise<void> => wr
 
 /** Whatever is still settling — written before a page that typed it goes away. */
 export const flushChatPresetEdits = (): Promise<void> => writes.flush();
+
+/** Whatever is still settling, written before a paint reads the presets — without waiting on a redraw this queue is itself awaiting. */
+export const settleChatPresetEdits = (): Promise<void> => writes.settleForPaint();
 
 type ListCommand = Extract<PresetCommand, { readonly list: 'prompt' | 'model' }>;
 
@@ -250,8 +264,7 @@ async function applyModel(command: Extract<PresetCommand, { kind: 'edit' | 'remo
 }
 
 async function addPrompt(): Promise<boolean> {
-  const rows = promptRowsToWrite();
-  await write(PROMPTS_KEY, [...rows, freshPromptRow(rows as { id: string }[])]);
+  await write(PROMPTS_KEY, promptRowsAfterAdd(rowsOf(PROMPTS_KEY), legacyPrompt()));
 
   return true;
 }

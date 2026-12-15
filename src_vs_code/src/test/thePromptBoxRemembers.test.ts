@@ -363,6 +363,15 @@ test('an ordinary paint takes nobody’s focus', () => {
   assert.equal(page.elements[0].focused, false, 'a repaint stole focus into the sidebar');
 });
 
+test('a preset whose id has a space or a non-ASCII letter keeps its caret, and a hostile id still never reaches the page', () => {
+  for (const id of ['chatPresets|my prompt|prompt|text', 'chatPresets|поясни|prompt|text']) {
+    const page = everyPageHtml(state({ focus: { id, start: 1, end: 2 } }), 'test-nonce');
+    assert.ok(page.includes(`"id":${JSON.stringify(id)}`), `the focus of ${id} was dropped, so the caret is not put back`);
+  }
+  const hostile = everyPageHtml(state({ focus: { id: 'chatPresets|a"b|prompt|text', start: 0, end: 0 } }), 'test-nonce');
+  assert.match(hostile, /const focusOn = null;/);
+});
+
 test('a focus name that is not a setting name never reaches the page', () => {
   const hostile = everyPageHtml(
     state({ focus: { id: '</script><script>alert(1)', start: 0, end: 0 } }), 'test-nonce');
@@ -420,7 +429,7 @@ test('the host never renders from a configuration it has not finished writing', 
   // class, which is exactly what a unit test could not see even if it could reach them.
   const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'panelProvider.ts'), 'utf8');
 
-  const awaits = source.indexOf('await this.writes.settled();');
+  const awaits = source.indexOf('waits: [() => this.writes.settled(), () => this.settleEdits()]');
   const paints = source.indexOf('paintEach(this.slots, (slot) => this.pageFor(slot, state), live);');
   assert.ok(awaits > 0 && paints > awaits, 'render must await the write queue before it decides what to paint');
 
@@ -460,7 +469,7 @@ test('the hold is not renewed by moving between controls, and disposal forgets i
   // The wait itself moved into `WriteQueue` and is RUN in `snapBackQueue.test.ts` — a write appended while
   // it waited is waited for too. What stays read here is only that render is the one that waits — in `renderNow`, the
   // body every counted `render()` call runs (renderTracker.ts, research/PLAN_model_search_and_busy_marks.md §3.14).
-  assert.match(source, /async renderNow\(number: number\): Promise<void> \{[\s\S]{0,900}await this\.writes\.settled\(\);/,
+  assert.match(source, /async renderNow\(number: number\): Promise<void> \{[\s\S]{0,600}waits: \[\(\) => this\.writes\.settled\(\)/,
     'render no longer waits for the write queue, so it paints a configuration it has not finished writing');
 });
 

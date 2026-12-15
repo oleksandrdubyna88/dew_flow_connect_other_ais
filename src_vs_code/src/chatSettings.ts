@@ -34,7 +34,7 @@ export const CHAT_AUTO_SEND: readonly ChatAutoSend[] = ['always', 'keyboard', 'n
 export const DEFAULT_AUTO_SEND: ChatAutoSend = 'keyboard';
 
 export interface ChatSettings {
-  /** The instruction the captured passage travels with. Never empty — falls back to `Explain`. */
+  /** The instruction the captured passage travels with. Never empty — falls back to the default prompt (`DEFAULT_CHAT_PROMPT`). */
   readonly prompt: string;
   /**
    * WHICH saved prompt {@link prompt} came from — the preset id the panel's picker holds.
@@ -105,7 +105,7 @@ export function chatSettingsFrom(read: (key: string) => unknown, presets: unknow
   // The list carries its own migration: somebody who has been editing `coai.chatPrompt` since the
   // chat shipped owns exactly one prompt, and it is theirs. Read through the same function the
   // presets tab and the chat command read it through — a second reader here would be a second place
-  // to forget the second argument, and forgetting it silently sends `Explain` instead of their words.
+  // to forget the second argument, and forgetting it silently sends the default prompt instead of their words.
   const prompts = chatPromptPresetsFrom(read('chatPromptPresets'), text(read('chatPrompt'), ''));
   const choice = text(read('chatPromptChoice'), '');
   // A choice can name a prompt that was deleted in the other tab — the ordinary case, not an exotic

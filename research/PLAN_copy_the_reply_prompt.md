@@ -37,7 +37,8 @@ decision guarded and the other left.
 ## The open tail
 
 - **The `reply` tag is only as good as the prompt that asks for it.** The product recognises the tag
-  and never requests it; a model that ignores it gets a plain *Copy block*, and nothing here can tell
+  and never requests it (as built; since then the default chat prompt asks for it — see
+  `module_extension.md`); a model that ignores it gets a plain *Copy block*, and nothing here can tell
   "the model ignored the instruction" from "there was no reply to give". That is the deliberate
   trade — the measurement below is the argument against guessing.
 - **Every ordinary blockquote carries a control.** Chosen by the operator with the cost stated and

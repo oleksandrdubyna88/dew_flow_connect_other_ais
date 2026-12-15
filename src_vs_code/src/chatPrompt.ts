@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { DEFAULT_CHAT_PROMPT } from './chatDefaultPrompt';
 import { LanguageCode } from './settingsShape';
+
+// The default prompt lives in a module with no imports, so the preset reader can use it without importing this file
+// (which imports the settings shape, and through it half of the extension — a cycle). Re-exported for its callers.
+export { DEFAULT_CHAT_PROMPT, DEFAULT_CHAT_PROMPT_NAME } from './chatDefaultPrompt';
 
 /**
  * The turn a captured passage travels in.
@@ -11,7 +16,8 @@ import { LanguageCode } from './settingsShape';
  * <p><b>Why the prompt and the language are two inputs and not one string.</b> The prompt says WHAT
  * to do with the passage; the language says which language the answer comes back in. Folding the
  * language into the prompt would mean re-writing the prompt by hand every time it changes — and the
- * default prompt is one word precisely so that it never has to be re-written.</p>
+ * default prompt names no language for that reason: it asks for a short, clear explanation and the language
+ * line below it says which language.</p>
  *
  * <p><b>Why the passage is last, and fenced.</b> Last, because a long selection placed before the
  * instruction pushes the instruction out of the model's attention — the plan's own reason. Fenced,
@@ -21,9 +27,6 @@ import { LanguageCode } from './settingsShape';
  * additionally launched with `--disable-slash-commands`, so a leading slash cannot be expanded
  * before the model ever sees it; this file is the second of those two guards, not the only one.</p>
  */
-
-/** What the prompt box holds until somebody changes it. One word, so nobody has to maintain it. */
-export const DEFAULT_CHAT_PROMPT = 'Explain';
 
 /**
  * The English name of each language, for the instruction.

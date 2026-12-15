@@ -784,6 +784,15 @@ they have no presets at all**: somebody with a list has already moved, and re-ad
 on every read would resurrect a prompt they deleted. The setting stays declared for one release,
 saying in the manifest that it is superseded and read only by that migration.
 
+**A person with no list and no string of their own gets the default prompt.** `chatPromptPresetsFrom`
+builds ONE preset in memory — id `preset-1`, name `Explain`, main — from `DEFAULT_CHAT_PROMPT`
+(`chatDefaultPrompt.ts`, a module with no imports — the only place its words are written in code; `chatPrompt.ts` re-exports it, and the reader cannot import `chatPrompt.ts` without closing an import ring), and writes it nowhere. The manifest
+default of `coai.chatPrompt` is a copy of the same text, so in an editor it reaches the reader as the
+legacy string and is recognised by its words, which is what keeps its name `Explain` and not the
+first words of the text; `chatDefaultPrompt.test.ts` holds the two copies equal. *Add a prompt*
+(`freshPromptRow`) still writes the short word `Explain`: that row is a draft, and the default is
+already on the list.
+
 **Exactly one prompt is the main one** — the one a trigger that sends by itself uses — and the first
 claim wins. A list with none ticked has its first entry standing in: while there is any prompt at
 all there must be one to send, or the keybinding path has nothing to say.
@@ -1171,9 +1180,12 @@ and deleted all but ten lines of it.
 the product reserves one fence tag: a block opened ```` ```reply ```` reads *Copy the reply prompt*
 instead of *Copy block*.
 
-**The product owns the MARKER and never asks for it.** Nothing was added to the outgoing turn —
-`chatPrompt.ts` composes the same four things it always did. What makes a model write the tag is the
-person's own prompt, and the reason for that split is measured rather than preferred: across the 22
+**The product owns the MARKER, and asks for it in one place only.** Nothing is added to the outgoing
+turn — `chatPrompt.ts` composes the same four things it always did. What makes a model write the tag
+is the PROMPT in the turn: a person's own, or the default prompt (`DEFAULT_CHAT_PROMPT`), which ends
+by asking for a ready reply in a `reply` block (from the release that gave a fresh install a real
+default; before it the default was the bare word *Explain*, and only a person's own prompt asked).
+The reason for that split is measured rather than preferred: across the 22
 stored conversations the heading a model put above such a block had **fourteen** spellings, **4 of
 20** used a blockquote and no fence at all, and ```` ```text ```` already marked both a reply prompt
 (14×) and an ordinary block (2×). A detector built on any of that is wrong about a fifth of the time
@@ -1878,7 +1890,7 @@ removed, the test goes red with the operator’s own symptom, `gemini-3.7-flash-
 `chatModelName`, so the pair can never describe a provider-and-model nobody chose. The prompt picker
 renders a deleted choice through the same `strandedOption` the model select uses, saying what is
 being sent instead. And a `<select>` RELEASES the repaint hold when it is chosen — that one mattered
-more than it reads: the hold is `REPAINT_HOLD_MS` = 30 s and `focusin` on any `[data-setting]`
+more than it reads: the hold is `REPAINT_HOLD_MS` = 30 s (and, since 2026-12-15, also the typing's own two quiet seconds — see *The typing hold*) and `focusin` on any `[data-setting]`
 control starts it, a dropdown included, so without it choosing a provider sat on the paint until
 focus left the control and the model select beside it kept the previous provider’s models for half a
 minute.
@@ -5210,12 +5222,20 @@ code. `roundsLogNotes.test.ts` runs the page.
 | `phrasesEdit.ts` | what each command does to the stored rows, pure: a `RowsOutcome` union where `unchanged` is a write the host must SKIP |
 | `phrasesPanel.ts` | the thin host: read the setting, write it through `saveSetting`, repaint, and post a failed save to the page rather than redrawing over it |
 | `settledWrites.ts` | one write at a time, and a typed field waits to settle — extracted out of `rolesPanel.ts` when the phrases tab needed the same two rules |
+| `settlingFields.ts` | the typed fields of one `settledWrites` queue that are still settling: newest command, timer, and everyone waiting on it |
+| `writeCount.ts` | the count of writes over all the queues, the bounded wait for them to be quiet together, and `paintDecision` (paint, again or later) |
+| `freshRender.ts` | the loop of a render that never paints settings older than a write, and the one shared timer of a deferred render |
 | `settingRefused.ts` | why a `coai.*` write was refused, in words, pure: VS Code's own reason verbatim, and the ONE recognised refusal — `declaresSetting` separating a stale window (reload cures it) from a key this build never declared (it does not) |
 | `panelView.ts` | the sidebar's HTML, pure: the section registry `PANEL_SECTIONS`, vendor cards with the green run button, the live regions (`live-questions`, `live-rounds`, `live-consultations`, `live-cadence`, `live-notifications`) |
 | `settingsPanel.ts` | the thin `vscode` host of the Settings tab: create or reveal the one panel, a loading page until the first paint, and the held tab (a module variable, as `rolesPanel.ts` holds its own). The provider attaches it as its second surface |
 | `settingsPage.ts` | pure: what the Settings tab adds to the panel's shared document — its CSS (a wrapping strip, `[hidden]` that wins, a readable width), its script (open the held tab, switch on a press or `showTab`, tell the host), `nextSettingsTab` and the loading page |
 | `tabKeys.ts` | pure: the keyboard half of a tab strip as a page-script fragment — Left/Right wrap, Home/End, focus moved and the tab CLICKED, so the page's own click handler stays the one place a tab is selected. Step 1 of `PLAN_the_tabs_announce_themselves.md`; the Settings tab is its first consumer |
-| `surfaceSlot.ts` | pure: one webview the panel paints — its held view, its painted key, its edit hold — and `anyHeld`; the provider paints a list of these |
+| `surfaceSlot.ts` | pure: one webview the panel paints — its held view, its painted key, its edit hold (focus clock, typing clock, a refused write) with ONE timer, and the question to the page — and `anyHeld`; the provider paints a list of these |
+| `typingHold.ts` | pure: the numbers of the typing hold (2 s quiet, 500 ms report, 1 s answer, the back-off) and `typedRecently`; the page script is written from them |
+| `typingScript.ts` | the page-side half of the typing hold: `focusKey`, the typing report, the answer to `mayRepaint`, the caret restore |
+| `repaintQuestion.ts` | pure: the question "may I repaint?" with its numbers, busy retry and bounded back-off |
+| `typedWrite.ts` | pure: which settings writes are typed words, and `snapBackAfter` — a refused dropdown snaps back, refused words are left alone |
+| `focusSpot.ts` | pure: `PanelFocus` and the validated literal the page restores the caret from |
 | `textControls.ts` | pure: the text-size and text-tone controls as ONE unit — their markup, CSS, script (with the page's own handle name), `textControlFrom` (one step of one control, clamped), `isTextControl`, `textOf` |
 | `textControlsHost.ts` | the host half: `pushTextControlsTo` (both settings, one disposable), `applyTextControl`, and `appliedTextControl` for the hosts whose pages post raw messages |
 | `questionLayout.ts` | pure: the sidebar's *A review is waiting on you* card for a round nobody could review — the server's sentence laid out as the lead, a line per failed reviewer (a vendor's JSON error body as its message) and the question; any other question drawn exactly as the server wrote it |
@@ -5311,6 +5331,42 @@ every chain of AWAITED or RETURNED calls from each method the dispatcher enqueue
 line, on any that reaches `render`; it found exactly that one site before the fix. The source blanker
 it needs moved out of `panelsAreSearchable.test.ts` into `test/blankedSource.ts`, so the two scans share
 one.
+
+### The typing hold, and the order of a paint (2026-12-15, [PLAN_typing_keeps_the_text.md](PLAN_typing_keeps_the_text.md))
+
+A repaint assigns new html and replaces every field of the document. The hold used to be 30 s from the FIRST focus; after that every render painted at once, in mid-word, with preset text that was behind what was typed (the Settings paint key is the page body, and each settled write changes it). Text vanished, came back, and typing on over the rolled-back text saved the loss. Now:
+
+- **Two clocks hold, the longer wins** (`holdRemaining`, `panelView.ts`): the focus (`REPAINT_HOLD_MS`, 30 s from the first focus) and the typing (`TYPING_QUIET_MS`, 2 s from the last key reported). A refused typed write holds too, without a clock: until focus leaves or a write of that box is stored.
+- **The page reports typing** (`typingScript.ts`, in the shared page script): `{type:'typing', id, start, end, direction?, scroll?}` for every textarea and text, number or password input — the first key after a pause at once, then at most every 500 ms; a composition start counts. No message carries a value. `{type:'focus'}` is the same for focus in and out; the control's name is one function (`focusKey`) used for the report and for the restore.
+- **The host asks before it paints under a focused text control** somebody typed in: `{type:'mayRepaint', n}`; the page saves what it has not saved and answers `{type:'repaintAnswer', n, busy}` (busy: a key within 2 s or a composition open). Busy: asked again after 1 s. No answer within 1 s while the view is visible: asked again after 1, 2, 4, 8 s, never painted over. A HIDDEN document with a focused control is not painted and not asked (`SurfaceSlot.hiddenTyped`; the report of the first key may not have arrived either, and the flush of the last keys may not have reached the host), so it stays as it is, the paint is wanted, and it comes when the view is shown again — both the Settings tab (`onDidChangeViewState`) and the sidebar (`onDidChangeVisibility`) render then, through the normal question — or when the page leaves the box. A hidden document with no focused control is painted as before, and a document VS Code discarded is a new one (`attach` forgets the typing). A late or stale number is ignored (`repaintQuestion.ts`).
+- **ONE timer, one rule** (`SurfaceSlot.settle`): a refused paint is *wanted*. While a clock still runs, one timer is armed for what is left and the rule is applied again when it fires; a key (`typed`) takes back the question and the timer and arms the new end; a refused write arms nothing and asks nothing, and its release (blur, or a stored write of that box) renders. When nothing holds: a page somebody typed in is asked, any other is rendered at once — so an outside edit shows at the latest after the typing stops, and a focus nobody typed in is painted at 30 s.
+- **A clearance is given only while nothing holds** and is spent by the paint it allows.
+
+```mermaid
+flowchart TB
+  R[render] --> W[wait for ALL the write queues together: panel, roles, chat presets, commands; note the count of writes]
+  W --> S[read the settings afresh, build the state and the keys]
+  S --> F{a write queued since the count was noted?}
+  F -->|yes, retries left: read again| R
+  F -->|yes, retries spent, page painted before| Z[paint nothing; one timer of 1 s renders later] --> R
+  F -->|no, or the document was never painted| P{SurfaceSlot.paint: key changed?}
+  P -->|no| L[live regions only]
+  P -->|yes| H{holds? refused write, hidden with a focused control, focus under 30 s, key under 2 s}
+  H -->|hidden with a focused control: wanted, nothing armed| W[waits until the view is shown or the focus ends] --> R
+  H -->|yes: wanted, arm ONE timer for what is left| T[timer fires: apply the rule again]
+  T --> H
+  H -->|no| A{typed here and on screen?}
+  A -->|no| D[write html, restore focus and caret]
+  A -->|yes| Q[mayRepaint n]
+  Q -->|busy| Q2[ask again in 1 s]
+  Q2 --> Q
+  Q -->|clear| C[onCleared: render again] --> R
+  Q -->|no answer, visible| Q3[ask again, 1 2 4 8 s]
+  Q3 --> Q
+  Q -->|view hidden meanwhile, a control focused| W
+```
+
+One count of writes per `PanelProvider` (`writeCount.ts`), told by exactly the queues its render waits for — its own, the roles', the chat presets' and the phrases' (the render reads the phrases, so it waits for that queue too, and a queue of another provider never makes this render look stale); a write is counted when it is queued, a typed one from its first key closes the gap after that wait: `renderNow` waits for every queue TOGETHER until a pass over them queued nothing (bounded to five passes), notes the count, reads the settings and the slow state, and before it paints the Settings page or the sidebar (`paintSidebarFirst` included) compares. `paintDecision` (pure, `writeCount.ts`) answers per render: PAINT when nothing was queued since, or when the document was never painted (nobody can have typed in it, and the cold start must not wait); AGAIN while retries are left (the same render reads again, at most three more times, `freshRender.ts`); LATER when the retries are spent and a page that was painted before would get old text — nothing is painted for it and ONE shared timer (about 1 s, kept while pending, unref'd, cleared on dispose) calls `render()`, so steady writes cost one deferred render at a time and a page never shows older text than a queued write. A surface never painted (a Settings page opened while writes run) is painted at once even then (`SurfaceSlot.hasPainted`). A deferred render ends like any render, so the busy marks that wait for one (`renderTracker.ts`) settle. A quiet start costs one pass over the queues. `settledWrites.settleForPaint` is what every paint waits for before it reads the settings: it writes what is settling and waits for the WRITES of the queue, never for a redraw. The chain of a queue holds writes and nothing else; a command's redraw starts after its own write has landed and runs beside the writes after it (the command's answer, and `flush`, still wait for it, so a busy mark lasts as long as the redraw). So a paint made by the redraw of one queue can wait for every typed write of every queue without ever waiting for itself, and no exemption or `AsyncLocalStorage` mark is needed. The residual: keys pressed in the milliseconds of the document swap itself, after two quiet seconds and a page that answered clear. Not covered: the Phrases tab and the Prompts detail box keep no caret over a redraw ([todo](../todo/PLAN_prompts_and_phrases_keep_the_caret_over_a_redraw.md)).
 
 ### The Settings tab (2026-09-28)
 
@@ -9054,8 +9110,7 @@ The extraction also had a regression of its own, and the reviewer who found it w
 where: `settledWrites` awaits a render that returns a promise, but `rolesPanel` had been rewired to
 `void render().catch(...)`, which discards it — so a later write could begin while the roles page was
 still reading prompt files. It passes `render` directly again, the option's type says
-`void | Promise<void>` so that is legal rather than incidental, and a test pins that a redraw
-finishes before the next write starts.
+`void | Promise<void>` so that is legal rather than incidental. (Since the typing fix the redraw of a command is no longer part of the write chain: it starts after its own write has landed and the answer of `queue` waits for it, so a paint made by a redraw can wait for the writes without waiting for itself; prompt files are renamed over, so a redraw reading beside a write cannot read a torn file.)
 
 ### The Phrases section, and a button that only claims what happened (2026-09-14)
 

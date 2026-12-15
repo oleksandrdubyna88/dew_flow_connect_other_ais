@@ -29,6 +29,8 @@ import { theConsentOfAHostIsKeptInTheRealGlobalState, theHostsStoreWritesTheList
 import { theSkipListAddAppendsToTheUserSettingOnce } from './skipShellScenario';
 import { twoCliPathFieldsKeepThisSidesValueInARealEditor } from './twoPathFieldsScenario';
 import { theBackupSettingsReachTheServerInARealEditor } from './backupSettingsScenario';
+import { aTypedPromptIsWrittenBeforeAPaintReadsIt } from './typedPromptScenario';
+import { TYPING_LAUNCH, typingInTheRealSettingsPage } from './typingScenario';
 
 /**
  * The scenarios that run INSIDE a real extension host, against the extension as it ships.
@@ -1035,6 +1037,12 @@ const SCENARIOS: readonly Scenario[] = [
     run: theBackupSettingsReachTheServerInARealEditor,
   },
   {
+    // research/PLAN_typing_keeps_the_text.md point 4: what a person typed into a prompt is written before a paint reads the settings. What it
+    // drives and why it cannot type into the webview is in `typedPromptScenario.ts`. It cannot run on a machine without libnss3; CI runs it.
+    name: 'a prompt typed into the Chat tab is written to the real settings before a paint reads them',
+    run: aTypedPromptIsWrittenBeforeAPaintReadsIt,
+  },
+  {
     // R7 of research/PLAN_one_model_catalog.md (epic 5 prerequisite (a)), its code round's finding 0: the shipped migration
     // moving a preset and NOT moving an older build's edit of it, and each choice on the conflict landing in the real
     // settings. What it does and does not drive is in `revisionScenario.ts`. Last, because it rewrites the catalog's keys.
@@ -1135,8 +1143,23 @@ const MISSING_ROOT_SCENARIOS: readonly Scenario[] = [
   },
 ];
 
-/** The scenarios this launch runs: the ordinary list, or the missing-root launch's own. */
+/**
+ * The THIRD launch's one scenario (research/PLAN_typing_keeps_the_text.md): the editor is started with a remote-debugging port, which is how a key is pressed in a
+ * webview. It runs alone because it takes minutes and owns the Settings tab. The launcher sets `TYPING_LAUNCH` for it.
+ */
+const TYPING_SCENARIOS: readonly Scenario[] = [
+  {
+    name: 'text typed into a prompt preset in the real Settings page is never taken away by a repaint, and the box, the setting and the focus are right when the typing stops',
+    run: typingInTheRealSettingsPage,
+  },
+];
+
+/** The scenarios this launch runs: the ordinary list, or the missing-root launch's own, or the typing launch's. */
 function scenariosForThisLaunch(): readonly Scenario[] {
+  if (process.env[TYPING_LAUNCH] === '1') {
+    return TYPING_SCENARIOS;
+  }
+
   return process.env[MISSING_ROOT_LAUNCH] === '1' ? MISSING_ROOT_SCENARIOS : SCENARIOS;
 }
 

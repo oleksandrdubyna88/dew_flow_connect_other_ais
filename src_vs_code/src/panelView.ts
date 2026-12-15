@@ -14,6 +14,9 @@ import { escapeHtml } from './escapeHtml';
 import { type BackupViewInput, backupBlockHtml, backupModel } from './backupView';
 import { describedBy } from './catalogShell';
 import { jsonForScript } from './webviewHtml';
+import { focusLiteral, type PanelFocus } from './focusSpot';
+import { TYPING_QUIET_MS } from './typingHold';
+import { focusRestoreScript, typingScript } from './typingScript';
 import { activeQuestionsBody } from './activeQuestions';
 import type { QuestionConsult } from './questionConsults';
 import { LIVE_REGION_IDS, liveRegion, type SectionSpec, sidebarBody, sidebarKey } from './panelSurface';
@@ -89,6 +92,7 @@ import { cliPathFieldsHtml, type CliPathFacts } from './cliPathFields';
 import { pathSidesOf, type PathSides } from './pathSides';
 import { thisSideLabel } from './consultantSides';
 import { cardColumns } from './cardColumns';
+import { promptPreview } from './promptPreview';
 
 /**
  * The panel's HTML, as a pure function of what it shows.
@@ -431,12 +435,10 @@ export interface PanelState {
  * vendor-keyed one both carry `data-setting="rounds"`, so a name would refocus whichever of them
  * the document happened to hold first. The page builds this id from its own attributes and compares
  * it as DATA — it is never put into a selector, so nothing here can become one.</p>
+ *
+ * <p>A box also comes back with the direction of its selection and how far it was scrolled, which only a text area has to give.</p>
  */
-export interface PanelFocus {
-  readonly id: string;
-  readonly start: number;
-  readonly end: number;
-}
+export type { PanelFocus } from './focusSpot';
 
 /**
  * How long a textarea waits after the last keystroke before its value is written.
@@ -444,18 +446,20 @@ export interface PanelFocus {
  * <p>One write per pause rather than one per key. Short enough that leaving the window cannot
  * plausibly cost a sentence, long enough that a fast typist does not produce a write per character.
  * The value is flushed at once on blur, on the panel being hidden and on the page unloading, so this
- * is the delay for somebody who stops typing and does nothing else at all.</p>
+ * is the delay for somebody who stops typing and does nothing else at all. A paint that would read the settings in that delay
+ * is made to wait for the write instead (`settleEdits`, panelProvider.ts), and the page saves what it holds when the host asks
+ * before a paint (typingScript.ts).</p>
  */
 export const SAVE_AFTER_MS = 400;
 
 /**
- * How long a full repaint may be withheld from a focused control before it lands anyway.
+ * How long a full repaint may be withheld from a focused control in which NOBODY TYPES before it lands anyway.
  *
- * <p>Absolute, from the moment focus was gained — not renewed by typing. A hold a keystroke renews
- * is a hold with no bound, and `focusout` is not guaranteed: switch to another application
- * mid-sentence and the panel would never learn the box was abandoned. Nothing is lost when the cap
- * expires — the value was written {@link SAVE_AFTER_MS} after the last keystroke, and the paint
- * carries {@link PanelState.focus}, so the caret comes back.</p>
+ * <p>Absolute, from the moment focus was gained — not renewed by focus moving. `focusout` is not guaranteed: switch to
+ * another application mid-sentence and the panel would never learn the box was abandoned. A person who TYPES is held
+ * for longer than this, by another clock: the page reports typing, and a repaint waits while the last key is younger
+ * than `TYPING_QUIET_MS` (`typingHold.ts`), and before one lands under a focused text control the page is asked
+ * (`surfaceSlot.ts`). What the cap leaves unprotected is a box nobody has typed in, which holds nothing but what was saved.</p>
  */
 export const REPAINT_HOLD_MS = 30_000;
 
@@ -466,10 +470,28 @@ export const REPAINT_HOLD_MS = 30_000;
  * or patch the live regions — and `SurfaceSlot.paint` (`surfaceSlot.ts`) makes it with this and the
  * paint key, where a test can call both.</p>
  *
+ * <p>Two clocks, either of which holds: the focus (half a minute from the first focus) and the typing (two seconds from the
+ * last key, whatever the age of the focus).</p>
+ *
  * @param editingSince when a control gained focus, or 0 when none has it
+ * @param lastKeyAt when the page last reported typing in it, or 0 when it has not
  */
-export function withholdsRepaint(editingSince: number, now: number): boolean {
-  return editingSince > 0 && now - editingSince < REPAINT_HOLD_MS;
+export function withholdsRepaint(editingSince: number, now: number, lastKeyAt = 0): boolean {
+  return holdRemaining(editingSince, now, lastKeyAt) > 0;
+}
+
+/**
+ * How much longer the two clocks of {@link withholdsRepaint} hold a paint: the later of the focus's end and the quiet time's end, or 0 when nothing holds.
+ *
+ * <p>The ONE number a slot arms its timer for, so "is it held" and "when to look again" cannot disagree.</p>
+ */
+export function holdRemaining(editingSince: number, now: number, lastKeyAt = 0): number {
+  if (editingSince <= 0) {
+    return 0;
+  }
+  const typing = lastKeyAt > 0 ? lastKeyAt + TYPING_QUIET_MS - now : 0;
+
+  return Math.max(0, editingSince + REPAINT_HOLD_MS - now, typing);
 }
 
 /**
@@ -480,44 +502,6 @@ export function withholdsRepaint(editingSince: number, now: number): boolean {
  * once and afterwards only visit when something is waiting on you.</p>
  */
 export const OPEN_BY_DEFAULT: readonly string[] = [];
-
-/**
- * `setting|vendor|role|caller`, each of them a name — and, on a split-order model picker only, a
- * fifth `|kind`. Nothing that could end a script or open a tag.
- *
- * <p>The fourth part arrived with the consultant rows, and it had to arrive HERE as well as in the
- * page's `idOf`: an id this pattern does not match is dropped whole rather than escaped, so a
- * forgotten segment does not fail loudly — it silently stops putting the caret back, in every
- * control on the panel. Eight tests said so within a second of the id gaining its fourth part. The
- * fifth (issue #117) was forgotten here exactly that way, and CodeRabbit found it on the PR.</p>
- *
- * <p>And a list's search box holds the caret under its select's identity behind a literal `search|`
- * (`selectSearch.ts`); a prompt picker's identity is `prompt|role|round|`, the same four parts. The
- * search box's caret was forgotten here the same way a third time, and its page test went red with
- * "the caret is back in the box" before this prefix existed (research/PLAN_model_search_and_busy_marks.md).</p>
- */
-const FOCUS_ID = /^(search\|)?[A-Za-z0-9_.-]+\|[A-Za-z0-9_.-]*\|[A-Za-z0-9_.-]*\|[A-Za-z0-9_.-]*(\|[A-Za-z0-9_.:-]+)?$/;
-
-/**
- * {@link PanelState.focus} as a literal the page's own script can hold, or `null`.
- *
- * <p>Three layers, because this value is echoed back from a message the WEBVIEW sent and is written
- * into a `<script>`: the id must match {@link FOCUS_ID} or the whole thing is dropped rather than
- * escaped — no legitimate control id needs a quote — the caret is coerced to two ordered
- * non-negative integers, and `<` is escaped in the serialised result so that widening the pattern
- * one day cannot reopen the hole. The code round asked for a serialiser instead of a whitelist; it
- * has both, because a whitelist alone is a guarantee that depends on nobody editing it.</p>
- */
-function focusLiteral(focus: PanelFocus | undefined): string {
-  if (focus === undefined || !FOCUS_ID.test(focus.id)) {
-    return 'null';
-  }
-  const whole = (value: number): number => (Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0);
-  const start = whole(focus.start);
-
-  return JSON.stringify({ id: focus.id, start, end: Math.max(start, whole(focus.end)) })
-    .replace(/</g, '\\u003c');
-}
 
 /**
  * Every section of the panel, as data: its id, its heading, the webview it is drawn on, and its body.
@@ -689,13 +673,8 @@ ${busyMarkScript(busy)}
            // snaps back where typed text must not (the follow-up to PR #561).
            ...(el.tagName === 'SELECT' ? { control: 'select' } : {}) }, el);
   };
-  const reportFocus = (el, editing) => vscode.postMessage({
-    type: 'focus',
-    id: idOf(el),
-    editing,
-    start: typeof el.selectionStart === 'number' ? el.selectionStart : 0,
-    end: typeof el.selectionEnd === 'number' ? el.selectionEnd : 0,
-  });
+  // The caret is read by 'placeOf' (typingScript.ts): a number field has none to read.
+  const reportFocus = (el, editing) => sendFocus(el, editing);
 
   // A textarea fires \`change\` at BLUR, so everything typed before that lived only in the DOM — and
   // a repaint, which can land from five causes that are nobody's doing, threw the DOM away with it.
@@ -764,43 +743,17 @@ ${busyMarkScript(busy)}
     });
   }
   // Neither is a blur, and both can be the last thing that happens to this page.
+  // The box that saves when it is left is saved here too: a page that is hidden holds nothing back.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-      flush();
+      flushTyped();
     }
   });
-  window.addEventListener('pagehide', () => flush());
+  window.addEventListener('pagehide', () => flushTyped());
+${typingScript()}
 ${selectSearchScript(['', '__other__'])}
 
-  // A repaint that could not be withheld any longer lands under a focused control. The provider
-  // names it, and the caret comes back to the end of what is in it — the end rather than where it
-  // was, because a caret position per keystroke is a message per keystroke, and this happens only
-  // after half a minute of focus that never moved.
-  const focusOn = ${focusLiteral(focus)};
-  // A search box held the caret: its query is already back (selectSearch.ts), so put the caret back in it too.
-  const searchHeld = focusOn !== null && focusOn.id.indexOf('search|') === 0
-    ? searchBoxes.find((box) => 'search|' + box.dataset.searchFor === focusOn.id)
-    : undefined;
-  if (searchHeld !== undefined) {
-    searchHeld.focus();
-    const end = Math.min(focusOn.end, searchHeld.value.length);
-    searchHeld.setSelectionRange(Math.min(focusOn.start, end), end);
-  }
-  if (focusOn !== null && searchHeld === undefined) {
-    for (const back of document.querySelectorAll('[data-setting]')) {
-      if (idOf(back) !== focusOn.id) {
-        continue;
-      }
-      back.focus();
-      if (typeof back.setSelectionRange === 'function') {
-        // Clamped: the value the page was rebuilt with can be shorter than the one the caret was
-        // measured in, and a range past the end is a range nobody asked for.
-        const end = Math.min(focusOn.end, back.value.length);
-        back.setSelectionRange(Math.min(focusOn.start, end), end);
-      }
-      break;
-    }
-  }
+${focusRestoreScript(focusLiteral(focus))}
   for (const el of document.querySelectorAll('.section')) {
     el.addEventListener('toggle', () =>
       vscode.postMessage({ type: 'section', id: el.dataset.section, open: el.open }));
@@ -951,7 +904,7 @@ ${chatOption('', `The main one — ${mainPromptName(chat)}`, chat.promptChoice)}
 ${chat.prompts.map((preset) => chatOption(preset.id, preset.name, chat.promptChoice)).join('\n')}
 ${strandedOption(chat.promptChoice, chat.prompts, 'deleted — the main one is being sent')}
   </select>
-  <div class="hint">${escapeHtml(chat.prompt)}</div>
+  <div class="hint">${escapeHtml(promptPreview(chat.prompt))}</div>
 </div>
 <div class="field">
   ${labelled('chatLanguage', 'Answer in', 'chatLanguage')}
