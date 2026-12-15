@@ -158,13 +158,24 @@ test('SESSIONS-4: a title names a host entry\'s session only when it resolves to
   const none = { id: 'none', terminal: 'prod [work]', folder: '' };
   const unknown = { id: 'unknown', terminal: 'prod [work]', folder: undefined };
 
-  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging])?.id, 'staging', 'a single candidate is the match, as it always was');
-  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, live])?.id, 'staging');
-  assert.equal(uniqueTitleMatch('Creds SSH: a / staging / prod [work]', [staging, live])?.id, 'staging', 'a folder path ends with the folder of the entry');
-  assert.equal(uniqueTitleMatch('Creds SSH: prod [work]', [none, staging])?.id, 'none', 'a host entry in no folder is the one that a title with no folder names');
-  assert.equal(uniqueTitleMatch('Creds SSH: prod [work]', [staging, live]), undefined, 'no folder in the title: neither');
-  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [unknown, live]), undefined, 'one folder is not known and the other does not fit: nobody');
-  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, staging]), undefined, 'two that claim the same title cannot be told apart');
-  assert.equal(uniqueTitleMatch('Creds SSH: other [work]', [staging, live]), undefined);
-  assert.equal(uniqueTitleMatch('Creds SSH: a / b [work]', [{ id: 'short', terminal: 'b [work]', folder: undefined }, { id: 'long', terminal: 'a / b [work]', folder: undefined }])?.id, 'long', 'an entry named like the end of another\'s: the longest wins');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging], [])?.id, 'staging', 'a single candidate is the match, as it always was');
+  assert.equal(uniqueTitleMatch('Creds SSH: eu / prod [work]', [staging], [])?.id, 'staging', 'also when the listed folder differs: creds lists the folder that gave the switches, not always the one in the title');
+  assert.equal(uniqueTitleMatch('Creds SSH: eu / prod [work]', [none], [])?.id, 'none', 'also when the folder is not viewable for the agent (listed as none)');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, live], [])?.id, 'staging');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, unknown], []), undefined, 'the folder of the other one is not known, so the title could be its own');
+  assert.equal(uniqueTitleMatch('Creds SSH: prod [work]', [none, staging], [])?.id, 'none', 'a host entry in no folder is the one that a title with no folder names');
+  assert.equal(uniqueTitleMatch('Creds SSH: prod [work]', [staging, live], []), undefined, 'no folder in the title: neither');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [unknown, live], []), undefined, 'one folder is not known and the other does not fit: nobody');
+  assert.equal(uniqueTitleMatch('Creds SSH: staging / prod [work]', [staging, staging], []), undefined, 'two that claim the same title cannot be told apart');
+  assert.equal(uniqueTitleMatch('Creds SSH: other [work]', [staging, live], []), undefined);
+  assert.equal(uniqueTitleMatch('Creds SSH: a / b [work]', [{ id: 'short', terminal: 'b [work]', folder: undefined }, { id: 'long', terminal: 'a / b [work]', folder: undefined }], [])?.id, 'long', 'an entry named like the end of another\'s: the longest wins');
+});
+
+test('the only known session of a name does not own the terminal of ANOTHER host entry of that name: the host entries that creds lists are asked too', () => {
+  const eu = { id: 'eu', terminal: 'prod [work]', folder: 'eu', hostEntryId: 'h-eu' };
+  const hosts = [{ id: 'h-eu', name: 'prod', folder: 'eu' }, { id: 'h-us', name: 'prod', folder: 'us' }, { id: 'h-x', name: 'other', folder: 'us' }];
+
+  assert.equal(uniqueTitleMatch('Creds SSH: us / prod [work]', [eu], hosts), undefined, 'the terminal of us');
+  assert.equal(uniqueTitleMatch('Creds SSH: eu / prod [work]', [eu], hosts)?.id, 'eu');
+  assert.equal(uniqueTitleMatch('Creds SSH: us / prod [work]', [eu], [hosts[0], hosts[2]])?.id, 'eu', 'no other host entry of the name: the title is its own, whatever the folder says');
 });

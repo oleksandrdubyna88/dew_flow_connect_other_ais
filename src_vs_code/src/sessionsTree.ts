@@ -56,7 +56,7 @@ export interface SessionLeaf {
   readonly hostMissing: boolean;
   /** The Claude session id that the coai record of this session holds (a UUID), apart from the id of the saved command of a creds entry. */
   readonly claudeSessionId?: string | undefined;
-  /** The folder of the host entry (`''` for none), as creds puts it in a terminal's title; `undefined` when the host entry is not known. Two host entries with one name differ only by it. */
+  /** The folder that creds lists for the host entry (`''` for none or not viewable); `undefined` when the host entry is not known. See `TitleIdentity`. */
   readonly hostFolder?: string | undefined;
   readonly source: SessionSource;
   readonly vm: string;
@@ -243,7 +243,7 @@ interface UserGroup { readonly label: string; readonly known: boolean; readonly 
 
 interface Group { readonly label: string; readonly users: Map<string, UserGroup> }
 
-interface Placed { readonly vms: Map<string, Group>; readonly noVm: TextLeaf[]; readonly open: readonly string[] | undefined }
+interface Placed { readonly vms: Map<string, Group>; readonly noVm: TextLeaf[]; readonly open: readonly string[] | undefined; readonly hosts: readonly Entry[] }
 
 /** The value under `key`, made and stored first when there is none. */
 function getOrCreate<K, V>(map: Map<K, V>, key: K, make: () => V): V {
@@ -300,8 +300,9 @@ function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readon
 const isTerminalWithCommand = (entry: Entry): boolean => entry.kind === 'terminal' && entry.command !== undefined;
 
 function placeAll(entries: readonly Entry[], folders: readonly Folder[], open: readonly string[] | undefined): Placed {
-  const placed: Placed = { vms: new Map(), noVm: [], open };
-  const around = { hosts: entries.filter((entry) => entry.kind === 'ssh'), folders };
+  const hosts = entries.filter((entry) => entry.kind === 'ssh');
+  const placed: Placed = { vms: new Map(), noVm: [], open, hosts };
+  const around = { hosts, folders };
   for (const entry of entries.filter(isTerminalWithCommand)) {
     placeOne(placed, entry, around);
   }
@@ -416,12 +417,12 @@ function namedSessions(placed: Placed): ReadonlySet<string> {
     }
   }
 
-  return new Set((placed.open ?? []).flatMap((name) => uniqueTitleMatch(name, [...identities.values()])?.key ?? []));
+  return new Set((placed.open ?? []).flatMap((name) => uniqueTitleMatch(name, [...identities.values()], placed.hosts)?.key ?? []));
 }
 
 function addIdentity(identities: Map<string, RowIdentity>, leaf: SessionLeaf | TextLeaf): void {
   if (leaf.kind === 'session') {
-    identities.set(identityOf(leaf), { key: identityOf(leaf), terminal: leaf.terminal, folder: leaf.hostFolder });
+    identities.set(identityOf(leaf), { key: identityOf(leaf), terminal: leaf.terminal, folder: leaf.hostFolder, hostEntryId: leaf.hostEntryId === '' ? undefined : leaf.hostEntryId });
   }
 }
 
@@ -442,7 +443,7 @@ function sortedByLabel<T extends { readonly label: string }>(nodes: T[]): T[] {
 function treeOfEntries(entries: { readonly items: readonly Entry[]; readonly skipped: number }, input: TreeInput): TreeResult {
   const folders = readAll(listIn(input.folders, 'folders') ?? [], folderOf).items;
   const placed = placeAll(entries.items, folders, input.openTerminals);
-  placeRecords(placed, input.records ?? [], entries.items.filter((entry) => entry.kind === 'ssh'));
+  placeRecords(placed, input.records ?? [], placed.hosts);
 
   return treeOfPlaced(placed, entries.skipped) ?? noSessions(entries.items.length);
 }
@@ -466,7 +467,7 @@ function hostsRead(input: TreeInput): readonly Entry[] | undefined {
 
 /** The tree of the records alone (no list of creds was read: it is locked, refused, unreachable or not read yet), or `undefined` when there is no record. Nothing here says anything of creds. */
 export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined, hosts?: readonly Entry[]): PlacedTree | undefined {
-  const placed: Placed = { vms: new Map(), noVm: [], open: openTerminals };
+  const placed: Placed = { vms: new Map(), noVm: [], open: openTerminals, hosts: hosts ?? [] };
   placeRecords(placed, records, hosts);
 
   return treeOfPlaced(placed, 0);

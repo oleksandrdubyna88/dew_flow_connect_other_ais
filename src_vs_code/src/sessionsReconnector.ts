@@ -1,5 +1,5 @@
 import type { Clock } from './credsMcpSession';
-import { uniqueTitleMatch, type TitleIdentity } from './credsSessionContract';
+import { uniqueTitleMatch, type TitleHost, type TitleIdentity } from './credsSessionContract';
 import { classifyClose, endedMessage, SessionReconnect, stoppedMessage, type AttachResult, type CloseKind } from './sessionReconnect';
 
 /**
@@ -64,6 +64,8 @@ export interface ReconnectDeps {
   readonly hostOf: (key: string) => RowHost | undefined;
   /** The key of the row that now shows the session `session` of the host entry `hostEntryId`, or `undefined` when no row does. */
   readonly rowKeyOf: (hostEntryId: string, session: string) => string | undefined;
+  /** Every host entry that creds lists: the terminal of another host entry of the same name is not taken for a tracked session's because only that one is tracked. */
+  readonly hosts: () => readonly TitleHost[];
   /** See `ReconnectOptions.aliveMs`. */
   readonly aliveMs?: number;
 }
@@ -93,6 +95,8 @@ interface Candidate extends TitleIdentity {
   readonly key: string;
   readonly tracked: Tracked;
 }
+
+const candidateOf = (key: string, tracked: Tracked): Candidate => ({ key, tracked, terminal: tracked.terminal, folder: tracked.host?.folder, hostEntryId: tracked.host?.hostEntryId });
 
 /** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
 const codeOf = (terminal: TerminalLike): number => terminal.exitStatus?.code ?? 0;
@@ -210,7 +214,7 @@ export class SessionsReconnector {
    * name) are one candidate.
    */
   private find(name: string): [string, Tracked] | undefined {
-    const found = uniqueTitleMatch(name, this.candidates());
+    const found = uniqueTitleMatch(name, this.candidates(), this.deps.hosts());
 
     return found === undefined ? undefined : [found.key, found.tracked];
   }
@@ -220,7 +224,7 @@ export class SessionsReconnector {
     const bySession = new Map<string, Candidate>();
     for (const [key, tracked] of this.machines) {
       const identity = identityOf(key, tracked);
-      bySession.set(identity, bySession.get(identity) ?? { key, tracked, terminal: tracked.terminal, folder: tracked.host?.folder });
+      bySession.set(identity, bySession.get(identity) ?? candidateOf(key, tracked));
     }
 
     return [...bySession.values()];

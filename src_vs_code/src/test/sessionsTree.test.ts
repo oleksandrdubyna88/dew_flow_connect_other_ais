@@ -461,3 +461,20 @@ test('SESSIONS-4: a title that cannot be told from another host entry\'s (hosts 
   const alone = entry({ id: 'h-s', name: 'prod', kind: 'ssh', folder: 'staging' });
   assert.deepEqual(tree(buildSessionsTree({ entries: [alone], folders: [], openTerminals: ['Creds SSH: staging / prod [work]'], records: [records[0] as SavedRecord] })).vms.flatMap((vm) => vm.users.flatMap(sessionsOf)).map((one) => one.state), ['open-here']);
 });
+
+test('a saved session is not "open here" because of the terminal of another host entry of the same name whose session is not saved', () => {
+  const eu = entry({ id: 'h-eu', name: 'prod', kind: 'ssh', folder: 'eu' });
+  const us = entry({ id: 'h-us', name: 'prod', kind: 'ssh', folder: 'us' });
+  const states = (title: string): string[] =>
+    tree(buildSessionsTree({ entries: [eu, us], folders: [], openTerminals: [title], records: [{ hostEntryId: 'h-eu', sessionName: 'work', hostName: 'prod' }] })).vms.flatMap((vm) => vm.users.flatMap(sessionsOf)).map((one) => one.state);
+
+  assert.deepEqual(states('Creds SSH: us / prod [work]'), ['not-known']);
+  assert.deepEqual(states('Creds SSH: eu / prod [work]'), ['open-here']);
+});
+
+test('the row of a call that waits for the creds MCP to start says that nothing was asked of the person yet, and can be cancelled like the others', () => {
+  const row = viewItems([{ id: 7, tool: 'creds_open_terminal', phase: 'starting' }], { kind: 'failed', sentence: 'x', hint: '' }).find((one) => waitingCallOf(one) === 7);
+
+  assert.equal(row?.label, 'Waiting for creds to start');
+  assert.equal(row?.contextValue, 'coai.waiting');
+});

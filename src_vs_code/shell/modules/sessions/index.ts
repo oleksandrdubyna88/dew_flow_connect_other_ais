@@ -12,7 +12,7 @@ import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
-import { hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
+import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
 import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves } from '../../../src/sessionCommands';
 import { armAfterRefresh, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/sessionRecords';
@@ -143,6 +143,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       isSaved: (key) => controller.isSaved(key),
       hostOf: (key) => controller.hostOfRow(key),
       rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
+      hosts: () => controller.hostChoices(),
       attach: (key) => reconnectAttach(client, controller.targetOf(key)),
       say: (message, why, key) => { sayReconnect(message, why, key); },
     });
@@ -152,6 +153,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       add: (record) => records.add(record),
       say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-record-dropped', title: 'A new session was not saved.', shown: message }); },
       confirmed: (info) => confirmedRecord(info),
+      hosts: () => controller.hostChoices(),
       closedWhileConfirming: (terminal) => { reconnector.terminalClosed(terminal); },
     });
     const late = lateOpensOf(client, controller, reconnector, provisional);
@@ -252,7 +254,7 @@ async function createCommand(open: Window): Promise<void> {
 
     return;
   }
-  const host = await vscode.window.showQuickPick(answer.hosts.map((one) => ({ label: one.name, id: one.id, name: one.name, user: one.user, folder: one.folder })), { placeHolder: 'The host entry of the new session' });
+  const host = await vscode.window.showQuickPick(hostPicks(answer.hosts), { placeHolder: 'The host entry of the new session' });
   const input = host === undefined ? undefined : await askNameAndResume(host);
   if (input !== undefined) {
     await createWith(open, input);

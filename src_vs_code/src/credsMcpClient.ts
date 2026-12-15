@@ -215,7 +215,8 @@ export class CredsMcpClient {
     const ended = this.retiring.map((one) => one.stopped);
     this.closeAll();
 
-    return Promise.all(ended).then(() => undefined);
+    // A stop that rejects has been said by `finished`: `stop()` and `dispose()` never reject for it.
+    return Promise.allSettled(ended).then(() => undefined);
   }
 
   private closeAll(): void {
@@ -273,10 +274,13 @@ export class CredsMcpClient {
     }
     this.clock.clearTimeout(slot.queueTimer);
     this.show(slot, undefined);
+    this.armWaiting(slot, consent, 'starting');
     const opened = await this.listed(await this.open(), slot.tool, args);
     if (slot.done) {
       return;
     }
+    this.clock.clearTimeout(slot.graceTimer);
+    this.show(slot, undefined);
     const usable = this.usable(opened, slot.tool, args);
     if (usable instanceof CredsSession) {
       await this.send(id, slot, usable, args, consent);
@@ -294,7 +298,7 @@ export class CredsMcpClient {
     const late = consent ? this.lateHandling(id, slot.tool, args, session) : undefined;
     const request = session.request('tools/call', { name: slot.tool, arguments: args }, consent ? CONSENT_DEADLINE_MS : PLAIN_DEADLINE_MS, late);
     slot.cancelRequest = () => { request.cancel(); this.end(id, slot, failed('cancelled')); };
-    this.armWaiting(slot, consent);
+    this.armWaiting(slot, consent, 'consent');
     const reply = await request.reply;
     this.end(id, slot, this.outcomeOf(reply, slot.tool, consent, session));
   }
@@ -322,10 +326,10 @@ export class CredsMcpClient {
     }
   }
 
-  /** A consent call is shown as waiting once it has waited a little: a call that creds answers from its policy never flickers in the view. */
-  private armWaiting(slot: Slot, consent: boolean): void {
+  /** A consent call is shown as waiting, for creds to start and say what it can do (`starting`) or for the person (`consent`), once it has waited a little: a call that creds answers from its policy never flickers in the view. */
+  private armWaiting(slot: Slot, consent: boolean, phase: 'starting' | 'consent'): void {
     if (consent) {
-      slot.graceTimer = this.clock.setTimeout(() => { this.show(slot, 'consent'); }, WAITING_SHOWN_AFTER_MS);
+      slot.graceTimer = this.clock.setTimeout(() => { this.show(slot, phase); }, WAITING_SHOWN_AFTER_MS);
     }
   }
 

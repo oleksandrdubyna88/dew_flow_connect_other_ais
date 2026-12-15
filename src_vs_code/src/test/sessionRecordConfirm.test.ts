@@ -2,6 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clock } from '../credsMcpSession';
+import type { TitleHost } from '../credsSessionContract';
 import { armAfterRefresh, CONFIRM_MS, droppedMessage, notWrittenMessage, ProvisionalRecords, savedButMessage, type Confirmed } from '../sessionRecordConfirm';
 import { removeSession } from '../sessionCommands';
 import { SavedRecords, type RecordMemento, type SavedRecord } from '../sessionRecords';
@@ -49,7 +50,7 @@ const RECORD: SavedRecord = { hostEntryId: 'h-1', sessionName: 'work', hostName:
 const TERMINAL = 'prod [work]';
 const TITLE = 'Creds SSH: ssh connections / prod [work]';
 
-function rig(add?: (record: SavedRecord) => Promise<boolean>, confirmed?: (info: Confirmed) => void | Promise<void>) {
+function rig(add?: (record: SavedRecord) => Promise<boolean>, confirmed?: (info: Confirmed) => void | Promise<void>, hosts: readonly TitleHost[] = []) {
   const clock = new FakeClock();
   const closes = new Set<(terminal: TerminalLike) => void>();
   const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
@@ -62,6 +63,7 @@ function rig(add?: (record: SavedRecord) => Promise<boolean>, confirmed?: (info:
   const records = new ProvisionalRecords({
     window, clock, add: add ?? ((record) => { added.push(record); return Promise.resolve(true); }), say: (message) => { said.push(message); },
     confirmed: (info) => { redraws += 1; alive.push(info.alive); order.push('confirmed'); return confirmed?.(info); },
+    hosts: () => hosts,
     closedWhileConfirming: (terminal) => { delivered.push(terminal); order.push('closed'); },
   });
   const close = (name: string, exitStatus?: TerminalLike['exitStatus']): void => { closes.forEach((listener) => { listener({ name, exitStatus }); }); };
@@ -330,4 +332,34 @@ test('SESSIONS-4: a close that cannot be told apart (the folders are not known) 
 
   assert.deepEqual(r.said, []);
   assert.equal(r.clock.pending, 2, 'both still wait for their proof');
+});
+
+test('the close of a terminal of ANOTHER host entry of the same name does not drop the one new session that waits', async () => {
+  const r = rig(undefined, undefined, [{ id: 'h-1', name: 'prod', folder: 'eu' }, { id: 'h-2', name: 'prod', folder: 'us' }]);
+  r.records.start({ record: RECORD, reused: false, started: true, hostFolder: 'eu' }, TERMINAL);
+
+  r.close('Creds SSH: us / prod [work]', { code: 255, reason: 2 });
+  await flush();
+  assert.deepEqual(r.said, [], 'not its terminal');
+  r.close('Creds SSH: eu / prod [work]', { code: 255, reason: 2 });
+  await flush();
+
+  assert.equal(r.said.length, 1, 'its own terminal drops it');
+  assert.deepEqual(r.added, []);
+});
+
+test('a record that is removed while its confirmation is being written stays removed: the store takes a write at once, and the removal comes after it', async () => {
+  let held: unknown;
+  const store = new SavedRecords({ get: <T>() => held as T, update: (_key, value) => { held = value; return new Promise((resolve) => { setImmediate(resolve); }); } } as RecordMemento);
+  const r = rig((record) => store.add(record));
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+  r.clock.advance(CONFIRM_MS); // the write has begun and has not ended
+  assert.equal(store.list().length, 1, 'the write began');
+  r.records.cancel(RECORD.hostEntryId, RECORD.sessionName);
+  assert.equal(await store.remove(RECORD.hostEntryId, RECORD.sessionName), true);
+  await new Promise((resolve) => { setImmediate(resolve); });
+  await flush();
+
+  assert.deepEqual(store.list(), []);
 });

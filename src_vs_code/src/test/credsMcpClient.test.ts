@@ -1110,3 +1110,24 @@ childTest('WIRE-6: the failure of a session that was let go of EARLIER is not lo
 
   assert.equal(said.length, 2, 'the wedged child that was replaced, and the live one: both were said');
 });
+
+childTest('a session open that waits for a second tools/list is shown as waiting for creds to start, can be cancelled there, and is not shown as waiting for the person', async (t) => {
+  const { client, clock, release, received, tools } = rig(t, ['--list-silent-first=2']);
+  writeFileSync(release, '');
+  const plain = client.call('creds_folders');
+  await until('the first tools/list reached the child', () => listsOf(received) === 1);
+  clock.advance(PLAIN_DEADLINE_MS);
+  await plain.result;
+
+  const open = client.call('creds_open_terminal', SESSION_CALL);
+  await until('the second tools/list reached the child', () => listsOf(received) === 2);
+  assert.deepEqual(client.waiting(), [], 'not at once');
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  assert.deepEqual(client.waiting(), [{ id: open.id, tool: 'creds_open_terminal', phase: 'starting' }]);
+  client.cancelWaiting(open.id);
+  const ended = await open.result;
+
+  assert.equal(ended.kind === 'failed' && ended.why, 'cancelled');
+  assert.deepEqual(client.waiting(), []);
+  assert.deepEqual(tools(), ['creds_folders'], 'nothing was sent to creds');
+});

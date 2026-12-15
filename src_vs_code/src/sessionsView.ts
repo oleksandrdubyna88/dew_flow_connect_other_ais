@@ -93,10 +93,17 @@ function treeItems(tree: TreeResult): readonly ViewItem[] {
   return [...noticeRows(tree.notice), ...tree.vms.map(vmItem), ...tree.noVm.map(textItem), ...skipped];
 }
 
+/** What the row of a waiting call says, by what it waits for. */
+const WAITS: Readonly<Record<WaitingCall['phase'], { readonly label: (tool: string) => string; readonly why: string }>> = {
+  consent: { label: () => WAITING_SENTENCE, why: WAITING_SENTENCE },
+  queued: { label: (tool) => `Waiting for the call before it (${tool})`, why: 'The call waits for another call to end' },
+  starting: { label: () => 'Waiting for creds to start', why: 'The creds MCP has not answered yet, and nothing was asked of you' },
+};
+
 /** The rows of the view: its line, the calls that wait, then what was read (or why nothing was). */
 export function viewItems(waiting: readonly WaitingCall[], load: Load): readonly ViewItem[] {
   const note = leaf('note:view', 'Saved in creds and in coai', 'A tmux session started in another way is not listed.', VIEW_DESCRIPTION, 'info', 'coai.note');
-  const waits = waiting.map((call) => leaf(`${WAITING_ROW}${call.id}`, call.phase === 'consent' ? WAITING_SENTENCE : `Waiting for the call before it (${call.tool})`, call.tool, `${call.phase === 'consent' ? WAITING_SENTENCE : 'The call waits for another call to end'}: ${call.tool}. Cancel it with the button on this row.`, 'watch', 'coai.waiting'));
+  const waits = waiting.map((call) => leaf(`${WAITING_ROW}${call.id}`, WAITS[call.phase].label(call.tool), call.tool, `${WAITS[call.phase].why}: ${call.tool}. Cancel it with the button on this row.`, 'watch', 'coai.waiting'));
   if (load.kind === 'failed') {
     return [note, ...waits, leaf('problem:load', load.sentence, load.hint, load.hint === '' ? load.sentence : `${load.sentence} ${load.hint}`, 'error', 'coai.problem'), ...recordRows(load.records)];
   }

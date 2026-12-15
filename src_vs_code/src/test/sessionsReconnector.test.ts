@@ -2,6 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clock } from '../credsMcpSession';
+import type { TitleHost } from '../credsSessionContract';
 import { ALIVE_RESET_MS, BACKOFF_MS, endedMessage, giveUpMessage, MAX_TRIES, stoppedMessage } from '../sessionReconnect';
 import { EXIT_REASON_USER, SessionsReconnector, type AttachAnswer, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
 
@@ -59,7 +60,7 @@ function rig(options: { readonly answers?: readonly AttachAnswer[]; readonly sav
   const keys: (string | undefined)[] = [];
   const saved = options.saved ?? (() => true);
   let isSaved = saved;
-  const reconnector = new SessionsReconnector({
+  const reconnector = new SessionsReconnector({ hosts: () => [],
     window, clock, isSaved: (key) => key === KEY && isSaved(), hostOf: () => undefined, rowKeyOf: () => undefined, say: (message, why, key) => { messages.push([why, message]); keys.push(key); },
     attach: (key) => { attaches.push(key); return Promise.resolve(options.answers?.[attaches.length - 1] ?? { kind: 'opened', terminal: ANSWER }); },
   });
@@ -275,7 +276,7 @@ test('an automatic attach that answers after the person attached by hand does no
   const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
   const answers: ((answer: AttachAnswer) => void)[] = [];
   const attaches: string[] = [];
-  const reconnector = new SessionsReconnector({
+  const reconnector = new SessionsReconnector({ hosts: () => [],
     window, clock, isSaved: () => true, hostOf: () => undefined, rowKeyOf: () => undefined, say: () => undefined,
     attach: (key) => { attaches.push(key); return new Promise<AttachAnswer>((resolve) => { answers.push(resolve); }); },
   });
@@ -303,7 +304,7 @@ test('SESSIONS-8: an automatic attach that answers after its session was forgott
   const answers: ((answer: AttachAnswer) => void)[] = [];
   const attaches: string[] = [];
   let saved = true;
-  const reconnector = new SessionsReconnector({
+  const reconnector = new SessionsReconnector({ hosts: () => [],
     window, clock, isSaved: () => saved, hostOf: () => undefined, rowKeyOf: () => undefined, say: () => undefined,
     attach: (key) => { attaches.push(key); return new Promise<AttachAnswer>((resolve) => { answers.push(resolve); }); },
   });
@@ -337,7 +338,7 @@ function movingRig() {
   const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
   const attaches: string[] = [];
   const rows = new Set<string>(['session:t1']);
-  const reconnector = new SessionsReconnector({
+  const reconnector = new SessionsReconnector({ hosts: () => [],
     window, clock, isSaved: (key) => rows.has(key), say: () => undefined,
     hostOf: (key) => (rows.has(key) ? { hostEntryId: 'h1', folder: undefined } : undefined),
     rowKeyOf: (hostEntryId, session) => (hostEntryId === 'h1' && session === 'work' ? [...rows][0] : undefined),
@@ -404,18 +405,17 @@ test('SESSIONS-7: a session whose row key moved onto a key that is tracked alrea
 // ── SESSIONS-4: a terminal title is not a host entry id ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Two sessions on two host entries that share a name ("prod", in the folders staging and live) and a session name ("work"): their terminal text is the same, only the folder in the title differs. */
-function twinRig(folders: readonly [string | undefined, string | undefined]) {
+function twinRig(folders: readonly [string | undefined, string | undefined], listed: readonly TitleHost[] = [], tracked: readonly string[] = ['record:h-s/work', 'record:h-l/work']) {
   const clock = new FakeClock();
   const closes = new Set<(terminal: TerminalLike) => void>();
   const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
   const attaches: string[] = [];
   const hosts = new Map<string, { hostEntryId: string; folder: string | undefined }>([['record:h-s/work', { hostEntryId: 'h-s', folder: folders[0] }], ['record:h-l/work', { hostEntryId: 'h-l', folder: folders[1] }]]);
   const reconnector = new SessionsReconnector({
-    window, clock, isSaved: (key) => hosts.has(key), say: () => undefined, hostOf: (key) => hosts.get(key), rowKeyOf: () => undefined,
+    window, clock, isSaved: (key) => hosts.has(key), say: () => undefined, hosts: () => listed, hostOf: (key) => hosts.get(key), rowKeyOf: () => undefined,
     attach: (key) => { attaches.push(key); return Promise.resolve({ kind: 'opened', terminal: 'prod [work]' }); },
   });
-  reconnector.attached('record:h-s/work', 'work', 'prod [work]');
-  reconnector.attached('record:h-l/work', 'work', 'prod [work]');
+  tracked.forEach((key) => { reconnector.attached(key, 'work', 'prod [work]'); });
   const close = (title: string, code: number): void => { closes.forEach((listener) => { listener({ name: title, exitStatus: { code, reason: 2 } }); }); };
 
   return { clock, reconnector, attaches, close };
@@ -441,4 +441,19 @@ test('SESSIONS-4: a title that cannot be told apart (the folders are not known) 
 
   assert.deepEqual(r.attaches, []);
   assert.equal(r.reconnector.tracked().length, 2);
+});
+
+test('the drop of a terminal of ANOTHER host entry of the same name, whose session is not tracked, does not reconnect the tracked one', async () => {
+  const hosts = [{ id: 'h-s', name: 'prod', folder: 'staging' }, { id: 'h-l', name: 'prod', folder: 'live' }];
+  const r = twinRig(['staging', 'live'], hosts, ['record:h-s/work']);
+
+  r.close('Creds SSH: live / prod [work]', 255);
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+  assert.deepEqual(r.attaches, [], 'not its terminal');
+  r.close('Creds SSH: staging / prod [work]', 255);
+  r.clock.advance(BACKOFF_MS[0]);
+  await flush();
+
+  assert.deepEqual(r.attaches, ['record:h-s/work'], 'its own terminal');
 });

@@ -241,38 +241,71 @@ export function terminalMatches(name: string, terminal: string): boolean {
   return name === `${TITLE_PREFIX}${terminal}` || name.endsWith(` / ${terminal}`);
 }
 
-/** What a terminal title can be told apart by: the `terminal` text of the session (`<entry> [<session>]`, which names the entry by its NAME, never its id) and the folder of the host entry (`''` for none, `undefined` when it is not known). */
+/**
+ * What a terminal title can be told apart by: the `terminal` text of the session (`<entry> [<session>]`, which names the entry by its NAME, never its id), the host entry, and the folder that
+ * creds LISTS for it. That folder is not always the one in the title: the title has the name of the entry's direct parent folder, and `creds_list` gives the folder that gave the entry its
+ * switches (it may be a folder higher up), or `''` at the root and when the agent may not view it. So an equal folder is evidence FOR a host entry, and a different one is no proof against it.
+ */
 export interface TitleIdentity {
   readonly terminal: string;
+  /** `''` for none or not viewable; `undefined` when the host entry is not known. */
+  readonly folder: string | undefined;
+  /** `undefined` when the session has no host entry. */
+  readonly hostEntryId?: string | undefined;
+}
+
+/** A host entry that creds lists: what else may own a title. */
+export interface TitleHost {
+  readonly id: string;
+  readonly name: string;
+  readonly folder: string;
+}
+
+/** The part of a title between the prefix and the entry: the folder that creds shows, `''` when there is none. The title is known to be one of `terminal`. */
+const folderPartOf = (name: string, terminal: string): string => (name === `${TITLE_PREFIX}${terminal}` ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length));
+
+/** One that may own a title: a candidate, or (`candidate` is `undefined`) a host entry of the same name that is no candidate. */
+interface Claim<T> {
+  readonly candidate: T | undefined;
   readonly folder: string | undefined;
 }
 
-/** The part of a title between the prefix and the entry (the folder creds shows, `''` when there is none); `undefined` when the title is not the title of `terminal`. */
-function folderPartOf(name: string, terminal: string): string | undefined {
-  if (!terminalMatches(name, terminal)) {
-    return undefined;
-  }
-
-  return name === `${TITLE_PREFIX}${terminal}` ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length);
-}
-
-/** Whether the folder of the title is the folder of the host entry: the same text, or the last part of a longer path. A host entry in no folder is named by a title with none. */
-const folderFits = (part: string, folder: string): boolean => part === folder || (folder !== '' && part.endsWith(` / ${folder}`));
-
-/**
- * The one of `candidates` that the title of an open terminal names, or `undefined`. A title holds an entry NAME and a folder, never a host entry id, so two host entries that share a name and
- * have a session of the same name have the same `terminal` text: a title alone does not tell them apart (re-review SESSIONS-4). Of the candidates whose terminal fits (the longest text wins, as
- * an entry named like the end of another's), a single one is the match; with several, only the folder can decide: the one whose folder fits the title, when exactly one does. A folder that is not
- * known never fits. What cannot be resolved is no match: a row that is "not known" is honest, and a row that is wrongly "open" or a reconnect that follows the wrong terminal is not.
- */
-export function uniqueTitleMatch<T extends TitleIdentity>(name: string, candidates: readonly T[]): T | undefined {
+/** The candidates whose terminal text the title has; the longest text wins (an entry named like the end of another's). */
+function namedBy<T extends TitleIdentity>(name: string, candidates: readonly T[]): readonly T[] {
   const fits = candidates.filter((one) => terminalMatches(name, one.terminal));
   const longest = Math.max(0, ...fits.map((one) => one.terminal.length));
-  const named = fits.filter((one) => one.terminal.length === longest);
-  if (named.length <= 1) {
-    return named[0];
-  }
-  const claimed = named.filter((one) => one.folder !== undefined && folderFits(folderPartOf(name, one.terminal) ?? '', one.folder));
 
-  return claimed.length === 1 ? claimed[0] : undefined;
+  return fits.filter((one) => one.terminal.length === longest);
+}
+
+/** The host entries of the same name that are no candidate: a session of the same name there has the same terminal text. */
+function rivalsOf(named: readonly TitleIdentity[], hosts: readonly TitleHost[]): readonly TitleHost[] {
+  const terminal = named[0]?.terminal ?? '';
+  const entryName = terminal.slice(0, terminal.lastIndexOf(' ['));
+
+  return hosts.filter((host) => host.name === entryName && !named.some((one) => one.hostEntryId === host.id));
+}
+
+/**
+ * The one of `candidates` that the title of an open terminal names, or `undefined`. Two host entries that share a name and have a session of the same name have the same terminal text, so a title
+ * alone does not tell them apart (re-review SESSIONS-4). `hosts` is every host entry that creds lists: a caller that knows only SOME sessions (the tracked ones, the ones not saved yet) must not take
+ * the terminal of another host entry for its own because it is the only one it knows. A title that only one can own is that one's, whatever its folder says. With several, the one whose listed folder
+ * EQUALS the title's is the match, when it is the only one and the folder of none is unknown. What cannot be resolved is no match: a row that is "not known" is honest, and a row that is wrongly
+ * "open" or a reconnect that follows the wrong terminal is not.
+ */
+export function uniqueTitleMatch<T extends TitleIdentity>(name: string, candidates: readonly T[], hosts: readonly TitleHost[]): T | undefined {
+  const named = namedBy(name, candidates);
+  const claims: readonly Claim<T>[] = [
+    ...named.map((one) => ({ candidate: one, folder: one.folder })),
+    ...rivalsOf(named, hosts).map((host) => ({ candidate: undefined, folder: host.folder })),
+  ];
+
+  return claims.length <= 1 ? named[0] : ownerByFolder(claims, folderPartOf(name, named[0].terminal));
+}
+
+/** The only claim whose folder is `part`; nobody when the folder of any claim is not known (it could be `part` too). */
+function ownerByFolder<T>(claims: readonly Claim<T>[], part: string): T | undefined {
+  const owners = claims.some((one) => one.folder === undefined) ? [] : claims.filter((one) => one.folder === part);
+
+  return owners.length === 1 ? owners[0].candidate : undefined;
 }

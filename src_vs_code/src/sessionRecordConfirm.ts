@@ -1,5 +1,5 @@
 import type { Clock } from './credsMcpSession';
-import { uniqueTitleMatch } from './credsSessionContract';
+import { uniqueTitleMatch, type TitleHost } from './credsSessionContract';
 import { reasonFor } from './sessionReconnect';
 import type { SavedRecord } from './sessionRecords';
 import type { TerminalLike, TerminalWindow } from './sessionsReconnector';
@@ -70,6 +70,8 @@ export interface ConfirmDeps {
   readonly confirmed: (info: Confirmed) => void | Promise<void>;
   /** A close of the session's terminal that came while the record was written and the reconnect armed: the reconnect is told after it is armed, as if it had seen the close itself. */
   readonly closedWhileConfirming: (terminal: TerminalLike) => void;
+  /** Every host entry that creds lists: see `ReconnectDeps.hosts`. */
+  readonly hosts: () => readonly TitleHost[];
   readonly confirmMs?: number;
 }
 
@@ -87,6 +89,7 @@ export const notWrittenMessage = (name: string, terminalOpen: boolean): string =
 /** A record that is being written and handed over: the closes of its terminal that came meanwhile. */
 interface Confirming {
   readonly terminal: string;
+  readonly hostEntryId: string;
   readonly folder: string | undefined;
   readonly closes: readonly TerminalLike[];
 }
@@ -150,7 +153,7 @@ export class ProvisionalRecords {
   private async confirm(held: { readonly pending: PendingRecord; readonly terminal: string }, alive: boolean): Promise<void> {
     const watch = Symbol(held.terminal);
     if (alive) {
-      this.confirming.set(watch, { terminal: held.terminal, folder: held.pending.hostFolder, closes: [] });
+      this.confirming.set(watch, { terminal: held.terminal, hostEntryId: held.pending.record.hostEntryId, folder: held.pending.hostFolder, closes: [] });
     }
     try {
       if (await this.written(held.pending.record)) {
@@ -200,7 +203,7 @@ export class ProvisionalRecords {
    * The title names an entry and a folder, not a host entry id: of two sessions that answer to it, only the folder decides (`uniqueTitleMatch`), and a close that cannot be told apart is nobody's.
    */
   private closed(closing: TerminalLike): void {
-    const found = uniqueTitleMatch(closing.name, [...this.waiting.entries()].map(([key, held]) => ({ key, terminal: held.terminal, folder: held.pending.hostFolder })));
+    const found = uniqueTitleMatch(closing.name, [...this.waiting.entries()].map(([key, held]) => ({ key, terminal: held.terminal, folder: held.pending.hostFolder, hostEntryId: held.pending.record.hostEntryId })), this.deps.hosts());
     if (found === undefined) {
       this.keepWhileWriting(closing);
 
@@ -214,7 +217,7 @@ export class ProvisionalRecords {
 
   /** The close of a terminal whose record is being written: kept for after the arming (only for the one confirmation that the title names). */
   private keepWhileWriting(closing: TerminalLike): void {
-    const writing = uniqueTitleMatch(closing.name, [...this.confirming.entries()].map(([watch, one]) => ({ watch, terminal: one.terminal, folder: one.folder })));
+    const writing = uniqueTitleMatch(closing.name, [...this.confirming.entries()].map(([watch, one]) => ({ watch, terminal: one.terminal, folder: one.folder, hostEntryId: one.hostEntryId })), this.deps.hosts());
     const one = writing === undefined ? undefined : this.confirming.get(writing.watch);
     if (writing !== undefined && one !== undefined) {
       this.confirming.set(writing.watch, { ...one, closes: [...one.closes, closing] });

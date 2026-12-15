@@ -127,7 +127,7 @@ function rig(extra: readonly string[], codes: readonly (number | undefined)[]): 
   const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((one) => one.name) }, () => undefined, () => undefined, records);
   const delays: number[] = [];
   const messages: string[] = [];
-  const reconnector = new SessionsReconnector({
+  const reconnector = new SessionsReconnector({ hosts: () => controller.hostChoices(),
     window: vscode.window,
     clock: scaled(delays),
     aliveMs: 3_600_000,

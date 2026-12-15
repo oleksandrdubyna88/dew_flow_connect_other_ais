@@ -20,11 +20,11 @@ export type CredsOutcome =
   /** No answer came; `sentence` says what happened and what to do, in one sentence. */
   | { readonly kind: 'failed'; readonly why: CredsFailureKind; readonly sentence: string };
 
-/** A call that waits for something the person must do (`consent`) or for another call (`queued`). */
+/** A call that waits for something the person must do (`consent`), for another call (`queued`), or for the creds MCP to start and list its tools (`starting`: nothing was asked yet). */
 export interface WaitingCall {
   readonly id: number;
   readonly tool: string;
-  readonly phase: 'consent' | 'queued';
+  readonly phase: 'consent' | 'queued' | 'starting';
 }
 
 /** The deadline of a call that never asks the person (`creds_list`, `creds_folders`) and of the handshake. */

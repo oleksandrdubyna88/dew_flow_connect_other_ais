@@ -55,11 +55,11 @@ function rig(add?: (record: SavedRecord) => Promise<boolean>) {
   const added: SavedRecord[] = [];
   const said: string[] = [];
   const attaches: string[] = [];
-  const reconnector = new SessionsReconnector({
+  const reconnector = new SessionsReconnector({ hosts: () => [],
     window, clock, isSaved: (key) => key === KEY && added.length > 0, hostOf: () => undefined, rowKeyOf: () => undefined, say: () => undefined,
     attach: (key) => { attaches.push(key); return Promise.resolve({ kind: 'opened', terminal: TERMINAL }); },
   });
-  const records = new ProvisionalRecords({
+  const records = new ProvisionalRecords({ hosts: () => [],
     window, clock, add: add ?? ((record) => { added.push(record); return Promise.resolve(true); }), say: (message) => { said.push(message); },
     closedWhileConfirming: (terminal) => { reconnector.terminalClosed(terminal); },
     confirmed: (info) => { armWhenAlive(info, () => KEY, (key, session, terminal, started) => { reconnector.attached(key, session, terminal, started); }); },

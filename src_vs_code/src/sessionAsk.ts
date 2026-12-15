@@ -37,6 +37,15 @@ const NO_HOST_SENTENCE = 'No host entry is open to agents in creds yet. Open one
  * The host entries a new session can be bound to. The list is READ FIRST (the command may run from the palette before the view has loaded), while `whileLoading` shows the loading state; only then are the host
  * entries asked for. A read that failed is said with creds' own sentence, never as "no host entry".
  */
+/** A row of the host picker: the name, and beside it the folder and the user, so that two host entries of one name can be told apart. */
+export interface HostPick extends HostChoice {
+  readonly label: string;
+  readonly description: string;
+}
+
+export const hostPicks = (hosts: readonly HostChoice[]): readonly HostPick[] =>
+  hosts.map((one) => ({ ...one, label: one.name, description: [one.folder, one.user ?? ''].filter((part) => part !== '').join(' · ') }));
+
 export async function hostsForNew(source: HostSource, whileLoading: (work: Promise<unknown>) => Promise<unknown>): Promise<HostsAnswer> {
   await whileLoading(source.items());
   const failure = source.readFailure();

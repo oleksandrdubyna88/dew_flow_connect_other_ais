@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient } from '../credsMcpClient';
 import { SPIKE_FACTS } from '../credsSpikeFacts';
-import { hostsForNew, nameBoxProblem, NAME_BOX_SENTENCE, resumeBoxProblem, RESUME_BOX_SENTENCE } from '../sessionAsk';
+import { hostPicks, hostsForNew, nameBoxProblem, NAME_BOX_SENTENCE, resumeBoxProblem, RESUME_BOX_SENTENCE } from '../sessionAsk';
 import { isSessionNameOfRecord } from '../sessionRecords';
 import { SessionsController } from '../sessionsController';
 
@@ -74,4 +74,10 @@ test('code gate 9: after the view has loaded, the host entries are offered as th
   const again = await hostsForNew(controller, (work) => work);
 
   assert.equal(again.kind, 'hosts');
+});
+
+test('the host picker shows the folder and the user beside the name, so two host entries of one name can be told apart', () => {
+  const picks = hostPicks([{ id: 'a', name: 'prod', folder: 'eu', user: 'deploy' }, { id: 'b', name: 'prod', folder: 'us' }, { id: 'c', name: 'solo', folder: '' }]);
+
+  assert.deepEqual(picks.map((one) => [one.id, one.label, one.description]), [['a', 'prod', 'eu · deploy'], ['b', 'prod', 'us'], ['c', 'solo', '']]);
 });
