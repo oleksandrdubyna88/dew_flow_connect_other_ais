@@ -422,3 +422,17 @@ test('SESSIONS-10: a saved command with a quote that never closes is a text row 
   assert.deepEqual(leaves.filter((one) => one.kind === 'session').map((one) => (one as SessionLeaf).name), ['claude-1']);
   assert.deepEqual(leaves.filter((one) => one.kind === 'text').map((one) => [(one as TextLeaf).label, (one as TextLeaf).reason.includes('not closed')]), [['broken', true]]);
 });
+
+test('SESSIONS-12: two creds entries that save the same host and tmux session are both marked by the record of that session, and both carry its Claude session id; no row of the record is left over', () => {
+  const id = '123e4567-e89b-12d3-a456-426614174000';
+  const second = entry({ id: 't-2', name: 'attach one', command: 'tmux attach -t claude-1', dependsOn: ['prod'] });
+  const other = entry({ id: 't-3', name: 'another session', command: 'tmux new -As elsewhere', dependsOn: ['prod'] });
+
+  const rows = tree(buildSessionsTree({ entries: [HOST, SESSION, second, other], folders: FOLDERS, openTerminals: undefined, records: [{ ...REC, sessionName: 'claude-1', claudeSessionId: id }] })).vms.flatMap((vm) => vm.users.flatMap(sessionsOf));
+
+  assert.deepEqual(rows.map((one) => [one.id, one.source, one.claudeSessionId]).sort(), [
+    ['session:t-1', 'both', id],
+    ['session:t-2', 'both', id],
+    ['session:t-3', 'creds', undefined],
+  ], 'the second entry is the same session as the first, so the record marks it too');
+});

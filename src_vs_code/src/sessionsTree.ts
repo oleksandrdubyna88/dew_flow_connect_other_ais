@@ -342,20 +342,21 @@ function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: re
 /** The Claude session id of a record, as the field of its row: none when the record holds none. */
 const idOf = (record: SavedRecord): { readonly claudeSessionId?: string } => (record.claudeSessionId === undefined ? {} : { claudeSessionId: record.claudeSessionId });
 
-/** Marks the row of creds that is the session of `record` as saved in both; `false` when creds has no such row. */
+/** Marks EVERY row of creds that is the session of `record` as saved in both (two entries may save the same host entry and session); `false` when creds has no such row. */
 function markedBoth(placed: Placed, record: SavedRecord): boolean {
+  let marked = false;
   for (const group of placed.vms.values()) {
     for (const user of group.users.values()) {
-      const at = user.leaves.findIndex((one) => one.kind === 'session' && one.hostEntryId === record.hostEntryId && one.name === record.sessionName);
-      if (at >= 0) {
-        user.leaves[at] = { ...(user.leaves[at] as SessionLeaf), source: 'both', ...idOf(record) };
-
-        return true;
-      }
+      user.leaves.forEach((one, at) => {
+        if (one.kind === 'session' && one.hostEntryId === record.hostEntryId && one.name === record.sessionName) {
+          user.leaves[at] = { ...one, source: 'both', ...idOf(record) };
+          marked = true;
+        }
+      });
     }
   }
 
-  return false;
+  return marked;
 }
 
 /** The VM of a record: the host entry when creds lists it (its name and user), else the record's own text. */
