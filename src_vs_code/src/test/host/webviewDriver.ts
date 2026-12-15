@@ -1,3 +1,4 @@
+import { jsonForScript } from '../../webviewHtml';
 import { Cdp, listTargets, type CdpMessage } from './cdp';
 
 /**
@@ -90,7 +91,7 @@ export class WebviewDriver {
   /** The document that holds `marker`, asked of every context there is; it may be a moment in coming, and in coming back after a repaint. */
   private async find(marker: string, ms: number): Promise<Where> {
     const deadline = Date.now() + ms;
-    const probe = `!!document.querySelector(${JSON.stringify(marker)})`;
+    const probe = `!!document.querySelector(${jsonForScript(marker)})`;
     for (;;) {
       for (const where of [...this.contexts.values()]) {
         if (await this.holds(where, probe)) {

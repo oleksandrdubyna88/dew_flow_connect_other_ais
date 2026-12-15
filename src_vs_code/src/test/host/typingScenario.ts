@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
 
+import { jsonForScript } from '../../webviewHtml';
 import { WebviewDriver } from './webviewDriver';
 import { activated } from './hostHelpers';
 
@@ -43,7 +44,7 @@ interface BoxState {
 
 /** What the box holds and whether the person is in it, read in the page. */
 const readBox = (driver: WebviewDriver, box = BOX): Promise<BoxState | null> => driver.evaluate<BoxState | null>(BOX,
-  `(() => { const b = document.querySelector(${JSON.stringify(box)}); return b ? { value: b.value, focused: document.activeElement === b, start: b.selectionStart, end: b.selectionEnd } : null; })()`);
+  `(() => { const b = document.querySelector(${jsonForScript(box)}); return b ? { value: b.value, focused: document.activeElement === b, start: b.selectionStart, end: b.selectionEnd } : null; })()`);
 
 /** The text the saved prompt holds in the user layer. */
 function saved(id: string): string | undefined {
@@ -118,7 +119,7 @@ export async function typingInTheRealSettingsPage(): Promise<void> {
     await vscode.commands.executeCommand('coai.openSettings', 'chat');
     await until(async () => (await readBoxSafely(driver)) !== null, `the Settings page never drew the box of the preset (${BOX})`, 120_000);
 
-    await driver.evaluate(BOX, `(() => { const b = document.querySelector(${JSON.stringify(BOX)}); b.focus(); b.setSelectionRange(b.value.length, b.value.length); return true; })()`);
+    await driver.evaluate(BOX, `(() => { const b = document.querySelector(${jsonForScript(BOX)}); b.focus(); b.setSelectionRange(b.value.length, b.value.length); return true; })()`);
     const focused = await readBox(driver);
     console.log(`  focus: in the box ${String(focused?.focused)}`);
     assert.equal(focused?.focused, true, 'the box could not be focused in the page');
@@ -151,7 +152,7 @@ async function finish(driver: WebviewDriver, typed: string): Promise<void> {
   await config().update('chatPromptPresets', rows.map((row: Record<string, unknown>) => (row['id'] === OTHER ? { ...row, text: 'Changed from outside.' } : row)), vscode.ConfigurationTarget.Global);
 
   await until(async () => (await readBoxSafely(driver)) !== null
-    && (await driver.evaluate<string>(BOX, `document.querySelector(${JSON.stringify(OTHER_BOX)}).value`).catch(() => '')) === 'Changed from outside.',
+    && (await driver.evaluate<string>(BOX, `document.querySelector(${jsonForScript(OTHER_BOX)}).value`).catch(() => '')) === 'Changed from outside.',
   'the outside edit never appeared in the page after the typing stopped', 30_000);
   const end = await readBox(driver);
   assert.equal(end?.value, typed, 'the paint after the typing put other text in the box');

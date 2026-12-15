@@ -1,3 +1,4 @@
+import { REAL_TIMERS, type Timers } from './unrefTimers';
 import { RENDER_RETRIES, quietTogether, type PaintDecision, type WriteCount } from './writeCount';
 
 /**
@@ -19,22 +20,6 @@ export interface FreshSteps {
   readonly attempt: (noted: number, retriesLeft: number) => Promise<PaintDecision>;
 }
 
-/** The timers, so a test moves its own clock. */
-export interface LaterTimers {
-  readonly set: (run: () => void, ms: number) => unknown;
-  readonly clear: (timer: unknown) => void;
-}
-
-const REAL_TIMERS: LaterTimers = {
-  set: (run, ms) => {
-    const timer = setTimeout(run, ms);
-    timer.unref();
-
-    return timer;
-  },
-  clear: (timer) => { clearTimeout(timer as NodeJS.Timeout); },
-};
-
 /** ONE shared timer that calls `run` once: asked again while one is pending, it is kept, not doubled. */
 export class DeferredRender {
   private pending: unknown;
@@ -43,7 +28,7 @@ export class DeferredRender {
   constructor(
     private readonly run: () => void,
     private readonly ms = RENDER_LATER_MS,
-    private readonly timers: LaterTimers = REAL_TIMERS,
+    private readonly timers: Timers = REAL_TIMERS,
   ) {}
 
   ask(): void {

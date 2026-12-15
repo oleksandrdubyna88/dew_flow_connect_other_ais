@@ -13,8 +13,26 @@ export const RENDER_RETRIES = 3;
 /** How many passes over the queues a render makes to find them quiet together. */
 export const QUIET_ROUNDS = 5;
 
+/** Anything a queue tells that a write was queued. */
+export interface WriteSink {
+  note(): void;
+}
+
+/** A queue made at import time, told later which count it belongs to (one per provider): until then its writes are told to nobody. */
+export class CountForwarder implements WriteSink {
+  private target: WriteCount | undefined;
+
+  bind(count: WriteCount): void {
+    this.target = count;
+  }
+
+  note(): void {
+    this.target?.note();
+  }
+}
+
 /** A count of the writes queued, never reset. A write is counted when it is QUEUED: a typed one is a write from its first key. */
-export class WriteCount {
+export class WriteCount implements WriteSink {
   private queued = 0;
 
   get count(): number {
@@ -30,9 +48,6 @@ export class WriteCount {
     return this.queued !== noted;
   }
 }
-
-/** The one count the panel's queues and the hosts' queues share. */
-export const writeCount = new WriteCount();
 
 /**
  * Waits for every queue until a whole pass over them queued nothing, then answers the count at that moment. Bounded: under steady writes it

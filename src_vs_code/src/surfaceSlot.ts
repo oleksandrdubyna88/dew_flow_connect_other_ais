@@ -1,6 +1,7 @@
 import type { PanelFocus } from './focusSpot';
 import { holdRemaining } from './panelView';
-import { RepaintQuestion, REAL_TIMERS, type QuestionTimers } from './repaintQuestion';
+import { RepaintQuestion } from './repaintQuestion';
+import { REAL_TIMERS, type Timers } from './unrefTimers';
 import { TYPING_REPORT_MS } from './typingHold';
 import { isDisposedRejection, ViewHandle } from './viewHandle';
 
@@ -41,7 +42,7 @@ export interface SurfaceView {
 
 /** What a slot may be given beyond its clock: the timers its question runs on, and what to do when the page says it may be painted. */
 export interface SlotOptions {
-  readonly timers?: QuestionTimers;
+  readonly timers?: Timers;
   /** The page may be painted: render again, which flushes what is settling, reads the settings afresh and paints. */
   readonly onCleared?: () => void;
 }
@@ -87,7 +88,7 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
 
   private readonly question: RepaintQuestion;
 
-  private readonly timers: QuestionTimers;
+  private readonly timers: Timers;
 
   /** The one timer: it looks again when the hold of a refused paint runs out. */
   private armed: unknown;
@@ -257,7 +258,7 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
   /**
    * A paint of a changed page is asked for: may it land now? If not it is WANTED, and the one rule of looking again is {@link settle}.
    *
-   * <p>Held (by the focus, the typing or a refused write): refused, and nothing is asked. Not held, but somebody typed here and the
+   * <p>Held (by the focus, the typing, a refused write or a hidden document somebody typed in): refused, and nothing is asked. Not held, but somebody typed here and the
    * document is on screen: the page is asked, unless it has said clear. Otherwise: yes.</p>
    */
   private mayPaint(): boolean {
@@ -275,9 +276,27 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
     return false;
   }
 
-  /** What holds a paint now: the words of a refused write, or whichever clock runs longer. */
+  /** What holds a paint now: a hold with no clock (the words of a refused write, a hidden document somebody typed in), or whichever clock runs longer. */
   private holdsNow(): boolean {
-    return this.refusedHold() || this.remaining() > 0;
+    return this.parked() || this.remaining() > 0;
+  }
+
+  /** A hold with no clock: nothing is asked and nothing is armed, and the end of it (blur, a stored write, the view shown again) renders. */
+  private parked(): boolean {
+    return this.refusedHold() || this.hiddenTyped();
+  }
+
+  /**
+   * A hidden document somebody typed in is not painted: the page's flush of its last keys may not have reached the host yet, and a paint
+   * would replace the document under them. It stays as it is, the paint is wanted, and it comes when the view is shown again (a render, through
+   * the normal question) or when the page leaves the box. A discarded document is a new one: `attach` forgot the typing.
+   */
+  private hiddenTyped(): boolean {
+    return this.typedHere() && this.handle.view?.visible === false;
+  }
+
+  private typedHere(): boolean {
+    return this.since > 0 && this.lastKey > 0;
   }
 
   /** The words of a refused write are held, with no clock. */
@@ -304,7 +323,7 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
    */
   private settle(): void {
     this.disarm();
-    if (this.refusedHold()) {
+    if (this.parked()) {
       return;
     }
     const left = this.remaining();
@@ -337,9 +356,9 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
     }
   }
 
-  /** Somebody typed in this focus and the document is on screen: the page has the last word. */
+  /** Somebody typed in this focus and the document is on screen (a hidden one is not painted at all, {@link hiddenTyped}): the page has the last word. */
   private asksFirst(): boolean {
-    return this.since > 0 && this.lastKey > 0 && this.handle.view?.visible !== false;
+    return this.typedHere() && this.handle.view?.visible !== false;
   }
 
   /** A message to the held view, if any — a disposal is expected and dropped, anything else is said. */

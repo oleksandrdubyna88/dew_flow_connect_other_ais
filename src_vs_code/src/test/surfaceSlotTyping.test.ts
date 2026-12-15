@@ -125,25 +125,70 @@ test('a slow page that is on screen is never painted over: the document is kept 
   assert.ok(questions().length - gaps <= 8, 'the back-off is bounded, so a minute of silence is a few questions, not a flood');
 });
 
-test('a page that went out of sight while it was asked is painted: its document is not running', () => {
-  const { clock, slot, held, cleared } = typingAfterALongFocus();
+test('a page somebody typed in that went out of sight while it was asked is NOT painted: its flush may not have reached the host', () => {
+  const { clock, slot, held } = typingAfterALongFocus();
   clock.advance(TYPING_QUIET_MS);
   slot.paint('second', () => 'second');
   held.visible = false;
 
-  clock.advance(ANSWER_WAIT_MS);
+  clock.advance(ANSWER_WAIT_MS * 20);
 
-  assert.equal(cleared.length, 1, 'a hidden page cannot answer, and waiting for it would hold the paint forever');
+  assert.equal(slot.paint('second', () => 'second'), 'patch', 'a hidden document that was typed in was replaced before the page flushed');
+  assert.deepEqual(held.writes, ['first']);
+});
+
+test('a hidden page nobody typed in is painted as before, and is not asked', () => {
+  const it = rig();
+  it.slot.edited(true, 'chatPresets|p1|prompt|text', 0, 0);
+  it.clock.advance(REPAINT_HOLD_MS + 1_000);
+  it.held.visible = false;
+
+  assert.equal(it.slot.paint('second', () => 'second'), 'painted');
+  assert.deepEqual(it.questions(), []);
+});
+
+test('late flush: hidden during a render, the page then reports its last key and leaves the box: the paint lands then, not before', () => {
+  const { clock, slot, held, cleared } = typingAfterALongFocus();
+  clock.advance(TYPING_QUIET_MS);
+  held.visible = false;
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+
+  slot.typed('chatPresets|p1|prompt|text', 12, 12);
+  assert.equal(slot.paint('second', () => 'second'), 'patch', 'the flush brought a key and the hidden document was still painted over');
+  slot.edited(false, '', 0, 0);
+
+  assert.equal(slot.paint('second', () => 'second'), 'painted', 'the page has left the box and flushed: nothing is typed in it now');
+  assert.deepEqual(cleared, []);
+});
+
+test('hidden and shown again: the paint comes then, through the normal question', () => {
+  const { clock, slot, held, questions } = typingAfterALongFocus();
+  clock.advance(TYPING_QUIET_MS);
+  held.visible = false;
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+  clock.advance(60_000);
+  assert.deepEqual(questions(), [], 'a hidden page was asked');
+
+  held.visible = true;
+
+  assert.equal(slot.paint('second', () => 'second'), 'patch', 'asked, not painted');
+  assert.deepEqual(questions().map((one) => one['n']), [1]);
+  slot.answered(1, false);
   assert.equal(slot.paint('second', () => 'second'), 'painted');
 });
 
-test('a hidden page is not asked at all', () => {
-  const { clock, slot, held, questions } = typingAfterALongFocus();
-  held.visible = false;
+test('a discarded document: the new one is painted at once, not held behind the old typing state', () => {
+  const { clock, slot, held } = typingAfterALongFocus();
   clock.advance(TYPING_QUIET_MS);
+  held.visible = false;
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+
+  slot.detach(held);
+  const fresh = view();
+  slot.attach(fresh);
 
   assert.equal(slot.paint('second', () => 'second'), 'painted');
-  assert.deepEqual(questions(), []);
+  assert.deepEqual(fresh.writes, ['second']);
 });
 
 test('the answer to an older question says nothing about the page now', () => {

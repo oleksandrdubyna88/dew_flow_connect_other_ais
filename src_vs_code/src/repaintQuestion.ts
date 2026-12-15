@@ -1,4 +1,5 @@
 import { ANSWER_WAIT_MS, BUSY_RETRY_MS, UNANSWERED_RETRY_MS } from './typingHold';
+import type { Timers } from './unrefTimers';
 
 /**
  * The question the host asks a page before it paints under a text control somebody has typed in: "may I repaint?" — and the
@@ -19,12 +20,6 @@ import { ANSWER_WAIT_MS, BUSY_RETRY_MS, UNANSWERED_RETRY_MS } from './typingHold
  * nothing about the page now.</p>
  */
 
-/** The timers a question lives on — the real ones in the host, a clock the test moves in a test. */
-export interface QuestionTimers {
-  set(run: () => void, ms: number): unknown;
-  clear(timer: unknown): void;
-}
-
 /** What a question needs from the view it is about. */
 export interface QuestionHost {
   /** Puts question number `n` to the page. */
@@ -34,13 +29,6 @@ export interface QuestionHost {
   /** Whether the document is on screen. A hidden one is not running its script and cannot answer. */
   visible(): boolean;
 }
-
-/** The host's own timers. */
-export const REAL_TIMERS: QuestionTimers = {
-  // Unref'd: the host never ends because of a timer, and a process that only tests a slot must not be held for the length of a hold.
-  set: (run, ms) => setTimeout(run, ms).unref(),
-  clear: (timer) => { clearTimeout(timer as NodeJS.Timeout); },
-};
 
 export class RepaintQuestion {
   private number = 0;
@@ -54,7 +42,7 @@ export class RepaintQuestion {
   /** How many questions in a row went unanswered — where on the back-off ladder the next wait is. */
   private misses = 0;
 
-  constructor(private readonly timers: QuestionTimers, private readonly host: QuestionHost) {}
+  constructor(private readonly timers: Timers, private readonly host: QuestionHost) {}
 
   /** Asks, unless a question is already in flight or the next one is being waited for. */
   start(): void {

@@ -25,7 +25,7 @@
  */
 
 import { SettlingFields, type SettleTimers } from './settlingFields';
-import { writeCount, type WriteCount } from './writeCount';
+import type { WriteSink } from './writeCount';
 
 /** How long to wait after the last keystroke before storing a typed field. */
 export const SETTLE_MS = 300;
@@ -73,15 +73,14 @@ export interface SettledWritesOptions<C> {
   /** Overridable so a test can drive the timers it created. */
   readonly setTimer?: (run: () => void, ms: number) => unknown;
   readonly clearTimer?: (timer: unknown) => void;
-  /** The count of writes over all the queues (`writeCount.ts`); the shared one unless a test gives its own. */
-  readonly count?: WriteCount;
+  /** Told of every write queued here, for the count the render of the provider that waits for this queue keeps (`writeCount.ts`). */
+  readonly count?: WriteSink;
 }
 
 export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<C> {
   /** The redraws in flight: `flush` waits for them, `settleForPaint` never does. */
   const redrawing = new Set<Promise<void>>();
   const options: SettledWritesOptions<C> = { ...given, render: () => tracked(redrawing, given.render) };
-  const count = options.count ?? writeCount;
   /** The WRITES, one after another — and nothing else: no redraw is ever part of this chain. */
   let working: Promise<void> = Promise.resolve();
 
@@ -110,7 +109,7 @@ export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<
 
   return {
     queue(command: C): Promise<void> {
-      count.note();
+      options.count?.note();
       const field = options.fieldOf(command);
       if (field !== undefined) {
         return settling.settle(field, command);

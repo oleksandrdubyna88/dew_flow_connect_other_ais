@@ -4,6 +4,7 @@ import { webviewNonce } from './webviewNonce';
 import { rowsAfter, rowsOf, viewOf } from './phrasesEdit';
 import { phraseEdit, phraseRepaints, phrasesHtml, type PhraseCommand } from './phrasesPage';
 import { settledWrites } from './settledWrites';
+import { CountForwarder, type WriteCount } from './writeCount';
 import { refusalFor, reportRefusal, saveSetting } from './sideConfig';
 import { isTextControl } from './textControls';
 import { applyTextControl, appliedTextControl, pushTextControlsTo } from './textControlsHost';
@@ -151,7 +152,16 @@ function saveFailed(error: unknown): void {
   console.error('[coai] phrases tab: a phrase could not be saved', error);
 }
 
+const counted = new CountForwarder();
+
+/** The count of writes of the provider whose render reads the phrases and so waits for this queue. */
+export const countPhraseWrites = (count: WriteCount): void => { counted.bind(count); };
+
+/** Whatever is still settling, written before a paint reads the phrases. */
+export const settlePhraseEdits = (): Promise<void> => writes.settleForPaint();
+
 const writes = settledWrites<PhraseCommand>({
+  count: counted,
   apply,
   render,
   report: saveFailed,
