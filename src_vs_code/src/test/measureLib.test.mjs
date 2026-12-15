@@ -310,3 +310,25 @@ test('research/RESULTS_v2_start.md ends with the table whose header is the one a
   assert.match(lines[headerAt + 1], /^\|(---\|){9}$/, 'the separator follows the header');
   assert.ok(lines.slice(headerAt + 2).every((line) => line.startsWith('| ')), 'only rows follow the table: it is the last thing in the file');
 });
+
+// ── E2 s4 t1 d2: the saved-sessions module is not loaded before the real menu works ──────────────────────────────────────────────────────────────────────────────
+
+test('E2 s4 t1 d2: a sample whose marks show moduleEval:sessions before menuReady is a sample with a problem that names the module; after menuReady, or never, it is clean', () => {
+  const before = deriveSample(raw({ m2: 900, extra: [{ name: 'moduleEval:sessions', at: T0 + 500 }] }));
+  assert.equal(before.problems.length, 1);
+  assert.match(before.problems[0], /moduleEval:sessions/u);
+  assert.match(before.problems[0], /before menuReady/u);
+
+  assert.deepEqual(deriveSample(raw({ m2: 900, extra: [{ name: 'moduleEval:sessions', at: T0 + 1500 }] })).problems, [], 'loaded after the menu works: fine');
+  assert.deepEqual(deriveSample(raw({ m2: 900 })).problems, [], 'never loaded: fine');
+  assert.deepEqual(deriveSample(raw({ m2: 900, extra: [{ name: 'moduleEval:sessions', at: T0 - 200 }] })).problems, [], 'a mark older than the driver clock is another run\'s');
+});
+
+test('E2 s4 t1 d2: the package.json default of the Saved sessions view is collapsed, so the sidebar does not read creds while the menu is drawn', async () => {
+  const { readFileSync } = await import('node:fs');
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  const views = Object.values(manifest.contributes.views).flat();
+  const sessions = views.find((one) => one.id === 'coai.sessions');
+
+  assert.equal(sessions?.visibility, 'collapsed');
+});

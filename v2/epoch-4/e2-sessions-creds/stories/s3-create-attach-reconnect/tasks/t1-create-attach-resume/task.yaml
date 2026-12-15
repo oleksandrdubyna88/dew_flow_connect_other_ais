@@ -1,8 +1,9 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t1-create-attach-resume
-title: "The three commands: a session entry made from checked fields only, attach through creds, resume with the id of the Claude session"
+title: "The commands: a coai record made from checked fields only, attach through creds, resume with the id of the Claude session, remove"
 kind: code
 complexity: 6
+status: in-progress  # 2026-12-12: d1 reworded by the owner (option b, ledger entry 3.2): create = creds_open_terminal + a record in coai storage written after the terminal opened; built and tested (sessionRecords.ts, sessionCommands.ts, the tree, the remove command); the real answer is the owner's pass (s4 t2). Earlier: 2026-12-06: attach and resume use the real shape: creds_open_terminal of the HOST entry with session, sessionMode and, for a new session, the structured `start` (claude, the resume id, the folder) read from the saved command (create-or-attach for a person, attach-only and no start for the reconnect); the Claude session id is the `resume` field, so d3 holds as far as the id is known: the id read, else the one of the coai record, else the one in the saved command, else none and the message says so (d4: "no session id read" is read as no id from any of these three sources; the view has no reader yet, so it passes none). Re-review 2026-12-12: the record is provisional: written when its terminal has stayed up 15 seconds, was shown again by creds (reused, at once) or ended cleanly before that, and dropped with the reason on a failing exit code, a refusal that no retry mends ends the reconnect at once, a host entry that this machine lacks gives the row "host not found on this machine"; all built and tested. Not met: d2 as originally worded (the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]`, not `Creds: <host> / <session>`; the readers of credsSession.ts and terminalReattach.ts now recognise the new title, the remote read of the session cannot use it: an entry name is no ssh host), and a Claude session id from the chat reader (readRemoteSession lives in the chat bundle and needs ssh). The real answer waits for the creds release
 dependsOn: []
 parallel: false
 security: true
@@ -14,12 +15,12 @@ files:
   - src_vs_code/src/test/sessionCommands.test.ts
 dod:
   - id: d1
-    item: "red first; create calls creds_create for a terminal entry in the sessions folder; its command is built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID; free text never reaches the command"
+    item: "red first; create opens the session through creds_open_terminal of the host entry and, only after creds answers that the terminal opened, saves a record in coai's own storage (owner 2026-12-12, option b: no creds_create); the call and the record are built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID; free text never reaches a call"
   - id: d2
-    item: "attach opens the entry through the tool that the spike chose; the terminal has the name Creds: <host> / <session>, so the existing readers of credsSession.ts and terminalReattach.ts work on it"
+    item: "attach opens the HOST entry through creds_open_terminal with session and sessionMode; the terminal is titled Creds SSH: [folder / ]<entry> [<session>] and is found by the terminal of the answer, so the existing readers of credsSession.ts and terminalReattach.ts work on it"
   - id: d3
     item: "resume takes the session id from the existing reader of the Claude session (readRemoteSession of remoteSessionHost.ts) and adds it as the resume id; when no id is read, it attaches without one and says so"
   - id: d4
-    item: "the fallback is tested: with no session id read, the command line has no resume part, the terminal attaches, and the message says that no id was found"
+    item: "the fallback is tested: with no session id read, the start has no resume field, the terminal attaches, and the message says that no id was found"
   - id: d5
-    item: "a refusal of creds (the person said no, the folder has no create right) is shown with its hint and changes nothing in the tree"
+    item: "a refusal of creds (the person said no, the host entry is not open to agents) is shown with its error and hint, writes no record and changes nothing in the tree"

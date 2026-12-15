@@ -1,5 +1,6 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-run-and-record
+status: done  # RESULTS_s1_spike.md: d1, d2 done. d3: the file says the drop gives no usable signal (the terminal stays open; only the ssh exit code via shell integration); the lead asked the owner, who decided 2026-12-05 "creds change first" (its own repo, PR and release, outside this epic), so R1 does not apply. d4: not triggered, a 1968 byte PNG has an equal hash (lead decision in the file)
 title: "The run on the owner's Windows with a WSL or VM host, recorded as facts and as the rules the product may rely on"
 kind: measure
 complexity: 3
