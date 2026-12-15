@@ -397,23 +397,31 @@ const identityOf = (leaf: SessionLeaf): string => (leaf.hostEntryId === '' ? lea
  * folders, and when that does not decide, neither row is called open.
  */
 function stated(placed: Placed): void {
-  const open = placed.open ?? [];
-  const leaves = [...placed.vms.values()].flatMap((group) => [...group.users.values()].flatMap((user) => user.leaves));
-  const identities = new Map<string, RowIdentity>();
-  for (const one of leaves) {
-    if (one.kind === 'session') {
-      identities.set(identityOf(one), { key: identityOf(one), terminal: one.terminal, folder: one.hostFolder });
-    }
-  }
-  const named = new Set(open.flatMap((name) => uniqueTitleMatch(name, [...identities.values()])?.key ?? []));
+  const named = namedSessions(placed);
   for (const group of placed.vms.values()) {
     for (const user of group.users.values()) {
       user.leaves.forEach((one, at) => {
-        if (one.kind === 'session' && named.has(identityOf(one))) {
-          user.leaves[at] = { ...one, state: 'open-here' };
-        }
+        user.leaves[at] = one.kind === 'session' && named.has(identityOf(one)) ? { ...one, state: 'open-here' } : one;
       });
     }
+  }
+}
+
+/** The sessions (by identity) that the title of an open terminal names. */
+function namedSessions(placed: Placed): ReadonlySet<string> {
+  const identities = new Map<string, RowIdentity>();
+  for (const group of placed.vms.values()) {
+    for (const user of group.users.values()) {
+      user.leaves.forEach((one) => { addIdentity(identities, one); });
+    }
+  }
+
+  return new Set((placed.open ?? []).flatMap((name) => uniqueTitleMatch(name, [...identities.values()])?.key ?? []));
+}
+
+function addIdentity(identities: Map<string, RowIdentity>, leaf: SessionLeaf | TextLeaf): void {
+  if (leaf.kind === 'session') {
+    identities.set(identityOf(leaf), { key: identityOf(leaf), terminal: leaf.terminal, folder: leaf.hostFolder });
   }
 }
 

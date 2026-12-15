@@ -202,17 +202,22 @@ export class ProvisionalRecords {
   private closed(closing: TerminalLike): void {
     const found = uniqueTitleMatch(closing.name, [...this.waiting.entries()].map(([key, held]) => ({ key, terminal: held.terminal, folder: held.pending.hostFolder })));
     if (found === undefined) {
-      const writing = uniqueTitleMatch(closing.name, [...this.confirming.entries()].map(([watch, one]) => ({ watch, terminal: one.terminal, folder: one.folder })));
-      const one = writing === undefined ? undefined : this.confirming.get(writing.watch);
-      if (writing !== undefined && one !== undefined) {
-        this.confirming.set(writing.watch, { ...one, closes: [...one.closes, closing] });
-      }
+      this.keepWhileWriting(closing);
 
       return;
     }
     const held = this.forget(found.key);
     if (held !== undefined) {
       this.settle(held, closing.exitStatus?.code);
+    }
+  }
+
+  /** The close of a terminal whose record is being written: kept for after the arming (only for the one confirmation that the title names). */
+  private keepWhileWriting(closing: TerminalLike): void {
+    const writing = uniqueTitleMatch(closing.name, [...this.confirming.entries()].map(([watch, one]) => ({ watch, terminal: one.terminal, folder: one.folder })));
+    const one = writing === undefined ? undefined : this.confirming.get(writing.watch);
+    if (writing !== undefined && one !== undefined) {
+      this.confirming.set(writing.watch, { ...one, closes: [...one.closes, closing] });
     }
   }
 

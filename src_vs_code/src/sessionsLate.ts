@@ -107,6 +107,13 @@ function sameValue(left: unknown, right: unknown): boolean {
   return left === right;
 }
 
+/** The key of the host entry and session that a late answer of `creds_open_terminal` names, or `undefined` when it is no such answer. */
+function keyOfCall(late: Late): string | undefined {
+  const named = late.tool === 'creds_open_terminal' ? textsOf(late.args, ['entry', 'session']) : undefined;
+
+  return named === undefined ? undefined : keyOf(named[0], named[1]);
+}
+
 /** Whether a late answer answers the call that sent `expected`: the same arguments, the start and its resume id included. An open of the same host entry and session that sent other arguments is another request. */
 const answers = (expected: Expected, args: Late['args']): boolean => sameValue(expected.args, args);
 
@@ -178,22 +185,22 @@ export class LateOpens {
 
   /** The create that `late` answered is over (a refusal, an old creds, an answer that is not understood): a later late answer for them is another call's. Another open of the same host entry and session is not that create. */
   private retire(late: Late): void {
-    const named = late.tool === 'creds_open_terminal' ? textsOf(late.args, ['entry', 'session']) : undefined;
-    const own = named === undefined ? undefined : this.creates.get(keyOf(named[0], named[1]));
-    if (named !== undefined && own !== undefined && answers(own, late.args)) {
-      this.creates.delete(keyOf(named[0], named[1]));
+    const key = keyOfCall(late);
+    if (key !== undefined && this.expectedBy(key, late.args) !== undefined) {
+      this.creates.delete(key);
     }
   }
 
-  private reconcile(opened: Opened, args: Late['args']): void {
-    const own = this.creates.get(keyOf(opened.entry, opened.session));
-    const create = own !== undefined && answers(own, args) ? own : undefined;
-    const record = create === undefined ? undefined : recordOfInput(create.input);
-    if (record !== undefined) {
-      this.creates.delete(keyOf(opened.entry, opened.session));
-      this.deps.provisional.start({ record, reused: opened.reused, started: opened.started, ...(create?.input.hostFolder === undefined ? {} : { hostFolder: create.input.hostFolder }) }, opened.terminal);
-      this.deps.say(LATE_CREATED_SENTENCE(opened.terminal));
+  /** The create under `key` when the answer that carries `args` is the answer of its call, else `undefined`. */
+  private expectedBy(key: string, args: Late['args']): Expected | undefined {
+    const own = this.creates.get(key);
 
+    return own !== undefined && answers(own, args) ? own : undefined;
+  }
+
+  private reconcile(opened: Opened, args: Late['args']): void {
+    const create = this.expectedBy(keyOf(opened.entry, opened.session), args);
+    if (create !== undefined && this.provisionalFrom(create, opened)) {
       return;
     }
     const row = this.deps.rowKeyOf(opened.entry, opened.session);
@@ -201,5 +208,19 @@ export class LateOpens {
       this.deps.attached(row, opened.session, opened.terminal, opened.started);
     }
     this.deps.say(LATE_OPENED_SENTENCE(opened.terminal));
+  }
+
+  /** The create that was waited for opened late: it becomes a provisional record with that terminal. `false` when its input makes no record. */
+  private provisionalFrom(create: Expected, opened: Opened): boolean {
+    const record = recordOfInput(create.input);
+    if (record === undefined) {
+      return false;
+    }
+    this.creates.delete(keyOf(opened.entry, opened.session));
+    const folder = create.input.hostFolder;
+    this.deps.provisional.start({ record, reused: opened.reused, started: opened.started, ...(folder === undefined ? {} : { hostFolder: folder }) }, opened.terminal);
+    this.deps.say(LATE_CREATED_SENTENCE(opened.terminal));
+
+    return true;
   }
 }

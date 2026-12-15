@@ -1,5 +1,5 @@
 import type { Clock } from './credsMcpSession';
-import { uniqueTitleMatch } from './credsSessionContract';
+import { uniqueTitleMatch, type TitleIdentity } from './credsSessionContract';
 import { classifyClose, endedMessage, SessionReconnect, stoppedMessage, type AttachResult, type CloseKind } from './sessionReconnect';
 
 /**
@@ -83,6 +83,15 @@ interface Tracked {
   stoppedBecause: string;
   /** Counts the attaches by hand ({@link SessionsReconnector.attached}): an automatic attach that began before the latest one does not change the tracking when it answers. */
   handAttaches: number;
+}
+
+/** What two rows of one session share (its host entry and name); a session with no host entry id stands for its row. */
+const identityOf = (key: string, tracked: Tracked): string => (tracked.host === undefined ? key : `${tracked.host.hostEntryId}/${tracked.label}`);
+
+/** A tracked session as the title of a terminal can name it. */
+interface Candidate extends TitleIdentity {
+  readonly key: string;
+  readonly tracked: Tracked;
 }
 
 /** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
@@ -201,16 +210,20 @@ export class SessionsReconnector {
    * name) are one candidate.
    */
   private find(name: string): [string, Tracked] | undefined {
-    const candidates = new Map<string, { readonly key: string; readonly tracked: Tracked; readonly terminal: string; readonly folder: string | undefined }>();
-    for (const [key, tracked] of this.machines) {
-      const identity = tracked.host === undefined ? key : `${tracked.host.hostEntryId}/${tracked.label}`;
-      if (!candidates.has(identity)) {
-        candidates.set(identity, { key, tracked, terminal: tracked.terminal, folder: tracked.host?.folder });
-      }
-    }
-    const found = uniqueTitleMatch(name, [...candidates.values()]);
+    const found = uniqueTitleMatch(name, this.candidates());
 
     return found === undefined ? undefined : [found.key, found.tracked];
+  }
+
+  /** The tracked sessions as a title can tell them apart: one candidate for each session (host entry and name); a session with no host entry id stands for its row. */
+  private candidates(): readonly Candidate[] {
+    const bySession = new Map<string, Candidate>();
+    for (const [key, tracked] of this.machines) {
+      const identity = identityOf(key, tracked);
+      bySession.set(identity, bySession.get(identity) ?? { key, tracked, terminal: tracked.terminal, folder: tracked.host?.folder });
+    }
+
+    return [...bySession.values()];
   }
 
   private kindOf(key: string, terminal: TerminalLike): CloseKind {
