@@ -141,25 +141,30 @@ function readToken(command: string, at: number): { readonly token: Token; readon
   return operator === undefined ? readWord(command, at) : { token: { text: operator, quoted: false, assignment: false }, end: at + operator.length };
 }
 
+/** Where white space, a line continuation or a comment that starts at `at` ends; `undefined` when none does. A continuation at the start of a word is no word (inside a word it joins the halves); an unquoted # at the start of a word is a comment up to the newline. */
+function skippedAt(command: string, at: number): number | undefined {
+  if (isSpace(command[at])) {
+    return at + 1;
+  }
+
+  return command[at] === '#' ? commentEnd(command, at) : command.startsWith('\\\n', at) ? at + 2 : undefined;
+}
+
+/** Where the comment that starts at `at` ends: at its newline (which is not part of it), or at the end of the text. */
+function commentEnd(command: string, at: number): number {
+  const newline = command.indexOf('\n', at);
+
+  return newline < 0 ? command.length : newline;
+}
+
 /** What the reading found at `at`: a word, an operator (or white space, with no token) and where it ends; `undefined` when a piece of a word is not closed. */
 function stepAt(command: string, at: number): { readonly token: Token | undefined; readonly end: number } | undefined {
   if (command[at] === '\n') {
     return { token: NEWLINE_TOKEN, end: at + 1 };
   }
-  if (isSpace(command[at])) {
-    return { token: undefined, end: at + 1 };
-  }
-  // At the start of a word, a line continuation is no word (inside a word it joins the halves), and an unquoted # starts a comment up to the newline.
-  if (command.startsWith('\\\n', at)) {
-    return { token: undefined, end: at + 2 };
-  }
-  if (command[at] === '#') {
-    const newline = command.indexOf('\n', at);
+  const skipped = skippedAt(command, at);
 
-    return { token: undefined, end: newline < 0 ? command.length : newline };
-  }
-
-  return readToken(command, at);
+  return skipped === undefined ? readToken(command, at) : { token: undefined, end: skipped };
 }
 
 /** The words of a command: split at white space and at operators outside quotes (an operator is a word of its own, a newline is a ';' word); a quote pair is removed, and a backslash keeps the next character. No expansion of any kind. The reading stops at a piece that is not closed. A trailing ';' (a newline at the end of the text) is no word. */
