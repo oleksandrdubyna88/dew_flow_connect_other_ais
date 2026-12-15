@@ -253,20 +253,32 @@ public sealed class BackupSupervisorTests
     [Theory]
     [InlineData("io")]
     [InlineData("denied")]
-    public async Task AReadThatIsRefusedAFewTimes_AsWindowsDoesWhileTheFileIsReplaced_IsTriedAgain_AndTheRunIsCurrent(string refusal)
+    public async Task AReadThatIsRefusedAFewTimes_AsWindowsDoesWhileTheFileIsReplaced_IsTriedAgain_AndTheStateIsRead(string refusal)
     {
         using var bed = await Make();
         var id = BackupKit.Id(5);
         PutRunning(bed, id);
         var calls = 0;
         Func<Exception> refuse = refusal == "io" ? () => new IOException("The process cannot access the file because it is being used by another process.") : () => new UnauthorizedAccessException("Access to the path is denied.");
-        var seams = new BackupWorkerSeams(KnownDead: _ => true, ReadText: RefusingThenReading(3, refuse, count => calls = count));
 
-        BackupStateStore.ReadStateSettled(bed.Layout, BackupWorker.StateWait, default, RefusingThenReading(3, refuse))!.Running!.RunId.Should().Be(id);
-        var current = BackupWorker.IsCurrent(BackupKit.Options(bed.Settings, id, seams));
+        var state = BackupStateStore.ReadStateSettled(bed.Layout, BackupWorker.StateWait, default, RefusingThenReading(3, refuse, count => calls = count));
 
-        current.Should().BeTrue("a refused read is waited out, not read as another run");
+        state!.Running!.RunId.Should().Be(id, "a refused read is waited out, not read as another run");
         calls.Should().Be(4, "three refusals and the read that worked");
+    }
+
+    [Fact]
+    public async Task AReadThatIsRefusedForTheWholeWindow_IsNull_AndAStateThatIsNotTheShapeIsNullAtOnce()
+    {
+        using var bed = await Make();
+        var clock = Stopwatch.StartNew();
+
+        BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMilliseconds(60), default, _ => throw new IOException("held")).Should().BeNull();
+        clock.Elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(55), "the window was waited out");
+
+        clock.Restart();
+        BackupStateStore.ReadStateSettled(bed.Layout, BackupWorker.StateWait, default, _ => "{ not json").Should().BeNull();
+        clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "a damaged file does not get better by waiting");
     }
 
     [Fact]
@@ -294,17 +306,33 @@ public sealed class BackupSupervisorTests
     public async Task ACancelledWorker_DoesNotSitOutTheWaitForAStateFile()
     {
         using var bed = await Make();
-        var id = BackupKit.Id(5);
-        var seams = new BackupWorkerSeams(KnownDead: _ => true, ReadText: _ => throw new IOException("held"));
+        PutRunning(bed, BackupKit.Id(5));
+        using var held = new FileStream(bed.Layout.State, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(40));
         var clock = Stopwatch.StartNew();
 
-        var wait = () => BackupWorker.IsCurrent(BackupKit.Options(bed.Settings, id, seams), cancel.Token);
+        var wait = () => BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(5)), cancel.Token);
 
         wait.Should().Throw<OperationCanceledException>();
         clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "the wait ends with the token, not at the end of its window");
-        var alreadyCancelled = () => BackupStateStore.ReadStateSettled(bed.Layout, TimeSpan.FromMinutes(5), new CancellationToken(canceled: true), _ => throw new IOException("held"));
-        alreadyCancelled.Should().Throw<OperationCanceledException>("a five-minute window does not outlive a cancelled token");
+    }
+
+    [Fact]
+    public async Task ACancelledToken_ComesBeforeTheAnswerOfAWindowThatRanOut()
+    {
+        using var bed = await Make();
+        using var cancel = new CancellationTokenSource();
+        var read = () => BackupStateStore.ReadStateSettled(
+            bed.Layout,
+            TimeSpan.Zero,
+            cancel.Token,
+            _ =>
+            {
+                cancel.Cancel();
+                throw new IOException("held");
+            });
+
+        read.Should().Throw<OperationCanceledException>("the token was cancelled during the read; that is the answer, not a state that could not be read");
     }
 
     [Fact]

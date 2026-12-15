@@ -6,8 +6,7 @@ namespace CoaiMcp.Server;
 /// <param name="At">Called with the name of each step AFTER it ends (<c>folder-checked</c>, <c>cleaned</c>, <c>snapshot</c>, <c>listed</c>, <c>planned</c>, <c>partial-made</c>, <c>copied:N</c>, <c>manifest-written</c>, <c>complete-written</c>, <c>publish-start</c> (after the last check, before the rename), <c>renamed</c>). A test throws from it to stop the run there, or waits in it.</param>
 /// <param name="IsCurrent">Whether this run is still the current one; the product reads the run id in <c>state.json</c>.</param>
 /// <param name="KnownDead">Whether the worker of an earlier run is known dead; the product asks the operating system.</param>
-/// <param name="ReadText">How the worker reads <c>state.json</c> when it asks whether it is current; a test makes it refuse like Windows does. The product reads the file.</param>
-internal sealed record BackupWorkerSeams(Action<string>? At = null, Func<bool>? IsCurrent = null, Func<BackupRunning?, bool>? KnownDead = null, BackupCopySeams? Copy = null, Func<string, string>? ReadText = null);
+internal sealed record BackupWorkerSeams(Action<string>? At = null, Func<bool>? IsCurrent = null, Func<BackupRunning?, bool>? KnownDead = null, BackupCopySeams? Copy = null);
 
 /// <summary>What a worker needs: the settings, the run id, a clock and the folder seams.</summary>
 internal sealed record BackupWorkerOptions(BackupSettings Settings, string RunId, TimeProvider Clock, BackupFolderSeams Folder, TimeSpan BeatEvery)
@@ -244,7 +243,7 @@ internal static class BackupWorker
     internal static bool IsCurrent(BackupWorkerOptions options, CancellationToken ct = default) =>
         options.Seams.IsCurrent is { } custom
             ? custom()
-            : BackupStateStore.ReadStateSettled(options.Layout, StateWait, ct, options.Seams.ReadText)?.Running?.RunId == options.RunId;
+            : BackupStateStore.ReadStateSettled(options.Layout, StateWait, ct)?.Running?.RunId == options.RunId;
 
     /// <summary>How long a state file that cannot be read is waited for (the window of every move over a held file).</summary>
     internal static readonly TimeSpan StateWait = CoaiMcp.Runners.Files.AtomicFile.SharingRetry;
