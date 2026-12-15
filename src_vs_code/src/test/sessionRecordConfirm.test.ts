@@ -162,10 +162,32 @@ test('a record that cannot be written (a rejected write, or a store that refuses
       r.clock.advance(CONFIRM_MS);
       await flush();
 
-      assert.deepEqual(r.said, [notWrittenMessage('work')], `reused ${reused}: the person is told that the session was not saved`);
+      assert.deepEqual(r.said, [notWrittenMessage('work', true)], `reused ${reused}: the person is told that the session was not saved`);
       assert.equal(r.redraws(), 0, 'an unsaved record is not confirmed, so the reconnect is never armed for it');
     }
   }
+});
+
+test('the not-saved message follows the real state of the terminal: it says the terminal stays open only while it is open, and says it has closed after a close before or during the write', async () => {
+  assert.match(notWrittenMessage('work', true), /terminal stays open/u);
+  assert.doesNotMatch(notWrittenMessage('work', false), /stays open/u);
+  assert.match(notWrittenMessage('work', false), /terminal has closed/u);
+
+  const early = rig(() => Promise.resolve(false));
+  early.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  early.close(TITLE, { code: 0, reason: 2 });
+  await flush();
+  assert.deepEqual(early.said, [notWrittenMessage('work', false)], 'a clean close before the confirm time, then a write that fails');
+
+  let finish: (written: boolean) => void = () => undefined;
+  const during = rig(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  during.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  during.clock.advance(CONFIRM_MS);
+  await flush();
+  during.close(TITLE, { code: 255, reason: 2 });
+  finish(false);
+  await flush();
+  assert.deepEqual(during.said, [notWrittenMessage('work', false)], 'a close during the write, then a write that fails');
 });
 
 test('a close that arrives while the record is being written is kept and delivered after the confirmation, so the reconnect that is armed then sees it', async () => {

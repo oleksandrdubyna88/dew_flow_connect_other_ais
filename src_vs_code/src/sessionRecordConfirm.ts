@@ -65,8 +65,9 @@ const reasonOf = (code: number, started: boolean): string => (code === 255 ? 'ss
 export const droppedMessage = (name: string, code: number, started: boolean): string =>
   `The session “${name}” was not saved: its terminal ended with exit code ${code} within ${CONFIRM_MS / 1000} seconds. ${reasonOf(code, started)}`;
 
-/** The ONE message when a record could not be written: the session is not saved. */
-export const notWrittenMessage = (name: string): string => `The session “${name}” was not saved: coai could not write its record. The terminal stays open; create the session again to save it.`;
+/** The ONE message when a record could not be written: the session is not saved. It says what became of the terminal: still open, or closed before or during the write. */
+export const notWrittenMessage = (name: string, terminalOpen: boolean): string =>
+  `The session “${name}” was not saved: coai could not write its record. ${terminalOpen ? 'The terminal stays open' : 'The terminal has closed'}; create the session again to save it.`;
 
 /** A record that is being written and handed over: the closes of its terminal that came meanwhile. */
 interface Confirming {
@@ -134,13 +135,18 @@ export class ProvisionalRecords {
         await this.deps.confirmed({ record: held.pending.record, terminal: held.terminal, alive, started: held.pending.started });
         watch.closes.forEach((terminal) => { this.deps.closedWhileConfirming(terminal); });
       } else {
-        this.deps.say(notWrittenMessage(held.pending.record.sessionName));
+        this.notWritten(held.pending.record.sessionName, alive, watch);
       }
     } catch {
-      this.deps.say(notWrittenMessage(held.pending.record.sessionName));
+      this.notWritten(held.pending.record.sessionName, alive, watch);
     } finally {
       this.confirming.delete(watch);
     }
+  }
+
+  /** The record could not be written: the person is told, and the words follow the terminal's real state (open only when it was alive at the start and nothing has closed it since). */
+  private notWritten(name: string, alive: boolean, watch: Confirming): void {
+    this.deps.say(notWrittenMessage(name, alive && watch.closes.length === 0));
   }
 
   /** A terminal closed: when it is one of the waiting sessions', a failing number drops the record, anything else confirms it; when its record is being written, the close is kept for after the arming. */
