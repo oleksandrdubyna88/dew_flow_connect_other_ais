@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
 import { CredsSession, linesAfter, type Clock } from '../credsMcpSession';
-import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
+import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, readLine, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
 import { ownedTemp } from './ownedTemp';
@@ -841,4 +841,20 @@ childTest('E2S-9c: the line measure takes a chunk of any number of lines (no arg
   assert.deepEqual(linesAfter(3, 'xy'), { longest: 5, tail: 5 }, 'no newline: the open line grows');
   assert.deepEqual(linesAfter(3, 'xy\n'), { longest: 5, tail: 0 }, 'a newline closes it and it still counts with what came before');
   assert.deepEqual(linesAfter(0, ''), { longest: 0, tail: 0 });
+});
+
+// ── Review WIRE (2026-12-15): findings of the third round on the wire of the creds client ────────────────────────────────────────────────────────────────────────
+
+childTest('WIRE-8: a line that is not a JSON-RPC 2.0 message (no `jsonrpc`, or another version) answers nothing: the call is settled by the 2.0 answer for the same id that follows it', async (t) => {
+  const { client } = rig(t, [`--list=${b64(ENTRIES)}`, '--unversioned=creds_list']);
+
+  const outcome = await client.call('creds_list').result;
+
+  assert.deepEqual(outcome, { kind: 'ok', body: ENTRIES }, 'the answer of the call is the 2.0 one, not the object that carried no version');
+});
+
+test('WIRE-8: a request of the server needs the version too; the same lines with `jsonrpc: "2.0"` are read (the positive control)', () => {
+  const lines = [{ id: 1, method: 'roots/list' }, { jsonrpc: '1.0', id: 1, method: 'roots/list' }, { id: 1, result: {} }, { jsonrpc: '2', id: 1, error: { code: -1, message: 'x' } }];
+  assert.deepEqual(lines.map((line) => readLine(JSON.stringify(line)).kind), ['ignored', 'ignored', 'ignored', 'ignored']);
+  assert.deepEqual([{ jsonrpc: '2.0', id: 1, method: 'roots/list' }, { jsonrpc: '2.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 1, error: { code: -1, message: 'x' } }].map((line) => readLine(JSON.stringify(line)).kind), ['request', 'result', 'error']);
 });

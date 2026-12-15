@@ -103,14 +103,18 @@ function parse(line: string): { readonly value: unknown } | undefined {
   }
 }
 
-/** Reads one stdout line of the child. A line that is not a JSON-RPC message is `ignored`: it matches no call, and a deadline ends the call it was for. */
+/** Reads one stdout line of the child. A line that is not a JSON-RPC 2.0 message (not JSON, not an object, or no `jsonrpc: "2.0"`) is `ignored`: it matches no call, and a deadline ends the call it was for. */
 export function readLine(line: string): WireMessage {
   const parsed = parse(line);
 
   return parsed !== undefined && isObject(parsed.value) ? messageOf(parsed.value) : IGNORED;
 }
 
-const messageOf = (message: Record<string, unknown>): WireMessage => asRequest(message) ?? asError(message) ?? asResult(message) ?? IGNORED;
+/** The version that every message of the wire carries: an object without it, or with another one, is not a message of this protocol. */
+const JSONRPC_VERSION = '2.0';
+
+const messageOf = (message: Record<string, unknown>): WireMessage =>
+  (message.jsonrpc === JSONRPC_VERSION ? asRequest(message) ?? asError(message) ?? asResult(message) ?? IGNORED : IGNORED);
 
 /** The id and the reply that a message of the child is, when it answers one of our requests. */
 export function replyOf(message: WireMessage): { readonly id: number; readonly reply: Reply } | undefined {

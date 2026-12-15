@@ -36,6 +36,7 @@
 //   --exec-sha                creds_exec answers {stdout: "<sha256 of the PNG in its printf line>  <file>", exitCode: 0} (the spike's PNG road)
 //   --overflow=<tool>         answers that tool with two million characters and no newline
 //   --padded=<tool>           answers that tool with a VALID line of 1,048,570 spaces and then, in a second write, the JSON with ten more spaces: a completed line of 1,048,580 characters
+//   --unversioned=<tool>      before the real answer to that tool, writes two lines that are NOT JSON-RPC 2.0 answers: one with no `jsonrpc` member and one with `jsonrpc: "1.0"`, both for the same id (a client must ignore them)
 //   --ignore-eof              does not end when its stdin ends (a child that ignores the end of stdin)
 //   --life=<ms>               exits by itself (code 4) after <ms> milliseconds, so a test that forgets to stop it leaves nothing running
 //                             (the records of a tools/call also hold `commandSha256`, the sha256 of its `command` argument or of `fields.command`, never the text)
@@ -249,6 +250,10 @@ function answer(id, name) {
     busy = false;
 
     return;
+  }
+  if (options.unversioned === name) {
+    const bogus = text({ bogus: true });
+    process.stdout.write(`${JSON.stringify({ id, result: bogus })}\n${JSON.stringify({ jsonrpc: '1.0', id, result: bogus })}\n`);
   }
   send({ id, result: text(body(name, argsById.get(id))) });
   argsById.delete(id);
