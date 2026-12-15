@@ -518,6 +518,22 @@ test('E2S-13b: stop() answers only when the tree is gone, also when the child it
   assert.equal(alive(grandchild), false, 'the descendant ended before stop() answered');
 });
 
+test('E2S-13d: a child that died in a call and left a descendant is not forgotten when the next call starts a new child: stop() answers only when that old tree is gone too', async (t) => {
+  const { client, received } = rig(t, ['--grandchild', '--die-on=creds_list', `--folders=${b64([])}`]);
+  await client.call('creds_folders').result;
+  await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
+  const { child, grandchild } = tree(received);
+  assert.equal((await client.call('creds_list').result).kind, 'failed', 'the first child exited in the call');
+  await gone('the first child', child);
+
+  assert.equal((await client.call('creds_folders').result).kind, 'ok', 'the next call started a new child');
+  await client.stop();
+
+  assert.equal(alive(grandchild), false, 'the descendant of the child that was replaced ended too');
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.equal((client as unknown as { readonly retiring: readonly unknown[] }).retiring.length, 0, 'a session whose stop has finished is not kept: the list stays bounded');
+});
+
 test('E2S-13c: stop() also waits for a child that was let go of earlier (an initialize that timed out): its tree is gone when stop() answers', async (t) => {
   const { client, clock, received } = rig(t, ['--silent', '--grandchild', '--ignore-term']);
   const call = client.call('creds_list');

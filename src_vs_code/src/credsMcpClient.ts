@@ -95,13 +95,19 @@ function startFailed(reason: string, cure: string): CredsOutcome {
   return code === undefined || code === 'ENOENT' ? failed('absent', cure) : failed('not-started', code);
 }
 
+/** A session that was let go of: its stop, which answers when its tree is gone. */
+interface Retired {
+  readonly stopped: Promise<void>;
+}
+
 export class CredsMcpClient {
   private readonly facts: CredsSpikeFacts;
   private readonly clock: Clock;
   private session: Promise<CredsSession | CredsOutcome> | undefined;
   private live: CredsSession | undefined;
   /** Sessions that were let go of (a failed handshake, a dropped one) and whose tree may still be on its way out: `stop()` waits for them. Ended ones leave it each time a session is let go of. */
-  private retiring: readonly CredsSession[] = [];
+  /** The sessions that were let go of, each with its stop that is under way: kept until that stop has finished (the tree is gone), so `stop()` waits for it, and then removed. */
+  private retiring: readonly Retired[] = [];
   private tail: Promise<unknown> = Promise.resolve();
   private nextId = 1;
   private ahead = 0;
@@ -179,7 +185,7 @@ export class CredsMcpClient {
    * editor host may stop before a timer fires, so a child that ignores SIGTERM must not be left to one.
    */
   public stop(): Promise<void> {
-    const ended = [...this.retiring, ...(this.live === undefined ? [] : [this.live])].map((session) => session.stop());
+    const ended = [...this.retiring.map((one) => one.stopped), ...(this.live === undefined ? [] : [this.live.stop()])];
     this.closeAll();
 
     return Promise.all(ended).then(() => undefined);
@@ -375,8 +381,16 @@ export class CredsMcpClient {
     return names === undefined || listed.kind !== 'result' ? undefined : { names, arguments: toolArgumentNames(listed.result) };
   }
 
+  /** Ends the tree of a session that is let go of, also when its leader has exited and a descendant may still run; it stays listed until that has finished. */
+  private retire(session: CredsSession): void {
+    const retired: Retired = { stopped: session.stop() };
+    const done = (): void => { this.retiring = this.retiring.filter((one) => one !== retired); };
+    this.retiring = [...this.retiring, retired];
+    void retired.stopped.then(done, done);
+  }
+
   private forget(session: CredsSession): void {
-    this.retiring = [...this.retiring.filter((one) => !one.isEnded), ...(session.isEnded ? [] : [session])];
+    this.retire(session);
     if (this.live === session) {
       this.live = undefined;
       this.session = undefined;
