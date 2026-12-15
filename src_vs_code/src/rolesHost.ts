@@ -137,7 +137,7 @@ interface QueuedEdit {
 const counted = new CountForwarder();
 
 /** The count of writes of the provider whose render waits for this queue. */
-export const countRoleWrites = (count: WriteCount): void => { counted.bind(count); };
+export const countRoleWrites = (count: WriteCount): (() => void) => counted.bind(count);
 
 const writes = settledWrites<QueuedEdit>({
   count: counted,

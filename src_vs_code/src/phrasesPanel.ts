@@ -155,7 +155,7 @@ function saveFailed(error: unknown): void {
 const counted = new CountForwarder();
 
 /** The count of writes of the provider whose render reads the phrases and so waits for this queue. */
-export const countPhraseWrites = (count: WriteCount): void => { counted.bind(count); };
+export const countPhraseWrites = (count: WriteCount): (() => void) => counted.bind(count);
 
 /** Whatever is still settling, written before a paint reads the phrases. */
 export const settlePhraseEdits = (): Promise<void> => writes.settleForPaint();

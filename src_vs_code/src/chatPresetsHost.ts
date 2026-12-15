@@ -178,7 +178,7 @@ async function redrawAll(): Promise<void> {
 const counted = new CountForwarder();
 
 /** The count of writes of the provider whose render waits for this queue. */
-export const countChatPresetWrites = (count: WriteCount): void => { counted.bind(count); };
+export const countChatPresetWrites = (count: WriteCount): (() => void) => counted.bind(count);
 
 const writes = settledWrites<PresetCommand>({
   count: counted,

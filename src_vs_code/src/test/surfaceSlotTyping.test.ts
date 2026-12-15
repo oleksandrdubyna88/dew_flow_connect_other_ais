@@ -137,13 +137,24 @@ test('a page somebody typed in that went out of sight while it was asked is NOT 
   assert.deepEqual(held.writes, ['first']);
 });
 
-test('a hidden page nobody typed in is painted as before, and is not asked', () => {
+test('a hidden page with no focused control is painted as before, and is not asked', () => {
+  const it = rig();
+  it.clock.advance(REPAINT_HOLD_MS + 1_000);
+  it.held.visible = false;
+
+  assert.equal(it.slot.paint('second', () => 'second'), 'painted');
+  assert.deepEqual(it.questions(), []);
+});
+
+test('a hidden page with a focused control is not painted even before its first typing report arrives', () => {
   const it = rig();
   it.slot.edited(true, 'chatPresets|p1|prompt|text', 0, 0);
   it.clock.advance(REPAINT_HOLD_MS + 1_000);
   it.held.visible = false;
 
-  assert.equal(it.slot.paint('second', () => 'second'), 'painted');
+  assert.equal(it.slot.paint('second', () => 'second'), 'patch', 'the report of the last key had not arrived, and the hidden document was replaced');
+  it.slot.edited(false, '', 0, 0);
+  assert.equal(it.slot.paint('second', () => 'second'), 'painted', 'the focus ended: nothing waits for the page any more');
   assert.deepEqual(it.questions(), []);
 });
 
@@ -396,4 +407,18 @@ test('A6 a clearance that nobody used does not survive the page coming back to w
   assert.equal(slot.paint('third', () => 'third'), 'patch', 'an old clearance let a later, different paint through unasked');
   assert.equal(questions().length, 2, 'the new paint was not asked of the page');
   assert.deepEqual(held.writes, ['first']);
+});
+
+test('hasPainted: a new document is unpainted, a paint makes it painted, a forced repaint does not undo it', () => {
+  const { slot } = rig();
+  assert.equal(slot.hasPainted(), true, 'the rig painted its first page');
+
+  slot.forceRepaint();
+  assert.equal(slot.hasPainted(), true);
+  slot.attach(view());
+  assert.equal(slot.hasPainted(), false, 'a new document was taken for a painted one and never got its first paint');
+  slot.paint('again', () => 'again');
+  assert.equal(slot.hasPainted(), true);
+  slot.detach(slot.view as RigView);
+  assert.equal(slot.hasPainted(), false, 'a slot with no document claims a paint');
 });

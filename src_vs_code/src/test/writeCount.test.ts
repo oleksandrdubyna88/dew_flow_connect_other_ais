@@ -1,7 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WriteCount, paintDecision, quietTogether } from '../writeCount';
+import { CountForwarder, WriteCount, paintDecision, quietTogether } from '../writeCount';
 import { DeferredRender, renderFresh } from '../freshRender';
 import { PageClock } from './panelPageHarness';
 import { WriteQueue } from '../writeQueue';
@@ -190,4 +190,19 @@ test('writes during every read, a document never painted: it is painted at once,
   assert.equal(outcome, 'paint');
   assert.equal(rig.painted.length, 1);
   assert.equal(rig.reads(), 1, 'the cold start paid for retries');
+});
+
+test('a queue made at import time tells every provider that bound it, and a provider that unbound hears nothing more', () => {
+  const forwarder = new CountForwarder();
+  const first = new WriteCount();
+  const second = new WriteCount();
+  forwarder.bind(first);
+  const unbindSecond = forwarder.bind(second);
+
+  forwarder.note();
+  assert.deepEqual([first.count, second.count], [1, 1], 'a second provider disconnected the first');
+
+  unbindSecond();
+  forwarder.note();
+  assert.deepEqual([first.count, second.count], [2, 1], 'a provider that was disposed went on hearing writes');
 });

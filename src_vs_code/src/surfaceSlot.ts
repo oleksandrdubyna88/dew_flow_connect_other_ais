@@ -287,12 +287,12 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
   }
 
   /**
-   * A hidden document somebody typed in is not painted: the page's flush of its last keys may not have reached the host yet, and a paint
-   * would replace the document under them. It stays as it is, the paint is wanted, and it comes when the view is shown again (a render, through
+   * A hidden document with a focused control is not painted: the page's flush of its last keys, and even the report of the first one, may not
+   * have reached the host yet, and a paint would replace the document under them. It stays as it is, the paint is wanted, and it comes when the view is shown again (a render, through
    * the normal question) or when the page leaves the box. A discarded document is a new one: `attach` forgot the typing.
    */
   private hiddenTyped(): boolean {
-    return this.typedHere() && this.handle.view?.visible === false;
+    return this.since > 0 && this.handle.view?.visible === false;
   }
 
   private typedHere(): boolean {

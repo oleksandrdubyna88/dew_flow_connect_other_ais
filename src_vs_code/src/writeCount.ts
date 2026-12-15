@@ -18,16 +18,19 @@ export interface WriteSink {
   note(): void;
 }
 
-/** A queue made at import time, told later which count it belongs to (one per provider): until then its writes are told to nobody. */
+/** A queue made at import time, told later which counts it belongs to (one per provider): until then its writes are told to nobody. */
 export class CountForwarder implements WriteSink {
-  private target: WriteCount | undefined;
+  private readonly targets = new Set<WriteCount>();
 
-  bind(count: WriteCount): void {
-    this.target = count;
+  /** @returns what stops this count hearing the queue — a provider that is disposed calls it */
+  bind(count: WriteCount): () => void {
+    this.targets.add(count);
+
+    return () => { this.targets.delete(count); };
   }
 
   note(): void {
-    this.target?.note();
+    this.targets.forEach((count) => { count.note(); });
   }
 }
 

@@ -536,6 +536,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The writes queued on every queue THIS provider's render waits for: its own, the roles', the chat presets' and the phrases'. */
   private readonly writeCount = new WriteCount();
   private readonly writes = new WriteQueue(this.writeCount);
+  /** What stops those queues telling this provider's count, when it is disposed. */
+  private readonly unbindCounts: readonly (() => void)[];
 
   /**
    * The renders, numbered, so a write knows when one has carried it (`renderTracker.ts`). They still run side by side.
@@ -564,9 +566,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // BUILT HERE rather than beside its declaration: a field initialiser runs before the constructor
     // parameters are assigned, so `this.dataDir` is undefined at that point and `tsc` says so
     // (TS2729). `dataDir` is a readonly parameter and never changes, so the snapshot is the value.
-    countRoleWrites(this.writeCount);
-    countChatPresetWrites(this.writeCount);
-    countPhraseWrites(this.writeCount);
+    this.unbindCounts = [countRoleWrites, countChatPresetWrites, countPhraseWrites].map((bind) => bind(this.writeCount));
     this.consultPrompt = new ConsultPromptFile(dataDir);
     this.qconsult = new QconsultHost(dataDir);
     this.roundsLog_ = new RoundsLogCache(context);
@@ -630,7 +630,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // it is shown again, so a late callback from a replaced view must not blank the live one.
     this.sidebar.attach(view);
     // A new document has nothing in it: the render that finds it paints it first from what is known (`paintSidebarFirst`).
-    this.sidebarPainted = false;
     view.onDidDispose(() => { this.sidebar.detach(view); });
     // Shown again: a paint a hidden document somebody typed in was refused is wanted now, and comes through the normal question.
     view.onDidChangeVisibility(() => { if (view.visible) { void this.render(); } });
@@ -1453,6 +1452,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.rolesRedraw.dispose();
     this.chatPresetsRedraw.dispose();
     this.laterRender.dispose();
+    this.unbindCounts.forEach((unbind) => { unbind(); });
   }
 
   /**
@@ -1472,9 +1472,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     return this.measuredRender === number ? (name) => { measureMark(name); } : () => undefined;
   }
 
-  /** Whether the held sidebar document has been painted at all — by the first paint or by a render's own. A new document starts unpainted. */
-  private sidebarPainted = false;
-
   /**
    * The sidebar's first paint and the fill of its slow cards (`firstPaint.ts`), before the render reads anything else.
    *
@@ -1488,7 +1485,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private async paintSidebarFirst(
     number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void, fillFresh: () => boolean,
   ): Promise<{ readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined> {
-    if (this.sidebarPainted || this.sidebar.view === undefined) {
+    if (this.sidebar.hasPainted() || this.sidebar.view === undefined) {
       return undefined;
     }
     let kept: { readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined;
@@ -1500,7 +1497,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         return state;
       },
       paintFirst: (state) => {
-        if (!this.sidebarPainted) {
+        if (!this.sidebar.hasPainted()) {
           this.paintSidebarOnly(state);
           measureMark('firstPaint');
         }
@@ -1572,7 +1569,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** Paints the sidebar alone, from a state that never carries what the Settings page draws, and marks the document painted. */
   private paintSidebarOnly(state: PanelState): void {
     paintEach([this.sidebar], (slot) => this.pageFor(slot, state), { type: 'live', ...liveRegions(state) });
-    this.sidebarPainted = true;
   }
 
   /**
@@ -1796,13 +1792,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const decision = decide();
     if (decision !== 'paint') {
       paintEach(this.slots.filter((slot) => !slot.hasPainted()), (slot) => this.pageFor(slot, state), live);
-      // A sidebar painted here is a painted one: the render that follows must not paint it first again.
-      this.sidebarPainted ||= this.sidebar.hasPainted();
-
       return decision;
     }
     paintEach(this.slots, (slot) => this.pageFor(slot, state), live);
-    this.sidebarPainted ||= this.sidebar.view !== undefined;
     // The first state with its data handed to the webview, which is where M3 (command -> first data) ends. The sidebar's own cards may have been filled earlier.
     measureMark('firstData');
 
