@@ -364,3 +364,22 @@ test('a record that is removed while its confirmation is being written stays rem
 
   assert.deepEqual(store.list(), []);
 });
+
+test('FLOW-1: a window that ended while the view was read arms nothing; one that is still the window does, also after a failed read', async () => {
+  const info: Confirmed = { record: RECORD, terminal: TERMINAL, alive: true, started: true };
+  const armed: string[] = [];
+  const arm = (key: string): void => { armed.push(key); };
+  let open = true;
+  let finish: () => void = () => undefined;
+  const refresh = new Promise<void>((resolve) => { finish = resolve; });
+
+  const waiting = armAfterRefresh(info, refresh, () => 'row-1', arm, () => open);
+  open = false;
+  finish();
+  await waiting;
+  assert.deepEqual(armed, [], 'the window ended during the wait: no machine, no timer');
+
+  open = true;
+  await assert.rejects(armAfterRefresh(info, Promise.reject(new Error('the view failed')), () => 'row-2', arm, () => open), /the view failed/);
+  assert.deepEqual(armed, ['row-2'], 'the window is still the window: armed after a failed read');
+});
