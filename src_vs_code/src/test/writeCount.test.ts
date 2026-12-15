@@ -60,6 +60,16 @@ test('a write queued while the second queue was being waited for is waited for t
   assert.equal(noted, count.count, 'the count noted is not the count the queues were quiet at');
 });
 
+test('the bounded wait answers the count its LAST pass started at, so a write queued during that pass makes the read stale', async () => {
+  const count = new WriteCount();
+  const busy = async (): Promise<void> => { count.note(); await Promise.resolve(); };
+
+  const noted = await quietTogether(count, [busy], 3);
+
+  assert.equal(noted, 2, 'the count after the last pass included a write the read never saw');
+  assert.equal(paintDecision(count, noted, 0, true), 'later');
+});
+
 test('steady writes cannot hold the wait for ever: it is bounded', async () => {
   const count = new WriteCount();
   let passes = 0;

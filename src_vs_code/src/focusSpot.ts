@@ -38,7 +38,7 @@ export interface PanelFocus {
  * `ctl|id||`): every list item is named by its stable id, never by its place in the list, so a removed or reordered row
  * never hands its caret to another.</p>
  */
-export const FOCUS_ID = /^(search\|)?[A-Za-z0-9_.-]+\|[A-Za-z0-9_.-]*\|[A-Za-z0-9_.-]*\|[A-Za-z0-9_.-]*(\|[A-Za-z0-9_.:-]+)?$/;
+export const FOCUS_ID = /^(search\|)?[A-Za-z0-9_.-]+\|[\p{L}\p{N}_. -]*\|[\p{L}\p{N}_. -]*\|[\p{L}\p{N}_. -]*(\|[A-Za-z0-9_.:-]+)?$/u;
 
 const DIRECTIONS: readonly string[] = ['forward', 'backward', 'none'];
 

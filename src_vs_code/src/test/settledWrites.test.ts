@@ -258,14 +258,23 @@ test('a structural command drains what is settling, and answers after its own wr
 });
 
 test('a paint settles what is typed and waits for it, so the settings it then reads hold the typed text', async () => {
-  const { writes, recorded } = harness();
+  let release: () => void = () => undefined;
+  const open = new Promise<void>((resolve) => { release = resolve; });
+  const landed: string[] = [];
+  const { writes, recorded } = harness({ apply: async (command) => { await open; landed.push(command); return false; } });
   void writes.queue('type:text=typed so far');
-  assert.deepStrictEqual(recorded.applied, [], 'the write was not supposed to have landed yet');
+  assert.deepStrictEqual(recorded.applied, [], 'the write was not supposed to have started yet');
 
-  await writes.settleForPaint();
+  let painted = false;
+  const paint = writes.settleForPaint().then(() => { painted = true; });
+  await new Promise((wake) => setTimeout(wake, 20));
 
   assert.deepStrictEqual(recorded.applied, ['type:text=typed so far'], 'a paint went on to read the settings with a typed field still waiting for its timer');
+  assert.equal(painted, false, 'the paint did not wait for the write that was still being stored');
   assert.equal(recorded.pending(), 0, 'the timer of the settled field was left running');
+  release();
+  await paint;
+  assert.deepStrictEqual(landed, ['type:text=typed so far']);
 });
 
 test('a paint made BY the redraw of a command does not wait for the queue it is part of: no deadlock, and the typed text still lands after it', async () => {

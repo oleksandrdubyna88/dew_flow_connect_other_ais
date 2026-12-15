@@ -54,18 +54,19 @@ export class WriteCount implements WriteSink {
 
 /**
  * Waits for every queue until a whole pass over them queued nothing, then answers the count at that moment. Bounded: under steady writes it
- * gives up after `rounds` passes and answers the count it has, so the paint that follows is late by a bounded time and no more.
+ * gives up after `rounds` passes and answers the count its LAST pass started at (a write queued during that pass is then newer than the answer, so the read is seen as stale), so the paint that follows is late by a bounded time and no more.
  */
 export async function quietTogether(count: WriteCount, waits: readonly (() => Promise<unknown>)[], rounds = QUIET_ROUNDS): Promise<number> {
+  let before = count.count;
   for (let round = 0; round < rounds; round += 1) {
-    const before = count.count;
+    before = count.count;
     await Promise.all(waits.map((wait) => wait()));
     if (!count.since(before)) {
       return before;
     }
   }
 
-  return count.count;
+  return before;
 }
 
 /** What a render does with what it read: go ahead, read again, or leave the paint to a later render. */

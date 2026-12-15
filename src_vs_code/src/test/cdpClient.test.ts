@@ -70,6 +70,21 @@ test('a command is answered with its own reply, an event is heard, a refusal is 
   }
 });
 
+test('a target list the editor cuts off half way is rejected, so the driver can retry', async () => {
+  const server = http.createServer((_request, reply) => {
+    reply.writeHead(200, { 'content-type': 'application/json', 'content-length': '500' });
+    reply.write('[{"id":"a","type"');
+    setTimeout(() => { reply.destroy(); }, 20);
+  });
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  try {
+    await assert.rejects(listTargets((server.address() as AddressInfo).port, 3000), /cut its answer off|aborted|socket/u);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
 test('a port that lists its targets is read, and one that is not there is said', async () => {
   const { port, close } = await serve();
   try {

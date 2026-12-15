@@ -121,6 +121,20 @@ test('the first key after a pause is reported at once, and then at most every ha
   assert.equal(typings(running.page).length, 3, 'the next key after a pause is at once again');
 });
 
+test('a report owed to a box is dropped when focus leaves that box: it must not name the box the person has left', () => {
+  const running = run(stateWith(PROMPTS), 'chat');
+  const first = textOf(running.tree, 'p1');
+  const second = textOf(running.tree, 'p2');
+
+  bubbled(running.page, 'input', first);
+  running.clock.advance(50);
+  bubbled(running.page, 'input', first);
+  running.page.fire('focusout', first, { relatedTarget: second });
+  running.clock.advance(TYPING_REPORT_MS * 2);
+
+  assert.equal(typings(running.page).length, 1, 'a trailing report for the box left was sent after the focus moved on');
+});
+
 test('a typing report names the control and the caret and carries no text', () => {
   const running = run(stateWith(PROMPTS), 'chat');
   const text = textOf(running.tree, 'p2');

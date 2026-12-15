@@ -363,6 +363,15 @@ test('an ordinary paint takes nobody’s focus', () => {
   assert.equal(page.elements[0].focused, false, 'a repaint stole focus into the sidebar');
 });
 
+test('a preset whose id has a space or a non-ASCII letter keeps its caret, and a hostile id still never reaches the page', () => {
+  for (const id of ['chatPresets|my prompt|prompt|text', 'chatPresets|поясни|prompt|text']) {
+    const page = everyPageHtml(state({ focus: { id, start: 1, end: 2 } }), 'test-nonce');
+    assert.ok(page.includes(`"id":${JSON.stringify(id)}`), `the focus of ${id} was dropped, so the caret is not put back`);
+  }
+  const hostile = everyPageHtml(state({ focus: { id: 'chatPresets|a"b|prompt|text', start: 0, end: 0 } }), 'test-nonce');
+  assert.match(hostile, /const focusOn = null;/);
+});
+
 test('a focus name that is not a setting name never reaches the page', () => {
   const hostile = everyPageHtml(
     state({ focus: { id: '</script><script>alert(1)', start: 0, end: 0 } }), 'test-nonce');

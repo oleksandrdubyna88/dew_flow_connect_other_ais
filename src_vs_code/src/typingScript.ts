@@ -104,6 +104,8 @@ const FOCUS = `
   document.addEventListener('focusin', (event) => { if (tracked(event.target)) { sendFocus(event.target, true); } });
   document.addEventListener('focusout', (event) => {
     const next = event.relatedTarget;
+    // The report owed to the box being left is dropped: the focus report says where the person is now, and a late typing report would name the old box.
+    if (owed === event.target) { owed = null; }
     // Moving from one control to the next is not a moment to rebuild the page: the next one's focus says where the caret is.
     if (tracked(event.target) && !(next && (tracked(next) || wired(next)))) { sendFocus(event.target, false); }
   });

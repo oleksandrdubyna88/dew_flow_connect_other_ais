@@ -211,6 +211,9 @@ export function listTargets(port: number, ms = 5000): Promise<readonly { readonl
     const request = http.get({ host: '127.0.0.1', port, path: '/json/list', timeout: ms }, (reply) => {
       const chunks: Buffer[] = [];
       reply.on('data', (chunk: Buffer) => chunks.push(chunk));
+      // An answer cut off after its headers ends with 'aborted' or 'close' and never with 'end': it must reject, or the caller waits for ever.
+      reply.on('error', reject);
+      reply.on('close', () => { reject(new Error(`127.0.0.1:${port} cut its answer off`)); });
       reply.on('end', () => {
         try {
           resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as never);
