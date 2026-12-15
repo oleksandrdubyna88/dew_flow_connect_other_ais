@@ -478,3 +478,26 @@ test('the row of a call that waits for the creds MCP to start says that nothing 
   assert.equal(row?.label, 'Waiting for creds to start');
   assert.equal(row?.contextValue, 'coai.waiting');
 });
+
+// ── READER-5 and 6 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('READER-5: a session in a folder that resolves to one host entry is under the user of that host entry; its own user still wins', () => {
+  const folderHost = entry({ id: 'h-9', name: 'prod-vm', kind: 'ssh', user: 'deploy', folder: 'vms' });
+  const bare = entry({ id: 't-9', name: 'bare', command: 'tmux new -As claude-1', folder: 'prod-vm' });
+  const own = entry({ id: 't-10', name: 'own', command: 'tmux new -As claude-2', folder: 'prod-vm', user: 'alice' });
+  const [vm] = tree(treeOf([folderHost, bare, own])).vms;
+
+  assert.deepEqual(vm?.users.map((user) => [user.label, user.known]).sort(), [['alice', true], ['deploy', true]]);
+});
+
+test('READER-6: an answer whose elements are all unreadable still says so, with no session row; an empty list says what it said', () => {
+  const none = treeOf([7]);
+
+  assert.equal(none.kind, 'no-sessions');
+  assert.match(none.kind === 'no-sessions' ? none.sentence : '', /1 entry could not be read/u);
+  const some = treeOf([HOST, 7, 8]);
+  assert.match(some.kind === 'no-sessions' ? some.sentence : '', /creds lists 1 entry, and none of them is a saved tmux session.*2 entries could not be read/u);
+  const withRecord = withRecords([HOST, 7], [REC]);
+  assert.equal(tree(withRecord).unreadable, 1, 'with a record shown, the tree itself carries the count');
+  assert.doesNotMatch((treeOf([HOST]) as { sentence: string }).sentence, /could not be read/u, 'the control: no skipped entry says nothing of it');
+});

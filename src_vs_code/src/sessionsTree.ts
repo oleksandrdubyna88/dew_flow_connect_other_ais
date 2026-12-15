@@ -279,7 +279,7 @@ export function uniqueByName<T extends { readonly name: string }>(items: readonl
 function withHost(vm: Vm, hosts: readonly Entry[]): Vm {
   const host = vm.hostId === undefined ? uniqueByName(hosts, vm.label) : undefined;
 
-  return host === undefined ? vm : { ...vm, hostId: host.id, folder: host.folder };
+  return host === undefined ? vm : { ...vm, hostId: host.id, folder: host.folder, user: host.user };
 }
 
 function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readonly Entry[]; readonly folders: readonly Folder[] }): void {
@@ -325,9 +325,11 @@ function toVm(key: string, group: Group): VmNode {
   return { kind: 'vm', id: `vm:${key}`, label: group.label, users };
 }
 
-const noSessions = (count: number): TreeResult => ({
+const entriesOf = (count: number): string => `${count} ${count === 1 ? 'entry' : 'entries'}`;
+
+const noSessions = (count: number, skipped: number): TreeResult => ({
   kind: 'no-sessions',
-  sentence: `creds lists ${count} ${count === 1 ? 'entry' : 'entries'}, and none of them is a saved tmux session: a terminal entry whose command is tmux new or tmux attach with a session name.`,
+  sentence: `creds lists ${entriesOf(count)}, and none of them is a saved tmux session: a terminal entry whose command is tmux new or tmux attach with a session name.${skipped === 0 ? '' : ` ${entriesOf(skipped)} could not be read.`}`,
 });
 
 /** Puts the records among the placed sessions: a record of a session that creds saves too marks that row, any other is a row of its own under the VM of its host entry. */
@@ -445,7 +447,7 @@ function treeOfEntries(entries: { readonly items: readonly Entry[]; readonly ski
   const placed = placeAll(entries.items, folders, input.openTerminals);
   placeRecords(placed, input.records ?? [], placed.hosts);
 
-  return treeOfPlaced(placed, entries.skipped) ?? noSessions(entries.items.length);
+  return treeOfPlaced(placed, entries.skipped) ?? noSessions(entries.items.length, entries.skipped);
 }
 
 /** The tree of what creds answered alone. */
