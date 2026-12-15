@@ -8,7 +8,7 @@ import { bundleText, ROOT } from './shellHarness';
  * The pages module as it SHIPS, run against a fake editor (v2 epoch 4 E4 s1 t2).
  *
  * <p>The module is bundled with the options of its row in `scripts/bundle-entries.json` (`bundleText`), its list of pages replaced by a fixture, loaded with a
- * `require` that answers `vscode` with {@link fakeEditor}, and its `command`, `restorePanel` and `deactivate` are what the tests call. Nothing here reads the module's
+ * `require` that answers `vscode` with {@link fakeEditor}, and its `embedded`, `restorePanel` and `deactivate` are what the tests call. Nothing here reads the module's
  * source text: a panel that was opened twice, a message that was acted on and a policy that allows too much are all seen in what the fake editor was asked to do.</p>
  */
 
@@ -74,6 +74,8 @@ export interface FakeEditor {
   readonly vscode: Record<string, unknown>;
   /** Every panel the editor was asked to create, in order. */
   readonly panels: FakePanel[];
+  /** Every command the module ran, with its arguments, in order. */
+  readonly executed: unknown[][];
 }
 
 const uri = (fsPath: string) => ({ fsPath, path: fsPath, scheme: 'file', toString: () => `file://${fsPath}` });
@@ -107,7 +109,9 @@ export function fakePanel(viewType: string, title: string, options: Record<strin
 
 export function fakeEditor(): FakeEditor {
   const panels: FakePanel[] = [];
+  const executed: unknown[][] = [];
   const vscode = {
+    commands: { executeCommand: async (...args: unknown[]) => { executed.push(args); } },
     Uri: { file: uri, joinPath: (base: { fsPath: string }, ...rest: string[]) => uri(join(base.fsPath, ...rest)) },
     ViewColumn: { One: 1, Two: 2, Active: -1, Beside: -2 },
     window: {
@@ -121,11 +125,11 @@ export function fakeEditor(): FakeEditor {
     },
   };
 
-  return { vscode, panels };
+  return { vscode, panels, executed };
 }
 
 export interface PagesModule {
-  readonly command: (context: unknown, id: string, args: readonly unknown[]) => unknown;
+  readonly embedded: (context: unknown) => { readonly hear: (page: unknown, raw: unknown, send: (message: Record<string, unknown>) => void) => Promise<void>; readonly shown: (activePage: string | undefined) => void };
   readonly restorePanel: (context: unknown, panel: unknown, state: unknown) => unknown;
   readonly deactivate: () => unknown;
 }

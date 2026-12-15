@@ -315,19 +315,19 @@ flowchart TD
 - **The install** is the target `ClaudeAskHook`: ONE group in `hooks.PreToolUse` with the matcher `AskUserQuestion`, spliced by the code that `ClaudeHook` (SessionStart) shares through `ClaudeSettingsHook`. It is planned only when the record says `measured`; with `failed` or no record it is reported as skipped with the reason. A group that is not ours is never touched, and a removal takes out our group only.
 - **Notices** are local (the hub is epoch 2): `ask-hook-answered` and `ask-hook-not-settled` are outcomes without a toast; `ask-hook-failed` is a failure, at most one a day for each reason.
 
-## The Prompts and Commands page (v2, epoch 4)
+## The Prompts and Commands tab (v2, epoch 4; a tab of the Settings page since the settings-tabs change)
 
 ```mermaid
 flowchart LR
-    Sidebar["sidebar title button / coai.openPromptsPage"] --> Shell["entry: registers the command only"]
-    Shell -->|first open| Pages["pages module: PageHost, one panel per page id"]
+    Sidebar["coai.openPromptsPage (redirect) / the Prompts & Commands tab of Settings"] --> Shell["entry: registers the command only"]
+    Shell -->|first message of a tab| Pages["pages module: PageHost.hear, no panel of its own"]
     Pages -->|"coai-mcp --prompts-json / --commands-json"| Server[server readers]
     Pages -->|"Save / Restore: atomic write or delete of prompts/<id>.md"| Files[(data directory)]
-    Pages --> Page["dist/pages/prompts.js in the webview: kit Tabs, DataTable, facet chips"]
+    Pages --> Page["dist/pages/prompts.js, mounted into the Settings webview by its tab: kit Tabs, DataTable, facet chips"]
     Page -->|"ready, save, restore, copy, openSetting"| Pages
 ```
 
-The page is a webview built on the UI kit. The server stays the only reader of the prompts: the extension starts the two reader modes as a program with an argument list and a timeout, shows what they answer, and after every write asks again. The page cannot write a file; it posts a message, and the host checks the message (exact fields), the prompt id (the existing id guard), the server's `editable` flag and the size, and only then writes. Exit 64 of a mode means an older server, and the page says "update the server".
+The tab is built on the UI kit and lives in the Settings webview: the Settings script loads its bundle and the two stylesheets from `dist/pages` when the tab is first shown, and a message crosses in an envelope (`{type:'embedded', page, message}`) that the Settings host hands to the pages module. The server stays the only reader of the prompts: the extension starts the two reader modes as a program with an argument list and a timeout, shows what they answer, and after every write asks again. The page cannot write a file; it posts a message, and the host checks the message (exact fields), the prompt id (the existing id guard), the server's `editable` flag and the size, and only then writes. Exit 64 of a mode means an older server, and the page says "update the server".
 
 ## The Plans page (v2, epoch 4)
 

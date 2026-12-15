@@ -4,7 +4,7 @@ import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { PlansHost, type Entry, type PlansPorts, type Tracked } from '../plansPageHost';
+import { PlansHost, type Entry, type PlansPorts } from '../plansPageHost';
 import { runPlanTree } from '../plansServerRun';
 import { ownedTemp } from './ownedTemp';
 import type { DomElement } from './pageDom';
@@ -56,9 +56,8 @@ test('the built coai-mcp --plan-tree on the fixture plan, through the real launc
   const data = ownedTemp('plans-live-data');
   rmSync(data, { recursive: true, force: true });
   const said: Record<string, unknown>[] = [];
-  const panel: Tracked = { visible: true, onDidChangeViewState: () => ({ dispose: () => undefined }), onDidDispose: () => ({ dispose: () => undefined }) };
   const host = new PlansHost(livePorts(data, said));
-  host.track(panel);
+  host.shown(true);
 
   await host.handle({ type: 'ready' }, (message) => { said.push(message as Record<string, unknown>); });
 

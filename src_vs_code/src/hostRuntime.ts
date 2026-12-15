@@ -50,6 +50,9 @@ export function loadShellModule<M>(id: string): Promise<M> {
 /** The id the shell loads the chat module under (`shell/ids.ts`'s `MODULE_CHAT`; `hostRuntime.test.ts` holds the two together). */
 export const MODULE_CHAT = 'chat';
 
+/** The id the shell loads the pages module under (`shell/ids.ts`'s `MODULE_PAGES`): the Settings page's tabs talk to it (`embeddedPages.ts`). */
+export const MODULE_PAGES = 'pages';
+
 /** What the chat module offers the old code: the review page's `Chat` on a bug. */
 export interface ChatModuleDoor {
   readonly chooseFromBug: (context: import('vscode').ExtensionContext, chat: unknown) => Promise<void>;

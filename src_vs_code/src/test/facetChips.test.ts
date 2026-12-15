@@ -69,11 +69,12 @@ test('a page that has no row in bundle-entries.json is a failure that names the 
   await assert.rejects(() => runPage('no-such-page'), /no row page-no-such-page; the page rows are page-demo/);
 });
 
-test('the harness: the page said ready once, kept its id as its state, and a message from the host reaches its listener; a missing button is named', async () => {
+test('the harness: the page said ready once, kept nothing, took no editor API, and a message from the host reaches its listener; a missing button is named', async () => {
   const page = await runPage('demo');
 
   assert.deepEqual(page.posted, [{ type: 'ready' }]);
-  assert.deepEqual(page.states, [{ page: 'demo' }]);
+  assert.deepEqual(page.states, [], 'a page keeps nothing it was not asked to keep (and never calls acquireVsCodeApi: the harness throws if it does)');
+  assert.equal(page.listening(), 0, 'the demo page asked to hear the host, which it has no use for');
   assert.throws(() => page.button('nope'), /0 buttons say "nope"; the buttons say: "gates 3"/);
   assert.throws(() => page.one('.no-such-class'), /0 elements match/);
   page.deliver({ type: 'anything' });

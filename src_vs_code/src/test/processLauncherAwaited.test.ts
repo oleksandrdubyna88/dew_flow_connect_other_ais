@@ -297,6 +297,7 @@ test('and the same handle, still running, IS signalled — so the silence above 
     assert.ok(seen.sent.some(([target, signal]) => target === -child.pid && signal === 'SIGTERM'), 'a running child was never sent SIGTERM through the seam');
   } finally {
     reap(child.pid);
+    await closedAll([child]);
   }
 });
 
@@ -305,6 +306,19 @@ test('and the same handle, still running, IS signalled — so the silence above 
 /** Waits until every handle has closed, so that the next test finds no stale entry in the live registry. */
 async function closedAll(children: readonly { onExit(listener: (code: number) => void): void }[]): Promise<void> {
   await Promise.all(children.map((child) => new Promise<void>((resolve) => child.onExit(() => resolve()))));
+}
+
+/**
+ * Waits until the live registry is empty. `terminate()` answers when the KERNEL has no member of the tree left, which can be before the child's `close` event strikes it
+ * out of the registry — so a test that ended its child by `terminate()` and did not wait for `close` leaves a stale (dead) entry for the next test. The tests that
+ * count or sort what `killLiveGroups` was given read the whole registry, so they start from an empty one; an entry that never goes is a leak, and is named.
+ */
+async function registryDrained(): Promise<void> {
+  const until = Date.now() + 10_000;
+  while (liveGroups().length > 0 && Date.now() < until) {
+    await wait(10);
+  }
+  assert.deepEqual(liveGroups(), [], 'a child of an earlier test never closed: the registry these tests read is not empty');
 }
 
 /** The shutdown world: a clock the fake taskkill advances, and the calls it received. */
@@ -329,6 +343,7 @@ function shutdown(answers: readonly (string | undefined)[], tookMs: number): { r
 }
 
 test('on win32 killLiveGroups ends each registered tree with a bounded synchronous taskkill /t /f — child.kill() is only the fallback for a failure', { skip: SKIP }, async () => {
+  await registryDrained();
   const children = [launch('sleep', ['300']), launch('sleep', ['300'])];
   try {
     const world = shutdown([undefined, 'exit code 1'], 10);
@@ -347,6 +362,7 @@ test('on win32 killLiveGroups ends each registered tree with a bounded synchrono
 });
 
 test('on win32 the synchronous taskkills share ONE budget: a closing host is never held longer, and a tree left out is reported', { skip: SKIP }, async () => {
+  await registryDrained();
   const children = [launch('sleep', ['300']), launch('sleep', ['300']), launch('sleep', ['300'])];
   try {
     const world = shutdown([], SHUTDOWN_BUDGET_MS / 2 + 1);
@@ -363,6 +379,7 @@ test('on win32 the synchronous taskkills share ONE budget: a closing host is nev
 });
 
 test('killLiveGroups off win32 reads the process table once for every live child', { skip: SKIP }, async () => {
+  await registryDrained();
   const children = [launch('sleep', ['300']), launch('sleep', ['300']), launch('sleep', ['300'])];
   let reads = 0;
   try {

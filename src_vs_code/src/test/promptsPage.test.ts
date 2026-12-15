@@ -159,6 +159,20 @@ test('Save writes the override file of that prompt id through the writer, asks t
   assert.equal(row?.effective, 'My own scout text');
 });
 
+test('the answer to a Save or a Restore carries back the ref the page put on it, the refusals too; a request with no ref gets an answer with none', async () => {
+  const world = fakes();
+  const host = new PromptsHost(world.ports);
+  await say(host, { type: 'ready' });
+  const saved = await say(host, { type: 'save', id: 'scout', text: 'My own scout text', ref: '7' });
+  assert.equal(saved.find((one) => one.type === 'note')?.ref, '7');
+  assert.equal(saved.find((one) => one.type === 'data')?.ref, undefined, 'the data message of the host is nobody\'s answer');
+  const refused = await say(host, { type: 'save', id: 'ba', text: 'x', ref: '8' });
+  assert.equal(refused[0]?.type, 'refused');
+  assert.equal(refused[0]?.ref, '8');
+  const restored = await say(host, { type: 'restore', id: 'scout' });
+  assert.equal('ref' in (restored.find((one) => one.type === 'note') as Message), false);
+});
+
 test('a prompt with a dot in its id (coder.codex) is saved to coder.codex.md; an empty part, a path and a reserved name are refused', async () => {
   const world = fakes();
   const host = new PromptsHost(world.ports);
@@ -372,15 +386,15 @@ function longScenario(page: PageRun): void {
 
 function saveScenario(page: PageRun): void {
   open(page, 'The scout');
-  assert.deepEqual(buttons(page), ['Copy', 'Save', 'Restore']);
+  assert.deepEqual(buttons(page), ['Copy', 'Save', 'Cancel', 'Restore']);
   const box = inDetail(page, 'textarea')[0] as DomElement;
   page.type(box, 'My own scout text');
   page.click(page.button('Save'));
-  assert.deepEqual(last(page), { type: 'save', id: 'scout', text: 'My own scout text' });
+  assert.deepEqual(last(page), { type: 'save', id: 'scout', text: 'My own scout text', ref: '1' });
 
   // the host answered: the server now reads the file, and the row turns to override, with its text and its size
   page.deliver(dataMessage(withOverride('scout', 'My own scout text')));
-  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT });
+  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
   assert.equal(cell(rowNamed(page, 'The scout'), 'Source'), 'override');
   assert.equal(cell(rowNamed(page, 'The scout'), 'Bytes'), '17');
   assert.equal(chip(page, 'state', 'overridden').textContent, 'overridden 1');
@@ -389,9 +403,9 @@ function saveScenario(page: PageRun): void {
   assert.match(detailText(page), /Shipped text/);
 
   page.click(page.button('Restore'));
-  assert.deepEqual(last(page), { type: 'restore', id: 'scout' });
+  assert.deepEqual(last(page), { type: 'restore', id: 'scout', ref: '2' });
   page.deliver(dataMessage());
-  page.deliver({ type: 'note', id: 'scout', text: RESTORED_TEXT });
+  page.deliver({ type: 'note', id: 'scout', text: RESTORED_TEXT, ref: '2' });
   assert.equal(cell(rowNamed(page, 'The scout'), 'Source'), 'shipped');
   assert.equal(chip(page, 'state', 'overridden').textContent, 'overridden 0');
   assert.doesNotMatch(detailText(page), /Shipped text/);
@@ -417,7 +431,7 @@ function capScenario(page: PageRun): void {
   // an empty text is a restore
   page.type(inDetail(page, 'textarea')[0] as DomElement, '  ');
   page.click(page.button('Save'));
-  assert.deepEqual(last(page), { type: 'restore', id: 'scout' });
+  assert.deepEqual(last(page), { type: 'restore', id: 'scout', ref: '2' });
 }
 
 function readOnlyScenario(page: PageRun): void {
@@ -531,6 +545,198 @@ test('page and host together: a Save with a script tag in its text is written by
   assert.equal(page.all('script').length, scripts);
   assert.equal([detail(page)].map((one) => one.innerHTML).filter((html) => html.includes('<script')).length, 0, 'a script tag is in the markup of the open row');
   assert.match(detailText(page), /Saved\. The server now uses this text\./);
+});
+
+// ----- an unsaved text survives a repaint of the Settings document (research/PLAN_settings_tabs.md, D3): kept before the input handler returns, dropped only by the host's confirmation, Cancel or another row
+
+/** What the next mount of the page would be handed, after the page was repainted: a fresh page given what the old one kept. */
+async function repainted(old: PageRun): Promise<PageRun> {
+  const page = await runPage('prompts', { saved: old.saved() });
+  page.deliver(dataMessage());
+
+  return page;
+}
+
+test('a text typed in the box is kept the moment it is typed, with the open row; an immediate repaint shows the same row with the same text and says it is not saved', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'half a sentence');
+
+  assert.deepEqual(page.saved(), { open: 'prompt:scout', draft: 'half a sentence' }, 'the draft was not kept by the time the input handler returned');
+  const again = await repainted(page);
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'half a sentence');
+  assert.match(detailText(again), /not saved yet/);
+  assert.match(detailText(again), /The scout \(scout\)/);
+});
+
+test('the host\'s data does not overwrite a restored draft; a row that is gone says so and drops the draft', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'my draft');
+  const again = await repainted(page);
+  again.deliver(dataMessage());
+  again.deliver(dataMessage());
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'my draft', 'a second answer of the host replaced the draft');
+
+  const gone = promptsJson();
+  gone.prompts = gone.prompts.filter((row) => row.id !== 'scout');
+  again.deliver(dataMessage(JSON.stringify(gone)));
+  assert.equal(inDetail(again, 'textarea').length, 0);
+  assert.match(again.text(), /no longer in the list, so the text you had typed in it was dropped/);
+  assert.equal('draft' in again.saved(), false, 'a draft of a row that is gone was kept');
+});
+
+test('a Save the host refused keeps the draft and the box, and says the host\'s sentence; after a repaint the retry saves it', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'my text');
+  page.click(page.button('Save'));
+  assert.deepEqual(last(page), { type: 'save', id: 'scout', text: 'my text', ref: '1' });
+  assert.equal(page.saved().draft, 'my text', 'pressing Save dropped the draft before the host confirmed');
+
+  page.deliver({ type: 'refused', id: 'scout', text: 'The disk said no.', ref: '1' });
+  assert.match(detailText(page), /The disk said no\./);
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, 'my text');
+  assert.equal(page.saved().draft, 'my text', 'a refused Save dropped the draft');
+
+  const again = await repainted(page);
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'my text');
+  again.click(again.button('Save'));
+  assert.deepEqual(last(again), { type: 'save', id: 'scout', text: 'my text', ref: '1' });
+  again.deliver(dataMessage(withOverride('scout', 'my text')));
+  again.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+  assert.equal('draft' in again.saved(), false, 'a confirmed Save left the draft behind');
+  assert.match(detailText(again), /Saved\./);
+});
+
+test('a Save confirmation drops the draft only when the box still holds what was saved: text typed after the press survives the host\'s answer, also across a repaint in between', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first text');
+  page.click(page.button('Save'));
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first text and more typed while the host was writing');
+  page.deliver(dataMessage(withOverride('scout', 'first text')));
+  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+
+  assert.equal(page.saved().draft, 'first text and more typed while the host was writing', 'the confirmation of the first Save threw away what was typed after it');
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, 'first text and more typed while the host was writing');
+  assert.match(detailText(page), /Saved\./);
+
+  const sent = await openedPage();
+  open(sent, 'The scout');
+  sent.type(inDetail(sent, 'textarea')[0] as DomElement, 'sent text');
+  sent.click(sent.button('Save'));
+  const again = await repainted(sent);
+  again.deliver(dataMessage(withOverride('scout', 'sent text')));
+  again.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+  assert.equal('draft' in again.saved(), false, 'a Save confirmed after a repaint left its own text as a draft');
+});
+
+test('two Saves of one prompt in flight: the answer of the first never clears the draft of the second, whichever answer comes first, and the Save that failed keeps its text', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first');
+  page.click(page.button('Save'));
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'second');
+  page.click(page.button('Save'));
+  assert.deepEqual(page.posted.slice(-2), [{ type: 'save', id: 'scout', text: 'first', ref: '1' }, { type: 'save', id: 'scout', text: 'second', ref: '2' }]);
+
+  // the second write fails while the first still waits for its refresh
+  page.deliver({ type: 'refused', id: 'scout', text: 'The disk said no.', ref: '2' });
+  assert.equal(page.saved().draft, 'second', 'the refusal of the second Save dropped its text');
+  page.deliver(dataMessage(withOverride('scout', 'first')));
+  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+  assert.equal(page.saved().draft, 'second', 'the confirmation of the FIRST Save threw away the text of the second, which was never saved');
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, 'second');
+
+  // both confirmed, in the other order: the box holds what the second sent, so it goes
+  const both = await openedPage();
+  open(both, 'The scout');
+  both.type(inDetail(both, 'textarea')[0] as DomElement, 'first');
+  both.click(both.button('Save'));
+  both.type(inDetail(both, 'textarea')[0] as DomElement, 'second');
+  both.click(both.button('Save'));
+  both.deliver(dataMessage(withOverride('scout', 'second')));
+  both.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '2' });
+  assert.equal('draft' in both.saved(), false, 'the confirmation of the second Save left its own text as a draft');
+  both.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+  assert.equal('sent' in both.saved(), false, 'answered Saves were still waited for');
+});
+
+test('a late answer of an earlier Save never clears a draft typed after it, even when the person typed the same text again — also across a repaint', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first');
+  page.click(page.button('Save'));
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'second');
+  page.click(page.button('Save'));
+  page.deliver(dataMessage(withOverride('scout', 'second')));
+  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '2' });
+  assert.equal('draft' in page.saved(), false, 'the confirmation of the second Save left its own text as a draft');
+
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'first');
+  const again = await repainted(page);
+  again.deliver(dataMessage(withOverride('scout', 'second')));
+  again.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+  assert.equal(again.saved().draft, 'first', 'the late answer of the FIRST Save threw away the same text typed again after the second was saved');
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'first');
+});
+
+test('Saves of two prompts in flight: the confirmation of one never touches the pending Save of the other', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'scout text');
+  page.click(page.button('Save'));
+  open(page, 'The judge');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'judge text');
+  page.click(page.button('Save'));
+  assert.deepEqual(page.posted.slice(-2).map((one) => [one.id, one.ref]), [['scout', '1'], ['judge', '2']]);
+
+  page.deliver({ type: 'note', id: 'scout', text: SAVED_TEXT, ref: '1' });
+  assert.equal(page.saved().draft, 'judge text', 'the confirmation of scout dropped the draft of judge');
+  page.deliver(dataMessage(withOverride('judge', 'judge text')));
+  page.deliver({ type: 'note', id: 'judge', text: SAVED_TEXT, ref: '2' });
+  assert.equal('draft' in page.saved(), false, 'the confirmation of judge could not clear its draft after scout had been answered');
+  assert.equal('sent' in page.saved(), false);
+});
+
+test('a prompt list that could not be read is not a row that is gone: the restored draft and the open row stay, and come back when the list can be read', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'my draft');
+
+  const again = await runPage('prompts', { saved: page.saved() });
+  again.deliver({ type: 'data', prompts: null, commands: JSON.parse(COMMANDS_TEXT), chat: [], problems: { prompts: UPDATE_THE_SERVER, commands: '' } });
+  assert.deepEqual(again.saved(), { open: 'prompt:scout', draft: 'my draft' }, 'a failed read of the list dropped the draft or the open row');
+  assert.doesNotMatch(again.text(), /no longer in the list/);
+
+  again.deliver(dataMessage());
+  assert.equal((inDetail(again, 'textarea')[0] as DomElement).value, 'my draft', 'the draft did not come back with the list');
+  assert.match(detailText(again), /not saved yet/);
+
+  // a list that was read, and has no such row, still drops it
+  const gone = promptsJson();
+  gone.prompts = gone.prompts.filter((row) => row.id !== 'scout');
+  again.deliver(dataMessage(JSON.stringify(gone)));
+  assert.equal('draft' in again.saved(), false);
+});
+
+test('Cancel puts back the text the server uses and drops the draft; opening another row and closing the pane drop it too; the open row itself stays kept', async () => {
+  const page = await openedPage();
+  open(page, 'The scout');
+  const shippedText = (inDetail(page, 'textarea')[0] as DomElement).value;
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'changed');
+  page.click(page.button('Cancel'));
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, shippedText);
+  assert.equal('draft' in page.saved(), false, 'Cancel left the draft');
+  assert.equal(page.saved().open, 'prompt:scout');
+
+  page.type(inDetail(page, 'textarea')[0] as DomElement, 'changed again');
+  open(page, 'The BA');
+  assert.equal('draft' in page.saved(), false, 'opening another row kept the draft of the first');
+  assert.equal(page.saved().open, 'prompt:ba');
+  open(page, 'The scout');
+  assert.equal((inDetail(page, 'textarea')[0] as DomElement).value, shippedText, 'the draft came back after another row was opened');
 });
 
 // ----- WHAT THE TEST SAW WHEN THE BEHAVIOUR WAS REMOVED

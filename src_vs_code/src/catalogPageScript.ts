@@ -1,3 +1,4 @@
+import { embeddedScript } from './embeddedPageScript';
 import { rolesEmbeddedScript } from './rolesEmbed';
 import { chatTabEmbeddedScript } from './chatTabEmbed';
 import { tabKeysScript } from './tabKeys';
@@ -19,10 +20,12 @@ import { jsonForScript } from './webviewHtml';
  * click outside sends nothing.</p>
  *
  * @param place the place the host holds — a script literal, never the markup, which is the paint key (D6)
+ * @param embeddedBase the webview address of `dist/pages`, where an embedded page's script and stylesheets are read from when its tab is first shown ('' when there is none)
  */
-export function catalogScript(place: string): string {
+export function catalogScript(place: string, embeddedBase = ''): string {
   return `
   const heldPlace = ${jsonForScript(place)};
+${embeddedScript(embeddedBase)}
 ${placesScript()}
 ${confirmScript()}
 ${modelsScript()}
@@ -66,6 +69,8 @@ function placesScript(): string {
     for (const tab of tabs) { markTab(tab, isShown(tab.dataset.tab, place)); }
     for (const pane of catalogAll('[data-pane]')) { pane.hidden = !isShown(pane.dataset.pane, place); }
     if (tell) { vscode.postMessage({ type: 'tab', id: place }); }
+    // A tab that holds an embedded page loads it now, the first time it is shown (embeddedPageScript.ts); any other place does nothing here.
+    embeddedShow(place);
   }
   document.addEventListener('click', (event) => {
     const pressed = event.target;
