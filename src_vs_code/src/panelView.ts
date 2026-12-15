@@ -92,6 +92,7 @@ import { cliPathFieldsHtml, type CliPathFacts } from './cliPathFields';
 import { pathSidesOf, type PathSides } from './pathSides';
 import { thisSideLabel } from './consultantSides';
 import { cardColumns } from './cardColumns';
+import { promptPreview } from './promptPreview';
 
 /**
  * The panel's HTML, as a pure function of what it shows.
@@ -903,7 +904,7 @@ ${chatOption('', `The main one — ${mainPromptName(chat)}`, chat.promptChoice)}
 ${chat.prompts.map((preset) => chatOption(preset.id, preset.name, chat.promptChoice)).join('\n')}
 ${strandedOption(chat.promptChoice, chat.prompts, 'deleted — the main one is being sent')}
   </select>
-  <div class="hint">${escapeHtml(chat.prompt)}</div>
+  <div class="hint">${escapeHtml(promptPreview(chat.prompt))}</div>
 </div>
 <div class="field">
   ${labelled('chatLanguage', 'Answer in', 'chatLanguage')}

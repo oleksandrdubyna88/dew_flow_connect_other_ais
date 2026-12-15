@@ -770,6 +770,15 @@ they have no presets at all**: somebody with a list has already moved, and re-ad
 on every read would resurrect a prompt they deleted. The setting stays declared for one release,
 saying in the manifest that it is superseded and read only by that migration.
 
+**A person with no list and no string of their own gets the default prompt.** `chatPromptPresetsFrom`
+builds ONE preset in memory — id `preset-1`, name `Explain`, main — from `DEFAULT_CHAT_PROMPT`
+(`chatDefaultPrompt.ts`, a module with no imports — the only place its words are written in code; `chatPrompt.ts` re-exports it, and the reader cannot import `chatPrompt.ts` without closing an import ring), and writes it nowhere. The manifest
+default of `coai.chatPrompt` is a copy of the same text, so in an editor it reaches the reader as the
+legacy string and is recognised by its words, which is what keeps its name `Explain` and not the
+first words of the text; `chatDefaultPrompt.test.ts` holds the two copies equal. *Add a prompt*
+(`freshPromptRow`) still writes the short word `Explain`: that row is a draft, and the default is
+already on the list.
+
 **Exactly one prompt is the main one** — the one a trigger that sends by itself uses — and the first
 claim wins. A list with none ticked has its first entry standing in: while there is any prompt at
 all there must be one to send, or the keybinding path has nothing to say.
@@ -1157,9 +1166,12 @@ and deleted all but ten lines of it.
 the product reserves one fence tag: a block opened ```` ```reply ```` reads *Copy the reply prompt*
 instead of *Copy block*.
 
-**The product owns the MARKER and never asks for it.** Nothing was added to the outgoing turn —
-`chatPrompt.ts` composes the same four things it always did. What makes a model write the tag is the
-person's own prompt, and the reason for that split is measured rather than preferred: across the 22
+**The product owns the MARKER, and asks for it in one place only.** Nothing is added to the outgoing
+turn — `chatPrompt.ts` composes the same four things it always did. What makes a model write the tag
+is the PROMPT in the turn: a person's own, or the default prompt (`DEFAULT_CHAT_PROMPT`), which ends
+by asking for a ready reply in a `reply` block (from the release that gave a fresh install a real
+default; before it the default was the bare word *Explain*, and only a person's own prompt asked).
+The reason for that split is measured rather than preferred: across the 22
 stored conversations the heading a model put above such a block had **fourteen** spellings, **4 of
 20** used a blockquote and no fence at all, and ```` ```text ```` already marked both a reply prompt
 (14×) and an ordinary block (2×). A detector built on any of that is wrong about a fifth of the time

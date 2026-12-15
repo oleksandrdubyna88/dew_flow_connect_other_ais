@@ -2,6 +2,7 @@ import { hostExecutableSide } from './hostSide';
 import { executableHere } from './pathFamily';
 import { Vendor } from './vendors';
 import { Runtime } from './models';
+import { DEFAULT_CHAT_PROMPT, DEFAULT_CHAT_PROMPT_NAME } from './chatDefaultPrompt';
 import { NAME_LIMIT, freshId, nameFor, record, text, withId } from './savedRows';
 
 /** The preset a button named — the shared row lookup, kept under this name for its callers. */
@@ -117,6 +118,12 @@ export interface ModelPreset {
  *   chat shipped. It becomes their first preset, ticked as the main one, **only when they have no
  *   presets at all**: somebody who has a list has already moved, and re-adding the old string on
  *   every read would resurrect a prompt they deleted.
+ *
+ * <p><b>A person with neither a list nor a string of their own gets the default prompt</b>, named
+ * `Explain`, ticked main. It is built here, in memory, on every read and written nowhere: nothing in their
+ * settings changes, and a build that ships a new default gives it to everyone who never saved anything. The
+ * host's own default for `coai.chatPrompt` is the same text, so it arrives here as `legacy` and is
+ * recognised by its words, not by the person having typed it.</p>
  */
 export function chatPromptPresetsFrom(saved: unknown, legacy = ''): readonly PromptPreset[] {
   const rows = Array.isArray(saved) ? saved : [];
@@ -136,14 +143,27 @@ export function chatPromptPresetsFrom(saved: unknown, legacy = ''): readonly Pro
   });
 
   if (presets.length === 0) {
-    const carried = legacy.trim();
-
-    return carried.length === 0
-      ? []
-      : [{ id: 'preset-1', name: nameFor(carried), text: carried, main: true }];
+    return [firstPrompt(legacy.trim())];
   }
 
   return onlyOneMain(presets);
+}
+
+/**
+ * The one prompt of somebody with no list: what they wrote in the old single setting, or else the default.
+ *
+ * <p>The default is named `Explain` on purpose — `nameFor` would cut the first words of it, which are a
+ * sentence about a veteran, and a person's own words keep the name they always had.</p>
+ */
+function firstPrompt(carried: string): PromptPreset {
+  const body = carried.length === 0 ? DEFAULT_CHAT_PROMPT : carried;
+
+  return {
+    id: 'preset-1',
+    name: body === DEFAULT_CHAT_PROMPT ? DEFAULT_CHAT_PROMPT_NAME : nameFor(body),
+    text: body,
+    main: true,
+  };
 }
 
 
@@ -316,6 +336,35 @@ export function retryFrom(
 
 
 
+/**
+ * The rows the prompt list is written from: what is saved, or — while nothing is — what the page shows.
+ *
+ * <p>A person who never saved sees one prompt (the one they wrote in the old single setting, or the default) that
+ * exists only in memory. The first change to the list has to write THAT row down with the change, or the list would
+ * hold the edit alone and lose the prompt the page showed. Pure, so the host and the test read the same rule.</p>
+ */
+export function promptRowsToStore(saved: readonly SavedRow[], legacy: string): readonly SavedRow[] {
+  return saved.length > 0
+    ? saved
+    : chatPromptPresetsFrom(undefined, legacy).map((preset) => ({ id: preset.id, name: preset.name, text: preset.text, main: preset.main }));
+}
+
+/** What the list holds after *Add a prompt*: the rows to store, then the new one — not main, with an id of its own. */
+export function promptRowsAfterAdd(saved: readonly SavedRow[], legacy: string): readonly SavedRow[] {
+  const rows = promptRowsToStore(saved, legacy);
+
+  return [...rows, freshPromptRow(rows as { id: string }[])];
+}
+
+/**
+ * The row *Add a prompt* writes: a short, plain starting point, NOT the default prompt.
+ *
+ * <p>Deliberately still the one word `Explain`. The row is a draft the person is about to rewrite, and the
+ * default is a long persona already on the list for anybody who never saved one — seeding every added row with
+ * it would put a second copy beside the first and leave a paragraph to delete before a new prompt can be
+ * typed. Nothing in the code gives a reason for the other choice: no reader, tick or fallback looks at what a
+ * fresh row says.</p>
+ */
 export function freshPromptRow(taken: readonly { readonly id: string }[]): SavedRow {
   return { id: freshId(taken, 'preset'), name: 'New prompt', text: 'Explain', main: false };
 }

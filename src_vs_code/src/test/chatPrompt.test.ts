@@ -13,14 +13,16 @@ import { CARRY_BUDGET, DEFAULT_CHAT_PROMPT, REMOTE_CARRY_BUDGET, carriedTurn, op
 
 const PASSAGE = 'The reviewers are read-only, in a worktree pinned to a SHA.';
 
-test('the default prompt is the single word Explain', () => {
-  assert.strictEqual(DEFAULT_CHAT_PROMPT, 'Explain');
+test('the default prompt is the owner\'s text, whole, with nothing around it to trim', () => {
+  // The exact words are pinned in chatDefaultPrompt.test.ts; here only the shape the opening turn depends on.
+  assert.strictEqual(DEFAULT_CHAT_PROMPT, DEFAULT_CHAT_PROMPT.trim(), 'openingTurn trims, so a padded default would never match its own mark');
+  assert.ok(DEFAULT_CHAT_PROMPT.includes('\n'), 'the default is no longer the one word it was');
 });
 
 test('an empty prompt box falls back to the default rather than sending a bare passage', () => {
   const turn = openingTurn('   ', 'en', PASSAGE);
 
-  assert.ok(turn.startsWith('Explain'), `a blank prompt sent no instruction: ${turn.slice(0, 40)}`);
+  assert.ok(turn.startsWith(DEFAULT_CHAT_PROMPT), `a blank prompt sent no instruction: ${turn.slice(0, 40)}`);
 });
 
 test('a multi-line prompt keeps its newlines', () => {
