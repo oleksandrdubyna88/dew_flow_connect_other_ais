@@ -39,8 +39,11 @@ import { isConfinedRelativePath } from './chatMessages';
  *
  * <p><b>One fence tag is reserved: ```` ```reply ````.</b> A block opened with it reads *Copy the
  * reply prompt* instead of *Copy block*, and nothing else about it changes. The product recognises
- * the tag and never asks for it — what makes a model write one is the person's own prompt. That split
- * is deliberate and it was measured: across 22 stored conversations the heading a model puts above
+ * the tag, and asks for it in exactly one place: the DEFAULT chat prompt (`DEFAULT_CHAT_PROMPT`), which
+ * ends with a request for a ready answer in a block tagged `reply`. Nowhere else does the product ask for
+ * such a block — a prompt a person saved or wrote themselves asks for one only if they wrote it in, and a
+ * model that is not asked has no reason to write one. The split between recognising and asking is deliberate
+ * and it was measured: across 22 stored conversations the heading a model puts above
  * such a block had FOURTEEN spellings, a fifth of them used no fence at all, and ```` ```text ````
  * already marked both a reply prompt and an ordinary block. Anything guessed from that is wrong about
  * a fifth of the time while looking certain, so the product owns a marker instead of a heuristic.</p>
@@ -52,8 +55,8 @@ const MAX_DEPTH = 8;
 /**
  * The fence tag this product reserves. A block opened with it is a reply meant to be sent onward.
  *
- * <p>Matched case-INSENSITIVELY, because what produces it is a sentence a person wrote in their own
- * prompt, in their own language, and a model that answers ```` ```Reply ```` has done what was asked.
+ * <p>Matched case-INSENSITIVELY, because what produces it is a sentence in the prompt — the default
+ * prompt's, or one a person wrote in their own language — and a model that answers ```` ```Reply ```` has done what was asked.
  * The tag is compared lowercased against this value, so this value is lowercase — the name is
  * upper-case because it is a constant, which says nothing about what is in it.</p>
  */

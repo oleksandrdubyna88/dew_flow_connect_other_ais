@@ -9,6 +9,8 @@ import { SNIPPET_VERSION } from '../claudeSnippet';
 import { CHAT_AUTO_SEND, ChatSettings, chatSettingsFrom } from '../chatSettings';
 import { ModelPreset, PromptPreset } from '../chatPresets';
 import { escapeHtml } from '../escapeHtml';
+import { DEFAULT_CHAT_PROMPT } from '../chatPrompt';
+import { promptPreview } from '../promptPreview';
 
 /**
  * The `Chat other AIs` section: the four settings, edited where everything else is edited.
@@ -150,7 +152,29 @@ test('a panel with no chat settings at all still renders the section, on the def
   // Team servers beside it — the alternative was sixteen whole-file CRLF diffs nobody can review.
   const body = chatSection(everyPageHtml(state({ chat: undefined }), 'n0nce'));
 
-  assert.ok(body.includes('<div class="hint">Explain</div>'), 'the default prompt is not what an absent setting shows');
+  assert.ok(body.includes(`<div class="hint">${escapeHtml(promptPreview(DEFAULT_CHAT_PROMPT))}</div>`), 'the default prompt is not what an absent setting shows');
+});
+
+/** The text of the hint under the picker, as the page draws it. */
+function hintOf(chatState: ChatSettings): string {
+  const body = chatSection(everyPageHtml(state({ chat: chatState }), 'n0nce'));
+
+  return /<div class="hint">([^]*?)<\/div>/.exec(body.slice(body.indexOf('data-setting="chatPromptChoice"')))?.[1] ?? '';
+}
+
+test('the hint under the picker is ONE line for the multi-line default: its start, cut, and nothing of the fence', () => {
+  const hint = hintOf(chatSettingsFrom(() => undefined));
+
+  assert.strictEqual(hint, escapeHtml(promptPreview(DEFAULT_CHAT_PROMPT)));
+  assert.ok(hint.startsWith('You are a grizzled veteran'), hint);
+  assert.ok(hint.endsWith('…'), 'the hint does not say there is more');
+  assert.ok(!hint.includes('\n') && !hint.includes('```'), 'the hint is more than the first line');
+});
+
+test('the hint shows a short one-line prompt as it is, escaped', () => {
+  const hint = hintOf({ ...chat, prompt: 'Explain <b>simply</b> & short', prompts: [preset('p1', 'Short')] });
+
+  assert.strictEqual(hint, 'Explain &lt;b&gt;simply&lt;/b&gt; &amp; short');
 });
 
 test('the panel and the command read the same settings through the same reader', () => {

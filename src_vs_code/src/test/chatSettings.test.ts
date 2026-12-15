@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHAT_AUTO_SEND, DEFAULT_AUTO_SEND, chatSettingsFrom, clearedByWriting, sendsImmediately } from '../chatSettings';
 import { fromMenuArgs, triggerPlan } from '../chatTrigger';
+import { DEFAULT_CHAT_PROMPT, DEFAULT_CHAT_PROMPT_NAME } from '../chatPrompt';
 
 /**
  * The four settings, and the decision they exist to make.
@@ -19,9 +20,10 @@ test('an untouched installation asks for an explanation in English, and waits on
   const settings = chatSettingsFrom(reading({}));
 
   assert.deepStrictEqual(settings, {
-    prompt: 'Explain',
+    prompt: DEFAULT_CHAT_PROMPT,
     promptChoice: '',
-    prompts: [],
+    // The default prompt, built in memory (chatPromptPresetsFrom) and written nowhere.
+    prompts: [{ id: 'preset-1', name: DEFAULT_CHAT_PROMPT_NAME, text: DEFAULT_CHAT_PROMPT, main: true }],
     models: [],
     // Nothing moved, so no older build's edit to raise (R7).
     conflicts: [],
@@ -84,8 +86,8 @@ test('a prompt somebody wrote is used exactly as written', () => {
 });
 
 test('a cleared prompt box is a cleared field, not a request for an empty question', () => {
-  assert.strictEqual(chatSettingsFrom(reading({ chatPrompt: '   ' })).prompt, 'Explain');
-  assert.strictEqual(chatSettingsFrom(reading({ chatPrompt: '' })).prompt, 'Explain');
+  assert.strictEqual(chatSettingsFrom(reading({ chatPrompt: '   ' })).prompt, DEFAULT_CHAT_PROMPT);
+  assert.strictEqual(chatSettingsFrom(reading({ chatPrompt: '' })).prompt, DEFAULT_CHAT_PROMPT);
 });
 
 test('a language the catalog does not know falls back rather than reaching the model', () => {

@@ -109,6 +109,10 @@ The tab is a conversation, not a viewer:
 - **Named prompts and named models**, two rows of buttons above the box. The prompts are edited on
   the **Chat** tab of Settings and the models are the ones ticked **Chat** on **Models**; both save as
   you type.
+  Until you save a prompt there is one, named **Explain**: it asks the model for a short, clear
+  explanation and, when the text has no options to choose from, for a ready reply in a `reply` block, which
+  the page offers as **Copy the reply prompt**. It is built in memory and written to no setting, and a prompt
+  you save or write replaces it.
 - **An empty box with a different model chosen re-asks**: the same question goes to the other model,
   carrying the conversation minus the answer you did not want.
 - **Paste a screenshot** and it goes with the next question. A provider that cannot take one is
