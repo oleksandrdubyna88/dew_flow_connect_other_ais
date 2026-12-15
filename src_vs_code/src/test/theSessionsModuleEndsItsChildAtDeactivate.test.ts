@@ -35,6 +35,23 @@ const roadTo = (record: string): Plugin => ({
   },
 });
 
+/** The system-wide program of creds, which `install.sh` puts in `/usr/local/bin` and which the road falls back to after the HOME: a machine that has it must not change what this test sees. */
+const SYSTEM_WIDE = '/usr/local/bin/creds-mcp';
+
+/** The real "is this a file" of the road, except that the system-wide program is never there: the HOME of the test is the only place that can hold the creds MCP, and every other lookup stays the real one. */
+const withoutSystemWide: Plugin = {
+  name: 'no-system-wide-creds',
+  setup(build) {
+    build.onLoad({ filter: /credsRoad\.ts$/ }, (args) => {
+      const text = readFileSync(args.path, 'utf8');
+      const head = 'export function isFileOnDisk(path: string): boolean {';
+      assert.ok(text.includes(head), 'the road still has the "is this a file" that this test narrows');
+
+      return { contents: text.replace(head, `${head}\n  if (path === ${JSON.stringify(SYSTEM_WIDE)}) { return false; }`), loader: 'ts' };
+    });
+  },
+};
+
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 interface Started {
@@ -110,7 +127,7 @@ test('a Linux host: the module finds the creds MCP in the HOME of the editor, an
   process.env['HOME'] = join(dir, 'home');
   delete process.env['WSL_DISTRO_NAME'];
   mkdirSync(process.env['HOME'], { recursive: true });
-  const { entry, provider, restore } = await startWindow(dir, []);
+  const { entry, provider, restore } = await startWindow(dir, [withoutSystemWide]);
   try {
     const before = await provider.getChildren(undefined);
     assert.equal(existsSync(record), false, 'no program of creds in the HOME: no child is started');
