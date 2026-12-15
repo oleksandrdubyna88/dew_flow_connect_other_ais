@@ -146,3 +146,43 @@ test('an operator that is quoted, escaped or a part of a redirection is no opera
     assert.deepEqual(readSavedStart(command), { kind: 'other' }, command);
   }
 });
+
+// ── READER-1 to 4: a continuation, a comment, a quoted assignment value and a very long flag word ──────────────────────────────────────────────────────
+
+test('READER-1: a backslash and a newline between two words is white space, not an empty word: the sub-command after it is read; an explicit empty quoted word stays a word', () => {
+  const work = { kind: 'named', name: 'work' };
+  for (const command of [`tmux ${BACKSLASH}${NEWLINE}  new -s work claude`, `tmux${BACKSLASH}${NEWLINE} new -s work claude`, `tmux new -s work ${BACKSLASH}${NEWLINE}claude`, `tmux new -s work claude ${BACKSLASH}${NEWLINE}`]) {
+    assert.deepEqual([readTmux(command), readSavedStart(command)], [work, { kind: 'claude' }], command);
+  }
+  assert.deepEqual(wordsOf(`a ${BACKSLASH}${NEWLINE}b`), ['a', 'b']);
+  assert.deepEqual(wordsOf(`a${BACKSLASH}${NEWLINE}b`), ['ab'], 'inside a word it joins the two halves');
+  assert.deepEqual(wordsOf("a '' b"), ['a', '', 'b'], 'the control: an explicit empty word is a word');
+  assert.deepEqual(readTmux("tmux '' new -s work claude"), { kind: 'none' }, 'the control: an empty word before the sub-command is not skipped');
+});
+
+test('READER-2: a # at the start of a word, outside quotes, starts a comment up to the newline; a quoted # and a # inside a word are text', () => {
+  assert.deepEqual(readTmux('echo ok # ; tmux new -s work claude'), { kind: 'none' });
+  assert.deepEqual(readTmux('echo ok;# tmux new -s work claude'), { kind: 'none' });
+  assert.deepEqual(readSavedStart('echo ok # ; tmux new -s work claude'), { kind: 'none' });
+  assert.deepEqual(readTmux(`tmux new -s work claude # a comment "with a quote${NEWLINE}`), { kind: 'named', name: 'work' }, 'an unclosed quote in a comment is no unclosed quote');
+  assert.deepEqual(readTmux(`echo ok # a comment${NEWLINE}tmux new -s work claude`), { kind: 'named', name: 'work' }, 'the newline ends the comment');
+  assert.deepEqual(wordsOf("echo '#' a#b \"#\" \\# $#"), ['echo', '#', 'a#b', '#', '#', '$#']);
+  assert.deepEqual(readTmux('tmux new -s a#b claude'), { kind: 'named', name: 'a#b' });
+});
+
+test('READER-3: the value of an assignment may be quoted; a quoted name or equals sign is no assignment', () => {
+  const work = { kind: 'named', name: 'work' };
+  for (const command of ["LANG='C' tmux new -s work claude", 'LANG="C" tmux new -s work claude', 'LANG=C\\ x tmux new -s work claude', "env LANG='C' tmux new -s work claude"]) {
+    assert.deepEqual(readTmux(command), work, command);
+  }
+  for (const command of ["'LANG=C' tmux new -s work claude", "LANG'=C' tmux new -s work claude", 'LANG\\=C tmux new -s work claude']) {
+    assert.deepEqual(readTmux(command), { kind: 'none' }, command);
+  }
+});
+
+test('READER-4: a flag word of 300,000 letters is read, and the saved sessions are not lost to a RangeError', () => {
+  const flags = 'd'.repeat(300_000);
+
+  assert.deepEqual(readTmux(`tmux new -${flags}s work claude`), { kind: 'named', name: 'work' });
+  assert.deepEqual(readSavedStart(`tmux new -${flags}s work claude`), { kind: 'claude' });
+});

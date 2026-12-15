@@ -37,6 +37,8 @@ const SUBCOMMANDS: ReadonlyMap<string, { readonly name: string; readonly valued:
 interface Token {
   readonly text: string;
   readonly quoted: boolean;
+  /** The word starts with an unquoted `NAME=` and may quote the value: `LANG='C'` is an assignment, `'LANG=C'` is not. */
+  readonly assignment: boolean;
 }
 
 /** What a saved command is read into: its words, and whether the whole text was read (an unclosed quote, or a backslash that ends the text, is not). */
@@ -99,6 +101,15 @@ function operatorAt(command: string, at: number): string | undefined {
 /** Whether the word that is being read ends at `at`: at the end of the text, at white space or at an operator. */
 const endsWord = (command: string, at: number): boolean => at >= command.length || isSpace(command[at]) || operatorAt(command, at) !== undefined;
 
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u;
+
+/** The text of the pieces of a word up to the first quote or escape. */
+function plainHead(parts: readonly Part[]): string {
+  const end = parts.findIndex((one) => one.quoted);
+
+  return parts.slice(0, end < 0 ? parts.length : end).map((one) => one.text).join('');
+}
+
 /** The word that starts at `from` (no white space and no operator), up to white space or an operator outside quotes; `undefined` when a piece of it is not closed. */
 function readWord(command: string, from: number): { readonly token: Token; readonly end: number } | undefined {
   const parts: Part[] = [];
@@ -112,7 +123,7 @@ function readWord(command: string, from: number): { readonly token: Token; reado
     at = part.end;
   }
 
-  return { token: { text: parts.map((one) => one.text).join(''), quoted: parts.some((one) => one.quoted) }, end: at };
+  return { token: { text: parts.map((one) => one.text).join(''), quoted: parts.some((one) => one.quoted), assignment: ASSIGNMENT.test(plainHead(parts)) }, end: at };
 }
 
 /** The word that separates two commands: an operator that was written outside quotes. */
@@ -121,13 +132,29 @@ const SEPARATORS: ReadonlySet<string> = new Set(['&&', '||', ';', '|', '&']);
 const isSeparator = (token: Token): boolean => !token.quoted && SEPARATORS.has(token.text);
 
 /** A newline outside quotes ends a command, as a semicolon does. */
-const NEWLINE_TOKEN: Token = { text: ';', quoted: false };
+const NEWLINE_TOKEN: Token = { text: ';', quoted: false, assignment: false };
 
 /** The word or the operator that starts at `at` (no white space), with where it ends; `undefined` when a piece of the word is not closed. */
 function readToken(command: string, at: number): { readonly token: Token; readonly end: number } | undefined {
   const operator = operatorAt(command, at);
 
-  return operator === undefined ? readWord(command, at) : { token: { text: operator, quoted: false }, end: at + operator.length };
+  return operator === undefined ? readWord(command, at) : { token: { text: operator, quoted: false, assignment: false }, end: at + operator.length };
+}
+
+/** Where white space, a line continuation or a comment that starts at `at` ends; `undefined` when none does. A continuation at the start of a word is no word (inside a word it joins the halves); an unquoted # at the start of a word is a comment up to the newline. */
+function skippedAt(command: string, at: number): number | undefined {
+  if (isSpace(command[at])) {
+    return at + 1;
+  }
+
+  return command[at] === '#' ? commentEnd(command, at) : command.startsWith('\\\n', at) ? at + 2 : undefined;
+}
+
+/** Where the comment that starts at `at` ends: at its newline (which is not part of it), or at the end of the text. */
+function commentEnd(command: string, at: number): number {
+  const newline = command.indexOf('\n', at);
+
+  return newline < 0 ? command.length : newline;
 }
 
 /** What the reading found at `at`: a word, an operator (or white space, with no token) and where it ends; `undefined` when a piece of a word is not closed. */
@@ -135,11 +162,9 @@ function stepAt(command: string, at: number): { readonly token: Token | undefine
   if (command[at] === '\n') {
     return { token: NEWLINE_TOKEN, end: at + 1 };
   }
-  if (isSpace(command[at])) {
-    return { token: undefined, end: at + 1 };
-  }
+  const skipped = skippedAt(command, at);
 
-  return readToken(command, at);
+  return skipped === undefined ? readToken(command, at) : { token: undefined, end: skipped };
 }
 
 /** The words of a command: split at white space and at operators outside quotes (an operator is a word of its own, a newline is a ';' word); a quote pair is removed, and a backslash keeps the next character. No expansion of any kind. The reading stops at a piece that is not closed. A trailing ';' (a newline at the end of the text) is no word. */
@@ -179,7 +204,7 @@ export function wordsOf(command: string): readonly string[] | undefined {
 const isTmux = (word: string): boolean => /(?:^|[\\/])tmux(?:\.exe)?$/u.test(word);
 
 /** A word before the command that does not change which command it is: a variable assignment (`FOO=1`), `exec`, `command` or `env` (then its assignments, then the command). */
-const isWrapper = (token: Token): boolean => !token.quoted && (/^[A-Za-z_][A-Za-z0-9_]*=/u.test(token.text) || ['exec', 'command', 'env'].includes(token.text));
+const isWrapper = (token: Token): boolean => token.assignment || (!token.quoted && ['exec', 'command', 'env'].includes(token.text));
 
 /** What a word is, by where it stands: a separator of commands, a wrapper before a command, the command itself, or an argument of it. */
 type WordRole = 'separator' | 'wrapper' | 'command' | 'argument';
@@ -241,7 +266,9 @@ function scanFlags(words: readonly string[], from: number, valued: ReadonlySet<s
   let at = from;
   while (isFlagWord(words[at])) {
     const cluster = readCluster(words, at, valued);
-    flags.push(...cluster.flags);
+    for (const flag of cluster.flags) {
+      flags.push(flag);
+    }
     at += cluster.used;
   }
 
