@@ -28,6 +28,8 @@ export interface LateDeps {
   readonly attached: (key: string, session: string, terminal: string, started: boolean) => void;
   /** The one message that a terminal opened late. */
   readonly say: (message: string) => void;
+  /** Whether an earlier open of this host entry and session was given up and may still be answered: a second create is refused while it is, so it is not expected either. */
+  readonly lingering: (hostEntryId: string, session: string) => boolean;
 }
 
 const keyOf = (hostEntryId: string, session: string): string => `${hostEntryId}/${session}`;
@@ -72,9 +74,14 @@ export class LateOpens {
 
   public constructor(private readonly deps: LateDeps) {}
 
-  /** A create is being waited for: if creds answers it late, the record is made then. */
+  /**
+   * A create is being waited for: if creds answers it late, the record is made then. A create of a session whose earlier open still lingers is refused before it is sent, so it is NOT expected:
+   * the expectation of the open that creds did get (and its Claude session id) stays what a late answer reconciles.
+   */
   public expectCreate(input: CreateInput): void {
-    this.creates.set(keyOf(input.hostEntryId, input.sessionName), input);
+    if (!this.deps.lingering(input.hostEntryId, input.sessionName)) {
+      this.creates.set(keyOf(input.hostEntryId, input.sessionName), input);
+    }
   }
 
   /** The create ended in time (opened, or refused): there is nothing to reconcile. */
@@ -82,11 +89,21 @@ export class LateOpens {
     this.creates.delete(keyOf(hostEntryId, sessionName));
   }
 
-  /** An answer that came late. */
+  /** An answer that came late. One that is no opened session ends the call it answers: the create that was expected for that host entry and session is over. */
   public answer(late: Late): void {
     const opened = openedOf(late);
     if (opened !== undefined) {
       this.reconcile(opened.entry, opened.session, opened.terminal, opened.reused, opened.started);
+    } else {
+      this.retire(late);
+    }
+  }
+
+  /** The create of the host entry and session that `late` answered is over (a refusal, an old creds, an answer that is not understood): a later late answer for them is another call's. */
+  private retire(late: Late): void {
+    const named = late.tool === 'creds_open_terminal' ? textsOf(late.args, ['entry', 'session']) : undefined;
+    if (named !== undefined) {
+      this.creates.delete(keyOf(named[0], named[1]));
     }
   }
 

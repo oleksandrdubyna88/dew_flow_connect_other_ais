@@ -18,17 +18,19 @@ const answer = (over: Record<string, unknown> = {}): CredsOutcome => ({
 const late = (outcome: CredsOutcome, args: Late['args'] = OPEN_ARGS): Late => ({ tool: 'creds_open_terminal', args, outcome });
 
 function rig(rowKey: string | undefined = undefined) {
+  const lingering = { now: false };
   const started: [PendingRecord, string][] = [];
   const tracked: [string, string, string, boolean][] = [];
   const said: string[] = [];
   const opens = new LateOpens({
     provisional: { start: (pending, terminal) => { started.push([pending, terminal]); } },
     rowKeyOf: () => rowKey,
+    lingering: () => lingering.now,
     attached: (key, session, terminal, startedWithClaude) => { tracked.push([key, session, terminal, startedWithClaude]); },
     say: (message) => { said.push(message); },
   });
 
-  return { opens, started, tracked, said };
+  return { opens, started, tracked, said, lingering };
 }
 
 test('a late "opened" for a create that was waited for becomes a provisional record with its terminal, and the person is told that a terminal opened after they stopped waiting', () => {
@@ -90,4 +92,29 @@ test('a create that was given up is forgotten: a late answer after forget is sai
 
   assert.deepEqual(r.started, []);
   assert.equal(r.said.length, 1);
+});
+
+test('a retry of a create that is still lingering does not replace the expectation of the first: the late answer of the first saves the id that was SENT, not the id of the refused retry', () => {
+  const r = rig();
+  const first = '123e4567-e89b-12d3-a456-426614174001';
+  const retry = '123e4567-e89b-12d3-a456-426614174002';
+  r.opens.expectCreate({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', resumeId: first });
+  r.lingering.now = true;
+
+  r.opens.expectCreate({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', resumeId: retry });
+  r.opens.answer(late(answer()));
+
+  assert.equal(r.started.length, 1);
+  assert.equal(r.started[0][0].record.claudeSessionId, first, 'the request that creds got carried the first id');
+});
+
+test('a late refusal of a create retires its expectation: a later late attach of the same host and session is tracked as an attach, not taken for the refused create', () => {
+  const r = rig('record:h-1/work');
+  r.opens.expectCreate({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'prod', resumeId: '123e4567-e89b-12d3-a456-426614174001' });
+
+  r.opens.answer(late({ kind: 'refused', error: 'The person declined.', hint: '' }));
+  r.opens.answer(late(answer(), { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' }));
+
+  assert.deepEqual(r.started, [], 'no provisional record from the old create');
+  assert.deepEqual(r.tracked, [['record:h-1/work', 'work', 'prod [work]', false]], 'the attach is tracked by the reconnect');
 });

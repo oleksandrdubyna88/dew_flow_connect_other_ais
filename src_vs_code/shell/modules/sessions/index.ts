@@ -141,6 +141,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     const late = new LateOpens({
       provisional,
       rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
+      lingering: (hostEntryId, session) => client.lingering('creds_open_terminal', { entry: hostEntryId, session }),
       attached: (key, session, terminal, started) => { reconnector.attached(key, session, terminal, started); },
       say: (message) => { void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-opened-late', title: 'Saved sessions:', shown: message }); },
     });
@@ -253,9 +254,10 @@ async function createCommand(open: Window): Promise<void> {
  * has proved itself (`sessionRecordConfirm.ts`). The notice is the sentence of the command.
  */
 async function createWith(open: Window, input: CreateInput): Promise<void> {
+  const earlier = open.client.lingering('creds_open_terminal', { entry: input.hostEntryId, session: input.sessionName });
   open.late.expectCreate(input);
   const result = await createSession(open.client, input);
-  if (!open.client.lingering('creds_open_terminal', { entry: input.hostEntryId, session: input.sessionName })) {
+  if (!earlier && !open.client.lingering('creds_open_terminal', { entry: input.hostEntryId, session: input.sessionName })) {
     open.late.forgetCreate(input.hostEntryId, input.sessionName);
   }
   if (result.pending !== undefined && result.terminal !== undefined) {
