@@ -411,3 +411,14 @@ test('uniqueByName: the one entry that has the name, and nothing when none or se
   assert.equal(uniqueByName(hosts, 'none'), undefined);
   assert.equal(uniqueByName([], 'prod'), undefined);
 });
+
+test('SESSIONS-10: a saved command with a quote that never closes is a text row with the reason and no action; text that is no tmux command at all is not a row; "echo tmux new" is not a session', () => {
+  const broken = entry({ id: 't-7', name: 'broken', command: 'tmux new -s work "claude', dependsOn: ['prod'] });
+  const unrelated = entry({ id: 't-8', name: 'unrelated', command: 'echo "no tmux here', dependsOn: ['prod'] });
+  const echoed = entry({ id: 't-9', name: 'echoed', command: 'echo tmux new -s work claude', dependsOn: ['prod'] });
+  const result = tree(treeOf([HOST, SESSION, broken, unrelated, echoed]));
+
+  const leaves = result.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions));
+  assert.deepEqual(leaves.filter((one) => one.kind === 'session').map((one) => (one as SessionLeaf).name), ['claude-1']);
+  assert.deepEqual(leaves.filter((one) => one.kind === 'text').map((one) => [(one as TextLeaf).label, (one as TextLeaf).reason.includes('not closed')]), [['broken', true]]);
+});

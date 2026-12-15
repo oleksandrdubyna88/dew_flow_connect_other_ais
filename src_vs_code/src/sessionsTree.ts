@@ -210,6 +210,7 @@ function byLabel(a: { readonly label: string }, b: { readonly label: string }): 
 const textLeaf = (entry: Entry, reason: string): TextLeaf => ({ kind: 'text', id: `text:${entry.id}`, label: entry.name, reason });
 
 const UNNAMED = 'The saved command starts tmux without a session name, so coai cannot tell which session it is.';
+const UNREADABLE_COMMAND = 'The saved command has a quote or a backslash that is not closed, so coai does not read it and offers no action. Close the quote in the saved entry.';
 const NOT_A_CREDS_NAME = 'This name is not a creds terminal name.';
 
 /** "Open in this window" when a terminal of the editor is this session's, else not known. */
@@ -237,7 +238,7 @@ function namedLeaf(entry: Entry, name: string, vm: Vm, open: readonly string[] |
 
 /** The leaf of a session entry whose command starts a tmux session (`reading`), in the VM `vm`. */
 const leafOf = (entry: Entry, reading: TmuxReading, vm: Vm, open: readonly string[] | undefined): SessionLeaf | TextLeaf =>
-  (reading.kind === 'named' ? namedLeaf(entry, reading.name, vm, open) : textLeaf(entry, UNNAMED));
+  (reading.kind === 'named' ? namedLeaf(entry, reading.name, vm, open) : textLeaf(entry, reading.kind === 'unreadable' ? UNREADABLE_COMMAND : UNNAMED));
 
 interface UserGroup { readonly label: string; readonly known: boolean; readonly leaves: (SessionLeaf | TextLeaf)[] }
 
