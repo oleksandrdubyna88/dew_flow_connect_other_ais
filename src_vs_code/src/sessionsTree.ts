@@ -461,15 +461,16 @@ function treeOfCreds(input: TreeInput): TreeResult {
 }
 
 /** The ssh host entries of a list of creds that was read, or `undefined` when none was (locked, refused, unreachable, not a list): only a list that was read can say that a host is not on this machine. */
-function hostsRead(input: TreeInput): readonly Entry[] | undefined {
-  const list = listIn(input.entries, 'entries');
+function hostsRead(entries: unknown): readonly Entry[] | undefined {
+  const list = listIn(entries, 'entries');
 
   return list === undefined ? undefined : readAll(list, entryOf).items.filter((entry) => entry.kind === 'ssh');
 }
 
-/** The tree of the records alone (no list of creds was read: it is locked, refused, unreachable or not read yet), or `undefined` when there is no record. Nothing here says anything of creds. */
-export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined, hosts?: readonly Entry[]): PlacedTree | undefined {
-  const placed: Placed = { vms: new Map(), noVm: [], open: openTerminals, hosts: hosts ?? [] };
+/** The tree of the records alone (no list of creds was read: it is locked, refused, unreachable or not read yet), or `undefined` when there is no record. Nothing here says anything of creds.
+ * `lastEntries` is the list of the last read that worked: its host entries only tell whose an open terminal is (another host may have the same title); they never say that a host is missing now. */
+export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined, hosts?: readonly Entry[], lastEntries?: unknown): PlacedTree | undefined {
+  const placed: Placed = { vms: new Map(), noVm: [], open: openTerminals, hosts: hosts ?? hostsRead(lastEntries) ?? [] };
   placeRecords(placed, records, hosts);
 
   return treeOfPlaced(placed, 0);
@@ -485,7 +486,7 @@ export function buildSessionsTree(input: TreeInput): TreeResult {
   if (creds.kind === 'tree') {
     return creds;
   }
-  const only = buildRecordsTree(input.records ?? [], input.openTerminals, hostsRead(input));
+  const only = buildRecordsTree(input.records ?? [], input.openTerminals, hostsRead(input.entries));
 
   return only === undefined ? creds : { ...only, notice: creds.sentence };
 }

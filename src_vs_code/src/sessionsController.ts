@@ -213,7 +213,7 @@ export class SessionsController {
   /** The trees again, from the last read and the records of now: what `render` and `renderFailed` build, without the rows. Nothing was read yet, nothing is built. */
   private rebuild(): void {
     if (this.failure !== undefined) {
-      this.recordsTree = buildRecordsTree(this.records.list(), this.host.terminalNames());
+      this.recordsTree = buildRecordsTree(this.records.list(), this.host.terminalNames(), undefined, this.lastGood?.entries);
     }
     if (this.lastGood !== undefined) {
       this.tree = buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
@@ -234,7 +234,7 @@ export class SessionsController {
 
   /** The list could not be read: the problem, and the records of coai's own storage under it. The creds half of the last good read is kept for the reconnect (built again against the records of now), not shown. */
   private renderFailed(load: Load): readonly ViewItem[] {
-    const records = buildRecordsTree(this.records.list(), this.host.terminalNames());
+    const records = buildRecordsTree(this.records.list(), this.host.terminalNames(), undefined, this.lastGood?.entries);
     this.recordsTree = records;
     this.tree = this.lastGood === undefined ? this.tree : buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
     this.onTree();

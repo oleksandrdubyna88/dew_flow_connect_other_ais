@@ -5,6 +5,7 @@ import type { CredsCall } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
 import type { SavedRecord } from '../sessionRecords';
 import { SessionsController } from '../sessionsController';
+import type { ViewItem } from '../sessionsView';
 
 /**
  * What the controller of the saved-sessions view hands to the commands and to the reconnect (epoch 4 E2, story s3): the KEY of a session (the id of its row), whether it is still
@@ -266,4 +267,21 @@ test('FLOW-8: a list that is neither an array nor an object with entries is no r
   one.refresh();
   await one.items();
   assert.equal(one.hostChoices().length, 1, 'an object with entries is read');
+});
+
+test('FLOW-7: after a read that failed, the terminal of another host entry with the same title is not shown as the open terminal of a record: the last good list still names that entry', async () => {
+  const state: { list: CredsOutcome } = { list: { kind: 'ok', body: [{ ...HOSTS[0], folder: 'ops' }, { ...HOSTS[0], id: 'h2', folder: 'lab' }] } };
+  const call = (tool: string): CredsCall => ({ id: 1, tool, consent: false, result: Promise.resolve<CredsOutcome>(tool === 'creds_list' ? state.list : { kind: 'ok', body: FOLDERS }), cancel: () => undefined });
+  const title = { name: 'Creds SSH: lab / vm1 [mine]' };
+  const one = new SessionsController({ call, waiting: () => [] }, { terminalNames: () => [title.name] }, () => undefined, () => undefined, { list: () => [RECORD] });
+  const stateOfRow = async (): Promise<string | undefined> => {
+    const find = (rows: readonly ViewItem[]): ViewItem | undefined => rows.flatMap((row) => [row, find(row.children) ?? []].flat()).find((row) => row.id === 'record:h1/mine');
+
+    return find(await one.items())?.description;
+  };
+  assert.equal(await stateOfRow(), 'state not known', 'control: the list was read, and the folder in the title is the one of the other entry');
+
+  state.list = { kind: 'refused', error: 'Locked.', hint: 'Unlock.' };
+  one.refresh();
+  assert.equal(await stateOfRow(), 'state not known', 'the list is unread, and the terminal is still the other entry\'s');
 });
