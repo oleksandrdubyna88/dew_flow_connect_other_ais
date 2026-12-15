@@ -1864,7 +1864,7 @@ removed, the test goes red with the operator’s own symptom, `gemini-3.7-flash-
 `chatModelName`, so the pair can never describe a provider-and-model nobody chose. The prompt picker
 renders a deleted choice through the same `strandedOption` the model select uses, saying what is
 being sent instead. And a `<select>` RELEASES the repaint hold when it is chosen — that one mattered
-more than it reads: the hold is `REPAINT_HOLD_MS` = 30 s and `focusin` on any `[data-setting]`
+more than it reads: the hold is `REPAINT_HOLD_MS` = 30 s (and, since 2026-12-15, also the typing's own two quiet seconds — see *The typing hold*) and `focusin` on any `[data-setting]`
 control starts it, a dropdown included, so without it choosing a provider sat on the paint until
 focus left the control and the model select beside it kept the previous provider’s models for half a
 minute.
@@ -5201,7 +5201,12 @@ code. `roundsLogNotes.test.ts` runs the page.
 | `settingsPanel.ts` | the thin `vscode` host of the Settings tab: create or reveal the one panel, a loading page until the first paint, and the held tab (a module variable, as `rolesPanel.ts` holds its own). The provider attaches it as its second surface |
 | `settingsPage.ts` | pure: what the Settings tab adds to the panel's shared document — its CSS (a wrapping strip, `[hidden]` that wins, a readable width), its script (open the held tab, switch on a press or `showTab`, tell the host), `nextSettingsTab` and the loading page |
 | `tabKeys.ts` | pure: the keyboard half of a tab strip as a page-script fragment — Left/Right wrap, Home/End, focus moved and the tab CLICKED, so the page's own click handler stays the one place a tab is selected. Step 1 of `PLAN_the_tabs_announce_themselves.md`; the Settings tab is its first consumer |
-| `surfaceSlot.ts` | pure: one webview the panel paints — its held view, its painted key, its edit hold — and `anyHeld`; the provider paints a list of these |
+| `surfaceSlot.ts` | pure: one webview the panel paints — its held view, its painted key, its edit hold (focus clock, typing clock, a refused write) with ONE timer, and the question to the page — and `anyHeld`; the provider paints a list of these |
+| `typingHold.ts` | pure: the numbers of the typing hold (2 s quiet, 500 ms report, 1 s answer, the back-off) and `typedRecently`; the page script is written from them |
+| `typingScript.ts` | the page-side half of the typing hold: `focusKey`, the typing report, the answer to `mayRepaint`, the caret restore |
+| `repaintQuestion.ts` | pure: the question "may I repaint?" with its numbers, busy retry and bounded back-off |
+| `typedWrite.ts` | pure: which settings writes are typed words, and `snapBackAfter` — a refused dropdown snaps back, refused words are left alone |
+| `focusSpot.ts` | pure: `PanelFocus` and the validated literal the page restores the caret from |
 | `textControls.ts` | pure: the text-size and text-tone controls as ONE unit — their markup, CSS, script (with the page's own handle name), `textControlFrom` (one step of one control, clamped), `isTextControl`, `textOf` |
 | `textControlsHost.ts` | the host half: `pushTextControlsTo` (both settings, one disposable), `applyTextControl`, and `appliedTextControl` for the hosts whose pages post raw messages |
 | `questionLayout.ts` | pure: the sidebar's *A review is waiting on you* card for a round nobody could review — the server's sentence laid out as the lead, a line per failed reviewer (a vendor's JSON error body as its message) and the question; any other question drawn exactly as the server wrote it |
@@ -5297,6 +5302,38 @@ every chain of AWAITED or RETURNED calls from each method the dispatcher enqueue
 line, on any that reaches `render`; it found exactly that one site before the fix. The source blanker
 it needs moved out of `panelsAreSearchable.test.ts` into `test/blankedSource.ts`, so the two scans share
 one.
+
+### The typing hold, and the order of a paint (2026-12-15, [PLAN_typing_keeps_the_text.md](PLAN_typing_keeps_the_text.md))
+
+A repaint assigns new html and replaces every field of the document. The hold used to be 30 s from the FIRST focus; after that every render painted at once, in mid-word, with preset text that was behind what was typed (the Settings paint key is the page body, and each settled write changes it). Text vanished, came back, and typing on over the rolled-back text saved the loss. Now:
+
+- **Two clocks hold, the longer wins** (`holdRemaining`, `panelView.ts`): the focus (`REPAINT_HOLD_MS`, 30 s from the first focus) and the typing (`TYPING_QUIET_MS`, 2 s from the last key reported). A refused typed write holds too, without a clock: until focus leaves or a write of that box is stored.
+- **The page reports typing** (`typingScript.ts`, in the shared page script): `{type:'typing', id, start, end, direction?, scroll?}` for every textarea and text, number or password input — the first key after a pause at once, then at most every 500 ms; a composition start counts. No message carries a value. `{type:'focus'}` is the same for focus in and out; the control's name is one function (`focusKey`) used for the report and for the restore.
+- **The host asks before it paints under a focused text control** somebody typed in: `{type:'mayRepaint', n}`; the page saves what it has not saved and answers `{type:'repaintAnswer', n, busy}` (busy: a key within 2 s or a composition open). Busy: asked again after 1 s. No answer within 1 s while the view is visible: asked again after 1, 2, 4, 8 s, never painted over; hidden view: painted. A late or stale number is ignored (`repaintQuestion.ts`).
+- **ONE timer, one rule** (`SurfaceSlot.settle`): a refused paint is *wanted*. While a clock still runs, one timer is armed for what is left and the rule is applied again when it fires; a key (`typed`) takes back the question and the timer and arms the new end; a refused write arms nothing and asks nothing, and its release (blur, or a stored write of that box) renders. When nothing holds: a page somebody typed in is asked, any other is rendered at once — so an outside edit shows at the latest after the typing stops, and a focus nobody typed in is painted at 30 s.
+- **A clearance is given only while nothing holds** and is spent by the paint it allows.
+
+```mermaid
+flowchart TB
+  R[render] --> W[await the write queue, then settleEdits: roles, chat presets, commands]
+  W --> S[read the settings afresh, build the state and the keys]
+  S --> P{SurfaceSlot.paint: key changed?}
+  P -->|no| L[live regions only]
+  P -->|yes| H{holds? refused write, focus under 30 s, key under 2 s}
+  H -->|yes: wanted, arm ONE timer for what is left| T[timer fires: apply the rule again]
+  T --> H
+  H -->|no| A{typed here and on screen?}
+  A -->|no| D[write html, restore focus and caret]
+  A -->|yes| Q[mayRepaint n]
+  Q -->|busy| Q2[ask again in 1 s]
+  Q2 --> Q
+  Q -->|clear| C[onCleared: render again] --> R
+  Q -->|no answer, visible| Q3[ask again, 1 2 4 8 s]
+  Q3 --> Q
+  Q -->|no answer, hidden| C
+```
+
+`settledWrites.settleForPaint` is what every paint waits for before it reads the settings: it writes what is settling and awaits the queue, except for the one call that comes from inside a queue's own redraw (an `AsyncLocalStorage` mark, shared by all queues), which would wait on itself. The residual: keys pressed in the milliseconds of the document swap itself, after two quiet seconds and a page that answered clear. Not covered: the Phrases tab and the Prompts detail box keep no caret over a redraw ([todo](../todo/PLAN_prompts_and_phrases_keep_the_caret_over_a_redraw.md)).
 
 ### The Settings tab (2026-09-28)
 
