@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch, type ProcessHandle } from './processLauncher';
+import { launch, type ProcessHandle, type Termination, type TreeOps } from './processLauncher';
 import { readLine, replyOf, type Reply } from './credsMcpWire';
 import type { CredsRoad } from './credsSpikeFacts';
 
@@ -36,6 +36,8 @@ export interface Request {
 /** What the session needs besides the road: the names of the environment the child is given. */
 export interface SessionOptions {
   readonly envNames: readonly string[];
+  /** A test seam: the outside world of the end of the tree (signals, process table), as the launcher's. Production never sets it. */
+  readonly treeOps?: TreeOps;
 }
 
 /** One answer line may not be longer than this many characters: a child that sends an endless line is ended, and its calls end as unreadable answers. */
@@ -99,6 +101,7 @@ export class CredsSession {
     // limit that the session measures (WIRE-7), and a write that fails after it was made (the child closed its stdin) ends the session: nothing can be sent to it (WIRE-5).
     this.handle = launch(road.target, road.args, {
       killTree: true, onlyEnv: options.envNames, cwd: this.workDir, maxLineChars: MAX_LINE_CHARS, onStdinError: () => { this.kill(); },
+      ...(options.treeOps === undefined ? {} : { treeOps: options.treeOps }),
     });
     // The raw stream is subscribed at once: the launcher keeps what nobody has read, and the child lives as long as the window. It also measures the line.
     this.handle.onStdout((chunk) => { this.measure(chunk); });
@@ -203,12 +206,13 @@ export class CredsSession {
   /**
    * Ends the child and its tree and answers when they are GONE (the launcher's `terminate`: SIGTERM, then SIGKILL after its grace to what ignored it). For the end of the window.
    * It asks the launcher also when the child has exited: `ended` is the leader's close, and a descendant may outlive it. The launcher signals nothing for a tree it knows is gone.
+   * The answer is the launcher's: `clean: false` says that a signal was refused or that part of the tree was still running when the wait ended (WIRE-6) — never turned into success here.
    */
-  public stop(): Promise<void> {
+  public stop(): Promise<Termination> {
     this.killed = true;
     this.finishAll({ kind: 'closed' });
 
-    return this.handle.terminate().then(() => undefined);
+    return this.handle.terminate();
   }
 
   private end(): void {

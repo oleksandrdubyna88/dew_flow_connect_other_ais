@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { CredsMcpClient, isAbsoluteTarget, type CredsCall } from '../credsMcpClient';
+import { CredsMcpClient, isAbsoluteTarget, type CredsCall, type CredsClientOptions } from '../credsMcpClient';
 import { CredsSession, linesAfter, type Clock } from '../credsMcpSession';
 import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, readLine, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
+import { REAL_OPS, type TreeOps } from '../processLauncher';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 
@@ -89,13 +90,13 @@ interface Rig {
 }
 
 /** A client wired to the fake child with `extra` arguments; it is disposed when the test ends. */
-function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}): Rig {
+function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<CredsSpikeFacts> = {}, options: Partial<CredsClientOptions> = {}): Rig {
   const dir = ownedTemp('coai-creds-client');
   const record = join(dir, 'record.jsonl');
   const release = join(dir, 'person-answered');
   const road = { target: process.execPath, args: [FAKE, `--record=${record}`, `--hold=${release}`, ...extra] };
   const clock = new FakeClock();
-  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts } });
+  const client = new CredsMcpClient({ clock, facts: { ...SPIKE_FACTS, road, ...facts }, ...options });
   const received = (): readonly Record<string, unknown>[] => (existsSync(record)
     ? readFileSync(record, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>)
     : []);
@@ -1060,4 +1061,46 @@ childTest('WIRE-5: a child that closes its stdin after initialize is a session t
 
 test('WIRE-7: the session asks the launcher to bound its framing to the limit that it measures (the effect is proven in processLauncherWire.test.ts; this is the wiring)', () => {
   assert.equal(/maxLineChars:\s*MAX_LINE_CHARS/u.test(readFileSync(join(process.cwd(), 'src', 'credsMcpSession.ts'), 'utf8')), true, 'the launch call of the session sets maxLineChars to the limit it measures');
+});
+
+/** A process table whose signals that end a process are refused (EPERM), as for a member that another user owns: a termination that cannot be clean. The probes (signal 0) are real. */
+const REFUSING: TreeOps = {
+  ...REAL_OPS,
+  send: (target, signal) => {
+    if (signal === 'SIGTERM' || signal === 'SIGKILL') {
+      throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+    }
+
+    return REAL_OPS.send(target, signal);
+  },
+};
+
+childTest('WIRE-6: a stop whose tree could not be confirmed gone is SAID, once, by stop() and by dispose(); a clean stop says nothing', async (t) => {
+  const said: string[] = [];
+  const clean = rig(t, [], {}, { report: (line) => { said.push(line); } });
+  await clean.client.call('creds_list').result;
+  await clean.client.stop();
+  assert.equal(said.length, 0, 'a tree that ended cleanly is not reported');
+
+  const refused = rig(t, [], {}, { treeOps: REFUSING, report: (line) => { said.push(line); } });
+  await refused.client.call('creds_list').result;
+  refused.client.dispose();
+  await refused.client.stop();
+
+  assert.equal(said.length, 1, 'one sentence for one session, though dispose() and stop() both ended it');
+  assert.match(said[0] ?? '', /not confirmed.*operation not permitted/u, 'the sentence says that the end was not confirmed, and why');
+});
+
+childTest('WIRE-6: the failure of a session that was let go of EARLIER is not lost when it is replaced: it was said when its stop finished, and stop() still waits for it', async (t) => {
+  const said: string[] = [];
+  const { client, clock, received } = rig(t, ['--hang=creds_list'], {}, { treeOps: REFUSING, report: (line) => { said.push(line); } });
+  const wedged = client.call('creds_list');
+  await until('the list call reached the child', () => received().some((one) => one.tool === 'creds_list'));
+  clock.advance(PLAIN_DEADLINE_MS);
+  await wedged.result;
+
+  assert.equal((await client.call('creds_folders').result).kind, 'ok', 'the next call started a new child; the wedged one was let go of');
+  await client.stop();
+
+  assert.equal(said.length, 2, 'the wedged child that was replaced, and the live one: both were said');
 });

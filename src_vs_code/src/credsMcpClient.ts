@@ -5,7 +5,7 @@ import {
 } from './credsMcpWire';
 import { SESSION_ARGS } from './credsSessionContract';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
-import type { Unsubscribe } from './processLauncher';
+import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
 /**
  * The one road from the extension to the creds MCP (epoch 4 E2, story s2, task t2; SPEC section C).
@@ -52,7 +52,18 @@ export interface LateAnswer {
 export interface CredsClientOptions {
   readonly facts?: CredsSpikeFacts;
   readonly clock?: Clock;
+  /** Where a stop that could not be confirmed is said (one sentence). Default: the console, the one surface left when a window goes away (as `killLiveGroupsAndSay`). */
+  readonly report?: (sentence: string) => void;
+  /** A test seam: the outside world of the end of a child's tree. Production never sets it. */
+  readonly treeOps?: TreeOps;
 }
+
+/** The options with what the client uses when one is not given. */
+const withDefaults = (options: CredsClientOptions): { readonly facts: CredsSpikeFacts; readonly clock: Clock; readonly report: (sentence: string) => void } =>
+  ({ facts: options.facts ?? SPIKE_FACTS, clock: options.clock ?? realClock, report: options.report ?? sayOnConsole });
+
+/** What is said, on the console, when the tree of a creds MCP child was not confirmed gone. No answer body is in it: only what the launcher says about signals and processes. */
+const sayOnConsole = (sentence: string): void => { console.error(sentence); };
 
 /** Whether the road's target is an absolute path of this system: a bare name would be looked for in the working directory and on a search path. */
 export function isAbsoluteTarget(target: string, platform: NodeJS.Platform = process.platform): boolean {
@@ -95,15 +106,17 @@ function startFailed(reason: string, cure: string): CredsOutcome {
   return code === undefined || code === 'ENOENT' ? failed('absent', cure) : failed('not-started', code);
 }
 
-/** A session that was let go of: its stop, which answers when its tree is gone. */
+/** A session that was let go of: its stop, which answers when its tree is gone (or says that it could not be confirmed). */
 interface Retired {
   readonly session: CredsSession;
-  readonly stopped: Promise<void>;
+  readonly stopped: Promise<Termination>;
 }
 
 export class CredsMcpClient {
   private readonly facts: CredsSpikeFacts;
   private readonly clock: Clock;
+  private readonly report: (sentence: string) => void;
+  private readonly treeOps: TreeOps | undefined;
   private session: Promise<CredsSession | CredsOutcome> | undefined;
   private live: CredsSession | undefined;
   /** The sessions that were let go of, each with its stop that is under way: kept until that stop has finished (the tree is gone), so `stop()` waits for it, and then removed. */
@@ -121,8 +134,11 @@ export class CredsMcpClient {
   private lateListeners: readonly ((late: LateAnswer) => void)[] = [];
 
   public constructor(options: CredsClientOptions = {}) {
-    this.facts = options.facts ?? SPIKE_FACTS;
-    this.clock = options.clock ?? realClock;
+    const given = withDefaults(options);
+    this.facts = given.facts;
+    this.clock = given.clock;
+    this.report = given.report;
+    this.treeOps = options.treeOps;
   }
 
   /** How many sessions that were let go of are still being stopped. */
@@ -404,7 +420,7 @@ export class CredsMcpClient {
       return undefined;
     }
 
-    return new CredsSession(road, this.clock, { envNames: this.facts.envNames });
+    return new CredsSession(road, this.clock, { envNames: this.facts.envNames, ...(this.treeOps === undefined ? {} : { treeOps: this.treeOps }) });
   }
 
   /** Ends the tree of a session that is let go of, also when its leader has exited and a descendant may still run; it stays listed until that has finished. */
@@ -413,9 +429,16 @@ export class CredsMcpClient {
       return;
     }
     const retired: Retired = { session, stopped: session.stop() };
-    const done = (): void => { this.retiring = this.retiring.filter((one) => one !== retired); };
     this.retiring = [...this.retiring, retired];
-    void retired.stopped.then(done, done);
+    // Registered before any caller of `stop()` can wait on it, so a stop that is not clean has been SAID when `stop()` answers; and said once, though a session leaves `retiring` when its stop is over (WIRE-6).
+    void retired.stopped.then((outcome) => { this.finished(retired, outcome); }, (reason: unknown) => { this.finished(retired, { clean: false, failed: String(reason) }); });
+  }
+
+  private finished(retired: Retired, outcome: Termination): void {
+    this.retiring = this.retiring.filter((one) => one !== retired);
+    if (!outcome.clean) {
+      this.report(`ConnectOtherAIs: the tree of a creds MCP child was not confirmed gone when its stop ended: ${outcome.failed}`);
+    }
   }
 
   private forget(session: CredsSession): void {
