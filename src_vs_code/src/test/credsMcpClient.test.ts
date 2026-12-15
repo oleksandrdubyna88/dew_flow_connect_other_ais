@@ -1069,6 +1069,9 @@ test('WIRE-7: the session asks the launcher to bound its framing to the limit th
   assert.equal(/maxLineChars:\s*MAX_LINE_CHARS/u.test(readFileSync(join(process.cwd(), 'src', 'credsMcpSession.ts'), 'utf8')), true, 'the launch call of the session sets maxLineChars to the limit it measures');
 });
 
+/** On Windows the tree is ended by `taskkill`, not by the signals of `TreeOps`, so a refused signal is no failure there: the two tests below are about the POSIX road (the `taskkill` road is `processLauncherAwaited.test.ts`). */
+const NO_SIGNALS = process.platform === 'win32' ? 'Windows ends the tree with taskkill, not with the signals that these tests refuse' : false;
+
 /** A process table whose signals that end a process are refused (EPERM), as for a member that another user owns: a termination that cannot be clean. The probes (signal 0) are real. */
 const REFUSING: TreeOps = {
   ...REAL_OPS,
@@ -1081,7 +1084,7 @@ const REFUSING: TreeOps = {
   },
 };
 
-childTest('WIRE-6: a stop whose tree could not be confirmed gone is SAID, once, by stop() and by dispose(); a clean stop says nothing', async (t) => {
+childTest('WIRE-6: a stop whose tree could not be confirmed gone is SAID, once, by stop() and by dispose(); a clean stop says nothing', { skip: NO_SIGNALS }, async (t) => {
   const said: string[] = [];
   const clean = rig(t, [], {}, { report: (line) => { said.push(line); } });
   await clean.client.call('creds_list').result;
@@ -1097,7 +1100,7 @@ childTest('WIRE-6: a stop whose tree could not be confirmed gone is SAID, once, 
   assert.match(said[0] ?? '', /not confirmed.*operation not permitted/u, 'the sentence says that the end was not confirmed, and why');
 });
 
-childTest('WIRE-6: the failure of a session that was let go of EARLIER is not lost when it is replaced: it was said when its stop finished, and stop() still waits for it', async (t) => {
+childTest('WIRE-6: the failure of a session that was let go of EARLIER is not lost when it is replaced: it was said when its stop finished, and stop() still waits for it', { skip: NO_SIGNALS }, async (t) => {
   const said: string[] = [];
   const { client, clock, received } = rig(t, ['--hang=creds_list'], {}, { treeOps: REFUSING, report: (line) => { said.push(line); } });
   const wedged = client.call('creds_list');
@@ -1130,4 +1133,72 @@ childTest('a session open that waits for a second tools/list is shown as waiting
   assert.equal(ended.kind === 'failed' && ended.why, 'cancelled');
   assert.deepEqual(client.waiting(), []);
   assert.deepEqual(tools(), ['creds_folders'], 'nothing was sent to creds');
+});
+
+// ── Review round 4 (2026-12-15), the creds client ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+childTest('CLIENT-1: a listener that cancels the call when its "starting" row goes away ends it BEFORE it is sent: no dialog is raised in creds', async (t) => {
+  const { client, clock, release, received, tools } = rig(t, ['--list-silent-first=1']);
+  writeFileSync(release, 'yes');
+  const open = client.call('creds_open_terminal', OPEN);
+  await until('the first tools/list reached the child', () => listsOf(received) === 1);
+  clock.advance(WAITING_SHOWN_AFTER_MS);
+  assert.deepEqual(client.waiting(), [{ id: open.id, tool: 'creds_open_terminal', phase: 'starting' }], 'the row is shown while creds lists its tools');
+  client.onWaiting(() => { if (client.waiting().length === 0) { open.cancel(); } });
+
+  clock.advance(PLAIN_DEADLINE_MS - WAITING_SHOWN_AFTER_MS);
+  const ended = await open.result;
+  const next = await client.call('creds_folders').result;
+
+  assert.equal(ended.kind === 'failed' && ended.why, 'cancelled');
+  assert.equal(next.kind, 'ok', 'the child answered the call that was sent after the cancelled one');
+  assert.deepEqual(tools(), ['creds_folders'], 'the cancelled open was not sent');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false);
+});
+
+childTest('CLIENT-2: an error of JSON-RPC that creds answers to a call that coai gave up is announced as a failed late answer, so the create it answers is over; the end of the child announces nothing', async (t) => {
+  const { client, release, received } = rig(t, ['--rpc-error=creds_open_terminal']);
+  const late = lateOf(client);
+  const call = client.call('creds_open_terminal', OPEN);
+  await until('the open call reached the child', () => received().some((one) => one.tool === 'creds_open_terminal'));
+  call.cancel();
+  await call.result;
+  assert.equal(client.lingering('creds_open_terminal', OPEN), true);
+
+  writeFileSync(release, 'yes');
+  await until('the late answer was announced', () => late.length === 1);
+
+  assert.equal(late[0].tool, 'creds_open_terminal');
+  assert.deepEqual(late[0].args, OPEN);
+  assert.equal(late[0].outcome.kind === 'failed' && late[0].outcome.why, 'protocol', 'an error that is no "no such tool" is an answer that cannot be read');
+  assert.equal(client.lingering('creds_open_terminal', OPEN), false);
+
+  const held = rig(t);
+  const heldLate = lateOf(held.client);
+  const given = held.client.call('creds_open_terminal', OPEN);
+  await until('the open call reached the second child', () => held.received().some((one) => one.tool === 'creds_open_terminal'));
+  given.cancel();
+  await given.result;
+  await held.client.stop();
+  assert.deepEqual(heldLate, [], 'the child that ends is not an answer of creds: the drain says nothing');
+});
+
+childTest('CLIENT-4: an initialize answer with no protocolVersion, or one that this client does not speak, is a protocol failure: the child is ended and nothing more is sent to it', async (t) => {
+  for (const version of ['none', '2099-01-01']) {
+    const { client, received } = rig(t, [`--protocol-version=${version}`]);
+
+    const outcome = await client.call('creds_list').result;
+
+    assert.equal(outcome.kind === 'failed' && outcome.why, 'protocol', version);
+    assert.deepEqual(received().map((one) => one.method).filter((method) => method !== 'start'), ['initialize'], `${version}: no notifications/initialized and no tools/list`);
+  }
+});
+
+childTest('CLIENT-4: the version that the released server answers (the one asked for, 2025-06-18) and the other dated versions of the same wire are accepted', async (t) => {
+  for (const version of ['2025-06-18', '2025-11-25', '2025-03-26', '2024-11-05']) {
+    const { client, received } = rig(t, [`--protocol-version=${version}`]);
+
+    assert.equal((await client.call('creds_list').result).kind, 'ok', version);
+    assert.equal(received().some((one) => one.method === 'notifications/initialized'), true, version);
+  }
 });

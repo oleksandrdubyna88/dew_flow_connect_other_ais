@@ -10,6 +10,8 @@
 //   (always)                  creds_exec, creds_open_terminal and creds_run need the argument `entry` (creds-mcp 0.11.1: exec {entry, command}, terminal {entry}, run {entry});
 //                             a call without it fails at once with "An error occurred invoking '<tool>'." and an error result, as the real server did for `id`
 //   --refuse=<tool>           answers that tool with {error, hint}
+//   --rpc-error=<tool>        answers that tool with a JSON-RPC error (not a result), once it would answer (a consent tool: after --hold)
+//   --protocol-version=<v>    `initialize` is answered with this protocolVersion instead of the one that was asked for; `none` leaves the member out
 //   --refuse-first=<n>        with --refuse: only the first <n> calls of that tool are refused, the next ones are answered
 //   --old-creds               a creds-mcp from before the tmux session road: tools/list lists no `session` argument of creds_open_terminal, and the tool ignores it and answers {opened: true}
 //   --list-silent-first=<n>   the first <n> tools/list requests (counted over this child) get no answer at all, the next ones are answered: a list that times out and then works
@@ -70,6 +72,9 @@ const listAnswer = (id) => {
 
   return { id, result: { tools: TOOLS.map((name) => ({ name, description: name, ...(options['no-schema'] === 'true' ? {} : { inputSchema: schema(name) }) })) } };
 };
+
+/** The `protocolVersion` of the answer to `initialize`: the one that was asked for (as the released server answers), or what `--protocol-version` says. */
+const versionMember = (asked) => (options['protocol-version'] === 'none' ? {} : { protocolVersion: options['protocol-version'] ?? asked });
 
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 const text = (body) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] });
@@ -240,6 +245,13 @@ function answer(id, name) {
 
     return;
   }
+  if (options['rpc-error'] === name) {
+    send({ id, error: { code: -32603, message: 'Internal error' } });
+    argsById.delete(id);
+    busy = false;
+
+    return;
+  }
   if (options.overflow === name) {
     process.stdout.write('x'.repeat(2_000_000));
 
@@ -328,7 +340,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       record({ method: 'stdin-closed' });
     }
     if (options.silent !== 'true') {
-      send({ id: message.id, result: { protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fake-creds-mcp', version: '0' } } });
+      send({ id: message.id, result: { ...versionMember(message.params?.protocolVersion), capabilities: { tools: {} }, serverInfo: { name: 'fake-creds-mcp', version: '0' } } });
     }
   } else if (message.method === 'tools/list') {
     lists += 1;
