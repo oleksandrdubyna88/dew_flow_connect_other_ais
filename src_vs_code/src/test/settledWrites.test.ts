@@ -253,3 +253,37 @@ test('a structural command drains what is settling, and answers after its own wr
 
   assert.deepStrictEqual(recorded.applied, ['type:text=deploy', 'add'], 'the typing is stored first, in order');
 });
+
+test('a paint settles what is typed and waits for it, so the settings it then reads hold the typed text', async () => {
+  const { writes, recorded } = harness();
+  void writes.queue('type:text=typed so far');
+  assert.deepStrictEqual(recorded.applied, [], 'the write was not supposed to have landed yet');
+
+  await writes.settleForPaint();
+
+  assert.deepStrictEqual(recorded.applied, ['type:text=typed so far'], 'a paint went on to read the settings with a typed field still waiting for its timer');
+  assert.equal(recorded.pending(), 0, 'the timer of the settled field was left running');
+});
+
+test('a paint made BY the redraw of a command does not wait for the queue it is part of: no deadlock, and the typed text still lands after it', async () => {
+  const later: { writes?: ReturnType<typeof harness>['writes']; painted?: Promise<void> | undefined } = {};
+  const { writes, recorded } = harness({
+    render: () => {
+      // The redraw of the structural command is the paint: it asks to settle, and must not wait for the queue that is waiting for it.
+      later.painted = later.writes?.settleForPaint();
+
+      return later.painted ?? Promise.resolve();
+    },
+  });
+  later.writes = writes;
+  void writes.queue('type:text=typed before the press');
+
+  await Promise.race([
+    writes.queue('add'),
+    new Promise<void>((_, rejected) => { setTimeout(() => { rejected(new Error('the paint waited for the queue that was waiting for it')); }, 1000); }),
+  ]);
+  await writes.flush();
+
+  assert.equal(later.painted !== undefined, true, 'the redraw never ran');
+  assert.deepStrictEqual(recorded.applied.slice().sort(), ['add', 'type:text=typed before the press']);
+});

@@ -132,10 +132,11 @@ import { askForContributorKey } from './bugzKeyFlows';
 import { BugzReviewPanel } from './bugzReviewPanel';
 import { BugChat } from './reviewChoose';
 import { ServerStatus, sideKey, sideLabel } from './coaiInstall';
-import { flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState } from './rolesHost';
+import { flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState, settleRoleEdits } from './rolesHost';
 import { roleEdit } from './rolesMessages';
 import { roleSwitchFollows } from './rolesSwitch';
-import { flushChatPresetEdits, onChatPresetsRedraw, pruneDeadModelRows, queueChatPresetEdit } from './chatPresetsHost';
+import { flushChatPresetEdits, onChatPresetsRedraw, pruneDeadModelRows, queueChatPresetEdit, settleChatPresetEdits } from './chatPresetsHost';
+import { TypedWrites } from './typedWrite';
 import { presetEdit } from './chatPresetsMessages';
 import { ModelPrice, PriceTable, priceFor } from './modelPrices';
 import { billedRoute, cardPrices, PRICE_BOOK } from './priceBook';
@@ -292,6 +293,12 @@ interface PanelMessage {
   readonly editing?: boolean;
   readonly start?: number;
   readonly end?: number;
+  /** A `focus` or `typing` message's selection direction and a text area's scroll (`surfaceSlot.ts`). */
+  readonly direction?: string;
+  readonly scroll?: number;
+  /** A `repaintAnswer`: the number of the question it answers, and whether a key is being pressed on the page (`repaintQuestion.ts`). */
+  readonly n?: number;
+  readonly busy?: boolean;
   /** A `roles` message's edit — the Review roles tab's own message, read by `roleEdit` (PLAN_one_model_catalog.md E4.3). */
   readonly edit?: unknown;
   /** The page's own number for a setting, prompt or command, which the host settles it under (`inFlight.ts`). */
@@ -317,13 +324,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * seconds. Its painted key and its edit hold live in the slot too, beside the view they belong to
    * (`research/PLAN_settings_page.md`, F2 and F3).</p>
    */
-  private readonly sidebar = new SurfaceSlot<vscode.WebviewView>();
+  private readonly sidebar = new SurfaceSlot<vscode.WebviewView>(Date.now, { onCleared: () => { void this.render(); } });
 
   /**
    * The Settings editor tab (`settingsPanel.ts`): the sections configured once, drawn by the same
    * builders from the same state, and written through the same queue (`research/PLAN_settings_page.md`).
    */
-  private readonly settingsTab = new SurfaceSlot<vscode.WebviewPanel>();
+  private readonly settingsTab = new SurfaceSlot<vscode.WebviewPanel>(Date.now, { onCleared: () => { void this.render(); } });
 
   /** Every webview this panel paints. A render builds one state and paints each of them. */
   private readonly slots: readonly SurfaceSlot[] = [this.sidebar, this.settingsTab];
@@ -1271,7 +1278,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // decides whether it resumes (the whole-branch review, N2).
     panel.onDidChangeViewState(() => {
       embedded.changed();
-      if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); this.backup.pause(); }
+      if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); this.backup.pause(); void this.settleEdits(); }
     });
     panel.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.settingsTab, m); });
     // The litter rows an older build wrote are cleared when the page that lists the chat's models opens, as the presets
@@ -1307,12 +1314,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     } else if (m.type === 'setting') {
       this.enqueue(() => this.write(settingMessageFrom(m), from));
       this.settleQueued(from, m);
-    } else if (m.type === 'focus') {
-      if (from.edited(m.editing === true, m.id ?? '', Number(m.start), Number(m.end))) {
-        // A roles prompt still settling is written first: the repaint reads the prompt files, and one that overtook the
-        // write would draw the box from the text being replaced (E4.3).
-        void Promise.all([flushRoleEdits(), flushChatPresetEdits()]).then(() => this.render());
-      }
+    } else if (m.type === 'focus' || m.type === 'typing' || m.type === 'repaintAnswer') {
+      this.typingSaid(from, m);
     } else if (m.type === 'roles') {
       this.track(from, m, () => this.roleEdited(m.edit));
     } else if (m.type === 'chatPresets') {
@@ -1337,6 +1340,30 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       if (consultantTabShowing(true, before) !== consultantTabShowing(true, shown)) {
         void this.render();
       }
+    }
+  }
+
+  /** What a page says about the box a person is in: focus gained or lost, a key, the answer to `mayRepaint` (typingScript.ts). */
+  private typingSaid(from: SurfaceSlot, m: PanelMessage): void {
+    if (m.type === 'typing') {
+      from.typed(m.id ?? '', Number(m.start), Number(m.end), { direction: m.direction, scroll: m.scroll });
+
+      return;
+    }
+    if (m.type === 'repaintAnswer') {
+      from.answered(Number(m.n), m.busy !== false);
+
+      return;
+    }
+    this.focusSaid(from, m);
+  }
+
+  /** Focus gained or lost. When editing ENDED, the paint that was held may land. */
+  private focusSaid(from: SurfaceSlot, m: PanelMessage): void {
+    if (from.edited(m.editing === true, m.id ?? '', Number(m.start), Number(m.end), { direction: m.direction, scroll: m.scroll })) {
+      // A roles prompt still settling is written first: the repaint reads the prompt files, and one that overtook the
+      // write would draw the box from the text being replaced (E4.3).
+      void Promise.all([flushRoleEdits(), flushChatPresetEdits()]).then(() => this.render());
     }
   }
 
@@ -1402,6 +1429,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     } else if (plainly) {
       void work();
     }
+  }
+
+  /** What the roles and the presets are still settling, written now — before a paint reads them, or when the page goes out of sight. */
+  private settleEdits(): Promise<unknown> {
+    return Promise.all([settleRoleEdits(), settleChatPresetEdits()]);
   }
 
   /** The panel is going away: whatever is still in flight is settled as not done, so no page is left marked busy. */
@@ -1549,6 +1581,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // that is a wait on itself (`afterTheWrite`).
     await this.writes.settled();
     step('renderWrites');
+    // EVERY paint waits for what a person typed and the host is still settling (the roles and the presets, 300 ms after a pause),
+    // so the settings read below are not behind the box — and a blur inside that window rolls nothing back.
+    await this.settleEdits();
     // The per-step table of the cold-start measurement: the FIRST render that finds a view marks each awaited read of the state (a cheap push, nothing else).
     const after = <T>(name: OldMark, value: T): T => {
       step(name);
@@ -1717,8 +1752,10 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // A third answer, between the two: WITHHOLD. Assigning the html rebuilds the document, and a
     // document rebuilt under a focused control takes the caret and anything typed since the last
     // write with it — which is how `поясни` was lost, five times a minute, to probes and version
-    // checks nobody asked for. Each slot decides for its own page, with its own caret: a caret
-    // recorded on one page is never put back into another.
+    // checks nobody asked for. The hold lasts while the last key is younger than two quiet seconds, and a page with a focused
+    // text control is asked before it is painted over (surfaceSlot.ts, research/PLAN_typing_keeps_the_text.md). What remains
+    // unprotected is a key pressed in the milliseconds of the swap itself, after two quiet seconds: that key can be lost.
+    // Each slot decides for its own page, with its own caret: a caret recorded on one page is never put back into another.
     // And a fourth: SKIP. Renders run side by side, so a slow one that read the state early can finish after a newer
     // one has painted; painting it now would put the older state back (renderTracker.ts, the final E3 round).
     if (this.renders.superseded(number)) {
@@ -2278,7 +2315,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
-  private async write(message: SettingMessage, from: SurfaceSlot): Promise<void> {
+  /** The typed write being stored, which a refusal of it reads (`snapBack`) — `typedWrite.ts`. */
+  private readonly typedWrites = new TypedWrites<SurfaceSlot>();
+
+  private write(message: SettingMessage, from: SurfaceSlot): Promise<void> {
+    return this.typedWrites.run(message, from, () => this.store(message, from));
+  }
+
+  private async store(message: SettingMessage, from: SurfaceSlot): Promise<void> {
     const write = settingWrite(message);
     if (write === undefined) {
       return;
@@ -2569,6 +2613,10 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * is not recorded, so the render after focus leaves still paints.</p>
    */
   private snapBack(from: SurfaceSlot): Promise<void> {
+    if (this.typedWrites.refuse(from)) {
+      // Somebody's typed words, refused: said, never painted over — the page keeps them until focus leaves or a write of the box is stored.
+      return Promise.resolve();
+    }
     from.forceRepaint();
 
     return this.render();

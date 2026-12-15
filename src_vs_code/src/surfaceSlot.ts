@@ -1,4 +1,7 @@
-import { type PanelFocus, withholdsRepaint } from './panelView';
+import type { PanelFocus } from './focusSpot';
+import { withholdsRepaint } from './panelView';
+import { RepaintQuestion, REAL_TIMERS, type QuestionTimers } from './repaintQuestion';
+import { TYPING_QUIET_MS } from './typingHold';
 import { isDisposedRejection, ViewHandle } from './viewHandle';
 
 /**
@@ -17,6 +20,11 @@ import { isDisposedRejection, ViewHandle } from './viewHandle';
  *       actually holds.</li>
  * </ul>
  *
+ * <p>And a third, added with the typing hold (`research/PLAN_typing_keeps_the_text.md`): the hold follows the TYPING and not only the focus, and
+ * before a paint lands under a text control somebody has typed in, the page is asked whether it may (`repaintQuestion.ts`). A
+ * repaint replaces every field of the document, so the one thing that can still be lost is what is pressed during the few
+ * milliseconds of the swap itself, after two quiet seconds and a page that answered clear — a residual, not a guarantee.</p>
+ *
  * <p>No `vscode` import, like `viewHandle.ts`, so every rule here is run by a test.</p>
  */
 
@@ -27,7 +35,24 @@ export interface SurfaceWebview {
 
 export interface SurfaceView {
   readonly webview: SurfaceWebview;
+  /** Whether the document is on screen; a view that does not say is taken to be. */
+  readonly visible?: boolean;
 }
+
+/** What a slot may be given beyond its clock: the timers its question runs on, and what to do when the page says it may be painted. */
+export interface SlotOptions {
+  readonly timers?: QuestionTimers;
+  /** The page may be painted: render again, which flushes what is settling, reads the settings afresh and paints. */
+  readonly onCleared?: () => void;
+}
+
+/** Where the caret was beyond its place in the text: a selection's direction and a text area's scroll. */
+interface CaretPlace {
+  readonly direction?: string | undefined;
+  readonly scroll?: number | undefined;
+}
+
+const NO_PLACE: CaretPlace = {};
 
 /** What a paint did — so the caller knows whether the live regions still have to be posted. */
 export type PaintStep = 'painted' | 'patch' | 'gone';
@@ -44,7 +69,35 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
 
   private caret: readonly [number, number] = [0, 0];
 
-  constructor(private readonly now: () => number = Date.now) {}
+  private place: CaretPlace = NO_PLACE;
+
+  /** When the page last reported typing in this focus (0 = none): the second clock of the hold. */
+  private lastKey = 0;
+
+  /** The page said it may be painted, and nothing has been typed since. Spent by the paint it allows. */
+  private cleared = false;
+
+  /** The typed controls whose write was refused, by name: their text is kept until focus leaves or a write of theirs lands. */
+  private refusedKeys: ReadonlySet<string> = new Set();
+
+  private readonly question: RepaintQuestion;
+
+  private readonly timers: QuestionTimers;
+
+  /** The timer that asks the page once the typing that held a paint back has been quiet long enough. */
+  private quiet: unknown;
+
+  constructor(private readonly now: () => number = Date.now, options: SlotOptions = {}) {
+    this.timers = options.timers ?? REAL_TIMERS;
+    this.question = new RepaintQuestion(this.timers, {
+      ask: (n) => { this.post({ type: 'mayRepaint', n }); },
+      clear: () => {
+        this.cleared = true;
+        options.onCleared?.();
+      },
+      visible: () => this.handle.view?.visible !== false,
+    });
+  }
 
   get view(): V | undefined {
     return this.handle.view;
@@ -75,7 +128,7 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
    *
    * @returns true when editing ENDED, which is when the withheld paint may land
    */
-  edited(editing: boolean, id: string, start: number, end: number): boolean {
+  edited(editing: boolean, id: string, start: number, end: number, place: CaretPlace = NO_PLACE): boolean {
     if (!editing) {
       this.forgetEditing();
 
@@ -86,13 +139,43 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
     }
     this.editingId = id;
     this.caret = [start, end];
+    this.place = place;
 
     return false;
   }
 
+  /**
+   * The page reported typing: the focus is refreshed as `edited` does, and the last key is now.
+   *
+   * <p>A paint the page had cleared is no longer cleared: somebody pressed a key after it said so, which is exactly the case
+   * the answer cannot cover (a key during the awaited flush).</p>
+   */
+  typed(id: string, start: number, end: number, place: CaretPlace = NO_PLACE): void {
+    this.edited(true, id, start, end, place);
+    this.lastKey = this.now();
+    this.cleared = false;
+  }
+
+  /** The page's answer to question `n` — whether it may be painted. A stale number changes nothing. */
+  answered(n: number, busy: boolean): void {
+    this.question.answered(n, busy);
+  }
+
+  /** A typed write of this control was refused: its text is the person's, so no paint lands over it until focus leaves or a write of it is stored. */
+  refused(control: string): void {
+    if (this.since > 0) {
+      this.refusedKeys = new Set([...this.refusedKeys, control]);
+    }
+  }
+
+  /** A write of this control was stored: the refusal, if there was one, no longer holds. */
+  stored(control: string): void {
+    this.refusedKeys = new Set([...this.refusedKeys].filter((one) => one !== control));
+  }
+
   /** Where to put the caret back after a paint, or nothing when nobody is editing here. */
   focus(): PanelFocus | undefined {
-    return this.since > 0 ? { id: this.editingId, start: this.caret[0], end: this.caret[1] } : undefined;
+    return this.since > 0 ? { id: this.editingId, start: this.caret[0], end: this.caret[1], ...this.place } : undefined;
   }
 
   /** The next paint writes html even if nothing drawn changed — a refused write snapping back. */
@@ -121,13 +204,55 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
       return 'gone';
     }
     this.painted = key;
+    this.cleared = false;
+    this.cancelAsking();
 
     return 'painted';
   }
 
-  /** What is drawn changed, and nobody is typing on this page (or the hold ran out). */
+  /** What is drawn changed, nobody is typing here and the page may be painted over. */
   private due(key: string): boolean {
-    return key !== this.painted && !withholdsRepaint(this.since, this.now());
+    return key !== this.painted && this.mayPaint();
+  }
+
+  /** Nobody is typing on this page (the hold ran out), and the page — asked when somebody has — says it may be painted. */
+  private mayPaint(): boolean {
+    if (this.holds()) {
+      this.askWhenQuiet();
+
+      return false;
+    }
+    if (!this.asksFirst() || this.cleared) {
+      return true;
+    }
+    this.question.start();
+
+    return false;
+  }
+
+  /**
+   * A paint was held back by typing: ask the page when the typing has been quiet, so that what was drawn differently in the meantime
+   * (an edit from another window, say) appears at the latest after the person stops — without waiting for some other render to come.
+   */
+  private askWhenQuiet(): void {
+    const left = TYPING_QUIET_MS - (this.now() - this.lastKey);
+    if (this.quiet !== undefined || this.lastKey === 0 || left <= 0) {
+      return;
+    }
+    this.quiet = this.timers.set(() => {
+      this.quiet = undefined;
+      this.question.start();
+    }, left);
+  }
+
+  /** The focus clock, the typing clock, or a refused write's kept text holds the paint. */
+  private holds(): boolean {
+    return (this.since > 0 && this.refusedKeys.size > 0) || withholdsRepaint(this.since, this.now(), this.lastKey);
+  }
+
+  /** Somebody typed in this focus and the document is on screen: the page has the last word. */
+  private asksFirst(): boolean {
+    return this.since > 0 && this.lastKey > 0 && this.handle.view?.visible !== false;
   }
 
   /** A message to the held view, if any — a disposal is expected and dropped, anything else is said. */
@@ -143,6 +268,20 @@ export class SurfaceSlot<V extends SurfaceView = SurfaceView> {
     this.since = 0;
     this.editingId = '';
     this.caret = [0, 0];
+    this.place = NO_PLACE;
+    this.lastKey = 0;
+    this.cleared = false;
+    this.refusedKeys = new Set();
+    this.cancelAsking();
+  }
+
+  /** Nothing is wanted of the page any more: the question, the wait for the next one and the wait for the quiet. */
+  private cancelAsking(): void {
+    if (this.quiet !== undefined) {
+      this.timers.clear(this.quiet);
+      this.quiet = undefined;
+    }
+    this.question.cancel();
   }
 }
 

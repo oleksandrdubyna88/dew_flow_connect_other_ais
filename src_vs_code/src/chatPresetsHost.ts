@@ -190,6 +190,9 @@ export const queueChatPresetEdit = (command: PresetCommand): Promise<void> => wr
 /** Whatever is still settling — written before a page that typed it goes away. */
 export const flushChatPresetEdits = (): Promise<void> => writes.flush();
 
+/** Whatever is still settling, written before a paint reads the presets — without waiting on a redraw this queue is itself awaiting. */
+export const settleChatPresetEdits = (): Promise<void> => writes.settleForPaint();
+
 type ListCommand = Extract<PresetCommand, { readonly list: 'prompt' | 'model' }>;
 
 /** Store one command. Answers whether the pages must be redrawn. */

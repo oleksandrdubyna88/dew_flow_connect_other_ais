@@ -154,6 +154,9 @@ export const queueRoleEdit = (command: RolesCommand, roleEnabled: SwitchesNow): 
 /** Whatever is still settling — written before a page that typed it goes away. */
 export const flushRoleEdits = (): Promise<void> => writes.flush();
 
+/** Whatever is still settling, written before a paint reads the roles — without waiting on a redraw this queue is itself awaiting. */
+export const settleRoleEdits = (): Promise<void> => writes.settleForPaint();
+
 /**
  * One command, applied. Answers whether the pages must be redrawn.
  *

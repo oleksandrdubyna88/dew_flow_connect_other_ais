@@ -37,6 +37,13 @@ export interface SettledWrites<C> {
   queue(command: C): Promise<void>;
   /** Drained, and waited for — the tab is closing and nothing else will carry these. */
   flush(): Promise<void>;
+  /**
+   * What is settling is written now, and waited for — before a paint reads the settings (`research/PLAN_typing_keeps_the_text.md`, point 4).
+   *
+   * <p>Unlike {@link flush}, a call made WHILE the queue is awaiting its own redraw does not wait for the queue: that redraw can
+   * be the very paint calling, and a wait on itself never ends. It only starts the writes, which land after the redraw.</p>
+   */
+  settleForPaint(): Promise<void>;
 }
 
 export interface SettledWritesOptions<C> {
@@ -64,7 +71,21 @@ export interface SettledWritesOptions<C> {
   readonly clearTimer?: (timer: unknown) => void;
 }
 
-export function settledWrites<C>(options: SettledWritesOptions<C>): SettledWrites<C> {
+export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<C> {
+  /** The queue is awaiting the redraw a command asked for. */
+  let redrawing = false;
+  // The redraw the host gave, marked while it is awaited: a paint made BY it must not wait for the queue it is part of.
+  const options: SettledWritesOptions<C> = {
+    ...given,
+    render: async () => {
+      redrawing = true;
+      try {
+        await given.render();
+      } finally {
+        redrawing = false;
+      }
+    },
+  };
   const settleMs = options.settleMs ?? SETTLE_MS;
   const setTimer = options.setTimer ?? ((run, ms): unknown => setTimeout(run, ms));
   const clearTimer = options.clearTimer ?? ((timer): void => { clearTimeout(timer as NodeJS.Timeout); });
@@ -132,6 +153,12 @@ export function settledWrites<C>(options: SettledWritesOptions<C>): SettledWrite
     async flush(): Promise<void> {
       drain();
       await working;
+    },
+    async settleForPaint(): Promise<void> {
+      drain();
+      if (!redrawing) {
+        await working;
+      }
     },
   };
 }

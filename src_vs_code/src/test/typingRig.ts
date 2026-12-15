@@ -69,6 +69,8 @@ export class TypingRig {
   readonly paints: string[] = [];
   /** How long a render's reads take (probes, files): the time in which the person goes on typing. */
   renderTakes = 100;
+  /** The page does not answer a question: it is busy, not gone. */
+  silence = false;
   private page: Page;
   private tree: PageNode;
   private heard = 0;
@@ -79,8 +81,11 @@ export class TypingRig {
   constructor() {
     // A slot reads time 0 as "nobody is editing", as a real clock never says it.
     this.clock.advance(1_000);
-    this.slot = new SurfaceSlot<RigView>(() => this.clock.time);
-    this.view = new RigView((html) => { this.load(html); }, (message) => { this.page.message(message); });
+    this.slot = new SurfaceSlot<RigView>(() => this.clock.time, {
+      timers: { set: (run, ms) => this.clock.setTimeout(run, ms), clear: (timer) => { this.clock.clearTimeout(timer as number); } },
+      onCleared: () => { void this.render(); },
+    });
+    this.view = new RigView((html) => { this.load(html); }, (message) => { if (!this.silence) { this.page.message(message); } });
     this.writes = settledWrites<PresetCommand>({
       apply: (command) => { this.store(command); return Promise.resolve(false); },
       // A text edit asks for no redraw; the configuration listener's own render is what follows the write.
@@ -106,6 +111,23 @@ export class TypingRig {
   /** What the page now shows in the box. */
   get shown(): string {
     return this.box.value;
+  }
+
+  /** What the page shows in the box of another preset. */
+  shownOf(id: string): string {
+    return this.tree.one((node) => node.tagName === 'TEXTAREA' && node.dataset.chpField === 'text' && node.parent?.dataset.chpId === id, `the box of ${id}`).value;
+  }
+
+  /** The person leaves the box — for nothing in particular: the next thing they touch is not a text control. */
+  blur(): void {
+    bubbled(this.page, 'focusout', this.box);
+    this.pump();
+  }
+
+  /** Somebody else — another window, the settings file — changes a preset; the configuration listener's render follows. */
+  external(id: string, text: string): void {
+    this.saved = { ...this.saved, [id]: text };
+    void this.render();
   }
 
   /** Every message the page has posted so far. */
@@ -157,6 +179,10 @@ export class TypingRig {
       if (ended) {
         void this.writes.flush().then(() => this.render());
       }
+    } else if (message['type'] === 'typing') {
+      this.slot.typed(String(message['id'] ?? ''), Number(message['start']), Number(message['end']));
+    } else if (message['type'] === 'repaintAnswer') {
+      this.slot.answered(Number(message['n']), message['busy'] !== false);
     } else if (message['type'] === 'chatPresets') {
       void this.writes.queue(presetEdit(message['edit']));
     }
@@ -164,6 +190,8 @@ export class TypingRig {
 
   /** One render: the state is read now, the reads take a while, and then whatever the slot allows is painted. */
   async render(): Promise<void> {
+    // Every paint waits for what is settling first (`PanelProvider.renderNow`), and reads the settings after.
+    await this.writes.settleForPaint();
     const state = this.saved;
     this.paints.push(state['p1'] ?? '');
     await new Promise<void>((resolve) => { this.clock.setTimeout(resolve, this.renderTakes); });
