@@ -49,3 +49,18 @@ test('a saved command with any other program, or any other word after claude, is
 test('a folder is carried as the saved text says it, with no quoting added and none taken away from what the text says; its alphabet is judged by the contract, not here', () => {
   assert.deepEqual(readSavedStart("tmux new-session -A -s work -c '/tmp/a b;c' -- claude"), { kind: 'claude', folder: '/tmp/a b;c' });
 });
+
+test('backslashes: inside double quotes only \\$ \\` \\" \\\\ and a newline are escapes, so \\q stays \\q and the folder is not another folder; outside quotes a backslash keeps the next character', () => {
+  const folderOf = (command: string): string | undefined => {
+    const start = readSavedStart(command);
+
+    return start.kind === 'claude' ? start.folder : undefined;
+  };
+
+  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\q" claude`), String.raw`/srv/a\q`, 'a double-quoted \q keeps its backslash: the shell passes /srv/a\q');
+  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\\q" claude`), String.raw`/srv/a\q`, 'a double-quoted \\ is one backslash');
+  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\"q" claude`), '/srv/a"q', 'a double-quoted \" is a quote');
+  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c "/srv/a\$q" claude`), '/srv/a$q', 'a double-quoted \$ is a dollar sign');
+  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c /srv/a\q claude`), '/srv/aq', 'the control: an unquoted backslash keeps the next character');
+  assert.equal(folderOf(String.raw`tmux new-session -A -s work -c '/srv/a\q' claude`), String.raw`/srv/a\q`, 'the control: single quotes keep everything');
+});

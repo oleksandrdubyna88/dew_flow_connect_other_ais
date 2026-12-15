@@ -36,10 +36,11 @@ const WORD = /(?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^\s"'\\])+/gu;
 /** A piece of a word that has to be unquoted: a double-quoted piece, a single-quoted piece or a backslash escape. */
 const PIECE = /"((?:[^"\\]|\\.)*)"|'([^']*)'|\\(.)/gu;
 
-const unescape = (text: string): string => text.replace(/\\(.)/gu, '$1');
+/** Inside double quotes a backslash escapes only a dollar sign, a backtick, a double quote, a backslash and a newline (which it removes); before any other character it stays. */
+const unescapeDouble = (text: string): string => text.replace(/\\([$`"\\\n])/gu, (_escape, kept: string) => (kept === '\n' ? '' : kept));
 
 const unquotePiece = (_piece: string, double: string | undefined, single: string | undefined, escaped: string | undefined): string =>
-  (double !== undefined ? unescape(double) : (single ?? escaped ?? ''));
+  (double !== undefined ? unescapeDouble(double) : (single ?? escaped ?? ''));
 
 /** The words of a command: split at white space outside quotes; a quote pair is removed, and a backslash keeps the next character. No expansion of any kind. */
 export const wordsOf = (command: string): readonly string[] => (command.match(WORD) ?? []).map((word) => word.replace(PIECE, unquotePiece));
