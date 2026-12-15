@@ -136,14 +136,21 @@ const credsOnlySentence = (leaf: SessionLeaf): string =>
 const bothSentence = (leaf: SessionLeaf): string =>
   `The record of “${leaf.name}” is removed from coai, but the row stays because creds still has the entry “${leaf.entryName}”. Remove that entry in creds to remove the row. ${SESSION_UNTOUCHED}`;
 
+/** What remove needs of the saves that are still waiting for the proof of their terminal: the pending save of one host entry and session is called off. */
+export interface PendingSaves {
+  readonly cancel: (hostEntryId: string, sessionName: string) => void;
+}
+
 /**
  * Remove: what it does depends on where the session is saved. A coai record is deleted. A creds entry is never deleted by coai (the sentence says to do it in creds). A session in both loses its coai
  * record only. No call is made to creds, and the tmux session on the host is never touched.
  */
-export async function removeSession(records: SavedRecords, leaf: SessionLeaf): Promise<CommandResult> {
+export async function removeSession(records: SavedRecords, leaf: SessionLeaf, pending: PendingSaves): Promise<CommandResult> {
   if (leaf.source === 'creds') {
     return { sentence: credsOnlySentence(leaf), changed: false };
   }
+  // Called off BEFORE the write: a confirmation that fires while the removal is stored would write the record back.
+  pending.cancel(leaf.hostEntryId, leaf.name);
   const removed = await records.remove(leaf.hostEntryId, leaf.name);
   if (!removed) {
     return { sentence: `There is no record of “${leaf.name}” in coai any more. Refresh the view.`, changed: false };

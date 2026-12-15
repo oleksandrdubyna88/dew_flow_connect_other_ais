@@ -117,6 +117,11 @@ export class ProvisionalRecords {
     this.waiting.set(key, { pending, terminal, timer });
   }
 
+  /** A removal of the record of this host entry and session: the save that still waits for the proof of its terminal is called off, so the confirmation does not write the record back. Another session's save, and a later start for this one, are not touched. */
+  public cancel(hostEntryId: string, sessionName: string): void {
+    this.forget(`${hostEntryId}/${sessionName}`);
+  }
+
   /** The window ends: nothing is written, no timer or listener is left. */
   public dispose(): void {
     this.subscription.dispose();

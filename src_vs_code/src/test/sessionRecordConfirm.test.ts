@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Clock } from '../credsMcpSession';
 import { armAfterRefresh, CONFIRM_MS, droppedMessage, notWrittenMessage, ProvisionalRecords, savedButMessage, type Confirmed } from '../sessionRecordConfirm';
-import type { SavedRecord } from '../sessionRecords';
+import { removeSession } from '../sessionCommands';
+import { SavedRecords, type RecordMemento, type SavedRecord } from '../sessionRecords';
+import type { SessionLeaf } from '../sessionsTree';
 import { EXIT_REASON_USER, type TerminalLike, type TerminalWindow } from '../sessionsReconnector';
 
 /**
@@ -238,4 +240,62 @@ test('the reconnect is armed when only the view refresh failed, and when it work
   const closed: string[] = [];
   await armAfterRefresh({ ...info, alive: false }, Promise.resolve([]), () => 'row-1', (key) => { closed.push(key); });
   assert.deepEqual(closed, [], 'a terminal that has ended is not armed');
+});
+
+// ── SESSIONS-3: a removal calls off the save that is still waiting for the proof of its terminal ───────────────────────────────────────────────────────────────
+
+/** A memento in memory: what `globalState` is to the store. */
+class Memory implements RecordMemento {
+  private readonly values = new Map<string, unknown>();
+  public get<T>(key: string, fallback?: T): T | undefined { return this.values.has(key) ? this.values.get(key) as T : fallback; }
+  public update(key: string, value: unknown): Thenable<void> { this.values.set(key, value); return Promise.resolve(); }
+}
+
+function storedRig() {
+  const store = new SavedRecords(new Memory());
+  const r = rig((record) => store.add(record));
+  const leafOf = (over: Partial<SessionLeaf> = {}): SessionLeaf => ({ kind: 'session', id: 'record:h-1/work', name: 'work', entryName: '', entryId: '', hostEntryId: 'h-1', hostMissing: false, source: 'coai', vm: 'prod', terminal: TERMINAL, saved: { kind: 'claude' }, state: 'not-known', ...over });
+
+  return { ...r, store, leafOf, remove: (over: Partial<SessionLeaf> = {}) => removeSession(store, leafOf(over), r.records) };
+}
+
+test('SESSIONS-3: a record that was created again and removed within the confirm time stays removed: the pending save is called off with it', async () => {
+  const r = storedRig();
+  await r.store.add(RECORD);
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+  const removed = await r.remove();
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+
+  assert.equal(removed.changed, true);
+  assert.deepEqual(r.store.list(), [], 'the confirmation does not put the record back');
+  assert.equal(r.redraws(), 0, 'and the view is not drawn again for a save that did not happen');
+});
+
+test('SESSIONS-3: the removal calls off only the session it removed: another session\'s pending save is still written, and a create after the removal is a new pending save that is written too', async () => {
+  const r = storedRig();
+  const other: SavedRecord = { ...RECORD, sessionName: 'other' };
+  await r.store.add(RECORD);
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  r.records.start({ record: other, reused: false, started: true }, 'prod [other]');
+
+  await r.remove();
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+
+  assert.deepEqual(r.store.list().map((one) => one.sessionName).sort(), ['other', 'work'], 'the other session and the later create were written');
+});
+
+test('SESSIONS-3: a removal that removed nothing (a creds-only row, or no record) leaves the pending save alone', async () => {
+  const r = storedRig();
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+  const removed = await r.remove({ source: 'creds', entryName: 'e', entryId: 't-1' });
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+
+  assert.equal(removed.changed, false);
+  assert.deepEqual(r.store.list(), [RECORD]);
 });

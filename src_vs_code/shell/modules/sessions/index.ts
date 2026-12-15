@@ -13,7 +13,7 @@ import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '..
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
-import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput } from '../../../src/sessionCommands';
+import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves } from '../../../src/sessionCommands';
 import { armAfterRefresh, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
@@ -331,6 +331,14 @@ function saySessionRowNeeded(): void {
 /** The label of the button of a confirmed remove. */
 const REMOVE_BUTTON = 'Remove';
 
+/** What a removal calls off: the save of a new session that still waits for the proof of its terminal, and the create whose late answer would make one. */
+const pendingSavesOf = (open: Window): PendingSaves => ({
+  cancel: (hostEntryId, sessionName) => {
+    open.provisional.cancel(hostEntryId, sessionName);
+    open.late.forgetCreate(hostEntryId, sessionName);
+  },
+});
+
 /** Remove: a coai record is removed after the person confirms; a creds entry is never deleted from here, and the sentence says so. */
 async function removeCommand(open: Window, row: unknown): Promise<void> {
   const session = sessionOf(open, row);
@@ -341,7 +349,7 @@ async function removeCommand(open: Window, row: unknown): Promise<void> {
   }
   const sure = session.source === 'creds' ? REMOVE_BUTTON : await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-remove-confirm', modal: true, title: `Remove “${session.name}” from coai's list?`, detail: 'The tmux session on the host and the creds entries are not touched.', actions: [REMOVE_BUTTON] });
   if (sure === REMOVE_BUTTON) {
-    report(await removeSession(open.records, session), open);
+    report(await removeSession(open.records, session, pendingSavesOf(open)), open);
   }
 }
 

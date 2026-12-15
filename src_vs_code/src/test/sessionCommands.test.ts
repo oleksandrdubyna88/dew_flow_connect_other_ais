@@ -395,6 +395,8 @@ test('a session call while an earlier open for the SAME host entry and session m
 
 const leaf = (over: Partial<SessionLeaf>): SessionLeaf => ({ kind: 'session', id: 'record:h-1/mine', name: 'mine', entryName: '', entryId: '', hostEntryId: 'h-1', hostMissing: false, source: 'coai', vm: 'prod', terminal: 'prod [mine]', saved: { kind: 'claude' }, state: 'not-known', ...over });
 
+const NO_PENDING = { cancel: (): void => undefined };
+
 async function stored(): Promise<{ readonly held: Held; readonly store: SavedRecords; readonly seed: SavedRecord }> {
   const held = new Held();
   const store = new SavedRecords(held);
@@ -408,7 +410,7 @@ async function stored(): Promise<{ readonly held: Held; readonly store: SavedRec
 test('remove, a coai record: the record goes and nothing else does: no call to creds, and the sentence says that the tmux session on the host stays', async () => {
   const { held, store } = await stored();
 
-  const result = await removeSession(store, leaf({}));
+  const result = await removeSession(store, leaf({}), NO_PENDING);
 
   assert.equal(result.changed, true);
   assert.deepEqual(store.list(), []);
@@ -419,7 +421,7 @@ test('remove, a coai record: the record goes and nothing else does: no call to c
 test('remove, an entry of creds: coai never deletes the entry; nothing changes and the sentence names the entry and says to remove it in creds', async () => {
   const { held, store } = await stored();
 
-  const result = await removeSession(store, leaf({ id: 'session:t-1', source: 'creds', entryName: 'claude one', entryId: 't-1' }));
+  const result = await removeSession(store, leaf({ id: 'session:t-1', source: 'creds', entryName: 'claude one', entryId: 't-1' }), NO_PENDING);
 
   assert.equal(result.changed, false);
   assert.equal(held.writes, 0);
@@ -431,7 +433,7 @@ test('remove, an entry of creds: coai never deletes the entry; nothing changes a
 test('remove, a session in both: the coai record goes, the entry of creds stays, and the sentence says that the row stays because creds still has the entry', async () => {
   const { store } = await stored();
 
-  const result = await removeSession(store, leaf({ id: 'session:t-1', source: 'both', entryName: 'claude one', entryId: 't-1' }));
+  const result = await removeSession(store, leaf({ id: 'session:t-1', source: 'both', entryName: 'claude one', entryId: 't-1' }), NO_PENDING);
 
   assert.equal(result.changed, true);
   assert.deepEqual(store.list(), []);
