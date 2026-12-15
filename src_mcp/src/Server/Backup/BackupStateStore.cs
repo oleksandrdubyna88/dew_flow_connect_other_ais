@@ -11,6 +11,37 @@ internal static class BackupStateStore
 {
     public static BackupState ReadState(BackupLayout layout) => Read(layout.State, ServerJsonContext.Default.BackupState) ?? BackupState.Empty;
 
+    /// <summary>
+    /// The state as it is, or null when it could not be read within <paramref name="window"/>. <see cref="ReadState"/> answers "empty" for a file it cannot open, which is right for a
+    /// status page and wrong for a worker that asks "am I still the current run?": on Windows a file that the supervisor is replacing at that very moment can refuse a reader
+    /// (<see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>, or a name that is not there for an instant), and "empty" then reads as "another run took over". A file that cannot be read
+    /// is tried again until the window ends; a file that IS read is the answer at once, whatever it says.
+    /// </summary>
+    public static BackupState? ReadStateSettled(BackupLayout layout, TimeSpan window)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (true)
+        {
+            try
+            {
+                return JsonSerializer.Deserialize(File.ReadAllText(layout.State), ServerJsonContext.Default.BackupState);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (System.Diagnostics.Stopwatch.GetElapsedTime(started) >= window)
+                {
+                    return null;
+                }
+
+                Thread.Sleep(5);
+            }
+        }
+    }
+
     public static void WriteState(BackupLayout layout, BackupState state) => Write(layout.State, state, ServerJsonContext.Default.BackupState);
 
     public static BackupIdentity? ReadIdentity(BackupLayout layout) => Read(layout.Identity, ServerJsonContext.Default.BackupIdentity);

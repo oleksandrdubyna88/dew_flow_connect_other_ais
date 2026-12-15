@@ -236,10 +236,17 @@ internal static class BackupWorker
     private static BackupSuccess SuccessOf(BackupManifest manifest, BackupComplete complete, List<BackupManifestEntry> entries) =>
         new(manifest.Id, manifest.StartedUtc, complete.EndedUtc, complete.Files, complete.Bytes, complete.CopiedFiles, complete.CopiedBytes, entries.FirstOrDefault(e => e.Path == "coai.db")?.Encoding ?? "none");
 
-    private static bool IsCurrent(BackupWorkerOptions options) =>
+    /// <summary>
+    /// Whether this run is still the one <c>state.json</c> names. A state file that cannot be read for a moment (the supervisor is replacing it; Windows refuses a reader then) is waited for, not
+    /// taken as "another run took over": that would end a good backup <c>superseded</c>. One that stays unreadable for <see cref="StateWait"/> is not this run's (closed, as before).
+    /// </summary>
+    internal static bool IsCurrent(BackupWorkerOptions options) =>
         options.Seams.IsCurrent is { } custom
             ? custom()
-            : BackupStateStore.ReadState(options.Layout).Running?.RunId == options.RunId;
+            : BackupStateStore.ReadStateSettled(options.Layout, StateWait)?.Running?.RunId == options.RunId;
+
+    /// <summary>How long a state file that cannot be read is waited for (the window of every move over a held file).</summary>
+    internal static readonly TimeSpan StateWait = CoaiMcp.Runners.Files.AtomicFile.SharingRetry;
 
     private static void Step(BackupWorkerOptions options, string name) => options.Seams.At?.Invoke(name);
 

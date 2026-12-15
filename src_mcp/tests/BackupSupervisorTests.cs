@@ -183,8 +183,54 @@ public sealed class BackupSupervisorTests
         var first = await Run(bed, new InProcessHost(bed.Settings));
         var second = await Run(bed, new InProcessHost(bed.Settings));
 
+        first.Exit.Should().Be(0, $"{first.Reason}: {first.Sentence}");
+        second.Exit.Should().Be(0, $"{second.Reason}: {second.Sentence}");
+
         string.CompareOrdinal(second.RunId, first.RunId).Should().BePositive();
         BackupKit.Points(bed.Settings).Should().Equal(second.RunId, first.RunId);
+    }
+
+    private static BackupWorkerOptions StateReadingWorker(Bed bed, string runId) =>
+        BackupKit.Options(bed.Settings, runId, new BackupWorkerSeams(KnownDead: _ => true));
+
+    private static void PutRunning(Bed bed, string runId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        BackupStateStore.WriteState(bed.Layout, BackupState.Empty with { Running = new BackupRunning(runId, Environment.ProcessId, now, 0, default, "copying", 0, 0, now, now) });
+    }
+
+    [Fact]
+    public async Task AStateFileThatCannotBeReadForAMoment_IsWaitedFor_NotTakenAsAnotherRunTakingOver()
+    {
+        // On Windows the supervisor replacing state.json can refuse a reader for an instant. The worker must not read that as "superseded".
+        using var bed = await Make();
+        var id = BackupKit.Id(5);
+        File.Delete(bed.Layout.State);
+        var writer = new Thread(() =>
+        {
+            Thread.Sleep(120);
+            PutRunning(bed, id);
+        });
+        writer.Start();
+
+        var current = BackupWorker.IsCurrent(StateReadingWorker(bed, id));
+        writer.Join();
+
+        current.Should().BeTrue("the state came back with this run in it");
+    }
+
+    [Fact]
+    public async Task AStateThatWasReadIsTheAnswerAtOnce_AndOneThatNeverComesBackIsNotThisRuns()
+    {
+        using var bed = await Make();
+        PutRunning(bed, BackupKit.Id(6));
+        var clock = Stopwatch.StartNew();
+
+        BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(5))).Should().BeFalse("another run is current");
+        clock.Elapsed.Should().BeLessThan(BackupWorker.StateWait, "a state that was read is the answer; nothing is waited for");
+
+        File.Delete(bed.Layout.State);
+        BackupWorker.IsCurrent(StateReadingWorker(bed, BackupKit.Id(6))).Should().BeFalse("a state that never comes back closes the run, as before");
     }
 
     [Fact]
@@ -229,7 +275,8 @@ public sealed class BackupSupervisorTests
         BackupStateStore.ReadState(bed.Layout).Running.Should().BeNull();
         bed.Notices.Should().ContainSingle().Which.Subject.Should().Be("stalled");
         bed.Notices[0].Code.Should().Be(ServerNoticeCodes.BackupFailed);
-        (await Run(bed, new InProcessHost(bed.Settings))).Exit.Should().Be(0, "the next run takes the free lease and completes");
+        var next = await Run(bed, new InProcessHost(bed.Settings));
+        next.Exit.Should().Be(0, $"the next run takes the free lease and completes (reason {next.Reason}: {next.Sentence})");
     }
 
     [Fact]
