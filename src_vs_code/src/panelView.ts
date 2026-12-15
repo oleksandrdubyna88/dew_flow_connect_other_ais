@@ -15,7 +15,7 @@ import { type BackupViewInput, backupBlockHtml, backupModel } from './backupView
 import { describedBy } from './catalogShell';
 import { jsonForScript } from './webviewHtml';
 import { focusLiteral, type PanelFocus } from './focusSpot';
-import { typedRecently } from './typingHold';
+import { TYPING_QUIET_MS } from './typingHold';
 import { focusRestoreScript, typingScript } from './typingScript';
 import { activeQuestionsBody } from './activeQuestions';
 import type { QuestionConsult } from './questionConsults';
@@ -476,7 +476,21 @@ export const REPAINT_HOLD_MS = 30_000;
  * @param lastKeyAt when the page last reported typing in it, or 0 when it has not
  */
 export function withholdsRepaint(editingSince: number, now: number, lastKeyAt = 0): boolean {
-  return editingSince > 0 && (now - editingSince < REPAINT_HOLD_MS || typedRecently(lastKeyAt, now));
+  return holdRemaining(editingSince, now, lastKeyAt) > 0;
+}
+
+/**
+ * How much longer the two clocks of {@link withholdsRepaint} hold a paint: the later of the focus's end and the quiet time's end, or 0 when nothing holds.
+ *
+ * <p>The ONE number a slot arms its timer for, so "is it held" and "when to look again" cannot disagree.</p>
+ */
+export function holdRemaining(editingSince: number, now: number, lastKeyAt = 0): number {
+  if (editingSince <= 0) {
+    return 0;
+  }
+  const typing = lastKeyAt > 0 ? lastKeyAt + TYPING_QUIET_MS - now : 0;
+
+  return Math.max(0, editingSince + REPAINT_HOLD_MS - now, typing);
 }
 
 /**

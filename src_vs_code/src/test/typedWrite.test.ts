@@ -1,7 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { typedControlOf, TypedWrites, type TypedPage } from '../typedWrite';
+import { snapBackAfter, typedControlOf, TypedWrites, type TypedPage } from '../typedWrite';
 
 /** What a refused write of typed words does (`research/PLAN_typing_keeps_the_text.md`, point 5): which writes are typed, and whose refusal is whose. */
 
@@ -51,4 +51,18 @@ test('a dropdown is no typed write: nothing is held, and its refusal snaps back'
     return Promise.resolve();
   });
   assert.deepEqual(mine.seen, []);
+});
+
+test('the snap-back of a refused write: a dropdown forces the page and repaints, typed words do neither', async () => {
+  type Forced = ReturnType<typeof page> & { forced: number; forceRepaint(): void };
+  const writes = new TypedWrites<Forced>();
+  const mine: Forced = { ...page(), forced: 0, forceRepaint() { mine.forced += 1; } };
+  let renders = 0;
+  const snap = (): Promise<void> => snapBackAfter(writes, mine, () => { renders += 1; return Promise.resolve(); });
+
+  await writes.run({ key: 'effort', value: 'turbo', control: 'select' }, mine, snap);
+  assert.deepEqual([mine.forced, renders], [1, 1], 'a refused dropdown did not snap back');
+
+  await writes.run({ key: 'systemPrompt', value: 'way too long', vendor: 'codex' }, mine, snap);
+  assert.deepEqual([mine.forced, renders], [1, 1], 'typed words were forced out of the page');
 });

@@ -91,7 +91,7 @@ const REPORT = `
     reportTyping(el);
   };
   document.addEventListener('input', (event) => { if (isTyped(event.target)) { noteKey(event.target); } });
-  document.addEventListener('compositionstart', (event) => { if (isTyped(event.target)) { composing = true; } });
+  document.addEventListener('compositionstart', (event) => { if (isTyped(event.target)) { composing = true; reportTyping(event.target); } });
   document.addEventListener('compositionend', (event) => { if (isTyped(event.target)) { composing = false; noteKey(event.target); } });
 `;
 

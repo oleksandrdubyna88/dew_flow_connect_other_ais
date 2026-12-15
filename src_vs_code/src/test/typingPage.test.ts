@@ -244,3 +244,15 @@ test('a role\'s prompt box reports under its role and its prompt, and the caret 
   assert.equal(promptBox(back, 'Architecture').focused, true);
   assert.equal(promptBox(back, 'PlanCritique').focused, false, 'another role\'s box got the caret');
 });
+
+test('C a composition that opens in a box focused for a long time is reported at once, before any input event', () => {
+  const running = run(stateWith(PROMPTS), 'chat');
+  const text = textOf(running.tree, 'p1');
+  running.clock.advance(60_000);
+
+  bubbled(running.page, 'compositionstart', text);
+
+  assert.equal(typings(running.page).length, 1, 'the host heard nothing of a composition, so it painted without asking');
+  running.clock.advance(10 * TYPING_QUIET_MS);
+  assert.equal(ask(running, 1), true, 'and the page still says busy when it is asked');
+});

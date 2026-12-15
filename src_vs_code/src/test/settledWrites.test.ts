@@ -287,3 +287,23 @@ test('a paint made BY the redraw of a command does not wait for the queue it is 
   assert.equal(later.painted !== undefined, true, 'the redraw never ran');
   assert.deepStrictEqual(recorded.applied.slice().sort(), ['add', 'type:text=typed before the press']);
 });
+
+test('B a paint that is not the queue\'s own redraw waits for the writes even while a command awaits its redraw', async () => {
+  let open: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { open = resolve; });
+  const { writes, recorded } = harness({ render: () => gate });
+  const added = writes.queue('add');
+  await new Promise((wake) => setImmediate(wake));
+  void writes.queue('type:text=newer');
+  let done = false;
+
+  const paint = writes.settleForPaint().then(() => { done = true; });
+  await new Promise((wake) => setTimeout(wake, 20));
+
+  assert.equal(done, false, 'an unrelated paint went on to read the settings while a typed field was still to be written');
+  assert.deepStrictEqual(recorded.applied, ['add']);
+  open();
+  await paint;
+  await added;
+  assert.deepStrictEqual(recorded.applied, ['add', 'type:text=newer']);
+});

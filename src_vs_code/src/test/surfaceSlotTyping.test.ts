@@ -200,8 +200,7 @@ test('a refused typed write keeps the person\'s text held until focus leaves or 
   slot.stored('rounds|other||');
   assert.equal(slot.paint('second', () => 'second'), 'patch', 'a write of another box stores nothing of this one');
   slot.stored('rounds|codex||');
-  clock.advance(TYPING_QUIET_MS);
-  slot.paint('second', () => 'second');
+  // The release is looked at at once: the page, which was typed in, is asked, and says clear.
   slot.answered(1, false);
   assert.equal(slot.paint('second', () => 'second'), 'painted');
   assert.equal(held.writes.length, 2);
@@ -218,4 +217,110 @@ test('the caret comes back with its direction and its scroll when the page repor
   slot.typed('chatPresets|p1|prompt|text', 4, 9, { direction: 'backward', scroll: 120 });
 
   assert.deepEqual(slot.focus(), { id: 'chatPresets|p1|prompt|text', start: 4, end: 9, direction: 'backward', scroll: 120 });
+});
+
+// ---------- one rule for "held" and "ask" (the code review's A1 to A5) ----------
+
+test('A1 typed inside the focus cap: the paint that was held still comes, once the focus cap has run out, with nobody to prod it', () => {
+  const clock = new PageClock();
+  clock.advance(1_000);
+  const painted: number[] = [];
+  const answeredUpTo = { n: 0 };
+  const held = view();
+  const slot: SurfaceSlot<RigView> = new SurfaceSlot<RigView>(() => clock.time, {
+    timers: { set: (run, ms) => clock.setTimeout(run, ms), clear: (timer) => { clock.clearTimeout(timer as number); } },
+    onCleared: () => { if (slotOf().paint('second', () => 'second') === 'painted') { painted.push(clock.time); } },
+  });
+  const slotOf = (): SurfaceSlot<RigView> => slot;
+  slot.attach(held);
+  slot.paint('first', () => 'first');
+  const focused = clock.time;
+  slot.edited(true, 'chatPresets|p1|prompt|text', 0, 0);
+  clock.advance(5_000);
+  slot.typed('chatPresets|p1|prompt|text', 5, 5);
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+
+  for (let second = 0; second < 60 && painted.length === 0; second += 1) {
+    clock.advance(1_000);
+    const asked = held.posted.filter((one) => one['type'] === 'mayRepaint');
+    const last = asked.at(-1);
+    if (last !== undefined && last['n'] !== answeredUpTo.n) {
+      answeredUpTo.n = last['n'] as number;
+      slot.answered(answeredUpTo.n, false);
+    }
+  }
+
+  assert.equal(painted.length, 1, 'the paint was held by the focus cap after the page said clear, and nothing was left to bring it');
+  assert.ok((painted[0] ?? 0) - focused >= REPAINT_HOLD_MS, 'painted before the focus cap ran out');
+  assert.ok((painted[0] ?? 0) - focused <= REPAINT_HOLD_MS + 3_000, `painted ${((painted[0] ?? 0) - focused)} ms after the focus, long after the cap`);
+});
+test('A1 a focus nobody typed in is painted at its cap too, without a question', () => {
+  const { clock, slot, held, cleared } = rig();
+  slot.edited(true, 'chatPresets|p1|prompt|text', 0, 0);
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+
+  clock.advance(REPAINT_HOLD_MS);
+
+  assert.equal(cleared.length, 1, 'a held paint of a focus nobody typed in never came');
+  assert.equal(slot.paint('second', () => 'second'), 'painted');
+  assert.deepEqual(held.posted.filter((one) => one['type'] === 'mayRepaint'), [], 'nobody typed here: the page has nothing to say');
+});
+
+test('A2 a key pressed while a question is out takes the question back: a late clear paints nothing', () => {
+  const { clock, slot, held, cleared } = typingAfterALongFocus();
+  clock.advance(TYPING_QUIET_MS);
+  slot.paint('second', () => 'second');
+  slot.typed('chatPresets|p1|prompt|text', 9, 9);
+
+  slot.answered(1, false);
+
+  assert.deepEqual(cleared, [], 'a clear that was given before the key came was taken for one after it');
+  assert.equal(slot.paint('second', () => 'second'), 'patch', 'a later render painted without asking');
+  assert.deepEqual(held.writes, ['first']);
+});
+
+test('A3 a clearance is given only while nothing holds, and does not survive into the next hold', () => {
+  const { clock, slot, held, cleared } = typingAfterALongFocus();
+  clock.advance(TYPING_QUIET_MS);
+  slot.paint('second', () => 'second');
+  slot.refused('rounds|codex||');
+  slot.answered(1, false);
+  assert.deepEqual(cleared, [], 'a page was cleared while a refused write holds');
+  slot.stored('rounds|codex||');
+  clock.advance(TYPING_QUIET_MS);
+  slot.typed('chatPresets|p1|prompt|text', 3, 3);
+
+  assert.equal(slot.paint('second', () => 'second'), 'patch', 'an old clearance painted into a new hold');
+  assert.deepEqual(held.writes, ['first']);
+});
+
+test('A4 while a refused typed write holds nothing is asked and nothing is armed; the release renders', () => {
+  const { clock, slot, held, cleared } = typingAfterALongFocus();
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+  slot.refused('rounds|codex||');
+
+  clock.advance(120_000);
+
+  assert.deepEqual(held.posted.filter((one) => one['type'] === 'mayRepaint'), [], 'the page was asked while the refused words were held');
+  assert.deepEqual(cleared, []);
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+
+  slot.stored('rounds|codex||');
+  clock.advance(TYPING_QUIET_MS);
+  assert.ok(held.posted.some((one) => one['type'] === 'mayRepaint') || cleared.length > 0, 'the release of the hold brought nothing: the outside edit stays invisible until blur');
+});
+
+test('A5 no question in the middle of typing: keys every half second for twenty seconds ask nothing', () => {
+  const { clock, slot, held, cleared } = typingAfterALongFocus();
+  assert.equal(slot.paint('second', () => 'second'), 'patch');
+
+  for (let key = 0; key < 40; key += 1) {
+    clock.advance(500);
+    slot.typed('chatPresets|p1|prompt|text', key, key);
+    slot.paint('second', () => 'second');
+  }
+
+  assert.deepEqual(held.posted.filter((one) => one['type'] === 'mayRepaint'), [], 'the page was asked "may I repaint?" while a person was typing');
+  assert.deepEqual(cleared, []);
+  assert.deepEqual(held.writes, ['first']);
 });

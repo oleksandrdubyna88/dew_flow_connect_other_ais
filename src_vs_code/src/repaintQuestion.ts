@@ -37,7 +37,8 @@ export interface QuestionHost {
 
 /** The host's own timers. */
 export const REAL_TIMERS: QuestionTimers = {
-  set: (run, ms) => setTimeout(run, ms),
+  // Unref'd: the host never ends because of a timer, and a process that only tests a slot must not be held for the length of a hold.
+  set: (run, ms) => setTimeout(run, ms).unref(),
   clear: (timer) => { clearTimeout(timer as NodeJS.Timeout); },
 };
 

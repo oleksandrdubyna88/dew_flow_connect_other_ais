@@ -31,6 +31,19 @@ export function typedControlOf(message: SettingMessage): string | undefined {
 }
 
 /**
+ * What a refused write does to its page (`PanelProvider.snapBack`): a dropdown or a tick is drawn again from what is stored, so it goes back to it;
+ * somebody's typed words are said and left alone.
+ */
+export function snapBackAfter<P extends TypedPage & { forceRepaint(): void }>(writes: TypedWrites<P>, page: P, repaint: () => Promise<void>): Promise<void> {
+  if (writes.refuse(page)) {
+    return Promise.resolve();
+  }
+  page.forceRepaint();
+
+  return repaint();
+}
+
+/**
  * The typed write being stored, so that a refusal reached from deep inside the write knows whose it is.
  *
  * <p>The writes run one at a time (the panel's queue), and a refusal is raised synchronously inside the turn of the write it

@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SurfaceSlot } from '../surfaceSlot';
-import { TypedWrites } from '../typedWrite';
+import { snapBackAfter, TypedWrites } from '../typedWrite';
 import { PageClock } from './panelPageHarness';
 import { PROMPT_ID, TypingRig } from './typingRig';
 
@@ -121,10 +121,7 @@ function refusals() {
   const typed = new TypedWrites<SurfaceSlot>();
   const repaints: string[] = [];
   const snapBack = (): void => {
-    if (!typed.refuse(slot)) {
-      slot.forceRepaint();
-      repaints.push('repainted');
-    }
+    void snapBackAfter(typed, slot, () => { repaints.push('repainted'); return Promise.resolve(); });
   };
 
   return { slot, typed, repaints, snapBack, clock, cleared };

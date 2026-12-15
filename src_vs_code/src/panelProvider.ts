@@ -136,7 +136,7 @@ import { flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState
 import { roleEdit } from './rolesMessages';
 import { roleSwitchFollows } from './rolesSwitch';
 import { flushChatPresetEdits, onChatPresetsRedraw, pruneDeadModelRows, queueChatPresetEdit, settleChatPresetEdits } from './chatPresetsHost';
-import { TypedWrites } from './typedWrite';
+import { snapBackAfter, TypedWrites } from './typedWrite';
 import { presetEdit } from './chatPresetsMessages';
 import { ModelPrice, PriceTable, priceFor } from './modelPrices';
 import { billedRoute, cardPrices, PRICE_BOOK } from './priceBook';
@@ -1361,9 +1361,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** Focus gained or lost. When editing ENDED, the paint that was held may land. */
   private focusSaid(from: SurfaceSlot, m: PanelMessage): void {
     if (from.edited(m.editing === true, m.id ?? '', Number(m.start), Number(m.end), { direction: m.direction, scroll: m.scroll })) {
-      // A roles prompt still settling is written first: the repaint reads the prompt files, and one that overtook the
-      // write would draw the box from the text being replaced (E4.3).
-      void Promise.all([flushRoleEdits(), flushChatPresetEdits()]).then(() => this.render());
+      // The render settles what is still settling before it reads the settings (`settleEdits`), so no list of queues is kept here.
+      void this.render();
     }
   }
 
@@ -2613,13 +2612,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * is not recorded, so the render after focus leaves still paints.</p>
    */
   private snapBack(from: SurfaceSlot): Promise<void> {
-    if (this.typedWrites.refuse(from)) {
-      // Somebody's typed words, refused: said, never painted over — the page keeps them until focus leaves or a write of the box is stored.
-      return Promise.resolve();
-    }
-    from.forceRepaint();
-
-    return this.render();
+    // Somebody's typed words, refused, are said and never painted over (`typedWrite.ts`); a dropdown goes back to what is stored.
+    return snapBackAfter(this.typedWrites, from, () => this.render());
   }
 
   /** What the Question consultant's host is handed for one write or one button: the side-aware reader, the rows, how to store and refuse. */

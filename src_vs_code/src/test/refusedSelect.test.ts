@@ -132,7 +132,8 @@ test('the host saves every non-plain kind through saveOrSnapBack', async () => {
     'the plain case awaits its repaint inside the write queue, which is a wait on itself');
   // The key now lives on the page the refused control is on (`surfaceSlot.ts`); forcing it is RUN in
   // `surfaceSlot.test.ts` ('a forced repaint writes the same page again').
-  // The one branch before it is somebody's typed words, refused (`typedWrite.ts`): those are never painted over, and the page is not forced.
-  assert.match(host, /private snapBack\(from: SurfaceSlot\): Promise<void> \{\s*if \(this\.typedWrites\.refuse\(from\)\) \{[^}]*\}\s*from\.forceRepaint\(\);\s*return this\.render\(\);/,
+  // What the snap-back DOES is run now (`typedWrite.test.ts`: a dropdown forces the page and repaints, typed words do neither). The panel cannot be run in
+  // this suite, so what stays pinned is only that its method hands the page to that function and renders.
+  assert.match(host, /private snapBack\(from: SurfaceSlot\): Promise<void> \{[^}]*return snapBackAfter\(this\.typedWrites, from, \(\) => this\.render\(\)\);/,
     'the snap-back no longer forces a repaint of the page the refusal came from, so it is never rebuilt from what is stored');
 });

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +84,18 @@ export function socketRoom(profile, limit = PLATFORM_SOCKET_LIMIT) {
 
 /** The runner's own default launch: `@vscode/test-electron` is loaded when a launch happens, not when this module is imported. */
 const runInTheEditor = async (options) => (await import('@vscode/test-electron')).runTests(options);
+
+/** A port nobody listens on, on this machine's loopback only: asked of the system, so two runs side by side do not meet. */
+export function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => { resolve(port); });
+    });
+  });
+}
 
 /** BUILT FIRST, every time. The host loads `dist/extension.js`, so a run against a stale bundle is a run against yesterday's code. */
 const bundleTheExtension = () => execFileSync('npm', ['run', 'bundle'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -183,6 +196,16 @@ export async function main({
     // it drives; the environment variable is what tells the runner which list this launch is.
     await run1('the extension host, second launch',
       { COAI_DATA_DIR: join(dataHome, 'named-but-missing'), COAI_DATA_SIDE: '', COAI_HOST_MISSING_DATA_ROOT: '1' });
+
+    // A THIRD launch (research/PLAN_typing_keeps_the_text.md): the editor with a remote-debugging port on this machine only, which is how the scenario
+    // presses real keys in the Settings webview — the extension-host API cannot. Its own data directory, so the presets it saves are nobody's.
+    const port = await freePort();
+    await launchBounded(launch, failures, 'the extension host, typing launch', {
+      extensionDevelopmentPath: ROOT,
+      extensionTestsPath: join(ROOT, 'out', 'test', 'host', 'scenarios.js'),
+      launchArgs: [workspace, '--disable-extensions', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`],
+      extensionTestsEnv: { COAI_DATA_DIR: join(dataHome, 'typing'), COAI_DATA_SIDE: '', COAI_HOST_TYPING: '1', COAI_HOST_DEBUG_PORT: String(port) },
+    });
   });
 }
 

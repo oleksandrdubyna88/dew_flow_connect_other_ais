@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 /**
  * Storing what a person types, once they have stopped typing it, and one write at a time.
  *
@@ -27,6 +29,12 @@
 /** How long to wait after the last keystroke before storing a typed field. */
 export const SETTLE_MS = 300;
 
+/**
+ * Set for everything that runs inside the redraw of ANY queue. One store for all of them: two queues whose redraws overlap would otherwise each
+ * wait on the other's, and neither would end.
+ */
+const insideARedraw = new AsyncLocalStorage<boolean>();
+
 export interface SettledWrites<C> {
   /**
    * One message from the page: a typed field waits to settle, anything else goes straight through. Answers when THAT
@@ -40,8 +48,9 @@ export interface SettledWrites<C> {
   /**
    * What is settling is written now, and waited for — before a paint reads the settings (`research/PLAN_typing_keeps_the_text.md`, point 4).
    *
-   * <p>Unlike {@link flush}, a call made WHILE the queue is awaiting its own redraw does not wait for the queue: that redraw can
-   * be the very paint calling, and a wait on itself never ends. It only starts the writes, which land after the redraw.</p>
+   * <p>Every paint waits for the writes, except the one call that comes from INSIDE a queue's own redraw (it runs in the context `render` was
+   * started in): that redraw is what the queue is waiting for, and a wait on itself never ends. Such a call only starts the writes, which land
+   * after the redraw. A paint that began somewhere else, while the queue awaits its redraw, waits like any other.</p>
    */
   settleForPaint(): Promise<void>;
 }
@@ -72,20 +81,8 @@ export interface SettledWritesOptions<C> {
 }
 
 export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<C> {
-  /** The queue is awaiting the redraw a command asked for. */
-  let redrawing = false;
-  // The redraw the host gave, marked while it is awaited: a paint made BY it must not wait for the queue it is part of.
-  const options: SettledWritesOptions<C> = {
-    ...given,
-    render: async () => {
-      redrawing = true;
-      try {
-        await given.render();
-      } finally {
-        redrawing = false;
-      }
-    },
-  };
+  // The redraw the host gave, run in a context of its own: a paint made BY it (and only that) must not wait for the queue it is part of.
+  const options: SettledWritesOptions<C> = { ...given, render: () => insideARedraw.run(true, () => given.render()) };
   const settleMs = options.settleMs ?? SETTLE_MS;
   const setTimer = options.setTimer ?? ((run, ms): unknown => setTimeout(run, ms));
   const clearTimer = options.clearTimer ?? ((timer): void => { clearTimeout(timer as NodeJS.Timeout); });
@@ -156,7 +153,7 @@ export function settledWrites<C>(given: SettledWritesOptions<C>): SettledWrites<
     },
     async settleForPaint(): Promise<void> {
       drain();
-      if (!redrawing) {
+      if (insideARedraw.getStore() !== true) {
         await working;
       }
     },
