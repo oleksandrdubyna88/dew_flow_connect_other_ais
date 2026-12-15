@@ -73,7 +73,7 @@ export interface LateHandling {
 const PROTOCOL_VERSION = '2025-06-18';
 
 /** The versions whose `initialize`, `tools/list` and `tools/call` are the ones this client speaks: the one it asks for, which the released server answers, and the other dated versions of that wire. */
-const SPOKEN_VERSIONS: readonly string[] = [PROTOCOL_VERSION, '2025-11-25', '2025-03-26', '2024-11-05'];
+export const SPOKEN_VERSIONS: readonly string[] = [PROTOCOL_VERSION, '2025-11-25', '2025-03-26', '2024-11-05'];
 
 /** Whether the result of `initialize` names a version that this client speaks. */
 const speaks = (result: unknown): boolean => {

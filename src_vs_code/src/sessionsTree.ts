@@ -329,7 +329,7 @@ const entriesOf = (count: number): string => `${count} ${count === 1 ? 'entry' :
 
 const noSessions = (count: number, skipped: number): TreeResult => ({
   kind: 'no-sessions',
-  sentence: `creds lists ${entriesOf(count)}, and none of them is a saved tmux session: a terminal entry whose command is tmux new or tmux attach with a session name.${skipped === 0 ? '' : ` ${entriesOf(skipped)} could not be read.`}`,
+  sentence: `creds lists ${entriesOf(count + skipped)}, and none ${skipped === 0 ? 'of them' : 'that could be read'} is a saved tmux session: a terminal entry whose command is tmux new or tmux attach with a session name.${skipped === 0 ? '' : ` ${entriesOf(skipped)} could not be read.`}`,
 });
 
 /** Puts the records among the placed sessions: a record of a session that creds saves too marks that row, any other is a row of its own under the VM of its host entry. */

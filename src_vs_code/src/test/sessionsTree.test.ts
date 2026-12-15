@@ -496,7 +496,7 @@ test('READER-6: an answer whose elements are all unreadable still says so, with 
   assert.equal(none.kind, 'no-sessions');
   assert.match(none.kind === 'no-sessions' ? none.sentence : '', /1 entry could not be read/u);
   const some = treeOf([HOST, 7, 8]);
-  assert.match(some.kind === 'no-sessions' ? some.sentence : '', /creds lists 1 entry, and none of them is a saved tmux session.*2 entries could not be read/u);
+  assert.match(some.kind === 'no-sessions' ? some.sentence : '', /creds lists 3 entries, and none that could be read is a saved tmux session.*2 entries could not be read/u);
   const withRecord = withRecords([HOST, 7], [REC]);
   assert.equal(tree(withRecord).unreadable, 1, 'with a record shown, the tree itself carries the count');
   assert.doesNotMatch((treeOf([HOST]) as { sentence: string }).sentence, /could not be read/u, 'the control: no skipped entry says nothing of it');

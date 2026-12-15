@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 
 import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall, type CredsClientOptions } from '../credsMcpClient';
-import { CredsSession, linesAfter, type Clock } from '../credsMcpSession';
+import { CredsSession, linesAfter, SPOKEN_VERSIONS, type Clock } from '../credsMcpSession';
 import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, readLine, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
@@ -1195,7 +1195,8 @@ childTest('CLIENT-4: an initialize answer with no protocolVersion, or one that t
 });
 
 childTest('CLIENT-4: the version that the released server answers (the one asked for, 2025-06-18) and the other dated versions of the same wire are accepted', async (t) => {
-  for (const version of ['2025-06-18', '2025-11-25', '2025-03-26', '2024-11-05']) {
+  assert.ok(SPOKEN_VERSIONS.includes('2025-06-18'), 'the version that the released server answers');
+  for (const version of SPOKEN_VERSIONS) {
     const { client, received } = rig(t, [`--protocol-version=${version}`]);
 
     assert.equal((await client.call('creds_list').result).kind, 'ok', version);

@@ -312,10 +312,10 @@ export function uniqueTitleMatch<T extends TitleIdentity>(name: string, candidat
 const fitsFolder = <T>(name: string, claim: Claim<T>): boolean => claim.folder !== undefined && claim.folder === folderPartOf(name, claim.terminal);
 
 /**
- * Whether the longest claim and a SHORTER one both fit the title by their listed folders: a root entry named `ops / prod` and the entry `prod` in the folder `ops` have the same title, so the title
- * does not say which one it is, and the longer name does not win by being longer. A shorter claim whose folder is not known or does not fit is no rival (an entry named like the end of another's).
+ * Whether a SHORTER claim than the longest one fits the title by its listed folder: a root entry named `ops / prod` and the entry `prod` in the folder `ops` have the same title, so the title
+ * does not say which one it is, and the longer name does not win by being longer (whatever its own listed folder says: that is no proof against it, and none for it). A shorter claim whose folder is not known or does not fit is no rival (an entry named like the end of another's).
  */
-const sharesTitle = <T>(name: string, longest: Claim<T>, all: readonly Claim<T>[]): boolean => fitsFolder(name, longest) && all.some((one) => one !== longest && fitsFolder(name, one));
+const sharesTitle = <T>(name: string, longest: Claim<T>, all: readonly Claim<T>[]): boolean => all.some((one) => one !== longest && fitsFolder(name, one));
 
 /** The only claim whose folder is `part`; nobody when the folder of any claim is not known (it could be `part` too). */
 function ownerByFolder<T>(claims: readonly Claim<T>[], part: string): T | undefined {

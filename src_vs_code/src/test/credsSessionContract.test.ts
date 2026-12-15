@@ -207,4 +207,7 @@ test('FLOW-4: a root entry named "ops / prod" and the entry "prod" in the folder
   assert.equal(uniqueTitleMatch(title, [root], hosts), undefined, 'the entry in the folder is listed, though not tracked: it can own the title too');
   assert.equal(uniqueTitleMatch(title, [root], [hosts[0]])?.id, 'root', 'the only entry that can own the title owns it');
   assert.equal(uniqueTitleMatch(title, [root], [hosts[0], { id: 'h-x', name: 'prod', folder: 'other' }])?.id, 'root', 'an entry "prod" whose folder does not fit is no rival');
+  for (const folder of [undefined, 'elsewhere']) {
+    assert.equal(uniqueTitleMatch(title, [{ ...root, folder }], hosts), undefined, `the longest has the folder ${String(folder)}, which proves nothing: the entry in the folder can own the title`);
+  }
 });
