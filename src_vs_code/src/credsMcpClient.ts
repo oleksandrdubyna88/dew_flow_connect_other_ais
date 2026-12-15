@@ -329,10 +329,17 @@ export class CredsMcpClient {
     return [...this.slots.values()].some((slot) => !slot.done && this.facts.consentTools.includes(slot.tool));
   }
 
-  /** The session, started now when there is none or the last one is gone. One start is shared by every call that asks while it runs. */
+  /**
+   * The session, started now when there is none or the last one is gone. One start is shared by every call that asks while it runs. A start that REJECTS (no private folder could be made, so no
+   * child exists) is not remembered: a later call starts again, and only the attempt that failed is forgotten, never a newer one (re-review WIRE-3).
+   */
   private open(): Promise<CredsSession | CredsOutcome> {
     this.dropEnded();
-    this.session ??= this.start();
+    if (this.session === undefined) {
+      const attempt = this.start();
+      this.session = attempt;
+      void attempt.catch(() => { if (this.session === attempt) { this.session = undefined; } });
+    }
 
     return this.session;
   }
