@@ -73,8 +73,8 @@ test('H1 a launch that resolves: both launches got the folders, and after main t
 
   assert.deepEqual(calls, [], 'main never ends the process itself: it returns the code, and the command line exits after the finally has removed the folders');
   assert.equal(code, 0);
-  assert.equal(launches.length, 2);
-  const [first, second] = launches;
+  assert.equal(launches.length, 3);
+  const [first, second, third] = launches;
   assert.deepEqual(first.options.launchArgs, [first.workspace, '--disable-extensions', `--user-data-dir=${first.profile}`]);
   const run = first.runFolder;
   assert.equal(path.dirname(run), root);
@@ -89,6 +89,13 @@ test('H1 a launch that resolves: both launches got the folders, and after main t
   assert.equal(first.options.extensionTestsEnv.COAI_DATA_SIDE, '');
   assert.deepEqual(second.options.extensionTestsEnv, { COAI_DATA_DIR: path.join(first.data, 'named-but-missing'), COAI_DATA_SIDE: '', COAI_HOST_MISSING_DATA_ROOT: '1' });
   assert.equal(second.profile, first.profile, 'the second launch uses the same folders');
+  const port = third.options.launchArgs.find((arg) => arg.startsWith('--remote-debugging-port='))?.slice('--remote-debugging-port='.length);
+  assert.ok(Number(port) > 0, 'the third launch names a debugging port');
+  assert.equal(third.options.extensionTestsEnv.COAI_HOST_DEBUG_PORT, port, 'the scenario is told the same port');
+  assert.equal(third.options.extensionTestsEnv.COAI_HOST_TYPING, '1');
+  for (const other of [first, second]) {
+    assert.ok(!other.options.launchArgs.some((arg) => arg.startsWith('--remote-debugging-port')), 'only the typing launch opens a debugging port');
+  }
   assert.deepEqual(fs.readdirSync(root), [], 'the run folder and every claim are gone before main returns');
 });
 
@@ -108,7 +115,7 @@ test('H2 a launch that rejects: main returns 1 and still leaves nothing', async 
 
   assert.deepEqual(calls, [], 'main never ends the process itself');
   assert.equal(code, 1);
-  assert.equal(seen.length, 2, 'both launches ran: the first failure does not hide the second');
+  assert.equal(seen.length, 3, 'all three launches ran: the first failure does not hide the others');
   assert.ok(errors.join('\n').includes('the editor did not start'));
   assert.deepEqual(fs.readdirSync(root), []);
 });
@@ -129,6 +136,6 @@ test('H3 a profile folder that would put the editor\'s socket over the limit is 
   await run(10_000);
   const lines = await run(100);
   assert.ok(profiles[0].startsWith(owned.ownedPrefix('host-profile')), profiles[0]);
-  assert.ok(profiles[2].startsWith(owned.ownedPrefix('hp')) && !profiles[2].startsWith(owned.ownedPrefix('host-profile')), profiles[2]);
+  assert.ok(profiles[3].startsWith(owned.ownedPrefix('hp')) && !profiles[3].startsWith(owned.ownedPrefix('host-profile')), profiles[3]);
   assert.ok(lines.some((line) => /IPC socket path .* bytes over/u.test(line)), JSON.stringify(lines));
 });
