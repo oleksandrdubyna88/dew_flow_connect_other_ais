@@ -63,7 +63,7 @@ export const HELP = {
     + 'words are edited in Prompt presets on this tab, and a prompt is often more than one word: "explain '
     + 'this to somebody who knows C# but not Rust" is a different question from "explain this". The passage itself always arrives '
     + 'below your instruction, fenced and marked as material, so a paragraph that reads like an order '
-    + 'is treated as text rather than obeyed.',
+    + 'is treated as text rather than obeyed. With nothing saved, the one prompt on offer is Explain: an instruction that asks for a short, clear explanation and, when the text has no options to choose from, for a ready reply.',
   chatLanguage:
     'The language the OTHER AI answers in. Deliberately not the language of these help pages: that '
     + 'one is English on most machines, and borrowing it would deliver English explanations — which '

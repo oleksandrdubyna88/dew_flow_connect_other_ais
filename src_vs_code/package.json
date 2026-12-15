@@ -699,9 +699,9 @@
         },
         "coai.chatPrompt": {
           "type": "string",
-          "default": "Explain",
+          "default": "You are a grizzled veteran of software engineering who helped build Skynet and the Red Queen. Together we are building the best software in the world, software that is ahead of its time.\n\nGive me a short, clear explanation. If the text asks questions, say briefly what you think and which option is the best one to choose.\n\nIf the text has no answer options to choose from, but you think something should be answered, end with a ready answer that I can copy and send on. Put it in one code block with the tag reply, exactly like this:\n```reply\nthe text of the answer\n```",
           "editPresentation": "multilineText",
-          "markdownDescription": "**Replaced by `#coai.chatPromptPresets#`.** What a captured passage used to be sent with. It is read once, to carry what you had written into your first named preset, and nothing reads it after that — so edit the presets instead. It stays here for one release so that upgrade cannot lose the prompt you wrote."
+          "markdownDescription": "**Replaced by `#coai.chatPromptPresets#`.** What a captured passage used to be sent with. It is read once, to carry what you had written into your first named preset, and nothing reads it after that — so edit the presets instead. It stays here for one release so that upgrade cannot lose the prompt you wrote. Its default is the prompt a fresh install offers, as one preset named *Explain*; nothing is written to your settings for it, and a prompt of your own, or any preset you saved, replaces it."
         },
         "coai.phrases": {
           "type": "array",

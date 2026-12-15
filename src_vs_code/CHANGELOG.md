@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+**Changed: a fresh install starts with a real chat prompt, not the bare word "Explain".** With nothing saved, **Settings →
+Chat → Prompt presets** now shows one preset, named *Explain*, marked main, and a captured passage is sent with it. The
+text is an instruction in a few lines: the model is a veteran software engineer who is building the best software with
+you; it gives a short, clear explanation; it says briefly what it thinks and which option is best when the text asks
+questions; and when the text has no options to choose from but deserves an answer, it ends with a ready reply in a block
+tagged `reply`, which the chat page offers as **Copy the reply prompt**. This is the one place the product itself asks a
+model for that block; before, only a prompt you wrote asked for it.
+- **Yours stays yours.** Anyone who saved prompt presets, or wrote their own `coai.chatPrompt`, keeps exactly that. Nothing
+  is written to your settings by this change: the default is built in memory on each read, so someone who never saved
+  anything gets the new text after updating and nothing else moves.
+- **Add a prompt** still starts a new row with the short word *Explain*, because the row is a draft you are about to rewrite
+  and the default is already on the list.
+- **The default `coai.chatPrompt`** in the settings editor shows the same text; a test holds it equal to the one in the code.
+- **Conversations from before** keep what they were sent with. A chat stored with the old word is drawn in full and keeps
+  the colours it was sent with; a question saved by a build too old to store them is drawn without the task colour.
+Help in all five languages and the README say what the default is.
+
 ## Extension 2.5.0 — 2026-12-12
 
 **The Cons tab can name up to three consultants for each kind of caller (#1109).** Under a caller's first consultant there

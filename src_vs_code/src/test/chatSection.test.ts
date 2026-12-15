@@ -9,6 +9,7 @@ import { SNIPPET_VERSION } from '../claudeSnippet';
 import { CHAT_AUTO_SEND, ChatSettings, chatSettingsFrom } from '../chatSettings';
 import { ModelPreset, PromptPreset } from '../chatPresets';
 import { escapeHtml } from '../escapeHtml';
+import { DEFAULT_CHAT_PROMPT } from '../chatPrompt';
 
 /**
  * The `Chat other AIs` section: the four settings, edited where everything else is edited.
@@ -150,7 +151,18 @@ test('a panel with no chat settings at all still renders the section, on the def
   // Team servers beside it — the alternative was sixteen whole-file CRLF diffs nobody can review.
   const body = chatSection(everyPageHtml(state({ chat: undefined }), 'n0nce'));
 
-  assert.ok(body.includes('<div class="hint">Explain</div>'), 'the default prompt is not what an absent setting shows');
+  assert.ok(body.includes(`<div class="hint">${escapeHtml(DEFAULT_CHAT_PROMPT)}</div>`), 'the default prompt is not what an absent setting shows');
+});
+
+test('the preview under the picker shows the multi-line default whole, and the reply fence cannot break out of it', () => {
+  // The default holds newlines and a fence of backticks. The preview is one block of escaped text: nothing of it
+  // is lost and nothing of it is markup. (How the browser lays the newlines out is CSS, which a string cannot see.)
+  const body = chatSection(everyPageHtml(state({ chat: chatSettingsFrom(() => undefined) }), 'n0nce'));
+  const hint = /<div class="hint">([^]*?)<\/div>/.exec(body.slice(body.indexOf('data-setting="chatPromptChoice"')))?.[1] ?? '';
+
+  assert.strictEqual(hint, escapeHtml(DEFAULT_CHAT_PROMPT), 'the preview is not the whole default text, escaped');
+  assert.ok(hint.includes('```reply'), 'the reply fence did not reach the preview');
+  assert.ok(!/<[a-z]/i.test(hint), 'a tag came out of the default text');
 });
 
 test('the panel and the command read the same settings through the same reader', () => {
