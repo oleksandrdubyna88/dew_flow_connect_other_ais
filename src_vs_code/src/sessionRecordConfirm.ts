@@ -105,6 +105,13 @@ interface Waiting {
   readonly timer: unknown;
 }
 
+/** A terminal that was only shown again did not start Claude with the id that was typed now: the record keeps the id that it has. */
+function withoutTypedId(pending: PendingRecord): PendingRecord {
+  const { claudeSessionId: _typed, ...record } = pending.record;
+
+  return { ...pending, record };
+}
+
 export class ProvisionalRecords {
   private readonly waiting = new Map<string, Waiting>();
   /** What is being confirmed, by a key of its own; a close puts a new value in its place. */
@@ -118,14 +125,21 @@ export class ProvisionalRecords {
   /** Starts to wait for the proof of the session's terminal (`terminal` is the `terminal` of creds' answer). */
   public start(pending: PendingRecord, terminal: string): void {
     const key = `${pending.record.hostEntryId}/${pending.record.sessionName}`;
-    this.forget(key);
     if (pending.reused) {
-      void this.confirm({ pending, terminal }, true);
+      this.startReused(key, { pending: withoutTypedId(pending), terminal });
 
       return;
     }
+    this.forget(key);
     const timer = this.deps.clock.setTimeout(() => { this.forget(key); void this.confirm({ pending, terminal }, true); }, this.deps.confirmMs ?? CONFIRM_MS);
     this.waiting.set(key, { pending, terminal, timer });
+  }
+
+  /** A terminal that creds only showed again. When its first open still waits for its proof, that wait goes on: showing a terminal proves nothing of it. */
+  private startReused(key: string, held: { readonly pending: PendingRecord; readonly terminal: string }): void {
+    if (!this.waiting.has(key)) {
+      void this.confirm(held, true);
+    }
   }
 
   /** A removal of the record of this host entry and session: the save that still waits for the proof of its terminal is called off, so the confirmation does not write the record back. Another session's save, and a later start for this one, are not touched. */

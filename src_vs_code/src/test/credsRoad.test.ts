@@ -54,6 +54,14 @@ test('Remote-WSL host: the Linux half is ~/.local/bin/creds-mcp, and it needs th
   assert.deepEqual(answer, { found: true, road: { target: linux, args: [] }, envNames: [WINDOWS_BINARY_VARIABLE] });
 });
 
+test('a WSL distribution that the editor reached over ssh (no WSL_DISTRO_NAME): the variable that names the Windows half is passed on; a Linux host without it needs nothing', () => {
+  const linux = '/home/someone/.local/bin/creds-mcp';
+  const windows = '/mnt/c/tools/creds-mcp.exe';
+
+  assert.deepEqual(findCredsRoad(ports({ env: { [WINDOWS_BINARY_VARIABLE]: windows }, files: [linux, windows] })), { found: true, road: { target: linux, args: [] }, envNames: [WINDOWS_BINARY_VARIABLE] });
+  assert.deepEqual(findCredsRoad(ports({ env: { [WINDOWS_BINARY_VARIABLE]: '/mnt/c/gone.exe' }, files: [linux] })), { found: true, road: { target: linux, args: [] }, envNames: [] }, 'a name of no file is not passed on, and a host that is not WSL is still found');
+});
+
 test('Remote-WSL host without the variable: found only when creds-mcp.exe is on the PATH; else the sentence names the variable, where to set it and where the Windows half is', () => {
   const linux = '/home/someone/.local/bin/creds-mcp';
   const viaPath = findCredsRoad(ports({ env: { WSL_DISTRO_NAME: 'Ubuntu', PATH: '/usr/bin:/mnt/c/tools' }, files: [linux, '/mnt/c/tools/creds-mcp.exe'] }));

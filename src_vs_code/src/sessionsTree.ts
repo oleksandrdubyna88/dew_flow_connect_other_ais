@@ -212,7 +212,10 @@ function byLabel(a: { readonly label: string }, b: { readonly label: string }): 
 const textLeaf = (entry: Entry, reason: string): TextLeaf => ({ kind: 'text', id: `text:${entry.id}`, label: entry.name, reason });
 
 const UNNAMED = 'The saved command starts tmux without a session name, so coai cannot tell which session it is.';
+const OWN_SOCKET = 'The saved command uses a tmux server of its own (-L or -S), which coai cannot ask creds for, so it offers no action: a session of the same name on the default server is another one.';
 const UNREADABLE_COMMAND = 'The saved command has a quote or a backslash that is not closed, so coai does not read it and offers no action. Close the quote in the saved entry.';
+/** Why a saved command that names no session that coai can open has no action. */
+const NO_ACTION: Readonly<Record<Exclude<TmuxReading['kind'], 'named'>, string>> = { none: UNNAMED, unnamed: UNNAMED, unreadable: UNREADABLE_COMMAND, 'own-socket': OWN_SOCKET };
 const NOT_A_CREDS_NAME = 'This name is not a creds terminal name.';
 
 function sessionLeaf(entry: Entry, read: { readonly host: string; readonly session: string }, around: { readonly hostId: string; readonly folder: string | undefined }): SessionLeaf {
@@ -237,7 +240,7 @@ function namedLeaf(entry: Entry, name: string, vm: Vm): SessionLeaf | TextLeaf {
 
 /** The leaf of a session entry whose command starts a tmux session (`reading`), in the VM `vm`. */
 const leafOf = (entry: Entry, reading: TmuxReading, vm: Vm): SessionLeaf | TextLeaf =>
-  (reading.kind === 'named' ? namedLeaf(entry, reading.name, vm) : textLeaf(entry, reading.kind === 'unreadable' ? UNREADABLE_COMMAND : UNNAMED));
+  (reading.kind === 'named' ? namedLeaf(entry, reading.name, vm) : textLeaf(entry, NO_ACTION[reading.kind]));
 
 interface UserGroup { readonly label: string; readonly known: boolean; readonly leaves: (SessionLeaf | TextLeaf)[] }
 

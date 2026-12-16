@@ -75,4 +75,5 @@ test('E2S-17: a toast with `shown` says the title and then the words, on the cal
   ]);
   assert.ok(ledger().includes('Saved sessions, not done:'), 'the title is in the ledger: the test reads what it claims to read');
   assert.ok(!ledger().includes('the vault is locked'), 'the words of another program are on the screen only');
+  assert.ok(ledger().includes('Opened.') && !ledger().includes('in a terminal'), 'the same for an information notice');
 });

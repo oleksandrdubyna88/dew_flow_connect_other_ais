@@ -321,12 +321,10 @@ export class CredsMcpClient {
   /** creds answered a call that coai had given up (or the child ended first, which is `closed`). */
   private lateReply(id: number, tool: string, args: CredsArgs, reply: Reply): void {
     this.lingeringCalls.delete(id);
-    // An answer of creds, a result or an error, reaches the command layer, which ends the create it answers; `closed` is only the child ending.
-    if (reply.kind === 'result' || reply.kind === 'error') {
-      const outcome = outcomeOfReply(reply, { tool, consent: true });
-      for (const listener of this.lateListeners) {
-        listener({ tool, args, outcome });
-      }
+    // The end of the child is announced too (`closed`): no answer can come any more, so the create that waited for it is over.
+    const outcome = outcomeOfReply(reply, { tool, consent: true });
+    for (const listener of this.lateListeners) {
+      listener({ tool, args, outcome });
     }
   }
 

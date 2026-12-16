@@ -140,7 +140,8 @@ test('what tmux command starts which named session: the name flag is read as tmu
     ["tmux attach -t 'foo'", named('foo')],
     ['tmux a -t foo', named('foo')],
     ['tmux new -sglued', named('glued')],
-    ['cd work && tmux -L sock new -A -s alpha', named('alpha')],
+    ['cd work && tmux -f my.conf new -A -s alpha', named('alpha')],
+    ['cd work && tmux -L sock new -A -s alpha', { kind: 'own-socket' }],
     ['/usr/bin/tmux attach-session -t beta', named('beta')],
     ['tmux attach', { kind: 'unnamed' }],
     ["tmux new 'claude -s evil'", { kind: 'unnamed' }],
@@ -500,4 +501,14 @@ test('READER-6: an answer whose elements are all unreadable still says so, with 
   const withRecord = withRecords([HOST, 7], [REC]);
   assert.equal(tree(withRecord).unreadable, 1, 'with a record shown, the tree itself carries the count');
   assert.doesNotMatch((treeOf([HOST]) as { sentence: string }).sentence, /could not be read/u, 'the control: no skipped entry says nothing of it');
+});
+
+test('a saved command with a tmux socket of its own (-L or -S) is a text row with no action: an attach would go to the default server', () => {
+  for (const options of ['-L side', '-S /tmp/side.sock', '-Lside']) {
+    const text = JSON.stringify(tree(treeOf([HOST, { ...SESSION, command: `tmux ${options} new -s work claude` }])));
+
+    assert.match(text, /tmux server of its own/u, options);
+    assert.doesNotMatch(text, /"kind":"session"/u, options);
+  }
+  assert.equal(readTmux('tmux -f /etc/tmux.conf new -s work claude').kind, 'named', 'the control: another option of tmux changes nothing');
 });

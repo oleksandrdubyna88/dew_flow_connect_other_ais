@@ -96,12 +96,15 @@ function windowsHalf(ports: RoadPorts): readonly string[] | undefined {
 /** Whether this host runs inside a WSL distribution (the distribution sets the variable for every process in it). */
 const isWsl = (env: RoadPorts['env']): boolean => (env.WSL_DISTRO_NAME ?? '') !== '';
 
+/** A host in WSL; and one whose variable names a file: an editor that came over ssh into a WSL distribution has no WSL_DISTRO_NAME, and the creds MCP knows WSL by the kernel. */
+const needsWindowsHalf = (ports: RoadPorts): boolean => isWsl(ports.env) || variableNamesFile(ports);
+
 function linuxRoad(ports: RoadPorts): RoadAnswer {
   const target = linuxProgram(ports);
   if (target === undefined) {
     return missing(LINUX_MISSING);
   }
-  const names = isWsl(ports.env) ? windowsHalf(ports) : [];
+  const names = needsWindowsHalf(ports) ? windowsHalf(ports) : [];
 
   return names === undefined ? missing(WSL_NEEDS_WINDOWS_HALF) : found(target, names);
 }

@@ -332,16 +332,16 @@ test('SESSIONS-8: an automatic attach that answers after its session was forgott
 // ── SESSIONS-7: the row key of a session that stays saved changes (creds entry gone, record stays, or the reverse) ─────────────────────────────────────────────────
 
 /** A rig whose tree can change a session's row key: `rows` is the set of row keys the view shows now, all of them of host entry h1 and session work. */
-function movingRig() {
+function movingRig(isSaved?: (key: string, session: string) => boolean, rowOf?: (session: string) => string | undefined) {
   const clock = new FakeClock();
   const closes = new Set<(terminal: TerminalLike) => void>();
   const window: TerminalWindow = { onDidCloseTerminal: (listener) => { closes.add(listener); return { dispose: () => closes.delete(listener) }; } };
   const attaches: string[] = [];
   const rows = new Set<string>(['session:t1']);
   const reconnector = new SessionsReconnector({ hosts: () => [],
-    window, clock, isSaved: (key) => rows.has(key), say: () => undefined,
+    window, clock, isSaved: isSaved ?? ((key) => rows.has(key)), say: () => undefined,
     hostOf: (key) => (rows.has(key) ? { hostEntryId: 'h1', folder: undefined } : undefined),
-    rowKeyOf: (hostEntryId, session) => (hostEntryId === 'h1' && session === 'work' ? [...rows][0] : undefined),
+    rowKeyOf: (hostEntryId, session) => (rowOf === undefined ? (hostEntryId === 'h1' && session === 'work' ? [...rows][0] : undefined) : rowOf(session)),
     attach: (key) => { attaches.push(key); return Promise.resolve({ kind: 'opened', terminal: ANSWER }); },
   });
   const close = (code: number): void => { closes.forEach((listener) => { listener({ name: TITLE, exitStatus: { code, reason: 2 } }); }); };
@@ -456,4 +456,23 @@ test('the drop of a terminal of ANOTHER host entry of the same name, whose sessi
   await flush();
 
   assert.deepEqual(r.attaches, ['record:h-s/work'], 'its own terminal');
+});
+
+test('a creds entry that was edited into another session keeps its row key, but a drop of the old terminal does not attach the new session: the tracking ends, or follows its session to another row', async () => {
+  const shown = new Map([['session:t1', 'work']]);
+  const r = movingRig((key, session) => shown.get(key) === session, (session) => [...shown].find(([, name]) => name === session)?.[0]);
+  r.reconnector.attached('session:t1', 'work', ANSWER);
+
+  shown.set('session:t1', 'other');
+  r.close(255);
+  r.clock.advance(10 * 60_000);
+  await flush();
+  assert.deepEqual(r.attaches, [], 'the row shows another session now');
+
+  shown.set('session:t1', 'work');
+  r.reconnector.attached('session:t1', 'work', ANSWER);
+  shown.set('session:t1', 'other');
+  shown.set('record:h1/work', 'work');
+  r.reconnector.sessionsChanged();
+  assert.deepEqual(r.reconnector.tracked(), ['record:h1/work'], 'the same session has another row: followed');
 });

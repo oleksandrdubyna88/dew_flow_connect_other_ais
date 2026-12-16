@@ -179,6 +179,13 @@ export class SessionsController {
     return this.sessionOfRow(key) !== undefined;
   }
 
+  /** Whether the row `key` still shows THIS session: its name, and its host entry when that is known. The key of a creds entry stays when the entry is edited into another session. */
+  public shows(key: string, name: string, hostEntryId: string | undefined): boolean {
+    const row = this.sessionOfRow(key);
+
+    return row?.name === name && (hostEntryId === undefined || row.hostEntryId === hostEntryId);
+  }
+
   /** What `creds_open_terminal` takes for the session with this key: the host entry, the tmux session name, and what its saved command starts in a new session. `undefined` when the session is gone or its host is not ONE ssh entry. */
   public targetOf(key: string): SessionTarget | undefined {
     const session = this.sessionOfRow(key);

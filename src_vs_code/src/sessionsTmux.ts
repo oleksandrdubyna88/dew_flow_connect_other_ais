@@ -20,7 +20,9 @@ export type TmuxReading =
   /** It starts or attaches the tmux session called `name`, as the command wrote it. */
   | { readonly kind: 'named'; readonly name: string }
   /** It is a tmux command, and the text has a quote or a backslash that is not closed: nothing is read from it, and no action is offered. */
-  | { readonly kind: 'unreadable' };
+  | { readonly kind: 'unreadable' }
+  /** It starts or attaches a session of a tmux server of its own (`-L` or `-S`): an attach of creds goes to the default server, so it would be another session. */
+  | { readonly kind: 'own-socket' };
 
 /** tmux's global options that take a value (`-L socket`, `-S path`, `-f file`, `-c shell-command`, `-T features`). */
 const GLOBAL_VALUED: ReadonlySet<string> = new Set(['L', 'S', 'f', 'c', 'T']);
@@ -279,6 +281,8 @@ interface Subcommand {
   readonly spec: { readonly name: string; readonly valued: ReadonlySet<string> };
   /** Where the flags of the sub-command start. */
   readonly flagsFrom: number;
+  /** Whether tmux's own options name a socket (`-L name`, `-S path`). */
+  readonly ownSocket: boolean;
 }
 
 /** The sub-command of the first tmux COMMAND of the words, after tmux's own options; `undefined` when there is no tmux command or the sub-command starts no session. */
@@ -288,10 +292,10 @@ function subcommandOf(tokens: readonly Token[]): Subcommand | undefined {
     return undefined;
   }
   const words = tokens.map((token) => token.text);
-  const at = scanFlags(words, start + 1, GLOBAL_VALUED).next;
-  const spec = SUBCOMMANDS.get(words[at]);
+  const global = scanFlags(words, start + 1, GLOBAL_VALUED);
+  const spec = SUBCOMMANDS.get(words[global.next]);
 
-  return spec === undefined ? undefined : { spec, flagsFrom: at + 1 };
+  return spec === undefined ? undefined : { spec, flagsFrom: global.next + 1, ownSocket: global.flags.some(([flag]) => flag === 'L' || flag === 'S') };
 }
 
 const readingOf = (name: string | undefined): TmuxReading => (name === undefined || name === '' ? { kind: 'unnamed' } : { kind: 'named', name });
@@ -306,7 +310,13 @@ export function readTmux(command: string): TmuxReading {
   if (!scanned.complete) {
     return { kind: 'unreadable' };
   }
-  const words = scanned.tokens.map((token) => token.text);
+
+  return sub.ownSocket ? { kind: 'own-socket' } : nameOf(scanned.tokens, sub);
+}
+
+/** The session that the sub-command names. */
+function nameOf(tokens: readonly Token[], sub: Subcommand): TmuxReading {
+  const words = tokens.map((token) => token.text);
   const named = scanFlags(words, sub.flagsFrom, sub.spec.valued).flags.filter(([flag]) => flag === sub.spec.name);
 
   return readingOf(named.at(-1)?.[1]);

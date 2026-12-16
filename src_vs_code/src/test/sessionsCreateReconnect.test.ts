@@ -74,6 +74,7 @@ test('a create whose terminal exits 255 within the confirm time drops the record
   r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
 
   r.clock.advance(CONFIRM_MS - 1000);
+  assert.deepEqual(r.reconnector.tracked(), [], 'armed before the confirmation');
   r.close(255);
   r.clock.advance(BACKOFF_MS[0] * 10);
   await flush();

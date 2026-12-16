@@ -28,7 +28,7 @@ import { until } from './hostHelpers';
  * <p>The delays run on a SCALED clock: every delay is asked of the clock at its real value (the scenario reads what was asked) and waited at one hundredth of it.
  * The 30 s of "it held" is switched off here (`aliveMs`), so a slow CI cannot reset the count by a terminal that lives a little longer than planned.</p>
  *
- * <p>Runs only in CI's job `extension · a real editor` (Linux and Windows); a real VS Code does not start on a machine without `libnss3`. The owner's real pass is story s4 task t2,
+ * <p>Runs only in CI's job `extension · a real editor` (Linux only: the Windows run is the real pass of the owner, SPEC.md section K); a real VS Code does not start on a machine without `libnss3`. The owner's real pass is story s4 task t2,
  * and it waits for the creds release that holds the session road.</p>
  */
 
@@ -131,7 +131,7 @@ function rig(extra: readonly string[], codes: readonly (number | undefined)[]): 
     window: vscode.window,
     clock: scaled(delays),
     aliveMs: 3_600_000,
-    isSaved: (key) => controller.isSaved(key),
+    isSaved: (key, session, hostEntryId) => controller.shows(key, session, hostEntryId),
     hostOf: (key) => controller.hostOfRow(key),
     rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
     attach: (key) => reconnectAttach(port, controller.targetOf(key)),

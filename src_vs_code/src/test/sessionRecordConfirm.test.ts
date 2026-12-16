@@ -383,3 +383,25 @@ test('FLOW-1: a window that ended while the view was read arms nothing; one that
   await assert.rejects(armAfterRefresh(info, Promise.reject(new Error('the view failed')), () => 'row-2', arm, () => open), /the view failed/);
   assert.deepEqual(armed, ['row-2'], 'the window is still the window: armed after a failed read');
 });
+
+test('a terminal that creds only showed again does not put the id that was typed now into the record: that terminal runs the Claude session it had', async () => {
+  const r = rig();
+
+  r.records.start({ record: { ...RECORD, claudeSessionId: '11111111-2222-3333-4444-555555555555' }, reused: true, started: true }, TERMINAL);
+  await flush();
+
+  assert.deepEqual(r.added.map((one) => [one.hostEntryId, one.sessionName, one.claudeSessionId]), [[RECORD.hostEntryId, RECORD.sessionName, undefined]], 'a save with no id keeps the stored one');
+});
+
+test('a second New that only shows the terminal of a first one that still waits for its proof does not save the session early: a 255 in that time still drops it', async () => {
+  const r = rig();
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+  r.records.start({ record: RECORD, reused: true, started: true }, TERMINAL);
+  await flush();
+  assert.deepEqual(r.added, [], 'nothing is proved yet');
+
+  r.close(TITLE, { code: 255, reason: 2 });
+  await flush();
+  assert.deepEqual(r.added, []);
+  assert.equal(r.said.length, 1);
+});

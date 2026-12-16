@@ -148,10 +148,9 @@ test('a removed record is gone for the reconnect also when the last read of cred
 
   held.length = 0;
   one.recordsChanged();
-  assert.ok(!flat(await one.items()).includes('record:h1/mine'), 'the row is gone');
-
   assert.equal(one.isSaved('record:h1/mine'), false, 'a removed session is not saved: an exit 255 does not reconnect it');
   assert.equal(one.targetOf('record:h1/mine'), undefined);
+  assert.ok(!flat(await one.items()).includes('record:h1/mine'), 'the row is gone');
   assert.equal(one.hostChoices().length, 1, 'the cached creds entries are kept: a new session can still be bound to a host');
 });
 
@@ -284,4 +283,20 @@ test('FLOW-7: after a read that failed, the terminal of another host entry with 
   state.list = { kind: 'refused', error: 'Locked.', hint: 'Unlock.' };
   one.refresh();
   assert.equal(await stateOfRow(), 'state not known', 'the list is unread, and the terminal is still the other entry\'s');
+});
+
+test('shows() says whether a row is still the session that was tracked: an entry that was edited keeps its key and is another session', async () => {
+  const { one, state } = mutable([]);
+  state.entries = [...HOSTS, SAVED];
+  await one.items();
+  assert.equal(one.shows('session:t1', 'work', 'h1'), true);
+  assert.equal(one.shows('session:t1', 'work', undefined), true, 'a session with no host entry id stands for its row and name');
+  assert.equal(one.shows('session:t1', 'work', 'h2'), false, 'another host entry');
+
+  state.entries = [...HOSTS, { ...SAVED, command: 'tmux new-session -A -s other claude' }];
+  one.refresh();
+  await one.items();
+  assert.equal(one.isSaved('session:t1'), true);
+  assert.equal(one.shows('session:t1', 'work', 'h1'), false);
+  assert.equal(one.shows('session:gone', 'work', 'h1'), false);
 });

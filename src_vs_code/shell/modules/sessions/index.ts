@@ -155,7 +155,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     const reconnector = new SessionsReconnector({
       window: vscode.window,
       clock: realClock,
-      isSaved: (key) => controller.isSaved(key),
+      isSaved: (key, session, hostEntryId) => controller.shows(key, session, hostEntryId),
       hostOf: (key) => controller.hostOfRow(key),
       rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
       hosts: () => controller.hostChoices(),

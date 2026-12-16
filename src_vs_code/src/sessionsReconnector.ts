@@ -54,8 +54,8 @@ export interface RowHost {
 export interface ReconnectDeps {
   readonly window: TerminalWindow;
   readonly clock: Clock;
-  /** Whether the session of `key` is still saved as a creds entry (the tree's own answer). */
-  readonly isSaved: (key: string) => boolean;
+  /** Whether the row of `key` still shows the session `session` of the host entry `hostEntryId` (the tree's own answer): a saved entry that was edited keeps its key and is another session then. */
+  readonly isSaved: (key: string, session: string, hostEntryId: string | undefined) => boolean;
   /** The attach of the node for the session of `key`, as the reconnect asks it (attach only). */
   readonly attach: (key: string) => Promise<AttachAnswer>;
   /** The one message after the last try, or after a close that is not a drop. */
@@ -131,10 +131,14 @@ export class SessionsReconnector {
   /** The tree was read again: a session that is no longer saved stops its tries; one that is saved under another row key (a creds entry came or went, the record stayed) is followed to that row. */
   public sessionsChanged(): void {
     for (const [key, tracked] of [...this.machines]) {
-      if (!this.deps.isSaved(key)) {
+      if (!this.isSaved(key, tracked)) {
         this.followOrForget(key, tracked);
       }
     }
+  }
+
+  private isSaved(key: string, tracked: Tracked): boolean {
+    return this.deps.isSaved(key, tracked.label, tracked.host?.hostEntryId);
   }
 
   private followOrForget(key: string, tracked: Tracked): void {
@@ -230,10 +234,10 @@ export class SessionsReconnector {
     return [...bySession.values()];
   }
 
-  private kindOf(key: string, terminal: TerminalLike): CloseKind {
+  private kindOf(key: string, tracked: Tracked, terminal: TerminalLike): CloseKind {
     const status = terminal.exitStatus;
 
-    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER, removed: !this.deps.isSaved(key) });
+    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER, removed: !this.isSaved(key, tracked) });
   }
 
   /** A close of a terminal, as the window's own event gives it; also what the confirmation of a record hands over when the close came before the session was armed. */
@@ -249,7 +253,7 @@ export class SessionsReconnector {
   }
 
   private closedSession(key: string, tracked: Tracked, terminal: TerminalLike): void {
-    const kind = this.kindOf(key, terminal);
+    const kind = this.kindOf(key, tracked, terminal);
     tracked.machine.closed(kind);
     if (kind === 'failed') {
       this.deps.say(endedMessage(tracked.label, codeOf(terminal), tracked.started), 'ended');

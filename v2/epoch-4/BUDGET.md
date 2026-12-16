@@ -157,7 +157,7 @@ Folded in, not cut:
 No epic was removed. Three `doneWhen` lines were changed (E1 line 4, E3 line 1, E5 line 3) and one epic title (E4); each
 SPEC has the table "Changes to doneWhen". They are ONE ledger entry, 3.1 of `v2/PLAN.md`, which came with the approval
 of the owner on 2026-12-02 (answer 5, «да»). Two more changes are possible later, by the rules R1 and R2 of the E2 SPEC;
-each would be the third change of ledger epoch 3 (entry 3.2 of 2026-12-12 is the second).
+each would be the fourth change of ledger epoch 3 (entry 3.3 of 2026-12-13 is the third).
 
 ## 7. Before hour 0
 

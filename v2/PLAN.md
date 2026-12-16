@@ -306,7 +306,7 @@ is 50 hours of wall clock (2026-12-02); the plan ended at hour 35.75 with a rese
 
 Three `doneWhen` lines differ from the approved plan (E1 line 4, E3 line 1, E5 line 3), and the title of E4. Each SPEC
 lists its change and the reason in the section "Changes to doneWhen". They are ledger entry 3.1 above. Two more changes
-were possible only with the approval of the owner (rules R1 and R2 of the E2 SPEC); the owner decided on 2026-12-05 that R1 does not apply (the signal of a drop is the exit code of the session terminal), and R2 is not met by the spike result yet (the real run waits). Any change of a `doneWhen` line is now the third change
+were possible only with the approval of the owner (rules R1 and R2 of the E2 SPEC); the owner decided on 2026-12-05 that R1 does not apply (the signal of a drop is the exit code of the session terminal), and R2 is not met by the spike result yet (the real run waits). Any change of a `doneWhen` line is now the fourth change
 of ledger epoch 3. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
 
 ## Growth surfaces (named in the architecture)

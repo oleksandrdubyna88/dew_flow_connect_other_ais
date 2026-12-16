@@ -1156,7 +1156,7 @@ childTest('CLIENT-1: a listener that cancels the call when its "starting" row go
   assert.equal(client.lingering('creds_open_terminal', OPEN), false);
 });
 
-childTest('CLIENT-2: an error of JSON-RPC that creds answers to a call that coai gave up is announced as a failed late answer, so the create it answers is over; the end of the child announces nothing', async (t) => {
+childTest('CLIENT-2: an error of JSON-RPC that creds answers to a call that coai gave up is announced as a failed late answer, so the create it answers is over; the end of the child is announced as closed, once', async (t) => {
   const { client, release, received } = rig(t, ['--rpc-error=creds_open_terminal']);
   const late = lateOf(client);
   const call = client.call('creds_open_terminal', OPEN);
@@ -1180,7 +1180,7 @@ childTest('CLIENT-2: an error of JSON-RPC that creds answers to a call that coai
   given.cancel();
   await given.result;
   await held.client.stop();
-  assert.deepEqual(heldLate, [], 'the child that ends is not an answer of creds: the drain says nothing');
+  assert.deepEqual(heldLate.map((one) => one.outcome.kind === 'failed' && one.outcome.why), ['closed'], 'no answer can come any more: the create that waited for it is over');
 });
 
 childTest('CLIENT-4: an initialize answer with no protocolVersion, or one that this client does not speak, is a protocol failure: the child is ended and nothing more is sent to it', async (t) => {
