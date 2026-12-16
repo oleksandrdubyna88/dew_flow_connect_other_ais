@@ -5,3 +5,4 @@ half: server
 dependsOn: []
 doneWhen:
   - "PR body from task.yaml + envelope; CI wait: checks must exist then pass; no-runner re-run once; conflicting PR reported"
+spec: SPEC.md

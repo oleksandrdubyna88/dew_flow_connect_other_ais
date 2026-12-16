@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-push-and-pr
+title: "The deliver job: off unless this machine switched it on; it pushes only the integration branch of a finished run and opens or reuses one pull request"
+dependsOn:
+  - s1-measure
+  - s2-pr-text

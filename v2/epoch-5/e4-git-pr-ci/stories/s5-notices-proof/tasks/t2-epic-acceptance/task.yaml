@@ -1,0 +1,38 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-epic-acceptance
+title: "The epic acceptance on the real binary with FakeGh and a bare remote: each clause of the doneWhen line and each refusal"
+kind: test
+complexity: 6
+dependsOn:
+  - t1-notices-and-status
+parallel: false
+security: true
+files:
+  - src_mcp/tests/TheDeliveryEpicAcceptanceTests.cs
+  - src_mcp/tests/TheReleaseBuildHasNoDeliverySeamTests.cs
+  - .github/workflows/release.yml
+dod:
+  - id: d1
+    item: "the test seam: the acceptance keeps the production address and every guard: origin of the test repository is a github.com address, and the address rules, the branch rules, the refspec and the scan run on it unchanged; only the transport of git is routed to the bare remote (a rewrite of the address that the seam adds to the git argv, from a setting that only the test build of the binary reads)"
+  - id: d2
+    item: "the seam cannot be switched on in the shipped binary, proven in two places: its code is compiled only with a symbol, and the ordinary test suite checks that the Release configuration of the project does not define that symbol (it reads the project files); and the release workflow, in the job that verifies what it publishes (beside the step that smokes the published binary), searches the published files for the name of the setting and runs the published binary with the setting of the seam in its environment, a fake git first on the PATH that records its argv, and no network: no file holds the name and the recorded argv holds no rewrite, and the step fails the release otherwise"
+  - id: d3
+    item: "a work run of two tasks made with FakeCli, then deliver_work: the scanned commit arrives in the bare remote, FakeGh got one create call with the title as one argv item, and the body file holds the dod items of both tasks from task.yaml and the evidence from the envelopes, inside the coai section (doneWhen: PR body)"
+  - id: d4
+    item: "checks absent, then pending, then green: the job waits and ends green; checks that never appear: no-checks; one red check: red with its name (doneWhen: checks must exist then pass)"
+  - id: d5
+    item: "a cancelled job with zero steps: one rerun call, then green; the same twice: red, and FakeGh got exactly one rerun call (doneWhen: no-runner re-run once)"
+  - id: d6
+    item: "a conflicting pull request: the outcome conflict at the first read and a notice (doneWhen: conflicting PR reported)"
+  - id: d7
+    item: "with the switch off, with a secret shape in a commit that a later commit removed, with a branch that moved after the scan, with a remote branch that was reset and one that was deleted between the last read and the push, with an origin on another host and with a remote that rejects the push: no push or no pull request, the named outcome, and the record of FakeGh and of the bare remote proves that nothing else happened"
+  - id: d8
+    item: "a second deliver_work after a new commit on the branch reuses the pull request (one edit call, no create), keeps a line that a person added to the body outside the coai section, and waits for the checks of the new commit only; an open pull request of the branch with another base is not touched and ends pr-failed with the reason mismatch"
+  - id: d9
+    item: "a pull request that is closed during the wait ends pr-closed and one that is merged ends pr-merged, each with its notice; with the required checks unreadable a skipped check makes the outcome red, and checks that are all green give checks-unverified, never green; one optional check that succeeds on a base branch that requires no check gives no-required-checks, never green"
+  - id: d10
+    item: "a conflict that was resolved by hand: the base branch is merged into the work branch (a merge commit with no trailer) and deliver_work is called again: the facts accept it, the scan covers it and the pull request is reused; a commit with no trailer that is no merge of the base branch still refuses"
+  - id: d11
+    item: "a body of a reused pull request whose text outside the markers is too long for the limit, and one that changes between the two reads: the body is left as it is, with the notice, and the wait goes on"
+  - id: d12
+    item: "in every case the argv record holds no merge, no bare force, no lease without its explicit value and no call outside the table"

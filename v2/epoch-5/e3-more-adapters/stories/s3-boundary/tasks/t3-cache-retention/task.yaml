@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-cache-retention
+title: "The new job folders leave with the job, and their size is measured and bounded"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-binds-and-environment
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/RoleJobs/CoderJobFolders.cs
+  - src_mcp/src/Server/RoleJobs/RoleJobRetention.cs
+  - src_mcp/tests/TheStackCacheRetentionTests.cs
+dod:
+  - id: d1
+    item: "red first; the registry cache, the target folder, the uv cache and the environment folder of a job are removed by the retention that removes the NuGet and npm folders of a job today; a test ends a job in each way (done, failed, cancelled, lost) and finds none of them after the retention ran"
+  - id: d2
+    item: "growth: the SPEC names the measured size of each folder for the fixture and for the largest Rust repository of this machine; the retention row says how many jobs are kept and what that is in GiB at most"
+  - id: d3
+    item: "the sizes of M4 and the retained total are mandatory inputs of this task: without them the storage bound is not stated, this task is not done and the epic is not done; the budget may not cut them"
+  - id: d4
+    item: "a limit for each job, enforced: the job folders of a check (the caches, the target folder, the environment) may hold at most a named number of bytes together, a setting with a default that M4 justifies (the SPEC names the first value, 8 GiB); the size is checked after every step and before the next one starts; above the limit the check ends with the outcome storage-limit, which is not green, names the folder and the two numbers, and the folders of the job are removed at once"
+  - id: d5
+    item: "the retained total is computed, not guessed: the limit of one job times the count of jobs that the retention keeps; the SPEC and the README state the product; a test runs a step that writes more than a small limit of the test and finds the outcome, the names and the removed folders; a step that fills the disk before the check is a failed step with the error of the tool, and its folders are removed in the same way"
+  - id: d6
+    item: "a target folder is never shared between two jobs: two jobs at once on the same repository each build in their own folder (the test starts two)"

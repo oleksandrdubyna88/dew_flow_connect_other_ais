@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-studio-dossier
+title: "Studio: studio review dossier --seam writes the text dossier and the two frames of one seam into a folder named by a hash of its inputs"
+dependsOn: []

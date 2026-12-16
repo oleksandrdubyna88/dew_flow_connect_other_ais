@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-measure
+title: "Measure first: cargo and uv inside the check unit of today, what they need to see, and what their output looks like"
+dependsOn: []

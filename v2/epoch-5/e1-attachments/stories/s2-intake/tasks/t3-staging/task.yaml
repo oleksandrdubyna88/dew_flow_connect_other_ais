@@ -1,0 +1,31 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-staging
+title: "PictureStaging: the ready pictures are written into the scratch folder of the round under fixed names, and leave with it"
+kind: code
+complexity: 6
+dependsOn:
+  - t2-attachment-reader
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/Rounds/PictureStaging.cs
+  - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/src/Server/ScratchDirectory.cs
+  - src_mcp/src/Server/ScratchSweepTimer.cs
+  - src_mcp/tests/ThePictureStagingTests.cs
+  - src_mcp/tests/TheScratchSweepRunsOnATimerTests.cs
+dod:
+  - id: d1
+    item: "red first; the pictures are written into the scratch folder that is the working folder of the reviewers of a document round (ScratchDirectory, prefix coai-plan-); the name of a staged file is picture-NN and the extension of its type, never a part of the path or the label that the caller gave"
+  - id: d2
+    item: "a staged file is written from the bytes that were hashed, with mode 0600 in a scratch folder of mode 0700 (on Windows: inside the temp folder of the user, which other users cannot read), and its sha256 is checked after the write; a test reads the modes"
+  - id: d3
+    item: "the folder is deleted when the round ends, on every road: an answer, a failure, a cancel; a test ends a round in each way and finds no staged file"
+  - id: d4
+    item: "growth and the real retention: one round holds at most 50 MB of staged pictures and deletes its folder itself; a folder that a killed process left is removed by the scratch sweep when it is older than 6 hours (PanelService.PruneOldScratchDirs, shared/temp-sweep.json); that sweep runs today only when a round starts (at most every 10 minutes), so this task adds a sweep on a timer, once an hour while a server runs; the stated bound is then: at most 7 hours while a server of this machine runs, and until the next server start or round when none runs; the SPEC and the README state this bound and no shorter one"
+  - id: d5
+    item: "a test with a clock of the test: a scratch folder older than 6 hours is removed by the timer sweep with no round started; a folder of 5 hours and the folder of a round that still runs stay; the timer stops with the server and starts no walk while another walk runs"
+  - id: d6
+    item: "a document round without pictures makes the same empty folder as before: no new folder, no new file"
+  - id: d7
+    item: "the path of a staged file is never written to a log line with the path of the source file beside it; the log holds the label, the size and the first 12 characters of the hash"

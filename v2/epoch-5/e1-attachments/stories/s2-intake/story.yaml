@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-intake
+title: "The argument attachments: checked, confined to the repository, read once, staged under fixed names; an unreadable picture is skipped with a note"
+dependsOn:
+  - s1-measure

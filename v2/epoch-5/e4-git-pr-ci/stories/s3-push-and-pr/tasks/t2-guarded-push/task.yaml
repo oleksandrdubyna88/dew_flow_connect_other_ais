@@ -1,0 +1,40 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-guarded-push
+title: "DeliveryGit: one push, of one named branch, to origin on GitHub, conditional on the remote value that was scanned and never overwriting, after every outgoing commit was scanned"
+kind: security
+complexity: 7
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/runners/Worktrees/DeliveryGit.cs
+  - src_mcp/core/Delivery/DeliveryRules.cs
+  - src_mcp/tests/TheGuardedPushTests.cs
+  - src_mcp/tests/NothingElseIsEverPushedTests.cs
+dod:
+  - id: d1
+    item: "red first; the only branch that can be pushed is the integration branch of the run (work/<feature id>/<epoch id>), read from the run record and never from an argument; the default branch of the remote, a branch that does not start with work/ and a tag are refused by a pure rule with vectors"
+  - id: d2
+    item: "the push names the EXACT commit that was scanned and the EXACT remote value that the scan used: one argv with the remote origin, one refspec of the form <sha>:refs/heads/work/<feature id>/<epoch id> (the full commit id on the left, no plus sign), and one condition, --force-with-lease=refs/heads/work/<feature id>/<epoch id>:<baseline>, where the baseline is the commit that the remote branch held when the scan read it, or the empty value when the remote had no such branch (git then takes the push only when the branch still does not exist)"
+  - id: d3
+    item: "the condition never overwrites anything: a pure rule refuses to build the request unless the baseline is absent or an ancestor of the scanned commit, so the update is a fast forward by construction and the option only makes the remote refuse when its value is another one; no --force, no lease without an explicit value, no plus sign, no --all, no --mirror, no --tags and no --delete can be built: a test builds every legal request and searches the argv"
+  - id: d4
+    item: "the commit is fixed once, when the facts of the run are read; the scan covers it; just before the push the local branch is read again, and when it is not that commit the job ends push-refused with the words \"the branch moved after the scan\"; because the refspec names the commit, a move that comes even later cannot put an unscanned commit on the remote; a test moves the branch between the scan and the push (a hook of the test) and finds the refusal, and in a second case the remote holds exactly the scanned commit"
+  - id: d5
+    item: "the remote must be named origin and its URL must be a github.com repository in the form the measure proved; another host, a second push URL, a URL with a login inside it and a pushurl that differs from the fetch URL are refused before any network call, and the refusal never prints the URL with a login"
+  - id: d6
+    item: "configuration of the repository itself that names a program or rewrites the address (core.sshCommand, a credential helper, url insteadOf, a pushurl) is never used for the push: a repository that sets one of them is refused with the name of the member; only the configuration of the person of this machine counts"
+  - id: d7
+    item: "git runs with the hardening of the coder git (no prompt, no hook of the repository, no pager, a fixed identity is not needed since nothing is committed); a pre-push hook of the repository is not run, and the SPEC says so"
+  - id: d8
+    item: "before the push EVERY commit that the push would add is scanned for secret shapes with the scan of the coder instructions; what is left out of the scan is decided by ONE value only: the commit that the remote holds for the TARGET branch right now, read from the remote; the commits reachable from it are not scanned again, and nothing is left out because another head of the remote holds it; when the remote has no such branch, every commit reachable from the scanned commit is in the scan; for each commit: the blobs it adds or changes against each parent, and its message; a hit refuses the push, makes a notice that names the commit, the file and the shape and never the value, and ends the job push-refused"
+  - id: d9
+    item: "so the push is conditional on the exact remote value that the scan used, the absent branch included: a remote branch that was moved on, reset to an older commit, deleted, or created between the last read and the push makes the remote reject the push; the job ends push-refused with the words \"the remote branch moved\", and no commit that was not scanned is published; two tests with the bare remote and a hook between the last read and the push: a reset to an ancestor of the baseline (a plain push would publish the commits between, which this scan left out) and a deletion (a plain push would publish the whole history): both are refused and the remote holds nothing new"
+  - id: d10
+    item: "the scan remembers what it scanned clean: the ids of clean commits are kept in the data folder for each repository under the version of the scan rules (a commit id fixes its content, so a clean commit stays clean under the same rules); this is the evidence of coai itself, never a head of the remote; so the first delivery of a repository scans its history once, and a later one scans only what is new"
+  - id: d11
+    item: "the test \"added and then removed\": one commit adds a file with a secret shape and the next commit removes it, so the diff of the two ends is clean: the push is refused and the notice names the first commit; the scan has an end: one job scans at most 5000 commits or 500 MB of blobs; a history that is only long ends push-refused with the words \"too much to scan in one job\", the count that is left, and the fact that the clean commits are remembered; ONE commit whose blobs to scan are above the limit of a job can never be scanned: it is refused by name, with the commit, the file and its size and the words to take that file out of the history of the branch, and its message never says to call again; no message promises that a retry gets further; growth: the memory is about 41 bytes for a commit, at most one million commits for a repository (the oldest go first), and it is dropped when the scan rules change"
+  - id: d12
+    item: "a push that the remote rejects (the remote branch holds commits the run does not have, a rule of the repository) ends the job push-refused with the remote message; coai never fetches and merges to make it pass, and never retries with force"
+  - id: d13
+    item: "the whole product has one place that can build a push argv; a test of the source searches for the word in every other argv builder"

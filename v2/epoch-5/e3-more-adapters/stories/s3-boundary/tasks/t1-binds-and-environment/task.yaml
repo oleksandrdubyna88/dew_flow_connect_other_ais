@@ -1,0 +1,28 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-binds-and-environment
+title: "BoundaryHost: the read-only binds, the job folders and the environment names of a stack come from its row, and only the measured ones exist"
+kind: security
+complexity: 7
+dependsOn: []
+parallel: false
+security: true
+files:
+  - src_mcp/runners/Toolchain/BoundaryHost.cs
+  - src_mcp/runners/Toolchain/StackBoundary.cs
+  - shared/toolchains.json
+  - src_mcp/tests/TheStackBoundaryTests.cs
+dod:
+  - id: d1
+    item: "red first; the unit of a rust check binds read-only exactly the toolchain folders that the measure named, and the unit of a python check exactly the uv binary and the interpreter folder; no check binds the whole cargo home, the whole uv data folder or the home"
+  - id: d2
+    item: "the registry cache, the target folder, the uv cache and the Python environment are folders of the job, made by coai under the job folder like the NuGet and npm folders of today; the checkout is never the place of a cache"
+  - id: d3
+    item: "the environment of the unit gets only the names of the table of s1 (the homes and cache paths of the tools, the offline switches); every value is a path that coai made; no name of the caller environment is passed through for these stacks"
+  - id: d4
+    item: "the unit of every python step, restore too, gets UV_PYTHON_PREFERENCE=only-managed and UV_PYTHON_DOWNLOADS=never: uv never starts the system Python and never downloads an interpreter, also when the network is open for restore"
+  - id: d5
+    item: "the PATH of the unit gets the bound toolchain folders after the system folders; a dotnet or node check gets none of the new binds and none of the new names: a test compares its unit properties with a recording made before the change"
+  - id: d6
+    item: "a bind source that is a link, or that resolves outside the folder the measure named, is refused before the unit starts, with the reason"
+  - id: d7
+    item: "only the restore step has the network, as today; build and test of both stacks run with the offline switches of the measure"

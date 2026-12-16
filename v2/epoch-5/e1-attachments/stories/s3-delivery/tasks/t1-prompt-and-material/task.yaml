@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-prompt-and-material
+title: "The reviewer prompt of a picture round: what you have, one line for each picture, and the evidence rule"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/Rounds/ReviewerPrompt.cs
+  - src_mcp/core/Rounds/Stages.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/ThePictureRoundPromptTests.cs
+dod:
+  - id: d1
+    item: "red first; a document round with at least one ready picture uses a new reader material (pictures): its text says that the working folder holds only the named picture files, that the reviewer opens each of them, and that nothing else may be read or run; the sentence \"no tool you can call\" of the text round is not sent in a picture round"
+  - id: d2
+    item: "the prompt holds, after the document, one line for each ready picture with its label and its staged file name, in list order, and one line for each skipped picture with its label and the words that it was not sent and why"
+  - id: d3
+    item: "the prompt holds the evidence rule: describe each picture in two lines first, then judge; a finding that rests on a picture names its label and what was seen; a finding that only repeats a number of the document is not a finding"
+  - id: d4
+    item: "the prompt holds no path outside the scratch folder and no source path of the caller"
+  - id: d5
+    item: "a test builds the prompt for 2 ready and 1 skipped picture and compares it with a stored text; a second test holds that a round without pictures still gets the old text, byte for byte"

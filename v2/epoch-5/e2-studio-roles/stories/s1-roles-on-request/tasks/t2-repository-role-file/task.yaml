@@ -1,0 +1,30 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-repository-role-file
+title: "A repository role: the file .coai/roles/<Id>.md of the repository under review is the prompt of one reviewer, read under the rules of a document"
+kind: code
+complexity: 7
+dependsOn:
+  - t4-repo-role-boundary
+parallel: false
+security: true
+files:
+  - src_mcp/src/Server/RepositoryRoles.cs
+  - src_mcp/src/Server/Rounds/RosterBuilder.cs
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/tests/ARepositoryRoleFileTests.cs
+  - src_mcp/tests/ALinkCannotCarryTheReaderOutsideTests.cs
+dod:
+  - id: d1
+    item: "red first; repo:<Id> is the file .coai/roles/<Id>.md in the working tree of the repository of the session; the Id has the pattern of a role id that a person defines; the file is resolved by the road of DocumentReader: a regular file inside the repository after every link, at most 64 KiB, strict UTF-8, not empty"
+  - id: d2
+    item: "a file outside the repository, a link that leaves it, a folder, a device, a FIFO, a file above the limit and a name that differs only in case from the Id on disk each refuse the call; the test of links gets these cases"
+  - id: d3
+    item: "the text of the file is the role prompt of ONE reviewer for each enabled provider, in the place where the text of a device role goes; the frame of the document reviewer around it (what you have, the purpose, the document, the pictures, the output schema) is coai text and is not changed by the file"
+  - id: d4
+    item: "the role is never written to the settings, never listed by the roles answer and never used in a round of another repository or of another stage"
+  - id: d5
+    item: "a repository role runs only on a provider row that has a valid local proof record of task t4 (no write, no network, enforced outside the model); every other row is skipped for that role with a note; a call whose roles are all repository roles and whose roster has no closed row is refused before a round is made, and the refusal names the providers and the reason; a device role of the same call still runs on every row; this task is the one that switches repository roles on, and it uses the selection of t4 unchanged"
+  - id: d6
+    item: "the answer and the round record mark each role as device or repository, and hold the sha256 and the size of a repository role text; when the text of a repository role differs from the round before, the answer has one note that says so"
+  - id: d7
+    item: "the reviewers sentence of the answer names a repository role as repo:<Id>, so that a reader never takes it for a built-in check"

@@ -1,0 +1,40 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-real-proof
+title: "One real proof on the public, fixture-only scratch repository of the owner checklist, or the words \"not proven live\""
+kind: measure
+complexity: 5
+dependsOn:
+  - t2-epic-acceptance
+parallel: false
+security: true
+files:
+  - v2/epoch-5/e4-git-pr-ci/RESULTS_e4_proof.md
+  - src_mcp/tests/Support/ProofPublicCheck.cs
+  - src_mcp/tests/TheProofPublicCheckTests.cs
+dod:
+  - id: d1
+    item: "the proof runs only on oleksandrdubyna88/coai-delivery-scratch: a PUBLIC repository that holds fixtures only (a README and one workflow whose job \"check\" runs on pull requests in about a minute), with a ruleset on the default branch that requires a pull request and the status check \"check\"; everything the proof puts there (every commit, branch name, commit author, title and body of a pull request) is public for ever, and the proof is written for that"
+  - id: d2
+    item: "first, before anything is pushed: the file records that this login may push there and may re-run a workflow (not verified before hour 0; the measure of s1 looked first); when a right is missing the proof is not run, the file says \"not proven live\" with the missing right, and the acceptance of t2 stands"
+  - id: d3
+    item: "the required check is the registered check: the proof reads the rules of the default branch (the read of s1) and the check runs that GitHub registered for a commit of a pull request there, and the required context of the ruleset must equal the name of the registered check (\"check\"); when they differ no delivery could end green, so the proof stops and the file names both names"
+  - id: d4
+    item: "only fixture commits are pushed: the run of the proof is a real work run whose coder is FakeCli (through COAI_ROLE_*_CLI), so no model writes anything; its tasks are fixture tasks with fixed file contents and fixed dod answers; it runs in a fresh temp directory that is a clone of the scratch repository, never in a worktree of real work; then deliver_work from the detached job: the branch is pushed, the pull request is opened without a prompt, the check appears and passes, the outcome is green; the file records the times and the pull request number"
+  - id: d5
+    item: "two neutral identities and no other are on the commits of the proof: \"coai delivery proof <proof@coai.invalid>\" on the fixture commits (the setup of the clone and the commits of the FakeCli coder), set in the configuration of the temp clone only; and \"coai <coai@invalid>\" on the merge commits of the run, which the product fixes itself (CandidateGit); both addresses are in reserved domains and belong to nobody; no personal name, e-mail address or path is in a commit"
+  - id: d6
+    item: "the public check, a named check of the proof that runs BEFORE the first push and again before each later push: over every commit the push would add (author, committer, message, every blob), the branch name, and the title and the body that the pure builder of s2 makes from the same run, it searches for: an author or committer that is neither of the two neutral identities, an e-mail address other than their two addresses, an absolute path of this machine (a home folder, a temp folder, a drive path), the login name of the user, the host name, an IP address; a hit stops the proof before the push, and the file names the place and the class of the hit, never the value; a test of the check plants each class in a fixture and finds it, and passes on the clean fixture, with a merge commit of the run in it; the file records for each push the result of the check and the commit range it covered (the remote baseline and the pushed commit)"
+  - id: d7
+    item: "after each delivery the title and the body of the pull request are read back from GitHub and the public check runs on them once more; the file records the result; the body holds no local path and no detail of the environment (no host name, no user name, no version of the system)"
+  - id: d8
+    item: "every later change of the proof is one more fixture task of the SAME run, merged by the run with its trailers (a commit made by hand has no trailer, and the facts would refuse it): a second task and a second deliver_work give the same pull request, and the verdict waits for the checks of the new commit"
+  - id: d9
+    item: "the red case is a fixture task that changes the workflow file so that the job fails: the outcome red; when this login may not push a workflow file, the red case stays proven by the doubles and the file says so"
+  - id: d10
+    item: "the conflict case is a second fixture run that starts from an OLDER commit of the default branch whose README line a later commit of the default branch changed; its task changes the same line, so its pull request conflicts: the outcome conflict; the proof never pushes to the default branch (the ruleset wants a pull request); when the default branch has only one commit there is no such older commit, and the conflict case stays proven by the doubles: the file says which of the two happened"
+  - id: d11
+    item: "the no-runner case is not forced on GitHub: it stays proven by the recording and the file says so"
+  - id: d12
+    item: "this task is never run against another repository; when the scratch repository cannot be used (a missing right, a hit of the public check, a required context that differs), the file says \"not proven live\", lists what the doubles proved, and the epic report repeats the words"
+  - id: d13
+    item: "the file holds no login value; a pull request that somebody else opened in the public repository is never touched (the reuse rule: the head is exactly the branch of the run, in this repository); the pull requests of the proof stay open or are closed by hand by the owner: coai closes nothing"

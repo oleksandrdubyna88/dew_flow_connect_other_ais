@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-real-round
+title: "One real picture round on claude, agy and codex with two frames that the Studio extracted"
+kind: measure
+complexity: 3
+dependsOn:
+  - t1-epic-acceptance
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e1-attachments/RESULTS_e1_proof.md
+dod:
+  - id: d1
+    item: "the round is called through the MCP tool in a session opened on the jinx_studio repository, with two png frames that the Studio extracted from clips of episode 1 and a short text document; at most 6 paid model calls"
+  - id: d2
+    item: "the results file records for each vendor: asked or skipped, if its answer described both frames (yes or no) and the time; it holds the labels, the sizes and the hashes; it holds no frame, no description of a frame and no scene text"
+  - id: d3
+    item: "one more call sends the same two frames and a third file that is not a picture: the file records the note of the skipped label"
+  - id: d4
+    item: "a vendor that the record of s1 does not hold as measured is shown as skipped, and the file says that doneWhen line 2 is met for the measured vendors only"
+  - id: d5
+    item: "a frame of the Studio is sent only to a vendor that the owner allowed for frames (BUDGET.md question 3: claude, agy and codex, frames of episode 1 only, and only after the two synthetic security proofs), and only when BOTH proofs have results: the confinement probe of this epic (P6 of s1) and the closed launch of E2 (E2 s1 t4, built early in the E2 lane); the results file quotes both results for each vendor before the first frame is sent; a vendor that failed E2 s1 t4, or whose P6 result is not a pass, is sent no frame: its provider row is switched off for this round and the file names it with the reason; with no vendor left the round is not run on frames, the file says \"not proven on Studio frames\" and quotes the acceptance of t1 on the synthetic pictures"
+  - id: d6
+    item: "both frames are of episode 1: the file records the episode id that the Studio gave for each clip, checked before the round is called"

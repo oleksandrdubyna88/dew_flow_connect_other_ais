@@ -1,0 +1,30 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-verdict-core
+title: "CiVerdict: a pure function from one read of the pull request to wait, green, red, conflict, no checks, no required checks, checks unverified, head moved, pr closed, pr merged or bad read, with the vectors of pr-gate"
+kind: code
+complexity: 7
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/core/Delivery/CiVerdict.cs
+  - src_mcp/core/Delivery/CiRead.cs
+  - shared/ci-verdict-vectors.json
+  - src_mcp/tests/TheCiVerdictTests.cs
+dod:
+  - id: d1
+    item: "red first; the vectors file holds the cases of the family tool pr-gate that apply (its tests are the source, named in the file) and the cases that differ, each with the reason; the test reads only that file"
+  - id: d2
+    item: "a check counts only when it belongs to the commit that coai pushed: a read whose head is another commit gives head moved, and a check of an older commit is never counted"
+  - id: d3
+    item: "green needs at least one check on that commit, every expected check of the base branch present and concluded success, and every other check concluded success, skipped or neutral; an expected check that is skipped or neutral is NOT green and is named (this is stricter than pr-gate, on purpose: the doneWhen line says pass)"
+  - id: d4
+    item: "no check at all, and an expected check that never appears, are \"no checks\" when the window for a first check (10 minutes, a named constant) is over; before that the verdict is wait"
+  - id: d5
+    item: "a failed, timed out or cancelled check is red and is named, except the one case of s4 t2 (a cancelled job with zero steps), which the verdict marks as \"no runner\""
+  - id: d6
+    item: "mergeable CONFLICTING is conflict at the first read; UNKNOWN is wait for at most 3 reads in a row and then a bad read; a pull request that somebody closed is the verdict pr-closed and one that somebody merged is pr-merged: both end the wait at once, whatever the checks say, and each is an outcome of its own"
+  - id: d7
+    item: "the expected set comes from the read of s1; when that read is refused for a missing right the set is unknown, and the verdict can then NEVER be green: a reported check that did not conclude success (skipped and neutral too) is red, and when every reported check concluded success the verdict is checks-unverified, a non-green outcome of its own with the words \"the required checks could not be read, so green is not proven\"; the vectors hold each case"
+  - id: d8
+    item: "the expected set was read and is EMPTY (the base branch requires no check): the verdict can never be green either; a failed, timed out or cancelled check is red; when every reported check ended and none failed, the verdict is no-required-checks, a non-green outcome of its own with the words \"the base branch requires no check, so green is not proven\"; the vectors hold: one optional check that succeeds and no required check; no check at all and no required check (no-checks after the window)"

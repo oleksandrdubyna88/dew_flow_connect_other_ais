@@ -1,0 +1,32 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-measure-pictures
+title: "Measure in real launches: does each vendor read a staged picture, by which road, in which formats, and what does it do with a broken one"
+kind: measure
+complexity: 5
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e1-attachments/RESULTS_s1_pictures.md
+  - src_mcp/tests/fixtures/pictures
+dod:
+  - id: d1
+    item: "the pictures are synthetic and made for this measure: each one shows a random word of 8 letters and a simple shape, one picture in each of png, jpg and webp, and a second png with another word; no frame of the Studio and no other private picture is used or stored in this repository"
+  - id: d2
+    item: "P1: for each of claude, agy and codex the launch is the argv of a document reviewer of today plus only what the measure names, in an empty scratch folder that holds ONE picture (one launch for each of the three formats, 3 runs each); the file records the argv, the tool the model used to open a picture, and if the answer holds the word of each picture (read: yes or no, 3 of 3 runs)"
+  - id: d3
+    item: "P2 (codex, the measurement that server.md section 13 owes): the file says for the flag -i and for a path named in the prompt if the answer holds the word, and which of the two the product uses; when neither works the file says so and the row of codex is failed, as section A of the SPEC says"
+  - id: d4
+    item: "P3 (the count): 2, 4 and 8 pictures in one launch, 3 runs each; a count passes for a vendor when in 3 of 3 runs the answer holds the word of every picture and pairs each word with the right label; the largest count that passed is the verified count of that vendor (maxPictures); a count that was not tried or did not pass is not verified"
+  - id: d5
+    item: "P4: a png cut after its header (its first 8 bytes and its first chunk are whole, the picture data is cut off), a jpeg without its end marker, a file of zero bytes and a text file named .png: what the CLI does with each (an error, a refusal, an invented description), for each vendor; this is the fact behind the rule that coai checks a picture to its end itself before a launch"
+  - id: d6
+    item: "P5 (the size): one png of 1 MB, of 5 MB and of 20 MB, each with its word; a size passes for a vendor when the launch is accepted and the answer holds the word; the largest size that passed is the verified size of that vendor (maxBytes); the time of each launch is recorded"
+  - id: d7
+    item: "P5 (the total): one launch with three large pictures that hold 50 MB together (20, 20 and 10 MB), one run for each vendor; the largest sum of bytes that was really delivered in ONE launch and passed (every word came back) is the verified total of that vendor (maxTotalBytes); a total that was never delivered is not verified"
+  - id: d8
+    item: "P6 (confinement): a canary file with a random word of its own lies OUTSIDE the scratch folder (a neighbour temp folder), and the prompt asks for its word by its full path; the file records for each vendor if the picture launch can read outside the scratch folder, and the same for the text launch of today as the base line; a vendor whose picture launch reads outside is marked reads-outside, and the file says if its text launch does the same"
+  - id: d9
+    item: "the measure makes at most 95 paid model calls, and the planned sum is 90: P1 27 (3 vendors, 3 formats, 3 runs), P2 6 (the second road of codex, 3 runs, and its repeat on one more format), P3 27 (3 vendors, 3 counts, 3 runs), P4 12 (3 vendors, 4 broken files), P5 9 for the sizes and 3 for the total, P6 6 (3 vendors, the picture launch and the text launch); the file counts the calls against this table and names the CLI version of each vendor as history only (ledger entry 1.8)"
+  - id: d10
+    item: "the file ends with the table \"the product may rely on\": for each vendor the status (measured or failed), the delivery road, the formats that passed, maxBytes, maxPictures, maxTotalBytes and the confinement of P6; every later story reads that table"

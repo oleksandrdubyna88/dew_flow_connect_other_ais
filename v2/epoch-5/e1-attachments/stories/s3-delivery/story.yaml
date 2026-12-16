@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-delivery
+title: "A picture round: the prompt names each picture, a measured vendor gets it by its measured road, every other row is skipped with a note"
+dependsOn:
+  - s2-intake

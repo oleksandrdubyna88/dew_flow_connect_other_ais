@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-measure
+title: "Measure first: each of claude, agy and codex reads a picture in the launch shape of a document reviewer, and the result is a shipped record"
+dependsOn: []

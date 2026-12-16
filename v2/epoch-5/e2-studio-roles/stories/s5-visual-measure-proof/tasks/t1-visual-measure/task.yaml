@@ -1,0 +1,31 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-visual-measure
+title: "Measure the visual seam role: two rounds on the known seam and two rounds on each of four clean pairs"
+kind: measure
+complexity: 4
+dependsOn: []
+parallel: false
+security: false
+files:
+  - v2/epoch-5/e2-studio-roles/RESULTS_e2_measure.md
+dod:
+  - id: d1
+    item: "how the picture round of E1 reaches this work (SPEC, section I): before this task the E2 branch of this repository merges the E1 branch at the commit where E1 story 3 is green (a merge, never a rebase); the binary of the measure is built from that merge, and its commit is named in the results"
+  - id: d2
+    item: "the known seam is the join of scene 01b with scene 02 of episode 1 (issue 13 of the log); with the four clean pairs that is 5 cases, 2 rounds each on 3 vendors: 30 reviewer calls, with roles repo:StudioSeam and the two frames as attachments; each repeat is a new review (newReview) with the same inputs"
+  - id: d3
+    item: "frames go only to the vendors that the owner allowed for frames (BUDGET.md question 3: all three, on 2026-12-13) and that have both proofs: the confinement probe of E1 (P6) and the local proof of s1 t4, whose results the file quotes; the provider row of a vendor without them is switched off (no frame and no repository role), the planned calls shrink with it, and the file names who was asked; with no vendor left this task is not run and the epic report says that the visual half of doneWhen line 1 is open"
+  - id: d4
+    item: "provenance before any frame is attached: every dossier of this task, replacement pairs too, is made with --only-episode and the id of episode 1; before a round starts the harness reads the episode ids of both scenes from bundle.json and refuses a bundle that is not of episode 1; the results list the check for each pair (the episode id, pass), and a pair that fails it is never sent"
+  - id: d5
+    item: "a round COUNTS only when all of this holds: every vendor that was asked answered (no failed and no timed out reviewer), every finding of the round is resolved, and the attachments list of the answer shows both intended labels as sent with the hashes of the bundle; a round that does not count is repeated from the 18 calls of reserve and is listed in the file with the reason"
+  - id: d6
+    item: "the whole measure of E2 (s4 t2 and this task) makes at most 60 reviewer calls; the file counts the calls for each vendor and the rounds that did not count"
+  - id: d7
+    item: "for the known seam the file records for each round and vendor: named yes or no by the answer sheet, before the findings were merged and after the main AI resolved them"
+  - id: d8
+    item: "for each clean pair the file records for each round: the count of accepted findings of severity major or higher; a real defect that a review finds on a \"clean\" pair is recorded, the pair is replaced by another one and the file says so"
+  - id: d9
+    item: "the file states one of the three results of the rule of use, by the table of the SPEC (section D): PASS, FAIL or INCONCLUSIVE (fewer than two counted rounds in any of the five cases, also when the reserve is spent); the visual role is offered for the flow of the Studio only on PASS; FAIL and INCONCLUSIVE are results, not failures of the epic"
+  - id: d10
+    item: "the file in this repository holds numbers only; the full record with the findings is in jinx_studio"
