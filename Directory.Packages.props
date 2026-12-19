@@ -33,7 +33,7 @@
          from 2026-12-10. No published JwtBearer (10.0.16) or IdentityModel.Tokens (8.25.0) requires more than 10.0.2
          yet. Drop the two references once the IdentityModel version in use depends on 10.0.16 or later. NuGet audit
          stays on; NU1903 is not suppressed. Licence: MIT. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
 
     <!-- The one logging stack, per .agents/conventions/common/logging-serilog.md.
          The console sink is our own AnsiConsoleSink (the packaged themes emit nothing
