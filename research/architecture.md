@@ -1674,9 +1674,10 @@ and both services are reached on loopback rather than through a shared network.
 `src_server/Dockerfile` installs the CLIs itself and `deploy/docker-compose.yml` runs it bound to
 loopback with the same memory ceiling. Of its 1.27 GB, 750 MB is the three CLIs.
 
-The unit runs as **root**, which is a consequence and not a default: `claude` and `codex` are
-symlinks into `/root`, and the slots were signed in as root. Tightening it means re-installing the
-CLIs and re-signing every slot as a service account.
+Since 2026-12-23 the server runs as its own user, **`coai`**, through the systemd drop-in
+`10-own-user.conf` ([deploy/README.md](../deploy/README.md) has its text). It sees an empty `/root` that holds only
+the three vendor CLIs, read-only; its home is `/var/lib/coai`. The CLIs are still installed as root, and
+the slots kept their sign-ins: each start gives their files to `coai`.
 
 Since 2026-09-11 a reviewer the server launches is **confined to its prompt on the application side**:
 the child starts from an allowlisted environment rather than the server's own, so
@@ -1684,8 +1685,8 @@ the child starts from an allowlisted environment rather than the server's own, s
 denied; and the job's `TMPDIR` is the per-job directory the launcher already creates and deletes,
 rather than the shared `/tmp` of a root box. Both halves are derived from one `Confinement` value, so
 a later edit cannot confine half a launch. **This is not filesystem isolation**: `codex` and
-`antigravity` are bound to read-only rather than to a directory, and the process is still root — a
-cross-slot READ is what the unprivileged plan above is for.
+`antigravity` are bound to read-only rather than to a directory. The own user keeps them out of `/root`, but
+every slot belongs to that one user, so a cross-slot READ is still possible.
 
 ## The Windows `coai-mcp` package is wired for signing, and ships unsigned until a provider is active (2026-11-03, 2026-11-04)
 
