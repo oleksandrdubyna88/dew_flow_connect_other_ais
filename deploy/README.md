@@ -73,8 +73,9 @@ ExecStartPre=+/usr/bin/chown -hR coai:coai /opt/coai/data /opt/coai/logs /opt/co
 - **After you sign in a slot by hand as root, restart the unit.** The `+` lines run as root at each start and give
   the slot's files back to `coai`. A release restarts the unit itself.
 - **A restart loses the reviews that are queued or running**: jobs live in memory only, so a client gets `lost` and
-  must send its review again. There is no pause command. Restart when
-  `pgrep -u coai -af 'codex|claude|agy'` prints nothing — then no review is running.
+  must send its review again. There is no pause command, so restart at a quiet time.
+  `pgrep -u coai -af 'codex|claude|agy'` shows the vendor CLIs that run now. An empty answer is a good sign and not
+  a proof: it does not see a queued review, or one whose CLI has not started yet.
 
 Once, before the first start with the drop-in:
 
