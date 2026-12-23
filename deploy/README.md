@@ -40,6 +40,8 @@ So the deployment is:
 | `/opt/coai/logs` | one file per run |
 | `/etc/coai-server.env` | the configuration, `0600` |
 | `/etc/systemd/system/coai-server.service` | the unit |
+| `/etc/systemd/system/coai-server.service.d/10-own-user.conf` | the drop-in that makes it run as `coai` |
+| `/var/lib/coai` | the home folder of `coai` |
 
 `MemoryMax=1500M` in the unit does what a container's `mem_limit` would: this box has 3.8 GB,
 shared with postgres and the vault, and a **4 GB swapfile**. Without a
@@ -66,7 +68,7 @@ ExecStartPre=+/usr/bin/chown -hR coai:coai /opt/coai/data /opt/coai/logs /opt/co
 - **`/root` is empty for the server**, except the three vendor CLIs, read-only at their usual paths. `claude` and
   `codex` in `/root/.local/bin` are symlinks into `/root`, so their targets are bound as well. The CLIs are still
   installed and updated as root.
-- **`/var/lib/coai/.local/share` must exist.** .NET answers an empty per-user folder when it does not, and then
+- **`/var/lib/coai/.local/share` must exist**, and the second `ExecStartPre` line makes it at each start. .NET answers an empty per-user folder when it does not, and then
   every Antigravity review fails with "agy was not launched", while Codex and Claude still answer.
 - **After you sign in a slot by hand as root, restart the unit.** The `+` lines run as root at each start and give
   the slot's files back to `coai`. A release restarts the unit itself.
@@ -74,9 +76,10 @@ ExecStartPre=+/usr/bin/chown -hR coai:coai /opt/coai/data /opt/coai/logs /opt/co
 Once, before the first start with the drop-in:
 
 ```bash
-useradd --system --home-dir /var/lib/coai --shell /usr/sbin/nologin coai
+useradd --system --user-group --home-dir /var/lib/coai --shell /usr/sbin/nologin coai
 systemctl daemon-reload && systemctl restart coai-server
 systemctl show coai-server -p User          # MUST be User=coai
+ps -o user= -p "$(systemctl show coai-server -p MainPID --value)"   # the live process: MUST be coai
 ```
 
 ### Building and installing

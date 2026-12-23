@@ -1683,7 +1683,7 @@ Since 2026-09-11 a reviewer the server launches is **confined to its prompt on t
 the child starts from an allowlisted environment rather than the server's own, so
 `/etc/coai-server.env` is not in it; `claude` is additionally launched with every file and shell tool
 denied; and the job's `TMPDIR` is the per-job directory the launcher already creates and deletes,
-rather than the shared `/tmp` of a root box. Both halves are derived from one `Confinement` value, so
+rather than the shared `/tmp` of the host. Both halves are derived from one `Confinement` value, so
 a later edit cannot confine half a launch. **This is not filesystem isolation**: `codex` and
 `antigravity` are bound to read-only rather than to a directory. The own user keeps them out of `/root`, but
 every slot belongs to that one user, so a cross-slot READ is still possible.
