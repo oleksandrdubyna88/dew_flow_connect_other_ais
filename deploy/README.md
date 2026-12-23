@@ -72,6 +72,9 @@ ExecStartPre=+/usr/bin/chown -hR coai:coai /opt/coai/data /opt/coai/logs /opt/co
   every Antigravity review fails with "agy was not launched", while Codex and Claude still answer.
 - **After you sign in a slot by hand as root, restart the unit.** The `+` lines run as root at each start and give
   the slot's files back to `coai`. A release restarts the unit itself.
+- **A restart loses the reviews that are queued or running**: jobs live in memory only, so a client gets `lost` and
+  must send its review again. There is no pause command. Restart when
+  `pgrep -u coai -af 'codex|claude|agy'` prints nothing — then no review is running.
 
 Once, before the first start with the drop-in:
 
