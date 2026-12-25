@@ -17,6 +17,7 @@ public sealed class AgyFindsTheSignInOfAnSshSessionTests
 {
     private const string Connection = "192.0.2.10 50000 192.0.2.20 22";
     private const string Client = "192.0.2.10 50000 22";
+    private const string AgentSocket = "agent-socket-of-this-test";
 
     private static Func<string, string?> Host(params (string Name, string Value)[] variables) =>
         name => variables.FirstOrDefault(pair => pair.Name == name).Value;
@@ -24,7 +25,7 @@ public sealed class AgyFindsTheSignInOfAnSshSessionTests
     [Fact]
     public void TheSshNamesOfTheHost_AreGiven_AndTheAgentSocketIsNot()
     {
-        var variables = AntigravityEnvironment.For(string.Empty, Host(("SSH_CONNECTION", Connection), ("SSH_CLIENT", Client), ("SSH_AUTH_SOCK", "/tmp/agent.sock")));
+        var variables = AntigravityEnvironment.For(string.Empty, Host(("SSH_CONNECTION", Connection), ("SSH_CLIENT", Client), ("SSH_AUTH_SOCK", AgentSocket)));
 
         variables.Should().BeEquivalentTo(new Dictionary<string, string?> { ["SSH_CONNECTION"] = Connection, ["SSH_CLIENT"] = Client });
     }
@@ -40,7 +41,7 @@ public sealed class AgyFindsTheSignInOfAnSshSessionTests
     public void TheReviewRoad_AndTheQuestionRoad_CarryTheSshNamesOfThisProcess()
     {
         using var connection = new Variable("SSH_CONNECTION", Connection);
-        using var socket = new Variable("SSH_AUTH_SOCK", "/tmp/agent.sock");
+        using var socket = new Variable("SSH_AUTH_SOCK", AgentSocket);
         var answers = TempDir.For("coai-agy-ssh-").Path;
         try
         {
@@ -68,7 +69,7 @@ public sealed class AgyFindsTheSignInOfAnSshSessionTests
     [Fact]
     public async Task ARealChild_OnTheMinimalList_ReceivesTheSshNames_AndNotTheAgentSocket()
     {
-        using var socket = new Variable("SSH_AUTH_SOCK", "/tmp/agent.sock");
+        using var socket = new Variable("SSH_AUTH_SOCK", AgentSocket);
         var request = ConsultantLaunches.ForQuestion(
             new ProcessRequest(FakeCliInvocations.Exe, ["env-names"], AppContext.BaseDirectory)
             {
