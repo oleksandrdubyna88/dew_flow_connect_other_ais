@@ -132,8 +132,8 @@ public sealed class ChildEnvironmentTests
 
                 request.InheritsEnvironment.Should().BeFalse($"{runtime} × {grant.Capability}");
                 request.Passthrough.Should().BeEquivalentTo(ProcessEnvironment.Minimal, $"{runtime} × {grant.Capability}");
-                request.Environment.Keys.Should().BeSubsetOf(["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTIGRAVITY_API_KEY", ApiRuntime.KeyVariable, .. AntigravityEnvironment.SshNames],
-                    $"{runtime}: the vendor key is the only variable a launch hands over, joined last");
+                request.Environment.Keys.Should().BeSubsetOf(["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTIGRAVITY_API_KEY", ApiRuntime.KeyVariable, .. runtime == "antigravity" ? AntigravityEnvironment.SshNames : []],
+                    $"{runtime}: the vendor key is the only variable a launch hands over, joined last; agy alone also gets the SSH names of this process");
             }
 
             // Prepared, as every shipped claude launch is before it is built (IConsultantRuntime.PrepareAsync reads the
