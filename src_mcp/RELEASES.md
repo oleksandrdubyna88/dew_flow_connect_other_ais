@@ -3,6 +3,20 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [2.3.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.2.0...mcp-v2.3.0) (2026-12-25)
+
+
+### Features
+
+* **backup:** back up and restore the coai data folder, with a Backup block in Settings ([#1118](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1118)) ([b9613b0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/b9613b0e5737557f5dbab5ff5abd4f5d0f53b928))
+* **settings:** Prompts & Commands and Plans move into Settings as tabs ([#1117](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1117)) ([79e6fae](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/79e6faee2a7877710a89a6f557a520e49bc7e6dd))
+
+
+### Bug Fixes
+
+* **agy:** agy finds a sign-in made in an SSH terminal: its launches carry SSH_CONNECTION and SSH_CLIENT ([#1130](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1130)) ([fdc6054](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/fdc6054f9565a4152e51a0eb2299eb3e287f4ce6))
+* **backup:** a worker waits for a state file it cannot read, instead of ending superseded ([#1125](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1125)) ([71a565d](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/71a565df5a4eee0337b191f7103353029d84a0f6))
+
 ## [2.2.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.1.0...mcp-v2.2.0) (2026-12-12)
 
 
