@@ -11,8 +11,10 @@ namespace CoaiMcp.Runners.Reviewers;
 /// <c>SSH_CONNECTION</c> or <c>SSH_CLIENT</c> set. The confined lists drop both, and every agy launch by coai waited
 /// 60 s and failed with "authentication timed out" (measured on two Linux machines with <c>env -i</c>: with the names,
 /// the answer came in 3 to 7 s). They are copied from coai's own environment, so agy sees what the terminal that
-/// started coai saw. They hold the addresses and ports of the link, no secret; the agent socket
-/// (<c>SSH_AUTH_SOCK</c>) is never passed.</para>
+/// started coai saw. They hold the addresses and ports of the link, no secret; this helper never adds the agent socket
+/// (<c>SSH_AUTH_SOCK</c>). What else of coai's environment reaches the child is the launch's choice, not this helper's:
+/// a question row starts from the minimal list (so these names are what it was missing), while a review and the stuck
+/// consultant inherit coai's environment as they did before, the socket included when coai has it.</para>
 /// <para><b>Known limit.</b> A coai that was started outside an SSH session has neither name, and agy then looks in the
 /// keyring as before; the remedy is to start the editor or the client from the SSH session.</para>
 /// </remarks>
