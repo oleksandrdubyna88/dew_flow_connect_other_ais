@@ -291,9 +291,7 @@ public sealed class AntigravityConsultant(
             arguments,
             cwd)
         {
-            Environment = launch.Settings.ApiKey.Length > 0
-                ? new Dictionary<string, string?> { ["ANTIGRAVITY_API_KEY"] = launch.Settings.ApiKey }
-                : [],
+            Environment = AntigravityEnvironment.For(launch.Settings.ApiKey),
             // Serialised, never interpolated: a prompt contains quotes and newlines.
             StdIn = AntigravityStream.UserMessage(launch.Prompt),
             Timeout = launch.Settings.Timeout,
