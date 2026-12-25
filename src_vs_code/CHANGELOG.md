@@ -37,6 +37,23 @@ model for that block; before, only a prompt you wrote asked for it.
   the colours it was sent with; a question saved by a build too old to store them is drawn without the task colour.
 Help in all five languages and the README say what the default is.
 
+## Server 2.3.0 — 2026-12-25
+
+**agy finds a sign-in made in an SSH terminal (#1130).** On a Linux machine reached over SSH, agy 1.6 keeps the sign-in
+in a file and reads it only when it sees an SSH session. A question row (`consask`) starts agy from a minimal environment
+that had no SSH names, so after a new sign-in every such launch waited 60 s and failed with "authentication timed out".
+agy now gets `SSH_CONNECTION` and `SSH_CLIENT` from coai's own environment when coai has them; the SSH agent socket is
+never added. A coai started outside an SSH session passes nothing, and agy behaves as before.
+
+**Back up and restore the coai data folder (#1118, #1125).** `coai-mcp --backup` copies the database with SQLite's online
+backup and the other files by hash into restore points; keys and server secrets are never copied. A check every 30 minutes
+runs a backup that is due, detached, so closing a session does not stop it, and a missing or slow backup folder never delays
+start. `coai-mcp --backup-restore` restores into a new or empty folder, never the one in use; the by-hand scripts
+`restore-by-hand.sh` and `.ps1` need no coai binary. On Windows a backup no longer ends early with "A newer backup run took
+over" when the state file could not be read for an instant.
+
+Update the server and the extension together: the Backup block in Settings needs this server.
+
 ## Extension 2.5.0 — 2026-12-12
 
 **The Cons tab can name up to three consultants for each kind of caller (#1109).** Under a caller's first consultant there
