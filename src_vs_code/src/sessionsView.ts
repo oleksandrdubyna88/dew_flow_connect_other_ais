@@ -1,0 +1,113 @@
+import { WAITING_SENTENCE, type WaitingCall } from './credsMcpWire';
+import { type SessionLeaf, type TextLeaf, type TreeResult, type UserNode, type VmNode } from './sessionsTree';
+
+/**
+ * What the view of the saved sessions shows, as plain data (epoch 4 E2, story s2, tasks t2 and t3): the model of the tree, the
+ * waiting calls and the problems become {@link ViewItem}s, and the module turns each into one `vscode.TreeItem`. No import of `vscode`.
+ *
+ * <p>The words of the view say what the tree is: the sessions SAVED in creds. A tmux session that was started in another way is not
+ * listed, and nothing here claims to list every session.</p>
+ */
+
+/** The name of the view. */
+export const VIEW_NAME = 'Saved sessions';
+
+/** The line the view starts with: what it lists, and what it does not. */
+export const VIEW_DESCRIPTION = 'Lists the sessions saved in creds, and the sessions made here, which coai keeps in its own storage. A tmux session started in another way is not listed.';
+
+/** One row of the view. Every field is set; an empty string means "none". */
+export interface ViewItem {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  readonly tooltip: string;
+  /** A codicon name, or an empty string. */
+  readonly icon: string;
+  readonly collapsible: 'none' | 'expanded' | 'collapsed';
+  /** What a menu or a command tests: `coai.session`, `coai.text`, `coai.waiting` and so on. */
+  readonly contextValue: string;
+  readonly children: readonly ViewItem[];
+}
+
+/** What the controller has read, and how it ended. */
+export type Load =
+  | { readonly kind: 'ready'; readonly tree: TreeResult; readonly foldersNote: string }
+  /** The list could not be read: `sentence` is the one sentence, and `hint` the hint of a refusal ('' otherwise). */
+  | { readonly kind: 'failed'; readonly sentence: string; readonly hint: string; /** The records of coai's own storage as a tree: shown under the problem, because a list that could not be read is no reason to hide them. */ readonly records?: TreeResult | undefined };
+
+/** The prefix of the id of a row that shows a waiting call; the rest is the id of the call. */
+const WAITING_ROW = 'waiting:';
+
+/** The call that a waiting row shows (the row's button cancels that call only), or `undefined` for anything that is not a waiting row. */
+export function waitingCallOf(row: unknown): number | undefined {
+  const id = (row as { readonly id?: unknown } | undefined)?.id;
+  const call = /^waiting:(\d{1,9})$/u.exec(String(id));
+
+  return call === null ? undefined : Number(call[1]);
+}
+
+const leaf = (id: string, label: string, description: string, tooltip: string, icon: string, contextValue: string): ViewItem =>
+  ({ id, label, description, tooltip, icon, collapsible: 'none', contextValue, children: [] });
+
+const textItem = (node: TextLeaf): ViewItem => leaf(node.id, node.label, node.reason, `${node.label}: ${node.reason}`, 'warning', 'coai.text');
+
+const STATE_WORDS: Readonly<Record<SessionLeaf['state'], string>> = { 'open-here': 'open in this window', 'not-known': 'state not known' };
+
+const SAVED_WORDS: Readonly<Record<SessionLeaf['source'], (node: SessionLeaf) => string>> = {
+  creds: (node) => `saved in the creds entry “${node.entryName}”`,
+  coai: () => 'saved in coai (not in creds)',
+  both: (node) => `saved in coai and in the creds entry “${node.entryName}”`,
+};
+
+/** What the row says beside its name: the state, or that its host entry is not on this machine (a synced record: Remove works, the open does not). */
+export const HOST_MISSING_WORDS = 'host not found on this machine';
+
+const sessionItem = (node: SessionLeaf): ViewItem => {
+  const words = node.hostMissing ? HOST_MISSING_WORDS : STATE_WORDS[node.state];
+
+  return leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+};
+
+const userItem = (node: UserNode): ViewItem => ({
+  id: node.id, label: node.label, description: node.known ? '' : 'the entries do not say the user', tooltip: node.known ? `OS user ${node.label}` : 'No entry and no host entry says the OS user.',
+  icon: 'account', collapsible: 'expanded', contextValue: 'coai.user', children: node.sessions.map((one) => (one.kind === 'session' ? sessionItem(one) : textItem(one))),
+});
+
+const vmItem = (node: VmNode): ViewItem => ({
+  id: node.id, label: node.label, description: '', tooltip: `VM ${node.label}`, icon: 'server', collapsible: 'expanded', contextValue: 'coai.vm', children: node.users.map(userItem),
+});
+
+/** What creds answered when the tree is made of the records alone: one note row, or none. */
+const noticeRows = (notice: string | undefined): readonly ViewItem[] => (notice === undefined ? [] : [leaf('note:creds', notice, '', notice, 'info', 'coai.note')]);
+
+/** The rows of the records that are shown under a problem: none when there are none. */
+const recordRows = (records: TreeResult | undefined): readonly ViewItem[] => (records === undefined ? [] : treeItems(records));
+
+/** The rows of a tree result. */
+function treeItems(tree: TreeResult): readonly ViewItem[] {
+  if (tree.kind !== 'tree') {
+    return [leaf(`note:${tree.kind}`, tree.sentence, '', tree.sentence, 'info', 'coai.note')];
+  }
+  const skipped = tree.unreadable === 0 ? [] : [leaf('note:unreadable', `${tree.unreadable} ${tree.unreadable === 1 ? 'entry' : 'entries'} could not be read`, '', 'creds answered an element without an id, a name or a kind. Update the CredsForDevs extension and coai.', 'warning', 'coai.text')];
+
+  return [...noticeRows(tree.notice), ...tree.vms.map(vmItem), ...tree.noVm.map(textItem), ...skipped];
+}
+
+/** What the row of a waiting call says, by what it waits for. */
+const WAITS: Readonly<Record<WaitingCall['phase'], { readonly label: (tool: string) => string; readonly why: string }>> = {
+  consent: { label: () => WAITING_SENTENCE, why: WAITING_SENTENCE },
+  queued: { label: (tool) => `Waiting for the call before it (${tool})`, why: 'The call waits for another call to end' },
+  starting: { label: () => 'Waiting for creds to start', why: 'The creds MCP has not answered yet, and nothing was asked of you' },
+};
+
+/** The rows of the view: its line, the calls that wait, then what was read (or why nothing was). */
+export function viewItems(waiting: readonly WaitingCall[], load: Load): readonly ViewItem[] {
+  const note = leaf('note:view', 'Saved in creds and in coai', 'A tmux session started in another way is not listed.', VIEW_DESCRIPTION, 'info', 'coai.note');
+  const waits = waiting.map((call) => leaf(`${WAITING_ROW}${call.id}`, WAITS[call.phase].label(call.tool), call.tool, `${WAITS[call.phase].why}: ${call.tool}. Cancel it with the button on this row.`, 'watch', 'coai.waiting'));
+  if (load.kind === 'failed') {
+    return [note, ...waits, leaf('problem:load', load.sentence, load.hint, load.hint === '' ? load.sentence : `${load.sentence} ${load.hint}`, 'error', 'coai.problem'), ...recordRows(load.records)];
+  }
+  const folders = load.foldersNote === '' ? [] : [leaf('problem:folders', load.foldersNote, '', load.foldersNote, 'warning', 'coai.text')];
+
+  return [note, ...waits, ...treeItems(load.tree), ...folders];
+}

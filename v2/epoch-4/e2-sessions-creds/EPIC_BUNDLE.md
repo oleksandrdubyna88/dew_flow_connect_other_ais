@@ -6,7 +6,7 @@
 
 # Spec — epoch 4, E2 "tmux sessions through the creds MCP"
 
-> Status: **plan only, nothing built, 2026-12-02.** Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). Not started: hour 0 is the first code, and it is not set.
+> Status: **in progress, 2026-12-15: the code and the tests of s1, s2 and s3 are done.** Open: the real pass on the owner's Windows (s4 t2, the owner's, not done; s2 t2 and s3 t1 stay in progress until it proves the real answer of creds), the CI row of the start budget (s4 t1) and the Windows run of the host scenarios (s3 t3, d6). Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). The owner said on 2026-12-12 to finish E2 before epoch 5. After ledger entry 3.2 the whole plan was re-read (2026-12-12): its findings are folded in and listed in the last section.
 > Scope: the extension half (`src_vs_code`). No change of the creds repository. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_creds_for_devs` at `origin/main` `e7c6715c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §5, §10 row 2.
@@ -17,7 +17,7 @@
 Goal: the person sees every SAVED Claude session of every VM in one tree in VS Code and opens one with one click. A
 session that drops comes back by itself.
 
-"Saved" is the limit of the claim: the tree lists the sessions that are saved as creds entries. It does not find a tmux
+"Saved" is the limit of the claim: the tree lists the sessions that are saved as creds entries, or as coai records (a session made from the view, section E). It does not find a tmux
 session that was started in another way; the live list was cut (section 1, decision 1). The view is named "Saved
 sessions", and its description says this limit.
 
@@ -26,20 +26,20 @@ What is there today:
 - The owner's decision of 2026-11-22: coai uses the creds MCP that exists. No new creds API is built.
 - The creds MCP has the tools `creds_list`, `creds_folders`, `creds_create`, `creds_run`, `creds_open_terminal` and
   `creds_exec` (`dew_flow_creds_for_devs · src_mcp/src/UseTools.cs`, `FolderTools.cs`). `creds_create` and every folder
-  verb always ask the person. `creds_open_terminal` answers only that it opened.
+  verb always ask the person. `creds_open_terminal` of creds 1.28.0 (creds-mcp 0.13.0) opens one session of a host entry (`entry`, `session`, `sessionMode`, `start`) and answers `{opened, session, sessionMode, start, reused, terminal, window}`.
 - A creds entry of kind `terminal` holds a saved command and can run it on a saved SSH connection. creds names its
-  terminals `Creds: <host> / <session>`.
+  session terminals `Creds SSH: [folder / ]<entry> [<session>]` (creds PR 445, released 2026-12-12 as extension 1.28.0 and creds-mcp 0.13.0); the older shape `Creds: <host> / <session>` is still read. The `terminal` of an answer is `<entry> [<session>]`, the last part of that title.
 - The extension already reads that name with one pattern (`src_vs_code/src/credsSession.ts`), joins a restored chat with
   its terminal (`terminalReattach.ts`) and reads the Claude session of a terminal (`readRemoteSession` in
   `remoteSessionHost.ts`).
-- There is no view `coai.sessions`, no module `shell/modules/sessions`, and no client of the creds MCP in the extension.
+- Before this epic there was no view `coai.sessions`, no module `shell/modules/sessions`, and no client of the creds MCP in the extension; s2 and s3 built them.
 - Two facts are not known (extension.md §10 row 2): does a dropped ssh close the creds terminal with an exit code, and can
   a file go to the host through the MCP. Story 1 measures both.
 
 ## 1. Decisions that change extension.md
 
 1. **The tree is built from creds entries, not from a live `tmux list-sessions`.** A live list needs one `creds_exec` call
-   for each VM, and each call can ask the person. The tree shows the sessions that are saved as entries.
+   for each VM, and each call can ask the person. The tree shows the sessions that are saved as creds entries, and the records of coai (section D).
 2. **The image paste is not built.** `doneWhen` asks for the PNG round trip in the spike only. The command
    `coai.pasteImageToSession` moves out (BUDGET.md, Cut to fit).
 3. **The reconnect depends on the spike.** When a dropped session gives no signal, the product gets a reattach action on
@@ -47,7 +47,7 @@ What is there today:
 
 ## A. Story 1: the spike (real Windows and WSL)
 
-A driver outside the product bundle (`src_vs_code/scripts/spike-sessions/`). It needs the owner at the Windows window for
+A driver outside the product bundle (`src_vs_code/scripts/spike-sessions/`; deleted when E2 closed, where to find it is the last section of `RESULTS_s1_spike.md`). It needs the owner at the Windows window for
 about 30 minutes, because creds shows consent dialogs. Before the run the owner opens one host entry and one sessions
 folder to agents in creds.
 
@@ -88,25 +88,31 @@ A refusal of creds comes as a normal result with the body `{error, hint}`. The c
 call. The person sees `error` and `hint` as creds wrote them. A creds MCP that is absent, too old or silent gives one
 sentence that names the cure. None of these is shown as an empty tree.
 
+**A child that ends (re-review 2026-12-12, finding 3).** When the child exits or fails, every call in flight ends at once with the same clear error ("the creds MCP ended"), a call that waits for the person too; the handle is cleared, so the next call starts a new child and initializes it again. No call waits for its deadline on a child that is gone. The test holds two calls in flight when the child exits.
+
+**An older creds (findings 1 and 7).** The client reads `tools/list` of the child before it sends a session call: when the tool `creds_open_terminal` has no `session` argument, or no `start` argument for a call that sends one (`inputSchema.properties`), the call is not sent, and the state is "update creds" (creds extension 1.28.0 and creds-mcp 0.13.0 or newer; section K). A tool that is not listed gives the same state. An answer with no echo of the session or of the start is an older window and the same state. The tests use a fake creds MCP that lists the old schema.
+
+**A local cancel or deadline is not the end of the dialog in creds (finding 5).** creds does not cancel its consent dialog when coai stops waiting. The client keeps the call, and the guard of its session, until creds answers or the child ends, with no time cut-off (a dialog of creds that nobody answers stays open, so a cut-off would let a second terminal open later; the sentence the person gets says to answer or close that dialog): while it is possible, no second open of the SAME host entry and session is sent (the person is told why; the reconnect counts a failed try), and an answer that comes late is handed to the module. A late "opened" is reconciled: a create that was waited for becomes a provisional record with its terminal (section E); an attach of a known row is tracked by the reconnect; any other terminal is said. A late answer that is not an opened session records nothing. The guard ends with the answer of creds or with the end of the child (an answer that is not an opened session, a refusal included, ends it too).
+
 ## D. The tree (`sessionsTree.ts`)
 
-A pure function of the answers of `creds_folders` and `creds_list`:
+A pure function of the answers of `creds_folders` and `creds_list` and of the saved records of coai (owner 2026-12-12, option b: the record of a session made from the view lives in coai's own storage):
 
 - **VM**: a host entry or a folder of the sessions folder.
 - **OS user**: the user of the entry.
-- **Session**: a `terminal` entry whose saved command starts a tmux session.
+- **Session**: a `terminal` entry whose saved command starts a tmux session, or a coai record. A creds entry and a record of the same (host entry id, session name) are one row, marked as in both.
+- A record whose host entry is not in a list of creds that was read is the row "host not found on this machine" (finding 8; a record synced from another machine, or a host entry no longer opened to agents): Remove works on it, attach and resume say why they cannot, and creds is never called with that id. A list that could not be read says nothing about the host, so no record is marked then.
+- A record is shown whatever creds answered: a locked, refused, unreachable or partial answer never removes one; the view then shows creds' sentence and the records.
 
 Opening the view makes two calls and no ssh connection. A name that does not pass the classes of `credsSession.ts` is
 shown as text with the reason and has no action. A state that was not read is "not known", never "stopped".
 
 ## E. Create, attach, resume (`sessionCommands.ts`)
 
-- **Create**: `creds_create` of a terminal entry in the sessions folder. The command is built from three checked fields
-  only: the host entry id, a session name of the session class, and an optional resume id that is a UUID. Free text never
-  reaches the command. creds asks the person.
-- **Attach**: the entry is opened through the tool that the spike chose. The terminal has the creds name, so the existing
-  readers work on it.
-- **Resume**: the id of the Claude session comes from `readRemoteSession`. With no id the command attaches and says so;
+- **Create** (owner 2026-12-12, option b): `creds_open_terminal` of the host entry with the session, `create-or-attach` and a structured `start` of Claude Code; then, only when the terminal has proved itself (finding 4: "opened" says that the editor made a terminal, not that ssh connected or that Claude started), a record in coai's own storage (`globalState`, registered with `setKeysForSync`) that holds the host entry id, the session name, display text and an OPTIONAL Claude session id (owner 2026-12-12: a UUID, checked on write and on read, never free text; not a credential, it grants nothing). The id that was typed at create is stored with the record; a later resume that reads an id updates it; a resume of a record sends it as the `resume` field of the structured `start`. The record is PROVISIONAL after the answer: it is written when the session's terminal has stayed up 15 seconds, or has ended with code 0 or with no code (a close by the person); it is dropped, and the person is told why, when the terminal ends sooner with a failing code (255: ssh could not connect or the connection was lost; 127: `claude` was not found on the host; any other code is named); a terminal that creds only showed (`reused`) confirms at once; a window that ends first writes nothing. The reconnect (section F) is armed for a new session only by its confirmation: a create that exits 255 within the confirm time, before the write of the record has started, drops the record and makes no reconnect try. One exception: a terminal that exits 255 while the write of the record is pending (the terminal is no longer open) is still a drop; the reconnect is armed after the write, the close is then delivered, and one attach follows (`sessionsCreateReconnect.test.ts`). The record is keyed by (host entry id, session name) and a save is an UPSERT on confirm: a save with no Claude session id keeps the id that the stored record holds, a new id replaces it. It is built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID (sent as the `resume` field at the first open, and kept in the record). Free text never reaches a call. creds asks the person; a declined dialog leaves no record. No `creds_create` is made: creds refuses a host on a terminal entry.
+- **Remove**: a coai record is deleted after the person confirms; a creds entry is never deleted by coai (the sentence says to remove it in creds); a session in both loses the record and keeps the row until the creds entry is removed. The tmux session on the host is never touched.
+- **Attach**: `creds_open_terminal` of the HOST entry with `session` and `sessionMode` (`create-or-attach` for a person, `attach-only` for the reconnect); the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]` and is found by the `terminal` of the answer, so the terminal match and the reattach of a restored chat work on it (the tests drive the title of the 1.28.0 shape through both). The remote read of a running Claude session does NOT work on it: the resume reader's road refuses a `Creds SSH:` title with its own sentence before any consent or ssh (the terminal was opened by creds over its own connection and its entry is no ssh host of coai), so the view cannot read an id from the terminal; resume takes the id of the record or of the saved command. For a session that creds saves, what a plain attach starts in a NEW session comes only from the saved command of its entry (a command that starts no Claude starts none, also when a record holds an id; Resume is the action that uses the id).
+- **Resume**: ONE order of the id of the Claude session: the id that `readRemoteSession` reads (the view passes no reader yet: creds cuts the output of `creds_exec` at 256 KB and every read would open a consent dialog, so the owner chose to keep the id in the record), then the Claude session id of the coai record (a UUID), then the id in the saved command of the creds entry, else the command attaches only and says that no id was found; an id that is not a UUID is no id. A plain attach that starts Claude in a new session (the saved command starts it, or the session is a record of coai alone) uses the record's id before the saved command's too; one whose saved command starts no Claude starts none (Attach).
   a test holds this fallback. The real pass resumes a session whose id was written down before, and checks that id.
 
 ## F. Reconnect (`sessionReconnect.ts`)
@@ -115,12 +121,15 @@ A pure state machine with a timer seam.
 
 | Event | What it does |
 |---|---|
-| the dropped-session signal of S2 | attach only, after 1, 2, 4, 8, 16, 30, 60 s, then 60 s again; at most 10 tries; then one message |
-| an attach that fails before a terminal opens (a refusal, a deadline, no creds MCP) | it counts as a try; the next try comes by the same backoff and the same limit |
+| exit code 255 of the session terminal (the connection was lost; the signal of the creds contract, 2026-12-06) | attach only, after 1, 2, 4, 8, 16, 30, 60 s, then 60 s again; at most 10 tries; then one message |
+| an attach that fails before a terminal opens and a retry can mend it (a deadline; the child of creds ended; a second open held back because an earlier one may still be answered) | it counts as a try; the next try comes by the same backoff and the same limit |
+| an attach that no retry mends (an explicit refusal or decline, a cancel, no creds MCP, "update creds", a session that is gone) | the tries end at once and ONE message says why, with a manual "Attach again" action (finding 2) |
 | the session stayed alive 30 s | the count is reset |
-| exit code 0, a close by the person, a removed session | no try |
+| exit code 0 (a clean end: tmux detached or ended), a close by the person, a removed session | no try, and nothing is said |
+| exit code 127 after a `start` (`claude` was not found on the host); any other non-zero code | ONE message with the code and the reason; no try (a retry would end the same way) |
+| a new session whose provisional record is not yet confirmed (section E) | the reconnect is not armed: a create that exits 255 within the confirm time drops the record and makes no try; a confirmed session whose terminal is open is armed |
 
-**Rule R1, no automatic reconnect.** Two things can remove the automatic reconnect: S2 shows no signal for a dropped
+**Rule R1, no automatic reconnect: RETIRED (owner 2026-12-05).** The signal of a drop is the exit code of the session terminal (255), so the automatic reconnect stays and `doneWhen` line 2 is kept as it is. What follows is the history of the rule. Two things can remove the automatic reconnect: S2 shows no signal for a dropped
 session, or the budget cut of BUDGET.md section 5 is made. In both cases `doneWhen` line 2 must be changed with the
 approval of the owner (see "Changes to doneWhen" for its cost), from "reconnect backoff; no retry on 0" to "a reattach action on the node;
 no attach by itself". The lead asks at once. With the approval: s3 t2 builds the reattach action only, the host
@@ -139,9 +148,8 @@ repository. It is not made here.
 
 ## H. Growth and interruption
 
-Nothing new is stored on disk. The tree is read again on a refresh. The child process of the client is one for each
-window and ends with the module. A reconnect that is interrupted by a window reload starts again from zero when the
-terminal comes back. The creds entries that coai makes are the person's: creds lists them and the person deletes them.
+Nothing new is stored on disk except the records in `globalState` (below). The tree is read again on a refresh. The child process of the client is one for each
+window and ends with the module. A reconnect that is interrupted by a window reload is not resumed: a restored terminal is not tracked, so the person attaches the session again (the attach command) to arm the reconnect for it; an exit 255 of a terminal that is not tracked makes no try. The records that coai makes (owner 2026-12-12, option b) are the person's, in `globalState` (key `coai.sessions.saved`, a few hundred bytes for each session: two ids, two short texts and an optional UUID, kept until the person removes the session with the remove command; Settings Sync carries them). coai makes no creds entry; a creds entry is deleted by the person in creds only. **Known limit (finding 24):** Settings Sync replaces the whole `coai.sessions.saved` array, so with two machines that change the list at the same time the last writer wins and a record of the other machine can be lost. A record on a machine whose creds lacks its host entry stays and is shown as "host not found on this machine" (section D).
 
 ## I. Not in E2
 
@@ -153,26 +161,30 @@ terminal comes back. The creds entries that coai makes are the person's: creds l
 
 ## J. Risks, and what the owner decided
 
-1. **The owner is needed** for s1 t2 and s4 t2. The owner said on 2026-12-02 (answer 3, «да») that the creds folder is
+1. **The owner is needed** for s1 t2 and s4 t2. One ssh host entry is opened to agents in creds before the real run; its dialog comes from `creds_open_terminal` and follows that entry's consent setting. The owner said on 2026-12-02 (answer 3, «да») that the creds folder is
    open to agents before hour 0 and that two slots of 30 minutes at the Windows window are given (BUDGET.md section 7).
    While the owner is away, s2 t1 goes on. BUDGET.md says how a wait is counted.
 2. **No signal of a drop, or no PNG road.** See rule R1 of section F and rule R2 of section A.
-3. **Many consent dialogs.** creds asks for each `creds_create` and, by default, for each run. The plan uses the consent
-   setting "once every 12 hours" for the sessions folder. This was not among the five questions that the owner answered
+3. **Many consent dialogs.** The dialog of an open comes from `creds_open_terminal` and follows the consent setting of the HOST entry (only one ssh host entry needs to be open to agents); creds asks for each run by default. The plan uses the consent
+   setting "once every 12 hours" on the host entry. This was not among the five questions that the owner answered
    on 2026-12-02; the owner can change it, and it is no condition of the start.
 4. **A Remote-WSL window.** The creds extension runs on the Windows side. S1 records if the road works from an extension
    host in WSL. When it does not, the view says so and works on a local Windows window only.
 
 ## K. Build order, test plan, Definition of Done
 
+**Prerequisite (findings 1 and 7):** the creds extension 1.28.0 or newer and creds-mcp 0.13.0 or newer, both released 2026-12-12. An older creds is the state "update creds" (section C), never a half-working attach.
+
+**To reconcile with the s1 t2 result table before s4 (re-review round 2, finding 4):** s2 and s3 were built before the owner's real run of s1 t2, so these behaviours are what the code does and are not yet measured: the WSL road (`CREDS_MCP_WINDOWS_BINARY`, the Linux half of a Remote-WSL host) against the S1 table of roads, and the queuing of calls while a consent dialog is open (S4: the client sends a second call at once and does not queue, and a plain call waits on its own 30 s). Where the table differs, the code or the text changes before s4 starts.
+
 Order: s1 → s2 → s3 → s4. Tests: each code task is red first. Unit tests use the fake creds MCP (a node script). The host
-scenario runs in a real editor on Linux and Windows CI. The epic is done when the `doneWhen` lines of `epic.yaml` hold,
+scenario runs in a real editor in the CI job `extension · a real editor`, which runs on Linux only (`ubuntu-latest`, `npm run test:host`) and reports without blocking (`continue-on-error`); no CI job runs it on Windows, so its Windows run is the owner's real pass (s4 t2). The epic is done when the `doneWhen` lines of `epic.yaml` hold,
 the start budget holds and the real pass is recorded.
 
 ## Changes to doneWhen
 
 None today. Both lines are kept as they are. Two changes are possible later, and each needs the approval of the owner
-before the fallback counts as done. Each is a plan change of its own: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review.
+before the fallback counts as done. Each is a plan change of its own: ledger epoch 3 has two entries (3.1, and 3.2 of 2026-12-12: the saved record in coai storage, option b; it changes no `doneWhen` line), so such a change is the third one.
 
 | Rule | Line | When | The line then says |
 |---|---|---|---|
@@ -189,6 +201,33 @@ before the fallback counts as done. Each is a plan change of its own: ledger epo
 | 4. The tree shows saved entries only | section 0; s2 t3, s4 t3 |
 | 5. A deadline that knows of the consent dialog | section C; s1 t1, s2 t2 |
 | 6. The real pass resumes a known session; the fallback with no id | section E; s3 t1, s3 t3, s4 t2 |
+
+## Notes of 2026-12-06: the creds contract and the `start` request
+
+These notes follow the creds change (creds repository PR 445, `PLAN_open_terminal_attaches_a_session.md` sections 5, 6, 15 and 16, not released). They changed the text above where it spoke of the older creds shapes (the title in sections 0 and E, the attach in section E); they changed no `doneWhen` line.
+
+- Attach (section E) is `creds_open_terminal` of the HOST entry with `session` and `sessionMode`; the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]`, and the editor's terminal is found by the `terminal` of the answer. The terminal is transient: its process is ssh and it closes with ssh's exit code.
+- Resume (section E): the id of the Claude session is the `resume` field of the structured `start` of the call (a new session runs `claude --resume <id>`; an existing session is only attached). The id follows the one order of section E (the id read, then the record's, then the saved command's), else none, and the message says so. Nothing is sent as a command string.
+- Reconnect (section F): the signal is the exit code of the session terminal (255 a drop; 0 a clean end; 127 after a start: claude was not found, said and not retried; any other code is said and not retried). The reconnect is `attach-only` and sends no start. Rule R1 does not apply (owner decision 2026-12-05).
+- An older creds (no `session`, no `start`, or a window that did not start Claude) is the state "update creds" and never a half-working attach.
+
+## Re-review 2026-12-12 (after ledger entry 3.2): the accepted findings, and where each one is
+
+The whole-plan re-review read this SPEC at commit 0884474a and gave "revise" with nine findings. All nine were accepted. They are re-review findings, not plan changes, so they are no ledger entries. The text fixes of the second read (the judge, 2026-12-12) are in the same commit.
+
+| Finding | Where |
+|---|---|
+| 0 and 6. The terminal title is `Creds SSH: [folder / ]<entry> [<session>]` | sections 0 and E; the test of the real title in `sessionsRealTitle.test.ts` |
+| 1 and 7. creds 1.28.0 and creds-mcp 0.13.0 are required; how an older creds is told | sections C and K; the old-creds tests of the client |
+| 2. Reconnect stops at once on what no retry mends | section F; `sessionReconnect.test.ts`, `sessionsReconnector.test.ts`, `sessionCommands.test.ts` |
+| 3. A child that ends fails every call and is respawned | section C; the two-calls test of the client |
+| 4. A record only after a real start | section E; `sessionRecordConfirm.test.ts` |
+| 5. A local cancel does not cancel the dialog in creds | section C; the lingering tests of the client, `sessionsLate.test.ts` |
+| 8. A synced record whose host entry this machine lacks | sections D and H; the tree, controller and command tests |
+
+Round 2 of the re-review (the same day, at ea4f96e2, proceed) had six findings to fold in: the reconnect arms only after the confirmation (sections E and F; `sessionsCreateReconnect.test.ts`); the exit-code rules and the retired rule R1 (section F); the upsert that keeps a stored id (section E; `sessionRecords.test.ts`); one order of the resume id (section E; `sessionCommands.test.ts`); the status of s1 and the list to reconcile before s4 (the status line and section K); and a late answer with no time cut-off (section C; `credsMcpClient.test.ts`). Two findings were rejected with reasons and are not built: a remote start signal needs a second consent, and a pending create is not persisted across a reload.
+
+Two owner answers of 2026-12-12 followed the re-review, and neither is a new ledger line. (A) The record KEEPS an optional Claude session id (a UUID, checked on write and on read, never free text; it is not a credential and grants nothing): it completes entry 3.2 as the owner answered, and sections E and H and the pass step of `todo.md` say so. (B) E2 stays in epoch 4 as the owner's recorded exception to the 50-hour limit, and epoch 5 starts after E2: it is the budget record of `BUDGET.md` section 0.
 
 ## epic.yaml
 
@@ -222,11 +261,18 @@ id: t1-spike-driver
 title: "A spike driver outside the product bundle: it speaks to the creds MCP, opens a session terminal, records the close event and sends a PNG"
 kind: code
 complexity: 5
+status: done  # driver and RUNBOOK ready for the owner's run (task t2); it is .mjs, not driver.ts, so it runs with node only on the owner's machine. The files below were deleted when E2 closed (RESULTS_s1_spike.md, "Where the driver is")
 dependsOn: []
 parallel: false
 security: true
 files:
-  - src_vs_code/scripts/spike-sessions/driver.ts
+  - src_vs_code/scripts/spike-sessions/driver.mjs
+  - src_vs_code/scripts/spike-sessions/start.mjs
+  - src_vs_code/scripts/spike-sessions/mcpStdio.mjs
+  - src_vs_code/scripts/spike-sessions/results.mjs
+  - src_vs_code/scripts/spike-sessions/ext/extension.cjs
+  - src_vs_code/scripts/spike-sessions/RUNBOOK.md
+  - src_vs_code/src/test/spikeDriver.test.mjs
   - src_vs_code/scripts/spike-sessions/README.md
 dod:
   - id: d1
@@ -246,6 +292,7 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t2-run-and-record
+status: done  # RESULTS_s1_spike.md: d1, d2 done. d3: the file says the drop gives no usable signal (the terminal stays open; only the ssh exit code via shell integration); the lead asked the owner, who decided 2026-12-05 "creds change first" (its own repo, PR and release, outside this epic), so R1 does not apply. d4: not triggered, a 1968 byte PNG has an equal hash (lead decision in the file)
 title: "The run on the owner's Windows with a WSL or VM host, recorded as facts and as the rules the product may rely on"
 kind: measure
 complexity: 3
@@ -284,6 +331,7 @@ id: t1-sessions-module
 title: "The module shell/modules/sessions and the view coai.sessions, loaded only when the view is opened"
 kind: code
 complexity: 5
+status: done
 dependsOn: []
 parallel: false
 security: false
@@ -312,6 +360,7 @@ id: t2-creds-client
 title: "credsMcpClient: the one road from the extension to the creds MCP, with a timeout and with refusals passed on as creds wrote them"
 kind: code
 complexity: 7
+status: in-progress  # 2026-12-06: built and tested against a fake creds MCP that speaks the creds contract (session, sessionMode and the structured `start` of plan section 16; the answer {opened, session, sessionMode, reused, terminal, window, start}): the answer and the echo of the start are read strictly, a creds that does not list `session` or `start` (tools/list), answers with no echo, or sits behind an older window is the state "update creds" (versions 1.28.0 / 0.13.0: the first RELEASES that hold the session road, 2026-12-12). The ROAD is built (2026-12-12: src/credsRoad.ts, the Windows storage folder and the Remote-WSL Linux half, tested incl. the real program through the real client). 2026-12-12: the real answer shape is checked against the PUBLISHED source of creds tags extension-v1.28.0 and mcp-v0.13.0 (read-only): `creds_open_terminal` takes `entry`, `session`, `sessionMode`, `start`; the answer is `{opened, session, sessionMode, start, reused, terminal, window: {pid, remote}}`; the tab ends `<entry name> [<session>]`; every refusal sentence of the fake is word for word the published one; the expected versions were wrong (1.26.0 and 1.27.0 do not hold it) and are fixed. What is left for d1 is the owner's real pass (s4 t2)
 dependsOn:
   - t1-sessions-module
 parallel: false
@@ -340,9 +389,10 @@ dod:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t3-tree
-title: "sessionsTree: VM, then OS user, then session, built from the creds folders and entries; no connection until a node is opened"
+title: "sessionsTree: VM, then OS user, then session, built from the creds folders and entries and the coai records; no connection until a node is opened"
 kind: code
 complexity: 5
+status: done
 dependsOn:
   - t2-creds-client
 parallel: false
@@ -353,7 +403,7 @@ files:
   - src_vs_code/src/test/sessionsTree.test.ts
 dod:
   - id: d1
-    item: "red first; the tree is a pure function of the answers of creds_folders and creds_list: a VM is a host entry or folder of the sessions folder, a user is the user of the entry, a session is a terminal entry whose saved command starts a tmux session"
+    item: "red first; the tree is a pure function of the answers of creds_folders and creds_list and of the coai records (owner 2026-12-12, option b), joined by (host entry id, session name): a VM is a host entry or folder of the sessions folder, a user is the user of the entry, a session is a terminal entry whose saved command starts a tmux session, or a coai record"
   - id: d2
     item: "a host or session name that does not pass the classes of credsSession.ts is shown as text with the reason and has no action; the classes are reused, not copied"
   - id: d3
@@ -361,7 +411,7 @@ dod:
   - id: d4
     item: "the view shows each session with its state as known (open in this window, or not known); a state that was not read is shown as not known, never as stopped"
   - id: d5
-    item: "the view is named \"Saved sessions\" and its description says that it lists the sessions saved in creds and that a tmux session started in another way is not listed; no text of the view or of a command says \"all sessions\""
+    item: "the view is named \"Saved sessions\" and its description says that it lists the sessions saved in creds or in coai and that a tmux session started in another way is not listed; no text of the view or of a command says \"all sessions\""
 ```
 
 ## stories/s3-create-attach-reconnect/story.yaml
@@ -379,9 +429,10 @@ dependsOn:
 ```yaml
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: t1-create-attach-resume
-title: "The three commands: a session entry made from checked fields only, attach through creds, resume with the id of the Claude session"
+title: "The commands: a coai record made from checked fields only, attach through creds, resume with the id of the Claude session, remove"
 kind: code
 complexity: 6
+status: in-progress  # 2026-12-12: d1 reworded by the owner (option b, ledger entry 3.2): create = creds_open_terminal + a record in coai storage written after the terminal opened; built and tested (sessionRecords.ts, sessionCommands.ts, the tree, the remove command); the real answer is the owner's pass (s4 t2). Earlier: 2026-12-06: attach and resume use the real shape: creds_open_terminal of the HOST entry with session, sessionMode and, for a new session, the structured `start` (claude, the resume id, the folder) read from the saved command (create-or-attach for a person, attach-only and no start for the reconnect); the Claude session id is the `resume` field, so d3 holds as far as the id is known: the id read, else the one of the coai record, else the one in the saved command, else none and the message says so (d4: "no session id read" is read as no id from any of these three sources; the view has no reader yet, so it passes none). Re-review 2026-12-12: the record is provisional: written when its terminal has stayed up 15 seconds, was shown again by creds (reused, at once) or ended cleanly before that, and dropped with the reason on a failing exit code, a refusal that no retry mends ends the reconnect at once, a host entry that this machine lacks gives the row "host not found on this machine"; all built and tested. Not met: d2 as originally worded (the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]`, not `Creds: <host> / <session>`; the readers of credsSession.ts and terminalReattach.ts now recognise the new title, the remote read of the session cannot use it: an entry name is no ssh host), and a Claude session id from the chat reader (readRemoteSession lives in the chat bundle and needs ssh). The real answer waits for the creds release
 dependsOn: []
 parallel: false
 security: true
@@ -393,15 +444,15 @@ files:
   - src_vs_code/src/test/sessionCommands.test.ts
 dod:
   - id: d1
-    item: "red first; create calls creds_create for a terminal entry in the sessions folder; its command is built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID; free text never reaches the command"
+    item: "red first; create opens the session through creds_open_terminal of the host entry and, only after creds answers that the terminal opened, saves a record in coai's own storage (owner 2026-12-12, option b: no creds_create); the call and the record are built from three checked fields only: the host entry id, a session name of the session class, and an optional resume id that is a UUID; free text never reaches a call"
   - id: d2
-    item: "attach opens the entry through the tool that the spike chose; the terminal has the name Creds: <host> / <session>, so the existing readers of credsSession.ts and terminalReattach.ts work on it"
+    item: "attach opens the HOST entry through creds_open_terminal with session and sessionMode; the terminal is titled Creds SSH: [folder / ]<entry> [<session>] and is found by the terminal of the answer, so the existing readers of credsSession.ts and terminalReattach.ts work on it"
   - id: d3
     item: "resume takes the session id from the existing reader of the Claude session (readRemoteSession of remoteSessionHost.ts) and adds it as the resume id; when no id is read, it attaches without one and says so"
   - id: d4
-    item: "the fallback is tested: with no session id read, the command line has no resume part, the terminal attaches, and the message says that no id was found"
+    item: "the fallback is tested: with no session id read, the start has no resume field, the terminal attaches, and the message says that no id was found"
   - id: d5
-    item: "a refusal of creds (the person said no, the folder has no create right) is shown with its hint and changes nothing in the tree"
+    item: "a refusal of creds (the person said no, the host entry is not open to agents) is shown with its error and hint, writes no record and changes nothing in the tree"
 ```
 
 ## stories/s3-create-attach-reconnect/tasks/t2-reconnect/task.yaml
@@ -412,6 +463,7 @@ id: t2-reconnect
 title: "sessionReconnect: a pure state machine with a timer seam: backoff 1, 2, 4, 8, 16, 30, 60 seconds, at most 10 tries, no try after exit code 0"
 kind: code
 complexity: 6
+status: done  # 2026-12-06: the drop signal is the exit code of the transient session terminal (creds contract): 255 = drop, 0 = never reconnect, any other code = no retry and the reason is said (127 after a start: claude was not found on the host); matched by the `terminal` of creds' answer; the reconnect asks attach-only and sends no start. d5 (rule R1) does not apply (owner decision 2026-12-05). Proven by unit tests with a fake window and clock; that a REAL creds closes the tab with these codes is checked by the real pass (s4 t2) after the creds release
 dependsOn:
   - t1-create-attach-resume
 parallel: false
@@ -440,6 +492,7 @@ id: t3-host-scenario
 title: "The host scenario in a real editor with the fake creds MCP: the tree, create, attach, a drop with code 255 and then a clean end"
 kind: test
 complexity: 6
+status: in-progress  # 2026-12-06: the scenario is updated to the creds contract (with the `start` request) against a fake creds MCP that speaks it (attach arguments with the structured start, 255 / 0 / 127 / other codes, an attach that is retried after two ends of the creds child and then opens, a refusal that stops the reconnect after one attempt with one message, resume with the id as a field, an older creds in its three forms, the tree's open-here state), typechecked, NOT run: no real editor here (no libnss3); the CI job "extension · a real editor" runs it on Linux only (ubuntu-latest, `npm run test:host`; it reports and does not block); no CI job runs it on Windows, so the Windows half of d6 is open until the owner's real pass (s4 t2). d1 and d4 hold only as far as t1 does (the saved record of a new session is coai's own: provisional, written when its terminal has stayed up 15 seconds, was shown again by creds (reused, at once) or ended cleanly before that, and dropped on a failing exit code). d5 is not built because rule R1 does not apply
 dependsOn:
   - t2-reconnect
 parallel: false
@@ -453,7 +506,7 @@ dod:
   - id: d2
     item: "the fake terminal ends with code 255: one attach follows after the first delay; it ends with code 0: no attach follows; ten drops in a row end with the one message"
   - id: d3
-    item: "an attach that the fake refuses two times and then accepts ends attached, with the first two delays of the backoff between the tries"
+    item: "an attach whose creds child ends two times and then answers ends attached; an attach that creds refuses is not tried again and shows one message"
   - id: d4
     item: "resume with a known session id opens the entry with that id; resume with no id attaches and shows the message"
   - id: d5
@@ -480,6 +533,7 @@ id: t1-start-budget
 title: "The 2 s start budget measured again with the sessions view registered"
 kind: measure
 complexity: 3
+status: in-progress  # 2026-12-12: prepared for the CI row: every sample now FAILS with a named problem when `moduleEval:sessions` is marked before `menuReady` (d2 is measured, not argued), and the view `coai.sessions` is `visibility: collapsed` by default, so the sidebar does not call its `getChildren` (and creds) while the menu is drawn; the row itself needs the CI job on a pull request. Earlier: measure:host cannot run here (no editor); proxy measures in research/RESULTS_v2_start.md; the CI row for Linux and Windows is open
 dependsOn: []
 parallel: false
 security: false
@@ -508,7 +562,7 @@ files:
   - v2/epoch-4/e2-sessions-creds/RESULTS_e2_proof.md
 dod:
   - id: d1
-    item: "the file records each step with what the owner saw: the tree with a real VM, a session made in the sessions folder, the attach, a resume of a Claude session whose id was written down before the pass (the session that opens has that id and shows its earlier messages), the cut and the time to the reconnect, and a clean exit with no retry"
+    item: "the file records each step with what the owner saw: the tree with a real VM, a session made from the view (a coai record), the attach, a resume of a Claude session whose id was written down before the pass (the session that opens has that id and shows its earlier messages), the cut and the time to the reconnect, and a clean exit with no retry"
   - id: d2
     item: "each consent dialog of creds that appeared is listed; a step that could not be run is said as not run with the reason"
   - id: d3
@@ -534,23 +588,26 @@ files:
   - v2/architecture/extension.md
 dod:
   - id: d1
-    item: "README.md says what the view shows (the sessions saved in creds, not a live list of the sessions of a VM), what the person must open in creds first, the consent wait and the reconnect rule; research/module_tests.md lists the new scenario"
+    item: "README.md says what the view shows (the sessions saved in creds and the records of sessions made from the view, not a live list of the sessions of a VM), what the person must open in creds first (one ssh host entry), the consent wait, the reconnect rule and that creds 1.28.0 or newer is needed; research/module_tests.md lists the new scenario"
   - id: d2
-    item: "extension.md gets the section \"What epoch 4 E2 decided differently from section 5\": the road to the creds MCP, the signal of a drop, and that the image paste is not built here"
+    item: "extension.md gets the section \"What epoch 4 E2 decided differently from section 5\": the road to the creds MCP, the signal of a drop, and that the image paste is not built here; the title `Creds SSH: [folder / ]<entry> [<session>]` and the coai record in place of a creds entry are named as what is now false in section 5"
 ```
 
 ## The epoch BUDGET.md
 
 # Budget — coai v2 epoch 4 "Operator": at most 50 hours
 
-> Status: **plan only, nothing built. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). NOT
-> started: hour 0 is the first code of epoch 4, and it is not set.** Written by the planner with the five SPECs.
+> Status: **in progress. Approved by the owner on 2026-12-02 («одобряю план 4», as the lead gave it). Started 2026-12-02 20:56 +0100 (hour 0); E1, E3, E4 and E5 are released; E2 is the last one and merges last (the owner said on 2026-12-12 to finish E2 before epoch 5); the epoch is far over its 50 hours by the owner's recorded exception (section 0).** Written by the planner with the five SPECs.
 > Plan gate 2026-12-02: proceed for all five epics (codex only; the agy quota was spent). The accepted findings are in the
 > SPECs and the tasks; section 9 says what they did to the hours.
 > The owner's limit (2026-12-02): each epoch is at most 50 hours of wall clock, from the first code to the merge into main,
 > with the coai gates, the CI fixes and the security verifies inside.
 > The hours below are estimates. No hour of this table was measured. Epoch 3 took about 5 days and each of its epics
 > needed 1 to 3 CI fix rounds; this plan is smaller on purpose (section 6).
+
+## 0. The 50-hour limit and E2 (owner 2026-12-12)
+
+Hour 0 was 2026-12-02 20:56 +0100. By 2026-12-12 the epoch is about 240 wall-clock hours old, far over the limit of 50: most of that time was waiting, for the creds release (extension 1.28.0 and creds-mcp 0.13.0, 2026-12-12) and for the owner. E1, E3, E4 and E5 were released earlier. **Owner 2026-12-12: E2 stays in epoch 4 as an exception to the 50-hour limit; epoch 5 starts after E2.** This is the budget record of that decision; it is not a ledger change line (it changes no `doneWhen` line, epic or scope).
 
 ## 1. The result
 
@@ -611,7 +668,7 @@ Where the lanes meet:
    `package.json`, `shell/ids.ts`, `scripts/bundle-entries.json` (E2, E4, E5); `BandJsonMode.cs` (E3 only);
    `RoleJobNotices.cs` and `RolePrompts.cs` (E4 only). Each lane adds lines and removes none. The later merge takes main
    and adds its lines again.
-3. **Merges are serial**, in this order: E3, E2, E1, E4, E5. A merge takes 0.75 hour and the next lane is ready 1 hour
+3. **Merges are serial**, in this order: E3, E1, E4, E5, and E2 last (E2 waits for the owner's real run and for the re-review after ledger entry 3.2; the order that was planned put E2 second). A merge takes 0.75 hour and the next lane is ready 1 hour
    or more after the one before it, so no merge waits for another, except E5.
 4. **The step after the last merge** (0.25 hour, the lead): the script of E5 s3 runs again on main, and the baseline
    table gets the rows of E5 and of every epic that merged after the first run, as one docs commit.
@@ -645,7 +702,7 @@ flaky tests named in section 8. It is not for new scope.
 The next cuts, in this order. Each one is said to the owner when it is made.
 
 **A cut that takes away a part of a `doneWhen` line is made only with the approval of the owner.** It is a plan
-change: ledger epoch 3 has its one allowed change (entry 3.1), so such a change is the second one and stops the plan for a whole re-review. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
+change: ledger epoch 3 has two changes (entries 3.1 and 3.2), so such a change is the third one. The scenario and the proof of the epic are changed with it, so they check what was built. Cuts 1 and 3 are
 such cuts.
 
 1. E3 s3 (the installer of the mod, 5.5 h): the mod is installed by hand with the lines of the README. `doneWhen` line 1
@@ -697,7 +754,7 @@ Folded in, not cut:
 No epic was removed. Three `doneWhen` lines were changed (E1 line 4, E3 line 1, E5 line 3) and one epic title (E4); each
 SPEC has the table "Changes to doneWhen". They are ONE ledger entry, 3.1 of `v2/PLAN.md`, which came with the approval
 of the owner on 2026-12-02 (answer 5, «да»). Two more changes are possible later, by the rules R1 and R2 of the E2 SPEC;
-each would be the second change of ledger epoch 3.
+each would be the third change of ledger epoch 3 (entry 3.2 of 2026-12-12 is the second).
 
 ## 7. Before hour 0
 
@@ -708,7 +765,7 @@ The actor of each line is the owner. The lead ticks a line when the action is se
 
 - [ ] **owner** — gives this repository read access to the package `@oleksandrdubyna88/vscode-webview-kit` on GitHub
       Packages (E4 s1, E5 s2). Without it E4 and E5 s2 stop.
-- [ ] **owner** — opens in creds one host entry and one sessions folder to agents, with the right to create (E2).
+- [ ] **owner** — opens in creds one ssh host entry to agents (E2; its consent setting decides the dialog of `creds_open_terminal`). No sessions folder and no right to create are needed: a session made from the view is a coai record, not a creds entry (entry 3.2).
 - [ ] **owner** — gives a scratch claude sign-in for the three real sessions of E3 (s1 t2, s4 t1), through the
       environment of the runner. No task copies it from the real config folder.
 - [ ] **owner** — names two slots of 30 minutes at the Windows window: one for the E2 spike (s1 t2), one for the E2
@@ -760,4 +817,3 @@ each; the owner can change it.
 The planned end went from hour 32.5 to hour 35.75 (the E4 lane +3.0, the baseline step +0.25). The reserve stays 10
 hours. Nothing was cut to pay for the findings. One cut of the list of section 5 was removed (the override editor of E4
 stays, finding 4 of E4), and two cuts of that list now need the approval of the owner.
-

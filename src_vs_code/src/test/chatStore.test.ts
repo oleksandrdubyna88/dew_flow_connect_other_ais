@@ -556,6 +556,7 @@ test('a Creds terminal conversation reads its session, no other terminal does, e
   assert.equal(readsSession(sourceOfTerminal('Creds: h / s'), true), true);
   assert.equal(readsSession(sourceOfTerminal('bash'), true), false, 'a plain terminal conversation offers Asked');
   assert.equal(readsSession(sourceOfTerminal('Creds: before x'), true), false, 'a malformed Creds name offers Asked');
+  assert.equal(readsSession(sourceOfTerminal('Creds SSH: vms / vm1 [work]'), true), false, 'a terminal that creds opened over its own ssh has no road to read its session: it offers Asked, the text that was copied');
   assert.equal(readsSession({ kind: 'none' }, true), true);
   assert.equal(readsSession({ kind: 'none' }, false), false);
   assert.equal(readsSession(sourceOfSession('9f1c-uuid'), true), true);

@@ -3,7 +3,7 @@
 > Status: **plan, nothing built, 2026-11-22.** Branch `feat/v2-plan`. Built with the v2 work method itself: a feature
 > folder → epochs (≤ 5 epics each, MVP first) → epics → stories → tasks, each node with a YAML file. Stories and tasks
 > are written for an epic when it starts (now: epoch 1). The split was re-decided by Fable on 2026-11-22: 5 epochs, MVP epics with measurable pass criteria, 10 cornerstone stories (feature.yaml `cornerstones`; 12 since 2026-11-25, when the E3 plan gate added E3 s3 and s4).
-> **Ledger epoch 3 is open since 2026-11-27** (the ledger below): the second change of ledger epoch 2 halted the plan on that day; the whole plan was revised (the record "Re-review for epoch 3" below; sections S and T of the E3 SPEC_CHANGES), its plan round said proceed, and the owner approved the revised plan. The work goes on. Ledger epoch 3 has ONE change, entry 3.1 of 2026-12-02 (the plan of product epoch 4, approved by the owner): the next change is the second one and halts the plan again.
+> **Ledger epoch 3 is open since 2026-11-27** (the ledger below): the second change of ledger epoch 2 halted the plan on that day; the whole plan was revised (the record "Re-review for epoch 3" below; sections S and T of the E3 SPEC_CHANGES), its plan round said proceed, and the owner approved the revised plan. The work goes on. Ledger epoch 3 has THREE changes: entry 3.1 of 2026-12-02 (the plan of product epoch 4, approved by the owner), entry 3.2 of 2026-12-12 (E2: the saved record of a session lives in coai's storage) and entry 3.3 of 2026-12-13 (E2 s3 t3: one dod item). The rule of the second change was applied: the whole plan was re-reviewed on 2026-12-12, and entry 3.3 is the first change after that line; see the count under entry 3.2.
 
 ## Plan changes
 
@@ -235,6 +235,13 @@ Narrowed: yes — the tool list of a codex coder no longer has to be the exact 1
   so nobody meets it by surprise: rule R1 or R2 of the E2 SPEC, and the cut of the E3 installer in epoch-4/BUDGET.md
   section 5, each change a `doneWhen` line; each would be that second change.)
   (Approved is not started. Hour 0 of the 50 hours is the first code of epoch 4; it is not set here.)
+- 3.2 · 2026-12-12 · owner · contract, dod — owner 2026-12-12: saved record in coai storage (option b). A session that a person makes from the view is a record in coai's own storage (`globalState`, registered with `setKeysForSync`; it holds the host entry id, the session name, display text and an optional Claude session id: a UUID, checked on write and on read, never free text; it is not a credential and grants nothing, and it is what a resume of the record sends as the `resume` field; owner 2026-12-12, who kept it when asked), and not a `creds_create` entry: creds refuses a host on a terminal entry, so the entry could never depend on its host. The record is written after `creds_open_terminal` succeeded; the tree joins creds entries and records by (host entry id, session name); a locked, failed or partial answer of creds never removes a record; remove deletes the record only and never a creds entry. Changed lines: E2 s2 t3 (title, d1, d5), E2 s3 t1 (title, d1, d2, d4, d5), E2 s4 t2 d1, E2 s4 t3 (d1, d2), E2 SPEC sections 0, 1, D, E, H and J, and BUDGET section 7; both `doneWhen` lines of E2 stand as they are
+  (The words of the owner, as the lead gave them: the owner chose option (b) on 2026-12-12, after the two consultants split (codex a, gemini b). The planner has this from the lead.)
+  (Count: this is the second change of ledger epoch 3. The rule of `common/planning-docs.md` "Changes after approval" says: at the second line, stop and re-review the whole plan, and ask the owner if the plan got smaller. The plan did not get smaller: one record store and one remove command are added, one `creds_create` path is removed. Whether the lead runs the whole re-review now, or the owner waives it, is not decided in this entry; the work of E2 on the branch `feat/v2-ep4-e2` went on at the lead's word. The next change is the third.)
+  (Two owner decisions came after the approval of entry 3.1 and are not ledger entries of their own: 2026-12-05 "creds change first" (the order of work on E2: the creds change that opens a session by `creds_open_terminal` is released before the extension is built on it), and 2026-12-06 "the structured `start` and the title `Creds SSH: [folder / ]<entry> [<session>]`" (the shape of the creds contract that the creds repository built). Reason: each fixed a fact of the creds contract, which the E2 SPEC reads from the creds repository, and each chose between ways to do what the owner had already approved; neither changed a `doneWhen` line, an epic, the scope or the order of the epics, and the E2 SPEC records both in its notes of 2026-12-06. The owner decision of 2026-12-12 (entry 3.2) is the first of them that changed the contract of a task, and it is the one that was counted. If the owner reads the two earlier decisions as changes, they are the second and third lines of ledger epoch 3 and 3.2 is the fourth; the re-review of the whole plan is the same.)
+  Whole-plan re-review after 3.2: coai rounds revise (9 accepted), proceed (6 accepted, 2 rejected: no remote start signal without a second consent; pending creates are not persisted across a reload), plus an Opus whole-plan read (24 text fixes).
+- re-reviewed 2026-12-12
+- 3.3 · 2026-12-13 · owner · dod — E2 s3 t3 d3: "an attach that the fake refuses two times and then accepts ends attached" becomes "an attach whose creds child ends two times and then answers ends attached; an attach that creds refuses is not tried again and shows one message"; it follows the accepted re-review finding that a refusal stops the reconnect, and changes only that one dod item
 
 ## Goal
 
@@ -280,15 +287,15 @@ judgement half — faster, with quality kept.
 | [4 Operator](epoch-4/epoch.yaml) | E1 AskUserQuestion hook (MVP), E2 tmux sessions via creds (MVP), E3 Claude mod, E4 local pages, E5 Features page | the person works through coai |
 | [5 Reach](epoch-5/epoch.yaml) | E1 studio attachments (MVP), E2 studio roles, E3 php/rust/python/java adapters, E4 git/PR/CI takeovers | video review through frames and every listed language |
 
-### The plan of epoch 4 (written 2026-12-02; plan gate proceed; approved by the owner 2026-12-02; not started)
+### The plan of epoch 4 (written 2026-12-02; plan gate proceed; approved by the owner 2026-12-02; started 2026-12-02 20:56 +0100)
 
-Status: **plan only, nothing built.** The stories and tasks of the five epics are written; `validate_work` accepts the
+Status: **in progress.** E1, E3, E4 and E5 are released; E2 is built up to s3 and waits for the owner's real run (s1 t2) and the real pass (s4 t2), and it merges last (the owner said on 2026-12-12 to finish E2 before epoch 5). The stories and tasks of the five epics are written; `validate_work` accepts the
 tree. The coai plan gate of 2026-12-02 said proceed for all five epics (codex only; the agy quota was spent), and the
 accepted findings are in the SPECs and the tasks. **The owner approved the plan on 2026-12-02** («одобряю план 4», as
-the lead gave it; ledger entry 3.1). **It is not started:** hour 0 is the first code, and it is not set. The owner also
+the lead gave it; ledger entry 3.1). **It was started** on 2026-12-02 at 20:56 +0100 (hour 0). The owner also
 answered the five questions of the planner («1 да, 2 да, 3 да, 4 нет, 5 да»); the answers are in the SPECs and in
 section 7 of the budget, with the checklist of what the owner does before hour 0. The limit of the owner for an epoch
-is 50 hours of wall clock (2026-12-02); the plan ends at hour 35.75 with a reserve of 10 hours.
+is 50 hours of wall clock (2026-12-02); the plan ended at hour 35.75 with a reserve of 10 hours.
 
 - The budget, the lanes, the critical path and the list "Cut to fit": [epoch-4/BUDGET.md](epoch-4/BUDGET.md).
 - E1 AskUserQuestion hook (MVP): [SPEC](epoch-4/e1-ask-hook/SPEC.md), 5 stories, 14 tasks.
@@ -299,7 +306,7 @@ is 50 hours of wall clock (2026-12-02); the plan ends at hour 35.75 with a reser
 
 Three `doneWhen` lines differ from the approved plan (E1 line 4, E3 line 1, E5 line 3), and the title of E4. Each SPEC
 lists its change and the reason in the section "Changes to doneWhen". They are ledger entry 3.1 above. Two more changes
-are possible later, only with the approval of the owner (rules R1 and R2 of the E2 SPEC); each would be the second change
+were possible only with the approval of the owner (rules R1 and R2 of the E2 SPEC); the owner decided on 2026-12-05 that R1 does not apply (the signal of a drop is the exit code of the session terminal), and R2 is not met by the spike result yet (the real run waits). Any change of a `doneWhen` line is now the third change
 of ledger epoch 3. Each epic folder has `EPIC_BUNDLE.md`, the one file that the plan gate reads.
 
 ## Growth surfaces (named in the architecture)
