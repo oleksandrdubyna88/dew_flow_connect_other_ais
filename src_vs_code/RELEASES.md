@@ -3,6 +3,22 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [2.6.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.5.0...extension-v2.6.0) (2026-12-25)
+
+
+### Features
+
+* **backup:** back up and restore the coai data folder, with a Backup block in Settings ([#1118](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1118)) ([b9613b0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/b9613b0e5737557f5dbab5ff5abd4f5d0f53b928))
+* **chat:** a fresh install starts with a real default prompt ([#1127](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1127)) ([396e9c9](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/396e9c9763be96084c1dac243f1cc236f43a284d))
+* **settings:** Prompts & Commands and Plans move into Settings as tabs ([#1117](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1117)) ([79e6fae](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/79e6faee2a7877710a89a6f557a520e49bc7e6dd))
+
+
+### Bug Fixes
+
+* **deps:** clear 7 dev-only Dependabot alerts in src_vs_code (cross-spawn, minimatch, glob) ([#1124](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1124)) ([0bede08](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/0bede08135eeeb6c57607d416935c9dfc5913569))
+* **extension:** the launcher kills the whole process tree off Windows too ([#1105](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1105)) ([f8c2f91](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/f8c2f9184ab90f2944d802f7d28bdb53289290f9))
+* **settings:** a repaint no longer replaces text while a person types it ([#1128](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1128)) ([0f21033](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/0f2103350f05277415470636dafeacd026860e7d))
+
 ## [2.5.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.4.0...extension-v2.5.0) (2026-12-12)
 
 

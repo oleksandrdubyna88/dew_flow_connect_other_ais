@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## Extension 2.6.0 — 2026-12-25
+
+**Prompts & Commands and Plans are tabs of Settings (#1117).** The two separate pages are gone. `coai.openPromptsPage`,
+`coai.showPlans` and `coai.openPage` still work and open Settings on the right tab, so keybindings and the palette keep
+working. A tab loads only when it is opened, so opening Settings costs no more than before; a tab that fails to load says
+so and offers Retry. The Plans tab polls only while it is visible.
+
+**A Backup block in Settings → MCP (#1118).** **Back up now**, **Change folder** and **Restore a backup…**, with a live
+status; a restore started from the palette shows its progress and a final notice that can be read again after a reload. Both
+backup settings belong to one side (local or remote) and are never synced. It needs Server 2.3.0.
+
+**Typing in Settings keeps the text (#1128).** In Prompt presets and the other text fields, pieces of a text could vanish
+while a person typed and come back later; typing on over them lost text. A repaint now waits while the last key is younger
+than 2 s, saves what the page has first, and brings back focus, caret, selection and scroll.
+
+**The launcher ends the whole process tree on Linux and macOS too (#1105).** A child that starts children (a shell, `ssh`,
+a forking CLI) no longer leaves them running after a timeout, a cancel or a closed tab.
 
 **Changed: a fresh install starts with a real chat prompt, not the bare word "Explain".** With nothing saved, **Settings →
 Chat → Prompt presets** now shows one preset, named *Explain*, marked main, and a captured passage is sent with it. The
