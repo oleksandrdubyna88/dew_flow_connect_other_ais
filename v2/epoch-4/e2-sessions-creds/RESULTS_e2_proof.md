@@ -37,13 +37,14 @@ quoted from their reports in the session; times on the host are UTC, read from t
 | 2. Create | New saved session…, AI1 root, no id | a terminal `Creds SSH: ssh connections / ai1-root [<name>]` with Claude in it; the row stayed | works (after the two fixes above) |
 | 3. Attach | closed the terminal, Attach on the row | the same tmux session with Claude | works |
 | 4. Cut, first try (`0e557a58`) | the ssh session processes of the terminal killed on the host at 16:46:07 | the terminal closed: `The terminal process "C:\WINDOWS\System32\OpenSSH\ssh.exe '-t', …" terminated with exit code: -1`; nothing reattached ("more than 25 s"); the host saw no client for 120 s | **failed**: coai read only 255 as a drop |
-| 4. Cut, second try (`e2dbff96`) | after a reload, a new session, the ssh session processes killed on the host at 17:09:12 | a notice came; the session was back in "about 5 seconds" | works: the host saw the new client at 17:09:24 (12 s by the host clock, from the kill to the attached client) |
+| 4. Cut, second try (`e2dbff96`) | after a reload, a new session, the ssh session processes killed on the host at 17:09:12 | a notice came; the session was back in "about 5 seconds" | works: the host saw the new client at 17:09:24 (12 s by the host clock, from the kill to the attached client). No time was predicted before this run; the backoff's first try is at 1 s, and the rest is the connect, the consent dialog and the attach |
 | 5. Clean exit | `/exit` in Claude, then `exit` | the terminal closed, no reattach | works |
 | 6. Resume | New saved session… with the id written down before the pass | Claude opened with that conversation | works |
 | 7. Remove | Remove on the rows | the rows went from the tree | works; the tmux session on the host stays (as built: remove touches only coai's record) |
 
-**The fix found by the pass (`e2dbff96`):** OpenSSH's ssh.exe on Windows ends with -1 when the connection is lost, and
-the editor reports that code. Before, only 255 (the code of ssh for a lost connection, never measured on Windows in the
+**The fix found by the pass (`e2dbff96`):** in the one case measured, a cut on the server side (the sshd session
+processes of the terminal killed), the editor reported exit code -1 for OpenSSH's ssh.exe on Windows. Other ways a
+connection is lost (a network cut on the PC, a sleep, a VPN drop) were not measured and may end with another code. Before, only 255 (the code of ssh for a lost connection, never measured on Windows in the
 spike: there the server-side kill gave 1 through shell integration, with no creds terminal) was read as a drop. Now -1
 is a drop too (`isDropCode` in `sessionReconnect.ts`; tests in `sessionReconnect.test.ts` and
 `sessionRecordConfirm.test.ts`). A drop caused by a network cut on the PC side (Wi-Fi off) was not run.
