@@ -21,7 +21,7 @@ export type Late = LateAnswer;
 
 export interface LateDeps {
   /** Starts the provisional record of a new session whose terminal opened late. */
-  readonly provisional: { readonly start: (pending: PendingRecord, terminal: string) => void };
+  readonly provisional: { readonly start: (pending: PendingRecord, terminal: string) => void; readonly proving: (terminal: string) => boolean };
   /** The key of the row of the session on the host entry, or `undefined` when coai knows none. */
   readonly rowKeyOf: (hostEntryId: string, session: string) => string | undefined;
   /** The reconnect tracks the terminal of a row. */
@@ -203,11 +203,16 @@ export class LateOpens {
     if (create !== undefined && this.provisionalFrom(create, opened)) {
       return;
     }
+    this.track(opened);
+    this.deps.say(LATE_OPENED_SENTENCE(opened.terminal));
+  }
+
+  /** A late attach of a known row is tracked by the reconnect, unless its terminal is a new session's still being confirmed (the confirmation arms it). */
+  private track(opened: Opened): void {
     const row = this.deps.rowKeyOf(opened.entry, opened.session);
-    if (row !== undefined) {
+    if (row !== undefined && !this.deps.provisional.proving(opened.terminal)) {
       this.deps.attached(row, opened.session, opened.terminal, opened.started);
     }
-    this.deps.say(LATE_OPENED_SENTENCE(opened.terminal));
   }
 
   /** The create that was waited for opened late: it becomes a provisional record with that terminal. `false` when its input makes no record. */

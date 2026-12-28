@@ -25,13 +25,13 @@ const createArgs = (resume?: string): Late['args'] => ({ entry: 'h-1', session: 
 const ATTACH_ARGS = { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach' } as const;
 const ended = (sentence: string, gaveUp = false): CommandResult => ({ sentence, changed: false, ...(gaveUp ? { gaveUp: true } : {}) });
 
-function rig(rowKey: string | undefined = undefined) {
+function rig(rowKey: string | undefined = undefined, provingTerminal: string | undefined = undefined) {
   const lingering = { now: false };
   const started: [PendingRecord, string][] = [];
   const tracked: [string, string, string, boolean][] = [];
   const said: string[] = [];
   const opens = new LateOpens({
-    provisional: { start: (pending, terminal) => { started.push([pending, terminal]); } },
+    provisional: { start: (pending, terminal) => { started.push([pending, terminal]); }, proving: (terminal) => terminal === provingTerminal },
     rowKeyOf: () => rowKey,
     lingering: () => lingering.now,
     attached: (key, session, terminal, startedWithClaude) => { tracked.push([key, session, terminal, startedWithClaude]); },
@@ -231,4 +231,12 @@ test('SESSIONS-6: a create that gave up and lingers keeps its expectation (the l
   await answered.opens.expecting(inputB, () => { answered.lingering.now = true; return Promise.resolve(ended('refused')); });
   answered.opens.answer(late(answer({ start: { program: 'claude', resume: B } }), createArgs(B)));
   assert.deepEqual(answered.started, []);
+});
+
+test('a late "opened" for an attach of a known row whose terminal is a new session\'s still being confirmed is not armed by the attach: the confirmation arms it; it is still said', () => {
+  const r = rig('record:h-1/work', 'prod [work]');
+  r.opens.answer(late(answer()));
+
+  assert.deepEqual(r.tracked, []);
+  assert.equal(r.said.length, 1);
 });

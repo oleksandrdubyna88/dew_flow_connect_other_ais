@@ -405,3 +405,20 @@ test('a second New that only shows the terminal of a first one that still waits 
   assert.deepEqual(r.added, []);
   assert.equal(r.said.length, 1);
 });
+
+test('a new session\'s terminal is "proving" while it waits for its proof and while it is confirmed, so an Attach that reuses it does not arm the reconnect; after the confirmation, and for another terminal, it is not', async () => {
+  let release: (value: boolean) => void = () => undefined;
+  const r = rig((record) => new Promise<boolean>((resolve) => { release = resolve; void record; }));
+  assert.equal(r.records.proving(TERMINAL), false, 'nothing started yet');
+  r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
+
+  assert.equal(r.records.proving(TERMINAL), true, 'waiting for its proof');
+  assert.equal(r.records.proving('prod [other]'), false, 'another terminal');
+  r.clock.advance(CONFIRM_MS);
+  await flush();
+  assert.equal(r.records.proving(TERMINAL), true, 'its record is being written');
+  release(true);
+  await flush();
+
+  assert.equal(r.records.proving(TERMINAL), false, 'confirmed: an Attach arms it as usual');
+});

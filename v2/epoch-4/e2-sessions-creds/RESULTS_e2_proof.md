@@ -39,7 +39,7 @@ quoted from their reports in the session; times on the host are UTC, read from t
 | 4. Cut, first try (`0e557a58`) | the ssh session processes of the terminal killed on the host at 16:46:07 | the terminal closed: `The terminal process "C:\WINDOWS\System32\OpenSSH\ssh.exe '-t', …" terminated with exit code: -1`; nothing reattached ("more than 25 s"); the host saw no client for 120 s | **failed**: coai read only 255 as a drop |
 | 4. Cut, second try (`e2dbff96`) | after a reload, a new session, the ssh session processes killed on the host at 17:09:12 | a notice came; the session was back in "about 5 seconds" | works: the host saw the new client at 17:09:24 (12 s by the host clock, from the kill to the attached client). No time was predicted before this run; the backoff's first try is at 1 s, and the rest is the connect, the consent dialog and the attach |
 | 5. Clean exit | `/exit` in Claude, then `exit` | the terminal closed, no reattach | works |
-| 6. Resume | New saved session… with the id written down before the pass | Claude opened with that conversation | works |
+| 6. Resume | New saved session… with the id written down before the pass; then Resume the Claude session on that row | Claude opened with that conversation | works for the create with a typed id. Resume on the row was asked for; the owner reported "6 отработал" for the step as a whole and did not report the Resume press separately, so the row lookup of the stored id is **not shown** by this pass. On a row with no stored id (`e2test`, after `/exit`) Resume did not bring the conversation back: there was no id to resume (follow-up 3 below) |
 | 7. Remove | Remove on the rows | the rows went from the tree | works; the tmux session on the host stays (as built: remove touches only coai's record) |
 
 **The fix found by the pass (`e2dbff96`):** in the one case measured, a cut on the server side (the sshd session
@@ -59,7 +59,7 @@ presets (not reported).
 
 Rule R1 is retired (owner decision 2026-12-05): the reconnect is automatic, and step 4 shows it with the fix above.
 Rule R2 does not apply (lead decision 2026-12-05, `RESULTS_s1_spike.md` row 16). The doneWhen line "tree VM → user →
-session; create/attach/resume; reconnect backoff; no retry on 0" is shown by steps 1-6: step 5 is the no-retry on 0.
+session; create/attach/resume; reconnect backoff; no retry on 0" is shown by steps 1-6, except Resume's lookup of a stored id on the row (step 6: not shown separately); step 5 is the no-retry on 0.
 
 ## What the owner asked for during the pass (follow-ups, not built here)
 

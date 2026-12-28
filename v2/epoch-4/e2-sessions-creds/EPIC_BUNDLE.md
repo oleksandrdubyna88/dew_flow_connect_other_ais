@@ -6,7 +6,7 @@
 
 # Spec — epoch 4, E2 "tmux sessions through the creds MCP"
 
-> Status: **in progress, 2026-12-15: the code and the tests of s1, s2 and s3 are done.** Open: the real pass on the owner's Windows (s4 t2, the owner's, not done; s2 t2 and s3 t1 stay in progress until it proves the real answer of creds), the CI row of the start budget (s4 t1) and the Windows run of the host scenarios (s3 t3, d6). Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). The owner said on 2026-12-12 to finish E2 before epoch 5. After ledger entry 3.2 the whole plan was re-read (2026-12-12): its findings are folded in and listed in the last section.
+> Status: **in progress, 2026-12-15: the code and the tests of s1, s2 and s3 are done.** Done 2026-12-28: the real pass on the owner's Windows (s4 t2, `RESULTS_e2_proof.md`, with the fix of exit code -1 it found); it showed the real answer of creds for s2 t2 and s3 t1. Not shown by it: Resume's lookup of a stored id on the row. Open: the CI row of the start budget (s4 t1) and the Windows run of the host scenarios (s3 t3, d6). Plan gate 2026-12-02: proceed (codex only; the agy quota was spent); the six accepted findings are in the text (the last section). The owner approved the plan of epoch 4 on 2026-12-02 («одобряю план 4», as the lead gave it). The owner said on 2026-12-12 to finish E2 before epoch 5. After ledger entry 3.2 the whole plan was re-read (2026-12-12): its findings are folded in and listed in the last section.
 > Scope: the extension half (`src_vs_code`). No change of the creds repository. Written by the planner from `v2/`, the code
 > at main `48ff5c60` and `dew_flow_creds_for_devs` at `origin/main` `e7c6715c`, read-only.
 > Parent plan: [PLAN.md](../../PLAN.md); budget: [BUDGET.md](../BUDGET.md); architecture: [extension.md](../../architecture/extension.md) §5, §10 row 2.
@@ -76,7 +76,7 @@ firewall hold it. The 2 s budget is measured again in s4.
 ## C. The client of the creds MCP (`credsMcpClient.ts`)
 
 One road, used by every call. It starts the creds MCP as a program with an argument list (the road of S1) and speaks
-`initialize` and `tools/call`. The child tree ends when the module is disposed.
+`initialize` and `tools/call`. The child tree ends when the module is disposed. `dispose()` and `stop()` are one shutdown: every caller of `stop()` waits for the trees of all children, also of one whose leader has already exited. A tree that was not confirmed gone is said once on the console. Limit on Windows: a descendant of a child that exited by itself is neither ended nor seen.
 
 **Two deadlines.** A call that never asks the person (`creds_list`, `creds_folders`) has 30 seconds. A call that can
 open a consent dialog (`creds_create`, `creds_run`, `creds_open_terminal`, `creds_exec`; the list of S4) has a consent
@@ -90,7 +90,7 @@ sentence that names the cure. None of these is shown as an empty tree.
 
 **A child that ends (re-review 2026-12-12, finding 3).** When the child exits or fails, every call in flight ends at once with the same clear error ("the creds MCP ended"), a call that waits for the person too; the handle is cleared, so the next call starts a new child and initializes it again. No call waits for its deadline on a child that is gone. The test holds two calls in flight when the child exits.
 
-**An older creds (findings 1 and 7).** The client reads `tools/list` of the child before it sends a session call: when the tool `creds_open_terminal` has no `session` argument, or no `start` argument for a call that sends one (`inputSchema.properties`), the call is not sent, and the state is "update creds" (creds extension 1.28.0 and creds-mcp 0.13.0 or newer; section K). A tool that is not listed gives the same state. An answer with no echo of the session or of the start is an older window and the same state. The tests use a fake creds MCP that lists the old schema.
+**An older creds (findings 1 and 7).** The client reads `tools/list` of the child before it sends a session call: when the tool `creds_open_terminal` has no `session` argument, or no `start` argument for a call that sends one (`inputSchema.properties`), the call is not sent, and the state is "update creds" (creds extension 1.28.0 and creds-mcp 0.13.0 or newer; section K). A tool that is not listed gives the same state. A `tools/list` that got no answer in time is not final: the next call that carries a session argument asks for it once more, and calls that wait at the same time share that request. An answer without the arguments, or an error answer, is final. An answer with no echo of the session or of the start is an older window and the same state. The tests use a fake creds MCP that lists the old schema.
 
 **A local cancel or deadline is not the end of the dialog in creds (finding 5).** creds does not cancel its consent dialog when coai stops waiting. The client keeps the call, and the guard of its session, until creds answers or the child ends, with no time cut-off (a dialog of creds that nobody answers stays open, so a cut-off would let a second terminal open later; the sentence the person gets says to answer or close that dialog): while it is possible, no second open of the SAME host entry and session is sent (the person is told why; the reconnect counts a failed try), and an answer that comes late is handed to the module. A late "opened" is reconciled: a create that was waited for becomes a provisional record with its terminal (section E); an attach of a known row is tracked by the reconnect; any other terminal is said. A late answer that is not an opened session records nothing. The guard ends with the answer of creds or with the end of the child (an answer that is not an opened session, a refusal included, ends it too).
 
@@ -121,12 +121,12 @@ A pure state machine with a timer seam.
 
 | Event | What it does |
 |---|---|
-| exit code 255 of the session terminal (the connection was lost; the signal of the creds contract, 2026-12-06) | attach only, after 1, 2, 4, 8, 16, 30, 60 s, then 60 s again; at most 10 tries; then one message |
+| exit code 255 of the session terminal (the connection was lost; the signal of the creds contract, 2026-12-06), or -1 (the code the editor reported for ssh.exe on Windows when the server ended the ssh session, measured 2026-12-28; other losses on Windows were not measured) | attach only, after 1, 2, 4, 8, 16, 30, 60 s, then 60 s again; at most 10 tries; then one message |
 | an attach that fails before a terminal opens and a retry can mend it (a deadline; the child of creds ended; a second open held back because an earlier one may still be answered) | it counts as a try; the next try comes by the same backoff and the same limit |
 | an attach that no retry mends (an explicit refusal or decline, a cancel, no creds MCP, "update creds", a session that is gone) | the tries end at once and ONE message says why, with a manual "Attach again" action (finding 2) |
 | the session stayed alive 30 s | the count is reset |
 | exit code 0 (a clean end: tmux detached or ended), a close by the person, a removed session | no try, and nothing is said |
-| exit code 127 after a `start` (`claude` was not found on the host); any other non-zero code | ONE message with the code and the reason; no try (a retry would end the same way) |
+| exit code 127 after a `start` (`claude` was not found on the host); any other non-zero code (not 255 or -1, the drop codes above) | ONE message with the code and the reason; no try (a retry would end the same way) |
 | a new session whose provisional record is not yet confirmed (section E) | the reconnect is not armed: a create that exits 255 within the confirm time drops the record and makes no try; a confirmed session whose terminal is open is armed |
 
 **Rule R1, no automatic reconnect: RETIRED (owner 2026-12-05).** The signal of a drop is the exit code of the session terminal (255), so the automatic reconnect stays and `doneWhen` line 2 is kept as it is. What follows is the history of the rule. Two things can remove the automatic reconnect: S2 shows no signal for a dropped
@@ -208,7 +208,7 @@ These notes follow the creds change (creds repository PR 445, `PLAN_open_termina
 
 - Attach (section E) is `creds_open_terminal` of the HOST entry with `session` and `sessionMode`; the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]`, and the editor's terminal is found by the `terminal` of the answer. The terminal is transient: its process is ssh and it closes with ssh's exit code.
 - Resume (section E): the id of the Claude session is the `resume` field of the structured `start` of the call (a new session runs `claude --resume <id>`; an existing session is only attached). The id follows the one order of section E (the id read, then the record's, then the saved command's), else none, and the message says so. Nothing is sent as a command string.
-- Reconnect (section F): the signal is the exit code of the session terminal (255 a drop; 0 a clean end; 127 after a start: claude was not found, said and not retried; any other code is said and not retried). The reconnect is `attach-only` and sends no start. Rule R1 does not apply (owner decision 2026-12-05).
+- Reconnect (section F): the signal is the exit code of the session terminal (255 a drop, and -1 too: the code the editor reports for ssh.exe on Windows when the connection is lost, measured in the owner's pass of 2026-12-28; 0 a clean end; 127 after a start: claude was not found, said and not retried; any other code is said and not retried). The reconnect is `attach-only` and sends no start. Rule R1 does not apply (owner decision 2026-12-05).
 - An older creds (no `session`, no `start`, or a window that did not start Claude) is the state "update creds" and never a half-working attach.
 
 ## Re-review 2026-12-12 (after ledger entry 3.2): the accepted findings, and where each one is

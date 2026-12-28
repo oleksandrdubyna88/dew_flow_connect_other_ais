@@ -581,12 +581,12 @@ childTest('E2S-13: stop() answers only when the tree is gone: a child that ignor
   await client.call('creds_list').result;
   await until('the grandchild is ready', () => received().some((one) => one.method === 'grandchild-ready'));
   const { child, grandchild } = tree(received);
-  const started = Date.now();
+  const started = performance.now();
 
   await client.stop();
 
   if (process.platform !== 'win32') {
-    assert.ok(Date.now() - started >= 1_000, 'stop() waited out the grace of the launcher: both ignore SIGTERM');
+    assert.ok(performance.now() - started >= 1_000, 'stop() waited out the grace of the launcher: both ignore SIGTERM');
   }
   assert.equal(alive(child), false, 'the child ended before stop() answered');
   assert.equal(alive(grandchild), false, 'the grandchild ended before stop() answered');

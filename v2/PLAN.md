@@ -289,7 +289,7 @@ judgement half — faster, with quality kept.
 
 ### The plan of epoch 4 (written 2026-12-02; plan gate proceed; approved by the owner 2026-12-02; started 2026-12-02 20:56 +0100)
 
-Status: **in progress.** E1, E3, E4 and E5 are released; E2 is built up to s3 and waits for the owner's real run (s1 t2) and the real pass (s4 t2), and it merges last (the owner said on 2026-12-12 to finish E2 before epoch 5). The stories and tasks of the five epics are written; `validate_work` accepts the
+Status: **in progress.** E1, E3, E4 and E5 are released; E2 is built; the owner's spike run (s1 t2, 2026-12-05, `epoch-4/e2-sessions-creds/RESULTS_s1_spike.md`) and the real pass (s4 t2, 2026-12-28, `epoch-4/e2-sessions-creds/RESULTS_e2_proof.md`; not shown by it: Resume's lookup of a stored id on the row) are done, and it merges last (the owner said on 2026-12-12 to finish E2 before epoch 5). The stories and tasks of the five epics are written; `validate_work` accepts the
 tree. The coai plan gate of 2026-12-02 said proceed for all five epics (codex only; the agy quota was spent), and the
 accepted findings are in the SPECs and the tasks. **The owner approved the plan on 2026-12-02** («одобряю план 4», as
 the lead gave it; ledger entry 3.1). **It was started** on 2026-12-02 at 20:56 +0100 (hour 0). The owner also

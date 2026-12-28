@@ -178,14 +178,36 @@ function scan(command: string): Scanned {
     if (step === undefined) {
       return { tokens: withoutTrailingSemicolons(tokens), complete: false };
     }
-    if (step.token !== undefined) {
-      tokens.push(step.token);
+    if (!pushed(tokens, step.token)) {
+      return { tokens: withoutTrailingSemicolons(tokens), complete: false };
     }
     at = step.end;
   }
 
   return { tokens: withoutTrailingSemicolons(tokens), complete: true };
 }
+
+/** Adds the token of a step (none for white space); `false` for a stray ';', which ends the reading. */
+function pushed(tokens: Token[], token: Token | undefined): boolean {
+  if (token === undefined) {
+    return true;
+  }
+  if (isStraySemicolon(token, tokens)) {
+    return false;
+  }
+  tokens.push(token);
+
+  return true;
+}
+
+/** A ';' that was written (not a newline, not quoted). */
+const isWrittenSemicolon = (token: Token): boolean => token !== NEWLINE_TOKEN && !token.quoted && token.text === ';';
+
+/** No command stands before: the start of the text, or right after a separator. */
+const afterNoCommand = (before: readonly Token[]): boolean => before.length === 0 || isSeparator(before[before.length - 1]);
+
+/** A written ';' with no command before it: at the start, or right after another separator (`claude;;`, `a && ;`). Bash refuses such text as a syntax error and runs nothing, so it is not read. */
+const isStraySemicolon = (token: Token, before: readonly Token[]): boolean => isWrittenSemicolon(token) && afterNoCommand(before);
 
 function withoutTrailingSemicolons(tokens: readonly Token[]): readonly Token[] {
   let end = tokens.length;
@@ -205,33 +227,52 @@ export function wordsOf(command: string): readonly string[] | undefined {
 
 const isTmux = (word: string): boolean => /(?:^|[\\/])tmux(?:\.exe)?$/u.test(word);
 
-/** A word before the command that does not change which command it is: a variable assignment (`FOO=1`), `exec`, `command` or `env` (then its assignments, then the command). */
-const isWrapper = (token: Token): boolean => token.assignment || (!token.quoted && ['exec', 'command', 'env'].includes(token.text));
+/**
+ * Where a word stands before its command: not at the start of a command ('no'); at the start, where an assignment is a prefix ('any': the beginning,
+ * after a separator, after `env` or an assignment); or after `exec` or `command`, where an assignment-shaped word is the command itself
+ * (`exec LANG=C tmux` runs a program named `LANG=C`, and Bash ends with 127).
+ */
+type Start = 'no' | 'any' | 'noAssignments';
+
+const isWrapperWord = (token: Token): boolean => !token.quoted && ['exec', 'command', 'env'].includes(token.text);
+
+/** A word before the command that does not change which command it is: a variable assignment (`FOO=1`) where one is a prefix, `exec`, `command` or `env` (then its assignments, then the command). */
+const isWrapper = (token: Token, start: Start): boolean => isWrapperWord(token) || (start === 'any' && token.assignment);
+
+/** Where the word after a wrapper stands. */
+const startAfter = (wrapper: Token, start: Start): Start =>
+  !isWrapperWord(wrapper) ? start : wrapper.text === 'env' ? 'any' : 'noAssignments';
 
 /** What a word is, by where it stands: a separator of commands, a wrapper before a command, the command itself, or an argument of it. */
 type WordRole = 'separator' | 'wrapper' | 'command' | 'argument';
 
-function roleOf(token: Token, atStart: boolean): WordRole {
+function roleOf(token: Token, start: Start): WordRole {
   if (isSeparator(token)) {
     return 'separator';
   }
 
-  return !atStart ? 'argument' : isWrapper(token) ? 'wrapper' : 'command';
+  return start === 'no' ? 'argument' : isWrapper(token, start) ? 'wrapper' : 'command';
 }
 
-/** After these words the next word is at the start of a command again. */
-const KEEPS_START: ReadonlySet<WordRole> = new Set<WordRole>(['separator', 'wrapper']);
+/** Where the word after this one stands. */
+function nextStart(role: WordRole, token: Token, start: Start): Start {
+  if (role === 'separator') {
+    return 'any';
+  }
+
+  return role === 'wrapper' ? startAfter(token, start) : 'no';
+}
 
 /** The places of the words that are commands: a command starts at the beginning, or after a separator (&&, ||, ;, |, &, a newline), and after the wrappers. */
 function commandPlaces(tokens: readonly Token[]): readonly number[] {
   const places: number[] = [];
-  let atStart = true;
+  let start: Start = 'any';
   for (const [at, token] of tokens.entries()) {
-    const role = roleOf(token, atStart);
+    const role = roleOf(token, start);
     if (role === 'command') {
       places.push(at);
     }
-    atStart = KEEPS_START.has(role);
+    start = nextStart(role, token, start);
   }
 
   return places;

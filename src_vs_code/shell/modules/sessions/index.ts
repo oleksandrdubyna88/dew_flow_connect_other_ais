@@ -331,10 +331,14 @@ async function runAndFinish(open: Window, id: string, session: SessionLeaf): Pro
   finishNode(open, session, result, window === open ? follow() : undefined);
 }
 
-/** A node's command ended: a terminal that opened is tracked by the reconnect under the row `key` that shows the session now (none when it was removed, or the window ended: nothing is tracked), and the person is told. */
+/** The terminal that the command opened, or `undefined`. */
+const openedTerminal = (result: CommandResult): string | undefined => (result.opened === true ? result.terminal : undefined);
+
+/** A node's command ended: a terminal that opened is tracked by the reconnect under the row `key` that shows the session now (none when it was removed, or the window ended: nothing is tracked; none while the terminal is a new session's that is still being confirmed: the confirmation arms it), and the person is told. */
 function finishNode(open: Window, session: SessionLeaf, result: CommandResult, key: string | undefined): void {
-  if (result.opened === true && result.terminal !== undefined && key !== undefined) {
-    open.reconnector.attached(key, session.name, result.terminal, result.started === true);
+  const terminal = openedTerminal(result);
+  if (terminal !== undefined && key !== undefined && !open.provisional.proving(terminal)) {
+    open.reconnector.attached(key, session.name, terminal, result.started === true);
   }
   report(result, open);
   void keepLearned(open, session, result);

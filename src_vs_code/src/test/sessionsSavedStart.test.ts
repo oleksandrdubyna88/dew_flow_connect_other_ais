@@ -186,3 +186,29 @@ test('READER-4: a flag word of 300,000 letters is read, and the saved sessions a
   assert.deepEqual(readTmux(`tmux new -${flags}s work claude`), { kind: 'named', name: 'work' });
   assert.deepEqual(readSavedStart(`tmux new -${flags}s work claude`), { kind: 'claude' });
 });
+
+test('READER-5: a written ";" with no command before it (`claude;;`, a leading ";", `&& ;`) is a syntax error in Bash, which runs nothing: the text is not read; one ";" and newlines at the end still are', () => {
+  for (const command of ['tmux new -s work claude;;', 'tmux new -s work claude; ;', `tmux new -s work claude${NEWLINE};`]) {
+    assert.deepEqual(readTmux(command), { kind: 'unreadable' }, command);
+    assert.deepEqual(readSavedStart(command), { kind: 'other' }, command);
+  }
+  for (const command of ['; tmux new -s work claude', 'cd work && ; tmux new -s work claude']) {
+    assert.deepEqual(readTmux(command), { kind: 'none' }, `${command}: the reading stops before tmux, as with any broken text that does not start tmux`);
+    assert.notDeepEqual(readSavedStart(command), { kind: 'claude' }, command);
+  }
+  for (const command of ['tmux new -s work claude;', `tmux new -s work claude;${NEWLINE}${NEWLINE}`, "tmux new -s work claude ';;'"]) {
+    assert.notEqual(readTmux(command).kind, 'unreadable', command);
+  }
+  assert.deepEqual(readSavedStart('tmux new -s work claude;'), { kind: 'claude' }, 'the control: one ";" at the end');
+});
+
+test('READER-6: after exec or command an assignment-shaped word is the command itself (Bash runs a program named LANG=C and ends with 127), so no tmux is found; after env, and at the start, an assignment is still a prefix', () => {
+  for (const command of ['exec LANG=C tmux new -s work claude', 'command LANG=C tmux new -s work claude', 'exec command LANG=C tmux new -s work claude']) {
+    assert.deepEqual(readTmux(command), { kind: 'none' }, command);
+    assert.deepEqual(readSavedStart(command), { kind: 'none' }, command);
+  }
+  const work = { kind: 'named', name: 'work' };
+  for (const command of ['LANG=C tmux new -s work claude', 'env LANG=C tmux new -s work claude', 'exec env LANG=C tmux new -s work claude', 'LANG=C exec tmux new -s work claude', 'command tmux new -s work claude']) {
+    assert.deepEqual(readTmux(command), work, command);
+  }
+});
