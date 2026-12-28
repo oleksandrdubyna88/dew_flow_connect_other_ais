@@ -337,7 +337,7 @@ const openedTerminal = (result: CommandResult): string | undefined => (result.op
 /** A node's command ended: a terminal that opened is tracked by the reconnect under the row `key` that shows the session now (none when it was removed, or the window ended: nothing is tracked; none while the terminal is a new session's that is still being confirmed: the confirmation arms it), and the person is told. */
 function finishNode(open: Window, session: SessionLeaf, result: CommandResult, key: string | undefined): void {
   const terminal = openedTerminal(result);
-  if (terminal !== undefined && key !== undefined && !open.provisional.proving(terminal)) {
+  if (terminal !== undefined && key !== undefined && !open.provisional.proving(session.hostEntryId, session.name, terminal)) {
     open.reconnector.attached(key, session.name, terminal, result.started === true);
   }
   report(result, open);

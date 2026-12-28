@@ -31,7 +31,7 @@ function rig(rowKey: string | undefined = undefined, provingTerminal: string | u
   const tracked: [string, string, string, boolean][] = [];
   const said: string[] = [];
   const opens = new LateOpens({
-    provisional: { start: (pending, terminal) => { started.push([pending, terminal]); }, proving: (terminal) => terminal === provingTerminal },
+    provisional: { start: (pending, terminal) => { started.push([pending, terminal]); }, proving: (entry, session, terminal) => entry === 'h-1' && session === 'work' && terminal === provingTerminal },
     rowKeyOf: () => rowKey,
     lingering: () => lingering.now,
     attached: (key, session, terminal, startedWithClaude) => { tracked.push([key, session, terminal, startedWithClaude]); },
