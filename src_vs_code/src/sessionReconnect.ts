@@ -33,8 +33,8 @@ export const ALIVE_RESET_MS = 30_000;
 export const DROP_CODE = 255;
 
 /**
- * The code the editor reports on Windows when the connection of OpenSSH's ssh.exe is lost: measured on the owner's Windows on 2026-12-28 (the
- * server ended the ssh session of a saved session, and the terminal closed with "exit code: -1", not 255). The same drop as {@link DROP_CODE}.
+ * The code the editor reported on Windows for OpenSSH's ssh.exe when the server ended the ssh session of a saved session (the owner's pass of
+ * 2026-12-28: "exit code: -1", not 255). Read as the same drop as {@link DROP_CODE}; other losses on Windows (a network cut on the PC) were not measured.
  */
 export const WINDOWS_DROP_CODE = -1;
 
