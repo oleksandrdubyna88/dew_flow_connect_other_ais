@@ -69,9 +69,7 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
             AntigravityReadOnly.Home())
         {
             StdIn = UserMessage(prompt + CheckoutNote(worktreePath)),
-            Environment = settings.ApiKey.Length > 0
-                ? new Dictionary<string, string?> { ["ANTIGRAVITY_API_KEY"] = settings.ApiKey }
-                : new Dictionary<string, string?>(),
+            Environment = AntigravityEnvironment.For(settings.ApiKey),
             Timeout = settings.Timeout,
         };
         return new ReviewerInvocation(Provider, role, request, string.Empty, this, Model: settings.Model);

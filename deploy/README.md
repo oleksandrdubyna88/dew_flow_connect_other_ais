@@ -40,16 +40,51 @@ So the deployment is:
 | `/opt/coai/logs` | one file per run |
 | `/etc/coai-server.env` | the configuration, `0600` |
 | `/etc/systemd/system/coai-server.service` | the unit |
+| `/etc/systemd/system/coai-server.service.d/10-own-user.conf` | the drop-in that makes it run as `coai` |
+| `/var/lib/coai` | the home folder of `coai` |
 
-`MemoryMax=1500M` in the unit does what a container's `mem_limit` would: this box has 3.8 GB with
-~1.9 GB free beside SQL Server (866 MB), postgres and the vault, and a **4 GB swapfile**. Without a
+`MemoryMax=1500M` in the unit does what a container's `mem_limit` would: this box has 3.8 GB,
+shared with postgres and the vault, and a **4 GB swapfile**. Without a
 limit the kernel picks its own victim when a review overshoots, and it may pick postgres.
 
-**The unit runs as root, and that is a consequence rather than a default.** `claude` and `codex` in
-`/root/.local/bin` are SYMLINKS into `/root`, and every slot was signed in as root. Another user
-would find two of the three CLIs pointing into a home it cannot read, and none of the sign-ins
-usable. Tightening this means re-installing the CLIs and re-signing every slot as a service account
-— worth doing, and not worth doing silently as part of a first deployment.
+**The server runs as its own user, `coai`, and not as root** (`coai.remsoft.dev` since 2026-12-23). The base
+unit still says `User=root`; the drop-in below overrides it. **Install the drop-in with the unit** — a host
+that gets only the base unit runs every vendor CLI as root.
+
+```ini
+# /etc/systemd/system/coai-server.service.d/10-own-user.conf
+[Service]
+User=coai
+Group=coai
+StateDirectory=coai
+Environment=HOME=/var/lib/coai
+TemporaryFileSystem=/root:mode=0755,ro
+BindReadOnlyPaths=/root/.local/bin /root/.local/share/claude /root/.codex/packages
+ExecStartPre=+/usr/bin/install -d -o coai -g coai /opt/coai/bin/logs
+ExecStartPre=+/usr/bin/install -d -o coai -g coai -m 0700 /var/lib/coai/.local /var/lib/coai/.local/share
+ExecStartPre=+/usr/bin/chown -hR coai:coai /opt/coai/data /opt/coai/logs /opt/coai/bin/logs
+```
+
+- **`/root` is empty for the server**, except the three vendor CLIs, read-only at their usual paths. `claude` and
+  `codex` in `/root/.local/bin` are symlinks into `/root`, so their targets are bound as well. The CLIs are still
+  installed and updated as root.
+- **`/var/lib/coai/.local/share` must exist**, and the second `ExecStartPre` line makes it at each start. .NET answers an empty per-user folder when it does not, and then
+  every Antigravity review fails with "agy was not launched", while Codex and Claude still answer.
+- **After you sign in a slot by hand as root, restart the unit.** The `+` lines run as root at each start and give
+  the slot's files back to `coai`. A release restarts the unit itself.
+- **A restart loses the reviews that are queued or running**: jobs live in memory only, so a client gets `lost` and
+  must send its review again. There is no pause command, so restart at a quiet time.
+  `pgrep -u coai -af 'codex|claude|agy'` shows the vendor CLIs that run now. An empty answer is a good sign and not
+  a proof: it does not see a queued review, or one whose CLI has not started yet.
+
+Once, before the first start with the drop-in:
+
+```bash
+useradd --system --user-group --home-dir /var/lib/coai --shell /usr/sbin/nologin coai
+systemctl daemon-reload && systemctl restart coai-server
+systemctl show coai-server -p User          # MUST be User=coai
+ps -o user= -p "$(systemctl show coai-server -p MainPID --value)"   # the live process: MUST be coai
+```
 
 ### Building and installing
 

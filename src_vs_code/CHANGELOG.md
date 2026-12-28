@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## Extension 2.6.0 — 2026-12-25
+
+**Prompts & Commands and Plans are tabs of Settings (#1117).** The two separate pages are gone. `coai.openPromptsPage`,
+`coai.showPlans` and `coai.openPage` still work and open Settings on the right tab, so keybindings and the palette keep
+working. A tab loads only when it is opened, so opening Settings costs no more than before; a tab that fails to load says
+so and offers Retry. The Plans tab polls only while it is visible.
+
+**A Backup block in Settings → MCP (#1118).** **Back up now**, **Change folder** and **Restore a backup…**, with a live
+status; a restore started from the palette shows its progress and a final notice that can be read again after a reload. Both
+backup settings belong to one side (local or remote) and are never synced. It needs Server 2.3.0.
+
+**Typing in Settings keeps the text (#1128).** In Prompt presets and the other text fields, pieces of a text could vanish
+while a person typed and come back later; typing on over them lost text. A repaint now waits while the last key is younger
+than 2 s, saves what the page has first, and brings back focus, caret, selection and scroll.
+
+**The launcher ends the whole process tree on Linux and macOS too (#1105).** A child that starts children (a shell, `ssh`,
+a forking CLI) no longer leaves them running after a timeout, a cancel or a closed tab.
 
 **Changed: a fresh install starts with a real chat prompt, not the bare word "Explain".** With nothing saved, **Settings →
 Chat → Prompt presets** now shows one preset, named *Explain*, marked main, and a captured passage is sent with it. The
@@ -20,6 +36,23 @@ model for that block; before, only a prompt you wrote asked for it.
 - **Conversations from before** keep what they were sent with. A chat stored with the old word is drawn in full and keeps
   the colours it was sent with; a question saved by a build too old to store them is drawn without the task colour.
 Help in all five languages and the README say what the default is.
+
+## Server 2.3.0 — 2026-12-25
+
+**agy finds a sign-in made in an SSH terminal (#1130).** On a Linux machine reached over SSH, agy 1.6 keeps the sign-in
+in a file and reads it only when it sees an SSH session. A question row (`consask`) starts agy from a minimal environment
+that had no SSH names, so after a new sign-in every such launch waited 60 s and failed with "authentication timed out".
+agy now gets `SSH_CONNECTION` and `SSH_CLIENT` from coai's own environment when coai has them; the SSH agent socket is
+never added. A coai started outside an SSH session passes nothing, and agy behaves as before.
+
+**Back up and restore the coai data folder (#1118, #1125).** `coai-mcp --backup` copies the database with SQLite's online
+backup and the other files by hash into restore points; keys and server secrets are never copied. A check every 30 minutes
+runs a backup that is due, detached, so closing a session does not stop it, and a missing or slow backup folder never delays
+start. `coai-mcp --backup-restore` restores into a new or empty folder, never the one in use; the by-hand scripts
+`restore-by-hand.sh` and `.ps1` need no coai binary. On Windows a backup no longer ends early with "A newer backup run took
+over" when the state file could not be read for an instant.
+
+Update the server and the extension together: the Backup block in Settings needs this server.
 
 ## Extension 2.5.0 — 2026-12-12
 
