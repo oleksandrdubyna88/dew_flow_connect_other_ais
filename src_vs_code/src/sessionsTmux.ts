@@ -19,7 +19,7 @@ export type TmuxReading =
   | { readonly kind: 'unnamed' }
   /** It starts or attaches the tmux session called `name`, as the command wrote it. */
   | { readonly kind: 'named'; readonly name: string }
-  /** It is a tmux command, and the text has a quote or a backslash that is not closed: nothing is read from it, and no action is offered. */
+  /** It is a tmux command, and the text cannot be read (a quote or a backslash that is not closed, or a stray semicolon): nothing is read from it, and no action is offered. */
   | { readonly kind: 'unreadable' }
   /** It starts or attaches a session of a tmux server of its own (`-L` or `-S`): an attach of creds goes to the default server, so it would be another session. */
   | { readonly kind: 'own-socket' };

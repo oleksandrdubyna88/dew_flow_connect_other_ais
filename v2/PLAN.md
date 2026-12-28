@@ -295,7 +295,7 @@ accepted findings are in the SPECs and the tasks. **The owner approved the plan 
 the lead gave it; ledger entry 3.1). **It was started** on 2026-12-02 at 20:56 +0100 (hour 0). The owner also
 answered the five questions of the planner («1 да, 2 да, 3 да, 4 нет, 5 да»); the answers are in the SPECs and in
 section 7 of the budget, with the checklist of what the owner does before hour 0. The limit of the owner for an epoch
-is 50 hours of wall clock (2026-12-02); the plan ended at hour 35.75 with a reserve of 10 hours.
+is 50 hours of wall clock (2026-12-02); the plan estimated hour 35.75 with a reserve of 10 hours; the epoch ran far longer (about 240 wall-clock hours by 2026-12-12, mostly waiting) under the owner-approved exception in [section 0 of the budget](epoch-4/BUDGET.md#0-the-50-hour-limit-and-e2-owner-2026-12-12).
 
 - The budget, the lanes, the critical path and the list "Cut to fit": [epoch-4/BUDGET.md](epoch-4/BUDGET.md).
 - E1 AskUserQuestion hook (MVP): [SPEC](epoch-4/e1-ask-hook/SPEC.md), 5 stories, 14 tasks.

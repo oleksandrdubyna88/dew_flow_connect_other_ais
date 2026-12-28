@@ -213,7 +213,7 @@ const textLeaf = (entry: Entry, reason: string): TextLeaf => ({ kind: 'text', id
 
 const UNNAMED = 'The saved command starts tmux without a session name, so coai cannot tell which session it is.';
 const OWN_SOCKET = 'The saved command uses a tmux server of its own (-L or -S), which coai cannot ask creds for, so it offers no action: a session of the same name on the default server is another one.';
-const UNREADABLE_COMMAND = 'The saved command has a quote or a backslash that is not closed, so coai does not read it and offers no action. Close the quote in the saved entry.';
+const UNREADABLE_COMMAND = 'coai cannot read the saved command (a quote or a backslash that is not closed, or a stray semicolon), so it offers no action. Correct the command in the saved entry.';
 /** Why a saved command that names no session that coai can open has no action. */
 const NO_ACTION: Readonly<Record<Exclude<TmuxReading['kind'], 'named'>, string>> = { none: UNNAMED, unnamed: UNNAMED, unreadable: UNREADABLE_COMMAND, 'own-socket': OWN_SOCKET };
 const NOT_A_CREDS_NAME = 'This name is not a creds terminal name.';
