@@ -9,7 +9,7 @@ import type { Clock } from './credsMcpSession';
  * drives the delays by hand and waits no real second.</p>
  *
  * <ul>
- *   <li><b>A drop</b> (a close with exit code {@link DROP_CODE}, which {@link classifyClose} calls `drop`) asks for an attach after 1, 2, 4, 8, 16, 30 and 60 s, then 60 s again; at most
+ *   <li><b>A drop</b> (a close with exit code {@link DROP_CODE}, or {@link WINDOWS_DROP_CODE} on Windows, which {@link classifyClose} calls `drop`) asks for an attach after 1, 2, 4, 8, 16, 30 and 60 s, then 60 s again; at most
  *       {@link MAX_TRIES} tries; after the last one fails there is ONE message ({@link giveUpMessage}) and no more tries.</li>
  *   <li><b>An attach that fails before a terminal opens</b> counts as a try when a retry could mend it (a deadline, a child of creds that ended), and the next try comes by the same backoff and
  *       the same limit. One that no retry mends (a refusal or a decline, a cancel, no creds MCP, an older creds, a session that is gone) is `stopped`: the tries end at once and ONE message ({@link stoppedMessage})
@@ -29,8 +29,17 @@ export const MAX_TRIES = 10;
 /** A session that stayed alive this long has held: the count of tries is reset. */
 export const ALIVE_RESET_MS = 30_000;
 
-/** ssh's own exit code for a connection that could not be made or was lost; the one number that is a drop. */
+/** ssh's own exit code for a connection that could not be made or was lost. */
 export const DROP_CODE = 255;
+
+/**
+ * The code the editor reports on Windows when the connection of OpenSSH's ssh.exe is lost: measured on the owner's Windows on 2026-12-28 (the
+ * server ended the ssh session of a saved session, and the terminal closed with "exit code: -1", not 255). The same drop as {@link DROP_CODE}.
+ */
+export const WINDOWS_DROP_CODE = -1;
+
+/** Whether a number is a lost connection: 255, or -1 from ssh.exe on Windows. */
+export const isDropCode = (code: number): boolean => code === DROP_CODE || code === WINDOWS_DROP_CODE;
 
 /** What a close of the session's terminal looks like to the caller (`vscode.TerminalExitStatus`, read by the caller; no editor type here). */
 export interface CloseInfo {
@@ -42,12 +51,12 @@ export interface CloseInfo {
   readonly removed?: boolean;
 }
 
-/** How a close is read: `failed` is a number that is neither 0 nor 255 (ssh or tmux ended with an error that a retry would not mend). */
+/** How a close is read: `failed` is a number that is neither 0 nor a drop code (ssh or tmux ended with an error that a retry would not mend). */
 export type CloseKind = 'drop' | 'clean' | 'person' | 'removed' | 'failed' | 'no-signal';
 
 /**
  * Reads a close by the exit code of the session terminal, whose process is ssh (creds plan sections 1 and 6.2). A close by the person or of a removed session is never a drop; code 0 is a
- * clean end (tmux detached or exited); code 255 is a lost connection, the only drop; any other number is a failure, and no retry is made for it (attach-only on a session the host
+ * clean end (tmux detached or exited); code 255 (or -1 from ssh.exe on Windows) is a lost connection, the only drop; any other number is a failure, and no retry is made for it (attach-only on a session the host
  * does not have ends with tmux's 1: trying again would end the same way). A close that carries no number is no signal.
  */
 export function classifyClose(info: CloseInfo): CloseKind {
@@ -71,13 +80,13 @@ function codeKind(code: number | undefined): CloseKind {
     return 'no-signal';
   }
 
-  return code === DROP_CODE ? 'drop' : 'failed';
+  return isDropCode(code) ? 'drop' : 'failed';
 }
 
 /** The reason that is said for a code that is not a drop: the one number whose meaning is known, and a plain line for the rest. */
 const reasonOf = (code: number): string => (code === 1
   ? 'tmux answers 1 when the host has no such session (it may have been restarted), and ssh answers 1 for some of its own errors.'
-  : 'ssh or tmux ended with an error that is not a lost connection (that is 255).');
+  : 'ssh or tmux ended with an error that is not a lost connection (that is 255, or -1 on Windows).');
 
 /** The reason for 127 when the open sent a `start`: creds ran `claude` and the login shell of the host did not find it. */
 const NO_CLAUDE = 'Claude Code (“claude”) was not found on the host: it is not on the PATH of the host\'s login shell. Install it there, or put it on that PATH, and try again.';
@@ -94,7 +103,7 @@ export function reasonFor(code: number, started: boolean): string {
   return started ? NO_CLAUDE : NO_PROGRAM;
 }
 
-/** The ONE message after a close with a code that is neither 0 nor 255: no try is made, and the way out is named. `started` is whether the open asked for Claude Code. */
+/** The ONE message after a close with a code that is neither 0 nor a drop code: no try is made, and the way out is named. `started` is whether the open asked for Claude Code. */
 export const endedMessage = (label: string, code: number, started = false): string =>
   `The session “${label}” ended with exit code ${code}, so it is not attached again by itself. ${reasonFor(code, started)} Use “Attach” on its node when the cause is gone.`;
 

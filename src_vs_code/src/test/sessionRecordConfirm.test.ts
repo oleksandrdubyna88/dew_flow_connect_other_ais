@@ -100,7 +100,7 @@ test('a terminal that creds only showed (reused) confirms at once', async () => 
 });
 
 test('a terminal that ends with a failing number before the confirm time drops the record and says why: 255 ssh could not connect, 127 claude was not found, any other number with its code', async () => {
-  for (const [code, words] of [[255, /ssh/u], [127, /Claude Code/u], [1, /exit code 1\b/u], [2, /exit code 2\b/u]] as const) {
+  for (const [code, words] of [[255, /ssh/u], [-1, /ssh/u], [127, /Claude Code/u], [1, /exit code 1\b/u], [2, /exit code 2\b/u]] as const) {
     const r = rig();
     r.records.start({ record: RECORD, reused: false, started: true }, TERMINAL);
 

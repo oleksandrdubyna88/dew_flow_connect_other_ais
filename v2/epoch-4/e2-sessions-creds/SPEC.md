@@ -202,7 +202,7 @@ These notes follow the creds change (creds repository PR 445, `PLAN_open_termina
 
 - Attach (section E) is `creds_open_terminal` of the HOST entry with `session` and `sessionMode`; the terminal is titled `Creds SSH: [folder / ]<entry> [<session>]`, and the editor's terminal is found by the `terminal` of the answer. The terminal is transient: its process is ssh and it closes with ssh's exit code.
 - Resume (section E): the id of the Claude session is the `resume` field of the structured `start` of the call (a new session runs `claude --resume <id>`; an existing session is only attached). The id follows the one order of section E (the id read, then the record's, then the saved command's), else none, and the message says so. Nothing is sent as a command string.
-- Reconnect (section F): the signal is the exit code of the session terminal (255 a drop; 0 a clean end; 127 after a start: claude was not found, said and not retried; any other code is said and not retried). The reconnect is `attach-only` and sends no start. Rule R1 does not apply (owner decision 2026-12-05).
+- Reconnect (section F): the signal is the exit code of the session terminal (255 a drop, and -1 too: the code the editor reports for ssh.exe on Windows when the connection is lost, measured in the owner's pass of 2026-12-28; 0 a clean end; 127 after a start: claude was not found, said and not retried; any other code is said and not retried). The reconnect is `attach-only` and sends no start. Rule R1 does not apply (owner decision 2026-12-05).
 - An older creds (no `session`, no `start`, or a window that did not start Claude) is the state "update creds" and never a half-working attach.
 
 ## Re-review 2026-12-12 (after ledger entry 3.2): the accepted findings, and where each one is

@@ -198,8 +198,11 @@ test('exit code 0, a close by the person and a removed session never start a try
 
 test('the exit code of ssh is the signal (creds plan: the terminal of a session call is ssh itself): 255 is a drop, 0 a clean end, any other number a failure with no try, no number no signal', () => {
   assert.equal(classifyClose({ code: 255, byPerson: false }), 'drop');
+  // ssh.exe on Windows: the owner's pass of 2026-12-28 cut the connection on the server and the terminal closed with -1.
+  assert.equal(classifyClose({ code: -1, byPerson: false }), 'drop');
+  assert.equal(classifyClose({ code: -1, byPerson: true }), 'person');
   assert.equal(classifyClose({ code: 0, byPerson: false }), 'clean');
-  for (const code of [1, 2, 127, 130, 254, 256]) {
+  for (const code of [1, 2, 127, 130, 254, 256, -2]) {
     assert.equal(classifyClose({ code, byPerson: false }), 'failed', `code ${code}`);
   }
   assert.equal(classifyClose({ code: undefined, byPerson: false }), 'no-signal');

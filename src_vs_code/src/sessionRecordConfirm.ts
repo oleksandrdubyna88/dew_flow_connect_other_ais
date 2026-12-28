@@ -1,6 +1,6 @@
 import type { Clock } from './credsMcpSession';
 import { uniqueTitleMatch, type TitleHost } from './credsSessionContract';
-import { reasonFor } from './sessionReconnect';
+import { isDropCode, reasonFor } from './sessionReconnect';
 import type { SavedRecord } from './sessionRecords';
 import type { TerminalLike, TerminalWindow } from './sessionsReconnector';
 
@@ -80,8 +80,8 @@ export interface ConfirmDeps {
   readonly confirmMs?: number;
 }
 
-/** The reason of a failing number for a new session. 255 is ssh's own: it could not connect, or the connection was lost. */
-const reasonOf = (code: number, started: boolean): string => (code === 255 ? 'ssh could not connect to the host, or the connection was lost.' : reasonFor(code, started));
+/** The reason of a failing number for a new session. 255 (-1 from ssh.exe on Windows) is ssh's own: it could not connect, or the connection was lost. */
+const reasonOf = (code: number, started: boolean): string => (isDropCode(code) ? 'ssh could not connect to the host, or the connection was lost.' : reasonFor(code, started));
 
 /** The ONE message when a record is dropped: the session is not saved, and why. */
 export const droppedMessage = (name: string, code: number, started: boolean): string =>
