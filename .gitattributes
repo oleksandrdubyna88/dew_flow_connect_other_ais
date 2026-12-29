@@ -95,3 +95,6 @@ src_mcp/tests/fixtures/coder-prompts/** text eol=lf
 # The BA's output schema is embedded the same way.
 shared/coder-report.schema.json text eol=lf
 shared/ba-output.schema.json text eol=lf
+
+# Written by the gate page builder and run by the DOM-shim suite (issue #1174): the srcdoc frames inside are LF text.
+src_vs_code/src/test/fixtures/gate-*.html text eol=lf

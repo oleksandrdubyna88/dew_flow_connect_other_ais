@@ -60,6 +60,9 @@
     <!-- The model names a role job may launch with (epoch 3 E1 s4): claude 2.1.330 runs its DEFAULT model and bills it for an unknown name, so the router refuses a name that is not here
          before any launch. Embedded for the reason the files above are; RoleModelNames refuses to start without it. -->
     <EmbeddedResource Include="..\..\shared\role-model-names.json" LogicalName="CoaiMcp.Core.role-model-names.json" />
+
+    <!-- The gate viewer kit (issue #1174): the CSS and scripts every design and architecture gate page carries, allowed by their hashes in the page CSP. Embedded for the reason the files above are: a published binary has no shared/ folder. -->
+    <EmbeddedResource Include="..\..\shared\gate-kit\*" LogicalName="CoaiMcp.Core.gate-kit.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

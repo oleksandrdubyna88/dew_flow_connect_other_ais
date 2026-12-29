@@ -21,7 +21,7 @@
       "stage": "result",
       "programmingTask": true,
       "prompts": [
-        { "id": "conventions", "label": "Conventions", "purpose": "Only the rules this project wrote down — CLAUDE.md, AGENTS.md, GEMINI.md, .claude/rules. A convention the reviewer believes in but the project never wrote is not a finding." }
+        { "id": "conventions", "label": "Conventions", "purpose": "Only written rules — this project's own (CLAUDE.md, AGENTS.md, GEMINI.md, .claude/rules) and the shared conventions coai hands the round, applied only where they fit; a shared rule that does not fit is not a finding. A convention the reviewer believes in but nobody wrote is not a finding." }
       ]
     },
     {

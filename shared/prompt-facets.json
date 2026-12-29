@@ -80,6 +80,7 @@
     "tool:start_work": "roles",
     "tool:work_status": "roles",
     "tool:work_cancel": "roles",
-    "tool:roles": "roles"
+    "tool:roles": "roles",
+    "tool:conventions": "gates"
   }
 }

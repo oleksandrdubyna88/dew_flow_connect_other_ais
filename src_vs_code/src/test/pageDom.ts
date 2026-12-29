@@ -11,8 +11,8 @@ import { pageTree, PageNode } from './pageTree';
  *
  * <p><b>Stricter than a browser, never more permissive</b> (`testing.md`): a selector this DOM does not
  * understand THROWS rather than matching nothing, so a page that starts using one fails its test instead of passing
- * it on an empty list. What it understands: a tag, `#id`, `.class`, `[attr]` and `[attr="value"]`, compounded, with no
- * combinators. `pageDom.test.ts` holds it to that, and to the null for an absent id.</p>
+ * it on an empty list. What it understands: a tag, `#id`, `.class`, `[attr]` and `[attr="value"]`, compounded, joined by the descendant
+ * (space) and child (`>`) combinators, and in comma lists (the gate kit's selectors, issue #1174). `pageDom.test.ts` holds it to that, and to the null for an absent id.</p>
  */
 
 type Listener = (event: DomEvent) => void;
@@ -23,6 +23,8 @@ export interface DomEvent {
   readonly target: DomElement;
   defaultPrevented: boolean;
   preventDefault(): void;
+  /** What an event carries beyond these — a key, a pointer position, a wheel delta — as {@link DomDocument.dispatch} was given it. */
+  readonly [field: string]: unknown;
 }
 
 /** What a selector asks: a tag, and attribute tests. */
@@ -54,6 +56,68 @@ export function compound(selector: string): Compound {
   }
 
   return { tag, tests };
+}
+
+/** One compound of a chain, and whether it is joined to the one before it by `>` (a child) rather than a space (any descendant). */
+interface Step {
+  readonly compound: Compound;
+  readonly child: boolean;
+}
+
+/** The words of one selector of a list: compounds and `>`, a quoted attribute value kept whole. */
+function words(text: string): string[] {
+  const found: string[] = [];
+  let word = '';
+  let quoted = false;
+  for (const c of text) {
+    if (c === '"') {
+      quoted = !quoted;
+    }
+    if (!quoted && (c === '>' || /\s/.test(c))) {
+      if (word.length > 0) { found.push(word); }
+      word = '';
+      if (c === '>') { found.push('>'); }
+      continue;
+    }
+    word += c;
+  }
+  if (word.length > 0) { found.push(word); }
+
+  return found;
+}
+
+/** A selector list, parsed: each selector a chain of compounds — or a refusal naming what this DOM will not pretend to understand. */
+export function selectorList(selector: string): Step[][] {
+  return selector.split(',').map((one) => {
+    const steps: Step[] = [];
+    let child = false;
+    for (const word of words(one)) {
+      if (word === '>') {
+        if (steps.length === 0 || child) {
+          throw new Error(`pageDom does not understand the selector "${selector}" — a ">" needs a compound on each side`);
+        }
+        child = true;
+        continue;
+      }
+      steps.push({ compound: compound(word), child });
+      child = false;
+    }
+    if (steps.length === 0 || child) {
+      throw new Error(`pageDom was asked for an empty or unfinished selector "${selector}"`);
+    }
+
+    return steps;
+  });
+}
+
+/** A layout box: this DOM lays nothing out, so every element answers the box a test gave it, or nothing. */
+export interface DomRect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 const VOID = new Set(['input', 'br', 'meta', 'img', 'hr', 'link', 'col', 'area', 'base', 'source', 'wbr']);
@@ -100,6 +164,19 @@ export class DomElement {
   private typed: string | undefined;
   readonly style: Record<string, string> = {};
   indeterminate = false;
+  /** Layout this DOM does not compute: zero until a test sets it, as a page in a hidden frame would read. */
+  clientWidth = 0;
+  clientHeight = 0;
+  scrollWidth = 0;
+  scrollHeight = 0;
+  offsetWidth = 0;
+  offsetHeight = 0;
+  scrollLeft = 0;
+  scrollTop = 0;
+  /** The box {@link DomElement.getBoundingClientRect} answers. */
+  box: DomRect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  /** The pointer ids {@link DomElement.setPointerCapture} took. */
+  readonly captured: number[] = [];
   /** The element and everything in it, as markup — and the one view of its content that an assertion prints and compares (see {@link unlisted}). */
   declare readonly outerHTML: string;
 
@@ -144,6 +221,24 @@ export class DomElement {
 
   set className(value: string) { this.setAttribute('class', value); }
 
+  /** The class attribute as a set of words, as the browser's `classList` is. */
+  get classList(): { add(name: string): void; remove(name: string): void; toggle(name: string, on?: boolean): boolean; contains(name: string): boolean } {
+    const words = (): string[] => this.className.split(/\s+/).filter((word) => word.length > 0);
+    const write = (next: string[]): void => { this.className = next.join(' '); };
+    const contains = (name: string): boolean => words().includes(name);
+
+    return {
+      add: (name) => { if (!contains(name)) { write([...words(), name]); } },
+      remove: (name) => { write(words().filter((word) => word !== name)); },
+      toggle: (name, on) => {
+        const want = on ?? !contains(name);
+        write(want ? [...words().filter((word) => word !== name), name] : words().filter((word) => word !== name));
+        return want;
+      },
+      contains,
+    };
+  }
+
   get children(): DomElement[] { return this.childNodes.filter((node): node is DomElement => node instanceof DomElement); }
 
   get value(): string {
@@ -158,6 +253,11 @@ export class DomElement {
   }
 
   set value(next: string) {
+    if (this.tag === 'option') {
+      // As a browser does: an option's value IS its value attribute.
+      this.setAttribute('value', String(next));
+      return;
+    }
     if (this.tag !== 'select') {
       this.typed = String(next);
       return;
@@ -229,9 +329,31 @@ export class DomElement {
   }
 
   matches(selector: string): boolean {
-    const wanted = compound(selector);
+    return selectorList(selector).some((steps) => this.ends(steps, steps.length - 1));
+  }
 
+  private is(wanted: Compound): boolean {
     return (wanted.tag === '' || wanted.tag === this.tag) && wanted.tests.every((one) => this.passes(one));
+  }
+
+  /** Whether this element is step `at` of a chain whose earlier steps its ancestors are. */
+  private ends(steps: readonly Step[], at: number): boolean {
+    if (!this.is(steps[at]!.compound)) {
+      return false;
+    }
+    if (at === 0) {
+      return true;
+    }
+    if (steps[at]!.child) {
+      return this.parent?.ends(steps, at - 1) ?? false;
+    }
+    for (let up = this.parent; up !== undefined; up = up.parent) {
+      if (up.ends(steps, at - 1)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private passes(test: { readonly name: string; readonly value?: string; readonly word?: boolean }): boolean {
@@ -244,7 +366,7 @@ export class DomElement {
   }
 
   querySelectorAll(selector: string): DomElement[] {
-    compound(selector);
+    selectorList(selector);
 
     return this.descendants().filter((node) => node.matches(selector));
   }
@@ -260,6 +382,14 @@ export class DomElement {
   addEventListener(type: string, listener: Listener): void {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
+
+  removeEventListener(type: string, listener: Listener): void {
+    this.listeners.set(type, (this.listeners.get(type) ?? []).filter((one) => one !== listener));
+  }
+
+  getBoundingClientRect(): DomRect { return this.box; }
+
+  setPointerCapture(pointerId: number): void { this.captured.push(pointerId); }
 
   /** This element's own listeners for an event — the document runs them on the way up. */
   hear(event: DomEvent): void {
@@ -309,6 +439,10 @@ export class DomDocument {
 
   get body(): DomElement | null { return this.querySelector('body'); }
 
+  get documentElement(): DomElement | null { return this.querySelector('html'); }
+
+  createTextNode(text: string): DomText { return new DomText(String(text)); }
+
   /** A new element, in no tree until a page appends it — what a page that BUILDS its nodes needs. */
   createElement(tag: string): DomElement { return new DomElement(this, tag.toLowerCase()); }
 
@@ -325,9 +459,9 @@ export class DomDocument {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
 
-  /** An event at `target`: its own listeners and every ancestor's, then the document's. */
-  dispatch(type: string, target: DomElement): DomEvent {
-    const event: DomEvent = { type, target, defaultPrevented: false, preventDefault() { event.defaultPrevented = true; } };
+  /** An event at `target`, carrying `fields` too: its own listeners and every ancestor's, then the document's. */
+  dispatch(type: string, target: DomElement, fields: Readonly<Record<string, unknown>> = {}): DomEvent {
+    const event: DomEvent = { ...fields, type, target, defaultPrevented: false, preventDefault() { event.defaultPrevented = true; } };
     for (let at: DomElement | undefined = target; at !== undefined; at = at.parent) { at.hear(event); }
     for (const listener of this.listeners.get(type) ?? []) { listener(event); }
 

@@ -22,7 +22,7 @@ Target: the released **extension** version — `--target 0.33.1`. The MCP binary
 Last verified: 2026-12-12 · extension **2.5.0** (released: `extension-v2.5.0` on d563af04, release PR #1113; release run
 48976160829 green) · mcp **2.2.0** (released: `mcp-v2.2.0` on 11d2565e, release PR #1112; release run 48976161573 green) ·
 server **0.16.3** unchanged. Run locally: `MCP_VERSION=2.2.0 SERVER_VERSION=0.16.3 node
-.agents/conventions/tools/post-deploy-check.mjs --target 2.5.0`; the first run, at 18:38:20 UTC on 2026-12-12, printed
+scripts/post-deploy-check.mjs --target 2.5.0`; the first run, at 18:38:20 UTC on 2026-12-12, printed
 every automated item PASS, so no retry was needed for the Marketplace. The checker numbers the rows by position and the
 table does not, so its `PASS 1`, `PASS 2`, `PASS 5`, `PASS 8` and `PASS 9` are the table's items 1, 2, 7, 9 and 10. The
 released vsix (`connect-other-ais-2.5.0.vsix`, sha256 `fe55cdd94e57e76b4f7b7d1671081e13be2217162a27f171f7878b99989b4482`)
@@ -36,7 +36,7 @@ with two consultants was made for this record.
 Previously verified: 2026-12-11 · extension **2.4.0** (released: `extension-v2.4.0` on 85c5afb3, release PR #1108; release run
 48775390262 green) · mcp **2.1.0** (released: `mcp-v2.1.0` on 5b7ae2ee, release PR #1056; release run 48775390100 green) ·
 server **0.16.3** unchanged. Run locally: `MCP_VERSION=2.1.0 SERVER_VERSION=0.16.3 node
-.agents/conventions/tools/post-deploy-check.mjs --target 2.4.0`; at 12:28:54 UTC on 2026-12-11 it printed every
+scripts/post-deploy-check.mjs --target 2.4.0`; at 12:28:54 UTC on 2026-12-11 it printed every
 automated item PASS: `PASS 1`, `PASS 2`, `PASS 6`, `PASS 9` and `PASS 10`. The released vsix
 (`connect-other-ais-2.4.0.vsix`, sha256 `4900c1d90a022b4de204be431fddc5609f3238d52f732ec4e4d38544b6b6661b`) was downloaded
 from the release and opened: its `package.json` says 2.4.0, and `dist/modules/pages.js` holds `--plan-tree`,
@@ -51,7 +51,7 @@ the table were not run (the checker numbers the rows by position, so its `PASS 6
 Previously verified: 2026-12-04 · extension **2.3.0** (released: `extension-v2.3.0` on 373255f9, cut by a release-please
 dispatch after release PR #1073; release run 47304211366 green, Marketplace publish at 09:17:18 UTC) · mcp **2.0.0**
 unchanged · server **0.16.3** served by the box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node
-.agents/conventions/tools/post-deploy-check.mjs --target 2.3.0`. The first run printed `FAIL 2 — marketplace serves
+scripts/post-deploy-check.mjs --target 2.3.0`. The first run printed `FAIL 2 — marketplace serves
 2.2.0` (the Marketplace's own delay); polled each minute, the Marketplace served 2.3.0 at 09:27 UTC, and at 09:27:52 UTC
 the check printed every automated item PASS: `PASS 1`, `PASS 2`, `PASS 6`, `PASS 9` and `PASS 10`. The released vsix
 (`connect-other-ais-2.3.0.vsix`, sha256 `ecf45ff7625e3ec23746ed7b2df1beaff427d100ab83f3cb70412f59e9483b82`) is installed in
@@ -63,7 +63,7 @@ were not run (the checker numbers the rows by position, so its `PASS 6` is the t
 
 Previously verified: 2026-11-27 · extension **2.2.0** (released: `extension-v2.2.0` on 6a491ad9, cut by a release-please
 dispatch after release PR #1067; release run 46063446566 green) · mcp **2.0.0** unchanged · server **0.16.3** served by the
-box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node .agents/conventions/tools/post-deploy-check.mjs --target
+box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node scripts/post-deploy-check.mjs --target
 2.2.0`, re-run each minute until the Marketplace served 2.2.0; at 20:39:01 UTC it printed every automated item PASS:
 `PASS 1`, `PASS 2`, `PASS 6`, `PASS 9` and `PASS 10`. The released vsix (`connect-other-ais-2.2.0.vsix`, sha256
 `2fbe1adf8a0f4dce1b93abeeaebd8056285fac683c8298a0d87d77f95c7398b4`) was opened: `package.json` says 2.2.0, and
@@ -74,7 +74,7 @@ items 3, 4, 5, 7, 8, 11 and 12 were not run.
 
 Previously verified: 2026-11-27 · extension **2.1.1** (released: `extension-v2.1.1` on 5801b846, cut by a release-please
 dispatch after release PR #1063; release run 46000027336 green) · mcp **2.0.0** unchanged · server **0.16.3** served by the
-box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node .agents/conventions/tools/post-deploy-check.mjs --target
+box. Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node scripts/post-deploy-check.mjs --target
 2.1.1`. The first run printed `FAIL 2 — marketplace serves 2.1.0` (the Marketplace's own delay); re-run each minute, it
 printed every automated item PASS at 12:49:19 UTC: `PASS 1`, `PASS 2`, `PASS 6`, `PASS 9` and `PASS 10`. The released
 vsix (`connect-other-ais-2.1.1.vsix`, sha256 `974865d69205b8b486b70d5e35bd3fc95f687274f971afe1c210d5e474428c2e`) was
@@ -86,7 +86,7 @@ Previously verified: 2026-11-27 · extension **2.1.0** (released: `extension-v2.
 dispatch after release PR #1057; release run 45934474822, its `extension` job green with "Publish to the Marketplace"; every
 other job skipped, as on an extension-only tag) · mcp **2.0.0** unchanged · server **0.16.3** served by the box (0.16.4 is
 released but not deployed: `SERVER_VERSION=0.16.4` printed `FAIL 10 — 200 {"ok":true,"version":"0.16.3"}`, which is that, not
-this release). Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node .agents/conventions/tools/post-deploy-check.mjs
+this release). Run locally: `MCP_VERSION=2.0.0 SERVER_VERSION=0.16.3 node scripts/post-deploy-check.mjs
 --target 2.1.0`. The first run, at 03:34 UTC, printed `FAIL 2 — marketplace serves 2.0.0` (the Marketplace's own delay);
 re-run each minute, it printed every automated item PASS at 03:42:45 UTC: `PASS 1`, `PASS 2 — marketplace serves 2.1.0`,
 `PASS 6`, `PASS 9` and `PASS 10`. The released vsix (`connect-other-ais-2.1.0.vsix`, sha256
@@ -101,7 +101,7 @@ items 3, 4, 5, 7, 8, 11 and 12 were not run.
 Previously verified: 2026-11-18 · extension **0.88.0** (released: `extension-v0.88.0` on 5b9ab66c, cut by a release-please
 dispatch after release PR #1013; release run 44360357872, its `extension` job green with "Publish to the Marketplace" at
 17:38:57 UTC; every other job skipped, as on an extension-only tag) · mcp **0.66.0** unchanged · server **0.16.3** served
-by the box. Run locally: `MCP_VERSION=0.66.0 SERVER_VERSION=0.16.3 node .agents/conventions/tools/post-deploy-check.mjs
+by the box. Run locally: `MCP_VERSION=0.66.0 SERVER_VERSION=0.16.3 node scripts/post-deploy-check.mjs
 --target 0.88.0`. The first run, at 17:39:18 UTC, printed `PASS 1`, `FAIL 2 — marketplace serves 0.87.0` (the
 Marketplace's own delay), `PASS 6`, `PASS 9` and `PASS 10`. Re-run each minute, it printed every automated item PASS at
 17:46:53 UTC: `PASS 1 — all six RIDs present`, `PASS 2 — marketplace serves 0.88.0`, `PASS 6` (the row labelled 7) —
@@ -128,7 +128,7 @@ target, unchanged. Before the deploy the canary token had expired (`--check-toke
 2026-11-09); the owner pasted a fresh one on 2026-11-18 and `--check-token` said `canary token: accepted`. The claude
 slot answered `OK` to `claude -p` with its own environment (2026-11-17). The deploy's canary said `codex: done`,
 `antigravity: done`, `claude: done`; loopback and public `/api/health` both `{"ok":true,"version":"0.16.3"}`. Run locally:
-`MCP_VERSION=0.66.0 SERVER_VERSION=0.16.3 node .agents/conventions/tools/post-deploy-check.mjs --target 0.87.0`, which
+`MCP_VERSION=0.66.0 SERVER_VERSION=0.16.3 node scripts/post-deploy-check.mjs --target 0.87.0`, which
 printed `PASS 1`, `PASS 2`, `PASS 6` (client-config 200, the catalog 401 without a session), `PASS 9 — all six RIDs
 present` and `PASS 10 — 200 {"ok":true,"version":"0.16.3"}`. In this release: #1006 (the agy read-only hook allows a
 reader only inside the folders it was given) and #1010 (its macOS test fixture). Beyond the table, the plan's own checks
@@ -158,7 +158,7 @@ Manual items 3, 4, 5, 8 and 12 were not run; items 7 and 11 observed on the cana
 
 Previously verified: 2026-11-16 · server **0.16.2** deployed (run 43720859407, 2026-11-15) — the box serves 0.16.2 · mcp
 **0.65.3** released (`mcp-v0.65.3`) · extension **0.87.0** as the target, unchanged. Run locally:
-`MCP_VERSION=0.65.3 SERVER_VERSION=0.16.2 node .agents/conventions/tools/post-deploy-check.mjs --target 0.87.0`, which
+`MCP_VERSION=0.65.3 SERVER_VERSION=0.16.2 node scripts/post-deploy-check.mjs --target 0.87.0`, which
 printed `PASS 1 — all six RIDs present`, `PASS 2 — marketplace serves 0.87.0`, `PASS 6` (the row labelled 7) —
 client-config 200 and the catalog 401 without a session, the expected answer, `PASS 9 — all six RIDs present` and
 `PASS 10 — 200 {"ok":true,"version":"0.16.2"}`, and ended "every automated item passed". An earlier run on 2026-11-15
@@ -179,7 +179,7 @@ record is that session's). Before the deploy, both host credentials were tested 
 was accepted by https://coai.remsoft.dev, and `claude -p` with the claude slot's own environment and `claude.token`
 answered `OK`. The deploy's canary ran one real review per configured vendor: `codex: done`, `antigravity: done`,
 `claude: done`; the rollback step was skipped. Run locally:
-`MCP_VERSION=0.65.1 SERVER_VERSION=0.16.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.87.0`. The
+`MCP_VERSION=0.65.1 SERVER_VERSION=0.16.0 node scripts/post-deploy-check.mjs --target 0.87.0`. The
 first run, minutes after the extension's publish, printed `FAIL 2 — marketplace serves 0.86.0` (the Marketplace's own
 delay; it served 0.87.0 at 17:34 UTC) and every other automated item PASS. The second run, 17:35 UTC, printed `PASS 1 —
 all six RIDs present`, `PASS 2 — marketplace serves 0.87.0`, `PASS 6` (the row labelled 7, "up but refuses everything";
@@ -195,7 +195,7 @@ ingest server **bugs 0.6.0** was deployed the same day (run 43269085878) — the
 Also verified: 2026-11-12 · extension **0.87.0** (released: `extension-v0.87.0` on 4efa0a90, release run 43268314149,
 its `extension` job green with "Publish to the Marketplace" at 17:23 UTC; every other job skipped, as on an
 extension-only tag) · mcp **0.65.1** unchanged · server **0.16.0** served by the box. Run locally:
-`MCP_VERSION=0.65.1 SERVER_VERSION=0.16.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.87.0`. The
+`MCP_VERSION=0.65.1 SERVER_VERSION=0.16.0 node scripts/post-deploy-check.mjs --target 0.87.0`. The
 first run, minutes after the publish, printed `PASS 1`, `FAIL 2 — marketplace serves 0.86.0`, `PASS 6`, `PASS 9` and
 `PASS 10`. The check was re-run each minute and printed every automated item PASS at 17:34:45 UTC, about 11 minutes
 after the publish (the Marketplace's own delay). The released vsix (`connect-other-ais-0.87.0.vsix`, sha256
@@ -210,7 +210,7 @@ Previously verified: 2026-11-11 · extension **0.86.0** (released: `extension-v0
 its `extension` job green with "Publish to the Marketplace"; every other job skipped, as on an extension-only tag) · mcp
 **0.65.1** unchanged · the box served server **0.15.0** at the time of the check: the 0.16.0 tag and release exist, its
 deploy belongs to another session and had not run yet. Run locally:
-`MCP_VERSION=0.65.1 SERVER_VERSION=0.16.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.86.0`. The
+`MCP_VERSION=0.65.1 SERVER_VERSION=0.16.0 node scripts/post-deploy-check.mjs --target 0.86.0`. The
 first run, minutes after the publish, printed `PASS 1`, `FAIL 2 — marketplace serves 0.85.0`, `PASS 6`, `PASS 9` and
 `FAIL 10 — 200 {"ok":true,"version":"0.15.0"}`. Item 2 was re-run each minute and printed `PASS 2` after 15 minutes, the
 Marketplace's own delay; item 10 is the server deploy above, not this release. The released vsix
@@ -227,7 +227,7 @@ published — its draft stays, the tag never moved) · server **0.15.0** deploye
 marketplace serves 0.85.0`, `PASS 6` — client-config answered 200 and the catalog answered 401 without a session, the
 expected answer, `PASS 9 — all six RIDs present`, `PASS 10 — 200 {"ok":true,"version":"0.15.0"}`; the checker ended
 "every automated item passed". Run locally:
-`MCP_VERSION=0.65.1 SERVER_VERSION=0.15.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.85.0`. Manual
+`MCP_VERSION=0.65.1 SERVER_VERSION=0.15.0 node scripts/post-deploy-check.mjs --target 0.85.0`. Manual
 items **7 and 11 observed** on the deploy's own canary — one real review per configured vendor: `codex: done`,
 `antigravity: done`, `claude: done`. **Item 3 happened on the box, and the canary caught it.** Two earlier 0.15.0 deploys
 were stopped and rolled back by the host itself, so the box kept serving 0.14.1: run 42371199645 (2026-11-07) at the
@@ -249,7 +249,7 @@ PASS as the checker printed them: `PASS 1 — all six RIDs present`, `PASS 2 —
 row labelled 7) — client-config answered 200 and the catalog answered 401 without a session, the expected answer,
 `PASS 9 — all six RIDs present`, `PASS 10 — 200 {"ok":true,"version":"0.14.0"}`; the checker ended "every automated item
 passed". Run locally:
-`MCP_VERSION=0.61.0 SERVER_VERSION=0.14.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.81.0`. Manual
+`MCP_VERSION=0.61.0 SERVER_VERSION=0.14.0 node scripts/post-deploy-check.mjs --target 0.81.0`. Manual
 item **8 observed** (the binary the extension spawns is the 0.61.0 one, started after the Update), and the deploy's own
 canary ran one real review per configured vendor: `codex: done`, `antigravity: done`, `claude: done`. The local
 `providers` probe found every enabled vendor's CLI with its own sign-in; it warns that Kimi is now **2.2.0**, a version
@@ -264,7 +264,7 @@ checker), and the catalog answered 401 without a session — the expected answer
 `403 HTTPS required`,
 `PASS 9 — all six RIDs present`, `PASS 10 — 200 {"ok":true,"version":"0.13.1"}`; the checker printed `MANUAL` for items 3,
 4, 5, 7, 8, 11 and 12 (its own numbering, by position) and ended "every automated item passed". Run locally:
-`MCP_VERSION=0.60.1 SERVER_VERSION=0.13.1 node .agents/conventions/tools/post-deploy-check.mjs --target 0.80.1`. Manual
+`MCP_VERSION=0.60.1 SERVER_VERSION=0.13.1 node scripts/post-deploy-check.mjs --target 0.80.1`. Manual
 items **8 and 11 observed** on the deploy's own canary — one real review per configured vendor: `codex: done`,
 `antigravity: done`, `claude: done`; manual items 3, 4, 5, 7 and 12 were not run. **The live gauge read (round counter,
 story 6.1a):** the codex gauge was read one second after the canary's codex job — 10 % of the 10 080-minute window,
@@ -276,7 +276,7 @@ plan promoted to the "every round is counted" plan).
 
 Previously verified: 2026-10-16 · mcp **0.58.0** and extension **0.78.0** (released) · server **0.12.0** deployed — the box
 serves 0.12.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them. Run locally:
-`MCP_VERSION=0.58.0 SERVER_VERSION=0.12.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.78.0`. The
+`MCP_VERSION=0.58.0 SERVER_VERSION=0.12.0 node scripts/post-deploy-check.mjs --target 0.78.0`. The
 `mcp-v0.58.0` release run needed one rerun: its win-x64 job was cancelled at its 30-minute limit, the rerun of that job
 alone passed, and the draft then published with all six platforms. The `extension-v0.78.0` release run succeeded. In
 these: #837 and #841 (`review_plan` reads a committed plan, proves the reviewers got it whole, and records what it
@@ -294,7 +294,7 @@ Manual items 4, 5, 7 and 12 were not run.
 Previously verified: 2026-10-16 · mcp **0.57.0** and extension **0.77.0** (released) · server **0.12.0** deployed — the box
 serves 0.12.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them. Item 2 passed on the seventh minute,
 after the Marketplace's known lag. Manual items 3, 4, 5, 7, 8, 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.57.0 SERVER_VERSION=0.12.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.77.0`. The
+`MCP_VERSION=0.57.0 SERVER_VERSION=0.12.0 node scripts/post-deploy-check.mjs --target 0.77.0`. The
 `mcp-v0.57.0` and `extension-v0.77.0` release runs succeeded. They contain #817 (Kimi Code as a reviewer on the
 person's own sign-in, the extension row with install and update per OS, and the usage line naming the model that ran)
 and #834 (docs only). Live, on a build of #817's branch: a plan round and a code round with a Kimi row both reached
@@ -304,7 +304,7 @@ live; the owner runs them.
 Previously verified: 2026-10-15 · mcp **0.56.0** and extension **0.76.0** (released) · server **0.12.0** deployed — the box
 serves 0.12.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them; item 2 first read 0.75.0 and passed
 on the seventh minute, the Marketplace's known lag; manual items 3, 4, 5, 7, 8, 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.56.0 SERVER_VERSION=0.12.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.76.0`. The
+`MCP_VERSION=0.56.0 SERVER_VERSION=0.12.0 node scripts/post-deploy-check.mjs --target 0.76.0`. The
 `mcp-v0.56.0` and `extension-v0.76.0` release runs succeeded. In these: #823 (Vibe homes under one short root and
 under the path limit, a conversation's second turn, `launch-refused`, a 20-turn cap on consultant launches, private
 `coai-vh`/`coai-vibe` folders, the Vibe homes folder setting), #829 (a code round records the size of its change) and
@@ -319,7 +319,7 @@ KillMode` answers `KillMode=control-group` (the reader containment of the round 
 extra layer), and the ledger `usage.jsonl` holds 27 launches since that deploy, every one carrying a client round id — 3
 distinct rounds, nine launches each, all `clientAttempt: first` — so the server counts rounds by the client's id in live
 traffic (round counter, epics 4–5). Run locally:
-`MCP_VERSION=0.54.0 SERVER_VERSION=0.12.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.74.0`. The
+`MCP_VERSION=0.54.0 SERVER_VERSION=0.12.0 node scripts/post-deploy-check.mjs --target 0.74.0`. The
 `mcp-v0.54.0` run (38633475940) published 12 assets after its win-x64 build was re-run once
 (SecuritySourcesCharacterizationTests — the known two-timer race); `extension-v0.74.0` published its vsix. In these:
 #811 (Mistral Vibe as a consultant and a question-consultant row; consultant homes have a bounded life; the live
@@ -328,7 +328,7 @@ round's two defects fixed — UTF-8 mode, read-only plugin folders).
 Previously verified: 2026-10-13 · mcp **0.53.0** and extension **0.73.0** (released) · server 0.11.0 released, NOT deployed —
 the box serves 0.9.0 · automated items 1, 2, 7, 9 and 10 PASS as the checker printed them; manual items 3, 4, 5, 6, 8,
 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.53.0 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.73.0`. The
+`MCP_VERSION=0.53.0 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.73.0`. The
 `mcp-v0.53.0` run (38454268919) published 12 assets after its osx-x64 build, cancelled once, was re-run; the tag never
 moved. `extension-v0.73.0` published its vsix. In these: #803 (Mistral Vibe as a reviewer — the owned home, the round's
 snapshot, warn-and-run on an unmeasured version, the install buttons on every system).
@@ -336,7 +336,7 @@ snapshot, warn-and-run on an unmeasured version, the install buttons on every sy
 Previously verified: 2026-10-13 · mcp **0.52.2** and extension **0.72.1** (released) · server 0.11.0 released, NOT deployed —
 the box serves 0.9.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them; manual items 3, 4, 5, 7, 8,
 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.52.2 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.72.1`. The
+`MCP_VERSION=0.52.2 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.72.1`. The
 `mcp-v0.52.2` run (38432921841) published 12 assets with no re-run. **`mcp-v0.52.1` was tagged and NOT published**: its
 win-arm64 build failed `AConsultantRunsWithItsRowsOptionsTests.ALocalConsultant_…` (the test wrote into a fixed
 `D:\answers`, and that runner has no D: drive — fixed in #804), so its release stayed a draft and 0.52.2 ships its fixes;
@@ -347,7 +347,7 @@ is told the panel's reasoning effort and ceiling; a cut answer is named; a faile
 Previously verified: 2026-10-13 · mcp **0.51.0** and extension **0.71.0** (released) · server 0.11.0 released, NOT deployed —
 the box serves 0.9.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them; manual items 3, 4, 5, 7, 8,
 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.51.0 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.71.0`. The
+`MCP_VERSION=0.51.0 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.71.0`. The
 `mcp-v0.51.0` run (38381481292) published 12 assets after two of its six builds were re-run: the win-x64 and linux-x64
 test steps failed on timing-only tests (`SecuritySourcesCharacterizationTests` — two 30 s timers race; `CadenceStoreTests`;
 then `AcpClientTests.TheDeadlineEndsAHungAgent_AndItsGrandchild`, widened in #796), the tag never moved. In these: #785
@@ -356,7 +356,7 @@ then `AcpClientTests.TheDeadlineEndsAHungAgent_AndItsGrandchild`, widened in #79
 Previously verified: 2026-10-12 · mcp **0.50.0** and extension **0.71.0** (released) · server 0.11.0 released, NOT deployed —
 the box serves 0.9.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them (item 2 failed twice while
 the Marketplace caught up, then passed); manual items 3, 4, 5, 7, 8, 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.50.0 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.71.0`. The
+`MCP_VERSION=0.50.0 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.71.0`. The
 `mcp-v0.50.0` run (38264270369) published 12 assets; the `extension-v0.71.0` run (38266428555) attached and published
 the vsix. In these: #777 (the Security lane names its reviewers; the server words a stranded pick; no coai-mcp mode
 creates a missing NAMED data folder — writer modes exit 74, an MCP client's launch refuses every tool by name).
@@ -364,7 +364,7 @@ creates a missing NAMED data folder — writer modes exit 74, an MCP client's la
 Previously verified: 2026-10-11 · mcp **0.48.0** and extension **0.69.0** (released) · server 0.11.0 released, NOT deployed —
 the box serves 0.9.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them; manual items 3, 4, 5, 7, 8,
 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.48.0 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.69.0`. The
+`MCP_VERSION=0.48.0 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.69.0`. The
 `mcp-v0.48.0` run (38164976297) published 12 assets; the `extension-v0.69.0` run (38166199162) attached and published
 the vsix, and the Marketplace served 0.69.0 at the first check. In these: paths per side E3 (#760 — a CLI path per
 side, Restore when an older extension's save drops it) and E4 (#764 — a Windows and a WSL field on the Settings
@@ -373,7 +373,7 @@ page), and the round counter's ledger (#761 — one line per paid launch, end ca
 Previously verified: 2026-10-11 · mcp **0.47.0** and extension **0.68.0** (released) · server 0.11.0 released, NOT deployed —
 the box serves 0.9.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them; manual items 3, 4, 5, 7, 8,
 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.47.0 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.68.0`. The
+`MCP_VERSION=0.47.0 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.68.0`. The
 `mcp-v0.47.0` run (38137338999) published 12 assets; the `extension-v0.68.0` run (38141881007) attached and published
 the vsix, and the Marketplace served 0.68.0 at the first check. In these: paths per side E5 (#752 — a missing path of
 this OS said at every start and marked on the Settings page; reader modes never create a missing data folder), E2
@@ -383,7 +383,7 @@ block).
 Previously verified: 2026-10-09 · mcp **0.45.0** (released) · server **0.10.0** released, NOT deployed — the box serves
 0.9.0 · extension 0.65.0 unchanged · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them; manual items
 3, 4, 5, 7, 8, 11 and 12 were not run. Run locally:
-`MCP_VERSION=0.45.0 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.65.0` —
+`MCP_VERSION=0.45.0 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.65.0` —
 `SERVER_VERSION` is the DEPLOYED server, so items 9 and 10 say nothing about 0.10.0. MCP: an Antigravity launch can no
 longer write inside its roots (`coai-reader` agent + the `--agy-hook` allowlist, #716) and lists and searches through
 coai (#712). The `mcp-v0.45.0` run (37953979808) failed first on `coai-mcp (win-x64)` and `(osx-arm64)` — the same
@@ -399,14 +399,14 @@ re-released · automated items 1, 2, 6, 9 and 10 PASS as the checker printed the
 0.65.0 within minutes of the `extension-v0.65.0` run (37947764852, the vsix attached and published). Manual items 3, 4,
 5, 7, 8, 11 and 12 were not run for this release — item 12, a migrated install opening on Models with every old
 reviewer, consultant and chat model, is the one this release adds and is owed by a person on a real upgrade. Run
-locally: `MCP_VERSION=0.44.2 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target
+locally: `MCP_VERSION=0.44.2 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target
 0.65.0`. Extension only: the one Settings page (catalog epic 5), per-model fast mode, api streaming, default phrases.
 
 Previously verified: 2026-10-07 · mcp **0.44.2** (released) · extension 0.64.0 and server 0.9.0 unchanged, not
 re-released · automated items 1, 2, 7, 9 and 10 PASS; manual items 3, 4, 5, 6, 8, 11 and 12 were not run for this
 release (the table's own numbers — the checker prints the rows by POSITION, and the table below lists item 4 after
 item 8, so its "6" is item 7 here and its "8" is item 4). The check was run locally, not in CI —
-`MCP_VERSION=0.44.2 SERVER_VERSION=0.9.0 node .agents/conventions/tools/post-deploy-check.mjs --target 0.64.0`, the
+`MCP_VERSION=0.44.2 SERVER_VERSION=0.9.0 node scripts/post-deploy-check.mjs --target 0.64.0`, the
 newest tags of each — and printed "every automated item passed"; there is no run id. With `--target 0.64.0`, item 2
 checked the Marketplace still serves that extension, so this stamp says nothing new about the extension.
 MCP only: codex 0.110–0.130 are no longer told the standard tier they refuse (#702), plus 0.44.1's idle-server fix

@@ -23,9 +23,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
  *
  * <p><b>The trap, which neither the plan nor any reviewer named and the measurement found.</b> A
  * submodule <i>inside</i> a worktree writes
- * `gitdir: …/repo/.git/worktrees/wt-rp/modules/.claude/rules/shared`. Cutting at
- * `/.git/worktrees/` would file `dew_flow_conventions` under `dew_flow_connect_other_ais` — two
- * real products merged, and conventions has its own sessions in that table. The parent is therefore
+ * `gitdir: …/repo/.git/worktrees/wt-rp/modules/<submodule path>`. Cutting at
+ * `/.git/worktrees/` would file the submodule's own repository under the parent repository — two
+ * real products merged, when the submodule has its own sessions in that table. The parent is therefore
  * recovered <b>only</b> when exactly one segment follows `/worktrees/`; anything longer, and every
  * `/.git/modules/…` gitdir (which git writes relative), is its own project.</p>
  *

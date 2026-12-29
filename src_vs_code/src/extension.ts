@@ -26,8 +26,7 @@ import { onDataRootBack, onFindings, refuseUnderMissingRootOnceSettled } from '.
 import { startPathWatch } from './pathWatchHost';
 import { startCliPathKeep } from './cliPathKeepHost';
 import { fileAt, useFileProbe } from './pathFamily';
-import { claudeSnippet, copiedMessage } from './claudeSnippet';
-import { pastedSnippetStatus } from './snippetInWorkspace';
+import { copySnippet, updateSnippet } from './snippetInWorkspace';
 import { mcpServerBlock } from './mcpBlock';
 import { knownServerVersion, serverExists, serverPath, thisSide } from './installer';
 import { onServerInstalled } from './serverInstalled';
@@ -535,7 +534,8 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       void panel.render();
     }) },
     bridge.registerCommand('coai.copyConfigBlock', () => copyConfigBlock(context)),
-    bridge.registerCommand('coai.copyClaudeSnippet', copyClaudeSnippet),
+    bridge.registerCommand('coai.copyClaudeSnippet', () => copyClaudeSnippet(context)),
+    bridge.registerCommand('coai.updateClaudeSnippet', () => updateClaudeSnippet(context, panel)),
     ...registerConfigTransfer(context, () => panel.vaultKeyNames()),
     bridge.registerCommand('coai.showRounds', () => showRoundsLog(roundsLog, panel)),
   );
@@ -1051,25 +1051,30 @@ async function copyConfigBlock(context: vscode.ExtensionContext): Promise<void> 
   });
 }
 
-async function copyClaudeSnippet(): Promise<void> {
-  // The CLIPBOARD first, because what goes on it does not depend on what this workspace has: the
-  // artefact is all six rules, and a paste missing any of them is what `snippetStatus` calls
-  // `older`. The snippet names no repository either — it is pasted into whichever one you are
-  // adopting it for, and the AI reading it is already in a checkout it can name for itself.
-  await vscode.env.clipboard.writeText(claudeSnippet());
-  // What was taken, and what this repository already has. The version is in the menu item too, but
-  // a menu is read BEFORE the click; this is the sentence that says whether the click mattered.
-  const status = await pastedSnippetStatus();
+async function copyClaudeSnippet(context: vscode.ExtensionContext): Promise<void> {
+  // The source is filled in from THIS side's Conventions git URL: the default without a question, any other URL only
+  // after the person agrees to commit it, a local folder or `off` never (snippetInWorkspace.ts).
+  const { status, message } = await copySnippet(readCoaiConfiguration(context).settings.conventionsSource);
   void notify({
     as: 'information',
     class: 'outcome',
     source: 'claudeSnippet',
     code: 'gate-snippet-copied',
-    // The KIND, not the whole status: `current`, `older`, `ahead`, `unversioned`, `absent` is the
-    // distinction worth counting, and a version number in the key would mint one per release.
+    // The KIND, not the whole status: `current`, `older`, `ahead`, `absent` is the distinction worth counting, and a
+    // version number in the key would mint one per release.
     subject: status.kind,
-    title: copiedMessage(status),
+    title: message,
   });
+}
+
+/**
+ * "Update the snippet": every outdated two-marker block in the workspace's instruction files replaced in place, in one
+ * undoable edit left unsaved — then the panel repaints, so its line about the snippet says what is left.
+ */
+async function updateClaudeSnippet(context: vscode.ExtensionContext, panel: { render(): Promise<void> }): Promise<void> {
+  const message = await updateSnippet(readCoaiConfiguration(context).settings.conventionsSource);
+  void notify({ as: 'information', class: 'outcome', source: 'claudeSnippet', code: 'gate-snippet-updated', title: message });
+  void panel.render();
 }
 
 /**

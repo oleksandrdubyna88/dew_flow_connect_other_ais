@@ -129,9 +129,9 @@ code --install-extension remsoftdev.connect-other-ais
      }
    }
    ```
-3. **Tell your agent the gate exists.** Command Palette → **Copy the CLAUDE.md snippet**, paste it
-   into `CLAUDE.md`, `AGENTS.md` or your rules file. That paragraph is what makes the agent call the
-   gate on its own.
+3. **Tell your agent the gate exists.** Command Palette → **Copy the coai snippet**, paste it into
+   `AGENTS.md`, and add the line `@AGENTS.md` to `CLAUDE.md` so Claude Code reads it too. That short block is
+   what makes the agent call the gate on its own, and it points the agent at coai's copy of the shared conventions.
 4. **Pick your reviewers** in the Settings tab — the gear in the panel's title bar — and set what happens
    when the rounds run out.
 

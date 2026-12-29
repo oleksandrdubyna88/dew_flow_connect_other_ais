@@ -183,9 +183,13 @@ internal sealed class RosterBuilder(
         Runners.Feature.SourceTurns? source = null,
         // The round's own scratch (ScratchAsync): its snapshot and the folder its Vibe homes live in. Absent, a runtime that
         // must not start in the checkout is LEFT OUT of a stage that mounts one, with its reason — never started in it.
-        RoundScratch? scratch = null)
+        RoundScratch? scratch = null,
+        // The shared conventions the stage read for this round (ConventionsCopy), frozen here into the round's scratch.
+        // Absent — a caller that reads none — is no shared section at all.
+        SharedConventions? shared = null)
     {
         var frame = FrameFor(stage, context, worktreePath, readsCheckout, codexTiers, source, scratch);
+        frame = frame with { Shared = (shared ?? SharedConventions.Off).Frozen(frame.Scratch) };
 
         // Only what can actually run: a vendor whose CLI is missing or whose key is absent is
         // reported by `providers` and left out of the deal rather than dealt work it cannot do.
@@ -303,6 +307,7 @@ internal sealed class RosterBuilder(
         if (place is LaunchPlace.At at)
         {
             collector.Add(ReviewerFor(frame, new ReviewerSeat(provider, role, choice, runtime, api, at)));
+            collector.SharedFilesDropped(provider.Provider, FirstPrompt(frame, provider, runtime, choice).Dropped);
             return;
         }
 
@@ -343,8 +348,9 @@ internal sealed class RosterBuilder(
     private sealed record ReviewerSeat(
         ProviderSettings Provider, string Role, PromptChoice Choice, IReviewerRuntime Runtime, ApiRowView Api, LaunchPlace.At At);
 
-    /// <summary>A reviewer's first prompt as it is composed, and the row's own instruction that went into it.</summary>
-    private sealed record FirstPromptText(string Prompt, string Instruction);
+    /// <summary>A reviewer's first prompt as it is composed, the row's own instruction that went into it, and the shared section
+    /// it carries — with the shared files it had to leave out to fit the row's cap.</summary>
+    private sealed record FirstPromptText(string Prompt, string Instruction, string Shared, IReadOnlyList<string> Dropped);
 
     /// <summary>
     /// The text a reviewer's FIRST launch is handed, composed once for everybody who needs it: <see cref="ReviewerFor"/> sends it
@@ -358,10 +364,34 @@ internal sealed class RosterBuilder(
     {
         var material = ReviewerMaterial.For(frame.HasCheckout, runtime, frame.Row.Reads);
         var instruction = InstructionFor(provider, runtime);
+        string Compose(string shared) =>
+            _reviewerPrompt.ComposePrompt(choice, shared + frame.Context, material, frame.Row.Answers, frame.FollowUps, instruction);
 
-        return new FirstPromptText(
-            _reviewerPrompt.ComposePrompt(choice, frame.Context, material, frame.Row.Answers, frame.FollowUps, instruction), instruction);
+        if (PointedAtShared(frame, runtime))
+        {
+            var pointer = frame.Shared.Pointer();
+            return new FirstPromptText(Compose(pointer), instruction, pointer, []);
+        }
+
+        // The text, for a reviewer that cannot read this machine's files — fitted to the row's whole-prompt cap by dropping
+        // shared files from the END of the bundle's order, never the plan, the diff or the repository's own rules (§2.5).
+        var files = frame.Shared.Files.Select(f => f.Path).ToList();
+        var dropped = new List<string>();
+        var inline = frame.Shared.Inline(dropped);
+        var prompt = Compose(inline);
+        while (provider.PromptCap.IsSet && !provider.PromptCap.Admits(System.Text.Encoding.UTF8.GetByteCount(prompt)) && dropped.Count < files.Count)
+        {
+            dropped.Insert(0, files[files.Count - 1 - dropped.Count]);
+            inline = frame.Shared.Inline(dropped);
+            prompt = Compose(inline);
+        }
+
+        return new FirstPromptText(prompt, instruction, inline, dropped);
     }
+
+    /// <summary>Whether this reviewer gets the one-line pointer: the round has a frozen copy and its runtime reads a file it is pointed at.</summary>
+    private static bool PointedAtShared(RosterFrame frame, IReviewerRuntime runtime) =>
+        frame.Shared.Usable && frame.Shared.SnapshotFolder.Length > 0 && runtime.ReadsAPointedFile;
 
     /// <summary>
     /// Why this row cannot be sent this prompt — its size, the row's cap and the cure — or empty when it can (D1-D5): the first
@@ -418,11 +448,16 @@ internal sealed class RosterBuilder(
     {
         // The body AND the instruction for the redaction list below, from the ONE place that composes them — which is also
         // what a row's prompt cap measures, so the size it checks is the size that is sent.
-        var (prompt, instruction) = FirstPrompt(frame, seat.Provider, seat.Runtime, seat.Choice);
-        var repairBase = _reviewerPrompt.ComposePrompt(seat.Choice, frame.Context, frame.Row.Reads, frame.Row.Answers, frame.FollowUps);
+        var (prompt, instruction, shared, _) = FirstPrompt(frame, seat.Provider, seat.Runtime, seat.Choice);
+        // The repair carries the same shared section as the review — the pointer, or the same fitted text.
+        var repairBase = _reviewerPrompt.ComposePrompt(seat.Choice, shared + frame.Context, frame.Row.Reads, frame.Row.Answers, frame.FollowUps);
         var launch = SettingsFor(seat.Provider, seat.Runtime, seat.Api, frame.Tiers, frame.Scratch)
             with
-        { Conversation = ConversationKey.Of(seat.Provider.Provider, seat.Role, prompt) };
+        {
+            Conversation = ConversationKey.Of(seat.Provider.Provider, seat.Role, prompt),
+            // The frozen copy's folder as one more read-only root, for a reviewer that is pointed at it — its repair too.
+            ReadRoots = PointedAtShared(frame, seat.Runtime) ? [frame.Shared.SnapshotFolder] : [],
+        };
         var redact = Redacting(instruction);
 
         // Each launch labelled with what it ran with, for its ledger line (story 3.4) — the repair as much as the first.
@@ -575,6 +610,13 @@ internal sealed class RosterBuilder(
     /// </remarks>
     internal const string NoWrittenRules =
         "this repository has no written rules to judge against";
+
+    /// <summary>
+    /// Whether a round has written rules to judge against: the repository's own, or the shared conventions it hands out —
+    /// so a repository with no rule files of its own keeps its Conventions reviewers when a usable shared copy is there.
+    /// </summary>
+    internal static bool HasWrittenRules(Runners.Context.RuleBundle rules, SharedConventions shared) =>
+        rules.HasRules || shared.Usable;
 
     internal static IReadOnlyList<string> RolesWithRulesInMind(
         IReadOnlyList<string> scheduled,
