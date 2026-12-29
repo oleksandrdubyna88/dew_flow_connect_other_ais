@@ -28,7 +28,7 @@
       "id": "chat",
       "entry": "shell/modules/chat/index.ts",
       "out": "dist/modules/chat.js",
-      "budgetBytes": 688640,
+      "budgetBytes": 690176,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
@@ -36,6 +36,13 @@
       "entry": "shell/modules/install/index.ts",
       "out": "dist/modules/install.js",
       "budgetBytes": 114688,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
+    },
+    {
+      "id": "sessions",
+      "entry": "shell/modules/sessions/index.ts",
+      "out": "dist/modules/sessions.js",
+      "budgetBytes": 96256,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
@@ -59,7 +66,7 @@
       "id": "pages",
       "entry": "shell/modules/pages/index.ts",
       "out": "dist/modules/pages.js",
-      "budgetBytes": 41984,
+      "budgetBytes": 45056,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {

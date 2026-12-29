@@ -341,6 +341,41 @@
         "category": "ConnectOtherAIs"
       },
       {
+        "command": "coai.refreshSessions",
+        "title": "Refresh the saved sessions",
+        "category": "ConnectOtherAIs",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "coai.cancelSessionsWait",
+        "title": "Cancel the wait for creds",
+        "category": "ConnectOtherAIs",
+        "icon": "$(close)"
+      },
+      {
+        "command": "coai.createSession",
+        "title": "New saved session...",
+        "category": "ConnectOtherAIs",
+        "icon": "$(add)"
+      },
+      {
+        "command": "coai.attachSession",
+        "title": "Attach to the saved session",
+        "category": "ConnectOtherAIs",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "coai.resumeSession",
+        "title": "Resume the Claude session",
+        "category": "ConnectOtherAIs",
+        "icon": "$(debug-continue)"
+      },
+      {
+        "command": "coai.removeSession",
+        "title": "Remove the session from coai",
+        "category": "ConnectOtherAIs"
+      },
+      {
         "command": "coai.openPage",
         "title": "CoAI: open a page",
         "category": "ConnectOtherAIs"
@@ -1118,6 +1153,12 @@
           "type": "webview",
           "id": "coai.panel",
           "name": "ConnectOtherAIs"
+        },
+        {
+          "id": "coai.sessions",
+          "name": "Saved sessions",
+          "contextualTitle": "Saved sessions",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -1192,6 +1233,16 @@
           "command": "coai.terminalHosts",
           "when": "view == coai.panel",
           "group": "remote@1"
+        },
+        {
+          "command": "coai.refreshSessions",
+          "when": "view == coai.sessions",
+          "group": "navigation@0"
+        },
+        {
+          "command": "coai.createSession",
+          "when": "view == coai.sessions",
+          "group": "navigation@1"
         }
       ],
       "commandPalette": [
@@ -1222,6 +1273,22 @@
         {
           "command": "coai.chatWithOtherAi",
           "when": "!terminalFocus"
+        },
+        {
+          "command": "coai.cancelSessionsWait",
+          "when": "false"
+        },
+        {
+          "command": "coai.attachSession",
+          "when": "false"
+        },
+        {
+          "command": "coai.resumeSession",
+          "when": "false"
+        },
+        {
+          "command": "coai.removeSession",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -1274,6 +1341,28 @@
           "command": "coai.goToConversation",
           "when": "editorTextFocus",
           "group": "coai@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "coai.cancelSessionsWait",
+          "when": "view == coai.sessions && viewItem == coai.waiting",
+          "group": "inline"
+        },
+        {
+          "command": "coai.attachSession",
+          "when": "view == coai.sessions && viewItem == coai.session",
+          "group": "inline@1"
+        },
+        {
+          "command": "coai.resumeSession",
+          "when": "view == coai.sessions && viewItem == coai.session",
+          "group": "inline@2"
+        },
+        {
+          "command": "coai.removeSession",
+          "when": "view == coai.sessions && viewItem == coai.session",
+          "group": "9_modification@1"
         }
       ]
     },
@@ -1390,7 +1479,8 @@
     "onView:coai.panel",
     "onWebviewPanel:coaiChat",
     "onWebviewPanel:coaiPage",
-    "onUri"
+    "onUri",
+    "onView:coai.sessions"
   ],
   "icon": "media/icon.png",
   "keywords": [

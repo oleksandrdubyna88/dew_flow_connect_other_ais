@@ -61,6 +61,18 @@ const round = (value) => (value === null ? null : Math.round(value * 10) / 10);
 const first = (marks, name, notBefore = Number.NEGATIVE_INFINITY) => marks.find((one) => one.name === name && one.at >= notBefore);
 
 /**
+ * E2 s4 t1 d2: the saved-sessions module is loaded on the first read of its view or its first command, never to draw the menu. A `moduleEval:sessions` mark after the driver clock and before `menuReady` says it was
+ * loaded in the way of the start; the sentence names the mark.
+ */
+function sessionsLoadedBefore(marks, menu, t0) {
+  const loaded = first(marks, 'moduleEval:sessions', t0);
+
+  return loaded !== undefined && menu !== undefined && loaded.at < menu.at
+    ? 'the saved-sessions module was loaded before menuReady (moduleEval:sessions), so the creds view is in the way of the start (E2 s4 t1 d2)'
+    : undefined;
+}
+
+/**
  * One sample's numbers and problems, from the raw record a driver wrote:
  * `{ schema, sample, t0, startedActive, marks: [{ name, at }], host: { remoteName, platform, ... } }`.
  */
@@ -103,6 +115,10 @@ export function deriveSample(raw, { recordOnly = false } = {}) {
     problems.push(marks.some((one) => one.name === 'menuReady')
       ? 'the only menuReady is older than the driver clock: no fresh sign that the menu works'
       : 'no menuReady from the sidebar: the real menu was never shown and usable (a skeleton or an inert page does not count)');
+  }
+  const sessionsProblem = sessionsLoadedBefore(marks, menu, t0);
+  if (sessionsProblem !== undefined) {
+    problems.push(sessionsProblem);
   }
   const paint = first(marks, 'firstPaint', t0);
   const data = first(marks, 'firstData', t0);

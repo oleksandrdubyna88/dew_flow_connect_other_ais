@@ -42,7 +42,7 @@ function fakeVscode(remoteName) {
   const dispose = { dispose: () => undefined };
   const api = {
     commands: { registerCommand: (id, run) => { handlers.set(id, run); return dispose; } },
-    window: { registerWebviewViewProvider: () => dispose, registerWebviewPanelSerializer: () => dispose, registerUriHandler: () => dispose },
+    window: { registerTreeDataProvider: () => dispose, registerWebviewViewProvider: () => dispose, registerWebviewPanelSerializer: () => dispose, registerUriHandler: () => dispose },
     env: { remoteName, uiKind: 1, appName: 'Visual Studio Code' },
     version: '1.99.0',
     ExtensionMode: { Production: 1, Development: 2, Test: 3 },

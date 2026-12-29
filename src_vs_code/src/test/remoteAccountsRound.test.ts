@@ -55,7 +55,7 @@ test('A3-T9: the distinct hosts of the live Creds session terminals, sorted', ()
     terminal('hC', 's', { exited: true }),
   ];
 
-  assert.deepEqual(accountsHosts(live), ['hA', 'hB'], 'an exited terminal\'s host was read');
+  assert.deepEqual(accountsHosts([...live, { key: {}, name: 'Creds SSH: hZ [s]', exited: false }]), ['hA', 'hB'], 'an exited terminal\'s host was read, or a Creds SSH entry name was taken for an ssh host');
   assert.deepEqual(accountsHosts([]), []);
 });
 

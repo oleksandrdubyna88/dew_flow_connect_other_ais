@@ -434,7 +434,7 @@ async function entryProvider(modules: Record<string, unknown>) {
   const disposable = { dispose: () => undefined };
   const api = {
     commands: { registerCommand: () => disposable },
-    window: { registerWebviewViewProvider: (_id: string, given: typeof provider) => { provider = given; return disposable; }, registerWebviewPanelSerializer: () => disposable, registerUriHandler: () => disposable },
+    window: { registerTreeDataProvider: () => disposable, registerWebviewViewProvider: (_id: string, given: typeof provider) => { provider = given; return disposable; }, registerWebviewPanelSerializer: () => disposable, registerUriHandler: () => disposable },
     env: {}, version: '1',
   };
   const fakeRequire = (name: string): unknown => {

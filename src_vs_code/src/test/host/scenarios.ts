@@ -9,10 +9,12 @@ import { backToSource } from '../../chatReturnCommand';
 import { conversationHooks } from '../../chatHooks';
 import { signatureOf } from '../../renderAnswer';
 import { threads, type Thread } from '../../chatThread';
+import { ids } from '../idsOfTheShell';
 import { until, registeredChat, activated } from './hostHelpers';
 import { aClaudeLookingTabDoesNotTakeATerminalChat, backToATerminalInARealEditor } from './terminalReturnScenario';
 import { aTerminalTakesBackItsConversationInARealEditor } from './terminalReattachScenario';
 import { aRevisionInARealEditor } from './revisionScenario';
+import { aDropAttachesAgainAndACleanEndDoesNotInARealEditor, anAttachRefusedTwiceEndsAttachedInARealEditor, anAttachThatCredsRefusesStopsTheTriesInARealEditor, anOldCredsIsTheUpdateStateInARealEditor, anotherNonZeroCodeAttachesNothingInARealEditor, exit127AfterAStartSaysClaudeWasNotFoundInARealEditor, resumeInARealEditor, theSessionsTreeCreateAndAttachInARealEditor } from './sessionsScenario';
 import { aBugzCollectIsRefusedInARealEditor } from './bugzCollectScenario';
 import { theDefaultPhrasesInARealEditor } from './defaultPhrasesScenario';
 import { theMigrationKeysAreKnownInARealEditor } from './migrationKeysScenario';
@@ -286,9 +288,13 @@ const SCENARIOS: readonly Scenario[] = [
       assert.ok(first.shell !== undefined, 'the legacy module offers no test door, so nothing below can be read');
       assert.equal(again.shell?.adoptedCommands().length, first.shell.adoptedCommands().length, 'a second start changed what was adopted');
       const manifest = JSON.parse(fs.readFileSync(path.join(extension.extensionPath, 'package.json'), 'utf8')) as { contributes: { commands: readonly { readonly command: string }[] } };
+      // The commands of the sessions module (epoch 4 E2) are run by that module, which the old activation never loads; the shell itself registers them. The list is `SESSIONS_COMMANDS` of
+      // shell/ids.ts, read from the extension under test, never a copy here.
+      const sessionsModuleCommands = ids(extension.extensionPath).SESSIONS_COMMANDS;
+      assert.ok(sessionsModuleCommands.includes('coai.createSession'), `SESSIONS_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
       // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since research/PLAN_settings_tabs.md: the old activation owns Settings, so it hands
-      // the shell a handler for them like for every other command, and the manifest list is complete.
-      const declared = manifest.contributes.commands.map((one) => one.command).sort((a, b) => a.localeCompare(b));
+      // the shell a handler for them like for every other command, and only the sessions commands are left out.
+      const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !sessionsModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
       for (const command of ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']) {
         assert.ok(declared.includes(command), `package.json declares no ${command}`);
       }
@@ -952,6 +958,39 @@ const SCENARIOS: readonly Scenario[] = [
     // drives is in `terminalReattachScenario.ts`.
     name: 'a terminal that opens takes back the conversation of its name, and a second terminal of the name undoes it',
     run: aTerminalTakesBackItsConversationInARealEditor,
+  },
+  {
+    // Epoch 4 E2 s3 t3: the saved sessions against the fake creds MCP. What it drives is in `sessionsScenario.ts`.
+    name: 'the saved sessions: the tree finds the VM, the user and the session; a session is created and attached with the host entry, the session name and the mode of the creds contract',
+    run: theSessionsTreeCreateAndAttachInARealEditor,
+  },
+  {
+    name: 'a dropped session (code 255) is attached again (attach only) after the first delay, a clean end (code 0) is not, and ten drops end with one message',
+    run: aDropAttachesAgainAndACleanEndDoesNotInARealEditor,
+  },
+  {
+    name: 'an attach that fails two times for a reason a retry may mend and then succeeds ends attached, with the first two delays between the tries',
+    run: anAttachRefusedTwiceEndsAttachedInARealEditor,
+  },
+  {
+    name: 'an attach that creds refuses is not tried again: the machine stops at once and says why, once',
+    run: anAttachThatCredsRefusesStopsTheTriesInARealEditor,
+  },
+  {
+    name: 'a close with a code that is neither 0 nor 255 attaches nothing by itself and says why',
+    run: anotherNonZeroCodeAttachesNothingInARealEditor,
+  },
+  {
+    name: 'exit 127 of a session that was opened with a start says that claude was not found on the host, and is never retried',
+    run: exit127AfterAStartSaysClaudeWasNotFoundInARealEditor,
+  },
+  {
+    name: 'resume with a known session id starts Claude with that id in a new session; with no id it attaches and says so',
+    run: resumeInARealEditor,
+  },
+  {
+    name: 'an older creds (no session, no start, or a window that did not start Claude) is the update state, and no terminal opens for a plain shell',
+    run: anOldCredsIsTheUpdateStateInARealEditor,
   },
   {
     // E5.1's code round, finding 6: a stranded Bugz pick, and none, written to the real settings and refused by the
