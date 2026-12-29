@@ -12,7 +12,7 @@
       "a malformed file makes it exit 1, leave the file unchanged and write a .corrupted copy",
       "`claude mcp get` and `claude mcp list` START the server for a health check: never called in product code",
       "inside a Claude Code session `claude mcp add-json` REFUSES a definition on stdin (\"Reading the JSON from stdin is refused inside a Claude Code session…\"): the vendor tests the environment variable CLAUDE_CODE_CHILD_SESSION (read from the 2.1.330 binary and met by a real run), NOT CLAUDECODE — so the installer reports the claude MCP target refused (exit 78) before any lock or backup, and never strips the variable or switches input form",
-      "the hook (kind hook) is a direct edit of `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json` — hooks.SessionStart, ONE handler {type:command, command:<coai-mcp>, args:[--roles,--format,claude-hook], timeout:10}; there is no vendor command for hooks"
+      "the hook (kind hook) is a direct edit of `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json` — hooks.SessionStart, ONE handler {type:command, command:<coai-mcp>, args:[--roles,--format,claude-hook], timeout:10}; there is no vendor command for hooks. RETIRED 2026-12-29 (issue #1163): coai-mcp from the release after that date only REMOVES this handler when --setup-clients or --install runs, and never writes it; an older binary still writes it"
     ],
     "askHook": {
       "status": "measured",
@@ -147,7 +147,7 @@
       "a rewrite dropped an inline comment on another server's line",
       "malformed TOML makes it exit 1 and leave the file unchanged",
       "it warns on stderr for a HOME under /tmp: only stdout is read",
-      "global instructions: `${CODEX_HOME:-$HOME/.codex}/AGENTS.md` — MEASURED with `codex debug prompt-input` (no model call) in a scratch HOME and a scratch CODEX_HOME: a marker line in that file is in the model-visible prompt input, and CODEX_HOME moves the file. The installer keeps ONE block between `<!-- coai:roles:start -->` and `<!-- coai:roles:end -->` there (kind instructions)"
+      "global instructions: `${CODEX_HOME:-$HOME/.codex}/AGENTS.md` — MEASURED with `codex debug prompt-input` (no model call) in a scratch HOME and a scratch CODEX_HOME: a marker line in that file is in the model-visible prompt input, and CODEX_HOME moves the file. An older installer kept ONE block between `<!-- coai:roles:start -->` and `<!-- coai:roles:end -->` there (kind instructions). RETIRED 2026-12-29 (issue #1163): coai-mcp from the release after that date only REMOVES the block, leaving the person's text, and never writes it; an older binary still writes it"
     ]
   },
   "agy": {

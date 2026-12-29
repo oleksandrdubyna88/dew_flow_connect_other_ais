@@ -203,7 +203,7 @@ internal static class Program
         ValidateWork,
 
         /// <summary>
-        /// The roles table in one JSON object (<c>--format json</c>) or as Claude Code's SessionStart hook output (<c>--format claude-hook</c>) — read-only, never makes the data directory.
+        /// The roles table in one JSON object (<c>--format json</c>; the retired <c>--format claude-hook</c> prints nothing) — read-only, never makes the data directory.
         /// See <see cref="Roles.RolesMode"/> (v2 E3.S7).
         /// </summary>
         Roles,
@@ -2859,15 +2859,15 @@ internal static class Program
         {mode, featureFolder, valid, counts, limits {…, source: device|default, settingsRevision}, errors [{code, path, node, message}], notes, important [{node, reason}], truncated}. The limits are this device's work method
         (`roles`), never constants. Reads the working tree and the settings, writes nothing, never creates the data directory. Exit 0 a valid plan, 1 an invalid one, 65 for a wrong argument or a folder with no
         feature.yaml, 74 when a file cannot be read; never 64. The MCP tool `validate_work(repoPath, featureFolder)` answers the same object.
-        `--roles [--format json|claude-hook]` prints the roles table: the main AI, an ORDERED model list per role (the order is the failover order), the complexity bands,
-        the task kinds a small model may take, the work method and a settings revision — as ONE JSON object, or with `claude-hook` as Claude Code's SessionStart hook output
-        (a short role table and the work-method sentence in `hookSpecificOutput.additionalContext`). Read from the settings file and the environment (`COAI_ROLES_MODELS`,
+        `--roles [--format json]` prints the roles table — the person's settings for the jobs coai itself starts: the main AI, an ORDERED model list per role (the order is the failover order of coai's
+        role jobs), the complexity bands, the task kinds a small model may take, the work method and a settings revision — as ONE JSON object. `--format claude-hook` (the retired
+        SessionStart hook) is still accepted and prints nothing, exit 0. Read from the settings file and the environment (`COAI_ROLES_MODELS`,
         `COAI_ROLES_BANDS`, `COAI_ROLES_HAIKU_KINDS`, `COAI_ROLES_WORK_METHOD`, `COAI_ROLES_MAIN_AI`) and never creating the data directory. A wrong argument is 65.
         `--setup-clients [--dry-run] [--only claude,codex,agy] [--binary <path>] [--remove | --restore <id|latest>]` finds the CLIs on this side and writes the `coai` MCP
         entry through each one's own command (`claude mcp add-json --scope user`, `codex mcp add`) — a backup in the state folder first, nothing changed when the entry
         is already right — and prints ONE JSON object: per CLI found, absent, changed, unchanged, refused, failed or unmeasured (agy), per target the action and the
-        entry before and after (environment NAMES only). Claude also gets ONE SessionStart hook (`--roles --format claude-hook`) in its settings.json, and Codex ONE block between `<!-- coai:roles:start -->` and
-        `<!-- coai:roles:end -->` in its AGENTS.md; inside a Claude Code session the claude MCP target is refused (the vendor refuses a registration there), the others done. `--install` is the same engine (`--shared` is epoch 2: refused, 65). `--dry-run` plans only and answers the code the
+        entry before and after (environment NAMES only). The SessionStart hook an older coai put in Claude's settings.json (`--roles --format claude-hook`) and the block it put
+        between `<!-- coai:roles:start -->` and `<!-- coai:roles:end -->` in Codex's AGENTS.md are retired: a run takes them away and never writes them; inside a Claude Code session the claude MCP target is refused (the vendor refuses a registration there), the others done. `--install` is the same engine (`--shared` is epoch 2: refused, 65). `--dry-run` plans only and answers the code the
         real run would. Exits 0 every found CLI in the wanted state, 65 bad arguments or an unknown backup id, 69 no CLI found, 73 the backup could not be written,
         74 a write failed after the backup, 75 another run holds the lock, 78 a CLI refused (the others done) — never 64.
         `--check-model` reads {"row": {…}} on stdin and runs ONE paid check of that catalog row — the consultant's

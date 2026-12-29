@@ -1,0 +1,454 @@
+import { win32 } from 'node:path';
+import type { CredsArgs } from './credsMcpClient';
+import type { CredsOutcome } from './credsMcpWire';
+import { LOCAL_TITLE_PREFIX, SESSION_MODES, type SessionMode } from './credsSessionContract';
+import { LOCAL_DISTRO_CLASS, localIdOf, parseLocalId, type LocalTarget } from './sessionLocalId';
+import { isClaudeSessionId, isSessionNameOfRecord } from './sessionRecords';
+import type { CredsPort } from './sessionCommands';
+import { wslDecoded, wslNames } from './remotePlaces';
+import { launch, type ProcessHandle } from './processLauncher';
+
+/**
+ * The LOCAL road of the saved sessions (issue #1167): a WSL distro of this PC, or this machine itself, with no creds, no ssh, no credential and no consent dialog.
+ *
+ * <p>{@link LocalPort} is a `CredsPort` that answers `creds_open_terminal` and `creds_end_session` in creds' own answer shapes, so the commands of `sessionCommands.ts` and `sessionEnd.ts` (create, attach,
+ * resume, the reconnect, end, remove, resume all) and their sentences are the same for both roads. The module sends a call here only for a local id (`sessionLocalId.ts`), and creds never gets one.</p>
+ *
+ * <p><b>No free text reaches a process.</b> Every word of an argv is a fixed word or a value that passed its class HERE, again, whatever the caller checked: the local id (and that this window can open
+ * it), the tmux session name, the Claude ids (UUIDs), the Claude name (the session class), the folder (creds' folder class) and the program (`claude` only). A call that fails one is refused with a
+ * creds-shaped `{error, hint}` before anything starts. No shell reads an argv: the terminal starts `wsl.exe` or `tmux` itself, and only the one script below is read by `/bin/sh`, built from those
+ * words alone (no `'` can be in it). Since this file, `remoteWsl.ts` is not the only file that holds the word that makes `wsl.exe` start a program; it is written once here too.</p>
+ *
+ * <p>No import of `vscode`: the module gives the terminals of the editor and the process runner as seams.</p>
+ */
+
+/** The window this code runs in: a Windows one (WSL is reached through `wsl.exe` in `System32`), a WSL one (its own distro), or another Linux or macOS one. */
+export type LocalWindow =
+  | { readonly kind: 'windows'; readonly system32: string }
+  | { readonly kind: 'wsl'; readonly distro: string }
+  | { readonly kind: 'unix' };
+
+/** What this window is: the hashes of its machine and its host name (`sessionLocalId.ts`), the kind of window, its home and, when known, the OS user. */
+export interface LocalHere {
+  readonly machine: string;
+  readonly host: string;
+  /** The host name as it is shown (`This machine (<name>)`). */
+  readonly hostLabel: string;
+  readonly window: LocalWindow;
+  readonly home: string;
+  readonly user?: string | undefined;
+}
+
+/** What a new terminal is started with: its title, the program and its words, the folder, and the variables to remove (`null`). */
+export interface LocalLaunch {
+  readonly name: string;
+  readonly shellPath: string;
+  readonly shellArgs: readonly string[];
+  readonly cwd?: string | undefined;
+  readonly env?: Readonly<Record<string, string | null>> | undefined;
+}
+
+/** The editor's terminals: show the one with exactly this title (`false` when none is open), or start a new one. */
+export interface LocalTerminals {
+  readonly show: (name: string) => boolean;
+  readonly open: (launch: LocalLaunch) => void;
+}
+
+/** What a run of a short command came to: the exit code (`-1` when it did not end by itself), stdout and the tail of stderr, and why it did not end by itself. */
+export interface LocalRun {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly ended?: string | undefined;
+}
+
+export type LocalExec = (file: string, args: readonly string[]) => Promise<LocalRun>;
+
+/** The ceilings of a short command (a list, an end): 15 s and 64 KiB. */
+const RUN_MS = 15_000;
+const RUN_BYTES = 64 * 1024;
+
+/**
+ * Names taken out of the environment of a child. `TMUX` always: a tmux client that inherits it talks to THAT server (the editor may run inside a tmux of its own), while the terminal starts
+ * without it, so a list or an end would reach another server than the one the session was opened on. For `wsl.exe` also `WSLENV` (it would send variables into the distro) and `HOME` (the
+ * distro's own), as `remoteWsl.ts` does.
+ */
+const WITHOUT_ENV: readonly string[] = ['TMUX'];
+const WITHOUT_ENV_WSL: readonly string[] = ['TMUX', 'WSLENV', 'HOME'];
+
+/** A run that did not end by itself. */
+const notEnded = (ended: string): LocalRun => ({ code: -1, stdout: '', stderr: '', ended });
+
+/**
+ * The real runner, over the one launcher (`processLauncher.ts`; `capture` of `versionProbe.ts` would pull the CLI probes into this bundle): no shell, nothing on stdin, stdout kept to 64 KiB, and at
+ * 15 s the WHOLE tree is ended and the answer waits until it is gone. Never rejects.
+ */
+export const realLocalExec: LocalExec = (file, args) => new Promise((resolve) => {
+  let child: ProcessHandle;
+  try {
+    child = launch(file, args, { killTree: true, withoutEnv: file === 'tmux' ? WITHOUT_ENV : WITHOUT_ENV_WSL });
+  } catch {
+    resolve(notEnded('not-started'));
+
+    return;
+  }
+  let stdout = '';
+  const timer = setTimeout(() => { void child.terminate().then(() => { resolve(notEnded('timeout')); }); }, RUN_MS);
+  const settle = (run: LocalRun): void => { clearTimeout(timer); resolve(run); };
+  child.writeAndEnd('');
+  child.onStdout((chunk) => { stdout = (stdout + chunk).slice(0, RUN_BYTES); });
+  child.onError(() => { settle(notEnded('not-started')); });
+  child.onExit((code) => { settle({ code, stdout, stderr: child.stderrTail() }); });
+});
+
+/** The word that makes `wsl.exe` start a program with no shell. */
+const EXEC = '--exec';
+
+/** The first prompt of every conversation that coai starts (the same fixed word as the creds road): a conversation is saved by Claude only after a first message, so Resume finds it. */
+export const FIRST_PROMPT = 'Hello';
+
+/** The class of a folder (creds' own rule): an absolute path of letters, digits, a space and `/ . _ - + @`. */
+const FOLDER = /^\/[A-Za-z0-9 ._+@/-]{0,1023}$/u;
+
+/** The fields a `start` may have. */
+const START_KEYS: ReadonlySet<string> = new Set(['program', 'resume', 'folder', 'name', 'sessionId', 'resumeIfSaved']);
+
+/** A checked start: the words a new session runs. */
+interface LocalStart {
+  readonly resume?: string | undefined;
+  readonly folder?: string | undefined;
+  readonly name?: string | undefined;
+  readonly sessionId?: string | undefined;
+  readonly resumeIfSaved: boolean;
+}
+
+/** A checked open: the target, the session, the mode and the start. */
+interface LocalOpen {
+  readonly target: LocalTarget;
+  readonly label: string;
+  readonly session: string;
+  readonly mode: SessionMode;
+  readonly start: LocalStart | undefined;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The label of a local target: `WSL: <distro>`, or `This machine (<name>)` with the host name of this window. */
+export const localLabel = (target: LocalTarget, here: LocalHere): string => (target.kind === 'wsl' ? `WSL: ${target.distro}` : `This machine (${here.hostLabel})`);
+
+/** The title of a local session's terminal: what the editor shows, and the WHOLE `terminal` text of the session (`credsSessionContract.ts`, LOCAL_TITLE_PREFIX). */
+export const localTitle = (label: string, session: string): string => `${LOCAL_TITLE_PREFIX}${label} [${session}]`;
+
+/** Whether this window can open the local target of `id`: the same PC, and a WSL distro from a Windows window or from a window of that distro; this machine from a window that runs on it. */
+export function openableHere(id: string, here: LocalHere): boolean {
+  const target = parseLocalId(id);
+
+  return target !== undefined && target.machine === here.machine && opensFrom(target, here);
+}
+
+/** A target of this PC, from this window: this machine from a window that runs on it; a WSL distro from a Windows window, or from a window of that distro. */
+const opensFrom = (target: LocalTarget, here: LocalHere): boolean => (target.kind === 'this' ? here.window.kind === 'unix' && target.host === here.host : opensWsl(target.distro, here.window));
+
+const opensWsl = (distro: string, window: LocalWindow): boolean => window.kind === 'windows' || (window.kind === 'wsl' && window.distro === distro);
+
+/** The words of an option that has a value, else none. */
+const option = (flag: string, value: string | undefined): string => (value === undefined ? '' : ` ${flag} ${value}`);
+
+/**
+ * The line that starts Claude Code: with `resumeIfSaved`, resume the conversation, else (Claude ends with an error for an id it never saved) start a new one with that id and the first prompt; for a saved id
+ * `--session-id` is refused ("already in use"), so the second command can neither overwrite nor fork one. This is the line of the creds road (`sshSessionStart.ts` of creds), with the first prompt.
+ */
+export function claudeLine(start: LocalStart): string {
+  const named = option('--name', start.name);
+
+  return start.resumeIfSaved && start.sessionId !== undefined
+    ? `claude --resume ${start.sessionId}${named} || exec claude --session-id ${start.sessionId}${named} ${FIRST_PROMPT}`
+    : `exec claude${option('--resume', start.resume)}${option('--session-id', start.sessionId)}${named}${firstOf(start)}`;
+}
+
+/** The first prompt of a line that starts a NEW conversation (an id to start with and none to resume), else nothing. */
+const firstOf = (start: LocalStart): string => (start.sessionId !== undefined && start.resume === undefined ? ` ${FIRST_PROMPT}` : '');
+
+/**
+ * The script of `/bin/sh -c`: Claude Code is started by the account's LOGIN shell, so its `~/.profile` puts `claude` on `PATH` (csh and tcsh take `-l` only alone, so they get `sh`). The line is one
+ * single-quoted word of it; every word of the line comes from a class with no `'`, and a line with one is refused (it cannot be: this is a guard).
+ */
+export function startScript(start: LocalStart): string {
+  const line = claudeLine(start);
+  if (line.includes("'")) {
+    throw new Error('A start line holds a quote.');
+  }
+
+  return `s=\${SHELL:-sh}; case $s in *csh) s=sh;; esac; exec $s -l -c '${line}'`;
+}
+
+/** The tmux words of an open: `attach-only` attaches and never makes a session; `create-or-attach` makes it when there is none, with Claude Code when a start was sent. */
+export function tmuxOpenWords(open: Pick<LocalOpen, 'session' | 'mode' | 'start'>): readonly string[] {
+  if (open.mode === 'attach-only') {
+    return ['attach-session', '-t', `=${open.session}`];
+  }
+  return ['new-session', '-A', '-s', open.session, ...folderWords(open.start), ...programWords(open.start)];
+}
+
+const folderWords = (start: LocalStart | undefined): readonly string[] => (start?.folder === undefined ? [] : ['-c', start.folder]);
+
+const programWords = (start: LocalStart | undefined): readonly string[] => (start === undefined ? [] : ['--', '/bin/sh', '-c', startScript(start)]);
+
+/** The program and the words that run `tmux <words>` on the target, from this window: `wsl.exe -d <distro> --cd ~ --exec tmux …` from Windows, `tmux …` on the machine itself. `socket` is a test's private tmux server. */
+export function onTarget(target: LocalTarget, here: LocalHere, words: readonly string[], socket?: string): { readonly file: string; readonly args: readonly string[] } {
+  const tmux = [...(socket === undefined ? [] : ['-S', socket]), ...words];
+  if (target.kind === 'wsl' && here.window.kind === 'windows') {
+    return { file: win32.join(here.window.system32, 'wsl.exe'), args: ['-d', target.distro, '--cd', '~', EXEC, 'tmux', ...tmux] };
+  }
+
+  return { file: 'tmux', args: tmux };
+}
+
+/** The terminal of an open: its title, and `wsl.exe` or `tmux` with the words; on the machine itself it starts in the home folder and without `TMUX` (a tmux inside the editor's own would be refused). */
+export function localLaunch(open: LocalOpen, here: LocalHere, socket?: string): LocalLaunch {
+  const run = onTarget(open.target, here, tmuxOpenWords(open), socket);
+  const own = here.window.kind === 'windows' ? {} : { cwd: here.home, env: { TMUX: null } };
+
+  return { name: localTitle(open.label, open.session), shellPath: run.file, shellArgs: run.args, ...own };
+}
+
+// ───────────────── the checks of a call ─────────────────
+
+/** A refusal in creds' shape. */
+const refused = (error: string, hint = ''): CredsOutcome => ({ kind: 'refused', error, hint });
+
+const NOT_HERE = 'This local session cannot be opened from this window.';
+const NOT_HERE_HINT = 'A WSL session opens from a Windows window of the same PC or from a window of that distro; "this machine" opens from a window of that machine. Nothing was started.';
+const BAD_SESSION = 'A session name has 1 to 64 letters, digits, “_” and “-”, and it does not start with “_” or “-”. Nothing was started.';
+const BAD_START = 'The start of this session is not one that coai sends: claude only, ids that are UUIDs, a name of the session class, a folder of letters, digits, spaces and / . _ - + @. Nothing was started.';
+
+/** The target of a call's `entry`, when it is a local id that this window can open. */
+function targetOf(args: CredsArgs, here: LocalHere): LocalTarget | undefined {
+  const entry = typeof args.entry === 'string' ? args.entry : '';
+
+  return openableHere(entry, here) ? parseLocalId(entry) : undefined;
+}
+
+const textOr = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+/** An id that is absent, or a Claude session id in lower case (as the commands send it). */
+const idOrNone = (value: unknown): boolean => value === undefined || (isClaudeSessionId(value) && value === value.toLowerCase());
+
+const isName = (value: unknown): value is string => typeof value === 'string' && isSessionNameOfRecord(value);
+
+const isFolder = (value: unknown): boolean => typeof value === 'string' && FOLDER.test(value);
+
+/** Every field of a start in its class, and the fields together: `sessionId` and `resume` not both, `resumeIfSaved` (only `true`) with `sessionId`. */
+const START_RULES: readonly ((raw: Record<string, unknown>) => boolean)[] = [
+  (raw) => raw.program === 'claude',
+  (raw) => idOrNone(raw.resume) && idOrNone(raw.sessionId),
+  (raw) => raw.name === undefined || isName(raw.name),
+  (raw) => raw.folder === undefined || isFolder(raw.folder),
+  (raw) => raw.resumeIfSaved === undefined || (raw.resumeIfSaved === true && raw.sessionId !== undefined),
+  (raw) => raw.resume === undefined || raw.sessionId === undefined,
+];
+
+/** A start object of known fields only, every rule kept, sent with `create-or-attach`. */
+const startShaped = (raw: unknown, mode: SessionMode): raw is Record<string, unknown> =>
+  isObject(raw) && mode === 'create-or-attach' && Object.keys(raw).every((key) => START_KEYS.has(key)) && START_RULES.every((rule) => rule(raw));
+
+/** The checked start of a call, `undefined` for none, or `'bad'`. A start is accepted only with `create-or-attach`. */
+function startOf(raw: unknown, mode: SessionMode): LocalStart | undefined | 'bad' {
+  if (raw === undefined) {
+    return undefined;
+  }
+
+  return startShaped(raw, mode) ? { resume: textOr(raw.resume), folder: textOr(raw.folder), name: textOr(raw.name), sessionId: textOr(raw.sessionId), resumeIfSaved: raw.resumeIfSaved === true } : 'bad';
+}
+
+const isMode = (value: unknown): value is SessionMode => (SESSION_MODES as readonly unknown[]).includes(value);
+
+/** The session of a call, when it is a name of the session class. */
+const sessionOf = (args: CredsArgs): string | undefined => (isName(args.session) ? args.session : undefined);
+
+const modeOf = (args: CredsArgs): SessionMode | undefined => (isMode(args.sessionMode) ? args.sessionMode : undefined);
+
+/** The checked open of a call, or the refusal. */
+function openOf(args: CredsArgs, here: LocalHere): LocalOpen | CredsOutcome {
+  const target = targetOf(args, here);
+  const session = sessionOf(args);
+  const mode = modeOf(args);
+  if (target === undefined) {
+    return refused(NOT_HERE, NOT_HERE_HINT);
+  }
+  if (session === undefined || mode === undefined) {
+    return refused(BAD_SESSION);
+  }
+
+  return withStart(args, { target, label: localLabel(target, here), session, mode });
+}
+
+/** The open with its checked start, or the refusal of the start. */
+function withStart(args: CredsArgs, base: Omit<LocalOpen, 'start'>): LocalOpen | CredsOutcome {
+  const start = startOf(args.start, base.mode);
+
+  return start === 'bad' ? refused(BAD_START) : { ...base, start };
+}
+
+const isOutcome = (value: LocalOpen | CredsOutcome): value is CredsOutcome => 'kind' in value;
+
+// ───────────────── the end of a session ─────────────────
+
+/** What tmux says when there is no such session or no server: the session is surely not there. A server that cannot be reached for another reason (a socket that may not be opened) is NOT this. */
+const ABSENT = [/can't find session/u, /no server running/u, /error connecting to .*\(No such file or directory\)/u];
+
+const saysAbsent = (stderr: string): boolean => ABSENT.some((one) => one.test(wslDecoded(stderr) ?? stderr));
+
+/** The one line of what tmux or `wsl.exe` said, control characters out, 300 characters. */
+const reasonOf = (stderr: string): string => (wslDecoded(stderr) ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 300);
+
+/** The end of `session` on the target, as creds' `creds_end_session` answers: `ended`, `not_there` (surely gone), `unreachable` (no answer), else `failed` (it may still run). */
+export async function endLocal(target: LocalTarget, here: LocalHere, session: string, exec: LocalExec, socket?: string): Promise<Record<string, unknown>> {
+  const run = onTarget(target, here, ['kill-session', '-t', `=${session}`], socket);
+
+  return endAnswer(session, target, await exec(run.file, run.args));
+}
+
+/** Who did not answer an end: WSL, or tmux on this machine. */
+const SILENT: Readonly<Record<LocalTarget['kind'], string>> = { wsl: 'WSL', this: 'tmux' };
+
+function endAnswer(session: string, target: LocalTarget, got: LocalRun): Record<string, unknown> {
+  if (got.ended !== undefined) {
+    return { session, outcome: 'unreachable', exitCode: null, reason: `${SILENT[target.kind]} did not answer (${got.ended}).` };
+  }
+
+  return got.code === 0 ? { session, outcome: 'ended', exitCode: 0 } : { session, outcome: saysAbsent(got.stderr) ? 'not_there' : 'failed', exitCode: got.code, reason: reasonOf(got.stderr) };
+}
+
+// ───────────────── the port ─────────────────
+
+/** What the port needs: this window, the editor's terminals, the runner, and (tests only) a private tmux server. */
+export interface LocalDeps {
+  readonly here: LocalHere;
+  readonly terminals: LocalTerminals;
+  readonly exec: LocalExec;
+  readonly socket?: string | undefined;
+}
+
+/** The answer of an open, in the shape of creds' `creds_open_terminal` answer (`readOpenAnswer`): the echo, the flag, the title, a window, and the start as it was sent. */
+function openAnswer(args: CredsArgs, open: LocalOpen, reused: boolean): CredsOutcome {
+  return { kind: 'ok', body: { opened: true, session: open.session, sessionMode: open.mode, reused, terminal: localTitle(open.label, open.session), window: { pid: 0, remote: 'local' }, ...(args.start === undefined ? {} : { start: args.start }) } };
+}
+
+/** Opens a session: an open terminal of that title is shown, else a new one starts (a start or an argv that cannot be built is refused). */
+function openLocal(args: CredsArgs, deps: LocalDeps): CredsOutcome {
+  const open = openOf(args, deps.here);
+  if (isOutcome(open)) {
+    return open;
+  }
+  if (deps.terminals.show(localTitle(open.label, open.session))) {
+    return openAnswer(args, open, true);
+  }
+  deps.terminals.open(localLaunch(open, deps.here, deps.socket));
+
+  return openAnswer(args, open, false);
+}
+
+/** Ends a session through tmux on the target. */
+async function endCall(args: CredsArgs, deps: LocalDeps): Promise<CredsOutcome> {
+  const target = targetOf(args, deps.here);
+  const session = sessionOf(args);
+  if (target === undefined) {
+    return refused(NOT_HERE, NOT_HERE_HINT);
+  }
+  if (session === undefined) {
+    return refused(BAD_SESSION);
+  }
+
+  return { kind: 'ok', body: await endLocal(target, deps.here, session, deps.exec, deps.socket) };
+}
+
+/** The local port: the two session tools of creds, answered here; any other tool is refused (the module never sends one). */
+export class LocalPort implements CredsPort {
+  public constructor(private readonly deps: LocalDeps) {}
+
+  public call(tool: string, args: CredsArgs): { readonly result: Promise<CredsOutcome> } {
+    if (tool === 'creds_open_terminal') {
+      return { result: Promise.resolve().then(() => openLocal(args, this.deps)) };
+    }
+    if (tool === 'creds_end_session') {
+      return { result: endCall(args, this.deps) };
+    }
+
+    return { result: Promise.resolve(refused(`A local session has no tool ${tool}.`)) };
+  }
+}
+
+// ───────────────── the targets and the sessions on one ─────────────────
+
+/** A local target of the picker: its id, its label, and the OS user when it is known. */
+export interface LocalChoice {
+  readonly id: string;
+  readonly label: string;
+  readonly user?: string | undefined;
+  /** True for the machine the window runs on. */
+  readonly own: boolean;
+}
+
+/** Distros that are not a place to work: Docker Desktop's own. */
+const NOT_WORK = new Set(['docker-desktop', 'docker-desktop-data']);
+
+/** The local targets of this window, and a note when the list of WSL distros could not be read: from Windows every installed distro, from WSL its own distro, elsewhere this machine. */
+export async function localChoices(here: LocalHere, exec: LocalExec): Promise<{ readonly choices: readonly LocalChoice[]; readonly note: string }> {
+  const window = here.window;
+
+  return window.kind === 'windows' ? wslChoices(here, window.system32, exec) : { choices: [choiceOf(ownTarget(here, window), here, true)], note: '' };
+}
+
+/** The machine a WSL or Linux window runs on: its distro, or this machine. */
+const ownTarget = (here: LocalHere, window: Exclude<LocalWindow, { readonly kind: 'windows' }>): LocalTarget =>
+  (window.kind === 'wsl' ? { kind: 'wsl', machine: here.machine, distro: window.distro } : { kind: 'this', machine: here.machine, host: here.host });
+
+/** The installed WSL distros (`wsl.exe --list --quiet`), Docker Desktop's left out. */
+async function wslChoices(here: LocalHere, system32: string, exec: LocalExec): Promise<{ readonly choices: readonly LocalChoice[]; readonly note: string }> {
+  const got = await exec(win32.join(system32, 'wsl.exe'), ['--list', '--quiet']);
+  const names = got.ended === undefined ? wslNames(got.stdout) : 'undecodable';
+  if (names === 'undecodable') {
+    return { choices: [], note: listNote(got) };
+  }
+
+  return { choices: names.names.filter(isWorkDistro).map((distro) => choiceOf({ kind: 'wsl', machine: here.machine, distro }, here, false)), note: '' };
+}
+
+const isWorkDistro = (name: string): boolean => LOCAL_DISTRO_CLASS.test(name) && !NOT_WORK.has(name);
+
+const listNote = (got: LocalRun): string => (got.ended === undefined ? 'The list of WSL distros could not be read.' : `WSL did not answer (${got.ended}).`);
+
+const choiceOf = (target: LocalTarget, here: LocalHere, own: boolean): LocalChoice => ({ id: localIdOf(target), label: localLabel(target, here), own, ...(own && here.user !== undefined ? { user: here.user } : {}) });
+
+/** The tmux sessions that run on a target, or why they could not be listed. No server (or no socket yet) is an empty list. */
+export type RunningSessions = { readonly kind: 'names'; readonly names: readonly string[] } | { readonly kind: 'failed'; readonly sentence: string };
+
+/** The names of the tmux sessions on the target of `id` (`tmux ls -F #{session_name}`); a name outside the session class is left out (coai could not name it safely). */
+export async function runningSessions(id: string, here: LocalHere, exec: LocalExec, socket?: string): Promise<RunningSessions> {
+  const target = openableHere(id, here) ? parseLocalId(id) : undefined;
+  if (target === undefined) {
+    return { kind: 'failed', sentence: NOT_HERE };
+  }
+  const run = onTarget(target, here, ['list-sessions', '-F', '#{session_name}'], socket);
+
+  return listAnswer(await exec(run.file, run.args));
+}
+
+/** What a list came to: the names (no server, or no socket yet, is none), or why it failed. */
+function listAnswer(got: LocalRun): RunningSessions {
+  if (got.ended !== undefined) {
+    return { kind: 'failed', sentence: `The tmux sessions could not be listed (${got.ended}).` };
+  }
+  if (got.code === 0) {
+    return { kind: 'names', names: [...new Set(got.stdout.split('\n').map((line) => line.replace(/\r$/u, '')).filter(isSessionNameOfRecord))] };
+  }
+
+  return saysAbsent(got.stderr) ? { kind: 'names', names: [] } : { kind: 'failed', sentence: listFailed(got) };
+}
+
+function listFailed(got: LocalRun): string {
+  const reason = reasonOf(got.stderr);
+
+  return `The tmux sessions could not be listed (exit ${got.code}${reason === '' ? '' : `: ${reason}`}).`;
+}

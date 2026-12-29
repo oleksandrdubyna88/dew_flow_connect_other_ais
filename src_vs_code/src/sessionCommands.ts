@@ -2,8 +2,9 @@ import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionCallArgs, type SessionMode, type SessionStart } from './credsSessionContract';
 import type { PendingRecord } from './sessionRecordConfirm';
-import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecord, type SavedRecords } from './sessionRecords';
+import { isHostId, isSessionNameOfRecord, recordOf, type SavedRecord, type SavedRecords } from './sessionRecords';
 import type { SavedStart } from './sessionsTmux';
+import { isLocalId } from './sessionLocalId';
 import type { SessionLeaf } from './sessionsTree';
 
 /**
@@ -43,7 +44,7 @@ export interface CreateInput {
 
 /** The checks of a new session, in order; the first that fails gives its sentence. */
 const CHECKS: readonly { readonly ok: (input: CreateInput) => boolean; readonly sentence: string }[] = [
-  { ok: (input) => isEntryId(input.hostEntryId), sentence: 'The host entry is not one that creds can name safely. Pick a host entry from the list.' },
+  { ok: (input) => isHostId(input.hostEntryId), sentence: 'The host entry is not one that creds can name safely. Pick a host entry from the list.' },
   {
     ok: (input) => isSessionNameOfRecord(input.sessionName),
     sentence: 'A session name has letters, digits, “_” and “-” only, does not start with “_” or “-”, and has at most 64 characters. A “.” is not allowed (tmux changes it).',
@@ -81,6 +82,8 @@ export interface CommandResult {
   readonly busy?: boolean | undefined;
   /** True when there is no creds MCP to ask (it was not found, or did not start): nothing else can be asked either. */
   readonly noCreds?: boolean | undefined;
+  /** True when a create or a resume opened a terminal with no Claude session id (none typed, kept, read or made): coai cannot continue that conversation later. */
+  readonly noClaudeId?: boolean | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -137,6 +140,9 @@ const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be s
 /** The record of a create: the three checked fields, the shown text and the Claude session id that was typed or made (a UUID, or none). */
 export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId ?? input.madeId });
 
+/** `{noClaudeId: true}` when no Claude session id went with the start, else nothing. */
+const noIdFlag = (id: string | undefined): { readonly noClaudeId?: true } => (id === undefined ? { noClaudeId: true } : {});
+
 /**
  * Makes a session: opens it (`creds_open_terminal`, which asks the person), and when creds answers that the terminal opened hands back the record as PROVISIONAL (`pending`): `opened` is not proof that
  * ssh connected or that Claude started, so the record is written when the terminal has proved itself (`sessionRecordConfirm.ts`). A declined dialog, a refusal, a deadline, an old creds or a failed start
@@ -151,9 +157,16 @@ export async function createSession(port: CredsPort, input: CreateInput): Promis
   if (attached.opened !== true) {
     return attached;
   }
-  const record = recordOfInput(input);
 
-  return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
+  return createdResult(attached, input);
+}
+
+/** What a create that opened a terminal answers: the provisional record, and whether the start went with no Claude session id. */
+function createdResult(attached: CommandResult, input: CreateInput): CommandResult {
+  const record = recordOfInput(input);
+  const opened = { ...attached, ...noIdFlag(input.resumeId ?? input.madeId) };
+
+  return record === undefined ? { ...opened, sentence: NOT_SAVED_SENTENCE } : { ...opened, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
 }
 
 export const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
@@ -206,8 +219,17 @@ export const NO_HOST_SENTENCE = 'The host entry of this session is not one entry
 /** What is said for a session whose host entry this machine lacks (a record synced from another machine, or a host entry no longer opened to agents): creds is never called with an id that is not listed here. */
 export const HOST_MISSING_SENTENCE = 'The host entry of this session is not found on this machine: creds does not list it here (a session saved on another machine, or a host entry that is no longer opened to agents). Open that host in creds and refresh the view, or use Remove.';
 
-/** Why a session has no target: its host entry is not listed on this machine, or it is not one entry of creds. */
-export const noTargetSentence = (session: SessionLeaf): string => (session.hostMissing ? HOST_MISSING_SENTENCE : NO_HOST_SENTENCE);
+/** What is said for a LOCAL session (a WSL distro, this machine) that this window cannot open (issue #1167). */
+export const LOCAL_MISSING_SENTENCE = 'This local session cannot be opened from this window: it is on another PC (a record synced from there), or it is a WSL distro other than the one this WSL window runs in. Open it from a Windows window of that PC or from a window of that distro, or use Remove.';
+
+/** Why a session has no target: its host entry (or local target) is not on this machine, or it is not one entry of creds. */
+export const noTargetSentence = (session: SessionLeaf): string => {
+  if (!session.hostMissing) {
+    return NO_HOST_SENTENCE;
+  }
+
+  return isLocalId(session.hostEntryId) ? LOCAL_MISSING_SENTENCE : HOST_MISSING_SENTENCE;
+};
 
 /** What attach says when a new session starts Claude Code (and an existing one is only attached). */
 export const OPENED_STARTS_SENTENCE = 'Opened in a terminal. A new session starts Claude Code there; an existing session is only attached.';
@@ -292,7 +314,7 @@ function claudeStart(target: SessionTarget, id: string | undefined): SessionStar
 }
 
 /** The arguments of the call, or the sentence that refuses the host entry, the name or the start. */
-const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): SessionArgs => (isEntryId(target.hostEntryId)
+const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): SessionArgs => (isHostId(target.hostEntryId)
   ? sessionArgs(target.hostEntryId, target.session, mode, start)
   : { kind: 'refused', sentence: 'The host entry of this session is not one that creds can name safely, so it is not opened.' });
 
@@ -420,7 +442,7 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
 function resumedResult(attached: CommandResult, target: SessionTarget, used: ResumeIds): CommandResult {
   const sentence = attached.reused === true && used.id === undefined ? REUSED_SENTENCE : resumedSentence(target, used);
 
-  return { ...attached, sentence, ...learned(used.read ?? used.made) };
+  return { ...attached, sentence, ...learned(used.read ?? used.made), ...noIdFlag(used.id) };
 }
 
 /** The ids of a resume, and the id that was made for it (with the named start, when nothing gave one and a coai record keeps it). */

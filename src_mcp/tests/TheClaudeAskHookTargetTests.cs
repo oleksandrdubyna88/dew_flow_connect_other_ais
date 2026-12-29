@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The installer's AskUserQuestion hook (epoch 4 E1 s4 t1): ONE group in <c>hooks.PreToolUse</c>, spliced like the SessionStart handler, planned only when the capability record says
+/// The installer's AskUserQuestion hook (epoch 4 E1 s4 t1): ONE group in <c>hooks.PreToolUse</c>, spliced by the shared settings.json code, planned only when the capability record says
 /// <c>measured</c>; a group that is not ours is byte for byte as it was; no version of the installed CLI decides anything (ledger entry 1.8).
 /// </summary>
 public sealed class TheClaudeAskHookTargetTests
@@ -15,7 +15,7 @@ public sealed class TheClaudeAskHookTargetTests
     private static readonly string[] OurGroupLines = ["--ask-hook"];
 
     [Fact]
-    public async Task OnAFreshHome_OneGroupOfTheContractsShapeIsWritten_NextToTheSessionStartHandler()
+    public async Task OnAFreshHome_OneGroupOfTheContractsShapeIsWritten_AndNoRetiredSessionStartHook()
     {
         using var world = InstallWorld.Create(codex: false);
 
@@ -25,7 +25,7 @@ public sealed class TheClaudeAskHookTargetTests
         output.Action("claude", "ask-hook").Should().Be("add");
         output.Target("claude", "ask-hook").GetProperty("via").GetString().Should().Contain("hooks.PreToolUse");
         var settings = JsonNode.Parse(world.ClaudeSettingsText)!;
-        settings["hooks"]!.AsObject().Select(one => one.Key).Should().BeEquivalentTo("SessionStart", "PreToolUse");
+        settings["hooks"]!.AsObject().Select(one => one.Key).Should().Equal(["PreToolUse"], "the retired roles hook (SessionStart) is never written");
         var groups = settings["hooks"]!["PreToolUse"]!.AsArray();
         groups.Should().HaveCount(1, "one own group");
         groups[0]!.AsObject().Select(one => one.Key).Should().Equal("matcher", "hooks");

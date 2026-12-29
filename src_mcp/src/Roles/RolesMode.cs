@@ -3,18 +3,20 @@ using CoaiMcp.Server;
 namespace CoaiMcp.Roles;
 
 /// <summary>
-/// <c>coai-mcp --roles [--format json|claude-hook]</c> — the roles answer as ONE object on stdout, then exit 0 (v2 E3.S7 t1). <c>json</c> is the <c>roles</c> tool's answer; <c>claude-hook</c> is Claude
-/// Code's SessionStart hook output (<c>hookSpecificOutput.additionalContext</c> holds a short role table and the work-method sentence), which the installer registers.
+/// <c>coai-mcp --roles [--format json]</c> — the roles answer as ONE object on stdout, then exit 0 (v2 E3.S7 t1): the <c>roles</c> tool's answer, coai's own settings for its jobs.
 /// </summary>
 /// <remarks>
+/// <para><b><c>--format claude-hook</c> is retired (owner, 2026-12-29, issue #1163).</b> It was the SessionStart hook that told Claude which models to hand work to. It is still ACCEPTED, with exit 0 and NOTHING on stdout,
+/// because a settings.json that still holds the old hook calls it at every session start: an error there would show a hook failure, and any stdout would be added to Claude's context. The installer removes that hook
+/// (<see cref="Install.ClaudeHook"/> is a retired target).</para>
 /// <para><b>A reader, and it never makes the data directory.</b> It reads the settings file of the data directory when there is one (under the environment, which wins) and writes nothing —
 /// not even the adoption of a root settings file that <see cref="SettingsFile.Layer(string, Func{string, string?}, Action{string})"/> does. <c>Program.WriterModes</c> does not hold it.</para>
-/// <para><b>Exit codes.</b> 0 with the object; <b>65</b> for an unknown format or argument — never 64, which is "never heard of this mode" and how a hook's caller takes an old binary.
-/// A hook must never fail a session, so an error here is the caller's to ignore: the sentence goes to stderr, nothing to stdout.</para>
+/// <para><b>Exit codes.</b> 0 with the object (or, for the retired hook format, with nothing); <b>65</b> for an unknown format or argument — never 64, which is "never heard of this mode" and how a caller takes an old binary.
+/// The sentence of an error goes to stderr, nothing to stdout.</para>
 /// </remarks>
 internal static class RolesMode
 {
-    internal const string Usage = "--roles takes only [--format json|claude-hook]";
+    internal const string Usage = "--roles takes only [--format json]";
 
     internal static int Run(string[] args, Func<string, string?> env, TextWriter output, Action<string> note)
     {
@@ -33,13 +35,18 @@ internal static class RolesMode
             }
         }
 
-        var result = RolesAnswer.Compute(Layered(env), string.Empty, string.Empty, claudeHook: format == "claude-hook");
+        if (format == "claude-hook")
+        {
+            return 0; // the retired hook: says nothing, fails nothing
+        }
+
+        var result = RolesAnswer.Compute(Layered(env), string.Empty, string.Empty, claudeHook: false);
         foreach (var problem in result.Unrecognised)
         {
             note(problem.Sentence);
         }
 
-        output.WriteLine(format == "claude-hook" ? RolesAnswer.HookJson(result) : RolesAnswer.Json(result));
+        output.WriteLine(RolesAnswer.Json(result));
 
         return 0;
     }
