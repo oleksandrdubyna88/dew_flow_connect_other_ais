@@ -1,0 +1,12 @@
+{
+  "why": [
+    "Who chooses at the design gate and the architecture gate (issue #1174): the setting the extension writes and the server reads.",
+    "Both sides read THIS file in a test, so a word renamed on one side fails a test instead of making 'let the models pick' silently never happen."
+  ],
+  "keys": {
+    "design": "COAI_DESIGN_GATE_PICKER",
+    "architecture": "COAI_ARCHITECTURE_GATE_PICKER"
+  },
+  "values": ["person", "models"],
+  "default": "person"
+}

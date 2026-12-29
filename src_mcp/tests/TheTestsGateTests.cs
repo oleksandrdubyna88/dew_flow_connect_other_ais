@@ -75,7 +75,7 @@ public sealed class TheTestsGateTests
         Environment.SetEnvironmentVariable("FAKECLI_RECORD_DIR", records.Path);
         var service = harness.Service();
         await service.OpenAsync(harness.Repo, "feature");
-        await service.ReviewPlanAsync(harness.Repo, "feature", CodeRoundHarness.Scope);
+        await service.ReviewPlanAsync(harness.Repo, "feature", Declared.Plan(CodeRoundHarness.Scope));
         await service.ResolveAsync(harness.Repo, "feature", "[]");
 
         var tooEarly = await service.ReviewTestsAsync(harness.Repo, "feature", "main", Inventory(1, 0), Done, Checks, string.Empty, string.Empty);

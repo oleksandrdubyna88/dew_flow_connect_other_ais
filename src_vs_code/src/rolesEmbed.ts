@@ -1,4 +1,4 @@
-import { FEATURE_CODE, FEATURE_DOCUMENT, PLAN_CODE, PLAN_DOCUMENT, RESULT_CODE, RESULT_DOCUMENT, TESTS_CODE, TESTS_DOCUMENT, bucketOf, composed, type RoleRow } from './roles';
+import { ARCHITECTURE_GATE_CODE, ARCHITECTURE_GATE_DOCUMENT, DESIGN_GATE_CODE, DESIGN_GATE_DOCUMENT, FEATURE_CODE, FEATURE_DOCUMENT, PLAN_CODE, PLAN_DOCUMENT, RESULT_CODE, RESULT_DOCUMENT, TESTS_CODE, TESTS_DOCUMENT, bucketOf, composed, type RoleRow } from './roles';
 import type { Tombstone } from './roleDeletion';
 import { roleBlock, roleBlockOptions, stageIsFull, strandedHtml, tooOldFor, unknownServerNote, type RoleBlockOptions } from './rolesBlocks';
 
@@ -35,7 +35,7 @@ function blocksOf(all: readonly RoleRow[], buckets: readonly string[], texts: Re
   return all.filter((role) => buckets.includes(bucketOf(role))).map((role) => roleBlock(role, texts, options));
 }
 
-/** The five stages, in the tab's order, with the tab's own notes. */
+/** The seven stages, in the tab's order, with the tab's own notes. */
 function stages(all: readonly RoleRow[], texts: Readonly<Record<string, string>>, options: RoleBlockOptions): readonly string[] {
   const full = stageIsFull(all) ? '<p class="hint">Five roles are already active in the code stage, so a new one cannot be switched on until one of them is switched off.</p>' : '';
 
@@ -48,6 +48,10 @@ function stages(all: readonly RoleRow[], texts: Readonly<Record<string, string>>
       blocksOf(all, [FEATURE_CODE, FEATURE_DOCUMENT], texts, options)),
     stageGroup('Tests stage', 'Roles that read the tests a change adds, after its code stage — what <code>review_tests</code> runs.',
       blocksOf(all, [TESTS_CODE, TESTS_DOCUMENT], texts, options)),
+    stageGroup('Architecture gate', 'Roles that read the architecture variants drawn for a plan, before the person chooses — what <code>review_variants</code> runs for gate "architecture".',
+      blocksOf(all, [ARCHITECTURE_GATE_CODE, ARCHITECTURE_GATE_DOCUMENT], texts, options)),
+    stageGroup('Design gate', 'Roles that read the UI variants drawn for a plan, before the person chooses — what <code>review_variants</code> runs for gate "design".',
+      blocksOf(all, [DESIGN_GATE_CODE, DESIGN_GATE_DOCUMENT], texts, options)),
   ];
 }
 

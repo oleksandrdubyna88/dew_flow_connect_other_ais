@@ -20,7 +20,7 @@ namespace CoaiMcp.Server;
 /// in as well rather than asked of it: which vendors this stage cannot run, and the sentence for a
 /// round nobody could serve. Every other collaborator is a field of its own.
 /// </remarks>
-internal sealed class RoundEngine(
+internal sealed partial class RoundEngine(
     PanelSettings settings,
     Serilog.ILogger log,
     Noticing noticing,

@@ -283,10 +283,7 @@ function endOf(result: CommandResult): 'update' | 'done' | 'refused' {
   return result.changed || result.opened === true ? 'done' : 'refused';
 }
 
-/**
- * Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words; a creds that is older than
- * the session road is a notice of its own ("update creds"), and a terminal that opened is an outcome, not a refusal.
- */
+/** Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words; a creds that is older than the session road is a notice of its own ("update creds"), and a terminal that opened is an outcome, not a refusal. */
 function report(result: CommandResult, open: Window): void {
   const end = endOf(result);
   if (end === 'update') {

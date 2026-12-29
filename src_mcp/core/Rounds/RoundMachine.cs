@@ -54,7 +54,7 @@ public abstract record Transition
 /// The round protocol as pure transitions. Ordering is enforced by refusal:
 /// a code round without a proceeded plan stage is impossible, not discouraged.
 /// </summary>
-public static class RoundMachine
+public static partial class RoundMachine
 {
     public static Transition BeginPlanRound(SessionState s) => s switch
     {
@@ -173,6 +173,7 @@ public static class RoundMachine
         { AwaitingResolve: true } => new Transition.Refused(Unresolved),
         { Stage: Stage.Done } => new Transition.Refused(CodeDone),
         { Stage: Stage.TestsReview } => new Transition.Refused(TestsStageOpen),
+        { Stage: Stage.ArchitectureGate or Stage.DesignGate } => new Transition.Refused(ChooseFirst(GateOf(s.Stage)!.Value)),
         _ => new Transition.Moved(s),
     };
 
@@ -347,6 +348,12 @@ public static class RoundMachine
             return CompleteFeatureRound(s, gate, reviewers, awaiting);
         }
 
+        // A gate round (issue #1174): one round per variants file, and resolve never advances it.
+        if (GateOf(s.Stage) is { } variants)
+        {
+            return CompleteGateRound(s, variants, gate, reviewers, awaiting);
+        }
+
         var roundsRun = s.RoundsRunThisStage + 1;
 
         // The gate must not fail open. Found by the first real run (2026-08-31): every reviewer
@@ -505,6 +512,11 @@ public static class RoundMachine
             decisions.OfType<Decision.Rejected>().Select(d => new PriorRejection(d.Finding, d.Reason)));
 
         var next = s with { AwaitingResolve = false, Rejections = rejections };
+        if (GateOf(s.Stage) is { } gate)
+        {
+            return new Transition.Moved(ResolvedGateRound(next, gate));
+        }
+
         if (s.AdvanceOnResolve)
         {
             next = next with
@@ -516,7 +528,7 @@ public static class RoundMachine
                 RoundsRunThisStage = s.Stage == Stage.FeatureReview ? s.RoundsRunThisStage : 0,
                 // Where this stage goes is the stage's own row: it was `PlanReview ? CodeReview :
                 // Done`, which is right for three stages and a silent answer for a fourth.
-                Stage = Stages.Of(s.Stage).AdvancesTo,
+                Stage = s.Stage == Stage.PlanReview ? AfterPlan(s) : Stages.Of(s.Stage).AdvancesTo,
                 PlanProceeded = s.PlanProceeded || s.Stage == Stage.PlanReview,
             };
         }

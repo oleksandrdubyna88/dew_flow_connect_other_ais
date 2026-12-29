@@ -29,7 +29,7 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
 {
     private const string PlanFile = "plan/PLAN.md";
 
-    private const string PlanText = "# The plan\n\nGoal: src/a.txt, src/b.txt, src/c.txt and src/d.txt hold what the fixture's checks accept. What must be true when it is done: the build and the test of .coai/toolchain.yaml are green.\n\nConstraints: no new dependency.\n";
+    private const string PlanText = "# The plan\n\nGoal: src/a.txt, src/b.txt, src/c.txt and src/d.txt hold what the fixture's checks accept. What must be true when it is done: the build and the test of .coai/toolchain.yaml are green.\n\nConstraints: no new dependency.\n" + "\n" + Declared.Lines + "\n";
 
     private const string Feature = "plan";
 

@@ -41,6 +41,10 @@ export const FEATURE_STAGE = 'feature';
 /** The tests stage: a branch's tests, its definition of done and acceptance checks, after its code stage (issue #1136). */
 export const TESTS_STAGE = 'tests';
 
+/** The gates' stages (issue #1174): Today and 2-3 variants, reviewed once, before the code of a plan that declared the change. */
+export const ARCHITECTURE_GATE_STAGE = 'architecture-gate';
+export const DESIGN_GATE_STAGE = 'design-gate';
+
 /**
  * At most five ACTIVE roles per stage.
  *
@@ -357,6 +361,8 @@ function bucketsOfStage(stage: string): readonly [RoleBucket, RoleBucket] {
     [PLAN_STAGE, [PLAN_CODE, PLAN_DOCUMENT]],
     [FEATURE_STAGE, [FEATURE_CODE, FEATURE_DOCUMENT]],
     [TESTS_STAGE, [TESTS_CODE, TESTS_DOCUMENT]],
+    [ARCHITECTURE_GATE_STAGE, [ARCHITECTURE_GATE_CODE, ARCHITECTURE_GATE_DOCUMENT]],
+    [DESIGN_GATE_STAGE, [DESIGN_GATE_CODE, DESIGN_GATE_DOCUMENT]],
   ]);
   return byStage.get(stage) ?? [RESULT_CODE, RESULT_DOCUMENT];
 }
@@ -380,8 +386,14 @@ export const FEATURE_DOCUMENT = 'feature:document';
 export const TESTS_CODE = 'tests:code';
 export const TESTS_DOCUMENT = 'tests:document';
 
+/** The buckets the gates run (issue #1174), and their document twins, which nothing runs. */
+export const ARCHITECTURE_GATE_CODE = 'architecture-gate:code';
+export const ARCHITECTURE_GATE_DOCUMENT = 'architecture-gate:document';
+export const DESIGN_GATE_CODE = 'design-gate:code';
+export const DESIGN_GATE_DOCUMENT = 'design-gate:document';
+
 /**
- * The eight buckets, as a TYPE.
+ * The twelve buckets, as a TYPE.
  *
  * <p>Not decoration. A bucket and a stage are both strings, so every call that used to pass
  * `RESULT_STAGE` to `activeCount` would have gone on compiling and started answering ZERO — a
@@ -392,7 +404,9 @@ export const TESTS_DOCUMENT = 'tests:document';
 export type RoleBucket =
   typeof PLAN_CODE | typeof PLAN_DOCUMENT | typeof RESULT_CODE | typeof RESULT_DOCUMENT
   | typeof FEATURE_CODE | typeof FEATURE_DOCUMENT
-  | typeof TESTS_CODE | typeof TESTS_DOCUMENT;
+  | typeof TESTS_CODE | typeof TESTS_DOCUMENT
+  | typeof ARCHITECTURE_GATE_CODE | typeof ARCHITECTURE_GATE_DOCUMENT
+  | typeof DESIGN_GATE_CODE | typeof DESIGN_GATE_DOCUMENT;
 
 /** The bucket a row would be in AT another stage — what a move is checked against. */
 export function bucketAt(row: RoleRow, stage: string): RoleBucket {

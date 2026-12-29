@@ -42,7 +42,7 @@ public sealed class McpContractTests : IDisposable
         StdioServer.RoundTrip(server, request, timeoutSeconds);
 
     [Fact]
-    public async Task Initialize_ThenToolsList_NamesTheTwentyOneTools_AndStdoutStaysPure()
+    public async Task Initialize_ThenToolsList_NamesTheTwentyFiveTools_AndStdoutStaysPure()
     {
         using var server = Start();
         try
@@ -63,8 +63,8 @@ public sealed class McpContractTests : IDisposable
 
             names.Should().BeEquivalentTo(
                 ["providers", "open", "review_plan", "review_code", "review_tests", "review_document", "review_feature", "resolve",
-                 "status", "ask_human", "cons", "cons_close", "consask", "roles", "conventions", "validate_work", "start_role", "role_status", "role_cancel", "start_work", "work_status", "work_cancel"],
-                "the twenty-two tools, unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
+                 "status", "ask_human", "cons", "cons_close", "consask", "roles", "conventions", "validate_work", "start_role", "role_status", "role_cancel", "start_work", "work_status", "work_cancel", "review_variants", "show_variants", "variant_choice"],
+                "the twenty-five tools (the gates' three since issue #1174), unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
         }
         finally
         {

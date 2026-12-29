@@ -100,6 +100,6 @@ public abstract class FakeCliRoundTests : IAsyncLifetime
     {
         await service.OpenAsync(_repo, branch);
         Script(Clean);
-        return Parse(await service.ReviewPlanAsync(_repo, branch, plan));
+        return Parse(await service.ReviewPlanAsync(_repo, branch, Declared.Plan(plan)));
     }
 }

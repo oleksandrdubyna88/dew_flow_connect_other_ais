@@ -24,7 +24,7 @@ public sealed class ThePanelAnswersWhateverTheAuthorsStepDoesTests : FakeCliGate
     {
         var service = Service(environment, transcripts);
         await service.OpenAsync(Repo, "feature", client: "claude-code");
-        var answer = Parse(await service.ReviewPlanAsync(Repo, "feature", "a plan nobody objects to"));
+        var answer = Parse(await service.ReviewPlanAsync(Repo, "feature", Declared.Plan("a plan nobody objects to")));
         answer.GetProperty("verdict").GetString().Should().Be("proceed", $"the round answered: {answer}");
 
         var saved = Saved().Rounds.Single(round => round.Stage == "PlanReview");

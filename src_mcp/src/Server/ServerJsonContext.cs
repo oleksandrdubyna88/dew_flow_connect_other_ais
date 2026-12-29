@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using CoaiMcp.Core.Findings;
+using CoaiMcp.Core.GateVariants;
 using CoaiMcp.Core.Rounds;
 
 namespace CoaiMcp.Server;
@@ -215,7 +216,17 @@ public sealed record SessionAnswer(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public InheritedPlan? Inherited { get; init; }
+
+    /// <summary>
+    /// The design and architecture gates of this session (issue #1174): what the plan declared, each gate's file and choice, and
+    /// the next step while one is open. Absent for a session whose plan declared nothing, so its JSON reads as it did.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GateStatus? Gates { get; init; }
 }
+
+/// <summary>The gate block of <c>status</c>.</summary>
+public sealed record GateStatus(PlanDeclarations Declared, GateTrack? Architecture, GateTrack? Design, string Next);
 
 /// <summary>What a review tool returns: the verdict, the honest reviewer count, the findings.</summary>
 /// <param name="Cost">What the round consumed, as the vendors themselves reported it.</param>
@@ -352,6 +363,13 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
     WriteIndented = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(PersistedSession))]
+// The gates (issue #1174): their files in the data folder and their answers.
+[JsonSerializable(typeof(Gates.GateMeta))]
+[JsonSerializable(typeof(Gates.GateChoiceRecord))]
+[JsonSerializable(typeof(ShowVariantsAnswer))]
+[JsonSerializable(typeof(VariantChoiceAnswer))]
+[JsonSerializable(typeof(Gates.GatesListing))]
+[JsonSerializable(typeof(Gates.GateChooseAnswer))]
 // What a plan round reviewed (E1.S6) — registered by name so the log's column (E2) writes it with the same context.
 [JsonSerializable(typeof(Core.Rounds.PlanSource))]
 

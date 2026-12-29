@@ -69,7 +69,7 @@ public sealed class VendorStagesTests
         var service = Service(Local(plan: false, code: true));
         await service.OpenAsync(repo, "feature");
 
-        var answer = await service.ReviewPlanAsync(repo, "feature", "PLAN - something to judge");
+        var answer = await service.ReviewPlanAsync(repo, "feature", Declared.Plan("PLAN - something to judge"));
 
         answer.Should().Contain("nothing could review").And.Contain("reviewed nothing");
         answer.Should().Contain("Otherwise every configured vendor is disabled",

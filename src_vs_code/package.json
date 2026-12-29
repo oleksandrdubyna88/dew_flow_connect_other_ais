@@ -239,7 +239,7 @@
       },
       {
         "command": "coai.copyClaudeSnippet",
-        "title": "Copy the coai snippet (v21)",
+        "title": "Copy the coai snippet (v22)",
         "category": "ConnectOtherAIs"
       },
       {
@@ -621,7 +621,9 @@
             "DocumentReview": 1,
             "DocumentSummary": 1,
             "FeatureReview": 2,
-            "TestsReview": 1
+            "TestsReview": 1,
+            "ArchitectureVariants": 1,
+            "DesignVariants": 1
           },
           "markdownDescription": "How many rounds each reviewer ROLE gets. Architecture may be worth two passes with different lenses while performance is worth one; a shared budget forces the cheapest role to pay for the most expensive. Edit it in **ConnectOtherAIs: Settings** → *Reviews › Stages*."
         },
@@ -635,7 +637,9 @@
             "DocumentReview": true,
             "DocumentSummary": true,
             "FeatureReview": true,
-            "TestsReview": true
+            "TestsReview": true,
+            "ArchitectureVariants": true,
+            "DesignVariants": true
           },
           "markdownDescription": "Which CODE-, DOCUMENT-, FEATURE- and TESTS-review roles take part. Unticking one means that role does not take part in the round at all — no reviewer is launched for it and its findings count towards nothing. Its rounds, threshold and prompts are kept and come back unchanged when it is ticked again. Plan review is not affected. The feature role's tick is the feature gate's switch: unticked, a feature review is recorded as skipped and does not block."
         },
@@ -650,7 +654,9 @@
             "DocumentReview": 5,
             "DocumentSummary": 5,
             "FeatureReview": 5,
-            "TestsReview": 5
+            "TestsReview": 5,
+            "ArchitectureVariants": 5,
+            "DesignVariants": 5
           },
           "markdownDescription": "How many blocking/major findings each ROLE may still have and pass. A finding is counted against the threshold of the role that raised it."
         },
@@ -666,6 +672,32 @@
           ],
           "default": "none",
           "markdownDescription": "What a code reviewer is given. **Fast** (default) sends the composed prompt with nothing to explore; measured, every hosted model found more useful defects that way at a fraction of the input tokens. **Full** also hands it the checkout of the commit under review."
+        },
+        "coai.designGatePicker": {
+          "type": "string",
+          "enum": [
+            "person",
+            "models"
+          ],
+          "enumDescriptions": [
+            "Wait for me — the agent waits until you choose a variant in the sidebar.",
+            "Let the models pick — the gate's reviewers each pick; when they all agree the choice is recorded, otherwise you choose."
+          ],
+          "default": "person",
+          "markdownDescription": "Who chooses at the **design gate** (a plan that says `UI change: yes`): **Wait for me** (default) or **Let the models pick**."
+        },
+        "coai.architectureGatePicker": {
+          "type": "string",
+          "enum": [
+            "person",
+            "models"
+          ],
+          "enumDescriptions": [
+            "Wait for me — the agent waits until you choose a variant in the sidebar.",
+            "Let the models pick — the gate's reviewers each pick; when they all agree the choice is recorded, otherwise you choose."
+          ],
+          "default": "person",
+          "markdownDescription": "Who chooses at the **architecture gate** (a plan that says `Architecture change: yes`): **Wait for me** (default) or **Let the models pick**."
         },
         "coai.uiScale": {
           "type": "number",

@@ -27,6 +27,7 @@ import {
 import { DEFAULT_QCONSULT, QCONSULT_SETTINGS, QconsultSettings, qconsultEnv, qconsultSettingsFrom } from './qconsultSettings';
 import { ON_EXHAUSTED_CHOICES, type OnExhausted } from './onExhaustedPanel';
 import { onExhaustedEnv } from './onExhaustedWire';
+import { GATE_PICKER_KEYS, type GatePicker, gatePickerOf } from './gatePicker';
 
 export type { OnExhausted };
 
@@ -173,6 +174,12 @@ export interface CoaiSettings {
    * that no run with one reached.</p>
    */
   readonly codeWorkspace: string;
+  /**
+   * Who chooses at each gate (issue #1174): `person` (default, "Wait for me") or `models` ("Let the models pick"). The words are
+   * `shared/gate-picker-vectors.json`'s, which the server reads too.
+   */
+  readonly designGatePicker: GatePicker;
+  readonly architectureGatePicker: GatePicker;
 
   /**
    * The review roles this person configured, as the rows `COAI_ROLES` carries.
@@ -222,15 +229,16 @@ export const DEFAULTS: CoaiSettings = {
   // promise: the server runs the second only for a reviewer failure, a blocking finding or the person's
   // request (D23). `panelServerDefaultsAgreement` reads that line of the C# rather than trusting this comment.
   // The tests role (issue #1136) takes the code default, as the server's fallback gives it.
+  // The gates' roles (issue #1174) take the code default too: one round per variants file.
   rounds: { PlanCritique: 1, Conventions: 1, Architecture: 1, SecurityReliability: 1, UxDxPerformance: 1,
-    DocumentReview: 1, DocumentSummary: 1, FeatureReview: 2, TestsReview: 1 },
+    DocumentReview: 1, DocumentSummary: 1, FeatureReview: 2, TestsReview: 1, ArchitectureVariants: 1, DesignVariants: 1 },
   thresholds: { PlanCritique: 6, Conventions: 5, Architecture: 5, SecurityReliability: 5, UxDxPerformance: 5,
-    DocumentReview: 5, DocumentSummary: 5, FeatureReview: 5, TestsReview: 5 },
+    DocumentReview: 5, DocumentSummary: 5, FeatureReview: 5, TestsReview: 5, ArchitectureVariants: 5, DesignVariants: 5 },
   // Every code, document and feature role on. These keys are also what the reader iterates, so this
   // object is the list of roles that HAVE a switch — the plan role is absent from it deliberately.
   // The feature role's switch IS the feature gate's switch: there is no second setting (§4.2).
   roleEnabled: { Conventions: true, Architecture: true, SecurityReliability: true, UxDxPerformance: true,
-    DocumentReview: true, DocumentSummary: true, FeatureReview: true, TestsReview: true },
+    DocumentReview: true, DocumentSummary: true, FeatureReview: true, TestsReview: true, ArchitectureVariants: true, DesignVariants: true },
   bugzModel: '',
   bugzServer: '',
   vibeHomesDirectory: '',
@@ -245,6 +253,8 @@ export const DEFAULTS: CoaiSettings = {
   roundTimeoutMinutes: 0,
   credsKey: '',
   codeWorkspace: 'none',
+  designGatePicker: 'person',
+  architectureGatePicker: 'person',
   roles: [],
   consult: DEFAULT_CONSULT,
   qconsult: DEFAULT_QCONSULT,
@@ -267,6 +277,7 @@ export const OVERLAID_SETTINGS: readonly string[] = [
   'vendors', 'rounds', 'thresholds', 'roleEnabled', 'onExhausted', 'maxConcurrency', 'maxPerProvider',
   'reviewerTimeoutMinutes', 'roundTimeoutMinutes', 'credsKey',
   'codeWorkspace',
+  'designGatePicker', 'architectureGatePicker',
   // A person's own review roles belong to the WORK, which is what a side is — beside `rounds`,
   // `thresholds` and `roleEnabled`, which ask the same question about the roles this product ships.
   // The prompt BODIES do NOT: they live in one data directory, because a body is the text of a
@@ -384,6 +395,8 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     conventionsSource: asString(read('conventionsSource')) || DEFAULT_CONVENTIONS_SOURCE,
 
     codeWorkspace: read('codeWorkspace') === 'worktree' ? 'worktree' : 'none',
+    designGatePicker: gatePickerOf(read('designGatePicker')),
+    architectureGatePicker: gatePickerOf(read('architectureGatePicker')),
     roles: rolesFrom(read('roles')),
     consult: consultSettingsFrom(read),
     qconsult: qconsultSettingsFrom(read),
@@ -442,6 +455,12 @@ export function envBlock(
   }
   if (settings.codeWorkspace !== DEFAULTS.codeWorkspace) {
     env['COAI_CODE_WORKSPACE'] = settings.codeWorkspace;
+  }
+  if (settings.designGatePicker !== DEFAULTS.designGatePicker) {
+    env[GATE_PICKER_KEYS.design] = settings.designGatePicker;
+  }
+  if (settings.architectureGatePicker !== DEFAULTS.architectureGatePicker) {
+    env[GATE_PICKER_KEYS.architecture] = settings.architectureGatePicker;
   }
 
   for (const [role, threshold] of Object.entries(settings.thresholds)) {

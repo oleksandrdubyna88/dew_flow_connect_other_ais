@@ -48,7 +48,7 @@ export interface PromptChoice {
  * kind. `roleTone.ts` spells the same three (the sidebar's firewall keeps it from importing this file): a stage added
  * here is added there too.
  */
-export const OWN_WORD_STAGES: readonly string[] = ['plan', 'feature', 'tests'];
+export const OWN_WORD_STAGES: readonly string[] = ['plan', 'feature', 'tests', 'architecture-gate', 'design-gate'];
 
 /**
  * The roles the panel draws, in the seed's order.

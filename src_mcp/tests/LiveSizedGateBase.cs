@@ -26,7 +26,7 @@ public abstract class LiveSizedGateBase : FakeCliGateBase
     {
         var service = Service(_ => null, Temp.At("home"));
         await service.OpenAsync(Repo, "feature");
-        await service.ReviewPlanAsync(Repo, "feature", "a plan nobody objects to");
+        await service.ReviewPlanAsync(Repo, "feature", Declared.Plan("a plan nobody objects to"));
         await service.ResolveAsync(Repo, "feature", "[]");
         Parse(await service.ReviewCodeAsync(Repo, "feature", "main", Scope)).TryGetProperty("error", out _).Should().BeFalse();
         await service.ResolveAsync(Repo, "feature", "[]");
