@@ -2,6 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Notice, answered, gapRecord, gapSentence, noticeRecord } from '../notice';
+import { notificationLine } from '../notifications';
 
 /**
  * What a notice MEANS, decided without a disk and without `vscode`.
@@ -162,4 +163,16 @@ test('a single button needs no second field, because `action` already says what 
   assert.equal(noticeRecord(notice({ action: 'Reload Window' }), 'r', 1, NOON).offered, undefined);
   assert.equal(noticeRecord(notice({ action: 'Reload Window' }), 'r', 1, NOON).action, 'Reload Window');
   assert.equal(noticeRecord(notice(), 'r', 1, NOON).offered, undefined, 'and no buttons, no field');
+});
+
+test('E2S-17: the words of another program (`shown`) are on the screen only; the ledger line holds the fixed title and none of them', () => {
+  const words = 'creds said: the vault of USER-NAME at /home/x is locked';
+  const record = noticeRecord(notice({ title: 'Saved sessions, not done:', shown: words }), 'a1c9f0', 1, NOON);
+  const line = notificationLine(record);
+
+  assert.equal(record.title, 'Saved sessions, not done:');
+  assert.ok(!('shown' in record));
+  assert.ok(!JSON.stringify(record).includes('vault'));
+  assert.ok(!line.includes('vault') && !line.includes('USER-NAME'), 'the ledger line has none of the words');
+  assert.ok(line.includes('Saved sessions, not done:'));
 });

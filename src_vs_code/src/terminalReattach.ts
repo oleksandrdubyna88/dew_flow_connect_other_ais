@@ -97,6 +97,9 @@ function decide(terminals: readonly HeldTerminal[], orphans: readonly Orphan[]):
   return heldOrBound(only) ?? choose(only, orphans);
 }
 
+/** A name that a conversation may be re-attached by: a `Creds:` session name, or the title of a terminal that creds opened over its own ssh. The name is only an identity here: nothing of it goes to ssh. */
+const isCredsTerminal = (name: string): boolean => ['session', 'creds-ssh'].includes(credsSession(name).kind);
+
 /**
  * What to do for this terminal name.
  *
@@ -109,7 +112,7 @@ function decide(terminals: readonly HeldTerminal[], orphans: readonly Orphan[]):
  * @param name the terminal's full name
  */
 export function reattachPlan(orphans: readonly Orphan[], liveNames: readonly HeldTerminal[], name: string): Reattach {
-  if (credsSession(name).kind !== 'session') {
+  if (!isCredsTerminal(name)) {
     return leave('not creds');
   }
   const terminals = liveNamed(liveNames, name);
@@ -157,7 +160,7 @@ const HELD: Reattach = leave('held');
 
 /** One look and one plan. A name that is not a strict `Creds:` name reads nothing at all. */
 function look(read: () => ReattachView, name: string): Reattach {
-  if (credsSession(name).kind !== 'session') {
+  if (!isCredsTerminal(name)) {
     return leave('not creds');
   }
   const view = read();

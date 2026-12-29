@@ -20,6 +20,12 @@ export const MODULE_CHAT = 'chat';
 export const MODULE_INSTALL = 'install';
 
 /**
+ * The view of the SAVED sessions, read through the creds MCP (epoch 4 E2, story s2): the module is loaded when the view first asks for its rows and
+ * never at activation. It owns the commands in {@link SESSIONS_COMMANDS}.
+ */
+export const MODULE_SESSIONS = 'sessions';
+
+/**
  * The pages built on the UI kit (v2 epoch 4 E4 s1): `coai.openPage` and the `coaiPage` serializer load this module, never the legacy one. It is loaded on the first open
  * of a page or the first restored page tab — never at activation — and a page's own bundle is read by its webview.
  */
@@ -36,6 +42,9 @@ export const SHELL_KEY_NAME = 'coai.shell';
 
 /** The sidebar view (`contributes.views`). */
 export const VIEW_PANEL = 'coai.panel';
+
+/** The saved-sessions view (`contributes.views`); a tree, registered by the entry with a provider that loads `MODULE_SESSIONS` on its first call. */
+export const VIEW_SESSIONS = 'coai.sessions';
 
 /** The chat tab's webview type, restored after a reload by a serializer. */
 export const PANEL_CHAT = 'coaiChat';
@@ -75,8 +84,25 @@ export const INSTALL_COMMANDS: readonly string[] = [
  * tab that holds the page (`src/editorRedirects.ts`; research/PLAN_settings_tabs.md, D6). The pages module has no command; it serves the tabs' messages (`shell/modules/pages/index.ts`).
  */
 
-/** The module that runs a command: chat for the chat commands, install for the install command, legacy for everything else. */
-export const moduleOf = (command: string): string => (CHAT_COMMANDS.includes(command) ? MODULE_CHAT : INSTALL_COMMANDS.includes(command) ? MODULE_INSTALL : MODULE_LEGACY);
+/** The commands that belong to the sessions module: the refresh of the saved-sessions view, and the cancel of a wait for creds. `COMMANDS` holds them too, in `package.json` order. */
+export const SESSIONS_COMMANDS: readonly string[] = [
+  'coai.refreshSessions',
+  'coai.cancelSessionsWait',
+  'coai.createSession',
+  'coai.attachSession',
+  'coai.resumeSession',
+  'coai.removeSession',
+];
+
+/** The module that runs a command: chat for the chat commands, install for the install command, sessions for the sessions commands, legacy for everything else. */
+export const moduleOf = (command: string): string => OWNERS.find(([commands]) => commands.includes(command))?.[1] ?? MODULE_LEGACY;
+
+/** Which module owns which commands, in the order they are asked; a command in none of them is the legacy module's. */
+const OWNERS: readonly (readonly [readonly string[], string])[] = [
+  [CHAT_COMMANDS, MODULE_CHAT],
+  [INSTALL_COMMANDS, MODULE_INSTALL],
+  [SESSIONS_COMMANDS, MODULE_SESSIONS],
+];
 
 /**
  * Every command `contributes.commands` lists, in that order. `shellIds.test.ts` fails when this list and
@@ -121,6 +147,12 @@ export const COMMANDS: readonly string[] = [
   'coai.backToSource',
   'coai.switchConversations',
   'coai.forgetPickedConversation',
+  'coai.refreshSessions',
+  'coai.cancelSessionsWait',
+  'coai.createSession',
+  'coai.attachSession',
+  'coai.resumeSession',
+  'coai.removeSession',
   'coai.openPage',
   'coai.openPromptsPage',
   'coai.showPlans',

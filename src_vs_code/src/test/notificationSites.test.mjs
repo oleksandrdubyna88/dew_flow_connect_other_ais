@@ -303,11 +303,21 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // question `read-accounts-permission` (a modal) and the notice of an Allow that the file did not take `accounts-permission-not-kept` (a warning with the action Save now) come.
 // 180 -> 179 on 2026-11-26 (E2.S4 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md), three codes: the two notices of E1.S4 go (`accounts-hosts-allowed`, `accounts-read-every-ten-minutes`) and
 // the one notice of the tab comes (`accounts-can-be-shown`, one action Open).
+// 179 -> 184 on 2026-12-03 (epoch 4 E2 s3 t1, the saved sessions commands), five codes of the sessions module: `sessions-command-done`, `sessions-command-refused`, `sessions-no-host-entry`,
+// `sessions-no-session-row` and `sessions-reconnect-gave-up`. The words of creds are in the field `shown`, which the ledger does not keep.
+// 184 -> 185 on 2026-12-06 (epoch 4 E2, the creds session contract), two codes of the sessions module: `sessions-creds-update` (a creds older than the session road) and `sessions-reconnect-ended`
+// (the session terminal ended with a code that no retry mends); one site, since the report of a command was folded into one function.
+// 185 -> 186 on 2026-12-12 (epoch 4 E2, owner decision: the saved record in coai storage, option b), one code of the sessions module: `sessions-remove-confirm`, the modal question of
+// the remove command (a record is deleted only after the person confirms; it goes through the funnel with `notifyAndAsk`, no direct call).
+// 186 -> 190 on 2026-12-12 (epoch 4 E2, the re-review after ledger entry 3.2, findings 2, 4 and 5), three new codes of the sessions module: `sessions-reconnect-stopped` (an attach that no retry mends, one action
+// Attach again), `sessions-record-dropped` (a new session whose terminal ended with a failing code is not saved, and why) and `sessions-opened-late` (creds opened a terminal after coai stopped waiting). The
+// reconnect notice is now three calls (gave-up, ended, stopped) instead of one call with a ternary, so the count rises by four; every call goes through the funnel.
 // 179 -> 180 on 2026-12-13 (E4.S4 of research/PLAN_data_folder_backup.md), one code: the delete of the old data folder refuses while a backup is inside it (`delete-refused-a-backup-is-inside`, a warning, no action);
 // the move's last notice (`data-directory-moved`) gains the action Back up to the old drive and stays one site.
 // 180 -> 182 on 2026-12-13 (the backup code gate of E4, research/PLAN_data_folder_backup.md), two codes: how a restore that runs detached ended, told once outside the Backup block
 // (`restore-finished`, information, and `restore-did-not-finish`, a warning; neither has an action).
-const PLACES_THIS_SPEAKS = 182;
+// 193 on 2026-12-15: the two lists above were counted on two branches from the same 179 (eleven sites of E2, three of the backup), and the merge has both.
+const PLACES_THIS_SPEAKS = 193;
 
 test('E2S4-T9: the one notice of the accounts tab is in the inventory by its code, and the two of E1.S4 are not', () => {
   const { codes } = count();

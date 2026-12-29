@@ -53,6 +53,15 @@ test('S1-T1: one live terminal and one orphan of the name bind', () => {
   assert.deepEqual(reattachPlan([one], [terminal], NAME), { kind: 'bind', from: one.key, to: terminal.key }, 'a restored conversation did not find its one terminal');
 });
 
+test('a restored conversation of a Creds SSH terminal (creds opened it over its own ssh) finds its one terminal by its name, as a Creds: one does, and a plain terminal still does not bind', () => {
+  const titled = 'Creds SSH: vms / vm1 [work]';
+  const one = orphan(titled);
+  const terminal = held(titled);
+
+  assert.deepEqual(reattachPlan([one], [terminal], titled), { kind: 'bind', from: one.key, to: terminal.key });
+  leaves(reattachPlan([orphan('bash')], [held('bash')], 'bash'), 'not creds', 'a plain terminal');
+});
+
 test('S1-T2: two live terminals of the name never bind; one of them exited binds to the live one', () => {
   const one = orphan(NAME);
   const first = held(NAME);

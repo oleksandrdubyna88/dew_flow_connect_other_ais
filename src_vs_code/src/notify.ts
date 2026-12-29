@@ -132,6 +132,9 @@ async function write(record: NotificationRecord): Promise<boolean> {
   return landed;
 }
 
+/** What the toast says: the title, then the words of another program (`shown`). Those words are on the screen only; the record holds the title. */
+const screenText = (notice: Notice): string => (notice.shown === undefined ? notice.title : `${notice.title} ${notice.shown}`);
+
 /** The toast itself, exactly as the call site would have shown it. */
 function show(notice: Notice): Thenable<string | undefined> {
   const options: vscode.MessageOptions = {
@@ -139,15 +142,16 @@ function show(notice: Notice): Thenable<string | undefined> {
     ...(notice.detail === undefined ? {} : { detail: notice.detail }),
   };
   const actions = buttonsOf(notice);
+  const text = screenText(notice);
 
   if (notice.as === 'error') {
-    return vscode.window.showErrorMessage(notice.title, options, ...actions);
+    return vscode.window.showErrorMessage(text, options, ...actions);
   }
   if (notice.as === 'warning') {
-    return vscode.window.showWarningMessage(notice.title, options, ...actions);
+    return vscode.window.showWarningMessage(text, options, ...actions);
   }
 
-  return vscode.window.showInformationMessage(notice.title, options, ...actions);
+  return vscode.window.showInformationMessage(text, options, ...actions);
 }
 
 /**

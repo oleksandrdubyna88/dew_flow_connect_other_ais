@@ -83,6 +83,15 @@ export interface LaunchOptions {
    * spread of `process.env` keeps the case a key was written in. With it the child gets a full copy less those keys, never an empty map.
    */
   readonly withoutEnv?: readonly string[];
+  /**
+   * The ONLY inherited names the child gets (an allow-list), compared without case. Everything else of this process's environment is left out, so a token in the
+   * editor's environment never reaches the child. `env` additions still go on top. Absent: the whole environment, as before. The creds MCP client sets it.
+   */
+  readonly onlyEnv?: readonly string[];
+  /** Told (the error's message) when a write to stdin fails AFTER `writeLine` returned `true`: `EPIPE` arrives asynchronously. Absent: swallowed, as always (never an unhandled `error`). The creds MCP client sets it (WIRE-5). */
+  readonly onStdinError?: (reason: string) => void;
+  /** The longest line, in characters, that `onLine` keeps. A line over it, open or completed by a chunk, is DROPPED with its rest and nothing after it is framed (the caller ends the child); `onStdout` is unaffected. Absent: no limit, as always (WIRE-7). */
+  readonly maxLineChars?: number;
   /** A test seam: the outside world of the tree termination (`send`, the process table, the clock). Production never sets it. */
   readonly treeOps?: TreeOps;
   /** A test seam: the platform the ending takes its road for, and the `taskkill` it runs there. Production never sets it. */
@@ -113,13 +122,24 @@ export function childEnvironment(
   additions: Readonly<Record<string, string>> | undefined,
   inherited: NodeJS.ProcessEnv = process.env,
   without: readonly string[] = [],
+  only?: readonly string[],
 ): NodeJS.ProcessEnv | undefined {
-  return changesNothing(additions, without) ? undefined : minus({ ...inherited, ...additions }, without);
+  return changesNothing(additions, without, only) ? undefined : minus({ ...allowed(inherited, only), ...additions }, without);
+}
+
+/** The inherited environment, or only the allowed names of it (compared without case). */
+function allowed(inherited: NodeJS.ProcessEnv, only: readonly string[] | undefined): NodeJS.ProcessEnv {
+  if (only === undefined) {
+    return inherited;
+  }
+  const names = new Set(only.map((name) => name.toLowerCase()));
+
+  return Object.fromEntries(Object.entries(inherited).filter(([key]) => names.has(key.toLowerCase())));
 }
 
 /** No addition and no name to take out: the spawn is handed no `env` key at all. */
-const changesNothing = (additions: Readonly<Record<string, string>> | undefined, without: readonly string[]): boolean =>
-  (additions === undefined || Object.keys(additions).length === 0) && without.length === 0;
+const changesNothing = (additions: Readonly<Record<string, string>> | undefined, without: readonly string[], only: readonly string[] | undefined): boolean =>
+  (additions === undefined || Object.keys(additions).length === 0) && without.length === 0 && only === undefined;
 
 /** The environment less the names, compared without case: Windows keys are not case-sensitive. */
 function minus(env: NodeJS.ProcessEnv, without: readonly string[]): NodeJS.ProcessEnv {
@@ -205,7 +225,7 @@ export function workingDirectory(shell: boolean, cwd: string | undefined): strin
 export function launch(target: string, args: readonly string[], options: LaunchOptions = {}): ProcessHandle {
   const shell = options.shell === true;
   const cwd = workingDirectory(shell, options.cwd);
-  const env = childEnvironment(options.env, process.env, options.withoutEnv);
+  const env = childEnvironment(options.env, process.env, options.withoutEnv, options.onlyEnv);
 
   let child: ReturnType<typeof spawn> | undefined;
   let failure = '';
@@ -221,7 +241,7 @@ export function launch(target: string, args: readonly string[], options: LaunchO
     failure = reason instanceof Error ? reason.message : String(reason);
   }
 
-  return child === undefined ? failedHandle(failure) : liveHandle(child, { ...REAL_END, ...options.endOps, tree: options.treeOps ?? REAL_OPS });
+  return child === undefined ? failedHandle(failure) : liveHandle(child, { ...REAL_END, ...options.endOps, tree: options.treeOps ?? REAL_OPS }, options);
 }
 
 /**
@@ -358,18 +378,30 @@ function onceFan<T>(): { fire(value: T): boolean; on(listener: (value: T) => voi
  * the next chunk. This is the split a naive `chunk.split('\n')` gets wrong exactly when the pipe is
  * busiest. `flush` exists because a child that prints without a final newline still printed a line.</p>
  */
-function lineSplitter(deliver: (line: string) => void): { push(text: string): void; flush(): void } {
+function lineSplitter(deliver: (line: string) => void, maxLineChars?: number): { push(text: string): void; flush(): void } {
   let pending = '';
+  let over = false;
+  const tooLong = (line: string): boolean => maxLineChars !== undefined && line.length > maxLineChars;
+  const take = (parts: readonly string[]): boolean => {
+    for (const line of parts) {
+      if (tooLong(line)) {
+        return false;
+      }
+      deliver(line);
+    }
+    return true;
+  };
+  const feed = (text: string): void => {
+    pending += text;
+    const parts = pending.split(/\r?\n/);
+    pending = parts.pop() ?? '';
+    // A line over the limit ends the framing: what is held is released and nothing more is kept or scanned.
+    over = !take(parts) || tooLong(pending);
+    pending = over ? '' : pending;
+  };
 
   return {
-    push(text: string): void {
-      pending += text;
-      const parts = pending.split(/\r?\n/);
-      pending = parts.pop() ?? '';
-      for (const line of parts) {
-        deliver(line);
-      }
-    },
+    push: (text: string): void => { if (!over) { feed(text); } },
     flush(): void {
       if (pending.length === 0) {
         return;
@@ -381,12 +413,12 @@ function lineSplitter(deliver: (line: string) => void): { push(text: string): vo
   };
 }
 
-function liveHandle(child: ReturnType<typeof spawn>, ops: EndOps): ProcessHandle {
+function liveHandle(child: ReturnType<typeof spawn>, ops: EndOps, options: Pick<LaunchOptions, 'onStdinError' | 'maxLineChars'>): ProcessHandle {
   const stdout = replayingFan<string>();
   const lines = replayingFan<string>();
   const exited = onceFan<number>();
   const errored = onceFan<string>();
-  const splitter = lineSplitter((line) => lines.emit(line));
+  const splitter = lineSplitter((line) => lines.emit(line), options.maxLineChars);
   const stderr = { tail: '' };
   const closed = { done: false };
   const ending = terminator(child, ops, closed, (failed) => {
@@ -413,7 +445,7 @@ function liveHandle(child: ReturnType<typeof spawn>, ops: EndOps): ProcessHandle
   // EPIPE on a pipe whose reader has gone arrives ASYNCHRONOUSLY, so no try/catch around `write` can
   // see it. Unhandled, node makes it a fatal exception and the extension host dies with it — the one
   // finding in this round that took a whole editor down. (gemini, Blocking.)
-  child.stdin?.on('error', () => undefined);
+  child.stdin?.on('error', (reason: Error) => { options.onStdinError?.(reason.message); });
 
   child.on('error', (reason: Error) => {
     // The reason goes into the tail as well as to the listener. A missing binary does NOT throw
