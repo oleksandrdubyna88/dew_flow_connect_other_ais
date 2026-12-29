@@ -36,9 +36,10 @@ jobs:
         with:
           node-version: 22
 
-      # Compiling the extension reads the shared rules (scripts/prepare-gate.mjs); their reader needs the mount's own packages.
-      - name: Shared instruction dependencies
-        run: npm ci --ignore-scripts --prefix .agents/conventions
+      - name: Shared instruction dependencies and pin verification
+        run: |
+          npm ci --ignore-scripts --prefix .agents/conventions
+          node .agents/conventions/tools/rules.mjs check --repo .
 
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
@@ -187,6 +188,45 @@ jobs:
           fi
           node .github/scripts/suppressions-only-shrink.mjs ${ABSENT:+"$ABSENT"} \
             src_vs_code/eslint-suppressions.json "$RUNNER_TEMP/base-suppressions.json"
+      # The raw-temp baseline only shrinks (E5 S6; common/test-leftovers-baseline.md, The ratchet). Never the creation flag here. PR 945 was the file's one creation and S7's first drain PR (the bench suite) removed its bypass. The file was drained to zero and deleted by S7-d (E5 S7, the coai-mcp suite's drain PR): this step now answers "absent now — drained" and still refuses a re-creation.
+      - name: The raw-temp baseline only shrinks
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --depth 1 origin "$BASE_SHA"
+          node .agents/conventions/tools/leftovers-check.mjs --repo . --baseline-shrinks --base "$BASE_SHA"
+      - name: Plan lifecycle
+        run: node .agents/conventions/tools/plan-lifecycle.mjs
+
+      # A pull request only REPORTS a lagging pin (`--warn`): a Dependabot bump PR is usually on its way,
+      # and the weekly `conventions-pin-schedule` run is the strict alarm. A push to main stays strict.
+      - name: Pin check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            node .agents/conventions/tools/pin-check.mjs --warn
+          else
+            node .agents/conventions/tools/pin-check.mjs
+          fi
+
+      # The Claude host adapter, which nothing else can notice going wrong: a session that never
+      # received the rules behaves exactly like one that received them and chose badly.
+      - name: Adapter check
+        run: node .agents/conventions/tools/adapter-check.mjs .
+
+      # This product's own gate rule is the shared one now, and this repository is where the text
+      # comes from — so a copy here would be the source disagreeing with itself.
+      - name: Gate snippet
+        run: node .agents/conventions/tools/gate-snippet-check.mjs
+
+      # The half of `csharp/dotnet-build.md` no file can enforce is a PreToolUse hook, and a hook is
+      # a thing that can silently stop being wired. This asks the repository instead: the response
+      # file is there, and it says what it has to say.
+      - name: Build flags
+        run: node .agents/conventions/tools/build-flags-check.mjs
 
   # THE SAME SUITES ON macOS, on every pull request.
   #
@@ -370,9 +410,10 @@ jobs:
         with:
           node-version: 22
 
-      # Compiling the extension reads the shared rules (scripts/prepare-gate.mjs); their reader needs the mount's own packages.
-      - name: Shared instruction dependencies
-        run: npm ci --ignore-scripts --prefix .agents/conventions
+      - name: Shared instruction dependencies and pin verification
+        run: |
+          npm ci --ignore-scripts --prefix .agents/conventions
+          node .agents/conventions/tools/rules.mjs check --repo .
 
       # `npm ci` needs the lockfile to match; the extension has zero runtime dependencies,
       # so this installs only the build/test toolchain. The token-bearing install runs no lifecycle script (SonarCloud
