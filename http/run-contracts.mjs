@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs the whole `.http` suite against a stack this script starts, and reports the verdict as an
-// exit code: 0 pass · 1 CONTRACT regression · 3 environment · 4 configuration · 78 the run's temp folder could not be made.
+// exit code: 0 pass · 1 CONTRACT regression · 2 the temp-folder helper could not be loaded · 3 environment · 4 configuration · 78 the run's temp folder could not be made.
 //
 // The lifecycle is here rather than in a README because a suite whose setup is prose is a suite that
 // runs on one machine. Everything it needs — the build, a free port, a throwaway data directory, the

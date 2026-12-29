@@ -63,8 +63,8 @@ chat. `ask_consultants` is unchanged — it asks other vendors' models, never a 
 A data folder written by an older build can hold sessions that were held, cards that were open and
 settings keys the v2 server no longer reads. The server converts them itself — the first start of a v2
 build runs the migration, a load of a session that is still held converts it, and `coai-mcp
---migrate-v2` shows or runs the same work by hand. See the server module notes, *The v2 data
-migration*.
+--migrate-v2` shows or runs the same work by hand. The full contract is
+`v2/epoch-1/e1-gate-simplify/stories/s4-migrate-v2/SPEC.md`.
 
 An answer a person had already given to a held gate, and v1 never applied, is overridden by the
 conversion (the gate becomes `good_enough`); the person is told once, by a server notice, before the
@@ -279,7 +279,7 @@ flowchart LR
 
 ## The claude key pool (v2, epoch 3)
 
-Role jobs do not run claude on the person’s own sign-in. They run it on a **pool of `claude setup-token` tokens** kept per device in `<data>/keys/claude/` (the coder first, then the BA and every role after them). The consultants, the gate reviewers and the Team server slots are unchanged. Spec: `v2/epoch-3/e2-coder-one-task/KEY_POOL_SPEC.md`; code notes: the server module notes.
+Role jobs do not run claude on the person’s own sign-in. They run it on a **pool of `claude setup-token` tokens** kept per device in `<data>/keys/claude/` (the coder first, then the BA and every role after them). The consultants, the gate reviewers and the Team server slots are unchanged. Spec: `v2/epoch-3/e2-coder-one-task/KEY_POOL_SPEC.md`.
 
 - **Entry.** `coai-mcp --keys list|add|import|relabel|disable|enable|remove|scan|sync`. A token is ONE line on stdin, never an argument. Keys also come from `COAI_CLAUDE_KEY_<label>` variables and a keys file (`COAI_CLAUDE_KEYS_FILE`). The store is write-only: no verb gives a token back.
 - **Round robin.** A fresh session takes the next usable key after a cursor kept in `pool.json`; a resumed turn keeps the key of its session. A limit puts the key in cooldown (the stated reset, else 30 minutes doubled, 5 hours at most) and the SAME model runs again on the next key, at most 3 switches per job. A refused key is `dead`. A key whose text appears in a model’s output or in the worktree is `dead (exposed)`, for good, and the job ends `key-in-output`; the mark waits up to a minute for the pool’s lock, and when it still cannot be written one `claude-key-exposed` notice says the key is still enabled and how to disable it. With no usable key nothing waits: the next vendor of the route runs, or the job fails `limit`; `start_role` refuses a claude-only route at once. `role_status` names the key of each attempt (`keyId`).

@@ -44,7 +44,7 @@ function jobText(text, job) {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-const NODE_STEP = 'run: node scripts/run-tests.mjs src/test/leftoversSweep.test.mjs src/test/runFolder.test.mjs src/test/owned.test.mjs src/test/runTests.test.mjs src/test/testLeftovers.test.mjs';
+const NODE_STEP = 'run: node scripts/run-tests.mjs src/test/leftoversSweep.test.mjs src/test/runFolder.test.mjs src/test/owned.test.mjs src/test/runTests.test.mjs';
 const LIB_STEP = 'run: node scripts/run-lib-tests.mjs scripts/runFolder.test.mjs';
 
 test('F2 the Windows step runs the Node proofs through the runner (and the macOS job runs them too)', () => {

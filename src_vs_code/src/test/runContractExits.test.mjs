@@ -19,7 +19,7 @@ import { owned } from '../../scripts/owned.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.join(here, '..', '..');
 const repoRoot = path.join(pkg, '..');
-const SCRIPTS = ['run-contract.mjs', 'team-server-child.mjs', 'lower-priority.mjs', 'run-tests.mjs', 'testHeapCap.mjs', 'heapCapReporter.mjs', 'owned.mjs', 'ownedRun.mjs', 'runFolderGuard.cjs', 'startOfRun.mjs'];
+const SCRIPTS = ['run-contract.mjs', 'team-server-child.mjs', 'lower-priority.mjs', 'run-tests.mjs', 'testHeapCap.mjs', 'heapCapReporter.mjs', 'owned.mjs', 'ownedRun.mjs', 'runFolderGuard.cjs', 'startOfRun.mjs', 'leftovers/owned.mjs', 'leftovers/leftovers-sweep.mjs', 'leftovers/git.mjs', 'leftovers/owned-token.mjs'];
 
 const FAKE_DOTNET = `#!/usr/bin/env node
 const http = require('node:http');
@@ -53,9 +53,8 @@ function fixture(t, { testMs = 300, withTests = true } = {}) {
   const base = owned.ownedDir(t, 'rcx');
   const tree = path.join(base, 'tree');
   const scripts = path.join(tree, 'src_vs_code', 'scripts');
-  fs.mkdirSync(scripts, { recursive: true });
+  fs.mkdirSync(path.join(scripts, 'leftovers'), { recursive: true });
   for (const name of SCRIPTS) fs.copyFileSync(path.join(pkg, 'scripts', name), path.join(scripts, name));
-  fs.symlinkSync(path.join(repoRoot, '.agents'), path.join(tree, '.agents'));
   fs.mkdirSync(path.join(tree, 'shared'));
   for (const name of ['leftovers-sweep.json', 'temp-sweep.json']) fs.copyFileSync(path.join(repoRoot, 'shared', name), path.join(tree, 'shared', name));
   const dll = path.join(tree, 'src_server', 'src', 'bin', 'Release', 'net10.0', 'coai-server.dll');

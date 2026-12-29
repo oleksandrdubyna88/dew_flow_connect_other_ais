@@ -10,7 +10,7 @@ serialized shape — none of which a test inside the process can see.
 node http/run-contracts.mjs
 ```
 
-Exit code is the verdict: **0** pass · **1** a contract regression · **3** environment (the build or
+Exit code is the verdict: **0** pass · **1** a contract regression · **2** the temp-folder helper could not be loaded · **3** environment (the build or
 the server would not start) · **4** configuration · **78** the run's own temp folder could not be made (nothing ran). httpyac's own status is mapped in
 [verdict.mjs](verdict.mjs): the pinned 6.16.7 exits **20** for a failed assertion, which is a contract regression —
 until 2026-10-11 the runner knew only 1, so every real regression read as exit 4 (`httpContractVerdict.test.mjs` in
