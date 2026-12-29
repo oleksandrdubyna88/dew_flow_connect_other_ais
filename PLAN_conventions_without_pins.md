@@ -57,6 +57,9 @@ or `CLAUDE.md` refers to conventions. What remains is text only:
    `git clone --depth 1 --branch main -- <url> <dir>`; the clone runs with `GIT_TERMINAL_PROMPT=0` and
    `GCM_INTERACTIVE=never`, so a private or mistyped URL fails at once instead of prompting. `--branch main` is
    explicit: a source without a `main` branch is a refresh failure that says so.
+   (Round 2) Accepted URL forms are `https://host/path`, `ssh://…` and `git@host:path` with no userinfo, no query
+   string and no fragment; anything else is refused before any git process starts or anything is written, and the
+   refusal message does not echo the value.
 2. **Copy.** coai keeps `<data dir>/conventions/CONVENTIONS.md`: every tracked `*.md` of the source except its root
    `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and anything under `tools/` or `.github/`, verbatim, each under a heading with
    its path, after a header line: source, commit, fetched-at time. Today that is RULES.md + testing/ ≈ 20 KB.
@@ -69,6 +72,10 @@ or `CLAUDE.md` refers to conventions. What remains is text only:
    came from. A copy is served only when that source equals the current setting; when the setting changes, the 1 h
    throttle is bypassed and a refresh runs at once; until it succeeds, agents and reviewers get "the selected
    source has no usable copy yet" — never the old source's rules under the new name. `off` deletes the copy.
+   (Round 2) A setting change deletes the old `CONVENTIONS.md` at once, under the refresh lock, so a static
+   instruction that only checks for the file never reads the old source. A refresh re-reads the setting under the
+   lock just before it publishes and discards its result if the setting changed meanwhile (including `off`), so an
+   in-flight clone can never bring back an obsolete copy.
    **Local folder source (round 1):** no git needed. The bundle is built straight from the folder's `*.md` files
    (same exclusions), rebuilt whenever a file's mtime or the file list changes (checked on each read, no 1 h
    throttle); the header says `local folder, <path>, read <time>` instead of a commit.
@@ -83,10 +90,11 @@ or `CLAUDE.md` refers to conventions. What remains is text only:
    **Static files get a static sentence (round 1):** the Codex block (and GEMINI.md, if agy reads it) is written
    once at install, so it carries no commit, time or "no copy yet" text: "Shared conventions: if
    `<data dir>/conventions/CONVENTIONS.md` exists, read it before you change files and apply the rules that fit
-   this project (this project's own instruction files win); otherwise call the coai `roles` tool, which says
-   where they are." With `off` the file does not exist, so the sentence does nothing.
-4. **Reviewers.** `RuleFiles.Collect` gets the bundle as a second, separately budgeted part (cap 60 KB, whole file or
-   named as omitted). `RuleBundle.HasRules` counts it, so the Conventions role is not dropped for a repository with
+   this project (this project's own instruction files win)." (Round 2: no "otherwise call roles" branch, so an
+   absent file — `off`, or no copy yet — is a no-op.) With `off` the file does not exist, so the sentence does nothing.
+4. **Reviewers.** `RuleFiles.Collect` gets the shared conventions as a second, separately budgeted part (cap 60 KB),
+   **per source file** (round 2): the copy keeps each rule file's section, so only files past the cap are named as
+   omitted, never the whole set; `RuleBundle.HasRules` counts only shared content actually included. It counts it, so the Conventions role is not dropped for a repository with
    no rules of its own (`RosterBuilder.cs:582` drops it today when `!hasRules`). `RulesText.Section` renders two
    labelled blocks: "this repository's rules" and "shared conventions from <source> (commit, fetched <time>) —
    apply only where they fit this project; a shared rule that does not fit is not a finding". The criteria-only
@@ -256,6 +264,8 @@ not retired still reads as `ahead`. The hash guard stays (one hash).
 3. **An old paste reads as older.** `snippetStatus` on today's exact six-half paste gives `older`; on the v21 text
    `current`; on v21 plus an unknown future marker `ahead`. Wrong here tells every adopter to keep stale text.
 
+4. **A secret-bearing source is refused before git runs** (round 2, security): a URL with userinfo or a query string is refused; no git process starts, and the value appears in no argv, file or log line.
+
 Test 1 also covers round 1's source binding: switch the source, fail the refresh, and the old source's rules are
 not served. The settings field rides on the existing settings-to-env mapping test (one more row:
 `coai.conventionsSource` → `COAI_CONVENTIONS_SOURCE`), not a new test.
@@ -281,10 +291,10 @@ whether the "pass the path on" line is needed); M3 kill a refresh mid-clone whil
 | Round 1 additions: source safety, source binding, local-folder mode, first-review refresh | 3 |
 | Settings field "Conventions git URL" (settings tab, package.json, env mapping row) | 1.5 |
 | agy: one measured turn for `~/.gemini/GEMINI.md`, installer row if it reads it | 1 |
-| 3 Critical tests | 2 |
+| 4 Critical tests | 2.5 |
 | M1–M3 manual checks | 1.5 |
 | coai gates (plan, code, tests), CI, fixes | 3.5 |
-| **Total** | **≈ 28.5 h** |
+| **Total** | **≈ 29 h** |
 
 
 ## Owner answers (2026-12-29)
