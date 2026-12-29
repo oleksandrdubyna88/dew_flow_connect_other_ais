@@ -462,7 +462,7 @@ public sealed class ConsultationService(
         var counted = _counter.TryTake(caller.Id, settings.ConsultCallsPerSession, DateTime.UtcNow);
         if (!counted.Allowed)
         {
-            return Error(counted.CapSentence(settings.ConsultCallsPerSession));
+            return Error(counted.CapSentence(settings.ConsultCallsPerSession, settings.SettingsSource.Sentence()));
         }
 
         // The model is already MATERIALISED on the row — the definition's own, the reviewer row's where

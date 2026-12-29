@@ -65,6 +65,27 @@ public sealed class PanelServiceHostTests : IDisposable
         rebuilt.HostStopping.Should().Be(stopping.Token, "a rebuild must not drop the host's token");
     }
 
+    /// <summary>
+    /// Issue #1153: a window wrote one data folder while the server read another, and nothing said which file the server read. The
+    /// service names its settings file, the writer's stamp and the time, and a reload names the new file's.
+    /// </summary>
+    [Fact]
+    public void TheService_NamesTheSettingsFileItWasBuiltFrom_AndAReloadNamesTheNewOne()
+    {
+        var host = NewHost();
+        host.Current.Settings.SettingsSource.Should().BeEquivalentTo(new { Path = SettingsPath, State = "missing", WrittenBy = "", WrittenUtc = "" });
+        host.Current.Settings.SettingsSource.Sentence().Should().Contain($"no settings file at {SettingsPath}");
+
+        Touch(() => File.WriteAllText(SettingsPath, """{"COAI_WRITTEN_BY": "2.3.0"}"""));
+        var first = host.Current.Settings.SettingsSource;
+        first.Should().BeEquivalentTo(new { Path = SettingsPath, State = "read", WrittenBy = "2.3.0" });
+        first.WrittenUtc.Should().MatchRegex(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$");
+        first.Sentence().Should().Contain($"settings file {SettingsPath}, written by extension 2.3.0 at {first.WrittenUtc}");
+
+        Touch(() => File.WriteAllText(SettingsPath, """{"COAI_WRITTEN_BY": "2.6.0"}"""));
+        host.Current.Settings.SettingsSource.WrittenBy.Should().Be("2.6.0", "a reload carries the facts of the file it read");
+    }
+
     private static IEnumerable<string> Providers(PanelServiceHost host) =>
         host.Current.Settings.Providers.Select(p => p.Provider);
 

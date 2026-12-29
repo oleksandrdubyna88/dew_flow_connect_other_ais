@@ -49,7 +49,7 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
     [Fact]
     public async Task ACallTheServerRefused_DoesNotComeOutOfTheCap()
     {
-        var service = Service(callsPerSession: 2);
+        var service = Service(callsPerSession: 2, settingsSource: new SettingsFileFacts("/data/side/settings.json", SettingsFileFacts.Read, "2.3.0", "2026-12-11T09:29:00Z"));
 
         // Two refusals, neither of which reaches a consultant: an id this server never wrote.
         Refusal(await Consult(service, "still stuck", id: new string('b', 32)))
@@ -68,7 +68,8 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         // And the cap itself still holds on the third.
         Answer("0198-third", Advice);
         Refusal(await Consult(service, "a third thing entirely"))
-            .Should().Contain("cons calls, the cap");
+            .Should().Contain("cons calls, the cap")
+            .And.Contain("settings file /data/side/settings.json, written by extension 2.3.0 at 2026-12-11T09:29:00Z", "the refusal says which settings file the cap was read beside (issue #1153)");
     }
 
     [Fact]

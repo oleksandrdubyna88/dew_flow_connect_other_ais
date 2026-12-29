@@ -257,6 +257,8 @@ public sealed class PanelService
             VaultRead = _keys.Available,
             // Which setting and which value, for the problems that have a kind (paths per side, E5.2).
             SettingProblems = _settings.SettingProblems,
+            // Which settings file this service was built from (issue #1153); null for a service no settings read built.
+            SettingsFile = _settings.SettingsSource.Path.Length > 0 ? _settings.SettingsSource : null,
         },
             ServerJsonContext.Default.ProvidersAnswer);
     }

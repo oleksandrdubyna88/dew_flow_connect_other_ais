@@ -126,6 +126,14 @@ public sealed record ProvidersAnswer(
     /// only from a server that has it.
     /// </remarks>
     public IReadOnlyList<SettingProblem> SettingProblems { get; init; } = [];
+
+    /// <summary>
+    /// The settings file the answering service was built from, who wrote it and when — null when no settings read set it (issue #1153).
+    /// </summary>
+    /// <remarks>
+    /// Additive: an older extension ignores it. It is what shows that a window writes one data folder while this server reads another.
+    /// </remarks>
+    public SettingsFileFacts? SettingsFile { get; init; }
 }
 
 /// <summary>One refused setting the extension can act on by kind: which key, what kind, which stored value, and the sentence.</summary>

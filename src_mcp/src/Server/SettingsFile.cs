@@ -72,7 +72,7 @@ public static class SettingsFile
         return TryRead(Path.Combine(dataDir, Name), readText) switch
         {
             SettingsRead.Busy => new SettingsLayer.Busy(),
-            var read => new SettingsLayer.Layered(Over(environment, ValuesOf(read)), UnreadBecause(read, adopted)),
+            var read => new SettingsLayer.Layered(Over(environment, ValuesOf(read)), UnreadBecause(read, adopted), StateOf(read), ValuesOf(read).GetValueOrDefault(SettingsFileFacts.WrittenByKey) ?? string.Empty),
         };
     }
 
@@ -89,6 +89,14 @@ public static class SettingsFile
         };
 
     internal const string BusyWhy = "it is held open by its writer";
+
+    /// <summary>What one read found, in the words <see cref="SettingsFileFacts"/> reports (issue #1153).</summary>
+    private static string StateOf(SettingsRead read) => read switch
+    {
+        SettingsRead.Values => SettingsFileFacts.Read,
+        SettingsRead.Missing => SettingsFileFacts.Missing,
+        _ => SettingsFileFacts.Unreadable,
+    };
 
     /// <summary>
     /// Why a read gave nothing although the settings exist — empty for a read that succeeded and for settings that are nowhere.
