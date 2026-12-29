@@ -5,7 +5,7 @@ using CoaiMcp.Runners.Processes;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Kimi as a consultation scenario plays it, in process (E5.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): <c>kimi --version</c> answers a
+/// Kimi as a consultation scenario plays it, in process: <c>kimi --version</c> answers a
 /// measured version, every launch of <see cref="Shim"/> (the shim the seams name) is answered with the report the shim's OWN writer prints
 /// (<see cref="KimiShimScripts.Report"/>), and every other process (git) runs for real. The launch control in front of it is the real one, over a
 /// fake person (<see cref="KimiFixture"/>).

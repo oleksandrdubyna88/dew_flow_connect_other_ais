@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The confinement planner is the ONE place a question row's sandbox flags are decided, and every
-/// adapter composes them rather than choosing its own (PLAN_question_consultant.md, D4; S1 acceptance 2).
+/// adapter composes them rather than choosing its own (D4; S1 acceptance 2).
 /// </summary>
 /// <remarks>
 /// <para>Every fragment below is a fact from the probe run of 2026-10-01 (F1–F7 of the plan, cited by
@@ -108,7 +108,7 @@ public sealed class ConfinementPlannerTests
 
         args.Should().Equal(
             "--search", "exec", "-s", "read-only", "--ephemeral", "--skip-git-repo-check", "--color", "never",
-            // The row's fast mode, Off by default (research/PLAN_fast_mode.md), before the instructions on stdin.
+            // The row's fast mode, Off by default, before the instructions on stdin.
             "--json", "-o", output, "-m", "gpt-6-astra", "-c", "service_tier=default", "-");
         Path.GetDirectoryName(Path.GetFullPath(output)).Should().Be(Path.GetFullPath(Answers));
         web.Request.WorkingDirectory.Should().Be(Scratch);
@@ -126,8 +126,8 @@ public sealed class ConfinementPlannerTests
     public void AnAgyQuestionLaunch_IsTheMeasuredStreamLaunch_WithThePlansFlags()
     {
         var none = new AntigravityConsultant(new AntigravityRuntime()).Build(Planned("antigravity", CapabilityGrant.None, "gemini-3.1-pro-high"));
-        // Both run as the reader agent from the read-only folder, never from the root or the scratch directory
-        // (research/PLAN_agy_cannot_write_its_roots.md); a disk row still reaches its root through the plan's --add-dir.
+        // Both run as the reader agent from the read-only folder, never from the root or the scratch directory;
+        // a disk row still reaches its root through the plan's --add-dir.
         none.Request.Arguments.Should().Equal(
             "--print=", "--input-format", "stream-json", "--output-format", "stream-json", "--mode", "plan", "--agent", "coai-reader",
             "--model", "gemini-3.1-pro-high");
@@ -142,7 +142,7 @@ public sealed class ConfinementPlannerTests
     }
 
     /// <summary>
-    /// A Vibe question row (S3 of todo/PLAN_vibe_and_kimi_runtimes.md): the plan's read-only pair, a none row in its EMPTY
+    /// A Vibe question row: the plan's read-only pair, a none row in its EMPTY
     /// scratch and a disk row in the copy of its roots — never a root, never the checkout — on the row's own home in the
     /// built environment: <c>VIBE_CLI=python</c> and the model in the EXPLICIT environment, which is all a question row's
     /// minimal child gets (M-V12, 3 of 3).
@@ -227,7 +227,7 @@ public sealed class ConfinementPlannerTests
 
     /// <summary>The regression guard (acceptance 5): today's argv, byte for byte, with the defaulted confinement.</summary>
     /// <remarks>
-    /// The claude row moved when PLAN_the_consultant_works_on_every_vendor.md merged second, as that plan's §7 said it
+    /// The claude row moved when the "consultant works on every vendor" plan merged second, as that plan's §7 said it
     /// must: the stuck consultant is confined by the planner's own disk allowlist (<see cref="ConfinementPlanner.ClaudeDiskTools"/>)
     /// plus <c>--restricted</c> where the installed CLI declares it — never the deny list. Its launch is PREPARED first
     /// (<c>IConsultantRuntime.PrepareAsync</c> reads the CLI's help), which is what <c>ClaudeCli</c> stands for here;
@@ -249,7 +249,7 @@ public sealed class ConfinementPlannerTests
             "exec", "-s", "read-only", "--skip-git-repo-check", "--color", "never", "-C", Repo, "--json", "-o", codex[codex.IndexOf("-o") + 1], "-m", "m",
             "-c", "service_tier=default", "-");
 
-        // agy's argv CHANGED on purpose (research/PLAN_agy_cannot_write_its_roots.md): it runs as the reader agent, from the
+        // agy's argv CHANGED on purpose: it runs as the reader agent, from the
         // read-only folder, and reaches the checkout through --add-dir — plan mode alone let it write there.
         var agy = new AntigravityConsultant(new AntigravityRuntime()).Build(launch).Request;
         agy.Arguments.Should().Equal(

@@ -11,7 +11,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4 of <c>todo/PLAN_the_plan_gate_reads_the_committed_plan_E1.md</c> (parent D12): every plan reviewer is told
+/// E1.S4 of the "plan gate reads the committed plan E1" plan (parent D12): every plan reviewer is told
 /// where the plan ends, and a reviewer that says the plan did not reach it is a failed reviewer, not an answer.
 /// </summary>
 /// <remarks>

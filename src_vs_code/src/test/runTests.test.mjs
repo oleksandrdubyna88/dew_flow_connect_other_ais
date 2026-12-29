@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { owned } from '../../scripts/owned.mjs';
 
 /**
- * The extension's test runner (`scripts/run-tests.mjs`) in the contract's grammar (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 4.1, R1-R7; it replaces
+ * The extension's test runner (`scripts/run-tests.mjs`) in the contract's grammar (E5 S4, the "test leftovers E5 S4 brief" plan § 4.1, R1-R7; it replaces
  * `runTemp.test.mjs`, whose legacy-name run folder and "as before" fallback are gone). The runner makes ONE run folder through the wrap — claim first, naming the
  * runner — moves TEMP, TMP and TMPDIR there, sets the marker its test files check, exports its own record as TESTSTODELETE_RUN, and fails closed before any test.
  *

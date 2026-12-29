@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, T2 and T6: the call's tree watch — one gate, one sticky state that keeps the FIRST
+/// E1.S3 of the "cons asks several consultants" plan, T2 and T6: the call's tree watch — one gate, one sticky state that keeps the FIRST
 /// non-empty change list — and the gate the members' health writes go through.
 /// </summary>
 public sealed class ATreeWatchKeepsTheFirstChangeSeenTests

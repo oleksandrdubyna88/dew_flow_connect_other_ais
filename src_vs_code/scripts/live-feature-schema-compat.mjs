@@ -208,5 +208,4 @@ if (broken.length === 0) {
   process.exit(0);
 }
 console.log(`The boundary is BROKEN: ${broken.length} assertion(s) failed.`);
-console.log('Read §4.13 of todo/PLAN_feature_review.md before changing either half.');
 process.exit(1);

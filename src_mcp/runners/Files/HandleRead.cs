@@ -302,7 +302,7 @@ public static partial class HandleRead
     /// <remarks>
     /// Also the identity a Kimi sign-in's lock is keyed by, and what the junction maker asks to see where a target really is —
     /// and for those two an unnamed handle is EMPTY, never the spelling (E4.2 decisions 9 and 13 of
-    /// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>). <see cref="CanonicalDirectory"/> adds the <see cref="RealPath"/> answer off
+    /// the "vibe and kimi runtimes E4" plan). <see cref="CanonicalDirectory"/> adds the <see cref="RealPath"/> answer off
     /// Windows and is <c>internal</c> for the readers that want that (<see cref="Trust"/>, and the private-folder check); where nothing resolves it
     /// is EMPTY too, never the spelling.
     /// </remarks>

@@ -2,7 +2,7 @@ import { WriteQueue } from './writeQueue';
 
 /**
  * The catalog's three keys (`vendors`, `consultants`, `qconsultRows`) are touched one turn at a time
- * (PLAN_one_model_catalog.md E1.3/E1.4; PR #681's code round).
+ * (the "one model catalog" plan E1.3/E1.4; PR #681's code round).
  *
  * <p>Two kinds of turn share one queue. A MIGRATION reads a layer and writes what `migrateLayer` says. An EDIT is the
  * old page's save: it reads the rows to fold the change in, then writes `vendors` and then the entry. Outside the

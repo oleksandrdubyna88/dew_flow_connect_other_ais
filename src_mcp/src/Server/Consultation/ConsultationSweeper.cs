@@ -7,8 +7,8 @@ namespace CoaiMcp.Server;
 /// <para>The sweep closes a consultation idle past its budget, fails or resumes one a dead process — or a
 /// passed turn deadline — left <c>asking</c>, and evicts the long finished. It ran only in the <see cref="PanelService"/> constructor,
 /// so "Close an idle consultation after, minutes" held for a follow-up (refused) but not for the record,
-/// which read <c>open</c> on the sidebar and in <c>status</c> until the next start
-/// (<c>research/PLAN_consult_limits_kinds_and_help.md</c>, story 1).</para>
+/// which read <c>open</c> on the sidebar and in <c>status</c> until the next start.
+/// </para>
 /// <para>Through <paramref name="current"/> on every beat, never a service captured at start, so a
 /// settings reload is swept by the service it built. A failed beat is logged and the next one tries
 /// again, as <c>RunLife.Beaten</c> does: one bad directory read must not end the sweeping for good.</para>
@@ -82,7 +82,7 @@ public static class ConsultationSweeper
                 log.Information("swept {Count} consultation(s): idle past their budget, interrupted by a dead process or a passed turn deadline, or expired", swept);
             }
 
-            // The question consultant's records on the same beat (PLAN_question_consultant.md, S2): a
+            // The question consultant's records on the same beat (S2): a
             // `consulting` record whose heartbeat stopped and whose server is gone, and the long finished.
             var questions = service.SweepQuestionConsults();
             if (questions > 0)
@@ -90,7 +90,7 @@ public static class ConsultationSweeper
                 log.Information("swept {Count} question consultation(s): interrupted by a dead server, past retention, or over the file cap", questions);
             }
 
-            // The product's scratch directories in temp on the same beat (PLAN_vibe_and_kimi_runtimes.md §7): the round's
+            // The product's scratch directories in temp on the same beat: the round's
             // build path was the only caller of this throttled sweep, so a crashed consult's snapshot outlived every server
             // that ran no round. Throttled to once in ten minutes by the service itself; a quiet server pays one walk.
             service.SweepScratch();

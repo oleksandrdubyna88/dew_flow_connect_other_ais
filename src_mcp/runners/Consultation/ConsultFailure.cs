@@ -29,7 +29,7 @@ public static class ConsultFailureKinds
 /// Why a consultation turn produced no advice — one closed case per thing a person would DO differently.
 /// </summary>
 /// <remarks>
-/// <para>Epic 2 of PLAN_the_consultant_works_on_every_vendor.md. Before it a failed turn was one of a
+/// <para>Epic 2 of the "consultant works on every vendor" plan. Before it a failed turn was one of a
 /// handful of sentences built inline in the service and persisted nowhere the panel could read, and an
 /// empty answer — which on 2026-10-02 was always an auto-denied shell command — told the caller to "try
 /// once more with a sharper problem statement". Every case here carries its own <see cref="What"/> (the
@@ -284,7 +284,7 @@ public abstract record ConsultFailure
         public override string What(string vendor) => $"the consultant ({vendor}) no longer holds this conversation — its own store dropped the thread";
 
         /// <remarks>
-        /// Widened for a consultant with a coai-owned home (E5.4 decision 11 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): this consultation has
+        /// Widened for a consultant with a coai-owned home (E5.4 decision 11 of the "vibe and kimi runtimes E5" plan): this consultation has
         /// ENDED (failed), so <c>close_consult</c> would refuse it — the home goes with the consultation sweep's next pass (D20), and nothing need be
         /// closed by hand. coai never starts a fresh session in its place.
         /// </remarks>

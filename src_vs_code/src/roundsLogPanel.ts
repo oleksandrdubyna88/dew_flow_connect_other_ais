@@ -151,7 +151,7 @@ export class RoundsLogPanel {
 
   /**
    * Hears the page, and answers it with what is running: the page's busy mark
-   * (research/PLAN_busy_marks_on_every_webview.md, E1). One `BusyHost` per open page, made with it and settled — by the
+   * (E1). One `BusyHost` per open page, made with it and settled — by the
    * caller's dispose — when it closes.
    */
   private listen(panel: vscode.WebviewPanel): BusyHost {
@@ -225,7 +225,7 @@ export class RoundsLogPanel {
       return;
     }
     // Every other command is work the host does for the page — under its busy mark, which settles when the work ends
-    // (`workFor` says which hook; research/PLAN_busy_marks_on_every_webview.md, E1).
+    // (`workFor` says which hook, E1).
     const work = workFor(command, this.hooks);
     if (work !== undefined) {
       void track(work);
@@ -294,9 +294,9 @@ export class RoundsLogPanel {
         content: consultations,
         message: () => ({ type: 'consultations', html: consultations }),
       },
-      // The Questions tab (todo/PLAN_question_consultant.md, S4).
+      // The Questions tab (S4).
       qconsults: { content: qconsults, message: () => ({ type: 'qconsults', html: qconsults }) },
-      // The Team server tab (todo/PLAN_team_usage_by_person.md, 1.3): its admin flag, its toolbar's state and its pieces.
+      // The Team server tab (1.3): its admin flag, its toolbar's state and its pieces.
       team: { content: JSON.stringify(team), message: () => ({ type: 'team', ...team }) },
       // The page is painted before the database is read, so the line under the table opens on
       // nothing. This is what fills it in. It used to be recorded in `latest` and pushed nowhere,

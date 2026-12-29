@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The secret half ALONE: what a <c>none</c> row on a hosted runtime has its context checked by
-/// (PLAN_question_consultant.md, A9, D10) — a path or a code fence passes, a secret shape refuses, and
+/// (A9, D10) — a path or a code fence passes, a secret shape refuses, and
 /// nothing is redacted (S1 acceptance 3).
 /// </summary>
 /// <remarks>

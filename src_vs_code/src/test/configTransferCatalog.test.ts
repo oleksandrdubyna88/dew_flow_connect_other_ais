@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { backupFileName, backupSettings, staleBackups, type Declared } from '../configTransfer';
 
 /**
- * Export/import format v2 (PLAN_one_model_catalog.md E1.5): a file carries the catalog's rows and references; a v1
+ * Export/import format v2 (the "one model catalog" plan E1.5): a file carries the catalog's rows and references; a v1
  * file — definitions, from a build before the catalog — still imports, and the migration then moves its
  * definitions into the catalog like any other. An import that replaces the models says what it replaces, names
  * every row whose key this machine's vault does not hold, and saves the current setup to a file first.

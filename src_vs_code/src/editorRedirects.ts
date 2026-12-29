@@ -1,6 +1,6 @@
 /**
  * The commands that opened the Review roles and Chat presets tabs (and the Gate commands tab, removed in v2) — tabs deleted by
- * research/PLAN_one_model_catalog.md E5.1 step 4, whose editors are places of the Settings page now. Each command stays for
+ * the "one model catalog" plan E5.1 step 4, whose editors are places of the Settings page now. Each command stays for
  * one more release as a REDIRECT to its place, the way T5 keeps the restore command: a keybinding of somebody's own,
  * or a habit, still lands somewhere useful (the plan round's finding 0).
  *
@@ -18,7 +18,7 @@ export const PAGE_IDS: Readonly<Record<string, string>> = Object.fromEntries(CAT
 export const EDITOR_PLACES: Readonly<Record<string, string>> = {
   'coai.editRoles': 'reviews/roles',
   'coai.editChatPresets': 'chat',
-  // The Prompts and Commands page and the Plans page are tabs of the Settings page (research/PLAN_settings_tabs.md, D6): their toolbar buttons are gone, their commands stay.
+  // The Prompts and Commands page and the Plans page are tabs of the Settings page (D6): their toolbar buttons are gone, their commands stay.
   'coai.openPromptsPage': placeOfPage('prompts'),
   'coai.showPlans': placeOfPage('plans'),
 };

@@ -4,7 +4,7 @@
  * <p>WAI-ARIA's tab pattern attaches an interaction to that role: <b>Left/Right</b> move to the
  * previous/next tab and wrap at the ends, <b>Home/End</b> go to the first and the last, and exactly one
  * tab is in the Tab order (roving `tabindex`). Announcing the role without the keys gives a person who
- * cannot see the page a wrong model of it (`todo/PLAN_the_tabs_announce_themselves.md`, §B, whose
+ * cannot see the page a wrong model of it (the "tabs announce themselves" plan, §B, whose
  * step 1 this is — the Settings tab is its first consumer).</p>
  *
  * <p><b>A key does what a click does, through the click.</b> It moves focus to the tab it lands on and

@@ -12,7 +12,7 @@ namespace CoaiMcp.Runners.Acp;
 /// <remarks>
 /// <para><b>The order is the finding.</b> The model is set BEFORE the prompt because a session comes up on the
 /// vendor's own default, and on this plan that default was a model the plan does not include: the prompt failed
-/// with a 401 (<c>research/RESULTS_kimi_confinement.md</c> §2). The vendor says which option carries the model
+/// with a 401. The vendor says which option carries the model
 /// (<see cref="IAcpProfile.ModelOptionId"/>); the client only insists on the order.</para>
 /// <para><b>The model is looked for in the session first</b> (D10, E4.3): a session announces the values of its model option, and an asked
 /// model that is not among them is refused with the list — <see cref="AcpEnd.ModelNotOffered"/> — before it is set, because the agent's own

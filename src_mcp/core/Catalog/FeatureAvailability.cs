@@ -21,7 +21,7 @@ public sealed record EffortRow(string Runtime, string Source, IReadOnlyList<stri
 
 public sealed record ThinkingRowSeed(string? Runtime, string? Source, string? Note);
 
-/// <summary>Whether a runtime has a thinking switch (PLAN_one_model_catalog.md D12), and why when it has none.</summary>
+/// <summary>Whether a runtime has a thinking switch (the "one model catalog" plan D12), and why when it has none.</summary>
 public sealed record ThinkingRow(string Runtime, string Source, string Note);
 
 public sealed record FastModeRowSeed(
@@ -44,15 +44,15 @@ public sealed record ReleaseRange(Version From, Version Through)
 }
 
 /// <summary>
-/// Whether a runtime has a fast tier (research/PLAN_fast_mode.md, decision 2): on <c>every-model</c>, on the listed
+/// Whether a runtime has a fast tier (decision 2): on <c>every-model</c>, on the listed
 /// <c>models</c> only, or <c>none</c> — and, always, why.
 /// </summary>
 public sealed record FastModeRow(string Runtime, string Source, IReadOnlyList<string> Models, string Note)
 {
     /// <summary>
-    /// The releases that refuse to be told the STANDARD tier (research/PLAN_codex_tier_floor.md): codex 0.110.0–0.130.0
+    /// The releases that refuse to be told the STANDARD tier: codex 0.110.0–0.130.0
     /// take only <c>fast</c> or <c>flex</c> for <c>service_tier</c> and fail the whole launch on <c>default</c>
-    /// (research/RESULTS_codex_service_tier_versions_2026-10-07.md). Data beside the measurement that found it, so the
+    /// Data beside the measurement that found it, so the
     /// next measured release is a file edit; <see cref="ReleaseRange.None"/> on every row that names none.
     /// </summary>
     public ReleaseRange RefusesStandard { get; init; } = ReleaseRange.None;
@@ -60,7 +60,7 @@ public sealed record FastModeRow(string Runtime, string Source, IReadOnlyList<st
 
 /// <summary>
 /// Which runtime serves which feature, and which efforts each accepts — read from the file the extension generates its
-/// pickers from (research/PLAN_one_model_catalog.md D4), so the server and the panel cannot disagree about either.
+/// pickers from (the "one model catalog" plan D4), so the server and the panel cannot disagree about either.
 /// </summary>
 /// <remarks>
 /// Embedded like <c>runtime-capabilities.json</c>, and REFUSED whole when it is not usable: a server that guessed a list

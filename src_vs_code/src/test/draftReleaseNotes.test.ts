@@ -29,8 +29,7 @@ import { ownedTemp } from './ownedTemp';
  * `Illegal option -o pipefail` before the script did anything. Green where written, red where
  * enforced, again.</p>
  *
- * <p>A checkout without bash skips rather than fails — the shape of
- * `StageRulesTests.RequireTheMount`, and for its reason. CI always has it.</p>
+ * <p>A checkout without bash skips rather than fails. CI always has it.</p>
  */
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');

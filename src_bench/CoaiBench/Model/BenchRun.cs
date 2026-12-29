@@ -40,8 +40,8 @@ public sealed record Finding(
     /// </summary>
     /// <remarks>
     /// Deliberately absent until somebody judges. Counting findings ranks noise above insight: read
-    /// one at a time against the code they name, the ranking by count inverted
-    /// (<c>research/RESULTS_findings_that_are_worth_something.md</c>). So the bench records, and a
+    /// one at a time against the code they name, the ranking by count inverted.
+    /// So the bench records, and a
     /// second pass decides.
     /// </remarks>
     public string Useful { get; init; } = "unjudged";

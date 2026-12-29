@@ -892,7 +892,7 @@ test('the real text is escaped like the skeletons are', () => {
 // --------------------------------------------------------------------------------------------
 
 // --------------------------------------------------------------------------------------------
-// A person's words about a pair (story 4.2 of PLAN_a_comment_crosses_the_machine_boundary.md).
+// A person's words about a pair.
 // Every behaviour below is the script RUN; the sentence is read off the rendered element, which
 // is a VALUE and inside the 2026-09-14 ruling's carve-out.
 // --------------------------------------------------------------------------------------------
@@ -926,5 +926,5 @@ test('every unsent box says, beside it, that its words leave the machine in publ
 // file's lines at its commit.
 // --------------------------------------------------------------------------------------------
 
-// ---- The busy mark (research/PLAN_busy_marks_on_every_webview.md, E2) ----
+// ---- The busy mark (E2) ----
 // A decision is a server write and a re-read through coai-mcp (0.7-0.9 s measured), and the page had no mark for it.

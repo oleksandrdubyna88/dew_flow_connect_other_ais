@@ -4,8 +4,8 @@ import { TEAM_SERVER_WITH_PEOPLE } from './teamServerTab';
 import { DEFAULT_TEAM_WINDOW, TEAM_WINDOWS } from './teamTabSelection';
 
 /**
- * The Team server tab's place on the Review rounds page: its button, its section, its sheet and its script
- * (todo/PLAN_team_usage_by_person.md, story 1.3). The figures inside it arrive by push (`teamServerTab.ts`).
+ * The Team server tab's place on the Review rounds page: its button, its section, its sheet and its script.
+ * The figures inside it arrive by push (`teamServerTab.ts`).
  *
  * <p><b>Always drawn, hidden.</b> The page is built once, and whether this account is an admin anywhere is learned
  * after it — from a catalog that can take seconds. So the button and the section are in every page, hidden, and the

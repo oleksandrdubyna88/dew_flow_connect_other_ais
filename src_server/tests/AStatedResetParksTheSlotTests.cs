@@ -8,7 +8,7 @@ namespace CoaiServer.Tests;
 
 /// <summary>
 /// A stated reset parks the account until then — and not after (story 5.3a of
-/// <c>research/PLAN_every_round_is_counted.md</c>).
+/// the "every round is counted" plan).
 /// </summary>
 /// <remarks>
 /// <para>The scenario as deep as this server's harness reaches without a product seam: the real <see cref="JobRunner"/>,
@@ -22,7 +22,7 @@ namespace CoaiServer.Tests;
 /// </remarks>
 public sealed class AStatedResetParksTheSlotTests : IDisposable
 {
-    /// <summary>Captured verbatim 2026-10-10 (research/RESULTS_vendor_quota_gauges.md §3.1), the error id redacted there.</summary>
+    /// <summary>Captured verbatim 2026-10-10, the error id redacted there.</summary>
     private const string Refusal = """AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 88h49m9s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"<redacted>"}""";
 
     private readonly TempDir _dir = TempDir.For("coai-stated-reset-");

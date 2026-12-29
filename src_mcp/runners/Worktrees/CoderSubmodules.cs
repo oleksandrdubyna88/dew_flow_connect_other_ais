@@ -7,7 +7,7 @@ namespace CoaiMcp.Runners.Worktrees;
 
 /// <summary>
 /// Provides the content of a coder job's submodules at the BASE commit to its checks, without a network and without the coder being able to change it (epoch 3 E2 s6, the recorded change). A coder worktree has no submodule content — git leaves an empty folder where
-/// a gitlink is — and this repository's own rules (<c>.agents/conventions</c>) are one: 83 tests of the suite are red inside a coder worktree for that and nothing else (<c>RESULTS_coder_proof.md</c>).
+/// a gitlink is — so a repository whose checks read a submodule is red inside a coder worktree for that and nothing else.
 /// </summary>
 /// <remarks>
 /// <para><b>The road.</b> Read <c>.gitmodules</c> and each gitlink AT THE BASE COMMIT (<c>git config --blob</c>, <c>git ls-tree</c> in the main checkout — never its working copy, which can be on another commit, dirty or empty); find the submodule's own git folder in the

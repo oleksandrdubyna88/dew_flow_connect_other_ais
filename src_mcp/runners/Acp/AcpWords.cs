@@ -4,7 +4,7 @@ namespace CoaiMcp.Runners.Acp;
 /// The words the generic ACP shim (<c>coai-mcp --ask-acp</c>) and its readers share — the flags on its argv, the end words of its one JSON report
 /// and the exit it writes for a spent allowance. They belong to the shim, not to a profile: the shim (<c>AskAcpMode</c>) writes them for ANY profile,
 /// and a reader of a given profile (<c>KimiRuntime</c> today) imports them from here, exactly as <c>ApiRuntime.EndedBeforeAnAnswerExit</c> is shared with
-/// <c>AskApiMode</c>. They lived in the Kimi classes until E4.5 moved them (deviation 57's M3 of todo/PLAN_vibe_and_kimi_runtimes_E4.md); nothing
+/// <c>AskApiMode</c>. They lived in the Kimi classes until E4.5 moved them (deviation 57's M3 of the "vibe and kimi runtimes E4" plan); nothing
 /// about their values changed.
 /// </summary>
 public static class AcpWords

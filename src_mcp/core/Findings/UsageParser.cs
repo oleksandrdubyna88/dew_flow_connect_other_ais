@@ -16,7 +16,7 @@ namespace CoaiMcp.Core.Findings;
 /// </param>
 /// <param name="NoPriceSet">
 /// A METERED run — an <c>api</c> reviewer, billed per token by its key's vendor — whose row carried no
-/// rate, so its money is unknown rather than nothing (PLAN_feature_review.md S3.7). What the rounds log,
+/// rate, so its money is unknown rather than nothing (the "feature review" plan S3.7). What the rounds log,
 /// the audit line and <c>status</c> then say is "no price set", never <c>$0</c>. False for a CLI on a
 /// subscription, which was never going to report money in the first place. Trailing and defaulted, so
 /// every existing construction and every session on disk keeps meaning what it meant.

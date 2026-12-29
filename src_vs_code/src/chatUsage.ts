@@ -72,7 +72,7 @@ export interface ChatTurnRecord {
   readonly vendor?: string;
   /**
    * What RAN the turn: the runtime of the row that answered (`claude`, `codex`, …), written by the turn and never derived
-   * from `vendor` by a reader (E3.S3 of todo/PLAN_the_round_counter_tail_E3.md, D7). `vendor` says whose ROW the line belongs
+   * from `vendor` by a reader (D7). `vendor` says whose ROW the line belongs
    * in; `cli` says what ran — the usage ledger keeps `provider` and `cli` apart for the same reason. Absent on a line
    * older than the field, and an old line is never given one.
    */

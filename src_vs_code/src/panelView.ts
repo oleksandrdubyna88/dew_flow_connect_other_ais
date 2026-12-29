@@ -160,20 +160,20 @@ export interface PanelState {
   readonly consultations?: readonly Consultation[] | undefined;
   /**
    * The question consultant's shipped prompts' override files as they are ON DISK, by prompt id — read at paint
-   * time like {@link consultPrompt} (todo/PLAN_question_consultant.md, S4). Absent or empty = the shipped words.
+   * time like {@link consultPrompt} (S4). Absent or empty = the shipped words.
    */
   readonly qconsultPromptOverrides?: Readonly<Record<string, string>> | undefined;
   /** Where a disk root may not be on this machine — the data folder, the profile, the system folders (D14 c). */
   readonly qconsultPlaces?: RootPlaces | undefined;
   /**
    * The family this window's host spells paths in — what decides which stored paths the page calls the other side's
-   * (research/PLAN_paths_per_side.md E1.5). Absent is this extension host's own, which is what the panel always draws; a
+   * (the "paths per side" plan E1.5). Absent is this extension host's own, which is what the panel always draws; a
    * test names it, so a page is the same on any machine.
    */
   readonly hostFamily?: PathFamily | undefined;
   /**
    * What this window runs on — Windows, WSL2, WSL1, a native Linux host or a Mac — read from the kernel once by the host
-   * (`hostKind`). It decides what a Vibe card says about the host (DL1 of research/PLAN_kimi_and_vibe_on_linux.md): "update
+   * (`hostKind`). It decides what a Vibe card says about the host: "update
    * coai-mcp" on WSL2 only, a refusal on WSL1 and a native host. REQUIRED, with no fallback: the one fallback there could be
    * — this platform's own — maps every Linux platform to a native host, which would draw the refusal on a WSL2 window.
    * Whoever builds a state says what the window runs on (a test names it, so a page is the same on any machine).
@@ -186,13 +186,13 @@ export interface PanelState {
   readonly otherSideClis?: readonly string[] | undefined;
   /**
    * The paths of this side that are not where the settings say they are — missing, or unanswerable — as the path watch
-   * last published them (`findingsBoard.currentFindings`, research/PLAN_paths_per_side.md E5.4): what the marks on the
+   * last published them (`findingsBoard.currentFindings`, the "paths per side" plan E5.4): what the marks on the
    * Question consultant, Models and MCP server places and the counts on their tabs are drawn from. Absent draws none.
    */
   readonly pathFindings?: readonly PathFinding[] | undefined;
   /**
    * The rows whose per-side CLI path an older save dropped while a copy is kept (`CliPathKeeper.dropped`,
-   * research/PLAN_paths_per_side.md E4.1): each card draws **Restore** beside its CLI-path field. Absent draws none.
+   * the "paths per side" plan E4.1): each card draws **Restore** beside its CLI-path field. Absent draws none.
    */
   readonly droppedCliPaths?: readonly DroppedValue[] | undefined;
   /**
@@ -210,11 +210,11 @@ export interface PanelState {
   readonly qconsults?: readonly QuestionConsult[] | undefined;
   /**
    * What the server says about each caller's consultant, here and on every other side named — the Consultant tab's
-   * health blocks (PLAN_the_consultant_works_on_every_vendor.md, epic 5). Built by `consultantHealthPanel.ts`; optional
+   * health blocks (epic 5). Built by `consultantHealthPanel.ts`; optional
    * for the reason {@link teamServers} is.
    */
   readonly consultantHealth?: ConsultantHealthState | undefined;
-  /** The Backup block of Setup › MCP server (E4.S2 of research/PLAN_data_folder_backup.md): what `--backup-status` last said, with the last press's answer — `undefined` while that tab is not showing. */
+  /** The Backup block of Setup › MCP server: what `--backup-status` last said, with the last press's answer — `undefined` while that tab is not showing.*/
   readonly backup?: BackupViewInput | undefined;
   /** The last `also` this extension wrote for each caller — what lets the Consultant tab notice an older window took it away (D14). */
   readonly consultAlsoMemory?: AlsoMemory | undefined;
@@ -245,7 +245,7 @@ export interface PanelState {
    */
   readonly perSide: boolean;
   /**
-   * The sides this profile has been used on, this window's own and the switch (research/PLAN_paths_per_side.md E2.4) — read
+   * The sides this profile has been used on, this window's own and the switch (the "paths per side" plan E2.4) — read
    * from `globalState` on every render, so a side another window stamps appears at the next repaint. Absent (a test, the
    * sidebar) draws Setup › This side without the list.
    */
@@ -295,12 +295,12 @@ export interface PanelState {
   readonly localEngines: Readonly<Record<string, LocalEngine>>;
   /**
    * Whether the installed coai-mcp ranks Bugz by the row's runtime (`--features` lists `bugzRuntime`,
-   * PLAN_one_model_catalog.md E2.1). Absent: it is not known to, and the picker matches the row id as that binary does.
+   * the "one model catalog" plan E2.1). Absent: it is not known to, and the picker matches the row id as that binary does.
    */
   readonly rankByRuntime?: boolean;
   /**
    * What the installed coai-mcp's `--features` lists — `undefined` until that answer has SETTLED, which the new Settings
-   * page tells apart from an empty list so a cold start never reads as an older binary (PLAN_one_model_catalog.md E3.1).
+   * page tells apart from an empty list so a cold start never reads as an older binary (the "one model catalog" plan E3.1).
    */
   readonly serverFeatures?: readonly string[] | undefined;
   /**
@@ -310,7 +310,7 @@ export interface PanelState {
   readonly workspacePolicy?: OnExhausted | undefined;
   /**
    * EVERY catalog row, the ones that review nothing included — `vendors` is the reviewers only
-   * (`isReviewerRow`). The Settings page's tabs read this one (PLAN_one_model_catalog.md E4, epic 3's missed row).
+   * (`isReviewerRow`). The Settings page's tabs read this one (the "one model catalog" plan E4, epic 3's missed row).
    */
   readonly catalogRows?: readonly Vendor[];
   /** Whether each MCP client registers coai, read from its own config file (`setupTab.ts`, E4.5). */
@@ -374,13 +374,13 @@ export interface PanelState {
    */
   readonly cardPrices: Readonly<Record<string, ModelPrice>>;
   /**
-   * The rounds each Models card's line counts (story 2.4 of research/PLAN_every_round_is_counted.md) — the CACHED snapshot,
+   * The rounds each Models card's line counts — the CACHED snapshot,
    * never a read of its own (`roundCountsCache.ts`); absent before the first read, and the card then says nothing.
    */
   readonly roundsSnapshot?: RoundsSnapshot | undefined;
   /**
    * The monthly plan prices typed on Setup › Team servers, by `<server>/<vendor>` (story 6.2 of
-   * research/PLAN_every_round_is_counted.md, `planPrice.ts`) — absent or empty when none is typed.
+   * the "every round is counted" plan, `planPrice.ts`) — absent or empty when none is typed.
    */
   readonly planPrices?: PlanPrices | undefined;
   /** The last plan price refused at its card, drawn beside the box with what was typed — absent when none was. */
@@ -512,11 +512,11 @@ export const OPEN_BY_DEFAULT: readonly string[] = [];
  */
 export const PANEL_SECTIONS: readonly SectionSpec<PanelState>[] = [
   // The SIDEBAR: what is happening now, and the two tools a person reaches for while it happens — in the
-  // order the operator named them (`research/PLAN_settings_page.md`, D1).
+  // order the operator named them (D1).
   { id: 'notifications', title: menuTitle('notifications'), surface: 'sidebar', body: (_state, live) => liveRegion('notifications', live) },
   // The gates and the consultations each in a section of its own, where Active rounds was — the operator's
-  // ask of 2026-09-29 (`research/PLAN_every_page_reads_alike.md`, S4). The gates keep the id `rounds`. A consultation
-  // being had is present tense exactly as a round is, so it stays in the sidebar (`research/PLAN_settings_page.md`, D2).
+  // ask of 2026-09-29 (S4). The gates keep the id `rounds`. A consultation
+  // being had is present tense exactly as a round is, so it stays in the sidebar (D2).
   // The cadence section is gone (owner, 2026-11-23: removed in v2). The titles and the order are `sidebarMenu.ts`'s: the
   // shell's own menu draws the same headers before this code has loaded.
   { id: 'rounds', title: menuTitle('rounds'), surface: 'sidebar', body: (_state, live) => liveRegion('rounds', live) },
@@ -593,7 +593,7 @@ export interface PageExtra {
   readonly css: string;
   readonly script: string;
   /**
-   * The webview's `cspSource`, for the ONE page that loads files of the extension (the Settings tab, for its Prompts & Commands and Plans tabs: research/PLAN_settings_tabs.md, D2). It is added to `script-src` and
+   * The webview's `cspSource`, for the ONE page that loads files of the extension (the Settings tab, for its Prompts & Commands and Plans tabs: the "settings tabs" plan, D2). It is added to `script-src` and
    * `style-src` and to nothing else; the files it can reach are the ones under the panel's `localResourceRoots`, which is `dist/pages` and nothing more. Absent on every other page.
    */
   readonly cspSource?: string;
@@ -611,7 +611,7 @@ export function pagePolicy(nonce: string, cspSource?: string): string {
 /**
  * The document every panel page is: one CSP, one stylesheet, one script — the sidebar's, and the
  * Settings tab's, which draws the same sections with the same controls and therefore needs exactly the
- * same `data-setting` / `data-command` / focus wiring (`research/PLAN_settings_page.md`). A page adds to it
+ * same `data-setting` / `data-command` / focus wiring. A page adds to it
  * through {@link PageExtra}; it never gets a copy of it.
  */
 export function pageDocument(
@@ -841,7 +841,7 @@ ${focusRestoreScript(focusLiteral(focus))}
     }
   });
   // LAST: this document is ready to hear what is running. Anything announced while it was being built reached the
-  // document it replaced (busyMark.ts; research/PLAN_model_search_and_busy_marks.md §3.12).
+  // document it replaced (busyMark.ts).
   vscode.postMessage({ type: 'ready' });
 ${menuReadyScript()}
 </script>
@@ -875,9 +875,9 @@ function strandedOption(chosen: string, offered: readonly { readonly id: string 
 
 /**
  * The chat's models as providers — which can answer, and which cannot and why — with the panel's OWN catalog in it.
- * Both Settings pages draw from it (research/PLAN_one_model_catalog.md E4.6b).
+ * Both Settings pages draw from it (the "one model catalog" plan E4.6b).
  *
- * <p>The half `PLAN_provider_then_model.md` left open: three of the four model sources are FETCHED rather than read —
+ * <p>The half the "provider then model" plan left open: three of the four model sources are FETCHED rather than read —
  * the codex and agy CLIs' own lists and a Team server's allowlist — and all three are already in hand HERE. The chat
  * command builds the same list with them empty, so a row whose models must be discovered offers only what it is set
  * to. A `local` row cannot chat at all (`canChat`), so the engine that would name its models is never consulted:
@@ -1058,7 +1058,7 @@ function updateLabel(id: string, cli: CliStatus): string {
 }
 
 /**
- * What each Models card needs beyond its row (PLAN_one_model_catalog.md E3.2).
+ * What each Models card needs beyond its row (the "one model catalog" plan E3.2).
  */
 export function cardContextFor(state: PanelState): (vendor: Vendor) => CardContext {
   // Built ONCE, from the whole configured list: "no two reviewers share a colour" is a statement
@@ -1207,20 +1207,20 @@ export interface CardContext {
   /** The installed `coai-mcp`'s version, or empty when absent or unknown — which is not old. */
   readonly serverVersion: string;
   /**
-   * The saved `coai.kimiAllowNetworkSignIn` for a Kimi card's *Connection* fold (DL6 of research/PLAN_kimi_and_vibe_on_linux.md), or UNDEFINED where
+   * The saved `coai.kimiAllowNetworkSignIn` for a Kimi card's *Connection* fold, or UNDEFINED where
    * there is nothing to admit — a Windows, WSL1 or macOS window has no network mount of a Linux home to judge. Absent draws no box.
    */
   readonly kimiAllowNetworkSignIn?: boolean | undefined;
   /** The family of THIS side when the row's CLI path is the other side's (the host decided it) — else undefined, no note. */
   readonly otherSideCli: PathFamily | undefined;
   /**
-   * The family the page is drawn for. The one CLI-path field is THIS side's (research/PLAN_paths_per_side.md E3.1), so it
+   * The family the page is drawn for. The one CLI-path field is THIS side's (the "paths per side" plan E3.1), so it
    * draws the row's per-side value for this family when one was saved, else the legacy value.
    */
   readonly family: PathFamily;
   /** The finding about this row's CLI path — missing, or unanswerable — when the watch has one (E5.4); else undefined, no mark. */
   readonly missingCli: PathFinding | undefined;
-  /** Both sides, when a path setting shows two fields (research/PLAN_paths_per_side.md E4.1) — undefined draws one. */
+  /** Both sides, when a path setting shows two fields (the "paths per side" plan E4.1) — undefined draws one.*/
   readonly sides?: PathSides | undefined;
   /** This row's previously saved per-side CLI path that is missing — **Restore** is drawn beside the field (E4.1). */
   readonly dropped?: DroppedValue | undefined;
@@ -1437,9 +1437,9 @@ export function cliButtons(vendor: Vendor, id: string, cli: CliStatus): string {
  *
  * <p>The kind is not the runtime alone. A `codex` row given a base URL is the Codex CLI pointed at somebody else's
  * endpoint, and there an empty model is not "the CLI's default": with no `-m` the CLI sends ITS default id, which
- * OpenRouter and its like do not serve. `asksAnEndpoint` is the one decision the model list already takes this from
- * (PLAN_custom_endpoint_model_list); the label asks the same question, so the two can never disagree about a row
- * (research/PLAN_model_search_and_busy_marks.md, symptom 3).</p>
+ * OpenRouter and its like do not serve. `asksAnEndpoint` is the one decision the model list already takes this from;
+ * the label asks the same question, so the two can never disagree about a row
+ * (symptom 3).</p>
  */
 export function modelWords(runtime: Runtime, baseUrl: string): { title: string; empty: string } {
   switch (runtime) {
@@ -1476,7 +1476,7 @@ export function stageBox(
 }
 
 /**
- * The fourth stage box — `reviews features` (story S3.3 of `todo/PLAN_feature_review.md`) — and, when it
+ * The fourth stage box — `reviews features` — and, when it
  * is off for a reason of its own, that reason in words beside it.
  *
  * <p>Drawn from the RULE (`reviewsFeatures`), like the document box: a Team server row is never ticked
@@ -1507,7 +1507,7 @@ export function teamServersSection(state: PanelState): string {
  *
  * <p>Exported, as the gate, limits, keys and MCP server tabs below are, because the Settings page draws each in
  * its own place by its own builder (Setup › This side here) — `catalogSections.MOVED_SECTIONS`,
- * research/PLAN_one_model_catalog.md E4.1 and E5 prerequisite (b).</p>
+ * the "one model catalog" plan E4.1 and E5 prerequisite (b).</p>
  */
 export function sideBody(state: PanelState): string {
   const here = sideName(state);
@@ -1524,7 +1524,7 @@ export function sideBody(state: PanelState): string {
 }
 
 /**
- * This window's side by name — never "this machine" (research/PLAN_paths_per_side.md E2.4): the name the side registry
+ * This window's side by name — never "this machine" (the "paths per side" plan E2.4): the name the side registry
  * records it under (`thisSideLabel`), or, on a page drawn without the registry, the remote's label or this host's
  * operating system.
  */
@@ -1533,7 +1533,7 @@ function sideName(state: PanelState): string {
 }
 
 /**
- * The way from a section to an editor that was a page of its own (research/PLAN_one_model_catalog.md, E5.1 step 1): the
+ * The way from a section to an editor that was a page of its own (E5.1 step 1): the
  * Settings page HOLDS the editor as a place, so the press jumps to it and asks for no page. The label the old page's
  * button had, so a person who knew it finds it.
  */
@@ -1628,7 +1628,7 @@ export function limitsSection(state: PanelState): string {
 export function keysBody(state: PanelState): string {
   // Every row whose models belong to an endpoint, by the same decision the model list and its label use. Counting only
   // ENABLED rows said "none of them needs an API key" about a switched-off OpenRouter row that cannot run without one
-  // (research/PLAN_model_search_and_busy_marks.md, symptom 4).
+  // (symptom 4).
   const endpoints = state.vendors.filter((v) => asksAnEndpoint(v.runtime, v.baseUrl));
   const field = `<div class="field">
   ${labelled('credsKey', 'CredsForDevs config key', 'credsKey')}
@@ -1804,7 +1804,7 @@ ${rows}`;
 }
 
 /**
- * One named directory's line: the other side's said in the quiet hint tone (research/PLAN_paths_per_side.md E1.3), a
+ * One named directory's line: the other side's said in the quiet hint tone (the "paths per side" plan E1.3), a
  * refusal in the worth-noticing one, a directory this window reads plainly.
  */
 function watchedLine(dir: WatchedDir, missing: PathFinding | undefined): string {
@@ -2111,7 +2111,7 @@ function customRolesSkew(server: ServerStatus, settings: CoaiSettings): string {
  * the section shows a consultant's own endpoint and CLI path while an older server runs the
  * reviewer's, and a consultant defined with no reviewer row is drawn as one and refused as "not
  * configured". Measured against the released server on 2026-09-15, story B4 of
- * `PLAN_the_consultant_has_its_own_vendors`; `research/module_server.md` has the replies verbatim.
+ * the "consultant has its own vendors" plan; the server module notes has the replies verbatim.
  * The SENTENCE is `consultantSkewNote`'s — pure, with the version as an argument, tested where it
  * lives — and this only puts it in the section it is about, in the class its three siblings use, so a
  * person reads one kind of warning for one kind of problem. It is rendered in `panelView.ts` rather
@@ -2122,7 +2122,7 @@ function consultantSkew(state: PanelState): string {
   // The rows go in because the note's question is what an OLDER server would answer, and an older
   // server answers through them: a definition a row still backs reaches the same place on both
   // halves, and only one nothing backs is mishandled. (gemini, B4's plan round.)
-  // And a consultant on a runtime that server cannot consult on at all (E5.7 of PLAN_vibe_and_kimi_runtimes_E5.md): named, never withheld.
+  // And a consultant on a runtime that server cannot consult on at all: named, never withheld.
   const notes = [
     consultantSkewNote(state.server.version, state.settings.consult, state.vendors),
     consultantRuntimeSkewNote(state.server.version, state.settings.consult),
@@ -2299,7 +2299,7 @@ export /**
  * ~$3.00`, because a sum of the two is a number nobody can check. An estimate with no rate behind it
  * is a guess dressed as a number, so that stays a dash. The tilde is load-bearing — it is the
  * difference between what somebody charged and what we worked out — and `≥` says some line could not
- * be priced at all (story 2.5 of research/PLAN_every_round_is_counted.md).</p>
+ * be priced at all.</p>
  */
 function spend(row: { costUsd: number | null; estimatedUsd: number | null; floor?: boolean }): string {
   return atLeast(row.floor === true, total(row.costUsd, row.estimatedUsd));
@@ -3083,7 +3083,7 @@ export const PANEL_COMMANDS = [
   'forgetUsage',
   'forgetChat',
   'reprobeLocal',
-  // ≡ on an endpoint row: ask that endpoint which models its key can call (PLAN_custom_endpoint_model_list).
+  // ≡ on an endpoint row: ask that endpoint which models its key can call.
   'listEndpointModels',
   // Takes the consultant's prompt override away, so the shipped prompt answers again. A command
   // rather than an emptied box: both do it, and only one of them is discoverable.
@@ -3093,11 +3093,11 @@ export const PANEL_COMMANDS = [
   'fixWslNetwork',
   // Posted by the model picker rather than by a button: "another model…" is a request to type one.
   'customModel',
-  // The Consultant tab's health block (PLAN_the_consultant_works_on_every_vendor.md, epic 5): one real, paid check of a
+  // The Consultant tab's health block (epic 5): one real, paid check of a
   // caller kind's consultant, confirmed first; and agy's allow rule onto the clipboard. Both carry the CALLER KIND as id.
   'checkConsultant',
   'copyConsultantSnippet',
-  // The Consultant tab's several pickers (todo/PLAN_cons_asks_several_consultants.md E2.S3): Remove and Ask first carry `<caller>:<place>`,
+  // The Consultant tab's several pickers (the "cons asks several consultants" plan E2.S3): Remove and Ask first carry `<caller>:<place>`,
   // Put them back carries the caller. The host decodes them in `consultantManyHost.ts`.
   'removeConsultant',
   'promoteConsultant',
@@ -3111,15 +3111,15 @@ export const PANEL_COMMANDS = [
   'signInTeamServer',
   'signOutTeamServer',
   'removeTeamServer',
-  // Save price on Setup › Team servers (story 6.2 of research/PLAN_every_round_is_counted.md): the id is `<server>/<vendor>|<typed>`,
+  // Save price on Setup › Team servers: the id is `<server>/<vendor>|<typed>`,
   // posted by the page's own handler (it reads the box beside the button); the host validates and refuses at the card.
   'savePlanPrice',
-  // The Settings page's Models tab (PLAN_one_model_catalog.md E3.2): a use ticked on a row (id `<row>|<use>`), a
+  // The Settings page's Models tab (the "one model catalog" plan E3.2): a use ticked on a row (id `<row>|<use>`), a
   // row duplicated, and a row removed after the page's own confirm — so the host asks no second question.
   'toggleUse',
   'duplicateModel',
   'removeModel',
-  // A Kimi card's *Clear the stuck Kimi marker* (E6 of research/PLAN_kimi_and_vibe_on_linux.md): drawn only while the server reports a
+  // A Kimi card's *Clear the stuck Kimi marker*: drawn only while the server reports a
   // standing marker for the row. Its id is the ROW; the host asks the server again and runs the one-shot mode on the path it names.
   'clearKimiMarker',
   // ✓ Check on a Models card: one paid turn of that row, asked first by the host (D10), kept as `model-<id>`.
@@ -3144,10 +3144,10 @@ export const PANEL_COMMANDS = [
   'startBackupSeries',
   'startBackupSeriesAnyway',
   'adoptBackupSeries',
-  // Setup › This side: one side's record dropped from the side registry (research/PLAN_paths_per_side.md E2.4). Its id is the
+  // Setup › This side: one side's record dropped from the side registry (the "paths per side" plan E2.4). Its id is the
   // side's key; the host refuses this window's own.
   'forgetSide',
-  // A Models card's Restore of a per-side CLI path a save dropped (research/PLAN_paths_per_side.md E4.1) — the panel button
+  // A Models card's Restore of a per-side CLI path a save dropped (the "paths per side" plan E4.1) — the panel button
   // E3's notice duplicates. Its id is the kept copy's key; the keeper re-reads the row at the click.
   'restoreCliPath',
   // The Bugz section. Collect runs the collector over this machine's own accepted findings;
@@ -3165,7 +3165,7 @@ export const PANEL_COMMANDS = [
   // database and a local git history, and uploading was a CLI invocation a person made by hand.
   'sendBugs',
   'setBugsKey',
-  // The Question consultant tab's buttons (todo/PLAN_question_consultant.md, S4), listed in `qconsultWrite.ts`
+  // The Question consultant tab's buttons (S4), listed in `qconsultWrite.ts`
   // beside the decisions they reach and handled as one group by the provider.
   ...QCONSULT_COMMANDS,
 ] as const;
@@ -3206,7 +3206,7 @@ export function isPanelCommand(value: string | undefined): value is PanelCommand
  * that could never change: the spending window sat on Week for good, the local model list was frozen,
  * the Bugz button did not move — each fixed by adding a field — and on 2026-09-28 ten more drawn fields
  * were found missing, among them the server's *cannot review* verdict and the CLI update button, which
- * therefore reached the screen only when something unrelated repainted (`research/PLAN_settings_page.md`,
+ * therefore reached the screen only when something unrelated repainted (the "settings page" plan,
  * F1). Built from the markup, the key cannot miss a field. See `panelSurface.ts` for what it leaves out
  * on purpose.</p>
  */

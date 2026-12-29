@@ -6,7 +6,7 @@ using CoaiMcp.Runners.Reviewers;
 namespace CoaiMcp.Runners.Consultation;
 
 /// <summary>
-/// What an <c>api</c> question row is given beside the question (PLAN_question_consultant.md, A9): the
+/// What an <c>api</c> question row is given beside the question (A9): the
 /// outline of the repository at HEAD, and the resolver that serves source from it on request.
 /// </summary>
 /// <param name="Outline">The rendered outline section, or empty when none was built.</param>
@@ -29,7 +29,7 @@ public sealed record AnsweringMemory(string Base, int Turn, SourceSpend Spent, I
 {
     /// <summary>
     /// The vendor's conversation id after the turn being read — empty for a runtime with none (api). An agy row's
-    /// lookup continues THIS conversation rather than resending the prompt (research/PLAN_agy_searches_through_coai.md, S2).
+    /// lookup continues THIS conversation rather than resending the prompt (S2).
     /// </summary>
     public string Handle { get; init; } = string.Empty;
 

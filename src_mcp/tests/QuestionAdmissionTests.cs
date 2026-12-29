@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// D13 on the SERVER (<c>todo/PLAN_question_consultant.md</c>, revised by the operator on 2026-10-03): a pair the runtime
+/// D13 on the SERVER (revised by the operator on 2026-10-03): a pair the runtime
 /// can do but cannot be CONFINED on — codex for every capability, agy's disk read, held only by a headless default — is
 /// ADMITTED and FLAGGED. The flag ("can read this machine") is what the person sees on the row, the card and the log;
 /// there is no acknowledgement to tick, because codex has no setting that would confine what it reads.

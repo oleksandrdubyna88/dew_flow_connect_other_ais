@@ -10,7 +10,7 @@
  * <p><b>An estimate is marked as one, and the tilde is not decoration.</b> The three vendors do not
  * report comparable numbers — `claude` counts cache reads, `antigravity` omits cache entirely,
  * `codex` reports a cumulative maximum — which is measured and recorded in
- * `todo/PLAN_usage_that_compares.md`. For two of the three, a cost worked out from tokens is not
+ * the "usage that compares" plan. For two of the three, a cost worked out from tokens is not
  * what anybody was charged. `usage.ts` already writes `~$0.42` for exactly this, and one convention
  * for one thing is worth more than a prettier line here.</p>
  */

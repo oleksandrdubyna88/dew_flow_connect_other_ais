@@ -15,7 +15,7 @@ import { planPricesHtml } from './planPricesView';
 import type { Vendor } from './vendors';
 
 /**
- * What each place of the Settings page draws besides Models (research/PLAN_one_model_catalog.md E4.1): the section the old
+ * What each place of the Settings page draws besides Models (the "one model catalog" plan E4.1): the section the old
  * page drew for that place, by the same builder — never a copy — which is why a control kept behaving the same through
  * the switch-over (E5). Pure: the page calls it, tests read it.
  *
@@ -78,7 +78,7 @@ const MOVED_SECTIONS: Readonly<Record<string, (state: PanelState) => string>> = 
  */
 const AFTER: Readonly<Record<string, (state: PanelState) => string>> = {
   'setup/keys': (state) => cliTableHtml(state.catalogRows ?? state.vendors, state.cliStatus, cliButtons),
-  // Each vendor account's monthly plan price, typed once (story 6.2 of research/PLAN_every_round_is_counted.md).
+  // Each vendor account's monthly plan price, typed once.
   'setup/team': (state) => planPricesHtml(state.teamServers ?? [], state.planPrices ?? {}, state.planPriceRefusal),
   'setup/mcp': (state) => `${movedFromHtml(state.lastDataMove)}\n${mcpClientsHtml(state.mcpClients ?? [])}`,
 };

@@ -9,9 +9,9 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A Vibe consultation through the whole <c>consult</c> flow (S3 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): every turn
+/// A Vibe consultation through the whole <c>consult</c> flow: every turn
 /// stands in the conversation's ONE snapshot of the live tree — never the checkout, the same path every turn, re-filled in
-/// place before each (D6; research/RESULTS_vibe_confinement.md §22 B/D/E) — on the conversation's own home under
+/// place before each (D6; the "vibe confinement" measurement §22 B/D/E) — on the conversation's own home under
 /// <c>coai-vibe/&lt;id&gt;</c> in the built environment (D17), resumed by its session id (D7), each turn billed its own usage
 /// (M-V5); and closing the conversation takes its folder.
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class AVibeConsultationKeepsOneSnapshotTests : ConsultScenarioBase
     private JsonElement RecordFile() =>
         JsonDocument.Parse(File.ReadAllText(Directory.EnumerateFiles(Path.Combine(_data, "consultations"), "*.json").Single())).RootElement;
 
-    /// <summary>The consult flow, as a Windows host and as a WSL2 host (E2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): on WSL2 each turn's home holds the one admitted .env link, and the close takes it with the folder.</summary>
+    /// <summary>The consult flow, as a Windows host and as a WSL2 host: on WSL2 each turn's home holds the one admitted .env link, and the close takes it with the folder.</summary>
     [Theory]
     [InlineData(VibeFlowHost.Windows)]
     [InlineData(VibeFlowHost.Wsl2)]

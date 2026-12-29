@@ -2,7 +2,7 @@ import { reviewsFeatures } from './featureGate';
 import { reviewsDocuments, Vendor } from './vendors';
 
 /**
- * What a catalog may hold (PLAN_one_model_catalog.md D1, E1.1) — a pure judgement, so the migration
+ * What a catalog may hold (the "one model catalog" plan D1, E1.1) — a pure judgement, so the migration
  * (E1.3) can refuse to write a catalog this would refuse, and the Models page (E3) can say why.
  */
 

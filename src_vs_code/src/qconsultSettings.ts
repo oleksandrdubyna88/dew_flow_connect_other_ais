@@ -5,7 +5,7 @@ import { executableHere, storedForThisSide } from './pathFamily';
 import { Vendor, vendorsFrom } from './vendors';
 
 /**
- * The question consultant, as the panel holds it (todo/PLAN_question_consultant.md, S4).
+ * The question consultant, as the panel holds it (S4).
  *
  * <p>The server owns the fan-out, the gate and every refusal (`QuestionConsultSettings`,
  * `QuestionConsultReader`, `QuestionRows.Parse`); this module is what a person chooses and the
@@ -55,7 +55,7 @@ export interface QconsultSettings {
   readonly rowMinutes: number;
   readonly questionsPerSession: number;
   /**
-   * Each question row that refers to a catalog row → that row's id (research/PLAN_one_model_catalog.md, C2). A resolved row
+   * Each question row that refers to a catalog row → that row's id (C2). A resolved row
    * keeps only the KEY name, which two catalog rows can share — a GLM on low effort and the same GLM on high — so the
    * id is kept here, beside the rows rather than in them: the rows are the wire, byte for byte.
    */
@@ -132,7 +132,7 @@ function text(value: unknown): string {
  * for — the catalog row's launch fields and key name, the question row's own id, prompt, switch and key. Every
  * other row as it is: a definition is itself, and a reference to a plain reviewer row is coai-mcp's to resolve,
  * as it always was. Key order kept, because these rows ARE the wire (`COAI_CONSASK_ROWS`) and a migrated setup
- * must write the same bytes it did (PLAN_one_model_catalog.md E1.3).
+ * must write the same bytes it did (the "one model catalog" plan E1.3).
  */
 function resolvedAgainst(rows: readonly Vendor[]): (row: QuestionRowSetting) => QuestionRowSetting {
   return (row) => {

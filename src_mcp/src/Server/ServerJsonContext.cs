@@ -23,13 +23,13 @@ public sealed record ProviderStatus(
     public ApiRowReport? Api { get; init; }
 
     /// <summary>
-    /// The fast mode this row's launches REQUEST — <c>off</c>, <c>on</c> or <c>cli</c> (research/PLAN_fast_mode.md) — for a
+    /// The fast mode this row's launches REQUEST — <c>off</c>, <c>on</c> or <c>cli</c> — for a
     /// row that has a tier; absent for every other, so its JSON reads as it did. What the seam reads back.
     /// </summary>
     /// <remarks>
     /// The requested state, never the one the vendor grants (the fast-mode code round): <c>on</c> is held off by a claude
-    /// account whose usage credits are off, and a codex model that does not advertise the tier drops it with a warning
-    /// (research/RESULTS_fast_mode_measured_2026-10-07.md). Only a run says what a launch actually got.
+    /// account whose usage credits are off, and a codex model that does not advertise the tier drops it with a warning.
+    /// Only a run says what a launch actually got.
     /// </remarks>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Fast { get; init; }
@@ -43,7 +43,7 @@ public sealed record ProviderStatus(
     public string? Warning { get; init; }
 
     /// <summary>
-    /// For a Kimi row whose sign-in has a survivor marker standing (DL9 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): where it is and which pids it names — what the card's <i>Clear the stuck Kimi marker</i> button
+    /// For a Kimi row whose sign-in has a survivor marker standing: where it is and which pids it names — what the card's <i>Clear the stuck Kimi marker</i> button
     /// runs <c>coai-mcp --kimi-clear-marker &lt;path&gt;</c> with. ABSENT when no marker stands, or when the standing one belongs to a turn that is still running; <c>pids</c> is empty for a marker that names nothing
     /// (a <c>spawning</c> one) or cannot be read. Never a marker of another sign-in. Additive: an older extension ignores the field.
     /// </summary>
@@ -51,7 +51,7 @@ public sealed record ProviderStatus(
     public SurvivorMarkerReport? SurvivorMarker { get; init; }
 
     /// <summary>
-    /// The row's prompt cap in whole KiB, when it has one (PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md D7) — how a caller
+    /// The row's prompt cap in whole KiB, when it has one (the "a reviewer is not sent more than it can read" plan D7) — how a caller
     /// learns it BEFORE it sends a round. Absent when unset, so every row without a cap reads exactly as it did.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -97,7 +97,7 @@ public sealed record ProvidersAnswer(
     IReadOnlyList<string> Unrecognised)
 {
     /// <summary>
-    /// The NAMES of the keys the vault's config entry holds — never a value (PLAN_feature_review.md S3.6).
+    /// The NAMES of the keys the vault's config entry holds — never a value (the "feature review" plan S3.6).
     /// </summary>
     /// <remarks>
     /// What the panel's "Add a reviewer" offers as <c>!name</c> entries: a key somebody put in the vault is
@@ -116,7 +116,7 @@ public sealed record ProvidersAnswer(
 
     /// <summary>
     /// The settings this build refused whose problem has a KIND the extension can mark on its page — today the
-    /// question consultant's roots that are missing or could not be checked (research/PLAN_paths_per_side.md E5.2).
+    /// question consultant's roots that are missing or could not be checked (the "paths per side" plan E5.2).
     /// </summary>
     /// <remarks>
     /// Additive, like <see cref="VaultKeyNames"/>: an older extension reads <see cref="Unrecognised"/> as before
@@ -198,7 +198,7 @@ public sealed record SessionAnswer(
     /// refused until they were resolved, and <c>resolve</c> addresses them by POSITION — while this
     /// answer carried counts only, so a resumed caller decided blind. The read-back idea of the
     /// unmerged <c>coai-ar1</c> branch, without its locators (S3b of
-    /// research/PLAN_a_failed_round_can_be_retried.md).
+    /// the "a failed round can be retried" plan).
     /// </remarks>
     public IReadOnlyList<Finding> Pending { get; init; } = [];
 
@@ -308,7 +308,7 @@ public sealed record DecisionDto(int Finding, string Action, string Reason = "")
 public sealed record ConsultAnswer(string ConsultationId, int TurnIndex, int MaxTurns, string Advice, double? CostUsd);
 
 /// <summary>
-/// What `consult` returns when the caller has SEVERAL consultants (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D6): today's names
+/// What `consult` returns when the caller has SEVERAL consultants (D6): today's names
 /// with today's meanings, plus <c>status</c> and a row per consultant. One consultant configured answers a <see cref="ConsultAnswer"/>, byte for byte.
 /// </summary>
 /// <param name="ConsultationId">The CALL's id; each consultant's own is its row's <c>id</c>.</param>
@@ -356,7 +356,7 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(AskHumanRemovedAnswer))]
 [JsonSerializable(typeof(ConsultAnswer))]
 [JsonSerializable(typeof(ConsultGroupAnswer))]
-// The question consultant (PLAN_question_consultant.md, S2): the `ask_consultants` reply.
+// The question consultant (S2): the `ask_consultants` reply.
 [JsonSerializable(typeof(AskConsultantsAnswer))]
 [JsonSerializable(typeof(List<DecisionDto>))]
 [JsonSerializable(typeof(List<string>), TypeInfoPropertyName = "ListString")]
@@ -390,7 +390,7 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(Migrations.MigrateV2Report))]
 [JsonSerializable(typeof(Migrations.MigrateV2Notice))]
 [JsonSerializable(typeof(Migrations.MigrateV2Marker))]
-// The data folder backup (research/PLAN_data_folder_backup.md, E1.S4): its local files and the files of a restore point.
+// The data folder backup (E1.S4): its local files and the files of a restore point.
 [JsonSerializable(typeof(BackupState))]
 [JsonSerializable(typeof(BackupIdentity))]
 [JsonSerializable(typeof(BackupProgress))]

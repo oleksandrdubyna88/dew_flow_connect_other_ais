@@ -2,7 +2,7 @@
  * What a real-editor scenario does to put the profile back, and to find it quiet, when the editor can take a write away (pure, over seams).
  *
  * <p>The editor keeps ONE `globalState` value for each extension and sends the WHOLE value on every `update`; when the editor's copy of that value
- * changes, the window REPLACES its own copy with it (`research/PLAN_auto_never_asks_a_person_E2_S2_spec.md`, V1 to V3: "`await update()` proves nothing;
+ * changes, the window REPLACES its own copy with it (the "auto never asks a person E2 S2 spec" plan, V1 to V3: "`await update()` proves nothing;
  * only a later read does"). So a write made a moment after another one can be taken away by the older write's own news arriving late, and a second
  * scenario that starts at once reads, and puts back, the state of the first one. The scenarios of `terminalHostsScenario.ts` and its neighbours run
  * one after the other in one editor, a few milliseconds apart; this module is what makes their order not decide them: a store is put back until a read

@@ -2,7 +2,7 @@ using CoaiMcp.Core.Consultation;
 
 namespace CoaiMcp.Server;
 
-/// <summary>What a close on a consultation's id does for one member (D9 of <c>todo/PLAN_cons_asks_several_consultants.md</c>).</summary>
+/// <summary>What a close on a consultation's id does for one member.</summary>
 internal enum MemberClose
 {
     /// <summary>The verdict is written now.</summary>

@@ -4,7 +4,7 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The consask settings — the <c>COAI_CONSASK_*</c> keys (<c>COAI_QCONSULT_*</c> before v2, still read when the new key is not set) of <c>todo/PLAN_question_consultant.md</c> §4,
+/// The consask settings — the <c>COAI_CONSASK_*</c> keys (<c>COAI_QCONSULT_*</c> before v2, still read when the new key is not set) of the "question consultant" plan §4,
 /// in a record of their own (D12: <c>PanelSettings</c> grows by one property, not eight).
 /// </summary>
 /// <remarks>
@@ -186,7 +186,7 @@ public static class QuestionRoots
 {
     /// <param name="Refusals">
     /// Every root refused, with WHY as a sentence and — when the extension can act on it — the KIND of problem and the
-    /// stored value it is about (research/PLAN_paths_per_side.md E5.2). <see cref="Verdict.Refused"/> is the sentences alone,
+    /// stored value it is about (the "paths per side" plan E5.2). <see cref="Verdict.Refused"/> is the sentences alone,
     /// the projection every earlier reader keeps.
     /// </param>
     /// <param name="OtherSide">

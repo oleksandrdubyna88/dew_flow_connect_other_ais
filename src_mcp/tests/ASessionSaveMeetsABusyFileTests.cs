@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S26 of <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c> (E3 S5, C25): a session save that meets a busy
+/// S26 of the "suite is deterministic and leaves no temp" plan (E3 S5, C25): a session save that meets a busy
 /// session file is retried and then fails loudly — and it never loses the previous session, because the save is ATOMIC (a temp
 /// file beside the session, then the one shared, bounded move of <see cref="AtomicFile"/>) rather than an in-place
 /// <c>File.WriteAllText</c>, which truncates the file the moment its open succeeds.

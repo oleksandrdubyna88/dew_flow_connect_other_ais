@@ -36,7 +36,7 @@ const USAGE_COMMAND: Record<string, string> = {
   // Vibe 2.26.1's own command table (`vibe/cli/commands.py` in the installed package): "Display agent
   // statistics and model and provider details". It has no spend command; `/whoami` names the plan.
   vibe: '/status',
-  // Kimi's own command (research/RESULTS_kimi_confinement.md §5): answered without a model call — the one coai's own shim
+  // Kimi's own command: answered without a model call — the one coai's own shim
   // sends after a turn to read the tokens.
   kimi: '/usage',
 };
@@ -77,7 +77,7 @@ const TERMINAL_ENV: Record<string, (vendor: Vendor) => Readonly<Record<string, s
 /**
  * Vibe's ▶ terminal: the row's model, and the Python CLI.
  *
- * <p>`vibe` is two CLIs and a flag cached in its home picks one on every launch (research/RESULTS_vibe_confinement.md
+ * <p>`vibe` is two CLIs and a flag cached in its home picks one on every launch (the "vibe confinement" measurement
  * §3); `VIBE_CLI=python` is the one every coai launch pins (D17), so the terminal a person checks their account in is
  * the CLI that reviews. `VIBE_HOME` is NOT set: this is the person's own Vibe, in their own home — and the sign-in
  * lives in the operating system's keyring, which every home reads (§12), so signing in here signs coai's launches in.</p>
@@ -103,7 +103,7 @@ function vibeTerminalEnv(vendor: Vendor): Readonly<Record<string, string>> {
  *       0.156.1 listed `update  Update Codex to the latest version` and `codex update` took the Team
  *       server host from 0.153.4 to 0.160.0. It arrived in openai/codex #19933 (2026-04-28), first
  *       released in rust-v0.126.0, so an older codex — or one whose version could not be read — is
- *       still installed again, which works on every version (research/PLAN_codex_updates_itself.md).</li>
+ *       still installed again, which works on every version.</li>
  *   <li><b>gemini</b>: `npm install -g @google/gemini-cli@latest`, from its README.</li>
  *   <li><b>vibe</b>: Mistral's own script again on Linux and macOS (it upgrades an installed Vibe), and
  *       `uv tool upgrade mistral-vibe` on Windows — {@link vibeUpdate}.</li>
@@ -213,7 +213,7 @@ function updatesItself(runtime: string, installed: string): boolean {
  * A row that sets one wins; otherwise the runtime's own name, exactly as a row with no path gets.</p>
  */
 export function executableForRuntime(runtime: string, vendors: readonly Vendor[], side: ExecutableSide = hostExecutableSide()): string {
-  // This side's value of the row (research/PLAN_paths_per_side.md E1.2, E3.1): a path spelled for the other OS is skipped here.
+  // This side's value of the row (the "paths per side" plan E1.2, E3.1): a path spelled for the other OS is skipped here.
   const said = vendors.find((v) => v.runtime === runtime && executableOf(v, side).length > 0);
 
   return said === undefined ? (EXECUTABLE[runtime] ?? 'codex') : executableOf(said, side);
@@ -398,7 +398,7 @@ function antigravityInstall(platform: Platform): VendorInstall {
 }
 
 /**
- * Mistral Vibe: Mistral's own routes, per operating system (todo/PLAN_vibe_and_kimi_runtimes.md D16; the owner's
+ * Mistral Vibe: Mistral's own routes, per operating system (the "vibe and kimi runtimes" plan D16; the owner's
  * decision of 2026-10-13 that the buttons must WORK on every side, WSL included — one press, never a hand install).
  *
  * <p><b>Sources, read 2026-10-13, never guessed.</b> The package README (`mistral_vibe-2.26.1.dist-info/METADATA`,
@@ -483,7 +483,7 @@ const UV_INSTALLED_IN = '$(if ($env:UV_INSTALL_DIR) { $env:UV_INSTALL_DIR } else
 const VIBE_KEYRING = 'The sign-in is kept in the operating system’s keyring, which every coai launch of Vibe reads.';
 
 /**
- * Where the sign-in is kept on a Linux host (DL2 of research/PLAN_kimi_and_vibe_on_linux.md): a FILE, because WSL has no keyring
+ * Where the sign-in is kept on a Linux host: a FILE, because WSL has no keyring
  * and coai's launches carry no desktop session to reach one. coai links the file into its own homes and never copies it.
  */
 const VIBE_ENV_FILE =
@@ -531,7 +531,7 @@ const VIBE_NOTES: Readonly<Record<HostKind, string>> = {
 };
 
 /**
- * Which note ⤓ and ⟳ show for Vibe on this host (DL1 of research/PLAN_kimi_and_vibe_on_linux.md) — pure, and the host is a
+ * Which note ⤓ and ⟳ show for Vibe on this host — pure, and the host is a
  * REQUIRED argument: WSL2 runs Vibe, WSL1 and a native Linux host are refused, macOS is not measured, Windows is as it was.
  */
 export function vibeNoteFor(host: HostKind): string {
@@ -539,7 +539,7 @@ export function vibeNoteFor(host: HostKind): string {
 }
 
 /**
- * Kimi Code: Moonshot's own installer, per operating system (todo/PLAN_vibe_and_kimi_runtimes_E4.md E4.5, D16; the owner's
+ * Kimi Code: Moonshot's own installer, per operating system (the "vibe and kimi runtimes E4" plan E4.5, D16; the owner's
  * decision of 2026-10-13 that the buttons must WORK on every side, WSL included — one press, never a hand install).
  *
  * <p><b>Sources, read 2026-10-14, never guessed.</b> Moonshot's getting-started page
@@ -563,7 +563,7 @@ export function vibeNoteFor(host: HostKind): string {
  * Both are portable zips from the project's own GitHub releases — nobody is repackaging. A later version's manifest is
  * checked the same way before this id list is trusted again.</p>
  *
- * <p><b>Linux provisions them too</b> (DL12 of research/PLAN_kimi_and_vibe_on_linux.md, E6 — the day the paragraph that used to
+ * <p><b>Linux provisions them too</b> (DL12 of the "kimi and vibe on linux" plan, E6 — the day the paragraph that used to
  * stand here said would come): the projects' READMEs give `sudo apt-get install -y ripgrep fd-find` on Debian and Ubuntu
  * (where fd's program is `fdfind` and Kimi looks for `fd`, so `~/.local/bin/fd` must link to it) and `sudo dnf install
  * ripgrep fd-find` on Fedora, and {@link KIMI_LINUX_LINE} (`kimiLinuxLine.ts`) runs exactly those, each step skipped when the
@@ -641,7 +641,7 @@ const KIMI_NOTES: Readonly<Record<HostKind, string>> = {
 };
 
 /**
- * Which note ⤓ and ⟳ show for Kimi on this host (DL1 of research/PLAN_kimi_and_vibe_on_linux.md) — the same host-kind union Vibe's note
+ * Which note ⤓ and ⟳ show for Kimi on this host — the same host-kind union Vibe's note
  * is chosen by (`hostSide.ts`): WSL2 runs the row, WSL1 and a native Linux host are refused, macOS is not measured, Windows is as it was.
  */
 export function kimiNoteFor(host: HostKind): string {

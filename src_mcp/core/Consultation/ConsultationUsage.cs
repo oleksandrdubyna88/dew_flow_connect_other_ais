@@ -31,7 +31,7 @@ public static class ConsultationUsage
     /// a null here is "the vendor said nothing about money", which a zero would turn into "it was free". The
     /// two flags are facts about THIS report and travel unchanged.</para>
     /// <para><b>A counter that restarted is billed whole</b> — only for a vendor that DECLARES its counters can restart
-    /// (<paramref name="mayRestart"/>, <see cref="IsAReset"/>; decision 12 of E5.4 in <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>):
+    /// (<paramref name="mayRestart"/>, <see cref="IsAReset"/>; decision 12 of E5.4 in the "vibe and kimi runtimes E5" plan):
     /// the floor alone read such a report as "0 this turn". antigravity does not declare it: only its input is measured cumulative.</para>
     /// </remarks>
     public static Usage Less(Usage reported, ConsultationBilled counter, bool mayRestart = false) =>
@@ -87,8 +87,8 @@ public static class ConsultationUsage
     /// (<c>ReviewerExecutor.LaunchAsync</c>) — "the second said nothing" must not erase what the first
     /// said it spent. Measured 2026-10-02, the follow-up's input grew every time (13 574 → 20 748), which
     /// is consistent with a running total but does not prove one; under a per-launch reading the maximum
-    /// under-bills by the first launch's share and never double-bills
-    /// (research/RESULTS_agy_consult_follow_up.md §3).</para>
+    /// under-bills by the first launch's share and never double-bills.
+    /// </para>
     /// <para><b>Otherwise: the sum</b> — two launches each reporting their own consumption.</para>
     /// <para>The flags are OR-ed either way: one launch whose usage was not captured, or whose row had no
     /// price, makes the turn's figure a floor, and the figure must say so.</para>

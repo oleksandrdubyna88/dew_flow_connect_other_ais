@@ -13,7 +13,7 @@ import { DEFAULT_VENDORS, Vendor } from '../vendors';
  * enabled and base URL only, so every other box on the shipped codex / antigravity cards was dropped on
  * the way to the server: untick "reviews code" on codex and the server went on asking it for code; point
  * it at a native CLI in WSL and the server went on using the Windows shim. Found while building the
- * feature tick (S3.3a of `todo/PLAN_feature_review.md`); D12 — fix what you find.</p>
+ * feature tick; D12 — fix what you find.</p>
  */
 
 type Row = { id: string; plan?: boolean; code?: boolean; document?: boolean; executablePath?: string };

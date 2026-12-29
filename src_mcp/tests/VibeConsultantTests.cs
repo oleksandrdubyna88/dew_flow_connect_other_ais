@@ -11,10 +11,10 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// What a Vibe CONSULTANT launch is (S3 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): it stands in the conversation's one
+/// What a Vibe CONSULTANT launch is: it stands in the conversation's one
 /// snapshot of the live tree and never in the checkout (D6), on the conversation's own home in the built environment (D17),
 /// resumes by the session id Vibe reports (D7), and reads its usage per turn (M-V5) — each pinned to its cell of
-/// research/RESULTS_vibe_confinement.md.
+/// the "vibe confinement" measurement.
 /// </summary>
 public sealed class VibeConsultantTests
 {

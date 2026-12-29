@@ -10,7 +10,7 @@ namespace CoaiMcp.Server;
 /// OTHER side, and its rows' outcome fields kept current by every recorded outcome.
 /// </summary>
 /// <remarks>
-/// <para><b>Why a recorded outcome rewrites it</b> (the whole-branch review of PLAN_the_consultant_works_on_every_vendor.md,
+/// <para><b>Why a recorded outcome rewrites it</b> (the whole-branch review of the "consultant works on every vendor" plan,
 /// 2026-10-03, A1). A plain Windows window reads a WSL store's survey through <c>coai.alsoWatchDataDirectories</c> and
 /// cannot run that side's binary, so the survey is all it has — and a survey was written only by <c>--consultants</c>
 /// and once at server start, so a failure recorded in between never reached it. <see cref="Refresh"/> rewrites ONE

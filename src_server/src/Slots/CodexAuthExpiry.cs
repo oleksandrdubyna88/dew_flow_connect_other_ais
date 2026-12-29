@@ -20,12 +20,12 @@ public abstract record Expiry
 
 /// <summary>
 /// The pre-spawn expiry guard's reading of a slot's <c>auth.json</c>: the access token's JWT <c>exp</c> claim, decoded
-/// and discarded — never the token, never logged, never kept (story 6.1a of research/PLAN_every_round_is_counted.md).
+/// and discarded — never the token, never logged, never kept.
 /// </summary>
 /// <remarks>
 /// <para><b>What it guards, and what it does not.</b> codex 0.160.0 refreshes its token set PROACTIVELY before every
 /// authenticated request when the access token expires within five minutes (<c>should_refresh_proactively</c> in
-/// <c>codex-rs/login/src/auth/manager.rs</c>, inspected 2026-10-11 — see module_team_server.md). A refresh rotates the
+/// <c>codex-rs/login/src/auth/manager.rs</c>, inspected 2026-10-11). A refresh rotates the
 /// refresh token at the vendor, so a reader that triggers one while any other process holds the same token set is the
 /// company signing itself out. The guard keeps the read well clear of that window; it NARROWS the risk and is not the
 /// safety boundary — that is the slot's lease, which nothing else uses while the reader runs.</para>

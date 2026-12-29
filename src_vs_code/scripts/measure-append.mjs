@@ -100,7 +100,7 @@ function record(writer, index) {
  * awaits `appendFile` from `node:fs/promises`. Both open with `'a'`, so both are `O_APPEND` and the
  * ARGUMENT for why they are safe is the same argument — but the same argument is not the same
  * measurement, and a plan may not treat one as the other. (Raised by the consultation on
- * `todo/PLAN_every_message_is_written_down.md`, then verified by reading both call sites.)</p>
+ * the "every message is written down" plan, then verified by reading both call sites.)</p>
  *
  * <p>So the promise-based writer is now the default, and `--sync` keeps the call that produced the
  * original 2026-09-09 result, so it stays reproducible.</p>

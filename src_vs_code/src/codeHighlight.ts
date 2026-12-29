@@ -12,7 +12,7 @@ import { escapeHtml } from './webviewHtml';
  * Syntax highlighting for the review page, with VS Code's own grammars.
  *
  * <p>The choice between this and porting `creds_for_devs`'s regex highlighter was made by a
- * measurement, recorded in `research/PLAN_the_review_page_can_be_read.md` — and the number that decided
+ * measurement, recorded in the "review page can be read" plan — and the number that decided
  * it was not the size. <b>Neither option can use VS Code's own colours</b>: a webview is handed the
  * workbench theme variables and no token colours, and the only token-ish variable in either
  * repository is `--vscode-debugTokenExpression-name`. So "as close to VS Code's own as possible"
@@ -331,7 +331,7 @@ function said(mark: LineMark): {
  * Shiki grammar throw on demand. A branch no test can enter is a branch that rots, so what IS
  * testable — that the two reasons produce different markup, and that both escape — is exposed
  * deliberately. What remains unproven is that `highlight` routes a real grammar failure here, and
- * `research/module_tests.md` says so rather than leaving it to be assumed.</p>
+ * the tests module notes says so rather than leaving it to be assumed.</p>
  */
 export function plainBlock(
   code: string, why: 'plain' | 'failed', marks: readonly LineMark[] = [], startingAt = 1,

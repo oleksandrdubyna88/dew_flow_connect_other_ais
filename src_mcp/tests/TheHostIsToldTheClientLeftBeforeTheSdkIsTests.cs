@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A client that closes stdin is the HOST ending, not a person withdrawing the call — E3.S2 of <c>todo/PLAN_the_round_counter_tail_E3.md</c>.
+/// A client that closes stdin is the HOST ending, not a person withdrawing the call — E3.S2 of the "round counter tail E3" plan.
 /// The host's stopping token (what <c>RoundEngine</c> files as <c>hostStopped</c>) must fire BEFORE the SDK sees its input end, because the SDK
 /// cancels the in-flight requests' tokens as it winds down and a round killed that way would otherwise be filed <c>withdrawn</c>.
 /// </summary>

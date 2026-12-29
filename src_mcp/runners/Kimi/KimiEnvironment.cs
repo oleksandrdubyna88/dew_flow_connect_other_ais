@@ -5,7 +5,7 @@ using CoaiMcp.Runners.Processes;
 namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
-/// The BUILT environment of a Kimi launch (D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; E4.2 brief section 10): what
+/// The BUILT environment of a Kimi launch (E4.2 brief section 10): what
 /// <see cref="Built(ProcessRequest, KimiPlaces)"/> makes for every Kimi child — the version probe and the shim's own request alike, so the
 /// two cannot drift — and what <see cref="Refusal"/> admits, which is exactly that and nothing else. Its own unit, so the launch control
 /// stays about the launch (deviation 24 of the E4 plan: the first draft split <c>KimiLaunch</c> in two partial files, which the coding

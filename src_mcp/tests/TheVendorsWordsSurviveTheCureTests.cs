@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 /// A diagnosed failure keeps the vendor's own sentence AFTER the cure — redacted first, cut second.
 /// </summary>
 /// <remarks>
-/// <para>Story 2 of todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md (D4; S6, S6b). <c>Because</c> used to return the cure and
+/// <para>Story 2 of the "a spent kimi quota is not a lost sign in" plan (D4; S6, S6b). <c>Because</c> used to return the cure and
 /// nothing else, so the ledger and the log lost the one line the capture step needs: what the vendor actually said.</para>
 /// <para>Every id below is made up. No real account data is in this file.</para>
 /// </remarks>

@@ -10,7 +10,7 @@ namespace CoaiMcp.Tests;
 /// The consultant check's state, its held lock, and the rules a reader judges liveness by.
 /// </summary>
 /// <remarks>
-/// E4.3 of PLAN_the_consultant_works_on_every_vendor.md, as the risk consultation (faa596bf, 2026-10-03) redesigned
+/// E4.3 of the "consultant works on every vendor" plan, as the risk consultation (faa596bf, 2026-10-03) redesigned
 /// it: a check HOLDS <c>&lt;kind&gt;.check.lock</c> open with <c>FileShare.None</c> for its whole duration, and a second
 /// check whose exclusive open fails is <c>already-checking</c>. On ITS OWN side a reader decides liveness by trying that
 /// open itself; on the OTHER side of the Windows/WSL seam, where the lock cannot be seen, by the heartbeat (the code

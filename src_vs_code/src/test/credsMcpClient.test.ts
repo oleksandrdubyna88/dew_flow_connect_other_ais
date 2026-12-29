@@ -373,9 +373,9 @@ const gone = (what: string, pid: number): Promise<void> => until(`${what} (pid $
 
 /**
  * Windows keeps no group that outlives its leader: once the child has exited, `taskkill /t` has no root to walk from and the launcher answers clean (`settleAfterClose` of processClosed.ts; the known limit is in
- * research/module_extension.md). The tests of a descendant that outlives its leader are therefore skipped there, by name and with this reason, not weakened. While the leader lives, the whole tree is ended on Windows too.
+ * the extension module notes). The tests of a descendant that outlives its leader are therefore skipped there, by name and with this reason, not weakened. While the leader lives, the whole tree is ended on Windows too.
  */
-const NO_TREE_AFTER_THE_LEADER = process.platform === 'win32' ? 'Windows cannot find the descendants of a process that has exited (research/module_extension.md)' : false;
+const NO_TREE_AFTER_THE_LEADER = process.platform === 'win32' ? 'Windows cannot find the descendants of a process that has exited' : false;
 
 /** The pids that the fake child recorded: itself and, with `--grandchild`, its own child. */
 function tree(received: () => readonly Record<string, unknown>[]): { readonly child: number; readonly grandchild: number } {

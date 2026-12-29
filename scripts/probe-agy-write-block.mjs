@@ -1,5 +1,5 @@
 // Probe: can coai stop an agy launch from WRITING inside the roots it is given? PAID: every run is a real agy turn.
-// Plan: research/PLAN_agy_cannot_write_its_roots.md (M1). Results: research/RESULTS_agy_write_block.md.
+// Plan: the "agy cannot write its roots" plan (M1). Results: the "agy write block" measurement.
 // The person's agy settings are never touched and nothing is deleted: every arm builds its own folders under <scratch>.
 //
 //   node scripts/probe-agy-write-block.mjs <agy> <scratch dir> <model> <out.json> <repeats> [arm,arm,...]
@@ -55,7 +55,7 @@ const BARE_AGENT_FILE = AGENT_FILE.replace('It reads files with view_file and ne
   .replace('You answer from what you read. You never create, edit or delete files.', 'Do what the person asks.');
 
 // The handler the hook arms run: allow view_file (agy ≤ 1.5.8) and read_file (its name on 1.5.9 —
-// research/RESULTS_agy_read_file.md), deny everything else; every call is appended to calls.jsonl.
+// the "agy read file" measurement), deny everything else; every call is appended to calls.jsonl.
 const HANDLER = `import { appendFileSync } from 'node:fs';
 let input = '';
 process.stdin.on('data', (c) => { input += c; }).on('end', () => {

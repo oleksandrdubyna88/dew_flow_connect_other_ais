@@ -60,7 +60,7 @@ internal static class Program
         /// Answers one agy <c>PreToolUse</c> hook call: the payload on stdin, allow <c>view_file</c> or <c>read_file</c> (agy 1.5.9's name for it) or deny, on stdout.
         /// </summary>
         /// <remarks>agy starts it, through the read-only folder's script, for every tool call an agy launch makes — so it
-        /// reads no settings, opens no vault and writes no log (research/PLAN_agy_cannot_write_its_roots.md).</remarks>
+        /// reads no settings, opens no vault and writes no log.</remarks>
         AgyHook,
 
         /// <summary>
@@ -144,13 +144,13 @@ internal static class Program
 
         /// <summary>
         /// One review, sent to a hosted OpenAI-compatible API with a key from the environment — the
-        /// reviewer "CLI" for a vendor that has none. Story S1.2 of <c>PLAN_feature_review.md</c>.
+        /// reviewer "CLI" for a vendor that has none. Story S1.2 of the "feature review" plan.
         /// </summary>
         AskApi,
 
         /// <summary>
         /// One turn of an ACP agent (Kimi Code over <c>kimi acp</c>), this process the client that refuses every
-        /// write and bounds every read — D15 of <c>PLAN_vibe_and_kimi_runtimes.md</c>. See <see cref="Acp.AskAcpMode"/>.
+        /// write and bounds every read — D15 of the "vibe and kimi runtimes" plan. See <see cref="Acp.AskAcpMode"/>.
         /// </summary>
         AskAcp,
 
@@ -162,7 +162,7 @@ internal static class Program
 
         /// <summary>
         /// The host's facts in one JSON line — host kind, kernel banner, each runtime's admission answer, the keyring-session facts as recorded facts — read-only, no home, no lock, no network, no data folder.
-        /// See <see cref="HostFactsMode"/> (E1.S2 of <c>todo/PLAN_kimi_and_vibe_on_native_linux_E1.md</c>).
+        /// See <see cref="HostFactsMode"/>.
         /// </summary>
         HostFacts,
 
@@ -335,7 +335,7 @@ internal static class Program
 
         /// <summary>
         /// Rounds per vendor row over the trailing 5 h / 24 h / 7 d, by stage, from the rounds database —
-        /// the local counter the Spending tab reads (story 2.1 of <c>research/PLAN_every_round_is_counted.md</c>).
+        /// the local counter the Spending tab reads.
         /// </summary>
         /// <remarks>
         /// Its own <c>args[0]</c> for the reason <c>--findings-many</c> is: a flag on <c>--log</c> would
@@ -346,7 +346,7 @@ internal static class Program
 
         /// <summary>
         /// The same counter over THIS side's rounds database and the snapshots the other side's coai-mcp wrote, as one population keyed by
-        /// <c>round_key</c> (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>).
+        /// <c>round_key</c>.
         /// </summary>
         /// <remarks>
         /// Its own <c>args[0]</c> for the reason <c>--round-counts</c> is: a server too old for it must answer 64 so the extension falls back to
@@ -357,7 +357,7 @@ internal static class Program
 
         /// <summary>
         /// Who wrote the code a round reviewed, and what the reviewers found, as additive sums over the rounds database
-        /// (E6 of <c>research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E6.md</c>) — read-only, one document of JSON or a table.
+        /// — read-only, one document of JSON or a table.
         /// </summary>
         /// <remarks>Its own <c>args[0]</c> for the reason <c>--round-counts</c> is. See <see cref="Server.RoundAuthorsMode"/>.</remarks>
         RoundAuthors,
@@ -370,7 +370,7 @@ internal static class Program
         BackfillAuthors,
 
         /// <summary>
-        /// One verified backup of this side's data folder to the backup folder a person chose (D13 of <c>research/PLAN_data_folder_backup.md</c>): a supervised run, the same detached,
+        /// One verified backup of this side's data folder to the backup folder a person chose: a supervised run, the same detached,
         /// the two presses that start or adopt a series, and the worker the supervisor starts. See <see cref="Server.BackupMode"/>.
         /// </summary>
         /// <remarks>Its own <c>args[0]</c> and a WRITER mode: a named data folder that is missing is refused before it runs. Never exits 64.</remarks>
@@ -379,7 +379,7 @@ internal static class Program
         /// <summary>The schedule, the folder, the home, whether a backup is due, the last success and attempt, and a live or interrupted run — from local files only. See <see cref="Server.BackupStatusMode"/>. Read-only; never exits 64.</summary>
         BackupStatus,
 
-        /// <summary>Restores a restore point of a backup home into a new folder, lists the points, or only verifies one (D16 of <c>research/PLAN_data_folder_backup.md</c>). See <see cref="Server.BackupRestoreMode"/>. Never reaches the data folder; never exits 64.</summary>
+        /// <summary>Restores a restore point of a backup home into a new folder, lists the points, or only verifies one. See <see cref="Server.BackupRestoreMode"/>. Never reaches the data folder; never exits 64.</summary>
         BackupRestore,
 
         /// <summary>
@@ -418,7 +418,7 @@ internal static class Program
     }
 
     /// <summary>
-    /// The modes a PERSON starts that write under the data directory (research/PLAN_names_and_a_missing_root.md, story
+    /// The modes a PERSON starts that write under the data directory (the "names and a missing root" plan, story
     /// 3.1): the paid checks through their lock, <c>--probe-api</c> through its usage line, <c>--consultants</c> through its
     /// survey file (<c>consultations/health/consultants.json</c> — the extension guards its own launch, but a terminal or an
     /// older extension made the folder; the code round's own review), and the rest through
@@ -1072,7 +1072,7 @@ internal static class Program
         var flags = Flags(args);
         flags.TryGetValue("--model", out var model);
         // The runtime of the row the model names, resolved by the extension from the catalog — what the allowlist matches
-        // (research/PLAN_one_model_catalog.md, epic 2, story 1). Absent, the row id stands in, as it always did.
+        // (epic 2, story 1). Absent, the row id stands in, as it always did.
         flags.TryGetValue("--runtime", out var runtime);
 
         var summary = await run.RunAsync(
@@ -1128,7 +1128,7 @@ internal static class Program
         if (Store.RoundsDb.PresenceOf(settings.DataDir, attributesOf) == Server.RootPresence.Absent)
         {
             // No database yet, so nothing has been collected: an empty list — and the data directory is NOT made, because
-            // a reader must never create the folder it reads (research/PLAN_paths_per_side.md E5.7, D3).
+            // a reader must never create the folder it reads (the "paths per side" plan E5.7, D3).
             Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(
                 new Collecting.PairsAnswer([]), Server.ServerJsonContext.Default.PairsAnswer));
 
@@ -1344,7 +1344,7 @@ internal static class Program
         if (Store.RoundsDb.PresenceOf(settings.DataDir, attributesOf) == Server.RootPresence.Absent)
         {
             // No database, so no such pair — answered as the pair that is not there, and NOTHING is made: a reader must
-            // never create the data directory it reads (research/PLAN_paths_per_side.md E5.7, D3).
+            // never create the data directory it reads (the "paths per side" plan E5.7, D3).
             await Console.Out.WriteLineAsync(System.Text.Json.JsonSerializer.Serialize(await answer(findingId, null), shape));
 
             return 0;
@@ -1670,7 +1670,7 @@ internal static class Program
         try
         {
             // Only a database that is THERE is migrated and swept: opening one that is not would create the data
-            // directory this reader reads — a missing NAMED one included (research/PLAN_paths_per_side.md E5.7, D3). With no
+            // directory this reader reads — a missing NAMED one included (the "paths per side" plan E5.7, D3). With no
             // file the read below answers an empty corpus, which is the truth about a machine that never ran a round.
             // CONFIRMED absent alone skips the open: a database the disk would not describe (access denied, busy) goes on to
             // the open, which fails and is reported 74 — never answered as an empty corpus (the E5 code round).
@@ -2285,7 +2285,7 @@ internal static class Program
         // published binary, which is what makes this line a check rather than a comment.
         CredentialWords.EnsureLoaded();
 
-        // A NAMED data folder that is confirmed absent is never created by this server (research/PLAN_names_and_a_missing_root.md,
+        // A NAMED data folder that is confirmed absent is never created by this server (the "names and a missing root" plan,
         // story 3.2): BEFORE the logger — whose file sink is the first thing that would make it — serving branches into a
         // server that answers the protocol and refuses every tool by name. No host, notices, run marker, sweep or survey.
         if (ServeRefusal(Environment.GetEnvironmentVariable, File.GetAttributes) is { Length: > 0 } refused)
@@ -2370,7 +2370,7 @@ internal static class Program
             // gives a server about thirty seconds to answer `initialize`. They used to run before the transport, and on
             // 2026-10-06 that took 19–32 s in the logs and 30–62 s on a copy of the data: the client killed the server
             // and started another, seven sessions at once. So they run in the BACKGROUND, the transport starts at once,
-            // and the first tool call waits for them (StartingHost; todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md, D2).
+            // and the first tool call waits for them (StartingHost, D2).
             // Its own stop, linked to the signal and cancelled when serving ends however it ends: a client closing stdin
             // sends no signal, and must not leave a `creds` child and a half-built service running behind it.
             using var startStop = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
@@ -2420,7 +2420,7 @@ internal static class Program
                 RenamedTools.HideFromLists(options);
 
                 // The client closing stdin is the HOST ending: the host's stopping token (startStop) fires BEFORE the SDK sees its input
-                // end and cancels the in-flight requests' own tokens (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md;
+                // end and cancels the in-flight requests' own tokens (E3.S2 of the "round counter tail E3" plan;
                 // InputEndSignallingTransport). That token is only OBSERVED by a round (RoundCancellation): it ends no round by itself and
                 // is filed as a cause (hostStopped) only when a caller's token is wired and fires while the host is stopping. No review
                 // tool passes the request's token today, so a stopping host's rounds simply run to their clock or the process's end.
@@ -2448,7 +2448,7 @@ internal static class Program
                 var surveying = ConsultantsReadMode.WriteInBackground(settings, launcher, log, noticing, serving.Token);
                 // The role jobs a dead runner left (epoch 3 E1 s1): one look at each job not over, then the retention. Background, never fatal.
                 var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
-                // The data folder backup (research/PLAN_data_folder_backup.md, E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
+                // The data folder backup (E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
                 // Nothing here runs before the transport, and it opens no backup folder.
                 var scheduling = Server.BackupScheduler.RunInBackground(
                     starting.Ready, new Server.BackupSchedulerOptions(Environment.GetEnvironmentVariable, TimeProvider.System, Server.BackupPace.Of(Environment.GetEnvironmentVariable), log), serving.Token);
@@ -2553,7 +2553,7 @@ internal static class Program
         // builds — the rebuild on a settings change included. A defaulted parameter anywhere on
         // that road is the trap the plan round named: production takes the quiet path while
         // every injected test passes. (gemini and codex, on story 2.3.2's plan round.)
-        // The host's stopping token rides the same road (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md, D4): a local round that ends
+        // The host's stopping token rides the same road (D4): a local round that ends
         // cancelled can then tell a host stop from a withdrawal.
         var host = new PanelServiceHost(
             Environment.GetEnvironmentVariable, keys, vaultReadUtc, launcher, log, noticing, stop);

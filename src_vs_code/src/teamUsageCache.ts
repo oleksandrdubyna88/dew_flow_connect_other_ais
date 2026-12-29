@@ -3,7 +3,7 @@ import { PersonListing, ServerResult, Usage } from './teamServerApi';
 /**
  * What each Team server says has been spent on it — asked, remembered and refreshed, without `vscode`.
  *
- * <p>Extracted from `PanelProvider` (todo/PLAN_team_usage_by_person.md, story 1.1) BEFORE anything about it changed,
+ * <p>Extracted from `PanelProvider` BEFORE anything about it changed,
  * because that class imports `vscode` and no test can construct it: the defects the story fixes could not be shown
  * failing until the code they live in could be run. The clock, the request and the admin flag are handed in.</p>
  *
@@ -24,7 +24,7 @@ export type UsageScope = 'me' | 'company';
 
 /**
  * What a surface can want of a server: a spending scope, or — for an admin — the list of who is signed in
- * (`GET /api/people`, todo/PLAN_team_usage_by_person.md 3.1), which has no window and is kept under `''`.
+ * (`GET /api/people`), which has no window and is kept under `''`.
  */
 export type WantScope = UsageScope | 'people';
 

@@ -8,7 +8,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The ACP client against a scripted agent in a real second process (S4 of <c>PLAN_vibe_and_kimi_runtimes.md</c>,
+/// The ACP client against a scripted agent in a real second process (S4 of the "vibe and kimi runtimes" plan,
 /// the <c>AcpClientTests</c> bullet of §5): what it offers, the order it asks in, what it refuses, what it serves,
 /// what it reads back — and that its child's tree is gone on every way out.
 /// </summary>

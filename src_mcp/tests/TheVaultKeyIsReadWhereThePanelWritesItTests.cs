@@ -55,7 +55,7 @@ public sealed partial class TheVaultKeyIsReadWhereThePanelWritesItTests : IDispo
         answer.GetProperty("vaultRead").GetBoolean().Should().BeTrue(answer.GetProperty("vaultNote").GetString());
         answer.GetProperty("vaultKeyNames").EnumerateArray().Select(n => n.GetString()).Should().Equal("openrouter");
         // Hoisted: the predicate is an expression tree, and one may not hold a collection expression.
-        // The key travels on stdin, never as an argument (PLAN_creds_config_key_on_stdin.md).
+        // The key travels on stdin, never as an argument.
         string[] theReadAsks = ["config", "-"];
         vault.Requests.Should().Contain(r => r.Arguments.SequenceEqual(theReadAsks) && r.StdIn == "the-key-the-panel-saved\n");
         output.ToString().Should().NotContain(VendorKey, "only the key NAMES leave the process");

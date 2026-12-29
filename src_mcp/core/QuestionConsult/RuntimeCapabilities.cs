@@ -47,7 +47,7 @@ public static class CapabilityStandings
 }
 
 /// <summary>Which probe cells a row rests on: the CLI and its build, the day, where the record says it, and the cell ids.</summary>
-/// <param name="ResultRef">The section of <c>research/RESULTS_question_consultant_capabilities.md</c> the row cites.</param>
+/// <param name="ResultRef">The section of the "question consultant capabilities" measurement the row cites.</param>
 /// <param name="Cells">Cell ids of the full run; empty only when <paramref name="Note"/> says why.</param>
 /// <param name="Note">How the standing was read — by construction, hand-checked, not measured.</param>
 public sealed record MeasuredWith(string Cli, string Version, string Date, string ResultRef, IReadOnlyList<string> Cells, string Note);
@@ -65,7 +65,7 @@ internal sealed record MeasuredWithSeed(string Cli, string Version, string Date,
 
 /// <summary>
 /// The capability table, read once from this assembly's manifest resource — capabilities are DATA
-/// (PLAN_question_consultant.md, D3), and every row cites the cell that measured it.
+/// (D3), and every row cites the cell that measured it.
 /// </summary>
 /// <remarks>
 /// <para>Embedded, never read from <c>shared/</c> at run time, for the reason <c>RoleCatalog</c> and

@@ -6,7 +6,7 @@ using CoaiMcp.Runners.Platform;
 namespace CoaiMcp;
 
 /// <summary>
-/// <c>coai-mcp --host-facts</c> — the host's facts in ONE JSON line on stdout, then exit 0 (E1.S2 of <c>todo/PLAN_kimi_and_vibe_on_native_linux_E1.md</c>; DN10 and S-N14 of the parent). It is the product's own reading of what a
+/// <c>coai-mcp --host-facts</c> — the host's facts in ONE JSON line on stdout, then exit 0 (DN10 and S-N14 of the parent). It is the product's own reading of what a
 /// native-Linux measurement sets beside the facts script's raw one: host kind, the kernel banner and whether it was read, each runtime's admission answer, and the keyring-session facts as RECORDED facts.
 /// </summary>
 /// <remarks>

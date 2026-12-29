@@ -132,7 +132,7 @@ internal static class ConsultantCheckMode
     }
 
     /// <summary>
-    /// <c>--check-model</c> (PLAN_one_model_catalog.md D10): the same paid check, of ONE catalog row read as
+    /// <c>--check-model</c> (the "one model catalog" plan D10): the same paid check, of ONE catalog row read as
     /// <c>{"row": {…}}</c> on stdin — a row that reviews nothing (a consultant's, a Bugz model's) is on no wire this
     /// binary reads, and the row checked is the one on the screen. Its record is its own, <c>model-&lt;id&gt;</c>, so two
     /// rows check apart and neither touches a caller kind's.
@@ -163,7 +163,7 @@ internal static class ConsultantCheckMode
 
     /// <summary>
     /// The lock's <c>CreateDirectory(&lt;data&gt;/consultations/health)</c> is recursive, so a check would make a NAMED data
-    /// root that is not there (research/PLAN_names_and_a_missing_root.md, story 3.1): refused first, as the dispatch refuses it.
+    /// root that is not there: refused first, as the dispatch refuses it.
     /// </summary>
     private static string MissingRoot(PanelSettings settings) =>
         settings.NamedRootRefusal(File.GetAttributes) is { Length: > 0 } missing ? missing + PanelSettings.WriterCure : string.Empty;

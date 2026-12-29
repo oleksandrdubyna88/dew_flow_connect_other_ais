@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// kind's health files and the one rule that reads them; the bounded evidence file; and a running bill that
 /// loses no field.
 /// </summary>
-/// <remarks>PLAN_the_consultant_works_on_every_vendor.md, E2.2, E2.3 and E2.5.</remarks>
+/// <remarks>the "consultant works on every vendor" plan, E2.2, E2.3 and E2.5.</remarks>
 public sealed class ConsultHealthAndGiveBackTests : IDisposable
 {
     private readonly string _data = TempDir.For("coai-consult-health-").Path;

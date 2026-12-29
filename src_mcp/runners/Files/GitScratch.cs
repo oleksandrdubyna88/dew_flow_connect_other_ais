@@ -3,7 +3,7 @@ namespace CoaiMcp.Runners.Files;
 /// <summary>Removing a directory git has been in.</summary>
 /// <remarks>
 /// Extracted from <c>PanelService</c> when the consultant check (epic 4 of
-/// PLAN_the_consultant_works_on_every_vendor.md) came to need the same thing for its scratch repositories —
+/// the "consultant works on every vendor" plan) came to need the same thing for its scratch repositories —
 /// a second copy of the read-only dance would have been the defect the reuse rule names.
 /// </remarks>
 public static class GitScratch
@@ -43,14 +43,14 @@ public static class GitScratch
     /// leftovers accumulated in silence. Measured 2026-09-05: 5,476 undeletable directories, almost
     /// all of them a test's clone, the oldest five days old.</para>
     /// <para><b>A link is removed by its own name and never entered</b> (D19 and D20 of
-    /// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>, landed with the consultant home sweep). The walk was
+    /// the "vibe and kimi runtimes" plan, landed with the consultant home sweep). The walk was
     /// <c>EnumerateFiles(…, AllDirectories)</c>, which ENTERS a directory reparse point: on a tree holding a junction to
     /// somebody else's folder — a Kimi home's <c>credentials</c> is one by design — it cleared the read-only attribute of
     /// the target's files and then failed on the junction itself ("Access to the path 'credentials' is denied",
     /// <c>DeletingAnOwnedTreeNeverEntersALinkTests</c>, red first). The walk is by hand now: an entry that is a link — or
     /// cannot be inspected, which <c>SnapshotLinks.IsLink</c> counts as one — is unlinked in place, and only a real
     /// directory is descended, and the target of every link is checked to have lost nothing, or the deletion stops with the names
-    /// (<see cref="LinkTargetLostException"/>; E4.1 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>).</para>
+    /// (<see cref="LinkTargetLostException"/>).</para>
     /// </remarks>
     public static void DeleteEvenIfReadOnly(string dir) => Delete(dir, readLinkTargets: true);
 
@@ -88,7 +88,7 @@ public static class GitScratch
 
     /// <summary>
     /// A real folder's own ReadOnly attribute cleared before its entries go — Vibe unpacks its plugin package with read-only
-    /// FOLDERS (research/RESULTS_vibe_confinement.md §26), and a read-only folder refused its own deletion, so a round's
+    /// FOLDERS, and a read-only folder refused its own deletion, so a round's
     /// <c>vh-*</c> home outlived every sweep. Never asked of a link, which is unlinked before this is reached.
     /// </summary>
     private static void Writable(string dir)
@@ -113,7 +113,7 @@ public static class GitScratch
 
     /// <summary>
     /// One entry of a real directory: a link unlinked (never entered), a directory descended, a file deleted whatever its attribute.
-    /// Public for a one-shot home's owner and its sweep (E5.3 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>), and for any sweep that
+    /// Public for a one-shot home's owner and its sweep, and for any sweep that
     /// deletes the entries of a folder one by one around a lock file (<see cref="FolderLock"/>) — unlike <see cref="DeleteEvenIfReadOnly"/>,
     /// which is for a DIRECTORY and refuses a file.
     /// </summary>

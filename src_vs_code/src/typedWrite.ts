@@ -2,7 +2,7 @@ import type { SettingMessage } from './settingRoute';
 
 /**
  * Whether a setting write is somebody's TYPED text, and what a refusal of it does — so a refused write leaves the text alone
- * (`research/PLAN_typing_keeps_the_text.md`, point 5).
+ * (point 5).
  *
  * <p>A dropdown snaps back to what is stored when its write is refused, and so does a tick: neither holds anything the person
  * wrote. A text, number or password box does, and a repaint over it would take the words away from the person who is still

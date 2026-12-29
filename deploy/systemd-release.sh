@@ -2,8 +2,7 @@
 # Release (and roll back) the Team server on a systemd host — coai.remsoft.dev's shape.
 #
 # The container shape has update.sh next door; this is the one for a host that runs the
-# Native AOT binary under systemd. Both obey the same family rule
-# (.agents/conventions/common/development-workflow.md): an immutable version-addressed
+# Native AOT binary under systemd. Both obey the same rule: an immutable version-addressed
 # artefact, at least the last three retrievable, a rollback that BUILDS NOTHING and is one
 # command, and a look inside the artefact before it is trusted.
 #
@@ -165,7 +164,7 @@ canary() {
     printf 'header = "Authorization: Bearer %s"\n' "$(session_token)" >"$cfg"
     trap 'rm -f "$cfg"' RETURN
 
-    # The canary says it is the deploy's OWN review (story 3.5 of research/PLAN_every_round_is_counted.md), so a spending
+    # The canary says it is the deploy's OWN review, so a spending
     # report can tell it from a person's — it used to be an ordinary `review`, told apart only by its token's email.
     # A server older than the kind refuses it with a 400 that says "'canary' is not a kind of job", before any vendor
     # starts, so the canary asks once more as a plain review rather than rolling back a release that is fine.

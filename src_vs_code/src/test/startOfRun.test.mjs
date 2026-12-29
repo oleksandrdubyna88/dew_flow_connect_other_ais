@@ -9,7 +9,7 @@ import { readRule, startOfRun } from '../../scripts/startOfRun.mjs';
 
 /**
  * The extension's test run touches NO `coai-*` directory at its start, at any age, whatever `neverSwept` holds
- * (E5 S2-A, `todo/PLAN_test_leftovers_E5_S2_spec.md` § A.3).
+ * (E5 S2-A).
  *
  * Both cases go through the ENTRY POINT `run-tests.mjs` calls — `startOfRun` — never through a selector function, so a removal re-added anywhere on
  * that path is red. The invariant case hands the rule an EMPTY `neverSwept`: a test that passes because the list protects the directories proves nothing.

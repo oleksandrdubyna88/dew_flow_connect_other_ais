@@ -1,7 +1,7 @@
 /**
  * The Consultant tab's source of truth, as the SERVER states it — types, parsing and wording, and nothing else.
  *
- * <p>Epic 5 (E5.1) of `research/PLAN_the_consultant_works_on_every_vendor.md`. The panel owns none of these facts:
+ * <p>Epic 5 (E5.1) of the "consultant works on every vendor" plan. The panel owns none of these facts:
  * `coai-mcp --consultants` says what each caller kind's consultant resolves to, what its CLI said about itself and
  * what it can be kept from reading on this side; `--check-consultant` runs one paid turn and says what came of it;
  * and both leave files under `consultations/health/` so a window on the OTHER side of the Windows/WSL seam can read
@@ -116,7 +116,7 @@ export interface CheckRecord {
   readonly answered: boolean;
   readonly markerRead: boolean;
   /**
-   * For an api row that asked for a stream: `streamed` or `not-streamed` (research/PLAN_api_streaming.md, Story C). Empty for
+   * For an api row that asked for a stream: `streamed` or `not-streamed` (Story C). Empty for
    * every other check — and from a coai-mcp before the field existed.
    */
   readonly streamed: string;
@@ -137,7 +137,7 @@ export interface CheckRecord {
 export interface ConsultantRow {
   readonly callerKind: string;
   /**
-   * Which consultant of the caller this row is (D13 of todo/PLAN_cons_asks_several_consultants.md): its name — the catalog row's id, else the
+   * Which consultant of the caller this row is: its name — the catalog row's id, else the
    * vendor's. Empty in a report written before the member existed, which reads as the caller's first consultant.
    */
   readonly consultant: string;

@@ -302,7 +302,7 @@ interface PanelMessage {
   /** A `repaintAnswer`: the number of the question it answers, and whether a key is being pressed on the page (`repaintQuestion.ts`). */
   readonly n?: number;
   readonly busy?: boolean;
-  /** A `roles` message's edit — the Review roles tab's own message, read by `roleEdit` (PLAN_one_model_catalog.md E4.3). */
+  /** A `roles` message's edit — the Review roles tab's own message, read by `roleEdit` (the "one model catalog" plan E4.3).*/
   readonly edit?: unknown;
   /** The page's own number for a setting, prompt or command, which the host settles it under (`inFlight.ts`). */
   readonly seq?: number;
@@ -325,13 +325,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * 2026-09-08 a person who opened the rounds log to answer a question the gate had asked them
    * got `Webview is disposed` — the escalation watcher had gone on painting into it every five
    * seconds. Its painted key and its edit hold live in the slot too, beside the view they belong to
-   * (`research/PLAN_settings_page.md`, F2 and F3).</p>
+   * (F2 and F3).</p>
    */
   private readonly sidebar = new SurfaceSlot<vscode.WebviewView>(Date.now, { onCleared: () => { void this.render(); } });
 
   /**
    * The Settings editor tab (`settingsPanel.ts`): the sections configured once, drawn by the same
-   * builders from the same state, and written through the same queue (`research/PLAN_settings_page.md`).
+   * builders from the same state, and written through the same queue.
    */
   private readonly settingsTab = new SurfaceSlot<vscode.WebviewPanel>(Date.now, { onCleared: () => { void this.render(); } });
 
@@ -342,7 +342,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * What this machine knows about the Claude CLI's models, and how it finds out again.
    *
    * <p>Seven fields and five methods LEFT this class on 2026-09-18, the first extraction of the
-   * split `todo/PLAN_the_panel_provider_is_too_big.md` plans. Nothing outside the cluster touched
+   * split the "panel provider is too big" plan plans. Nothing outside the cluster touched
    * its state, and its only reach into this class was the data directory, the repaint and "has the
    * view gone" — which are the three it is handed below.</p>
    */
@@ -351,15 +351,15 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The Consultant tab's health blocks — probe, watcher, Check and Copy — composed in `consultantHealthPanel.ts`. */
   private readonly consultantHealth: ConsultantHealthPanel;
 
-  /** The Backup block of Setup › MCP server — probe, last answer and the presses — composed in `backupPanel.ts` (E4 of research/PLAN_data_folder_backup.md). */
+  /** The Backup block of Setup › MCP server — probe, last answer and the presses — composed in `backupPanel.ts`.*/
   private readonly backup: BackupPanel;
 
   private readonly consultPrompt: ConsultPromptFile;
-  /** The Question consultant tab's host half — its buttons, its writes, its prompt files (todo/PLAN_question_consultant.md, S4). */
+  /** The Question consultant tab's host half — its buttons, its writes, its prompt files (S4).*/
   /**
    * The per-side CLI-path keeper (`cliPathKeepHost.ts`), handed in by `extension.ts` the same way: what each Models card
    * offers back with **Restore**, and the restore a press runs — the keeper's own, which re-reads the row at the click
-   * (research/PLAN_paths_per_side.md E4.1). Absent draws no Restore.
+   * (the "paths per side" plan E4.1). Absent draws no Restore.
    */
   public cliPathKeep: { dropped(): readonly DroppedValue[]; restore(offer: DroppedValue): Promise<void> } | undefined;
   /** Text typed into an other side's box and refused, by box — drawn beside the box on the next paint (E4.1, E4.2). */
@@ -393,7 +393,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /**
    * `--round-counts` and the ledger's last seven days, read at most once a minute and sooner when something ended (story
-   * 2.2 of research/PLAN_every_round_is_counted.md) — what the Models cards' line and the Rounds block draw from.
+   * 2.2 of the "every round is counted" plan) — what the Models cards' line and the Rounds block draw from.
    */
   private readonly roundCounts: RoundCountsCache;
 
@@ -427,7 +427,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /**
    * What each Team server says has been spent on it — `vscode`-free, in `teamUsageCache.ts`, so the rules about when it
-   * is asked and what an answer may overwrite are tests rather than hopes (todo/PLAN_team_usage_by_person.md, 1.1).
+   * is asked and what an answer may overwrite are tests rather than hopes (1.1).
    */
   private readonly teamUsage = new TeamUsageCache({
     now: () => Date.now(),
@@ -598,7 +598,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       () => otherDirectories(dataDir.fsPath)));
   }
 
-  /** The consultant and model checks' host: the caller kinds' checks, and each catalog row's (PLAN_one_model_catalog.md E3.3). */
+  /** The consultant and model checks' host: the caller kinds' checks, and each catalog row's (the "one model catalog" plan E3.3).*/
   private healthPanel(dataDir: vscode.Uri): ConsultantHealthPanel {
     return new ConsultantHealthPanel({
       dataDir, storage: this.context.globalStorageUri, render: () => { void this.render(); },
@@ -882,7 +882,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // Each model at ITS public list price (3.2, D4) — the window's price book; never this person's typed row rates.
       price: listPriceFrom(PRICE_BOOK),
       now: Date.now(),
-      // The plan prices typed on Setup › Team servers (story 6.2 of research/PLAN_every_round_is_counted.md) — the share beside a figure.
+      // The plan prices typed on Setup › Team servers — the share beside a figure.
       planPrices: planPricesFrom(vscode.workspace.getConfiguration('coai').get(PLAN_PRICES_SETTING)),
     });
   }
@@ -930,7 +930,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       this.usageWindow,
       vendors,
       // Every model the LEDGER names, not only the ones the rows are set to now: a line is priced at the model that
-      // answered it (story 2.5 of research/PLAN_every_round_is_counted.md), and a row that changed model has history at
+      // answered it, and a row that changed model has history at
       // the old one, which a map of today's models would leave unpriced.
       await this.modelPrices(vendors, usage.map((line) => line.model)),
       {
@@ -1334,7 +1334,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       this.track(from, m, () => this.run(m.command, m.id, from));
     } else if (m.type === 'ready') {
       // A document that has just loaded asks what is running: anything announced while it was being replaced
-      // reached the document it replaced (research/PLAN_model_search_and_busy_marks.md §3.12).
+      // reached the document it replaced.
       from.post({ type: 'busy', ...this.inFlight.snapshot() });
       this.markSidebarReady(from);
     } else if (m.type === 'tab') {
@@ -1395,7 +1395,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // What is in flight rides with the caret: read when BUILT, never in the key (busyMark.ts).
     const withCaret = (): PanelState => ({ ...state, focus: slot.focus(), busy: this.inFlight.snapshot() });
     if (slot === this.settingsTab) {
-      // The Settings page (PLAN_one_model_catalog.md; the only one since E5.1 step 5): every write through the one path
+      // The Settings page (the only one since E5.1 step 5): every write through the one path
       // below. The body IS the key: built once, and handed to the document rather than built a second time (epic 3's
       // code round). The size and tone are read when the page is BUILT, not with the state: a render awaits a dozen
       // probes after gathering it, and a press in between would otherwise be drawn over by the old value — with the same
@@ -1413,7 +1413,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /**
    * A write the page numbered, already queued as every write is: tracked until the queue has written it AND a render
-   * that started after it was queued has finished (research/PLAN_model_search_and_busy_marks.md §3.9).
+   * that started after it was queued has finished.
    *
    * <p>Beside the queue, never inside it: work in the queue that waited on a render would be the self-wait
    * `afterTheWrite` exists to avoid. The mark is taken in the same turn the write was queued, so any render numbered
@@ -1638,9 +1638,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (this.settingsTab.view !== undefined) {
       void this.refreshRoundCounts();
     }
-    // Display only (PLAN_one_model_catalog.md E1.4): a row that exists for its catalog uses alone is not a reviewer. Every
+    // Display only (the "one model catalog" plan E1.4): a row that exists for its catalog uses alone is not a reviewer. Every
     // write reads the rows afresh, so a hidden row is never dropped by one. The Models cards are priced per ROW from every
-    // row (`cardPrices`), so this list no longer decides prices (research/PLAN_models_card_prices_every_row.md).
+    // row (`cardPrices`), so this list no longer decides prices.
     const shown = vendors.filter(isReviewerRow);
     // Once for the state: two awaits could each see a different answer if one landed in between (epic 3's code round).
     const features = await this.binaryFeatures();
@@ -1649,7 +1649,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const state = {
       settings,
       vendors: shown,
-      // The Settings page draws every row (PLAN_one_model_catalog.md E4): `vendors` above is the reviewers only.
+      // The Settings page draws every row (the "one model catalog" plan E4): `vendors` above is the reviewers only.
       catalogRows: vendors,
       ...after('renderNewPageReads', await this.newPageReads(server)),
       // The data folder's last move (E4.5), which survives a reload so the delete can be offered — a read of memory.
@@ -1682,7 +1682,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       cliStatus: after('renderCliStatus', await this.vendorCliStatus(vendors)),
       cardPrices: after('renderCardPrices', await this.cardPrices(vendors)),
       roundsSnapshot: this.roundCounts.current(),
-      // Story 6.2 of research/PLAN_every_round_is_counted.md: the plan prices as stored, and the last one refused at its card.
+      // Story 6.2 of the "every round is counted" plan: the plan prices as stored, and the last one refused at its card.
       planPrices: planPricesFrom(config.get(PLAN_PRICES_SETTING)),
       planPriceRefusal: this.planPriceRefusal,
       snippetStatus: after('renderSnippet', await pastedSnippetStatus()),
@@ -1704,14 +1704,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       notifications: this.notificationsGlance,
       localEngines: after('renderLocalEngines', staged?.localEngines ?? await this.probeLocalEngines(vendors)),
       rankByRuntime: hasFeature(features, FEATURES.bugzRuntime),
-      // The Settings page (PLAN_one_model_catalog.md E3): what the binary takes once it has said, when each new
+      // The Settings page (the "one model catalog" plan E3): what the binary takes once it has said, when each new
       // control was first seen, and the clock its "new" marks are measured against.
       serverFeatures: settledFeatures(features),
       // A workspace's own When-the-rounds-run-out, which wins over the choice shown (`onExhaustedPanel.ts`, the gate section).
       workspacePolicy: this.workspacePolicy(config),
       firstSeen: this.context.globalState.get<Record<string, number>>(FIRST_SEEN_KEY) ?? {},
       now: Date.now(),
-      // Only what ≡ brought back — never asked here, on a repaint (PLAN_custom_endpoint_model_list).
+      // Only what ≡ brought back — never asked here, on a repaint.
       endpointListings: this.endpointListings,
       askingEndpoints: [...this.askingEndpoints],
       // The consultant's own engines, keyed by ENDPOINT: since story C5 the section holds no
@@ -1777,7 +1777,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // document rebuilt under a focused control takes the caret and anything typed since the last
     // write with it — which is how `поясни` was lost, five times a minute, to probes and version
     // checks nobody asked for. The hold lasts while the last key is younger than two quiet seconds, and a page with a focused
-    // text control is asked before it is painted over (surfaceSlot.ts, research/PLAN_typing_keeps_the_text.md). What remains
+    // text control is asked before it is painted over (surfaceSlot.ts). What remains
     // unprotected is a key pressed in the milliseconds of the swap itself, after two quiet seconds: that key can be lost.
     // Each slot decides for its own page, with its own caret: a caret recorded on one page is never put back into another.
     // And a fourth: SKIP. Renders run side by side, so a slow one that read the state early can finish after a newer
@@ -2216,7 +2216,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // runs on this side, so a WSL window wants the linux instructions. `hostSide.ts` is where that
     // doctrine and its narrowing now live, in one place — this used to be one of three copies.
     // WSL is a Linux host to the extension, and Vibe's note differs between WSL2, WSL1 and a native Linux box (DL1 of
-    // research/PLAN_kimi_and_vibe_on_linux.md): the host kind is asked of this window once (`hostKindHere`) and `commandFor`
+    // the "kimi and vibe on linux" plan): the host kind is asked of this window once (`hostKindHere`) and `commandFor`
     // REQUIRES it, so a dropped argument is a compile error rather than the native-Linux note shown on WSL.
     const install = commandFor(vendor, hostPlatform(), await this.hostKindHere);
     if (install.command.length === 0) {
@@ -2388,7 +2388,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
           return;
         }
         // Refused BEFORE it is saved: a prompt past 8 KiB, an effort the runtime refuses, the last
-        // model of a review stage switched off (catalogWriteRules.ts; PLAN_one_model_catalog.md E3.2). The control
+        // model of a review stage switched off (catalogWriteRules.ts; the "one model catalog" plan E3.2). The control
         // snaps back and the person is told why.
         const refused = rowWriteRefusal(this.vendorsHere(), write.vendor, write.key, write.value,
           this.providersCache.reported[write.vendor]?.api?.capabilities.effortLevels ?? []);
@@ -2408,7 +2408,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         // (Ux finding, plan 5's plan round.)
         const vendors = vendorsFrom(this.read(config)('vendors')).map((v) =>
           v.id === write.vendor
-            // A CLI-path box is saved per side: this side's mirrored (research/PLAN_paths_per_side.md E3.2), the other side's
+            // A CLI-path box is saved per side: this side's mirrored (the "paths per side" plan E3.2), the other side's
             // box (`executablePath.<family>`, E4.1) into that side's member alone.
             ? { ...v, ...pinnedDocument(v, write.key), ...vendorFieldWrite(v, write.key, write.value, hostFamily()) }
             : v,
@@ -2510,7 +2510,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /**
    * A value typed into the OTHER side's CLI-path box that is spelled for this side's OS (`cliPathRefusal`): kept with its
-   * reason and drawn beside the box by the repaint, never a toast (research/PLAN_paths_per_side.md E4.1). Every write of the
+   * reason and drawn beside the box by the repaint, never a toast (the "paths per side" plan E4.1). Every write of the
    * other side's box is refused while this side keeps its own settings: it would land in this side's own `vendors`, which
    * the other side never reads (E4's own review, item 1). Any write of a CLI-path box that is not refused forgets that
    * box's refusal. True when the write was refused.
@@ -2572,7 +2572,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    */
   /**
    * The key names this side's vault holds, as coai-mcp last reported them — `undefined` until it has answered, which
-   * an import's confirmation says rather than reading as an empty vault (PLAN_one_model_catalog.md E1.5).
+   * an import's confirmation says rather than reading as an empty vault (the "one model catalog" plan E1.5).
    */
   vaultKeyNames(): readonly string[] | undefined {
     return this.providersCache.answered ? this.providersCache.notes.vaultKeys : undefined;
@@ -2706,7 +2706,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // second copy of "which layer does this belong in" is how the roles page came to write a per-side
     // setting globally. The REPORT stayed with the callers, because only a caller knows whether a
     // notification or a banner is the right surface — this panel has no banner, so it is the toast.
-    // A consultant or question row is folded through the catalog first (PLAN_one_model_catalog.md E1.4): an edit
+    // A consultant or question row is folded through the catalog first (the "one model catalog" plan E1.4): an edit
     // of an entry that refers to a catalog row rewrites that row, so the panel never forks or orphans one.
     // The rows are saved FIRST, so a refusal between the two leaves a row nobody refers to yet. A catalog key is
     // read and written in ONE turn of the catalog, so a migration never reads it half-saved (PR #681's code round).
@@ -2723,7 +2723,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /**
-   * An edit of the review roles from the Settings page's Roles & prompts (PLAN_one_model_catalog.md E4.3), into the one queue
+   * An edit of the review roles from the Settings page's Roles & prompts (the "one model catalog" plan E4.3), into the one queue
    * the Review roles tab uses too. A role's switch is ONE switch here: once the catalog's `active` has landed — through
    * every refusal the roles have — the panel's `roleEnabled` follows it (`rolesSwitch.ts`), so a server of any version
    * reads the same answer.
@@ -2749,7 +2749,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /**
-   * A caller's consultant picked on the Settings page (PLAN_one_model_catalog.md E4.2): a reference to a catalog row, read and
+   * A caller's consultant picked on the Settings page (the "one model catalog" plan E4.2): a reference to a catalog row, read and
    * written in ONE catalog turn, and never through the fold — a pick moves which row a caller asks, and the fold would
    * read a caller re-pointed away from a row only it used as that row's removal. A refusal is said; the picker snaps back.
    */
@@ -2965,7 +2965,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         break;
       }
       case 'forgetSide':
-        // A side gone for good stops counting before its 90 days are up (research/PLAN_paths_per_side.md E2.4); this
+        // A side gone for good stops counting before its 90 days are up (the "paths per side" plan E2.4); this
         // window's own record is refused inside. The render below redraws the list from the store.
         if (id !== undefined) {
           await forgetSide(this.context.globalState, id, this.sideHere().key);
@@ -3336,7 +3336,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       side: this.sideKeyHere(),
       perSide: this.perSide(vscode.workspace.getConfiguration('coai')),
       // Injected, because both stamps it writes are persisted and then compared to each other —
-      // `.agents/conventions/common/utc-timestamps.md` rule 2. Raised on the code round.
+      // one injected clock, never two reads of the machine's. Raised on the code round.
       now: () => Date.now(),
       state: {
         get: <T,>(key: string) => this.context.globalState.get<T>(key),
@@ -3567,7 +3567,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
 
     // Looked up FIRST: the pick names the consultation's kind, and a consultation gone from the log is
-    // said before anybody chooses an outcome for it (research/PLAN_consult_limits_kinds_and_help.md, story 2).
+    // said before anybody chooses an outcome for it.
     const target = closeTarget((await this.roundsLog()).consultations, id);
     if (target.kind === 'gone') {
       await notify({
@@ -4195,7 +4195,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * so deleting them silently is not reversible.</p>
    */
   /**
-   * Save price on Setup › Team servers (story 6.2 of research/PLAN_every_round_is_counted.md): stored when it is a price (0
+   * Save price on Setup › Team servers: stored when it is a price (0
    * takes it away), refused AT ITS CARD with the reason when it is not — and then nothing is stored.
    */
   private async savePlanPrice(id: string): Promise<void> {
@@ -4537,7 +4537,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   private async addVendor(): Promise<void> {
-    // The catalog's cap, checked where a row is ADDED (PLAN_one_model_catalog.md E3's plan round), before anything is asked.
+    // The catalog's cap, checked where a row is ADDED (the "one model catalog" plan E3's plan round), before anything is asked.
     const full = addRefusal(this.vendorsHere());
     if (full.length > 0) {
       void notify({ as: 'warning', class: 'refusal', source: 'reviewers', code: 'a-catalog-edit-refused', subject: full, title: full });
@@ -5130,7 +5130,7 @@ function chatModelsAndPresets(): readonly ModelPreset[] {
 }
 
 /**
- * "Add a model" grouped by WHERE the model runs (PLAN_one_model_catalog.md E3.2): a CLI here, an API key, this machine's
+ * "Add a model" grouped by WHERE the model runs (the "one model catalog" plan E3.2): a CLI here, an API key, this machine's
  * GPU, a Team server — with a line in the last group saying where to add a server when this side holds a token for none.
  */
 function addModelChoices(items: ReturnType<typeof reviewerPickItems>, teamServers: readonly TeamServer[], vaultItems: readonly VaultKeyItem[]) {

@@ -14,7 +14,7 @@ public enum CwdKind
     Root,
 
     /// <summary>
-    /// A coai-owned SANITISED SNAPSHOT of the granted roots, made by the launch (D6 of todo/PLAN_vibe_and_kimi_runtimes.md)
+    /// A coai-owned SANITISED SNAPSHOT of the granted roots, made by the launch
     /// — for a CLI that reads only its working folder and loads its configuration from it (Vibe, M-V11), whose roots
     /// therefore can be neither its cwd nor an added directory.
     /// </summary>
@@ -53,7 +53,7 @@ public abstract record Confinement
 
 /// <summary>
 /// The ONE place a question row's sandbox is decided: runtime × grant → argv fragments, a cwd kind and
-/// the granted roots (PLAN_question_consultant.md, D4). Adapters compose; they never choose a flag.
+/// the granted roots (D4). Adapters compose; they never choose a flag.
 /// </summary>
 /// <remarks>
 /// <para>Every fragment is a measured fact of the probe run of 2026-10-01, cited per row in
@@ -84,8 +84,8 @@ public static class ConfinementPlanner
     public static IReadOnlyList<string> ClaudeWebTools { get; } = ["WebSearch", "WebFetch"];
 
     /// <summary>
-    /// Vibe's read-only pair, both always (D2 of todo/PLAN_vibe_and_kimi_runtimes.md): together they denied 9 of 9 write
-    /// attempts (research/RESULTS_vibe_confinement.md §4) and every write under forced experiment variants (§23). Spelled
+    /// Vibe's read-only pair, both always: together they denied 9 of 9 write
+    /// attempts and every write under forced experiment variants (§23). Spelled
     /// once — the reviewer's argv (<c>VibeRuntime</c>) and a question row's plan both read it.
     /// </summary>
     public static IReadOnlyList<string> VibeReadOnly { get; } = ["--agent", "plan", "--enabled-tools", "read_file"];
@@ -209,7 +209,7 @@ public static class ConfinementPlanner
     };
 
     /// <remarks>
-    /// No flag, ever (E5.6 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, decision 1): Kimi's confinement is coai's ACP shim — every permission
+    /// No flag, ever (decision 1): Kimi's confinement is coai's ACP shim — every permission
     /// refused, reads served only inside the working folder (D15) — not its argv, so a plan carries none and <see cref="SandboxVocabulary"/> gains
     /// nothing. A disk row's roots are COPIED into the snapshot it stands in (D6), because a branch's <c>AGENTS.md</c>, skills, sub-agents and
     /// <c>.mcp.json</c> load from disk with no client call (M-K9); a none row stands in an empty folder. Neither confines <c>Grep</c> or

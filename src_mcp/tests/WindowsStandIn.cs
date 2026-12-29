@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// What lets a Kimi decision — a launch refusal, the owned home's allowlist, a disposal's order, the sign-in lock's key — be tested on a
 /// LINUX host, where the sign-in is not a junction and the kernel cannot name a folder by its handle (E4 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>; the same method as <c>IFolderShell</c> and <c>PrivateFolderWindowsDecisionTests</c> for a private folder).
+/// the "vibe and kimi runtimes E4" plan; the same method as <c>IFolderShell</c> and <c>PrivateFolderWindowsDecisionTests</c> for a private folder).
 /// On Windows it replaces NOTHING: the test runs on the real junction maker and the real final-path call, which is what the
 /// <c>windows-latest</c> job checks.
 /// </summary>

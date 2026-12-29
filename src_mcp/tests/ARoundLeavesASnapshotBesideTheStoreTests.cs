@@ -10,7 +10,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The engine's write point for the round-counts snapshot (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>, decision D2): a round
+/// The engine's write point for the round-counts snapshot (decision D2): a round
 /// that is recorded leaves <c>round-counts-snapshot.json</c> beside <c>coai.db</c>, and a snapshot that cannot be written is one log
 /// line — not a failed round, and not a round whose projection stops half way.
 /// </summary>

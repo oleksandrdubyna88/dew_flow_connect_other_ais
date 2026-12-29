@@ -3,7 +3,7 @@ import { CONSULTING, INTERRUPTED, type QuestionConsult, type QuestionConsultRow 
 import { shortDuration } from './usage';
 
 /**
- * **Active questions** — the sidebar's first region (todo/PLAN_question_consultant.md, S4, §0 item 6): what the consultants are answering right now,
+ * **Active questions** — the sidebar's first region (S4, §0 item 6): what the consultants are answering right now,
  * one line per model with its status and how long it has taken, advancing as each row settles (the server rewrites the record per row).
  *
  * <p>v2 (E4, story s6-dead-v1-out): the second stage — the person's card with its Answer button — is gone with the held gate it answered; the server

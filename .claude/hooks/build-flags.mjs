@@ -2,10 +2,8 @@
 /**
  * Refuse a .NET build command that does not bound its own worker pool.
  *
- * <p>Copied verbatim into each consumer as `.claude/hooks/build-flags.mjs` and wired by
- * `settings/settings.json` as a `PreToolUse` hook on the shell tools, exactly like
- * `load-instructions.mjs`. It enforces the half of `csharp/dotnet-build.md` that no file can
- * enforce.</p>
+ * <p>Wired by `.claude/settings.json` as a `PreToolUse` hook on the shell tools. The rule it enforces: a .NET
+ * build must bound its MSBuild workers with the `-m` flag.</p>
  *
  * <p><b>Why a hook and not a line in the rule.</b> Measured 2026-09-11: `-nr:false` can be delivered
  * by `Directory.Build.rsp`, but `-m` cannot — `dotnet build` injects its own `-maxcpucount` and the
@@ -26,8 +24,8 @@
  */
 
 /** Verbs that open a worker pool. `restore` is here because it was measured: 11 workers, all
- * retained, on the solution a full build opens 11 for. `test` is deliberately absent — this family
- * forbids `dotnet test` in `csharp/dotnet-build.md` § 5, and enforcing another rule belongs to that rule. */
+ * retained, on the solution a full build opens 11 for. `test` is deliberately absent: the test projects
+ * are Microsoft Testing Platform executables and `dotnet test` is not used, which is a separate rule. */
 const BUILD_VERBS = new Set(['build', 'msbuild', 'publish', 'pack', 'restore']);
 
 /** Shells and evaluators whose argument is itself a command line. */
@@ -125,7 +123,7 @@ function bounded(parts) {
 /** The build this segment runs without bounding it, or an empty string. */
 function unboundedBuild(segment, depth = 0) {
   // `&` is PowerShell's call operator, and `VAR=value` in front of a command is ordinary shell —
-  // this family's own CLAUDE.md documents builds written exactly that way, and while the first token
+  // builds are commonly written exactly that way, and while the first token
   // was taken as the executable, `CI=1 dotnet build App.slnx` was allowed. Found on PR #21.
   const parts = tokens(segment).filter(part => part !== '&' && !ASSIGNMENT.test(part));
   if (parts.length === 0 || depth > 3) return '';
@@ -194,9 +192,9 @@ export function buildFlagsRefusal(command) {
   if (!offending) return '';
 
   return (
-    'csharp/dotnet-build.md: this build does not bound its worker pool. Add -m:4 (or the number this '
-    + 'repository sets) to the command:\n\n    ' + boundedSuggestion(offending) + '\n\n'
-    + "Measured on this family's machine: without it one build peaks at 11 MSBuild workers and 1222 MB, "
+    'A .NET build must bound its MSBuild workers with the -m flag, and this command does not. Add -m:4 (or '
+    + 'the number this repository sets) to the command:\n\n    ' + boundedSuggestion(offending) + '\n\n'
+    + "Measured: without it one build peaks at 11 MSBuild workers and 1222 MB, "
     + 'with it 3 workers and 365 MB, and it is no slower. Several sessions build here at once, so the '
     + 'peaks add up — 72 workers holding 10.7 GB is what this prevents. -m cannot be put in '
     + 'Directory.Build.rsp or an environment variable; the command line is the only place it works.'

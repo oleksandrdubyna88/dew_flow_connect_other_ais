@@ -1,7 +1,7 @@
 /**
  * How long a page is left alone after somebody typed in it, and the clocks of the question the host asks before it paints.
  *
- * <p>Pure, no `vscode`, so the rule is run by a test (`research/PLAN_typing_keeps_the_text.md`). The page reads the same numbers: they
+ * <p>Pure, no `vscode`, so the rule is run by a test. The page reads the same numbers: they
  * are written into its script (`typingScript.ts`), never typed a second time.</p>
  *
  * <p><b>Why a hold that follows the typing.</b> A repaint replaces every field in the document. It used to be withheld for

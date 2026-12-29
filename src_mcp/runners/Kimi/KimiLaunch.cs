@@ -10,7 +10,7 @@ namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
 /// Everything a Kimi launch is checked against before it starts — the ONE launch control every Kimi launch path goes through (D8b, D10,
-/// D17, D18, D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; E4.2 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>). The environment it
+/// D17, D18, D19 of the "vibe and kimi runtimes" plan; E4.2 of the "vibe and kimi runtimes E4" plan). The environment it
 /// builds and admits is <see cref="KimiEnvironment"/>'s.
 /// </summary>
 public static class KimiLaunch
@@ -22,7 +22,7 @@ public static class KimiLaunch
     public static string ModelRefusal(string model) => KimiModels.RefusalFor(model, KimiModels.Curated);
 
     /// <summary>
-    /// D18, lifted for WSL2 by DL1 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c> (E6): Kimi only where it was measured — a Windows host starting a Windows <c>kimi</c>, or a WSL2 host. WSL1 is not WSL2 and a native
+    /// D18, lifted for WSL2 by DL1 of the "kimi and vibe on linux" plan (E6): Kimi only where it was measured — a Windows host starting a Windows <c>kimi</c>, or a WSL2 host. WSL1 is not WSL2 and a native
     /// Linux host is not measured at all, each refused with its own sentence; a WSL bridge named as the executable of a Windows host is the Linux side by another door. The very sentences Vibe's launch control
     /// answers (<see cref="HostAdmission"/>), with Kimi's name.
     /// </summary>
@@ -42,7 +42,7 @@ public static class KimiLaunch
             ? string.Empty
             : VersionWarnings.Unmeasured(
                 "Kimi", version, string.Join(", ", KimiAcpProfile.MeasuredVersions),
-                $"every confinement number coai has — the write refusals, the owned home's inventory, the OS-home redirect (research/RESULTS_kimi_confinement.md) — is {string.Join(", ", KimiAcpProfile.MeasuredVersions)}'s",
+                $"every confinement number coai has — the write refusals, the owned home's inventory, the OS-home redirect — is {string.Join(", ", KimiAcpProfile.MeasuredVersions)}'s",
                 "re-run `node scripts/probe-kimi-confinement.mjs` (the confinement probe, a paid run) and `node scripts/probe-kimi-tree-hold.mjs` (the sign-in hold) on it");
 
     /// <summary>What the checks before the turn concluded: a refusal, or the config bytes the home must hold.</summary>

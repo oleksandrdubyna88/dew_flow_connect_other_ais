@@ -4,8 +4,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The owner claim a run folder carries, as a thin reader over the library's ONE grammar (E5 S3):
-/// <c>&lt;owner&gt;:&lt;host&gt;@&lt;os&gt;:&lt;pid&gt;[:&lt;start&gt;[:&lt;ns&gt;]]</c> with <c>linux</c>, <c>macos</c> or <c>windows</c>
-/// (<c>.agents/conventions/common/test-leftovers.md</c> §3).
+/// <c>&lt;owner&gt;:&lt;host&gt;@&lt;os&gt;:&lt;pid&gt;[:&lt;start&gt;[:&lt;ns&gt;]]</c> with <c>linux</c>, <c>macos</c> or <c>windows</c>.
 /// </summary>
 /// <remarks>
 /// The writer is <see cref="Owner.RunRecord"/>, the reader <see cref="Owner.Parse"/> and the judge <see cref="Liveness.State"/>: three-valued, never

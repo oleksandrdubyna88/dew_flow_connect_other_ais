@@ -9,7 +9,7 @@
 // Exit 2  the facts or the configuration could not be read. A check that cannot look must not pass.
 //
 // THE RULE, the operator's, 2026-09-26: a release pull request opens only for a change to CODE; a
-// change to Markdown files alone never opens one (research/PLAN_the_release_guards_contradict.md).
+// change to Markdown files alone never opens one.
 // release-please cannot say that itself — its `exclude-paths` are directory prefixes, not globs — and
 // what decides a release is the commit TYPE. So the rule is held where the type is chosen: a title (a
 // squash merge's commit) or a commit (a rebase merge keeps each one) of a releasing type, whose files

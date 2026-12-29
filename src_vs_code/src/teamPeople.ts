@@ -5,7 +5,7 @@ import { shortNumber } from './usage';
 import { VendorPalette } from './vendorColour';
 
 /**
- * The people on the Team server tab (todo/PLAN_team_usage_by_person.md, stories 1.3 and 3.1): who spent what, joined
+ * The people on the Team server tab (stories 1.3 and 3.1): who spent what, joined
  * with who is signed in.
  *
  * <p><b>Every usage person is kept.</b> The company answer is the record of spending; the people listing (`GET

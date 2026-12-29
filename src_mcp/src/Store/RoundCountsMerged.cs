@@ -6,7 +6,7 @@ namespace CoaiMcp.Store;
 
 /// <summary>What <c>--round-counts-merged</c> answers: the plain counter's windows, over every store it could read, and which stores those were.</summary>
 /// <param name="NowUtc">The one instant every window of every store ends at.</param>
-/// <param name="ModelsKnownSince">THIS side's instant (D11 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>); null rather than omitted, as the plain answer's is.</param>
+/// <param name="ModelsKnownSince">THIS side's instant; null rather than omitted, as the plain answer's is.</param>
 /// <param name="Stores">This side first (<c>live</c>), then each snapshot store in the order its first path was given.</param>
 /// <param name="StoresNotIncluded">One per path that yielded no store, in argument order — never a zero.</param>
 public sealed record RoundCountsMergedAnswer(
@@ -64,7 +64,7 @@ public sealed record StoreNotIncluded(string Path, string Reason, string Detail)
 
 /// <summary>
 /// Two stores (or more), ONE count: this side's <c>coai.db</c> and every snapshot it is handed, as one population of rounds keyed by
-/// <c>round_key</c> (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>).
+/// <c>round_key</c>.
 /// </summary>
 /// <remarks>
 /// <para><b>One identity rule.</b> A round is its key; a round with no key is its store and its id (<see cref="Launch.Of"/>) — never the integer

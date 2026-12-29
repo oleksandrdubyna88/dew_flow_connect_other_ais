@@ -7,7 +7,7 @@ import { scalePx } from './zoomControl';
  *
  * <p>Everything else on the page — every control, every write, the caret put back after a repaint — is
  * the panel's own script, shared rather than copied (`pageDocument` in `panelView.ts`), because the tabs
- * hold the very sections the sidebar used to (`research/PLAN_settings_page.md`).</p>
+ * hold the very sections the sidebar used to.</p>
  */
 
 /**
@@ -41,7 +41,7 @@ ${TEXT_CONTROLS_CSS}
 /**
  * The Settings tab's size and tone, for the page's stylesheet — the ROOT as well as the body, because the
  * shared sheet sizes its small print in `rem`, which is measured from the root alone
- * (`research/PLAN_every_page_reads_alike.md`, D5). In the stylesheet rather than the markup, so neither value
+ * (D5). In the stylesheet rather than the markup, so neither value
  * is in the paint key and a press never reloads the tab.
  */
 export function settingsTextCss(size: number, tone: number): string {

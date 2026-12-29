@@ -1,5 +1,5 @@
 /**
- * Phase 0 of `todo/PLAN_an_answer_as_it_arrives.md`: does a vendor CLI say anything BEFORE it is
+ * Phase 0 of the "an answer as it arrives" plan: does a vendor CLI say anything BEFORE it is
  * finished, and if so, what carries it?
  *
  * <p>A turn is 9.4 s measured and eight of those seconds are silent. Whether that silence is

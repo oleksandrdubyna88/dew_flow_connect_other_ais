@@ -23,7 +23,7 @@ import { TurnSpend } from './chatSpend';
  * <p><b>The next question reaches a model that was never told the old conversation</b> — a new
  * session object, a new process, an empty carry. What it is NOT is a promise that the old CLI's
  * process tree is gone on every platform: on Windows the launcher ends the tree, and on WSL and Linux
- * a grandchild can outlive its parent, which `PLAN_closing_a_chat_ends_its_whole_tree.md` owns and
+ * a grandchild can outlive its parent, which the "closing a chat ends its whole tree" plan owns and
  * the orphan ledger collects at the next activation. An orphan holds its own context and nothing
  * speaks to it: a process leak, not a leak of context BETWEEN conversations.</p>
  */

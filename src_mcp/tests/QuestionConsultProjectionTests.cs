@@ -8,7 +8,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Schema step 17 (PLAN_question_consultant.md, S2 acceptance 4): a database at the step before gains the two
+/// Schema step 17 (S2 acceptance 4): a database at the step before gains the two
 /// tables on open; a question reaches them and every state updates the same rows; the startup reprojection
 /// rebuilds them from the files. Real SQLite over a temp directory, no fakes — the point is that the SQL runs.
 /// </summary>

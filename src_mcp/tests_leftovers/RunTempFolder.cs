@@ -49,7 +49,7 @@ public sealed record RunTempSeams(Action<string, string?> SetVariable, Func<stri
 
 /// <summary>
 /// One test run's temp folder, and the three variables pointed at it: <see cref="Create"/> makes it, <see cref="Restore"/> takes it away again
-/// (<c>todo/PLAN_test_leftovers_E5.md</c>, S3).
+/// (S3).
 /// </summary>
 /// <remarks>
 /// <para>The folder is an <see cref="OwnedDir"/>, <c>testsToDelete-&lt;owner&gt;-coai-run-&lt;id&gt;</c>: the claim FIRST (an exclusive create, in the contract's grammar),

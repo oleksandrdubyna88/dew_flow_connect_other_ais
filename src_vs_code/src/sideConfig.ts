@@ -40,7 +40,7 @@ export function readerFor(
 
 /**
  * The shared settings as this side may read them: a model-bearing key from the person's own layer
- * only, never from a workspace or folder (`modelKeys.ts`, PLAN_one_model_catalog.md E1.1). The only
+ * only, never from a workspace or folder (`modelKeys.ts`, the "one model catalog" plan E1.1). The only
  * door to those keys — {@link readerFor} builds on it, and a setting no side overlays (the chat's model
  * presets) is read through it directly.
  */
@@ -50,7 +50,7 @@ export function userLayer(config: vscode.WorkspaceConfiguration): ConfigReader {
 
 /**
  * An overlay write raises no configuration event, so a definition saved into this side's own settings is handed
- * to the catalog migration here (PLAN_one_model_catalog.md E1.3); a user-layer write is heard by the activation's
+ * to the catalog migration here (the "one model catalog" plan E1.3); a user-layer write is heard by the activation's
  * listener instead.
  */
 function afterOverlayWrite(context: vscode.ExtensionContext, key: string): void {

@@ -7,7 +7,7 @@ namespace CoaiMcp.Store;
 
 /// <summary>
 /// Reading a transcript its CLI is still appending to — shared by <see cref="AgentLog"/> and the caller-transcript reader, so the
-/// two cannot drift (E3.S1 of <c>PLAN_a_round_records_who_wrote_the_code_and_how_much_E3.md</c>).
+/// two cannot drift.
 /// </summary>
 /// <remarks>
 /// <para><b>Two reads.</b> <see cref="ReadShared"/> is <c>AgentLog</c>'s own and is exactly what it was: strings, every line.

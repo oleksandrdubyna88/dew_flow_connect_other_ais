@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Every consult flag asserted literally. These argvs were verified against the real CLI
-/// (codex-cli 0.153.4) on 2026-09-12 — see PLAN_consultant.md, phase 0b.
+/// (codex-cli 0.153.4) on 2026-09-12, phase 0b.
 /// </summary>
 public sealed class ConsultantArgvTests
 {

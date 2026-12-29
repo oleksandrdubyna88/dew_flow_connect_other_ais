@@ -4,7 +4,7 @@ namespace CoaiMcp.Runners.Reviewers;
 
 /// <summary>
 /// What one paid launch WAS inside its reviewer turn, as the ledger spells it (story 3.3 of
-/// research/PLAN_every_round_is_counted.md).
+/// the "every round is counted" plan).
 /// </summary>
 /// <remarks>
 /// <para>Here, in the library both halves compile against, for the reason <see cref="UsageKinds"/> lives here: the
@@ -13,7 +13,7 @@ namespace CoaiMcp.Runners.Reviewers;
 /// <para><b>Why the ledger needs them at all.</b> A ledger line used to be one terminal TURN: a repair, a follow-up and
 /// every step of the rate-limit ladder were folded into the line of the turn they belonged to, so "how many retries,
 /// repairs and follow-ups did this week take" could only be inferred from sums. The cadence consultation for epics 1–3
-/// found it, and the paid-path census (`research/RESULTS_vendor_quota_gauges.md` §5) listed every fold; one line per
+/// found it, and the paid-path census listed every fold; one line per
 /// launch, each naming what it was and sharing its turn's id, is what makes them countable.</para>
 /// </remarks>
 public static class LaunchAttempts

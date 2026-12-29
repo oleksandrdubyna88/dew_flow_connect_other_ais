@@ -3,7 +3,7 @@ import type { Timers } from './unrefTimers';
 
 /**
  * The question the host asks a page before it paints under a text control somebody has typed in: "may I repaint?" — and the
- * waiting, asking again and giving up that go with it (`research/PLAN_typing_keeps_the_text.md`, point 3).
+ * waiting, asking again and giving up that go with it (point 3).
  *
  * <p>Pure, no `vscode`: the timers are handed in, so a test moves them. The page has the last word because only the page
  * knows whether a key is down right now — the host hears of typing at most twice a second.</p>

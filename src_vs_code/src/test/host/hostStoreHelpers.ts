@@ -10,7 +10,7 @@ import { until } from './hostHelpers';
  *
  * <p>All of them are about ONE fact of the editor: it keeps one `globalState` value for each extension, sends the whole value on every `update`, and
  * replaces the window's copy when its own copy changes. A write made a moment after another can be taken away by the older write's late news
- * (`research/PLAN_auto_never_asks_a_person_E2_S2_spec.md`, V1 to V3; `storeSettle.ts`). So a scenario never trusts the read that comes right after a
+ * (V1 to V3; `storeSettle.ts`). So a scenario never trusts the read that comes right after a
  * write: it reads again a moment later, and when the write is gone it makes it again, a bounded number of times.</p>
  */
 

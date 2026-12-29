@@ -1,5 +1,5 @@
 /**
- * The released-half check for S2 of todo/PLAN_vibe_and_kimi_runtimes.md (D13, path 1): a `vibe` row, written by this
+ * The released-half check for S2 of the "vibe and kimi runtimes" plan (D13, path 1): a `vibe` row, written by this
  * extension's REAL send path — the settings file `coai-mcp` reads — against the last RELEASED `coai-mcp`, which does
  * not know the runtime.
  *

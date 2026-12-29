@@ -5,7 +5,7 @@ namespace CoaiMcp.Server;
 /// is retried — ONE copy for every writer and reader of them.
 /// </summary>
 /// <remarks>
-/// <para>The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), finding H: the health
+/// <para>The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), finding H: the health
 /// directory was spelled out in five files and the answers directory in two, and each health writer kept its own
 /// 500 ms — a rename of the directory or a change of the retry would have reached some of them.</para>
 /// <para><c>health/</c> is a directory of its own beneath <c>consultations/</c>: <c>ConsultationStore.All</c> and the

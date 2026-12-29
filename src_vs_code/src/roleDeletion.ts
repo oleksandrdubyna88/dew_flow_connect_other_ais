@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto';
  * "the host died between step two and step three" is "call step two, throw the object away, call the
  * sweep".</p>
  *
- * <p>Plan: `todo/PLAN_a_deleted_role_stays_deleted.md`.</p>
+ * <p>Plan: the "a deleted role stays deleted" plan.</p>
  */
 
 /** A deletion that has begun and has not finished. */

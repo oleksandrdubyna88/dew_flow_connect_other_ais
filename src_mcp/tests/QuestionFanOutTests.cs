@@ -14,7 +14,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The fan-out (PLAN_question_consultant.md, S2 acceptance 2): rows launched in parallel under their own
+/// The fan-out (S2 acceptance 2): rows launched in parallel under their own
 /// deadlines, each given what its capability allows and nothing more, each persisted as it settles, the
 /// invariant once around the disk rows — over a scripted launcher, so ONE row of six can be slow and every
 /// row's prompt can be read apart from its siblings'.
@@ -282,7 +282,7 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Story 3.3 of research/PLAN_every_round_is_counted.md: a failed row's LEDGER line keeps the vendor's reason whole —
+    /// Story 3.3 of the "every round is counted" plan: a failed row's LEDGER line keeps the vendor's reason whole —
     /// and redacted, like the record. It wrote the summary's 160-character cut, unredacted: the bearer above reached
     /// <c>usage.jsonl</c> though the record had lost it, and the end of a longer sentence never reached it at all.
     /// </summary>

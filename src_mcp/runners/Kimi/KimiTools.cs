@@ -4,7 +4,7 @@ namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
 /// <c>rg</c> and <c>fd</c> are FOUND before a Kimi launch, or the launch is refused — never admitted into the owned home
-/// (D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; E4.2 decision 2, deviation 11).
+/// (E4.2 decision 2, deviation 11).
 /// </summary>
 /// <remarks>
 /// <para>Kimi's <c>Grep</c> and <c>Glob</c> download ripgrep and fd into <c>$KIMI_CODE_HOME/bin</c> when they are not found, and
@@ -49,7 +49,7 @@ public static class KimiTools
 
     /// <summary>
     /// The refusal naming the missing tool(s) and the cure of THIS host, or empty when both are found: on Windows the two <c>winget</c> lines; elsewhere (DL12 of
-    /// <c>research/PLAN_kimi_and_vibe_on_linux.md</c>) the <c>apt-get</c> or <c>dnf</c> line when that manager resolves on <paramref name="path"/>, else one generic sentence. Never <c>winget</c> off Windows.
+    /// the "kimi and vibe on linux" plan) the <c>apt-get</c> or <c>dnf</c> line when that manager resolves on <paramref name="path"/>, else one generic sentence. Never <c>winget</c> off Windows.
     /// </summary>
     public static string Refusal(bool isWindows, string bin, string? path, string? pathext, Func<string, bool> exists, string localBin = "")
     {

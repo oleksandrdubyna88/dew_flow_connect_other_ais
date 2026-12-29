@@ -4,7 +4,7 @@ import { rowKeys } from './consultantHealthKey';
 /**
  * One side's `consultations/health/`, read through ports — `consultants.json` and every caller kind's
  * `<kind>.check.json`, and on THIS side its outcome files too (E5.1 of
- * `research/PLAN_the_consultant_works_on_every_vendor.md`).
+ * the "consultant works on every vendor" plan).
  *
  * <p>Ports rather than `vscode.workspace.fs`, for the reason `consultationWatcher.ts` gives about its own read: the
  * rule worth getting right is the distinction between ABSENT and COULD NOT BE READ. Absent is ordinary — a side whose

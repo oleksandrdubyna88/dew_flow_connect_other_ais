@@ -25,7 +25,7 @@ public abstract record WebQuestion
 }
 
 /// <summary>
-/// A web row is given strictly the question (PLAN_question_consultant.md, A2): no code, no path, no
+/// A web row is given strictly the question (A2): no code, no path, no
 /// config line, no stack trace, no secret, nothing that names this checkout, its roots or its network,
 /// and not more than <see cref="MaxChars"/> characters. The sanitiser REFUSES and never redacts — every
 /// refusal names its class and its cure, in the order below, first found first.

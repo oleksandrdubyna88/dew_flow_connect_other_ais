@@ -1,5 +1,5 @@
 // Probe: does a headless agy honour a GLOBAL permissions.allow rule for a shell command?
-// Results: research/RESULTS_agy_allow_rule.md. PAID: every arm is one real agy turn.
+// Results: the "agy allow rule" measurement. PAID: every arm is one real agy turn.
 //
 //   node scripts/probe-agy-allow-rule.mjs <agy> <global settings.json> <scratch dir> <model> <out.json> '<arms>'
 //   e.g. '[[],["command(git grep)"],["command(git grep -n QUOKKA .)"]]'   ([] = no rule)

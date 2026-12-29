@@ -24,7 +24,7 @@ export interface Vendor {
   /**
    * Which STAGES this vendor reviews. Both by default, and absent means both.
    *
-   * <p>Measured over fourteen judged runs (`research/RESULTS_vendor_overlap_2026-09-06.md`): `local`
+   * <p>Measured over fourteen judged runs: `local`
    * was 19 % useful on a plan and 3 % on code, while writing more findings than codex and gemini
    * together. So the useful setting is not "local on or off" — it is on for the plan and off for the
    * code, and until these two flags existed that could not be expressed anywhere.</p>
@@ -53,7 +53,7 @@ export interface Vendor {
    *
    * <p><b>Optional, and read the opposite way from `plan` and `code`.</b> Those fold silence to yes,
    * because that is what a configuration written before them meant. This one cannot: the feature gate
-   * is opt-in per vendor (D6 of `todo/PLAN_feature_review.md`) and the server reads absent as no
+   * is opt-in per vendor and the server reads absent as no
    * (`ProviderSettings.Feature`), so a settings file from before the stage must not start sending whole
    * features anywhere. Stored only when `true`; a Team server row never carries it (D10). See
    * {@link reviewsFeatures}.</p>
@@ -94,7 +94,7 @@ export interface Vendor {
    */
   readonly executablePath: string;
   /**
-   * The CLI path per SIDE (research/PLAN_paths_per_side.md E3.1): VS Code shares this row between a Windows window and a WSL
+   * The CLI path per SIDE (the "paths per side" plan E3.1): VS Code shares this row between a Windows window and a WSL
    * window, and one `executablePath` cannot hold both `C:\…\codex.cmd` and `/usr/local/bin/codex`. Only when SAID, like
    * `dialect`; a present member wins over `executablePath` on its side (`pathForThisSide`), an empty one being the PATH
    * lookup. Never crosses in `COAI_VENDORS`: this side's value is resolved before the file is written.
@@ -130,7 +130,7 @@ export interface Vendor {
    * <p>Optional and only ever written when it was said, like `remoteVendor`: `coai.vendors` is JSON a
    * person reads, and a `"dialect": ""` on every codex row would be noise that means nothing. A vendor's
    * own dialect (`xai`, `qwen`) arrives as a preset only once `coai-mcp --probe-api` has measured it
-   * (PLAN_feature_review.md §4.10) — never typed from documentation.</p>
+   * — never typed from documentation.</p>
    */
   readonly dialect?: string | undefined;
   /**
@@ -143,7 +143,7 @@ export interface Vendor {
   readonly thinking?: boolean | undefined;
   readonly reviewMinutes?: number | undefined;
   /**
-   * The catalog's own fields (PLAN_one_model_catalog.md D1), each only when SAID — a row written before
+   * The catalog's own fields (the "one model catalog" plan D1), each only when SAID — a row written before
    * the catalog parses to exactly what it did. Parsed in `catalogFields.ts`, judged in `catalogRules.ts`.
    * None of them crosses in `COAI_VENDORS` (`vendorsWire.ts` is a whitelist). `effort` above serves every
    * runtime but antigravity once coai-mcp reads it there (E2.2); until then it crosses for api rows only.
@@ -164,9 +164,9 @@ export interface Vendor {
   readonly maxPromptKib?: number | undefined;
   /** What the chat composer opens with for this instance, ≤ 8 KiB. */
   readonly chatStartingPrompt?: string | undefined;
-  /** An api row asks for its answer as a stream (research/PLAN_api_streaming.md). Absent = off, today's call. */
+  /** An api row asks for its answer as a stream. Absent = off, today's call.*/
   readonly stream?: boolean | undefined;
-  /** The row's fast mode (research/PLAN_fast_mode.md): `on` or `cli`; absent = Off, the default — forces the standard tier. */
+  /** The row's fast mode: `on` or `cli`; absent = Off, the default — forces the standard tier.*/
   readonly fast?: FastSetting | undefined;
 }
 
@@ -220,7 +220,7 @@ export const LOCAL_PRESET: Vendor & { label: string; hint: string } = {
 
 /**
  * A hosted OpenAI-compatible API, reached DIRECTLY — `coai-mcp --ask-api` with a key from the vault,
- * no CLI in between (PLAN_feature_review.md, S1.2).
+ * no CLI in between (S1.2).
  *
  * <p>Not the blank codex-endpoint entry, and the difference is measured: that one rides the Codex CLI,
  * which puts 21k tokens of its own system prompt in front of every review and sends fields a hosted
@@ -296,10 +296,10 @@ export const VENDOR_PRESETS: readonly (Vendor & { label: string; hint: string })
     pricePerMillionIn: 0,
     pricePerMillionOut: 0,
   },
-  // Mistral's own CLI on the person's own Mistral subscription (todo/PLAN_vibe_and_kimi_runtimes.md S2). A preset and
+  // Mistral's own CLI on the person's own Mistral subscription (the "vibe and kimi runtimes" plan S2). A preset and
   // never a default (D11). The hint carries what a person meets first: coai-mcp runs it on Windows, and on WSL2 from
   // VIBE_ON_LINUX_SINCE with the sign-in in `~/.vibe/.env`, while a native Linux host is refused until it is measured (DL1 of
-  // research/PLAN_kimi_and_vibe_on_linux.md, which lifts D18 for WSL2), and an older coai-mcp does not know the runtime (D13 —
+  // the "kimi and vibe on linux" plan, which lifts D18 for WSL2), and an older coai-mcp does not know the runtime (D13 —
   // `runtimeSince.ts`).
   {
     label: 'Mistral Vibe',
@@ -313,9 +313,9 @@ export const VENDOR_PRESETS: readonly (Vendor & { label: string; hint: string })
     pricePerMillionIn: 0,
     pricePerMillionOut: 0,
   },
-  // Moonshot's own CLI on the person's own Kimi Code plan (todo/PLAN_vibe_and_kimi_runtimes_E4.md E4.5). A preset and never a
+  // Moonshot's own CLI on the person's own Kimi Code plan (the "vibe and kimi runtimes E4" plan E4.5). A preset and never a
   // default (D11). The hint carries what a person meets first: the sign-in is Kimi's own, coai-mcp runs it on Windows and on
-  // WSL2 from KIMI_ON_LINUX_SINCE (DL1 of research/PLAN_kimi_and_vibe_on_linux.md lifts D18 for WSL2 only), the person's own open kimi
+  // WSL2 from KIMI_ON_LINUX_SINCE (DL1 of the "kimi and vibe on linux" plan lifts D18 for WSL2 only), the person's own open kimi
   // makes coai's turns wait (Q3), an older coai-mcp does not know the runtime (D13 — `runtimeSince.ts`), and the three reviewers of a round
   // run one after another because they share one sign-in (D19).
   {
@@ -355,9 +355,9 @@ export const VENDOR_PRESETS: readonly (Vendor & { label: string; hint: string })
     pricePerMillionOut: 0,
   },
   API_PRESET,
-  // ---- the measured vendor presets (PLAN_feature_review.md §4.10, S1.2 part iii) ----
+  // ---- the measured vendor presets (S1.2 part iii) ----
   // Each arrived on 2026-09-26 together with its dialect row in shared/api-dialects.json, written FROM
-  // `coai-mcp --probe-api` rows and live feature reviews (RESULTS_feature_reviewer_models.md): the model
+  // `coai-mcp --probe-api` rows and live feature reviews: the model
   // id is the MAX model the key offered on GET /models, the base URL the endpoint the rows were measured
   // on. The Alibaba row's host is the Token Plan one of the plan's Q5 — data a person can change; the
   // key goes in the vault entry under the row's id. `apiRuntime.test.ts` pins both.
@@ -444,7 +444,7 @@ export function vendorsFrom(value: unknown): Vendor[] {
       ...keyField(v),
       // An api row's per-model settings (S3.8), each only when SAID, like the fields above.
       ...storedApiSettings(v),
-      // The catalog's own fields (PLAN_one_model_catalog.md D1), each only when SAID.
+      // The catalog's own fields (the "one model catalog" plan D1), each only when SAID.
       ...catalogFields(v),
     }))
     .filter((v) => v.id.length > 0)

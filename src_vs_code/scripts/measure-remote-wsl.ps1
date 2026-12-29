@@ -5,7 +5,7 @@
 .DESCRIPTION
   v2 extension.md section 2 "Measurement" and section 10 row 3. Linux and Windows CI measure a LOCAL extension host; this is the third place:
   an extension host that runs inside WSL while the window runs on Windows. It cannot run in CI, so it is run by hand and its result goes into
-  research/RESULTS_v2_start.md (-AppendRow).
+  artifacts/RESULTS_v2_start.md (-AppendRow).
 
   What it does, for each sample (3 by default), and every sample is its own launch:
     1. makes a FRESH --user-data-dir (and --extensions-dir) under -OutDir, and a fresh workspace folder and COAI data folder inside the distro;
@@ -72,7 +72,7 @@
 .PARAMETER StopServers
   Kill the VS Code servers running in the distro before every sample, so COAI_MEASURE=1 reaches the one that starts.
 .PARAMETER AppendRow
-  Append one row to research/RESULTS_v2_start.md (needs -Label).
+  Append one row to artifacts/RESULTS_v2_start.md (needs -Label).
 .PARAMETER Label
   Free text of the row, for example "remote-wsl, Windows 11 + Ubuntu 24.04, 1.99.0".
 .PARAMETER Commit
@@ -308,7 +308,7 @@ try {
 
 # The verdict is the repository's own rule (scripts/coldstart-lib.mjs), the same one the CI jobs apply.
 $result = Join-Path $OutDir 'result.json'
-# The rows the report adds to research/RESULTS_v2_start.md; the same for both ways of running it.
+# The rows the report adds to the "v2 start" measurement; the same for both ways of running it.
 $rowArgs = @()
 if ($AppendRow) {
   $rowArgs += @('--row', '--label', $Label)

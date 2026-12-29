@@ -8,7 +8,7 @@ import { admit } from '../capabilityAdmission';
 
 /**
  * The TS half of `shared/capability-matrix-vectors.json` — the extension's admission over the same
- * table the server embeds (PLAN_question_consultant.md, D3; S1 acceptance 1).
+ * table the server embeds (D3; S1 acceptance 1).
  *
  * <p>A3 says an incompatible model + prompt pair is blocked in the UI AND refused by the server. That is
  * one rule only while both halves answer one set of vectors: two self-consistent loaders cannot notice

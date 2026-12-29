@@ -1,6 +1,6 @@
 /**
  * The two facts about a person's comment that more than the page needs to know (story 4.2 of
- * `PLAN_a_comment_crosses_the_machine_boundary.md`).
+ * the "a comment crosses the machine boundary" plan).
  *
  * <p><b>A module of its own, with no markup in it.</b> The process reader (`roundsDbRead.ts`) needs
  * the too-old sentence, and it took it from `reviewComment.ts` — the module that renders the box and

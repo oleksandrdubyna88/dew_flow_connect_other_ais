@@ -1,7 +1,7 @@
 {
   "why": [
     "Which runtime can serve which feature, and which reasoning efforts each runtime accepts",
-    "(research/PLAN_one_model_catalog.md, D4). Neither half owns this file: the extension generates",
+    "(D4). Neither half owns this file: the extension generates",
     "src/featureAvailability.generated.ts from it (node src_vs_code/scripts/generate-feature-availability.mjs) and",
     "coai-mcp embeds it (src_mcp/core/Catalog/FeatureAvailability.cs): ConsultantResolution.Consulting IS",
     "features.consultant, and a file whose lists name an undeclared runtime fails the server's start.",
@@ -13,11 +13,11 @@
     "effort.source: `list` - the levels below, read off the runtime's own CLI (measuredWith says where);",
     "`probe` - the levels the model's probe report lists (ApiCapabilities.EffortLevels), judged per model;",
     "`unmeasured` - nobody has shown which levels the runtime accepts, so an effort is refused until a measurement",
-    "lands (PLAN_one_model_catalog.md D6); `none` - the runtime takes no effort at all.",
+    "lands (the \"one model catalog\" plan D6); `none` - the runtime takes no effort at all.",
     "",
     "fastMode.refusesStandard (codex only): the releases, both ends included and compared as numbers, that refuse to be",
     "told the standard tier - they take only `fast` or `flex`, and `service_tier=default` fails the launch at config load",
-    "(measured: research/RESULTS_codex_service_tier_versions_2026-10-07.md; the fix: research/PLAN_codex_tier_floor.md). An",
+    "(the fix: the \"codex tier floor\" plan). An",
     "Off row on such a release is sent no tier at all; On still sends `fast`."
   ],
   "runtimes": ["codex", "gemini", "claude", "antigravity", "local", "remote", "api", "vibe", "kimi"],
@@ -80,14 +80,14 @@
       "source": "unmeasured",
       "levels": [],
       "measuredWith": "",
-      "note": "Mistral Vibe 2.26.1 has no effort flag, and nothing has been shown setting one per launch (todo/PLAN_vibe_and_kimi_runtimes.md, S2)."
+      "note": "Mistral Vibe 2.26.1 has no effort flag, and nothing has been shown setting one per launch."
     },
     {
       "runtime": "kimi",
       "source": "unmeasured",
       "levels": [],
       "measuredWith": "",
-      "note": "Kimi Code 2.1.1's k3 models carry thinking levels (low, high, max) in the session's own model list (M-K7), but nothing has been shown taking effect, so no level is sent (todo/PLAN_vibe_and_kimi_runtimes.md, S4)."
+      "note": "Kimi Code 2.1.1's k3 models carry thinking levels (low, high, max) in the session's own model list (M-K7), but nothing has been shown taking effect, so no level is sent."
     }
   ],
   "thinking": [
@@ -129,12 +129,12 @@
     {
       "runtime": "vibe",
       "source": "unmeasured",
-      "note": "Vibe’s models carry thinking levels in its own config, but no launch flag was shown taking effect (todo/PLAN_vibe_and_kimi_runtimes.md, S2)."
+      "note": "Vibe’s models carry thinking levels in its own config, but no launch flag was shown taking effect."
     },
     {
       "runtime": "kimi",
       "source": "unmeasured",
-      "note": "Kimi’s k3 models announce thinking levels (low, high, max) in the session, but nothing was shown setting one per launch (todo/PLAN_vibe_and_kimi_runtimes.md, S4, M-K7)."
+      "note": "Kimi’s k3 models announce thinking levels (low, high, max) in the session, but nothing was shown setting one per launch (M-K7)."
     }
   ],
   "fastMode": [

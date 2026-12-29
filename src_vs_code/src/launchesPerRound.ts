@@ -2,7 +2,7 @@ import type { RoundsRow } from './roundCounts';
 import { isLaunchLine, type LedgerLine } from './roundMoney';
 
 /**
- * Launches per round (E6.S3 of todo/PLAN_the_round_counter_tail_E6.md): the launch lines that carry a round key, divided by
+ * Launches per round: the launch lines that carry a round key, divided by
  * the rounds those lines name (the covered population). Pure.
  *
  * <p>A launch is whatever {@link isLaunchLine} says — never a second allow-list here — of THIS row's vendor (one round key is

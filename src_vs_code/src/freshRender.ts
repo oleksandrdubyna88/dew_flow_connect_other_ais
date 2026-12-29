@@ -2,7 +2,7 @@ import { REAL_TIMERS, type Timers } from './unrefTimers';
 import { RENDER_RETRIES, quietTogether, type PaintDecision, type WriteCount } from './writeCount';
 
 /**
- * The loop of a render that never paints settings older than a write (`research/PLAN_typing_keeps_the_text.md`, point 4).
+ * The loop of a render that never paints settings older than a write (point 4).
  *
  * <p>Each attempt waits for the queues, notes the count, reads, and decides (`paintDecision`): paint, or read again (the same render, at most
  * {@link RENDER_RETRIES} more times), or — when the retries are spent and a page that was painted before would be painted from old text — LATER:

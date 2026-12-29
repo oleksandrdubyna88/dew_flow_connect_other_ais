@@ -1,7 +1,7 @@
 namespace CoaiMcp.Runners.Snapshots;
 
 /// <summary>
-/// Where a snapshot's bytes come from — the two source modes D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c> names.
+/// Where a snapshot's bytes come from — the two source modes D6 of the "vibe and kimi runtimes" plan names.
 /// </summary>
 /// <remarks>
 /// A closed union rather than a flag, because the two differ in what git is asked and in what a missing file means: a

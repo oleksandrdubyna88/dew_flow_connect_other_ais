@@ -6,13 +6,13 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// One consultation turn, with the lookups an antigravity consultant asks for served inside it
-/// (research/PLAN_agy_searches_through_coai.md, S3): the turn runs as it always did (<see cref="ConsultantTurn"/>), and while
+/// (S3): the turn runs as it always did (<see cref="ConsultantTurn"/>), and while
 /// its answer carries a <c>coai-lookup</c> block coai serves it and continues the SAME conversation — up to the runtime's
 /// follow-up cap, the tree asked before every continuation.
 /// </summary>
 /// <remarks>
-/// <para>Its own unit because <c>ConsultationService</c> is already past the 800-line ceiling
-/// (todo/PLAN_consultation_service_and_program_under_800_lines.md): the service calls this where it called
+/// <para>Its own unit because <c>ConsultationService</c> is already past the 800-line ceiling:
+/// the service calls this where it called
 /// <see cref="ConsultantTurn.RunAsync"/> and reads the result the same way.</para>
 /// <para>The launches of every continuation land through <paramref name="landed"/> as they return, so the failure path
 /// reads the handle and the usage of whatever exists — the rule <see cref="ConsultantTurn"/> already keeps.</para>

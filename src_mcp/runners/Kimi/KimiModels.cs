@@ -1,9 +1,9 @@
 namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
-/// The models coai launches Kimi on (D10 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): a curated list, checked BEFORE the
+/// The models coai launches Kimi on: a curated list, checked BEFORE the
 /// launch — a <c>moonshot-ai/*</c> id bills the person's own API key, and an id the Kimi Code plan does not include answers a
-/// 401 only after the paid call (research/RESULTS_kimi_confinement.md section 2).
+/// 401 only after the paid call.
 /// </summary>
 public static class KimiModels
 {

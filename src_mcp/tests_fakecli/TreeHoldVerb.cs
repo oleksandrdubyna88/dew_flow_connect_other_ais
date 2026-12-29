@@ -5,7 +5,7 @@ using CoaiMcp.Runners.Kimi;
 namespace CoaiMcp.FakeCli;
 
 /// <summary>
-/// The shim as a CHILD process (E4.2 S2.43 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): it takes the product's own sign-in
+/// The shim as a CHILD process (E4.2 S2.43 of the "vibe and kimi runtimes E4" plan): it takes the product's own sign-in
 /// hold, starts a sleeping grandchild — the stand-in for <c>kimi</c>, which inherits the hold — prints <c>held &lt;pid&gt;</c> and
 /// sleeps. Run in a real second process, because what is measured is what a handle does when its opener dies and a child lives on.
 /// </summary>

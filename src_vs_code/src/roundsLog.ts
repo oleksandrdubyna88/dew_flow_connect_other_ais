@@ -78,7 +78,7 @@ export interface LogRow {
    * `awaiting` is a finished round whose findings nobody has decided about yet — `done` is about the
    * REVIEWERS having answered, and whether the gate was closed is a different fact.
    *
-   * <p>`skipped` is a round nobody could serve (D1 of `todo/PLAN_feature_review.md`): recorded with its
+   * <p>`skipped` is a round nobody could serve: recorded with its
    * reason, and it does NOT block. A neutral state of its own rather than `done`, which would read as a
    * review that happened.</p>
    */
@@ -153,13 +153,13 @@ export interface LogRow {
    */
   readonly calledBy: string;
   /**
-   * What a plan round reviewed, as one line (C3 of `todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md`) — from the session
+   * What a plan round reviewed, as one line — from the session
    * file's `planSource`, never from the database. Empty for a round that has none: a code round, a chat turn, a plan round an
    * older server wrote. Empty is "not recorded", and the page then draws no line at all.
    */
   readonly reviewedFrom: string;
   /**
-   * Who wrote what this round reviewed, as one line (E5.S6 of `research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E5.md`) — from the
+   * Who wrote what this round reviewed, as one line — from the
    * session file's `authors` snapshot and `size`, never from the database. Empty for a round that recorded none: an older server's, a
    * skipped one, a chat turn. Empty is "not recorded", and the page then draws no line at all.
    */
@@ -952,7 +952,7 @@ export interface UsageTabExtras {
   readonly teamServers?: readonly TeamServerState[];
   /** The chat's own two ledgers. */
   readonly chat?: ChatLedgers;
-  /** The Rounds block, rendered by the host (`roundsBlock.ts`, story 2.3 of research/PLAN_every_round_is_counted.md). */
+  /** The Rounds block, rendered by the host (`roundsBlock.ts`).*/
   readonly rounds?: string;
 }
 
@@ -1153,8 +1153,8 @@ const CONSULTATION_COLUMNS = 12;
 /**
  * What an ordered consultation covered — the epics or the story, and the plan — beside its own Kind column.
  *
- * <p>Kind and For were one cell (research/PLAN_consult_on_a_cadence.md, epic 4 story 4.3), which left
- * `stuck` a bare word; now the kind has a column of its own (research/PLAN_consult_limits_kinds_and_help.md,
+ * <p>Kind and For were one cell (epic 4 story 4.3), which left
+ * `stuck` a bare word; now the kind has a column of its own (the "consult limits kinds and help" plan,
  * story 2) and this says what the rest was for. A stuck consultation covered nothing but its problem: a
  * dash. The plan is named by its file, the path kept for the hover.</p>
  */
@@ -1497,7 +1497,7 @@ ${TEXT_CONTROLS_CSS}
   .tabs .tab, .windows .tab { background: transparent; color: var(--vscode-foreground); border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px; opacity: .75; }
   .tabs .tab.on, .windows .tab.on { opacity: 1; border-bottom-color: var(--vscode-focusBorder); }
   .windows { display: flex; gap: 6px; margin: 0 0 10px; }
-  /* THE ROUNDS BLOCK (story 2.3 of research/PLAN_every_round_is_counted.md), FIRST on the tab: its windows are its own
+  /* THE ROUNDS BLOCK, FIRST on the tab: its windows are its own
      (5 h / 24 h / 7 d, trailing), so it sits above the buttons that choose the chart's. One table, the vendor row in
      bold, its model and kind lines indented under it; wide, so it scrolls sideways rather than squeezing ten columns. */
   .rounds-block { margin: 0 0 16px; }
@@ -1650,7 +1650,7 @@ ${teamSectionHtml(waitingFor())}
   // the consultations entry read undefined, the guard skipped it on every tick, and a tab that
   // opened on the placeholder and never received a push sat on "Reading the log…" for ever — which
   // is the exact state the timeout exists to end. (CodeRabbit, on the pull request.)
-  // The Team server tab is always waiting: its figures only ever arrive by push (todo/PLAN_team_usage_by_person.md, 1.3).
+  // The Team server tab is always waiting: its figures only ever arrive by push.
   var WAITING = ${jsonForScript({ usage: usageHtml === '', spots: spotsHtml === '', consultations: consultationsHtmlText === '', qconsults: qconsultsHtmlText === '', team: true })};
   var ROWS = ${jsonForScript(rows)};
   // Assigned, never declared: the extension ships BUNDLED and minified, and a minifier renames a

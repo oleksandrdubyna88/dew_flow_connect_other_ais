@@ -4,7 +4,7 @@ namespace CoaiMcp.Store;
 
 /// <summary>
 /// One question as <c>--log</c> lists it: the projected head, and every model row under it
-/// (<c>todo/PLAN_question_consultant.md</c>, S4 — the Logs page's Questions tab).
+/// (S4 — the Logs page's Questions tab).
 /// </summary>
 /// <remarks>
 /// The projection's own two row types, not a third shape: the table IS what the page asks a question of,

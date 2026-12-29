@@ -1,7 +1,7 @@
 namespace CoaiMcp.Runners.Platform;
 
 /// <summary>
-/// What <c>coai-mcp --host-facts</c> prints, as one record (E1.S2 of <c>todo/PLAN_kimi_and_vibe_on_native_linux_E1.md</c>, DN10 of the parent): the host kind, the kernel banner and how coai read it, each runtime's admission
+/// What <c>coai-mcp --host-facts</c> prints, as one record (DN10 of the parent): the host kind, the kernel banner and how coai read it, each runtime's admission
 /// answer, and the keyring-session facts — RECORDED, never read by the admission. The product's own reading, to be set beside the facts script's raw one (two readings, on purpose: only a disagreement can be seen).
 /// </summary>
 /// <param name="Server">The binary and its version, <c>coai-mcp &lt;version&gt;</c>.</param>

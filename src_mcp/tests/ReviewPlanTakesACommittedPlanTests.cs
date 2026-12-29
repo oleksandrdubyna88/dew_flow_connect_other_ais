@@ -10,7 +10,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S5 of <c>todo/PLAN_the_plan_gate_reads_the_committed_plan_E1.md</c>: <c>review_plan</c> takes <c>committedPlan</c>
+/// E1.S5 of the "plan gate reads the committed plan E1" plan: <c>review_plan</c> takes <c>committedPlan</c>
 /// (and <c>expectedCommit</c>), the server reads the file at ONE commit, and every refusal is answered before a round is
 /// begun — so a refusal leaves the session as it was and launches nobody.
 /// </summary>

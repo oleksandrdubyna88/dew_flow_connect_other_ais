@@ -10,7 +10,7 @@ import { writeResult } from './coldstart-output.mjs';
 /**
  * Run the scenarios inside a REAL VS Code, and exit non-zero unless they actually ran.
  *
- * <p><b>Why this exists.</b> `research/module_tests.md:175` has said for months that there is no
+ * <p><b>Why this exists.</b> The tests module notes had said for months that there is no
  * extension-host harness here, that `@vscode/test-electron` is what closes it, and that this is the
  * largest single gap in the repository. Twelve rows of that file end "NOT covered … needs an
  * extension host".</p>
@@ -56,7 +56,7 @@ const POISONED = ['ELECTRON_RUN_AS_NODE', 'VSCODE_PID', 'VSCODE_CWD', 'VSCODE_IP
   'VSCODE_HANDLES_UNCAUGHT_ERRORS', 'VSCODE_CRASH_REPORTER_PROCESS_TYPE'];
 
 /**
- * The OWNED folders of this run (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 16 D-c; must-not-copy #14). The run has ONE run folder of the wrap (`what` `host`, TEMP, TMP,
+ * The OWNED folders of this run (E5 S4, the "test leftovers E5 S4 brief" plan § 16 D-c; must-not-copy #14). The run has ONE run folder of the wrap (`what` `host`, TEMP, TMP,
  * TMPDIR and the marker moved there), and INSIDE it three owned folders of the wrap, each with its claim:
  *
  * <ul>
@@ -202,7 +202,7 @@ export async function main({
  *
  * <p>The verdict (`coldstart-lib.mjs`): the MAXIMUM M2 over the samples at most 2000 ms on Linux and 3000 ms on Windows (the platform is the one the editor's own records name, `host.platform`; owner 2026-11-23), M1 at most 100 ms, a fresh `menuReady` (the real sidebar menu shown and usable) in every sample.
  * `--record-only` is the v1 baseline: no limits, and the extension may have been active. `--json PATH` writes the result; `--row` appends a row to
- * `research/RESULTS_v2_start.md`. `measure` answers the same codes as `main`: 0 pass, 1 fail, 78 no run folder.</p>
+ * the "v2 start" measurement. `measure` answers the same codes as `main`: 0 pass, 1 fail, 78 no run folder.</p>
  */
 export async function measure({
   argv = [], launch = runInTheEditor, bundle = bundleTheExtension, env = process.env, root, onExit, log = console.log, error = console.error, importOwned,
@@ -239,7 +239,7 @@ export async function measure({
       return { ok, record };
     };
 
-    // One SAMPLE: its first launch whose M1 is within the limit (owner decision 2026-12-07; research/RESULTS_v2_start.md, "2026-12-07: M1 over 100 ms on Windows").
+    // One SAMPLE: its first launch whose M1 is within the limit (owner decision 2026-12-07).
     // A slow `activate` is slow in every launch; a stall of the shared runner's host is not, so a launch over the limit is made again with a fresh profile, at most
     // LAUNCHES_PER_SAMPLE launches in all, and every launch is printed. Only M1 triggers it: a launch that FAILS (it threw, or left no record, or its marks have no M1) is a
     // failure of the sample as before, and an M2 over its limit does not by itself make a launch again: `summarize` judges M2 on the counted launches only, so a launch made again for its M1 takes its M2 with it. The raw record that counts is answered; none when there is no record.

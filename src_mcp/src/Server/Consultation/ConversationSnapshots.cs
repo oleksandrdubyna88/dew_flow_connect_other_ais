@@ -4,7 +4,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// The live snapshot of every conversation this process holds one for — ONE stable path per conversation, refreshed in
-/// place before each turn (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>), keyed by the conversation's folder.
+/// place before each turn, keyed by the conversation's folder.
 /// </summary>
 /// <remarks>
 /// <para><b>Process-wide, not per service.</b> A settings reload builds a new <see cref="ConsultationService"/>; a registry
@@ -14,7 +14,7 @@ namespace CoaiMcp.Server;
 /// home sweep before it deletes), so the lock here only guards the dictionary.</para>
 /// <para><b>A restarted server</b> holds no entry and finds the tree its predecessor left at the conversation's root:
 /// <see cref="ReviewSnapshots.MakeAtAsync"/> builds a fresh copy beside it and swaps it in at the SAME path, so the
-/// resumed session's folder is still its folder (research/RESULTS_vibe_confinement.md §22 B, E).</para>
+/// resumed session's folder is still its folder (the "vibe confinement" measurement §22 B, E).</para>
 /// </remarks>
 internal static class ConversationSnapshots
 {

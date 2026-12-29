@@ -1,22 +1,22 @@
 namespace CoaiMcp.Runners.Platform;
 
 /// <summary>
-/// The ONE host admission for a runtime that is measured on Windows and on WSL2 (DL1 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): Vibe's since E2, Kimi's since E6. The sentences are written
+/// The ONE host admission for a runtime that is measured on Windows and on WSL2: Vibe's since E2, Kimi's since E6. The sentences are written
 /// once and take the runtime's name, so the two runtimes cannot word the same refusal two ways.
 /// </summary>
 /// <remarks>
 /// Admitted: a Windows host starting a Windows CLI, and a WSL2 host. Refused, each with its own sentence: a WSL1 kernel (which reads as <see cref="HostKind.Wsl"/>, and is a syscall translation layer),
-/// a native Linux host (unless the runtime is in <see cref="MeasuredOnNativeLinux"/> — that set is EMPTY until a runtime's native cells pass, DN1 of <c>todo/PLAN_kimi_and_vibe_on_native_linux.md</c>, so today
+/// a native Linux host (unless the runtime is in <see cref="MeasuredOnNativeLinux"/> — that set is EMPTY until a runtime's native cells pass, DN1 of the "kimi and vibe on native linux" plan, so today
 /// every native Linux answer is the WSL2-only sentence; a runtime in the set is still refused when the kernel banner could not be read, DN6), a Windows host that would start the Linux side by <c>wsl.exe</c> or a <c>\\wsl$</c> path (D18: a Windows process cannot take a Linux lock or end a
 /// Linux process tree), and every other host.
 /// </remarks>
 public static class HostAdmission
 {
-    private const string Plan = "DL1 of research/PLAN_kimi_and_vibe_on_linux.md";
+    private const string Plan = "DL1";
 
-    private const string Parent = "D18 of todo/PLAN_vibe_and_kimi_runtimes.md";
+    private const string Parent = "D18";
 
-    private const string NativePlan = "DN6 of todo/PLAN_kimi_and_vibe_on_native_linux.md";
+    private const string NativePlan = "DN6";
 
     /// <summary>
     /// The runtimes (<c>Vibe</c>, <c>Kimi</c>) measured on a native Linux host — EMPTY in E1, so membership asked FIRST changes no answer. E2 adds Vibe, E3 Kimi: one entry plus its texts each, never a second admission.

@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 /// caller's doing gives the call back.
 /// </summary>
 /// <remarks>
-/// <para>Epic 2 of PLAN_the_consultant_works_on_every_vendor.md. Before it, every failed turn was one of a
+/// <para>Epic 2 of the "consultant works on every vendor" plan. Before it, every failed turn was one of a
 /// handful of sentences, classified nowhere and persisted nowhere the panel could read; an empty answer
 /// told the caller to "try once more with a sharper problem statement" whatever had actually happened,
 /// and the call it had spent stayed spent.</para>

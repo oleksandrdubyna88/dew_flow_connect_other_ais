@@ -34,14 +34,14 @@ export interface SettledWrites<C> {
   /**
    * One message from the page: a typed field waits to settle, anything else goes straight through. Answers when THAT
    * command has been applied and the redraw it asked for has returned — never rejecting, because a failure is reported —
-   * so a host can hold a busy mark exactly that long (research/PLAN_busy_marks_on_every_webview.md §4.4). A typed field
+   * so a host can hold a busy mark exactly that long. A typed field
    * answers when the write that finally carries it lands, later keystrokes included.
    */
   queue(command: C): Promise<void>;
   /** Drained, and waited for — the writes AND the redraws they asked for; the tab is closing and nothing else will carry these. */
   flush(): Promise<void>;
   /**
-   * What is settling is written now, and waited for — before a paint reads the settings (`research/PLAN_typing_keeps_the_text.md`, point 4).
+   * What is settling is written now, and waited for — before a paint reads the settings (point 4).
    *
    * <p>Waits for WRITES only, never for a redraw, and every paint waits the same: the chain of this queue holds writes and nothing else (a
    * command's redraw starts after its own write has landed and runs outside the chain). So a paint made by a redraw — of this queue or of

@@ -1,6 +1,6 @@
 namespace CoaiMcp.Server;
 
-/// <summary>What a backup does with one entry of the data folder (D7 of <c>research/PLAN_data_folder_backup.md</c>) — the <c>backup</c> field of <c>shared/data-inventory.json</c>.</summary>
+/// <summary>What a backup does with one entry of the data folder — the <c>backup</c> field of <c>shared/data-inventory.json</c>.</summary>
 public enum BackupFate
 {
     /// <summary>Never in a backup: <c>"backup": false</c>.</summary>
@@ -28,7 +28,7 @@ public sealed record BackupEntry(string Path, bool IsDirectory, BackupFate Fate,
 
 /// <summary>
 /// The server's backup set, as code, held level with <c>shared/data-inventory.json</c> by <c>BackupSetTests</c> (E1.S3.T2 of
-/// <c>research/PLAN_data_folder_backup.md</c>). The one road that answers "may this path be in a backup": the manifest, the incremental
+/// the "data folder backup" plan). The one road that answers "may this path be in a backup": the manifest, the incremental
 /// reference check, the prune and the restore all ask <see cref="Includes"/> (D19).
 /// </summary>
 /// <remarks>
@@ -36,7 +36,7 @@ public sealed record BackupEntry(string Path, bool IsDirectory, BackupFate Fate,
 /// <c>migrations/v1-archive/</c> (copied) although <c>migrations/</c> is not; a top-level name the inventory has never heard of by nothing, so by no.</para>
 /// <para><b><c>keys/</c> and <c>servers/</c> can never be in a manifest</b>, whatever this table or the inventory says: a backup on a share must not hold a key or a
 /// sign-in. They are refused first, by name, so an edit to the table cannot let one through; a test names both and asserts the inventory agrees.</para>
-/// <para>Which writer each entry has — the list D9 asks for — is in <c>research/module_server.md</c>; the one fact the copy needs, whether an entry is only
+/// <para>Which writer each entry has — the list D9 asks for — is in the server module notes; the one fact the copy needs, whether an entry is only
 /// appended to, is <see cref="BackupEntry.AppendOnly"/>.</para>
 /// </remarks>
 public static class BackupSet

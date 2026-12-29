@@ -7,8 +7,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A mode a person starts never creates a NAMED data folder that is confirmed absent (research/PLAN_names_and_a_missing_root.md,
-/// story 3.1). The extension refuses to create it (research/PLAN_paths_per_side.md, D3) — the notice says it is missing, and a
+/// A mode a person starts never creates a NAMED data folder that is confirmed absent (the "names and a missing root" plan,
+/// story 3.1). The extension refuses to create it (D3) — the notice says it is missing, and a
 /// folder made in a bare <c>/mnt/z</c> mount point would hide that — but coai-mcp made it in every mode that writes:
 /// <c>--check-consultant</c> / <c>--check-model</c> through <c>ConsultCheckLock</c> (<c>CreateDirectory(&lt;data&gt;/consultations/health)</c>,
 /// recursive, so the root came with it), and <c>--collect-bugs</c>, <c>--pairs-keep</c>, <c>--pairs-decide</c>,
@@ -55,7 +55,7 @@ public sealed class AWriterModeRefusesAMissingNamedRootTests : IDisposable
         new[] { "--upload-pairs", "--server", "http://127.0.0.1:9" },
         new[] { "--requeue-refused" },
         new[] { "--consultants" },
-        // The data folder backup (research/PLAN_data_folder_backup.md E1.S6): a run writes under the data folder, so a named one that is missing is refused and made nowhere.
+        // The data folder backup (the "data folder backup" plan E1.S6): a run writes under the data folder, so a named one that is missing is refused and made nowhere.
         new[] { "--backup" },
         new[] { "--migrate-v2", "--apply" },
         // The detached runner of one role job (epoch 3 E1 s1): a server started it, so its data folder is there; named and missing, it is refused before it runs.

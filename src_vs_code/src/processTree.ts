@@ -12,7 +12,7 @@ import { readFile, readdir } from 'node:fs/promises';
  * <p><b>Linux only.</b> The snapshot reads `/proc/<pid>/stat` of every process (field 4 is the parent, 5 the group, 22 the start time),
  * not `/proc/<pid>/task/<tid>/children`, which exists only when the kernel was built with `CONFIG_PROC_CHILDREN`. Elsewhere
  * (macOS has no `/proc`) the snapshot is EMPTY and the caller falls back to the group alone; that limit is stated in
- * `research/module_extension.md`. A process that vanishes between the listing and the read (`ENOENT`, `ESRCH`) is skipped, which is the
+ * the extension module notes. A process that vanishes between the listing and the read (`ENOENT`, `ESRCH`) is skipped, which is the
  * normal state of a busy machine and not an error. **Every other failure to read is an error and is thrown** (`EACCES` under `hidepid`,
  * an unparsable line): a table that silently lacks a process would let a termination report a tree it never saw as clean. The caller
  * (`processTermination.ts`) turns the throw into a sentence in the answer.</p>

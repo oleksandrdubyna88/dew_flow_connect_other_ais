@@ -5,7 +5,7 @@ namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
 /// Where a one-shot Vibe launch keeps its home — a round's reviewers, a question row, a consultant check — and how that home
-/// is owned, held and swept (D1 and D3 of <c>research/PLAN_vibe_live_round_fixes.md</c>).
+/// is owned, held and swept.
 /// </summary>
 /// <remarks>
 /// <para><b>One short root, never TEMP</b> (D1): <c>&lt;root&gt;\coai-vh\&lt;8 hex&gt;</c>, the root being the consultant homes
@@ -211,7 +211,7 @@ public static class VibeHomes
 
     /// <summary>
     /// The shared half of a one-shot folder's end, run by its OWNER and by <see cref="SweepOneShot"/> alike while the folder's lock is HELD
-    /// (E5.3 decision g, judgement R5 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): first every Kimi home in it is disposed junction-first
+    /// (E5.3 decision g): first every Kimi home in it is disposed junction-first
     /// (<see cref="KimiHome.DisposeAllUnder"/> — the live-tree probe, the junction unlinked by its own name, the person's folder verified), and a
     /// <see cref="Disposal.Stopped"/> ends it with FALSE and nothing more deleted — the folder and its lock file are kept for the sweep, the stop said
     /// through <paramref name="kept"/> in its own words. Otherwise every entry but the lock file goes, under the lock, so no second deleter (another
@@ -312,7 +312,7 @@ public abstract record OneShotReservation
 /// deletes the folder, best effort and said when it fails, when it is disposed.
 /// </summary>
 /// <remarks>
-/// <b>The order of the end</b> (E5.3 decision g, judgement R5 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): (1) UNDER the lock, every Kimi home
+/// <b>The order of the end</b> (E5.3 decision g): (1) UNDER the lock, every Kimi home
 /// in the folder disposed junction-first and every other entry deleted (<see cref="VibeHomes.EmptiedUnderItsLock"/>); a Kimi stop — a live tree, a
 /// target that lost a name — gives the lock back, KEEPS the folder with its lock file and says why; (2) the lock and the pin given back; (3) the lock
 /// file and the folder last. Between (2) and (3) a sweep may take the lock and remove the now-empty folder first; then (3) finds nothing and says nothing.

@@ -8,7 +8,7 @@ import { asRecord, isRecord, Launch, RawRow, rawId, sameLaunch, withLaunch } fro
 import { chatReferences, chatStep } from './catalogChatStep';
 
 /**
- * The one-time move of every model DEFINITION into the catalog (PLAN_one_model_catalog.md D3, E1.3).
+ * The one-time move of every model DEFINITION into the catalog (the "one model catalog" plan D3, E1.3).
  *
  * <p>A consultant or question-consultant entry that carries its own runtime becomes a row of `coai.vendors`
  * that reviews nothing and lists the feature in `uses`; the entry becomes a reference to that row. Resolving

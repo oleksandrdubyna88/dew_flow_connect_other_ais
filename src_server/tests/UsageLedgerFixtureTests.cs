@@ -11,7 +11,7 @@ namespace CoaiServer.Tests;
 
 /// <summary>
 /// The ledger lines the deployed Team server actually WRITES — three of them, copied from its live
-/// <c>usage.jsonl</c> on 2026-10-10 and redacted (story 1.2 of <c>research/PLAN_every_round_is_counted.md</c>).
+/// <c>usage.jsonl</c> on 2026-10-10 and redacted.
 /// </summary>
 /// <remarks>
 /// <para>One <c>ok</c>, one withdrawal the server wrote as <c>TimedOut</c> with zero tokens (8.4 s — the client

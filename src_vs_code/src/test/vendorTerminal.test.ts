@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fromOfficialSources, vendorInstall } from '../vendorTerminal';
 import { CLI_RUNTIMES } from '../models';
 
-// A path spelled for THIS host's OS: one of the other OS is the other side's and is skipped (research/PLAN_paths_per_side.md E1.2).
+// A path spelled for THIS host's OS: one of the other OS is the other side's and is skipped (the "paths per side" plan E1.2).
 
 test('an install command may only come from a source the vendor itself publishes', () => {
   // The operator's rule, and this is the form that survives a future change: there IS a convenient

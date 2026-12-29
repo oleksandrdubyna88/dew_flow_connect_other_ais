@@ -41,7 +41,7 @@ export interface PriceTier {
 }
 
 /**
- * The provider whose OWN price list a row's endpoint answers to, or none (PLAN_feature_review.md S3.7b).
+ * The provider whose OWN price list a row's endpoint answers to, or none (the "feature review" plan S3.7b).
  *
  * <p>OpenRouter's number for a model is OpenRouter's resale price, not the vendor's: grok-4.7 is 1.60 /
  * 4.80 there and 2.00 / 0.50 / 6.00 at xAI (both read 2026-09-26). A row that talks to the vendor

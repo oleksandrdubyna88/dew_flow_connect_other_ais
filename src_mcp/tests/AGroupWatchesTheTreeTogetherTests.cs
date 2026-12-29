@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D11: several consultants share ONE checkout and one first snapshot, and the tree
+/// E1.S3 of the "cons asks several consultants" plan, D11: several consultants share ONE checkout and one first snapshot, and the tree
 /// is watched by the call, not by each consultant on its own — a consultant's advice is kept only while no comparison of the call has seen a
 /// change, and the first change seen stays seen.
 /// </summary>

@@ -15,8 +15,8 @@ namespace CoaiMcp.Acp;
 /// <para>The third self-invocation shim, after <c>--ask-local</c> and <c>--ask-api</c>, and for the same reason: the
 /// future <c>KimiRuntime</c> returns a <c>ProcessRequest</c> for THIS binary, so the executor launches, times out and
 /// kills it like any CLI, and the round's own code never learns that the vendor spoke ACP. What is different is that
-/// this process is a CLIENT with a child of its own — the agent — and owns the three blocks of D15
-/// (<c>PLAN_vibe_and_kimi_runtimes.md</c>): every permission refused, reads served only through the boundary, nothing
+/// this process is a CLIENT with a child of its own — the agent — and owns the three blocks of D15:
+/// every permission refused, reads served only through the boundary, nothing
 /// else offered.</para>
 /// <para><b>Stdin EOF is "the prompt is complete", never "cancel".</b> <c>ProcessLauncher</c> writes the prompt and
 /// closes stdin (<c>WriteStdInAsync</c>), so the prompt is read whole here before the agent is started; the agent's

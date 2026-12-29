@@ -1,7 +1,7 @@
 /**
  * The notifications page's stylesheet, as a string.
  *
- * <p>Its own module from the first commit, which is the shape `PLAN_two_files_outgrew_the_rule.md`
+ * <p>Its own module from the first commit, which is the shape the "two files outgrew the rule" plan
  * is moving the other two pages towards: 322 lines of CSS sitting in the middle of `panelView.ts`
  * and 149 in `roundsLog.ts` are most of why those files are twice the size the rule allows. A new
  * page joins no backlog.</p>

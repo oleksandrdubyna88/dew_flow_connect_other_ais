@@ -7,7 +7,7 @@ import { writeFileAtomically } from './atomicFile';
  * The consultant's prompt override, as a file on disk — read at paint, written on a keystroke pause.
  *
  * <p><b>The third extraction from `panelProvider.ts`</b>, per
- * `research/PLAN_the_panel_provider_is_too_big.md`. One field, three methods, and one thing reached
+ * the "panel provider is too big" plan. One field, three methods, and one thing reached
  * outside the cluster: `dataDir`, which is taken in under its own name so every line that uses it
  * stays a proven move.</p>
  *
@@ -22,7 +22,7 @@ export class ConsultPromptFile {
   private readonly dataDir: vscode.Uri;
 
   /**
-   * Widened, not copied (todo/PLAN_question_consultant.md, S4): the question consultant's three shipped prompts
+   * Widened, not copied (S4): the question consultant's three shipped prompts
    * are override files of exactly this kind, one per prompt id, so the file and the words its failure says are
    * parameters. The consultant's own prompt is the default and nothing about it changed.
    */

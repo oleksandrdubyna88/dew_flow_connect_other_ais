@@ -43,7 +43,7 @@ test('the environment beats a directory this side chose', () => {
   assert.equal(chosen.source, 'environment');
 });
 
-// ---------- a shared directory of the other OS (research/PLAN_paths_per_side.md E1.4) ----------
+// ---------- a shared directory of the other OS (the "paths per side" plan E1.4) ----------
 
 test('a SHARED directory spelled for the other OS is not resolved here — this side falls to the default', () => {
   // VS Code shares the setting between a WSL and a Windows window: `Z:\coai` written from Windows, read in WSL, was

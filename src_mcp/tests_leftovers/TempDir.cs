@@ -46,14 +46,14 @@ public sealed class TempDir : IDisposable
     {
         try
         {
-            // The product's deleter: read-only files AND folders (a Vibe home's plugin folders, research/RESULTS_vibe_confinement.md
+            // The product's deleter: read-only files AND folders (a Vibe home's plugin folders, the "vibe confinement" measurement
             // §26), and a link unlinked by its own name, never entered.
             Runners.Files.GitScratch.DeleteEvenIfReadOnly(Path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException && e is not Runners.Files.LinkTargetLostException)
         {
             // Somebody still holds a file in it, or it is already gone. Neither is a test result. A folder a LINK pointed at
-            // that lost a file is: it propagates (E4.1 of PLAN_vibe_and_kimi_runtimes_E4.md) — a lost target is a failing test.
+            // that lost a file is: it propagates — a lost target is a failing test.
         }
     }
 }

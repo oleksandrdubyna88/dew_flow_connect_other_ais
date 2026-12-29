@@ -27,16 +27,16 @@ public enum StandardTier
 /// <param name="Printed">
 /// The release the <c>--version</c> answer named, in the CLI's spelling — <c>codex-cli 0.160.0</c> — else empty. It is
 /// the one version of a local launch's CLI this machine already asks for, so a ledger line names it rather than spawn a
-/// second <c>--version</c> per launch (story 3.4 of research/PLAN_every_round_is_counted.md).
+/// second <c>--version</c> per launch.
 /// </param>
 /// <remarks>
-/// <para><b>Why the argv has to ask.</b> Measured 2026-10-07 (research/RESULTS_codex_service_tier_versions_2026-10-07.md):
+/// <para><b>Why the argv has to ask.</b> Measured 2026-10-07:
 /// codex 0.110.0 through 0.130.0 take only <c>fast</c> or <c>flex</c> for <c>service_tier</c>, and the
 /// <c>-c service_tier=default</c> an Off row has carried since coai-mcp 0.44.0 fails the whole launch at config load,
 /// before any request. Releases before 0.110.0 ignore the key and 0.131.0 and later accept it — so one fixed argv breaks
 /// every codex review, consultation and question row on twenty-one releases, or gives up Off everywhere else. The range is
 /// DATA (<c>fastMode[codex].refusesStandard</c> in <c>shared/feature-availability.json</c>), beside the measurement.</para>
-/// <para><b>Asked on every launch path, never cached</b> (research/PLAN_codex_tier_floor.md, the plan round's findings 0, 1, 2
+/// <para><b>Asked on every launch path, never cached</b> (the "codex tier floor" plan, the plan round's findings 0, 1, 2
 /// and 5), for the reason <see cref="ClaudeCapability"/> gives: a long-lived server's remembered answer survives an in-place
 /// upgrade of the CLI, and a symlink or version-manager shim switches releases under the same path. The cost is the same
 /// order as claude's help: <c>codex --version</c> took 442–601 ms on the measuring machine, five runs.</para>

@@ -86,4 +86,4 @@ test('a second press while checking runs once', async () => {
   assert.deepEqual(one.runs, ['claude'], 'two presses were two paid turns');
 });
 
-// ---------- the whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), P ----------
+// ---------- the whole-branch review of the "consultant works on every vendor" plan (2026-10-03), P ----------

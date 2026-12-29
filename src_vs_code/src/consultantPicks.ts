@@ -10,7 +10,7 @@ import { help } from './panelControls';
 import type { Vendor } from './vendors';
 
 /**
- * The Settings page's consultant picks (research/PLAN_one_model_catalog.md E4.2): a caller's consultant is CHOSEN from
+ * The Settings page's consultant picks (the "one model catalog" plan E4.2): a caller's consultant is CHOSEN from
  * the rows ticked Consultant on Models, where the model itself is edited — and stored as a reference to that row.
  * Pure: the page draws the view, the host applies the writes.
  *
@@ -274,8 +274,8 @@ ${pickers}${tailHtml(picks, consult, many)}
 
 /**
  * The health block under one pick (each side's facts, this side's paid Check, agy's allow rule and its Copy), decided by
- * `consultantHealth` and drawn by `healthBlock` (research/PLAN_one_model_catalog.md E5.1b; one per consultant since E2.S4 of
- * todo/PLAN_cons_asks_several_consultants.md). Empty while the panel has no health to give.
+ * `consultantHealth` and drawn by `healthBlock` (the "one model catalog" plan E5.1b; one per consultant since E2.S4 of
+ * the "cons asks several consultants" plan). Empty while the panel has no health to give.
  */
 function pickHealth(kind: string, position: number, consult: ConsultSettings, health: ConsultantHealthState | undefined, features: readonly string[] | undefined): string {
   return healthBlock(health === undefined ? undefined : consultantHealth(kind, position, consult, health, features));

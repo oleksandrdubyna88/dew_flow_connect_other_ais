@@ -3,7 +3,7 @@ import { healthKey } from './consultantHealthKey';
 import { healthPaths } from './consultantHealthRead';
 
 /**
- * The health files that follow a caller's FIRST consultant when it changes (D14 of todo/PLAN_cons_asks_several_consultants.md, as the
+ * The health files that follow a caller's FIRST consultant when it changes (D14 of the "cons asks several consultants" plan, as the
  * plan gate of 2026-12-10 added it).
  *
  * <p>The server keeps one set of health files per consultant: `<kind>.*` for a caller's first consultant — today's files, unchanged —

@@ -1,6 +1,6 @@
 /**
  * What the extension's test run does about the machine's old `coai-*` directories at its start: it COUNTS them and says so — the ONE entry
- * point `run-tests.mjs` calls (`todo/PLAN_test_leftovers_E5_S2_spec.md`, E5 S2-A).
+ * point `run-tests.mjs` calls (E5 S2-A).
  *
  * Since E5 S2-A nothing here takes a directory: the age-only `coai-` sweep that stood in `sweepTemp.mjs` is retired, and a count reads NAMES
  * ONLY — no age, no `stat`, no claim. Whether a name is a person's chat, the product's round or a dead run's folder is not a question a name

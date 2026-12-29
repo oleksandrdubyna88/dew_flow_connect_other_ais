@@ -10,7 +10,7 @@ import { UsageCell } from '../teamUsageCache';
 import { BundledLog, bundledLogModule, DomPage, runningDomPage } from './roundsLogPageHarness';
 
 /**
- * The Team server tab, RUN on the shipped page (todo/PLAN_team_usage_by_person.md, story 1.4).
+ * The Team server tab, RUN on the shipped page.
  *
  * <p>Bundled and minified as it ships, executed over a document built from its own markup (`pageDom.ts`), and fed
  * pushes the host's real renderer built (`teamTabPush`). So what is asserted is what an admin would see — a tab that
@@ -75,6 +75,6 @@ test('a hostile email renders as text, never as markup', () => {
 
 // ---------- epic 3: the same page against a NEW server's body (models, daily, the people listing) ----------
 
-// ---------- story 5.2 of research/PLAN_every_round_is_counted.md: the server's own round counts ----------
+// ---------- story 5.2 of the "every round is counted" plan: the server's own round counts ----------
 
-// ---------- story 6.2 of research/PLAN_every_round_is_counted.md: the vendor's own gauge ----------
+// ---------- story 6.2 of the "every round is counted" plan: the vendor's own gauge ----------

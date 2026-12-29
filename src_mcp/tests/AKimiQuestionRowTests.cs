@@ -16,7 +16,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A Kimi question-consultant row (E5.6 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>, S5.6.7): a <c>disk</c> row reads COPIES of its granted
+/// A Kimi question-consultant row (S5.6.7): a <c>disk</c> row reads COPIES of its granted
 /// roots (the branch's own kit loads from disk, M-K9), the prompt names the copies and never the root, and the row is ONE-SHOT — its home under
 /// <c>coai-vh\&lt;8&gt;</c>, junction and all, and its scratch with the copies are gone junction-first on an answer, on a launch refused after
 /// the home was made, and on a cancellation mid-turn (decision 5: nothing new in <c>QuestionRowLaunch</c> — E5.3 decision g's disposal). A

@@ -15,7 +15,7 @@ import type { TeamServerState } from './teamServerView';
 import type { Vendor } from './vendors';
 
 /**
- * The parts of a Models card that face the world (research/PLAN_one_model_catalog.md E3.3) — each one what the current
+ * The parts of a Models card that face the world (the "one model catalog" plan E3.3) — each one what the current
  * card, the Consultant tab or the Setup tab already calls: the CLI's buttons and version, coai-mcp's verdict, the
  * ✓ Check's durable state, an endpoint off this machine, a Team server that cannot take what the row sets.
  */
@@ -38,7 +38,7 @@ const JUDGED: Readonly<Record<string, (reason: string) => CheckFacts>> = {
 };
 
 /**
- * An answer from a row that asked to stream says whether it came as one (research/PLAN_api_streaming.md, Story C): a gateway
+ * An answer from a row that asked to stream says whether it came as one (Story C): a gateway
  * that ignored the request, or a coai-mcp too old to read the switch, answers all the same — so "answered" alone would
  * hide that the setting did nothing.
  */
@@ -60,7 +60,7 @@ function judged(record: CheckRecord, nowMs: number): CheckFacts {
 /**
  * Why the check ended as it did: its stated reason, else — for a failed check, which records its classification and no
  * reason — what coai-mcp classified it as. Without it the card said a bare "checked: no answer" while the record said why
- * (research/PLAN_local_effort_reaches_every_local_launch.md, S1.3).
+ * (S1.3).
  */
 function reasonOf(reason: string, record: CheckRecord): string {
   return reason.length > 0 ? reason : record.failureWhat;
@@ -104,7 +104,7 @@ export function checkNotOffered(runtime: Runtime): string {
  * one runs. On any other row: drawn disabled with the reason, and bound to nothing — no command, no row, so a press posts
  * nothing and no paid-turn prompt can open (D7). The same, with the update note as the reason, on a runtime this extension
  * consults on but the INSTALLED server is known to be older for (`CONSULTANT_SINCE`; deviation 37 of
- * todo/PLAN_vibe_and_kimi_runtimes_E5.md) — an unknown server is never called old. The server's refusal by name stays the
+ * the "vibe and kimi runtimes E5" plan) — an unknown server is never called old. The server's refusal by name stays the
  * backstop for a stale page.
  */
 export function checkButton(id: string, runtime: Runtime, check: CheckFacts, serverVersion: string): string {
@@ -180,7 +180,7 @@ export function versionWarningNote(id: string, reported: CardContext['reported']
 
 /**
  * A Kimi row's STANDING survivor marker, when the server reports one: the line that says what stands and the *Clear the stuck Kimi
- * marker* button (E6 of research/PLAN_kimi_and_vibe_on_linux.md, DL9). Nothing for any other row, when no marker stands, and from a
+ * marker* button (DL9). Nothing for any other row, when no marker stands, and from a
  * server older than the field — the Busy sentence carries the way out by hand either way. The button's id is the ROW; the host asks
  * the server again at the press and takes the path from that answer (`kimiMarker.ts`).
  */

@@ -66,7 +66,7 @@ export type LogCommand =
   }
   | { readonly kind: 'export'; readonly rows: readonly ExportedRow[] }
   /**
-   * The Team server tab (todo/PLAN_team_usage_by_person.md, 1.3). A window chip's id is `<serverId>|<window>` and is
+   * The Team server tab (1.3). A window chip's id is `<serverId>|<window>` and is
    * its OWN kind: reusing `usageWindow` would move the spending tab. Refresh and the server picker carry the server
    * id; an id-less command is dropped above, like every other.
    */
@@ -260,7 +260,7 @@ const WORK: { readonly [K in Exclude<LogCommand['kind'], 'ready' | 'ignore'>]: (
 
 /**
  * The work a command asks the host for, or nothing when it asks for none — what the page's busy mark is held for
- * (research/PLAN_busy_marks_on_every_webview.md, E1). Extracted from `RoundsLogPanel.received`, which cannot be built in a
+ * (E1). Extracted from `RoundsLogPanel.received`, which cannot be built in a
  * test, so that the mapping is run rather than read; it was eight `if`s there, each `void`ing its hook.
  */
 export function workFor(command: LogCommand, hooks: RoundsLogHooks): (() => Promise<void>) | undefined {

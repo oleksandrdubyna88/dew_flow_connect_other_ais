@@ -17,7 +17,7 @@ import { REMOTE_SCRIPT, REMOTE_TOOLS, RemoteCall } from '../remoteScript';
  * say what each frame MEANS; these say what the script really PRINTS — an empty glob that ate the rest of the script, a tool that
  * read the script as its input, a closed reader that did not stop it.
  *
- * <p><b>What a fake cannot prove</b> (said in `research/module_tests.md`): the real `comm` of the Claude CLI, the real `ps --ppid`,
+ * <p><b>What a fake cannot prove</b> (said in the tests module notes): the real `comm` of the Claude CLI, the real `ps --ppid`,
  * the real registry file's `procStart` and the real tmux (M-O5, M-O6). The fakes hold what was MEASURED on 2026-11-11: the
  * exact target `=<name>:` (anything else exits 2) and `comm` `claude`.</p>
  *

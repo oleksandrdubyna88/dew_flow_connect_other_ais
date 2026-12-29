@@ -46,7 +46,7 @@ public sealed class PanelService
 
     /// <summary>
     /// The host's stopping token — what a local round tells a stopping server's cancellation from a person's withdrawal by
-    /// (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md, decision D4). <c>default</c> never fires: a service built directly, as every
+    /// (decision D4). <c>default</c> never fires: a service built directly, as every
     /// test does, belongs to no host that stops.
     /// </summary>
     internal CancellationToken HostStopping { get; }
@@ -105,7 +105,7 @@ public sealed class PanelService
         _consultations = new ConsultationService(
             settings, launcher, executor, _context, prompts, ledger, log,
             Environment.GetEnvironmentVariable, noticing, keys, clock, consultationStore);
-        // The question consultant (todo/PLAN_question_consultant.md, S2): the `ask_consultants` tool's whole flow,
+        // The question consultant (S2): the `ask_consultants` tool's whole flow,
         // its own record store and its fan-out — kept out of this file, as the consultation is.
         _questions = new QuestionConsultService(
             settings, launcher, executor, _context, prompts, ledger, keys, log, Environment.GetEnvironmentVariable, noticing);
@@ -309,7 +309,7 @@ public sealed class PanelService
 
     /// <summary>
     /// The health's sentence — and, for an Off codex row whose installed release refuses the standard tier, what its
-    /// launches are sent instead (research/PLAN_codex_tier_floor.md), so the card does not claim a state the launch did not send.
+    /// launches are sent instead, so the card does not claim a state the launch did not send.
     /// </summary>
     /// <remarks>
     /// Read off the version the health probe ALREADY asked for — one <c>--version</c> per row, as before — and in the note
@@ -698,8 +698,7 @@ public sealed class PanelService
                 // story B2's code round.)
                 var round = session.State.RoundsRunThisStage + 1;
                 var roles = _settings.Rounds.RolesForRound(Stage.PlanReview, round);
-                // Asked before the roster is built, every round: an Off codex row on 0.110–0.130 must be sent no tier
-                // (research/PLAN_codex_tier_floor.md).
+                // Asked before the roster is built, every round: an Off codex row on 0.110–0.130 must be sent no tier.
                 var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
 
                 return WithNothingSkippedByRule(
@@ -881,7 +880,7 @@ public sealed class PanelService
                         round, RosterBuilder.NoWrittenRules, string.Join(", ", RuleFiles.SourceNames));
                 }
                 _log.Information("round {Round} runs {Count} role(s): {Roles}", round, roles.Count, string.Join(", ", roles));
-                // The reviewers' codex rows (research/PLAN_codex_tier_floor.md).
+                // The reviewers' codex rows.
                 var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
                 var built = WithSkippedByRule(
                     _roster.BuildWork(roles, workingDir, context, round,
@@ -1348,7 +1347,7 @@ public sealed class PanelService
 
                     var round = running.State.RoundsRunThisStage + 1;
                     var roles = _settings.Rounds.RolesForRound(Stage.DocumentReview, round);
-                    // As every review stage does before it builds (research/PLAN_codex_tier_floor.md).
+                    // As every review stage does before it builds.
                     var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
 
                     return WithNothingSkippedByRule(
@@ -1492,7 +1491,7 @@ public sealed class PanelService
         }
 
         PruneOldScratchDirs(Path.GetTempPath(), DateTime.UtcNow.AddHours(-6), warn: loss => log.Warning("scratch sweep: {Loss}", loss));
-        // The one-shot Vibe homes (D3 of research/PLAN_vibe_live_round_fixes.md): never a folder somebody still holds.
+        // The one-shot Vibe homes: never a folder somebody still holds.
         VibeHomes.SweepOneShot(homesRoot, DateTime.UtcNow.AddHours(-6), warning => log.Warning("{Note}", warning));
     }
 
@@ -1521,7 +1520,7 @@ public sealed class PanelService
     /// hour with nothing written into it (<c>shared/temp-sweep.json</c>).</para>
     /// <para><paramref name="warn"/> hears the one failure that is never "fine": a folder a link in a scratch pointed at — a Kimi
     /// home's <c>credentials</c> — lost a file while the link was removed, and the deletion stopped
-    /// (<see cref="Runners.Files.LinkTargetLostException"/>, E4.1 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>). The product
+    /// (<see cref="Runners.Files.LinkTargetLostException"/>). The product
     /// passes its logger; the test sweep passes nothing.</para>
     /// </remarks>
     internal static void PruneOldScratchDirs(
@@ -1549,7 +1548,7 @@ public sealed class PanelService
         catch (Runners.Files.LinkTargetLostException e)
         {
             // A folder a link in the scratch pointed at lost a file during the unlink, and the deletion stopped (E4.1 of
-            // PLAN_vibe_and_kimi_runtimes_E4.md): the one IOException that is never "fine" — said, not swallowed.
+            // the "vibe and kimi runtimes E4" plan): the one IOException that is never "fine" — said, not swallowed.
             warn?.Invoke(e.Message);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -1573,7 +1572,7 @@ public sealed class PanelService
         if (IsAQuestionRowScratch(dir))
         {
             // A row's budget has no upper bound, so age cannot say it is dead: it holds a lock for its whole life (D8 of
-            // research/PLAN_vibe_reads_a_folder_of_repositories.md), and a scratch whose lock cannot be taken is kept — the one keep-test
+            // the "vibe reads a folder of repositories" plan), and a scratch whose lock cannot be taken is kept — the one keep-test
             // the one-shot Vibe homes use.
             Runners.Files.FolderLock.RemoveIfFree(dir, QuestionRowLaunch.LockName, Runners.Files.GitScratch.DeleteEntry, () => KimiHomesDisposed(dir, warn));
         }
@@ -1876,20 +1875,20 @@ public sealed class PanelService
     /// </summary>
     /// <remarks>
     /// The round's build path was the only caller, so a crashed <c>consult</c> followed by no round left its scratch
-    /// directory — and the sanitised snapshot inside it (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>, §7) — in temp
+    /// directory — and the sanitised snapshot inside it — in temp
     /// for ever (plan gate, codex, 2026-10-12). One sweep, two callers; the throttle is the same static clock, so a beat a
     /// minute after a round's build walks nothing.
     /// </remarks>
     public void SweepScratch() => PruneOldAnswerDirs(_settings.ConsultantHomesRoot, _log);
 
     /// <summary>
-    /// The Kimi lock files of a sign-in folder that is gone or is another folder now, retired (DL7 / F15 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): at server start and on every beat. Linux only — elsewhere
+    /// The Kimi lock files of a sign-in folder that is gone or is another folder now, retired (DL7 / F15 of the "kimi and vibe on linux" plan): at server start and on every beat. Linux only — elsewhere
     /// <see cref="Runners.Kimi.KimiLockRetirement.Sweep"/> answers 0 at once — and it never throws: a key it cannot decide about is left and logged.
     /// </summary>
     public int SweepKimiLocks() => Runners.Kimi.KimiLockRetirement.Sweep(Runners.Kimi.KimiCredentialsLock.Root, note => _log.Debug("{Note}", note));
 
     /// <summary>
-    /// The twelfth tool (todo/PLAN_question_consultant.md, S2): the question consultant — every active row answers
+    /// The twelfth tool (S2): the question consultant — every active row answers
     /// in parallel before the person is asked. A delegation, like `consult`; what this service adds is which
     /// SESSION the question is filed under, which only it can resolve.
     /// </summary>

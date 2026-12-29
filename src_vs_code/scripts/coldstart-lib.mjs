@@ -294,7 +294,7 @@ export function summarize(raws, { expected = SAMPLES, recordOnly = false, limits
 const cell = (value) => (value === null || value === undefined ? 'n/a' : String(value));
 const triple = (one) => (one === null ? 'n/a' : `${one.min} / ${one.median} / ${one.max}`);
 
-/** The markdown row `research/RESULTS_v2_start.md` takes: date, commit, label, place, platform, M1 max, M2 and M3 min/median/max, verdict. M2 is to `menuReady` from 2026-11-23; the rows above that date ended at `ready`. */
+/** The markdown row the "v2 start" measurement takes: date, commit, label, place, platform, M1 max, M2 and M3 min/median/max, verdict. M2 is to `menuReady` from 2026-11-23; the rows above that date ended at `ready`.*/
 export function tableRow(result, { date, commit, label }) {
   const verdict = result.recordOnly ? 'recorded' : result.pass ? 'pass' : 'FAIL';
   const cells = [date, commit, label, cell(result.location), cell(result.platform), cell(result.m1?.max), triple(result.m2), triple(result.m3), verdict];
@@ -302,7 +302,7 @@ export function tableRow(result, { date, commit, label }) {
   return `| ${cells.map((one) => String(one).replaceAll('|', '/')).join(' | ')} |`;
 }
 
-/** The header the table in `research/RESULTS_v2_start.md` has, so a row written by a script and the table cannot drift apart unseen. */
+/** The header the table in the "v2 start" measurement has, so a row written by a script and the table cannot drift apart unseen.*/
 export const TABLE_HEADER = '| date | commit | label | host location | platform | M1 max ms | M2 min / median / max ms | M3 min / median / max ms | verdict |';
 
 /** The flags of `run-host.mjs measure` and `coldstart-report.mjs`; an unknown flag throws, so a typo is not a silent default. */

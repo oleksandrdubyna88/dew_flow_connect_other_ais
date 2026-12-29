@@ -7,7 +7,7 @@ namespace CoaiMcp.Server;
 /// and a reminder just before the end.
 /// </summary>
 /// <remarks>
-/// <para>Parent D12 (<c>todo/PLAN_the_plan_gate_reads_the_committed_plan.md</c>): a plan the classifier cut, or a body
+/// <para>Parent D12: a plan the classifier cut, or a body
 /// that is only a pointer, was reviewed clean. The marker lines name the plan by <see cref="DocumentRules.ArtifactIdOf"/> —
 /// a plan cannot forge them, because the id is the hash of the very text that contains it — and a reviewer that cannot see
 /// both is told to say so in a finding of a fixed title, which <see cref="PlanIncomplete"/> reads.</para>

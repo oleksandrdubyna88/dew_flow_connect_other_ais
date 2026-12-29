@@ -10,7 +10,7 @@ namespace CoaiMcp.Tests;
 /// call — and the three answers are kept apart: it declares the flag, it does not, or we could not tell.
 /// </summary>
 /// <remarks>
-/// <para>Why it is asked at all (research/RESULTS_claude_consultant_confinement.md, 2026-10-02): claude 2.1.258 on
+/// <para>Why it is asked at all (2026-10-02): claude 2.1.258 on
 /// Windows is confined by <c>--restricted</c> 9 of 9, and claude 2.1.197 in WSL refuses the launch outright with
 /// <c>error: unknown option '--restricted'</c>. One argv cannot serve both.</para>
 /// <para>Why three answers and not two (epic 3's code round, security): the first version read every failure to get

@@ -2,7 +2,7 @@ namespace CoaiServer;
 
 /// <summary>Who has signed in — the admin's roster, so a Team server tab can show a name and a last seen.</summary>
 /// <remarks>
-/// <para>Story 2.1 of <c>PLAN_team_usage_by_person.md</c>. The ledger knows who SPENT; only the sessions
+/// <para>Story 2.1 of the "team usage by person" plan. The ledger knows who SPENT; only the sessions
 /// know who is signed in, and until this route nothing listed them — so "last seen" and "signed in but
 /// spent nothing" could not be shown.</para>
 /// <para><b>Admin-only, through the ONE decision the company branch of <c>/api/usage</c> also consults</b>

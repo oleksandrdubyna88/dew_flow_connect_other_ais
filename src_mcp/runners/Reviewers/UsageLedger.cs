@@ -34,7 +34,7 @@ public static class UsageKinds
     public const string Consult = "consult";
 
     /// <summary>
-    /// One row of the QUESTION consultant (PLAN_question_consultant.md, S2): the agent asking several
+    /// One row of the QUESTION consultant (S2): the agent asking several
     /// models a question before it asks the person. A fourth kind rather than a <see cref="Consult"/>,
     /// because the operator's Logs tab asks "what did the question consultant cost" apart from "what
     /// did being stuck cost" — and the Team server never runs one (out of scope), so it is local-only.
@@ -43,13 +43,13 @@ public static class UsageKinds
 
     /// <summary>
     /// The deploy's own check — one real review per vendor the release script sends after a swap (story 3.5 of
-    /// research/PLAN_every_round_is_counted.md). A Team-server kind: written by the server, never by this machine.
+    /// the "every round is counted" plan). A Team-server kind: written by the server, never by this machine.
     /// </summary>
     public const string Canary = "canary";
 
     /// <summary>
     /// A MEASUREMENT a person ran from a terminal — <c>coai-mcp --probe-api --model</c>, whose request matrix makes
-    /// ten real completions against a metered key (story 3.3 of research/PLAN_every_round_is_counted.md). It wrote nothing
+    /// ten real completions against a metered key. It wrote nothing
     /// before, which is how a probe's spend sat in the vendor's bill and in no record here; it is its own kind rather
     /// than a review, because a probe is not a round and must never be counted as one.
     /// </summary>
@@ -154,7 +154,7 @@ public sealed record UsageEntry(
     /// the Team server rotated onto another account — or empty.
     /// </summary>
     /// <remarks>
-    /// Story 3.3 of research/PLAN_every_round_is_counted.md: one ledger line per paid launch, and this is what ties them
+    /// Story 3.3 of the "every round is counted" plan: one ledger line per paid launch, and this is what ties them
     /// back together, so retries, repairs and follow-ups are COUNTED from lines rather than inferred from a folded
     /// sum. Twelve hex characters of a fresh GUID on this machine (a turn lives inside one process, so it only has to
     /// be unique among the lines it sits beside); the job id on a Team server, where a job IS one turn. Empty on a
@@ -171,7 +171,7 @@ public sealed record UsageEntry(
 
     /// <summary>The runtime that ran the launch — <see cref="LaunchOptions.Cli"/> — or empty.</summary>
     /// <remarks>
-    /// <para><b>The eight fields below are story 3.4 of research/PLAN_every_round_is_counted.md</b>: each line says what its
+    /// <para><b>The eight fields below are story 3.4 of the "every round is counted" plan</b>: each line says what its
     /// launch RAN WITH. A cross-vendor measurement must say which CLI ran each model and at which effort and tier, and
     /// the ledger could not — the plan's hand-built answer had to reconstruct that a codex row inherited
     /// <c>~/.codex/config.toml</c>'s <c>high</c> effort and, for a while, its <c>priority</c> tier.</para>
@@ -223,12 +223,12 @@ public sealed record UsageEntry(
     /// WHY a launch the caller's token killed was killed — one of <see cref="EndCauses"/> — or empty.
     /// </summary>
     /// <remarks>
-    /// Story 3.2 of research/PLAN_every_round_is_counted.md. Written by the Team server from the STORE's terminal record
+    /// Story 3.2 of the "every round is counted" plan. Written by the Team server from the STORE's terminal record
     /// (the store fires the token at the transition and is the only thing that knows why), never from the runner's own
     /// recomputation; the line's <paramref name="Outcome"/> stays the failure's name (<c>Cancelled</c>), so a reader
     /// that groups by outcome is unchanged and one that asks "how many withdrawals against how many backstops" has a
     /// column to ask. Empty on a line older than the field and on every ending but a cancellation. <b>A LOCAL review line carries one too</b>
-    /// (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md): on the cancelled turn's LAST line only, decided by the round engine from which
+    /// on the cancelled turn's LAST line only, decided by the round engine from which
     /// token FIRED FIRST, recorded when it fired (<c>RoundCancellation</c>) — <c>hostStopped</c>, <c>withdrawn</c>, <c>roundClock</c> or <c>unknown</c>, the last two
     /// local-only words. Trailing and defaulted like the rest.
     /// </remarks>
@@ -239,7 +239,7 @@ public sealed record UsageEntry(
     /// of it (retries, repairs and follow-ups included) — or empty.
     /// </summary>
     /// <remarks>
-    /// Story 4.2 of research/PLAN_every_round_is_counted.md: the Team server writes the round its request carried, so a round
+    /// Story 4.2 of the "every round is counted" plan: the Team server writes the round its request carried, so a round
     /// is counted from the lines as one round however many launches it took. A LOCAL review line carries it too: the key
     /// the round engine stamped on the invocation, the same on the first launch, a repair, a follow-up and every earlier
     /// turn (<see cref="ReviewerInvocation.Round"/>). Empty on a line older than the field, on a line from a client that
@@ -264,7 +264,7 @@ public sealed record UsageEntry(
     /// The instant the vendor STATED its quota comes back, in UTC (<c>O</c> format) — or empty.
     /// </summary>
     /// <remarks>
-    /// Story 5.3b of research/PLAN_every_round_is_counted.md: the last line of a turn that ended rate-limited carries the
+    /// Story 5.3b of the "every round is counted" plan: the last line of a turn that ended rate-limited carries the
     /// reset its refusal stated — agy's <i>"Resets in 88h49m9s"</i> — read by <see cref="CooldownParser.StatedReset"/>,
     /// the parser the Team server parks a slot on, so the extension shows it without parsing vendor sentences itself.
     /// Empty on every other line, on a refusal that stated no time (never the server's guess), on a line older than the
@@ -277,7 +277,7 @@ public sealed record UsageEntry(
     /// When the vendor's own gauge was read on the account right after this launch, UTC (<c>O</c>) — or empty.
     /// </summary>
     /// <remarks>
-    /// <para><b>The three gauge fields are story 6.1a of research/PLAN_every_round_is_counted.md</b>: the Team server reads
+    /// <para><b>The three gauge fields are story 6.1a of the "every round is counted" plan</b>: the Team server reads
     /// <c>codex app-server</c> · <c>account/rateLimits/read</c> inside the slot's lease after each job, and every line of
     /// that job carries the reading (<see cref="GaugeOnLine"/>): when, the plan word, and EVERY window of EVERY limit the
     /// vendor reported, each with its limit, kind, length, use and reset. Story 6.2 derives rounds per 1 % from
@@ -298,7 +298,7 @@ public sealed record UsageEntry(
     /// The id of the CONSULTATION this consult line's turn belongs to — or empty.
     /// </summary>
     /// <remarks>
-    /// E3.S4 of todo/PLAN_the_round_counter_tail_E3.md: a consultation is one line per TURN, and the extension's Rounds block divides
+    /// E3.S4 of the "round counter tail E3" plan: a consultation is one line per TURN, and the extension's Rounds block divides
     /// consultation money by consultations, which it can only do when each line names its own. The id the consultation's record
     /// carries (<c>ConsultationStore.NewId</c>). Empty on a consultant check (no consultation behind it), on a new consultation refused
     /// before its launch (its record was never written — an invented id would merge unrelated turns), on every older line and on every
@@ -319,7 +319,7 @@ public sealed record UsageEntry(
     /// The model ids the CLI's own result named as the ones that ANSWERED this launch, comma-joined in its order (claude's <c>modelUsage</c> keys) — or empty.
     /// </summary>
     /// <remarks>
-    /// The port of PR #1065 (research/RESULTS_haiku_alias_in_plan_mode.md): <c>--model haiku</c> in plan mode was answered by <c>claude-sonnet-5-5</c> and the line said only <c>haiku</c>. <paramref name="Model"/> stays what was asked; this is what ran, so a
+    /// The port of PR #1065: <c>--model haiku</c> in plan mode was answered by <c>claude-sonnet-5-5</c> and the line said only <c>haiku</c>. <paramref name="Model"/> stays what was asked; this is what ran, so a
     /// spend can be read against the model it was priced as. Empty on a line older than the field, on a vendor that names none, and on a launch that printed none. Trailing and defaulted like the rest.
     /// </remarks>
     string AnsweredModel = "")
@@ -384,7 +384,7 @@ public sealed class UsageLedger(string dataDir)
     /// whatever the outcome is: a reviewer whose turn 2 timed out, was cancelled or came back unreadable
     /// still cost what turn 1 cost, and a ledger that read only the terminal usage would file that turn
     /// as free — the very under-report this method was first fixed for, one turn over.</para>
-    /// <para><b>One line per launch, since story 3.3 of research/PLAN_every_round_is_counted.md.</b> A turn that took a
+    /// <para><b>One line per launch, since story 3.3 of the "every round is counted" plan.</b> A turn that took a
     /// repair, a follow-up or a step of the rate-limit ladder was ONE line, its launches summed into it, so a week's
     /// retries, repairs and follow-ups could not be counted. Each launch is its own line now, naming its attempt and
     /// sharing its turn's id; the lines add up to exactly what the folded line said, and a split that would not is
@@ -393,7 +393,7 @@ public sealed class UsageLedger(string dataDir)
     /// </remarks>
     /// <param name="endCause">
     /// Why a CANCELLED last turn was cancelled (the first source to fire, <c>RoundCancellation.CauseAt</c>), written on that turn's last line like
-    /// <see cref="UsageEntry.ResetsUtc"/>; the caller passes empty for every other ending (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md).
+    /// <see cref="UsageEntry.ResetsUtc"/>; the caller passes empty for every other ending.
     /// </param>
     public void Record(ReviewerInvocation invocation, ReviewerOutcome outcome, string model, string stage, TimeSpan elapsed, string endCause = "")
     {
@@ -422,7 +422,7 @@ public sealed class UsageLedger(string dataDir)
 
     /// <summary>
     /// The launch with the release its launch control ASKED (Vibe asks <c>--version</c> before every launch) on its line, when
-    /// the row's own options carry none (research/RESULTS_vibe_confinement.md §26: a Vibe line's <c>cliVersion</c> was empty).
+    /// the row's own options carry none (the "vibe confinement" measurement §26: a Vibe line's <c>cliVersion</c> was empty).
     /// </summary>
     private static ReviewerInvocation VersionedBy(ReviewerInvocation invocation, ReviewerOutcome outcome) =>
         invocation with { RanWith = invocation.RanWith.VersionedBy(outcome.CliVersion) };
@@ -452,7 +452,7 @@ public sealed class UsageLedger(string dataDir)
 
     /// <summary>
     /// The reset a rate-limited ending STATED, as a UTC instant — or empty for any other ending, and for a refusal that
-    /// named no time (story 5.3b of research/PLAN_every_round_is_counted.md). Read by the parser the Team server parks on.
+    /// named no time. Read by the parser the Team server parks on.
     /// </summary>
     /// <remarks>
     /// Public since epic 5's code round: every LOCAL path that records a refusal — a reviewer's turn here, a consultation,
@@ -530,12 +530,12 @@ public sealed class UsageLedger(string dataDir)
     /// the vendor never reported mapped exactly as a reviewer's line maps them (<see cref="Entry"/>).
     /// </summary>
     /// <remarks>
-    /// The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), finding C: a consultation
+    /// The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), finding C: a consultation
     /// and a consultant check wrote their rows through the bare-counts overload above, so a turn killed before its vendor
     /// reported anything was filed as a free 0/0, and the cache and reasoning counts never reached the ledger.
     /// <para><paramref name="turn"/> and <paramref name="attempt"/> are the Team server's, one line per launch of a job
     /// (story 3.3); every other caller of this overload records a kind that has no attempts and leaves them empty.</para>
-    /// <para><paramref name="ranWith"/> is what the launch ran with (story 3.4; E3.S1 of todo/PLAN_the_round_counter_tail_E3.md): a
+    /// <para><paramref name="ranWith"/> is what the launch ran with (story 3.4): a
     /// consultation, a consultant check, a question row and a probe label their lines as a review does and pass it, REQUIRED — a caller
     /// that has nothing to say passes <see cref="LaunchOptions.None"/> on purpose, as a check refused before its launch does.
     /// <paramref name="job"/> and <paramref name="slot"/> are the Team server's alone (story 3.4), in the overload below.</para>
@@ -553,7 +553,7 @@ public sealed class UsageLedger(string dataDir)
     /// </param>
     /// <param name="resetsUtc">
     /// The reset the turn's refusal STATED — <see cref="StatedResetOf"/> of its terminal outcome — or empty. Epic 5's code
-    /// round of research/PLAN_every_round_is_counted.md: a consultation, a consultant check and a question row are local
+    /// round of the "every round is counted" plan: a consultation, a consultant check and a question row are local
     /// refusals like a reviewer's, and only the reviewer path wrote one, so the extension could not say when the vendor
     /// comes back after a consultation met its quota. Never set on a Team-server line: the overload below has no such
     /// parameter, because the server keeps the reset on the slot and says it in its catalog.
@@ -566,7 +566,7 @@ public sealed class UsageLedger(string dataDir)
     /// <summary>One Team-server launch of a job: the overload above, with what the launch ran with and where.</summary>
     /// <remarks>
     /// <para><paramref name="round"/> and <paramref name="clientAttempt"/> are what the job's REQUEST carried (story 4.2 of
-    /// research/PLAN_every_round_is_counted.md) — the client's round id and its own word for the request — each empty when the
+    /// the "every round is counted" plan) — the client's round id and its own word for the request — each empty when the
     /// request sent none or sent one the server dropped.</para>
     /// <para><paramref name="gauge"/> is the vendor's own gauge as read on the account right after the job (story 6.1a),
     /// <see cref="GaugeOnLine.None"/> when nothing was read. Required rather than defaulted, as <paramref name="ranWith"/>

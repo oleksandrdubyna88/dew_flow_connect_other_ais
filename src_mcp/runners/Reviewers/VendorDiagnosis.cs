@@ -7,7 +7,7 @@ namespace CoaiMcp.Runners.Reviewers;
 /// <summary>What KIND of door a recognised vendor sentence says is closed.</summary>
 /// <remarks>
 /// A column beside the cure, added when the consultation began CLASSIFYING its failures
-/// (PLAN_the_consultant_works_on_every_vendor.md, E2.1): "not on the PATH" is a missing CLI and every other
+/// (E2.1): "not on the PATH" is a missing CLI and every other
 /// row is the vendor refusing the call for a reason a person can fix — and the classification needs to
 /// tell those apart without re-matching the text a second way.
 /// </remarks>
@@ -35,7 +35,7 @@ public enum DiagnosisKind
 /// <summary>A recognised vendor sentence: what kind of failure it is, what to do about it, and the table's marker that matched it.</summary>
 /// <remarks>
 /// <see cref="Marker"/> is empty for a cure that is our own sentence (the unreachable local engine, which already quotes the address):
-/// there is then no vendor line to keep after the cure (D4 of todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md).
+/// there is then no vendor line to keep after the cure.
 /// </remarks>
 public sealed record Diagnosis(DiagnosisKind Kind, string Cure, string Marker = "");
 
@@ -54,7 +54,7 @@ public static class VendorDiagnosis
 {
     private static readonly (string Marker, string Sentence, DiagnosisKind Kind)[] Known =
     [
-        // Kimi (E4.4 of todo/PLAN_vibe_and_kimi_runtimes_E4.md): the markers are the NAMES the `coai-mcp --ask-acp` shim writes — it files a known failure
+        // Kimi: the markers are the NAMES the `coai-mcp --ask-acp` shim writes — it files a known failure
         // as `<name>: <reason> — <cure>` and ends a session that does not offer the model as `model_not_offered` — never a phrase of Kimi's own trace, which
         // is not ours to match (the report's reads and tool titles carry any word at all). The shim's cures are measured sentences (RESULTS section 2).
         ("not_signed_in:",
@@ -111,7 +111,7 @@ public static class VendorDiagnosis
             "in a fresh worktree every round — accept it once interactively, or set this project's " +
             "trust flag in the CLI's own config.",
             DiagnosisKind.Refused),
-        // Measured 2026-10-12 (research/RESULTS_vibe_confinement.md §11, arm a2, 3 of 3): Vibe with no sign-in exits 1 with
+        // Measured 2026-10-12 (arm a2, 3 of 3): Vibe with no sign-in exits 1 with
         // this sentence on stderr and in its export. Its sign-in lives in the OS keyring (§12), not in the home coai gives it,
         // so the cure is Vibe's own setup, once, as the user coai runs as. Reached through Vibe's test switch, not a real
         // signed-out machine, whose wording is not measured.
@@ -127,7 +127,7 @@ public static class VendorDiagnosis
             "the installed Vibe started its Rust CLI, which coai has not measured and which takes no --time-limit — coai pins " +
             "VIBE_CLI=python, so this Vibe may no longer ship the Python CLI: install a Vibe version coai has qualified.",
             DiagnosisKind.UnknownOption),
-        // Measured 2026-10-13 (research/RESULTS_vibe_confinement.md §26, the first live round through 0.53.0): Vibe's Python
+        // Measured 2026-10-13 (the first live round through 0.53.0): Vibe's Python
         // wrote its --output json to a pipe in the console's code page and died, exit 2, on a character outside it — after the
         // review was paid for. coai launches Vibe in Python's UTF-8 mode since (VibeLaunch.Built), so this means it did not.
         ("codec can't encode character",
@@ -137,7 +137,7 @@ public static class VendorDiagnosis
         ("command not found",
             "the CLI is not on this machine's PATH — set an explicit executable path for this vendor.",
             DiagnosisKind.NotOnPath),
-        // Measured 2026-10-07 (research/RESULTS_codex_service_tier_versions_2026-10-07.md): codex 0.110.0 through 0.130.0
+        // Measured 2026-10-07: codex 0.110.0 through 0.130.0
         // take only `fast` or `flex` for `service_tier`, so the `-c service_tier=default` every Off row has carried since
         // 0.44.0 fails the whole launch at config load, before any request — naming config.toml, a file the person never
         // edited. Those releases have no way to say "standard", so the cure is a newer codex, or a row that sends no tier.
@@ -148,11 +148,11 @@ public static class VendorDiagnosis
             "the installed codex (0.110–0.130) cannot be told the standard tier — update codex to 0.131 or newer. " +
             "Or set this row's fast mode to 'As the CLI is set', which then runs on whatever tier your codex config asks for.",
             DiagnosisKind.UnknownOption),
-        // Measured 2026-10-02 (research/RESULTS_claude_consultant_confinement.md): claude 2.1.197, handed the
+        // Measured 2026-10-02: claude 2.1.197, handed the
         // confined consultant argv, answered `error: unknown option '--restricted'` and exit 1 — a CLI older
         // than the flags this product sends. It is not a model failure and not a sign-in: the cure is the
         // CLI's own update.
-        // The more specific first: a claude older than `--effort` (PLAN_one_model_catalog.md E2.2) has a second cure — the
+        // The more specific first: a claude older than `--effort` (the "one model catalog" plan E2.2) has a second cure — the
         // row's effort can be cleared — that the general sentence below cannot offer.
         ("unknown option '--effort'",
             "the installed claude CLI does not take --effort — update it, or clear this row's effort.",
@@ -187,7 +187,7 @@ public static class VendorDiagnosis
     internal static HostKind HostFor(bool? wsl, HostKind process) => wsl switch { true => HostKind.Wsl, false => process == HostKind.Wsl ? HostKind.Linux : process, null => process };
 
     /// <summary>
-    /// <see cref="Classify(string, bool?)"/> for a stated HOST (DL2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): a cure that differs
+    /// <see cref="Classify(string, bool?)"/> for a stated HOST: a cure that differs
     /// by platform — Vibe's sign-in is in the keyring on Windows and in <c>~/.vibe/.env</c> elsewhere — needs more than WSL-or-not.
     /// The old signature routes through this one (<c>true</c> is WSL, <c>false</c> Windows, <c>null</c> this machine's own host).
     /// </summary>
@@ -208,7 +208,7 @@ public static class VendorDiagnosis
         return known.Sentence is not null ? new Diagnosis(known.Kind, CureOn(known.Marker, known.Sentence, host, text), known.Marker) : null;
     }
 
-    /// <summary>Vibe's signed-out marker (§11 of research/RESULTS_vibe_confinement.md; L-V1 on WSL): the same words on every host.</summary>
+    /// <summary>Vibe's signed-out marker (§11 of the "vibe confinement" measurement; L-V1 on WSL): the same words on every host.</summary>
     private const string MistralMarker = "Missing MISTRAL_API_KEY environment variable";
 
     /// <summary>

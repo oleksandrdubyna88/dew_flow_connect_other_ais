@@ -274,24 +274,6 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      # THE SUBMODULE, without which the tests below cannot pass.
-      #
-      # `StageRulesTests` reads `.agents/conventions/` — it asks the production collector which
-      # rules the tier selects and whether every tier entry resolves in the pinned mount — and a
-      # bare checkout leaves that directory empty. So every leg that RUNS its tests failed two
-      # tests and took the release down with them, while `osx-x64` passed because it is
-      # cross-built and skips them.
-      #
-      # That is what burned `mcp-v0.26.0` and then `mcp-v0.27.0`: a release line that could not
-      # publish AT ALL, presenting as a test regression rather than as a missing checkout.
-      # `ci.yml` has had this step since it was written, which is exactly why every pull request
-      # was green while no mcp release could be cut.
-      #
-      # `--depth 1` and only this path: never `submodules: recursive`, which would drag whatever
-      # code submodules appear later into the build.
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
-
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
@@ -708,39 +690,11 @@ jobs:
           persist-credentials: false
           fetch-tags: true
 
-      # The suite this job runs includes a test that compares the MOUNTED shared rule with the
-      # snippet the menu hands out, so it needs the submodule on disk — and it fails rather than
-      # skips without it, deliberately. CI and the Sonar job both do this; the release did not, and
-      # the first tag after that test landed could not be built (extension-v0.29.13, 2026-09-05).
-      - name: Conventions submodule
-        working-directory: .
-        run: git submodule update --init --depth 1 .agents/conventions
-
-      # AND the pin must be CURRENT, which nothing checked before a tag. `pin-check` gates every
-      # pull request, so a stale pin cannot merge — but a tag is what ships, and a tag can be cut on
-      # a main whose pin went stale an hour earlier. Every test would still pass: they compare the
-      # shipped snippet with the PINNED rule, and those two agree with each other. The version
-      # marker cannot help either, since both sides read it from the same stale file. So the
-      # extension would hand out a rule the family has moved past, silently, which is exactly the
-      # class of defect the markers exist to make impossible.
-      #
-      # Fail-closed and cheap to cure: `git submodule update --remote .agents/conventions`, commit
-      # the gitlink, tag again.
-      - name: Pin check — a release may not ship a stale shared rule
-        working-directory: .
-        run: node .agents/conventions/tools/pin-check.mjs
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: src_vs_code/package-lock.json
-
-      - name: Shared instruction dependencies and pin verification
-        working-directory: .
-        run: |
-          npm ci --ignore-scripts --prefix .agents/conventions
-          node .agents/conventions/tools/rules.mjs check --repo .
 
       # The install that reads the kit package from GitHub Packages carries this job's token, and this job may write the release: so no
       # dependency's lifecycle script runs while the token is in the environment (--ignore-scripts, SonarCloud githubactions:S6505, as the
@@ -881,24 +835,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # THE SUBMODULE, without which the tests below cannot pass.
-      #
-      # `StageRulesTests` reads `.agents/conventions/` — it asks the production collector which
-      # rules the tier selects and whether every tier entry resolves in the pinned mount — and a
-      # bare checkout leaves that directory empty. So every leg that RUNS its tests failed two
-      # tests and took the release down with them, while `osx-x64` passed because it is
-      # cross-built and skips them.
-      #
-      # That is what burned `mcp-v0.26.0` and then `mcp-v0.27.0`: a release line that could not
-      # publish AT ALL, presenting as a test regression rather than as a missing checkout.
-      # `ci.yml` has had this step since it was written, which is exactly why every pull request
-      # was green while no mcp release could be cut.
-      #
-      # `--depth 1` and only this path: never `submodules: recursive`, which would drag whatever
-      # code submodules appear later into the build.
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
 
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
@@ -1295,21 +1231,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # THE SUBMODULE, without which the tests below cannot pass.
-      #
-      # `StageRulesTests` reads `.agents/conventions/` — it asks the production collector which
-      # rules the tier selects and whether they resolve in the pinned mount — and a bare checkout
-      # has an empty submodule directory. So every mcp leg that RUNS its tests failed two tests and
-      # the whole release with them, while `osx-x64`, which is cross-built and skips its tests,
-      # passed. That is what burned `mcp-v0.26.0` and then `mcp-v0.27.0`: a release line that could
-      # not publish at all, with the failure looking like a test regression rather than a missing
-      # checkout. `ci.yml` has had this step all along, which is why the pull requests were green.
-      #
-      # `--depth 1` and only this path: never `submodules: recursive`, which would drag whatever
-      # code submodules appear later into the build.
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
 
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:

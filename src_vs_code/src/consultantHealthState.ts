@@ -21,7 +21,7 @@ import type { ConsultSettings, ResolvedConsultant } from './consultSettings';
 
 /**
  * What each Consultant row's health block SHOWS, decided — the pure half of E5.2 of
- * `research/PLAN_the_consultant_works_on_every_vendor.md`.
+ * the "consultant works on every vendor" plan.
  *
  * <p>The split `consultantView.ts` lives by: every question the markup would otherwise ask — which notice a row carries,
  * whether its last failure is still about the consultant the row now names, which check record is the newest truth,
@@ -150,7 +150,7 @@ export interface RowHealth {
 }
 
 /**
- * Which consultant of a caller a health block is about (E2.S4 of todo/PLAN_cons_asks_several_consultants.md).
+ * Which consultant of a caller a health block is about.
  *
  * <p>The first consultant is the caller's own row, file and key, exactly as before several were possible; a further one is found by its
  * name in the survey's `consultant` member and filed under `also-<kind>-<name>` (D13).</p>
@@ -191,7 +191,7 @@ export function rowHealth(kind: string, identity: RowIdentity, state: Consultant
 
 /**
  * One consultant's health block — the caller's first (position 0, under the kind's own key) or a further one (under `also-<kind>-<name>`) —
- * drawn under each pick (`consultantPicks.pickHtml`), decided against the consultant its entry RESOLVES to (research/PLAN_one_model_catalog.md
+ * drawn under each pick (`consultantPicks.pickHtml`), decided against the consultant its entry RESOLVES to (the "one model catalog" plan
  * E5.1b), found in the survey by its name, and told whether the installed coai-mcp can check it at all.
  *
  * <p><b>Why the resolved pair, and why one function.</b> The server reports the consultant it RESOLVED — through
@@ -479,7 +479,7 @@ function onThatSide(evidence: string, label: string): string {
   return evidence.length > 0 ? `${evidence} — a path on ${label}` : '';
 }
 
-/** On Windows agy runs only an EXACT allowed command line (P0, RESULTS_agy_allow_rule.md) — said where the snippet would be. */
+/** On Windows agy runs only an EXACT allowed command line (P0) — said where the snippet would be.*/
 function agyFactOf(report: ConsultantsReport | undefined, row: ConsultantRow | undefined): string {
   return onWindows(report) && agyWithoutSnippet(row) ? windowsAgyFact(row?.agy) : '';
 }

@@ -3,7 +3,7 @@ import { chatRowProvider, ChatVendorOf } from './chatSpendRows';
 import { costText, Estimate, LineRate, lineCost, shortNumber, totalCost, uncaptured, UNKNOWN, UsageEntry } from './usage';
 
 /**
- * Tokens and money beside every count (story 2.5 of research/PLAN_every_round_is_counted.md).
+ * Tokens and money beside every count.
  *
  * <p>Per vendor row × model × kind — review, consult, question, chat — inside one window: tokens in / cached / out /
  * reasoning, the recorded turns and the failed ones, the median input and output per ledger line, and the money. And
@@ -32,7 +32,7 @@ import { costText, Estimate, LineRate, lineCost, shortNumber, totalCost, uncaptu
  * is claimed is decided by the lines themselves ({@link isLaunchLine}), never by a row looked up: a group whose EVERY
  * line is a launch line says *per launch* ({@link Rollup.linesAreLaunches}), any other says *per recorded turn*.
  * Consultation, question, chat and probe lines stay one line per turn. A consult line written since the coai-mcp release that added the field carries its
- * `consultation` (E3.S4 of todo/PLAN_the_round_counter_tail_E3.md), so consult money divides by DISTINCT consultations
+ * `consultation`, so consult money divides by DISTINCT consultations
  * ({@link consultationUnits}); a line without one is its own unit. Question, chat and probe stay *per recorded turn*. The
  * median column's header follows the groups it heads ({@link medianOutputLabel}): one shared unit is named, mixed units are not.</p>
  */
@@ -51,7 +51,7 @@ export type LedgerLine = Pick<UsageEntry, 'utc' | 'provider' | 'model' | 'tokens
  * turn's first launch, a rate-limit retry and a repair — each its own paid launch on its own ledger line.
  *
  * <p>`followUp` is OUT on purpose: an antigravity follow-up continues one conversation, and antigravity may report usage
- * cumulatively in it, so the line may include the first launch (todo/PLAN_the_reviewer_follow_up_is_billed_once.md
+ * cumulatively in it, so the line may include the first launch (the "reviewer follow up is billed once" plan
  * measures that). `rotated` is a Team-server attempt, which also says `cli: remote`.</p>
  *
  * <p>An allow-list, not a deny-list: an attempt word this build does not know — a newer coai-mcp's, a typo — is NOT
@@ -392,7 +392,7 @@ function unitOfLines(linesAreLaunches: boolean): string {
 }
 
 /**
- * What the consult groups of one vendor row are divided by (E3.S4 of todo/PLAN_the_round_counter_tail_E3.md): every DISTINCT
+ * What the consult groups of one vendor row are divided by: every DISTINCT
  * consultation once — the same id in two model groups is one consultation — plus each line that carries no id, which is
  * its own unit because nothing says it belongs to another. `count` is the divisor; `withoutId` is what the label and its
  * tooltip say was counted one each.

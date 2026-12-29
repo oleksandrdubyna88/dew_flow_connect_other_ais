@@ -2,8 +2,7 @@ import { pageTree, PageNode } from './pageTree';
 
 /**
  * A small DOM the Review rounds page can actually RUN on — for the tests that must see what the page does to its own
- * document: a section that stays hidden, a card a push must not close, cards a search hides and a sort reorders
- * (todo/PLAN_team_usage_by_person.md, story 1.4).
+ * document: a section that stays hidden, a card a push must not close, cards a search hides and a sort reorders.
  *
  * <p>The page's older stub (`roundsLogPageHarness.ts` `runningPage`) invents an element for ANY id and answers every
  * `querySelectorAll` with nothing, so none of that could be observed — a hidden section, an absent one and a present

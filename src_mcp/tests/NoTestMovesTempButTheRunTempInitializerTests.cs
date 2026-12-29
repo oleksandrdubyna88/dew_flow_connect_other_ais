@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The never-toggled proof of the per-run temp folder (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>, E2's cornerstone area; judge J7): no test source
+/// The never-toggled proof of the per-run temp folder (E2's cornerstone area; judge J7): no test source
 /// writes <c>TEMP</c>, <c>TMP</c> or <c>TMPDIR</c> of the PROCESS except <see cref="RunTemp"/>'s initializer (once, before any test) and
 /// <c>AVibeHomesNeverLiveUnderTempTests</c> (in <c>fakecli-env</c>; it restores what it found, which is the run folder).
 /// </summary>

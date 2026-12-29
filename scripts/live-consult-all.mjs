@@ -3,7 +3,7 @@
 // conversations (src_vs_code/scripts/live-chat.mjs is its sibling).
 //
 // It spends REAL vendor turns on REAL accounts, so it is run by hand and never in CI. Its results
-// belong in research/module_server.md with the subject sha beside them.
+// belong in the server module notes with the subject sha beside them.
 //
 //   node scripts/live-consult-all.mjs <repoPath> <coai-mcp executable> '<vendor rows as JSON>'
 //

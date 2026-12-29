@@ -91,7 +91,7 @@ test('a consultation the server wrote with NO price draws a dash, not a page tha
 });
 
 // ---------------------------------------------------------------------------------------------
-// What a consultation was FOR (research/PLAN_consult_on_a_cadence.md, epic 4 story 4.3)
+// What a consultation was FOR (epic 4 story 4.3)
 // ---------------------------------------------------------------------------------------------
 
 const asked = {

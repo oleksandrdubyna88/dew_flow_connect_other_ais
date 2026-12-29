@@ -7,7 +7,7 @@ namespace CoaiMcp.Store;
 
 /// <summary>
 /// Reading a page of rounds' plan sources for <c>--log</c> (E2.S2 of
-/// <c>todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md</c>, contract C2): one query for the whole page, never one per round.
+/// the "plan gate reads the committed plan E2" plan, contract C2): one query for the whole page, never one per round.
 /// </summary>
 /// <remarks>
 /// <para>Its own file beside <see cref="RoundChangesLog"/>, whose shape it follows, on the read-only connection

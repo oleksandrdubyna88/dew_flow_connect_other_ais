@@ -3,9 +3,8 @@
 # CodeRabbit for dew_flow_connect_other_ais — a Native-AOT .NET 10 MCP server (src_mcp), a VS Code
 # extension in TypeScript (src_vs_code) and a .NET 10 measurement bench (src_bench).
 #
-# The repository's own rules are the review standard: .agents/PROJECT.md and .agents/rules/**. The
-# shared family rules are a git SUBMODULE at .agents/conventions and may not be checked out for the
-# reviewer, so the ones that matter most are restated per path below.
+# The repository's own rules are the review standard: .agents/PROJECT.md and .agents/rules/**; the ones that
+# matter most are restated per path below.
 language: "en-US"
 
 reviews:
@@ -88,7 +87,6 @@ reviews:
     - "!**/*.vsix"
     - "!artifacts/**"
     - "!**/package-lock.json"
-    - "!research/data/**"
     - "!assets/**"
     - "!**/*.png"
   path_instructions:
@@ -119,9 +117,8 @@ reviews:
         never on a substring of the generated source. `bundledPage.test.ts` is the harness. Source
         assertions are legitimate only where there is no program to run: a nonce, a CSP header, a
         value appearing escaped. **A NEW behavioural assertion over page source text is refused**
-        (operator ruling, 2026-09-14); the backlog of old ones is
-        `todo/PLAN_the_page_tests_run_the_page.md` and is not a licence to add more.
-        And an executing test is not automatically a test with teeth: this plan's own first version
+        (operator ruling, 2026-09-14); the backlog of old ones is not a licence to add more.
+        And an executing test is not automatically a test with teeth: the first tests written under this rule
         observed the wrong thing and stayed green when the branch it covered was deleted. Ask what
         the assertion would SEE if the behaviour were removed.
     - path: "src_bench/**/*.cs"
@@ -132,9 +129,9 @@ reviews:
         Reading the operator's shared data directory must be scoped to this run's session.
     - path: "**/*.md"
       instructions: |
-        todo/ holds plans not yet done; research/ documents the system as it is. A plan carries a status
-        line on line 2-3. A promoted plan records its deviations. Do not flag the narrative commit-message
-        and doc style — it is deliberate. Do flag a doc that contradicts the code in the same PR.
+        Tasks are GitHub issues of this repository: flag a plan or todo file added to it. Do not flag the
+        narrative commit-message and doc style — it is deliberate. Do flag a doc that contradicts the code in
+        the same PR.
     - path: ".github/workflows/*.yml"
       instructions: |
         Tests run as executables (xUnit v3 / MTP): a step running `dotnet test` is a defect. The bench is
@@ -177,4 +174,4 @@ knowledge_base:
     enabled: true
     filePatterns:
       - "CLAUDE.md"
-      - ".claude/rules/**/*.md"
+      - ".agents/rules/**/*.md"

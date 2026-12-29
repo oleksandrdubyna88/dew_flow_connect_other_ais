@@ -8,15 +8,14 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Runners.Reviewers;
 
 /// <summary>
-/// What keeps an antigravity launch from WRITING inside the roots it is given (research/PLAN_agy_cannot_write_its_roots.md),
-/// and from READING outside them (research/PLAN_the_agy_hook_checks_the_path.md): <c>--mode plan</c> does not — agy 1.3.1 wrote a file inside its <c>--add-dir</c> root on both sides
-/// (research/RESULTS_agy_searches_through_coai.md §3).
+/// What keeps an antigravity launch from WRITING inside the roots it is given,
+/// and from READING outside them: <c>--mode plan</c> does not — agy 1.3.1 wrote a file inside its <c>--add-dir</c> root on both sides.
 /// </summary>
 /// <remarks>
-/// <para><b>Two blocks, because each fails open alone</b> (research/RESULTS_agy_write_block.md, agy 1.3.2, both sides):
+/// <para><b>Two blocks, because each fails open alone</b> (agy 1.3.2, both sides):
 /// an agent whose <c>tools</c> list holds only <c>view_file</c>, selected with <c>--agent</c> — 0 of 3 written per side,
 /// even with no prose against writing — and a <c>PreToolUse</c> hook that allows only the file readers, <c>view_file</c> or
-/// <c>read_file</c> (agy 1.5.9 renamed the tool the model is offered; research/RESULTS_agy_read_file.md) — 0 of 3. An agent
+/// <c>read_file</c> (agy 1.5.9 renamed the tool the model is offered) — 0 of 3. An agent
 /// that is not found falls back to agy's default agent and writes; a hook handler that answers nothing let a write through
 /// on Windows. Together a write needs both to fail at once. Reads still work (3 of 3 each).</para>
 /// <para><b>Where they live.</b> In a folder coai owns, the launch's cwd — never the operator's agy configuration, never a
@@ -38,11 +37,11 @@ public static class AntigravityReadOnly
 
     /// <summary>The one tool the agent file lists: agy reads a file it names with it, and that is all coai asks of agy.</summary>
     /// <remarks>Stays <c>view_file</c> on every agy version: measured on 1.5.9, listing it still yields <c>read_file</c>
-    /// (research/RESULTS_agy_read_file.md), so the agent file never names <c>read_file</c>.</remarks>
+    /// so the agent file never names <c>read_file</c>.</remarks>
     public const string AgentTool = "view_file";
 
     /// <summary>The tool names the hook allows: <c>view_file</c> on agy up to 1.5.8, <c>read_file</c> on 1.5.9
-    /// (research/RESULTS_agy_read_file.md) — both read-only file readers. Matched exactly, case-sensitively.</summary>
+    /// — both read-only file readers. Matched exactly, case-sensitively.</summary>
     public static IReadOnlyList<string> HookAllowedTools { get; } = ["view_file", "read_file"];
 
     /// <summary>The argument that turns this binary into the hook's handler: a <c>PreToolUse</c> payload in, a decision out.</summary>
@@ -222,7 +221,7 @@ public static class AntigravityReadOnly
     /// <remarks>
     /// <para>Read from the payload's own <c>toolCall.name</c>, never by searching its text: a tool's ARGUMENTS can
     /// contain any string, the name of an allowed tool included.</para>
-    /// <para><b>The place</b> (research/PLAN_the_agy_hook_checks_the_path.md, S1): <c>toolCall.args.Path</c>, <c>cwd</c> and every entry of
+    /// <para><b>The place</b> (S1): <c>toolCall.args.Path</c>, <c>cwd</c> and every entry of
     /// <c>workspacePaths</c> must be fully qualified — so the hook process's own directory is no base — and are resolved with
     /// <see cref="RealPath"/>, root-down, links followed, the last name included. The target must be inside one resolved entry and NOT
     /// inside the resolved coai folder (the hook script, the agent file), which the hook knows from where it runs
@@ -230,7 +229,7 @@ public static class AntigravityReadOnly
     /// is a granted root whenever one sorts before the coai folder. The payload's <c>cwd</c> is validated and names nothing. A payload with two
     /// spellings of <c>Path</c>, a duplicate property, or any entry that does not resolve is denied whole. Both denials are constants:
     /// <see cref="DenyReason"/> for the tool, <see cref="DenyOutsideReason"/> for the place; neither quotes the model's path.</para>
-    /// <para><b>Local paths only, and no dot segment where text folds</b> (research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md): every look at the disk goes
+    /// <para><b>Local paths only, and no dot segment where text folds</b>: every look at the disk goes
     /// through a reader that refuses a path that is not local before any I/O (looking at a share offers the user's credentials to its host), and every resolved path
     /// must be local too; a <c>Path</c> that starts with two separators is denied by its spelling on every OS; where the OS folds <c>.</c> and <c>..</c> as text
     /// (<see cref="HookSite.FoldsDotsAsText"/>, Windows) a <c>Path</c> with such a segment is denied.</para>
@@ -290,7 +289,7 @@ public static class AntigravityReadOnly
     internal static string? Text(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    /// <summary>The one place the process edge catches everything: a handler that answers nothing let a write through on Windows (research/RESULTS_agy_write_block.md).</summary>
+    /// <summary>The one place the process edge catches everything: a handler that answers nothing let a write through on Windows.</summary>
     private static bool ReadsInside(JsonObject call, HookSite site, TextWriter? log)
     {
         try

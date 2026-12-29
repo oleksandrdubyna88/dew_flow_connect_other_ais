@@ -1,64 +1,43 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const LIMIT = 256 * 1024;
-export const SOURCE = '.agents/conventions/common/coai-review-gate.md';
+export const SOURCE = 'shared/gate-rules/coai-review-gate.md';
 
 /**
  * The DOCUMENT gate, which is a second file rather than a section of the first.
  *
- * <p>`coai-review-gate.md` was one of the 24 rule bodies `tools/rules.test.mjs` hashed against
- * baseline `5d6984eb` as evidence that the migration lost nothing, so a section added to it
- * turned that suite red. The conventions repository settled what to do — a new file that names the
- * rule it extends — and this is the third time it was done. The freeze ended on 2026-09-15 (conventions
- * `747887d`) and the halves stay separate files, each with its own marker; merging some back is the
- * conventions' manuals plan's step 4.</p>
+ * <p>Each half stays a file of its own, with its own marker, so a paste made before a half existed is recognised as older.</p>
  */
-export const DOCUMENT_SOURCE = '.agents/conventions/common/coai-document-gate.md';
+export const DOCUMENT_SOURCE = 'shared/gate-rules/coai-document-gate.md';
 
 /**
  * The CALLER rule — say which model you are when you open the gate.
  *
- * <p>A third file for the same reason as the second: `coai-review-gate.md` was frozen against the
- * conventions migration baseline, so the sentence asking an AI to declare its own model could not
- * be added to step 1 where it belonged. The rule file said so, and said where it would go when the
- * inventory retired.</p>
+ * <p>A third file for the same reason as the second: each half carries its own marker.</p>
  */
-export const CALLER_SOURCE = '.agents/conventions/common/coai-caller-model.md';
+export const CALLER_SOURCE = 'shared/gate-rules/coai-caller-model.md';
 export const OUTPUT = 'src_vs_code/src/generated/gateRule.ts';
 
 /**
- * The consultant half — a mounted rule like the other three since 2026-09-25.
- *
- * <p>It was this product's own file until then, on the operator's ruling of 2026-09-13 that a rule
- * about when to call one tool of one product is not shared. The ruling was reversed on 2026-09-25:
- * this server gates every repository in the family, so a rule about when to call its consultant is
- * as shared as the gate rule itself (research/PLAN_consult_on_a_cadence.md, epic 5). So it is read from
- * the pinned mount and held to its marker the way the three others are.</p>
+ * The consultant half — a rule file like the other three, held to its marker the way they are.
  *
  * <p>It keeps an output of its own, `generated/consultantRule.ts`, rather than a fourth export in
  * `gateRule.ts`: that is the module `claudeSnippet.ts` already imports, and nothing is gained by moving
  * a constant whose readers do not care where it was generated.</p>
  */
-export const CONSULTANT_SOURCE = '.agents/conventions/common/coai-consultant.md';
+export const CONSULTANT_SOURCE = 'shared/gate-rules/coai-consultant.md';
 export const CONSULTANT_OUTPUT = 'src_vs_code/src/generated/consultantRule.ts';
 
 /**
- * The FEATURE half — a shared rule since conventions #58 (S3.5 of todo/PLAN_feature_review.md, D24).
- *
- * <p>Until then it was this product's own file, `src_vs_code/src/featureRule.md` (D11): a rule about
- * when to call one tool of one product was ruled product material, as the consultant half's was until
- * 2026-09-25. The same reversal reached it — this server gates every repository in the family — and v3
- * moved into the conventions with the server's one-round verdicts. So it is read from the pinned mount
- * and held to its marker and heading the way the other halves are; there is no product copy.</p>
+ * The FEATURE half, held to its marker and heading the way the other halves are.
  *
  * <p>Generated rather than written as a TypeScript literal for the reason that cost this repository
  * three broken builds: a backtick inside a template literal ends it, and this text is full of code
  * spans. Prose stays prose; the generator turns it into a JSON string.</p>
  */
-export const FEATURE_SOURCE = '.agents/conventions/common/coai-feature-gate.md';
+export const FEATURE_SOURCE = 'shared/gate-rules/coai-feature-gate.md';
 export const FEATURE_OUTPUT = 'src_vs_code/src/generated/featureRule.ts';
 
 /** The feature half's marker and heading, so a truncated or foreign file fails the build. */
@@ -70,12 +49,10 @@ export function featureBody(source) {
 }
 
 /**
- * The QUESTION half — ask the consultants before the person (conventions #58, 2026-10-09;
- * research/PLAN_the_feature_and_question_halves_are_shared_rules.md). A sixth rule file for the reason
- * there is a fourth and a fifth: each half carries its own marker, so a paste made before it existed
- * is recognised as older.
+ * The QUESTION half — ask the consultants before the person. A sixth rule file for the reason there is a fourth and a
+ * fifth: each half carries its own marker, so a paste made before it existed is recognised as older.
  */
-export const QUESTION_SOURCE = '.agents/conventions/common/coai-question-consultant.md';
+export const QUESTION_SOURCE = 'shared/gate-rules/coai-question-consultant.md';
 export const QUESTION_OUTPUT = 'src_vs_code/src/generated/questionRule.ts';
 
 /** The question half's marker and heading. */
@@ -117,12 +94,8 @@ function ruleBody(source, name, marker) {
 /**
  * Delivery metadata written as HTML comments, dropped the way the frontmatter is.
  *
- * <p>The conventions release of 2026-09-15 armed an ownership check, and its `owns:` lines sit
- * between the frontmatter and the snippet marker. They are metadata by the same test the
- * frontmatter passes: they say which product names a shared rule is allowed to use, they are
- * addressed to a linter, and a person pasting this into their CLAUDE.md wants none of them. Until
- * this the body no longer STARTED with the marker, so the whole build stopped with
- * `missing canonical marker`.</p>
+ * <p>The rule files carry `owns:` lines between the frontmatter and the snippet marker: delivery metadata a person pasting
+ * this into their CLAUDE.md wants none of.</p>
  *
  * <p>Only what comes BEFORE the marker is taken, and the marker itself is never eaten — it is an
  * HTML comment too. A comment inside the instruction body is the rule author's, means something to
@@ -167,62 +140,52 @@ function boundedSource(file) {
   } finally { fs.closeSync(descriptor); }
 }
 
-/** Every build invalidates its previous output before verifying the pinned canonical source. */
+/** Every build invalidates its previous output before reading the canonical source. */
 export function prepareGate(repo) {
   const output = path.join(repo, OUTPUT);
   const temporary = output + '.tmp';
   removeOutput(output);
   removeOutput(temporary);
-  const resolver = path.join(repo, '.agents/conventions/tools/rules.mjs');
-  if (!fs.existsSync(resolver)) {
-    throw new Error('Missing conventions resolver. Run git submodule update --init .agents/conventions, then npm ci --ignore-scripts --prefix .agents/conventions.');
-  }
-  execFileSync(process.execPath, [resolver, 'check', '--repo', repo], {
-    encoding: 'utf8', timeout: 30_000, maxBuffer: 1024 * 1024, windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
   const body = gateBody(boundedSource(path.join(repo, SOURCE)));
   const documents = documentBody(boundedSource(path.join(repo, DOCUMENT_SOURCE)));
   const caller = callerBody(boundedSource(path.join(repo, CALLER_SOURCE)));
   fs.mkdirSync(path.dirname(output), { recursive: true });
   try {
-    fs.writeFileSync(temporary, '// Generated from pinned conventions; do not edit.\n'
+    fs.writeFileSync(temporary, '// Generated from shared/gate-rules; do not edit.\n'
       + 'export const GATE_RULE = ' + JSON.stringify(body) + ';\n'
       + 'export const DOCUMENT_RULE = ' + JSON.stringify(documents) + ';\n'
       + 'export const CALLER_RULE = ' + JSON.stringify(caller) + ';\n', { flag: 'wx' });
     fs.renameSync(temporary, output);
   } finally { removeOutput(temporary); }
 
-  // The consultant and feature halves, from the same pinned mount, each into an output of its own.
-  prepareMountedHalf(repo, { source: CONSULTANT_SOURCE, output: CONSULTANT_OUTPUT, constant: 'CONSULTANT_RULE',
-    half: 'the consultant half', since: '2026-09-25', body: consultantBody });
-  prepareMountedHalf(repo, { source: FEATURE_SOURCE, output: FEATURE_OUTPUT, constant: 'FEATURE_RULE',
-    half: 'the feature half', since: 'conventions #58 (2026-10-09)', body: featureBody });
-  prepareMountedHalf(repo, { source: QUESTION_SOURCE, output: QUESTION_OUTPUT, constant: 'QUESTION_RULE',
-    half: 'the question half', since: 'conventions #58 (2026-10-09)', body: questionBody });
+  // The consultant, feature and question halves, each into an output of its own.
+  prepareHalf(repo, { source: CONSULTANT_SOURCE, output: CONSULTANT_OUTPUT, constant: 'CONSULTANT_RULE',
+    half: 'the consultant half', body: consultantBody });
+  prepareHalf(repo, { source: FEATURE_SOURCE, output: FEATURE_OUTPUT, constant: 'FEATURE_RULE',
+    half: 'the feature half', body: featureBody });
+  prepareHalf(repo, { source: QUESTION_SOURCE, output: QUESTION_OUTPUT, constant: 'QUESTION_RULE',
+    half: 'the question half', body: questionBody });
 
   return body;
 }
 
 /**
- * One half from the pinned mount into its own generated module — invalidate, verify, then write, so a
+ * One half from its rule file into its own generated module — invalidate, verify, then write, so a
  * build never compiles against a constant the previous one left behind.
  */
-function prepareMountedHalf(repo, { source, output, constant, half, since, body }) {
+function prepareHalf(repo, { source, output, constant, half, body }) {
   const file = path.join(repo, output);
   const temporary = file + '.tmp';
   removeOutput(file);
   removeOutput(temporary);
   const sourceFile = path.join(repo, source);
   if (!fs.existsSync(sourceFile)) {
-    // Named, because the case is a pin from before the rule moved: nothing is dirty and nothing
-    // mismatches, the file is simply not there — and a bare ENOENT would not say which half.
-    throw new Error(`${source} is missing. It is ${half} of the pasted snippet, `
-      + `a shared rule since ${since}: move the .agents/conventions pin to a release that carries it.`);
+    // Named, because a bare ENOENT would not say which half.
+    throw new Error(`${source} is missing. It is ${half} of the pasted snippet.`);
   }
   const text = body(boundedSource(sourceFile));
   try {
-    fs.writeFileSync(temporary, '// Generated from pinned conventions; do not edit.\n'
+    fs.writeFileSync(temporary, '// Generated from shared/gate-rules; do not edit.\n'
       + `export const ${constant} = ` + JSON.stringify(text) + ';\n', { flag: 'wx' });
     fs.renameSync(temporary, file);
   } finally { removeOutput(temporary); }

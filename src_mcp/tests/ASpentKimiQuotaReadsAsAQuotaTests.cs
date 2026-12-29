@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S7 of <c>todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md</c> — ONE round with a Kimi reviewer whose account has spent its 5-hour quota,
+/// S7 of the "a spent kimi quota is not a lost sign in" plan — ONE round with a Kimi reviewer whose account has spent its 5-hour quota,
 /// from the vendor's answer to the three lines a person reads: the round's summary, the ledger and the server log.
 /// </summary>
 /// <remarks>

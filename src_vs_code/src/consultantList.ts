@@ -1,5 +1,5 @@
 /**
- * The consultants of one caller, read from one entry of `coai.consultants` (E2.S1 of todo/PLAN_cons_asks_several_consultants.md).
+ * The consultants of one caller, read from one entry of `coai.consultants`.
  *
  * <p>The entry is the FIRST consultant, exactly as it always was; its optional `also` holds the further ones, each of the same
  * shape (D1). An older extension reads an entry's `vendor` and skips `also`, and an older server does the same, so both ask the
@@ -21,7 +21,7 @@ import { Runtime, RUNTIMES } from './models';
  * consultant borrowed that row's runtime, endpoint and CLI path, and an empty model meant the row's
  * own. So a reviewer removed took the consultant with it, a reviewer switched off refused a
  * consultation nobody had switched off, and the shipped `codex → claude` was dead on every machine
- * without a `claude` reviewer row — the opening symptom of `PLAN_the_consultant_has_its_own_vendors`.
+ * without a `claude` reviewer row — the opening symptom of the "consultant has its own vendors" plan.
  * The chat made the same move for the same reason: `ModelPreset` carries the whole of what it needs
  * to run, and its type comment records the operator asking five times.</p>
  *

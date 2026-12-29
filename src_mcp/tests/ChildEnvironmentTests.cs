@@ -10,7 +10,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Every question launch's child environment is the measured minimal list and nothing else — no
-/// <c>COAI_*</c>, no secret-named variable (PLAN_question_consultant.md, §4 S2c; S1 acceptance 6).
+/// <c>COAI_*</c>, no secret-named variable (S1 acceptance 6).
 /// </summary>
 /// <remarks>
 /// <para>Observed on a REAL child (the fake CLI's <c>env-names</c> verb prints every variable it was
@@ -97,7 +97,7 @@ public sealed class ChildEnvironmentTests
             }
 
             // Prepared, as every shipped claude launch is before it is built (IConsultantRuntime.PrepareAsync reads the
-            // CLI's help; an unprepared one is a contract violation since PLAN_the_consultant_works_on_every_vendor.md).
+            // CLI's help; an unprepared one is a contract violation since the "consultant works on every vendor" plan).
             var shipped = new ConsultantLaunch("D:/repo", "q", string.Empty, answers, new ReviewerSettings("claude") { ClaudeCli = ClaudeCapability.WithRestricted });
             new ClaudeConsultant(new ClaudeRuntime()).Build(shipped).Request.InheritsEnvironment.Should().BeTrue(
                 "the stuck consultant runs the developer's own CLI in the developer's own environment, as before (A12)");

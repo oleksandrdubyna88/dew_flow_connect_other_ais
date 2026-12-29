@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// A conversation keeps ONE snapshot path (D6 as amended 2026-10-12): a resumed Vibe session stays bound to the folder
 /// it was created in — a read in a new <c>--workdir</c> was <c>tool_denied</c> — while the same path re-filled in place
-/// was read afresh 3 of 3 (research/RESULTS_vibe_confinement.md §22, B/D/E). So the live tree is copied INTO the
+/// was read afresh 3 of 3 (B/D/E). So the live tree is copied INTO the
 /// existing root again before each turn, and a refused refresh leaves the previous snapshot whole.
 /// </summary>
 public sealed class ReviewSnapshotRefreshTests : IAsyncLifetime

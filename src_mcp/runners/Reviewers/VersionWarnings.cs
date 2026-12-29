@@ -5,7 +5,7 @@ namespace CoaiMcp.Runners.Reviewers;
 /// <summary>
 /// ONE builder for the sentence "this CLI's version is not one coai measured", both runtimes' — Vibe's
 /// (<c>VibeLaunch</c>) and Kimi's (<c>KimiLaunch</c>) — and the one reader of a version out of what a CLI printed (E4.2 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, decision 3 and brief section 12).
+/// the "vibe and kimi runtimes E4" plan, decision 3 and brief section 12).
 /// </summary>
 /// <remarks>
 /// <para>The owner's decision of 2026-10-13: an unmeasured version is WARNED about and run, never refused — "set it up once and it

@@ -109,42 +109,13 @@ public static class RuleFiles
         [.. InstructionFiles, .. RuleFolders.Select(f => f.Dir).Distinct(StringComparer.Ordinal)];
 
     /// <summary>
-    /// Rules are text and a prompt is finite. 93 301 (90 000 until 2026-11-06) is about sixteen real rule files of the 2026-09 corpus — and 24 files at the pin of 2026-12-01, whose rules are much smaller.
+    /// Rules are text and a prompt is finite, so the rule files a reviewer is shown are bounded.
     /// </summary>
     /// <remarks>
-    /// Raised from 40 KB on 2026-09-06, after measuring what this repository actually shows a
-    /// reviewer: at 40 KB it was 8 files and 19 omitted, and the omitted list included `testing.md`,
-    /// `security.md`, `reuse-first.md`, `git-workflow.md` and all three language doctrines — the rules
-    /// most findings are written against. Raised to 80 KB the same day, on the operator's call, and
-    /// measured again there: 12 files, 77 KB, 16 omitted. The extra 20 KB buys ONE file, because
-    /// `development-workflow.md` (14 KB) and `http-contracts.md` (11 KB) are collected first and take a
-    /// quarter of the budget between them — so the honest reading is that the ORDER, not the size, is
-    /// what keeps `testing.md` and `security.md` out. The whole family set is about 199 KB, so this
-    /// stays a budget rather than a fix: what it cannot fit is NAMED in the prompt (the bundle renders
-    /// an "omitted for length" note) precisely so a reviewer cannot read an absence as compliance.
-    /// <para><b>Raised again, to 90 KB, on 2026-10-16 — the operator's decision, which supersedes the
-    /// 80 KB one (the earlier "D18" of the feature plan, which named the FULL budget, not its size).</b>
-    /// Why: the instruction files, this repository's own rules and the eight tier rules had grown to
-    /// 79 944 of the 80 000 bytes, leaving 56 — no rule outside the tier could fit, so the new
-    /// `common/test-leftovers.md` (4 706 bytes) could not reach any reviewer on any branch. At 90 000
-    /// the same base and tier leave 10 002 bytes since 2026-11-01 (the conventions pin moved to release `105d53c`: the tier is 62 035, 26 fewer; 9 976 until then; 10 056 until 2026-10-18, when E5's `--kimi-clear-marker` entry in `.agents/PROJECT.md` added 23 characters to the base; 10 033 until 2026-10-19, when E6's `--round-authors` entry added 19; 10 014 until 2026-10-20, when the merge with E6 brought E7's `--backfill-authors` entry (22) onto that base; 9 992 until 2026-10-21, when E1.S2's `--host-facts` entry added 16) for the rotated tail, which takes one to three rules a
-    /// round (mean 1.72 over 3 000 branch names at 10 002; 1.78 at 9 976). At 10 002 `common/test-leftovers.md` is an 8 403-character core that fits only as the first
-    /// rule a branch draws (7 of 100 fixed branch names, 147 of 3 000); its detail `common/test-leftovers-detail.md` and `common/plan-change-control.md` (12 204, for agents only by owner decision) never fit. Measured in
-    /// `research/RESULTS_rules_selection_budget.md`; the canary that pins it is
-    /// `StageRulesTests.AtNinetyKilobytes_TheRotatedTail_FitsAtMostThreeRules` (renamed `AtTheDefaultBudget_TheRotatedTail_FitsAtMostThreeRules` on 2026-11-06).</para>
-    /// <para><b>Raised again, to 93 301, on 2026-11-06 — the owner's decision, taken after two consultants recommended it (consult 53578f8a).</b>
-    /// The conventions pin moved to release `37b9aa5`, and `common/testing.md`, a tier rule, grew by 3 301 characters, so the tier is 65 336
-    /// (it was 62 035). With the base at 17 988 the pair is 83 324 (it was 80 023). At 90 000 that leaves 6 676 free, and
-    /// `common/test-leftovers.md`, an 8 403-character core, would fit on no branch — it would reach no reviewer, the 80 000-byte state again.
-    /// 90 000 + 3 301 = 93 301 restores the free tail to 9 977 (93 301 - 83 324), which is what it was before this pin (90 000 - 80 023).
-    /// The unit is unchanged: the collector spends characters of the normalised text (`RuleFile.Text.Length`) and this constant calls them
-    /// bytes. The figure 90 000 above stays as the record of the earlier decisions. Measured at 93 301 (`RuleBudgetMeasurementTests`, explicit): free 9 977;
-    /// the tail takes one rule on 1 102 of 3 000 branch names, two on 1 655 and three on 243 (mean 1.71); `common/test-leftovers.md`, an 8 794-character core
-    /// (8 403 until 2026-11-02), is drawn on 153 of 3 000 (7 of the 100 fixed names). The canary tail and the four test-leftovers rows did not move.</para>
-    /// <para><b>Re-measured 2026-12-01 (pin <c>a7a08b5</c>: the shared rules were cleaned up); the number is NOT changed.</b> The tier is 24 486 (it was 65 336) and the pair with the
-    /// base (18 069) is 42 555, so the free tail is 50 746. The tail takes 7 to 19 rules on the hundred fixed names (11 on the canary branch), and `common/test-leftovers.md`,
-    /// a 2 784-character core now, is drawn on 42 of the 100 (1 194 of 3 000). The reason for 93 301 — a tier rule that had grown by 3 301 — is gone; whether the
-    /// budget should fall again is the owner's decision. <c>research/RESULTS_rules_selection_budget.md</c> (2026-12-01) holds the measurement.</para>
+    /// <para>40 KB until 2026-09-06, then 80 KB, 90 000 on 2026-10-16 and 93 301 since 2026-11-06, each step the owner's decision: the
+    /// rules most findings are written against had stopped fitting. It is a budget rather than a fix: what it cannot hold is NAMED in
+    /// the prompt (the bundle renders an "omitted for length" note), so a reviewer cannot read an absence as compliance. The unit is
+    /// the one the collector spends: characters of the line-ending-normalised text (<c>RuleFile.Text.Length</c>).</para>
     /// </remarks>
     public const int DefaultBudgetBytes = 93_301;
 

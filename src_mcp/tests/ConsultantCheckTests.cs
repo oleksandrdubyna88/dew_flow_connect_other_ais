@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// never answers, a turn that times out, and the refusals that launch nothing.
 /// </summary>
 /// <remarks>
-/// <para>E4.2 of PLAN_the_consultant_works_on_every_vendor.md. In process for what needs a small reviewer timeout (the
+/// <para>E4.2 of the "consultant works on every vendor" plan. In process for what needs a small reviewer timeout (the
 /// setting is minutes on the wire) and for the fake CLI's steering, which travels in this process's environment —
 /// hence the <c>fakecli-env</c> collection. The exit codes, the stdout shape, the HOME without a git identity, the two
 /// concurrent checks and the killed holder are driven as real processes in

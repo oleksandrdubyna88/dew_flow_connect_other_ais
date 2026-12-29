@@ -38,14 +38,14 @@ export const OFFICIAL_SOURCES = {
   packages: ['@openai/codex', '@google/gemini-cli', '@anthropic-ai/claude-code', 'mistral-vibe'],
   /**
    * What `winget install --id` may be handed — the Windows Kimi line provisions what Kimi needs, from the projects' own
-   * winget packages (verified 2026-10-14 by `winget show --id <id> -e`; todo/PLAN_vibe_and_kimi_runtimes_E4.md E4.5 §6):
+   * winget packages (verified 2026-10-14 by `winget show --id <id> -e`; the "vibe and kimi runtimes E4" plan E4.5 §6):
    * Git for Windows (Kimi runs its shell through Git Bash), ripgrep (BurntSushi's own build, 15.2.0) and fd (David Peter's
    * own, 10.5.0). Their installers are the projects' own GitHub release assets — nobody's repackaging.
    */
   wingetIds: ['Git.Git', 'BurntSushi.ripgrep.MSVC', 'sharkdp.fd'],
   /**
    * What `apt-get install` and `dnf install` may be handed — the Linux Kimi line provisions the same two tools the Windows
-   * line does (DL12 of research/PLAN_kimi_and_vibe_on_linux.md), from the distribution's OWN packages, named as the projects'
+   * line does, from the distribution's OWN packages, named as the projects'
    * READMEs name them: `ripgrep`, and `fd-find` (Debian and Ubuntu install its program as `fdfind`, Fedora as `fd`). Nothing
    * else: a package of the caller's own, a local `.deb` and a pinned release are each outside the list.
    */
@@ -160,7 +160,7 @@ type Verb = (typeof VERBS)[number];
  *
  * <p>A step that names a privilege escalator ANYWHERE in its text is read by {@link privilegedStep} instead, and that is a rule of
  * its own: until it existed `sudo` was invisible here, because a step is refused only when it carries an install word — so `sudo rm -rf …` or
- * `sudo chmod …` beside one admitted URL was ADMITTED (S-K10 of research/PLAN_kimi_and_vibe_on_linux.md, red against that parser). A step
+ * `sudo chmod …` beside one admitted URL was ADMITTED (S-K10 of the "kimi and vibe on linux" plan, red against that parser). A step
  * whose first command is a fetcher is refused unless it carries an admitted URL ({@link fetchesFromAdmittedUrl}).</p>
  */
 function stepPackages(step: string): number {

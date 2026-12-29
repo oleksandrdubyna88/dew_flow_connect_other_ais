@@ -204,7 +204,7 @@ test('page and host together: a Save with a script tag in its text is written by
   assert.match(detailText(page), /Saved\. The server now uses this text\./);
 });
 
-// ----- an unsaved text survives a repaint of the Settings document (research/PLAN_settings_tabs.md, D3): kept before the input handler returns, dropped only by the host's confirmation, Cancel or another row
+// ----- an unsaved text survives a repaint of the Settings document (D3): kept before the input handler returns, dropped only by the host's confirmation, Cancel or another row
 
 /** What the next mount of the page would be handed, after the page was repainted: a fresh page given what the old one kept. */
 async function repainted(old: PageRun): Promise<PageRun> {

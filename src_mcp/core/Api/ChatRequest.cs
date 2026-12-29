@@ -8,7 +8,7 @@ namespace CoaiMcp.Core.Api;
 /// One <c>chat/completions</c> request body, spelled the way a <see cref="ApiDialect"/> says.
 /// </summary>
 /// <remarks>
-/// <para>Extracted from <c>LocalAsk.RequestBody</c> (story S1.2 of <c>PLAN_feature_review.md</c>) so
+/// <para>Extracted from <c>LocalAsk.RequestBody</c> so
 /// the local reviewer and the <c>api</c> reviewer spell one request from one writer, and the
 /// differences between engines are ROWS of a file rather than a second writer. The local body is
 /// pinned byte for byte by <c>LocalRequestBodyIsPinnedTests</c>; the field ORDER below is that
@@ -37,7 +37,7 @@ public static class ChatRequest
     /// <param name="seed">Per-prompt, sent only when the dialect says so.</param>
     /// <param name="reasoningEffort">What the panel configured; the dialect decides what is sent.</param>
     /// <param name="maxTokens">The answer ceiling; zero or less sends none.</param>
-    /// <param name="streamed">Ask for the answer as a stream, and for its usage in it (research/PLAN_api_streaming.md); off writes
+    /// <param name="streamed">Ask for the answer as a stream, and for its usage in it; off writes
     /// exactly the body every golden holds.</param>
     /// <exception cref="JsonException">The schema does not parse — refused before any request is
     /// sent, because an unconstrained request buys a full generation and an unusable answer.</exception>
@@ -61,7 +61,7 @@ public static class ChatRequest
             json.WriteBoolean("stream", streamed);
             if (streamed)
             {
-                // Without it Alibaba, OpenAI and Ollama send no usage in a stream (research/RESULTS_api_streaming_vendors.md).
+                // Without it Alibaba, OpenAI and Ollama send no usage in a stream.
                 json.WriteStartObject("stream_options");
                 json.WriteBoolean("include_usage", true);
                 json.WriteEndObject();

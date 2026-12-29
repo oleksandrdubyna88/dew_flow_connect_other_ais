@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Measures the caller's Claude Code transcripts against a store's code rounds, as COUNTS ONLY
-// (research/RESULTS_caller_transcripts_on_both_sides.md, E1.S2 of PLAN_a_round_records_who_wrote_the_code_and_how_much_E1.md).
+// Measures the caller's Claude Code transcripts against a store's code rounds, as COUNTS ONLY.
 //
 //   node scripts/measure-caller-transcripts.mjs --rounds <rounds.json> --projects <dir> [--largest <n>] [--runs <n>] [--day <yyyy-mm-dd>]
 //

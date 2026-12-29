@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Reading a streamed answer off the wire (research/PLAN_api_streaming.md): a character split between two network reads
+/// Reading a streamed answer off the wire: a character split between two network reads
 /// survives; one line without an end is refused; the ANSWER is capped, not the raw stream, which is several times the
 /// answer; a connection that drops and a deadline that passes are told apart from an answer — and each keeps what had
 /// arrived, so the shim can say how far it got.

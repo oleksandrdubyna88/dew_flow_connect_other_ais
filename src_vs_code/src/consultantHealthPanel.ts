@@ -19,7 +19,7 @@ import { serverRun } from './roundsDbRead';
 
 /**
  * The Consultant tab's health, composed with `vscode` — the one place the probe, the watcher, the check flow and the
- * copy meet the editor (E5.4 of `research/PLAN_the_consultant_works_on_every_vendor.md`).
+ * copy meet the editor.
  *
  * <p>Wiring only, so `panelProvider.ts` holds none of it: every decision lives in a module a test reaches —
  * `consultantsProbe.ts` (never awaited by a render), `consultantHealthWatcher.ts` (own side watched, every side polled),
@@ -39,7 +39,7 @@ export interface HealthPanelDeps {
   readonly dataDir: vscode.Uri;
   readonly storage: vscode.Uri;
   readonly render: () => void;
-  /** This side's catalog rows — what the Models tab's ✓ Check can check (PLAN_one_model_catalog.md D10, E3.3). */
+  /** This side's catalog rows — what the Models tab's ✓ Check can check (the "one model catalog" plan D10, E3.3).*/
   readonly modelRows?: () => readonly Vendor[];
   /** One row as `coai-mcp --check-model` reads it on stdin: `{"row": …}`, from the same wire the settings file is written with. */
   readonly rowInput?: (row: Vendor) => string;

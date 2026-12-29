@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// lead.mjs <host> <step> … — the lead's ONLY entry to a measurement series on the native Linux host (E5 S4; todo/PLAN_kimi_and_vibe_on_native_linux.md §6, entry 1.1;
+// lead.mjs <host> <step> … — the lead's ONLY entry to a measurement series on the native Linux host (E5 S4; the "kimi and vibe on native linux" plan §6, entry 1.1;
 // the rollout's epoch 5, item 4). The series is the one bounded exception of the test-leftovers family: `/tmp/native-(vibe|kimi)-<yyyymmdd>-<6 hex>`, no prefix, no
 // owner, no claim; made by `mkdir` here, filled by make-series.sh, removed by remove-series.sh, collected by nothing.
 //

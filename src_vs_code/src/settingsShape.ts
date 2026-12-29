@@ -95,7 +95,7 @@ export interface CoaiSettings {
 
   /**
    * The question consultant — the models a question is put to before the person is asked
-   * (todo/PLAN_question_consultant.md, S4). Its own module (`qconsultSettings.ts`) for the reason the two
+   * (S4). Its own module (`qconsultSettings.ts`) for the reason the two
    * above have one.
    */
   readonly qconsult: QconsultSettings;
@@ -117,12 +117,12 @@ export interface CoaiSettings {
   /**
    * The folder coai keeps Mistral Vibe's homes under (`coai-vh`, `coai-vibe`) — `COAI_CONSULTANT_HOMES` on the wire; empty is the
    * server's own default, the local application data. Short, local, made by the person, private to them (D8 of
-   * `research/PLAN_vibe_live_round_fixes.md`).
+   * the "vibe live round fixes" plan).
    */
   readonly vibeHomesDirectory: string;
 
   /**
-   * How often the data folder is backed up — `COAI_BACKUP_SCHEDULE` on the wire (D2 of `research/PLAN_data_folder_backup.md`): `off`, `daily` (the first check after 05:00) or
+   * How often the data folder is backed up — `COAI_BACKUP_SCHEDULE` on the wire: `off`, `daily` (the first check after 05:00) or
    * `every12h`. Kept as the WORD the person saved, whatever it is: the server refuses an unknown word and says so (the page shows its sentence), so an unknown one is carried and never read as `daily`.
    * Written only when it is not `daily`, the server's own default.
    */
@@ -136,7 +136,7 @@ export interface CoaiSettings {
 
   /**
    * Whether a Kimi sign-in folder on network storage (nfs, cifs, sshfs …) may be used — `COAI_KIMI_ALLOW_NETWORK_SIGNIN` on the wire (DL6 and Q7 of
-   * `research/PLAN_kimi_and_vibe_on_linux.md`). OFF by default: a Kimi on another machine that shares the folder can refresh the same rotating sign-in
+   * the "kimi and vibe on linux" plan). OFF by default: a Kimi on another machine that shares the folder can refresh the same rotating sign-in
    * and sign this one out, and coai cannot see it. Only a stored boolean `true` turns it on. Written only when ON, like every switch here.
    */
   readonly kimiAllowNetworkSignIn: boolean;
@@ -161,7 +161,7 @@ export interface CoaiSettings {
    *
    * <p>Fast is the default because it was measured, not preferred: without a checkout every hosted
    * model found MORE useful defects at a fraction of the tokens, and three real defects surfaced
-   * that no run with one reached. See `RESULTS_findings_that_are_worth_something.md`.</p>
+   * that no run with one reached.</p>
    */
   readonly codeWorkspace: string;
 
@@ -170,7 +170,7 @@ export interface CoaiSettings {
    *
    * <p>Stored as the WIRE FORMAT rather than a panel-shaped model, so `envBlock` is a
    * `JSON.stringify` and nothing translates between the two halves — the arrangement
-   * `PLAN_review_roles_become_data.md` spent eight stories arriving at. Empty is the normal state
+   * the "review roles become data" plan spent eight stories arriving at. Empty is the normal state
    * and emits no key at all: an installation that adds no role of its own runs the shipped five, in
    * the shipped order, with the shipped budgets.</p>
    */
@@ -307,7 +307,7 @@ export const ALWAYS_PER_SIDE: readonly string[] = ['dataDirectory', 'dataSide', 
  * Whether a key is saved into THIS side's own settings rather than the shared layer — the decision `sideConfig.saveSetting`
  * writes by (`writesTheOverlay`), here without `vscode` so the Settings page can ask it too: a value this side saves
  * there is one the other side never reads, so the page draws no box for the other side's value of such a key
- * (research/PLAN_paths_per_side.md, E4's own review, item 1).
+ * (E4's own review, item 1).
  *
  * @param perSide `coai.perSideSettings`
  */
@@ -393,7 +393,7 @@ export function envBlock(
   /** An `api` row's list price, so it can cross with the row (S3.7). Absent prices nothing. */
   priceOf: RowPriceLookup = () => undefined,
   /**
-   * What the installed `coai-mcp` lists in `--features` (PLAN_one_model_catalog.md E2): a catalog field crosses only
+   * What the installed `coai-mcp` lists in `--features` (the "one model catalog" plan E2): a catalog field crosses only
    * when it is listed. Empty — nothing new — when it is not known yet.
    */
   features: readonly string[] = [],
@@ -480,7 +480,7 @@ export function envBlock(
   if (settings.credsKey) {
     env['COAI_CREDS_KEY'] = settings.credsKey;
   }
-  // The Bugz server. NOT the Bugz model (research/PLAN_one_model_catalog.md T7, removed in E5.1): it was written here as
+  // The Bugz server. NOT the Bugz model (the "one model catalog" plan T7, removed in E5.1): it was written here as
   // `COAI_BUGZ_MODEL` so a collect started from a terminal could find it, and nothing in coai-mcp ever read that key —
   // the collector takes the model as `--model`, which the panel passes when it starts a collect. A key nothing reads
   // is a setting that looks wired and is not; `settingsReach.test.ts` says why its walk skips `bugzModel`.
@@ -492,7 +492,7 @@ export function envBlock(
   if (settings.vibeHomesDirectory) {
     env['COAI_CONSULTANT_HOMES'] = settings.vibeHomesDirectory;
   }
-  // The data folder backup (D2 of research/PLAN_data_folder_backup.md): the schedule only when it is not the server's own default, the folder only when there is one. With no folder nothing is backed up.
+  // The data folder backup: the schedule only when it is not the server's own default, the folder only when there is one. With no folder nothing is backed up.
   if (settings.backupSchedule !== BACKUP_SCHEDULE_DEFAULT) {
     env['COAI_BACKUP_SCHEDULE'] = settings.backupSchedule;
   }
@@ -559,7 +559,7 @@ export function enabledCodeRoles(settings: CoaiSettings): readonly string[] {
   // the server reads both. By BUCKET, not "not the plan stage" (§9.8 of the feature-review plan): that
   // filter took every programming role outside the plan stage for code — the feature role included.
   // Through `rolesSwitch.rolesOn`, the ONE count the Settings page's block and the host's guard read too (E5.1b of
-  // research/PLAN_one_model_catalog.md): the Settings page used to count `active` alone, and so disagreed with this one.
+  // the "one model catalog" plan): the Settings page used to count `active` alone, and so disagreed with this one.
   return rolesOn(settings.roles, RESULT_CODE, settings.roleEnabled).map((role) => role.id);
 }
 

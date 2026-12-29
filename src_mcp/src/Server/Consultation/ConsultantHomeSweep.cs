@@ -19,7 +19,7 @@ public sealed record HomeSweepInputs(string HomesRoot, string Store, Func<string
 }
 
 /// <summary>
-/// The bounded life of a persistent consultant home (D20 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): every folder under
+/// The bounded life of a persistent consultant home: every folder under
 /// <c>&lt;homes root&gt;/coai-vibe/</c> and <c>&lt;homes root&gt;/coai-kimi/</c> — a conversation's home and its snapshot, named by
 /// the consultation's id — is removed once its conversation is over, unknown to the store, or idle past
 /// <c>COAI_CONS_IDLE_MINUTES</c>, and never while a turn in it could still be running.
@@ -47,7 +47,7 @@ public sealed record HomeSweepInputs(string HomesRoot, string Store, Func<string
 /// walked; the deleter (<see cref="GitScratch.DeleteEvenIfReadOnly"/>) unlinks a link inside by its own name. These are
 /// checks by path at one moment: a folder swapped for a link between the check and the delete is not seen — they narrow
 /// that race, they do not close it (no deletion here is by handle).</para>
-/// <para><b>A Kimi home is disposed junction-first, and never under a live tree</b> (E4.2 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, brief
+/// <para><b>A Kimi home is disposed junction-first, and never under a live tree</b> (E4.2 of the "vibe and kimi runtimes E4" plan, brief
 /// section 14): before anything of a folder is deleted, <see cref="KimiHome.DisposeAllUnder"/> removes the <c>credentials</c> junction of its home
 /// and of every <c>kh-*</c> child by its own name and verifies the person's folder lost nothing; a stop — the person's folder lost a name, or a
 /// Kimi tree is still alive on the home — is said, and the folder is KEPT this beat with its lock file.</para>

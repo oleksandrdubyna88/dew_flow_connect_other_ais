@@ -12,7 +12,7 @@ namespace CoaiMcp.Runners.Vibe;
 /// session — create and restore alike — checks every pinned package out that way (<c>_session.py:359-368</c>); the
 /// checkouts are resolved as the plugin folders outright (<c>vibe/app_server/_plugins.py:421-423</c>, <c>:541-560</c>) and
 /// the servers they declare are connected before the session runs (<c>_plugins.py:204-213</c>: "where the declared servers
-/// are connected"), which is before <c>--enabled-tools</c> filters anything (research/RESULTS_vibe_confinement.md §6, §7). The
+/// are connected"), which is before <c>--enabled-tools</c> filters anything. The
 /// declarations are read from <c>mcp.json</c> (<c>vibe/core/plugins/_native.py:1661</c>), <c>.mcp.json</c>
 /// (<c>_claude.py:283</c>, <c>_codex.py:203</c>) and the foreign manifests' <c>mcpServers</c>/<c>hooks</c>/<c>lspServers</c>/
 /// <c>sessionStart</c> fields (<c>_claude.py:59-62</c>, <c>_codex.py:45-47</c>, <c>_kimi.py:56-58</c>; 2.26.1 keeps

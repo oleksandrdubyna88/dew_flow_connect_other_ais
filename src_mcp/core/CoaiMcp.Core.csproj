@@ -33,26 +33,26 @@
          the one list of ids, and a test fails when a file and that list disagree. -->
     <EmbeddedResource Include="..\..\shared\commands\*.md" LogicalName="CoaiMcp.Core.commands.%(Filename)%(Extension)" />
 
-    <!-- The completion-request dialects (PLAN_feature_review.md §4.10): how the local reviewer and the
+    <!-- The completion-request dialects: how the local reviewer and the
          `api` reviewer spell one request per endpoint family. Embedded for the reason the two above
          are, and ApiDialects refuses to load without the `local` and `openai` rows: a reviewer sent
          with a guessed body would spend a paid call to find out. The extension mirrors the NAMES
          (apiDialects.ts) and a test on each side is held to this file. -->
     <EmbeddedResource Include="..\..\shared\api-dialects.json" LogicalName="CoaiMcp.Core.api-dialects.json" />
 
-    <!-- The question consultant's capability table (PLAN_question_consultant.md, D3): per runtime ×
+    <!-- The question consultant's capability table (D3): per runtime ×
          capability what was MEASURED, each row citing its probe cells. Embedded for the reason the
          three above are; RuntimeCapabilities refuses a table that leaves a pair undecided, because a
          confinement decided by a default arm is the thing the table exists to end. The extension
          generates runtimeCapabilities.generated.ts from the same file. -->
     <EmbeddedResource Include="..\..\shared\runtime-capabilities.json" LogicalName="CoaiMcp.Core.runtime-capabilities.json" />
 
-    <!-- Which runtime serves which feature, and the efforts each accepts (PLAN_one_model_catalog.md D4).
+    <!-- Which runtime serves which feature, and the efforts each accepts (the "one model catalog" plan D4).
          The extension generates featureAvailability.generated.ts from the same file; FeatureAvailability
          refuses one whose lists name a runtime it does not declare. -->
     <EmbeddedResource Include="..\..\shared\feature-availability.json" LogicalName="CoaiMcp.Core.feature-availability.json" />
 
-    <!-- The question consultant's three shipped base prompts (PLAN_question_consultant.md, S2): id, title,
+    <!-- The question consultant's three shipped base prompts (S2): id, title,
          capability and text, embedded so a published binary always has a prompt to pair a row with and a
          default to restore to. The extension generates its copy from the same file (S4). -->
     <EmbeddedResource Include="..\..\shared\question-prompts.json" LogicalName="CoaiMcp.Core.question-prompts.json" />

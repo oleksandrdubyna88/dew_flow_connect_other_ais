@@ -6,7 +6,7 @@ import { panelState, withoutSeq } from './panelPageHarness';
 import { Node, runPageHtml } from './pageScriptHarness';
 
 /**
- * The Settings page, RUN (research/PLAN_one_model_catalog.md, E3.1): six tabs and their sub-tabs, one place held by
+ * The Settings page, RUN (E3.1): six tabs and their sub-tabs, one place held by
  * the host, and the one confirm dialog. Every assertion watches the page's own
  * script over nodes read OUT OF its own markup.
  */

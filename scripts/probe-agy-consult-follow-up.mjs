@@ -1,6 +1,6 @@
 // Probe: (a) which declared read tools a headless agy runs without a prompt, and (b) whether a denied
 // consultation, continued ONCE in prose on the same conversation, answers. PAID: every turn is a real agy turn.
-// Results: research/RESULTS_agy_consult_follow_up.md. The person's agy settings are never touched.
+// Results: the "agy consult follow up" measurement. The person's agy settings are never touched.
 //
 //   node scripts/probe-agy-consult-follow-up.mjs <agy> <scratch dir> <model> <out.json> <repeats> '<follow-up text>'
 //
@@ -11,7 +11,7 @@
 // QUESTION-ROW mode — two more arguments, '<root>' '<question>': the shape a question consultant's `question-disk`
 // row launches (`--add-dir <root>`, run FROM the root), turn 1 being the QUESTION itself rather than a forced command,
 // so what is measured is whether the model reaches for the shell on its own. No temp repository, no "tools" arm.
-// Results: research/RESULTS_agy_question_row_follow_up.md.
+// Results: the "agy question row follow up" measurement.
 import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

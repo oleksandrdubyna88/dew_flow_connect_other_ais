@@ -91,7 +91,7 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
     /// <summary>
     /// The outline of what EXISTS at <paramref name="headSha"/>: every file at head against the
     /// repository's empty tree, so every file is new and nothing is left out for being unchanged
-    /// (PLAN_question_consultant.md, A9 — what an api question row is shown of the code).
+    /// (A9 — what an api question row is shown of the code).
     /// </summary>
     /// <remarks>
     /// <para>The empty tree is asked of git (<c>hash-object -t tree</c> over no bytes) rather than spelled

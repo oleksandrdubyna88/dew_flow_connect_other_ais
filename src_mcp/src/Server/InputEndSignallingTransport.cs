@@ -4,7 +4,7 @@ using ModelContextProtocol.Protocol;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// A transport that tells the host its client left BEFORE the SDK finds out (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md).
+/// A transport that tells the host its client left BEFORE the SDK finds out.
 /// </summary>
 /// <remarks>
 /// <para>A client that closes stdin sends no signal, and the host's stopping token used to be cancelled only in <c>ServeAsync</c>'s

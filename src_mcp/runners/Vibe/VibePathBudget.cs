@@ -3,13 +3,11 @@ using CoaiMcp.Runners.Platform;
 namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
-/// How deep Vibe writes below its home, against the longest path the platform lets a process write (D2 of
-/// <c>research/PLAN_vibe_live_round_fixes.md</c>) — the one adapter for these numbers
-/// (<c>.agents/conventions/common/platform-limits.md</c> §1).
+/// How deep Vibe writes below its home, against the longest path the platform lets a process write — the one adapter for these numbers.
 /// </summary>
 /// <remarks>
 /// <para><b>Windows without long paths stops a FILE path at 259 characters</b> (a folder at 247), counted in UTF-16 units — probed
-/// 2026-10-15 with Vibe's own interpreter (research/RESULTS_vibe_confinement.md §27). The deepest path Vibe 2.26.1 writes below
+/// 2026-10-15 with Vibe's own interpreter. The deepest path Vibe 2.26.1 writes below
 /// its home is a session chunk's temporary file, <c>logs\session\unified\&lt;36&gt;\chunks\.&lt;64 hex&gt;.json.&lt;16 hex&gt;.tmp</c>,
 /// 156 characters: the persisted chunk (134) wrapped by Vibe's atomic write (22). So a home over <c>259 − 1 − 156 = 102</c>
 /// characters dies with <c>[Errno 2]</c> after the launch was paid for.</para>
@@ -67,7 +65,7 @@ public sealed record VibePathBudget(int FileLimit, int DeepestChild)
         FileLimit == 0 || length <= LongestHome
             ? string.Empty
             : $"the coai-owned Vibe home {home} is {length} characters long, and Vibe writes {DeepestChild} characters below it "
-              + $"(its session chunks, research/RESULTS_vibe_confinement.md §27) — {length + 1 + DeepestChild} is past Windows' "
+              + $"(its session chunks) — {length + 1 + DeepestChild} is past Windows' "
               + $"{FileLimit}-character path limit, so coai does not start Vibe on it; set \"Vibe homes folder\" in ConnectOtherAIs "
               + "(COAI_CONSULTANT_HOMES) to a shorter local folder of your own — coai keeps its Vibe homes under it, private to you";
 }

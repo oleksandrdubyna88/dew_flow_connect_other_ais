@@ -2,7 +2,7 @@
 
   <!--
     Package policy: bump to the latest STABLE release monthly, all at once, across the
-    dew_flow_* repositories (.agents/conventions/csharp/nuget-packages.md). Exceptions
+    dew_flow_* repositories. Exceptions
     are pinned below with the reason, because an exception without a reason gets bumped
     by the next person who runs the sweep.
   -->
@@ -35,9 +35,9 @@
          stays on; NU1903 is not suppressed. Licence: MIT. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 
-    <!-- The one logging stack, per .agents/conventions/common/logging-serilog.md.
+    <!-- The one logging stack.
          The console sink is our own AnsiConsoleSink (the packaged themes emit nothing
-         once stdout is redirected - measured, see the rule); only the core pipeline
+         once stdout is redirected - measured); only the core pipeline
          and the file sink come from packages. Apache-2.0. -->
     <!-- The rounds database: every round, every reviewer and every FINDING with what the caller
          decided about it, which no file in the data directory held before. Microsoft's own
@@ -80,7 +80,7 @@
   <ItemGroup>
     <!-- xUnit v3 on the native Microsoft Testing Platform: the test project builds into a
          self-contained runner executable. There is no VSTest testhost here, so `dotnet test`
-         aborts — run the executable (.agents/conventions/common/testing.md). -->
+         aborts — run the executable. -->
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
 
     <!-- The leftovers library (src_mcp/tests_leftovers) is not a test project, so it takes xUnit's extensibility core and

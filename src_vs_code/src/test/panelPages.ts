@@ -11,7 +11,7 @@ import { SURFACE_IDS, type SurfaceId } from '../panelSurface';
  * derived from `SURFACE_IDS`, and {@link pageOf} switches over the surface exhaustively — a surface
  * added without a page here is a compile error, not a page nobody scans.</p>
  *
- * <p><b>The Settings surface is the Settings page</b> (research/PLAN_one_model_catalog.md) — the only one since E5.1 step 5
+ * <p><b>The Settings surface is the Settings page</b> — the only one since E5.1 step 5
  * removed the page it replaced, so every test that read a section through the old page reads it there. Its body
  * draws every place at once, each pane hidden until the script shows one, so the page opened on Models holds the
  * markup of every place.</p>
@@ -31,7 +31,7 @@ export function pageOf(surface: SurfaceId, state: PanelState, nonce = 'n0nce', n
  * <p>A strict SUPERSET of what `panelHtml` returned while every section was in the sidebar, which is why
  * the tests that used it were moved onto this when ten sections moved to the Settings tab: a positive
  * assertion still finds what it looks for, and a negative one still scans everything that is drawn, so
- * neither can go vacuous for the section that left (`research/PLAN_settings_page.md`, M3).</p>
+ * neither can go vacuous for the section that left (M3).</p>
  */
 export function everyPageHtml(state: PanelState, nonce = 'n0nce', nowMs?: number): string {
   return SURFACE_IDS.map((surface) => pageOf(surface, state, nonce, nowMs)).join('\n');

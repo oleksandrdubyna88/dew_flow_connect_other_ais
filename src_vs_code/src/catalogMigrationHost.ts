@@ -10,7 +10,7 @@ import { CatalogTurns } from './catalogTurns';
 import { userChatPresets } from './modelKeys';
 
 /**
- * The host half of the move into the catalog (PLAN_one_model_catalog.md E1.3): read each settings layer, run
+ * The host half of the move into the catalog (the "one model catalog" plan E1.3): read each settings layer, run
  * the pure `migrateLayer`, write what it says in the order it says, and tell the person only what it LEFT —
  * a migration that went through changes nothing they can see, so it says nothing.
  *
@@ -38,13 +38,13 @@ let afterMigration: () => void = () => undefined;
 
 /**
  * Whether the installed coai-mcp ranks Bugz by runtime — asked per run, because the binary can be updated while the
- * window is open, and the Bugz model moves only for one that does (PLAN_one_model_catalog.md E2.1).
+ * window is open, and the Bugz model moves only for one that does (the "one model catalog" plan E2.1).
  */
 let bugzByRuntime: () => Promise<boolean> = () => Promise.resolve(false);
 
 /**
- * The one retry, then the one warning, of a move that met a key this window does not know yet
- * (research/PLAN_catalog_migration_waits_for_its_settings.md). Made on activation, disposed with the extension.
+ * The one retry, then the one warning, of a move that met a key this window does not know yet.
+ * Made on activation, disposed with the extension.
  */
 let wait: MigrationWait | undefined;
 

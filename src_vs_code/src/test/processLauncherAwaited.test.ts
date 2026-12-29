@@ -71,7 +71,7 @@ async function leftTheGroup(pid: number): Promise<boolean> {
   return false;
 }
 
-const SETSID = process.platform === 'linux' ? false : 'only Linux has a /proc to walk the parent chain through; elsewhere the group alone is signalled (module_extension.md, the stated limit)';
+const SETSID = process.platform === 'linux' ? false : 'only Linux has a /proc to walk the parent chain through; elsewhere the group alone is signalled (the stated limit)';
 
 test('a grandchild that called setsid, and so LEFT the group, is killed too', { skip: SETSID }, async () => {
   const child = launch('sh', ['-c', 'setsid sleep 300 & echo $!; wait']);

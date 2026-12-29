@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>
 /// The vault is a fake launcher answering <c>creds config</c> with a key; the endpoint is a real socket
 /// whose error bodies echo the request's <c>Authorization</c> header and a key-shaped token — the
-/// exact thing the plan round asked to see redacted (PLAN_feature_review.md §7.2, S1.2).
+/// exact thing the plan round asked to see redacted (S1.2).
 /// </remarks>
 public sealed class ProbeApiModeTests : IDisposable
 {

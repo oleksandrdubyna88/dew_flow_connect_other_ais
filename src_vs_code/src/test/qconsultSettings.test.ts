@@ -9,7 +9,7 @@ import {
 import { DEFAULTS, envBlock } from '../settingsShape';
 
 /**
- * The question consultant's eight settings (todo/PLAN_question_consultant.md, S4 acceptance 1).
+ * The question consultant's eight settings (S4 acceptance 1).
  *
  * <p>The server half shipped in S2/S3 (`QuestionConsultSettings`, `QuestionConsultReader`, the
  * `COAI_CONSASK_*` keys). What these pin is the seam: the panel's defaults ARE the server's, read out of the

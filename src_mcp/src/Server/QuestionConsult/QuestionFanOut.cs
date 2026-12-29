@@ -28,7 +28,7 @@ public sealed record FanOutInput(
     string Nonce);
 
 /// <summary>
-/// The fan-out (PLAN_question_consultant.md, §4 and S2): every active row admitted through the matrix,
+/// The fan-out: every active row admitted through the matrix,
 /// given what its capability allows and nothing more (D10), launched in PARALLEL under its own deadline
 /// — no scheduler cap, no repository lock (D6) — and persisted as it settles, so the sidebar sees
 /// per-model progress; a heartbeat every thirty seconds while anything runs (D14 d); the filesystem
@@ -221,7 +221,7 @@ public sealed class QuestionFanOut(
 
     /// <summary>
     /// An antigravity DISK row, able to ask coai to list and search its granted roots — it cannot do either itself in plan
-    /// mode (research/PLAN_agy_searches_through_coai.md, S2); every other row as it was.
+    /// mode (S2); every other row as it was.
     /// </summary>
     private static RowAdmission.Admitted WithLookup(RowAdmission.Admitted row) =>
         row.Runtime is AntigravityConsultant agy && row.Plan.Grant.Capability == Capability.Disk
@@ -361,13 +361,13 @@ public sealed class QuestionFanOut(
             DataDir = panel.DataDir,
             // A question row starts no MCP server either (issue #514).
             McpServersToSwitchOff = NoMcpServers.CodexConfigured(env),
-            // The row's fast mode, as for a reviewer (research/PLAN_fast_mode.md).
+            // The row's fast mode, as for a reviewer.
             Fast = provider.Fast,
             // Only KimiRuntime reads it: whether a sign-in folder on network storage may be used (DL6, coai.kimiAllowNetworkSignIn).
             KimiAllowNetworkSignIn = panel.KimiAllowNetworkSignIn,
         };
-        // The row's CLI effort and the local ceiling by the reviewers' own road (research/PLAN_one_model_catalog.md, C2;
-        // research/PLAN_local_effort_reaches_every_local_launch.md) — a local row's own effort, else the panel's; an api row's
+        // The row's CLI effort and the local ceiling by the reviewers' own road (the "one model catalog" plan, C2;
+        // the "local effort reaches every local launch" plan) — a local row's own effort, else the panel's; an api row's
         // are its module's, below.
         var told = RosterBuilder.WithLocalEngine(settings, provider, panel);
         if (row.Runtime is not ApiConsultant)

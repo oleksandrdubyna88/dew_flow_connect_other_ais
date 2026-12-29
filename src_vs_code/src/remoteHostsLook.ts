@@ -1,5 +1,5 @@
 /**
- * The look of a window at the hosts folder (F1 of `todo/PLAN_accounts_tab_follow_ups_after_r12.md`). Pure over its seams: no `vscode` import, so a
+ * The look of a window at the hosts folder. Pure over its seams: no `vscode` import, so a
  * unit test drives it with a fake timer.
  *
  * <p>Another window's write to the folder (a Stop, a Start, a withdrawal, an Allow, a refusal) fires no event in this window, and nothing watched the

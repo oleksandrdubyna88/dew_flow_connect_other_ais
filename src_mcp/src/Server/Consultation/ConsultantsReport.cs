@@ -121,7 +121,7 @@ public sealed record ConsultantAgyReport(string SettingsPath, string Snippet, st
 /// <c>consult</c> would refuse" and "probed" are three cases rather than a row of nullable members.
 /// </summary>
 /// <remarks>
-/// The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), finding I: the facts used to be
+/// The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), finding I: the facts used to be
 /// one record with five nullable members whose meaningful combinations nothing named.
 /// </remarks>
 public abstract record SurveyedConsultant(string CallerKind, ConsultPreflight Preflight)

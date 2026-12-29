@@ -128,7 +128,7 @@ public sealed class BothHalvesTests : IDisposable
     }
 
     // ------------------------------------------------------------------------------------------
-    // A comment, end to end (story 4.2 of PLAN_a_comment_crosses_the_machine_boundary.md).
+    // A comment, end to end.
     // ------------------------------------------------------------------------------------------
 
     /// <summary>What a person wrote here is what the server holds, and the pair is marked sent.</summary>

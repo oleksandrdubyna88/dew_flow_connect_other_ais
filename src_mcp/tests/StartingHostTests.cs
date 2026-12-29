@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The background start behind <c>initialize</c> (<c>todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md</c>, D2):
+/// The background start behind <c>initialize</c> (D2):
 /// a call waits for it without a thread and is served by what it built, a failure is a failure of its own type, a stop is
 /// not one, and the sweeper beats only after a successful start. The real-binary order is
 /// <see cref="TheServerAnswersInitializeAtOnceTests"/>.

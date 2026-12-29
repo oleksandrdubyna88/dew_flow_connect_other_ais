@@ -13,7 +13,7 @@ import { cardResetLine } from './statedReset';
 import type { Vendor } from './vendors';
 
 /**
- * The Models tab of the Settings page (research/PLAN_one_model_catalog.md E3.2): every model this side can use, added
+ * The Models tab of the Settings page (the "one model catalog" plan E3.2): every model this side can use, added
  * once — the toolbar, the three filter rows, and one card per catalog row.
  *
  * <p>The filters live in the page (`catalogPageScript.ts` reads the cards' `data-*` and keeps the choice in the webview's
@@ -97,7 +97,7 @@ export function modelsTabHtml(shown: PanelState): string {
     firstSeen: state.firstSeen ?? {}, now,
     roundsLine: cardRoundsLine(state.roundsSnapshot, row.id),
     resetLine: cardResetLine(state.roundsSnapshot, row.id),
-    // The vendor's own gauge (story 6.2 of research/PLAN_every_round_is_counted.md), from the cached catalogs and answer.
+    // The vendor's own gauge, from the cached catalogs and answer.
     gaugeLines: cardGaugeLines(row, teamServers, state.roundsSnapshot, now),
   }));
 

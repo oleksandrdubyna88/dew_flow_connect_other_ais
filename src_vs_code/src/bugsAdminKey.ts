@@ -94,7 +94,7 @@ export interface Secrets {
 }
 
 /**
- * The name a key is filed under: its kind and the server that issued it (research/PLAN_bugz_keys_per_server.md).
+ * The name a key is filed under: its kind and the server that issued it.
  *
  * <p>`coai.bugzServer` is a per-side setting, and a key filed under one fixed name was sent to whichever server a side
  * named — so a host that never issued it received it, and could replay it against the one that did. The server is

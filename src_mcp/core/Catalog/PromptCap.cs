@@ -2,7 +2,7 @@ namespace CoaiMcp.Core.Catalog;
 
 /// <summary>
 /// A row's prompt cap — the most its reviewer is sent in a first prompt, as the operator wrote it in whole KiB
-/// (<c>maxPromptKib</c>; research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md D1, D2). An operator's number, never a
+/// (<c>maxPromptKib</c>; the "a reviewer is not sent more than it can read" plan D1, D2). An operator's number, never a
 /// model capability the product guesses: there is no default, and <see cref="None"/> is "no cap", as it has always been.
 /// </summary>
 /// <remarks>

@@ -5,8 +5,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// An MCP client's launch of <c>coai-mcp</c> (serve) never creates a NAMED data folder that is confirmed absent
-/// (research/PLAN_names_and_a_missing_root.md, story 3.2). It used to make it at once — the file logger under
+/// An MCP client's launch of <c>coai-mcp</c> (serve) never creates a NAMED data folder that is confirmed absent.
+/// It used to make it at once — the file logger under
 /// <c>&lt;data&gt;/logs</c>, then the run marker, the notices ledger, the start's sweeps and the consultants survey.
 /// </summary>
 /// <remarks>

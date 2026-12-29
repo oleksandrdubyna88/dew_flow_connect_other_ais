@@ -8,7 +8,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// A round's own scratch folder, deleted when the round ends: the sanitised snapshot of its tree for a runtime that asks
-/// for one (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>) and the coai-owned homes its Vibe (D17) and Kimi (D19) reviewers run on.
+/// for one and the coai-owned homes its Vibe (D17) and Kimi (D19) reviewers run on.
 /// </summary>
 /// <remarks>
 /// <para><b>A <c>coai-answers-*</c> folder under the temp directory</b>, so a crash leaves nothing the six-hour scratch
@@ -95,7 +95,7 @@ internal sealed class RoundScratch : IDisposable
 
     /// <summary>
     /// A folder this round made that is ALWAYS empty (<c>coai-repair-</c>, <c>coai-noworkspace-</c>; D4 of
-    /// <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>): <see cref="Dispose"/> removes it by this path, NON-recursive, only when it is
+    /// the "suite is deterministic and leaves no temp" plan): <see cref="Dispose"/> removes it by this path, NON-recursive, only when it is
     /// empty. <see cref="None"/> takes nothing — it is one static object shared by every scratch-less build, so a list on it would grow for ever.
     /// </summary>
     public void Owns(string folder)
@@ -185,7 +185,7 @@ internal sealed class RoundScratch : IDisposable
     }
 
     /// <summary>
-    /// D19's order for the Kimi homes this scratch KNOWS it holds (E4.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, S4.15): every
+    /// D19's order for the Kimi homes this scratch KNOWS it holds (S4.15): every
     /// <c>kh-*</c> home has its <c>credentials</c> junction removed by its own name, the person's folder verified, under no live tree — BEFORE the
     /// shared deleter, which then meets no link. A stop is noted and the scratch is KEPT whole (the sweep's rule, <c>ConsultantHomeSweep</c>):
     /// deleting "the rest" would unlink the junction under a Kimi that is still running — its next refresh would write the rotated token into a

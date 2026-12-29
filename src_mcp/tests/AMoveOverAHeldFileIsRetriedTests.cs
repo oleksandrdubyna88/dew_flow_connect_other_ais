@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S24 of <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c> (E3, C18's product side): a move over a file a
+/// S24 of the "suite is deterministic and leaves no temp" plan (E3, C18's product side): a move over a file a
 /// reader holds open is refused by Windows with <see cref="UnauthorizedAccessException"/> — never <see cref="IOException"/>
 /// (measured 2026-10-20, every share mode of the holder) — and <see cref="AtomicFile"/> retries it inside a short window.
 /// </summary>

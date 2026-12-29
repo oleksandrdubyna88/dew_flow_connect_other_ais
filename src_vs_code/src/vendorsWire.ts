@@ -10,7 +10,7 @@ import { Vendor } from './vendors';
 
 /**
  * The reviewer rows as they CROSS to coai-mcp — `COAI_VENDORS` — split from `vendors.ts`, which keeps the
- * row and its parsing (PLAN_one_model_catalog.md E1.1: the row grows, and the file was at the 800-line
+ * row and its parsing (the "one model catalog" plan E1.1: the row grows, and the file was at the 800-line
  * limit). A whitelist of fields, never the stored row: a field the row gains crosses only when a line
  * here says so.
  */
@@ -27,7 +27,7 @@ export interface WirePrice {
 }
 
 /**
- * What an `api` row charges, as the server is to price it (PLAN_feature_review.md S3.7) — or nothing.
+ * What an `api` row charges, as the server is to price it (the "feature review" plan S3.7) — or nothing.
  *
  * <p><b>A typed rate wins, field by field</b>, over the looked-up one — the rule the card and the
  * spending tab already follow. The long-context tier comes only from the list, and only while nothing
@@ -116,7 +116,7 @@ function crossesTo(v: Vendor, installedServerVersion: string): boolean {
 
 /**
  * ONE row as `COAI_VENDORS` writes it — the one field list, also what a consultant entry and a question row carry as
- * `row` (research/PLAN_one_model_catalog.md, C2) and what `--check-model` is handed. A field the wire gains is gained by all.
+ * `row` (C2) and what `--check-model` is handed. A field the wire gains is gained by all.
  */
 export function rowOnTheWire(
   v: Vendor,
@@ -130,7 +130,7 @@ export function rowOnTheWire(
     runtime: v.runtime,
     model: v.model,
     baseUrl: v.baseUrl,
-    // THIS side's CLI (research/PLAN_paths_per_side.md E1.2, E3.1): the row's per-side value when one was saved for this
+    // THIS side's CLI (the "paths per side" plan E1.2, E3.1): the row's per-side value when one was saved for this
     // family, else the legacy value — which, spelled for the other OS, crosses as empty, so the server looks the
     // runtime's CLI up on PATH instead of probing a file that is the other side's. One string, whatever the server's age.
     executablePath: pathForThisSide(v, side).path,
@@ -149,7 +149,7 @@ export function rowOnTheWire(
 }
 
 /**
- * A row's fast mode, to a binary that lists `fastMode` (research/PLAN_fast_mode.md) — and to no other, which would skip the
+ * A row's fast mode, to a binary that lists `fastMode` — and to no other, which would skip the
  * member while the card said it was set. Off crosses as nothing: the binary's own default is Off.
  */
 function fastOnTheWire(v: Vendor, features: readonly string[]): { fast?: 'on' | 'cli' } {
@@ -157,7 +157,7 @@ function fastOnTheWire(v: Vendor, features: readonly string[]): { fast?: 'on' | 
 }
 
 /**
- * An api row's stream switch, to a binary that lists `apiStream` (research/PLAN_api_streaming.md) — and to no other: an older
+ * An api row's stream switch, to a binary that lists `apiStream` — and to no other: an older
  * binary skips the member, so the card would say "streamed" over a call that is not. Only when on.
  */
 function streamOnTheWire(v: Vendor, features: readonly string[]): { stream?: true } {
@@ -186,7 +186,7 @@ function maxPromptOnTheWire(v: Vendor, features: readonly string[]): { maxPrompt
 }
 
 /**
- * A row's system prompt, to a binary that lists `systemPrompt` (`--features`; PLAN_one_model_catalog.md E2.2) — and to
+ * A row's system prompt, to a binary that lists `systemPrompt` (`--features`; the "one model catalog" plan E2.2) — and to
  * no other: an older binary skips a member it does not know, so the prompt would silently do nothing there. Held
  * back, the card can say it is not sent.
  */

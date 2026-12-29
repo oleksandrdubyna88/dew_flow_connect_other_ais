@@ -2,7 +2,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// How often a serving process does its background work — the two settings an idle server's cost depends on
-/// (<c>todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md</c>, 2026-10-06).
+/// (2026-10-06).
 /// </summary>
 /// <param name="SweepEvery">
 /// <c>COAI_SWEEP_SECONDS</c>, default 60: the beat that closes idle consultations and retires old records. Clamped to

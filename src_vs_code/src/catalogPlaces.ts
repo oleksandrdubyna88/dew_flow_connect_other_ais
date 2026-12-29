@@ -1,5 +1,5 @@
 /**
- * Where the Settings page can open (research/PLAN_one_model_catalog.md, E3.1; D11): tabs, their sub-tabs, and a place
+ * Where the Settings page can open (E3.1; D11): tabs, their sub-tabs, and a place
  * for every id the old page answered to.
  *
  * <p>A PLACE is `tab` or `tab/sub` — the one string the host holds and the page's script opens, so a deep link names a
@@ -19,12 +19,12 @@ export interface CatalogTab {
   readonly subs: readonly CatalogSub[];
   /**
    * The id of an EMBEDDED page this tab shows (`pages/<module>.ts`, bundled to `dist/pages/<module>.js`): the pane is an empty root, and the page's script is loaded and mounted
-   * when the tab is first shown, never with the Settings page (research/PLAN_settings_tabs.md, D1). A tab with a module has no sub-tabs.
+   * when the tab is first shown, never with the Settings page (D1). A tab with a module has no sub-tabs.
    */
   readonly module?: string;
 }
 
-/** The tabs, in the order the redesign gave them (research/PLAN_one_model_catalog.md, E3). */
+/** The tabs, in the order the redesign gave them (E3).*/
 export const CATALOG_TABS: readonly CatalogTab[] = [
   { id: 'models', label: 'Models', subs: [] },
   {

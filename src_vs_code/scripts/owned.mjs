@@ -1,35 +1,33 @@
 /**
- * The ONE module of this repository that holds the leftovers token for Node (E5 S2-B, plan D3): the mounted `owned.mjs` bound to `coai`, and the mounted
- * reference sweep bound to the same token. Every other script imports from HERE; nothing else writes the token. E5 S4 added the owned RUN FOLDER of a runner
- * or an entry script (`beginOwnedRun`) and the owned SCRATCH of a probe (`ownedScratch`): both through the reference's `ownedDir`, never a folder made here.
+ * The ONE module of this repository that holds the leftovers token for Node (E5 S2-B, plan D3): `./leftovers/owned.mjs` bound to `coai`, and the
+ * sweep beside it bound to the same token. Every other script imports from HERE; nothing else writes the token. E5 S4 added the owned RUN FOLDER of a runner
+ * or an entry script (`beginOwnedRun`) and the owned SCRATCH of a probe (`ownedScratch`): both through `ownedDir`, never a folder made here.
  *
- * A missing mount throws at LOAD (the static import below): a caller that wants a controlled exit imports this module inside its own `try`
- * (`run-tests.mjs` `loadOwned`, `scripts/run-lib-tests.mjs`) and says `git submodule update --init .agents/conventions`.
+ * A helper that cannot be loaded throws at LOAD (the static import below): a caller that wants a controlled exit imports this module inside its own
+ * `try` (`run-tests.mjs` `loadOwned`, `scripts/run-lib-tests.mjs`) and says so in one line.
  *
  * This module imports `node:` modules and repository files only: the `windows` CI job runs the sweep's test file without `npm ci` (L5 pins that).
  */
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ownedFor } from '../../.agents/conventions/tools/lib/owned.mjs';
+import { ownedFor } from './leftovers/owned.mjs';
 import guard from './runFolderGuard.cjs';
 
 /** Rule §1: this repository's token — written ONCE in Node, here. */
 export const REPO_TOKEN = 'coai';
 
-/** The `repository` column of the `coai` row of the rule's `## Tokens` table: what the guard's identity check reads. */
+/** What this token names, for a message about another repository's folder. */
 export const REPO_ROW = 'the multi-model review extension and server';
 
-/** The mounted helper bound to this repository's token. */
+/** The helper bound to this repository's token. */
 export const owned = ownedFor({ token: REPO_TOKEN, row: REPO_ROW });
 export { REPO_TOKEN as token };
 
-const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const SWEEP_MODULE = path.join(REPO_ROOT, '.agents', 'conventions', 'tools', 'lib', 'leftovers-sweep.mjs');
+const SWEEP_MODULE = fileURLToPath(new URL('./leftovers/leftovers-sweep.mjs', import.meta.url));
 
 /**
- * The mounted reference's `sweepLeftovers` with THIS repository's token bound AFTER the caller's options (F23), so nothing a caller passes can override it.
+ * The start-of-run `sweepLeftovers` with THIS repository's token bound AFTER the caller's options (F23), so nothing a caller passes can override it.
  * Loaded by file URL in its own step: a load failure is the caller's ONE line and no sweep, never a failed run. `importer` is the seam of the test that
  * hands in a recording sweep.
  */
@@ -42,7 +40,7 @@ export async function loadStartOfRunSweep({ importer = (href) => import(href) } 
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
-// The owned run folder (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 6.1; the contract is `common/test-leftovers.md` §2 and the detail §3).
+// The owned run folder (the owned-temp contract §2 and §3, `leftovers/owned.mjs`).
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
 /** The self-test seam shared with the C# runner: a value makes the run FAIL (never pass). Any other value is ignored. */

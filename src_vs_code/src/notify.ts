@@ -15,7 +15,7 @@ import { askPerson } from './personWait';
  * and no durable record of any of them, and on 2026-09-16 that cost ninety minutes: a
  * settings-mirror stand-down warned once, nobody saw it, and eleven code rounds ran against a role
  * deleted thirty-eight minutes earlier. Plan:
- * `todo/PLAN_every_message_is_written_down.md`; the pure half is `notice.ts`.</p>
+ * the "every message is written down" plan; the pure half is `notice.ts`.</p>
  *
  * <h2>Two doors, because awaiting a toast inside a lock is a deadlock</h2>
  *
@@ -275,7 +275,7 @@ export async function notifyOnce(notice: Notice): Promise<void> {
  * Record every occurrence; show — with its button — only the first of each `(code, subject)` in this run, and react to
  * the button without making the caller wait.
  *
- * <p>`notifyOnce`'s once-per-run and `notifyThen`'s button, in one door (research/PLAN_paths_per_side.md E5.3): the notice
+ * <p>`notifyOnce`'s once-per-run and `notifyThen`'s button, in one door (the "paths per side" plan E5.3): the notice
  * about a missing path is raised at every start and again whenever the paths or the disk's answers change, and it
  * offers **Open in Settings**. A once-guard at the call site would be the fourth copy of the guard this funnel exists to
  * hold once; a `notifyThen` would toast on every refresh. The answer is recorded against the first record as

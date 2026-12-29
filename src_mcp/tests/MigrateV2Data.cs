@@ -66,7 +66,7 @@ internal static class MigrateV2Data
     }
 
     /// <summary>
-    /// The fixtures were written on Linux, where a session's file is named by a key that keeps the case of the document or plan path (<c>todo/PLAN_the_cart.md</c>). On
+    /// The fixtures were written on Linux, where a session's file is named by a key that keeps the case of the document or plan path. On
     /// Windows the same key is folded to lower case (<see cref="CoaiMcp.Core.Rounds.DocumentId.KeyOf"/> — one file there), so the store looks for another file name. The file is
     /// moved to the name THIS platform's store gives that session, which is where a person's own session would be; its content is not touched.
     /// </summary>

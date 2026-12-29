@@ -1,6 +1,6 @@
 /**
- * What the move into the catalog does while this window does not know a key it writes
- * (research/PLAN_catalog_migration_waits_for_its_settings.md): try once more, and then say so.
+ * What the move into the catalog does while this window does not know a key it writes:
+ * try once more, and then say so.
  *
  * <p>VS Code can update an extension in place, before it activates, and the window's settings registry may not hold
  * the new version's keys yet — a write to one is refused. Whether the registry catches up without a reload is VS Code's

@@ -152,7 +152,7 @@ export function chatRead(config: vscode.WorkspaceConfiguration): ConfigReader {
 }
 
 /**
- * The chat's models (PLAN_one_model_catalog.md E4.6a): this side's catalog rows ticked Chat, and a preset only while
+ * The chat's models (the "one model catalog" plan E4.6a): this side's catalog rows ticked Chat, and a preset only while
  * the move has not taken it (`chatCatalogModels.ts`). Every chat path reads its models here, so it is the one switch.
  */
 export function savedModels(config: vscode.WorkspaceConfiguration): readonly ModelPreset[] {
@@ -206,7 +206,7 @@ export function savedPick(config: vscode.WorkspaceConfiguration, saved: string):
 }
 
 /**
- * The pair a resumed conversation opens on (PLAN_one_model_catalog.md E4.6a): the row its record names while that row
+ * The pair a resumed conversation opens on (the "one model catalog" plan E4.6a): the row its record names while that row
  * is offered, else `savedPick`'s reading — an old preset id followed through this side's record of moved presets first.
  */
 export function resumedPickFor(config: vscode.WorkspaceConfiguration, providerId: string, modelId: string): LegacyPick {

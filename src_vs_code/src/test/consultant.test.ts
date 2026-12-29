@@ -38,7 +38,7 @@ function vendor(id: string, runtime: Runtime = 'codex', enabled = true): Vendor 
 const reader = (stored: Record<string, unknown>) => (section: string): unknown => stored[section];
 
 // ---------------------------------------------------------------------------------------------
-// A legacy entry resolves into a definition when it is READ (PLAN_the_consultant_has_its_own_vendors, A1)
+// A legacy entry resolves into a definition when it is READ (A1)
 
 /** A `coai.vendors` row as `settings.json` holds it — `vendorsFrom` fills in the rest. */
 const LUNA_ROW = { id: 'codex', runtime: 'codex', model: 'gpt-5.6-luna' };
@@ -54,7 +54,7 @@ const LUNA_ROW = { id: 'codex', runtime: 'codex', model: 'gpt-5.6-luna' };
 // with the same id — that row's runtime, endpoint and CLI path — with the entry's model, exactly as
 // it did for the legacy pair; a definition whose id had no row was refused "not configured". So the
 // wire now carries what the panel resolved, and `consultantSkewNote` says what an older server does
-// with it. The replies are recorded verbatim in `research/module_server.md` under B4.
+// with it. The replies are recorded verbatim in the server module notes under B4.
 
 /** What `COAI_CONSULTANTS` carries, parsed — one map, as the server reads it. */
 function wire(stored: Record<string, unknown>): Record<string, unknown> {
@@ -91,7 +91,7 @@ test('an UNAVAILABLE entry travels RAW — vendor and model, no runtime — so t
 // The skew note — what an older server does with a definition, said while one is installed
 
 // ---------------------------------------------------------------------------------------------
-// The consultant-runtime gate (E5.7 of todo/PLAN_vibe_and_kimi_runtimes_E5.md): a NOTE, never a withheld entry
+// The consultant-runtime gate: a NOTE, never a withheld entry
 
 // ---------------------------------------------------------------------------------------------
 // What a changed control writes

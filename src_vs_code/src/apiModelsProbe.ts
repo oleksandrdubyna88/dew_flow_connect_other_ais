@@ -4,7 +4,7 @@ import { capture } from './versionProbe';
 
 /**
  * Asking an endpoint which models a vault key can call — through `coai-mcp --probe-api`, never from
- * here (PLAN_feature_review.md S3.6).
+ * here (the "feature review" plan S3.6).
  *
  * <p><b>Why the server asks and this side does not.</b> The key is in the vault, and the vault is read
  * by the server; this extension never holds one. The probe's own `GET /models` is the call — one HTTP

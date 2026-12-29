@@ -13,7 +13,7 @@ namespace CoaiMcp.Server;
 /// <para>A member a release removes or renames does not leave the files that hold it: an older file still spells the old name,
 /// this build does not know it, and the bag would carry it for ever. Naming it here makes the save drop it. A rename matters
 /// most — the old name in old files becomes a bag entry while the new property starts empty.</para>
-/// <para><b>Empty today.</b> The rule is in <c>research/module_server.md</c> § Persistence: a release that removes or renames a
+/// <para><b>Empty today.</b> The rule is in the server module notes § Persistence: a release that removes or renames a
 /// member of a bagged type adds the old name here and to the member list of
 /// <c>EveryBaggedTypesMembers_AreTheListedOnesOrRetired</c>, in the same commit — that test fails the release until it does.</para>
 /// </remarks>

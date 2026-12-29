@@ -57,9 +57,9 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
                 "--print=",
                 "--input-format", "stream-json",
                 "--output-format", "stream-json",
-                // Plan mode does NOT make the tree read-only — agy wrote inside its --add-dir root in plan mode
-                // (research/RESULTS_agy_searches_through_coai.md §3). What does is the reader agent and its hook, from
-                // the folder they live in (AntigravityReadOnly; research/RESULTS_agy_write_block.md).
+                // Plan mode does NOT make the tree read-only — agy wrote inside its --add-dir root in plan mode.
+                // What does is the reader agent and its hook, from
+                // the folder they live in (AntigravityReadOnly).
                 "--mode", "plan",
                 .. AntigravityReadOnly.AgentArguments,
                 "--json-schema", schemaFilePath,
@@ -198,7 +198,7 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
 /// (<c>AntigravityConsultant</c> — its prompt line, its denials and its continuation). The translator
 /// reached the point of needing this on the day the Gemini CLI was retired, and the tempting move was a
 /// second NDJSON line beside a second parser: that is how the two would have drifted. One shape, one
-/// parser — and, since epic 1 of PLAN_the_consultant_works_on_every_vendor.md, one continuation.
+/// parser — and, since epic 1 of the "consultant works on every vendor" plan, one continuation.
 /// </remarks>
 public static class AntigravityStream
 {
@@ -226,10 +226,10 @@ public static class AntigravityStream
     /// <remarks>
     /// <para>Windows: <c>%LOCALAPPDATA%\agy\bin\agy.exe</c>, where <c>install.ps1</c> puts it. Linux and WSL:
     /// <c>$HOME/.local/bin/agy</c>, where Google's <c>install.sh</c> puts it — the binary every WSL cell of the
-    /// 2026-10-02 measurements ran (research/RESULTS_agy_allow_rule.md). A server started by an editor, or by a
+    /// 2026-10-02 measurements ran. A server started by an editor, or by a
     /// session that began before the installer ran, has a PATH without <c>~/.local/bin</c>, and bare <c>agy</c>
     /// then fails to start although the CLI is right there (E3.3 of
-    /// PLAN_the_consultant_works_on_every_vendor.md). An <c>agy</c> the PATH already has WINS
+    /// the "consultant works on every vendor" plan). An <c>agy</c> the PATH already has WINS
     /// (<see cref="ExecutableResolver.OnPosixPath"/>): the home bin is the fallback for a PATH with none, never an
     /// override of the person's own install (epic 3's code round).</para>
     /// <para>macOS gets no guess: the same script supports it, but nothing here has run agy on a Mac, and a path
@@ -297,7 +297,7 @@ public static class AntigravityStream
     /// </summary>
     /// <remarks>
     /// <para>Extracted from the reviewer's #504 follow-up when the consultant needed the identical move
-    /// (PLAN_the_consultant_works_on_every_vendor.md, E1.2). The difference that made it a function rather
+    /// (E1.2). The difference that made it a function rather
     /// than a second copy: a consultation's later turn ALREADY carries <c>--conversation</c>, because it
     /// resumes the vendor's own thread, and appending a second flag gave the CLI two ids to choose between —
     /// which one agy honours was never measured, and nothing here should depend on it. So an existing value
@@ -354,7 +354,7 @@ public static class AntigravityStream
     /// <c>read_url</c> — read as JSON, in the order given; empty when nothing was denied.
     /// </summary>
     /// <remarks>
-    /// <para>Measured 2026-10-02 (research/RESULTS_agy_allow_rule.md, RESULTS_agy_consult_follow_up.md):
+    /// <para>Measured 2026-10-02:
     /// the list carries agy's PERMISSION words, not tool names — a denied <c>run_command</c> is
     /// <c>{"action":"command","display_name":"RunCommand"}</c>. And a denied step can report
     /// <c>state: DONE</c>, so step state is never read: this list is the stream's own verdict.</para>

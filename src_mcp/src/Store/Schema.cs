@@ -235,7 +235,7 @@ internal static class Schema
     /// <para>An accepted finding is a defect a person confirmed, and the collector turns those into
     /// anonymous before/after pairs. These four columns are what it may not lose: WHICH run looked
     /// at a finding, what it concluded, why it concluded that, and the commit it found the fix in.
-    /// See <c>research/PLAN_a_corpus_of_real_defects.md</c>.</para>
+    /// See the "a corpus of real defects" plan.</para>
     /// <para><b><c>collect_state</c> is text and not a flag</b>, and that is the load-bearing choice.
     /// A boolean says only "looked at", so the first run consumes every finding it saw and a second
     /// run — with a better prompt, a wider language set, a repaired walk — can never see them again.
@@ -413,7 +413,7 @@ internal static class Schema
     /// the operator's decision of 2026-09-18: it crosses with the pair on <c>/ingest/commented</c>,
     /// unanonymised. Empty is "no comment", which is why it is <c>NOT NULL DEFAULT ''</c> rather than
     /// nullable — every pair already here reads back as having none, and no reader needs a null
-    /// check. (<c>PLAN_a_comment_crosses_the_machine_boundary.md</c>, decision 4.)</para>
+    /// check. (decision 4.)</para>
     /// <para><b><c>comment_lost</c> is the server's sentence when the words did NOT land</b> although
     /// the pair did: somebody else's comment was there first, the pair had already been promoted, or
     /// the text was changed here while it was being sent. Without it the pair is marked sent and the
@@ -447,7 +447,7 @@ internal static class Schema
         """;
 
     /// <summary>
-    /// Step 15: the consultation cadence (<c>research/PLAN_consult_on_a_cadence.md</c>) — which epic a round was
+    /// Step 15: the consultation cadence — which epic a round was
     /// for and what the cadence said about it, and what a consultation was FOR.
     /// </summary>
     /// <remarks>
@@ -484,7 +484,7 @@ internal static class Schema
         """;
 
     /// <summary>
-    /// Step 17: the question consultant (<c>todo/PLAN_question_consultant.md</c>, S2) — one row per
+    /// Step 17: the question consultant (S2) — one row per
     /// question an AI put to the consultants before it asked the person, and one row per model row
     /// that answered it.
     /// </summary>
@@ -554,7 +554,7 @@ internal static class Schema
 
     /// <summary>
     /// Step 19: why a consultation turn FAILED — the classified kind, its cure, and where the transcript was
-    /// kept (epic 2 of PLAN_the_consultant_works_on_every_vendor.md).
+    /// kept.
     /// </summary>
     /// <remarks>
     /// <para>Until this step a failed consultation's row said only its status and a sentence; the log page
@@ -576,13 +576,12 @@ internal static class Schema
         """;
 
     /// <summary>
-    /// Step 20: which MODEL each reviewer launch ran, and the index the round counter joins on
-    /// (<c>research/PLAN_every_round_is_counted.md</c>, story 2.1).
+    /// Step 20: which MODEL each reviewer launch ran, and the index the round counter joins on.
     /// </summary>
     /// <remarks>
     /// <para>The reviewers table recorded the provider and the role and never the model, so no count
     /// could say that the Gemini row's step to <c>flash-medium</c> on 2026-10-02 is where its weekly
-    /// quota started running out (<c>research/RESULTS_what_spends_the_subscription_2026-10-09.md</c>).
+    /// quota started running out.
     /// <c>ReviewerState.Model</c> has carried it in the session file since the log named the model; this
     /// is the projection catching up. <b>Empty means "not recorded"</b> — every row written before this
     /// step, and a reviewer that ran with no model named — and <c>--round-counts</c> leaves such rows out
@@ -602,7 +601,7 @@ internal static class Schema
         """;
 
     /// <summary>
-    /// Step 21: the round's identity across the wire (<c>research/PLAN_every_round_is_counted.md</c>, story 4.1).
+    /// Step 21: the round's identity across the wire.
     /// </summary>
     /// <remarks>
     /// <para>Thirty-two hex characters the engine mints when a round starts (<c>RoundKeys</c>), carried by every launch of
@@ -619,7 +618,7 @@ internal static class Schema
 
     /// <summary>
     /// Step 22: what a code round CHANGED — its size by scope, coverage and kind — and the effort each reviewer applied
-    /// (<c>research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E2.md</c>, story E2.S3, contract C2).
+    /// (contract C2).
     /// </summary>
     /// <remarks>
     /// <para><c>round_changes</c> holds one row per (scope, coverage, kind) cell that has at least one file; no path is
@@ -655,7 +654,7 @@ internal static class Schema
 
     /// <summary>
     /// Step 23: what a PLAN round reviewed — where its text came from, the commit, the blob and the id of the text sent
-    /// (<c>todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md</c>, story E2.S1, contract C1).
+    /// (contract C1).
     /// </summary>
     /// <remarks>
     /// <para><c>rounds.plan_source</c> holds the JSON of the round's <c>PlanSource</c>, written through
@@ -671,8 +670,7 @@ internal static class Schema
         """;
 
     /// <summary>
-    /// Step 24: who wrote the code a round reviewed — the authors snapshot as a table and as columns
-    /// (<c>research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E5.md</c>, story E5.S2).
+    /// Step 24: who wrote the code a round reviewed — the authors snapshot as a table and as columns.
     /// </summary>
     /// <remarks>
     /// <para><c>round_authors</c> holds one row per row of the round's snapshot: who (<c>main</c> | <c>subagent</c>), the agent's opaque id
@@ -688,7 +686,7 @@ internal static class Schema
     /// <para>Appended, never inserted, for the reason step 20 records; a reader opened read-only (<c>--round-counts</c>, <c>--log</c>) runs no
     /// step and asks the schema whether a column is there. An OLDER server runs none of this, its upsert names none of these columns and it
     /// never touches <c>round_authors</c>: what it re-saves leaves the projected authors where they are (its session-file save does drop the
-    /// snapshot — the limit <c>research/module_server.md</c> states).</para>
+    /// snapshot — the limit the server module notes states).</para>
     /// </remarks>
     internal const string TheRoundsAuthors = """
         CREATE TABLE IF NOT EXISTS round_authors (

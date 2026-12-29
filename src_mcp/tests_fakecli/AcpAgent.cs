@@ -60,8 +60,8 @@ namespace CoaiMcp.FakeCli;
 /// }
 /// </code>
 /// <para>Deliberately dumb, like the rest of this stand-in: it answers what the client sends and does what the
-/// script says; it holds no opinion about the protocol beyond the shapes the real agent was measured to use
-/// (research/RESULTS_kimi_confinement.md §2).</para>
+/// script says; it holds no opinion about the protocol beyond the shapes the real agent was measured to use.
+/// </para>
 /// </remarks>
 internal static class AcpAgent
 {

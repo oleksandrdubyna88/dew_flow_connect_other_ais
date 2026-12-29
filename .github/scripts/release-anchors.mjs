@@ -8,7 +8,7 @@
 //         the commit, what it touches, and the command that puts the tag back.
 // Exit 2  the configuration or git could not be read. A check that cannot look must not pass.
 //
-// WHY THIS EXISTS (research/PLAN_the_release_guards_contradict.md, 2026-09-26): release-please counts a
+// WHY THIS EXISTS (2026-09-26): release-please counts a
 // line's next release from its tag, and it finds that commit INSIDE the list of commits touching the
 // line's package (`commitsAfterSha(splitCommits[path], releaseSha)` in its src/manifest.ts). A tag on a
 // commit that touches nothing there is not in that list, so the search answers -1 and EVERY commit of

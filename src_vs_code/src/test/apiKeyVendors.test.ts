@@ -8,7 +8,7 @@ import { vendorsFrom } from '../vendors';
 import { vendorsEnv } from '../vendorsWire';
 
 /**
- * S3.6 of PLAN_feature_review.md: the vault's keys are vendors in "Add a reviewer".
+ * S3.6 of the "feature review" plan: the vault's keys are vendors in "Add a reviewer".
  *
  * <p>The operator's words: list every provider that is available, plus one entry per key name in the
  * vault's config entry, shown with a leading `!` because it is an API key — `!grok`, `!qwen`. The

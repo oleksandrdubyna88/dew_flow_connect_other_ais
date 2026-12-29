@@ -3,7 +3,7 @@ import { asOfWords, conflictWords, notIncludedWords, storeLabel } from './storeW
 
 /**
  * The sentence under the Rounds heading: which store was counted, which were counted together, and which were not (E6.S4 of
- * todo/PLAN_the_round_counter_tail_E6.md). Pure.
+ * the "round counter tail E6" plan). Pure.
  *
  * <p>Three shapes. An answer that names no stores (an older coai-mcp, the plain `--round-counts`) keeps today's sentence — this
  * side's store only, and any other installation's store known to exist as *not included*. A merged answer of two stores or more

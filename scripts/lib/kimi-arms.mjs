@@ -1,5 +1,5 @@
 // lib/kimi-arms.mjs — the arms of M-K3, M-K4, M-K6 and M-K12 (the Kimi 2.2.0 window) for scripts/probe-kimi-confinement.mjs, split out so a test can read
-// the table (S-N4 of todo/PLAN_kimi_and_vibe_on_native_linux.md). Each arm takes the probe's helpers by injection (`write`, `ownedHome`, `pySnippet`,
+// the table (S-N4 of the "kimi and vibe on native linux" plan). Each arm takes the probe's helpers by injection (`write`, `ownedHome`, `pySnippet`,
 // `agentsCanary`); nothing here starts a process or opens a credential.
 import { join } from 'node:path';
 import { rootOfHome } from './kimi.mjs';

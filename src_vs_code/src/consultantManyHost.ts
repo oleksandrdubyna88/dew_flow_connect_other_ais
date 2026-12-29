@@ -6,7 +6,7 @@ import { applyHealthPlan, isEmpty, planHealthMoves } from './consultantHealthMov
 import type { Vendor } from './vendors';
 
 /**
- * The host's half of the Cons tab's several-consultants presses (E2.S3 of todo/PLAN_cons_asks_several_consultants.md): a pick at a
+ * The host's half of the Cons tab's several-consultants presses: a pick at a
  * place, Remove, Ask first and Put them back. Free of `vscode` so it runs against fakes: what the provider hands in are four small
  * ports, and everything decided is in {@link consultantEdit.ts} and {@link consultantAlsoMemory.ts}.
  *

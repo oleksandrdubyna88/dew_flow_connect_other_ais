@@ -12,7 +12,7 @@ namespace CoaiMcp.Runners.Consultation;
 /// </summary>
 /// <remarks>
 /// <para>Two things differ from the REVIEW argv (<c>CodexRuntime.Build</c>), both measured on
-/// 2026-09-12 (phase 0b of <c>PLAN_consultant.md</c>). <b>No <c>--ephemeral</c></b>: with it the
+/// 2026-09-12. <b>No <c>--ephemeral</c></b>: with it the
 /// thread cannot be resumed — <c>thread/resume failed: no rollout found</c> — so a consultation
 /// writes a session into the person's own codex store, the trade the chat feature already makes.
 /// <b>No schema flag</b>: the consultant answers prose, through <c>-o</c>.</para>
@@ -26,7 +26,7 @@ public sealed class CodexConsultant(CodexRuntime inner, string vendor = "codex")
     /// <summary>
     /// The row's provider, from the runtime the reviewer launches with — empty for codex's own service, four <c>-c</c>
     /// overrides for somebody else's endpoint. On EVERY turn: a resume without them would send turn two to OpenAI with the
-    /// endpoint's key (PLAN_one_model_catalog.md E2.3). The constructor takes the codex runtime and nothing else, so no
+    /// endpoint's key (the "one model catalog" plan E2.3). The constructor takes the codex runtime and nothing else, so no
     /// other runtime can arrive here and quietly mean OpenAI's service (epic 2's code round).
     /// </summary>
     private readonly IReadOnlyList<string> _provider = inner.ProviderArgs;
@@ -40,7 +40,7 @@ public sealed class CodexConsultant(CodexRuntime inner, string vendor = "codex")
 
     /// <summary>
     /// The launch with <see cref="ReviewerSettings.CodexTier"/> read off the installed CLI's own <c>--version</c> — on every
-    /// turn and the consultant check alike, never cached (research/PLAN_codex_tier_floor.md).
+    /// turn and the consultant check alike, never cached.
     /// </summary>
     /// <remarks>
     /// <para>codex 0.110.0–0.130.0 refuse <c>-c service_tier=default</c> at config load, and every branch of
@@ -135,7 +135,7 @@ public sealed class CodexConsultant(CodexRuntime inner, string vendor = "codex")
         };
 
         // The tier the argv carries, said the way the reviewer's own Build says it (CodexRuntime.Build), so a consultation's line reads
-        // "sent" and not "not sent" (E3.S1 of todo/PLAN_the_round_counter_tail_E3.md). No effort: codex is never told one.
+        // "sent" and not "not sent". No effort: codex is never told one.
         return new ReviewerInvocation(
             vendor, role, launch.Confinement is LaunchConfinement.Planned ? ConsultantLaunches.ForQuestion(request) : request,
             outputFile, inner, Model: launch.Settings.Model)
@@ -150,7 +150,7 @@ public sealed class CodexConsultant(CodexRuntime inner, string vendor = "codex")
 
     private IEnumerable<string> Argv(ConsultantLaunch launch, string outputFile) => launch.Confinement switch
     {
-        // A question row (PLAN_question_consultant.md, D4): the plan's leading flags — codex's
+        // A question row (D4): the plan's leading flags — codex's
         // top-level `--search` (F1) — then `exec`, the plan's sandbox flags (`-s read-only
         // --ephemeral`, `-C <root>`), and this adapter's own output shape. One shot: `--ephemeral`
         // is the plan's, because nothing ever resumes a question.

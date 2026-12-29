@@ -1,7 +1,7 @@
 import { jsonForScript } from './webviewHtml';
 
 /**
- * The part of the Settings page's script that shows a page of the kit inside a tab (research/PLAN_settings_tabs.md, D2 and D5): a pane that names a `data-module` is an empty root until the tab is
+ * The part of the Settings page's script that shows a page of the kit inside a tab (D2 and D5): a pane that names a `data-module` is an empty root until the tab is
  * first shown; then the page's bundle (`dist/pages/<id>.js`) and the two stylesheets are loaded, and the bundle's `mount` is called with the connection of THAT attempt.
  *
  * <p>It is a FACTORY, `createEmbeddedHost(env)`, so a test runs it against a DOM with the browser's pieces handed in (`env`): nothing here reads a global. {@link embeddedScript} is the factory and

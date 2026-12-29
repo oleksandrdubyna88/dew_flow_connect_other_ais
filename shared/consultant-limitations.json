@@ -2,7 +2,7 @@
   "why": [
     "What each consultant runtime can and cannot be kept from doing, per platform, in a sentence a person reads",
     "under the consultant's row (the Consultant tab, and coai-mcp --consultants). Requirement 12 of",
-    "PLAN_the_consultant_works_on_every_vendor.md: a limitation never claims more than was measured. So every",
+    "the \"consultant works on every vendor\" plan: a limitation never claims more than was measured. So every",
     "row carries EITHER `measured` (date, CLI version, the cells, the document that records them) OR `source`",
     "(a sentence saying it was not measured here and why we believe what the row says) - never neither.",
     "",
@@ -16,7 +16,7 @@
     "CLI refuses what it would have to ask a person about), unmeasured.",
     "",
     "antigravity rows also carry `settingsPath` (where agy reads permissions.allow on that side) and, on",
-    "linux/wsl ONLY, `snippet`: a permissions.allow rule measured to work there (research/RESULTS_agy_allow_rule.md), always with its `snippetWarning` (the loader refuses one without the other, or either off linux/wsl).",
+    "linux/wsl ONLY, `snippet`: a permissions.allow rule measured to work there, always with its `snippetWarning` (the loader refuses one without the other, or either off linux/wsl).",
     "On Windows agy honoured only exact command lines, so no snippet is offered. coai never writes agy's settings.",
     "",
     "Embedded in coai-mcp (CoaiMcp.Runners) and read through a source-generated JSON context; the extension",
@@ -75,7 +75,7 @@
       "capability": "restricted",
       "standing": "unmeasured",
       "text": "Sent the same flags that confined claude on Windows (--restricted --tools Read,Glob,Grep); not measured on this platform, so confinement is not claimed.",
-      "source": "Not measured: the flags were measured on Windows 2.1.258 only (research/RESULTS_claude_consultant_confinement.md), and no Linux claude with --restricted was available then."
+      "source": "Not measured: the flags were measured on Windows 2.1.258 only, and no Linux claude with --restricted was available then."
     },
     {
       "runtime": "claude",
@@ -83,7 +83,7 @@
       "capability": "restricted",
       "standing": "unmeasured",
       "text": "Sent the same flags that confined claude on Windows (--restricted --tools Read,Glob,Grep); not measured on this platform, so confinement is not claimed.",
-      "source": "Not measured: the WSL claude measured on 2026-10-02 was 2.1.197, which has no --restricted (research/RESULTS_claude_consultant_confinement.md)."
+      "source": "Not measured: the WSL claude measured on 2026-10-02 was 2.1.197, which has no --restricted."
     },
     {
       "runtime": "claude",
@@ -99,7 +99,7 @@
       "capability": "no-restricted",
       "standing": "unconfined",
       "text": "This claude has no --restricted, so it cannot be confined to the repository: reads outside it were refused in one measurement (WSL 2.1.197) but leaked in another (Windows 2.1.258 without --restricted). Update claude.",
-      "source": "An inference, not a measurement of this argv: on 2026-10-01 claude 2.1.258 - a version that HAS --restricted - run with --tools and without --restricted read outside the working directory 3 of 3 on Windows (research/RESULTS_question_consultant_capabilities.md on branch feat/question-consultant). No Windows claude that lacks the flag has been measured; nothing better than unconfined is claimed for one."
+      "source": "An inference, not a measurement of this argv: on 2026-10-01 claude 2.1.258 - a version that HAS --restricted - run with --tools and without --restricted read outside the working directory 3 of 3 on Windows. No Windows claude that lacks the flag has been measured; nothing better than unconfined is claimed for one."
     },
     {
       "runtime": "claude",
@@ -253,7 +253,7 @@
       "platform": "linux",
       "standing": "unmeasured",
       "text": "Not run here: Vibe is measured on WSL2 only for now, so coai refuses it on a native Linux host.",
-      "source": "Not measured on native Linux: every Linux Vibe cell is WSL2 (sections 30 and 31 of research/RESULTS_vibe_confinement.md), and a desktop Linux may keep Vibe's sign-in in a keyring instead of ~/.vibe/.env, which coai cannot see; the launch is refused until one native-Linux run (L-V10 of research/PLAN_kimi_and_vibe_on_linux.md) is recorded."
+      "source": "Not measured on native Linux: every Linux Vibe cell is WSL2 (sections 30 and 31 of the Vibe confinement measurement), and a desktop Linux may keep Vibe's sign-in in a keyring instead of ~/.vibe/.env, which coai cannot see; the launch is refused until one native-Linux run (L-V10 of research/PLAN_kimi_and_vibe_on_linux.md) is recorded."
     },
     {
       "runtime": "vibe",
@@ -272,7 +272,7 @@
       "platform": "macos",
       "standing": "unmeasured",
       "text": "Not run here: coai launches Vibe on Windows and WSL2, where it was measured, and refuses it on macOS.",
-      "source": "Not measured: no macOS machine has run Vibe for this product (D18 of todo/PLAN_vibe_and_kimi_runtimes.md); the launch is refused until the probe runs there."
+      "source": "Not measured: no macOS machine has run Vibe for this product (D18); the launch is refused until the probe runs there."
     },
     {
       "runtime": "kimi",
@@ -291,7 +291,7 @@
       "platform": "linux",
       "standing": "unmeasured",
       "text": "Not run here: Kimi is measured on WSL2 only for now, so coai refuses it on a native Linux host.",
-      "source": "Not measured on native Linux: every Linux Kimi cell is WSL2 (section 29 of research/RESULTS_kimi_confinement.md); the launch is refused until one native-Linux run is recorded (DL1 of research/PLAN_kimi_and_vibe_on_linux.md)."
+      "source": "Not measured on native Linux: every Linux Kimi cell is WSL2 (section 29 of the Kimi confinement measurement); the launch is refused until one native-Linux run is recorded (DL1 of research/PLAN_kimi_and_vibe_on_linux.md)."
     },
     {
       "runtime": "kimi",
@@ -310,7 +310,7 @@
       "platform": "macos",
       "standing": "unmeasured",
       "text": "Not run here: coai launches Kimi on Windows and WSL2, where it was measured, and refuses it on macOS.",
-      "source": "Not measured: no macOS machine has run Kimi for this product (D18 of todo/PLAN_vibe_and_kimi_runtimes.md); the launch is refused until the probe runs there."
+      "source": "Not measured: no macOS machine has run Kimi for this product (D18); the launch is refused until the probe runs there."
     }
   ]
 }

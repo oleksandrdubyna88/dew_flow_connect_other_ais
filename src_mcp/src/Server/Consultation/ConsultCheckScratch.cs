@@ -106,7 +106,7 @@ public static class ConsultCheckScratch
     /// <summary>
     /// Removes the scratch, best effort — a leftover is the sweep's to take, never the check's failure. Its Kimi homes go FIRST, junction-first:
     /// the root-less check keeps the consultant's home one level DOWN, at <c>&lt;root&gt;\own\kh-*</c> (<see cref="ConsultantCheck.OwnName"/>), so
-    /// that folder is disposed by name and the root after it (E5.3 decision g, judgement R6 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>); a stop
+    /// that folder is disposed by name and the root after it (E5.3 decision g); a stop
     /// — a live tree, a target that lost a name — keeps the whole scratch for the six-hour scratch sweep, which asks the same probe.
     /// </summary>
     public static void Delete(string root, Action<string> warn)

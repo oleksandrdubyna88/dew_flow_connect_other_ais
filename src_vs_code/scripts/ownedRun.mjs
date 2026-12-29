@@ -1,5 +1,5 @@
 /**
- * The first statement of every entry script (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 6.4): `const run = await startOwnedRun({ what: '<what>' });`.
+ * The first statement of every entry script (E5 S4): `const run = await startOwnedRun({ what: '<what>' });`.
  * It loads the wrap (`owned.mjs`, the ONE module that binds the token) inside a `try` — a mount that is not there is ONE stderr line and exit 2 before anything is made —
  * and begins the script's owned run folder: TEMP, TMP and TMPDIR name it from then on, so everything the script and its children make in temp lands inside and is removed
  * with it. A folder that cannot be made is ONE line and exit 78. No static import of the mount and no token here.

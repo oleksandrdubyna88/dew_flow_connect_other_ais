@@ -16,7 +16,7 @@ namespace CoaiMcp.Store;
 /// </param>
 /// <param name="Gauge">
 /// Rounds per 1 % of each vendor gauge window, from the ONE derivation both halves use (story 6.2 of
-/// research/PLAN_every_round_is_counted.md). On this machine it is always <see cref="RoundsPerPercent.NotReadHere"/>: local
+/// the "every round is counted" plan). On this machine it is always <see cref="RoundsPerPercent.NotReadHere"/>: local
 /// capture (story 6.1b) is deferred, so no local line carries a reading — the extension shows a Team server's observation
 /// only for a row that runs on that server, and says <i>not read on this machine</i> for any other. Trailing, so an older
 /// extension reads the answer unchanged.
@@ -55,14 +55,14 @@ public sealed record ModelRounds(string Model, int Rounds);
 
 /// <summary>
 /// The local round counter: distinct rounds per vendor row and stage over three trailing windows, read
-/// from <c>coai.db</c> and nothing else (story 2.1 of <c>research/PLAN_every_round_is_counted.md</c>).
+/// from <c>coai.db</c> and nothing else.
 /// </summary>
 /// <remarks>
 /// <para><b>What a round is here.</b> One <c>rounds</c> row, counted for a provider when at least one of
 /// its <c>reviewers</c> rows names that provider — whatever the reviewer's status, because a launch that
 /// failed or stood down still belongs to a round that ran. Three codex reviewers of one code round are
 /// ONE round and three reviewers; that distinction is the whole reason the Spending tab's "N runs" could
-/// not answer the operator's question (RESULTS_what_spends_the_subscription_2026-10-09.md).</para>
+/// not answer the operator's question.</para>
 /// <para><b>Read-only, unpooled, one scan.</b> The same open as <see cref="RoundsQuery.Read"/>: a reader
 /// never migrates — the extension refreshes this every minute and a one-shot that wrote would be a
 /// writer racing the server — so a database from before step 20 is asked whether it HAS the model column
@@ -91,7 +91,7 @@ public static class RoundCounts
     /// <param name="RoundKey">The <c>round_key</c> as recorded; empty for a round written before step 21 and for a skipped one.</param>
     internal sealed record Launch(string StoreId, string Key, string RoundKey, long RoundId, string StartedUtc, string Stage, string Provider, string Model)
     {
-        /// <summary>The only way to make one: the identity rule (D4 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>) lives in this line.</summary>
+        /// <summary>The only way to make one: the identity rule lives in this line.</summary>
         internal static Launch Of(string storeId, long roundId, string roundKey, string startedUtc, string stage, string provider, string model) =>
             new(storeId, roundKey.Length > 0 ? roundKey : $"{storeId}#{roundId}", roundKey, roundId, startedUtc, stage, provider, model);
     }
@@ -139,7 +139,7 @@ public static class RoundCounts
 
     /// <summary>
     /// The one read of a store's rounds that the plain counter, the merged counter and the snapshot all make, so that none of them can disagree
-    /// about which rounds are "the last seven days" (D3 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>). A store with no database has no rounds.
+    /// about which rounds are "the last seven days". A store with no database has no rounds.
     /// </summary>
     /// <param name="storeId">The id the rounds are attributed to — it names the rounds that have no key of their own.</param>
     internal static LaunchScan LaunchesIn(string dataDir, DateTime nowUtc, string storeId)

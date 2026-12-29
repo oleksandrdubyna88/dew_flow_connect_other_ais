@@ -7,7 +7,7 @@ import type { RoleDefinition } from './prompts';
  * <p><b>This IS the wire format.</b> `coai.roles` holds exactly what the server's `RoleEntry` reads,
  * so `envBlock` is a `JSON.stringify` and nothing translates on the way. A panel-shaped model
  * normalised at the boundary would give the two halves two schemas to keep level, which is the
- * defect `PLAN_review_roles_become_data.md` spent eight stories removing.</p>
+ * defect the "review roles become data" plan spent eight stories removing.</p>
  *
  * <p><b>Every field but the id is optional, and that is the whole design.</b> A row naming a
  * built-in is an OVERRIDE, and an override must be able to say "leave that as it is" about every
