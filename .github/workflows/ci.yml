@@ -8,6 +8,14 @@ on:
   workflow_dispatch:
   # release.yml calls this file at the tag and publishes nothing until it passed (owner 2026-12-29, #1177).
   workflow_call:
+    inputs:
+      # A caller says the mode across the interface: a FULL run unless it asks otherwise, so a future caller on another
+      # event (a schedule, a branch push) never gets the fast checks by accident.
+      full:
+        description: 'run every suite'
+        type: boolean
+        required: false
+        default: true
 
 # FAST OR FULL (owner 2026-12-29, #1177): "only before a store release we run all the tests; in between we do not".
 #
@@ -16,22 +24,26 @@ on:
 #
 # FULL runs every suite this file has, on every platform it has, and is chosen by exactly three things:
 #   - a manual run (workflow_dispatch; also release.yml's own dispatch, which calls this file);
-#   - a TAG: release.yml calls this file on `mcp-v*`, `extension-v*`, `server-v*`, `bugs-v*`, in the caller's context;
+#   - a call (workflow_call) whose `full` input is true, the default: release.yml calls this file on `mcp-v*`, `extension-v*`, `server-v*`, `bugs-v*`, in the caller's context;
 #   - a release-please pull request: opened by the release app, from this repository, on its release branch. All three are
 #     asked so that a fork or a person cannot buy the full run by naming a branch like the release branch.
 # The release itself does not trust the pull request's run: the tag's own run is what publishing waits for (release.yml, `suites`).
 env:
   FULL: >-
-    ${{ github.event_name == 'workflow_dispatch'
+    ${{ inputs.full == true
+        || github.event_name == 'workflow_dispatch'
         || startsWith(github.ref, 'refs/tags/')
         || (github.event_name == 'pull_request'
             && github.event.pull_request.user.login == 'dew-flow-release-please[bot]'
             && github.event.pull_request.head.repo.full_name == github.repository
             && startsWith(github.head_ref, 'release-please--branches--main--components--')) }}
 
+# Only a pull request or a push to a branch is superseded by a newer one. A manual run and the release's call are never
+# cancelled: a fast push to main must not cancel a full run, and two release runs must not cancel each other's suites.
+# `github.workflow` is the CALLER's name in a call, so the release's suites never share a group with a ci run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')) }}
 
 permissions:
   contents: read
@@ -636,11 +648,24 @@ jobs:
 
       - name: Did a file under mods/ change
         id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           run=true
-          if [ "$FULL" != "true" ] && ! git diff --name-only HEAD^1 HEAD -- mods/ | grep -q .; then
-            run=false
+          if [ "$FULL" != "true" ]; then
+            # A pull request: its merge commit against the first parent. A push: everything it brought, `before` to the
+            # tip (a rebase merge brings several commits). A base that cannot be read runs the validator.
+            base=HEAD^1
+            if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+              base=
+              if [ -n "${BEFORE:-}" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git fetch -q --depth 1 origin "$BEFORE" 2>/dev/null; then
+                base=$BEFORE
+              fi
+            fi
+            if [ -n "$base" ] && git diff --quiet "$base" HEAD -- mods/; then
+              run=false
+            fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "mods changed, or a FULL run: $run"
@@ -696,14 +721,16 @@ jobs:
         run: |
           set -euo pipefail
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # Failed or cancelled anywhere is red. A skip is red for the jobs every run has, and for every job in a FULL run.
+          # Fail-closed: anything but success is red, except a SKIP of a job that runs only in a FULL run, in a fast run.
+          # A new job is must-pass until it is named here.
           bad=$(echo "$NEEDS" | jq -r --arg full "$FULL_RUN" '
             to_entries[]
-            | select(.value.result == "failure" or .value.result == "cancelled"
-                     or (.value.result != "success"
-                         and ($full == "true" or (.key | IN("mode", "build-test", "extension", "band-mod", "workflows")))))
-            | .key')
+            | select(.value.result != "success"
+                     and (.value.result != "skipped" or $full == "true"
+                          or ((.key | IN("macos", "windows", "extension-host", "measure")) | not)))
+            | "\(.key) (\(.value.result))"')
           if [ -n "$bad" ]; then
-            echo "not passed (full run: ${FULL_RUN:-unknown}):"; echo "$bad"; exit 1
+            echo "::error title=not every job passed::$(echo "$bad" | paste -sd ',' - | sed 's/,/, /g') (full run: ${FULL_RUN:-unknown}); open that job in this run"
+            exit 1
           fi
           echo "every job that had to run passed (full run: $FULL_RUN)"
