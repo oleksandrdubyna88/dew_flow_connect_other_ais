@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-h8UavbaXBfHketfDlHUl9fg4zeCozqDVTOfXPCAaFuw=' 'sha256-4AEkq+JpMu9EElU50v5zuepjCGPGE5wyWEPcb3tDYZk='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design gate · Gate files in the sidebar</title>
 <style>/* coai gate kit: the page around the frames. Layout A (body.coai-design) and layout B (body.coai-arch). */
@@ -129,7 +129,7 @@ body.coai-arch .coai-explain p{margin:0 0 4px}
 <footer class="coai-choice">The choice is made in the coai panel in VS Code (one button per variant, or "Neither" with a note).</footer>
 <div id="coai-docs" hidden>
 <div data-view="today" data-name="Today" data-screens="[&quot;Main&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-h8UavbaXBfHketfDlHUl9fg4zeCozqDVTOfXPCAaFuw=' 'sha256-4AEkq+JpMu9EElU50v5zuepjCGPGE5wyWEPcb3tDYZk='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -137,6 +137,8 @@ html:root{overflow:hidden!important;height:auto!important;min-height:0!important
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
 html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
+/* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
+body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
 body.coai-frame{font-family:-apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
 body.coai-arch{background:#181818}
 /* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The
@@ -181,8 +183,10 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var tip = document.getElementById('coai-tip');
   var MAX = 40000;
   var AROUND = 12; // kept free around the drawing
+  var LEAST = { w: 320, h: 160 }; // a hover text has room in this
+  var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
   var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
-  var UNDRAWN = '#coai-bars,#coai-tip,script,style,defs,marker,symbol,pattern,mask,clipPath';
+  var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
   var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
   var nominal = null; // the size the content is laid out for, told by the page in &quot;hello&quot;
   var sent = '';
@@ -191,7 +195,12 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
-  body.appendChild(bars);
+  // Beside the body, not in it: they are placed by the frame, also when the body is what fixed elements are placed by.
+  [bars, tip].forEach(function (layer) {
+    if (layer) {
+      document.documentElement.appendChild(layer);
+    }
+  });
 
   function each(root, selector, work) {
     Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
@@ -211,6 +220,9 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pin(style) {
     Array.prototype.slice.call(style).forEach(function (name) {
       var value = style.getPropertyValue(name);
+      if (/[&quot;']|url\(/.test(value)) { // a text or an address may contain &quot;100vh&quot;; it is no length
+        return;
+      }
       var pinned = value.replace(/([\d.]{1,9})[dsl]?v(w|h|min|max|i|b)\b/gi, function (all, count, unit) {
         var sides = { w: nominal.w, i: nominal.w, h: nominal.h, b: nominal.h, min: Math.min(nominal.w, nominal.h), max: Math.max(nominal.w, nominal.h) };
         return (Number(count) * sides[unit.toLowerCase()] / 100) + 'px';
@@ -239,11 +251,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
-  // A fixed element (a dialog over the page) takes no room in the content; it gets the nominal height to stand in.
-  function hasFixed() {
-    return Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
-      return element !== tip &amp;&amp; element !== bars &amp;&amp; window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
-    });
+  // A fixed element (a dialog over the page) is placed by the window, here by the frame, and takes no room in the content. When
+  // there is one, the body takes the window's part (frame.css) and is as high as the nominal size: then the dialog does not
+  // depend on the frame's size, and one that reaches below the page counts as content.
+  function holdFixed() {
+    body.classList.toggle('coai-fixed', Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
+      return window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
+    }));
   }
 
   function paints(style) {
@@ -323,13 +337,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     if (!box) {
       return { x: 0, y: 0, w: width, h: height };
     }
-    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - 320));
-    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - 160));
+    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - LEAST.w));
+    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - LEAST.h));
     return {
       x: x,
       y: y,
-      w: Math.min(width - x, Math.max(320, Math.ceil(box.right + AROUND) - x)),
-      h: Math.min(height - y, Math.max(160, Math.ceil(box.bottom + AROUND) - y))
+      w: Math.min(width - x, Math.max(LEAST.w, Math.ceil(box.right + AROUND) - x)),
+      h: Math.min(height - y, Math.max(LEAST.h, Math.ceil(box.bottom + AROUND) - y))
     };
   }
 
@@ -340,29 +354,34 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     if (!body.classList.contains('coai-marks')) {
       return;
     }
+    var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
     each(body, '[data-change]', function (element) {
       var rect = element.getBoundingClientRect();
-      if (element.ownerSVGElement || rect.width === 0 || rect.height === 0) {
-        return;
+      if (!element.ownerSVGElement &amp;&amp; rect.width &gt; 0 &amp;&amp; rect.height &gt; 0) {
+        var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
+        found.push({ kind: element.getAttribute('data-change'), left: Math.max(0, rect.left - gap), top: rect.top, height: rect.height });
       }
+    });
+    found.forEach(function (place) {
       var bar = document.createElement('i');
-      bar.className = element.getAttribute('data-change');
-      bar.style.left = Math.max(0, rect.left - (window.getComputedStyle(element).display === 'inline' ? 4 : 8)) + 'px';
-      bar.style.top = rect.top + 'px';
-      bar.style.height = rect.height + 'px';
+      bar.className = place.kind;
+      bar.style.left = place.left + 'px';
+      bar.style.top = place.top + 'px';
+      bar.style.height = place.height + 'px';
       bars.appendChild(bar);
     });
   }
 
   function size() {
-    // A rule that still answers to the frame's size (a height media query) could go on for ever; 30 is far above what settles.
-    if (!nominal || unasked &gt; 30) {
+    // A rule that still answers to the frame's size (a height media query) could go on for ever.
+    if (!nominal || unasked &gt; MOST_UNASKED) {
       return;
     }
+    holdFixed();
     drawBars();
     var box = body.getBoundingClientRect();
     var width = Math.max(nominal.w, box.left + body.scrollWidth);
-    var height = Math.max(document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight, hasFixed() ? nominal.h : 0);
+    var height = Math.max(LEAST.h, document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight);
     var message = { coai: 'size', w: Math.min(MAX, Math.ceil(width)), h: Math.min(MAX, Math.ceil(height)) };
     crop = message.crop = cropOf(message.w, message.h);
     if (JSON.stringify(message) !== sent) {
@@ -436,9 +455,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       body.classList.toggle('coai-marks', message.on === true);
       drawBars();
     } else if (message.coai === 'screen' &amp;&amp; typeof message.name === 'string') {
+      unasked = 0;
       show(message.name);
     } else if (message.coai === 'hello') {
       layOutAt(Number(message.w) || 960, Number(message.h) || 600);
+      body.style.setProperty('--coai-height', nominal.h + 'px');
       sent = '';
       unasked = 0;
       var visible = screens.filter(function (screen) { return !screen.hidden; })[0];
@@ -527,7 +548,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v1" data-name="Variant 1 · Variant v1" data-screens="[&quot;Main&quot;,&quot;Details&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-h8UavbaXBfHketfDlHUl9fg4zeCozqDVTOfXPCAaFuw=' 'sha256-4AEkq+JpMu9EElU50v5zuepjCGPGE5wyWEPcb3tDYZk='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -535,6 +556,8 @@ html:root{overflow:hidden!important;height:auto!important;min-height:0!important
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
 html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
+/* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
+body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
 body.coai-frame{font-family:-apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
 body.coai-arch{background:#181818}
 /* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The
@@ -580,8 +603,10 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var tip = document.getElementById('coai-tip');
   var MAX = 40000;
   var AROUND = 12; // kept free around the drawing
+  var LEAST = { w: 320, h: 160 }; // a hover text has room in this
+  var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
   var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
-  var UNDRAWN = '#coai-bars,#coai-tip,script,style,defs,marker,symbol,pattern,mask,clipPath';
+  var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
   var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
   var nominal = null; // the size the content is laid out for, told by the page in &quot;hello&quot;
   var sent = '';
@@ -590,7 +615,12 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
-  body.appendChild(bars);
+  // Beside the body, not in it: they are placed by the frame, also when the body is what fixed elements are placed by.
+  [bars, tip].forEach(function (layer) {
+    if (layer) {
+      document.documentElement.appendChild(layer);
+    }
+  });
 
   function each(root, selector, work) {
     Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
@@ -610,6 +640,9 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pin(style) {
     Array.prototype.slice.call(style).forEach(function (name) {
       var value = style.getPropertyValue(name);
+      if (/[&quot;']|url\(/.test(value)) { // a text or an address may contain &quot;100vh&quot;; it is no length
+        return;
+      }
       var pinned = value.replace(/([\d.]{1,9})[dsl]?v(w|h|min|max|i|b)\b/gi, function (all, count, unit) {
         var sides = { w: nominal.w, i: nominal.w, h: nominal.h, b: nominal.h, min: Math.min(nominal.w, nominal.h), max: Math.max(nominal.w, nominal.h) };
         return (Number(count) * sides[unit.toLowerCase()] / 100) + 'px';
@@ -638,11 +671,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
-  // A fixed element (a dialog over the page) takes no room in the content; it gets the nominal height to stand in.
-  function hasFixed() {
-    return Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
-      return element !== tip &amp;&amp; element !== bars &amp;&amp; window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
-    });
+  // A fixed element (a dialog over the page) is placed by the window, here by the frame, and takes no room in the content. When
+  // there is one, the body takes the window's part (frame.css) and is as high as the nominal size: then the dialog does not
+  // depend on the frame's size, and one that reaches below the page counts as content.
+  function holdFixed() {
+    body.classList.toggle('coai-fixed', Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
+      return window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
+    }));
   }
 
   function paints(style) {
@@ -722,13 +757,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     if (!box) {
       return { x: 0, y: 0, w: width, h: height };
     }
-    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - 320));
-    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - 160));
+    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - LEAST.w));
+    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - LEAST.h));
     return {
       x: x,
       y: y,
-      w: Math.min(width - x, Math.max(320, Math.ceil(box.right + AROUND) - x)),
-      h: Math.min(height - y, Math.max(160, Math.ceil(box.bottom + AROUND) - y))
+      w: Math.min(width - x, Math.max(LEAST.w, Math.ceil(box.right + AROUND) - x)),
+      h: Math.min(height - y, Math.max(LEAST.h, Math.ceil(box.bottom + AROUND) - y))
     };
   }
 
@@ -739,29 +774,34 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     if (!body.classList.contains('coai-marks')) {
       return;
     }
+    var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
     each(body, '[data-change]', function (element) {
       var rect = element.getBoundingClientRect();
-      if (element.ownerSVGElement || rect.width === 0 || rect.height === 0) {
-        return;
+      if (!element.ownerSVGElement &amp;&amp; rect.width &gt; 0 &amp;&amp; rect.height &gt; 0) {
+        var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
+        found.push({ kind: element.getAttribute('data-change'), left: Math.max(0, rect.left - gap), top: rect.top, height: rect.height });
       }
+    });
+    found.forEach(function (place) {
       var bar = document.createElement('i');
-      bar.className = element.getAttribute('data-change');
-      bar.style.left = Math.max(0, rect.left - (window.getComputedStyle(element).display === 'inline' ? 4 : 8)) + 'px';
-      bar.style.top = rect.top + 'px';
-      bar.style.height = rect.height + 'px';
+      bar.className = place.kind;
+      bar.style.left = place.left + 'px';
+      bar.style.top = place.top + 'px';
+      bar.style.height = place.height + 'px';
       bars.appendChild(bar);
     });
   }
 
   function size() {
-    // A rule that still answers to the frame's size (a height media query) could go on for ever; 30 is far above what settles.
-    if (!nominal || unasked &gt; 30) {
+    // A rule that still answers to the frame's size (a height media query) could go on for ever.
+    if (!nominal || unasked &gt; MOST_UNASKED) {
       return;
     }
+    holdFixed();
     drawBars();
     var box = body.getBoundingClientRect();
     var width = Math.max(nominal.w, box.left + body.scrollWidth);
-    var height = Math.max(document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight, hasFixed() ? nominal.h : 0);
+    var height = Math.max(LEAST.h, document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight);
     var message = { coai: 'size', w: Math.min(MAX, Math.ceil(width)), h: Math.min(MAX, Math.ceil(height)) };
     crop = message.crop = cropOf(message.w, message.h);
     if (JSON.stringify(message) !== sent) {
@@ -835,9 +875,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       body.classList.toggle('coai-marks', message.on === true);
       drawBars();
     } else if (message.coai === 'screen' &amp;&amp; typeof message.name === 'string') {
+      unasked = 0;
       show(message.name);
     } else if (message.coai === 'hello') {
       layOutAt(Number(message.w) || 960, Number(message.h) || 600);
+      body.style.setProperty('--coai-height', nominal.h + 'px');
       sent = '';
       unasked = 0;
       var visible = screens.filter(function (screen) { return !screen.hidden; })[0];
@@ -926,7 +968,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v2" data-name="Variant 2 · Variant v2" data-screens="[&quot;Main&quot;,&quot;Details&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-h8UavbaXBfHketfDlHUl9fg4zeCozqDVTOfXPCAaFuw=' 'sha256-4AEkq+JpMu9EElU50v5zuepjCGPGE5wyWEPcb3tDYZk='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -934,6 +976,8 @@ html:root{overflow:hidden!important;height:auto!important;min-height:0!important
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
 html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
+/* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
+body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
 body.coai-frame{font-family:-apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
 body.coai-arch{background:#181818}
 /* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The
@@ -979,8 +1023,10 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var tip = document.getElementById('coai-tip');
   var MAX = 40000;
   var AROUND = 12; // kept free around the drawing
+  var LEAST = { w: 320, h: 160 }; // a hover text has room in this
+  var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
   var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
-  var UNDRAWN = '#coai-bars,#coai-tip,script,style,defs,marker,symbol,pattern,mask,clipPath';
+  var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
   var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
   var nominal = null; // the size the content is laid out for, told by the page in &quot;hello&quot;
   var sent = '';
@@ -989,7 +1035,12 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
-  body.appendChild(bars);
+  // Beside the body, not in it: they are placed by the frame, also when the body is what fixed elements are placed by.
+  [bars, tip].forEach(function (layer) {
+    if (layer) {
+      document.documentElement.appendChild(layer);
+    }
+  });
 
   function each(root, selector, work) {
     Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
@@ -1009,6 +1060,9 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pin(style) {
     Array.prototype.slice.call(style).forEach(function (name) {
       var value = style.getPropertyValue(name);
+      if (/[&quot;']|url\(/.test(value)) { // a text or an address may contain &quot;100vh&quot;; it is no length
+        return;
+      }
       var pinned = value.replace(/([\d.]{1,9})[dsl]?v(w|h|min|max|i|b)\b/gi, function (all, count, unit) {
         var sides = { w: nominal.w, i: nominal.w, h: nominal.h, b: nominal.h, min: Math.min(nominal.w, nominal.h), max: Math.max(nominal.w, nominal.h) };
         return (Number(count) * sides[unit.toLowerCase()] / 100) + 'px';
@@ -1037,11 +1091,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
-  // A fixed element (a dialog over the page) takes no room in the content; it gets the nominal height to stand in.
-  function hasFixed() {
-    return Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
-      return element !== tip &amp;&amp; element !== bars &amp;&amp; window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
-    });
+  // A fixed element (a dialog over the page) is placed by the window, here by the frame, and takes no room in the content. When
+  // there is one, the body takes the window's part (frame.css) and is as high as the nominal size: then the dialog does not
+  // depend on the frame's size, and one that reaches below the page counts as content.
+  function holdFixed() {
+    body.classList.toggle('coai-fixed', Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
+      return window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
+    }));
   }
 
   function paints(style) {
@@ -1121,13 +1177,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     if (!box) {
       return { x: 0, y: 0, w: width, h: height };
     }
-    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - 320));
-    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - 160));
+    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - LEAST.w));
+    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - LEAST.h));
     return {
       x: x,
       y: y,
-      w: Math.min(width - x, Math.max(320, Math.ceil(box.right + AROUND) - x)),
-      h: Math.min(height - y, Math.max(160, Math.ceil(box.bottom + AROUND) - y))
+      w: Math.min(width - x, Math.max(LEAST.w, Math.ceil(box.right + AROUND) - x)),
+      h: Math.min(height - y, Math.max(LEAST.h, Math.ceil(box.bottom + AROUND) - y))
     };
   }
 
@@ -1138,29 +1194,34 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     if (!body.classList.contains('coai-marks')) {
       return;
     }
+    var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
     each(body, '[data-change]', function (element) {
       var rect = element.getBoundingClientRect();
-      if (element.ownerSVGElement || rect.width === 0 || rect.height === 0) {
-        return;
+      if (!element.ownerSVGElement &amp;&amp; rect.width &gt; 0 &amp;&amp; rect.height &gt; 0) {
+        var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
+        found.push({ kind: element.getAttribute('data-change'), left: Math.max(0, rect.left - gap), top: rect.top, height: rect.height });
       }
+    });
+    found.forEach(function (place) {
       var bar = document.createElement('i');
-      bar.className = element.getAttribute('data-change');
-      bar.style.left = Math.max(0, rect.left - (window.getComputedStyle(element).display === 'inline' ? 4 : 8)) + 'px';
-      bar.style.top = rect.top + 'px';
-      bar.style.height = rect.height + 'px';
+      bar.className = place.kind;
+      bar.style.left = place.left + 'px';
+      bar.style.top = place.top + 'px';
+      bar.style.height = place.height + 'px';
       bars.appendChild(bar);
     });
   }
 
   function size() {
-    // A rule that still answers to the frame's size (a height media query) could go on for ever; 30 is far above what settles.
-    if (!nominal || unasked &gt; 30) {
+    // A rule that still answers to the frame's size (a height media query) could go on for ever.
+    if (!nominal || unasked &gt; MOST_UNASKED) {
       return;
     }
+    holdFixed();
     drawBars();
     var box = body.getBoundingClientRect();
     var width = Math.max(nominal.w, box.left + body.scrollWidth);
-    var height = Math.max(document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight, hasFixed() ? nominal.h : 0);
+    var height = Math.max(LEAST.h, document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight);
     var message = { coai: 'size', w: Math.min(MAX, Math.ceil(width)), h: Math.min(MAX, Math.ceil(height)) };
     crop = message.crop = cropOf(message.w, message.h);
     if (JSON.stringify(message) !== sent) {
@@ -1234,9 +1295,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       body.classList.toggle('coai-marks', message.on === true);
       drawBars();
     } else if (message.coai === 'screen' &amp;&amp; typeof message.name === 'string') {
+      unasked = 0;
       show(message.name);
     } else if (message.coai === 'hello') {
       layOutAt(Number(message.w) || 960, Number(message.h) || 600);
+      body.style.setProperty('--coai-height', nominal.h + 'px');
       sent = '';
       unasked = 0;
       var visible = screens.filter(function (screen) { return !screen.hidden; })[0];
@@ -1553,14 +1616,15 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       }
       state.autoFit = null;
       event.preventDefault();
-      var tall = upright(pane);
-      var x = event.clientX - pane.viewport.getBoundingClientRect().left;
-      var y = event.clientY - tall.getBoundingClientRect().top;
-      var before = state.scale;
-      setScale(before * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
-      var ratio = state.scale / before;
-      pane.viewport.scrollLeft = (pane.viewport.scrollLeft + x) * ratio - x;
-      tall.scrollTop = (tall.scrollTop + y) * ratio - y;
+      // The point of the drawing under the pointer stays there: it is measured, because a drawing narrower than its pane is
+      // centred and moves on its own while it grows.
+      var from = pane.zoom.getBoundingClientRect();
+      var x = (event.clientX - from.left) / state.scale;
+      var y = (event.clientY - from.top) / state.scale;
+      setScale(state.scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
+      var to = pane.zoom.getBoundingClientRect();
+      pane.viewport.scrollLeft += to.left + x * state.scale - event.clientX;
+      upright(pane).scrollTop += to.top + y * state.scale - event.clientY;
     }, { passive: false });
     var shield = $('.coai-shield', pane.element);
     if (shield) {

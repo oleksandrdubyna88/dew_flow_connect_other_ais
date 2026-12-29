@@ -6,6 +6,8 @@ html:root{overflow:hidden!important;height:auto!important;min-height:0!important
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
 html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
+/* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
+body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
 body.coai-frame{font-family:-apple-system,"Segoe UI",Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
 body.coai-arch{background:#181818}
 /* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The

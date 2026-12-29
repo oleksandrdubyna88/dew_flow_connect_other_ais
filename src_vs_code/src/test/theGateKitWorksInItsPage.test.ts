@@ -186,9 +186,9 @@ test('a frame grows its pane by its size, and the page heeds only its own frames
   world.settle();
   assert.deepEqual([frame.iframe.style['width'], frame.iframe.style['height']], ['960px', '700px']);
   // ... and after a click, for a part that opens outside the flow.
-  Object.assign(frame.doc!.body!, { scrollHeight: 90 });
+  Object.assign(frame.doc!.body!, { scrollHeight: 290 });
   world.inFrame(0, frame.doc!.body!, 'click');
-  assert.equal(frame.iframe.style['height'], '90px', 'and it shrinks with it');
+  assert.equal(frame.iframe.style['height'], '290px', 'and it shrinks with it');
 
   // The pane shows the drawing without the empty margin around it, and Fit measures the drawing.
   const viewport = world.doc.querySelector('.coai-viewport')!;

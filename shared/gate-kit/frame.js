@@ -9,8 +9,10 @@
   var tip = document.getElementById('coai-tip');
   var MAX = 40000;
   var AROUND = 12; // kept free around the drawing
+  var LEAST = { w: 320, h: 160 }; // a hover text has room in this
+  var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
   var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
-  var UNDRAWN = '#coai-bars,#coai-tip,script,style,defs,marker,symbol,pattern,mask,clipPath';
+  var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
   var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
   var nominal = null; // the size the content is laid out for, told by the page in "hello"
   var sent = '';
@@ -19,7 +21,12 @@
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
-  body.appendChild(bars);
+  // Beside the body, not in it: they are placed by the frame, also when the body is what fixed elements are placed by.
+  [bars, tip].forEach(function (layer) {
+    if (layer) {
+      document.documentElement.appendChild(layer);
+    }
+  });
 
   function each(root, selector, work) {
     Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
@@ -39,6 +46,9 @@
   function pin(style) {
     Array.prototype.slice.call(style).forEach(function (name) {
       var value = style.getPropertyValue(name);
+      if (/["']|url\(/.test(value)) { // a text or an address may contain "100vh"; it is no length
+        return;
+      }
       var pinned = value.replace(/([\d.]{1,9})[dsl]?v(w|h|min|max|i|b)\b/gi, function (all, count, unit) {
         var sides = { w: nominal.w, i: nominal.w, h: nominal.h, b: nominal.h, min: Math.min(nominal.w, nominal.h), max: Math.max(nominal.w, nominal.h) };
         return (Number(count) * sides[unit.toLowerCase()] / 100) + 'px';
@@ -67,11 +77,13 @@
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
-  // A fixed element (a dialog over the page) takes no room in the content; it gets the nominal height to stand in.
-  function hasFixed() {
-    return Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
-      return element !== tip && element !== bars && window.getComputedStyle(element).position === 'fixed' && element.getClientRects().length > 0;
-    });
+  // A fixed element (a dialog over the page) is placed by the window, here by the frame, and takes no room in the content. When
+  // there is one, the body takes the window's part (frame.css) and is as high as the nominal size: then the dialog does not
+  // depend on the frame's size, and one that reaches below the page counts as content.
+  function holdFixed() {
+    body.classList.toggle('coai-fixed', Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
+      return window.getComputedStyle(element).position === 'fixed' && element.getClientRects().length > 0;
+    }));
   }
 
   function paints(style) {
@@ -151,13 +163,13 @@
     if (!box) {
       return { x: 0, y: 0, w: width, h: height };
     }
-    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - 320));
-    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - 160));
+    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - LEAST.w));
+    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - LEAST.h));
     return {
       x: x,
       y: y,
-      w: Math.min(width - x, Math.max(320, Math.ceil(box.right + AROUND) - x)),
-      h: Math.min(height - y, Math.max(160, Math.ceil(box.bottom + AROUND) - y))
+      w: Math.min(width - x, Math.max(LEAST.w, Math.ceil(box.right + AROUND) - x)),
+      h: Math.min(height - y, Math.max(LEAST.h, Math.ceil(box.bottom + AROUND) - y))
     };
   }
 
@@ -168,29 +180,34 @@
     if (!body.classList.contains('coai-marks')) {
       return;
     }
+    var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
     each(body, '[data-change]', function (element) {
       var rect = element.getBoundingClientRect();
-      if (element.ownerSVGElement || rect.width === 0 || rect.height === 0) {
-        return;
+      if (!element.ownerSVGElement && rect.width > 0 && rect.height > 0) {
+        var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
+        found.push({ kind: element.getAttribute('data-change'), left: Math.max(0, rect.left - gap), top: rect.top, height: rect.height });
       }
+    });
+    found.forEach(function (place) {
       var bar = document.createElement('i');
-      bar.className = element.getAttribute('data-change');
-      bar.style.left = Math.max(0, rect.left - (window.getComputedStyle(element).display === 'inline' ? 4 : 8)) + 'px';
-      bar.style.top = rect.top + 'px';
-      bar.style.height = rect.height + 'px';
+      bar.className = place.kind;
+      bar.style.left = place.left + 'px';
+      bar.style.top = place.top + 'px';
+      bar.style.height = place.height + 'px';
       bars.appendChild(bar);
     });
   }
 
   function size() {
-    // A rule that still answers to the frame's size (a height media query) could go on for ever; 30 is far above what settles.
-    if (!nominal || unasked > 30) {
+    // A rule that still answers to the frame's size (a height media query) could go on for ever.
+    if (!nominal || unasked > MOST_UNASKED) {
       return;
     }
+    holdFixed();
     drawBars();
     var box = body.getBoundingClientRect();
     var width = Math.max(nominal.w, box.left + body.scrollWidth);
-    var height = Math.max(document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight, hasFixed() ? nominal.h : 0);
+    var height = Math.max(LEAST.h, document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight);
     var message = { coai: 'size', w: Math.min(MAX, Math.ceil(width)), h: Math.min(MAX, Math.ceil(height)) };
     crop = message.crop = cropOf(message.w, message.h);
     if (JSON.stringify(message) !== sent) {
@@ -264,9 +281,11 @@
       body.classList.toggle('coai-marks', message.on === true);
       drawBars();
     } else if (message.coai === 'screen' && typeof message.name === 'string') {
+      unasked = 0;
       show(message.name);
     } else if (message.coai === 'hello') {
       layOutAt(Number(message.w) || 960, Number(message.h) || 600);
+      body.style.setProperty('--coai-height', nominal.h + 'px');
       sent = '';
       unasked = 0;
       var visible = screens.filter(function (screen) { return !screen.hidden; })[0];

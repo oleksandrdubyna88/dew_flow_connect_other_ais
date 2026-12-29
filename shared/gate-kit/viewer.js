@@ -224,14 +224,15 @@
       }
       state.autoFit = null;
       event.preventDefault();
-      var tall = upright(pane);
-      var x = event.clientX - pane.viewport.getBoundingClientRect().left;
-      var y = event.clientY - tall.getBoundingClientRect().top;
-      var before = state.scale;
-      setScale(before * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
-      var ratio = state.scale / before;
-      pane.viewport.scrollLeft = (pane.viewport.scrollLeft + x) * ratio - x;
-      tall.scrollTop = (tall.scrollTop + y) * ratio - y;
+      // The point of the drawing under the pointer stays there: it is measured, because a drawing narrower than its pane is
+      // centred and moves on its own while it grows.
+      var from = pane.zoom.getBoundingClientRect();
+      var x = (event.clientX - from.left) / state.scale;
+      var y = (event.clientY - from.top) / state.scale;
+      setScale(state.scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
+      var to = pane.zoom.getBoundingClientRect();
+      pane.viewport.scrollLeft += to.left + x * state.scale - event.clientX;
+      upright(pane).scrollTop += to.top + y * state.scale - event.clientY;
     }, { passive: false });
     var shield = $('.coai-shield', pane.element);
     if (shield) {

@@ -231,6 +231,7 @@ export class GateWorld {
     frame.doc = new DomDocument(srcdoc);
     Object.assign(frame.doc, { styleSheets: [] });
     Object.assign(frame.doc.documentElement!.style, { setProperty() { /* the layout width: nothing is laid out here */ } });
+    Object.assign(frame.doc.body!.style, { setProperty() { /* the same for the nominal height */ } });
     frame.win = new FakeWindow(this.parentOf(frame));
     run('frame.js', contextOf({ document: frame.doc, window: frame.win }));
     frame.win.fire('load');
