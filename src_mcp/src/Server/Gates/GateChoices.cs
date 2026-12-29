@@ -119,18 +119,14 @@ public static class GateChoices
     };
 
     /// <summary>
-    /// A pick that cannot finish any more — the state says <c>picking</c>, nobody holds the pick lock, and it started longer ago
-    /// than a round may run — becomes <c>waiting</c>, with one <c>gate-models-disagree</c> notice, so the person always gets the
-    /// buttons (plan section 9). Answers the meta as it stands after the check.
+    /// A pick that cannot finish any more — the state says <c>picking</c> and nobody holds the pick lock, which a pick takes BEFORE it
+    /// writes <c>picking</c> and holds until it ends — becomes <c>waiting</c>, with one <c>gate-models-disagree</c> notice, so the
+    /// person always gets the buttons (plan section 9). The check is made again under the lock, so two readers write it once.
+    /// Answers the meta as it stands after the check.
     /// </summary>
-    public static GateMeta Unstuck(string folder, GateMeta meta, TimeSpan roundTimeout, TimeProvider clock, Func<ServerNotice, bool>? notice)
+    public static GateMeta Unstuck(string folder, GateMeta meta, TimeProvider clock, Func<ServerNotice, bool>? notice)
     {
         if (meta.State != GateStates.Picking || GateFiles.ReadChoice(folder) is not null)
-        {
-            return meta;
-        }
-
-        if (meta.PickStarted is { } started && clock.GetUtcNow().UtcDateTime - started < roundTimeout)
         {
             return meta;
         }
@@ -141,6 +137,12 @@ public static class GateChoices
             return meta; // a live pick still holds it
         }
 
+        if (GateFiles.ReadMeta(folder) is not { State: GateStates.Picking } still || GateFiles.ReadChoice(folder) is not null)
+        {
+            return GateFiles.ReadMeta(folder) ?? meta; // another reader, or the pick, got there first
+        }
+
+        meta = still;
         var waiting = meta with { State = GateStates.Waiting, PickStarted = null };
         GateFiles.WriteMeta(folder, waiting);
         notice?.Invoke(GateNotices.Disagree(waiting, "the model pick did not finish — please choose", clock.GetUtcNow()));

@@ -280,10 +280,11 @@ internal static class Tools
                 Name = "variant_choice",
                 Title = "Wait for the choice at the open design or architecture gate",
                 Description = """
-                    A pure read: waits up to `maxSeconds` (0-50, default 50) and answers {state: "waiting" | "chosen" | "redraw",
+                    A pure read: waits up to `maxSeconds` (0-50, default 50) and answers {state: "waiting" | "chosen" | "redraw" | "not_shown",
                     gate, fileId, choice?, note?, by: "person" | "models", reasons?}. `chosen`: the session already moved to the
                     next gate or to the code stage — follow the choice and its note. `redraw`: the person chose "Neither"; draw a new
                     file answering the note and call review_variants. `waiting`: call again, or end your turn and tell the person.
+                    `not_shown`: the open gate has no file shown yet — its `instruction` says the step to take first.
                     """,
                 ReadOnly = true,
                 Idempotent = true,

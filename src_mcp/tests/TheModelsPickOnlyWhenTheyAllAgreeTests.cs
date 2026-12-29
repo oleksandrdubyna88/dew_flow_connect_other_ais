@@ -14,6 +14,7 @@ namespace CoaiMcp.Tests;
 /// variant and all chose the same; anything else waits for the person with one notice, a person's choice is never overwritten,
 /// and a pick that cannot finish any more is handed to the person. A miss builds on a choice nobody made, or leaves the gate stuck.
 /// </summary>
+[Collection("fakecli-env")]
 public sealed class TheModelsPickOnlyWhenTheyAllAgreeTests : FakeCliRoundTests
 {
     private readonly List<ServerNotice> _notices = [];

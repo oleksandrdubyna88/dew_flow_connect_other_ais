@@ -64,8 +64,7 @@ internal static class GatesMode
                 continue; // reviewed, never shown
             }
 
-            var stage = GateFiles.GateOf(stored.Gate) is { } gate ? RoundMachine.StageOf(gate) : Stage.DesignGate;
-            var meta = GateChoices.Unstuck(folder, stored, RoundDeadline.For(settings, stage, 1, 0, Serilog.Core.Logger.None), clock, notice);
+            var meta = GateChoices.Unstuck(folder, stored, clock, notice);
             var choice = GateFiles.ReadChoice(folder);
             var state = choice is null ? meta.State : choice.Choice == GateChoices.Neither ? GateStates.Redraw : GateStates.Chosen;
             rows.Add(new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, state,

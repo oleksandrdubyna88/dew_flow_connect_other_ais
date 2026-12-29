@@ -29,7 +29,4 @@ internal sealed partial class RoundEngine
             }
         });
     }
-
-    /// <summary>The deadline a gate's pick may take — what a stale <c>picking</c> file is measured against.</summary>
-    internal TimeSpan PickDeadline(Stage stage) => RoundDeadline.For(_settings, stage, 1, 0, _log);
 }
