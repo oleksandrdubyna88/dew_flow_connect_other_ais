@@ -442,24 +442,31 @@ async function removeCommand(open: Window, row: unknown): Promise<void> {
 
     return;
   }
-  if (session.source !== 'coai') {
-    // A session that a creds entry saves stays creds' own: coai never deletes the entry and does not end its tmux session (a "both" row loses coai's record only, as in E2).
+  if (session.source === 'creds') {
     report(await removeSession(open.records, session, pendingSavesOf(open)), open);
 
     return;
   }
-  const target = open.controller.targetOf(session.id);
+  const target = endTargetOf(open, session);
   await (target === undefined ? removeOnlyAsked(open, session) : removeAndEnd(open, session, target));
 }
+
+/** The tmux session that Remove ends: none for a session that a creds entry also saves (it stays creds' own and loses coai's record only, after the question, as in E2), or whose host is not here. */
+const endTargetOf = (open: Window, session: SessionLeaf): SessionTarget | undefined => (session.source === 'both' ? undefined : open.controller.targetOf(session.id));
 
 /** Removes the record and leaves the tmux session as it is. */
 async function removeOnly(open: Window, session: SessionLeaf): Promise<void> {
   report(await removeSession(open.records, session, pendingSavesOf(open)), open);
 }
 
-/** A row whose host entry is not on this machine: the record can go, the tmux session cannot be reached from here. */
+/** Why only coai's record goes: a creds entry also saves the session, or its host entry is not on this machine. */
+const recordOnlyWhy = (session: SessionLeaf): string => (session.source === 'both'
+  ? 'A creds entry also saves this session, so only coai\'s record is removed: its tmux session is not ended and the creds entry stays.'
+  : 'Its host entry is not on this machine, so its tmux session cannot be reached from here and is not ended. The creds entries are not touched.');
+
+/** A row whose tmux session coai does not end: the record can go, after the question. */
 async function removeOnlyAsked(open: Window, session: SessionLeaf): Promise<void> {
-  const sure = await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-remove-confirm', modal: true, title: `Remove “${session.name}” from coai's list?`, detail: 'Its host entry is not on this machine, so its tmux session cannot be reached from here and is not ended. The creds entries are not touched.', actions: [REMOVE_ONLY_BUTTON] });
+  const sure = await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-remove-confirm', modal: true, title: `Remove “${session.name}” from coai's list?`, detail: recordOnlyWhy(session), actions: [REMOVE_ONLY_BUTTON] });
   if (sure === REMOVE_ONLY_BUTTON) {
     await removeOnly(open, session);
   }
@@ -485,11 +492,21 @@ async function removeAndEnd(open: Window, session: SessionLeaf, target: SessionT
 
 /** Ends the tmux session in the lane; while the call runs, a close of its terminal is the person's (no reconnect, no "ended" notice). */
 async function endQuietly(open: Window, session: SessionLeaf, target: SessionTarget): Promise<EndResult> {
+  // The mark is taken only when the lane accepts the call (a second press, answered at once, never touches the first one's mark).
+  return inLane(open, session, () => endMarked(open, session, target));
+}
+
+/** The end call itself, with the row marked as the person's end while it runs; a close held meanwhile is read when it answers. */
+async function endMarked(open: Window, session: SessionLeaf, target: SessionTarget): Promise<EndResult> {
   const done = open.reconnector.ending(session.id);
+  let gone = false;
   try {
-    return await inLane(open, session, () => endSession(open.client, { hostEntryId: target.hostEntryId, session: target.session }));
+    const result = await endSession(open.client, { hostEntryId: target.hostEntryId, session: target.session });
+    gone = isGone(result.outcome);
+
+    return result;
   } finally {
-    done();
+    done(gone);
   }
 }
 

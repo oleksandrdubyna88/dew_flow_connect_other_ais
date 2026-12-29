@@ -372,7 +372,7 @@
       },
       {
         "command": "coai.removeSession",
-        "title": "Remove the session (ends its tmux session)",
+        "title": "Remove the session",
         "category": "ConnectOtherAIs"
       },
       {

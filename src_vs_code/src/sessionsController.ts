@@ -153,7 +153,8 @@ export class SessionsController {
 
   /** The sessions under a VM row or a user row of the view, as the last trees have them: what "resume all" of that row works on. */
   public sessionsUnder(rowId: string): readonly SessionLeaf[] {
-    return [...leavesUnder(this.tree, rowId), ...leavesUnder(this.recordsTree, rowId)];
+    // The tree the view shows: after a failed read only the records are shown (the creds half of the last good read is kept for the reconnect, not shown).
+    return leavesUnder(this.recordsTree ?? this.tree, rowId);
   }
 
   /** The label of a VM row or a user row (`''` when there is none): what the summary of "resume all" names. */

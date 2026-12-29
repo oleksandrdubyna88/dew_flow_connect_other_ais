@@ -106,6 +106,8 @@ export class SessionsReconnector {
   private readonly subscription: Subscription;
   /** The sessions (row keys) whose tmux session the person is ending: a close of their terminal meanwhile is the person's, so it starts no try and says nothing. */
   private readonly endingKeys = new Set<string>();
+  /** A close of a terminal that came while the person's end of its row ran: read when the end answers. */
+  private readonly heldCloses = new Map<string, { readonly tracked: Tracked; readonly terminal: TerminalLike }>();
 
   public constructor(private readonly deps: ReconnectDeps) {
     this.subscription = deps.window.onDidCloseTerminal((terminal) => { this.closed(terminal); });
@@ -134,10 +136,23 @@ export class SessionsReconnector {
    * The person is ending the tmux session of the row `key` (End, or Remove): until the returned function is called, a close of its terminal is read as the person's (no reconnect, no "ended" message). A
    * session that is still there afterwards (the end was declined or failed) is tracked as before.
    */
-  public ending(key: string): () => void {
+  public ending(key: string): (gone: boolean) => void {
     this.endingKeys.add(key);
 
-    return () => { this.endingKeys.delete(key); };
+    return (gone) => { this.endedOrNot(key, gone); };
+  }
+
+  /** The end of the row `key` came back: a close held while it ran is read now, as the person's when the session is gone, else as any close (a drop is followed again). */
+  private endedOrNot(key: string, gone: boolean): void {
+    const held = this.heldCloses.get(key);
+    this.heldCloses.delete(key);
+    if (!gone) {
+      this.endingKeys.delete(key);
+    }
+    if (held !== undefined) {
+      this.closedSession(key, held.tracked, held.terminal);
+    }
+    this.endingKeys.delete(key);
   }
 
   /** The tree was read again: a session that is no longer saved stops its tries; one that is saved under another row key (a creds entry came or went, the record stayed) is followed to that row. */
@@ -259,9 +274,16 @@ export class SessionsReconnector {
 
   private closed(terminal: TerminalLike): void {
     const found = this.find(terminal.name);
-    if (found !== undefined) {
-      this.closedSession(found[0], found[1], terminal);
+    if (found === undefined) {
+      return;
     }
+    if (this.endingKeys.has(found[0])) {
+      // While the person's end runs, the close waits for its answer: a drop during an end that creds declined is still followed.
+      this.heldCloses.set(found[0], { tracked: found[1], terminal });
+
+      return;
+    }
+    this.closedSession(found[0], found[1], terminal);
   }
 
   private closedSession(key: string, tracked: Tracked, terminal: TerminalLike): void {
