@@ -116,8 +116,8 @@ import { isApiSettingKey, resetTarget, withApiSetting, withoutApiSetting } from 
 import { modelsForKey } from './apiModelsProbe';
 import { NOT_INSTALLED, pressClearMarker } from './kimiMarker';
 import { Found, FoundRound, keysFileIn, readBugs, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
-import { GATES_ARGS, type GatesRead, keepsLastList, readGates, rowsOf } from './gatesList';
-import { openGatePanel, refreshGatePanels } from './gatePanel';
+import { GATES_ARGS, type GatesRead, keepsLastList, readGates } from './gatesList';
+import { gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
 import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
 import { collectWithPick } from './bugzCollect';
 import { bugzInputsOf, type BugzInputs } from './bugzPick';
@@ -638,7 +638,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     view.onDidChangeVisibility(() => { if (view.visible) { void this.render(); } });
     // The gate lists: read now and every five seconds while the sidebar is on screen (issue #1174).
     this.readGates();
-    this.gatesTimer ??= setInterval(() => { if (view.visible) { this.readGates(); } }, PanelProvider.GATES_EVERY_MS);
+    // Also while a gate panel is open with the sidebar hidden: a panel whose file the models are picking gains its buttons.
+    this.gatesTimer ??= setInterval(() => { if (view.visible || gatePanelsOpen()) { this.readGates(); } }, PanelProvider.GATES_EVERY_MS);
     view.onDidDispose(() => {
       clearInterval(this.gatesTimer);
       this.gatesTimer = undefined;
@@ -1041,10 +1042,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    */
   private gates: GatesRead | undefined;
   private gatesReading = false;
+  /** A read asked for while one ran (a click just recorded a choice): it runs once that one ends, so the answer is fresh. */
+  private gatesAgain = false;
   private gatesTimer: ReturnType<typeof setInterval> | undefined;
 
   /** One read of the gate files, unless one is running or the server is too old. */
   private readGates(): void {
+    this.gatesAgain = this.gatesReading;
     if (this.gatesReading || this.gates?.kind === 'old') {
       return;
     }
@@ -1061,7 +1065,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       .then((run) => readGates(run.code, run.output))
       .catch(() => readGates(-1, ''))
       .then((read) => { this.landGates(read); })
-      .finally(() => { this.gatesReading = false; });
+      .finally(() => { this.gatesReading = false; this.readAgainIfAsked(); });
+  }
+
+  private readAgainIfAsked(): void {
+    if (this.gatesAgain) {
+      this.gatesAgain = false;
+      this.readGates();
+    }
   }
 
   private landGates(read: GatesRead): void {
@@ -1069,7 +1080,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       return;
     }
     this.gates = read;
-    refreshGatePanels(rowsOf(read));
+    refreshGatePanels(read);
     void this.render();
     if (read.kind === 'old') {
       // An older server does not learn the mode by being asked again: the reads stop until the window reloads.

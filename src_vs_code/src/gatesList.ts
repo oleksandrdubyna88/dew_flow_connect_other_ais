@@ -142,7 +142,7 @@ export function variantName(id: string | undefined): string {
   return /^v\d$/.test(one) ? `Variant ${one.slice(1)}` : one;
 }
 
-const STATE_WORDS: Readonly<Record<string, string>> = { picking: 'Models picking', waiting: 'Waiting for you', redraw: 'Redraw asked' };
+const STATE_WORDS: Readonly<Record<string, string>> = { picking: 'Models picking', waiting: 'Waiting for you', redraw: 'Redraw asked', gone: 'No longer listed' };
 
 /** The state of one file, in the words the sidebar and the panel use. */
 export function gateStateText(row: GateRow): string {

@@ -101,6 +101,8 @@ test('"Neither" without a note posts nothing; a message from the frame changes n
   // The drawing lives in the frame: whatever it sends, the panel ignores.
   panel.win.fire('message', { source: panel.frameWindow, data: { type: 'result', done: true, sentence: 'Recorded.' } });
   assert.match(panel.said, /needs a note/, 'a message from the frame is not believed');
+  panel.win.fire('message', { source: { postMessage() { /* a frame inside the drawing */ } }, origin: 'null', data: { type: 'result', done: true, sentence: 'Recorded.' } });
+  assert.match(panel.said, /needs a note/, 'nor one from a frame nested inside it');
   assert.equal(panel.button('v1').disabled, false);
 
   (panel.doc.getElementById('note') as unknown as { value: string }).value = 'one list, not two';

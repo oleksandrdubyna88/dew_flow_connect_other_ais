@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { type GateRow } from './gatesList';
+import { type GateRow, type GatesRead } from './gatesList';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
 import { serverRun } from './roundsDbRead';
 import { webviewNonce } from './webviewNonce';
@@ -15,10 +15,14 @@ import { webviewNonce } from './webviewNonce';
 export const GATE_VIEW_TYPE = 'coai.gateView';
 
 const CHOOSE_CAP_MS = 30_000;
+/** The state of an open file that a fresh listing no longer holds (its folder went, or it aged out of the chosen ones). */
+const GONE = 'gone';
 /** One open panel: its webview, the row it was last drawn from, and the page it frames. */
 interface OpenPanel {
   readonly panel: vscode.WebviewPanel;
   row: GateRow;
+  /** True while this panel's `--gate-choose` runs. */
+  sending: boolean;
   readonly gateHtml: string;
 }
 
@@ -62,12 +66,12 @@ export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
-  const open: OpenPanel = { panel, row, gateHtml };
+  const open: OpenPanel = { panel, row, gateHtml, sending: false };
   panels.set(row.fileId, open);
   panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml });
   // The row a click is checked against is the one the panel was LAST drawn from: a redrawn panel takes clicks for its new state.
   const handlers: Readonly<Record<string, (message: ChooseMessage) => void>> = {
-    choose: (message) => { void choose(open.row, message, open, host); },
+    choose: (message) => { void choose(message, open, host); },
     save: () => { void saveCopy(open.row, gateHtml); },
   };
   panel.webview.onDidReceiveMessage((message: ChooseMessage | undefined) => { handlers[String(message?.type)]?.(message!); });
@@ -87,14 +91,18 @@ function redraw(open: OpenPanel, row: GateRow): void {
 }
 
 /** Every open panel is reconciled with a fresh listing (the sidebar's 5-second read). */
-export function refreshGatePanels(rows: readonly GateRow[]): void {
-  for (const row of rows) {
-    const open = panels.get(row.fileId);
-    if (open !== undefined) {
-      redraw(open, row);
-    }
+export function refreshGatePanels(read: GatesRead): void {
+  if (read.kind !== 'rows') {
+    return;
+  }
+  const rows = read.rows;
+  for (const open of panels.values()) {
+    redraw(open, rows.find((row) => row.fileId === open.row.fileId) ?? { ...open.row, state: GONE });
   }
 }
+
+/** Whether any gate panel is open: the sidebar keeps reading the files for it while the sidebar itself is hidden. */
+export const gatePanelsOpen = (): boolean => panels.size > 0;
 
 /** Posts to a panel that may have been closed meanwhile: a closed panel's answer goes nowhere, and that is fine. */
 function tell(open: OpenPanel, message: GateChooseResult): void {
@@ -118,17 +126,37 @@ const isFileOf = (row: GateRow, message: ChooseMessage): boolean => message.file
 const isChoiceOf = (row: GateRow, choice: string): boolean => choice === 'neither' || row.cards.some((one) => one.id === choice);
 const noteOf = (note: unknown): string => (typeof note === 'string' ? note : '');
 
-async function choose(row: GateRow, message: ChooseMessage, open: OpenPanel, host: GatePanelHost): Promise<void> {
-  const click = clickOf(row, message);
+/** Why a click cannot be sent, said to the person; nothing when it can. */
+function refusal(row: GateRow, message: ChooseMessage, executable: string): string | undefined {
+  if (clickOf(row, message) === undefined) {
+    return 'This click was for a page that is no longer shown. Choose again.';
+  }
+  return executable.length === 0 ? 'No coai-mcp is installed on this side.' : undefined;
+}
+
+/** One click, one `--gate-choose`: a second Send while the first runs is not sent. */
+async function choose(message: ChooseMessage, open: OpenPanel, host: GatePanelHost): Promise<void> {
+  const row = open.row;
   const executable = host.executable();
-  if (click === undefined) {
+  const refused = refusal(row, message, executable);
+  if (open.sending) {
     return;
   }
-  if (executable.length === 0) {
-    tell(open, { type: 'result', done: false, sentence: 'No coai-mcp is installed on this side.' });
+  if (refused !== undefined) {
+    tell(open, { type: 'result', done: false, sentence: refused });
     return;
   }
-  const { choice, note } = click;
+  open.sending = true;
+  try {
+    await send(open, row, clickOf(row, message)!, executable);
+  } finally {
+    open.sending = false;
+    host.onChoice();
+  }
+}
+
+/** Runs `--gate-choose` with the note in a temporary file (never an argument), and deletes the file whatever happens. */
+async function send(open: OpenPanel, row: GateRow, click: { readonly choice: string; readonly note: string }, executable: string): Promise<void> {
   const folder = await mkdtemp(join(tmpdir(), 'coai-gate-note-')).catch(() => undefined);
   if (folder === undefined) {
     tell(open, { type: 'result', done: false, sentence: 'The note could not be written to a temporary file. Try again.' });
@@ -136,12 +164,11 @@ async function choose(row: GateRow, message: ChooseMessage, open: OpenPanel, hos
   }
   try {
     const noteFile = join(folder, 'note.txt');
-    await writeFile(noteFile, note, 'utf8');
-    const run = await serverRun(executable)(chooseArgs(row, choice, noteFile), CHOOSE_CAP_MS).catch(() => ({ code: -1, output: '' }));
+    await writeFile(noteFile, click.note, 'utf8');
+    const run = await serverRun(executable)(chooseArgs(row, click.choice, noteFile), CHOOSE_CAP_MS).catch(() => ({ code: -1, output: '' }));
     tell(open, chooseResult(run.code, run.output));
   } finally {
     await rm(folder, { recursive: true, force: true });
-    host.onChoice();
   }
 }
 

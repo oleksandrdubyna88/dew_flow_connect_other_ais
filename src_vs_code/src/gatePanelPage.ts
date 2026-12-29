@@ -160,7 +160,8 @@ const PANEL_SCRIPT = `(function () {
 
   // Only the host speaks to this page. A message from the frame (the agent's drawing lives there) changes nothing.
   window.addEventListener('message', function (event) {
-    if (event.source === frame.contentWindow) {
+    // A frame nested inside the drawing reaches this page from its own window, with the opaque origin "null": ignored too.
+    if (event.source === frame.contentWindow || event.origin === 'null') {
       return;
     }
     const message = event.data;
