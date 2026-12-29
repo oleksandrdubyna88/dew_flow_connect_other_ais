@@ -191,3 +191,12 @@ export function gatesBody(read: GatesRead | undefined, gate: GateKind): string {
     .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || b.created.localeCompare(a.created));
   return rows.length === 0 ? EMPTY[gate] : rows.map(fileRow).join('\n');
 }
+
+/** The rows of a read, or none. */
+export const rowsOf = (read: GatesRead): readonly GateRow[] => (read.kind === 'rows' ? read.rows : []);
+
+/**
+ * Whether a new read leaves the last list on screen: a read that failed once (a slow disk, a cut answer) is not news, and
+ * an empty list in its place would hide a file that waits for the person. An older server (64) always lands.
+ */
+export const keepsLastList = (read: GatesRead, last: GatesRead | undefined): boolean => read.kind === 'none' && last?.kind === 'rows';

@@ -116,8 +116,8 @@ import { isApiSettingKey, resetTarget, withApiSetting, withoutApiSetting } from 
 import { modelsForKey } from './apiModelsProbe';
 import { NOT_INSTALLED, pressClearMarker } from './kimiMarker';
 import { Found, FoundRound, keysFileIn, readBugs, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
-import { GATES_ARGS, type GatesRead, readGates } from './gatesList';
-import { openGatePanel } from './gatePanel';
+import { GATES_ARGS, type GatesRead, keepsLastList, readGates, rowsOf } from './gatesList';
+import { openGatePanel, refreshGatePanels } from './gatePanel';
 import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
 import { collectWithPick } from './bugzCollect';
 import { bugzInputsOf, type BugzInputs } from './bugzPick';
@@ -1065,11 +1065,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   private landGates(read: GatesRead): void {
-    if (JSON.stringify(read) !== JSON.stringify(this.gates)) {
-      this.gates = read;
-      void this.render();
+    if (keepsLastList(read, this.gates) || JSON.stringify(read) === JSON.stringify(this.gates)) {
+      return;
     }
-    if (read.kind === 'old' && this.gatesTimer !== undefined) {
+    this.gates = read;
+    refreshGatePanels(rowsOf(read));
+    void this.render();
+    if (read.kind === 'old') {
+      // An older server does not learn the mode by being asked again: the reads stop until the window reloads.
       clearInterval(this.gatesTimer);
       this.gatesTimer = undefined;
     }

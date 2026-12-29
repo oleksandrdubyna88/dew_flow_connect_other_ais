@@ -15,7 +15,14 @@ import { webviewNonce } from './webviewNonce';
 export const GATE_VIEW_TYPE = 'coai.gateView';
 
 const CHOOSE_CAP_MS = 30_000;
-const panels = new Map<string, vscode.WebviewPanel>();
+/** One open panel: its webview, the row it was last drawn from, and the page it frames. */
+interface OpenPanel {
+  readonly panel: vscode.WebviewPanel;
+  row: GateRow;
+  readonly gateHtml: string;
+}
+
+const panels = new Map<string, OpenPanel>();
 
 interface ChooseMessage {
   readonly type?: unknown;
@@ -37,7 +44,8 @@ export interface GatePanelHost {
 export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
   const existing = panels.get(row.fileId);
   if (existing !== undefined) {
-    existing.reveal();
+    redraw(existing, row);
+    existing.panel.reveal();
     return;
   }
   let gateHtml: string;
@@ -54,14 +62,47 @@ export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
-  panels.set(row.fileId, panel);
+  const open: OpenPanel = { panel, row, gateHtml };
+  panels.set(row.fileId, open);
   panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml });
+  // The row a click is checked against is the one the panel was LAST drawn from: a redrawn panel takes clicks for its new state.
   const handlers: Readonly<Record<string, (message: ChooseMessage) => void>> = {
-    choose: (message) => { void choose(row, message, panel, host); },
-    save: () => { void saveCopy(row, gateHtml); },
+    choose: (message) => { void choose(open.row, message, open, host); },
+    save: () => { void saveCopy(open.row, gateHtml); },
   };
   panel.webview.onDidReceiveMessage((message: ChooseMessage | undefined) => { handlers[String(message?.type)]?.(message!); });
   panel.onDidDispose(() => { panels.delete(row.fileId); });
+}
+
+/**
+ * A panel drawn from an older row is drawn again when the file's state changed (a file the models were picking now waits
+ * for the person, or was chosen elsewhere). A row whose state is the same leaves the panel alone, so a note being typed stays.
+ */
+function redraw(open: OpenPanel, row: GateRow): void {
+  if (open.row.state === row.state && open.row.sha256 === row.sha256) {
+    return;
+  }
+  open.row = row;
+  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml: open.gateHtml });
+}
+
+/** Every open panel is reconciled with a fresh listing (the sidebar's 5-second read). */
+export function refreshGatePanels(rows: readonly GateRow[]): void {
+  for (const row of rows) {
+    const open = panels.get(row.fileId);
+    if (open !== undefined) {
+      redraw(open, row);
+    }
+  }
+}
+
+/** Posts to a panel that may have been closed meanwhile: a closed panel's answer goes nowhere, and that is fine. */
+function tell(open: OpenPanel, message: GateChooseResult): void {
+  try {
+    void Promise.resolve(open.panel.webview.postMessage(message)).catch(() => undefined);
+  } catch {
+    // disposed
+  }
 }
 
 /** The choice this click names, when it is this file's: the page sends what it was drawn with, and anything else is not a click on it. */
@@ -77,23 +118,27 @@ const isFileOf = (row: GateRow, message: ChooseMessage): boolean => message.file
 const isChoiceOf = (row: GateRow, choice: string): boolean => choice === 'neither' || row.cards.some((one) => one.id === choice);
 const noteOf = (note: unknown): string => (typeof note === 'string' ? note : '');
 
-async function choose(row: GateRow, message: ChooseMessage, panel: vscode.WebviewPanel, host: GatePanelHost): Promise<void> {
+async function choose(row: GateRow, message: ChooseMessage, open: OpenPanel, host: GatePanelHost): Promise<void> {
   const click = clickOf(row, message);
   const executable = host.executable();
   if (click === undefined) {
     return;
   }
   if (executable.length === 0) {
-    void panel.webview.postMessage({ type: 'result', done: false, sentence: 'No coai-mcp is installed on this side.' } satisfies GateChooseResult);
+    tell(open, { type: 'result', done: false, sentence: 'No coai-mcp is installed on this side.' });
     return;
   }
   const { choice, note } = click;
-  const folder = await mkdtemp(join(tmpdir(), 'coai-gate-note-'));
+  const folder = await mkdtemp(join(tmpdir(), 'coai-gate-note-')).catch(() => undefined);
+  if (folder === undefined) {
+    tell(open, { type: 'result', done: false, sentence: 'The note could not be written to a temporary file. Try again.' });
+    return;
+  }
   try {
     const noteFile = join(folder, 'note.txt');
     await writeFile(noteFile, note, 'utf8');
     const run = await serverRun(executable)(chooseArgs(row, choice, noteFile), CHOOSE_CAP_MS).catch(() => ({ code: -1, output: '' }));
-    void panel.webview.postMessage(chooseResult(run.code, run.output));
+    tell(open, chooseResult(run.code, run.output));
   } finally {
     await rm(folder, { recursive: true, force: true });
     host.onChoice();
@@ -109,7 +154,11 @@ async function saveCopy(row: GateRow, gateHtml: string): Promise<void> {
     filters: { 'Web page': ['html'] },
     saveLabel: 'Save a copy',
   });
-  if (target !== undefined) {
-    await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(gateHtml));
+  if (target === undefined) {
+    return;
   }
+  await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(gateHtml)).then(
+    () => undefined,
+    (error: unknown) => { void vscode.window.showErrorMessage(`ConnectOtherAIs: the copy was not saved: ${String(error)}`); },
+  );
 }

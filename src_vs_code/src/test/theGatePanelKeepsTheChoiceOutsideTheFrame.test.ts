@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createContext, Script } from 'node:vm';
 import { chooseArgs, chooseResult, GATE_FRAME_SANDBOX, gatePanelCsp, gatePanelHtml } from '../gatePanelPage';
-import { type GateRow } from '../gatesList';
+import { type GateRow, readGates, rowsOf } from '../gatesList';
 import { FakeWindow, builtPage, inlineScripts } from './gateKitWorld';
 import { DomDocument, type DomElement } from './pageDom';
 
@@ -77,8 +77,9 @@ test('nothing is preselected, Send posts the file, its hash, the choice and the 
   panel.send.click();
   assert.deepEqual(panel.posted, [], 'nothing is sent before a choice');
 
+  assert.deepEqual(panel.toFrame, [{ coai: 'embedded' }], 'told at once, in case the frame loaded before the listener');
   panel.doc.dispatch('load', panel.frame());
-  assert.deepEqual(panel.toFrame, [{ coai: 'embedded' }], 'the page in the frame hides its own rail and full screen');
+  assert.deepEqual(panel.toFrame, [{ coai: 'embedded' }, { coai: 'embedded' }], 'and again on load: the page in the frame hides its own rail and full screen');
 
   panel.button('v2').click();
   assert.equal(panel.button('v2').getAttribute('aria-pressed'), 'true');
@@ -105,6 +106,13 @@ test('"Neither" without a note posts nothing; a message from the frame changes n
   (panel.doc.getElementById('note') as unknown as { value: string }).value = 'one list, not two';
   panel.send.click();
   assert.deepEqual(panel.posted, [{ type: 'choose', fileId: ROW.fileId, sha256: ROW.sha256, choice: 'neither', note: 'one list, not two' }]);
+  // A refused request (65) lets the person correct and send again.
+  panel.win.fire('message', { source: { postMessage() { /* the host */ } }, data: chooseResult(65, '{"sentence":"The note is too long."}') });
+  assert.equal(panel.said, 'The note is too long.');
+  assert.ok(panel.doc.querySelectorAll('[data-choice]').every((one) => !one.disabled), 'after 65 the choices are on again');
+  assert.equal(panel.send.disabled, false);
+  panel.send.click();
+  assert.equal(panel.posted.length, 2, 'and Send sends again');
   panel.win.fire('message', { source: { postMessage() { /* the host */ } }, data: chooseResult(75, '{"outcome":"stale","sentence":"This file is no longer current."}') });
   assert.equal(panel.said, 'This file is no longer current.');
   assert.ok(panel.doc.querySelectorAll('[data-choice]').every((one) => one.disabled), 'a stale file takes no more clicks');
@@ -142,3 +150,17 @@ test('a click goes to --gate-choose with the note in a file, and every exit code
   assert.match(chooseResult(64, '').sentence, /Update coai-mcp/);
   assert.equal(chooseResult(-1, '').done, false);
 });
+
+// The two kit hashes go into the panel's CSP as they are listed: a row whose hash is not exactly a SHA-256 source
+// expression is dropped, so nothing the data folder holds can widen what runs.
+for (const [what, field, value] of [
+  ['a quote and unsafe-inline in the page hash', 'pageScriptHash', "sha256-x' 'unsafe-inline"],
+  ['a host source in the frame hash', 'frameScriptHash', 'https://example.com'],
+  ['a file hash that is not hex', 'sha256', `${'a'.repeat(63)}"`],
+] as const) {
+  test(`a listed row with ${what} is not offered`, () => {
+    const listed = (row: GateRow): string => JSON.stringify({ files: [row] });
+    assert.equal(rowsOf(readGates(0, listed(ROW))).length, 1, 'the sound row is listed');
+    assert.deepEqual(readGates(0, listed({ ...ROW, [field]: value })), { kind: 'rows', rows: [] });
+  });
+}

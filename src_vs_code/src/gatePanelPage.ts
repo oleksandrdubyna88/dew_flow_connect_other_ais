@@ -108,11 +108,14 @@ const PANEL_SCRIPT = `(function () {
   const choices = Array.from(document.querySelectorAll('[data-choice]'));
   let picked = '';
 
-  // Once loaded, the page in the frame is told it is inside VS Code, so it hides its own rail and full-screen button. The
-  // target is '*' because a sandboxed srcdoc frame has an opaque origin no name can match; the message carries one word.
-  frame.addEventListener('load', function () {
+  // The page in the frame is told it is inside VS Code, so it hides its own rail and full-screen button: now, and again once
+  // it loaded, because a srcdoc frame can finish loading before this listener exists (the page takes the word twice alike).
+  // The target is '*' because a sandboxed srcdoc frame has an opaque origin no name can match; the message carries one word.
+  function embed() {
     frame.contentWindow.postMessage({ coai: 'embedded' }, '*'); // NOSONAR: an opaque-origin frame has no origin to name
-  });
+  }
+  frame.addEventListener('load', embed);
+  embed();
 
   choices.forEach(function (button) {
     button.addEventListener('click', function () {
