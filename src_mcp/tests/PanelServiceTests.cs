@@ -183,7 +183,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
             // Both vendors take the prompt on STDIN, which the fake records as the last field.
             var prompts = argvs.Select(a => a[^1]).Distinct().ToList();
             prompts.Should().HaveCount(3, "three roles, three distinct prompts — each vendor gets the same three");
-            prompts.Should().Contain(p => p.Contains("ARCHITECTURE reviewer"));
+            prompts.Should().Contain(p => p.Contains("# Architecture reviewer"));
             prompts.Should().Contain(p => p.Contains("SECURITY AND RELIABILITY"));
             prompts.Should().Contain(p => p.Contains("CODE ONLY: no browser"));
         }
