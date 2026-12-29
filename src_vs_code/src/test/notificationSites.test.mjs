@@ -317,7 +317,10 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // 180 -> 182 on 2026-12-13 (the backup code gate of E4), two codes: how a restore that runs detached ended, told once outside the Backup block
 // (`restore-finished`, information, and `restore-did-not-finish`, a warning; neither has an action).
 // 193 on 2026-12-15: the two lists above were counted on two branches from the same 179 (eleven sites of E2, three of the backup), and the merge has both.
-const PLACES_THIS_SPEAKS = 193;
+// 193 -> 197 on 2026-12-29 (issue #1141, the sessions follow-ups of the E2 pass), two codes of the sessions module: `sessions-end-confirm` (the modal question of the end of a tmux session) and
+// `sessions-remove-kept` (Remove did not end the tmux session, so the record is kept; one action Remove from coai only). Remove now asks one of two modal questions under its old code
+// (`sessions-remove-confirm`), and the one summary of resume all is a notice of its own under `sessions-command-done`.
+const PLACES_THIS_SPEAKS = 197;
 
 test('E2S4-T9: the one notice of the accounts tab is in the inventory by its code, and the two of E1.S4 are not', () => {
   const { codes } = count();
