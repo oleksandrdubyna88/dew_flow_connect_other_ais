@@ -633,7 +633,7 @@ internal static class Tools
                     cap is REFUSED with the live job ids, never queued. A role with no descriptor in this build is refused naming the roles that can be started (today: `ba`, which plans
                     the epic named by `taskFile` (an `epic.yaml` with no stories) into stories and tasks and writes them after `validate_work`'s rules pass; `coder`, which works on ONE task —
                     `taskFile` is its `task.yaml` — in its own git worktree made at `baseSha` and answers with the branch `coder/<jobId>`, the one commit coai made of its work, the files that
-                    changed (from git) and the coder's report, as `result` of `role_status`; there is no `start_coder` tool, the coder is this case, and it is launched only on a launchable coder vendor — claude, and codex or agy only where the coder boundary table (`shared/coder-boundary-releases.json`) holds the verdict ship AND the mark launchable for them (neither is launchable today); a model of another vendor is dropped from its route with the reason, and one you name on such a vendor is refused naming the launchable vendors; `scout`, which answers the question in `brief` (about
+                    changed (from git) and the coder's report, as `result` of `role_status`; there is no `start_coder` tool, the coder is this case, and it is launched only on a launchable coder vendor — claude, and codex or agy only where the coder boundary table (`shared/coder-boundary-releases.json`) holds the verdict ship AND the mark launchable for them; a model of another vendor is dropped from its route with the reason, and one you name on such a vendor is refused naming the launchable vendors; `scout`, which answers the question in `brief` (about
                     the file `taskFile`, when one is given) READ-ONLY on the `scout` models, as `result` = `{status, facts[{claim, evidence[{file, line, text, verified, why}]}], files[{path, exists}], unknown[], counts, repairTurns, commit}` —
                     coai checks every evidence item against the file itself (`verified`), and a text that is blank or a path that leaves the repository is an error of the answer; `judge`, which decides or reviews
                     the question in `brief` READ-ONLY on the `important` models only (a `model` outside that list is refused) and answers `{status, verdict: approve|revise|reject, summary, findings[{id, severity,
@@ -747,12 +747,13 @@ internal static class Tools
                 Name = "roles",
                 Title = "Which model each role runs, the complexity bands and the work method",
                 Description = """
-                    The roles table of this machine: the main AI (vendor, cli, version), an ORDERED list of
-                    models per role — orchestrator, coder, scout, important, ba — where the order is the
-                    failover order, the complexity bands (a task scored min..max runs that model), the task
+                    Read-only: the person's settings for the jobs coai itself starts (`start_role`,
+                    `start_work`). The main AI (vendor, cli, version), an ORDERED list of models per role —
+                    orchestrator, coder, scout, important, ba — where the order is the order coai's job tries
+                    them when one stops, the complexity bands (a task scored min..max runs that model), the task
                     kinds a small model may take, the work method (MVP epics, epics per epoch, consults) and a
                     `settingsRevision` that changes when a person changes the table. A setting that could not
-                    be read is named in `unrecognised` and its default stands. Call it at the start of a task.
+                    be read is named in `unrecognised` and its default stands.
                     """,
                 ReadOnly = true,
                 Idempotent = true,

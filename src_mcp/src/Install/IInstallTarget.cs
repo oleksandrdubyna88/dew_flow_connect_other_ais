@@ -19,7 +19,7 @@ internal sealed record TargetOutcome(OutcomeKind Kind, string Reason)
 }
 
 /// <summary>
-/// One thing the installer can change for a client — an MCP entry, and (Claude) the SessionStart hook of s7, the AskUserQuestion hook of epoch 4 E1 and the Claude mod of epoch 4 E3. A client has an ORDERED list of them, so a new
+/// One thing the installer can change for a client — an MCP entry, and (Claude) the SessionStart hook of s7 (retired: only removed), the AskUserQuestion hook of epoch 4 E1 and the Claude mod of epoch 4 E3. A client has an ORDERED list of them, so a new
 /// kind is a new element of <see cref="InstallTargets.For"/> and nothing else moves.
 /// </summary>
 internal interface IInstallTarget
@@ -52,6 +52,12 @@ internal interface IInstallTarget
     /// The default is the pure read.
     /// </summary>
     ConfigRead Read(string? text, InstallHost host) => Read(text);
+
+    /// <summary>
+    /// Whether coai no longer installs this target and only takes it away: an install plans the REMOVAL of what an older coai wrote here (the same removal as <c>--remove</c>), and a restore never writes it back.
+    /// The roles hook and the codex roles block are retired (owner, 2026-12-29, issue #1163): coai no longer tells the main AI which models to hand work to.
+    /// </summary>
+    bool Retired => false;
 
     /// <summary>Whether a registered entry of ours needs nothing at the binary it names (an entry made of the path alone is always current). The Claude mod marks an entry whose folder is old, or whose run was stopped, as not current.</summary>
     bool IsCurrent(McpEntry registered) => true;

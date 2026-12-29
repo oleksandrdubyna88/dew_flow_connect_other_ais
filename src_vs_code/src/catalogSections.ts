@@ -9,6 +9,7 @@ import {
 } from './panelView';
 import { rowLabel } from './catalogPicks';
 import { rolesEmbedded } from './rolesEmbed';
+import { roleModelsHtml } from './roleModels';
 import { chatTabHtml } from './chatTabEmbed';
 import { cliTableHtml, mcpClientsHtml, movedFromHtml } from './setupTab';
 import { planPricesHtml } from './planPricesView';
@@ -70,6 +71,8 @@ const MOVED_SECTIONS: Readonly<Record<string, (state: PanelState) => string>> = 
   'setup/team': teamServersSection,
   'setup/side': sideBody,
   'setup/mcp': serverBody,
+  // coai's own role table, read-only, and what each AI app has built in (issue #1163).
+  'setup/roles': (state) => roleModelsHtml(state.roleModels),
 };
 
 /**

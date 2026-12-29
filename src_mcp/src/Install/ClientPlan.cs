@@ -46,12 +46,14 @@ internal static class ClientPlan
             return PlannedTarget.Refused(target.Cli, target.Kind, file, $"{file} cannot be changed: {((ConfigRead.Unreadable)read).Reason}");
         }
 
+        // A retired target is only ever taken away: an install (an update) removes what an older coai wrote there, exactly as --remove does.
+        var wanted = target.Retired ? Wanted.Remove : inputs.Wanted;
         if (!target.FollowsBinary)
         {
-            return Unbound(target, file, found, inputs.Wanted);
+            return Unbound(target, file, found, wanted);
         }
 
-        return inputs.Wanted == Wanted.Remove
+        return wanted == Wanted.Remove
             ? Removal(target, file, found)
             : Install(target, file, found, inputs, interrupted);
     }
@@ -166,6 +168,11 @@ internal static class ClientPlan
     internal static PlannedTarget Restore(IInstallTarget target, InstallHost host, ConfigRead read, McpEntry? before, McpEntry? after, bool inClaudeSession = false, AskHookCapability? askHook = null)
     {
         var file = target.FileOf(host);
+        if (target.Retired && before is not null)
+        {
+            return PlannedTarget.Nothing(target.Cli, target.Kind, file, "this target is retired: coai no longer writes it, so a restore does not put it back");
+        }
+
         if (target is ClaudeAskHook && before is not null && ClaudeAskHook.SkipReason(askHook) is { Length: > 0 } notMeasured)
         {
             return PlannedTarget.Nothing(target.Cli, target.Kind, file, notMeasured + "; a restore would write our group, so it is not put back");

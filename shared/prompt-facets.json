@@ -60,8 +60,6 @@
   "commands": {
     "server-instructions": "roles",
     "mcp-prompt:cons": "cons",
-    "hook:roles-claude": "roles",
-    "block:codex-roles": "roles",
     "tool:providers": "roles",
     "tool:open": "gates",
     "tool:review_plan": "gates",
