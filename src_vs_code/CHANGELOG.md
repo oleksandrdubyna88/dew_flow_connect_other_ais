@@ -1,5 +1,24 @@
 # Changelog
 
+## Server 2.4.1 — 2026-12-29
+
+2.4.0 was tagged but never released (its changelog entry was missing, and a tag is never moved). 2.4.1 ships the same
+changes.
+
+**More consultant calls by default (#1151).** A session may now make 100 `cons` calls a day, not 10. Your own setting
+still wins.
+
+**Tests gate (#1137).** `review_tests` is a new stage after the code stage: other models check that the tests of a change
+are the critical ones and are enough, and the server checks the count rule itself (Additional tests never outnumber
+Critical ones, and at most half of them once there are six or more Critical tests).
+
+**Better conventions and architecture reviewers (#1152).** Both reviewer prompts were rewritten and measured on 8 past
+changes before they replaced the old ones.
+
+**The server says which settings file it read (#1156).** `providers` now names the settings file, who wrote it and when.
+A `cons` or `consask` call refused by its daily limit names that file too, and says that a window writing another data
+folder is a likely cause. This makes a setting that "does not apply" easy to trace.
+
 ## Extension 2.6.0 — 2026-12-25
 
 **Prompts & Commands and Plans are tabs of Settings (#1117).** The two separate pages are gone. `coai.openPromptsPage`,
