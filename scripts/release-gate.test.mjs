@@ -71,7 +71,8 @@ function gateFindings(text) {
     const condition = jobKey(lines, 'if') ?? '';
     // No status function at all: with none, GitHub's implicit success() holds the job when `${GATE}` failed or was cancelled.
     // Allowing one beside a result check is how `always() || needs.${GATE}.result == 'success'` would get through.
-    if (/\b(always|failure|cancelled|success)\s*\(/.test(condition)) {
+    // Case-insensitive, as GitHub reads function names: `ALWAYS()` is `always()`.
+    if (/\b(always|failure|cancelled|success)\s*\(/i.test(condition)) {
       findings.push(`\`${name}\` has a status function in its if: it could run after \`${GATE}\` failed or was cancelled`);
     }
   }
@@ -99,15 +100,17 @@ test('the reader sees a gate removed, a status function added, and a gate that c
     "    if: startsWith(github.ref, 'refs/tags/bugs-v')\n    needs: [bugs-binaries, suites]",
     "    if: always() || needs.suites.result == 'success'\n    needs: [bugs-binaries, suites]",
   );
+  const upper = either.replace("always() || needs.suites", "ALWAYS() || needs.suites");
   const skippable = text.replace('  suites:\n    name: suites\n', "  suites:\n    name: suites\n    if: github.event_name == 'push'\n");
   const fast = text.replace('    uses: ./.github/workflows/ci.yml\n', '    uses: ./.github/workflows/ci.yml\n    with:\n      full: false\n');
 
-  for (const [mutated, why] of [[without, 'needs removed'], [always, 'always() added'], [either, 'always() or the result'], [skippable, 'if added'], [fast, 'with added']]) {
+  for (const [mutated, why] of [[without, 'needs removed'], [always, 'always() added'], [either, 'always() or the result'], [upper, 'ALWAYS() or the result'], [skippable, 'if added'], [fast, 'with added']]) {
     assert.notEqual(mutated, text, `the mutation "${why}" did not apply: the test reads a release.yml it no longer matches`);
   }
   assert.deepEqual(gateFindings(without), ['`server-manifest` does not need `suites`']);
   assert.deepEqual(gateFindings(always), ['`mcp-release-complete` has a status function in its if: it could run after `suites` failed or was cancelled']);
   assert.deepEqual(gateFindings(either), ['`bugs-release-complete` has a status function in its if: it could run after `suites` failed or was cancelled']);
+  assert.deepEqual(gateFindings(upper), ['`bugs-release-complete` has a status function in its if: it could run after `suites` failed or was cancelled']);
   assert.deepEqual(gateFindings(skippable), ['`suites` has an if: a skipped gate skips every publisher behind it, and the release says nothing']);
   assert.deepEqual(gateFindings(fast), ['`suites` passes inputs: the call must stay FULL']);
 });
