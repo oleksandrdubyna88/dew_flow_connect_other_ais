@@ -80,7 +80,7 @@ public sealed class AnOverCapReviewerIsLeftOutOfTheRoundTests : FakeCliRoundTest
         launches.Should().ContainSingle("only the row that can read the prompt was launched");
         launches[0].Should().NotContain("--output-schema", "that is codex's argv shape — the capped row never started");
         var reviewers = answer.GetProperty("reviewers").GetString()!;
-        reviewers.Should().Contain("all 1 reviewers answered").And.Contain("codex").And.Contain("maxPromptKib 1").And.Contain("raise the row's cap");
+        reviewers.Should().Contain("1 of 1 reviewers answered").And.Contain("codex").And.Contain("maxPromptKib 1").And.Contain("raise the row's cap");
         LedgerProviders().Should().Equal(["gemini"], "nothing was spent on the row that was left out, so no line says it was");
     }
 

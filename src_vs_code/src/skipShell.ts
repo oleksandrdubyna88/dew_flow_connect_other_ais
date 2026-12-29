@@ -15,7 +15,7 @@ import type { Inspected } from './modelKeys';
  */
 
 /** The commands the manifest binds under `terminalFocus`, in the order of its `configurationDefaults` list (S3-T9 holds them equal). */
-export const SKIP_SHELL_IDS = ['coai.askFromTerminal', 'coai.goToFromTerminal'] as const;
+export const SKIP_SHELL_IDS = ['coai.askFromTerminal', 'coai.goToFromTerminal', 'coai.pasteImage'] as const;
 
 /** The one button of the offer. */
 export const ADD = 'Add';

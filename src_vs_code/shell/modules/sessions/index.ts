@@ -29,6 +29,7 @@ import { system32 } from '../../../src/processLauncher';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
 import type { SessionsModule } from '../../lazy';
+import { pasteImage } from './pasteImage';
 
 mark('sessionsBody');
 
@@ -196,10 +197,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     window = {
       client,
       roadFound: road.found,
-      controller,
-      records,
-      reconnector,
-      provisional,
+      controller, records, reconnector, provisional,
       late, lane: new SessionsLane(realClock), local, here,
       subscriptions: subscriptionsOf(client, controller, late),
     };
@@ -765,6 +763,7 @@ const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[])
   ['coai.excludeSession', (open, _id, args) => markCommand(open, args[0], true)],
   ['coai.includeSession', (open, _id, args) => markCommand(open, args[0], false)],
   ['coai.resumeAllSessions', (open, _id, args) => resumeAllCommand(open, args[0])],
+  ['coai.pasteImage', (open) => pasteImage(open)],
 ]);
 
 export const command: SessionsModule['command'] = (context, id, args) => {

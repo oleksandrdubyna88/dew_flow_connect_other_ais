@@ -15,6 +15,19 @@
     });
   }
 
+  // A drawing opens whole in width: at 100% its right side could lie outside the pane, in Compare most of all. Compare always
+  // opens so; leaving it goes back to the zoom from before.
+  var before = { scale: 1, autoFit: fitWidth };
+  function zoomFor(compare) {
+    if (compare && second.element.hidden) {
+      before = { scale: state.scale, autoFit: state.autoFit };
+      state.autoFit = fitWidth;
+    } else if (!compare && !second.element.hidden) {
+      state.autoFit = before.autoFit;
+      setScale(before.scale);
+    }
+  }
+
   function choose(tab) {
     tabs.forEach(function (button) {
       var on = button.getAttribute('data-tab') === tab;
@@ -22,6 +35,7 @@
       button.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     var compare = tab === 'compare';
+    zoomFor(compare);
     second.element.hidden = !compare;
     pickers().forEach(function (picker) {
       if (picker) {
@@ -39,6 +53,7 @@
       show(first, tab);
       cards(tab === 'today' ? [] : [tab]);
     }
+    refit();
   }
 
   pickers().forEach(function (picker, index) {
@@ -59,5 +74,5 @@
     button.addEventListener('click', function () { choose(button.getAttribute('data-tab')); });
   });
 
+  state.autoFit = fitWidth;
   choose(docs.v1 ? 'v1' : ids[0]);
-  setScale(1);

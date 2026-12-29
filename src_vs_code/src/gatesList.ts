@@ -6,6 +6,7 @@
  * the panel that opens a file is `gatePanel.ts`.</p>
  */
 import { escapeHtml } from './escapeHtml';
+import { repoNameOf } from './pathTail';
 
 /** The one-shot mode that lists the gate files. */
 export const GATES_ARGS: readonly string[] = ['--gates-json'];
@@ -157,8 +158,6 @@ export function gateStateText(row: GateRow): string {
   return STATE_WORDS[row.state] ?? row.state;
 }
 
-const repoName = (repo: string): string => repo.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? repo;
-
 const EMPTY: Readonly<Record<GateKind, string>> = {
   design: '<div class="empty">No design gate files. A plan that says <b>UI change: yes</b> brings one here after its plan round.</div>',
   architecture: '<div class="empty">No architecture gate files. A plan that says <b>Architecture change: yes</b> brings one here after its plan round.</div>',
@@ -176,7 +175,7 @@ function notRows(read: Exclude<GatesRead, { kind: 'rows' }> | undefined): string
 
 function fileRow(row: GateRow): string {
   const waiting = row.state === 'waiting';
-  const line = `${escapeHtml(repoName(row.repo))} · ${escapeHtml(row.branch)} · ${escapeHtml(gateStateText(row))}`;
+  const line = `${escapeHtml(repoNameOf(row.repo))} · ${escapeHtml(row.branch)} · ${escapeHtml(gateStateText(row))}`;
   return `<div class="gate-file${waiting ? ' waiting' : ''}">
   <div class="subject">${escapeHtml(row.title)}</div>
   <div class="line">${waiting ? `<b>${line}</b>` : line}</div>
