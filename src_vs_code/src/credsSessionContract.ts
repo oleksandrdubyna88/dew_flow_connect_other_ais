@@ -302,11 +302,22 @@ export const isOldWindowRefusal = (error: string): boolean => OLD_WINDOW_STARTS.
 const TITLE_PREFIX = 'Creds SSH: ';
 
 /**
+ * The part of a terminal's title that coai puts before the target and the session of a LOCAL session (issue #1167): `coai local: <target> [<session>]`. The `terminal` of a local session is the WHOLE
+ * title, prefix included, so a local title is matched by equality only: it is never a creds title (`Creds SSH: `) and a creds `terminal` never matches it.
+ */
+export const LOCAL_TITLE_PREFIX = 'coai local: ';
+
+/**
  * Whether the editor's terminal named `name` is the one that the answer called `terminal`: creds titles it `Creds SSH: <folder> / <entry> [<session>]`, or
  * `Creds SSH: <entry> [<session>]` with no folder, and the answer holds the last part. The part is matched whole (after the prefix or after a ` / `), so an entry whose name only
  * ends like the answer is not taken.
  */
 export function terminalMatches(name: string, terminal: string): boolean {
+  return terminal.startsWith(LOCAL_TITLE_PREFIX) ? name === terminal : credsTitleMatches(name, terminal);
+}
+
+/** The match of a creds title: see {@link terminalMatches}. */
+function credsTitleMatches(name: string, terminal: string): boolean {
   if (terminal === '' || !name.startsWith(TITLE_PREFIX)) {
     return false;
   }
@@ -335,7 +346,7 @@ export interface TitleHost {
 }
 
 /** The part of a title between the prefix and the entry: the folder that creds shows, `''` when there is none. The title is known to be one of `terminal`. */
-const folderPartOf = (name: string, terminal: string): string => (name === `${TITLE_PREFIX}${terminal}` ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length));
+const folderPartOf = (name: string, terminal: string): string => (name === `${TITLE_PREFIX}${terminal}` || terminal.startsWith(LOCAL_TITLE_PREFIX) ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length));
 
 /** One that may own a title: a candidate, or (`candidate` is `undefined`) a host entry that creds lists and no candidate stands for. */
 interface Claim<T> {

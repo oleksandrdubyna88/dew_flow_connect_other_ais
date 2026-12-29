@@ -45,34 +45,25 @@ internal static class BaScenario
         File.WriteAllText(path, text);
     }
 
-    internal static JsonObject Task(string id, string title = "A task", string[]? dependsOn = null, string[]? files = null, bool parallel = false, int complexity = 3) => new()
+    /// <summary>A story of an answer: a story is the last level of a plan and carries the work keys itself (issue #1161).</summary>
+    internal static JsonObject Story(string id, string title = "A story", string[]? dependsOn = null, string[]? files = null, bool parallel = false, int complexity = 3) => new()
     {
         ["id"] = id,
         ["title"] = title,
+        ["dependsOn"] = new JsonArray([.. (dependsOn ?? []).Select(entry => (JsonNode)entry)]),
         ["kind"] = "code",
         ["complexity"] = complexity,
-        ["dependsOn"] = new JsonArray([.. (dependsOn ?? []).Select(entry => (JsonNode)entry)]),
         ["parallel"] = parallel,
         ["files"] = new JsonArray([.. (files ?? [$"src/{id}.cs"]).Select(entry => (JsonNode)entry)]),
         ["dod"] = new JsonArray(new JsonObject { ["id"] = "d1", ["item"] = $"{id} is proved by a test" }),
     };
 
-    internal static JsonObject Story(string id, string title, string[] dependsOn, params JsonObject[] tasks) => new()
-    {
-        ["id"] = id,
-        ["title"] = title,
-        ["dependsOn"] = new JsonArray([.. dependsOn.Select(entry => (JsonNode)entry)]),
-        ["tasks"] = new JsonArray([.. tasks.Select(task => (JsonNode)task)]),
-    };
-
-    /// <summary>The valid plan: two stories, three tasks.</summary>
+    /// <summary>The valid plan: two stories, the second after the first.</summary>
     internal static JsonObject Valid() => new()
     {
         ["status"] = "ok",
         ["epic"] = Epic,
-        ["stories"] = new JsonArray(
-            Story("s1-first", "First part", [], Task("t1-a"), Task("t2-b", dependsOn: ["t1-a"])),
-            Story("s2-second", "Second part", ["s1-first"], Task("t1-c"))),
+        ["stories"] = new JsonArray(Story("s1-first", "First part"), Story("s2-second", "Second part", dependsOn: ["s1-first"])),
         ["notes"] = new JsonArray("the second part waits for the first"),
     };
 
@@ -81,8 +72,8 @@ internal static class BaScenario
     {
         var answer = Valid();
         answer["stories"]![0]!["id"] = "s1-../../../outside";
-        answer["stories"]![0]!["tasks"]![0]!["complexity"] = "5";
-        answer["stories"]![0]!["tasks"]![1]!["parallel"] = "yes";
+        answer["stories"]![0]!["complexity"] = "5";
+        answer["stories"]![1]!["parallel"] = "yes";
 
         return answer;
     }

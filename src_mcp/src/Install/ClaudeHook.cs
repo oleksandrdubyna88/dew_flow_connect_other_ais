@@ -7,8 +7,8 @@ namespace CoaiMcp.Install;
 
 /// <summary>
 /// The shared splice code of the hooks the installer writes into Claude Code's <c>${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json</c>: ONE handler of ours inside <c>hooks.&lt;event&gt;</c>. Two targets use it —
-/// <see cref="ClaudeHook"/> (the SessionStart handler of the roles table, v2 E3.S7 t2: <c>{type:"command", command:&lt;coai-mcp&gt;, args:["--roles","--format","claude-hook"], timeout:10}</c>, so a new session
-/// starts with the role table in front of the model) and <see cref="ClaudeAskHook"/> (the PreToolUse handler for <c>AskUserQuestion</c>, epoch 4 E1). What differs is only the event, the matcher, the arguments and the timeout.
+/// <see cref="ClaudeHook"/> (the SessionStart handler of the roles table, v2 E3.S7 t2: <c>{type:"command", command:&lt;coai-mcp&gt;, args:["--roles","--format","claude-hook"], timeout:10}</c>; RETIRED 2026-12-29: only
+/// removed now) and <see cref="ClaudeAskHook"/> (the PreToolUse handler for <c>AskUserQuestion</c>, epoch 4 E1). What differs is only the event, the matcher, the arguments and the timeout.
 /// </summary>
 /// <remarks>
 /// <para><b>There is no vendor command for hooks</b>, so this file is edited here, and with the care a file another tool rewrites deserves: it is READ and parsed first (a file that is not a JSON object,
@@ -45,6 +45,9 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
     public Client Cli => Client.Claude;
 
     public bool FollowsBinary => true;
+
+    /// <summary>Whether this hook is only ever taken away (<see cref="IInstallTarget.Retired"/>).</summary>
+    public virtual bool Retired => false;
 
     public string FileOf(InstallHost host) => host.ClaudeSettings;
 
@@ -282,12 +285,18 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
 }
 
 /// <summary>
-/// The SessionStart hook for the roles table (v2 E3.S7 t2): ONE handler of ours inside <c>hooks.SessionStart</c> — <c>{type:"command", command:&lt;coai-mcp&gt;, args:["--roles","--format","claude-hook"], timeout:10}</c>.
+/// The SessionStart hook an older coai wrote for the roles table (v2 E3.S7 t2): ONE handler of ours inside <c>hooks.SessionStart</c> — <c>{type:"command", command:&lt;coai-mcp&gt;, args:["--roles","--format","claude-hook"], timeout:10}</c>.
 /// The splice code is <see cref="ClaudeSettingsHook"/>'s.
 /// </summary>
+/// <remarks>
+/// <b>RETIRED (owner, 2026-12-29, issue #1163).</b> The hook put "hand work to these models" into every Claude session; coai no longer tells the main AI that. An install (an update) removes our handler and
+/// leaves every other group, handler and key of settings.json as it was; nothing writes it again. A handler left behind calls <c>--roles --format claude-hook</c>, which now says nothing and exits 0.
+/// </remarks>
 internal sealed class ClaudeHook : ClaudeSettingsHook
 {
     internal const int TimeoutSeconds = 10;
+
+    public override bool Retired => true;
 
     internal static readonly IReadOnlyList<string> HookArgs = ["--roles", "--format", "claude-hook"];
 

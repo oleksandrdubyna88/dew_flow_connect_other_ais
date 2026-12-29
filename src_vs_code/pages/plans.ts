@@ -1,4 +1,4 @@
-// The Plans page (v2 epoch 4 E5 s2 t2): every plan as a tree — feature, epoch, epic, story, task — with a status, its progress, its complexity and the security mark, on the kit's DataTable
+// The Plans page (v2 epoch 4 E5 s2 t2): every plan as a tree — feature, epoch, epic, story (the last level) — with a status, its progress, its complexity and the security mark, on the kit's DataTable
 // and the facet chips of E4. The host (`src/plansPageHost.ts`) finds the plans and runs `coai-mcp --plan-tree`; this page only shows what it is sent and says three things to it: `ready`,
 // which plan to show, and "open a plan by path". The kit has no tree component in 0.2.0, so the fold is local: the table is given the rows that show, and the first cell of each is made here.
 import { createDataTable, type DataTableView } from '@oleksandrdubyna88/vscode-webview-kit/components';
@@ -351,7 +351,7 @@ class PlansPage {
     this.securityCell(cells[4], item);
   }
 
-  /** A task that is marked `security: true` shows the kit's warning mark with its word. */
+  /** A story that is marked `security: true` shows the kit's warning mark with its word. */
   private securityCell(cell: Element | undefined, item: Item): void {
     if (cell !== undefined && item.security === true) {
       cell.textContent = '';

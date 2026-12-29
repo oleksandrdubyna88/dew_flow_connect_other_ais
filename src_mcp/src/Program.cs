@@ -203,10 +203,17 @@ internal static class Program
         ValidateWork,
 
         /// <summary>
-        /// The roles table in one JSON object (<c>--format json</c>) or as Claude Code's SessionStart hook output (<c>--format claude-hook</c>) — read-only, never makes the data directory.
+        /// The roles table in one JSON object (<c>--format json</c>; the retired <c>--format claude-hook</c> prints nothing) — read-only, never makes the data directory.
         /// See <see cref="Roles.RolesMode"/> (v2 E3.S7).
         /// </summary>
         Roles,
+
+        /// <summary>
+        /// The path of coai's local copy of the shared conventions on stdout — <c>--conventions-path</c>; exit 1 and the reason on stderr when there is
+        /// none. Reads the copy only, never fetches. See <see cref="Conventions.ConventionsAnswer"/>.
+        /// </summary>
+        /// <remarks>Its own <c>args[0]</c>. Exit 0 a path, 1 no copy, 65 any argument — never 64.</remarks>
+        ConventionsPath,
 
         /// <summary>
         /// Finds claude, codex and agy on this side and writes the <c>coai</c> MCP entry through each one's own command — a backup first, nothing changed when it is already right — and prints ONE JSON object.
@@ -464,6 +471,7 @@ internal static class Program
                 "--plan-tree" => Startup.PlanTree,
                 "--validate-work" => Startup.ValidateWork,
                 "--roles" => Startup.Roles,
+                "--conventions-path" => Startup.ConventionsPath,
                 "--setup-clients" => Startup.SetupClients,
                 "--install" => Startup.Install,
                 "--probe-api" => Startup.ProbeApi,
@@ -616,6 +624,13 @@ internal static class Program
             case Startup.Roles:
                 // One object on stdout, read-only, exit 0; a wrong argument is 65, never 64. A hook calls this, so nothing here may take a session down.
                 return Roles.RolesMode.Run(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note);
+
+            case Startup.ConventionsPath:
+                // The path on stdout, exit 0; no copy is 1 with the reason on stderr; an argument is 65, never 64.
+                return await Conventions.ConventionsAnswer.RunAsync(
+                    args[1..],
+                    Conventions.ConventionsCopy.For(Server.SettingsFile.DataDirFrom(Environment.GetEnvironmentVariable).Path, new Runners.Processes.ProcessLauncher(), Serilog.Core.Logger.None),
+                    Console.Out, Note);
 
             case Startup.SetupClients:
             case Startup.Install:
@@ -2456,6 +2471,8 @@ internal static class Program
                 // which kills a probe still running.
                 var surveying = ConsultantsReadMode.WriteInBackground(settings, launcher, log, noticing, serving.Token);
                 // The role jobs a dead runner left (epoch 3 E1 s1): one look at each job not over, then the retention. Background, never fatal.
+                // The shared conventions (plan "conventions without pins"): the current source refreshed in the background, never blocking, never fatal.
+                var conventionsRefresh = Conventions.ConventionsCopy.RefreshInBackground(dataDir, launcher, log, serving.Token);
                 var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
                 // The data folder backup (E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
                 // Nothing here runs before the transport, and it opens no backup folder.
@@ -2472,7 +2489,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, scheduling, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, scheduling, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)
@@ -2852,22 +2869,25 @@ internal static class Program
         git checkout, 74 when the database cannot be read; a build too old for the mode exits 64. Each item also has roleJobs (count, succeeded), sizeIn and sizeOut ({known, tokens, partial}) and `rollup`:
         the same numbers computed over the events of the item AND of every item below it (the wall time is the union of the intervals), with `partial` when a number of an event below is not known.
         `--plan-tree <feature-dir> --json` prints ONE JSON object for a plan: every item the YAML tree holds (read by the loader `--validate-work` uses), each with its path (the workItem spelling), title, parent,
-        the errors and notes of the validator that name it, the computed status (open, in-progress, done; computed when read, never written into a file), the status its file declares, the counts of its tasks,
-        and the report numbers of `--plan-report`. A task also has kind, complexity, security, dependsOn and its dod items. Reads the working tree and the rounds database read-only, never creates the data directory.
+        the errors and notes of the validator that name it, the computed status (open, in-progress, done; computed when read, never written into a file), the status its file declares, the counts of its stories,
+        and the report numbers of `--plan-report`. A story (the last level) also has kind, complexity, security, dependsOn and its dod items. Reads the working tree and the rounds database read-only, never creates the data directory.
         Exit 0 also for a plan with errors; 65 for other arguments, a folder with no feature.yaml or one not inside a git checkout, 74 when a file or the database cannot be read; a build too old for the mode exits 64.
-        `--validate-work <feature-dir>` checks a work plan (feature.yaml, epoch-N/epoch.yaml, eN-*/epic.yaml, stories/sN-*/story.yaml, tasks/tN-*/task.yaml; the rules are in shared/work-method.md) and prints ONE JSON object
+        `--validate-work <feature-dir>` checks a work plan (feature.yaml, epoch-N/epoch.yaml, eN-*/epic.yaml, stories/sN-*/story.yaml — a story is the last level; an old tasks/tN-*/task.yaml is read and folded into its story; the rules are in shared/work-method.md) and prints ONE JSON object
         {mode, featureFolder, valid, counts, limits {…, source: device|default, settingsRevision}, errors [{code, path, node, message}], notes, important [{node, reason}], truncated}. The limits are this device's work method
         (`roles`), never constants. Reads the working tree and the settings, writes nothing, never creates the data directory. Exit 0 a valid plan, 1 an invalid one, 65 for a wrong argument or a folder with no
         feature.yaml, 74 when a file cannot be read; never 64. The MCP tool `validate_work(repoPath, featureFolder)` answers the same object.
-        `--roles [--format json|claude-hook]` prints the roles table: the main AI, an ORDERED model list per role (the order is the failover order), the complexity bands,
-        the task kinds a small model may take, the work method and a settings revision — as ONE JSON object, or with `claude-hook` as Claude Code's SessionStart hook output
-        (a short role table and the work-method sentence in `hookSpecificOutput.additionalContext`). Read from the settings file and the environment (`COAI_ROLES_MODELS`,
+        `--roles [--format json]` prints the roles table — the person's settings for the jobs coai itself starts: the main AI, an ORDERED model list per role (the order is the failover order of coai's
+        role jobs), the complexity bands, the task kinds a small model may take, the work method and a settings revision — as ONE JSON object. `--format claude-hook` (the retired
+        SessionStart hook) is still accepted and prints nothing, exit 0. Read from the settings file and the environment (`COAI_ROLES_MODELS`,
         `COAI_ROLES_BANDS`, `COAI_ROLES_HAIKU_KINDS`, `COAI_ROLES_WORK_METHOD`, `COAI_ROLES_MAIN_AI`) and never creating the data directory. A wrong argument is 65.
+        `--conventions-path` prints the path of coai's local copy of the shared conventions (one file, CONVENTIONS.md, kept in the data folder from the source
+        COAI_CONVENTIONS_SOURCE names: a git URL, default https://github.com/oleksandrdubyna88/dew_flow_conventions, an absolute folder, or off). Reads the copy only and never
+        fetches. Exit 0 with the path, 1 with the reason on stderr when there is no copy, 65 for any argument. The MCP tool `conventions` answers the same.
         `--setup-clients [--dry-run] [--only claude,codex,agy] [--binary <path>] [--remove | --restore <id|latest>]` finds the CLIs on this side and writes the `coai` MCP
         entry through each one's own command (`claude mcp add-json --scope user`, `codex mcp add`) — a backup in the state folder first, nothing changed when the entry
         is already right — and prints ONE JSON object: per CLI found, absent, changed, unchanged, refused, failed or unmeasured (agy), per target the action and the
-        entry before and after (environment NAMES only). Claude also gets ONE SessionStart hook (`--roles --format claude-hook`) in its settings.json, and Codex ONE block between `<!-- coai:roles:start -->` and
-        `<!-- coai:roles:end -->` in its AGENTS.md; inside a Claude Code session the claude MCP target is refused (the vendor refuses a registration there), the others done. `--install` is the same engine (`--shared` is epoch 2: refused, 65). `--dry-run` plans only and answers the code the
+        entry before and after (environment NAMES only). The SessionStart hook an older coai put in Claude's settings.json (`--roles --format claude-hook`) and the block it put
+        between `<!-- coai:roles:start -->` and `<!-- coai:roles:end -->` in Codex's AGENTS.md are retired: a run takes them away and never writes them; inside a Claude Code session the claude MCP target is refused (the vendor refuses a registration there), the others done. `--install` is the same engine (`--shared` is epoch 2: refused, 65). `--dry-run` plans only and answers the code the
         real run would. Exits 0 every found CLI in the wanted state, 65 bad arguments or an unknown backup id, 69 no CLI found, 73 the backup could not be written,
         74 a write failed after the backup, 75 another run holds the lock, 78 a CLI refused (the others done) — never 64.
         `--check-model` reads {"row": {…}} on stdin and runs ONE paid check of that catalog row — the consultant's

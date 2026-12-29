@@ -15,10 +15,15 @@
     "decision).",
     "`extension · a real editor` is deliberately absent: its own workflow says, in writing, to promote",
     "it to required after twenty consecutive green runs on main. `submit-nuget` is absent because no",
-    "workflow in this repository produces it, so when it runs is not something this file knows."
+    "workflow in this repository produces it, so when it runs is not something this file knows.",
+    "`strict` is false since 2026-12-29 (the owner's decision): a pull request is not made to catch up with",
+    "main; its CI runs on the merge ref, and green merges. Since #1177 `build · test · family checks` is the",
+    "verdict job at the end of ci.yml over every job there, so the suites that run only before a release",
+    "(macOS, Windows, cold start) still gate the release pull request; `SonarCloud Scan` is skipped on",
+    "pull requests, which a required check counts as passing."
   ],
   "required_status_checks": {
-    "strict": true,
+    "strict": false,
     "contexts": [
       "build · test · family checks",
       "extension · typecheck · test · package",

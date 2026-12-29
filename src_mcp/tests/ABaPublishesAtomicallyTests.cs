@@ -21,10 +21,8 @@ public sealed class ABaPublishesAtomicallyTests
     private static IReadOnlyList<BaFile> Files() =>
     [
         new("stories/s1-first/story.yaml", "story", "id: s1-first\n"),
-        new("stories/s1-first/tasks/t1-a/task.yaml", "task", "id: t1-a\n"),
-        new("stories/s1-first/tasks/t2-b/task.yaml", "task", "id: t2-b\n"),
         new("stories/s2-second/story.yaml", "story", "id: s2-second\n"),
-        new("stories/s2-second/tasks/t1-c/task.yaml", "task", "id: t1-c\n"),
+        new("stories/s3-third/story.yaml", "story", "id: s3-third\n"),
     ];
 
     private static IReadOnlyList<string> Boundaries { get; } = ["staging-created", .. Enumerable.Range(1, Files().Count).Select(n => $"file-{n}"), "manifest-written", "before-rename", "renamed"];

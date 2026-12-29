@@ -64,6 +64,9 @@ public sealed class ClaudeRuntime(string id = "claude") : IReviewerRuntime
 
     public string Provider => id;
 
+    /// <summary>The CLI reads files, so the round points it at its shared conventions — through one more <c>--add-dir</c>.</summary>
+    public bool ReadsAPointedFile => true;
+
     private static string[] DisallowedTools(ReviewerSettings settings) =>
         settings.Confined ? [.. WriteTools, .. ReachTools] : WriteTools;
 
@@ -96,6 +99,8 @@ public sealed class ClaudeRuntime(string id = "claude") : IReviewerRuntime
                 // No MCP server at all: the person's own list held coai itself (issue #514).
                 NoMcpServers.ClaudeFlag,
                 "--add-dir", worktreePath,
+                // The round's frozen shared conventions, when this launch is pointed at them.
+                .. settings.ReadRoots.SelectMany(root => new[] { "--add-dir", root }),
                 .. ClaudeModels.Arguments(settings),
                 .. effort,
                 // The row's fast mode, as a one-key settings file.

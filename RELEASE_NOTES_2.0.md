@@ -33,8 +33,9 @@ order, which model band fits a task of complexity 0 to 10, and how the work meth
 accept a `workItem`, and `--plan-report` shows gates, cons, consask and time per work item. `--band-json` answers phrases,
 consultations and failures for the sidebar and the Claude mod.
 
-**Conventions are optional.** coai no longer ships or enforces coding conventions. A repository that mounts them still has
-them read.
+**Conventions are optional.** coai no longer ships or enforces coding conventions. A repository's own rule files are read
+for its reviewers; shared conventions come from coai's own copy (see "Shared conventions without pins" below), not from a
+mounted submodule.
 
 **Your v1 data is migrated for you.** See "Upgrade notes".
 
@@ -84,3 +85,31 @@ them read.
 - **YamlDotNet is not used.** The work-plan files the new work method will read are an epoch 3 task. 2.0 reads none of them.
 - **Not in 2.0:** the hub, the shared VM instance, the one-click update everywhere, the AskUserQuestion hook, coder
   delegation, the Claude mod. They are in epochs 2 to 5 of `v2/PLAN.md`.
+
+## Shared conventions without pins (after 2.0)
+
+**coai keeps its own copy of the shared conventions.** The setting "Conventions git URL" (`coai.conventionsSource`, written to
+the server as `COAI_CONVENTIONS_SOURCE`) names the source: a git URL (default
+`https://github.com/oleksandrdubyna88/dew_flow_conventions`), an absolute folder read as it is, or `off`. coai clones the
+latest `main` into its data folder (`conventions/<source key>/CONVENTIONS.md`) when the server starts and at most once an
+hour before a review round. There is no pin, no submodule and no version check. A refresh that fails keeps the previous copy
+and says how old it is. A URL with a password, a token, a query or a fragment is refused before git runs; a private repository
+is reached through git's own credential helper.
+
+**Agents read it once per task.** The MCP tool `conventions` names the copy (`coai-mcp --conventions-path` prints the same path).
+The coai snippet carries one line that tells an agent to call it. Nothing is added to every session.
+
+**Reviewers get it once per content revision.** A reviewer that reads files on this machine (claude, codex, agy) gets one line
+with the path of a read-only copy frozen for the round. An api row, a local engine and a Team server row get the text. A row
+whose prompt cap is too small gets fewer shared files, and the round says which. The round says when the revision changed since
+an earlier round. A repository with no rule files of its own keeps its Conventions reviewers when a copy is there.
+
+**The snippet is short (v21) and lives in `AGENTS.md`.** `CLAUDE.md` imports it with the line `@AGENTS.md`. The panel offers
+"Update the snippet" for every older block that has both markers. agy: whether agy reads a repository's `AGENTS.md` is not
+measured yet.
+
+**A repository that still mounts `.agents/conventions`:** coai no longer reads it. To remove the mount, first check it for
+local work (`git -C .agents/conventions status` and unpushed commits) and keep what you want, then run
+`git submodule deinit .agents/conventions && git rm .agents/conventions` (no `-f`: it refuses while local changes remain), and
+remove the old ENTRY.md lines from `AGENTS.md`. A repository whose gate snippet lived only in the mount shows the snippet as
+absent; paste the new one.

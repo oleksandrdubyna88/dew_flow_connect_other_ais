@@ -83,7 +83,7 @@ public sealed class ACoderFixLoopThroughTheSeamTests
 
     // ---------- d5: the prompts ----------
 
-    private static CoderPromptInputs Inputs() => new("plan/epoch-1/e1-core/stories/s1-first/tasks/t1-a/task.yaml", "t1-a", "Write the thing", "code", ["src/thing.cs"], [new WorkDod("d1", "the thing works"), new WorkDod("d2", "the thing is tested")]);
+    private static CoderPromptInputs Inputs() => new("plan/epoch-1/e1-core/stories/s1-first/story.yaml", "s1-first", "Write the thing", "code", ["src/thing.cs"], [new WorkDod("d1", "the thing works"), new WorkDod("d2", "the thing is tested")]);
 
     private static readonly DigestItem[] Digest = [new("test", "src/thing.cs", 3, "T1", "the state is red")];
 

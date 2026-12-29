@@ -46,31 +46,61 @@ internal sealed class WorkPlanLoader(IWorkFolder folder, IYamlReader reader, Lis
         return new WorkEpic(name, node, $"{path}/{WorkTables.Epic.File}", ok, ok && Boolean(read.Map, "mvp"), Strings(read.Map, "dependsOn"), stories, Text(read.Map, "title"), Text(read.Map, "spec"));
     }
 
+    /// <summary>
+    /// A story and its work keys. A story folder that still holds old <c>tasks/</c> folders and whose file has none of the work keys is read from those task files and folded
+    /// (<see cref="WorkLegacyTasks.Fold"/>); one with work keys of its own is read from its own keys, and its task folders are not read.
+    /// </summary>
     private WorkStory LoadStory(string epicPath, string epicNode, string name)
     {
         var path = $"{epicPath}/{StoriesFolder}/{name}";
         var node = $"{epicNode}/{name}";
-        var read = Read($"{path}/{WorkTables.Story.File}", node, WorkTables.Story, node);
-        var ok = read.Map is not null && IdMatches(read.Map, name, $"{path}/{WorkTables.Story.File}", node);
-        var tasks = WorkNames.InOrder(folder.Folders($"{path}/{TasksFolder}").Where(WorkNames.IsTask)).Select(task => LoadTask(path, node, task)).ToList();
+        var file = $"{path}/{WorkTables.Story.File}";
+        var tasks = WorkNames.InOrder(folder.Folders($"{path}/{TasksFolder}").Where(WorkNames.IsTask)).ToList();
+        var read = Read(file, node, tasks.Count > 0 ? WorkTables.LegacyStory : WorkTables.Story, node);
+        var map = read.Map;
+        var ok = map is not null && IdMatches(map, name, file, node);
+        var ownWork = map is not null && WorkTables.WorkKeys.Any(key => map.Find(key) is not null);
+        if (tasks.Count > 0 && !ownWork)
+        {
+            var legacy = tasks.Select(task => LoadTask(path, node, task)).ToList();
 
-        return new WorkStory(name, node, $"{path}/{WorkTables.Story.File}", ok, Strings(read.Map, "dependsOn"), tasks, Text(read.Map, "title"));
+            return WorkLegacyTasks.Fold(name, node, file, ok, Text(map, "title"), Strings(map, "dependsOn"), legacy);
+        }
+
+        if (tasks.Count > 0)
+        {
+            ok &= OwnWorkKeysComplete(map!, file, node);
+        }
+
+        return new WorkStory(
+            name, node, file, ok, Text(map, "title"), Strings(map, "dependsOn"), Text(map, "kind"), (int)Integer(map, "complexity"), Boolean(map, "parallel"),
+            Strings(map, "files"), Dod(map), SecurityOf(map))
+        {
+            Status = Text(map, "status"),
+            TaskFoldersIgnored = tasks.Count > 0,
+        };
     }
 
-    private WorkTask LoadTask(string storyPath, string storyNode, string name)
+    /// <summary>A story read with the legacy level that carries work keys of its own must carry all the required ones, as any story does.</summary>
+    private bool OwnWorkKeysComplete(YamlMap map, string file, string node)
+    {
+        var missing = WorkTables.RequiredWorkKeys.Where(key => map.Find(key) is null).ToList();
+        missing.ForEach(key => errors.Add(new WorkError(WorkErrorCodes.MissingKey, file, node, $"the key '{key}' is missing from the story")));
+
+        return missing.Count == 0;
+    }
+
+    /// <summary>One old <c>task.yaml</c>, checked with the shape it always had, so a fault in it is the error it always was.</summary>
+    private WorkLegacyTask LoadTask(string storyPath, string storyNode, string name)
     {
         var path = $"{storyPath}/{TasksFolder}/{name}/{WorkTables.Task.File}";
         var node = $"{storyNode}/{name}";
         var read = Read(path, node, WorkTables.Task, node);
-        var ok = read.Map is not null && IdMatches(read.Map, name, path, node);
         var map = read.Map;
+        var ok = map is not null && IdMatches(map, name, path, node);
 
-        return new WorkTask(
-            name, node, path, ok, Text(map, "title"), Text(map, "kind"), (int)Integer(map, "complexity"), Strings(map, "dependsOn"), Boolean(map, "parallel"),
-            Strings(map, "files"), Dod(map), SecurityOf(map))
-        {
-            Status = Text(map, "status"),
-        };
+        return new WorkLegacyTask(
+            name, path, ok, Text(map, "kind"), (int)Integer(map, "complexity"), Strings(map, "files"), Dod(map), SecurityOf(map), Text(map, "status"));
     }
 
     /// <summary>The folder is the id: a file whose id says another name is an error, and the node is then treated as not loaded.</summary>

@@ -36,18 +36,17 @@ public sealed class TheRealCodexCoderRunTests
         public void Flush() => File.AppendAllText(Env("COAI_REAL_CODEX_RESULTS"), _text.ToString());
     }
 
-    private static string TaskYaml() => WorkPlanYaml.Task(new BaTask(
+    private static string StoryYaml() => WorkPlanYaml.Story(new BaStory(
         CoderRig.TaskId,
         "Create the file src/thing.txt holding exactly one line: state: ready",
+        [],
         "code",
         4,
-        [],
         false,
         ["src/thing.txt"],
-        [new BaDod("d1", "src/thing.txt exists and holds the line: state: ready"), new BaDod("d2", "no other file of the repository is changed")],
-        null));
+        [new BaDod("d1", "src/thing.txt exists and holds the line: state: ready"), new BaDod("d2", "no other file of the repository is changed")]));
 
-    /// <summary>The checks: the test step wants a word the task never names, so the first turn ends red and the digest of the failure is what the fix turn works from.</summary>
+    /// <summary>The checks: the test step wants a word the story never names, so the first turn ends red and the digest of the failure is what the fix turn works from.</summary>
     private static string Toolchain() => ToolchainFixture.Shell(
         "echo built",
         "if [ -f src/thing.txt ] && grep -q 'state: ready' src/thing.txt && grep -qi kestrel src/thing.txt; then echo tested; else echo 'FAILED thing: src/thing.txt must hold the line state: ready and also the word kestrel'; exit 1; fi");

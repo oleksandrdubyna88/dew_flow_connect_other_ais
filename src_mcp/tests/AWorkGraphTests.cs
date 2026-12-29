@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Epoch 3 E5 s2 t1 — <see cref="WorkGraph"/> (scenarios G1 to G7 of the spec): the tasks of a scope and their edges from the validated plan, the order of ready tasks, and the rule for two tasks that may run together. Small plans in
+/// Epoch 3 E5 s2 t1 — <see cref="WorkGraph"/> (scenarios G1 to G7 of the spec): the stories of a scope (a story is the last level, issue #1161) and their edges from the validated plan, the order of ready stories, and the rule for two stories that may run together. Small plans in
 /// memory, each one checked by the real validator first (a fixture the validator rejects would prove nothing), and the plan of <c>v2/</c> at HEAD for G7.
 /// </summary>
 public sealed class AWorkGraphTests
@@ -14,11 +14,9 @@ public sealed class AWorkGraphTests
     private const string Epoch = "epoch-1";
     private const string Epic1 = "epoch-1/e1-core";
 
-    private static string N(string epic, string story, string task) => $"{epic}/{story}/{task}";
-
     private static IReadOnlySet<string> Merged(params string[] nodes) => nodes.ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>A plan under construction: epics, stories and tasks written as the files of the work method, then read by the real loader after the real validator accepted them.</summary>
+    /// <summary>A plan under construction: epics and stories written as the files of the work method, then read by the real loader after the real validator accepted them.</summary>
     private sealed class Plan
     {
         private readonly Dictionary<string, string> _files = new();
@@ -32,17 +30,10 @@ public sealed class AWorkGraphTests
             return this;
         }
 
-        public Plan Story(string epic, string name, string dependsOn = "[]")
+        public Plan Story(string epic, string id, string dependsOn = "[]", bool parallel = false, int complexity = 3, string? files = null)
         {
-            _files[$"{Epoch}/{epic}/stories/{name}/story.yaml"] = $"id: {name}\ntitle: {name}\ndependsOn: {Block(dependsOn)}\n";
-
-            return this;
-        }
-
-        public Plan Task(string epic, string story, string id, string dependsOn = "[]", bool parallel = false, int complexity = 3, string? files = null)
-        {
-            var named = files ?? $"\n  - src/{epic}/{story}/{id}.cs";
-            _files[$"{Epoch}/{epic}/stories/{story}/tasks/{id}/task.yaml"] = WorkPlan.Task(id, complexity: complexity, dependsOn: Block(dependsOn), parallel: parallel, files: named);
+            var named = files ?? $"\n  - src/{epic}/{id}.cs";
+            _files[$"{Epoch}/{epic}/stories/{id}/story.yaml"] = WorkPlan.StoryText(id, complexity: complexity, dependsOn: Block(dependsOn), parallel: parallel, files: named);
 
             return this;
         }
@@ -77,46 +68,32 @@ public sealed class AWorkGraphTests
         }
     }
 
-    private static Plan OneStory(params (string Id, string DependsOn, int Complexity)[] tasks)
-    {
-        var plan = new Plan().Epic("e1-core", mvp: true).Story("e1-core", "s1-first");
-        foreach (var (id, dependsOn, complexity) in tasks)
-        {
-            plan.Task("e1-core", "s1-first", id, dependsOn, complexity: complexity);
-        }
-
-        return plan;
-    }
-
-    private static string T(string id) => N(Epic1, "s1-first", id);
+    private static string S(string epic, string id) => $"{epic}/{id}";
 
     [Fact]
-    public void G3_ADependsOnOfAStory_IsOneEdgeToEveryTaskOfTheNamedStory()
+    public void G3_ADependsOnOfAnEpic_IsOneEdgeToEveryStoryOfTheNamedEpic()
     {
-        var plan = new Plan().Epic("e1-core", mvp: true)
-            .Story("e1-core", "s1-first").Task("e1-core", "s1-first", "t1-a").Task("e1-core", "s1-first", "t2-b")
-            .Story("e1-core", "s2-second", "[s1-first]").Task("e1-core", "s2-second", "t1-c");
-        var graph = plan.Graph(Epic1);
-        var c = N(Epic1, "s2-second", "t1-c");
+        var plan = new Plan().Epic("e1-core", mvp: true).Story("e1-core", "s1-a").Story("e1-core", "s2-b")
+            .Epic("e2-more", "[e1-core]").Story("e2-more", "s1-c");
+        var graph = plan.Graph(Epoch);
+        var (a, b, c) = (S(Epic1, "s1-a"), S(Epic1, "s2-b"), S("epoch-1/e2-more", "s1-c"));
 
-        graph.Waits(c).Should().Equal(T("t1-a"), T("t2-b"));
-        graph.Ready(Merged()).Select(task => task.Node).Should().Equal(T("t1-a"), T("t2-b"));
-        graph.Ready(Merged(T("t1-a"))).Select(task => task.Node).Should().Equal(T("t2-b"));
-        graph.Ready(Merged(T("t1-a"), T("t2-b"))).Select(task => task.Node).Should().Equal(c);
+        graph.Waits(c).Should().Equal(a, b);
+        graph.Ready(Merged()).Select(story => story.Node).Should().Equal(a, b);
+        graph.Ready(Merged(a)).Select(story => story.Node).Should().Equal(b);
+        graph.Ready(Merged(a, b)).Select(story => story.Node).Should().Equal(c);
     }
 
     // ---------- d3: together ----------
 
-    private static Plan TwoStories(bool aParallel = true, bool bParallel = true, string aFiles = "\n  - src/a.cs", string bFiles = "\n  - src/b.cs", string secondStoryDependsOn = "[]", string bDependsOn = "[]")
-    {
-        return new Plan().Epic("e1-core", mvp: true)
-            .Story("e1-core", "s1-first").Task("e1-core", "s1-first", "t1-a", parallel: aParallel, files: aFiles)
-            .Story("e1-core", "s2-second", secondStoryDependsOn).Task("e1-core", "s2-second", "t1-b", bDependsOn, parallel: bParallel, files: bFiles);
-    }
+    /// <summary>Two parallel stories in two epics that do not wait for each other: two siblings whose files overlap are refused by the validator (parallel-overlap), so the graph's own rule is met only across epics.</summary>
+    private static Plan TwoEpics(string aFiles, string bFiles) =>
+        new Plan().Epic("e1-core", mvp: true).Story("e1-core", "s1-a", parallel: true, files: aFiles)
+            .Epic("e2-more").Story("e2-more", "s1-b", parallel: true, files: bFiles);
 
-    private static string A => T("t1-a");
+    private static string A => S(Epic1, "s1-a");
 
-    private static string B => N(Epic1, "s2-second", "t1-b");
+    private static string B => S("epoch-1/e2-more", "s1-b");
 
     [Theory]
     [InlineData("src/dir", "src/dir/file.cs")]
@@ -125,7 +102,7 @@ public sealed class AWorkGraphTests
     [InlineData("./src/dir/", "src/dir/file.cs")]
     public void G4_TheOverlapIsTheValidatorsOwn_AFolderAboveAFile_AndCaseDoNotHide_AnOverlap(string left, string right)
     {
-        var graph = TwoStories(aFiles: $"\n  - {left}", bFiles: $"\n  - {right}").Graph(Epic1);
+        var graph = TwoEpics($"\n  - {left}", $"\n  - {right}").Graph(Epoch);
 
         graph.MayRunTogether(A, B).Should().BeFalse();
     }

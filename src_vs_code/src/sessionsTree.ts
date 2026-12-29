@@ -1,5 +1,6 @@
 import { credsSession, credsTerminalName } from './credsSession';
-import { uniqueTitleMatch, type TitleIdentity } from './credsSessionContract';
+import { LOCAL_TITLE_PREFIX, uniqueTitleMatch, type TitleIdentity } from './credsSessionContract';
+import { isLocalId } from './sessionLocalId';
 import type { SavedRecord } from './sessionRecords';
 import { readSavedStart, readTmux, type SavedStart, type TmuxReading } from './sessionsTmux';
 
@@ -109,7 +110,14 @@ export interface TreeInput {
   readonly openTerminals: readonly string[] | undefined;
   /** The records of coai's own storage. They are shown whatever creds answered (a locked, refused or partial answer never removes one); `notice` then says what creds answered. */
   readonly records?: readonly SavedRecord[] | undefined;
+  /** Whether a LOCAL target (`sessionLocalId.ts`) can be opened from this window; a local record that cannot is shown as not on this machine. Absent: none can. */
+  readonly localHere?: LocalHere | undefined;
 }
+
+/** Whether the local target of this id can be opened from this window (this PC, and from a WSL window its own distro only). */
+export type LocalHere = (id: string) => boolean;
+
+const NO_LOCAL: LocalHere = () => false;
 
 interface Entry {
   readonly id: string;
@@ -248,7 +256,7 @@ interface UserGroup { readonly label: string; readonly known: boolean; readonly 
 
 interface Group { readonly label: string; readonly users: Map<string, UserGroup> }
 
-interface Placed { readonly vms: Map<string, Group>; readonly noVm: TextLeaf[]; readonly open: readonly string[] | undefined; readonly hosts: readonly Entry[] }
+interface Placed { readonly vms: Map<string, Group>; readonly noVm: TextLeaf[]; readonly open: readonly string[] | undefined; readonly hosts: readonly Entry[]; readonly localHere: LocalHere }
 
 /** The value under `key`, made and stored first when there is none. */
 function getOrCreate<K, V>(map: Map<K, V>, key: K, make: () => V): V {
@@ -304,9 +312,9 @@ function placeOne(placed: Placed, entry: Entry, around: { readonly hosts: readon
 
 const isTerminalWithCommand = (entry: Entry): boolean => entry.kind === 'terminal' && entry.command !== undefined;
 
-function placeAll(entries: readonly Entry[], folders: readonly Folder[], open: readonly string[] | undefined): Placed {
+function placeAll(entries: readonly Entry[], folders: readonly Folder[], open: readonly string[] | undefined, localHere: LocalHere | undefined): Placed {
   const hosts = entries.filter((entry) => entry.kind === 'ssh');
-  const placed: Placed = { vms: new Map(), noVm: [], open, hosts };
+  const placed: Placed = { vms: new Map(), noVm: [], open, hosts, localHere: localHere ?? NO_LOCAL };
   const around = { hosts, folders };
   for (const entry of entries.filter(isTerminalWithCommand)) {
     placeOne(placed, entry, around);
@@ -341,7 +349,7 @@ const noSessions = (count: number, skipped: number): TreeResult => ({
 function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: readonly Entry[] | undefined): void {
   for (const record of records) {
     if (!markedBoth(placed, record)) {
-      placeRecord(placed.vms, record, hosts);
+      placeRecord(placed, record, hosts);
     }
   }
 }
@@ -376,7 +384,8 @@ const recordVm = (record: SavedRecord, host: Entry | undefined): Vm => (host ===
 /** The row of a record, as it is shown under the VM named `label`. */
 function recordLeaf(record: SavedRecord, vm: Vm, hostMissing: boolean): SessionLeaf {
   const label = vm.label;
-  const terminal = `${label} [${record.sessionName}]`;
+  // A local session's terminal text is its whole title (`credsSessionContract.ts`, LOCAL_TITLE_PREFIX): it never matches a creds title.
+  const terminal = `${isLocalId(record.hostEntryId) ? LOCAL_TITLE_PREFIX : ''}${label} [${record.sessionName}]`;
 
   return {
     kind: 'session', id: `record:${record.hostEntryId}/${record.sessionName}`, name: record.sessionName, entryName: '', entryId: '', hostEntryId: record.hostEntryId, hostMissing, source: 'coai',
@@ -385,10 +394,17 @@ function recordLeaf(record: SavedRecord, vm: Vm, hostMissing: boolean): SessionL
 }
 
 /** The row of a record that creds does not save (`hosts` is `undefined` when no list of creds was read: then no record is marked as missing its host): under the VM of its host entry, under the user of the host entry or of the record. */
-function placeRecord(vms: Map<string, Group>, record: SavedRecord, hosts: readonly Entry[] | undefined): void {
+function placeRecord(placed: Placed, record: SavedRecord, hosts: readonly Entry[] | undefined): void {
+  if (isLocalId(record.hostEntryId)) {
+    // A local target is never listed by creds: it is "not on this machine" only when this window cannot open it (another PC, or a WSL window of another distro).
+    const local: Vm = { kind: 'vm', key: `host:${record.hostEntryId}`, label: record.hostName, user: record.user, hostId: record.hostEntryId, folder: '' };
+    placeUnder(placed.vms, local, local.user, recordLeaf(record, local, !placed.localHere(record.hostEntryId)));
+
+    return;
+  }
   const host = hosts?.find((one) => one.id === record.hostEntryId);
   const vm = recordVm(record, host);
-  placeUnder(vms, vm, vm.user, recordLeaf(record, vm, hosts !== undefined && host === undefined));
+  placeUnder(placed.vms, vm, vm.user, recordLeaf(record, vm, hosts !== undefined && host === undefined));
 }
 
 type PlacedTree = Extract<TreeResult, { readonly kind: 'tree' }>;
@@ -439,8 +455,13 @@ function addIdentity(identities: Map<string, RowIdentity>, leaf: SessionLeaf | T
 function treeOfPlaced(placed: Placed, unreadable: number): PlacedTree | undefined {
   stated(placed);
 
-  return placed.vms.size === 0 && placed.noVm.length === 0 ? undefined : { kind: 'tree', vms: sortedByLabel([...placed.vms.entries()].map(([key, group]) => toVm(key, group))), noVm: sortedByLabel(placed.noVm), unreadable };
+  return placed.vms.size === 0 && placed.noVm.length === 0 ? undefined : { kind: 'tree', vms: localFirst(sortedByLabel([...placed.vms.entries()].map(([key, group]) => toVm(key, group)))), noVm: sortedByLabel(placed.noVm), unreadable };
 }
+
+/** The VMs of local targets first (issue #1167), each part in the order it had. */
+const localFirst = (vms: readonly VmNode[]): VmNode[] => [...vms.filter(isLocalVm), ...vms.filter((vm) => !isLocalVm(vm))];
+
+const isLocalVm = (vm: VmNode): boolean => isLocalId(vm.id.slice('vm:host:'.length)) && vm.id.startsWith('vm:host:');
 
 /** The nodes in the order of their labels; the list that was given is sorted in place. */
 function sortedByLabel<T extends { readonly label: string }>(nodes: T[]): T[] {
@@ -451,7 +472,7 @@ function sortedByLabel<T extends { readonly label: string }>(nodes: T[]): T[] {
 
 function treeOfEntries(entries: { readonly items: readonly Entry[]; readonly skipped: number }, input: TreeInput): TreeResult {
   const folders = readAll(listIn(input.folders, 'folders') ?? [], folderOf).items;
-  const placed = placeAll(entries.items, folders, input.openTerminals);
+  const placed = placeAll(entries.items, folders, input.openTerminals, input.localHere);
   placeRecords(placed, input.records ?? [], placed.hosts);
 
   return treeOfPlaced(placed, entries.skipped) ?? noSessions(entries.items.length, entries.skipped);
@@ -476,8 +497,8 @@ function hostsRead(entries: unknown): readonly Entry[] | undefined {
 
 /** The tree of the records alone (no list of creds was read: it is locked, refused, unreachable or not read yet), or `undefined` when there is no record. Nothing here says anything of creds.
  * `lastEntries` is the list of the last read that worked: its host entries only tell whose an open terminal is (another host may have the same title); they never say that a host is missing now. */
-export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined, hosts?: readonly Entry[], lastEntries?: unknown): PlacedTree | undefined {
-  const placed: Placed = { vms: new Map(), noVm: [], open: openTerminals, hosts: hosts ?? hostsRead(lastEntries) ?? [] };
+export function buildRecordsTree(records: readonly SavedRecord[], openTerminals: readonly string[] | undefined, hosts?: readonly Entry[], lastEntries?: unknown, localHere: LocalHere = NO_LOCAL): PlacedTree | undefined {
+  const placed: Placed = { vms: new Map(), noVm: [], open: openTerminals, hosts: hosts ?? hostsRead(lastEntries) ?? [], localHere };
   placeRecords(placed, records, hosts);
 
   return treeOfPlaced(placed, 0);
@@ -493,7 +514,7 @@ export function buildSessionsTree(input: TreeInput): TreeResult {
   if (creds.kind === 'tree') {
     return creds;
   }
-  const only = buildRecordsTree(input.records ?? [], input.openTerminals, hostsRead(input.entries));
+  const only = buildRecordsTree(input.records ?? [], input.openTerminals, hostsRead(input.entries), undefined, input.localHere);
 
   return only === undefined ? creds : { ...only, notice: creds.sentence };
 }

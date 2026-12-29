@@ -16,7 +16,8 @@ namespace CoaiMcp;
 /// folder with no database, or a database an older server last wrote (no <c>work_item</c> column yet), answers every item as zeros. <c>Program.WriterModes</c> does not
 /// hold it, and <c>AReaderModeNeverMakesTheDataDirectoryTests</c> runs it against a missing named root.</para>
 /// <para><b>The items are read from folder NAMES, never from YAML</b> (a later epoch adds the YAML contract): an <c>epoch-N</c> folder is an epoch, an <c>eN-*</c> folder an
-/// epic, an <c>sN-*</c> folder a story, a <c>tN-*</c> folder a task, found by walking down from the feature folder through the items themselves and the <c>stories</c> and
+/// epic, an <c>sN-*</c> folder a story, a <c>tN-*</c> folder a task (an OLD task folder: since issue #1161 a story is the last level and nothing makes one, but the events of a
+/// plan that has them are still counted), found by walking down from the feature folder through the items themselves and the <c>stories</c> and
 /// <c>tasks</c> containers (a folder that is none of these, such as <c>archive</c>, is not walked into). The feature folder itself is the first item (<c>kind: feature</c>), because a plan gate may be about the whole. An item's <c>path</c> is what a caller sends as
 /// <c>workItem</c>: relative to the repository's top level (the nearest folder above the feature folder holding <c>.git</c>), written with <c>/</c>.</para>
 /// <para><b>What is counted, per item and for that item alone</b> (the keys of the item) — an epic's own numbers do not include its stories'. The numbers of the item AND of everything below it are the

@@ -1,7 +1,7 @@
 namespace CoaiMcp.Core.Work;
 
-/// <summary>Which node of the plan a pack is for: the whole feature, or an epoch, an epic, a story or a task. <see cref="Folder"/> is the node's folder from the feature folder; empty is the whole feature.</summary>
-internal sealed record WorkPackScope(string Folder, WorkEpoch? Epoch, WorkEpic? Epic, WorkStory? Story, WorkTask? Task)
+/// <summary>Which node of the plan a pack is for: the whole feature, or an epoch, an epic or a story (the last level, issue #1161). <see cref="Folder"/> is the node's folder from the feature folder; empty is the whole feature.</summary>
+internal sealed record WorkPackScope(string Folder, WorkEpoch? Epoch, WorkEpic? Epic, WorkStory? Story)
 {
     internal bool Whole => Epoch is null;
 
@@ -10,7 +10,7 @@ internal sealed record WorkPackScope(string Folder, WorkEpoch? Epoch, WorkEpic? 
     {
         if (scopeFolder == featureFolder)
         {
-            return new WorkPackScope(string.Empty, null, null, null, null);
+            return new WorkPackScope(string.Empty, null, null, null);
         }
 
         var prefix = featureFolder + "/";
@@ -25,7 +25,7 @@ internal sealed record WorkPackScope(string Folder, WorkEpoch? Epoch, WorkEpic? 
         {
             if (relative == epoch.Folder)
             {
-                return new WorkPackScope(relative, epoch, null, null, null);
+                return new WorkPackScope(relative, epoch, null, null);
             }
 
             if (FindIn(epoch, relative) is { } inside)
@@ -43,19 +43,14 @@ internal sealed record WorkPackScope(string Folder, WorkEpoch? Epoch, WorkEpic? 
         {
             if (relative == Dir(epic.Path))
             {
-                return new WorkPackScope(relative, epoch, epic, null, null);
+                return new WorkPackScope(relative, epoch, epic, null);
             }
 
             foreach (var story in epic.Stories)
             {
                 if (relative == Dir(story.Path))
                 {
-                    return new WorkPackScope(relative, epoch, epic, story, null);
-                }
-
-                if (story.Tasks.FirstOrDefault(task => relative == Dir(task.Path)) is { } task)
-                {
-                    return new WorkPackScope(relative, epoch, epic, story, task);
+                    return new WorkPackScope(relative, epoch, epic, story);
                 }
             }
         }

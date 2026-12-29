@@ -49,21 +49,21 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
     // The map is keyed by the model the CLI is SENT: E4 sends the alias haiku as its full id (ClaudeModels.Sent), so the band of complexity 0 to 2 needs that key.
     private static string ModelOf(int complexity) => complexity switch { <= 2 => "haiku", <= 6 => "sonnet", <= 8 => "opus", _ => "fable" };
 
-    /// <summary>One task of the plan: its id, what it waits for, whether it is parallel and its complexity. Its file is <c>src/&lt;id&gt;.txt</c>.</summary>
+    /// <summary>One story of the plan (a story is the unit of work, issue #1161): its id, what it waits for, whether it is parallel and its complexity. Its file is <c>src/&lt;id&gt;.txt</c>. The first one replaces the story the coder fixture lays.</summary>
     private sealed record PlanTask(string Id, string[] DependsOn, bool Parallel, int Complexity)
     {
         public string File => $"src/{Id}.txt";
 
-        public string Node => $"epoch-1/e1-core/s1-first/{Id}";
+        public string Node => $"epoch-1/e1-core/{Id}";
     }
 
-    private static readonly PlanTask A = new("t1-a", [], true, 4);
+    private static readonly PlanTask A = new("s1-first", [], true, 4);
 
-    private static readonly PlanTask B = new("t2-b", [], true, 7);
+    private static readonly PlanTask B = new("s2-b", [], true, 7);
 
-    private static readonly PlanTask C = new("t3-c", ["t1-a"], false, 9);
+    private static readonly PlanTask C = new("s3-c", ["s1-first"], false, 9);
 
-    private static readonly PlanTask D = new("t4-d", [], false, 2);
+    private static readonly PlanTask D = new("s4-d", [], false, 2);
 
     private static readonly PlanTask[] Four = [A, B, C, D];
 
@@ -143,9 +143,9 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
             };
             foreach (var task in plan)
             {
-                extra[$"plan/epoch-1/e1-core/stories/s1-first/tasks/{task.Id}/task.yaml"] = CoaiMcp.Core.Work.WorkPlanYaml.Task(new CoaiMcp.Core.Work.BaTask(
-                    task.Id, $"Write {task.Id}", "code", task.Complexity, [.. task.DependsOn], task.Parallel, [task.File],
-                    [new CoaiMcp.Core.Work.BaDod("d1", $"{task.Id} works"), new CoaiMcp.Core.Work.BaDod("d2", $"{task.Id} is tested")], null));
+                extra[$"plan/epoch-1/e1-core/stories/{task.Id}/story.yaml"] = CoaiMcp.Core.Work.WorkPlanYaml.Story(new CoaiMcp.Core.Work.BaStory(
+                    task.Id, $"Write {task.Id}", [.. task.DependsOn], "code", task.Complexity, task.Parallel, [task.File],
+                    [new CoaiMcp.Core.Work.BaDod("d1", $"{task.Id} works"), new CoaiMcp.Core.Work.BaDod("d2", $"{task.Id} is tested")]));
             }
 
             var baseSha = await CoderRig.LayFixtureAsync(repo, toolchain, extra);

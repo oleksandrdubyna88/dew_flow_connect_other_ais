@@ -5,7 +5,7 @@ namespace CoaiMcp.Server.RoleJobs;
 
 /// <summary>One file the BA's output would make: where it goes below the epic folder, what it is, and its LF text.</summary>
 /// <param name="EpicRelative">The path below the epic folder, written with <c>/</c> — <c>stories/s1-x/story.yaml</c>.</param>
-/// <param name="Kind"><c>story</c> or <c>task</c>.</param>
+/// <param name="Kind"><c>story</c> — the only file a plan makes now (a story is the last level, issue #1161).</param>
 /// <param name="Text">The file's text, LF, one final newline (<see cref="WorkPlanYaml"/>).</param>
 internal sealed record BaFile(string EpicRelative, string Kind, string Text);
 
@@ -13,11 +13,11 @@ internal sealed record BaFile(string EpicRelative, string Kind, string Text);
 internal sealed record BaChecked(IReadOnlyList<string> Errors, IReadOnlyList<BaFile> Files);
 
 /// <summary>
-/// Checks the BA's plan the way <c>validate_work</c> checks a plan folder, over an OVERLAY — the feature folder as it is on disk plus the story and task files the plan would make (spec C) — before anything is written.
+/// Checks the BA's plan the way <c>validate_work</c> checks a plan folder, over an OVERLAY — the feature folder as it is on disk plus the story files the plan would make (spec C) — before anything is written.
 /// </summary>
 /// <remarks>
 /// <para><b>Only what the BA caused.</b> The folder is validated twice, with and without the plan's files, and only the errors that are NEW are the BA's: a fault elsewhere in the feature (another epic's file) is not a reason for
-/// the BA to be sent back, and a limit the plan breaks (<c>too-many-tasks</c>) is. Errors are told in ids the BA knows — <c>s1-x/t2-y</c> — never in paths it did not write.</para>
+/// the BA to be sent back, and a limit the plan breaks (<c>too-many-stories</c>) is. Errors are told in ids the BA knows — <c>s1-x</c> — never in paths it did not write.</para>
 /// <para><b>The same rules, the same limits.</b> The validator and its tables are the ones <c>validate_work</c> uses and the limits are the device's, so a plan accepted here is a plan <c>validate_work</c> accepts on this device.</para>
 /// </remarks>
 internal static class BaPlanCheck
@@ -47,7 +47,7 @@ internal static class BaPlanCheck
         return new BaChecked(errors, files);
     }
 
-    /// <summary>The files of the plan, in the order the output gives them. A story or task id used twice is an error: two files cannot take one path.</summary>
+    /// <summary>The files of the plan, in the order the output gives them. A story id used twice is an error: two files cannot take one path.</summary>
     private static List<BaFile> FilesOf(BaPlan plan, List<string> errors)
     {
         var files = new List<BaFile>();
@@ -62,18 +62,6 @@ internal static class BaPlanCheck
             }
 
             files.Add(new BaFile($"stories/{story.Id}/story.yaml", "story", WorkPlanYaml.Story(story)));
-            var tasks = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var task in story.Tasks)
-            {
-                if (tasks.Add(task.Id))
-                {
-                    files.Add(new BaFile($"stories/{story.Id}/tasks/{task.Id}/task.yaml", "task", WorkPlanYaml.Task(task)));
-                }
-                else
-                {
-                    errors.Add($"{story.Id}: the task id '{task.Id}' is used twice in this story; every task has its own id");
-                }
-            }
         }
 
         return files;

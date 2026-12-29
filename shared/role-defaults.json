@@ -1,5 +1,5 @@
 {
-  "$comment": "The default roles of coai v2 (server.md §2, §19, §20): which model each external role runs, per MAIN-AI vendor. coai-mcp embeds this file (src_mcp/src/CoaiMcp.csproj, Roles/RoleDefaults.cs) and answers it through the `roles` tool and `coai-mcp --roles [--format json|claude-hook]`; a person's COAI_ROLES_* settings override it. A role's value is an ORDERED list of {model, vendor}: the first entry is the model, the later ones are the FAILOVER order (§20). Names here are the OWNER's (§2, §20) and names this repository already holds; a vendor with no measured model list is left EMPTY with a note, never filled with a guess. `whenVendorRow` makes an entry apply only when the person has a configured reviewer row on that vendor's runtime.",
+  "$comment": "The default roles of coai v2 (server.md §2, §19, §20): which model each external role runs, per MAIN-AI vendor. coai-mcp embeds this file (src_mcp/src/CoaiMcp.csproj, Roles/RoleDefaults.cs) and answers it through the `roles` tool and `coai-mcp --roles [--format json]` (read-only: these are the person's settings for the jobs coai itself starts, never an instruction to the main AI — owner, 2026-12-29, issue #1163); a person's COAI_ROLES_* settings override it. A role's value is an ORDERED list of {model, vendor}: the first entry is the model, the later ones are the FAILOVER order (§20). Names here are the OWNER's (§2, §20) and names this repository already holds; a vendor with no measured model list is left EMPTY with a note, never filled with a guess. `whenVendorRow` makes an entry apply only when the person has a configured reviewer row on that vendor's runtime.",
   "mainAi": {
     "claude": {
       "cli": "claude",
@@ -9,26 +9,20 @@
           { "model": "sonnet", "vendor": "claude" },
           { "model": "opus", "vendor": "claude" },
           {
-            "model": "terra",
+            "model": "sol",
             "vendor": "codex",
             "whenVendorRow": "codex",
-            "source": "SPEC E3 section D, accepted by the owner 2026-11-25 (decision 35): the coder fails over to codex terra, and the route keeps it only while the table of coder boundaries (shared/coder-boundary-releases.json) ships codex; the name is measured (shared/role-model-names.json)"
-          },
-          {
-            "model": "gemini-4-argon-medium",
-            "vendor": "agy",
-            "whenVendorRow": "agy",
-            "source": "SPEC E3 section D, accepted by the owner 2026-11-25 (decision 35): the coder fails over to agy gemini-4-argon-medium, and the route keeps it only while the table of coder boundaries ships agy; the name is in the list of agy 1.5.17 (RESULTS_model_lists.md)"
+            "source": "SPEC E3 section D, accepted by the owner 2026-11-25 (decision 35): the coder fails over to codex, and the route keeps it only while the table of coder boundaries (shared/coder-boundary-releases.json) ships codex. The model was terra until 2026-12-29 (owner, issue #1163): OpenAI's models page calls Terra a pick for writing, visual understanding and computer use, not coding, and says 'Start with Sol for everyday tasks'; sol is a codex family name (shared/role-model-names.json). The agy entry (gemini-4-argon-medium) was removed the same day: Argon is Enterprise-only."
           }
         ],
         "scout": [
           { "model": "sonnet", "vendor": "claude" },
           { "model": "haiku", "vendor": "claude" },
           {
-            "model": "terra",
+            "model": "luna",
             "vendor": "codex",
             "whenVendorRow": "codex",
-            "source": "SPEC E3 section D, accepted by the owner 2026-11-25 (decision 35): the scout fails over sonnet, haiku, then codex terra, only with a codex row"
+            "source": "SPEC E3 section D, accepted by the owner 2026-11-25 (decision 35): the scout fails over sonnet, haiku, then codex, only with a codex row. The model was terra until 2026-12-29 (owner, issue #1163): the scout's read-only questions are narrow and repeatable, which OpenAI's models page names Luna for; luna is a codex family name (shared/role-model-names.json)."
           }
         ],
         "important": [
@@ -79,7 +73,6 @@
     "mvpEpics": { "min": 1, "max": 2 },
     "maxEpicsPerEpoch": 5,
     "maxStoriesPerEpic": 8,
-    "maxTasksPerStory": 6,
     "minConsultsPerEpoch": 1,
     "minConsultsPerEpic": 0
   }

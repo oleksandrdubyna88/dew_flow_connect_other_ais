@@ -23,6 +23,12 @@ internal sealed record RosterFrame(
     CodexTiers Tiers,
     RoundScratch Scratch)
 {
+    /// <summary>
+    /// The shared conventions this round hands out, frozen into the round's own read-only folder (plan "conventions without
+    /// pins" §2.5) — <see cref="SharedConventions.Off"/> for a round that has none.
+    /// </summary>
+    public SharedConventions Shared { get; init; } = SharedConventions.Off;
+
     /// <summary>How many follow-up turns a reviewer of this round may take — the feature stage's source turns, else none.</summary>
     public int FollowUps => Turns is Runners.Feature.SourceTurns.On on ? on.FollowUps : 0;
 
@@ -83,6 +89,7 @@ internal sealed class RosterCollector
     // the round's own quadratic. (codex, story B2's code round.)
     private readonly HashSet<string> _skipped = new(StringComparer.Ordinal);
     private readonly HashSet<(string Provider, string Role)> _refused = [];
+    private readonly List<string> _sharedNotes = [];
 
     public void Add(ReviewerWork work) => _work.Add(work);
 
@@ -110,7 +117,21 @@ internal sealed class RosterCollector
         }
     }
 
+    /// <summary>A row that was handed fewer shared files than the round has, said once per row in the round's reply.</summary>
+    public void SharedFilesDropped(string provider, IReadOnlyList<string> dropped)
+    {
+        var note = $"{provider} reviewed without shared files: {string.Join(", ", dropped)}";
+        if (dropped.Count > 0 && !_sharedNotes.Contains(note))
+        {
+            _sharedNotes.Add(note);
+        }
+    }
+
     /// <summary>The round's work: every local row first (<see cref="RosterBuilder.LocalRowsFirst"/>), the scratch with it.</summary>
     public RoundWork Work(RoundScratch scratch) =>
-        new(RosterBuilder.LocalRowsFirst(_work), _notAsked, _excluded) { Scratch = scratch };
+        new(RosterBuilder.LocalRowsFirst(_work), _notAsked, _excluded)
+        {
+            Scratch = scratch,
+            ConventionsNote = string.Concat(_sharedNotes.Select(note => "; " + note)),
+        };
 }

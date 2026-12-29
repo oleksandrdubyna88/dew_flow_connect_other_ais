@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace CoaiMcp.Core.Work;
 
 /// <summary>
-/// The folder names of a work plan, in one place: <c>epoch-N</c>, <c>eN-*</c>, <c>sN-*</c>, <c>tN-*</c>. A folder with one of these names IS an item of the plan, whether or not
+/// The folder names of a work plan, in one place: <c>epoch-N</c>, <c>eN-*</c>, <c>sN-*</c>, and the <c>tN-*</c> of an old task folder (a story is the last level now, issue #1161;
+/// an old task folder is read only to fold it into its story). A folder with one of these names IS an item of the plan, whether or not
 /// its id is well formed (a malformed one is an error, not an invisible folder); every other folder (<c>architecture</c>, <c>spikes</c>) is not read.
 /// </summary>
 public static partial class WorkNames
@@ -35,6 +36,19 @@ public static partial class WorkNames
     public static bool IsStory(string name) => StoryFolder().IsMatch(name);
 
     public static bool IsTask(string name) => TaskFolder().IsMatch(name);
+
+    /// <summary>
+    /// The <c>story.yaml</c> of an old task file — a path that ends <c>stories/sN-x/tasks/tN-y/task.yaml</c>, written with <c>/</c> — or null for any other path. A request that names an old task
+    /// file is refused with this name: the story is the unit of work now.
+    /// </summary>
+    public static string? StoryOfOldTaskFile(string path)
+    {
+        var parts = path.Split('/');
+
+        return parts.Length >= 5 && parts[^1] == "task.yaml" && IsTask(parts[^2]) && parts[^3] == "tasks" && IsStory(parts[^4]) && parts[^5] == "stories"
+            ? string.Join('/', parts[..^3]) + "/story.yaml"
+            : null;
+    }
 
     /// <summary>The number in a folder's name (<c>epoch-2</c>, <c>e10-x</c>), so <c>e10</c> follows <c>e9</c>; a name with none sorts last.</summary>
     public static int Number(string name)

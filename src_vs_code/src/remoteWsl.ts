@@ -16,8 +16,9 @@ import { Captured, capture } from './versionProbe';
  * The WSL edge (E3.S1, contract K2): the executable, the three argv builders and the three calls that never reject. Node only, no `vscode`, beside
  * `remoteSsh.ts` and built the same way: one absolute path, an argv, `shell` off, the script on stdin, 30 s, 64 KiB, the tree killed.
  *
- * <p>The three builders — the list, the users, the accounts — are the ONLY makers of a `wsl.exe` argv, and this is the only source file that holds
- * the word that makes `wsl.exe` start a program (`remoteWsl.test.ts` scans for it). No name that reached this file by a terminal or a reply is
+ * <p>The three builders — the list, the users, the accounts — are the ONLY makers of a `wsl.exe` argv of the accounts reads, and this file holds the word that
+ * makes `wsl.exe` start a program for them. The saved sessions have the one other `wsl.exe` edge, `sessionsLocal.ts` (issue #1167): its own bundle, which must not carry
+ * the accounts scripts of this file, so it writes that word once itself and checks every word by the same classes. No name that reached this file by a terminal or a reply is
  * an argv word before its class has passed: a distro's, a user's and a mode's. No variable is set; `WSLENV` and `HOME` are taken out.</p>
  *
  * <p><b>The door is asked inside the one spawn function</b> (`spawned`), right before `capture`: every call of this file goes through it, so no

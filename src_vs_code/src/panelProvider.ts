@@ -135,6 +135,7 @@ import { ServerStatus, sideKey, sideLabel } from './coaiInstall';
 import { DeferredRender, renderFresh } from './freshRender';
 import { paintDecision, WriteCount, type PaintDecision } from './writeCount';
 import { countRoleWrites, flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState, settleRoleEdits } from './rolesHost';
+import { readRoleModels, ROLES_ARGS, type RoleModelsRead } from './roleModels';
 import { countPhraseWrites, settlePhraseEdits } from './phrasesPanel';
 import { roleEdit } from './rolesMessages';
 import { roleSwitchFollows } from './rolesSwitch';
@@ -1685,7 +1686,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // Story 6.2 of the "every round is counted" plan: the plan prices as stored, and the last one refused at its card.
       planPrices: planPricesFrom(config.get(PLAN_PRICES_SETTING)),
       planPriceRefusal: this.planPriceRefusal,
-      snippetStatus: after('renderSnippet', await pastedSnippetStatus()),
+      snippetStatus: after('renderSnippet', await pastedSnippetStatus(settings.conventionsSource)),
       consultPrompt: await this.consultPrompt.readConsultPrompt(),
       qconsultPromptOverrides: after('renderPrompts', await this.qconsult.overrides()),
       qconsultPlaces: after('renderPlaces', await this.qconsult.places(settings.qconsult.roots)),
@@ -2938,6 +2939,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       case 'backupNow':
       case 'chooseBackupFolder':
       case 'restoreBackup':
+      case 'updateSnippet':
         // Delegated like the data folder's commands: the press runs the registered command, so the palette and the page are one flow (E4.S3).
         await vscode.commands.executeCommand(VSCODE_COMMAND_FOR[command]);
         break;
@@ -3675,17 +3677,72 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * What only the Settings page draws — the roles' prompt files (E4.3) and the MCP
    * clients' config files (E4.5) — read only while that page can be shown, so a sidebar repaint reads no file.
    */
-  private async newPageReads(server: ServerStatus): Promise<Pick<PanelState, 'roles' | 'mcpClients'>> {
+  private async newPageReads(server: ServerStatus): Promise<Pick<PanelState, 'roles' | 'mcpClients' | 'roleModels'>> {
     if (!this.newPageCanShow()) {
       return {};
     }
     const version = server.kind === 'absent' ? '' : server.version;
     const folder = workspaceFolderPaths()[0] ?? '';
+    this.refreshRoleModels();
 
     return {
       roles: await rolesEmbedState(version),
       mcpClients: await this.clients.read(clientFilesFor(os.homedir(), folder), folder),
+      roleModels: this.roleModelsShown(),
     };
+  }
+
+  /** coai's role table as Setup › Role models last read it (issue #1163), the binary it came from, and when. */
+  private roleModels: RoleModelsRead | undefined;
+  private roleModelsFrom = '';
+  private roleModelsAt = 0;
+  private roleModelsReading = false;
+
+  /** How long a read of the role table is shown before it is read again: the person edits it in the settings file, which nothing here watches. */
+  private static readonly ROLE_MODELS_TTL_MS = 60_000;
+
+  /** How long the one-shot `--roles` may take: it reads one settings file. */
+  private static readonly ROLE_MODELS_CAP_MS = 20_000;
+
+  /** The last read, but only when it came from the binary in use now: another binary's table is never shown as this one's ("Reading…" until this one answers). */
+  private roleModelsShown(): RoleModelsRead | undefined {
+    return this.roleModelsFrom === this.serverExecutable() ? this.roleModels : undefined;
+  }
+
+  /** A read is under way, or the last one is from this binary and younger than a minute. */
+  private roleModelsSettled(executable: string): boolean {
+    return this.roleModelsReading || (executable === this.roleModelsFrom && Date.now() - this.roleModelsAt < PanelProvider.ROLE_MODELS_TTL_MS);
+  }
+
+  /**
+   * Reads the role table again when the last read is from another binary or older than a minute — NEVER awaited by a render: the read lands, then the page is drawn again
+   * (and that render starts the read of the binary in use, when it changed meanwhile). One read at a time.
+   */
+  private refreshRoleModels(): void {
+    const executable = this.serverExecutable();
+    if (this.roleModelsSettled(executable)) {
+      return;
+    }
+    if (executable.length === 0) {
+      this.landRoleModels(executable, { kind: 'none', why: 'No coai server is installed on this side yet.' });
+
+      return;
+    }
+    this.roleModelsReading = true;
+    void serverRun(executable)(ROLES_ARGS, PanelProvider.ROLE_MODELS_CAP_MS)
+      .then((run) => readRoleModels(run.code, run.output))
+      .catch(() => readRoleModels(-1, ''))
+      .then((read) => this.landRoleModels(executable, read))
+      .finally(() => {
+        this.roleModelsReading = false;
+        void this.render();
+      });
+  }
+
+  private landRoleModels(executable: string, read: RoleModelsRead): void {
+    this.roleModels = read;
+    this.roleModelsFrom = executable;
+    this.roleModelsAt = Date.now();
   }
 
   /** A change to the roles' shape redraws the Settings page's Roles & prompts (E4.3). */

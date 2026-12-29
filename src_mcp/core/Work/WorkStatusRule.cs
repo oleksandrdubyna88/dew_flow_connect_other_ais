@@ -78,6 +78,8 @@ public sealed record WorkProgress(int Done, int InProgress, int Open, int NotGat
 /// writes no status into a YAML file — the answer is computed again each time the tree is read.
 /// </summary>
 /// <remarks>
+/// <para><b>The unit is a story</b> (issue #1161: a story is the last level of a plan). The rule still says "task" for the unit it judges, as its names and the scheduler's persisted names do:
+/// <c>--plan-tree</c> gives it a story, with the story's own gates as <see cref="TaskFacts.TaskGates"/>, no <see cref="TaskFacts.StoryGates"/> and its epic's as <see cref="TaskFacts.EpicGates"/>.</para>
 /// <para>A task is <b>done</b> when it is green AND the code gate that covers it advanced. <b>Green</b> is decided by the LATEST coder job of the task (it ended <c>succeeded</c>); a task with no
 /// coder job is green when its file declares <c>status: done</c>. The <b>gate</b> is the LATEST code-gate round of the nearest item that has one — the task, else its story, else its epic — and it
 /// must have ended <c>proceed</c>, <c>good_enough</c> or <c>not_reviewed</c> AND have been resolved.</para>

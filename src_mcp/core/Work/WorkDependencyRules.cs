@@ -1,7 +1,7 @@
 namespace CoaiMcp.Core.Work;
 
 /// <summary>
-/// The <c>dependsOn</c> rules. An entry resolves to a node of its own level: a sibling; or, for an epic, story or task, the same level inside an epoch or epic this one
+/// The <c>dependsOn</c> rules. An entry resolves to a node of its own level (epoch, epic or story: a story is the last level, issue #1161): a sibling; or, for an epic or a story, the same level inside an epoch or epic this one
 /// depends on (decision 0.4 of the epoch 3 E1 spec: v2 has a story that depends on a story of another epic); or <c>&lt;epic&gt;/&lt;story&gt;</c> for a story. Anything unnamed is
 /// <c>unknown-dependency</c>, two matches are <c>ambiguous-dependency</c>, and a loop is <c>dependency-cycle</c> with its path. Only nodes whose file read clean give their entries.
 /// </summary>
@@ -28,7 +28,7 @@ internal sealed class WorkDependencyRules(WorkFeature feature, List<WorkError> e
         RegisterAll();
         ResolveEpochs();
         ResolveEpics();
-        ResolveStoriesAndTasks();
+        ResolveStories();
     }
 
     // ---------- the registration pass: every node, so a name can be looked up whatever the order ----------
@@ -56,7 +56,6 @@ internal sealed class WorkDependencyRules(WorkFeature feature, List<WorkError> e
         foreach (var story in epic.Stories)
         {
             Register(story.Node, story.Path, story.Folder);
-            story.Tasks.ToList().ForEach(task => Register(task.Node, task.Path, task.Folder));
         }
     }
 
@@ -81,28 +80,14 @@ internal sealed class WorkDependencyRules(WorkFeature feature, List<WorkError> e
         }
     }
 
-    private void ResolveStoriesAndTasks()
+    private void ResolveStories()
     {
         foreach (var epic in feature.AllEpics)
         {
-            ResolveStories(epic);
-            ResolveTasks(epic);
-        }
-    }
-
-    private void ResolveStories(WorkEpic epic)
-    {
-        foreach (var story in epic.Stories.Where(story => story.Loaded))
-        {
-            ResolveAll(story.Node, story.Path, "story", story.DependsOn, name => new Named(StoryCandidates(epic, name), "a story of this epic or of an epic this epic depends on, or <epic>/<story>"));
-        }
-    }
-
-    private void ResolveTasks(WorkEpic epic)
-    {
-        foreach (var task in epic.Stories.SelectMany(story => story.Tasks.Where(task => task.Loaded).Select(task => (story, task))))
-        {
-            ResolveAll(task.task.Node, task.task.Path, "task", task.task.DependsOn, name => new Named(TaskCandidates(epic, task.story, name), "a task of this story or of an epic this epic depends on"));
+            foreach (var story in epic.Stories.Where(story => story.Loaded))
+            {
+                ResolveAll(story.Node, story.Path, "story", story.DependsOn, name => new Named(StoryCandidates(epic, name), "a story of this epic or of an epic this epic depends on, or <epic>/<story>"));
+            }
         }
     }
 
@@ -201,15 +186,6 @@ internal sealed class WorkDependencyRules(WorkFeature feature, List<WorkError> e
         return parts.Length == 2 && parts.All(part => part.Length > 0)
             ? [.. feature.AllEpics.Where(epic => epic.Folder == parts[0]).SelectMany(epic => epic.Stories).Where(story => story.Folder == parts[1]).Select(story => story.Node)]
             : [];
-    }
-
-    private List<string> TaskCandidates(WorkEpic epic, WorkStory story, string name)
-    {
-        var siblings = story.Tasks.Where(task => task.Folder == name).Select(task => task.Node).ToList();
-
-        return siblings.Count > 0
-            ? siblings
-            : [.. DependedEpics(epic).SelectMany(other => other.Stories).SelectMany(other => other.Tasks).Where(task => task.Folder == name).Select(task => task.Node)];
     }
 
     // ---------- cycles ----------

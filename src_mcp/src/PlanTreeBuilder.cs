@@ -4,15 +4,15 @@ namespace CoaiMcp;
 
 /// <summary>
 /// One item of the tree with the items below it. <see cref="Path"/> is the spelling a caller sends as <c>workItem</c> (from the repository's top level, written with <c>/</c>); <see cref="ErrorNode"/> is the
-/// item's folder path as the validator names it in an error (the containers <c>stories</c> and <c>tasks</c> left out; empty for the feature). <see cref="Task"/> is set for a task only.
+/// item's folder path as the validator names it in an error (the container <c>stories</c> left out; empty for the feature). <see cref="Story"/> is set for a story only — the last level of the plan and the leaf of the tree (issue #1161).
 /// </summary>
 internal sealed record PlanTreeNode(
-    string Path, string Folder, string Parent, string Level, string ErrorNode, string Title, bool Loaded, WorkTask? Task, IReadOnlyList<PlanTreeNode> Children)
+    string Path, string Folder, string Parent, string Level, string ErrorNode, string Title, bool Loaded, WorkStory? Story, IReadOnlyList<PlanTreeNode> Children)
 {
     /// <summary>This item, then every item below it, parents before children, in the order the loader read them (the order a person numbers them).</summary>
     internal IEnumerable<PlanTreeNode> Walk() => Children.SelectMany(child => child.Walk()).Prepend(this);
 
-    internal IEnumerable<PlanTreeNode> Tasks() => Walk().Where(node => node.Task is not null);
+    internal IEnumerable<PlanTreeNode> Stories() => Walk().Where(node => node.Story is not null);
 }
 
 /// <summary>Makes the <see cref="PlanTreeNode"/> tree of what the loader of <c>validate_work</c> read — the loader's records, never a second parse of the files.</summary>
@@ -44,9 +44,8 @@ internal static class PlanTreeBuilder
     private static PlanTreeNode Story(WorkStory story, string prefix, string parent)
     {
         var path = Join(prefix, FolderOf(story.Path));
-        var tasks = story.Tasks.Select(task => new PlanTreeNode(Join(prefix, FolderOf(task.Path)), task.Folder, path, "task", task.Node, task.Title, task.Loaded, task, [])).ToList();
 
-        return new PlanTreeNode(path, story.Folder, parent, "story", story.Node, story.Title, story.Loaded, null, tasks);
+        return new PlanTreeNode(path, story.Folder, parent, "story", story.Node, story.Title, story.Loaded, story, []);
     }
 
     /// <summary>The folder a plan file sits in: its path from the feature folder without the file name.</summary>

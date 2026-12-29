@@ -69,17 +69,38 @@ public static partial class WorkTables
         },
         AllowUnknown: false, EpicIdPattern);
 
-    public static readonly WorkLevel Story = new(
-        "story", "story.yaml", ["id", "title", "dependsOn"],
-        new Dictionary<string, WorkField>
-        {
-            ["id"] = WorkField.Text,
-            ["title"] = WorkField.Text,
-            ["dependsOn"] = WorkField.IdList,
-            ["cornerstone"] = WorkField.Boolean,
-        },
-        AllowUnknown: false, StoryIdPattern);
+    /// <summary>The keys that make a story a unit of work (they were the keys of a task before the story became the last level, issue #1161), and the ones of them a story must have.</summary>
+    public static readonly IReadOnlyList<string> WorkKeys = ["kind", "complexity", "parallel", "files", "dod", "security", "status"];
 
+    public static readonly IReadOnlyList<string> RequiredWorkKeys = ["kind", "complexity", "parallel", "files", "dod"];
+
+    private static readonly Dictionary<string, WorkField> StoryFields = new()
+    {
+        ["id"] = WorkField.Text,
+        ["title"] = WorkField.Text,
+        ["dependsOn"] = WorkField.IdList,
+        ["cornerstone"] = WorkField.Boolean,
+        ["kind"] = WorkField.Text,
+        ["complexity"] = WorkField.Integer,
+        ["parallel"] = WorkField.Boolean,
+        ["files"] = WorkField.IdList,
+        ["dod"] = WorkField.Dod,
+        ["security"] = WorkField.Boolean,
+        ["status"] = WorkField.Text,
+    };
+
+    /// <summary>A story: the last level of the plan and its unit of work.</summary>
+    public static readonly WorkLevel Story = new(
+        "story", "story.yaml", ["id", "title", "dependsOn", .. RequiredWorkKeys], StoryFields, AllowUnknown: false, StoryIdPattern);
+
+    /// <summary>
+    /// A story whose folder still holds old <c>tasks/</c> folders: the same keys, of which only the ones a story had before the change are required — such a story is read from its task files
+    /// (<see cref="WorkLegacyTasks"/>). The validator picks this level only for a story folder with task folders; it is not a level of the contract and is not in <see cref="Levels"/>.
+    /// </summary>
+    public static readonly WorkLevel LegacyStory = new(
+        "story", "story.yaml", ["id", "title", "dependsOn"], StoryFields, AllowUnknown: false, StoryIdPattern);
+
+    /// <summary>An old <c>task.yaml</c> (a plan written before the story became the last level). Read only to fold it into its story; nothing writes one.</summary>
     public static readonly WorkLevel Task = new(
         "task", "task.yaml", ["id", "title", "kind", "complexity", "dependsOn", "parallel", "files", "dod"],
         new Dictionary<string, WorkField>
