@@ -1,11 +1,22 @@
-# Plan: conventions without pins, and a short coai snippet
+# Plan: conventions without pins, and a short coai snippet (v2)
 
-Date: 2026-12-29. Status: PLAN ONLY — nothing edited, no PR. Repos read at: coai `origin/main` d0411f569,
+Date: 2026-12-29. Status: PLAN ONLY — nothing edited, no PR. Repos read at: coai `origin/main` ee51c2c78 (v1 of this
+plan read d0411f569; the two commits between touch only the conventions prompt text and the extension version),
 conventions `origin/main` d23ec19. Consultations (codex-2, all closed `solved`): 3180ae88 (source and refresh),
-c73ba73e (delivery channel), c661dac4 (what to delete), 8094dc02 (snippet inline vs on demand).
+c73ba73e (delivery channel), c661dac4 (what to delete), 8094dc02 (snippet inline vs on demand), 3b3403d8 (reviewer
+bundle once per content revision), 4313915d (no destination setting), 331ae10f (api reviewers have no memory
+between rounds).
+
+v1 passed the plan gate in two rounds. v2 applies the owner's later decisions (2026-12-29, section "Owner answers"):
+no per-session injection — the per-repository snippet carries one pointer line; reviewers get the conventions once
+per content revision, not as a 20 KB block in every round; everything stale leaves the snippet; the snippet reaches
+Codex and agy too and updates in place.
 
 Owner's asks: «пины на конвеншинс вобще убрать … как коаи будет давать команду, что прочитай конвеншинс и следуй
-правилам, которые применимы на этом проекте … я не хочу пины» and «клод снипет тоже нужно переделать … и уменьшить его».
+правилам, которые применимы на этом проекте … я не хочу пины», «клод снипет тоже нужно переделать … и уменьшить его»,
+«он же не должен говорить это постоянно. давай только добавим в сниппет просто запись, что вот тут посмотри и добавь
+один раз. а в код гейты тоже нужно как-то один раз добавлять, только при изменении. по сниппету удалить всё, что уже
+не актуально — разрешаю», «если сниппет обновился — должно как-то обновляться для GPT и agy».
 
 ## 1. Inventory: what still couples to conventions
 
@@ -44,9 +55,12 @@ or `CLAUDE.md` refers to conventions. What remains is text only:
 - User level: `~/.claude/settings.json` auto-mode notes mention the conventions repo (permission text, not a pin).
   Neither `~/.codex/AGENTS.md` nor coai's SessionStart hook is installed on this WSL machine today.
 
+
 ## 2. Chosen design
 
-**One sentence, delivered by coai at user level, pointing at a local copy coai keeps fresh. No per-repo file, no pin.**
+**coai keeps a local copy of the shared conventions, fresh, with no pin. Agents learn of it from ONE pointer line in
+the repository's snippet (read once per task). Reviewers get it once per content revision: a pointer to a read-only
+file for reviewers that can read files, the text for those that cannot.**
 
 1. **Setting** `COAI_CONVENTIONS_SOURCE` in coai's layered settings (env over `<data dir>/settings.json`, the
    same reader as the roles keys, `RolesMode.Layered`). Value: a git URL (default
@@ -60,87 +74,123 @@ or `CLAUDE.md` refers to conventions. What remains is text only:
    (Round 2) Accepted URL forms are `https://host/path`, `ssh://…` and `git@host:path` with no userinfo, no query
    string and no fragment; anything else is refused before any git process starts or anything is written, and the
    refusal message does not echo the value.
-2. **Copy.** coai keeps `<data dir>/conventions/CONVENTIONS.md`: every tracked `*.md` of the source except its root
-   `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and anything under `tools/` or `.github/`, verbatim, each under a heading with
-   its path, after a header line: source, commit, fetched-at time. Today that is RULES.md + testing/ ≈ 20 KB.
+   No destination setting: the copy always lives in coai's data directory (section 3).
+2. **Copy, one file per content revision.** coai keeps `<data dir>/conventions/CONVENTIONS.md`: every tracked `*.md`
+   of the source except its root `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and anything under `tools/` or `.github/`,
+   verbatim, each under a heading with its path, after a header line: source, commit, **revision** (the first 12 hex
+   of the SHA-256 of the rule content). The fetch time is NOT in the file; it lives in the side file
+   `conventions/state.json` (source, commit, revision, fetched-at, last attempt). Today the bundle is RULES.md +
+   testing/ ≈ 20 KB. The folder holds only these two files, so it can be granted to a reviewer without exposing the
+   rest of the data directory.
+   **Rebuilt only when the content changes:** a refresh that produces the same revision touches only `state.json`;
+   `CONVENTIONS.md` (bytes and mtime) changes only when the rule content does.
    Refresh: by the MCP server at start (in the background, never blocking) and before a review round when the last
    attempt is older than 1 h. Under a non-blocking file lock: record the attempt time, `git clone --depth 1` into a
-   scratch folder (30 s limit), build the bundle into a temp file beside the real one, replace it atomically, delete
-   the scratch. A failure keeps the old file and says its age. Windows and WSL keep separate copies (separate data
-   dirs), each giving a path its own agents can read. Always the latest main; the commit id is shown, never checked.
-   **Bound to its source (round 1):** the header and a side file `conventions/state.json` record the source the copy
-   came from. A copy is served only when that source equals the current setting; when the setting changes, the 1 h
-   throttle is bypassed and a refresh runs at once; until it succeeds, agents and reviewers get "the selected
-   source has no usable copy yet" — never the old source's rules under the new name. `off` deletes the copy.
-   (Round 2) A setting change deletes the old `CONVENTIONS.md` at once, under the refresh lock, so a static
-   instruction that only checks for the file never reads the old source. A refresh re-reads the setting under the
-   lock just before it publishes and discards its result if the setting changed meanwhile (including `off`), so an
-   in-flight clone can never bring back an obsolete copy.
+   scratch folder (30 s limit), build the bundle into a temp file beside the real one, replace it atomically (only
+   when the revision differs), delete the scratch. Files are written with mode 0644 / folders 0755 explicitly,
+   whatever the process umask, so one data directory shared by several Linux users stays readable to all (M5).
+   A failure keeps the old file and says its age. Windows and WSL keep separate copies (separate data dirs), each
+   giving a path its own agents can read. Always the latest main; the commit id is shown, never checked.
+   **Bound to its source (round 1):** the header and `state.json` record the source the copy came from. A copy is
+   served only when that source equals the current setting; when the setting changes, the 1 h throttle is bypassed
+   and a refresh runs at once; until it succeeds, agents and reviewers get "the selected source has no usable copy
+   yet" — never the old source's rules under the new name. `off` deletes the copy.
+   (Round 2) A setting change deletes the old `CONVENTIONS.md` at once, under the refresh lock, so a reader that
+   only checks for the file never reads the old source. A refresh re-reads the setting under the lock just before
+   it publishes and discards its result if the setting changed meanwhile (including `off`), so an in-flight clone
+   can never bring back an obsolete copy.
    **Local folder source (round 1):** no git needed. The bundle is built straight from the folder's `*.md` files
-   (same exclusions), rebuilt whenever a file's mtime or the file list changes (checked on each read, no 1 h
-   throttle); the header says `local folder, <path>, read <time>` instead of a commit.
+   (same exclusions), re-checked on each read (file list and mtimes, no 1 h throttle) and republished only when the
+   revision changes; the header says `local folder` instead of a commit.
    **First review on a fresh install (round 1):** a review round that finds no usable copy runs one refresh in the
    round (same 30 s limit). If that fails, the round's rules section says "shared conventions not available:
    <reason>", the Conventions role still runs on the repository's own rules when it has any, and the verdict
    report names the missing conventions; nothing is skipped silently.
-3. **Agents.** One sentence added to `RolesAnswer.HookText` (Claude Code SessionStart hook) and `RolesAnswer.Json`
-   (the `roles` tool: Codex is told by its `coai:roles` block to call it; any MCP client can). The Codex block
-   (`CodexInstructions.Line`) gets the same sentence so Codex does not depend on calling `roles`.
-   The hook never fetches; with no copy yet it gives the URL instead.
-   **Static files get a static sentence (round 1):** the Codex block (and GEMINI.md, if agy reads it) is written
-   once at install, so it carries no commit, time or "no copy yet" text: "Shared conventions: if
-   `<data dir>/conventions/CONVENTIONS.md` exists, read it before you change files and apply the rules that fit
-   this project (this project's own instruction files win)." (Round 2: no "otherwise call roles" branch, so an
-   absent file — `off`, or no copy yet — is a no-op.) With `off` the file does not exist, so the sentence does nothing.
-4. **Reviewers.** `RuleFiles.Collect` gets the shared conventions as a second, separately budgeted part (cap 60 KB),
-   **per source file** (round 2): the copy keeps each rule file's section, so only files past the cap are named as
-   omitted, never the whole set; `RuleBundle.HasRules` counts only shared content actually included. It counts it, so the Conventions role is not dropped for a repository with
-   no rules of its own (`RosterBuilder.cs:582` drops it today when `!hasRules`). `RulesText.Section` renders two
-   labelled blocks: "this repository's rules" and "shared conventions from <source> (commit, fetched <time>) —
-   apply only where they fit this project; a shared rule that does not fit is not a finding". The criteria-only
-   boundary sentence covers both. `src_mcp/src/prompts/conventions.md` and the Conventions purpose in
-   `shared/builtin-roles.json` get the same words.
-5. **What the user sees.** The agent names the conventions it applied or skipped in its report (snippet, section 5).
-   Each review round's rules section and log line name the source, commit and fetch time. `coai-mcp --roles`
-   prints the same sentence.
+3. **Where the copy is: one tiny read-only MCP tool and one CLI flag.** MCP tool `conventions` (no arguments)
+   returns `{path, source, commit, revision, fetchedAt, ageNote}`, or `{off}` / `{none, reason}`; it never fetches.
+   `coai-mcp --conventions-path` prints the same path (exit 1 and a reason on stderr when there is none) for people
+   and scripts. The tool, not the flag, is what the snippet names: `coai-mcp` is not on the agents' PATH (it is
+   installed in VS Code's global storage and started by absolute path), while every coai client already has the
+   MCP server. Both work offline: they only read the local copy.
+4. **Agents: nothing per session.** No sentence in the SessionStart hook, the `roles` answer, the Codex
+   instruction block or any GEMINI.md; agy's global instruction file stays unmeasured and untouched. The
+   repository's snippet (section 5) carries one line: once per task, call coai's `conventions` tool, read the file
+   it names, apply what fits; this repository's own files win; without coai, read the source URL. The URL is the
+   coai setting's value, filled in when the person copies the snippet; when the setting is a local folder or `off`,
+   the copied line has no URL (a machine path never enters a repository).
+5. **Reviewers: once per content revision.**
+   - **Reviewers that can read files on this machine** (the CLI runtimes launched locally: claude, codex, custom
+     codex endpoints, agy). The round's rules section carries ONE line instead of the text: "Shared conventions
+     (revision X, from <source>): read `<data dir>/conventions/CONVENTIONS.md` and apply the conventions that fit
+     this review; a shared rule that does not fit is not a finding." Each fresh launch gets this line (a fresh
+     reviewer has no memory, so the pointer is repeated; the 20 KB is not). The path must be readable from the
+     reviewer's real workspace, including a plan reviewer standing in an empty scratch directory and a repair in
+     its empty repair folder: runtimes with a root list get the `conventions/` folder as one more read-only root
+     (claude `--add-dir`, agy `--add-dir`, alongside today's worktree root; codex's read-only sandbox reads it
+     already). Where a runtime cannot be given the folder, the round copies `CONVENTIONS.md` into the launch's own
+     scratch directory and points there. M4 proves the pointer through the real launcher.
+   - **Reviewers that cannot read this machine's files** (api rows through `--ask-api`, local-engine rows, remote
+     rows on a Team server). Every round's launch is a fresh request carrying only that prompt — the conversation
+     key only routes a vendor's cache between turns of one review (`AskApiMode.cs:161,203`, cons 331ae10f) — so
+     "unchanged since round N" would leave them with no conventions. They get the text inline in every launch and
+     repair, in the byte-stable part of the prompt before the plan or diff, so a vendor's prompt cache can serve the
+     repeat; its bytes count toward the row's `maxPromptKib` cap. Inline text has its own cap (60 KB) **per source
+     file** (round 2): only files past the cap are named as omitted, never the whole set.
+   - **Change is said once.** The round record and log line carry the revision; when it differs from the session's
+     previous round, the round's reply says "shared conventions changed since round N: revision A → B".
+   - **Labels and boundary.** `RulesText.Section` renders two labelled parts: "this repository's rules" and "shared
+     conventions from <source> (revision X) — apply only where they fit this project; a shared rule that does not
+     fit is not a finding". The criteria-only boundary sentence covers both, including the pointed-to file.
+     `src_mcp/src/prompts/conventions.md` and the Conventions purpose in `shared/builtin-roles.json` get the same
+     words.
+   - **HasRules.** `RuleBundle.HasRules` is true when a usable shared copy is delivered, by pointer or inline, so
+     the Conventions role is not dropped for a repository with no rules of its own (`RosterBuilder.cs:582` drops it
+     today when `!hasRules`). With no usable copy and no repository rules the role is dropped as today, and the
+     round says why.
+6. **What the user sees.** In reports that go with a gate round the agent names the conventions it applied or
+   skipped (snippet). Each round's rules section and log line name the source, commit and revision.
 
-Proposed sentence (hook, `roles`, Codex block):
-
-> Shared conventions: before you change files in a repository, read `<abs path>/CONVENTIONS.md` (from `<source>`,
-> commit `<id>`, fetched `<time>`). Apply each rule that fits this project and skip the ones that do not; this
-> project's own instruction files win where they disagree. When you start a subagent for such work, give it this
-> path. In a report that goes with a coai gate round, name the conventions you applied and the ones you skipped.
-
-With no copy yet: "Shared conventions are at `<url>` (RULES.md and testing/); no local copy yet — read them there if
-you can, otherwise say they were not read." With `off`: nothing.
-
-**Coverage, stated honestly:** Claude Code at session start; Codex through its block; other MCP clients when they
-call `roles`. agy gets nothing automatically: its global instruction file is unmeasured
-(`shared/install-clients.json` "agy … status unmeasured", the installer writes nothing for agy). Claude subagents
-probably do not see SessionStart context; the sentence tells the main agent to pass the path on, and step M2 measures it.
+**Coverage, stated honestly:** Codex reads the repository's `AGENTS.md` natively; Claude Code reads `CLAUDE.md`,
+which imports it with `@AGENTS.md`; any agent that reads the snippet and has coai connected can call the tool.
+agy: whether it reads a repository's `AGENTS.md` or `GEMINI.md` is unmeasured (its binary names both as strings;
+coai's installer writes nothing for agy and configures no `contextFileName`); this plan writes nothing agy-specific
+and runs no agy turn (the owner dropped the agy measurement). Subagents see the pointer when they read the
+repository's instruction files; the plan does not inject anything into them.
 
 **For repositories used without coai** (cloud sessions, other people): an optional line they may put in their own
 AGENTS.md — "Read and follow the rules in https://github.com/oleksandrdubyna88/dew_flow_conventions (RULES.md,
 testing/) that fit this project; this file wins where they disagree." Put it in the conventions README.
 
-**Migration of a repository that still has a mount:** coai stops reading `.agents/conventions`; the sentence reaches
-its agents anyway. Release note tells the user how to remove the mount safely: first check it for local work
-(`git -C .agents/conventions status` and unpushed commits) and keep anything they want, then `git submodule deinit
-.agents/conventions && git rm .agents/conventions` (no `-f`; it refuses when local changes remain), and drop the
-old ENTRY.md lines from AGENTS.md. A repository whose gate snippet lived only in
-the mount now shows the snippet as absent and is told to paste the new one. All family repos are already decoupled.
+**Migration of a repository that still has a mount:** coai stops reading `.agents/conventions`; its agents see the
+conventions once the new snippet is in its `AGENTS.md`. Release note tells the user how to remove the mount safely:
+first check it for local work (`git -C .agents/conventions status` and unpushed commits) and keep anything they want,
+then `git submodule deinit .agents/conventions && git rm .agents/conventions` (no `-f`; it refuses when local changes
+remain), and drop the old ENTRY.md lines from AGENTS.md. A repository whose gate snippet lived only in the mount now
+shows the snippet as absent and is told to paste the new one. All family repos are already decoupled.
 
 ## 3. Rejected options
 
-- **Agent fetches the GitHub URL itself every session.** Claude Code's WebFetch passes pages through a small model,
-  so rule text can come back paraphrased; curl or gh needs a Bash permission; offline gives nothing; reviewers
-  would still need their own copy.
-- **A new half in the per-repo CLAUDE.md paste** (owner's first idea). A pasted copy goes stale and must be pasted
-  into each repo; `claudeSnippet.ts:459` counts every missing half as "behind", so adding one would turn every
-  current paste "older" at once. The paste instead says one line: "read the conventions coai names" (section 5).
+- **Per-session injection** (v1's design: a sentence in the SessionStart hook, the `roles` answer, the Codex block,
+  GEMINI.md). Rejected by the owner 2026-12-29: the agent must not be told this in every session; one line in the
+  repository's snippet, read once per task, replaces it. The agy measurement it needed goes with it.
+- **The whole bundle inline in every round for every reviewer.** Rejected by the owner ("once, only on change"):
+  file-capable reviewers get a one-line pointer; the text goes only to rows that cannot read files.
+- **"Unchanged since round N" instead of the text for api / local-engine / Team rows.** Each round is a fresh,
+  stateless request for them (cons 331ae10f, verified in `AskApiMode.cs`), so they would review without the rules.
+- **`coai-mcp --conventions-path` as the agents' way in.** `coai-mcp` is not on their PATH (installed in VS Code's
+  global storage, started by absolute path), so the snippet names the MCP tool; the flag stays for people, scripts
+  and M5.
+- **A setting for where the copy is downloaded** (cons 4313915d). The copy is a cache coai owns and replaces
+  atomically; a person-chosen folder invites hand edits that the next refresh overwrites, and adds path, permission
+  and Windows/WSL cases. A person who wants to edit or diff the rules points the SOURCE setting at their own
+  checkout (local folder mode). Shared servers (one `/home/coai` data dir for several Linux users) are covered by
+  explicit file modes and M5.
+- **Agent fetches the GitHub URL itself every task.** Claude Code's WebFetch passes pages through a small model,
+  so rule text can come back paraphrased; curl or gh needs a Bash permission; offline gives nothing. The URL stays
+  only as the fallback when coai is not connected.
+- **Pasting the conventions text into each repository** (owner's first idea). A pasted copy goes stale and must be
+  re-pasted everywhere; the snippet carries a pointer, not the rules.
 - **Submodule, pinned sha, release branch, autobump, CI guard.** Exactly what the owner removed.
-- **Inlining the whole conventions text into the hook.** About 5 k tokens in every session, including sessions with
-  no repository; a path costs one line.
 - **Deleting `RuleOrder` and `SubmodulePopulator` entirely.** Both also serve a user's own submodules; only the
   conventions-specific tier list goes.
 
@@ -151,31 +201,39 @@ so a user never runs a build that has lost the mount without the replacement —
 
 PR A — remove the mount (no behaviour change for family repos, which no longer have one):
 `RuleFiles.cs` (neutral mount and branches), `RuleOrder.cs` (tier list and ranking), `claudeSnippet.ts` (mounted
-locations and sibling reading), comments in `snippetInWorkspace.ts`, `projectIdentity.ts`, `SubmodulePopulator.cs`,
+locations and sibling reading; the two `.agents/conventions` / `.claude/rules/shared` entries of
+`SNIPPET_LOCATIONS`), comments in `snippetInWorkspace.ts`, `projectIdentity.ts`, `SubmodulePopulator.cs`,
 `PanelService.cs:677`; `POST_DEPLOY.md` paths; the tests in 1a retargeted or trimmed.
 
 PR B — deliver the conventions and the new snippet:
-- New `src_mcp/src/Conventions/ConventionsCopy.cs` (setting, refresh, lock, bundle, status) and a start-up call
-  in the server.
+- New `src_mcp/src/Conventions/ConventionsCopy.cs` (setting, refresh, lock, revision, bundle, file modes, status)
+  and a start-up call in the server.
+- `src_mcp/src/Tools.cs` + handler: read-only tool `conventions`; `Program.cs`: `--conventions-path` (and its
+  line in `--help`).
 - Settings page (owner's answer): a "Conventions git URL" field, default the public dew_flow_conventions URL,
   accepting a URL, a local folder or `off`; written to the server settings file as `COAI_CONVENTIONS_SOURCE`
-  (`settingsShape.ts` envBlock + `consultantView`-style settings tab + `package.json` setting `coai.conventionsSource`).
-- agy (owner's answer): one measured agy turn decides whether it reads `~/.gemini/GEMINI.md`; if it does, the
-  installer writes the same sentence there (`shared/install-clients.json` row from "unmeasured" to measured).
-- `src_mcp/src/Roles/RolesAnswer.cs` (sentence in `HookText` and `Json`), `RolesKeys` (new key),
-  `src_mcp/src/Install/CodexInstructions.cs` (`Line`).
-- `src_mcp/runners/Context/RuleFiles.cs` / `RuleBundle` (shared part, `HasRules`), `src_mcp/src/Server/Rounds/RulesText.cs`,
-  `src_mcp/src/prompts/conventions.md`, `shared/builtin-roles.json` (+ regenerated `builtinRoles.generated.ts`).
+  (`settingsShape.ts` envBlock + settings tab + `package.json` setting `coai.conventionsSource`).
+- Reviewers: `src_mcp/runners/Context/RuleFiles.cs` / `RuleBundle` (shared part, `HasRules`),
+  `src_mcp/src/Server/Rounds/RulesText.cs` (pointer or inline form, labels), prompt composition in
+  `RosterBuilder.cs` (form chosen per runtime; inline in the base prompt and in `repairBase`; counted by the
+  cap), `ClaudeRuntime.cs` / `AntigravityRuntime.cs` (one more `--add-dir` for the `conventions/` folder), the
+  round record and reply (revision, "changed since round N"), `src_mcp/src/prompts/conventions.md`,
+  `shared/builtin-roles.json` (+ regenerated `builtinRoles.generated.ts`).
 - Snippet (section 5): `shared/gate-rules/` reduced to one file, `src_vs_code/scripts/prepare-gate.mjs` to one
-  source, `src_vs_code/src/generated/` to one module, `claudeSnippet.ts` to one half, `package.json` command title.
-- Help text `helpContent.ts`, `helpDe.ts`, `helpEs.ts`, `helpRu.ts` (snippet and conventions paragraphs);
-  `RELEASE_NOTES` / changelogs.
+  source, `src_vs_code/src/generated/` to one module, `claudeSnippet.ts` to one half plus the `{{source}}` fill-in
+  at copy time, the end marker, the in-place update command and the `@AGENTS.md` note; `package.json` command
+  titles.
+- Help text `helpContent.ts`, `helpDe.ts`, `helpEs.ts`, `helpRu.ts`, `helpUk.ts` (snippet and conventions
+  paragraphs); `RELEASE_NOTES` / changelogs.
+- NOT changed (v1 changed them): `RolesAnswer.cs`, `RolesKeys`, `CodexInstructions.cs`,
+  `shared/install-clients.json`.
 
 **dew_flow_conventions:** README gets the optional "without coai" line. Nothing else.
 
 **Other repos:** none for this plan. The stale `todo/` plans and comments in 1b go to issues per repo if wanted.
+Each repository adopts the new snippet when its owner presses the update action (section 5).
 
-## 5. The coai CLAUDE.md snippet: rewrite and shrink
+## 5. The coai snippet: rewrite and shrink
 
 ### Today (measured from `origin/main:shared/gate-rules/`)
 
@@ -183,122 +241,154 @@ The clipboard text is six "halves" joined; 639 lines, 8 002 words, 47 KB (≈ 12
 
 | Half | Lines / words | What it is for | Problems |
 |---|---|---|---|
-| `coai-review-gate.md` (v6) | 148 / 1 832 | Plan → code loop, verdicts, `call_human`/`ask_human` holds, commands | Most text is about `ask_human`/holds, removed in v2; repeats the server instructions |
-| `coai-document-gate.md` (v4) | 93 / 1 153 | When to use `review_document`, not a plan | Opens with a "frozen file, baseline 5d6984eb" note from the old conventions |
+| `coai-review-gate.md` (v6) | 148 / 1 832 | Plan → code loop, verdicts, `call_human`/`ask_human` holds, commands | Most text is about `ask_human`/holds and round `commands`, both removed in v2 (`RoundsDb.cs:915` writes `commands` as `[]`; `MigrationV2Tables` removed `COAI_COMMANDS`); repeats the server instructions |
+| `coai-document-gate.md` (v4) | 93 / 1 153 | When to use `review_document`, not a plan | Opens with a "frozen file, baseline 5d6984eb" note from the old conventions; the tool description says the same |
 | `coai-feature-gate.md` (v5) | 105 / 1 387 | `review_feature` once, for 3+ epics | Argument lists that the tool description already has |
-| `coai-caller-model.md` (v2) | 60 / 559 | Pass `callerModel` on `open` | Same frozen-file note; long rationale |
-| `coai-consultant.md` (v4) | 122 / 1 695 | When to call a consultant | Names `mcp__coai__consult` (now `cons`) |
+| `coai-caller-model.md` (v2) | 60 / 559 | Pass `callerModel` on `open` | Same frozen-file note; `open`'s description already asks for it |
+| `coai-consultant.md` (v4) | 122 / 1 695 | When to call a consultant | Names `mcp__coai__consult` (now `cons`); its triggers are in `cons`'s description |
 | `coai-question-consultant.md` (v2) | 111 / 1 376 | Ask consultants before the person | Names `ask_consultants` / `ask_human` (now `consask`; `ask_human` removed) |
 
-Nothing about `review_tests`, Critical-only tests, conventions or issues. Every coai MCP client already gets the
-protocol from the server's `instructions` (`Program.cs:2654`, ~25 lines; Claude Code shows them in the system
-prompt) and the argument details from the tool descriptions (`Tools.cs`, e.g. `review_tests` at :191).
+Every coai MCP client already gets the protocol from the server's `instructions` (`Program.cs`, ~25 lines: open,
+review_plan, resolve every finding, reject in round one, review_code, review_tests, cons, consask) and the argument
+details and when-to-call from the tool descriptions.
 
-### Keep / merge / delete
+### What stays and what goes
 
-- **Keep inline** (decisions made before any tool description is read; consultant 8094dc02, verified):
-  read the conventions coai names; work without asking, `cons` triggers, `consask` before the person and the three
-  things that always go to the person; the gate order — plan (also when the plan is a Markdown file) → code → tests
-  → PR, `review_document` only when the document is the deliverable, `review_feature` once for 3+ epics;
-  resolve every round, reject wrong findings in round one; follow `commands`; what to report.
-- **Merge** the six halves into one block with ONE marker.
-- **Delete** (left to server instructions, tool descriptions or the conventions): `call_human`/`ask_human` hold
-  procedure, `again: true`, argument lists, `callerModel` rationale, consultation bookkeeping, frozen-file notes,
-  history paragraphs; issues rule and test policy (they come from the conventions).
+- **Stays** (what this repository asks for, which no tool description can say): the conventions pointer; that the
+  repository's work passes the gates, in which order, before the pull request; the person's three always-asked
+  cases and `consask` before any other question (the owner's policy); what to report.
+- **Goes** (stale, or already said by the server, the tool descriptions or the conventions): `call_human` /
+  `ask_human` holds, `again: true`, round `commands`, `ask_consultants`, `consult`/`close_consult` names,
+  frozen-file notes, `callerModel` rationale, argument lists, the `cons` triggers, "resolve every round / reject in
+  round one" (server instructions), "start your own review at the same time" (a method, and the server
+  instructions say it), history paragraphs, the issues rule and test policy (they are in the conventions).
 
-### New snippet (full text) — 31 lines, 323 words, 2.0 KB (≈ 5 % of today)
+### New snippet (full text) — 18 lines, 170 words, 1.1 KB (≈ 2 % of today)
 
 ```markdown
 <!-- coai-snippet v21 -->
 ## Multi-model review gate (ConnectOtherAIs)
 
-This repository is reviewed by other vendors' models through the `coai` MCP server. Its server
-instructions and tool descriptions give the arguments; this block says when and what to report.
+Work in this repository passes the gates of the `coai` MCP server; its instructions and tool
+descriptions say how.
 
-**Rules.** At task start, read the shared conventions coai names (session-start note, or the `roles`
-tool) and apply the rules that fit this project. This repository's own instruction files win where
-they disagree.
-
-**Work on your own.** Do not stop to ask the person.
-- Stuck — the same test red after two attempts, two sources disagree, a design fork nothing
-  measures, a finding that changes the plan: call `cons`, one question per call; verify the advice,
-  report back on the same id, then `cons_close`.
-- Before any question to the person, ask `consask`. The person gets only what the consultants did
-  not settle, plus always: an action outside this working copy (release, publish, another owner's
-  repository), a change to their machine or accounts, a pure preference. Show the answers and your
-  recommendation.
-
-**Gates.** In addition to your own review, started at the same time.
-1. Before a non-trivial change: `open` (pass `callerModel`, your model id, or none if unsure), then
-   `review_plan` with the plan verbatim. A plan for code goes here even when it is a Markdown file.
-2. `resolve` every round, the advancing one too. Reject a wrong finding in round one, with a reason.
-3. Committed: `review_code` with the plan as scope. Same loop.
-4. Tests written: `review_tests`, also when the change adds none. Then the pull request.
-5. The document is the whole deliverable: `review_document`. A plan of three or more epics, after
-   the last one and before release: `review_feature` once.
-6. Follow the `commands` a round returns.
-
-**Report** each verdict with its reviewer count, what was not reviewed, the findings you declined and
-why, what the consultants said and what you took, and which conventions you applied or skipped.
-(The last item only in reports that go with a gate round.)
+- **Shared conventions.** Once per task, call coai's `conventions` tool and read the file it names
+  (coai's local copy of {{source}}; works offline). Without coai, read {{source}}. Apply the rules
+  that fit this project; this repository's own instruction files win.
+- **Gates.** Plan, then code, then tests, then the pull request. A document that is itself the
+  deliverable goes to `review_document`; a plan of three or more epics gets `review_feature` once,
+  before release.
+- **The person** is asked only what `consask` did not settle, and always about: an action outside
+  this working copy (release, publish, another owner's repository), a change to their machine or
+  accounts, a pure preference.
+- **Report** each verdict with its reviewer count, what was not reviewed, the findings you declined
+  and why, and — with a gate round — the conventions you applied or skipped.
+<!-- /coai-snippet -->
 ```
 
-The heading stays word for word: `SNIPPET_MARKER` matches it literally, so another heading would read as "absent".
+`{{source}}` is the setting's URL, filled in when the person copies the snippet. When the setting is a local folder
+or `off`, the copy reads "(coai's local copy; works offline)" and drops the "Without coai" sentence. The version hash
+is taken over the template, so the fill-in never makes a paste look changed. The heading stays word for word:
+`SNIPPET_MARKER` matches it literally. The closing `<!-- /coai-snippet -->` is new and is what makes the in-place
+update possible.
+
+### Where it lives, and how it reaches Codex and agy
+
+- **Home: the repository's `AGENTS.md`.** Codex reads it natively; `CLAUDE.md` imports it with the line
+  `@AGENTS.md`. The copy command says so: "paste into AGENTS.md; CLAUDE.md needs `@AGENTS.md`". The status check
+  already reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the other locations (first one with the marker wins, so an
+  old paste in `CLAUDE.md` still reads as older). When the block is in `AGENTS.md` and `CLAUDE.md` neither imports
+  it nor holds a block, the status adds one sentence: "Claude Code reads CLAUDE.md — add `@AGENTS.md` to it."
+- **agy:** unmeasured whether it reads `AGENTS.md` or `GEMINI.md` of a repository (section 2, Coverage). Nothing
+  agy-specific is written; if a later measurement shows agy reads only `GEMINI.md`, a one-line `GEMINI.md` pointing
+  at `AGENTS.md` is the follow-up.
+- **One update action.** When the status is `older` and the found block has both markers (`<!-- coai-snippet vN -->`
+  … `<!-- /coai-snippet -->`, so v21 and later), the panel offers "Update the snippet": it replaces exactly that
+  span in that file with the current text through a VS Code `WorkspaceEdit` (undoable, left unsaved for the person
+  to look at and save). Nothing outside the span is touched. A paste without the closing marker (every paste
+  before v21) is not edited: the sentence says "replace the whole old coai block with the copied one" and the
+  command copies it, as today. Because Codex, Claude (through the import) and any other reader share the one file,
+  one update reaches all of them.
 
 ### Version machinery
 
-One marker, `coai-snippet v21`; the menu title uses the same number ("Copy the CLAUDE.md snippet (v21)"), so
+One marker, `coai-snippet v21`; the menu title uses the same number ("Copy the coai snippet (v21)"), so
 `SNIPPET_VERSION` and `ARTEFACT_VERSION` become one constant. `KNOWN_HALVES` has one row. The five old half ids
 (`coai-document`, `coai-caller`, `coai-consultant`, `coai-feature`, `coai-question`) are listed as retired: a paste
 carrying any of them, or `coai-snippet` below 21, is `older` ("replace the whole block"). It must not be `ahead`,
 which today's rule gives any unknown id and which would tell the person to keep the old text. An unknown id that is
-not retired still reads as `ahead`. The hash guard stays (one hash).
+not retired still reads as `ahead`. The hash guard stays (one hash, over the template).
 
 ## 6. Tests — Critical only
 
-1. **Offline keeps the rules.** A refresh that fails (unreachable URL) leaves the previous `CONVENTIONS.md` in place
-   and the hook sentence still names it with its age. Failure would drop the rules from every session in silence.
-2. **Shared-only repository is still reviewed.** A repository with no rule files of its own but a conventions copy
-   gets the Conventions role and the labelled shared block in its round. Today's `!hasRules` path would drop the
-   whole pass.
-3. **An old paste reads as older.** `snippetStatus` on today's exact six-half paste gives `older`; on the v21 text
-   `current`; on v21 plus an unknown future marker `ahead`. Wrong here tells every adopter to keep stale text.
+1. **Offline keeps the rules.** A refresh that fails (unreachable URL) leaves the previous `CONVENTIONS.md` in place,
+   and the `conventions` tool still names it with its age. Failure would drop the rules from every task in silence.
+   Also covers round 1's source binding: switch the source, fail the refresh, and the old source's rules are not
+   served (the tool says "no usable copy yet").
+2. **Shared-only repository is still reviewed, in the right form.** A repository with no rule files of its own but a
+   conventions copy keeps the Conventions role; the round prompt of a file-capable CLI row carries the pointer line
+   with a path that exists and is inside a root the launch grants, and the prompt of an api row carries the labelled
+   inline block. Today's `!hasRules` path would drop the whole pass, and a wrong form would leave a reviewer either
+   without the rules or unable to open them.
+3. **Snippet status and update.** `snippetStatus` on today's exact six-half paste gives `older`; on the v21 text
+   `current`; on v21 plus an unknown future marker `ahead`. The update of a two-marker block carrying a lower
+   number, in a file with text before and after it, replaces only the marked span (the surrounding bytes are
+   identical). Wrong here tells every adopter to keep stale text, or edits text that is not coai's.
+4. **A secret-bearing source is refused before git runs** (round 2, security): a URL with userinfo or a query string
+   is refused; no git process starts, and the value appears in no argv, file or log line.
 
-4. **A secret-bearing source is refused before git runs** (round 2, security): a URL with userinfo or a query string is refused; no git process starts, and the value appears in no argv, file or log line.
+The settings field rides on the existing settings-to-env mapping test (one more row: `coai.conventionsSource` →
+`COAI_CONVENTIONS_SOURCE`), not a new test. "Rebuilt only on content change" is checked in M4 (mtime unchanged
+across two rounds), not a kept test: getting it wrong costs a rewrite of one file, not correctness.
 
-Test 1 also covers round 1's source binding: switch the source, fail the refresh, and the old source's rules are
-not served. The settings field rides on the existing settings-to-env mapping test (one more row:
-`coai.conventionsSource` → `COAI_CONVENTIONS_SOURCE`), not a new test.
-
-Existing tests: retarget or delete those listed in 1a; delete the six-half snippet guards that lose their subject.
+Existing tests: retarget or delete those listed in 1a; delete the six-half snippet guards that lose their subject;
+the roles/hook/Codex-block tests are untouched (those texts do not change).
 Declined (Additional-grade): the consultant's branch-rotation test for user mounts and a two-process refresh race
 test (the lock plus atomic replace is the design; the race is checked once by hand in M3).
 
-Manual checks (not kept as tests): M1 a fresh Claude Code session on Linux and on Windows shows the sentence and
-can read the file; M2 a Claude subagent started without the path — does it see the SessionStart context? (decides
-whether the "pass the path on" line is needed); M3 kill a refresh mid-clone while a second server reads the bundle.
+Manual checks (not kept as tests):
+- M1: a fresh Claude Code session on Linux and on Windows, in a repository whose `AGENTS.md` holds the v21 block and
+  whose `CLAUDE.md` has `@AGENTS.md`, calls `conventions` once and reads the file; a fresh Codex session does the
+  same from `AGENTS.md` alone.
+- M3: kill a refresh mid-clone while a second server reads the bundle.
+- M4: a test bundle holding a unique marker string, unchanged between rounds. Through the real launcher, for each
+  file-capable CLI vendor enabled here: a plan gate round 1, then round 2; the fresh round-2 plan reviewer (empty
+  scratch directory) must quote the marker using only the pointer line; `CONVENTIONS.md`'s mtime is the same after
+  both rounds.
+- M5 (shared server, AI1/AI2: one `/home/coai` data dir for several Linux users): after a refresh, each user runs
+  `p=$(coai-mcp --conventions-path) && test -r "$p" && stat -Lc '%d:%i' "$p"`; all print the same device:inode and
+  the file is readable by all — again after a refresh that changed the revision (atomic replace under the
+  updater's umask).
 
-## 7. Estimate (after plan-gate round 1)
+## 7. Estimate (v2)
 
 | Work | Hours |
 |---|---|
 | PR A: remove mount code, comments, POST_DEPLOY paths, retarget tests | 3 |
-| `ConventionsCopy` (setting, clone/refresh, lock, bundle, folder source) | 4 |
-| Roles sentence (hook, `roles`, Codex block) | 1.5 |
-| Reviewer integration (bundle part, HasRules, RulesText, prompt, role purpose) | 3 |
-| Snippet rewrite: one gate-rule file, prepare-gate, generated module, status logic, menu title | 3 |
-| Help text in 4 languages, release notes | 1.5 |
+| `ConventionsCopy` (setting, clone/refresh, lock, revision, bundle, file modes, folder source) | 4 |
+| `conventions` MCP tool and `--conventions-path` | 1 |
+| Reviewer integration (pointer vs inline per runtime, `--add-dir`, repair prompt, cap, revision in record and reply, HasRules, RulesText, prompt, role purpose) | 4.5 |
+| Snippet rewrite: one gate-rule file, prepare-gate, generated module, status logic, fill-in, menu title | 3 |
+| Snippet home in AGENTS.md, `@AGENTS.md` note, in-place update action | 1.5 |
+| Help text in 5 languages, release notes | 1.5 |
 | Round 1 additions: source safety, source binding, local-folder mode, first-review refresh | 3 |
 | Settings field "Conventions git URL" (settings tab, package.json, env mapping row) | 1.5 |
-| agy: one measured turn for `~/.gemini/GEMINI.md`, installer row if it reads it | 1 |
 | 4 Critical tests | 2.5 |
-| M1–M3 manual checks | 1.5 |
+| M1, M3, M4, M5 manual checks | 2 |
 | coai gates (plan, code, tests), CI, fixes | 3.5 |
-| **Total** | **≈ 29 h** |
+| **Total** | **≈ 31 h** |
 
+v1 was ≈ 29 h: −2.5 h (no roles/hook/Codex sentence, no agy measurement), +4.5 h (tool and flag, per-runtime
+reviewer delivery, in-place snippet update, M4/M5).
 
 ## Owner answers (2026-12-29)
-- Default source: the owner public dew_flow_conventions for every install, plus a settings field "conventions git URL" (default that repo). Not off by default.
-- agy: measure once whether it reads ~/.gemini/GEMINI.md; if yes, the installer writes the sentence there.
+- Default source: the owner's public dew_flow_conventions for every install, plus a settings field "conventions git
+  URL" (default that repo). Not off by default.
+- No per-session injection (newer decision, supersedes v1's hook / `roles` / Codex / GEMINI.md sentence): the
+  repository's snippet carries one pointer line, read once per task.
+- agy: the measurement of its global instruction file is dropped (newer decision); nothing is written for agy.
+- Reviewers: the conventions are added once, and again only when they change.
+- Snippet: everything no longer current may be deleted; an updated snippet must reach GPT (Codex) and agy too.
+- No download-location setting (consultant 4313915d; the coordinator's proposal).
 - Applied/skipped conventions are named only in gate-round reports.
 - Start: waits until the owner has read this plan.
