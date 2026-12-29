@@ -95,7 +95,38 @@ internal sealed class ConventionsCopy(
                 break;
         }
 
-        return View(now);
+        var view = View(now);
+        return view is ConventionsView.None none && now is ConventionsSource.Url && RefreshRunning(FolderOf(now))
+            ? none with { Reason = $"{none.Reason}; a refresh is running now — call again in a minute" }
+            : view;
+    }
+
+    /// <summary>Whether another refresh holds the source folder's lock right now.</summary>
+    private bool RefreshRunning(string folder)
+    {
+        if (!File.Exists(Path.Combine(folder, LockName)))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var held = TryLock(folder);
+            return held is null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private async Task WaitForRefreshAsync(string folder, CancellationToken ct)
+    {
+        var until = utcNow() + CloneLimit + TimeSpan.FromSeconds(5);
+        while (RefreshRunning(folder) && utcNow() < until)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+        }
     }
 
     /// <summary>
@@ -105,9 +136,11 @@ internal sealed class ConventionsCopy(
     public async Task<ConventionsView> ForRoundAsync(CancellationToken ct = default)
     {
         var now = source();
-        if (now is ConventionsSource.Url && Due(now))
+        if (now is ConventionsSource.Url && Due(now)
+            && await RefreshAsync(now, ct) == RefreshResult.Busy && View(now) is ConventionsView.None)
         {
-            await RefreshAsync(now, ct);
+            // A first round on a fresh install meets the start-up clone still running: wait for it, within the clone's own limit.
+            await WaitForRefreshAsync(FolderOf(now), ct);
         }
 
         return await ReadAsync(ct);
@@ -207,7 +240,8 @@ internal sealed class ConventionsCopy(
     {
         var revision = ConventionsBundle.RevisionOf(files);
         var bundle = Path.Combine(folder, ConventionsBundle.FileName);
-        var changed = revision != before.Revision || !File.Exists(bundle);
+        // Judged by the bundle ON DISK, not state.json: a crash between the two writes must not leave a mislabelled copy for good.
+        var changed = revision != ConventionsBundle.RevisionOnDisk(bundle);
         if (changed)
         {
             WriteAtomically(folder, ConventionsBundle.FileName, ConventionsBundle.Render(of.Shown, revision, files));
@@ -508,7 +542,8 @@ internal sealed class ConventionsCopy(
         var current = of.Key;
         foreach (var folder in Directory.EnumerateDirectories(root))
         {
-            if (Path.GetFileName(folder) == current || !Stale(folder))
+            // Only coai's own source folders: a 16-hex name and a real folder, never a link a group member put there.
+            if (!IsSourceFolder(folder) || Path.GetFileName(folder) == current || !Stale(folder))
             {
                 continue;
             }
@@ -536,6 +571,13 @@ internal sealed class ConventionsCopy(
                 log.Debug("shared conventions: could not remove {Folder}: {Error}", folder, e.Message);
             }
         }
+    }
+
+    private static bool IsSourceFolder(string folder)
+    {
+        var name = Path.GetFileName(folder);
+        return name.Length == 16 && name.All(char.IsAsciiHexDigitLower)
+            && !new DirectoryInfo(folder).Attributes.HasFlag(FileAttributes.ReparsePoint);
     }
 
     private bool Stale(string folder)

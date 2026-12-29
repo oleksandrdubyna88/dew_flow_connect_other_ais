@@ -44,6 +44,29 @@ internal static class ConventionsBundle
             && !folders.Any(f => f.StartsWith('.') || FoldersLeftOut.Contains(f, StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>The revision a bundle's own header names (its first line); empty when there is none.</summary>
+    public static string RevisionInHeader(string text)
+    {
+        var end = text.IndexOf('\n');
+        var firstLine = end >= 0 ? text[..end] : text;
+        var match = System.Text.RegularExpressions.Regex.Match(firstLine, "; revision ([0-9a-f]{12})\\. ");
+        return match.Success ? match.Groups[1].Value : string.Empty;
+    }
+
+    /// <summary>The revision named by the bundle file at <paramref name="path"/>; empty when it is missing or names none.</summary>
+    public static string RevisionOnDisk(string path)
+    {
+        try
+        {
+            using var reader = new StreamReader(path);
+            return RevisionInHeader(reader.ReadLine() ?? string.Empty);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty;
+        }
+    }
+
     /// <summary>The revision of a set of files: 12 hex of the SHA-256 over each path, a NUL, its text and a NUL.</summary>
     public static string RevisionOf(IReadOnlyList<SharedFile> files)
     {

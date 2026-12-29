@@ -38,7 +38,7 @@ internal sealed record SharedConventions(
                     // The revision comes from the text read here, not from state.json: another server may publish between
                     // the two reads, and the round must record the revision of what its reviewers get.
                     var text = File.ReadAllText(ready.Path);
-                    var revision = RevisionInHeader(text);
+                    var revision = ConventionsBundle.RevisionInHeader(text);
                     return new(ready.Source, revision.Length > 0 ? revision : ready.Revision, ready.Commit, text, string.Empty);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -51,15 +51,6 @@ internal sealed record SharedConventions(
             default:
                 return Off;
         }
-    }
-
-    /// <summary>The revision the bundle's own header names; empty when the header has none.</summary>
-    private static string RevisionInHeader(string text)
-    {
-        var end = text.IndexOf('\n');
-        var firstLine = end >= 0 ? text[..end] : text;
-        var match = System.Text.RegularExpressions.Regex.Match(firstLine, "; revision ([0-9a-f]{12})\\. ");
-        return match.Success ? match.Groups[1].Value : string.Empty;
     }
 
     /// <summary>
