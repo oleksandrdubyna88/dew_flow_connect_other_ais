@@ -6,9 +6,6 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { owned } from '../../scripts/owned.mjs';
 import { readRule, startOfRun } from '../../scripts/startOfRun.mjs';
-import * as runner from '../../scripts/run-tests.mjs';
-
-const { reportLeftoversFirst } = runner;
 
 /**
  * The extension's test run touches NO `coai-*` directory at its start, at any age, whatever `neverSwept` holds

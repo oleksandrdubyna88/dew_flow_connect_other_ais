@@ -58,6 +58,47 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const CODE = ['src/**/*.ts', 'shell/**/*.ts', 'pages/**/*.ts'];
+const CHILD_PROCESS = /^(node:)?child_process$/u.source;
+const CHILD_PROCESS_MESSAGE = 'Only src/processLauncher.ts starts or ends a process: its timeout and its tree kill exist once. Go through launch().';
+
+/** Each import that has exactly one sanctioned importer: the file, the module pattern, the name and why. */
+const SOLE_IMPORTERS = [
+  {
+    file: 'src/panelProvider.ts', group: ['**/wslNetwork'], importNames: ['writeWslconfig'],
+    message: 'writeWslconfig rewrites a global networking file: only the panel command, with the person\'s consent, may call it (src/panelProvider.ts).',
+  },
+  {
+    file: 'src/extension.ts', group: ['**/roundsDbRead'], importNames: ['serverRunAt'],
+    message: 'serverRunAt reads a directory other than this window\'s: only the move verification in src/extension.ts may.',
+  },
+];
+
+/** The rules for one file: child_process banned unless it is the launcher, and every sole import banned unless it is that file's. */
+function bansFor(file) {
+  const launcher = file === 'src/processLauncher.ts';
+  const patterns = SOLE_IMPORTERS.filter((one) => one.file !== file).map(({ group, importNames, message }) => ({ group, importNames, message }));
+  const paths = launcher ? [] : ['child_process', 'node:child_process'].map((name) => ({ name, message: CHILD_PROCESS_MESSAGE }));
+  const syntax = launcher ? [] : [
+    { selector: `ImportExpression[source.value=/${CHILD_PROCESS}/]`, message: CHILD_PROCESS_MESSAGE },
+    { selector: `ImportExpression > TemplateLiteral.source[expressions.length=0][quasis.0.value.raw=/${CHILD_PROCESS}/]`, message: CHILD_PROCESS_MESSAGE },
+    { selector: `CallExpression[callee.name='require'][arguments.0.value=/${CHILD_PROCESS}/]`, message: CHILD_PROCESS_MESSAGE },
+  ];
+  return {
+    'no-restricted-imports': ['error', { paths, patterns }],
+    ...(syntax.length > 0 ? { 'no-restricted-syntax': ['error', ...syntax] } : {}),
+  };
+}
+
+/** The import bans as config blocks: one for the code at large, one per sanctioned file. Tests are left out: they drive these modules. */
+function oneRoadIn() {
+  const special = ['src/processLauncher.ts', ...SOLE_IMPORTERS.map((one) => one.file)];
+  return [
+    { files: CODE, ignores: ['src/test/**', ...special], rules: bansFor('') },
+    ...special.map((file) => ({ files: [file], rules: bansFor(file) })),
+  ];
+}
+
 export default tseslint.config(
   {
     // `out/` is compiled output, the `.mjs` scripts are not in the TypeScript project, and
@@ -117,6 +158,10 @@ export default tseslint.config(
       'max-lines-per-function': ['error', 50],
     },
   },
+  // ONE ROAD IN, per import. These were source scans in the tests; the linter holds them now. Flat config REPLACES a rule's options
+  // per file rather than merging them, so each file that is allowed one import gets its own block with the other bans, and these
+  // blocks come before the entry's firewall below, which replaces them for its four files with its stricter list.
+  ...oneRoadIn(),
   {
     // THE ENTRY'S FIREWALL, source half (v2 extension.md § 2). The four files that make `dist/extension.js` (entry, lazy, ids, measure) may import `vscode`,
     // `node:path` and each other, and nothing else: no `fs`, no process, no network, nothing under `src/`. The regex bans every

@@ -36,6 +36,10 @@ jobs:
         with:
           node-version: 22
 
+      # Compiling the extension reads the shared rules (scripts/prepare-gate.mjs); their reader needs the mount's own packages.
+      - name: Shared instruction dependencies
+        run: npm ci --ignore-scripts --prefix .agents/conventions
+
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
@@ -92,14 +96,6 @@ jobs:
       # workflows, so the fourth binary cannot repeat this.
       - name: Test the Team server
         run: ./src_server/tests/bin/Release/net10.0/CoaiServer.Tests
-
-      # One test in the ingest suite runs the PREVIOUS release, and FAILS on CI when it is absent:
-      # a silently skipped check is a silently deleted one. See the action for why it is pinned.
-      - name: Fetch the previous ingest server
-        uses: ./.github/actions/fetch-old-bugs
-        with:
-          token: ${{ github.token }}
-          repository: ${{ github.repository }}
 
       - name: Test the ingest server
         run: ./src_bugs/tests/bin/Release/net10.0/CoaiBugs.Tests
@@ -373,6 +369,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+
+      # Compiling the extension reads the shared rules (scripts/prepare-gate.mjs); their reader needs the mount's own packages.
+      - name: Shared instruction dependencies
+        run: npm ci --ignore-scripts --prefix .agents/conventions
 
       # `npm ci` needs the lockfile to match; the extension has zero runtime dependencies,
       # so this installs only the build/test toolchain. The token-bearing install runs no lifecycle script (SonarCloud
