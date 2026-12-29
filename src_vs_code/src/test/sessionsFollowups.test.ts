@@ -6,7 +6,7 @@ import { CredsMcpClient, type CredsArgs } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
 import { NAMED_START_FIELDS, serverVersionOf, updateCredsNamedSentence } from '../credsSessionContract';
 import { SPIKE_FACTS } from '../credsSpikeFacts';
-import { createCallArgs, createSession, recordOfInput, resumeSession, type CommandResult, type CredsPort, type SessionTarget } from '../sessionCommands';
+import { createCallArgs, createSession, GREET_SKIPPED_SENTENCE, recordOfInput, resumeSession, type CommandResult, type CredsPort, type SessionTarget } from '../sessionCommands';
 import { endSession, endThenRemove, readEndAnswer } from '../sessionEnd';
 import { SAVED_RECORDS_KEY, SavedRecords, type RecordMemento } from '../sessionRecords';
 import { resumeAllPlan, runBatch, SessionsLane, type BatchItem } from '../sessionsLane';
@@ -227,4 +227,35 @@ test('the note of a creds-mcp without the named start: it names the version the 
   }
   assert.doesNotMatch(updateCredsNamedSentence(undefined, false), /no Claude session id|Type one message|runs is/u, 'no version and an id: neither is claimed');
   assert.match(updateCredsNamedSentence('0.14.0', true), /says it is 0\.14\.0, but it does not have the named start\. Check that the creds-mcp you updated/u, 'a new enough version is not told to install itself');
+});
+
+test('greet: a named create asks creds for the first message only when its creds-mcp declares greet; an echo without it opens and tells the person to type; any other echo is not understood', async () => {
+  const input = { hostEntryId: 'h-1', sessionName: 'work', hostName: 'AI1', madeId: UUID, greet: true as const };
+  assert.deepEqual(createCallArgs(input)?.start, { program: 'claude', sessionId: UUID, resumeIfSaved: true, name: 'work', greet: true });
+  assert.deepEqual(createCallArgs({ hostEntryId: 'h-1', sessionName: 'work', hostName: 'AI1', greet: true })?.start, { program: 'claude' }, 'no named start: no greet');
+
+  const echoing = (edit: (start: Record<string, unknown>) => Record<string, unknown>): CredsPort => ({
+    call: (_tool, args) => ({ result: Promise.resolve({ kind: 'ok', body: { opened: true, session: args.session, sessionMode: args.sessionMode, reused: false, terminal: 'AI1 [work]', window: { pid: 1, remote: '' }, start: edit(args.start as Record<string, unknown>) } } as CredsOutcome) }),
+  });
+  const greeted = await createSession(echoing((start) => start), input);
+  assert.equal(greeted.opened, true, greeted.sentence);
+  assert.ok(!greeted.sentence.includes(GREET_SKIPPED_SENTENCE));
+  const skipped = await createSession(echoing(({ greet: _dropped, ...rest }) => rest), input);
+  assert.equal(skipped.opened, true, skipped.sentence);
+  assert.ok(skipped.sentence.endsWith(GREET_SKIPPED_SENTENCE), skipped.sentence);
+  const other = await createSession(echoing(({ greet: _dropped, ...rest }) => ({ ...rest, name: 'else' })), input);
+  assert.notEqual(other.opened, true, 'an echo that differs in another field is not an opened session');
+  const sent: CredsArgs[] = [];
+  const recording: CredsPort = { call: (tool, args) => { sent.push(args); return echoing((start) => start).call(tool, args); } };
+  await resumeSession(recording, { target: { hostEntryId: 'h-1', session: 'work', saved: { kind: 'claude' }, recordId: UUID, recordKept: true, named: true }, readId: () => Promise.resolve(undefined), newId: () => OTHER });
+  assert.equal('greet' in (sent[0].start as object), false, 'a Resume never asks for the first message');
+
+  const without = new CredsMcpClient({ facts: { ...SPIKE_FACTS, road: { target: process.execPath, args: [FAKE, '--named-start=true'] } } });
+  try {
+    assert.equal((await without.startFields()).has('greet'), false);
+    const outcome = await without.call('creds_open_terminal', { entry: 'h-1', session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', sessionId: UUID, greet: true } }).result;
+    assert.deepEqual(outcome.kind === 'failed' ? outcome.why : outcome.kind, 'too-old-argument', 'a creds-mcp that does not declare greet is never sent it');
+  } finally {
+    await without.stop();
+  }
 });
