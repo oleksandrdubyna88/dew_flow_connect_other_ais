@@ -321,30 +321,10 @@ const moonshotSteps = (log: readonly string[]): readonly string[] => log.filter(
 // Every press starts now. A world is made and its press begun at load, so the five-second spawns of a slow machine overlap.
 const started = <T>(make: () => Promise<T>): Promise<T> => (BASH === '' ? new Promise<T>(() => undefined) : make());
 
-const debianPlace = BASH === '' ? undefined : place({ managers: ['apt-get'] });
-const debianFresh = started(() => press(debianPlace!, LINE));
-const debianSecond = started(async () => { await debianFresh; return press(debianPlace!, LINE); });
-const debianInstalled = started(() => press(place({ managers: ['apt-get'], onPath: ['rg', 'fdfind'] }), LINE));
-const fedoraFdThere = started(() => press(place({ managers: ['dnf'], onPath: ['fd'] }), LINE));
-const noManager = started(() => press(place({ managers: [] }), LINE));
-const noManagerToolsThere = started(() => press(place({ managers: [], onPath: ['rg', 'fd'] }), LINE));
-const ownersCase = started(() => press(place({ managers: ['apt-get'], kimiBin: ['rg', 'fd'] }), LINE));
-const managerFails = started(() => press(place({ managers: ['apt-get'], pmExit: 1 }), LINE));
 const realFilePlace = BASH === '' ? undefined : place({ managers: ['apt-get'], onPath: ['rg', 'fdfind'], fdFile: 'mine\n' });
 const realFile = started(() => press(realFilePlace!, LINE));
-const dirLink = started(() => press(place({ managers: ['apt-get'], onPath: ['rg', 'fdfind'], fdDirLink: true }), LINE));
-const aliasFd = started(() => press(place({ managers: ['apt-get'], onPath: ['rg', 'fdfind'], aliases: ['fd=fdfind'] }), LINE));
-const aliasRg = started(() => press(place({ managers: ['apt-get'], onPath: ['fdfind'], aliases: ['rg=grep'] }), LINE));
-// The review of 2026-10-18 (G, H): the link is judged by what is at the path, its target is absolute and prefers Debian's own file, and the check follows the server's order.
-const ownLink = started(() => press(place({ managers: ['apt-get'], onPath: ['rg', 'fdfind'], fdLink: 'resolving' }), LINE));
-const danglingLink = started(() => press(place({ managers: ['apt-get'], onPath: ['rg', 'fdfind'], fdLink: 'dangling' }), LINE));
-const relativePath = started(() => press(place({ managers: ['apt-get'], onPath: ['rg'], relativeFdfind: true }), LINE));
-const usrBinWins = started(() => press(place({ managers: ['apt-get'], onPath: ['rg', 'fdfind'], usrBinFdfind: true }), LINE));
-const pathBeforeLocalBin = started(() => press(place({ managers: [], onPath: ['rg', 'fd'], localBinTools: ['rg', 'fd'] }), LINE));
-// The pressed worlds, to be read: a rejected press is reported by the test that awaits it, never as an unhandled rejection.
-for (const pending of [debianFresh, debianSecond, debianInstalled, fedoraFdThere, noManager, noManagerToolsThere, ownersCase, managerFails, realFile, dirLink, aliasFd, aliasRg, ownLink, danglingLink, relativePath, usrBinWins, pathBeforeLocalBin]) {
-  pending.catch(() => undefined);
-}
+// The pressed world, to be read: a rejected press is reported by the test that awaits it, never as an unhandled rejection.
+realFile.catch(() => undefined);
 
 // ---------------------------------------------------------------- the line, run (S-K17)
 

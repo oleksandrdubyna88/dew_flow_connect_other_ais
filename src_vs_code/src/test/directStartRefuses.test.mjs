@@ -33,7 +33,7 @@ function lineCount(result) {
 
 test('G2 a compiled test started with node --test refuses before its tests', (t) => {
   const root = owned.ownedDir(t, 'g2');
-  const file = path.join('out', 'test', 'runtimeSinceIsAhead.test.js');
+  const file = path.join('out', 'test', 'aQuestionCanWait.test.js');
   assert.ok(fs.existsSync(path.join(pkg, file)), `${file} is not compiled — run npm run compile first`);
 
   const result = spawnSync(process.execPath, ['--test', file], { cwd: pkg, encoding: 'utf8', env: childEnv(root), timeout: 60_000 });
@@ -47,7 +47,7 @@ test('G2 a compiled test started with node --test refuses before its tests', (t)
 
 test('G4 a scripts/lib test started directly refuses', (t) => {
   const root = owned.ownedDir(t, 'g4');
-  const result = spawnSync(process.execPath, ['--test', path.join('scripts', 'lib', 'kimi.test.mjs')], { cwd: repoRoot, encoding: 'utf8', env: childEnv(root), timeout: 60_000 });
+  const result = spawnSync(process.execPath, ['--test', path.join('scripts', 'lib', 'native-run.test.mjs')], { cwd: repoRoot, encoding: 'utf8', env: childEnv(root), timeout: 60_000 });
 
   assert.equal(result.status, 1, `${result.stdout}${result.stderr}`.slice(0, 1500));
   assert.ok(lineCount(result) >= 1);
