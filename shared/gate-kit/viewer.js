@@ -72,6 +72,8 @@
     setScale(scale);
   }
 
+  // The target is '*' because a frame sandboxed without allow-same-origin has an opaque origin that no name can match; the
+  // message is posted to that pane's own window object, so nobody else receives it.
   function post(pane, message) {
     if (pane.frame.contentWindow) {
       pane.frame.contentWindow.postMessage(message, '*');
@@ -263,9 +265,9 @@
     full.hidden = false;
     full.addEventListener('click', function () {
       if (document.fullscreenElement) {
-        document.exitFullscreen();
+        void document.exitFullscreen();
       } else {
-        document.documentElement.requestFullscreen();
+        void document.documentElement.requestFullscreen();
       }
     });
   }

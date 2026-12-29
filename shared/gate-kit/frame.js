@@ -9,6 +9,8 @@
   var tip = document.getElementById('coai-tip');
   var MAX = 8000;
 
+  // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
+  // know its origin (a saved copy is a file: page). The messages carry only a size and a screen name.
   function post(message) {
     if (window.parent !== window) {
       window.parent.postMessage(message, '*');
