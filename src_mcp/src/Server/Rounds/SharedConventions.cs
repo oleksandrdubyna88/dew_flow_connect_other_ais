@@ -75,7 +75,11 @@ internal sealed record SharedConventions(
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, ConventionsBundle.FileName);
         File.WriteAllText(file, Text);
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.ReadOnly);
+        }
+        else
         {
             File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
         }

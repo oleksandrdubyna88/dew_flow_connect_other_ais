@@ -60,6 +60,9 @@ internal sealed class ConventionsCopy(
     /// <summary>How often a round may ask the source again.</summary>
     public static readonly TimeSpan RefreshEvery = TimeSpan.FromHours(1);
 
+    /// <summary>How soon a round tries again after a refresh that left no usable copy.</summary>
+    public static readonly TimeSpan RetryWithoutACopy = TimeSpan.FromMinutes(5);
+
     /// <summary>A source folder nobody refreshed for this long is deleted at start.</summary>
     public static readonly TimeSpan KeepUnused = TimeSpan.FromDays(30);
 
@@ -288,8 +291,10 @@ internal sealed class ConventionsCopy(
     private bool Due(ConventionsSource of)
     {
         var state = StateOf(FolderOf(of));
+        // With no usable copy a round tries again sooner than hourly, but not on every round: an unreachable source
+        // would otherwise hold each round for the whole clone limit.
         return state.LastAttemptUtc is not { } last || utcNow() - last >= RefreshEvery
-            || View(of) is not ConventionsView.Ready;
+            || (View(of) is not ConventionsView.Ready && utcNow() - last >= RetryWithoutACopy);
     }
 
     /// <summary>
@@ -552,7 +557,8 @@ internal sealed class ConventionsCopy(
             {
                 using (var held = TryLock(folder))
                 {
-                    if (held is null)
+                    // Judged again under the lock: a refresh may have used this source since the first look.
+                    if (held is null || !Stale(folder))
                     {
                         continue;
                     }

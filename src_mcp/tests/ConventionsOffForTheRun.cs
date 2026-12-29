@@ -11,9 +11,7 @@ internal static class ConventionsOffForTheRun
     [ModuleInitializer]
     internal static void Start()
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("COAI_CONVENTIONS_SOURCE")))
-        {
-            Environment.SetEnvironmentVariable("COAI_CONVENTIONS_SOURCE", "off");
-        }
+        // Always: a source set in the developer's own environment must not make the suite clone either.
+        Environment.SetEnvironmentVariable("COAI_CONVENTIONS_SOURCE", "off");
     }
 }
