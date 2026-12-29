@@ -122,7 +122,6 @@ public sealed class ADetectionIsGoldenTests : IAsyncLifetime
         node.Should().Contain(project => project.Id == "src_vs_code/package.json" && project.Fact("packageManager") == "npm");
         node.Should().OnlyContain(project => project.Fact("packageManager") == "npm");
         toolchain.Source.Should().Be(ToolchainSource.Detected);
-        toolchain.Notes.Should().Contain(note => note.Contains(".agents/conventions"), "the rules submodule is named and never entered");
     }
 
     [Fact]

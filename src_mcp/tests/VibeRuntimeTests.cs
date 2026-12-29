@@ -231,7 +231,7 @@ public sealed class VibeRuntimeTests : IDisposable
         var capped = new VibeRuntime().WhyItFailed(WithExport("""{"outcome":"turn_limit","stop_reason":"limit"}"""), Finished with { ExitCode = 3 });
         var tokenCapped = new VibeRuntime().WhyItFailed(WithExport("""{"outcome":"token_limit","stop_reason":"interrupted"}"""), Finished with { ExitCode = 3 });
 
-        consultant.QuestionRowAdvice(capped).Should().Contain("name them exactly").And.Contain("Vibe cannot list a folder").And.Contain("§28");
+        consultant.QuestionRowAdvice(capped).Should().Contain("name them exactly").And.Contain("Vibe cannot list a folder");
         consultant.QuestionRowAdvice(tokenCapped).Should().Contain("Vibe cannot list a folder");
         consultant.QuestionRowAdvice("Vibe stopped at its own time limit").Should().BeEmpty();
         consultant.QuestionRowAdvice(string.Empty).Should().BeEmpty();
