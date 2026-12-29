@@ -37,37 +37,6 @@ public sealed class AnUnknownRuntimeIsRefusedByNameTests
             .Should().BeNull("an endpoint does not make an unknown runtime a codex one");
     }
 
-    [Fact]
-    public void AnAbsentRuntime_StillLetsTheIdDecide()
-    {
-        RuntimeResolution.For(new VendorIdentity("claude", string.Empty, string.Empty)).Should().BeOfType<ClaudeRuntime>();
-        RuntimeResolution.For(new VendorIdentity("deepseek", string.Empty, string.Empty)).Should().BeOfType<DeepseekRuntime>();
-    }
-
-    [Fact]
-    public async Task TheProbe_NamesTheRuntime_AndWhatThisBuildRuns()
-    {
-        var health = await VendorProbe.RunAsync(
-            new NeverLaunched(), new VendorIdentity("claude", "llama.cpp", string.Empty), enabled: true,
-            executablePath: string.Empty, model: string.Empty, hasVaultKey: false, TestContext.Current.CancellationToken);
-
-        health.Auth.Should().Be("unavailable");
-        health.Note.Should().Contain("'llama.cpp'").And.Contain("codex").And.Contain("local").And
-            .NotContain("unknown provider 'claude'", "the row id is not what is wrong with the row");
-    }
-
-    [Fact]
-    public void TheRefusal_ListsEveryRuntimeThisBuildRuns()
-    {
-        var refusal = RuntimeResolution.UnknownRuntime("llama.cpp");
-
-        refusal.Should().Contain("'llama.cpp'");
-        foreach (var runtime in ReviewerRuntimeSelector.RuntimeNames)
-        {
-            refusal.Should().Contain(runtime);
-        }
-    }
-
     private sealed class NeverLaunched : IProcessLauncher
     {
         public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) =>

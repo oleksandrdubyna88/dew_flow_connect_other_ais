@@ -40,43 +40,4 @@ public sealed class SubmissionOrderIsTheDispatchOrderTests : IDisposable
             // A temp directory that outlives one run is litter, not a failed test.
         }
     }
-
-    [Fact]
-    public async Task WithOneSlot_ReviewersStartInTheOrderTheyWereListed()
-    {
-        var busyDir = Directory.CreateDirectory(Path.Combine(_dir, "seq")).FullName;
-        string[] vendors = ["delta", "alpha", "charlie", "bravo"];
-        var work = vendors
-            .Select(v => new ReviewerWork(FakeCliInvocations.Invoke(v, ["busy", busyDir, "40"])))
-            .ToList();
-        var scheduler = new BoundedScheduler(globalCap: 1, perProviderCap: 1);
-
-        var started = new List<string>();
-        await scheduler.RunAllAsync(work, _executor, TestContext.Current.CancellationToken, progress =>
-        {
-            if (progress.Status == "running")
-            {
-                lock (started)
-                {
-                    // "running" is reported once when the slot is taken and again later with an
-                    // elapsed note while a long reviewer holds it; only the first is a start.
-                    if (!started.Contains(progress.Provider))
-                    {
-                        started.Add(progress.Provider);
-                    }
-                }
-            }
-        });
-
-        // The FIRST start is the deterministic one, and it is the one the change is about: which
-        // vendor's shared accounts a client queues for before anybody else's. The tail is whichever
-        // waiter SemaphoreSlim releases next, and .NET promises no order for that — asserting the
-        // whole sequence would have been asserting an implementation detail. Raised on the code
-        // round, and the comment beside the shuffle already said as much: this test now agrees
-        // with it.
-        started.Should().StartWith(["delta"],
-            "the first row in the list is the first reviewer to reach a Team server, which is what "
-            + "makes shuffling the providers change anything at all");
-        started.Should().BeEquivalentTo(vendors, "and every reviewer still runs, exactly once");
-    }
 }

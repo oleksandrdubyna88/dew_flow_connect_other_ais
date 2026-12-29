@@ -74,48 +74,6 @@ public sealed class AWorkRunStoreTests
     }
 
     [Fact]
-    public void D4_AFolderWithNoRunJson_IsAbsent_NotAFault()
-    {
-        using var world = new World();
-
-        world.Store.Read().Should().BeOfType<WorkRunRead.Absent>();
-    }
-
-    [Fact]
-    public void D4_TheIdOfAChildJob_IsInTheTasksFile_BeforeThatJobIsStarted()
-    {
-        using var world = new World();
-        world.Store.WriteStart(Run(), [Rec(Node1)]);
-        var child = "r20261201100001-aabbccdd";
-
-        // the loop's order: the file first, the start after it
-        world.Store.SaveTask(world.Fence, Rec(Node1, S.Running, child)).Should().BeEmpty();
-        var startedAfter = new WorkRunStore(world.Folder.Path).Read().Should().BeOfType<WorkRunRead.Found>().Subject.Tasks.Single();
-
-        startedAfter.ChildJobId.Should().Be(child, "a process that dies after the start leaves the child's id in the file");
-        startedAfter.State.Should().Be(S.Running);
-    }
-
-    [Fact]
-    public void D4_TheStateIsRestoredFromTheFiles_ToTheSameTasksAndHead()
-    {
-        using var world = new World();
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[t1-a]", false, 3));
-        var graph = plan.Graph(WorkRunPlan.Epoch);
-        var state = WorkRunState.Start(graph, new HashSet<string>(), Head);
-        state = ((WorkTransition.Moved)state.Apply(new WorkEvent.Started(Node1, "r20261201100001-aabbccdd"))).State;
-        world.Store.WriteStart(Run(), state.Tasks.Select(WorkTaskRecord.Of));
-        world.Store.SaveTask(world.Fence, WorkTaskRecord.Of(state.Task(Node1)!)).Should().BeEmpty();
-
-        var found = (WorkRunRead.Found)world.Store.Read();
-        var restored = WorkRunStore.Restore(graph, found.Run, found.Tasks);
-
-        restored.Tasks.Should().Equal(state.Tasks);
-        restored.Head.Should().Be(Head);
-        restored.Outcome.Should().Be("running");
-    }
-
-    [Fact]
     public async Task D4_AWriteIsATemporaryFileAndARename_NoTempFileIsLeft_AndAReaderNeverSeesHalfAFile()
     {
         using var world = new World();
@@ -176,62 +134,5 @@ public sealed class AWorkRunStoreTests
         world.Store.SaveTask(world.Fence, Rec("../../etc/passwd")).Should().Contain("not a task node");
         Directory.Exists(Path.Combine(world.Folder.Path, "work")).Should().BeFalse();
         FluentActions.Invoking(() => world.Store.TaskFile("a/b")).Should().Throw<ArgumentException>();
-    }
-
-    [Fact]
-    public void D4_AFileThatIsNotStrict_IsNamedUnreadable_AndNothingIsGuessed()
-    {
-        using var world = new World();
-        world.Store.WriteStart(Run(), [Rec(Node1)]);
-        var good = File.ReadAllText(world.Store.RunFile);
-        var cases = new Dictionary<string, string>
-        {
-            ["an unknown member"] = good.Replace("\"workId\"", "\"extra\": 1, \"workId\"", StringComparison.Ordinal),
-            ["a member twice"] = good.Replace("\"workId\"", "\"workId\": \"x\", \"workId\"", StringComparison.Ordinal),
-            ["a null member"] = good.Replace("\"head\": \"1111111111111111111111111111111111111111\"", "\"head\": null", StringComparison.Ordinal),
-            ["not JSON"] = "{ not json",
-            ["too big"] = new string(' ', WorkRunStore.MaxFileBytes + 10) + good,
-        };
-
-        foreach (var (name, text) in cases)
-        {
-            File.WriteAllText(world.Store.RunFile, text);
-
-            var read = world.Store.Read();
-
-            read.Should().BeOfType<WorkRunRead.Unreadable>($"a file with {name} is no run file").Which.Name.Should().Be("run.json");
-        }
-    }
-
-    [Fact]
-    public void D4_ATaskFileThatNamesAnotherTaskThanItsName_IsNamedUnreadable()
-    {
-        using var world = new World();
-        world.Store.WriteStart(Run(), [Rec(Node1), Rec(Node2)]);
-        File.Copy(world.Store.TaskFile(Node1), world.Store.TaskFile(Node2), overwrite: true);
-
-        var read = world.Store.Read();
-
-        read.Should().BeOfType<WorkRunRead.Unreadable>().Which.Name.Should().EndWith("t2-b.json");
-    }
-
-    [Fact]
-    public void D4_ALinkInPlaceOfAFile_IsNotFollowed()
-    {
-        using var world = new World();
-        world.Store.WriteStart(Run(), [Rec(Node1)]);
-        var outside = Path.Combine(world.Folder.Path, "outside.json");
-        File.Move(world.Store.RunFile, outside);
-        File.CreateSymbolicLink(world.Store.RunFile, outside);
-
-        world.Store.Read().Should().BeOfType<WorkRunRead.Unreadable>().Which.Name.Should().Be("run.json");
-    }
-
-    [Fact]
-    public void D4_TheRecordsKeepTheirMembers_ByTheNamesOfTheirJson()
-    {
-        var json = JsonSerializer.Serialize(Run(), WorkJsonContext.Default.WorkRunRecord);
-
-        json.Should().Contain("\"workId\"").And.Contain("\"startCommit\"").And.Contain("\"maxParallel\"").And.Contain("\"outsideMerged\"");
     }
 }

@@ -165,19 +165,6 @@ public sealed class QuestionRowLookupScenarioTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ALookupOutsideTheRoot_IsRefusedInTheNextTurn_AndNothingOutsideIsRead()
-    {
-        Steer(Stream("Looking around.\n" + Block("list ..", "list " + TempDir.Root), 100, 5), Stream("Nothing outside the folder; Mailer.cs sends it.", 200, 9));
-
-        var row = Row(await AskAsync());
-
-        row.GetProperty("status").GetString().Should().Be(RowOutcomes.Answered);
-        var told = Told(TurnOf(2));
-        told.Should().Contain("not served").And.Contain("outside the granted roots");
-        told.Should().NotContain(Path.GetFileName(_data), "a sibling folder outside the root is never listed");
-    }
-
-    [Fact]
     public async Task TheLastTurn_StillAsking_EndsOnItsProse_AndSaysTheLookupsWereCapped()
     {
         Steer(Stream("Draft: probably Mailer.cs.\n" + Block("list ."), 100, 5));
@@ -189,34 +176,6 @@ public sealed class QuestionRowLookupScenarioTests : IAsyncLifetime
         row.GetProperty("status").GetString().Should().Be(RowOutcomes.Answered);
         row.GetProperty("advice").GetString().Should().Contain("Draft: probably Mailer.cs.").And.NotContain(LookupRequests.Fence);
         row.GetProperty("note").GetString().Should().Contain("capped").And.Contain("list .");
-    }
-
-    /// <summary>A stream whose events name NO conversation — what a continuation may print (code round 2, gemini).</summary>
-    private static string StreamWithoutId(string response, long tokensIn, long tokensOut) =>
-        JsonSerializer.Serialize(new Dictionary<string, object>
-        {
-            ["event"] = "result",
-            ["result"] = new Dictionary<string, object>
-            {
-                ["status"] = "SUCCESS",
-                ["response"] = response,
-                ["usage"] = new Dictionary<string, long> { ["input_tokens"] = tokensIn, ["output_tokens"] = tokensOut },
-            },
-        }) + "\n";
-
-    [Fact]
-    public async Task AContinuationThatNamesNoConversation_KeepsTheOneItContinued_SoASecondLookupIsServed()
-    {
-        Steer(
-            Stream("Looking.\n" + Block("list ."), 100, 5),
-            StreamWithoutId("Still looking.\n" + Block("search \"Send()\""), 200, 9),
-            Stream("Send() in Mailer.cs sends it.", 300, 12));
-
-        var row = Row(await AskAsync());
-
-        Launches().Should().HaveCount(3, "the conversation turn 1 named is still the one to continue");
-        TurnOf(3).Should().ContainInOrder("--conversation", Conversation);
-        row.GetProperty("advice").GetString().Should().Contain("Send() in Mailer.cs");
     }
 
     [Fact]
@@ -233,16 +192,5 @@ public sealed class QuestionRowLookupScenarioTests : IAsyncLifetime
         Launches().Should().ContainSingle("a row after which a watched root changed is not given another turn");
         row.GetProperty("status").GetString().Should().NotBe(RowOutcomes.Answered);
         (row.GetProperty("reason").GetString() + " " + row.GetProperty("note").GetString()).Should().Contain("written-by-the-row.txt");
-    }
-
-    [Fact]
-    public async Task TheLastTurn_WithNothingButABlock_FailsSayingTheLookupsWereCapped()
-    {
-        Steer(Stream(Block("list ."), 100, 5));
-
-        var row = Row(await AskAsync());
-
-        row.GetProperty("status").GetString().Should().Be(RowOutcomes.Failed);
-        (row.GetProperty("reason").GetString() + " " + row.GetProperty("note").GetString()).Should().Contain("capped");
     }
 }

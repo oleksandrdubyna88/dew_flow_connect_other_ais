@@ -87,15 +87,6 @@ internal static class BaScenario
         return answer;
     }
 
-    /// <summary>A plan the reader accepts and the rules do not: a task that depends on one that is not there.</summary>
-    internal static JsonObject BrokenRule()
-    {
-        var answer = Valid();
-        answer["stories"]![0]!["tasks"]![1]!["dependsOn"] = new JsonArray("t9-nowhere");
-
-        return answer;
-    }
-
     /// <summary>Every file of the repository (not <c>.git</c>) with the hash of its bytes — what "nothing else changed" is judged on.</summary>
     internal static IReadOnlyDictionary<string, string> Tree(string repo) =>
         Directory.EnumerateFiles(repo, "*", SearchOption.AllDirectories)

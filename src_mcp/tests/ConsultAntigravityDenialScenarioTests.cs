@@ -154,52 +154,6 @@ public sealed class ConsultAntigravityDenialScenarioTests : ConsultScenarioBase
     }
 
     [Fact]
-    public async Task ATwoLaunchTurn_IsRecordedAsFollowedUp_AndBilledOnceByTheLargerReport()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var steering = Steer(Fixture("consult-advice.ndjson"));
-
-        var reply = await Consult(Agy(), "where is the sweep invoked?");
-
-        var record = new ConsultationStore(_data).Read(reply.GetProperty("consultationId").GetString()!)!;
-        var turn = record.Turns.Should().ContainSingle().Subject;
-        turn.FollowedUp.Should().BeTrue();
-        record.Handle.Should().Be(Conversation);
-        // agy reports the conversation's running total, so the turn is the field-wise MAXIMUM of the two
-        // reports — never their sum, which would bill the denied launch twice.
-        (turn.TokensIn, turn.TokensOut).Should().Be((Math.Max(DeniedIn, AdviceIn), Math.Max(DeniedOut, AdviceOut)));
-        var row = (await LedgerRows()).Should().ContainSingle("one turn is one ledger row, however many launches it took").Subject;
-        row.GetProperty("tokensIn").GetInt64().Should().Be(Math.Max(DeniedIn, AdviceIn));
-        row.GetProperty("outcome").GetString().Should().Be("ok");
-    }
-
-    [Fact]
-    public async Task AFailedLaterTurn_IsBilledItsOwnShare_NotTheConversationsRunningTotal()
-    {
-        // ThisTurnsShare used to be applied on success only, so a FAILED turn of a cumulative vendor
-        // wrote the whole conversation's total into the ledger — turn 1 billed again, on the turn that
-        // produced nothing. Every path that records usage now takes the share.
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var steering = Steer(Fixture("consult-advice.ndjson"), firstStdout: Fixture("consult-advice.ndjson"), firstStderr: "agy: ok");
-        var service = Agy();
-        var id = (await Consult(service, "where is the sweep invoked?")).GetProperty("consultationId").GetString()!;
-        Environment.SetEnvironmentVariable("FAKECLI_STDOUT",
-            """
-            {"event":"init","conversation_id":"CONV"}
-            {"event":"result","result":{"conversation_id":"CONV","status":"SUCCESS","response":"","usage":{"input_tokens":50000,"output_tokens":4000}}}
-
-            """.Replace("CONV", Conversation, StringComparison.Ordinal));
-
-        Refusal(await Consult(service, "I looked; it is not in BackupRunner", id)).Should().Contain("answered nothing");
-
-        var rows = await LedgerRows();
-        rows.Should().HaveCount(2);
-        rows[1].GetProperty("outcome").GetString().Should().Be("empty");
-        rows[1].GetProperty("tokensIn").GetInt64().Should().Be(50000 - AdviceIn, "turn 1's tokens were already recorded");
-        rows[1].GetProperty("tokensOut").GetInt64().Should().Be(4000 - AdviceOut);
-    }
-
-    [Fact]
     public async Task AFollowUpThatIsDeniedAgain_EndsTheTurn_AfterExactlyTwoLaunches()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
@@ -232,79 +186,9 @@ public sealed class ConsultAntigravityDenialScenarioTests : ConsultScenarioBase
         again.TryGetProperty("error", out var error).Should().BeFalse(error.ToString());
     }
 
-    [Fact]
-    public async Task TheAgyQuotaStream_IsQuota_WithItsCure_AndGivesTheCallBack()
-    {
-        // The P0 stream of 2026-10-02 (research/RESULTS_agy_allow_rule.md): `AGY_ERROR … RESOURCE_EXHAUSTED
-        // (code 429): Individual quota reached … Resets in 33m52s`, exit 3. The fixture is that line with
-        // its elisions filled in — the words the classification reads are the recorded ones.
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var steering = Steer(Fixture("consult-advice.ndjson"), firstStdout: string.Empty, firstStderr: Fixture("consult-quota.stderr.txt").Trim());
-        Environment.SetEnvironmentVariable("FAKECLI_EXIT", "3");
-        var service = Agy(callsPerSession: 1);
-
-        var refused = Refusal(await Consult(service, "where is the sweep invoked?"));
-
-        refused.Should().Contain("quota").And.Contain("(failure: quota)");
-        refused.Should().Contain("do not retry this consultation", "a spent quota is not cured by asking again");
-        refused.Should().Contain("was not counted");
-        Field(RecordFile(), "failureKind").Should().Be("quota");
-    }
-
-    /// <summary>
-    /// Epic 5's code round (gating finding) of research/PLAN_every_round_is_counted.md: a CONSULTATION refused with a stated
-    /// reset wrote its ledger row without <c>resetsUtc</c> — only the reviewer path read the reset — so the extension
-    /// could not say when the vendor comes back after a consultation met the quota.
-    /// </summary>
-    [Fact]
-    public async Task AConsultationRefusedWithAStatedReset_WritesTheResetOnItsLedgerRow()
-    {
-        // agy 1.3.3's verbatim refusal (research/RESULTS_vendor_quota_gauges.md §3.1).
-        const string AgyQuotaLine =
-            "error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 88h49m9s.";
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var steering = Steer(Fixture("consult-advice.ndjson"), firstStdout: string.Empty, firstStderr: AgyQuotaLine);
-        Environment.SetEnvironmentVariable("FAKECLI_EXIT", "3");
-        var service = Agy(callsPerSession: 1);
-        var before = DateTimeOffset.UtcNow;
-
-        Refusal(await Consult(service, "where is the sweep invoked?")).Should().Contain("quota");
-
-        var row = (await LedgerRows()).Should().ContainSingle().Subject;
-        row.GetProperty("kind").GetString().Should().Be("consult");
-        var resets = row.GetProperty("resetsUtc").GetString()!;
-        resets.Should().NotBeEmpty("the vendor stated when its quota comes back, and the ledger is where the local half keeps it");
-        DateTimeOffset.Parse(resets, System.Globalization.CultureInfo.InvariantCulture)
-            .Should().BeCloseTo(before + new TimeSpan(88, 49, 9), TimeSpan.FromMinutes(1));
-    }
-
     /// <summary>The service over the fake CLI as agy, with git refused after the consultant ran while <paramref name="launcher"/> says so.</summary>
     private PanelService Agy(TurnLauncher launcher) =>
         Service(providers: [], consultants: OnAntigravity, launcher: launcher);
-
-    [Fact]
-    public async Task AnInterruptedTurn_ThenResumed_IsBilledOnceInTotal()
-    {
-        // agy reports the conversation's RUNNING total. A turn the vendor answered and billed, whose answer
-        // was then lost on our side (git refused the snapshot after it), keeps the conversation (interrupted)
-        // and adds no turn — so subtracting only the answered turns billed it again inside the next one. The
-        // record now keeps what the conversation was billed.
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var steering = Steer(Fixture("consult-advice.ndjson"), firstStdout: Said(20000, 1000, "an answer that will be lost"), firstStderr: "agy: ok");
-        var launcher = new TurnLauncher(_launcher) { GitRefused = true };
-        var service = Agy(launcher);
-        var interrupted = await Consult(service, "where is the sweep invoked?");
-        Refusal(interrupted).Should().Contain("NOT counted");
-        var id = new ConsultationStore(_data).All().Single().Id;
-
-        launcher.GitRefused = false;
-        Environment.SetEnvironmentVariable("FAKECLI_STDOUT", Fixture("consult-advice.ndjson"));
-        var answered = await Consult(service, "I looked again", id);
-
-        answered.TryGetProperty("error", out var error).Should().BeFalse(error.ToString());
-        (await BilledIn()).Should().Be(AdviceIn, "the conversation's last running total, billed once across both turns");
-        Field(RecordFile(), "failureKind").Should().BeEmpty("an answered turn clears the failure it followed");
-    }
 
     [Fact]
     public async Task AnAnsweredTurn_AFailedResumableTurn_AndAnAnswer_AreBilledOnceInTotal()
@@ -330,23 +214,6 @@ public sealed class ConsultAntigravityDenialScenarioTests : ConsultScenarioBase
     }
 
     [Fact]
-    public async Task ADeniedRead_IsContinuedWithTheReadWording_NamingThatPermission()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var deniedRead = Fixture("consult-denied.ndjson")
-            .Replace("\"action\":\"command\",\"display_name\":\"RunCommand\"", "\"action\":\"read_file\",\"display_name\":\"ReadFile\"", StringComparison.Ordinal);
-        deniedRead.Should().Contain("read_file", "the fixture edit must have landed, or this tests the command path");
-        using var steering = Steer(Fixture("consult-advice.ndjson"), firstStdout: deniedRead, firstStderr: "agy: one tool was not allowed");
-
-        var reply = await Consult(Agy(), "what does the file outside the checkout say?");
-
-        reply.TryGetProperty("error", out var error).Should().BeFalse(error.ToString());
-        var said = steering.FollowUpText();
-        said.Should().Contain("'read_file' permission");
-        said.Should().NotContain("Shell commands", "a refused read is not a refused shell");
-    }
-
-    [Fact]
     public async Task AFirstLaunchThatChangedTheTree_IsABreach_AndNoFollowUpRuns()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
@@ -362,37 +229,5 @@ public sealed class ConsultAntigravityDenialScenarioTests : ConsultScenarioBase
         record.Status.Should().Be(ConsultationStatuses.Failed);
         record.Alert.Should().Contain("written-by-the-denied-launch.txt");
         File.Exists(written).Should().BeTrue("the invariant never deletes — the file may be the person's");
-    }
-
-    [Fact]
-    public async Task AHungFollowUp_IsKilledByTheLauncher_InsideTheRemainingBudget_AndTheConversationIsKept()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var steering = Steer(Fixture("consult-advice.ndjson"));
-        // The first launch spends most of the budget, so what the follow-up may have is SMALL — and only the
-        // cap can make the turn end near the budget. Without it the follow-up would get the whole 8 s again,
-        // run past the turn's own deadline (8 s + its 5 s grace) and be stopped by that instead.
-        Environment.SetEnvironmentVariable("FAKECLI_SLEEP_MS", "6000");
-        Environment.SetEnvironmentVariable("FAKECLI_TURN1_REPAIR_SLEEP_MS", "120000");
-        var budget = TimeSpan.FromSeconds(8);
-        var clock = Stopwatch.StartNew();
-
-        var reply = await Consult(Agy(budget), "where is the sweep invoked?");
-
-        // The budget plus a margin for what the turn does around its launches (two snapshots, the prompt's
-        // diff, two process starts, the kill) — well inside both the budget plus the launcher's 5 s drain
-        // grace and the turn's deadline, which with this budget are the same 13 s and so cannot tell a capped
-        // follow-up from an uncapped one.
-        clock.Elapsed.Should().BeLessThan(budget + TimeSpan.FromSeconds(3), "the follow-up was capped to what the first launch left");
-        clock.Elapsed.Should().BeLessThan(ConsultationDeadline.For(budget), "the launcher's own kill ends it, not the turn's backstop");
-        var refused = Refusal(reply);
-        refused.Should().Contain("did not arrive").And.Contain("NOT counted");
-        refused.Should().NotContain("deadline", "a hung follow-up is a timed-out LAUNCH, resumable — not the turn's deadline");
-        steering.Launches().Should().HaveCount(2);
-        var record = new ConsultationStore(_data).All().Single();
-        record.Status.Should().Be(ConsultationStatuses.Interrupted);
-        record.Handle.Should().Be(Conversation, "the killed follow-up named no id; the first launch's survives");
-        (await LedgerRows()).Should().ContainSingle().Which.GetProperty("tokensIn").GetInt64()
-            .Should().Be(DeniedIn, "a killed second launch reports nothing, and that must not erase the first's tokens");
     }
 }

@@ -32,10 +32,6 @@ internal static class FakeRoleAnswers
     internal static object ClaudeSpendLimit() =>
         new { stdout = RoleStopFixtures.Load("claude-spend-limit-429-envelope").StdOut, exit = 1 };
 
-    /// <summary>Claude's recorded lost sign-in envelope, exit 1.</summary>
-    internal static object ClaudeNoSignIn() =>
-        new { stdout = RoleStopFixtures.Load("claude-no-sign-in").StdOut, exit = 1 };
-
     /// <summary>Codex answers through the <c>-o</c> file; the stream on stdout is its own events.</summary>
     internal static object CodexSays(string result) =>
         new { outfileText = result, stdout = """{"type":"thread.started","thread_id":"00000000-0000-0000-0000-000000000000"}""" + "\n", exit = 0 };

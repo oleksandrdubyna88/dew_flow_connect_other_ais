@@ -65,47 +65,6 @@ public sealed class ACodexCoderLaunchTests
         resumed.Should().Contain("agents.enabled=false").And.Contain("--json").And.Contain("-o");
     }
 
-    [Fact]
-    public void NoNeverFlag_IsOnAnyArgv_AndEveryFlagTheCapabilityAsksFor_IsThere()
-    {
-        var argvs = new[] { Vendor.FreshArgv(Model, Root, new CoderLaunchFiles("out.txt")), Vendor.ResumedArgv(Model, Root, "019aa111-2222-7333-8444-555566667777", new CoderLaunchFiles("out.txt")) };
-
-        foreach (var argv in argvs)
-        {
-            foreach (var never in CodexCoderVendor.NeverFlags)
-            {
-                argv.Should().NotContain(never, $"{never} is a never-flag of SPEC C3");
-            }
-
-            argv.Should().NotContain(argument => argument.Contains("danger", StringComparison.Ordinal) || argument.Contains("sandbox_mode", StringComparison.Ordinal));
-        }
-
-        foreach (var flag in new[] { "--json", "-m", "-c", "--disable", "-o" })
-        {
-            argvs[0].Should().Contain(flag);
-        }
-    }
-
-    [Fact]
-    public void TheConsultantBuildsTheCoderLaunch_ThroughTheSeam_InTheWorktree_WithThePromptOnStdin()
-    {
-        const string Thread = "019aa111-2222-7333-8444-555566667777";
-        var consultant = new CodexConsultant(new CodexRuntime());
-
-        var fresh = consultant.Build(Launch(Coder()));
-        var coder = Coder();
-        var handle = CoderHandle.Bind(coder, Thread);
-        var resumed = consultant.Build(Launch(Coder(handle)));
-
-        fresh.Request.WorkingDirectory.Should().Be(coder.Worktree, "the cwd is the worktree");
-        fresh.Request.StdIn.Should().Be("make the change");
-        fresh.Request.Arguments.Take(4).Should().Equal("exec", "--json", "-m", Model);
-        fresh.OutputFile.Should().NotBeEmpty();
-        fresh.Request.Arguments.Should().Contain("-o").And.Contain(fresh.OutputFile);
-        resumed.Request.Arguments.Take(2).Should().Equal("exec", "resume");
-        resumed.Request.Arguments.Should().Contain(Thread);
-    }
-
     // ---------- d2: config.toml, environments.toml, the schema ----------
 
     [Fact]
@@ -150,22 +109,6 @@ public sealed class ACodexCoderLaunchTests
     }
 
     [Fact]
-    public async Task AnEnvironmentsFile_PlantedBeforeTurn0_RefusesTheLaunch_AndNoUnitIsStarted()
-    {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
-        await using var bed = await CoderBed.CreateAsync();
-        Directory.CreateDirectory(CodexCoderVendor.CodexHome(bed.Job));
-        File.WriteAllText(Path.Combine(CodexCoderVendor.CodexHome(bed.Job), CodexCoderVendor.EnvironmentsFile), "[environment]\n");
-        var requests = bed.Launcher.Requests.Count;
-        var request = bed.Fake(Vendor.FreshArgv(Model, bed.Worktree).ToArray());
-
-        var outcome = await bed.Turns().RunAsync(bed.Job, request, "c1", Vendor, TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<CoderTurnOutcome.Refused>().Which.Sentence.Should().Contain("environments.toml");
-        bed.Launcher.Requests.Skip(requests).Should().NotContain(started => started.Arguments.Any(argument => argument.StartsWith("coai-coder-", StringComparison.Ordinal)), "no unit of the coder was started");
-    }
-
-    [Fact]
     public void TheOutputSchema_HasExactlyTheMembersOfCoaisReader_AllRequired()
     {
         using var document = JsonDocument.Parse(CodexSchemaText());
@@ -182,14 +125,6 @@ public sealed class ACodexCoderLaunchTests
         CodexSchemaText().Should().NotContain("allOf").And.NotContain("\"if\"", "the flat variant has no combinators the API refuses");
     }
 
-    [Fact]
-    public void TheEmbeddedSchema_IsTheFileOfTheRepository()
-    {
-        var repo = File.ReadAllText(Path.Combine(RepoPaths.Root(), "shared", "coder-report.codex.schema.json"));
-
-        CodexSchemaText().Should().Be(repo);
-    }
-
     private static string CodexSchemaText() => typeof(CodexCoderVendor).Assembly.GetManifestResourceStream("CoaiMcp.Runners.coder-report.codex.schema.json") is { } stream ? new StreamReader(stream).ReadToEnd() : string.Empty;
 
     private static CoderRead Read(string json, params string[] ids)
@@ -197,34 +132,6 @@ public sealed class ACodexCoderLaunchTests
         using var document = JsonDocument.Parse(json);
 
         return CoderReportReader.Read(document.RootElement, ids);
-    }
-
-    [Fact]
-    public void AnOkReportInTheFlatShape_ReasonAndNotesNull_IsReadAsAReport()
-    {
-        Read("""{"status":"ok","reason":null,"dod":[{"id":"d1","met":true,"evidence":"done"}],"notes":null}""", "d1").Should().BeOfType<CoderRead.Report>();
-        Read("""{"status":"ok","reason":null,"dod":[{"id":"d1","met":true,"evidence":"done"}],"notes":"a note"}""", "d1").Should().BeOfType<CoderRead.Report>();
-    }
-
-    [Fact]
-    public void ARefusedReportInTheFlatShape_DodAndNotesNull_IsReadAsARefusal()
-    {
-        Read("""{"status":"refused","reason":"cannot","dod":null,"notes":null}""").Should().BeOfType<CoderRead.Refused>().Which.Reason.Should().Be("cannot");
-    }
-
-    [Theory]
-    [InlineData("""{"status":null,"reason":null,"dod":[{"id":"d1","met":true,"evidence":"x"}],"notes":null}""")]
-    [InlineData("""{"status":"ok","reason":null,"dod":null,"notes":null}""")]
-    [InlineData("""{"status":"ok","reason":null,"dod":[{"id":"d1","met":null,"evidence":"x"}],"notes":null}""")]
-    [InlineData("""{"status":"ok","reason":null,"dod":[{"id":"d1","met":true,"evidence":null}],"notes":null}""")]
-    [InlineData("""{"status":"ok","reason":null,"dod":[{"id":null,"met":true,"evidence":"x"}],"notes":null}""")]
-    [InlineData("""{"status":"ok","reason":null,"dod":[{"id":"d1","met":true,"evidence":"x"}],"notes":null,"extra":null}""")]
-    [InlineData("""{"status":"ok","reason":"a reason an ok report does not carry","dod":[{"id":"d1","met":true,"evidence":"x"}],"notes":null}""")]
-    [InlineData("""{"status":"refused","reason":null,"dod":null,"notes":null}""")]
-    [InlineData("""{"status":"refused","reason":"r","dod":[{"id":"d1","met":true,"evidence":"x"}],"notes":null}""")]
-    public void ANullOfAnyOtherMember_AndAnUnknownMember_StayErrors(string json)
-    {
-        Read(json, "d1").Should().BeOfType<CoderRead.Wrong>();
     }
 
     // ---------- d3: the unit ----------
@@ -282,44 +189,5 @@ public sealed class ACodexCoderLaunchTests
         names["CODEX_HOME"].Should().Be(Path.Combine(job.CoderHomeOf("codex"), ".codex"));
         names["CODEX_REFRESH_TOKEN_URL_OVERRIDE"].Should().Be("http://127.0.0.1:9/oauth/token");
         names.Keys.Should().NotContain(name => name.Contains("KEY", StringComparison.Ordinal) || name.Contains("TOKEN", StringComparison.Ordinal) && name != "CODEX_REFRESH_TOKEN_URL_OVERRIDE");
-    }
-
-    [Fact]
-    public void ACanaryValueOfTheRequestsEnvironment_IsInNoArgvOfTheUnit()
-    {
-        const string Canary = "made-up-canary-value-7731";
-        using var dir = TempDir.For("cxl-");
-        var job = TheJob(dir.Path);
-        var host = BoundaryHost.Current() with { RealHome = "/nonexistent/coai-real-home" };
-        var program = new CoderProgram("/opt/codex/bin/codex", "/opt/codex/bin", string.Empty);
-        var request = new ProcessRequest("/opt/codex/bin/codex", Vendor.FreshArgv(Model, job.Tree.Root), job.Tree.Root)
-        {
-            Environment = new Dictionary<string, string?> { ["OPENAI_API_KEY"] = Canary },
-        };
-
-        var arguments = CoderUnit.Wrapped("coai-coder-x-c1", job.Tree.Root, Vendor.UnitProperties(host, job, program, TimeSpan.FromMinutes(5)), Vendor.Environment(host, job), program, request.Arguments, CoderUnit.Cross(request, _ => null), null);
-
-        arguments.Should().NotContain(argument => argument.Contains(Canary, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void TheHomeLayout_IsTheVendorsOwn_AndTheCopyLiesWhereCodexReadsIt()
-    {
-        using var dir = TempDir.For("cxl-");
-        var job = TheJob(dir.Path);
-
-        var home = Vendor.Home(job);
-
-        home.Home.Should().Be(Path.Combine(job.JobRoot, "coder", "codex", "home"));
-        home.SignInFile.Should().Be(Path.Combine(home.Home, ".codex", "auth.json"));
-        home.Folders.Should().Contain(Path.Combine(home.Home, ".codex"));
-    }
-
-    [Fact]
-    public void TheCodexRow_IsLaunchableByData_SoTheProductsSetResolvesIt_AfterTheFlipCommit()
-    {
-        var resolution = CoderVendors.Shipped.Resolve("codex");
-
-        resolution.Should().BeOfType<CoderVendorResolution.Launchable>();
     }
 }

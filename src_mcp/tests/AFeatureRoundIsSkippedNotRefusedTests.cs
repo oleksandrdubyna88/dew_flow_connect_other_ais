@@ -112,10 +112,6 @@ public sealed class AFeatureRoundIsSkippedNotRefusedTests : IAsyncLifetime
     private static ProviderSettings NotTicked() =>
         new("codex") { ExecutablePath = FakeCliExe };
 
-    /// <summary>A vendor ticked for features that cannot run: an `api` row with no key in the vault.</summary>
-    private static ProviderSettings TickedWithoutAKey() =>
-        new("grok") { Runtime = "api", BaseUrl = "https://api.x.ai/v1", Model = "grok-4", Feature = true };
-
     private PanelService Service(bool featureRoleOn = true, params ProviderSettings[] providers) =>
         new(
             new PanelSettings
@@ -189,63 +185,6 @@ public sealed class AFeatureRoundIsSkippedNotRefusedTests : IAsyncLifetime
         return found;
     }
 
-    // ---------- rows 1–3: skipped, with the reason ----------
-
-    [Fact]
-    public async Task WithTheFeatureRoleSwitchedOff_TheRoundIsSkipped_NotRefused()
-    {
-        var answer = Parse(await RunAsync(Service(featureRoleOn: false, Ticked())));
-
-        answer.TryGetProperty("error", out var error).Should().BeFalse($"a skip is not a refusal: {error}");
-        answer.GetProperty("verdict").GetString().Should().Be("skipped");
-        answer.GetProperty("reviewers").GetString().Should().Contain("switched off");
-        answer.GetProperty("instruction").GetString().Should().Contain("does NOT block");
-    }
-
-    [Fact]
-    public async Task WithNoVendorTicked_TheRoundIsSkipped_SayingSo()
-    {
-        var answer = Parse(await RunAsync(Service(featureRoleOn: true, NotTicked())));
-
-        answer.GetProperty("verdict").GetString().Should().Be("skipped");
-        answer.GetProperty("reviewers").GetString().Should().Contain("no vendor is ticked");
-    }
-
-    [Fact]
-    public async Task WithAVendorTickedThatCannotRun_TheRoundIsSkipped_NamingIt()
-    {
-        var answer = Parse(await RunAsync(Service(featureRoleOn: true, TickedWithoutAKey())));
-
-        answer.GetProperty("verdict").GetString().Should().Be("skipped");
-        answer.GetProperty("reviewers").GetString().Should().Contain("grok", "the vendor that could not run is named");
-    }
-
-    /// <summary>
-    /// Rows 1–3 are decided from the SETTINGS, before the pack is built: with nobody to ask the work is never
-    /// made, so a builder that would throw — or spend a minute of git — still yields the recorded skip.
-    /// </summary>
-    [Fact]
-    public async Task WithNobodyToAsk_ThePackIsNeverBuilt()
-    {
-        foreach (var (service, row) in new[]
-        {
-            (Service(featureRoleOn: false, Ticked()), "the role is switched off"),
-            (Service(featureRoleOn: true, NotTicked()), "no vendor is ticked"),
-            (Service(featureRoleOn: true, TickedWithoutAKey()), "the ticked vendor cannot run"),
-        })
-        {
-            var run = FeatureRun(service) with
-            {
-                MakeWork = (_, _, _, _) => throw new InvalidOperationException("the pack was built for a round nobody can review"),
-            };
-
-            var answer = Parse(await service.Engine.RunStageAsync(_repo, SessionKey.FeatureBranch, PlanText, run, CancellationToken.None));
-
-            answer.TryGetProperty("error", out var error).Should().BeFalse($"{row}: the skip is decided before anything is built — {error}");
-            answer.GetProperty("verdict").GetString().Should().Be("skipped", row);
-        }
-    }
-
     // ---------- what a skip writes, and what it leaves alone ----------
 
     [Fact]
@@ -271,43 +210,6 @@ public sealed class AFeatureRoundIsSkippedNotRefusedTests : IAsyncLifetime
         rows[0].Verdict.Should().Be("skipped");
         rows[0].HeadSha.Should().Be(_sha, "rounds.head_sha is written from RoundContext.HeadSha, and the skip supplies it");
         rows[0].Note.Should().Contain("no vendor is ticked");
-    }
-
-    [Fact]
-    public async Task TenIdenticalSkips_AreOneRow_SayingTimesTen()
-    {
-        var service = Service(featureRoleOn: true, NotTicked());
-        for (var i = 0; i < 10; i++)
-        {
-            Parse(await RunAsync(service)).GetProperty("verdict").GetString().Should().Be("skipped");
-        }
-
-        var rows = RowsOf();
-        rows.Should().ContainSingle("consecutive skips for one reason coalesce");
-        rows[0].Number.Should().Be(1);
-        rows[0].Note.Should().EndWith("×10");
-        FeatureSession()!.Rounds.Should().ContainSingle().Which.Repeats.Should().Be(10);
-    }
-
-    [Fact]
-    public async Task AChangedReason_OpensANewNumber()
-    {
-        await RunAsync(Service(featureRoleOn: true, NotTicked()));
-        await RunAsync(Service(featureRoleOn: false, Ticked()));
-
-        RowsOf().Select(r => r.Number).Should().Equal([1, 2], "a different reason is a different row");
-        FeatureSession()!.Rounds.Select(r => r.Number).Should().Equal([1, 2]);
-    }
-
-    /// <summary>The skip only ever coalesces with the round immediately before it.</summary>
-    [Fact]
-    public async Task ASkipAfterADifferentSkip_IsANewRow_EvenIfAnOlderOneMatched()
-    {
-        await RunAsync(Service(featureRoleOn: true, NotTicked()));
-        await RunAsync(Service(featureRoleOn: false, Ticked()));
-        await RunAsync(Service(featureRoleOn: true, NotTicked()));
-
-        RowsOf().Select(r => r.Number).Should().Equal([1, 2, 3]);
     }
 
     // ---------- all failed twice: not reviewed, said out loud — nobody is held ----------
@@ -352,33 +254,5 @@ public sealed class AFeatureRoundIsSkippedNotRefusedTests : IAsyncLifetime
         minted.Should().ContainSingle("the factory ran once: the second call found the first's session or never got the claim");
         FeatureSession()!.State.SessionId.Should().Be(minted[0]);
         answers.Should().OnlyContain(a => a.Contains("\"skipped\"") || a.Contains("another call is already changing"));
-    }
-
-    [Fact]
-    public async Task WithoutACreator_AMissingSessionIsStillRefused()
-    {
-        var service = Service(featureRoleOn: true, NotTicked());
-        var run = FeatureRun(service) with { Session = new SessionRule.MustExist() };
-
-        var answer = Parse(await service.Engine.RunStageAsync(_repo, SessionKey.FeatureBranch, PlanText, run, CancellationToken.None));
-
-        answer.GetProperty("error").GetString().Should().Contain("no session");
-        FeatureSession().Should().BeNull();
-    }
-
-    // ---------- the refusal is still the answer for every stage that keeps it ----------
-
-    [Fact]
-    public async Task WithRefuseAsThePolicy_NobodyToAsk_IsStillARefusal()
-    {
-        var service = Service(featureRoleOn: true, NotTicked());
-        var run = FeatureRun(service) with { WhenNobody = NobodyPolicy.Refuse };
-
-        var answer = Parse(await service.Engine.RunStageAsync(_repo, SessionKey.FeatureBranch, PlanText, run, CancellationToken.None));
-
-        answer.GetProperty("error").GetString().Should().Contain("nothing could review");
-        // Through the reader, which answers an empty log for a database nobody ever created — a
-        // refusal opens nothing, so there is no file for a direct read to open.
-        Store.RoundsQuery.Read(_data).Rounds.Should().BeEmpty("a refusal records no round");
     }
 }

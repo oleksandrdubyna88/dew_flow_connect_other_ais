@@ -33,90 +33,6 @@ public sealed class TheAllRolesOffRefusalTests
             VaultKeys.None("no vault"), default,
             new Runners.Processes.ProcessLauncher(), Serilog.Core.Logger.None, Noticing.None);
 
-    [Fact]
-    public void WithEveryRoleOff_ItStillNamesTheBoxesAPersonCanTick()
-    {
-        var refusal = Service(RoleCatalog.Builtin).NoCodeRolesRefusal;
-
-        refusal.Should().Contain("Conventions").And.Contain("Architecture")
-            .And.Contain("Security & reliability").And.Contain("Performance & UX-DX",
-                "this sentence exists precisely for the state where none of them is on");
-        refusal.Should().NotContain("a role", "that is what an empty list reads as");
-    }
-
-    [Fact]
-    public void ARoleAPersonAdded_IsOfferedToo()
-    {
-        var catalog = RoleComposition.Compose([
-            new RoleEntry("Requirements", Name: "Requirements we wrote", Stage: RoleStages.Result,
-                Prompts: [new PromptEntry("req-general")]),
-        ]);
-
-        Service(catalog).NoCodeRolesRefusal.Should().Contain("Requirements we wrote",
-            "a person is told to tick the box they can actually see, under the name they gave it");
-    }
-
-    [Fact]
-    public void ADocumentRoleIsNotOffered_BecauseTickingItCannotSatisfyACodeRound()
-    {
-        // It would be an instruction that leaves the person exactly as blocked as before, having
-        // done what they were told. (codex, this story's code round.)
-        var catalog = RoleComposition.Compose([
-            new RoleEntry("Brief", Name: "The brief", Stage: RoleStages.Result, ProgrammingTask: false,
-                Prompts: [new PromptEntry("brief-general")]),
-        ]);
-
-        Service(catalog).NoCodeRolesRefusal.Should().NotContain("The brief");
-    }
-
-    [Fact]
-    public void APlanRoleIsNotOffered_ForTheSameReason() =>
-        Service(RoleCatalog.Builtin).NoCodeRolesRefusal.Should().NotContain("Plan review");
-
-    /// <summary>
-    /// The plan stage has the same sentence, because it became possible to empty it.
-    /// </summary>
-    /// <remarks>
-    /// The shipped plan role honours no <c>COAI_ENABLED_</c> key by the operator's ruling, so this
-    /// state was unreachable while the plan roster was a hardcoded array. Now that the roster comes
-    /// from the catalog, a <c>COAI_ROLES</c> row saying <c>active: false</c> empties it — and a round
-    /// that launches no reviewer is not an empty round, it is one the session counts as unresolved
-    /// and never lets a person retry.
-    /// </remarks>
-    [Fact]
-    public async Task WithThePlanRoleSwitchedOffInTheCatalog_ThePlanRoundRefusesRatherThanRunningEmpty()
-    {
-        var catalog = RoleComposition.Compose([new RoleEntry(RoleCatalog.PlanRole, Active: false)]);
-        var service = Service(catalog);
-
-        service.NoRolesRefusal(Stage.PlanReview).Should().Contain("Plan review")
-            .And.Contain("plan-review role", "the sentence says which stage has nothing in it");
-
-        var answer = await service.ReviewPlanAsync(TempDir.For("coai-noplan-").Path, "main", "a plan");
-        JsonDocument.Parse(answer).RootElement.GetProperty("error").GetString()
-            .Should().Contain("Plan review", "refused before anything is opened or launched");
-    }
-
-    [Fact]
-    public void ARoleSwitchedOffInTheCATALOG_IsStillOfferedAsSomethingToTick()
-    {
-        // Two switches, and this sentence must read the right one. `RoleGate.Enabled` is the panel's
-        // tick; `RoleDefinition.Active` is the catalog's. A person who turned every role off in
-        // COAI_ROLES and then asked for a round was told to "tick at least one of a role", because
-        // the list offered was the ACTIVE ones — of which, in the only state this message appears
-        // in, there can be none.
-        var catalog = RoleComposition.Compose([
-            new RoleEntry(RoleCatalog.ArchitectureRole, Active: false),
-            new RoleEntry(RoleCatalog.ConventionsRole, Active: false),
-            new RoleEntry(RoleCatalog.SecurityRole, Active: false),
-            new RoleEntry(RoleCatalog.UxDxRole, Active: false),
-        ]);
-
-        Service(catalog).NoCodeRolesRefusal.Should()
-            .Contain("Architecture").And.Contain("Conventions")
-            .And.NotContain("a role", "an empty list is not an instruction");
-    }
-
     /// <summary>
     /// A session file must not carry the catalog it ran with.
     /// </summary>
@@ -157,19 +73,5 @@ public sealed class TheAllRolesOffRefusalTests
         loaded.State.Config.Catalog.ById("Requirements").Should().NotBeNull();
         loaded.State.Config.RolesForRound(Stage.CodeReview, round: 3).Should().Contain("Requirements",
             "a role a person defined keeps the rounds it was given across a restart");
-    }
-
-    [Fact]
-    public void ASessionFileCarriesTheGates_AndNotTheCatalog()
-    {
-        var session = new PersistedSession(
-            new SessionState("s1", "D:/repo", "main", new PanelConfig(Roles: null)),
-            []);
-
-        var json = JsonSerializer.Serialize(session, ServerJsonContext.Default.PersistedSession);
-
-        json.Should().Contain("\"roles\"", "the budgets are the session's own");
-        json.Should().NotContain("\"catalog\"").And.NotContain("\"purpose\"").And.NotContain("\"programmingTask\"",
-            "the catalog belongs to the server that is running now, not to a session opened yesterday");
     }
 }

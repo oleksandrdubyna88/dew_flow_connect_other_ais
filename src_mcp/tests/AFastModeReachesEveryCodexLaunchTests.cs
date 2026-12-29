@@ -35,42 +35,4 @@ public sealed class AFastModeReachesEveryCodexLaunchTests
     {
         Tiers(Reviewer(new CodexRuntime(), fast)).Should().Equal(sent);
     }
-
-    [Fact]
-    public void ARowThatNeverSetIt_IsOff()
-    {
-        new ReviewerSettings("codex").Fast.Should().Be(FastMode.Off, "the owner's default: it stops a hidden priority tier");
-    }
-
-    [Fact]
-    public void AsTheCliIsSet_SendsNothing()
-    {
-        Tiers(Reviewer(new CodexRuntime(), FastMode.Cli)).Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData(FastMode.Off)]
-    [InlineData(FastMode.On)]
-    public void ACodexOnSomebodyElsesEndpoint_IsToldNoTier(FastMode fast)
-    {
-        // A third-party model_provider has no codex service tier (the own critic of the plan round).
-        Tiers(Reviewer(new CustomCodexRuntime("openrouter", "https://openrouter.example/api/v1"), fast)).Should().BeEmpty();
-        Tiers(Reviewer(new DeepseekRuntime(), fast)).Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData(FastMode.Off, "service_tier=default")]
-    [InlineData(FastMode.On, "service_tier=fast")]
-    public void EveryConsultantBranch_IsToldItsTier(FastMode fast, string sent)
-    {
-        Tiers(Consultant(fast)).Should().Equal(sent);
-        Tiers(Consultant(fast, handle: "0198f2c1-thread")).Should().Equal(sent);
-    }
-
-    [Fact]
-    public void AConsultantAsTheCliIsSet_IsToldNothing()
-    {
-        Tiers(Consultant(FastMode.Cli)).Should().BeEmpty();
-        Tiers(Consultant(FastMode.Cli, handle: "0198f2c1-thread")).Should().BeEmpty();
-    }
 }

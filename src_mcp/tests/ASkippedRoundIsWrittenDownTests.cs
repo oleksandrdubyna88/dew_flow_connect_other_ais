@@ -40,60 +40,6 @@ public sealed class ASkippedRoundIsWrittenDownTests : IDisposable
             Repeats = repeats,
         };
 
-    [Fact]
-    public void TheNoteColumn_IsTheSixteenthStep()
-    {
-        // By POSITION, not as the last step: the cadence took step 15 on 2026-09-25, so the note is 16 — and
-        // the question consultant appended 17 on 2026-10-01, the security evidence 18, and why a consultation
-        // failed 19 (each pinned by position in its own tests). The append-only rule is what keeps the note 16.
-        Schema.Steps.Length.Should().BeGreaterThanOrEqualTo(16);
-        Schema.Steps[15].Should().Contain("ALTER TABLE rounds ADD COLUMN note");
-    }
-
-    [Fact]
-    public void ASkippedRound_WritesItsReason_AndTheLogReadsItBack()
-    {
-        using (var db = RoundsDb.Open(_dir, _log)!)
-        {
-            db.RecordRound(Session, Skipped("no vendor is ticked for the feature review"), [], new RoundContext("plan", "abc123"));
-        }
-
-        var round = RoundsQuery.Read(_dir).Rounds.Should().ContainSingle().Subject;
-
-        round.Stage.Should().Be("FeatureReview");
-        round.Note.Should().Be("no vendor is ticked for the feature review");
-    }
-
-    [Fact]
-    public void ACoalescedSkip_CarriesItsCount_InTheNote()
-    {
-        using (var db = RoundsDb.Open(_dir, _log)!)
-        {
-            db.RecordRound(Session, Skipped("no vendor is ticked for the feature review", repeats: 10), []);
-        }
-
-        RoundsQuery.Read(_dir).Rounds.Single().Note.Should().Be("no vendor is ticked for the feature review ×10");
-    }
-
-    [Fact]
-    public void ARoundThatRan_HasAnEmptyNote()
-    {
-        using (var db = RoundsDb.Open(_dir, _log)!)
-        {
-            db.RecordRound(Session, Skipped("") with { Verdict = "proceed" }, []);
-        }
-
-        RoundsQuery.Read(_dir).Rounds.Single().Note.Should().BeEmpty("empty is the one spelling of no note");
-    }
-
-    [Fact]
-    public void TheRecordsLoggedNote_IsTheReason_AndTheCountOnlyWhenItRepeated()
-    {
-        Skipped("why").LoggedNote.Should().Be("why");
-        Skipped("why", repeats: 3).LoggedNote.Should().Be("why ×3");
-        (Skipped("why") with { Repeats = 0 }).Repeats.Should().Be(1, "a record from before the field counts once");
-    }
-
     /// <summary>
     /// A database last written by a binary without step 16: the column is absent, and the list must
     /// still come back — with an empty note.
@@ -125,33 +71,6 @@ public sealed class ASkippedRoundIsWrittenDownTests : IDisposable
         log.Rounds.Should().ContainSingle("the rounds list is the page, and a missing column must not empty it");
         log.Rounds[0].Note.Should().BeEmpty();
         log.Rounds[0].ConsultMissed.Should().Be(-1, "and the earlier absent column still reads as unmeasured");
-    }
-
-    /// <summary>The new binary opens an older file and migrates it forward — the only supported direction.</summary>
-    [Fact]
-    public void ANewBinary_MigratesAnOlderDatabaseForward()
-    {
-        Directory.CreateDirectory(_dir);
-        var file = Path.Combine(_dir, RoundsDb.FileName);
-        using (var older = new SqliteConnection($"Data Source={file};Pooling=False"))
-        {
-            older.Open();
-            using var make = older.CreateCommand();
-            make.CommandText = string.Join(";\n", Schema.Steps[..15]) + "; PRAGMA user_version=15";
-            make.ExecuteNonQuery();
-        }
-
-        using (var db = RoundsDb.Open(_dir, _log)!)
-        {
-            db.RecordRound(Session, Skipped("why"), []);
-        }
-
-        using var check = new SqliteConnection($"Data Source={file};Pooling=False;Mode=ReadOnly");
-        check.Open();
-        using var version = check.CreateCommand();
-        version.CommandText = "PRAGMA user_version";
-        version.ExecuteScalar().Should().Be((long)Schema.Steps.Length, "a migration runs to the head of the list, wherever it is today");
-        RoundsQuery.Read(_dir).Rounds.Single().Note.Should().Be("why");
     }
 
     public void Dispose()

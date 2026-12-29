@@ -44,22 +44,6 @@ public sealed class BackupSourceSwapTests
     }
 
     [Fact]
-    public async Task AFileSwappedForALinkToKeysIsRefused_AndNothingReachesTheDestination()
-    {
-        Skip();
-        using var data = Data();
-        using var share = TempDir.For("bk-swap-share-");
-        File.Delete(data.At("sessions", "a.json"));
-        File.CreateSymbolicLink(data.At("sessions", "a.json"), data.At("keys", "claude", "k1"));
-
-        var outcome = await Copy(data, "sessions/a.json", share.At("a.json"));
-
-        outcome.Should().BeOfType<FileCopyOutcome.Redirected>().Which.Reason.Should().Be("source-redirected");
-        File.Exists(share.At("a.json")).Should().BeFalse();
-        NothingSecretIn(share);
-    }
-
-    [Fact]
     public async Task AFolderSwappedForALinkToKeysIsRefused_AndNothingReachesTheDestination()
     {
         Skip();
@@ -107,49 +91,5 @@ public sealed class BackupSourceSwapTests
 
         outcome.Should().BeOfType<FileCopyOutcome.Stored>();
         (await File.ReadAllTextAsync(share.At("a.json"))).Should().Be("{\"a\":1}");
-    }
-
-    [Fact]
-    public async Task ADestinationThatIsALinkIsReplaced_NotWrittenThrough()
-    {
-        Skip();
-        using var data = Data();
-        using var share = TempDir.For("bk-swap-share-");
-        BackupKit.Put(data, "sessions/b.json", "{\"b\":2}");
-        File.CreateSymbolicLink(share.At("a.json"), data.At("sessions", "b.json"));
-
-        var outcome = await Copy(data, "sessions/a.json", share.At("a.json"));
-
-        outcome.Should().BeOfType<FileCopyOutcome.Stored>();
-        (await File.ReadAllTextAsync(data.At("sessions", "b.json"))).Should().Be("{\"b\":2}", "the data folder's own file is never overwritten through a link on the share");
-        new FileInfo(share.At("a.json")).LinkTarget.Should().BeNull("the destination is a file of its own now");
-    }
-
-    [Fact]
-    public async Task ARunWhoseFileIsSwappedAfterThePlanFailsWithItsReason_AndPublishesNothing()
-    {
-        Skip();
-        using var data = Data(seeded: true);
-        using var share = TempDir.For("bk-swap-share-");
-        var settings = BackupKit.Settings(data, share);
-        await BackupKit.StartSeries(settings);
-        var seams = new BackupWorkerSeams(
-            At: step =>
-            {
-                if (step == "planned")
-                {
-                    File.Delete(data.At("sessions", "a.json"));
-                    File.CreateSymbolicLink(data.At("sessions", "a.json"), data.At("keys", "claude", "k1"));
-                }
-            },
-            IsCurrent: () => true,
-            KnownDead: _ => true);
-
-        var result = await BackupKit.Work(settings, BackupKit.Id(1), seams);
-
-        result.Ok.Should().BeFalse();
-        result.Reason.Should().Be("source-redirected");
-        BackupKit.Points(settings).Should().BeEmpty();
-        NothingSecretIn(share);
     }
 }

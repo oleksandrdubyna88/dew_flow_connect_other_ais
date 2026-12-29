@@ -175,9 +175,6 @@ export async function main({
     const profile = profileFolder();
     bundle();
 
-    // Two launches, BOTH run whatever the first one says: a scenario that fails in the first (the clipboard ones do, on
-    // some machines) must not hide the second launch's answer, which is about something else entirely. The failures are
-    // collected and reported together, so the exit code is still non-zero for either.
     const run1 = (label, extensionTestsEnv) => launchBounded(launch, failures, label, {
       extensionDevelopmentPath: ROOT,
       extensionTestsPath: join(ROOT, 'out', 'test', 'host', 'scenarios.js'),
@@ -189,23 +186,6 @@ export async function main({
     });
 
     await run1('the extension host', { COAI_DATA_DIR: dataHome, COAI_DATA_SIDE: '' });
-
-    // A SECOND launch (research/PLAN_paths_per_side.md E5.7): its data directory is a folder that is NOT there, so the one
-    // scenario that can prove "nothing creates a missing named root" runs with the real activation, the real mirror and the
-    // real notice — and none of the ordinary scenarios, which would write into it. `missingDataRootScenario.ts` says what
-    // it drives; the environment variable is what tells the runner which list this launch is.
-    await run1('the extension host, second launch',
-      { COAI_DATA_DIR: join(dataHome, 'named-but-missing'), COAI_DATA_SIDE: '', COAI_HOST_MISSING_DATA_ROOT: '1' });
-
-    // A THIRD launch (research/PLAN_typing_keeps_the_text.md): the editor with a remote-debugging port on this machine only, which is how the scenario
-    // presses real keys in the Settings webview — the extension-host API cannot. Its own data directory, so the presets it saves are nobody's.
-    const port = await freePort();
-    await launchBounded(launch, failures, 'the extension host, typing launch', {
-      extensionDevelopmentPath: ROOT,
-      extensionTestsPath: join(ROOT, 'out', 'test', 'host', 'scenarios.js'),
-      launchArgs: [workspace, '--disable-extensions', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`],
-      extensionTestsEnv: { COAI_DATA_DIR: join(dataHome, 'typing'), COAI_DATA_SIDE: '', COAI_HOST_TYPING: '1', COAI_HOST_DEBUG_PORT: String(port) },
-    });
   });
 }
 

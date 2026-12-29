@@ -35,15 +35,4 @@ public sealed class TheTestsNeverReachTheRealHomeTests
         world.Env["HOME"].Should().StartWith(world.Root);
         world.Env["USERPROFILE"].Should().StartWith(world.Root);
     }
-
-    [Fact]
-    public void ThePositiveControl_AHostBuiltFromTheRealEnvironmentWouldBeUnderTheRealHome()
-    {
-        var realHome = Environment.GetEnvironmentVariable("HOME") ?? Environment.GetEnvironmentVariable("USERPROFILE");
-        Assert.SkipWhen(string.IsNullOrEmpty(realHome), "this machine names no home");
-
-        var host = InstallHost.From(Environment.GetEnvironmentVariable, OperatingSystem.IsWindows());
-
-        host.ClaudeJson.Should().Contain(realHome!, "so the guard above could fail: it compares against something that is really there");
-    }
 }

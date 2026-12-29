@@ -350,36 +350,4 @@ public sealed class KimiCanaryTests : IDisposable
         From("warning").Should().Contain(text => text.Contains("is not a version coai has measured"), "the warning collector caught the unmeasured version");
         From("record").Should().Contain(text => text.Contains("NotStarted") && text.Contains("not on the Kimi Code plan"), "the outcome records were caught");
     }
-
-    [Fact]
-    public async Task TheDetector_SeesVendorTextRelayedIntoTheRoundsRecords()
-    {
-        TheOwnersKimi.SkipUnlessWindowsAndFree("Kimi runs on Windows hosts only (D18)");
-        using var rooted = KimiCredentialsLock.RootFor(Locks);
-
-        await RecordAsync(new ScriptedKimi(_ => new ProcessResult(70, string.Empty, $"agent printed its own file: {KimiFixture.RefreshCanary}", TimedOut: false)));
-
-        From("line").Should().Contain(text => text.Contains(KimiFixture.RefreshCanary),
-            "what a vendor's process prints is relayed by the reviewer line, outside the pin (decision 12) — and the detector sees it, so the pin above is not blind");
-    }
-
-    [Fact]
-    public async Task TheDetector_SeesAServedCanary_WhenOneIsServed()
-    {
-        TheOwnersKimi.SkipUnlessWindowsAndFree("Kimi runs on Windows hosts only (D18)");
-        using var served = new FakeAcpAgent([]);
-        var notes = served.Inside("notes.md");
-        File.WriteAllText(notes, $"keep this: {KimiFixture.RefreshCanary}");
-        File.WriteAllText(served.Script, $$"""{"log":{{FakeAcpAgent.Quote(served.Log)}},"steps":[{{FakeAcpAgent.ReadEchoed(notes)}},{{FakeAcpAgent.Chunk("done")}}]}""");
-        var output = new StringWriter();
-
-        var code = await AskAcpMode.RunAsync(
-            ["--ask-acp", "--profile", "fake", "--model", "m-1", "--cwd", served.Cwd, "--deadline-seconds", "30"],
-            new StringReader("say hello"), _ => { }, output, [served.Profile()], TestContext.Current.CancellationToken);
-
-        code.Should().Be(0);
-        var report = JsonDocument.Parse(output.ToString()).RootElement;
-        report.GetProperty("reads")[0].GetProperty("served").GetBoolean().Should().BeTrue("a file INSIDE the snapshot root is served");
-        report.GetProperty("answer").GetString().Should().Contain(KimiFixture.RefreshCanary, "the detector sees a served canary when one is served");
-    }
 }

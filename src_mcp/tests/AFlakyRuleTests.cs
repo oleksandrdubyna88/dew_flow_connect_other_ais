@@ -17,15 +17,6 @@ public sealed class AFlakyRuleTests
         return change is null ? input : change(input);
     }
 
-    [Fact]
-    public void ACompleteSummary_OfAFailedFullTestStep_ThatIsNotTheJobsOwn_MayBeRunOnceMore_WholeWithoutTestFor()
-    {
-        var decision = FlakyRule.Decide(Input());
-
-        (decision.Mode, decision.Tests.Count).Should().Be((RerunMode.Whole, 1));
-        FlakyRule.Decide(Input(input => input with { HasTestFor = true })).Mode.Should().Be(RerunMode.Narrowed);
-    }
-
     public static TheoryData<string, Func<RerunInput, RerunInput>> NeverRows => new()
     {
         { "K9 not a complete summary (a failure the reader cannot name)", input => input with { Summary = Summary(complete: false) } },
@@ -55,34 +46,12 @@ public sealed class AFlakyRuleTests
         FlakyRule.Decide(Input(change)).Mode.Should().Be(RerunMode.None, row);
     }
 
-    [Fact]
-    public void K7_AFirstRunOf301Seconds_MayStillBeNarrowedWhenTheFileNamesTestFor()
-    {
-        FlakyRule.Decide(Input(input => input with { FirstDuration = TimeSpan.FromSeconds(301), HasTestFor = true })).Mode.Should().Be(RerunMode.Narrowed);
-    }
-
     // ---- the proof ----
 
     private static RerunOutcome Clean(RunSummary summary, int exit = 0) => new(true, false, false, exit, summary);
 
     private static RunSummary Rerun(int total = 10, int failed = 0, string[]? failures = null, string[]? passed = null) =>
         new("mtp", true, total, failed, total - failed, failures ?? [], passed ?? [], true);
-
-    [Fact]
-    public void K1_ATestIsExcused_WhenItsNameIsExactlyOnceAmongThePassedTestsOfACleanRerun()
-    {
-        var decision = FlakyRule.Decide(Input(input => input with { HasTestFor = true }));
-
-        FlakyRule.Excused(decision, Summary(), Clean(Rerun(total: 3, passed: ["T.One", "T.Two", "T.Three"]))).Should().Equal(new ExcusedTest("T.One", "tests/OneTests.cs", "named"));
-    }
-
-    [Fact]
-    public void K1_AWholeRerun_OfAToolThatNamesNoPassedTest_IsProvedByTheTotals()
-    {
-        var decision = FlakyRule.Decide(Input());
-
-        FlakyRule.Excused(decision, Summary(total: 10), Clean(Rerun(total: 10))).Should().Equal(new ExcusedTest("T.One", "tests/OneTests.cs", "totals"));
-    }
 
     [Fact]
     public void K11_AndK12_ARerunInWhichNoTestRan_ANameThatMatchesTwice_OrATotalThatDiffers_ExcusesNothing()

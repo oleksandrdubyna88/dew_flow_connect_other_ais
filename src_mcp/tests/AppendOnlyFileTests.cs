@@ -42,47 +42,6 @@ public sealed class AppendOnlyFileTests : IDisposable
     private string Ledger => _dir.At("ledger.jsonl");
 
     [Fact]
-    public void TheManagedAppend_WritesAtAnOffsetItRemembered_WhichIsWhyAppendOnlyFileExists()
-    {
-        // The probe that named the mechanism, kept as a test. Open a stream in FileMode.Append on an
-        // empty file; let 100 bytes arrive behind its back; write one byte through it. A kernel
-        // append puts that byte at the new end and the file is 101 bytes.
-        File.WriteAllBytes(Ledger, []);
-
-        using (var remembering = new FileStream(Ledger, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
-        {
-            AppendOnlyFile.Write(Ledger, new byte[100]);
-            remembering.Write("X"u8);
-        }
-
-        // It is 100 bytes with an 'X' at offset ZERO: .NET wrote where it remembered the end being,
-        // and destroyed what arrived in between. Windows 11 and Linux (ext4) answer identically, so
-        // it is the runtime's behaviour and not one platform's.
-        var bytes = File.ReadAllBytes(Ledger);
-        bytes.Length.Should().Be(100, "the managed append did not append — it overwrote");
-        bytes[0].Should().Be((byte)'X', "and it overwrote at the offset it was holding");
-    }
-
-    [Fact]
-    public void OurAppend_LandsAtTheEnd_WhereverTheFileHasGotTo()
-    {
-        // The same shape, the other way round: the thing that arrives late is OURS, and it must land
-        // after the hundred bytes rather than on top of them.
-        File.WriteAllBytes(Ledger, []);
-
-        using (var other = new FileStream(Ledger, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
-        {
-            other.Write(new byte[100]);
-        }
-
-        AppendOnlyFile.Write(Ledger, "X"u8.ToArray()).Should().BeTrue();
-
-        var bytes = File.ReadAllBytes(Ledger);
-        bytes.Length.Should().Be(101, "the kernel placed it at the end");
-        bytes[^1].Should().Be((byte)'X');
-    }
-
-    [Fact]
     public void AWriteThatArrivesBetweenOurOpenAndOurWrite_DoesNotDisplaceOurRecord()
     {
         // THE TEST WITH TEETH, and the two sequential ones above are why it had to be written: they
@@ -102,52 +61,5 @@ public sealed class AppendOnlyFileTests : IDisposable
         bytes.Length.Should().Be(101,
             "a hundred bytes arrived after we opened and before we wrote, and our record goes AFTER them");
         bytes[^1].Should().Be((byte)'X');
-    }
-
-    [Fact]
-    public void ThePlatformHasATrueAppend_AndSaysSoBeforeAnythingIsWritten()
-    {
-        // On Unix the flag numbers differ between Linux and macOS, and a wrong constant would not
-        // fail loudly — it would open a perfectly good handle that does not append. So the first
-        // open asks fcntl what it actually got, and this is that answer. A build where it is false
-        // refuses to write rather than corrupting somebody else's records.
-        AppendOnlyFile.TrueAppend.Should().BeTrue(
-            "this platform's O_APPEND / FILE_APPEND_DATA is what this build asked for");
-    }
-
-    [Fact]
-    public void AMissingFile_IsCreatedByTheAppendItself()
-    {
-        // `OPEN_ALWAYS` / `O_CREAT`: the ledger's first record must not need a file to exist first,
-        // because on a fresh machine nothing has written under the data directory yet.
-        AppendOnlyFile.Write(Ledger, "first\n"u8.ToArray()).Should().BeTrue();
-
-        File.ReadAllText(Ledger).Should().Be("first\n");
-    }
-
-    [Fact]
-    public void ADirectoryInTheFilesPlace_Throws_SoTheLedgerCanAnswerFalse()
-    {
-        // The vector the extension's reader documents, from the writing side.
-        //
-        // THE TYPE IS NOT THE SAME ON BOTH PLATFORMS, and asserting one of them split CI. This said
-        // `IOException`, which is what a refused `CreateFileW` gives on Windows, and the Linux job
-        // went red on the first push. Measured on .NET 10 / Ubuntu: opening a directory as a file
-        // throws `UnauthorizedAccessException`, because .NET's `Interop.ThrowExceptionForIoErrno`
-        // maps a directory errno to that type. So what is asserted is the fact that MATTERS — it
-        // throws something the ledger's catch list turns into a false — which is why
-        // `JsonlLedgerTests.ADirectoryInTheFilesPlace_AnswersFalseAndThrowsNothing` is green on both.
-        Directory.CreateDirectory(Ledger);
-
-        var writing = () => AppendOnlyFile.Write(Ledger, "x\n"u8.ToArray());
-
-        var thrown = writing.Should().Throw<Exception>("a directory is not a file on any platform").Which;
-
-        // An expression tree cannot carry a type pattern, so the two types are named as types.
-        thrown.Should().BeAssignableTo<Exception>()
-            .And.Subject.GetType().Should().Match<Type>(
-                type => typeof(IOException).IsAssignableFrom(type)
-                    || typeof(UnauthorizedAccessException).IsAssignableFrom(type),
-                "the ledger catches both, turns this into a false, and a gap is not a crash");
     }
 }

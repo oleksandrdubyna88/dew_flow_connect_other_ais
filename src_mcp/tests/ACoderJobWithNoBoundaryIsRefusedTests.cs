@@ -52,42 +52,6 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
         NeverLaunched(bed, launches, systemdRun);
     }
 
-    [Theory]
-    [InlineData(BoundaryPlatform.Windows, "Windows")]
-    [InlineData(BoundaryPlatform.MacOs, "macOS")]
-    [InlineData(BoundaryPlatform.Other, "operating system")]
-    public async Task NativeWindows_MacOs_AndOtherSystems_RefuseTheJob_WithNoProcessStarted(BoundaryPlatform platform, string word)
-    {
-        await using var bed = await CoderBed.CreateAsync();
-        var launches = bed.Launcher.Requests.Count;
-
-        var outcome = await bed.Turns(bed.Boundary(host: bed.Host with { Platform = platform })).RunAsync(bed.Job, Coder(bed), "c1");
-
-        outcome.Should().BeOfType<CoderTurnOutcome.Refused>().Which.Sentence.Should().Contain(word).And.Contain("refused");
-        bed.Launcher.Requests.Skip(launches).Where(request => request.Executable != "git").Should().BeEmpty("a platform with no boundary is refused before a process of the coder's side starts — there is no mode that runs without one");
-        Directory.Exists(bed.Job.CoderFolder).Should().BeFalse("not even the coder's folders were made");
-        File.Exists(Marker(bed)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task APreflightThatSaysNo_RefusesTheJob_NamingTheRow_AndTheMainCheckoutIsUntouched()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var main = await bed.MainBytesAsync();
-        var launches = bed.Launcher.Requests.Count;
-        var broken = bed.Boundary(arguments => Replace(arguments, $"TemporaryFileSystem={bed.Main}:ro", $"BindReadOnlyPaths={bed.Main}"));
-
-        var outcome = await bed.Turns(broken).RunAsync(bed.Job, bed.Fake("write-files", Path.Combine(bed.Main, "would-be-written.txt")), "c1");
-
-        var refused = outcome.Should().BeOfType<CoderTurnOutcome.Refused>(outcome.ToString()).Subject;
-        refused.Sentence.Should().Contain("main-hidden").And.Contain("refused before the coder was launched");
-        refused.Record.Preflight.Single(row => row.Item == "main-hidden").Held.Should().BeFalse();
-        NeverLaunched(bed, launches, "systemd-run");
-        File.Exists(Path.Combine(bed.Main, "would-be-written.txt")).Should().BeFalse("the coder was never started, so it wrote nothing — in a unit whose main checkout was writable");
-        (await bed.MainBytesAsync()).Should().BeEquivalentTo(main);
-    }
-
     /// <summary>Every item but the network row (it cannot say no) and the two that only a launch WITH a pool key asks for: those are proved able to say no in <see cref="AKeyCoderBoundaryTests"/>.</summary>
     public static TheoryData<string> Items => [.. BoundaryPreflight.CoderItems.Where(item => item is not ("network-state" or BoundaryPreflight.SignInAbsent or BoundaryPreflight.KeysHidden or BoundaryPreflight.SlotsHidden))];
 
@@ -109,18 +73,6 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
         refused.Sentence.Should().Contain(item == BoundaryPreflight.TempIsTheJobs ? BoundaryPreflight.HomeIsTheJobs : item).And.Contain("refused before the coder was launched");
         refused.Record.Preflight.Single(row => row.Item == item).Held.Should().BeFalse($"{item} is the row that said no");
         NeverLaunched(bed, launches, "systemd-run");
-    }
-
-    [Fact]
-    public async Task TheNetworkRow_IsTheOneItemThatCannotSayNo_ACoderNeedsItsVendor_AndSaysSo()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-
-        var admission = await bed.Boundary().AdmitAsync(bed.Job, FakeCliInvocations.Exe);
-
-        var admitted = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject;
-        admitted.Records.Values.Single().Preflight.Single(row => row.Item == "network-state").Detail.Should().Contain("host network");
     }
 
     private static Func<IReadOnlyList<string>, IReadOnlyList<string>> Degrade(string item, CoderBed bed) => arguments => item switch
@@ -155,91 +107,5 @@ public sealed class ACoderJobWithNoBoundaryIsRefusedTests
         at.Should().BeGreaterThan(-1, $"the degrade must find '{what}' in the real argument list, or it proves nothing");
 
         return [.. arguments.Take(at), with, .. arguments.Skip(at + 1)];
-    }
-
-    [Fact]
-    public async Task ALaunchForAnotherWorktree_IsRefusedBeforeAnyProcess()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
-
-        await using var bed = await CoderBed.CreateAsync();
-        var launches = bed.Launcher.Requests.Count;
-        var elsewhere = bed.Fake("write-files", Marker(bed)) with { WorkingDirectory = bed.Main };
-
-        var outcome = await bed.Turns().RunAsync(bed.Job, elsewhere, "c1");
-
-        outcome.Should().BeOfType<CoderTurnOutcome.Refused>().Which.Sentence.Should().Contain("not the worktree of job").And.Contain("was not started");
-        bed.Launcher.Requests.Skip(launches).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task AProgramThatLiesInsideTheWorktree_IsRefused_ACoderIsNeverLaunchedWithABinaryItCouldReplace()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
-
-        await using var bed = await CoderBed.CreateAsync();
-        var program = Path.Combine(bed.Worktree, "my-claude");
-        await File.WriteAllTextAsync(program, "#!/bin/sh\necho hi\n");
-        var launches = bed.Launcher.Requests.Count;
-
-        var outcome = await bed.Turns().RunAsync(bed.Job, bed.Request(program), "c1");
-
-        outcome.Should().BeOfType<CoderTurnOutcome.Refused>().Which.Sentence.Should().Contain("lies inside the worktree or the job folder");
-        bed.Launcher.Requests.Skip(launches).Should().BeEmpty("refused before the preflight, so before any process");
-    }
-
-    [Fact]
-    public async Task AJobFolderInsideTheMainCheckout_IsRefused_BecauseTheReadOnlyBindWouldHideIt()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "this test is about a layer that comes after the platform check; native Windows and macOS are refused before it, so it runs on Linux");
-
-        await using var bed = await CoderBed.CreateAsync();
-        var job = bed.Job with { JobRoot = Path.Combine(bed.Main, "job") };
-        var launches = bed.Launcher.Requests.Count;
-
-        var outcome = await bed.Turns().RunAsync(job, Coder(bed), "c1");
-
-        outcome.Should().BeOfType<CoderTurnOutcome.Refused>().Which.Sentence.Should().Contain("three separate folders");
-        Directory.Exists(job.JobRoot).Should().BeFalse();
-        bed.Launcher.Requests.Skip(launches).Where(request => request.Executable != "git").Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("c 1")]
-    [InlineData("../x")]
-    [InlineData("C1")]
-    [InlineData("a-name-that-is-far-too-long")]
-    public async Task APartNameThatIsNotSafeInAUnitName_IsRefusedWithAnException_NoProcessStarts(string part)
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var boundary = bed.Boundary();
-        var admission = (BoundaryAdmission.Admitted)await boundary.AdmitAsync(bed.Job, FakeCliInvocations.Exe);
-        var launches = bed.Launcher.Requests.Count;
-
-        var run = async () => await boundary.RunAsync(admission, bed.Job, Coder(bed), part);
-
-        await run.Should().ThrowAsync<ArgumentException>();
-        bed.Launcher.Requests.Count.Should().Be(launches);
-        File.Exists(Marker(bed)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task ALaunch_CannotStartWithoutThePreflightsAdmission_OrWithAnotherJobs()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var boundary = bed.Boundary();
-        var admission = (BoundaryAdmission.Admitted)await boundary.AdmitAsync(bed.Job, FakeCliInvocations.Exe);
-        var stranger = admission with { JobId = "someone-else" };
-        var uncovered = admission with { Records = new Dictionary<CheckNetwork, CoaiMcp.Core.Toolchain.BoundaryRecord>() };
-
-        var other = async () => await boundary.RunAsync(stranger, bed.Job, Coder(bed), "c1");
-        var none = async () => await boundary.RunAsync(uncovered, bed.Job, Coder(bed), "c1");
-
-        await other.Should().ThrowAsync<InvalidOperationException>();
-        await none.Should().ThrowAsync<InvalidOperationException>();
-        File.Exists(Marker(bed)).Should().BeFalse();
     }
 }

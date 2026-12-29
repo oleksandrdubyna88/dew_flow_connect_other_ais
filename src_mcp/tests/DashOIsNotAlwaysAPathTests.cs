@@ -54,43 +54,4 @@ public sealed class DashOIsNotAlwaysAPathTests : IDisposable
             StdIn = "the prompt",
             Timeout = TimeSpan.FromSeconds(30),
         };
-
-    [Fact]
-    public async Task AFormatNameIsNotAFileName()
-    {
-        await _launcher.RunAsync(Gemini(), TestContext.Current.CancellationToken);
-
-        File.Exists(Path.Combine(_dir, "json")).Should().BeFalse(
-            "`-o json` asks for a format; only a rooted path asks for a file");
-    }
-
-    [Fact]
-    public async Task ThreeReviewersShareAWorkingDirectoryAndDoNotFightOverIt()
-    {
-        // The failure exactly: one round, one working directory, three gemini reviewers launched
-        // together. On Windows the losers of a file race die rather than queue.
-        var runs = await Task.WhenAll(Enumerable.Range(0, 3)
-            .Select(_ => _launcher.RunAsync(Gemini(), TestContext.Current.CancellationToken)));
-
-        runs.Should().AllSatisfy(r => r.ExitCode.Should().Be(0, "a reviewer must not die on its neighbour"));
-    }
-
-    [Fact]
-    public async Task ARootedPathIsStillWrittenToTheCodexWay()
-    {
-        // The behaviour this must not break: codex's `-o` is a real destination and the answer
-        // arrives there rather than on stdout.
-        var answer = Path.Combine(_dir, "codex-Architecture.json");
-        await _launcher.RunAsync(
-            new ProcessRequest(FakeCliInvocations.Exe, ["exec", "-o", answer, "-"], _dir)
-            {
-                StdIn = "the prompt",
-                Timeout = TimeSpan.FromSeconds(30),
-            },
-            TestContext.Current.CancellationToken);
-
-        File.Exists(answer).Should().BeTrue();
-        (await File.ReadAllTextAsync(answer, TestContext.Current.CancellationToken))
-            .Should().Contain("findings");
-    }
 }

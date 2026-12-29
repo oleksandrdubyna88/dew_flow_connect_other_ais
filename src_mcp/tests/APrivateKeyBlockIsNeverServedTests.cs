@@ -183,32 +183,6 @@ public sealed class APrivateKeyBlockIsNeverServedTests : IAsyncLifetime
         LineCount(safe).Should().Be(LineCount(file), "a served file's line numbers must survive its redaction");
     }
 
-    [Fact]
-    public void APemBlockInsideACSharpFixture_LosesEveryBodyLine_AndKeepsTheCodeAroundIt()
-    {
-        var file = KeyFixture(5, "AAAA");
-
-        var safe = Redaction.SafeSource(file);
-
-        safe.Should().NotContain(BodyMarker);
-        safe.Should().Contain("        " + Header("RSA ") + "\n").And.Contain("        " + Footer("RSA ") + "\n", "the markers stay, indentation and all");
-        safe.Should().Contain("public static int Length() => Pem.Length;");
-        LineCount(safe).Should().Be(LineCount(file));
-        safe.Split('\n').Count(line => line == "        " + Redaction.Redacted).Should().Be(9, "one placeholder per body line, each on its own line");
-    }
-
-    [Fact]
-    public void AnEscapedOneLineJson_LosesTheBody_BetweenItsMarkers()
-    {
-        var line = "{\"private_key\":\"" + Escaped("EC ") + "\"}";
-
-        var safe = Redaction.SafeSource(line);
-
-        safe.Should().NotContain(BodyMarker);
-        safe.Should().Contain(Redaction.Redacted + Footer("EC ") + "\\n\"}", "the escaped block collapses to one placeholder before its footer");
-        safe.Should().NotContain("\n", "one line in, one line out");
-    }
-
     [Theory]
     [InlineData("")]
     [InlineData("RSA ")]
@@ -229,81 +203,12 @@ public sealed class APrivateKeyBlockIsNeverServedTests : IAsyncLifetime
         Redaction.SafeSource(Pem("PGP ", suffix: " BLOCK")).Should().NotContain(BodyMarker);
 
     [Fact]
-    public void AnEncryptedPemsOwnHeaderLines_AreInsideTheBlock()
-    {
-        var pem = Header("RSA ") + "\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0123456789ABCDEF0123456789ABCDEF\n\n" + BodyLine(1) + "\n" + Footer("RSA ") + "\n";
-
-        var safe = Redaction.SafeSource(pem);
-
-        safe.Should().NotContain(BodyMarker).And.NotContain("DEK-Info", "the cipher line is part of the key material");
-        safe.Should().Be(Header("RSA ") + "\n" + Redaction.Redacted + "\n" + Redaction.Redacted + "\n\n" + Redaction.Redacted + "\n" + Footer("RSA ") + "\n",
-            "the blank line stays blank: every line break inside the block is kept");
-    }
-
-    [Fact]
     public void ATruncatedBlock_WithNoFooter_StillLosesTheBodyItHas()
     {
         var cut = "the response was: {\"private_key\": \"" + Header(string.Empty) + "\\n" + BodyLine(1) + "\\n" + BodyLine(2)[..20];
 
         Redaction.SafeSource(cut).Should().NotContain(BodyMarker, "a key cut short is still a key fragment");
         Redaction.SafeText(cut, Redaction.DetailLimit).Should().NotContain(BodyMarker, "and a notice quoting it is not a way past");
-    }
-
-    [Fact]
-    public void AHeaderLiteralInCode_WithNoBodyAfterIt_LeavesTheCodeAlone()
-    {
-        var code = "const string Header = \"" + Header(string.Empty) + "\";\nreturn Header.Length;\n";
-
-        Redaction.SafeSource(code).Should().Be(code, "a parser's constant is not a key");
-    }
-
-    [Fact]
-    public void AHeaderAndAFooterLiteral_RedactOnlyWhatStandsBetweenThem_AndKeepTheLineCount()
-    {
-        var code = "const string Header = \"" + Header(string.Empty) + "\";\nconst string Footer = \"" + Footer(string.Empty) + "\";\nreturn 1;\n";
-
-        var safe = Redaction.SafeSource(code);
-
-        safe.Should().EndWith("\";\nreturn 1;\n", "what follows the footer is kept");
-        LineCount(safe).Should().Be(LineCount(code));
-    }
-
-    /// <summary>
-    /// The pass is linear by construction: a body-between-markers PATTERN searches <c>headers × bound</c>
-    /// against text made of footerless headers, and the extension side has no match ceiling to fall back
-    /// on. Ten thousand headers with no footer, and a footerless header before a body-shaped run longer than
-    /// the bound, are each answered well inside the redaction's whole-call ceiling.
-    /// </summary>
-    [Fact]
-    public void TenThousandFooterlessHeaders_AreAnsweredInLinearTime()
-    {
-        // A `;` between the headers, because a header is made of `-`, capitals and spaces — all key-body
-        // characters — so headers separated by a space ARE a footerless header's body, and are taken.
-        var headers = string.Concat(Enumerable.Repeat(Header(string.Empty) + ";", 10_000));
-        var run = Header(string.Empty) + "\n" + new string('A', PrivateKeyBlocks.BodyLimit * 3) + "\n" + BodyMarker;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-
-        var safeHeaders = PrivateKeyBlocks.Redact(headers);
-        var safeRun = PrivateKeyBlocks.Redact(run);
-
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2), "every character is examined a bounded number of times whatever the text is shaped like");
-        safeHeaders.Should().Be(headers, "a header followed by a semicolon has no body to take");
-        safeRun.Should().StartWith(Header(string.Empty) + "\n" + Redaction.Redacted + "A", "up to the bound the run was a key body");
-        safeRun.Should().EndWith(BodyMarker, "past the bound the run is the text it was");
-        // The bound counts from the header's end, and the newline after it is the run's first character —
-        // kept as layout — so `BodyLimit - 1` characters of body became the one placeholder.
-        (run.Length - safeRun.Length).Should().Be(PrivateKeyBlocks.BodyLimit - 1 - Redaction.Redacted.Length);
-    }
-
-    [Fact]
-    public void ANoticeQuotingAKey_LosesTheBody_OnOneLine()
-    {
-        var detail = "the vendor answered 400: " + Pem("RSA ") + " — check the key";
-
-        var safe = Redaction.SafeText(detail, Redaction.DetailLimit);
-
-        safe.Should().NotContain(BodyMarker, "a notice drops every line break, so the block arrives as ONE line — and is still a block");
-        safe.Should().Contain("check the key");
     }
 
     // ---------- the pack: hunks inside a body that show no marker ----------

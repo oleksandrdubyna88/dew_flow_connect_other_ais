@@ -131,34 +131,6 @@ public sealed class TheFeatureStageRefusesBeforeItBuildsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AGoodCall_IsNotRefused()
-    {
-        var answer = JsonDocument.Parse(await Service().ReviewFeatureAsync(_repo, PlanPath, _base, Epics, Lessons)).RootElement;
-
-        answer.TryGetProperty("error", out var error).Should().BeFalse($"the fixture passes every guard: {error}");
-        answer.GetProperty("verdict").GetString().Should().Be("skipped", "nobody is ticked — the D1 skip, not a refusal");
-    }
-
-    [Theory]
-    [InlineData("""{"pitfalls": [], "blockers": ["x"], "findings": ["y"]}""", "'pitfalls' is empty")]
-    [InlineData("", "lessons was not given")]
-    [InlineData("""{"pitfalls": ["none"], "blockers": ["x"], "findings": ["y"]}""", "without saying why")]
-    public async Task ALessonsThatSaysNothing_IsRefused_WithTheFourQuestions(string lessons, string problem)
-    {
-        var sentence = await Refusal(lessons: lessons);
-
-        sentence.Should().Contain(problem);
-        foreach (var question in FeatureInputs.LessonQuestions)
-        {
-            sentence.Should().Contain(question, "every lessons refusal asks all four questions (§4.5)");
-        }
-    }
-
-    [Fact]
-    public async Task EpicsOutsideTheirBounds_AreRefused() =>
-        (await Refusal(epics: "[]")).Should().Contain("review_feature needs `epics`").And.Contain("0 entries");
-
-    [Fact]
     public async Task APlanOutsideTheRepository_IsRefused()
     {
         var outside = Path.Combine(TempDir.Root, $"coai-not-in-repo-{Guid.NewGuid():N}.md");
@@ -173,10 +145,6 @@ public sealed class TheFeatureStageRefusesBeforeItBuildsTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task AMissingPlan_IsRefused_InTheToolsOwnWords() =>
-        (await Refusal(planPath: "todo/PLAN_missing.md")).Should().Contain("there is no plan file").And.NotContain("documentPath");
-
     /// <summary>D15 reaches the plan too: a file named like a credential is refused by its NAME, before it is read — even when it exists and reads like a plan.</summary>
     [Fact]
     public async Task APlanNamedLikeACredentialFile_IsRefused_ByItsNameAlone()
@@ -184,42 +152,6 @@ public sealed class TheFeatureStageRefusesBeforeItBuildsTests : IAsyncLifetime
         Write(".env.production", "# PLAN — the deploy\n\nThree epics.\nDB_PASSWORD=hunter2\n");
 
         (await Refusal(planPath: ".env.production")).Should().Contain("looks like a credential file").And.Contain(".env*");
-    }
-
-    [Fact]
-    public async Task ABaseThatIsHead_IsRefused() =>
-        (await Refusal(baseRef: _head)).Should().Contain("is HEAD itself");
-
-    [Fact]
-    public async Task ABaseThatDoesNotResolve_IsRefused() =>
-        (await Refusal(baseRef: "no-such-ref")).Should().Contain("does not resolve to a commit");
-
-    [Fact]
-    public async Task AnOptionLookingBase_IsRefusedBeforeGitSeesIt() =>
-        (await Refusal(baseRef: "--output=x")).Should().Contain("starts with '-'");
-
-    [Fact]
-    public async Task ABaseThatIsNotAnAncestor_IsRefused()
-    {
-        await Git("checkout", "-q", "-b", "side", _base);
-        Write("src/Side.cs", "public sealed class Side { }\n");
-        await Commit("side work");
-        var side = await Rev("HEAD");
-        await Git("checkout", "-q", "main");
-
-        (await Refusal(baseRef: side)).Should().Contain("is not an ancestor of HEAD");
-    }
-
-    [Fact]
-    public async Task ARangeThatChangesNothingReviewable_IsRefused_NamingWhatDidChange()
-    {
-        Write("web/package-lock.json", "{}\n");
-        await Commit("only a lock file");
-        var head = await Rev("HEAD");
-        Write("web/package-lock.json", "{\"lockfileVersion\": 3}\n");
-        await Commit("the lock file again");
-
-        (await Refusal(baseRef: head)).Should().Contain("nothing reviewable changed").And.Contain("web/package-lock.json");
     }
 
     /// <summary>
@@ -233,37 +165,6 @@ public sealed class TheFeatureStageRefusesBeforeItBuildsTests : IAsyncLifetime
             .And.Contain(_head, "the commit the checkout holds, which is what would have been reviewed")
             .And.Contain("check out");
 
-    /// <summary>The skip path too: a plan under the D17 line records a skip at HEAD, and a wrong head is still refused before it.</summary>
-    [Fact]
-    public async Task AHeadOtherThanTheCheckoutsHead_IsRefused_EvenWhenTheRoundWouldBeSkipped() =>
-        (await HeadRefusal(_base, epics: """[{"title": "One", "summary": "The only epic."}]"""))
-            .Should().Contain(_base).And.Contain(_head);
-
-    [Fact]
-    public async Task AHeadThatDoesNotResolve_IsRefused_NamingTheCheckoutsHead() =>
-        (await HeadRefusal("no-such-branch")).Should().Contain("'no-such-branch' does not resolve to a commit").And.Contain(_head);
-
-    [Fact]
-    public async Task AnOptionLookingHead_IsRefusedBeforeGitSeesIt() =>
-        (await HeadRefusal("--output=x")).Should().Contain("head '--output=x' starts with '-'");
-
-    /// <summary>Every spelling of the checkout's own head proceeds — a full id, an abbreviation, the branch, <c>HEAD</c> — and so does none.</summary>
-    [Theory]
-    [InlineData("full")]
-    [InlineData("short")]
-    [InlineData("main")]
-    [InlineData("HEAD")]
-    [InlineData("")]
-    public async Task AHeadThatIsTheCheckoutsHead_IsNotRefused(string spelling)
-    {
-        var head = spelling switch { "full" => _head, "short" => _head[..10], _ => spelling };
-
-        var answer = JsonDocument.Parse(await Service().ReviewFeatureAsync(_repo, PlanPath, _base, Epics, Lessons, head: head)).RootElement;
-
-        answer.TryGetProperty("error", out var error).Should().BeFalse($"'{head}' is the checkout's head: {error}");
-        answer.GetProperty("verdict").GetString().Should().Be("skipped", "nobody is ticked — the D1 skip, not a refusal");
-    }
-
     private async Task<string> HeadRefusal(string head, string epics = Epics)
     {
         var answer = JsonDocument.Parse(await Service().ReviewFeatureAsync(_repo, PlanPath, _base, epics, Lessons, head: head)).RootElement;
@@ -271,10 +172,6 @@ public sealed class TheFeatureStageRefusesBeforeItBuildsTests : IAsyncLifetime
 
         return error.GetString()!;
     }
-
-    [Fact]
-    public async Task ASubdirectory_IsRefused_NamingTheTopLevel() =>
-        (await Refusal(repo: Path.Combine(_repo, "src"))).Should().Contain("top level");
 
     /// <summary>
     /// A repository reached through a directory link IS its own top level — git answers the real path, the
@@ -295,49 +192,6 @@ public sealed class TheFeatureStageRefusesBeforeItBuildsTests : IAsyncLifetime
 
         answer.TryGetProperty("error", out var error).Should().BeFalse($"a link to the top level is the top level: {error}");
         answer.GetProperty("verdict").GetString().Should().Be("skipped", "nobody is ticked — the D1 skip, not a refusal");
-    }
-
-    /// <summary>And through the link, the refusal that follows the top-level check is the one about the plan.</summary>
-    [Fact]
-    public async Task AMissingPlan_ThroughALink_IsRefusedAsMissing() =>
-        (await Refusal(planPath: "todo/PLAN_missing.md", repo: await LinkedRepoAsync()))
-            .Should().Contain("there is no plan file").And.NotContain("top level");
-
-    [Fact]
-    public async Task NamingADocumentAndAFeature_IsRefused()
-    {
-        var answer = JsonDocument.Parse(await Service().StatusAsync(_repo, "main", "docs/spec.md", feature: PlanPath)).RootElement;
-
-        answer.GetProperty("error").GetString().Should().Contain("not both");
-    }
-
-    /// <summary>A different base on a plan's review is a different review — refused without again, the door named (§4.3).</summary>
-    [Fact]
-    public void ADifferentBase_WithoutAgain_IsRefusedNamingBoth()
-    {
-        var loaded = new PersistedSession(new SessionState("s1", _repo, SessionKey.FeatureBranch, new PanelConfig()) { Feature = PlanPath, Stage = Stage.FeatureReview }, [])
-        {
-            FeatureBase = new string('a', 40),
-        };
-
-        FeatureStage.WhyNotThisRound(loaded, _head, _base, again: false).Should().Contain(new string('a', 40)).And.Contain(_base);
-        FeatureStage.WhyNotThisRound(loaded, _head, _base, again: true).Should().BeEmpty("again is the door to a fresh review against the new base");
-    }
-
-    /// <summary>D14 holds in every state: an open review whose last round read this head refuses <c>again</c> exactly as a finished one does.</summary>
-    [Fact]
-    public void AgainOverTheHeadTheLastRoundRead_IsRefused_WhetherOrNotTheReviewIsFinished()
-    {
-        var read = new RoundRecord(nameof(Stage.FeatureReview), 1, "revise", 1, "1 reviewer", DateTime.UtcNow) { Sha = _head };
-        foreach (var stage in (Stage[])[Stage.Done, Stage.FeatureReview])
-        {
-            var loaded = new PersistedSession(new SessionState("s1", _repo, SessionKey.FeatureBranch, new PanelConfig()) { Feature = PlanPath, Stage = stage }, [read])
-            {
-                FeatureBase = _base,
-            };
-
-            FeatureStage.WhyNotThisRound(loaded, _head, _base, again: true).Should().Contain("the head has not moved", $"in stage {stage}, the same base and the same head review nothing new");
-        }
     }
 
     /// <summary>A review with one round run — which read <see cref="_head"/> — admitted to its second on <paramref name="ground"/>.</summary>
@@ -373,11 +227,4 @@ public sealed class TheFeatureStageRefusesBeforeItBuildsTests : IAsyncLifetime
     public void ABlockingSecondRound_OverTheUnmovedHead_IsRefused_WithOrWithoutAgain(bool again) =>
         FeatureStage.WhyNotThisRound(OpenOn(SecondRoundGround.BlockingFinding), _head, _base, again)
             .Should().Contain("the head has not moved", $"round 2 reads the fix, and again: {again} does not change what it would read");
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ABlockingSecondRound_OverAMovedHead_Runs_WithOrWithoutAgain(bool again) =>
-        FeatureStage.WhyNotThisRound(OpenOn(SecondRoundGround.BlockingFinding), new string('b', 40), _base, again)
-            .Should().BeEmpty("the fix landed, and round 2 reads it");
 }

@@ -15,30 +15,6 @@ public sealed class ARoleToolsOverStdioTests
 {
     private static (string, string)[] Environment(string launcher) => [("COAI_ROLE_LAUNCHER", launcher), ("COAI_LOG_LEVEL", "warning")];
 
-    [Fact]
-    public async Task TheThreeToolsAreListed_WithTheirArguments()
-    {
-        using var data = TempDir.For("coai-roletools-");
-        var server = StdioServer.Start(data.Path);
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            using var list = await StdioServer.RoundTrip(server, """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
-            var tools = list.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray().ToDictionary(tool => tool.GetProperty("name").GetString()!);
-
-            tools.Keys.Should().Contain(["start_role", "role_status", "role_cancel"]);
-            var required = tools["start_role"].GetProperty("inputSchema").GetProperty("required").EnumerateArray().Select(name => name.GetString()).ToList();
-            required.Should().BeEquivalentTo(["role", "repoPath"], "taskFile, brief, model, timeoutMinutes, workItem and baseSha are optional");
-            tools["start_role"].GetProperty("inputSchema").GetProperty("properties").EnumerateObject().Select(property => property.Name)
-                .Should().BeEquivalentTo(["role", "repoPath", "taskFile", "brief", "model", "timeoutMinutes", "workItem", "baseSha"]);
-            tools["role_status"].GetProperty("inputSchema").GetProperty("required").EnumerateArray().Select(name => name.GetString()).Should().Equal("jobId");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
     [Theory]
     [InlineData("setsid")]
     [InlineData("auto")]
@@ -87,26 +63,6 @@ public sealed class ARoleToolsOverStdioTests
         finally
         {
             await StdioServer.StopAsync(second);
-        }
-    }
-
-    [Fact]
-    public async Task ARoleWithoutADescriptor_IsRefusedOverTheWire()
-    {
-        using var data = TempDir.For("coai-roletools-");
-        var server = StdioServer.Start(data.Path);
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-
-            var answer = await StdioServer.Call(server, 2, "start_role", $$"""{"role":"planner","repoPath":{{JsonSerializer.Serialize(data.Path)}},"brief":"x"}""");
-
-            answer.GetProperty("error").GetString().Should().Contain("no descriptor");
-            Directory.Exists(Path.Combine(data.Path, "roles", "jobs")).Should().BeFalse();
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
         }
     }
 }

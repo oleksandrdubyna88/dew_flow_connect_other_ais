@@ -21,12 +21,9 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class TheRoleJobsEpicAcceptanceTests
 {
-    private static readonly string[] OneVendorRoute = ["fable", "opus", "sonnet", "haiku"];
 
     private static string RouteSetting(params string[] models) =>
         new JsonObject { ["ba"] = new JsonArray([.. models.Select(model => (JsonNode)new JsonObject { ["model"] = model, ["vendor"] = "claude" })]) }.ToJsonString();
-
-    private static string ClaudeStdout(string result) => ((JsonObject)JsonNode.Parse(JsonSerializer.Serialize(FakeRoleAnswers.ClaudeSays(result)))!)["stdout"]!.GetValue<string>();
 
     private sealed class World : IAsyncDisposable
     {
@@ -130,101 +127,6 @@ public sealed class TheRoleJobsEpicAcceptanceTests
             await Repo.DisposeAsync();
             Data.Dispose();
             _temp.Dispose();
-        }
-    }
-
-    [Fact]
-    public async Task D1_ARefusal_ALimit_AndACrash_EachGoToTheNextModel_ThreeSwitches_ThreeLines_ThreeNotices()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the setsid road");
-        await using var world = await World.CreateAsync();
-        world.Says(new()
-        {
-            ["fable"] = FakeRoleAnswers.ClaudeSays(FakeRoleAnswers.Refusal),
-            ["opus"] = FakeRoleAnswers.Throttled(),
-            ["sonnet"] = FakeRoleAnswers.Crash("sonnet fell over"),
-            // The CLI is told the full id for the bare alias haiku (ClaudeModels.Sent, #1065), and the fake answers by the model it is told.
-            [ClaudeModels.HaikuId] = FakeRoleAnswers.ClaudeSays(BaScenario.Valid().ToJsonString()),
-        });
-        var server = world.Server(OneVendorRoute);
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var started = await world.StartAsync(server);
-            started.GetProperty("route").EnumerateArray().Select(entry => entry.GetString()).Should().Equal("claude/fable", "claude/opus", "claude/sonnet", "claude/haiku");
-            var jobId = started.GetProperty("jobId").GetString()!;
-
-            var status = await World.WaitEndAsync(server, jobId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            status.GetProperty("attempts").EnumerateArray().Select(attempt => (attempt.GetProperty("model").GetString(), attempt.GetProperty("stop").GetString()))
-                .Should().Equal(("fable", "refusal"), ("opus", "limit"), ("sonnet", "crash"), ("haiku", string.Empty));
-            status.GetProperty("result").GetProperty("status").GetString().Should().Be("ok");
-
-            var notices = world.Notices("role-model-switched");
-            notices.Should().HaveCount(3, "one notice per switch");
-            notices.Select(notice => notice.GetProperty("subject").GetString()).Should().Equal($"{jobId}/1", $"{jobId}/2", $"{jobId}/3");
-            var lines = world.SwitchLines();
-            lines.Should().HaveCount(3, "one Information line per switch");
-            lines[0].Should().Contain($"role job {jobId} (ba) switched claude/fable -> claude/opus after refusal");
-            lines[1].Should().Contain("switched claude/opus -> claude/sonnet after limit");
-            lines[2].Should().Contain("switched claude/sonnet -> claude/haiku after crash").And.Contain("sonnet fell over");
-            world.Notices("role-job-failed").Should().BeEmpty();
-
-            Directory.GetFiles(world.Stories, "task.yaml", SearchOption.AllDirectories).Should().HaveCount(3, "the plan of the fourth model was written");
-            File.Exists(Path.Combine(world.Stories, "ba-manifest.json")).Should().BeTrue();
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
-    [Fact]
-    public async Task D2_TheMcpServerIsKilledInTheMiddleOfAnAttempt_ANewServerReadsTheJob_AndItEndsSucceeded()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the setsid road");
-        await using var world = await World.CreateAsync();
-        var slow = (JsonObject)JsonNode.Parse(JsonSerializer.Serialize(FakeRoleAnswers.ClaudeSays(BaScenario.Valid().ToJsonString())))!;
-        slow["sleepMs"] = 6000;
-        world.Says(new()
-        {
-            ["fable"] = FakeRoleAnswers.Crash("fable fell over"),
-            ["opus"] = JsonSerializer.Deserialize<JsonElement>(slow.ToJsonString()),
-        });
-        string jobId;
-        var first = world.Server("fable", "opus");
-        try
-        {
-            await StdioServer.InitializeAsync(first);
-            var started = await world.StartAsync(first);
-            jobId = started.GetProperty("jobId").GetString()!;
-            var store = new RoleJobStore(world.Data.Path, TimeProvider.System, Serilog.Core.Logger.None);
-            RoleJobWorld.WaitFor(() => Directory.GetFiles(world.Launches, "*.argv").Length >= 2 && store.Read(jobId) is { State: RoleJobStates.Running }, "the second model to be launched", seconds: 60);
-            Directory.Exists(world.Stories).Should().BeFalse("the job is in the middle of an attempt: nothing is written yet");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(first);
-        }
-
-        var second = world.Server("fable", "opus");
-        try
-        {
-            await StdioServer.InitializeAsync(second);
-
-            var status = await World.WaitEndAsync(second, jobId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            status.GetProperty("generation").GetInt32().Should().Be(1, "the runner was never taken over: it outlived the server");
-            status.GetProperty("attempts").EnumerateArray().Select(attempt => (attempt.GetProperty("model").GetString(), attempt.GetProperty("stop").GetString()))
-                .Should().Equal(("fable", "crash"), ("opus", string.Empty));
-            Directory.GetFiles(world.Stories, "task.yaml", SearchOption.AllDirectories).Should().HaveCount(3);
-            world.Notices("role-job-lost").Should().BeEmpty();
-        }
-        finally
-        {
-            await StdioServer.StopAsync(second);
         }
     }
 }

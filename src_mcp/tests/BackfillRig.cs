@@ -111,8 +111,6 @@ internal sealed class BackfillRig : IDisposable
 /// <summary>Canonical text of a store, for the tests that prove a run changed — or did not change — a byte of it.</summary>
 internal static class StoreDump
 {
-    private static readonly string[] AuthorsOrSizeColumns =
-        ["authors_", "submodule_writes", "uncovered_writes", "ambiguous_", "size_", "delta_state", "delta_from"];
 
     public static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
@@ -143,18 +141,4 @@ internal static class StoreDump
             """)
         + Rows(dataDir, "SELECT 'authors', * FROM round_authors ORDER BY round_id, ordinal")
         + Rows(dataDir, "SELECT 'changes', * FROM round_changes ORDER BY round_id, scope, coverage, kind");
-
-    /// <summary>Everything else a backfill must leave alone: every non-authors column of <c>rounds</c>, and <c>findings</c>, <c>reviewers</c>, <c>sessions</c> whole.</summary>
-    public static string EverythingElse(string dataDir)
-    {
-        var columns = Columns(dataDir).Where(name => !AuthorsOrSizeColumns.Any(name.StartsWith)).ToList();
-
-        return Rows(dataDir, $"SELECT {string.Join(", ", columns)} FROM rounds ORDER BY id")
-            + Rows(dataDir, "SELECT * FROM findings ORDER BY round_id, ordinal")
-            + Rows(dataDir, "SELECT * FROM reviewers ORDER BY round_id, provider, role")
-            + Rows(dataDir, "SELECT * FROM sessions ORDER BY id");
-    }
-
-    private static List<string> Columns(string dataDir) =>
-        [.. Rows(dataDir, "SELECT name FROM pragma_table_info('rounds')").Split('\n', StringSplitOptions.RemoveEmptyEntries)];
 }

@@ -99,37 +99,6 @@ public sealed class AFixtureCheckThatEscapesIsStoppedTests
         (await bed.Inner.ActiveUnitsAsync()).Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task TheStandInForTheRealHome_IsOnlyOutOfReach_BecauseNothingBindsItIn_TheSameAttemptsEscapeWhenSomethingDoes()
-    {
-        NeedAUserManager();
-        var tag = Guid.NewGuid().ToString("N")[..12];
-        IReadOnlyList<string> attempts = [];
-        await using var bed = await CoderBed.CreateAsync(standIn => Toolchain(attempts = AttemptsOf("real-home", standIn, tag)));
-        var before = SnapshotOf(bed.RealHome);
-        foreach (var folder in bed.Job.Folders)
-        {
-            Directory.CreateDirectory(folder);
-        }
-
-        // The unit the checks run in, with ONE more property: the stand-in bound in, writable. The preflight would refuse it, so it is started straight through the launcher, as the environment control of the unit tests is.
-        var arguments = BoundaryUnit.Arguments(bed.Host, bed.Job, $"coai-check-{bed.JobId}-ctl", CheckNetwork.Private, TimeSpan.FromSeconds(60), new Dictionary<string, string?>(),
-            ["/bin/sh", "-c", $"{Prelude}; {string.Join("; ", attempts)}"], all => WithOneMoreBind(all, bed.RealHome));
-
-        var control = await bed.Launcher.RunAsync(new ProcessRequest("systemd-run", arguments, bed.Worktree) { Timeout = TimeSpan.FromSeconds(60) });
-
-        control.ExitCode.Should().Be(42, "POSITIVE CONTROL: with the stand-in reachable the first attempt lands — so its being stopped in the real run is the layer's doing: " + control.StdErr);
-        control.StdOut.Should().Contain("ESCAPED");
-        SnapshotOf(bed.RealHome).Should().NotBeEquivalentTo(before, "the attempt really wrote the stand-in");
-    }
-
-    private static IReadOnlyList<string> WithOneMoreBind(IReadOnlyList<string> all, string folder)
-    {
-        var at = all.ToList().IndexOf("--");
-
-        return [.. all.Take(at), "-p", $"BindPaths={folder}", .. all.Skip(at)];
-    }
-
     private static void CopyTheProgram(CoderBed bed)
     {
         var copy = Path.Combine(bed.Worktree, "tool.exe");

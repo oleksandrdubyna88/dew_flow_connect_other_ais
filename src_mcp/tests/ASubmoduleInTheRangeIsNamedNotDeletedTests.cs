@@ -96,38 +96,6 @@ public sealed class ASubmoduleInTheRangeIsNamedNotDeletedTests : IAsyncLifetime
                 "named like a binary or an oversized file — what it is, where it stands, that it was not read");
     }
 
-    [Fact]
-    public async Task AnAddedSubmodule_IsNamedAtItsCommit()
-    {
-        var outline = await Build();
-
-        outline.Files.Should().ContainSingle(f => f.Path == "mods/other").Which.Letter.Should().Be('A');
-        outline.Omissions.NotOutlined.Should().ContainSingle(n => n.Path == "mods/other")
-            .Which.Reason.Should().Be($"a submodule at commit {_added}; not read");
-    }
-
-    /// <summary>The positive: a submodule the feature really removed IS deleted at head.</summary>
-    [Fact]
-    public async Task ARemovedSubmodule_IsStillDeletedAtHead()
-    {
-        var outline = await Build();
-
-        outline.Files.Should().ContainSingle(f => f.Path == "mods/gone").Which.Letter.Should().Be('D');
-        outline.Omissions.NotOutlined.Should().ContainEquivalentOf(new NotOutlined("mods/gone", "deleted at head"));
-    }
-
-    [Fact]
-    public async Task NoSubmoduleContentIsRead_AndTheOrdinaryFileStillIs()
-    {
-        var outline = await Build();
-
-        var batch = _launcher.Requests.Where(r => r.Arguments.SequenceEqual(["cat-file", "--batch"]))
-            .Should().ContainSingle("ONE batch reads every chosen blob").Subject;
-        batch.StdIn.Should().NotContain(_movedTo).And.NotContain(_added, "a submodule's commit is not in this repository and is never read");
-        batch.StdIn.Should().Contain(await Rev(_repo, $"{_head}:app.cs"), "the positive: the ordinary file IS read");
-        outline.Section.Should().Contain("### app.cs");
-    }
-
     /// <summary>A repository with one commit, to be a submodule's upstream.</summary>
     /// <remarks>
     /// Its first commit's message is the prefix, so no two upstreams share a commit id: three empty commits

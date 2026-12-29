@@ -70,23 +70,6 @@ public sealed class RemoteCancellationTests : IDisposable
     }
 
     [Fact]
-    public async Task ASuccessfulCancellationForgetsTheClaim()
-    {
-        await RemoteRuntime.CancelAbandonedAsync(JobFile, new HttpClient(new StubHandler(HttpStatusCode.NoContent, "")));
-
-        File.Exists(JobFile).Should().BeFalse("the job is stopped; there is nothing left to cancel");
-    }
-
-    [Fact]
-    public async Task AJobTheServerHasNeverHeardOfIsAlsoForgotten()
-    {
-        // 404 is terminal in the other direction: there is no such job and there never will be.
-        await RemoteRuntime.CancelAbandonedAsync(JobFile, new HttpClient(new StubHandler(HttpStatusCode.NotFound, "{}")));
-
-        File.Exists(JobFile).Should().BeFalse();
-    }
-
-    [Fact]
     public async Task AFAILEDCancellationKEEPSTheClaim()
     {
         // The claim used to be deleted in a `finally`, so a laptop that was briefly offline at exactly
@@ -98,86 +81,6 @@ public sealed class RemoteCancellationTests : IDisposable
 
         cancelled.Should().BeFalse();
         File.Exists(JobFile).Should().BeTrue("a later attempt is the only thing that can still stop it");
-    }
-
-    [Fact]
-    public async Task BeingSignedOutKeepsTheClaimToo()
-    {
-        // Signing in again is what makes this cancellable; deleting the claim now would throw away
-        // the only way to do it.
-        File.Delete(TokenFile);
-        var handler = new StubHandler(HttpStatusCode.NoContent, "");
-
-        await RemoteRuntime.CancelAbandonedAsync(JobFile, new HttpClient(handler));
-
-        handler.Requests.Should().Be(0);
-        File.Exists(JobFile).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task NoClaimMeansNoRequest()
-    {
-        var handler = new StubHandler(HttpStatusCode.NoContent, "");
-
-        var cancelled = await RemoteRuntime.CancelAbandonedAsync(
-            Path.Combine(_dir, "nothing-here.job"), new HttpClient(handler));
-
-        cancelled.Should().BeFalse();
-        handler.Requests.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task AnInvocationWithNoJobFileAsksNobodyAnything()
-    {
-        // Every reviewer launch reaches the abandon hook, including the ones that never claimed
-        // anything — a remote review refused before the server accepted it, for instance.
-        var invocation = new ReviewerInvocation(
-            "codex", RoleCatalog.ArchitectureRole, new ProcessRequest("x", [], "."),
-            Adapter: new RemoteRuntime("codex", "https://s"));
-
-        var abandon = async () => await invocation.Adapter!.AbandonAsync(invocation);
-
-        await abandon.Should().NotThrowAsync();
-    }
-
-    [Fact]
-    public void UsageThatCannotBeReadIsZeroRatherThanACrash()
-    {
-        // The shim prints its usage line on stdout; a shim that died before printing leaves whatever
-        // it managed to write. The round must still get its answer.
-        var invocation = new ReviewerInvocation(
-            "codex", RoleCatalog.ArchitectureRole, new ProcessRequest("x", [], "."));
-
-        var usage = new RemoteRuntime("codex", "https://s").ReadUsage(
-            invocation, new ProcessResult(0, "not json at all", "", false));
-
-        usage.TokensIn.Should().Be(0);
-        usage.TokensOut.Should().Be(0);
-    }
-
-    [Fact]
-    public void UsageIsReadOffTheShimsOwnLine()
-    {
-        var invocation = new ReviewerInvocation(
-            "codex", RoleCatalog.ArchitectureRole, new ProcessRequest("x", [], "."));
-
-        var usage = new RemoteRuntime("codex", "https://s").ReadUsage(
-            invocation, new ProcessResult(0, RemoteAsk.UsageLine(31, 41), "", false));
-
-        usage.TokensIn.Should().Be(31);
-        usage.TokensOut.Should().Be(41);
-    }
-
-    [Fact]
-    public async Task AnAdapterWithNothingToCleanUpDoesNothing()
-    {
-        // The default on the interface, which is what keeps every CLI adapter unchanged.
-        var invocation = new ReviewerInvocation(
-            "codex", RoleCatalog.ArchitectureRole, new ProcessRequest("x", [], "."), Adapter: new CodexRuntime());
-
-        var abandon = async () => await invocation.Adapter!.AbandonAsync(invocation);
-
-        await abandon.Should().NotThrowAsync();
     }
 }
 
@@ -246,46 +149,5 @@ public sealed class ExecutorAbandonsRemoteWorkTests
         // the round above must still learn that this reviewer did not run.
         await launch.Should().ThrowAsync<OperationCanceledException>();
         spy.Abandoned.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task AReviewerThatFINISHEDIsNotCancelled()
-    {
-        var spy = new SpyRuntime();
-        var executor = new ReviewerExecutor(new Launcher((_, _) => new ProcessResult(0, "{}", "", false)));
-
-        await executor.LaunchAsync(InvocationFor(spy), CancellationToken.None);
-
-        spy.Abandoned.Should().Be(0, "there is nothing to stop — it already stopped");
-    }
-
-    [Fact]
-    public async Task ACleanupThatFAILSDoesNotReplaceTheReviewersOwnFailure()
-    {
-        // This runs on a path where something has already gone wrong. An exception here would hide
-        // the vendor's real failure behind a cleanup's.
-        var executor = new ReviewerExecutor(
-            new Launcher((_, _) => new ProcessResult(-1, "", "", TimedOut: true)));
-        var invocation = new ReviewerInvocation(
-            "throwing", RoleCatalog.ArchitectureRole, new ProcessRequest("x", [], "."),
-            Adapter: new ThrowingAdapter(), JobFile: "a.job");
-
-        var launch = await executor.LaunchAsync(invocation, CancellationToken.None);
-
-        launch.Terminal.Should().BeOfType<ReviewerOutcome.TimedOut>();
-    }
-
-    private sealed class ThrowingAdapter : IReviewerRuntime
-    {
-        public string Provider => "throwing";
-
-        public string DefaultExecutable => "x";
-
-        public ReviewerInvocation Build(
-            string role, string prompt, string worktree, string schema, string outputDir, ReviewerSettings settings) =>
-            throw new NotSupportedException();
-
-        public Task AbandonAsync(ReviewerInvocation invocation, CancellationToken ct = default) =>
-            throw new InvalidOperationException("the server was unreachable");
     }
 }

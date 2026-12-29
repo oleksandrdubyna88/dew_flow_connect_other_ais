@@ -34,17 +34,4 @@ internal static class Tokens
 
         return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
-
-    /// <summary>An unsigned <c>alg=none</c> token — the classic JWT bypass attempt.</summary>
-    public static string ForgedNoneAlg(string email)
-    {
-        static string B64(string json) =>
-            Convert.ToBase64String(Encoding.UTF8.GetBytes(json))
-                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-        var header = B64("""{"alg":"none","typ":"JWT"}""");
-        var payload = B64($$"""{"iss":"{{Issuer}}","email":"{{email}}","exp":9999999999}""");
-
-        return $"{header}.{payload}.";
-    }
 }

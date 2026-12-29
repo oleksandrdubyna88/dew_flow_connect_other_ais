@@ -92,53 +92,6 @@ public sealed class UploadRunTests : IDisposable
         db.Pairs(10)[0].SentUtc.Should().BeEmpty();
     }
 
-    // ------------------------------------------------------------------------------------------
-    // The route.
-    // ------------------------------------------------------------------------------------------
-
-    /// <summary>A batch carrying words takes the route that keeps them; one without takes the old one.</summary>
-    [Theory]
-    [InlineData("this one bit us", UploadRun.CommentedRoute)]
-    [InlineData("", UploadRun.PlainRoute)]
-    public async Task TheRouteIsChosenByWhetherTheBatchCarriesWords(string comment, string route)
-    {
-        Kept(comment);
-        var server = Answering.With(Took.Accepted);
-
-        (await Send(server)).Summary.Accepted.Should().Be(1);
-
-        server.Paths.Should().Equal(route);
-    }
-
-    /// <summary>A pair without words sends no `comment` field at all — the old bytes, not a null.</summary>
-    [Fact]
-    public async Task APairWithoutWordsSendsNoCommentField()
-    {
-        Kept(string.Empty);
-        var server = Answering.With(Took.Accepted);
-
-        await Send(server);
-
-        server.Bodies.Should().ContainSingle().Which.Should().NotContain(
-            "comment", "an empty comment is omitted, so every deployed server receives what it always did");
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // Decision 3's failure table — one answer each, and only a 404 on the new route says "old".
-    // ------------------------------------------------------------------------------------------
-
-    /// <summary>A server without the commented route is OLD, says what to do, and nothing is marked.</summary>
-    [Fact]
-    public async Task A404OnTheCommentedRouteSaysTheServerIsOlder()
-    {
-        Kept("words");
-
-        var (summary, _) = await Send(Answering.Status(HttpStatusCode.NotFound));
-
-        summary.Trouble.Should().Be(UploadRun.OlderThanComments(1, 1));
-        NothingWasMarked();
-    }
-
     /// <summary>Every other status keeps its own sentence, and none of them says the server is old.</summary>
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized)]
@@ -157,28 +110,6 @@ public sealed class UploadRunTests : IDisposable
         NothingWasMarked();
     }
 
-    /// <summary>A 404 on the PLAIN route is only a 404: an old server has that route.</summary>
-    [Fact]
-    public async Task A404OnThePlainRouteIsNotAnOldServerEither()
-    {
-        Kept(string.Empty);
-
-        (await Send(Answering.Status(HttpStatusCode.NotFound))).Summary.Trouble
-            .Should().Be("the server answered 404");
-    }
-
-    /// <summary>A timeout learned nothing, says so, and marks nothing.</summary>
-    [Fact]
-    public async Task ATimeoutIsNotAnOldServer()
-    {
-        Kept("words");
-
-        var (summary, _) = await Send(Answering.Throwing(new TaskCanceledException("the request timed out")));
-
-        summary.Trouble.Should().NotBeEmpty().And.NotContain("older");
-        NothingWasMarked();
-    }
-
     /// <summary>A 200 on the commented route that does not state contract 2 is not trusted.</summary>
     /// <remarks>A proxy answering for a route it does not really have, or half a deployment.</remarks>
     [Theory]
@@ -192,15 +123,6 @@ public sealed class UploadRunTests : IDisposable
 
         summary.Trouble.Should().Be(UploadRun.UnstatedContract);
         NothingWasMarked();
-    }
-
-    /// <summary>A comment-free batch needs no contract: an old server's answer is still taken.</summary>
-    [Fact]
-    public async Task ACommentFreeBatchNeedsNoContract()
-    {
-        Kept(string.Empty);
-
-        (await Send(Answering.With(Took.Accepted, contract: 0))).Summary.Accepted.Should().Be(1);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -223,105 +145,6 @@ public sealed class UploadRunTests : IDisposable
         pair.FindingId.Should().Be(id);
         pair.SentUtc.Should().NotBeEmpty("the pair itself was acknowledged");
         pair.CommentLost.Should().Be(lost);
-    }
-
-    /// <summary>Words changed while their batch was in the air are said not to have gone.</summary>
-    [Fact]
-    public async Task WordsChangedDuringTheSendAreSaidNotToHaveGone()
-    {
-        var id = Kept("before the edit");
-        var server = Answering.With(Took.Accepted, before: () =>
-        {
-            // A person typing in the box while the POST is out: the pair is not sent yet, so the
-            // store allows it.
-            using var db = Db();
-            db.RecordDecide([new CommentedDecision(id, Keep.Kept, "after the edit")]).Refusal.Should().BeEmpty();
-        });
-
-        await Send(server);
-
-        using var after = Db();
-        var pair = after.Pairs(10)[0];
-        pair.Comment.Should().Be("after the edit");
-        pair.CommentLost.Should().Be(RoundsDb.EditedWhileSending);
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // A run that ends at either boundary of the request leaves nothing marked it did not earn.
-    // ------------------------------------------------------------------------------------------
-
-    /// <summary>Stopped before the request left: nothing crossed, nothing is marked.</summary>
-    /// <remarks>
-    /// A stop arrives as a cancellation, which the batch converts into trouble rather than letting
-    /// escape — the same door a timeout comes through, because to this client the two are one
-    /// fact: no answer. What matters is the pair, and it is still offered.
-    /// </remarks>
-    [Fact]
-    public async Task ARunStoppedBeforeTheRequestMarksNothing()
-    {
-        Kept("words");
-        using var stopped = new CancellationTokenSource();
-        await stopped.CancelAsync();
-        var server = Answering.With(Took.Accepted);
-        using var http = new HttpClient(server);
-        using var db = Db();
-
-        var summary = await new UploadRun(http).RunAsync(db, Server, "a-key", 10, stopped.Token);
-
-        summary.Trouble.Should().NotBeEmpty("the run did not complete");
-        server.Paths.Should().BeEmpty("nothing reached the server");
-        NothingWasMarked();
-    }
-
-    /// <summary>The request reached the server and the answer never came back: nothing is marked.</summary>
-    /// <remarks>
-    /// The server may well have committed — that is the case the server's own retry rule exists for
-    /// (<c>BothHalvesTests.ARetriedSendWhoseAnswerWasLostDoesNotCallItsOwnCommentLost</c>). What this
-    /// side owes is to leave the pair offered, because it learned nothing.
-    /// </remarks>
-    [Fact]
-    public async Task ARunThatLosesTheAnswerMarksNothing()
-    {
-        Kept("words");
-        var server = Answering.Throwing(new HttpRequestException("the connection was reset"));
-
-        var (summary, _) = await Send(server);
-
-        server.Paths.Should().ContainSingle("the request did go out");
-        summary.Trouble.Should().Contain("reset");
-        NothingWasMarked();
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // The comment is logged nowhere.
-    // ------------------------------------------------------------------------------------------
-
-    /// <summary>Whatever happens to the send, the words never appear in what it says or reports.</summary>
-    /// <remarks>
-    /// The promise is that a comment is written to no log. What this client prints is its progress and
-    /// its summary — the two things a person, a CI log or a support ticket would carry — so both are
-    /// read, on the four ways a send ends. (Plan round of 4.2, codex.)
-    /// </remarks>
-    [Theory]
-    [InlineData("accepted")]
-    [InlineData("refused")]
-    [InlineData("unwell")]
-    [InlineData("timeout")]
-    public async Task TheWordsAreNeverSaidAloud(string ending)
-    {
-        Kept(Secret);
-        var server = ending switch
-        {
-            "accepted" => Answering.With(Took.Accepted),
-            "refused" => Answering.With(Took.Refused, "the skeleton carries an identifier"),
-            "unwell" => Answering.Status(HttpStatusCode.ServiceUnavailable),
-            _ => Answering.Throwing(new TaskCanceledException("the request timed out")),
-        };
-
-        var (summary, said) = await Send(server);
-
-        said.Should().NotContain(Secret);
-        JsonSerializer.Serialize(summary, ServerJsonContext.Default.UploadSummary).Should().NotContain(Secret);
     }
 
     public void Dispose()

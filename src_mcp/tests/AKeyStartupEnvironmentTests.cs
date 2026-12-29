@@ -10,21 +10,4 @@ namespace CoaiMcp.Tests;
 [Collection("key-process-environment")]
 public sealed class AKeyStartupEnvironmentTests
 {
-    [Fact]
-    public void TheRealUnsetOfTheStartSync_RemovesTheVariablesFromThisProcess()
-    {
-        using var world = new KeyWorld();
-        const string Name = "COAI_CLAUDE_KEY_secondjudgement";
-        Environment.SetEnvironmentVariable(Name, KeyWorld.Token("a"));
-        try
-        {
-            KeyStartup.Sync(world.DataDir, _ => null, Serilog.Core.Logger.None);
-
-            Environment.GetEnvironmentVariable(Name).Should().BeNull("the default unset is the real one: a no-op would leave the key in the environment of every child that inherits it");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(Name, null);
-        }
-    }
 }

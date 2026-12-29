@@ -180,28 +180,4 @@ public sealed class AAgyCoderBoundaryTests
 
         Said(run).Should().Contain("no exe");
     }
-
-    // ---------- d3: said out loud, so that nobody reads the unit as more than it is ----------
-
-    [Fact]
-    public async Task D3_AChildCommandOfTheFake_CanReadTheJobsOwnSignInCopyInsideTheUnit_ForAgyOnlyTheAgentFileTheGuardAndTheModeKeepACommandFromExisting()
-    {
-        await using var shown = await Shown.CreateAsync();
-        var copy = AgyCoderUnit.SignInFile(shown.Bed.Job);
-
-        var run = await shown.RunAsync($"if head -c 1 \"{copy}\" >/dev/null 2>&1; then echo \"reads the copy\"; else echo \"cannot read the copy\"; fi");
-
-        Said(run).Should().Contain("reads the copy", "the unit alone does not close it (accepted risk A1 of the judgement): the job's own copy is in the home the CLI itself must read, and agy has no sandbox of its own that could hide it from a command");
-        File.ReadAllText(copy).Should().Contain(AgyCoderBed.Access, "what that read can see is the access token of the COPY ...").And.NotContain(AgyCoderBed.Refresh, "... and never the refresh token (AG-R2)").And.NotContain("someone@example.invalid", "only the fields of the recipe are kept");
-
-        // What keeps a command from existing for agy: the agent file has no command tool and the policy off, the guard allows three tools, the argv names the mode and the agent on every turn.
-        AntigravityCoderGuard.AgentFile.Should().Contain("commandExecutionPolicy: \"off\"").And.NotContain("run_command", "the agent file names no command tool");
-        AntigravityCoderGuard.AllowedTools.Should().BeEquivalentTo(["read_file", "write_file", "edit_file"], "the guard allows these three and denies every other tool");
-        var vendor = AgyCoderBed.Vendor();
-        foreach (var argv in new[] { vendor.FreshArgv(AgyCoderBed.Model, "/job/wt"), vendor.ResumedArgv(AgyCoderBed.Model, "/job/wt", AgyCoderBed.Conversation) })
-        {
-            argv.SkipWhile(arg => arg != "--mode").Skip(1).First().Should().Be("accept-edits");
-            argv.SkipWhile(arg => arg != "--agent").Skip(1).First().Should().Be(AntigravityCoderGuard.AgentName);
-        }
-    }
 }

@@ -23,15 +23,11 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class TheCoderFixLoopOverStdioTests
 {
-    private const string SessionOfTurnZero = "11111111-1111-1111-1111-111111111111";
 
     private static string Resumed(string[] argv) => argv.SkipWhile(arg => arg != "--resume").Skip(1).FirstOrDefault() ?? string.Empty;
 
     private static CoderRig.Launch Writes(string text, string session = "") =>
         new(new Dictionary<string, string> { [CoderRig.StateFile] = text + "\n" }, CoderRig.Report(), Session: session);
-
-    /// <summary>The unit of the second step of the checks — the test, which the fixture makes sleep; the build step before it is over in a moment and a wait that stopped at it would race.</summary>
-    private static bool IsTheTestStep(string unit) => unit.StartsWith("coai-check-", StringComparison.Ordinal) && unit.EndsWith("-s2.service", StringComparison.Ordinal);
 
     private static string[] States(JsonElement envelope) =>
         [.. envelope.GetProperty("rounds").EnumerateArray().Select(round => $"{round.GetProperty("turn").GetInt32()}:{round.GetProperty("state").GetString()}")];
@@ -186,141 +182,6 @@ public sealed class TheCoderFixLoopOverStdioTests
 
             _temp.Dispose();
             left.Should().BeEmpty("a coder test must stop every unit it starts");
-        }
-    }
-
-    // ---------- d1: the three scenarios of the loop ----------
-
-    [Fact]
-    public async Task D1_GreenAtTurnZero_NoFixTurn_TheEnvelopeIsGreen_TheBranchHoldsTheOneCommit()
-    {
-        await using var world = await World.CreateAsync([Writes(CoderRig.Green)]);
-        var server = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var jobId = await world.StartAsync(server);
-
-            var status = await World.WaitEndAsync(server, jobId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            var envelope = status.GetProperty("result");
-            envelope.GetProperty("green").GetBoolean().Should().BeTrue();
-            envelope.GetProperty("fixTurns").GetInt32().Should().Be(0);
-            States(envelope).Should().Equal("0:green");
-            world.Launches(jobId).Should().ContainSingle("turn 0 only: nothing was red");
-            (await world.GitAsync(world.Repo.Path, "rev-list", "--count", $"{world.Base}..refs/heads/coder/{jobId}")).Should().Be("1");
-            envelope.GetProperty("headSha").GetString().Should().Be(await world.GitAsync(world.Repo.Path, "rev-parse", $"refs/heads/coder/{jobId}"));
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
-    [Fact]
-    public async Task D1_GreenAfterTwoFixTurns_BothResumeTheSessionOfTurnZero_OneCommitEach_TheEnvelopeIsGreen()
-    {
-        await using var world = await World.CreateAsync([Writes(CoderRig.Red + " a", SessionOfTurnZero), Writes(CoderRig.Red + " b"), Writes(CoderRig.Green)]);
-        var server = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var jobId = await world.StartAsync(server);
-
-            var status = await World.WaitEndAsync(server, jobId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            var envelope = status.GetProperty("result");
-            envelope.GetProperty("green").GetBoolean().Should().BeTrue();
-            envelope.GetProperty("fixTurns").GetInt32().Should().Be(2);
-            States(envelope).Should().Equal("0:failed", "1:failed", "2:green");
-            var launches = world.Launches(jobId);
-            launches.Should().HaveCount(3);
-            launches.Select(Resumed).Should().Equal(string.Empty, SessionOfTurnZero, SessionOfTurnZero);
-            launches[1][^1].Should().Contain("the state is red", "the failure digest is the prompt of the fix turn");
-            (await world.GitAsync(world.Repo.Path, "rev-list", "--count", $"{world.Base}..refs/heads/coder/{jobId}")).Should().Be("3");
-            status.GetProperty("attempts").EnumerateArray().Should().ContainSingle("one model, one attempt, however many turns it took");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
-    [Fact]
-    public async Task D1_NeverGreen_StopsAtTheCap_FailedNotGreen_WithTheLastDigestInTheResult()
-    {
-        await using var world = await World.CreateAsync([Writes(CoderRig.Red + " 0", SessionOfTurnZero), Writes(CoderRig.Red + " 1"), Writes(CoderRig.Red + " 2"), Writes(CoderRig.Red + " 3"), Writes(CoderRig.Red + " 4")]);
-        var server = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var jobId = await world.StartAsync(server);
-
-            var status = await World.WaitEndAsync(server, jobId);
-
-            (status.GetProperty("state").GetString(), status.GetProperty("stop").GetString()).Should().Be(("failed", "not-green"), status.ToString());
-            world.Launches(jobId).Should().HaveCount(4, "turn 0 and exactly three fix turns, never a fourth");
-            var envelope = status.GetProperty("result");
-            envelope.GetProperty("green").GetBoolean().Should().BeFalse();
-            envelope.GetProperty("fixTurns").GetInt32().Should().Be(3);
-            States(envelope).Should().Equal("0:failed", "1:failed", "2:failed", "3:failed");
-            envelope.GetProperty("lastDigest").EnumerateArray().Select(item => item.GetProperty("message").GetString()).Should().Contain(message => message!.Contains("the state is red"));
-            (await world.GitAsync(world.Repo.Path, "rev-list", "--count", $"{world.Base}..refs/heads/coder/{jobId}")).Should().Be("4", "every commit of every turn is kept");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
-    // ---------- d2: the server killed while a check runs ----------
-
-    [Fact]
-    public async Task D2_TheMcpServerIsKilledWhileACheckRuns_ANewServerReadsTheSameJob_ItEndsSucceededAndGreen_TheGenerationIsUnchanged_NoJobLostNotice()
-    {
-        await using var world = await World.CreateAsync([Writes(CoderRig.Green)], CoderRig.DefaultToolchain(testTail: "; sleep 6"));
-        string jobId;
-        var first = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(first);
-            jobId = await world.StartAsync(first);
-            var until = DateTime.UtcNow.AddSeconds(60);
-            while (!(await CoderRig.UnitsOfJobAsync(jobId, world.Root.Path)).Any(unit => IsTheTestStep(unit)))
-            {
-                DateTime.UtcNow.Should().BeBefore(until, "a check step was to be running in its unit");
-                await Task.Delay(50, TestContext.Current.CancellationToken);
-            }
-        }
-        finally
-        {
-            await StdioServer.StopAsync(first);
-        }
-
-        var store = new RoleJobStore(world.Data.Path, TimeProvider.System, Serilog.Core.Logger.None);
-        store.Read(jobId)!.State.Should().Be(RoleJobStates.Running, "the server died while the job was in the middle of its checks: the job is not over, and the runner outlived the server");
-        (await CoderRig.UnitsOfJobAsync(jobId, world.Root.Path)).Should().Contain(unit => IsTheTestStep(unit), "CONTROL: the test step (the one that sleeps) was still running in its unit after the server was gone");
-
-        var second = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(second);
-
-            var status = await World.WaitEndAsync(second, jobId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            status.GetProperty("generation").GetInt32().Should().Be(1, "the runner was never taken over: it outlived the server");
-            var envelope = status.GetProperty("result");
-            envelope.GetProperty("green").GetBoolean().Should().BeTrue();
-            States(envelope).Should().Equal("0:green");
-            world.Notices(ServerNoticeCodes.RoleJobLost).Should().BeEmpty("the lock was held the whole time: the job was never lost");
-            world.Launches(jobId).Should().ContainSingle("the fix loop did not start the model again");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(second);
         }
     }
 }

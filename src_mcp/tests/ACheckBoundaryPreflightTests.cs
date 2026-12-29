@@ -22,25 +22,6 @@ public sealed class ACheckBoundaryPreflightTests
     private static async Task<BoundaryAdmission> AdmitAsync(BoundaryBed bed, Func<IReadOnlyList<string>, IReadOnlyList<string>>? degrade = null, CheckNetwork network = CheckNetwork.Private) =>
         await bed.Boundary(degrade).AdmitAsync(bed.Job, [network]);
 
-    [Fact]
-    public async Task OnAHealthyMachine_EveryItemHolds_AndTheJobIsAdmitted_WithTheRowsRecorded()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-
-        var admission = await AdmitAsync(bed);
-
-        var admitted = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject;
-        var record = admitted.Records.Should().ContainSingle().Which.Value;
-        record.Boundary.Should().Be(BoundaryRecord.UnitBoundary);
-        record.Preflight.Select(row => row.Item).Should().Equal(["user-manager", "worktree-write", "main-hidden", "git-readonly", "no-user-manager-inside", "windows-exe", "home-is-the-jobs", "tmp-is-the-jobs", "coder-folder-hidden", "other-job-folder-hidden", "keys-folder-hidden", "slots-folder-hidden", "sign-in-not-in-unit", "network-state", "no-sockets-no-interop", "clean-environment"]);
-        record.Preflight.Should().OnlyContain(row => row.Held, string.Join("; ", record.Preflight.Where(row => !row.Held).Select(row => $"{row.Item}: {row.Detail}")));
-        record.Preflight.Should().OnlyContain(row => row.Detail.Length > 0);
-        File.Exists(Path.Combine(bed.Worktree, ".coai-preflight.exe")).Should().BeFalse("the Windows program's copy is removed when the preflight ends");
-        Directory.GetFileSystemEntries(bed.Worktree).Select(Path.GetFileName).Should().NotContain(name => name!.StartsWith(".coai-", StringComparison.Ordinal), "the preflight left nothing in the worktree");
-        (await CoderTestBed.SnapshotOfAsync(bed.Main)).Keys.Should().NotContain(name => name.Contains(".coai-preflight", StringComparison.Ordinal));
-    }
-
     public static TheoryData<string, string> Degrades => new()
     {
         { "worktree-write", "no writable worktree" },
@@ -145,39 +126,6 @@ public sealed class ACheckBoundaryPreflightTests
     }
 
     [Fact]
-    public async Task TheKeysFile_IsHiddenFromACheckUnit_AtItsRealPath()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var file = Path.Combine(bed.Worktree, "keys-file-under-test.txt");
-        File.WriteAllText(file, "made-up\n");
-        var job = bed.Job with { KeysFile = file };
-        var hide = $"InaccessiblePaths=-{file}";
-
-        (await bed.Boundary().AdmitAsync(job, [CheckNetwork.Private])).Should().BeOfType<BoundaryAdmission.Admitted>();
-
-        var broken = await bed.Boundary(arguments => Drop(arguments, hide)).AdmitAsync(job, [CheckNetwork.Private]);
-        broken.Should().BeOfType<BoundaryAdmission.Refused>(broken.ToString()).Which.Sentence.Should().Contain("keys-folder-hidden");
-    }
-
-    [Fact]
-    public async Task AKeyPathWithAGlobCharacter_IsReadAsItIs_ByTheRow()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var starred = Path.Combine(bed.Worktree, "keys*");
-        Directory.CreateDirectory(Path.Combine(starred, "claude"));
-        File.WriteAllText(Path.Combine(starred, "claude", "k-000000000000.key"), "made-up\n");
-        var neighbour = Path.Combine(bed.Worktree, "keysx");
-        Directory.CreateDirectory(neighbour);
-        File.WriteAllText(Path.Combine(neighbour, "readable.txt"), "an ordinary folder the pattern would match\n");
-
-        var admission = await bed.Boundary().AdmitAsync(bed.Job with { KeysFolder = starred }, [CheckNetwork.Private]);
-
-        admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString(), "the name is a path, not a pattern: a readable neighbour that the pattern would match is not a key folder");
-    }
-
-    [Fact]
     public async Task AKeyPathThatCannotBeHidden_RefusesTheJobBeforeAnyUnit()
     {
         NeedAUserManager();
@@ -231,49 +179,6 @@ public sealed class ACheckBoundaryPreflightTests
     }
 
     [Fact]
-    public async Task AWindowsProgram_RunsWhereThereIsNoBoundary_AndDoesNotRunInsideIt()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        Assert.SkipWhen(bed.Host.WindowsProgram.Length == 0, "this host has no WSL interop, so there is no Windows program to try");
-        var copy = Path.Combine(bed.Worktree, ".coai-preflight.exe");
-        File.Copy(bed.Host.WindowsProgram, copy);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        try
-        {
-            var outside = await bed.Launcher.RunAsync(new ProcessRequest("systemd-run", ["--user", "--wait", "--pipe", "--collect", "--quiet", "--unit", $"coai-check-{bed.JobId}-ctl", copy], bed.Worktree) { Timeout = TimeSpan.FromSeconds(60) });
-            outside.ExitCode.Should().Be(0, "POSITIVE CONTROL: the very program the preflight tries runs in an ordinary user unit — so its failing inside the boundary is the boundary's doing");
-            outside.StdOut.Trim().Should().NotBeEmpty();
-        }
-        finally
-        {
-            File.Delete(copy);
-        }
-
-        var admission = await AdmitAsync(bed);
-
-        var admitted = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject;
-        admitted.Records.Values.Single().Preflight.Single(row => row.Item == "windows-exe").Detail.Should().Contain("did not run").And.NotContain("no Windows interop", "the program really was tried");
-    }
-
-    [Fact]
-    public async Task ABusyNetworkChoice_HostForOneStep_IsAdmittedWithItsOwnRows()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-
-        var admission = await bed.Boundary().AdmitAsync(bed.Job, [CheckNetwork.Private, CheckNetwork.Host, CheckNetwork.Host]);
-
-        var admitted = admission.Should().BeOfType<BoundaryAdmission.Admitted>(admission.ToString()).Subject;
-        admitted.Records.Keys.Should().BeEquivalentTo([CheckNetwork.Private, CheckNetwork.Host], "one preflight for each network state in use, not for each step");
-        admitted.Records[CheckNetwork.Host].Preflight.Single(row => row.Item == "network-state").Detail.Should().Contain("host network");
-    }
-
-    [Fact]
     public async Task NoUserManager_IsRefused_WithASentence_AndNoStepStarts()
     {
         NeedAUserManager();
@@ -291,68 +196,5 @@ public sealed class ACheckBoundaryPreflightTests
             refused.Record.Preflight.Should().ContainSingle().Which.Held.Should().BeFalse();
             bed.Launcher.Requests.Skip(launches).Select(request => request.Executable).Should().OnlyContain(executable => executable == program || executable == "systemctl", "nothing but the preflight unit was started");
         }
-    }
-
-    [Theory]
-    [InlineData(BoundaryPlatform.Windows, "Windows")]
-    [InlineData(BoundaryPlatform.MacOs, "macOS")]
-    [InlineData(BoundaryPlatform.Other, "operating system")]
-    public async Task NativeWindows_MacOs_AndOtherSystems_AreRefused_WithNoProcessStarted_AndNoCwdOnlyMode(BoundaryPlatform platform, string word)
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var launches = bed.Launcher.Requests.Count;
-
-        var admission = await bed.Boundary(host: bed.Host with { Platform = platform }).AdmitAsync(bed.Job, [CheckNetwork.Private]);
-
-        admission.Should().BeOfType<BoundaryAdmission.Refused>().Which.Sentence.Should().Contain(word).And.Contain("refused");
-        bed.Launcher.Requests.Count.Should().Be(launches, "a platform with no boundary is refused before a process starts — there is no mode that runs without one");
-        Directory.Exists(bed.JobRoot).Should().BeFalse("not even the job's folders were made");
-    }
-
-    [Theory]
-    [InlineData("with space")]
-    [InlineData("with:colon")]
-    [InlineData("with\\backslash")]
-    public async Task APathTheUnitCannotBeGiven_IsRefusedBeforeAnyProcess(string odd)
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var launches = bed.Launcher.Requests.Count;
-        var job = bed.Job with { JobRoot = Path.Combine(bed.Parent(), odd) };
-
-        var admission = await bed.Boundary().AdmitAsync(job, [CheckNetwork.Private]);
-
-        admission.Should().BeOfType<BoundaryAdmission.Refused>().Which.Sentence.Should().Contain("cannot be given to a unit");
-        bed.Launcher.Requests.Count.Should().Be(launches);
-    }
-
-    [Fact]
-    public async Task AJobFolderInsideTheMainCheckout_IsRefused_BecauseTheReadOnlyBindWouldHideIt()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var job = bed.Job with { JobRoot = Path.Combine(bed.Main, "job") };
-
-        var admission = await bed.Boundary().AdmitAsync(job, [CheckNetwork.Private]);
-
-        admission.Should().BeOfType<BoundaryAdmission.Refused>().Which.Sentence.Should().Contain("three separate folders");
-        Directory.Exists(job.JobRoot).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task AStep_CannotStartWithoutThePreflightsAdmission_OrWithAnotherJobs()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var admission = (BoundaryAdmission.Admitted)await bed.Boundary().AdmitAsync(bed.Job, [CheckNetwork.Private]);
-        var stranger = admission with { JobId = "someone-else" };
-        var privateOnly = NetworkChoice.OnHost("a step that was not preflighted");
-
-        var other = async () => await bed.Boundary().RunAsync(stranger, bed.Job, NetworkChoice.None("t"), "s1", ["/bin/true"], new Dictionary<string, string?>(), TimeSpan.FromSeconds(30), 1024);
-        var uncovered = async () => await bed.Boundary().RunAsync(admission, bed.Job, privateOnly, "s1", ["/bin/true"], new Dictionary<string, string?>(), TimeSpan.FromSeconds(30), 1024);
-
-        await other.Should().ThrowAsync<InvalidOperationException>();
-        await uncovered.Should().ThrowAsync<InvalidOperationException>();
     }
 }

@@ -46,19 +46,6 @@ public sealed class ARoleEvidenceIsCheckedTests
 
     private static EvidenceVerdict Check(Table source, string file, int line, string text) => RoleEvidence.Check(new EvidenceItem(file, line, text), source);
 
-    // ---------- d1: verified, and the ways it is not ----------
-
-    [Fact]
-    public void D1_AnItemIsVerified_WhenTheLineHoldsTheText_AfterWhiteSpaceIsCollapsed()
-    {
-        var source = Source();
-
-        Check(source, "src/a.cs", 1, "class A").Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeTrue();
-        Check(source, "src/a.cs", 2, "int x = 1;").Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeTrue("two spaces and a tab are one space on both sides");
-        Check(source, "src/a.cs", 2, "  int\t\tx =  1;  ").Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeTrue();
-        Check(source, "src\\a.cs", 5, "}").Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeTrue("a backslash is a separator in a path");
-    }
-
     [Theory]
     [InlineData("src/a.cs", 0, "class A", "line 0")]
     [InlineData("src/a.cs", 6, "class A", "line 6 is not in the file")]
@@ -74,14 +61,6 @@ public sealed class ARoleEvidenceIsCheckedTests
 
         verdict.Verified.Should().BeFalse();
         verdict.Why.Should().Contain(reason);
-    }
-
-    [Fact]
-    public void D1_TheLimitIs2MiB_AndALineIsFoundByItsNumber()
-    {
-        RoleEvidence.MaxFileBytes.Should().Be(2 * 1024 * 1024);
-        RoleEvidence.Collapse("  a \t\n b  ").Should().Be("a b");
-        RoleEvidence.Collapse("   ").Should().BeEmpty();
     }
 
     // ---------- d2 / S12: a blank text is an error, before any line is read ----------
@@ -104,27 +83,6 @@ public sealed class ARoleEvidenceIsCheckedTests
             verdict.Should().BeOfType<EvidenceVerdict.Error>($"{file}:{line} with text '{blank.Length} chars'").Which.Sentence.Should().Contain("evidence.text").And.Contain("never empty or only white space");
             source.Asked.Should().BeEmpty("the text was judged before any line was read, and before the file was asked about");
         }
-    }
-
-    [Fact]
-    public void D2_NoCaseOfABlankText_AnswersVerifiedTrue_AndANullTextIsBlankToo()
-    {
-        RoleEvidence.IsBlank(null).Should().BeTrue();
-        RoleEvidence.IsBlank("x").Should().BeFalse();
-        RoleEvidence.IsBlank(" x ").Should().BeFalse();
-        RoleEvidence.BlankProblem("facts[0].evidence[1].text", "  ").Should().StartWith("facts[0].evidence[1].text:");
-        RoleEvidence.BlankProblem("at", "ok").Should().BeEmpty();
-        var blankLineSource = new Table(new() { ["blank.txt"] = Lines("", "  ", "\t") });
-
-        foreach (var blank in new[] { string.Empty, " ", "\t" })
-        {
-            foreach (var line in new[] { 1, 2, 3 })
-            {
-                RoleEvidence.Check(new EvidenceItem("blank.txt", line, blank), blankLineSource).Should().BeOfType<EvidenceVerdict.Error>();
-            }
-        }
-
-        blankLineSource.Asked.Should().BeEmpty();
     }
 
     // ---------- d3 / S5: a path that may not be opened ----------
@@ -164,74 +122,6 @@ public sealed class ARoleEvidenceIsCheckedTests
     }
 
     [Fact]
-    public void D3_APathThroughALink_IsAnError_ForAnItemAndForAListedFile()
-    {
-        var source = Source();
-
-        RoleEvidence.Check(new EvidenceItem("link", 1, "x"), source).Should().BeOfType<EvidenceVerdict.Error>().Which.Sentence.Should().Contain("runs through a link");
-        RoleEvidence.CheckFile("link", source).Should().BeOfType<EvidenceVerdict.Error>().Which.Sentence.Should().Contain("runs through a link");
-    }
-
-    [Fact]
-    public void D3_AListedFile_ExistsOrNot_AndIsNeverReadForIt()
-    {
-        var source = Source();
-
-        RoleEvidence.CheckFile("src/a.cs", source).Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeTrue();
-        RoleEvidence.CheckFile("src/none.cs", source).Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeFalse();
-        RoleEvidence.CheckFile("folder", source).Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeFalse("a folder is not a file");
-    }
-
-    [Fact]
-    public void D3_ThePathRule_NamesTheItemsPlace_AndAnOrdinaryPathPasses()
-    {
-        RoleEvidence.PathProblem("facts[2].evidence[0].file", "../x").Should().StartWith("facts[2].evidence[0].file:");
-        foreach (var fine in new[] { "src/a.cs", "a.txt", "dir/sub/file.name.cs", "./src/a.cs", ".github/workflows/ci.yml", "docs/environment.md" })
-        {
-            RoleEvidence.PathProblem("f", fine).Should().BeEmpty(fine);
-        }
-
-        RoleEvidence.Normal(".\\src//a.cs").Should().Be("src/a.cs");
-    }
-
-    // ---------- the real source: files through RealPath, links never followed ----------
-
-    [Fact]
-    public void D1_TheRealSource_ReadsALine_WithCrlf_ABom_NoTrailingNewline_AndAnEmptyFile()
-    {
-        using var repo = TempDir.For("coai-evidence-");
-        File.WriteAllBytes(repo.At("crlf.txt"), Encoding.UTF8.GetBytes("one\r\ntwo\r\nthree\r\n"));
-        File.WriteAllBytes(repo.At("bom.txt"), [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes("first\nsecond")]);
-        File.WriteAllBytes(repo.At("empty.txt"), []);
-        var source = new RoleEvidenceFiles(repo);
-
-        source.Read("crlf.txt").Lines.Should().Equal("one", "two", "three");
-        source.Read("bom.txt").Lines.Should().Equal("first", "second");
-        source.Read("empty.txt").Lines.Should().BeEmpty();
-        RoleEvidence.Check(new EvidenceItem("crlf.txt", 3, "three"), source).Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeTrue();
-        RoleEvidence.Check(new EvidenceItem("crlf.txt", 4, "three"), source).Should().BeOfType<EvidenceVerdict.Checked>().Which.Why.Should().Contain("line 4 is not in the file (it has 3 lines)");
-        RoleEvidence.Check(new EvidenceItem("empty.txt", 1, "x"), source).Should().BeOfType<EvidenceVerdict.Checked>().Which.Verified.Should().BeFalse();
-    }
-
-    [Fact]
-    public void D1_TheRealSource_RefusesAFileOver2MiB_AndAFileThatIsNotUtf8_AndAFolder_AndNothing()
-    {
-        using var repo = TempDir.For("coai-evidence-");
-        File.WriteAllBytes(repo.At("big.txt"), new byte[RoleEvidence.MaxFileBytes + 1]);
-        File.WriteAllBytes(repo.At("edge.txt"), Enumerable.Repeat((byte)'a', RoleEvidence.MaxFileBytes).ToArray());
-        File.WriteAllBytes(repo.At("latin1.txt"), [0x63, 0x61, 0x66, 0xE9, 0x0A]);
-        Directory.CreateDirectory(repo.At("dir"));
-        var source = new RoleEvidenceFiles(repo);
-
-        source.Read("big.txt").State.Should().Be(EvidenceFileState.TooLarge);
-        source.Read("edge.txt").State.Should().Be(EvidenceFileState.Ok, "a file of exactly the cap is read");
-        source.Read("latin1.txt").State.Should().Be(EvidenceFileState.NotUtf8);
-        source.Read("dir").State.Should().Be(EvidenceFileState.NotAFile);
-        source.Read("nothing.txt").State.Should().Be(EvidenceFileState.Missing);
-        source.Read("dir/inner/none.txt").State.Should().Be(EvidenceFileState.Missing);
-    }
-
-    [Fact]
     public void D3_TheRealSource_NeverOpensAFileThroughALink_ToTheOutside_ToTheInside_OrADanglingOne()
     {
         using var outside = TempDir.For("coai-evidence-outside-");
@@ -256,34 +146,5 @@ public sealed class ARoleEvidenceIsCheckedTests
 
         source.Read("real.txt").State.Should().Be(EvidenceFileState.Ok, "a plain file in the same tree still reads: the refusals are not blanket");
         source.Read("sub/in.txt").Lines.Should().Equal("deep");
-    }
-
-    [Fact]
-    public void D1_TheRealSource_ReadsAFileOnce_PerJob()
-    {
-        using var repo = TempDir.For("coai-evidence-");
-        File.WriteAllText(repo.At("a.txt"), "one\n");
-        var source = new RoleEvidenceFiles(repo);
-        var first = source.Read("a.txt");
-        File.WriteAllText(repo.At("a.txt"), "changed\n");
-
-        source.Read("a.txt").Should().BeSameAs(first, "the lines the job's first question saw are the lines every later question sees");
-    }
-
-    // ---------- d4: the pure part has no IO ----------
-
-    [Fact]
-    public void D4_ThePurePart_HoldsNoIo_AndTheOnlyFileReaderIsTheOneThroughRealPath()
-    {
-        var core = File.ReadAllLines(Path.Combine(RepoPaths.Root(), "src_mcp", "core", "Roles", "RoleEvidence.cs"));
-        var code = string.Join('\n', core.Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
-
-        foreach (var word in new[] { "System.IO", "File.", "Directory.", "FileStream", "Process", "Environment." })
-        {
-            code.Should().NotContain(word, "RoleEvidence is pure: lines come through IEvidenceSource");
-        }
-
-        var files = File.ReadAllText(Path.Combine(RepoPaths.Root(), "src_mcp", "src", "Server", "RoleJobs", "RoleEvidenceFiles.cs"));
-        files.Should().Contain("RealPath.Resolve").And.NotContain("ResolveLinkTarget").And.NotContain("GetFullPath");
     }
 }

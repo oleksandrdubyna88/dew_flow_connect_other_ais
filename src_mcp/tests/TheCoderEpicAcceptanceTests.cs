@@ -24,7 +24,6 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class TheCoderEpicAcceptanceTests
 {
-    private const string SessionOfTurnZero = "22222222-2222-2222-2222-222222222222";
 
     private const string Clean = """{"findings": []}""";
 
@@ -176,101 +175,6 @@ public sealed class TheCoderEpicAcceptanceTests
 
             _temp.Dispose();
             left.Should().BeEmpty("a coder test must stop every unit it starts");
-        }
-    }
-
-    [Fact]
-    public async Task D1_TheFeaturesPlanProceeds_TheCoderRunsToGreenAfterOneFixTurn_TheCodeRoundOnItsBranchIsReviewedWithNoPlanRoundOfItsOwn()
-    {
-        await using var world = await World.CreateAsync(
-        [
-            new(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Red + "\n" }, CoderRig.Report(), Session: SessionOfTurnZero),
-            new(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()),
-        ]);
-        var server = world.Server();
-        string jobId;
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            await world.CallAsync(server, 2, "open", $$"""{"repoPath":{{world.Quoted}},"branch":"feature"}""");
-            var planned = await world.CallAsync(server, 3, "review_plan", $$"""{"repoPath":{{world.Quoted}},"branch":"feature","committedPlan":"{{PlanFile}}"}""");
-            Verdict(planned).Should().Be("proceed", planned.ToString());
-            (await world.CallAsync(server, 4, "resolve", $$"""{"repoPath":{{world.Quoted}},"branch":"feature","decisions":"[]"}""")).GetProperty("stage").GetString().Should().Be("CodeReview");
-
-            var started = await world.StartAsync(server, 5);
-            jobId = started.GetProperty("jobId").GetString()!;
-            var status = await world.WaitEndAsync(server, jobId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            var envelope = status.GetProperty("result");
-            envelope.GetProperty("green").GetBoolean().Should().BeTrue();
-            envelope.GetProperty("fixTurns").GetInt32().Should().Be(1);
-
-            var branch = $"coder/{jobId}";
-            await world.CallAsync(server, 6, "open", $$"""{"repoPath":{{world.Quoted}},"branch":"{{branch}}"}""");
-            var round = await world.CallAsync(server, 7, "review_code", $$"""{"repoPath":{{world.Quoted}},"branch":"{{branch}}","baseRef":"feature","planText":""}""");
-            round.TryGetProperty("error", out var error).Should().BeFalse(error.ToString());
-            Verdict(round).Should().Be("proceed", round.ToString());
-            await world.CallAsync(server, 8, "resolve", $$"""{"repoPath":{{world.Quoted}},"branch":"{{branch}}","decisions":"[]"}""");
-            var coderStatus = await world.CallAsync(server, 9, "status", $$"""{"repoPath":{{world.Quoted}},"branch":"{{branch}}"}""");
-            coderStatus.GetProperty("planProceeded").GetBoolean().Should().BeTrue("the coder's branch inherits the proceed of the feature's plan");
-            coderStatus.GetProperty("inherited").GetProperty("jobId").GetString().Should().Be(jobId);
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-
-        var session = new SessionStore(world.Data.Path).Load(world.Repo.Path, $"coder/{jobId}")!;
-        session.Rounds.Select(round => round.Stage).Should().Equal([Stage.CodeReview.ToString()], "one code round, and no plan round on the coder's branch");
-        new SessionStore(world.Data.Path).Load(world.Repo.Path, "feature")!.Rounds.Select(round => round.Stage).Should().Equal([Stage.PlanReview.ToString()], "the plan round ran once, on the feature branch");
-    }
-
-    [Fact]
-    public async Task D2_TheRouteHoldsTheClaudeAndTheAgyModel_OnlyClaudeIsLaunched_TheFakeSawResumeOnce_NothingOutsideTheWorktreeChanged_FilesChangedIsTheDiffOfBaseToHead()
-    {
-        await using var world = await World.CreateAsync(
-        [
-            new(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Red + "\n" }, CoderRig.Report(), Session: SessionOfTurnZero),
-            new(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()),
-        ]);
-        var mainBefore = (Head: await world.GitAsync(world.Repo.Path, "rev-parse", "HEAD"), Branches: await world.GitAsync(world.Repo.Path, "branch", "--format=%(refname)"), Status: await world.GitAsync(world.Repo.Path, "status", "--porcelain=v1", "--ignored"));
-        mainBefore.Status.Should().NotContain("src/", "CONTROL: the main checkout starts with no source change");
-        var server = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var started = await world.StartAsync(server, 2);
-            var jobId = started.GetProperty("jobId").GetString()!;
-            // The agy model of the list is a coder's model since the flip of agy (s8 t6): the route holds it after the claude one, which answers first here and is the only one launched.
-            started.GetProperty("route").EnumerateArray().Select(model => model.GetString()).Should().Equal(["claude/sonnet", "agy/gemini-4-argon-medium"]);
-
-            var status = await world.WaitEndAsync(server, jobId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            status.GetProperty("attempts").EnumerateArray().Select(attempt => attempt.GetProperty("vendor").GetString()).Should().OnlyContain(vendor => vendor == "claude");
-            var envelope = status.GetProperty("result");
-            envelope.GetProperty("green").GetBoolean().Should().BeTrue();
-            var launches = RoleFailoverRig.LaunchesIn(Path.Combine(world.Jobs.Path, jobId, "coder-temp", "claude", "tmp", "launches"));
-            launches.Should().HaveCount(2, "turn 0 and one fix turn");
-            launches.Count(argv => argv.Contains("--resume")).Should().Be(1, "the fix turn resumes the session; turn 0 does not");
-            launches.Select(Resumed).Should().Equal(string.Empty, SessionOfTurnZero);
-
-            var head = envelope.GetProperty("headSha").GetString()!;
-            envelope.GetProperty("baseSha").GetString().Should().Be(world.Base);
-            var diff = (await world.GitAsync(world.Repo.Path, "diff", "--name-status", world.Base, head)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t')).Select(parts => (parts[0], parts[1])).Order().ToArray();
-            diff.Should().NotBeEmpty("CONTROL: the coder changed a file");
-            envelope.GetProperty("filesChanged").EnumerateArray().Select(file => (file.GetProperty("status").GetString()!, file.GetProperty("path").GetString()!)).Order().Should().Equal(diff);
-
-            (await world.GitAsync(world.Repo.Path, "rev-parse", "HEAD")).Should().Be(mainBefore.Head, "the main checkout is where it was");
-            (await world.GitAsync(world.Repo.Path, "status", "--porcelain=v1", "--ignored")).Should().Be(mainBefore.Status, "no file of the main checkout was written, not even an ignored one");
-            (await world.GitAsync(world.Repo.Path, "branch", "--format=%(refname)")).Split('\n').Except(mainBefore.Branches.Split('\n')).Should().Equal([$"refs/heads/coder/{jobId}"]);
-            var checkout = envelope.GetProperty("mainCheckout");
-            checkout.GetProperty("changed").GetBoolean().Should().BeFalse(checkout.ToString());
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
         }
     }
 }

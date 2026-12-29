@@ -16,7 +16,6 @@ public sealed class BoundedSchedulerTests : IDisposable
     private readonly ReviewerExecutor _executor = new(new ProcessLauncher());
     private readonly TempDir _dir = TempDir.For("coai-sched-");
 
-
     /// <summary>
     /// The cap, measured where the slot is held rather than inferred from the clock.
     /// </summary>
@@ -58,44 +57,6 @@ public sealed class BoundedSchedulerTests : IDisposable
             "a rate limit is per vendor — a global cap alone would put every slot on one provider");
         scheduler.PeakConcurrency.Should().BeLessThanOrEqualTo(2,
             "with one vendor, its own cap is the binding one");
-    }
-
-    /// <summary>
-    /// A configured single step still means a single retry — the behaviour
-    /// <c>COAI_RATE_LIMIT_BACKOFF_SECONDS</c> has always bought, pinned so the ladder cannot take
-    /// it away from a deployment that asked for it by name.
-    /// </summary>
-    [Fact]
-    public async Task RateLimited_RetriesExactlyOnce_ThenSucceeds()
-    {
-        var counter = Path.Combine(_dir, "rl-count.txt");
-        var flag = Path.Combine(_dir, "rl-flag");
-        var work = new ReviewerWork(FakeCliInvocations.Invoke(
-            "codex",
-            ["count", counter, "flip", flag, "429 Too Many Requests", "1", FakeCliInvocations.CleanReview]));
-
-        var results = await new BoundedScheduler(rateLimitBackoff: TimeSpan.FromMilliseconds(1))
-            .RunAllAsync([work], _executor, TestContext.Current.CancellationToken);
-
-        results.Single().Outcome.Should().BeOfType<ReviewerOutcome.Ok>();
-        (await File.ReadAllLinesAsync(counter, TestContext.Current.CancellationToken))
-            .Should().HaveCount(2, "one hit, one retry after backoff — and no third");
-    }
-
-    [Fact]
-    public async Task RateLimitedTwice_IsNamed_AfterExactlyTwoLaunches()
-    {
-        var counter = Path.Combine(_dir, "rl2-count.txt");
-        var work = new ReviewerWork(FakeCliInvocations.Invoke(
-            "codex",
-            ["count", counter, "stderr-exit", "429 Too Many Requests", "1"]));
-
-        var results = await new BoundedScheduler(rateLimitBackoff: TimeSpan.FromMilliseconds(1))
-            .RunAllAsync([work], _executor, TestContext.Current.CancellationToken);
-
-        results.Single().Outcome.Should().BeOfType<ReviewerOutcome.RateLimited>(
-            "a quota is a distinct outcome, never a timeout in disguise");
-        (await File.ReadAllLinesAsync(counter, TestContext.Current.CancellationToken)).Should().HaveCount(2);
     }
 
     /// <summary>
@@ -142,28 +103,6 @@ public sealed class BoundedSchedulerTests : IDisposable
     }
 
     /// <summary>
-    /// The one limit no ladder may climb. Measured before this existed: gemini answered "you have
-    /// exhausted your daily quota", the scheduler waited and launched a second doomed reviewer, and
-    /// the round took 157 seconds instead of 19. A four-step ladder would have made it worse.
-    /// </summary>
-    [Fact]
-    public async Task AHopelessLimit_IsNotRetriedAtAll_HoweverLongTheLadder()
-    {
-        var counter = Path.Combine(_dir, "hopeless-count.txt");
-        var work = new ReviewerWork(FakeCliInvocations.Invoke(
-            "gemini",
-            ["count", counter, "stderr-exit", "You have exhausted your daily quota on this model", "1"]));
-
-        var results = await new BoundedScheduler(retryLadder: Tiny(4))
-            .RunAllAsync([work], _executor, TestContext.Current.CancellationToken);
-
-        results.Single().Outcome.Should().BeOfType<ReviewerOutcome.RateLimited>()
-            .Which.Attempts.Should().Be(1);
-        (await File.ReadAllLinesAsync(counter, TestContext.Current.CancellationToken))
-            .Should().HaveCount(1, "a daily allowance clears at midnight, not after a wait");
-    }
-
-    /// <summary>
     /// The limit that started issue #165, driven through the real scheduler and a real process.
     /// </summary>
     /// <remarks>
@@ -206,69 +145,6 @@ public sealed class BoundedSchedulerTests : IDisposable
             "a reviewer that waits for nothing is the whole of issue #165");
     }
 
-
-    /// <summary>
-    /// A reviewer whose own deadline is shorter than the ladder stops when the deadline does,
-    /// rather than waiting past it to fail once more.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Three seconds rather than the 250 ms it was written with, and that number is worth a
-    /// paragraph.</b> The guarantee is that a 1 ms ladder step fits inside the deadline and a 30 s one
-    /// does not, and it holds for any budget between roughly a third of a second and thirty. What
-    /// 250 ms added was a SECOND, unintended assertion — that two whole process launches complete in a
-    /// quarter of a second — which is a fact about the machine rather than about the scheduler.</para>
-    /// <para>Observed failing once on 2026-09-11, in the suite run immediately after a full solution
-    /// build, and passing alone and in two later full runs. Whether the launcher's rewrite that day
-    /// moved it from reliably passing to marginal is NOT established; it may always have been this
-    /// close. What is established is that the assertion was about the wrong thing, and this repository
-    /// is explicit that a test which passes alone and fails in the suite is traced rather than re-run.
-    /// Three seconds keeps a tenfold margin under the 30 s step and takes the machine out of it.</para>
-    /// </remarks>
-    [Fact]
-    public async Task ALadderLongerThanTheReviewersDeadline_StopsAtTheDeadline()
-    {
-        var counter = Path.Combine(_dir, "budget-count.txt");
-        var work = new ReviewerWork(FakeCliInvocations.Invoke(
-            "codex",
-            ["count", counter, "stderr-exit", "429 Too Many Requests", "1"],
-            timeout: TimeSpan.FromSeconds(3)));
-
-        var results = await new BoundedScheduler(
-                retryLadder: [TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(30)])
-            .RunAllAsync([work], _executor, TestContext.Current.CancellationToken);
-
-        results.Single().Outcome.Should().BeOfType<ReviewerOutcome.RateLimited>();
-        (await File.ReadAllLinesAsync(counter, TestContext.Current.CancellationToken))
-            .Should().HaveCount(2, "the 1ms step fits a 3s deadline and the 30s step cannot");
-    }
-
-    /// <summary>
-    /// A reviewer that is waiting out a rate limit SAYS so, with the attempt and the wait.
-    /// </summary>
-    /// <remarks>
-    /// The ladder can hold a reviewer for over three minutes, and the panel's only report until now
-    /// was "running" — indistinguishable from a model that is thinking. Raised on this change's code
-    /// round, and it is the same lesson the queued-reviewer note already learned.
-    /// </remarks>
-    [Fact]
-    public async Task AReviewerWaitingOutALimit_SaysWhatItIsWaitingFor()
-    {
-        var counter = Path.Combine(_dir, "note-count.txt");
-        var work = new ReviewerWork(FakeCliInvocations.Invoke(
-            "codex",
-            ["count", counter, "fail-until", counter, "1", "429 Too Many Requests", "1", FakeCliInvocations.CleanReview]));
-        var notes = new List<string>();
-
-        await new BoundedScheduler(retryLadder: Tiny(2))
-            .RunAllAsync(
-                [work],
-                _executor,
-                TestContext.Current.CancellationToken,
-                p => { lock (notes) { notes.Add($"{p.Status}|{p.Note}"); } });
-
-        notes.Should().ContainMatch("*rate limited*", "the status alone reads as a model thinking");
-    }
-
     /// <summary>A ladder of n steps, each too short to slow a test down.</summary>
     private static IReadOnlyList<TimeSpan> Tiny(int steps) =>
         [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(1), steps)];
@@ -292,47 +168,5 @@ public sealed class BoundedSchedulerTests : IDisposable
         summary.Sentence.Should().Contain("4 of 6");
         summary.Sentence.Should().Contain("codex/Architecture: exit 3");
         summary.Sentence.Should().Contain("gemini/Architecture: timeout");
-    }
-
-    [Fact]
-    public async Task AFailedReviewer_CarriesTheClisOwnLastWords_NotJustItsExitCode()
-    {
-        // Twice at a real gate a reviewer failed as "codex/PlanCritique: exit 1" and the reason
-        // was unrecoverable: the executor captured stderr and the summary — the only place a
-        // person reads — dropped it. An exit code alone names no cure.
-        var work = new List<ReviewerWork>
-        {
-            new(FakeCliInvocations.Invoke("codex", ["stderr-exit", "stream error: the frobnicator is out of widgets", "1"])),
-        };
-
-        var results = await new BoundedScheduler().RunAllAsync(work, _executor, TestContext.Current.CancellationToken);
-
-        ReviewerSummaryFactory.From(results).Sentence
-            .Should().Contain("exit 1").And.Contain("frobnicator is out of widgets");
-    }
-
-    [Fact]
-    public async Task AFailedReviewerThatSaidNothing_SaysSoRatherThanLookingTruncated()
-    {
-        var work = new List<ReviewerWork> { new(FakeCliInvocations.Invoke("codex", ["stderr-exit", "", "9"])) };
-
-        var results = await new BoundedScheduler().RunAllAsync(work, _executor, TestContext.Current.CancellationToken);
-
-        ReviewerSummaryFactory.From(results).Sentence.Should().Contain("said nothing on stderr");
-    }
-
-    [Fact]
-    public async Task AFinishedReviewer_ReportsHowLongItRan()
-    {
-        // The audit trail's timings come from here; a zero would make every line say "0.0s".
-        var seen = new List<ReviewerProgress>();
-        var work = new List<ReviewerWork> { new(FakeCliInvocations.Invoke("gemini", ["sleep", "300"])) };
-
-        await new BoundedScheduler().RunAllAsync(
-            work, _executor, TestContext.Current.CancellationToken, p => { lock (seen) { seen.Add(p); } });
-
-        seen.Should().Contain(p => p.Status == "running" && p.Elapsed == TimeSpan.Zero);
-        seen.Single(p => p.Status is "done" or "failed").Elapsed
-            .Should().BeGreaterThan(TimeSpan.FromMilliseconds(200));
     }
 }

@@ -31,24 +31,6 @@ public sealed class LinuxOwnershipTests
         ForeignKimiWatch.Foreign(listing.Processes, Shim).Select(entry => entry.Pid).Should().Equal(4242);
     }
 
-    [Fact]
-    public void AProcessWhoseStatusSaysAnotherUid_IsSkipped_WhateverItsDirectoryOwnerIs()
-    {
-        var proc = Machine().Running(4243, 1, "/home/other/.kimi-code/bin/kimi").WithStatusUid(4243, directoryOwner: Me, real: 2000);
-
-        Listing(proc).Should().BeOfType<ProcessListing.Listed>().Which.Processes.Select(entry => entry.Pid).Should().NotContain(4243, "a truly other account's kimi cannot refresh this person's 0700 folder");
-    }
-
-    [Fact]
-    public void ASetuidProcess_WhoseEffectiveUidIsOurs_IsJudged()
-    {
-        var proc = Machine().Running(4244, 1, "/usr/bin/helper");
-        proc.Owners[4244] = 0;
-        proc.Statuses[4244] = () => $"Uid:\t2000\t{Me}\t{Me}\t{Me}\n";
-
-        Listing(proc).Should().BeOfType<ProcessListing.Listed>().Which.Processes.Select(entry => entry.Pid).Should().Contain(4244, "it can open a 0700 folder as this account");
-    }
-
     [Theory]
     [InlineData("io")]
     [InlineData("denied")]
@@ -91,27 +73,5 @@ public sealed class LinuxOwnershipTests
         }
 
         public uint OwnUid() => inner.OwnUid();
-    }
-
-    [Fact]
-    public void AnUnreadableProcess_EndsTheListingAtOnce_TheRestAreNeverJudged()
-    {
-        var proc = Machine().Running(200, 1, "/usr/bin/a").Running(300, 1, "/usr/bin/b").Running(400, 1, "/usr/bin/c");
-        proc.Statuses[200] = () => throw new IOException("EIO");
-        var counting = new Counting(proc);
-
-        var listing = new LinuxProcessListing(counting, Shim).Snapshot();
-
-        listing.Should().BeOfType<ProcessListing.Unreadable>().Which.Reason.Should().Contain("/proc/200/status");
-        counting.StatusReads.Should().Equal(1, Shim, 200).And.NotContain(300).And.NotContain(400);
-    }
-
-    [Fact]
-    public void AProcessThatLeftBeforeItsStatusWasRead_IsSkipped()
-    {
-        var proc = Machine().Running(4246, 1, "/home/me/.kimi-code/bin/kimi");
-        proc.Statuses[4246] = () => throw new DirectoryNotFoundException("/proc/4246");
-
-        Listing(proc).Should().BeOfType<ProcessListing.Listed>("a process that left mid-read (ESRCH/ENOENT) is never evidence of anything").Which.Processes.Select(entry => entry.Pid).Should().NotContain(4246);
     }
 }

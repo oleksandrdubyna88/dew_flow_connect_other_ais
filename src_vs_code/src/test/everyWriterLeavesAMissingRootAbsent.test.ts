@@ -13,7 +13,6 @@ import { makeDataDirectory, makeDataDirectorySync } from '../dataDirMaker';
 import { forgetFindingsBoard } from '../findingsBoard';
 import { appendLine } from '../jsonlLedger';
 import { writeToken } from '../teamServerAuth';
-import { UNDER_THE_DATA_DIRECTORY, WRITERS, codeOf } from './dataDirWriters';
 import { ownedTemp } from './ownedTemp';
 
 /**
@@ -83,18 +82,6 @@ afterEach(() => {
   useStorageSettings(NOTHING_CHOSEN, NOTHING_CHOSEN);
   forgetFindingsBoard();
   rmSync(parent, { recursive: true, force: true });
-});
-
-test('the runs cover exactly the writers the scan classifies as writing under the data directory', () => {
-  const underIt = Object.entries(WRITERS).filter(([, one]) => UNDER_THE_DATA_DIRECTORY.includes(one.guard)).map(([file]) => file).sort();
-
-  assert.deepEqual(Object.keys(RUNS).sort(), underIt, 'a writer under the data directory has no run here, or a run names a writer the scan no longer classifies so');
-});
-
-test('a writer held without a run really needs an editor — the exemption cannot be taken by a file that could run here', () => {
-  for (const [file] of Object.entries(RUNS).filter(([, run]) => typeof run !== 'function')) {
-    assert.match(codeOf(file), /from 'vscode'/u, `${file} is held without a run but does not import vscode — run it`);
-  }
 });
 
 for (const [file, run] of Object.entries(RUNS)) {

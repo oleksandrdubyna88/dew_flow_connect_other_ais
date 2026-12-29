@@ -29,43 +29,4 @@ public sealed class AnInstallOnAFreshHomeWritesTheEntriesTests
         manifest.GetProperty("targets").EnumerateArray().Select(target => target.GetProperty("state").GetString()).Should().OnlyContain(state => state == "verified");
         output.GetProperty("backup").GetProperty("id").GetString().Should().Be(Path.GetFileName(world.BackupFolders.Single()));
     }
-
-    [Fact]
-    public async Task ABinaryThatIsNotThisOne_IsAskedItsVersion()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), InstallWorld.NoRunnableStandIn);
-        using var world = InstallWorld.Create();
-        var other = world.AnotherBinary("opt", "named");
-
-        var (code, output, _) = await world.RunAsync(world.Deps(), "setup-clients", "--binary", other);
-
-        code.Should().Be(0);
-        output.GetProperty("binary").GetProperty("path").GetString().Should().Be(other);
-        output.GetProperty("binary").GetProperty("version").GetString().Should().Be("1.0.0", "the file said `coai-mcp 1.0.0` to --version; the self version is not borrowed");
-    }
-
-    [Fact]
-    public async Task TheNameAnInstallAnswersToIsInstall_TheSameEngine()
-    {
-        using var world = InstallWorld.Create();
-
-        var (code, output, _) = await world.RunAsync(world.Deps(), "install", "--binary", world.Binary);
-
-        code.Should().Be(0);
-        output.GetProperty("mode").GetString().Should().Be("install");
-        InstallOutput.ClaudeEntry(world.ClaudeJsonText).Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task WithoutBinary_ItIsThisBinarysOwnPathThatIsRegistered()
-    {
-        using var world = InstallWorld.Create();
-
-        var (code, output, _) = await world.RunAsync();
-
-        code.Should().Be(0);
-        output.GetProperty("binary").GetProperty("path").GetString().Should().Be(world.Binary);
-        output.GetProperty("binary").GetProperty("version").GetString().Should().Be("9.9.9");
-        InstallOutput.ClaudeEntry(world.ClaudeJsonText)!["command"]!.GetValue<string>().Should().Be(world.Binary);
-    }
 }

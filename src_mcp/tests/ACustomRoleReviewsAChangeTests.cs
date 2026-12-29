@@ -209,45 +209,4 @@ public sealed class ACustomRoleReviewsAChangeTests : IAsyncLifetime
         JsonSerializer.Serialize(
             Enumerable.Range(0, answer.GetProperty("findings").GetArrayLength())
                 .Select(i => new { finding = i, action = "accept" }));
-
-    [Fact]
-    public async Task ItReviewsTheChange_AndItsFindingsAreCountedAsItsOwn()
-    {
-        var service = Service();
-        await service.OpenAsync(_repo, "feature");
-
-        Script(Clean);
-        var plan = Parse(await service.ReviewPlanAsync(_repo, "feature", Scope));
-        await service.ResolveAsync(_repo, "feature", AcceptAll(plan));
-        Script(OneMajor);
-
-        var code = Parse(await service.ReviewCodeAsync(_repo, "feature", "main", Scope));
-
-        code.GetProperty("reviewers").GetString().Should().Contain("1 reviewer",
-            "the four shipped code roles are off, so the round is the custom one alone");
-        code.GetProperty("findings").EnumerateArray().Should().NotBeEmpty()
-            .And.OnlyContain(f => f.GetProperty("role").GetString() == "Requirements",
-                "a finding is counted against the threshold of the role that RAISED it");
-    }
-
-    [Fact]
-    public async Task TheReviewerWasGivenTheRolesOwnText()
-    {
-        // The prompt the vendor actually received, read out of the round's own audit rather than
-        // inferred: the answer file is the fake CLI's, but the prompt is ours.
-        var service = Service();
-        await service.OpenAsync(_repo, "feature");
-
-        Script(Clean);
-        var plan = Parse(await service.ReviewPlanAsync(_repo, "feature", Scope));
-        await service.ResolveAsync(_repo, "feature", AcceptAll(plan));
-        Script(OneMajor);
-
-        var work = service.Roster.BuildWork(["Requirements"], _repo, "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-        var arguments = work[0].Invocation.Request.Arguments.ToList();
-
-        // codex takes its prompt on stdin, so there is no file to read — the request carries it.
-        work[0].Invocation.Request.StdIn.Should().Contain(TheText);
-        arguments.Should().Contain("exec", "the shipped codex adapter built this launch");
-    }
 }

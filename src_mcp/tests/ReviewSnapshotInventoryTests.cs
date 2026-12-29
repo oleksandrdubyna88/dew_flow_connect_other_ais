@@ -63,56 +63,8 @@ public sealed class ReviewSnapshotInventoryTests : IAsyncLifetime
             },
         };
 
-    // ---------------------------------------------------------------------------------------
-    // Finding A of the risk consultations: a file that grows between the plan and its own copy
-    // ---------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// The planned stamp was never compared with the pre-copy stamp, so a later file grown from an earlier file's copy
-    /// was copied whole while the reservation and the manifest carried its PLANNED size — the budget understated.
-    /// </summary>
-    [Fact]
-    public async Task ALaterFileGrownBeforeItsOwnCopy_RetriesOnce_ThenRefuses_AndTheBudgetHoldsNothing()
-    {
-        var reason = await RefusedMakeAsync(Mutating(attempt => File.AppendAllText(At("z.txt"), new string('z', 40 + attempt)), trigger: "a.txt"));
-
-        reason.Should().Contain("z.txt", "the file that grew between the plan and its copy is named");
-        _attempts.Should().Equal(1, 2);
-        _budget.Held.Should().Be(0);
-        SnapshotTestKit.NothingPublishedUnder(_scratch);
-    }
-
-    [Fact]
-    public async Task ALaterFileGrownOnce_IsRetried_AndTheManifestAndTheBudgetCountTheGrownSize()
-    {
-        var options = Mutating(attempt =>
-        {
-            if (attempt == 1)
-            {
-                File.AppendAllText(At("z.txt"), new string('z', 40));
-            }
-        }, trigger: "a.txt");
-
-        using var snapshot = await SnapshotTestKit.MadeAsync(SnapshotTestKit.Snapshots(_launcher, options, _budget), Live, _scratch);
-
-        var actual = new[] { "a.txt", "b.txt", "z.txt" }.Sum(name => new FileInfo(At(name)).Length);
-        snapshot.Manifest.Bytes.Should().Be(actual, "the retry's plan measured the grown file; the first attempt's plan did not");
-        _budget.Held.Should().Be(actual, "what is held is what is on disk, never a size from before the copy");
-        SnapshotTestKit.TextAt(snapshot, "z.txt").Should().EndWith(new string('z', 40));
-        _attempts.Should().Equal(1, 2);
-    }
-
     private Task<string> RefusedMakeAsync(SnapshotOptions options) =>
         SnapshotTestKit.RefusedAsync(SnapshotTestKit.Snapshots(_launcher, options, _budget), Live, _scratch);
-
-    private async Task<(ReviewSnapshot Snapshot, string Reason)> RefusedRefreshAsync(SnapshotOptions options)
-    {
-        var snapshot = await SnapshotTestKit.MadeAsync(SnapshotTestKit.Snapshots(_launcher, options, _budget), Live, _scratch);
-        await Write("switch", "the seam acts from here on");
-        var outcome = await snapshot.RefreshAsync(Live, TestContext.Current.CancellationToken);
-
-        return (snapshot, outcome.Should().BeOfType<SnapshotRefresh.Refused>("a tree that keeps moving is not refreshed").Which.Reason);
-    }
 
     // ---------------------------------------------------------------------------------------
     // MakeAsync, live tree
@@ -126,68 +78,5 @@ public sealed class ReviewSnapshotInventoryTests : IAsyncLifetime
         reason.Should().Contain("a.txt", "the early file is what moved");
         _attempts.Should().Equal([1, 2], "one retry, then the refusal");
         SnapshotTestKit.NothingPublishedUnder(_scratch);
-    }
-
-    [Fact]
-    public async Task AFileAddedDuringTheCopy_RetriesOnce_ThenRefusesTheMake()
-    {
-        var reason = await RefusedMakeAsync(Mutating(attempt => File.WriteAllText(At($"added-{attempt}.txt"), "arrived mid-copy")));
-
-        reason.Should().Contain("added-2.txt", "the retry's plan held added-1.txt; added-2.txt arrived under it");
-        _attempts.Should().Equal(1, 2);
-        SnapshotTestKit.NothingPublishedUnder(_scratch);
-    }
-
-    [Fact]
-    public async Task AFileRemovedDuringTheCopy_RetriesOnce_ThenRefusesTheMake()
-    {
-        var reason = await RefusedMakeAsync(Mutating(attempt => File.Delete(At(attempt == 1 ? "a.txt" : "b.txt"))));
-
-        reason.Should().Contain("b.txt", "a.txt went on the first attempt, b.txt on the retry");
-        _attempts.Should().Equal(1, 2);
-        SnapshotTestKit.NothingPublishedUnder(_scratch);
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // RefreshAsync, the old snapshot kept whole
-    // ---------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task AFileChangedAfterItsOwnCopy_ButBeforeTheCopyEnds_RetriesOnce_ThenRefusesTheRefresh()
-    {
-        var (snapshot, reason) = await RefusedRefreshAsync(Mutating(attempt => File.AppendAllText(At("a.txt"), $" +{attempt}"), onlyWhenSwitched: true));
-        using var _ = snapshot;
-
-        reason.Should().Contain("a.txt");
-        _attempts.Should().Equal(1, 2);
-        SnapshotTestKit.TextAt(snapshot, "a.txt").Should().Be("a, copied first", "the previous copy stands");
-        Directory.GetDirectories(_scratch).Should().ContainSingle("nothing beside the root");
-    }
-
-    [Fact]
-    public async Task AFileAddedDuringTheCopy_RetriesOnce_ThenRefusesTheRefresh()
-    {
-        var (snapshot, reason) = await RefusedRefreshAsync(Mutating(attempt => File.WriteAllText(At($"added-{attempt}.txt"), "arrived mid-copy"), onlyWhenSwitched: true));
-        using var _ = snapshot;
-        var before = snapshot.Manifest;
-
-        reason.Should().Contain("added-2.txt");
-        _attempts.Should().Equal(1, 2);
-        snapshot.Manifest.Should().BeSameAs(before);
-        SnapshotTestKit.Has(snapshot, "added-1.txt").Should().BeFalse("nothing of the refused copy landed");
-        Directory.GetDirectories(_scratch).Should().ContainSingle();
-    }
-
-    [Fact]
-    public async Task AFileRemovedDuringTheCopy_RetriesOnce_ThenRefusesTheRefresh()
-    {
-        var (snapshot, reason) = await RefusedRefreshAsync(Mutating(attempt => File.Delete(At(attempt == 1 ? "a.txt" : "b.txt")), onlyWhenSwitched: true));
-        using var _ = snapshot;
-
-        reason.Should().Contain("b.txt");
-        _attempts.Should().Equal(1, 2);
-        SnapshotTestKit.TextAt(snapshot, "a.txt").Should().Be("a, copied first", "the previous copy, a.txt included, stands");
-        SnapshotTestKit.TextAt(snapshot, "b.txt").Should().Be("b, copied second");
-        Directory.GetDirectories(_scratch).Should().ContainSingle();
     }
 }

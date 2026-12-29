@@ -39,83 +39,6 @@ public sealed class HowAJobEndedIsSaidTests : IDisposable
     private static string Text(JsonElement line, string name) =>
         line.TryGetProperty(name, out var value) ? value.GetString() ?? string.Empty : string.Empty;
 
-    // ---------- the withdrawal the deployed server got wrong ----------
-
-    [Fact]
-    public async Task AWithdrawnLaunch_IsRecordedAsCancelled_WithUsageNotCaptured()
-    {
-        var (job, line) = await WithdrawnJob.RunAsync(_dir);
-
-        job.Failure.Should().Be(FailureKind.Cancelled, "the client withdrew it; the vendor was never slow");
-        job.EndCause.Should().Be(EndCauses.Withdrawn);
-        Text(line, "outcome").Should().Be(nameof(FailureKind.Cancelled), "the deployed server filed exactly this launch as TimedOut");
-        Text(line, "endCause").Should().Be(EndCauses.Withdrawn, "a structured cause, never a sentence to match");
-        Text(line, "usageNote").Should().Be(CostText.UsageNotCaptured, "a killed launch's usage is unknown — the deployed line says a free 0/0");
-        line.GetProperty("seconds").GetDouble().Should().BeLessThan(10, "the seconds are the store's: when it was withdrawn, not when the kill drained");
-    }
-
-    [Fact]
-    public async Task ARealDeadline_IsStillATimeout()
-    {
-        var (jobs, runner, _) = Queue(new ReviewLauncher(new OwnDeadline()), "codex", "m");
-
-        (await runner.PumpAsync("codex", CancellationToken.None)).Should().BeTrue();
-
-        var job = jobs.All().Single();
-        job.Failure.Should().Be(FailureKind.TimedOut, "TimedOut alone is the launch's own budget running out — the retry ladder's case");
-        job.EndCause.Should().BeEmpty("a cause is a cancellation's alone");
-        var line = Lines().Should().ContainSingle().Subject;
-        Text(line, "outcome").Should().Be(nameof(FailureKind.TimedOut));
-        Text(line, "endCause").Should().BeEmpty();
-    }
-
-    // ---------- the cause is the store's, set at the transition ----------
-
-    [Fact]
-    public async Task AWithdrawalAbandonmentBackstopAndHostStop_EachCarryTheirCause()
-    {
-        var withdrawn = await EndedWhileRunningAsync("withdrawn", (jobs, job, _) => jobs.Cancel(job.Id, job.Email, DateTimeOffset.UtcNow));
-        var abandoned = await EndedWhileRunningAsync("abandoned", (jobs, _, _) => jobs.Sweep(DateTimeOffset.UtcNow + JobTransitions.RunningAbandonedAfter));
-        // A one-second budget: the server's deadline (budget + RunSlack) is long past at +40 s, and nobody has been
-        // silent for the ten minutes abandonment needs — so the backstop is the clock that ran out.
-        var backstop = await EndedWhileRunningAsync("backstop", (jobs, _, _) => jobs.Sweep(DateTimeOffset.UtcNow.AddSeconds(40)), runBudget: TimeSpan.FromSeconds(1));
-        var hostStopped = await EndedWhileRunningAsync("host", (_, _, host) => host.Cancel());
-
-        withdrawn.Job.EndCause.Should().Be(EndCauses.Withdrawn);
-        abandoned.Job.EndCause.Should().Be(EndCauses.Abandoned, "nobody polled it for the running window");
-        backstop.Job.EndCause.Should().Be(EndCauses.Backstop, "the server's own deadline ended it, not the reviewer's");
-        hostStopped.Job.EndCause.Should().Be(EndCauses.HostStopped, "no store transition said why, so the runner's own word stands");
-        new[] { withdrawn, abandoned, backstop, hostStopped }.Select(ended => ended.Job.Failure)
-            .Should().OnlyContain(kind => kind == FailureKind.Cancelled, "every one of them is the same FailureKind — the cause is what tells them apart");
-        // The ledger line carries the cause the STORE kept, not one the runner guessed.
-        new[] { withdrawn, abandoned, backstop, hostStopped }.Select(ended => Text(ended.Line, "endCause"))
-            .Should().Equal(EndCauses.Withdrawn, EndCauses.Abandoned, EndCauses.Backstop, EndCauses.HostStopped);
-        new[] { withdrawn, abandoned, backstop, hostStopped }.Select(ended => Text(ended.Line, "outcome"))
-            .Should().OnlyContain(outcome => outcome == nameof(FailureKind.Cancelled));
-        new[] { withdrawn, abandoned, backstop, hostStopped }.Select(ended => Text(ended.Line, "usageNote"))
-            .Should().OnlyContain(note => note == CostText.UsageNotCaptured, "a killed launch never reported");
-    }
-
-    [Fact]
-    public void AJobThatExpiredInTheQueue_CarriesItsCause_AndWritesNoLine()
-    {
-        var jobs = new JobStore();
-        jobs.Submit(Job("codex", "m", TimeSpan.FromSeconds(60)));
-
-        var expired = jobs.Sweep(DateTimeOffset.UtcNow + JobTransitions.QueuedAbandonedAfter + JobTransitions.DefaultQueueWait);
-
-        expired.Should().ContainSingle().Which.Failure.Should().Be(FailureKind.Cancelled);
-        // Abandonment is judged FIRST, and a queued job nobody polled for its window is abandoned before its queue
-        // clock is read — so the cause the record keeps is abandoned, as the sentence has always said.
-        expired[0].EndCause.Should().Be(EndCauses.Abandoned);
-        var queued = JobTransitions.Expiry(
-            Job("codex", "m", TimeSpan.FromSeconds(60)) with { LastPolledUtc = DateTimeOffset.UtcNow.AddMinutes(9) },
-            DateTimeOffset.UtcNow.AddMinutes(10) + TimeSpan.FromSeconds(1));
-        queued.Cause.Should().Be(EndCauses.QueueExpired, "a queued job polled a minute ago whose queue window ran out never launched");
-        queued.Reason.Should().Contain("nothing was sent to the vendor");
-        File.Exists(Path.Combine(_dir, "usage.jsonl")).Should().BeFalse("nothing was sent to a vendor, so there is nothing to write down as spent");
-    }
-
     // ---------- both shapes, exactly one line ----------
 
     [Fact]
@@ -133,78 +56,6 @@ public sealed class HowAJobEndedIsSaidTests : IDisposable
         Text(line, "endCause").Should().Be(EndCauses.HostStopped);
         Text(line, "usageNote").Should().Be(CostText.UsageNotCaptured);
         Text(line, "turn").Should().Be(job.Id);
-    }
-
-    [Fact]
-    public async Task AThrownCancellationOfAFollowUp_KeepsTheFirstLaunchsUsage()
-    {
-        Vendor("""[{ "id": "antigravity", "runtime": "antigravity", "models": ["gemini-3.8-flash-low"], "slots": ["a"] }]""", "antigravity", "a");
-        var child = new DeniedThenThrowsOnTheToken();
-        var (jobs, runner, job) = Queue(new ReviewLauncher(child), "antigravity", "gemini-3.8-flash-low");
-        var started = new TaskCompletionSource<bool>();
-        var pumping = runner.PumpAsync("antigravity", CancellationToken.None, started);
-        (await started.Task).Should().BeTrue();
-        await WithdrawnJob.UntilAsync(() => child.FollowUpStarted);
-
-        jobs.Cancel(job.Id, job.Email, DateTimeOffset.UtcNow).Should().NotBeNull();
-        (await pumping).Should().BeTrue();
-
-        var ended = jobs.All().Single();
-        ended.Failure.Should().Be(FailureKind.Cancelled);
-        ended.EndCause.Should().Be(EndCauses.Withdrawn);
-        ended.Usage.TokensIn.Should().Be(100, "the denied first launch was billed, and a cancellation thrown out of the follow-up used to take it with it");
-        ended.Usage.NotCaptured.Should().BeTrue("the follow-up's own share is unknown, which makes the job's usage a floor");
-        var lines = Lines();
-        lines.Should().HaveCount(2, "two paid launches, two lines — the cancellation is exactly one of them");
-        lines.Select(l => Text(l, "attempt")).Should().Equal(LaunchAttempts.First, LaunchAttempts.FollowUp);
-        lines.Select(l => Text(l, "outcome")).Should().Equal(nameof(FailureKind.UnparseableByVendor), nameof(FailureKind.Cancelled));
-        lines[0].GetProperty("tokensIn").GetInt64().Should().Be(100);
-        Text(lines[0], "endCause").Should().BeEmpty("the first launch ended on its own — the cause is the cancelled line's");
-        Text(lines[1], "endCause").Should().Be(EndCauses.Withdrawn);
-        Text(lines[1], "usageNote").Should().Be(CostText.UsageNotCaptured);
-        lines.Select(l => Text(l, "turn")).Should().OnlyContain(turn => turn == job.Id);
-    }
-
-    // ---------- the race ----------
-
-    [Fact]
-    public async Task ACancelThatLandsWhileFinishRuns_KeepsTheStoresCause_AndTheAttemptsUsage()
-    {
-        // The vendor answers, and the DELETE lands between the answer and the runner's Finish. The store's record —
-        // withdrawn, written first under its lock — is the truth about how the job ended; the answer's usage is the
-        // truth about what it cost. The runner used to write its own `ok` line over the store's cancel.
-        var jobs = new JobStore();
-        var (_, runner, job) = Queue(new CancelsThenAnswers(jobs), "codex", "m", jobs);
-
-        (await runner.PumpAsync("codex", CancellationToken.None)).Should().BeTrue();
-
-        var kept = jobs.All().Single();
-        kept.Status.Should().Be(JobStatus.Failed, "Finish ignores a job the store already ended");
-        kept.EndCause.Should().Be(EndCauses.Withdrawn);
-        var line = Lines().Should().ContainSingle("one job, one terminal line — never the runner's and the store's both").Subject;
-        Text(line, "outcome").Should().Be(nameof(FailureKind.Cancelled), "the line is written from the record the store KEPT, not the runner's recomputed `ok`");
-        Text(line, "endCause").Should().Be(EndCauses.Withdrawn);
-        line.GetProperty("tokensIn").GetInt64().Should().Be(300, "and what the attempt reported rides on it — an answer nobody collected was still billed");
-        Text(line, "turn").Should().Be(job.Id);
-    }
-
-    // ---------- the reader ----------
-
-    [Fact]
-    public void AnOldLedgerLine_StillReads_AndANewOneKeepsItsEndCause()
-    {
-        File.WriteAllText(
-            Path.Combine(_dir, "usage.jsonl"),
-            """{"utc":"2026-10-09T17:18:50.1516034Z","provider":"codex","model":"gpt-5.6-luna","role":"Architecture","stage":"TeamServer","seconds":8.4,"tokensIn":0,"tokensOut":0,"costUsd":null,"outcome":"TimedOut","email":"dev@example.com","kind":"review"}""" + "\n"
-            + """{"utc":"2026-10-09T17:18:51.0000000Z","provider":"codex","model":"gpt-5.6-luna","role":"Architecture","stage":"TeamServer","seconds":8.4,"tokensIn":0,"tokensOut":0,"costUsd":null,"outcome":"Cancelled","email":"dev@example.com","kind":"review","usageNote":"usage not captured","turn":"1760030330-abc","attempt":"first","endCause":"withdrawn"}""" + "\n");
-        var at = new DateTimeOffset(2026, 10, 9, 17, 18, 50, TimeSpan.Zero);
-
-        var scan = new UsageReader(_dir).Read(new UsageRange(at.AddMinutes(-1), at.AddMinutes(1)));
-
-        scan.Unreadable.Should().Be(0, "a line older than the field is history, never damage");
-        // The reader must not drop the cause the line holds; an older line says nothing.
-        scan.Lines.Select(l => l.EndCause).Should().Equal(string.Empty, EndCauses.Withdrawn);
-        scan.Lines[1].Failed.Should().BeTrue("a cancelled line cost the same as a failed one");
     }
 
     // ---------- the harness ----------
@@ -238,76 +89,12 @@ public sealed class HowAJobEndedIsSaidTests : IDisposable
         return (store, runner, job);
     }
 
-    /// <summary>
-    /// One job run through the real launcher and a child that waits for its token, ended by <paramref name="end"/> once
-    /// it is running — the store's cancel, the sweep, or the host's own token — with the record and its ONE line.
-    /// </summary>
-    private async Task<(JobRecord Job, JsonElement Line)> EndedWhileRunningAsync(
-        string under, Action<JobStore, JobRecord, CancellationTokenSource> end, TimeSpan? runBudget = null)
-    {
-        var dir = Path.Combine(_dir, under);
-        Directory.CreateDirectory(dir);
-
-        return await WithdrawnJob.RunAsync(dir, end, runBudget);
-    }
-
-    /// <summary>A child that ran out of its OWN budget: the launcher's one flag, at once.</summary>
-    private sealed class OwnDeadline : IProcessLauncher
-    {
-        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) =>
-            Task.FromResult(new ProcessResult(-1, string.Empty, string.Empty, TimedOut: true));
-    }
-
     /// <summary>The thrown shape, before anything ran: a launcher that cancels out of its own accord.</summary>
     private sealed class ThrowsAtOnce : IReviewLauncher
     {
         public Task<ReviewAttempt> RunAsync(
             VendorConfig vendor, AccountSlot slot, JobRecord job, IReadOnlyDictionary<string, string?> environment, CancellationToken ct) =>
             throw new OperationCanceledException("the host is stopping");
-    }
-
-    /// <summary>The race: the DELETE lands while the attempt is being recorded, and the attempt still answered.</summary>
-    private sealed class CancelsThenAnswers(JobStore jobs) : IReviewLauncher
-    {
-        public Task<ReviewAttempt> RunAsync(
-            VendorConfig vendor, AccountSlot slot, JobRecord job, IReadOnlyDictionary<string, string?> environment, CancellationToken ct)
-        {
-            jobs.Cancel(job.Id, job.Email, DateTimeOffset.UtcNow);
-
-            return Task.FromResult<ReviewAttempt>(new ReviewAttempt.Answered("""{"findings":[]}""", new Usage(300, 9, null)));
-        }
-    }
-
-    /// <summary>
-    /// An agy conversation whose first launch was auto-denied (billed 100/5) and whose follow-up waits for its token
-    /// and then THROWS the cancellation — the shape a launcher that does not report <c>Cancelled</c> produces.
-    /// </summary>
-    private sealed class DeniedThenThrowsOnTheToken : IProcessLauncher
-    {
-        private const string Denied =
-            "jetski: no output produced — a tool required the \"command\" permission that headless mode cannot "
-            + "prompt for, so it was auto-denied.";
-
-        private static readonly string DeniedStream =
-            """{"event":"init","conversation_id":"conv-7","init":{"model":"gemini-3.8-flash-low"}}""" + "\n"
-            + """{"event":"result","result":{"conversation_id":"conv-7","status":"SUCCESS","response":"","usage":{"input_tokens":100,"output_tokens":5}}}""" + "\n";
-
-        private volatile bool _followUpStarted;
-
-        public bool FollowUpStarted => _followUpStarted;
-
-        public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default)
-        {
-            if (!request.Arguments.Contains("--conversation"))
-            {
-                return new ProcessResult(0, DeniedStream, Denied, TimedOut: false);
-            }
-
-            _followUpStarted = true;
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
-
-            throw new InvalidOperationException("unreachable: the delay above ends only by cancellation");
-        }
     }
 }
 

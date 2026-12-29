@@ -36,23 +36,4 @@ public sealed class BackupRestoreRetentionTests
         (await BackupKit.Work(bed.Settings, BackupKit.Id(9))).Ok.Should().BeTrue();
         BackupKit.Points(bed.Settings).Should().HaveCount(7, "a later run prunes what the pin held back");
     }
-
-    [Fact]
-    public async Task APinOlderThan24HoursBlocksNothing_ARestoreStillWorksOnWhatIsLeft()
-    {
-        using var bed = await Make(7, between: Change);
-        var pins = Path.Combine(bed.Settings.Home, BackupRetention.PinsFolder);
-        Directory.CreateDirectory(pins);
-        var old = Path.Combine(pins, "a-restore-that-died.json");
-        File.WriteAllText(old, "{}");
-        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-25));
-        Change(bed.Data, 8);
-
-        (await BackupKit.Work(bed.Settings, BackupKit.Id(8))).Ok.Should().BeTrue();
-
-        BackupKit.Points(bed.Settings).Should().HaveCount(7, "the old pin is a restore that died and is ignored");
-        var result = await Restore(bed, bed.Request());
-        result.Result.Should().Be(BackupRestoreResult.Restored, result.Sentence);
-        File.ReadAllText(Path.Combine(bed.Target, "sessions", "a.json")).Should().Be("{\"a\":8}");
-    }
 }

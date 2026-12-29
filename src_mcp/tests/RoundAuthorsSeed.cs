@@ -86,41 +86,6 @@ internal static class RoundAuthorsSeed
             [.. accept.Select(at => DecisionAt.Accept(all, at)!), .. reject.Select(at => DecisionAt.Reject(all, at, "no")!)]);
     }
 
-    /// <summary>The index of a schema step found by its CONTENT, never a literal — <c>Schema.TheRoundsSize</c>, <c>ThePlanSource</c>, <c>TheRoundsAuthors</c>.</summary>
-    public static int StepIndex(string step)
-    {
-        var at = Array.IndexOf(Schema.Steps, step);
-        if (at < 0)
-        {
-            throw new InvalidOperationException("the step is not in Schema.Steps");
-        }
-
-        return at;
-    }
-
-    /// <summary>
-    /// A database stopped BEFORE schema step <paramref name="stopBefore"/> (an index into <c>Schema.Steps</c>), with <paramref name="sql"/>
-    /// run on it — the <c>RoundCountsCliScenarioTests</c> shape. Its <c>user_version</c> is the number of steps that ran.
-    /// </summary>
-    public static void OlderFile(string dataDir, int stopBefore, string sql)
-    {
-        using (var make = new SqliteConnection($"Data Source={Path.Combine(dataDir, RoundsDb.FileName)};Pooling=False"))
-        {
-            make.Open();
-            using var run = make.CreateCommand();
-            run.CommandText = string.Join(";\n", Schema.Steps[..stopBefore]) + $"; PRAGMA user_version={stopBefore};" + sql;
-            run.ExecuteNonQuery();
-        }
-
-        SqliteConnection.ClearAllPools();
-    }
-
-    /// <summary>A session row and one code round with one reviewer, as hand SQL an older file needs.</summary>
-    public static string OlderRound(string session, string repo, string branch, DateTime started, string reviewerColumns = "", string reviewerValues = "") =>
-        $"INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ('{session}', '{repo}', '{branch}', '{Stamp(started)}');"
-        + $"INSERT INTO rounds (id, session_id, stage, number, status, verdict, started_utc, completed_utc) VALUES (1, '{session}', 'CodeReview', 1, 'done', 'proceed', '{Stamp(started)}', '{Stamp(started.AddMinutes(1))}');"
-        + $"INSERT INTO reviewers (round_id, provider, role, status{reviewerColumns}) VALUES (1, 'codex', 'Architecture', 'done'{reviewerValues});";
-
     /// <summary>Sets a column of every row of a table by raw SQL — for the one case a writer refuses to write (a malformed stored state).</summary>
     public static void Raw(string dataDir, string sql)
     {

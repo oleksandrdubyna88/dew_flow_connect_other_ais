@@ -35,16 +35,6 @@ internal sealed class VibeQuestionRowFixture(TempDir dir, ProcessLauncher launch
         }
     }
 
-    /// <summary>A folder whose <c>.git</c> is a FILE pointing nowhere: a candidate git does not confirm as a work tree.</summary>
-    public static string BrokenCheckout(string at)
-    {
-        Directory.CreateDirectory(at);
-        File.WriteAllText(Path.Combine(at, ".git"), "gitdir: /nowhere\n");
-        File.WriteAllText(Path.Combine(at, "lost.txt"), "unreachable");
-
-        return at;
-    }
-
     public PanelService ServiceFor(PlayedVibe vibe, string homesRoot, string model, params string[] roots) => new(
         new PanelSettings
         {

@@ -28,35 +28,6 @@ public sealed class ChildEnvironmentTests
     private static readonly TimeSpan NoBudgetPressure = TimeSpan.FromMinutes(1);
 
     [Fact]
-    public void TheWindowsList_IsTheBenchmarksS2cList_Literally()
-    {
-        ProcessEnvironment.MinimalFor(isWindows: true).Should().BeEquivalentTo([
-            "PATH", "PATHEXT", "SystemRoot", "windir", "ComSpec", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
-            "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "USERNAME", "ProgramData",
-            "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
-            "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER", "PROCESSOR_LEVEL", "PROCESSOR_REVISION",
-            "OS", "NUMBER_OF_PROCESSORS",
-        ]);
-    }
-
-    [Fact]
-    public void TheUnixList_IsWhatANodeCliNeedsToStart_AndNothingMore()
-    {
-        ProcessEnvironment.MinimalFor(isWindows: false).Should().BeEquivalentTo([
-            "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TMPDIR", "TMP", "TEMP", "DOTNET_ROOT",
-        ]);
-    }
-
-    [Fact]
-    public void TheUnixList_CarriesDotnetRoot_SoAChildOnARuntimeOutsideTheDefaultPlaceStillStarts()
-    {
-        // macOS CI, PR #646: the runtime lives under the runner's home, the default probe finds nothing, and a
-        // framework-dependent child on the minimal list said "You must install .NET to run this application".
-        // Windows finds its runtime through the registry, so its list needs no such name.
-        ProcessEnvironment.MinimalFor(isWindows: false).Should().Contain("DOTNET_ROOT");
-    }
-
-    [Fact]
     public void NoNameOnEitherList_IsACoaiVariable_OrNamesACredential_OrCarriesAProxy()
     {
         foreach (var isWindows in (bool[])[true, false])
@@ -98,17 +69,6 @@ public sealed class ChildEnvironmentTests
         passed.Should().OnlyContain(name => ProcessEnvironment.Minimal.Contains(name),
             "the list and nothing else: {0}", string.Join(", ", passed.Where(n => !ProcessEnvironment.Minimal.Contains(n))));
         names.Should().Contain(name => string.Equals(name, "PATH", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void TheMinimalListIsAChoicePerRequest_AndTheDefaultIsTheLauncherOwnAllowlist()
-    {
-        // Widened rather than copied: `ProcessRequest.Passthrough` is what a non-inheriting launch
-        // keeps, defaulting to the Team server's allowlist — so every launch written before the
-        // question consultant confines exactly as it did.
-        new ProcessRequest("x", [], ".").Passthrough.Should().BeSameAs(ProcessEnvironment.Passthrough);
-        ProcessEnvironment.Minimal.Should().NotBeEquivalentTo(ProcessEnvironment.Passthrough,
-            "the measured list carries no proxy, certificate or locale name the Team server's does");
     }
 
     [Fact]

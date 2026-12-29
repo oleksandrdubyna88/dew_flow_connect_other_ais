@@ -47,8 +47,6 @@ internal static class ProductionSources
 
     private static readonly ConcurrentDictionary<string, string> Code = new(StringComparer.Ordinal);
 
-    private static readonly ConcurrentDictionary<string, string> Spellings = new(StringComparer.Ordinal);
-
     private static readonly Lazy<string> Root = new(FindRepositoryRoot, isThreadSafe: true);
 
     /// <summary>
@@ -71,19 +69,6 @@ internal static class ProductionSources
     /// <summary>One production file's CODE — no comments, no string contents, one line.</summary>
     internal static string CodeOf(string relative) => Code.GetOrAdd(relative, path => Joined(Read(path)));
 
-    /// <summary>One production file's code AND its string literals — no comments, one line.</summary>
-    /// <remarks>
-    /// The other view, for the other kind of question. Removing string contents is what stops a census
-    /// of CALLS counting a sentence that mentions one — and it is exactly wrong for a census of a
-    /// NAME, because a name in this codebase IS a literal. Story 2.1's lexer took
-    /// <c>"server-notices.jsonl"</c> away from the two guards in <see cref="TheOneAppendTests"/> that
-    /// hold that file name to one place, and they went red: which is what those guards' companion
-    /// assertions are for, and the reason every census here has one. Comments are still gone from this
-    /// view — a file that merely TALKS about the name is not a second spelling of it.
-    /// </remarks>
-    internal static string SpellingOf(string relative) =>
-        Spellings.GetOrAdd(relative, path => JoinLines(WithoutComments(Read(path), keepText: true)));
-
     /// <summary>The same rule over text a test supplies, so the scanner's own behaviour is testable.</summary>
     internal static string Joined(string source) => JoinLines(WithoutComments(source, keepText: false));
 
@@ -97,22 +82,6 @@ internal static class ProductionSources
     /// <summary>Every production file whose CODE contains the text, and how many times.</summary>
     internal static Dictionary<string, int> FilesMentioning(string text) =>
         FilesWhere(CodeOf, code => Occurrences(code, text));
-
-    /// <summary>Every production file that SPELLS the text, string literals included.</summary>
-    internal static Dictionary<string, int> FilesSpelling(string text) =>
-        FilesWhere(SpellingOf, code => Occurrences(code, text));
-
-    /// <summary>
-    /// Every production file whose CODE matches the pattern, and how many times.
-    /// </summary>
-    /// <remarks>
-    /// For the shapes that a space can be written into. <c>new ErrorAnswer(</c> searched as characters
-    /// misses <c>new  ErrorAnswer (why)</c> and a construction wrapped after <c>new</c>, neither of
-    /// which changes any behaviour — so a census that counts them can be made wrong by a formatter.
-    /// (CodeRabbit, on the pull request.) The TYPE-name rule beside it is unaffected either way, which
-    /// is why this sharpens a count rather than closing a hole.
-    /// </remarks>
-    internal static Dictionary<string, int> FilesMatching(Regex pattern) => FilesWhere(CodeOf, pattern.Count);
 
     private static Dictionary<string, int> FilesWhere(Func<string, string> view, Func<string, int> count)
     {
@@ -128,45 +97,6 @@ internal static class ProductionSources
 
         return found;
     }
-
-    /// <summary>
-    /// How many times a method is CALLED unqualified — <c>Error(</c>, never <c>_log.Error(</c>.
-    /// </summary>
-    /// <remarks>
-    /// <para>A whole-file search for <c>Error(</c> counts every logger call, and this codebase logs
-    /// constantly. A call is an occurrence whose preceding character is neither a dot nor part of an
-    /// identifier.</para>
-    /// <para>The DECLARATION is subtracted rather than pattern-matched on its return type. The first
-    /// version looked for the seven characters <c>string </c> before the name, which the code round
-    /// was right to call brittle: change the helper to return <c>Task&lt;string&gt;</c> and the
-    /// declaration starts counting as a call, moving a number the documents quote. A declaration is
-    /// the occurrence whose argument list begins with a TYPE and a name — and with string literals
-    /// already removed, <c>Error(string …</c> can only be one.</para>
-    /// <para>The spacing is not part of the rule. The second code round was right that matching the
-    /// exact characters <c>(string </c> makes <c>Error(  string sentence)</c> — a change that alters
-    /// no behaviour and that no formatter forbids — count the declaration as a refusal, which moves a
-    /// number the documents quote.</para>
-    /// </remarks>
-    internal static int UnqualifiedCalls(string code, string method)
-    {
-        var wanted = method + "(";
-        var calls = 0;
-        for (var at = code.IndexOf(wanted, StringComparison.Ordinal); at >= 0;
-             at = code.IndexOf(wanted, at + wanted.Length, StringComparison.Ordinal))
-        {
-            if (at > 0 && !IsQualifiedOrPartOfAName(code[at - 1]))
-            {
-                calls++;
-            }
-        }
-
-        return calls - Declarations(code, method);
-    }
-
-    /// <summary>The occurrences that are the helper being DECLARED, not called.</summary>
-    private static int Declarations(string code, string method) =>
-        Regex.Count(code, Regex.Escape(method) + @"\(\s*string\b", RegexOptions.CultureInvariant,
-            TimeSpan.FromSeconds(2));
 
     /// <summary>How many times the text appears, counting overlaps as one each.</summary>
     internal static int Occurrences(string code, string text)
@@ -214,9 +144,6 @@ internal static class ProductionSources
 
         return found;
     }
-
-    private static bool IsQualifiedOrPartOfAName(char before) =>
-        before == '.' || char.IsLetterOrDigit(before) || before == '_';
 
     /// <summary>
     /// The source with every comment removed, and the CONTENTS of every string removed with them
@@ -443,9 +370,6 @@ internal static class ProductionSources
 
         return run;
     }
-
-
-
 
     /// <summary>
     /// The lines as one string: a member continuation glues, everything else is separated.

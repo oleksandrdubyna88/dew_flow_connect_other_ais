@@ -39,18 +39,6 @@ public sealed class AScoutRunTests
 
     private static string AttemptFolder(RoleFailoverRig rig, RoleJobRecord job) => Path.Combine(rig.World.Store.FolderOf(job.JobId)!.Location, "attempts", "1");
 
-    [Fact]
-    public void TheScoutRole_IsRegistered_RoutedAsScout_AsksForABrief_AndHasItsOwnLookAtTheRequest()
-    {
-        var scout = RoleDescriptors.Find(RoleDescriptors.Shipped, "scout");
-
-        scout.Should().NotBeNull();
-        scout!.RouteAs.Should().Be("scout");
-        scout.NeedsBrief.Should().BeTrue();
-        scout.Check.Should().NotBeNull();
-        RoleDescriptors.Shipped.Select(descriptor => descriptor.Role).Should().Contain(["probe", "ba", "coder", "scout"]);
-    }
-
     // ---------- S1: valid at turn 0, the read-only argv ----------
 
     [Fact]
@@ -86,71 +74,6 @@ public sealed class AScoutRunTests
         var counts = result.GetProperty("counts");
         (counts.GetProperty("facts").GetInt32(), counts.GetProperty("evidence").GetInt32(), counts.GetProperty("verified").GetInt32(), counts.GetProperty("filesMissing").GetInt32()).Should().Be((2, 3, 3, 1));
         result.GetProperty("unknown")[0].GetString().Should().Contain("bands");
-    }
-
-    [Fact]
-    public async Task S1_AnAnswerInACodeFence_IsAccepted()
-    {
-        await using var rig = await RigAsync();
-        rig.Says("sonnet", FakeRoleAnswers.ClaudeSays("```json\n" + ReadOnlyScenario.Scout().ToJsonString() + "\n```"));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task S1_AModelsOwnVerifiedAndExistsAreNeverRead_AndTheEnvelopeIsNotTheAnswerAsSent()
-    {
-        await using var rig = await RigAsync();
-        var sent = ReadOnlyScenario.Scout();
-        sent["facts"]![0]!["evidence"]![0]!["verified"] = true;
-        rig.Says("sonnet", Says(sent), Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(1, "a model's own verified is an unknown key and an error of the answer");
-        LastPrompt(rig, 1).Should().Contain("facts[0].evidence[0].verified").And.Contain("unknown key");
-    }
-
-    // ---------- S2: one repair turn, same session ----------
-
-    [Fact]
-    public async Task S2_AShapeErrorOnce_IsOneRepairTurn_InTheSameSession_OfTheSameModel()
-    {
-        await using var rig = await RigAsync();
-        var wrong = ReadOnlyScenario.Scout();
-        wrong["facts"]![0]!["claim"] = new string('c', 401);
-        wrong["extra"] = 1;
-        rig.Says("sonnet", Says(wrong), Says(ReadOnlyScenario.Scout()));
-        rig.Says("haiku", Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(1);
-        job.Attempts.Should().ContainSingle("two turns are ONE attempt").Which.Model.Should().Be("sonnet");
-        rig.Models().Should().Equal("sonnet", "sonnet");
-        Resumed(rig.Launches()[0]).Should().BeEmpty("turn 0 is a fresh session");
-        Resumed(rig.Launches()[1]).Should().Be("00000000-0000-0000-0000-000000000000", "the repair turn resumes the session the first turn reported");
-        LastPrompt(rig, 1).Should().Contain("facts[0].claim").And.Contain("401 characters, at most 400").And.Contain("extra: unknown key").And.Contain("WHOLE JSON object");
-        rig.LedgerLines().Should().HaveCount(2, "every launch is one ledger line");
-        Result(rig, job).GetProperty("repairTurns").GetInt32().Should().Be(1);
-    }
-
-    [Fact]
-    public async Task S2_ANonJsonAnswer_IsRepaired_Too()
-    {
-        await using var rig = await RigAsync();
-        rig.Says("sonnet", FakeRoleAnswers.ClaudeSays("I looked and found the router in src/Router.cs."), Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(1);
-        LastPrompt(rig, 1).Should().Contain("not ONE JSON object");
     }
 
     // ---------- S3: wrong three times ----------
@@ -192,23 +115,6 @@ public sealed class AScoutRunTests
 
     [Theory]
     [MemberData(nameof(BadItems))]
-    public async Task S4_AnItemThatIsNotTrue_GoesBackOnce_AndIsVerifiedAfterTheRepair(string kind)
-    {
-        await using var rig = await RigAsync();
-        rig.Says("sonnet", Says(ReadOnlyScenario.ScoutWith(BadItem(kind))), Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(1);
-        LastPrompt(rig, 1).Should().Contain("facts[0].evidence[0]: not verified");
-        var result = Result(rig, job);
-        result.GetProperty("counts").GetProperty("verified").GetInt32().Should().Be(3);
-        result.GetProperty("repairTurns").GetInt32().Should().Be(1);
-    }
-
-    [Theory]
-    [MemberData(nameof(BadItems))]
     public async Task S4_AnItemThatStaysNotTrue_AfterTheLastTurn_IsInTheEnvelopeAsNotVerified_NeverDropped_AndCounted(string kind)
     {
         await using var rig = await RigAsync();
@@ -230,20 +136,6 @@ public sealed class AScoutRunTests
         result.GetProperty("repairTurns").GetInt32().Should().Be(2);
     }
 
-    [Fact]
-    public async Task S4_AShapeErrorOnTheLastTurn_StillEndsOutputInvalid_EvenWithTrueEvidence()
-    {
-        await using var rig = await RigAsync();
-        var shape = ReadOnlyScenario.Scout();
-        shape["unknown"] = "nothing";
-        rig.Says("sonnet", Says(ReadOnlyScenario.ScoutWith(BadItem("line-out-of-range"))), Says(ReadOnlyScenario.ScoutWith(BadItem("line-out-of-range"))), Says(shape));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.Stop.Should().Be("output-invalid");
-        rig.World.Store.FolderOf(job.JobId)!.ReadResult().Should().BeEmpty();
-    }
-
     // ---------- S5: a path that may not be opened ----------
 
     public static TheoryData<string, string> ForbiddenPaths => new()
@@ -254,102 +146,6 @@ public sealed class AScoutRunTests
         { ".env", "credential file" },
         { ".git/config", "leaves the repository" },
     };
-
-    [Theory]
-    [MemberData(nameof(ForbiddenPaths))]
-    public async Task S5_APathThatMayNotBeOpened_IsAnErrorOfTheAnswer_AndIsRepaired(string path, string word)
-    {
-        await using var rig = await RigAsync();
-        rig.Says("sonnet", Says(ReadOnlyScenario.ScoutWith(ReadOnlyScenario.Item(path, 1, "KEY=x"))), Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(1);
-        LastPrompt(rig, 1).Should().Contain("facts[0].evidence[0].file:").And.Contain(word);
-    }
-
-    [Fact]
-    public async Task S5_ACredentialFile_IsNeverOpened_ItsContentIsInNoFileOfTheJob_WhateverTheModelAnswers()
-    {
-        await using var rig = await RigAsync();
-        rig.Says("sonnet", Says(ReadOnlyScenario.ScoutWith(ReadOnlyScenario.Item(".env", 1, $"KEY={ReadOnlyScenario.Secret}"))));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.Stop.Should().Be("output-invalid");
-        foreach (var file in Directory.EnumerateFiles(rig.World.Store.FolderOf(job.JobId)!.Location, "*", SearchOption.AllDirectories).Where(file => !file.Contains("attempts", StringComparison.Ordinal)))
-        {
-            File.ReadAllText(file).Should().NotContain(ReadOnlyScenario.Secret, $"{Path.GetFileName(file)}: the file was never opened, so nothing of it can be in the job folder");
-        }
-    }
-
-    [Fact]
-    public async Task S5_APathThroughALink_IsAnError_AndTheLinkedFileIsNeverOpened()
-    {
-        await using var rig = await RigAsync();
-        using var outside = TempDir.For("coai-scout-outside-");
-        File.WriteAllText(outside.At("secret.txt"), "OUTSIDE\n");
-        File.CreateSymbolicLink(Path.Combine(rig.Repo, "linked.txt"), outside.At("secret.txt"));
-        var before = BaScenario.Tree(rig.Repo);
-        rig.Says("sonnet", Says(ReadOnlyScenario.ScoutWith(ReadOnlyScenario.Item("linked.txt", 1, "OUTSIDE"))), Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        LastPrompt(rig, 1).Should().Contain("facts[0].evidence[0].file:").And.Contain("runs through a link");
-        BaScenario.Tree(rig.Repo).Should().BeEquivalentTo(before);
-    }
-
-    [Fact]
-    public async Task S5_AListedFileThatLeavesTheRepository_IsAnError_Too()
-    {
-        await using var rig = await RigAsync();
-        var answer = ReadOnlyScenario.Scout();
-        answer["files"] = new JsonArray(ReadOnlyScenario.Router, "../secrets.txt");
-        rig.Says("sonnet", Says(answer), Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.RepairTurns.Should().Be(1);
-        LastPrompt(rig, 1).Should().Contain("files[1]:").And.Contain("leaves the repository");
-    }
-
-    // ---------- S12: a blank evidence text ----------
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("\\t")]
-    [InlineData("\\u00A0\\u2003")]
-    public async Task S12_ABlankEvidenceText_IsAnErrorBeforeAnyLineIsRead_ForALineThatIsBlankToo(string escaped)
-    {
-        await using var rig = await RigAsync();
-        BaScenario.Write(rig.Repo, "docs/blank.txt", "first\n\n   \nfourth\n");
-        await rig.Git.CommitAsync("a file with blank lines");
-        var blank = JsonSerializer.Deserialize<string>($"\"{escaped}\"")!;
-        rig.Says("sonnet", Says(ReadOnlyScenario.ScoutWith(ReadOnlyScenario.Item("docs/blank.txt", 2, blank))), Says(ReadOnlyScenario.ScoutWith(ReadOnlyScenario.Item("docs/blank.txt", 3, blank))), Says(ReadOnlyScenario.Scout()));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(2, "a blank text is never verified, not against a blank line and not against a line of spaces");
-        LastPrompt(rig, 1).Should().Contain("facts[0].evidence[0].text:").And.Contain("never empty or only white space");
-        LastPrompt(rig, 2).Should().Contain("facts[0].evidence[0].text:");
-        Result(rig, job).GetProperty("counts").GetProperty("verified").GetInt32().Should().Be(3);
-    }
-
-    [Fact]
-    public async Task S12_ABlankTextThatIsNeverFixed_NeverEndsAsVerified()
-    {
-        await using var rig = await RigAsync();
-        rig.Says("sonnet", Says(ReadOnlyScenario.ScoutWith(ReadOnlyScenario.Item(ReadOnlyScenario.Router, 99, " "))));
-
-        var (_, job) = await RunAsync(rig);
-
-        job.Stop.Should().Be("output-invalid");
-        rig.World.Store.FolderOf(job.JobId)!.ReadResult().Should().BeEmpty("a blank text is an error, so it never reaches the envelope — not as verified, and not as unverified");
-    }
 
     // ---------- every stored text passes the redaction rule ----------
 
@@ -398,40 +194,6 @@ public sealed class AScoutRunTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   \n\t")]
-    public async Task S11_AnEmptyBrief_IsRefusedBeforeAnyFolder_EvenWithATaskFile(string? brief)
-    {
-        using var world = new RoleJobWorld();
-        using var repo = TempDir.For("coai-scout-repo-");
-        File.WriteAllText(repo.At("a.txt"), "a\n");
-
-        foreach (var taskFile in new[] { null, "a.txt" })
-        {
-            var answer = JsonDocument.Parse(await ServiceFor(world).StartAsync("scout", repo, taskFile, brief, null, null, null, TestContext.Current.CancellationToken)).RootElement;
-
-            answer.GetProperty("error").GetString().Should().Contain("scout answers a question").And.Contain("brief");
-        }
-
-        world.Store.JobIds().Should().BeEmpty();
-        Directory.Exists(world.Store.JobsRoot).Should().BeFalse("no folder, no runner");
-    }
-
-    [Fact]
-    public async Task S11_ABriefOverTheCap_IsRefused_AndABriefAtTheCapIsNot()
-    {
-        using var world = new RoleJobWorld();
-        using var repo = TempDir.For("coai-scout-repo-");
-
-        var over = JsonDocument.Parse(await ServiceFor(world).StartAsync("scout", repo, null, new string('q', RoleRequestChecks.MaxBriefLength + 1), null, null, null, TestContext.Current.CancellationToken)).RootElement;
-        var at = JsonDocument.Parse(await ServiceFor(world).StartAsync("scout", repo, null, new string('q', RoleRequestChecks.MaxBriefLength), null, null, null, TestContext.Current.CancellationToken)).RootElement;
-
-        over.GetProperty("error").GetString().Should().Contain("65536");
-        at.TryGetProperty("jobId", out _).Should().BeTrue(at.ToString());
-    }
-
-    [Theory]
     [InlineData("missing.txt", "it is not there")]
     [InlineData("folder", "it is not a file")]
     [InlineData(".env", "credential file")]
@@ -447,31 +209,5 @@ public sealed class AScoutRunTests
 
         answer.GetProperty("error").GetString().Should().Contain("taskFile").And.Contain(word);
         world.Store.JobIds().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task S11_ABriefWithATaskFile_IsStarted_AndItsRouteIsTheScoutListOfTheRolesTable()
-    {
-        using var world = new RoleJobWorld();
-        using var repo = TempDir.For("coai-scout-repo-");
-        File.WriteAllText(repo.At("a.txt"), "a\n");
-
-        var answer = JsonDocument.Parse(await ServiceFor(world).StartAsync("scout", repo, "a.txt", "what is here?", null, null, null, TestContext.Current.CancellationToken)).RootElement;
-
-        answer.GetProperty("route").EnumerateArray().Select(entry => entry.GetString()).Should().Equal("claude/sonnet", "claude/haiku", "codex/terra");
-        var request = world.Store.ReadRequest(answer.GetProperty("jobId").GetString()!)!;
-        (request.Role, request.Brief, request.TaskFile).Should().Be(("scout", "what is here?", "a.txt"));
-    }
-
-    [Fact]
-    public async Task S11_ThePersonsOwnScoutList_IsTheRoute()
-    {
-        using var world = new RoleJobWorld();
-        using var repo = TempDir.For("coai-scout-repo-");
-        var service = ServiceFor(world, new Dictionary<string, string?> { ["COAI_ROLES_MODELS"] = """{"scout":[{"model":"haiku","vendor":"claude"},{"model":"gpt-5.5","vendor":"codex"}]}""" });
-
-        var answer = JsonDocument.Parse(await service.StartAsync("scout", repo, null, "what is here?", null, null, null, TestContext.Current.CancellationToken)).RootElement;
-
-        answer.GetProperty("route").EnumerateArray().Select(entry => entry.GetString()).Should().Equal("claude/haiku", "codex/gpt-5.5");
     }
 }

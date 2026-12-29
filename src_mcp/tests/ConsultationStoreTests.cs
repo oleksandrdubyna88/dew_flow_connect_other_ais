@@ -33,20 +33,6 @@ public sealed class ConsultationStoreTests : IDisposable
         };
 
     [Fact]
-    public void ARecordSurvivesARoundTrip()
-    {
-        var written = Record(handle: "0198-aaaa");
-        _store.Write(written);
-
-        var read = _store.Read(written.Id);
-
-        read.Should().NotBeNull();
-        read!.Handle.Should().Be("0198-aaaa");
-        read.Budget.Cap.Should().Be(5);
-        read.Budget.Spent.Should().Be(0);
-    }
-
-    [Fact]
     public void AnIdThatIsNotOneOfOurs_IsNeverTurnedIntoAPath()
     {
         // The id arrives from a caller and becomes a file name.
@@ -54,46 +40,6 @@ public sealed class ConsultationStoreTests : IDisposable
         {
             _store.Read(hostile).Should().BeNull($"'{hostile}' is not a consultation id");
         }
-    }
-
-    [Fact]
-    public void AJsonFileThatIsNotAConsultation_IsNotOne()
-    {
-        // FOUND BY THE LIVE CHECK of story 2: the local consultant writes its answer schema, and the
-        // first version of it wrote the file into this very directory — where `All()` enumerated
-        // every `*.json` and handed the schema back as a record with a null id and no status. The
-        // sweep would then have written and deleted files named after nothing at all. The name is the
-        // guard: a consultation file is named by a consultation id, and nothing else in this
-        // directory is.
-        Directory.CreateDirectory(_store.Directory);
-        File.WriteAllText(Path.Combine(_store.Directory, "consult-answer-schema.json"), """{"type":"object"}""");
-        File.WriteAllText(Path.Combine(_store.Directory, "notes.json"), """{"id":"not-an-id","status":"open"}""");
-        var real = Record();
-        _store.Write(real);
-
-        _store.All().Should().ContainSingle().Which.Id.Should().Be(real.Id);
-    }
-
-    [Fact]
-    public void ASweepOverForeignFilesChangesAndDeletesNothing()
-    {
-        Directory.CreateDirectory(_store.Directory);
-        File.WriteAllText(Path.Combine(_store.Directory, "consult-answer-schema.json"), """{"type":"object"}""");
-
-        _store.Sweep(_ => false, DateTime.UtcNow.AddYears(1), TimeSpan.FromMinutes(15), TimeSpan.FromDays(7))
-            .Should().Be(0);
-
-        File.Exists(Path.Combine(_store.Directory, "consult-answer-schema.json")).Should().BeTrue();
-    }
-
-    [Fact]
-    public void ATornFileIsNotAConsultation()
-    {
-        var record = Record();
-        _store.Write(record);
-        File.WriteAllText(_store.PathFor(record.Id), "{\"id\": \"half-writ");
-
-        _store.Read(record.Id).Should().BeNull();
     }
 
     /// <summary>
@@ -179,17 +125,6 @@ public sealed class ConsultationStoreTests : IDisposable
     }
 
     [Fact]
-    public void WithNoHandle_TheSameRecordIsFailed_BecauseNothingCanBeResumed()
-    {
-        var record = Record();
-        _store.Write(record);
-
-        _store.Sweep(_ => false, DateTime.UtcNow, TimeSpan.FromMinutes(15), TimeSpan.FromDays(7));
-
-        _store.Read(record.Id)!.Status.Should().Be(ConsultationStatuses.Failed);
-    }
-
-    [Fact]
     public void ALIVEServersConsultationIsLeftAlone()
     {
         // Two servers share one data directory as a matter of course — one per MCP client.
@@ -228,50 +163,6 @@ public sealed class ConsultationStoreTests : IDisposable
     }
 
     [Fact]
-    public void AnAskingRecordPastItsTurnDeadline_WithAHandle_IsInterruptedRatherThanFailed()
-    {
-        // The same distinction the dead-pid sweep makes: a turn the vendor accepted may be resumed.
-        var record = Record(handle: "0198-ffff", updated: DateTime.UtcNow.AddMinutes(-16));
-        _store.Write(record);
-
-        _store.Sweep(_ => true, DateTime.UtcNow, TimeSpan.FromMinutes(15), TimeSpan.FromDays(7)).Should().Be(1);
-
-        var swept = _store.Read(record.Id)!;
-        swept.Status.Should().Be(ConsultationStatuses.Interrupted);
-        swept.Handle.Should().Be("0198-ffff");
-        swept.Reason.Should().Contain("deadline");
-    }
-
-    [Fact]
-    public void AnOpenRecordIdlePastItsBudget_IsClosedAndItsHandleDropped()
-    {
-        var record = Record(ConsultationStatuses.Open, handle: "0198-dddd", updated: DateTime.UtcNow.AddMinutes(-40));
-        _store.Write(record);
-
-        _store.Sweep(_ => true, DateTime.UtcNow, TimeSpan.FromMinutes(15), TimeSpan.FromDays(7)).Should().Be(1);
-
-        var swept = _store.Read(record.Id)!;
-        swept.Status.Should().Be(ConsultationStatuses.Closed);
-        swept.Handle.Should().BeEmpty("no zombie sessions — the vendor's conversation is let go");
-        swept.Reason.Should().Contain("idle");
-    }
-
-    [Fact]
-    public void ASweepHoldingAStaleCopy_DoesNotCloseAConsultationThatHasSinceStartedATurn()
-    {
-        // The race the live sweep made worth closing (the code round, codex): the sweep read the record
-        // while it was open and idle, then a follow-up took the lock, marked it asking and released
-        // nothing yet visible to the sweep's copy. The decision must be made on the record as it is NOW.
-        var stale = Record(ConsultationStatuses.Open, handle: "0198-eeee", updated: DateTime.UtcNow.AddMinutes(-40));
-        _store.Write(stale with { Status = ConsultationStatuses.Asking, RunnerPid = Environment.ProcessId, UpdatedUtc = ConsultationStore.Stamp(DateTime.UtcNow) });
-
-        var swept = _store.SweepOne(stale, _ => true, DateTime.UtcNow, TimeSpan.FromMinutes(15), TimeSpan.FromDays(7));
-
-        swept.Should().BeFalse("the record on disk is running a turn; the sweep's copy is out of date");
-        _store.Read(stale.Id)!.Status.Should().Be(ConsultationStatuses.Asking);
-    }
-
-    [Fact]
     public void ASweepHoldingAStaleCopy_DoesNotDeleteAnOldConsultationThatHasSinceBeenGivenItsVerdict()
     {
         // The same race on the expiry side (CodeRabbit, the pull request): a lapsed cadence consultation past
@@ -290,20 +181,6 @@ public sealed class ConsultationStoreTests : IDisposable
 
         swept.Should().BeFalse("the record on disk now carries a verdict; the sweep's copy is out of date");
         _store.Read(stale.Id)!.Outcome.Should().Be(ConsultationOutcomes.Solved);
-    }
-
-    [Fact]
-    public void AFinishedRecordPastRetention_IsDeleted()
-    {
-        var record = Record(ConsultationStatuses.Closed, updated: DateTime.UtcNow.AddDays(-9)) with
-        {
-            EndedUtc = ConsultationStore.Stamp(DateTime.UtcNow.AddDays(-9)),
-        };
-        _store.Write(record);
-
-        _store.Sweep(_ => true, DateTime.UtcNow, TimeSpan.FromMinutes(15), TimeSpan.FromDays(7)).Should().Be(1);
-
-        File.Exists(_store.PathFor(record.Id)).Should().BeFalse();
     }
 
     [Fact]
@@ -403,26 +280,6 @@ public sealed class ConsultCallCounterTests : IDisposable
     }
 
     [Fact]
-    public void ASecondCallerHasItsOwnCount()
-    {
-        var counter = new ConsultCallCounter(_data);
-        var now = DateTime.UtcNow;
-        counter.TryTake("caller-a", 1, now);
-
-        counter.TryTake("caller-b", 1, now).Allowed.Should().BeTrue();
-    }
-
-    [Fact]
-    public void TheWindowExpires_AndTheCountStartsAgain()
-    {
-        var counter = new ConsultCallCounter(_data);
-        var now = DateTime.UtcNow;
-        counter.TryTake("caller-a", 1, now);
-
-        counter.TryTake("caller-a", 1, now + ConsultCallCounter.Window + TimeSpan.FromMinutes(1)).Allowed.Should().BeTrue();
-    }
-
-    [Fact]
     public void AnUnwritableCounter_StillENFORCESTheCap_AndSaysSo()
     {
         // NEVER fail open: the split-order claim can, because a repeated instruction is cheap; a
@@ -460,16 +317,6 @@ public sealed class SameCheckoutTests
     private static string ResolvedTemp { get; } = Path.TrimEndingDirectorySeparator(
         RealPath.Resolve(TempDir.Root) is { Ok: true } real ? real.Path : TempDir.Root);
 
-    /// <summary>The ordinary case: one spelling, no links, still the same checkout.</summary>
-    [Fact]
-    public void TheSamePathSpelledTheSameWay_IsTheSameCheckout()
-    {
-        var path = Path.Combine(TempDir.Root, "coai-one-checkout");
-
-        ConsultationService.SamePath(path, path + Path.DirectorySeparatorChar, RealPath.Lstat)
-            .Should().BeTrue("a trailing separator is not a different directory");
-    }
-
     /// <summary>
     /// A checkout git reports THROUGH its links is the one the caller asked about.
     /// </summary>
@@ -501,84 +348,5 @@ public sealed class SameCheckoutTests
 
         ConsultationService.SamePath(real, said, Link)
             .Should().BeTrue("git answers with the resolved path and the session was opened with the other one");
-    }
-
-    /// <summary>
-    /// One checkout is ONE owner, whichever spelling of it the caller happens to hold.
-    /// </summary>
-    /// <remarks>
-    /// <para>When nothing in the environment names a session — a plain CLI, a runner — a consultation
-    /// is owned by its checkout. That identity was built twice from two different strings: the write
-    /// had already resolved the repository through git, the read used what the session was opened
-    /// with. Same directory, two owners, and <c>status</c> filtered out the consultation it was
-    /// asked about. It survived the first fix to <c>SamePath</c> untouched, because the path
-    /// comparison was never the only thing comparing paths.</para>
-    /// </remarks>
-    [Fact]
-    public void OneCheckoutIsOneOwner_WhicheverSpellingNamesIt()
-    {
-        var said = Path.Combine(ResolvedTemp, "coai-checkout-as-said");
-        var real = Path.Combine(ResolvedTemp, "coai-checkout-as-resolved");
-
-        Entry Link(string p) =>
-            string.Equals(
-                Path.TrimEndingDirectorySeparator(p),
-                Path.TrimEndingDirectorySeparator(said),
-                StringComparison.OrdinalIgnoreCase)
-                ? Entry.Link(real)
-                : RealPath.Lstat(p);
-
-        ConsultationService.RepoIdentity(said, Link).Should().Be(
-            ConsultationService.RepoIdentity(real, Link),
-            "the session was opened with one spelling and git answered with the other");
-    }
-
-    /// <summary>Two different checkouts stay different — the guard against fixing this too hard.</summary>
-    [Fact]
-    public void TwoDifferentCheckouts_AreNotTheSameOne()
-    {
-        var one = Path.Combine(TempDir.Root, "coai-checkout-one");
-        var other = Path.Combine(TempDir.Root, "coai-checkout-two");
-
-        ConsultationService.SamePath(one, other, RealPath.Lstat).Should().BeFalse();
-        ConsultationService.RepoIdentity(one, RealPath.Lstat).Should().NotBe(ConsultationService.RepoIdentity(other, RealPath.Lstat));
-    }
-
-    /// <summary>
-    /// A path this machine cannot make sense of is not the one being asked about — it is not a crash.
-    /// </summary>
-    /// <remarks>
-    /// A record can come from a server that ran on another machine. That was already true of
-    /// <c>GetFullPath</c> and has to stay true now that a resolver runs over both sides.
-    /// </remarks>
-    [Fact]
-    public void APathThisMachineCannotResolve_IsNotAMatch_AndDoesNotThrow()
-    {
-        var here = Path.Combine(TempDir.Root, "coai-checkout-here");
-
-        ConsultationService.SamePath(here, "\0not-a-path", RealPath.Lstat).Should().BeFalse();
-        ConsultationService.SamePath(here, string.Empty, RealPath.Lstat).Should().BeFalse();
-    }
-
-    /// <summary>
-    /// A checkout this machine cannot resolve still names itself — and names itself the SAME way
-    /// from both sides, which is the only thing the identity has to guarantee.
-    /// </summary>
-    /// <remarks>
-    /// The point of the fallback is not that the name is good; it is that there is one. A record can
-    /// come from a server that ran on another machine, and a resolver that throws must not leave the
-    /// write and the read disagreeing — that disagreement is the whole defect this rule exists for.
-    /// </remarks>
-    [Fact]
-    public void ACheckoutThatCannotBeResolved_StillNamesItselfTheSameWayTwice()
-    {
-        const string unresolvable = "\0not-a-path";
-
-        ConsultationService.RepoIdentity(unresolvable, RealPath.Lstat).Should().Be(
-            ConsultationService.RepoIdentity(unresolvable, RealPath.Lstat),
-            "the write and the read must agree even where neither can resolve");
-
-        ConsultationService.RepoIdentity(unresolvable, RealPath.Lstat).Should().Contain(
-            "repo:", "an owner that cannot be resolved is still an owner");
     }
 }

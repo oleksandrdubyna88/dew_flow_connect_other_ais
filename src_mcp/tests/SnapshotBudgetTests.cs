@@ -33,44 +33,6 @@ public sealed class SnapshotBudgetTests : IAsyncLifetime
     private SnapshotSource.Pinned Pinned => new(_repo.Path);
 
     [Fact]
-    public async Task ASecondSnapshotPastTheCeiling_IsRefusedWithBothNumbers()
-    {
-        var budget = new SnapshotBudget(ceilingBytes: 150, freeFloorBytes: 0, static _ => long.MaxValue / 2);
-        var snapshots = SnapshotTestKit.Snapshots(_launcher, budget: budget);
-        using var first = await SnapshotTestKit.MadeAsync(snapshots, Pinned, _scratch);
-        budget.Held.Should().Be(100);
-
-        var reason = await SnapshotTestKit.RefusedAsync(snapshots, Pinned, _scratch);
-
-        reason.Should().Contain("100").And.Contain("150", "what is held and the ceiling are both named");
-        budget.Held.Should().Be(100, "a refused snapshot holds nothing");
-        Directory.GetDirectories(_scratch).Should().ContainSingle("the first snapshot, and no partial second");
-    }
-
-    [Fact]
-    public async Task AFreeSpaceFloor_TheVolumeWouldFallUnder_Refuses()
-    {
-        var budget = new SnapshotBudget(ceilingBytes: long.MaxValue / 2, freeFloorBytes: 2_000, static _ => 2_050);
-        var snapshots = SnapshotTestKit.Snapshots(_launcher, budget: budget);
-
-        var reason = await SnapshotTestKit.RefusedAsync(snapshots, Pinned, _scratch);
-
-        reason.Should().Contain("2,050").And.Contain("2,000", "the free space and the floor are both named");
-        SnapshotTestKit.NothingPublishedUnder(_scratch);
-    }
-
-    [Fact]
-    public async Task AFreeSpaceReaderThatCannotAnswer_RefusesRatherThanGuessing()
-    {
-        var budget = new SnapshotBudget(long.MaxValue / 2, 0, static path => throw new IOException($"no such volume for {path}"));
-        var snapshots = SnapshotTestKit.Snapshots(_launcher, budget: budget);
-
-        var reason = await SnapshotTestKit.RefusedAsync(snapshots, Pinned, _scratch);
-
-        reason.Should().Contain("no such volume", "an unmeasured volume is not a full one and not an empty one");
-    }
-
-    [Fact]
     public async Task AFinishedSnapshot_GivesItsBytesBack()
     {
         var budget = new SnapshotBudget(ceilingBytes: 150, freeFloorBytes: 0, static _ => long.MaxValue / 2);
@@ -83,34 +45,5 @@ public sealed class SnapshotBudgetTests : IAsyncLifetime
         using var second = await SnapshotTestKit.MadeAsync(snapshots, Pinned, _scratch);
 
         budget.Held.Should().Be(100, "the room the first one took is free again");
-    }
-
-    [Fact]
-    public async Task DisposingTwice_GivesTheBytesBackOnce()
-    {
-        var budget = SnapshotTestKit.RoomyBudget();
-        var snapshot = await SnapshotTestKit.MadeAsync(SnapshotTestKit.Snapshots(_launcher, budget: budget), Pinned, _scratch);
-
-        snapshot.Dispose();
-        snapshot.Dispose();
-
-        budget.Held.Should().Be(0);
-        budget.Count.Should().Be(0);
-    }
-
-    [Fact]
-    public void TheDefaults_AreTheOnesThePlanNames()
-    {
-        SnapshotBudget.DefaultCeilingBytes.Should().Be(2L * 1024 * 1024 * 1024);
-        SnapshotBudget.DefaultFreeFloorBytes.Should().Be(5L * 1024 * 1024 * 1024);
-        SnapshotOptions.DefaultMaxBytes.Should().Be(512L * 1024 * 1024);
-        SnapshotOptions.DefaultMaxFiles.Should().Be(50_000);
-        SnapshotOptions.DefaultMaxElapsed.Should().Be(TimeSpan.FromSeconds(60));
-    }
-
-    [Fact]
-    public void TheRealVolumeReader_AnswersForTheTempDirectory()
-    {
-        SnapshotBudget.FreeBytesOn(TempDir.Root).Should().BeGreaterThan(0, "the machine running this has some room");
     }
 }

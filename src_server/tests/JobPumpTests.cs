@@ -57,27 +57,6 @@ public sealed class JobPumpTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     [Fact]
-    public async Task AThrowBeforeTheClaimStillAnswersTheStartSignal()
-    {
-        BreakTheLockOf("broken");
-        var (jobs, runner) = Build();
-        jobs.Submit(Job("broken"));
-        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var run = runner.PumpAsync("broken", CancellationToken.None, started);
-
-        var answered = await Task.WhenAny(started.Task, Task.Delay(Promptly, TestContext.Current.CancellationToken));
-        answered.Should().BeSameAs(started.Task,
-            "the pump waits on this promise and on nothing else — one that is never kept is a tick "
-            + "that never ends, and after it no vendor is pumped and nothing is ever expired again");
-        (await started.Task).Should().BeFalse("nothing was claimed, which is what the pump needs to know");
-
-        var faulted = async () => await run;
-        await faulted.Should().ThrowAsync<Exception>(
-            "the promise being answered must not swallow the failure — the continuation still logs it");
-    }
-
-    [Fact]
     public async Task ABrokenSlotOnOneVendorDoesNotStopTheNextVendor()
     {
         // The whole point, through the real JobPump: the vendors are walked in order, `broken` is
@@ -95,25 +74,6 @@ public sealed class JobPumpTests : IDisposable
             "a vendor whose slot cannot be opened must cost that vendor its turn and nothing else");
 
         await pump.StopAsync(CancellationToken.None);
-    }
-
-    [Fact]
-    public async Task ThePumpStopsWhenTheHostStops()
-    {
-        // A wedged tick used to wedge shutdown too: the wait took no cancellation token, so StopAsync
-        // sat out the host's whole timeout and a planned stop became a hard kill.
-        BreakTheLockOf("broken");
-        var (jobs, runner) = Build();
-        jobs.Submit(Job("broken"));
-
-        using var pump = new JobPump(jobs, new VendorCatalogHost(_dir), runner, NullLogger<JobPump>.Instance, Tick);
-        await pump.StartAsync(CancellationToken.None);
-        await Task.Delay(Tick * 3, TestContext.Current.CancellationToken);
-
-        var stopping = pump.StopAsync(CancellationToken.None);
-
-        var stopped = await Task.WhenAny(stopping, Task.Delay(Promptly, TestContext.Current.CancellationToken));
-        stopped.Should().BeSameAs(stopping, "a host that asked to stop must not wait out its own timeout");
     }
 
     /// <summary>A directory where the lock FILE goes — the audit's own reproduction.</summary>

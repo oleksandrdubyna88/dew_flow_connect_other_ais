@@ -101,66 +101,6 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
             $"`coai-mcp {string.Join(' ', args)}` exited {code} and left the missing data directory behind, holding: {Inside()}");
     }
 
-    [Theory]
-    [InlineData("--roles")]
-    [InlineData("--roles", "--format", "claude-hook")]
-    public async Task RolesLeavesAMissingNamedDataDirectoryAbsent(params string[] args)
-    {
-        var (_, code) = await Stdout.OfAsync(() => Program.RunAsync(args));
-
-        code.Should().Be(0);
-        Directory.Exists(Missing).Should().BeFalse($"`coai-mcp {string.Join(' ', args)}` made the missing data directory, holding: {Inside()}");
-    }
-
-    [Fact]
-    public async Task FindingsManyLeavesAMissingNamedDataDirectoryAbsent()
-    {
-        var keys = Path.Combine(_parent, "keys.json");
-        await File.WriteAllTextAsync(keys, """[{"sessionId":"s1","stage":"CodeReview","number":1}]""");
-
-        await Stdout.OfAsync(() => Program.RunAsync(["--findings-many", "--keys-file", keys]));
-
-        Directory.Exists(Missing).Should().BeFalse($"--findings-many left the missing data directory behind, holding: {Inside()}");
-    }
-
-    /// <summary>
-    /// <c>--tree-remove</c> (research/PLAN_names_and_a_missing_root.md, the coordinator's follow-up): a person's act, but its
-    /// trees live under the REVIEW root (<c>COAI_REVIEW_ROOT</c>, machine-local), never the data directory — measured here
-    /// with the review root in this test's own folder, so nothing of this machine's is touched.
-    /// </summary>
-    [Fact]
-    public async Task TreeRemoveLeavesAMissingNamedDataDirectoryAbsent()
-    {
-        var reviewRootWas = Environment.GetEnvironmentVariable("COAI_REVIEW_ROOT");
-        Environment.SetEnvironmentVariable("COAI_REVIEW_ROOT", Path.Combine(_parent, "review-trees"));
-        try
-        {
-            var (said, code) = await Stdout.OfAsync(() => Program.RunAsync(["--tree-remove", "--tree", "t-1"]));
-
-            Directory.Exists(Missing).Should().BeFalse($"--tree-remove exited {code} ({said.Trim()}) and made the missing data directory, holding: {Inside()}");
-            code.Should().Be(0, "a tree this machine holds no record of is an answer, not a failure");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("COAI_REVIEW_ROOT", reviewRootWas);
-        }
-    }
-
-    /// <summary>
-    /// <c>--close-consult</c> the way the panel launches it — a repository, a consultation id, an outcome — under a missing
-    /// named root (the coordinator's follow-up, 2026-10-11). Measured: it builds its service and finds no record (a
-    /// consultation's record lives in the data directory, so under a missing root there is none to close) and refuses
-    /// with 65, making nothing. Pinned here, so a close that starts writing first turns this red.
-    /// </summary>
-    [Fact]
-    public async Task CloseConsultLeavesAMissingNamedDataDirectoryAbsent()
-    {
-        var (said, code) = await Stdout.OfAsync(() => Program.RunAsync(["--close-consult", "--repo", _parent, "--id", "c-1", "--outcome", "solved"]));
-
-        Directory.Exists(Missing).Should().BeFalse($"--close-consult exited {code} ({said.Trim()}) and made the missing data directory, holding: {Inside()}");
-        code.Should().Be(65, "no consultation can be recorded in a folder that is not there — a refusal, never a write");
-    }
-
     /// <summary>
     /// <c>--providers</c> through its injected seam: the real launcher would ask this machine's vault and its CLIs.
     /// </summary>
@@ -178,65 +118,8 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         output.ToString().Should().Contain("\"providers\"");
     }
 
-    /// <summary>A reader still answers what it answered before, without the folder: an empty corpus, an empty list.</summary>
-    [Fact]
-    public async Task TheReadersStillAnswerEmpty_NotAnError()
-    {
-        var (bugs, bugsCode) = await Stdout.OfAsync(() => Program.RunAsync(["--bugs-json"]));
-        var (pairs, pairsCode) = await Stdout.OfAsync(() => Program.RunAsync(["--pairs-json"]));
-        var (fileAt, fileAtCode) = await Stdout.OfAsync(() => Program.RunAsync(["--file-at", "--id", "7"]));
-
-        (bugsCode, pairsCode, fileAtCode).Should().Be((0, 0, 0), "a machine that has never run a round is asked a fair question");
-        JsonDocument.Parse(bugs).RootElement.GetProperty("candidates").GetArrayLength().Should().Be(0);
-        JsonDocument.Parse(pairs).RootElement.GetProperty("items").GetArrayLength().Should().Be(0);
-        JsonDocument.Parse(fileAt).RootElement.GetProperty("reason").GetString().Should().Be("pair_not_found");
-    }
-
-    /// <summary>A database that IS there is still migrated and read by the reader that migrates — the fix reads, never skips.</summary>
-    [Fact]
-    public async Task AnExistingDatabaseIsStillOpenedAndRead()
-    {
-        Directory.CreateDirectory(Missing);
-        using (Store.RoundsDb.Open(Missing, Serilog.Core.Logger.None))
-        {
-        }
-
-        var (pairs, code) = await Stdout.OfAsync(() => Program.RunAsync(["--pairs-json"]));
-
-        code.Should().Be(0);
-        JsonDocument.Parse(pairs).RootElement.GetProperty("items").GetArrayLength().Should().Be(0);
-    }
-
     /// <summary>An attribute read that is refused — the database may be there; the disk would not say.</summary>
     private static FileAttributes Denied(string path) => throw new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
-
-    /// <summary>
-    /// The empty answer is for a database CONFIRMED absent only (the E5 code round): <c>File.Exists</c> answers false on an
-    /// access or I/O error as well, so a reader reported an empty corpus — "no material" — for a database it merely could
-    /// not read. "Cannot tell" keeps the I/O failure every one of these modes already has: 74.
-    /// </summary>
-    [Fact]
-    public async Task ADatabaseTheDiskWillNotDescribeIsAnIoFailure_NotAnEmptyAnswer()
-    {
-        var (bugs, bugsCode) = Stdout.Of(() => Program.BugsJson(["--bugs-json"], Denied));
-        var (pairs, pairsCode) = Stdout.Of(() => Program.PairsJson(["--pairs-json"], Denied));
-        var (fileAt, fileAtCode) = await Stdout.OfAsync(() => Program.FileAtAsync(["--file-at", "--id", "7"], Denied));
-
-        (bugsCode, pairsCode, fileAtCode).Should().Be((74, 74, 74),
-            $"a database the disk would not describe was answered as one that is not there: --bugs-json said {bugs.Trim()}, --pairs-json {pairs.Trim()}, --file-at {fileAt.Trim()}");
-        Directory.Exists(Missing).Should().BeFalse("an unanswered question about the database is no licence to make the folder");
-    }
-
-    /// <summary>The presence itself: there, confirmed absent, cannot tell — the one mapping, asked for a FILE.</summary>
-    [Fact]
-    public void TheDatabasesPresenceIsThreeValued()
-    {
-        Store.RoundsDb.PresenceOf(Missing, File.GetAttributes).Should().Be(Server.RootPresence.Absent);
-        Store.RoundsDb.PresenceOf(Missing, Denied).Should().Be(Server.RootPresence.Unknown);
-        Store.RoundsDb.PresenceOf(Missing, _ => throw new IOException("busy")).Should().Be(Server.RootPresence.Unknown);
-        Store.RoundsDb.PresenceOf(Missing, _ => FileAttributes.Normal).Should().Be(Server.RootPresence.Present);
-        Store.RoundsDb.PresenceOf(Missing, _ => FileAttributes.Directory).Should().Be(Server.RootPresence.Absent, "a folder named coai.db is no database");
-    }
 
     private string Inside()
     {

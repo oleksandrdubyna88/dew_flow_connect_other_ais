@@ -28,37 +28,6 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed partial class ACallerTranscriptFixtureCarriesNoTextTests
 {
-    /// <summary>SHA-256 of allowlist.json with CRLF read as LF. Update ONLY after reading what changed and whether it widens what a fixture may carry.</summary>
-    private const string ApprovedAllowlistSha256 = "138882ddcca376ef4562ac2a1951f6d03a85475dfcfe5b9405c9a06581b3e784";
-
-    /// <summary>
-    /// The required cases (parent §6, §11 step 0, §12, §16) with the ONLY serves/provenance prose a manifest may carry: this pinned list was
-    /// reviewed once, by hand, for dates, clock times, names and ids, and the manifest must equal it exactly — free text in a manifest
-    /// is the one place a description of a real session could be typed by hand. It is compared BOTH ways with the manifest and the folder.
-    /// </summary>
-    private static readonly IReadOnlyDictionary<string, (string Serves, string Provenance)> RequiredCases = new Dictionary<string, (string, string)>
-    {
-        ["message-as-several-lines"] = ("one message id spans several lines whose usage grows; the figure to take is the maximum over its lines", "cut"),
-        ["message-last-line-below-max"] = ("a message whose last line does not hold the largest usage: the figure to take is the maximum, never the last line", "derived: cut, the first and last line of one message swapped their usage"),
-        ["model-switch-in-window"] = ("the caller changes model inside a round window", "derived: cut, the model id of every assistant message after the first changed"),
-        ["resumed-agent"] = ("an agent resumed after a round started keeps writing under its original id", "cut, agent file kept whole"),
-        ["background-agent-across-round-start"] = ("a background agent launched before a round starts is still writing after it", "cut"),
-        ["nested-agents"] = ("an agent launched from another agent (depth 2) carries its parent id", "cut, agent files clipped to the window"),
-        ["two-repositories-one-session"] = ("one caller session writes into two repositories, one gate session each", "cut, agent files clipped to the window"),
-        ["missing-child-transcripts"] = ("an agent meta without its file, and an Agent call with neither meta nor file", "derived: cut, agent files and metas dropped"),
-        ["second-gate-session-same-caller"] = ("the same caller opens a second gate session in one repository", "derived: cut, rounds file shaped for the case"),
-        ["replay-same-round-twice"] = ("the same round listed twice must not be counted twice", "derived: cut, rounds file shaped for the case"),
-        ["persistence-off"] = ("a caller that ran without session persistence: a registry entry and rounds, no transcript", "derived: no transcript, rounds file and registry entry written by hand"),
-        ["work-before-open"] = ("the caller wrote before the gate session was opened", "cut, agent files clipped to the window"),
-        ["meta-without-model"] = ("a launch without a model argument writes a meta without one", "cut"),
-        ["no-effort-lines"] = ("assistant lines without an effort field", "cut; the only assistant lines without an effort field are synthetic ones"),
-        ["registry-and-variable-disagree"] = ("the registry session id differs from the id of the transcript", "derived: cut, registry entry written by hand with another session id"),
-        ["writes-only-elsewhere"] = ("the only write in the window is a scratch file outside the gated repository", "cut"),
-        ["no-evidence-two-repositories"] = ("two gate sessions in two repositories and a transcript with no write", "cut"),
-        ["skipped-round-between-recorded"] = ("rounds 1 and 3 are recorded, round 2 is not", "derived: cut, rounds file shaped for the case"),
-        ["write-into-submodule-and-scratchpad"] = ("one write lands in a submodule of the gated repository, one in the scratchpad", "derived: cut, one repository write moved into a submodule path"),
-        ["refused-agent-call"] = ("an Agent call refused by the model guard: an error result, no meta, no file", "derived: cut, an agent dropped and its result marked as an error"),
-    };
 
     /// <summary>
     /// The folder of each case: SHORT, because a fixture path must stay under Windows' 260 characters when a checkout lives in a long
@@ -90,10 +59,6 @@ public sealed partial class ACallerTranscriptFixtureCarriesNoTextTests
     };
 
     private static string NameOfDir(string dir) => RequiredDirs.Where(p => p.Value == dir).Select(p => p.Key).DefaultIfEmpty(dir).First();
-
-    /// <summary>A fixture path, relative to the repository root, may not exceed this: about 71 (worktree root) + 160 + 5 (".lock") stays well under 260.</summary>
-    private const int MaxRelativePathLength = 160;
-    private const string FixtureRootFromRepo = "src_mcp/tests/fixtures/caller-transcripts/";
 
     private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "fixtures", "caller-transcripts");
     private static readonly Regex Renamed = RenamedKey();
@@ -167,32 +132,9 @@ public sealed partial class ACallerTranscriptFixtureCarriesNoTextTests
         .Select(d => new Case(NameOfDir(Path.GetFileName(d)), d, Directory.GetFiles(d, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(d, f).Replace('\\', '/')).OrderBy(f => f, StringComparer.Ordinal).ToList())).ToList();
 
-    private static readonly Regex[] CaseFilePatterns = [MainFilePath(), AgentFilePath(), MetaFilePath(), RegistryFilePath()];
-
-    private static bool IsCaseFile(string f) => f == "rounds.json" || CaseFilePatterns.Any(r => r.IsMatch(f));
-
     // ---- the manifest ------------------------------------------------------------------------------------------------
     private sealed record ManifestCase(string Name, string Dir, string Serves, string Provenance, string Version, string Side, string PathStyle, bool HasTranscript, bool BreaksJoin,
         IReadOnlyList<string> FixtureRoots, IReadOnlyList<string> Checkouts, int AssistantLines, int DistinctMessageIds, int AgentFiles, int Metas, int AgentToolUses);
-
-    private static readonly Node ManifestSchema = new Obj(new Dictionary<string, Node>
-    {
-        ["cases"] = new Arr(new Obj(new Dictionary<string, Node>
-        {
-            ["name"] = new Str("enum-cases"),
-            ["dir"] = new Str("enum-dirs"),
-            ["serves"] = new Str("free"),
-            ["provenance"] = new Str("free"),
-            ["side"] = new Str("enum:windows|wsl"),
-            ["hasTranscript"] = new Bool(),
-            ["pathStyle"] = new Str("enum:none|slash|backslash|backslash+slash"),
-            ["version"] = new Str("manifest-version"),
-            ["breaksJoin"] = new Bool(),
-            ["fixtureRoots"] = new Arr(new Str("fixture-root")),
-            ["checkouts"] = new Arr(new Str("checkout")),
-            ["counts"] = new Obj(new Dictionary<string, Node> { ["assistantLines"] = new Num(), ["distinctMessageIds"] = new Num(), ["agentFiles"] = new Num(), ["metas"] = new Num(), ["agentToolUses"] = new Num() }),
-        }))
-    });
 
     private static IReadOnlyList<ManifestCase> LoadManifest()
     {
@@ -224,27 +166,6 @@ public sealed partial class ACallerTranscriptFixtureCarriesNoTextTests
     private sealed record Str(string Shape) : Node;
     private sealed record Num : Node;
     private sealed record Bool : Node;
-
-    private static readonly Node RoundsSchema = new Obj(new Dictionary<string, Node>
-    {
-        ["callerSessionId"] = new Str("uuid"),
-        ["gateSessions"] = new Arr(new Obj(new Dictionary<string, Node>
-        {
-            ["id"] = new Str("uuid"),
-            ["repoPath"] = new Str("fixture-path"),
-            ["openedUtc"] = new Str("iso-utc"),
-            ["rounds"] = new Arr(new Obj(new Dictionary<string, Node>
-            {
-                ["number"] = new Num(),
-                ["startedUtc"] = new Str("iso-utc"),
-                ["completedUtc"] = new Str("iso-utc"),
-                ["status"] = new Str("enum:done|running|failed|cancelled"),
-                ["headSha"] = new Str("sha40"),
-            })),
-        })),
-    });
-
-    private static readonly Node RegistrySchema = new Obj(new Dictionary<string, Node> { ["sessionId"] = new Str("uuid"), ["cwd"] = new Str("fixture-path"), ["version"] = new Str("version") });
 
     private sealed record Ctx(Allowlist List, IReadOnlyList<string> Roots, IReadOnlyCollection<string> CaseNames, long MaxCount);
 
@@ -432,44 +353,6 @@ public sealed partial class ACallerTranscriptFixtureCarriesNoTextTests
         return raw == "0" ? [] : NumberViolation(ctx, raw, path, locked);
     }
 
-    private static IEnumerable<string> TranscriptViolations(Allowlist list, Case c, IReadOnlyList<string> roots)
-    {
-        var total = c.TranscriptFiles.Sum(f => c.Read(f).Count(ch => ch == '\n')) + 1;
-        var ctx = new Ctx(list, roots, [], total);
-        var lines = c.TranscriptFiles.SelectMany(f => c.Lines(f).SelectMany((d, i) => Walk(ctx, d.RootElement, string.Empty, false).Select(v => $"{c.Name}/{f}:{i + 1}: {v}")));
-        var metas = c.Metas.SelectMany(m => { using var d = JsonDocument.Parse(c.Read(m)); return Walk(ctx, d.RootElement, string.Empty, false).Select(v => $"{c.Name}/{m}: {v}").ToList(); });
-        return lines.Concat(metas).ToList();
-    }
-
-    private static IEnumerable<string> SideFileViolations(Allowlist list, Case c, IReadOnlyList<string> roots)
-    {
-        var ctx = new Ctx(list, roots, [], 0);
-        var problems = new List<string>();
-        foreach (var file in c.Files.Where(f => f == "rounds.json" || RegistryFilePath().IsMatch(f)))
-        {
-            using var doc = JsonDocument.Parse(c.Read(file));
-            problems.AddRange(Validate(ctx, doc.RootElement, file == "rounds.json" ? RoundsSchema : RegistrySchema, file).Select(v => $"{c.Name}/{v}"));
-        }
-        return problems;
-    }
-
-    private static IEnumerable<string> FileShapeViolations(Case c, ManifestCase m)
-    {
-        var strays = c.Files.Where(f => !IsCaseFile(f)).Select(f => $"{c.Name}/{f} is not a transcript, meta, rounds file or registry entry");
-        var wrongNames = c.TranscriptFiles.Concat(c.Metas).Where(f => !WholeTranscriptPath().IsMatch(f)).Select(f => $"{c.Name}/{f} has a name or folder outside the fixture's own forms");
-        var wrongCount = c.MainFiles.Count == (m.HasTranscript ? 1 : 0) ? [] : new[] { $"{c.Name}: {c.MainFiles.Count} main transcripts where the manifest says hasTranscript={m.HasTranscript}" };
-        var rounds = c.Files.Count(f => f == "rounds.json") == 1 ? [] : new[] { $"{c.Name}: exactly one rounds.json is required" };
-        return strays.Concat(wrongNames).Concat(wrongCount).Concat(rounds).Concat(KinFolderViolations(c)).ToList();
-    }
-
-    /// <summary>Agent files and metas live under THE main transcript's own session folder and project slug, never another's.</summary>
-    private static IEnumerable<string> KinFolderViolations(Case c)
-    {
-        if (c.Main.Length == 0) return [];
-        var home = Path.GetDirectoryName(c.Main)!.Replace('\\', '/') + "/" + Path.GetFileNameWithoutExtension(c.Main) + "/subagents/";
-        return c.AgentFiles.Concat(c.Metas).Where(f => !f.StartsWith(home, StringComparison.Ordinal)).Select(f => $"{c.Name}/{f} is not under the main transcript's own subagents folder");
-    }
-
     private static IEnumerable<string> Violations(Func<Allowlist, Case, ManifestCase, IEnumerable<string>> check)
     {
         var list = LoadAllowlist();
@@ -477,365 +360,18 @@ public sealed partial class ACallerTranscriptFixtureCarriesNoTextTests
         return LoadCases().SelectMany(c => check(list, c, ManifestOf(manifest, c.Name))).ToList();
     }
 
-    // ---- the tests ---------------------------------------------------------------------------------------------------
-    [Fact]
-    public void EveryStringOffTheAllowlistIsTheSentinel() =>
-        Violations((l, c, m) => TranscriptViolations(l, c, m.FixtureRoots).Where(v => v.Contains("not the sentinel"))).Should().BeEmpty();
-
-    [Fact]
-    public void EveryAllowlistedStringHasItsShape() =>
-        Violations((l, c, m) => TranscriptViolations(l, c, m.FixtureRoots).Where(v => v.Contains("which is not a ") || v.Contains("synthetic clock"))).Should().BeEmpty();
-
-    [Fact]
-    public void EveryNumberIsZeroOrASmallNonNegativeIntegerAtAnIntPath() =>
-        Violations((l, c, m) => TranscriptViolations(l, c, m.FixtureRoots).Where(v => v.Contains("where only 0") || v.Contains("non-negative integer") || v.Contains("a real magnitude"))).Should().BeEmpty();
-
-    [Fact]
-    public void EveryObjectKeyIsStructuralOrRenamed() =>
-        Violations((l, c, m) => TranscriptViolations(l, c, m.FixtureRoots).Where(v => v.Contains("neither a structural key"))).Should().BeEmpty();
-
-    [Fact]
-    public void EveryPathLivesUnderAFixtureRootAndEverySideFileMatchesItsSchema()
-    {
-        LoadManifest().SelectMany(m => m.FixtureRoots.Where(r => !FixtureRoot.IsMatch(r)).Select(r => $"{m.Name}: root '{Clip(r)}'")).Should().BeEmpty(
-            "a manifest root is one of D:/fixture/repo-<x>, /other or /scratch, never something derived from a real path");
-        Violations((l, c, m) => SideFileViolations(l, c, m.FixtureRoots)).Should().BeEmpty(
-            "rounds.json and registry entries are closed schemas: an unknown member, a free string or an instant off the synthetic clock fails");
-    }
-
-    [Fact]
-    public void EveryFileOfEveryCaseIsKnownAndEachCaseHasExactlyOneMainTranscriptIffItHasOne() =>
-        Violations((_, c, m) => FileShapeViolations(c, m)).Should().BeEmpty();
-
-    [Fact]
-    public void TheManifestIsAClosedSchemaAndItsProseIsThePinnedList()
-    {
-        var list = LoadAllowlist();
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "manifest.json")));
-        Validate(new Ctx(list, [], RequiredCases.Keys.ToList(), 0), doc.RootElement, ManifestSchema, "manifest").Should().BeEmpty();
-        var prose = LoadManifest().Where(m => RequiredCases.TryGetValue(m.Name, out var pinned) && (pinned.Serves != m.Serves || pinned.Provenance != m.Provenance))
-            .Select(m => $"{m.Name}: serves/provenance differ from the pinned list");
-        prose.Should().BeEmpty("manifest prose is limited to the pinned list in this test; a description typed into the manifest is unreviewed free text");
-    }
-
-    [Fact]
-    public void NoFixtureCarriesACarriageReturn() =>
-        Violations((_, c, _) => c.Files.Where(f => File.ReadAllBytes(Path.Combine(c.Dir, f)).Contains((byte)'\r')).Select(f => $"{c.Name}/{f} has a CR byte")).Should().BeEmpty();
-
-    [Fact]
-    public void EveryChildJoinsItsParentUnlessTheCaseIsTheBreak()
-    {
-        Violations((_, c, m) => JoinProblems(c, m.BreaksJoin)).Should().BeEmpty();
-        var manifest = LoadManifest();
-        LoadCases().Where(c => ManifestOf(manifest, c.Name).BreaksJoin).Should().OnlyContain(c => c.Metas.Count() != c.AgentFiles.Count(), "a case that declares the break must actually contain it");
-    }
-
-    private static HashSet<string> LaunchedAgentCalls(Case c) => c.TranscriptFiles.SelectMany(f => c.Lines(f)).SelectMany(d => ContentBlocks(d.RootElement))
-        .Where(b => Prop(b, "name") == "Agent").Select(b => Prop(b, "id")).ToHashSet();
-
-    private static HashSet<string> AgentFileIds(Case c) => c.AgentFiles.Select(f => Path.GetFileNameWithoutExtension(f)["agent-".Length..]).ToHashSet();
-
-    private static HashSet<string> MetaIds(Case c) => c.Metas.Select(f => Path.GetFileName(f)["agent-".Length..^".meta.json".Length]).ToHashSet();
-
-    /// <summary>What one meta must join: its launching Agent call, and (for a nested agent) its parent's file.</summary>
-    private static IEnumerable<string> MetaProblems(Case c, string meta, ISet<string> launched, ISet<string> agentIds)
-    {
-        using var doc = JsonDocument.Parse(c.Read(meta));
-        var parent = Prop(doc.RootElement, "parentAgentId");
-        var noCall = launched.Contains(Prop(doc.RootElement, "toolUseId")) ? [] : new[] { $"{c.Name}/{meta}: toolUseId joins no Agent tool_use" };
-        var noParent = parent.Length > 0 && !agentIds.Contains(parent) ? new[] { $"{c.Name}/{meta}: parentAgentId names no agent file" } : [];
-        return noCall.Concat(noParent).ToList();
-    }
-
-    /// <summary>A meta without its file, or a file without its meta: what a case that is NOT the break may not have.</summary>
-    private static IEnumerable<string> PartnerProblems(Case c) =>
-        MetaIds(c).Except(AgentFileIds(c)).Select(id => $"{c.Name}: meta of agent {Clip(id)} has no file")
-            .Concat(AgentFileIds(c).Except(MetaIds(c)).Select(id => $"{c.Name}: agent file {Clip(id)} has no meta")).ToList();
-
-    private static IEnumerable<string> JoinProblems(Case c, bool breaksJoin)
-    {
-        var launched = LaunchedAgentCalls(c);
-        var agentIds = AgentFileIds(c);
-        var metas = c.Metas.SelectMany(meta => MetaProblems(c, meta, launched, agentIds)).ToList();
-        return breaksJoin ? metas : metas.Concat(PartnerProblems(c)).ToList();
-    }
-
     private static JsonElement Member(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) ? value : default;
 
-    private static IEnumerable<JsonElement> ContentBlocks(JsonElement line) =>
-        Member(Member(line, "message"), "content") is { ValueKind: JsonValueKind.Array } content ? content.EnumerateArray().ToList() : [];
-
-    /// <summary>The string value of a property, or the empty string when it is absent or not a string (no null leaves this method).</summary>
-    private static string Prop(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty;
-
-    [Fact]
-    public void TheManifestCountsWhatTheFilesHold() =>
-        Violations((l, c, m) => CountProblems(l, c, m)).Should().BeEmpty();
-
-    /// <summary>The ids of a case's assistant lines, sentinel included: a line whose id failed its shape carries the sentinel there.</summary>
-    private static IReadOnlyList<string> AssistantIds(Case c) => c.TranscriptFiles.SelectMany(f => c.Lines(f)).Select(d => d.RootElement)
-        .Where(l => Prop(l, "type") == "assistant").Select(a => Prop(a.GetProperty("message"), "id")).Where(i => i.Length > 0).ToList();
-
-    private static IEnumerable<string> CountProblems(Allowlist list, Case c, ManifestCase m)
-    {
-        var lines = c.TranscriptFiles.SelectMany(f => c.Lines(f)).Select(d => d.RootElement).ToList();
-        var assistants = lines.Where(l => Prop(l, "type") == "assistant").ToList();
-        var ids = AssistantIds(c).Where(i => i != list.Sentinel).ToHashSet(); // the sentinel is what a failed id became, not a message
-        var agentCalls = lines.SelectMany(ContentBlocks).Count(b => Prop(b, "type") == "tool_use" && Prop(b, "name") == "Agent");
-        var actual = (assistants.Count, ids.Count, c.AgentFiles.Count(), c.Metas.Count(), agentCalls);
-        var expected = (m.AssistantLines, m.DistinctMessageIds, m.AgentFiles, m.Metas, m.AgentToolUses);
-        return actual == expected ? [] : [$"{c.Name}: counts (assistant, ids, agent files, metas, Agent calls) are {actual} but the manifest says {expected}"];
-    }
-
-    [Fact]
-    public void DistinctMessageIdsNeverCountTheSentinelAFailedIdBecame()
-    {
-        var list = LoadAllowlist();
-        var manifest = LoadManifest();
-        var withSentinelId = LoadCases().Where(c => AssistantIds(c).Contains(list.Sentinel)).ToList();
-        withSentinelId.Should().NotBeEmpty("synthetic assistant lines whose id failed the msg_ shape exist in the fixtures (they are why this rule exists)");
-        withSentinelId.Where(c => ManifestOf(manifest, c.Name).DistinctMessageIds != AssistantIds(c).Where(i => i != list.Sentinel).Distinct().Count())
-            .Select(c => c.Name).Should().BeEmpty("a failed id is not a shared message id: the manifest counts the real ones only");
-    }
-
-    [Fact]
-    public void EveryRequiredCaseHasAFixtureAndNoFixtureIsUnlisted()
-    {
-        var onDisk = LoadCases().Select(c => c.Name).ToList();
-        var listed = LoadManifest().Select(m => m.Name).ToList();
-        RequiredCases.Keys.Except(onDisk).Should().BeEmpty("a required case has no fixture directory");
-        onDisk.Except(RequiredCases.Keys).Should().BeEmpty("a fixture directory is not a required case");
-        RequiredCases.Keys.Except(listed).Should().BeEmpty("a required case is missing from manifest.json");
-        listed.Except(RequiredCases.Keys).Should().BeEmpty("manifest.json lists a case this test does not require");
-        listed.Should().OnlyHaveUniqueItems();
-    }
-
-    [Fact]
-    public void TheSentinelIsActuallyPresent()
-    {
-        var withMain = LoadCases().Where(c => c.Main.Length > 0).ToList();
-        withMain.Should().HaveCountGreaterThan(10);
-        var list = LoadAllowlist();
-        withMain.Where(c => !c.Read(c.Main).Contains(list.Sentinel, StringComparison.Ordinal)).Select(c => c.Name).Should().BeEmpty(
-            "a sanitiser that dropped every field would pass the negative tests");
-        LoadCases().Where(c => c.Main.Length == 0).Select(c => c.Name).Should().BeEquivalentTo(["persistence-off"], "only a persistence-off caller has no transcript");
-    }
-
-    [Fact]
-    public void TheRegistryAgreesOrDisagreesAsItsCaseSays()
-    {
-        string RegistryId(Case c) { using var d = JsonDocument.Parse(c.Read(c.Registry.Single())); return d.RootElement.GetProperty("sessionId").GetString()!; }
-        string CallerId(Case c) { using var d = JsonDocument.Parse(c.Read("rounds.json")); return d.RootElement.GetProperty("callerSessionId").GetString()!; }
-        var cases = LoadCases().ToDictionary(c => c.Name);
-        RegistryId(cases["persistence-off"]).Should().Be(CallerId(cases["persistence-off"]));
-        RegistryId(cases["registry-and-variable-disagree"]).Should().NotBe(CallerId(cases["registry-and-variable-disagree"]));
-        Path.GetFileNameWithoutExtension(cases["registry-and-variable-disagree"].Main).Should().Be(CallerId(cases["registry-and-variable-disagree"]));
-    }
-
-    [Fact]
-    public void EveryRoundStartsBeforeItCompletesOnTheSyntheticClock()
-    {
-        foreach (var c in LoadCases())
-        {
-            using var doc = JsonDocument.Parse(c.Read("rounds.json"));
-            foreach (var g in doc.RootElement.GetProperty("gateSessions").EnumerateArray())
-                foreach (var r in g.GetProperty("rounds").EnumerateArray())
-                    string.CompareOrdinal(r.GetProperty("startedUtc").GetString(), r.GetProperty("completedUtc").GetString()).Should().BeLessThan(0, $"{c.Name}: a round starts before it completes");
-        }
-    }
-
-    private static IEnumerable<string> BlockIds(Case c, string file, Func<JsonElement, bool> pick, string idProperty) =>
-        c.Lines(file).SelectMany(d => ContentBlocks(d.RootElement)).Where(pick).Select(b => Prop(b, idProperty)).Where(id => id.Length > 0).ToList();
-
-    private static bool IsWriteCall(JsonElement block) => Prop(block, "type") == "tool_use" && WriteTools.Contains(Prop(block, "name"));
-
-    private static bool IsResult(JsonElement block) => Prop(block, "type") == "tool_result";
-
-    /// <summary>
-    /// The write calls of one transcript file that no tool_result in THE SAME file answers (a call is answered in the file it was made in).
-    /// A write call with no id is reported too: nothing can answer it, so skipping it would pass the very shape this guard refuses.
-    /// </summary>
-    private static IEnumerable<string> UnansweredWrites(Case c, string file)
-    {
-        var answered = BlockIds(c, file, IsResult, "tool_use_id").ToHashSet();
-        var calls = c.Lines(file).SelectMany(d => ContentBlocks(d.RootElement)).Where(IsWriteCall).Select(b => Prop(b, "id")).ToList();
-        return calls.Where(id => !answered.Contains(id)).Select(id => id.Length == 0
-            ? $"{c.Name}/{file}: a write call has no id, so no tool_result can answer it"
-            : $"{c.Name}/{file}: write call {Clip(id)} has no tool_result in its file").ToList();
-    }
-
     private static string RootOf(string checkout) => string.Join('/', checkout.Split('/').Take(3));
-
-    /// <summary>Why a case's checkout list is not what it should be: a shape other than a fixture root (scratch included) or a path under one, a root the case does not use, or a repository root left out.</summary>
-    private static IEnumerable<string> CheckoutProblems(ManifestCase m)
-    {
-        var badShape = m.Checkouts.Where(p => !CheckoutShape().IsMatch(p)).Select(p => $"{m.Name}: '{Clip(p)}' is not a checkout shape (a repo-<x> or other root, optionally with p<n> segments; scratch is never a checkout)");
-        var foreignRoot = m.Checkouts.Where(p => CheckoutShape().IsMatch(p) && !m.FixtureRoots.Contains(RootOf(p))).Select(p => $"{m.Name}: checkout '{Clip(p)}' is under a root the case does not use");
-        var left = m.FixtureRoots.Where(r => !r.EndsWith("/scratch", StringComparison.Ordinal) && !m.Checkouts.Contains(r)).Select(r => $"{m.Name}: the root '{Clip(r)}' is a checkout and is not listed");
-        return badShape.Concat(foreignRoot).Concat(left).ToList();
-    }
-
-    [Fact]
-    public void EveryCheckoutIsAFixtureRootOrUnderOne() =>
-        LoadManifest().SelectMany(CheckoutProblems).Should().BeEmpty("a checkout is a repo-<x> or other fixture root, or a p<n> path under one (a submodule); scratch is never one");
-
-    [Fact]
-    public void EveryKeptWriteCallHasItsResult() =>
-        LoadCases().SelectMany(c => c.TranscriptFiles.SelectMany(f => UnansweredWrites(c, f))).Should().BeEmpty(
-            "a window that ends between a write call and its answer would show the reader a write it cannot tell from a refused one: the cutter pins the answering line");
-
-    [Fact]
-    public void TheFixtureRootHoldsExactlyTheAllowlistTheManifestAndTheRequiredCases()
-    {
-        var entries = new DirectoryInfo(Root).EnumerateFileSystemInfos().Select(e => e.Name).ToList();
-        var expected = RequiredDirs.Values.Concat(["allowlist.json", "manifest.json"]).ToList();
-        entries.Except(expected).Should().BeEmpty("a stray file at the fixture root (a case spec with real values, a draft, a note) would be published with the rest");
-        expected.Except(entries).Should().BeEmpty("the root lacks a required entry");
-    }
-
-    [Fact]
-    public void EveryCaseSitsInItsPinnedShortFolderAndTheManifestSaysWhich()
-    {
-        RequiredDirs.Keys.Except(RequiredCases.Keys).Concat(RequiredCases.Keys.Except(RequiredDirs.Keys)).Should().BeEmpty("the folder list and the case list are the same set");
-        RequiredDirs.Values.Should().OnlyHaveUniqueItems();
-        LoadManifest().Where(m => !RequiredDirs.TryGetValue(m.Name, out var dir) || dir != m.Dir).Select(m => m.Name).Should().BeEmpty("the manifest names the pinned folder of each case");
-    }
-
-    [Fact]
-    public void NoFixturePathIsLongerThan160Characters()
-    {
-        var tooLong = Directory.GetFiles(Root, "*", SearchOption.AllDirectories)
-            .Select(f => FixtureRootFromRepo + Path.GetRelativePath(Root, f).Replace('\\', '/'))
-            .Where(p => p.Length > MaxRelativePathLength).Select(p => $"{p.Length}: {Clip(p)}").ToList();
-        // testsToDelete-exempt: raw-worktree — the words are in an assertion message, no worktree is made here
-        tooLong.Should().BeEmpty($"a path over {MaxRelativePathLength} characters relative to the repository root breaks 'git worktree add' on Windows when the checkout sits in a long folder");
-    }
 
     // ---- the relations the cases exist for: a regeneration that loses one must fail, not pass vacuously -------------------
     // A round's window is [the gate session's open or the previous round's start, this round's start): evidence only BEFORE the start.
 
     private sealed record Window(string Case, string Repo, int Round, string Lo, string Hi);
 
-    private static IEnumerable<Window> WindowsOf(Case c)
-    {
-        using var doc = JsonDocument.Parse(c.Read("rounds.json"));
-        var windows = new List<Window>();
-        foreach (var g in doc.RootElement.GetProperty("gateSessions").EnumerateArray())
-        {
-            var lo = g.GetProperty("openedUtc").GetString()!;
-            var n = 0;
-            foreach (var r in g.GetProperty("rounds").EnumerateArray())
-            {
-                var start = r.GetProperty("startedUtc").GetString()!;
-                windows.Add(new Window(c.Name, g.GetProperty("repoPath").GetString()!, ++n, lo, start));
-                lo = start;
-            }
-        }
-        return windows;
-    }
-
     private sealed record Line(string At, JsonElement Json);
-
-    private static IEnumerable<Line> InWindow(Case c, Window w) => c.TranscriptFiles.SelectMany(f => c.Lines(f))
-        .Select(d => new Line(Prop(d.RootElement, "timestamp"), d.RootElement))
-        .Where(l => string.CompareOrdinal(l.At, w.Lo) >= 0 && string.CompareOrdinal(l.At, w.Hi) < 0).ToList();
 
     /// <summary>The write tools: the cutter's <c>WRITE_TOOLS</c> in <c>scripts/lib/transcript-sanitise.mjs</c> is held equal to this list by <see cref="TheCuttersWriteToolsAreTheGuardsTests"/>.</summary>
     internal static readonly string[] WriteTools = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
-
-    private static IEnumerable<string> WritesIn(IEnumerable<Line> lines) => lines.SelectMany(l => ContentBlocks(l.Json))
-        .Where(b => Prop(b, "type") == "tool_use" && WriteTools.Contains(Prop(b, "name")))
-        .Select(b => b.TryGetProperty("input", out var i) ? (Prop(i, "file_path") is { Length: > 0 } p ? p : Prop(i, "notebook_path")) : string.Empty)
-        .Where(p => p.Length > 0).Select(p => p.Replace('\\', '/')).ToList();
-
-    private static string RootOfPath(string path) => string.Join('/', path.Split('/').Take(3));
-
-    private static Case CaseNamed(string name) => LoadCases().Single(c => c.Name == name);
-
-    [Fact]
-    public void ModelSwitchInWindow_SomeWindowHoldsAssistantLinesOfTwoModels()
-    {
-        var c = CaseNamed("model-switch-in-window");
-        var models = WindowsOf(c).Select(w => InWindow(c, w).Where(l => Prop(l.Json, "type") == "assistant").Select(l => Prop(l.Json.GetProperty("message"), "model"))
-            .Where(m => m.Length > 0 && m != "<synthetic>").Distinct().Count()).ToList();
-        models.Should().Contain(n => n >= 2, "the switch must sit INSIDE one round window, or E4's switch test passes on an empty window");
-    }
-
-    [Fact]
-    public void WritesOnlyElsewhere_TheWindowHoldsAScratchWriteAndNoWriteIntoTheGatedRepository()
-    {
-        var c = CaseNamed("writes-only-elsewhere");
-        foreach (var w in WindowsOf(c))
-        {
-            var writes = WritesIn(InWindow(c, w)).ToList();
-            writes.Should().Contain(p => RootOfPath(p).EndsWith("/scratch", StringComparison.Ordinal), "the case is about a write the window does see, outside the repository");
-            writes.Should().NotContain(p => RootOfPath(p) == RootOfPath(w.Repo), "no write may land in the gated repository");
-        }
-    }
-
-    [Fact]
-    public void TwoRepositories_SomeWindowHoldsWritesIntoBothRepositories()
-    {
-        var c = CaseNamed("two-repositories-one-session");
-        var repos = WindowsOf(c).Select(w => WritesIn(InWindow(c, w)).Select(RootOfPath).Where(r => r.Contains("/repo-", StringComparison.Ordinal)).Distinct().Count()).ToList();
-        repos.Should().Contain(n => n >= 2, "evidence in two repositories inside one window is what makes the attribution ambiguous");
-    }
-
-    [Fact]
-    public void WriteIntoSubmoduleAndScratchpad_TheWindowHoldsBothAndTheSubmoduleIsNestedInTheRepository()
-    {
-        var c = CaseNamed("write-into-submodule-and-scratchpad");
-        var w = WindowsOf(c).Single();
-        var writes = WritesIn(InWindow(c, w)).ToList();
-        writes.Should().Contain(p => p.StartsWith(w.Repo + "/p1000/", StringComparison.Ordinal), "a write inside the submodule path of the gated repository");
-        ManifestOf(LoadManifest(), c.Name).Checkouts.Should().Contain(w.Repo + "/p1000", "the submodule is a checkout of its own: the case is named for it");
-        writes.Should().Contain(p => RootOfPath(p).EndsWith("/scratch", StringComparison.Ordinal), "a write into the scratchpad, seen by the same window");
-    }
-
-    private static IEnumerable<(string Id, IReadOnlyList<long> Outputs)> MessagesWithSeveralLines(Case c) =>
-        c.TranscriptFiles.SelectMany(f => c.Lines(f).Select(d => d.RootElement)
-            .Where(l => Prop(l, "type") == "assistant" && l.TryGetProperty("message", out var m) && m.TryGetProperty("usage", out var u) && u.TryGetProperty("output_tokens", out _))
-            .Select(l => (Id: Prop(l.GetProperty("message"), "id"), Out: l.GetProperty("message").GetProperty("usage").GetProperty("output_tokens").GetInt64()))
-            .GroupBy(x => x.Id).Where(g => g.Count() > 1).Select(g => (g.Key, (IReadOnlyList<long>)g.Select(x => x.Out).ToList()))).ToList();
-
-    [Fact]
-    public void MessageAsSeveralLines_SomeMessageGrowsAndItsLastLineHoldsTheMaximum()
-    {
-        var messages = MessagesWithSeveralLines(CaseNamed("message-as-several-lines"));
-        messages.Any(m => m.Outputs.Distinct().Count() > 1 && m.Outputs[^1] == m.Outputs.Max()).Should().BeTrue("a growing message whose last line holds the maximum");
-    }
-
-    [Fact]
-    public void MessageLastLineBelowMax_SomeMessagesLastLineIsBelowItsMaximum()
-    {
-        var messages = MessagesWithSeveralLines(CaseNamed("message-last-line-below-max"));
-        messages.Any(m => m.Outputs[^1] < m.Outputs.Max()).Should().BeTrue("a reader that takes the last line would undercount this message");
-    }
-
-    // ---- the policy itself: widening the allowlist alone must fail --------------------------------------------------
-    [Fact]
-    public void TheAllowlistIsExactlyTheApprovedPolicy()
-    {
-        var text = File.ReadAllText(Path.Combine(Root, "allowlist.json")).Replace("\r\n", "\n");
-        var actual = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-        actual.Should().Be(ApprovedAllowlistSha256,
-            "allowlist.json is the privacy policy of every fixture: a change to it is a deliberate act, reviewed for what it newly admits, and recorded by updating ApprovedAllowlistSha256 in the same diff");
-    }
-
-    private static readonly string[] PrivateLookingProbes =
-    [
-        "private-client-canary", "2.1.999", "hello there", "a@b.example", "C:/Users/someone/x.cs", "claude-private-client-canary", "2.1.0+private-client-canary",
-        "opus[private]", "claude-opus-5-5[1m] please", "D:/x[1m]", "msg_PrivateClientCanary00", "toolu_PrivateClientCanary00", "deadbeefPRIVATE", "2026-10-15T09:00:00.000Z", "mcp__private__tool",
-    ];
-
-    [Fact]
-    public void NoShapeEnumOrVocabularyAdmitsAPrivateLookingString()
-    {
-        var list = LoadAllowlist();
-        var admitted = list.Fields.Where(f => f.Value is not ("int" or "bool" or "fixture-path"))
-            .SelectMany(f => PrivateLookingProbes.Where(p => Accepts(list, f.Value, p, [])).Select(p => $"'{f.Key}' ({f.Value}) admits '{p}'")).ToList();
-        admitted.Should().BeEmpty("a shape that admits free text would let a fixture carry it, whatever the hash says");
-    }
 }

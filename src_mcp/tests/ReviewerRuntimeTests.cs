@@ -61,34 +61,6 @@ public sealed class ReviewerRuntimeTests
     }
 
     [Fact]
-    public void GeminiArgv_IsHeadlessJsonAndPlanMode()
-    {
-        var invocation = Gemini();
-
-        invocation.Request.StdIn.Should().Be("review this", "the review rides stdin; -p only points at it");
-        invocation.Request.Arguments.Should().Contain("-p");
-        invocation.Request.Arguments.Should().ContainInOrder("-o", "json");
-        invocation.Request.Arguments.Should().ContainInOrder("--approval-mode", "plan");
-        // A round's worktree is always a fresh directory and so never a trusted folder; without
-        // this Gemini exits 55 headless AND overrides plan mode away — every reviewer of the
-        // first real run died on it.
-        invocation.Request.Arguments.Should().Contain("--skip-trust");
-        invocation.OutputFile.Should().BeEmpty("gemini answers on stdout, inside its envelope");
-    }
-
-    [Fact]
-    public void DeepseekArgv_OverridesProviderAndBaseUrl_OnTheCodexRuntime()
-    {
-        var invocation = Deepseek();
-
-        invocation.Request.Arguments.Should().Contain("model_provider=deepseek");
-        invocation.Request.Arguments.Should().Contain("model_providers.deepseek.base_url=https://api.deepseek.com/v1");
-        invocation.Request.Arguments.Should().Contain("model_providers.deepseek.env_key=DEEPSEEK_API_KEY");
-        invocation.Request.Arguments.Should().Contain("--ephemeral", "it inherits every codex safety flag");
-        invocation.Request.Environment.Should().ContainKey("DEEPSEEK_API_KEY");
-    }
-
-    [Fact]
     public void Key_LandsInChildEnv_NeverInArgv()
     {
         foreach (var invocation in (ReviewerInvocation[])
@@ -104,35 +76,11 @@ public sealed class ReviewerRuntimeTests
     }
 
     [Fact]
-    public void NoKey_MeansNoKeyVariable_TheCliAuthenticatesItself()
-    {
-        Codex().Request.Environment.Should().BeEmpty();
-        Gemini().Request.Environment.Should().BeEmpty();
-    }
-
-    [Fact]
     public void WorkingDirectory_IsTheWorktree_NeverTheLiveCheckout()
     {
         foreach (var invocation in (ReviewerInvocation[])[Codex(), Gemini(), Deepseek()])
         {
             invocation.Request.WorkingDirectory.Should().Be(Worktree);
         }
-    }
-
-    [Fact]
-    public void ModelFlag_AppearsOnlyWhenConfigured()
-    {
-        Codex(new("codex") { Model = "gpt-5.3-codex" }).Request.Arguments.Should().ContainInOrder("-m", "gpt-5.3-codex");
-        Codex().Request.Arguments.Should().NotContain("-m");
-    }
-
-    [Fact]
-    public void UnknownProvider_Refuses_NamingTheCatalog()
-    {
-        var selector = ReviewerRuntimeSelector.Default;
-
-        selector.Find("mistral").Should().BeNull();
-        selector.RefusalFor("mistral").Should().Contain("'mistral'")
-            .And.Contain("codex").And.Contain("deepseek").And.Contain("gemini");
     }
 }

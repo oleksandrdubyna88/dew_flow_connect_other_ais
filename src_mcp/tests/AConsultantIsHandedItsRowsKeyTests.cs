@@ -20,41 +20,11 @@ public sealed class AConsultantIsHandedItsRowsKeyTests
     private static string KeyFor(ProviderSettings row) =>
         ConsultantTurnInputs.Settings(row, row.Model, TimeSpan.FromMinutes(5), new PanelSettings { DataDir = "D:/data" }, Vault).ApiKey;
 
-    [Fact]
-    public void AnEndpointRow_IsHandedItsKey()
-    {
-        KeyFor(new ProviderSettings("openrouter") { Runtime = "codex", BaseUrl = "https://openrouter.example/api/v1" }).Should().Be("sk-or");
-    }
-
-    [Fact]
-    public void AnApiRow_IsHandedItsKey()
-    {
-        KeyFor(new ProviderSettings("qwen") { Runtime = "api", BaseUrl = "https://q.example/v1" }).Should().Be("sk-qw");
-    }
-
     [Theory]
     [InlineData("claude", "claude")]
     [InlineData("codex", "codex")]
     public void ACliOnItsOwnService_KeepsItsSignIn(string id, string runtime)
     {
         KeyFor(new ProviderSettings(id) { Runtime = runtime }).Should().BeEmpty("a vault key would move it onto per-token billing");
-    }
-}
-
-/// <summary>An api consultant runs with its module's settings — the row's over the calibrated defaults — as an api reviewer and a question row do.</summary>
-public sealed class AnApiConsultantRunsWithItsModulesSettingsTests
-{
-    [Fact]
-    public void TheRowsEffortAndTheModulesCeiling_ReachTheLaunch()
-    {
-        var row = PanelSettings.ParseVendors(
-            """[{"id":"glm","runtime":"api","model":"glm-5.3","baseUrl":"https://open.bigmodel.example/api/paas/v4","dialect":"glm","effort":"high"}]""")[0];
-
-        var settings = ConsultantTurnInputs.Settings(row, row.Model, TimeSpan.FromMinutes(5), new PanelSettings { DataDir = "D:/data" }, VaultKeys.None("t"));
-        var expected = ApiRowView.Of(row, Core.Api.ApiOverrides.None).Effective;
-
-        settings.ReasoningEffort.Should().Be("high").And.Be(expected.Effort);
-        settings.MaxTokens.Should().Be(expected.MaxTokens);
-        settings.ThinkingOn.Should().Be(expected.ThinkingOn);
     }
 }

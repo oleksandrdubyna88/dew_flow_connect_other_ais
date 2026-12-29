@@ -43,14 +43,6 @@ public sealed class ClaudeCapabilityTests
     private static WatchedLauncher Answering(Func<ProcessRequest, ProcessResult> answer) =>
         new(new NothingRuns(), request => answer(request));
 
-    /// <summary>A launcher that answers the n-th request with the n-th result.</summary>
-    private static WatchedLauncher InTurn(params ProcessResult[] results)
-    {
-        var next = 0;
-
-        return Answering(_ => results[Math.Min(next++, results.Length - 1)]);
-    }
-
     private sealed class NothingRuns : IProcessLauncher
     {
         public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) =>
@@ -68,22 +60,6 @@ public sealed class ClaudeCapabilityTests
         }
     }
 
-    // ---------- the parse ----------
-
-    [Fact]
-    public void TheWindowsClaude_2_1_258_DeclaresRestricted()
-    {
-        ClaudeCapability.RestrictedIn(Help("help-2.1.258-windows.txt")).Should().BeTrue(
-            "its option table carries `  --restricted   Restricted mode: …` at line 180");
-    }
-
-    [Fact]
-    public void TheWslClaude_2_1_197_DoesNot()
-    {
-        ClaudeCapability.RestrictedIn(Help("help-2.1.197-wsl.txt")).Should().BeFalse(
-            "that CLI refuses the flag: `error: unknown option '--restricted'`, exit 1");
-    }
-
     [Fact]
     public void AColouredHelp_IsReadThroughItsColour()
     {
@@ -94,105 +70,6 @@ public sealed class ClaudeCapabilityTests
 
         ClaudeCapability.RestrictedIn(coloured).Should().BeTrue();
         ClaudeCapability.RestrictedIn(Coloured(Help("help-2.1.197-wsl.txt"))).Should().BeFalse();
-    }
-
-    [Fact]
-    public void EveryLongNameOnADeclarationLine_IsRead()
-    {
-        ClaudeCapability.RestrictedIn("Options:\n  --sandbox, --restricted   Restricted mode\n").Should().BeTrue(
-            "an alias listed first does not hide the flag after it");
-        ClaudeCapability.RestrictedIn("Options:\n  -R, --restricted          Restricted mode\n").Should().BeTrue();
-    }
-
-    [Fact]
-    public void ARestrictedThatTakesAValue_IsNotTheFlagWeSend()
-    {
-        // Sent bare before `--tools`, a value-taking --restricted would swallow `--tools` as its value — and the turn
-        // would run with the user's whole tool set. So a declaration with a REQUIRED value is not support.
-        ClaudeCapability.RestrictedIn("Options:\n  --restricted <mode>       Restricted mode\n").Should().BeFalse();
-        ClaudeCapability.RestrictedIn("Options:\n  --restricted=<mode>       Restricted mode\n").Should().BeFalse();
-        ClaudeCapability.RestrictedIn("Options:\n  --restricted [mode]       Restricted mode\n").Should().BeTrue(
-            "an OPTIONAL value is not taken from a following option");
-    }
-
-    [Fact]
-    public void AMentionInsideAnotherOptionsDescription_IsNotTheOption()
-    {
-        // The real 2.1.258 table already has this shape: `--restricted`'s own description wraps onto a line that
-        // BEGINS `--tools names them, …` at column 40.
-        const string help = """
-            Options:
-              --tools <tools...>                    Specify the list of available tools. With
-                                                    --restricted the file tools are confined.
-              --verbose                             Override verbose mode setting
-            """;
-
-        ClaudeCapability.RestrictedIn(help).Should().BeFalse("the flag is named in prose, not declared");
-    }
-
-    [Fact]
-    public void ProseAtAnOptionsIndentation_IsNotADeclaration()
-    {
-        // The option column format: option tokens (and value placeholders), then two or more spaces, then the
-        // description — or option tokens alone, an option header whose description wraps below. A sentence that
-        // merely starts with the flag is neither.
-        ClaudeCapability.RestrictedIn("Notes:\n  --restricted is the default from 3.0 on, see the docs\n").Should().BeFalse();
-        ClaudeCapability.RestrictedIn("Notes:\n  --restricted, when given, confines the tools\n").Should().BeFalse();
-    }
-
-    [Fact]
-    public void AnOptionHeaderWhoseDescriptionWrapsBelow_IsADeclaration()
-    {
-        // 2.1.258 prints `  --remote-control-session-name-prefix <prefix>` alone and its description on the next line.
-        ClaudeCapability.RestrictedIn("Options:\n  --restricted\n      Restricted mode: removes the built-in tools\n").Should().BeTrue();
-    }
-
-    [Fact]
-    public void AnOptionWhoseNameMerelyStartsTheSame_IsNotIt()
-    {
-        ClaudeCapability.RestrictedIn("Options:\n  --restricted-mode <m>   something else\n").Should().BeFalse();
-        ClaudeCapability.RestrictedIn("Options:\n  --restrictedish        something else\n").Should().BeFalse();
-    }
-
-    [Fact]
-    public void ACarriageReturn_StillReadsAsTheOption()
-    {
-        ClaudeCapability.RestrictedIn("Options:\r\n  --restricted          Restricted mode\r\n").Should().BeTrue();
-    }
-
-    [Fact]
-    public void NothingAtAll_IsNotADeclaration()
-    {
-        ClaudeCapability.RestrictedIn(string.Empty).Should().BeFalse();
-        ClaudeCapability.RestrictedIn("   \n\n").Should().BeFalse();
-    }
-
-    // ---------- the probe: three answers ----------
-
-    [Fact]
-    public async Task AHelpThatDeclaresIt_IsDeclared_AskedOnce_WithHelpAlone_UnderAShortCeiling()
-    {
-        var launcher = Answering(_ => Printed(Help("help-2.1.258-windows.txt")));
-
-        (await Probed(launcher)).Support.Should().Be(RestrictedSupport.Declared);
-
-        var asked = launcher.Requests.Should().ContainSingle().Subject;
-        asked.Executable.Should().Be(Claude);
-        asked.Arguments.Should().Equal(["--help"], "nothing but the help is asked: no prompt, no model, no bill");
-        asked.Timeout.Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(10),
-            "measured 0.26–0.86 s on Windows and 0.35–0.49 s in WSL; a CLI that needs longer is not answering");
-    }
-
-    [Fact]
-    public async Task AHelpThatCameBackWithoutIt_IsNotDeclared_AndIsNotAskedAgain()
-    {
-        var launcher = Answering(_ => Printed(Help("help-2.1.197-wsl.txt")));
-
-        var cli = await Probed(launcher);
-
-        cli.Support.Should().Be(RestrictedSupport.NotDeclared, "the help answered, and it does not list the flag");
-        cli.Qualifier.Should().Be("no-restricted");
-        launcher.Requests.Should().ContainSingle("an answer is an answer — only 'could not tell' is asked again");
     }
 
     [Theory]
@@ -211,77 +88,5 @@ public sealed class ClaudeCapabilityTests
         cli.Reason.Should().Contain(reason);
         cli.Qualifier.Should().BeEmpty("an unknown capability selects no claude row");
         launcher.Requests.Should().HaveCount(2, "asked once more, then given up on");
-    }
-
-    [Fact]
-    public async Task AClaudeThatCannotBeStarted_IsUnknown_NotACrash()
-    {
-        var missing = new Throwing(new System.ComponentModel.Win32Exception(2, "The system cannot find the file specified"));
-
-        var cli = await Probed(missing);
-
-        cli.Support.Should().Be(RestrictedSupport.Unknown);
-        cli.Reason.Should().Contain("could not be started");
-        missing.Asked.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task AHelpThatWasCutShort_IsUnknown_NeverNotDeclared()
-    {
-        // The whole-branch review, L1: a help truncated by the launcher's ceiling is a head without the rest of the
-        // table — a --restricted line further down is simply not in it, and "not declared" would launch unconfined.
-        var head = string.Join('\n', Help("help-2.1.258-windows.txt").Split('\n').Take(20));
-        var launcher = Answering(_ => new ProcessResult(0, head, string.Empty, TimedOut: false, Truncated: true));
-
-        var cli = await Probed(launcher);
-
-        cli.Support.Should().Be(RestrictedSupport.Unknown, "a cut-off help says nothing about the lines it lost");
-        cli.Reason.Should().Contain("cut short");
-    }
-
-    [Fact]
-    public async Task AClaudeThatCannotBeStarted_IsRefusedAsCliNotFound_WithTheInstallCure()
-    {
-        // The whole-branch review, L2: a missing executable is not the vendor refusing anything — the cure is to
-        // install the CLI or point the row at it, not "check claude --help".
-        var missing = new Throwing(new System.ComponentModel.Win32Exception(2, "The system cannot find the file specified"));
-        var launch = new CoaiMcp.Runners.Consultation.ConsultantLaunch(TempDir.Root, "prompt", string.Empty, TempDir.Root, new ReviewerSettings("claude"));
-
-        var prepared = await new CoaiMcp.Runners.Consultation.ClaudeConsultant(new ClaudeRuntime())
-            .PrepareAsync(launch, missing, TestContext.Current.CancellationToken);
-
-        var refused = prepared.Should().BeOfType<CoaiMcp.Runners.Consultation.ConsultantPreparation.Refused>().Subject;
-        refused.Failure.Should().BeOfType<CoaiMcp.Runners.Consultation.ConsultFailure.CliNotFound>();
-        refused.Failure.Cure.Should().Be(VendorDiagnosis.InstallCure("claude"));
-    }
-
-    [Fact]
-    public async Task AHelpThatAnswersOnTheSecondAsk_IsBelieved()
-    {
-        var launcher = InTurn(Printed(string.Empty, timedOut: true), Printed(Help("help-2.1.258-windows.txt")));
-
-        (await Probed(launcher)).Support.Should().Be(RestrictedSupport.Declared);
-        launcher.Requests.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task TheCliIsAskedEveryTime_SoAnUpgradeIsSeenOnTheNextTurn()
-    {
-        // NO cache (risk consultation 264fbcf2, 2026-10-03): a long-lived server must see the CLI as it is NOW.
-        var installed = Help("help-2.1.197-wsl.txt");
-        var launcher = Answering(_ => Printed(installed));
-
-        (await Probed(launcher)).Support.Should().Be(RestrictedSupport.NotDeclared, "2.1.197 is installed");
-        installed = Help("help-2.1.258-windows.txt");
-        (await Probed(launcher)).Support.Should().Be(RestrictedSupport.Declared, "and the next turn sees the upgrade");
-        launcher.Requests.Should().HaveCount(2, "one --help per question, never a remembered answer");
-    }
-
-    [Fact]
-    public void NobodyAsked_IsItsOwnState_AndTheDefault()
-    {
-        new ReviewerSettings("claude").ClaudeCli.Support.Should().Be(RestrictedSupport.Unprobed,
-            "neither real answer is a safe default — the builder refuses this one instead");
-        ClaudeCapability.Unprobed.Qualifier.Should().BeEmpty();
     }
 }

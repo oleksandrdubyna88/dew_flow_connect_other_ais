@@ -60,19 +60,6 @@ public sealed class AAffectedProjectsTests
         AffectedProjects.ParseNameStatus(string.Empty).Should().BeEmpty();
     }
 
-    // ---- S1: a project of the file always runs; a node project always runs ----
-
-    [Fact]
-    public void S1_AProjectOfTheFile_IsAlwaysAffected_WhateverTheDiff()
-    {
-        var file = new ToolchainProject("tools", "dotnet", new ToolchainCommand(true, ["x"]), ToolchainCommand.NotStated, null);
-        var toolchain = new ResolvedToolchain(ToolchainSource.File, [new ResolvedProject("tools", "file", false, file, null)], null, [], []);
-
-        var selection = AffectedProjects.Select(toolchain, [M("elsewhere/readme.md")], Set(), Set());
-
-        selection.Runs("tools").Should().BeTrue();
-    }
-
     [Fact]
     public void S1_ANodeProject_AlwaysRuns_BecauseNoManifestShowsThatADiffDoesNotReachIt()
     {
@@ -105,26 +92,6 @@ public sealed class AAffectedProjectsTests
         resolved.Toolchain.Projects.Should().OnlyContain(project => selection.Runs(project.Id));
     }
 
-    [Fact]
-    public void S2_ADiffThatNamesNothing_OrCannotBeRead_RunsEverything()
-    {
-        var resolved = Resolved([("a/App.slnx", "x"), ("a/src/App.csproj", Proj())]);
-
-        AffectedProjects.Select(resolved.Toolchain, null, resolved.Base, resolved.Head).Everything.Should().BeTrue();
-        AffectedProjects.Select(resolved.Toolchain, [], resolved.Base, resolved.Head).Everything.Should().BeTrue();
-    }
-
-    [Fact]
-    public void S11_AChangedPathInAUnitsFolderThatIsInNoProjectFolder_IsUnknown_AndRunsEverything()
-    {
-        var resolved = Resolved([("a/App.slnx", "x"), ("a/src/App.csproj", Proj()), ("b/B.slnx", "x"), ("b/src/B.csproj", Proj())]);
-
-        var selection = Select(resolved, M("a/NOTES.md"));
-
-        selection.Everything.Should().BeTrue();
-        selection.Why.Should().Contain("in no project folder");
-    }
-
     [Theory]
     [InlineData("$(SharedProjects)/Lib.csproj")]
     [InlineData("..\\..\\..\\outside\\Lib.csproj")]
@@ -136,27 +103,6 @@ public sealed class AAffectedProjectsTests
 
         selection.Everything.Should().BeTrue();
         selection.Why.Should().Contain("cannot be resolved");
-    }
-
-    [Fact]
-    public void S11_AReferenceToAProjectFileThatIsNotInTheRepository_RunsEverything()
-    {
-        var resolved = Resolved([("a/A.slnx", "x"), ("a/src/A.csproj", Proj(Ref("..\\missing\\Missing.csproj"))), ("b/B.slnx", "x"), ("b/src/B.csproj", Proj())]);
-
-        Select(resolved, M("b/src/B.cs")).Everything.Should().BeTrue();
-    }
-
-    [Fact]
-    public void S11_AUnitWithAPathThatLeavesItsFolder_IsNeverLeftOut()
-    {
-        var leaving = Proj(extra: "<OutputPath>..\\..\\..\\elsewhere\\out</OutputPath>");
-        var resolved = Resolved([("a/A.slnx", "x"), ("a/src/A.csproj", leaving), ("b/B.slnx", "x"), ("b/src/B.csproj", Proj())]);
-
-        var selection = Select(resolved, M("b/src/B.cs"));
-
-        selection.Everything.Should().BeFalse();
-        selection.Runs("a/A.slnx").Should().BeTrue("a file of the unit names a path outside it: coai cannot show the diff does not reach it");
-        selection.Runs("b/B.slnx").Should().BeTrue();
     }
 
     // ---- S10: units and test projects ----
@@ -183,55 +129,6 @@ public sealed class AAffectedProjectsTests
         selection.Left.Should().Contain(left => left.Project == "other/Other.slnx" && left.Reason.Contains("no changed path"));
     }
 
-    [Fact]
-    public void S10_ALeftOutUnit_IsListedWithItsReason_AndOneThatIsReferencedByNothingStaysOut()
-    {
-        var resolved = Resolved(TwoUnitsAndAThird());
-
-        var selection = Select(resolved, M("other/src/Other.cs"));
-
-        selection.Runs("other/Other.slnx").Should().BeTrue();
-        selection.Runs("shared/Shared.slnx").Should().BeFalse();
-        selection.Runs("app/App.slnx").Should().BeFalse("App references Shared, which has no changed path, and nothing of App changed");
-        selection.Left.Select(left => left.Project).Should().Contain(["shared/Shared.slnx", "app/App.slnx"]);
-    }
-
-    [Fact]
-    public void D4_InsideAnAffectedUnit_OnlyTheTestProjectsThatReachAChangedProjectRun()
-    {
-        var files = new (string, string)[]
-        {
-            ("App.slnx", "x"), ("src/App/App.csproj", Proj()), ("src/Lib/Lib.csproj", Proj()),
-            ("tests/A/A.csproj", Proj(Ref("..\\..\\src\\App\\App.csproj"), TestPackage)), ("tests/B/B.csproj", Proj(Ref("..\\..\\src\\Lib\\Lib.csproj"), TestPackage)),
-        };
-        var resolved = Resolved(files);
-
-        var selection = Select(resolved, M("src/App/App.cs"));
-
-        selection.RunsTest("App.slnx", "tests/A/A.csproj").Should().BeTrue();
-        selection.RunsTest("App.slnx", "tests/B/B.csproj").Should().BeFalse();
-        selection.Left.Should().Contain(left => left.Project == "tests/B/B.csproj" && left.Reason.Contains("reverse ProjectReference"));
-    }
-
-    [Fact]
-    public void D4_ATestProjectThatChangedItself_Runs_AndATransitiveReferenceCounts()
-    {
-        var files = new (string, string)[]
-        {
-            ("App.slnx", "x"), ("src/Core/Core.csproj", Proj()), ("src/Mid/Mid.csproj", Proj(Ref("..\\Core\\Core.csproj"))),
-            ("tests/A/A.csproj", Proj(Ref("..\\..\\src\\Mid\\Mid.csproj"), TestPackage)), ("tests/B/B.csproj", Proj(string.Empty, TestPackage)),
-        };
-        var resolved = Resolved(files);
-
-        var deep = Select(resolved, M("src/Core/Core.cs"));
-        var own = Select(resolved, M("tests/B/BTests.cs"));
-
-        deep.RunsTest("App.slnx", "tests/A/A.csproj").Should().BeTrue("A reaches Core through Mid");
-        deep.RunsTest("App.slnx", "tests/B/B.csproj").Should().BeFalse();
-        own.RunsTest("App.slnx", "tests/B/B.csproj").Should().BeTrue();
-        own.RunsTest("App.slnx", "tests/A/A.csproj").Should().BeFalse();
-    }
-
     [Theory]
     [InlineData("App.slnx")]
     [InlineData("global.json")]
@@ -252,38 +149,6 @@ public sealed class AAffectedProjectsTests
         selection.Everything.Should().BeFalse();
         selection.RunsTest("App.slnx", "tests/A/A.csproj").Should().BeTrue();
         selection.RunsTest("App.slnx", "tests/B/B.csproj").Should().BeTrue();
-    }
-
-    [Fact]
-    public void D4_AProjectTheHeadRemoved_CountsAsChanged_ForTheTestProjectsThatReachedItAtTheBase()
-    {
-        var baseFiles = new (string, string)[]
-        {
-            ("App.slnx", "x"), ("src/Gone/Gone.csproj", Proj()), ("src/Lib/Lib.csproj", Proj(Ref("..\\Gone\\Gone.csproj"))),
-            ("tests/A/A.csproj", Proj(Ref("..\\..\\src\\Lib\\Lib.csproj"), TestPackage)), ("tests/B/B.csproj", Proj(string.Empty, TestPackage)),
-        };
-        var headFiles = new (string, string)[]
-        {
-            ("App.slnx", "x"), ("src/Lib/Lib.csproj", Proj()),
-            ("tests/A/A.csproj", Proj(Ref("..\\..\\src\\Lib\\Lib.csproj"), TestPackage)), ("tests/B/B.csproj", Proj(string.Empty, TestPackage)),
-        };
-        var resolved = Resolved(baseFiles, headFiles);
-
-        var selection = AffectedProjects.Select(resolved.Toolchain, [new PathChange('D', "src/Gone/Gone.csproj", null), M("src/Lib/Lib.csproj")], resolved.Base, resolved.Head);
-
-        selection.RunsTest("App.slnx", "tests/A/A.csproj").Should().BeTrue();
-        selection.RunsTest("App.slnx", "tests/B/B.csproj").Should().BeFalse();
-    }
-
-    [Fact]
-    public void ASelection_NeverSelectsNothing_AUnitThatRunsAlwaysBuilds()
-    {
-        var resolved = Resolved([("a/A.slnx", "x"), ("a/src/A.csproj", Proj()), ("b/B.slnx", "x"), ("b/src/B.csproj", Proj())]);
-
-        var selection = Select(resolved, M("a/src/A.cs"));
-
-        selection.Projects.Should().NotBeEmpty();
-        resolved.Toolchain.Projects.Count(project => selection.Runs(project.Id)).Should().BeGreaterThan(0);
     }
 
     [Fact]

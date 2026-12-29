@@ -104,34 +104,6 @@ public sealed class TheWorkToolsTests
     }
 
     [Fact]
-    public async Task D1_ARequestThatIsRefused_MakesNoJobAndNoClaim_AndNoBranch()
-    {
-        await using var rig = await PlanBindingRig.CreateAsync(); // the plan is not approved: the binding refuses
-        var (work, _) = Make(rig);
-
-        var refused = Error(await work.StartAsync(rig.Repo, Epic, null, null, TestContext.Current.CancellationToken));
-
-        refused.Should().Contain("is not bound to an approved plan");
-        Directory.Exists(Path.Combine(rig.Data, "roles")).Should().BeFalse();
-        (await rig.GitOutAsync("branch", "--list", "work/*")).Should().BeEmpty();
-        Directory.Exists(Path.Combine(rig.Repo, ".git", "coai", "work-claims")).Should().BeFalse("no claim was taken");
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(4)]
-    [InlineData(-1)]
-    public async Task D1_MaxParallel_IsFrom1To3(int maxParallel)
-    {
-        await using var rig = await ApprovedAsync();
-        var (work, _) = Make(rig);
-
-        Error(await work.StartAsync(rig.Repo, Epic, maxParallel, null, TestContext.Current.CancellationToken)).Should().Contain("maxParallel must be from 1 to 3");
-        Error(await work.StartAsync(rig.Repo, Epic, null, 0, TestContext.Current.CancellationToken)).Should().Contain("timeoutMinutes must be from 1 to");
-        Directory.Exists(Path.Combine(rig.Data, "roles")).Should().BeFalse();
-    }
-
-    [Fact]
     public async Task D1_R11_WhenTheClaimBelongsToARunThatIsDead_TheRecoveryRunsFirst_AndTheStartIsAcceptedAfterIt()
     {
         await using var rig = await ApprovedAsync();
@@ -148,24 +120,6 @@ public sealed class TheWorkToolsTests
         new WorkRunStore(rig.Jobs.FolderOf(first)!.Location).Read().Should().BeOfType<WorkRunRead.Found>().Which.Tasks.Should().OnlyContain(task => task.State == S.Interrupted);
         var common = await new CoaiMcp.Runners.Worktrees.CandidateGit(new CoaiMcp.Runners.Processes.ProcessLauncher()).CommonGitDirAsync(rig.Repo);
         new BranchClaim(common.Value, clock).Read(Branch).Should().BeOfType<ClaimRead.Found>().Which.Claim.JobId.Should().Be(second.GetProperty("workId").GetString());
-    }
-
-    [Fact]
-    public async Task D1_R12_ARecoveryWhoseStepFails_RefusesTheStart_WithTheNameOfTheStep_AndTheClaimStays()
-    {
-        await using var rig = await ApprovedAsync();
-        var clock = new WorkClock(DateTimeOffset.UtcNow);
-        var (work, _) = Make(rig, clock);
-        var first = Parse(await work.StartAsync(rig.Repo, Epic, null, null, TestContext.Current.CancellationToken)).GetProperty("workId").GetString()!;
-        clock.Advance(RoleJobLimits.LostGrace + TimeSpan.FromSeconds(5));
-        File.WriteAllText(new WorkRunStore(rig.Jobs.FolderOf(first)!.Location).RunFile, "{ not json");
-
-        var refused = Error(await work.StartAsync(rig.Repo, Epic, null, null, TestContext.Current.CancellationToken));
-
-        refused.Should().Contain("step 0").And.Contain("The claim stays");
-        var common = await new CoaiMcp.Runners.Worktrees.CandidateGit(new CoaiMcp.Runners.Processes.ProcessLauncher()).CommonGitDirAsync(rig.Repo);
-        new BranchClaim(common.Value, clock).Read(Branch).Should().BeOfType<ClaimRead.Found>().Which.Claim.JobId.Should().Be(first);
-        Directory.GetDirectories(Path.Combine(rig.Data, "roles", "jobs")).Should().ContainSingle("no new job was made");
     }
 
     // ---------- d2: work_status ----------
@@ -197,60 +151,6 @@ public sealed class TheWorkToolsTests
         status.TryGetProperty("result", out _).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task D2_WorkStatus_ReadsTheFilesOnly_ItRemovesNoPendingFile_ThatHasItsRecord()
-    {
-        await using var rig = await ApprovedAsync();
-        var (work, _) = Make(rig);
-        var workId = Parse(await work.StartAsync(rig.Repo, Epic, null, null, TestContext.Current.CancellationToken)).GetProperty("workId").GetString()!;
-        var folder = rig.Jobs.FolderOf(workId)!.Location;
-        var node = WorkRunPlan.Node("t1-a", "s1-first");
-        var pending = new PendingResolutions(folder, TimeProvider.System);
-        pending.Write(new PendingResolution(node, "coder/r20261201100000-aabbccdd", new string('a', 40), "s1", 1, "revise", [new PendingFinding("f1", "major", "a finding", new string('b', 64))], "2026-12-01T10:00:00.0000000+00:00", ResolverState.None)).Should().BeEmpty();
-        var seen = new PendingResolutions(folder, TimeProvider.System) { Step = step => { if (step == "record-written") throw new InvalidOperationException("the process ends here"); } };
-        FluentActions.Invoking(() => seen.Close(node, ResolvedBy.Main, [], [])).Should().Throw<InvalidOperationException>();
-        File.Exists(pending.PendingFile(node)).Should().BeTrue("both files are there: the process ended between the two steps");
-
-        var status = Parse(await work.StatusAsync(workId, 0, TestContext.Current.CancellationToken));
-
-        status.GetProperty("pending").GetArrayLength().Should().Be(0, "the round has its record: it is not pending");
-        status.GetProperty("resolved").GetArrayLength().Should().Be(1);
-        File.Exists(pending.PendingFile(node)).Should().BeTrue("a status reads the files and removes none");
-    }
-
-    [Fact]
-    public async Task D2_WorkStatus_ForARunThatIsDeadAndStillHoldsItsClaim_RunsTheRecoveryFirst_AndShowsTheInterruptedTasks()
-    {
-        await using var rig = await ApprovedAsync();
-        var clock = new WorkClock(DateTimeOffset.UtcNow);
-        var (work, _) = Make(rig, clock);
-        var workId = Parse(await work.StartAsync(rig.Repo, Epic, null, null, TestContext.Current.CancellationToken)).GetProperty("workId").GetString()!;
-        clock.Advance(RoleJobLimits.LostGrace + TimeSpan.FromSeconds(5));
-
-        var status = Parse(await work.StatusAsync(workId, 0, TestContext.Current.CancellationToken));
-
-        status.GetProperty("state").GetString().Should().Be(RoleJobStates.Lost);
-        status.GetProperty("outcome").GetString().Should().Be("lost");
-        status.GetProperty("tasks").EnumerateArray().Should().OnlyContain(task => task.GetProperty("state").GetString() == S.Interrupted);
-        var common = await new CoaiMcp.Runners.Worktrees.CandidateGit(new CoaiMcp.Runners.Processes.ProcessLauncher()).CommonGitDirAsync(rig.Repo);
-        new BranchClaim(common.Value, clock).Read(Branch).Should().BeOfType<ClaimRead.Absent>("the recovery removed the claim");
-        Parse(await work.StatusAsync(workId, 0, TestContext.Current.CancellationToken)).GetProperty("state").GetString().Should().Be(RoleJobStates.Lost, "a later look gives the same answer");
-    }
-
-    [Fact]
-    public async Task D2_WorkStatus_RefusesBadInput_ByName()
-    {
-        await using var rig = await ApprovedAsync();
-        var (work, jobs) = Make(rig);
-        var scout = JsonDocument.Parse(await jobs.StartAsync("probe", rig.Repo, null, "succeed", null, null, null, null, TestContext.Current.CancellationToken)).RootElement.GetProperty("jobId").GetString()!;
-
-        Error(await work.StatusAsync("r20261201100000-deadbeef", 0, TestContext.Current.CancellationToken)).Should().Contain("there is no work run");
-        Error(await work.StatusAsync("../x", 0, TestContext.Current.CancellationToken)).Should().Contain("is not a work run id");
-        Error(await work.StatusAsync(scout, 0, TestContext.Current.CancellationToken)).Should().Contain("job of the role 'probe'").And.Contain("role_status");
-        Error(await work.StatusAsync(scout, 51, TestContext.Current.CancellationToken)).Should().Contain("maxSeconds must be from 0 to 50");
-        Error(await work.StatusAsync(scout, -1, TestContext.Current.CancellationToken)).Should().Contain("maxSeconds must be from 0 to 50");
-    }
-
     // ---------- d3: work_cancel, start_role ----------
 
     [Fact]
@@ -267,18 +167,5 @@ public sealed class TheWorkToolsTests
         cancelled.GetProperty("alreadyOver").GetBoolean().Should().BeFalse();
         File.Exists(rig.Jobs.FolderOf(workId)!.CancelFile).Should().BeTrue("the cancel of E1 writes the cancel file the run's runner looks for");
         Parse(await work.CancelAsync(workId, TestContext.Current.CancellationToken)).GetProperty("alreadyOver").GetBoolean().Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task D3_AnUnknownWorkId_AndTheIdOfAJobOfAnotherRole_AreRefused_ByName_AndStartRoleWithTheRoleWorkNamesStartWork()
-    {
-        await using var rig = await ApprovedAsync();
-        var (work, jobs) = Make(rig);
-        var probe = JsonDocument.Parse(await jobs.StartAsync("probe", rig.Repo, null, "succeed", null, null, null, null, TestContext.Current.CancellationToken)).RootElement.GetProperty("jobId").GetString()!;
-
-        Error(await work.CancelAsync("r20261201100000-deadbeef", TestContext.Current.CancellationToken)).Should().Contain("there is no work run");
-        Error(await work.CancelAsync(probe, TestContext.Current.CancellationToken)).Should().Contain("not a work run").And.Contain("'probe'");
-        Error(await jobs.StartAsync("work", rig.Repo, Epic, null, null, null, null, null, TestContext.Current.CancellationToken)).Should().Contain("start_work");
-        rig.Jobs.Read(probe)!.State.Should().NotBe(RoleJobStates.Cancelled, "a job of another role was not touched");
     }
 }

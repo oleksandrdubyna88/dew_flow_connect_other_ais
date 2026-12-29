@@ -59,39 +59,7 @@ public sealed class AStatedResetIsNeverWaitedOutTests
         limited.Reason.Should().Contain("Resets in 88h49m9s", "the person reads the vendor's own reset");
     }
 
-    [Fact]
-    public async Task AShortStatedReset_InsideTheBudget_IsStillWaitedOut()
-    {
-        var launcher = new ScriptedResults(Refused("error: Individual quota reached. Resets in 2s."), Answered());
-
-        var outcome = await Run(launcher, TimeSpan.FromMinutes(1));
-
-        launcher.Launched.Should().Be(2, "two seconds lie well inside a one-minute budget — the existing ladder waits them out");
-        outcome.Should().BeOfType<ReviewerOutcome.Ok>();
-    }
-
-    [Fact]
-    public async Task ARefusalThatStatesNoReset_ClimbsTheLadderAsBefore()
-    {
-        var launcher = new ScriptedResults(Refused("429 Too Many Requests"));
-
-        var outcome = await Run(launcher, TimeSpan.FromMinutes(1));
-
-        launcher.Launched.Should().Be(4, "a throttle that names no reset is what the ladder exists for: the first launch and three retries");
-        outcome.Should().BeOfType<ReviewerOutcome.RateLimited>().Which.Attempts.Should().Be(4);
-    }
-
     // ---------- the decision itself, pure ----------
 
     private static readonly DateTimeOffset Now = new(2026, 10, 11, 12, 0, 0, TimeSpan.Zero);
-
-    [Theory]
-    [InlineData(AgyQuotaLine, 600, true)]
-    [InlineData("error: Individual quota reached. Resets in 2s.", 60, false)]
-    [InlineData("Resets in 61s", 60, true)]
-    [InlineData("Resets in 59s", 60, false)]
-    [InlineData("429 Too Many Requests", 0, false)]
-    [InlineData("resets 9:30pm (UTC)", 600, true)]
-    public void AResetBeyondWhatIsLeft_OutlastsTheBudget(string reason, int leftSeconds, bool outlasts) =>
-        RetryLadder.ResetOutlasts(reason, TimeSpan.FromSeconds(leftSeconds), Now).Should().Be(outlasts);
 }

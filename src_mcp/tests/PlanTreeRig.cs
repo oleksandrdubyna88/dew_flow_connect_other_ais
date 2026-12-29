@@ -62,11 +62,6 @@ internal sealed class PlanTreeRig : IDisposable
         }
     }
 
-    internal void WriteTask(string story, string id, string extra)
-    {
-        Write(new Dictionary<string, string> { [WorkPlan.TaskPath(story, id)] = WorkPlan.Task(id, extra: extra) });
-    }
-
     // ---------- the modes, as the dispatch calls them ----------
 
     internal (int Code, JsonElement Answer, string Err) Tree() => Mode(PlanTreeMode.Run, "--plan-tree");
@@ -145,13 +140,6 @@ internal sealed class PlanTreeRig : IDisposable
             db,
             "INSERT INTO consultations (id, started_utc, ended_utc, work_item, repo_path, head_sha) VALUES ($id, $started, $ended, $item, $repo, $sha)",
             ("$id", id.Length > 0 ? id : "c" + Guid.NewGuid().ToString("N")[..8]), ("$started", started), ("$ended", ended), ("$item", workItem), ("$repo", checkout ?? Root), ("$sha", commit));
-    }
-
-    /// <summary>A consultation that had not ended ends now, as the writer closes one.</summary>
-    internal void EndCons(string id, string ended)
-    {
-        using var db = Raw();
-        Run(db, "UPDATE consultations SET ended_utc = $ended WHERE id = $id", ("$id", id), ("$ended", ended));
     }
 
     private SqliteConnection Raw()

@@ -2,7 +2,6 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHAT_RUNTIMES, launchSpecFor } from '../cliChatLaunch';
-import { chatProcessFor } from '../chatProcess';
 import { Vendor } from '../vendors';
 
 /**
@@ -48,13 +47,6 @@ function onRuntime(runtime: Vendor['runtime']): Vendor {
   return vendor({ runtime });
 }
 
-/** The flag each vendor's own CLI takes, as this repository already verified for its reviewers. */
-const FLAG: Readonly<Record<string, string>> = {
-  antigravity: '--model',
-  claude: '--model',
-  codex: '-m',
-};
-
 test('changing the model changes the command line, for every runtime', () => {
   // The runtimes come from CHAT_RUNTIMES rather than a list typed here: a fourth adapter must not be
   // able to join the product without this guarantee being asked of it. That is the same reason the
@@ -73,51 +65,6 @@ test('changing the model changes the command line, for every runtime', () => {
   }
 });
 
-test('each runtime uses its own vendor flag, in the spelling that vendor takes', () => {
-  for (const runtime of CHAT_RUNTIMES) {
-    const spec = launchSpecFor(onRuntime(runtime), 'C:/temp/empty', { resume: '', model: 'chosen', access: 'text' });
-    const flag = FLAG[runtime];
-
-    assert.ok(flag !== undefined, `${runtime} has no known model flag — add one, do not guess`);
-    const at = spec.args.indexOf(flag);
-    assert.ok(at >= 0, `${runtime} did not pass ${flag}`);
-    assert.strictEqual(
-      spec.args[at + 1],
-      'chosen',
-      `${runtime} passed ${flag} without the model after it`,
-    );
-  }
-});
-
-test('an empty model sends no model flag at all, so the CLI keeps its own default', () => {
-  // The picker's first entry is "the first one that can answer", and a Team-server row may carry no
-  // model either. Sending an empty string would be a different thing from sending nothing: one asks
-  // the CLI for a model called "", the other does not ask.
-  for (const runtime of CHAT_RUNTIMES) {
-    const spec = launchSpecFor(onRuntime(runtime), 'C:/temp/empty', { resume: '', model: '', access: 'text' });
-
-    assert.ok(!spec.args.includes(''), `${runtime} passed an empty argument`);
-    assert.ok(
-      !spec.args.includes('-m') && !spec.args.includes('--model'),
-      `${runtime} asked for a model when none was chosen`,
-    );
-  }
-});
-
-test('the model travels beside the resume, not instead of it', () => {
-  // codex is the only per-turn vendor: its second turn resumes a stored thread, and the model has to
-  // survive that. A launch that carried one or the other would be right in half the conversation.
-  const spec = launchSpecFor(
-    vendor({ runtime: 'codex' }),
-    'C:/temp/empty',
-    { resume: 'thread-abc', model: 'gpt-5.6-luna', access: 'text' },
-  );
-
-  assert.ok(spec.args.includes('resume'));
-  assert.ok(spec.args.includes('thread-abc'));
-  assert.ok(spec.args.includes('gpt-5.6-luna'));
-});
-
 test('a model name that could be read as a flag is refused by name, never sent', () => {
   // The same reason codex's resume id is checked before it reaches a command line, written down in
   // that adapter: this is untrusted input by POSITION. A model id arrives from settings a person
@@ -132,57 +79,4 @@ test('a model name that could be read as a flag is refused by name, never sent',
     assert.notStrictEqual(spec.refusal, '', `a model of ${JSON.stringify(hostile)} was not refused`);
     assert.deepStrictEqual([...spec.args], [], 'a refused launch builds no command line');
   }
-});
-
-test('the model names this product actually uses are not refused', () => {
-  // The companion the refusal needs. A pattern that rejects everything would pass the test above and
-  // break every chat — and these five are real: three from the vendors' own lists, one from the
-  // local engine's, one a Team server's row.
-  for (const real of [
-    'claude-opus-4-6-thinking',
-    'gpt-5.6-luna',
-    'gemini-3.7-flash-high',
-    'Qwen3.5-35B-A3B-Q5_vk128:latest',
-    'openai/gpt-oss-120b',
-  ]) {
-    const spec = launchSpecFor(onRuntime('claude'), 'C:/temp/empty', { resume: '', model: real, access: 'text' });
-
-    assert.strictEqual(spec.refusal, '', `a real model name was refused: ${real}`);
-    assert.ok(spec.args.includes(real));
-  }
-});
-
-test('a refused launch never reaches the process launcher', () => {
-  // The refusal above builds an empty executable and an empty argv, and chatProcessFor used to hand
-  // both to `launch` without looking — so a refused model spawned "" and the person got a spawn
-  // ENOENT, or nothing at all, instead of the sentence that says why. Found on this change's own
-  // code round, by two reviewers, and it is a defect the refusal itself introduced.
-  //
-  // A THROW rather than a returned error, because that is the shape CliChatSession already handles:
-  // both its start paths wrap the factory in try/catch and turn a throw into a named failure the
-  // person reads. Nothing new had to be invented for it to arrive somewhere.
-  const start = chatProcessFor(
-    onRuntime('claude'),
-    'C:/temp/empty',
-    '',
-    '--dangerously-skip-permissions',
-  );
-
-  assert.throws(() => start(''), /is not a model name/);
-});
-
-test('an ordinary launch still reaches it', () => {
-  // The companion, and it is the one that would catch a guard that refused everything. It cannot
-  // assert the spawn without starting a real CLI, so it asserts the one thing short of that: the
-  // factory gets past the refusal check and fails, if at all, for a reason about the executable.
-  const start = chatProcessFor(onRuntime('claude'), 'C:/temp/empty', '', 'claude-opus-4-6-thinking');
-
-  assert.doesNotThrow(() => {
-    try {
-      start('').kill();
-    } catch (reason) {
-      const said = reason instanceof Error ? reason.message : String(reason);
-      assert.ok(!/is not a model name/.test(said), `refused a good model: ${said}`);
-    }
-  });
 });

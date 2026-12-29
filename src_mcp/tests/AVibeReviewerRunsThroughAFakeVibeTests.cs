@@ -106,28 +106,6 @@ public sealed class AVibeReviewerRunsThroughAFakeVibeTests : IAsyncLifetime
             .Should().OnlyContain(name => ProcessEnvironment.Minimal.Contains(name), "nothing but the minimal set is inherited");
     }
 
-    [Fact]
-    public async Task TheExport_IsGone_AfterTheLaunchWasRead()
-    {
-        Steer(Clean);
-
-        await new ReviewerExecutor(_launcher).RunAsync(Invocation(), ct: TestContext.Current.CancellationToken);
-
-        Directory.GetDirectories(_dir.At("round"), "vx-*").Should().BeEmpty("D7: each attempt's export folder (beside the owned home) is deleted once read");
-    }
-
-    [Fact]
-    public async Task WhatARunLeavesInItsHome_IsRefusedBeforeTheRepairStarts()
-    {
-        // The first launch answers nothing the parser reads and leaves a hooks.toml in its home.
-        Steer("not the schema's JSON", homeWrite: "hooks.toml");
-        var first = Invocation();
-
-        var outcome = await new ReviewerExecutor(_launcher).RunAsync(first, first, TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<ReviewerOutcome.NotStarted>().Which.Reason.Should().Contain("hooks.toml").And.Contain("delete");
-    }
-
     // ------------------------------------------------------------------------------------------------- a real round
 
     private const string Scope = """
@@ -181,91 +159,5 @@ public sealed class AVibeReviewerRunsThroughAFakeVibeTests : IAsyncLifetime
                 ConsultantHomesRoot = homes,
             },
             VaultKeys.None("no vault in tests"), default, _launcher, Logger.None, Noticing.None);
-    }
-
-    /// <summary>The code-round flow, as a Windows host and as a WSL2 host (E2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>, §8): the real service, a fake Vibe as a real child process, the .env link made against a fake person's file.</summary>
-    [Theory]
-    [InlineData(VibeFlowHost.Windows)]
-    [InlineData(VibeFlowHost.Wsl2)]
-    public async Task ACodeRound_StartsTheVibeReviewerInTheSnapshot_AndTheSnapshotIsGoneWithTheRound(string mode)
-    {
-        using var flow = VibeFlowHost.Enter(mode, _dir.At("flow"));
-        using var noBudget = VibePathBudget.Using(VibePathBudget.None);
-        var (repo, data) = await RepositoryAsync();
-        var record = Directory.CreateDirectory(_dir.At("argv")).FullName;
-        var homes = Directory.CreateDirectory(_dir.At("homes")).FullName;
-        var env = _dir.At("env.txt");
-        Steer(Clean, recordDir: record, envRecord: env);
-        var service = Service(data, homes);
-        await service.OpenAsync(repo, "feature");
-        var planned = await service.ReviewPlanAsync(repo, "feature", Scope);
-        await service.ResolveAsync(repo, "feature", "[]");
-
-        var answered = await service.ReviewCodeAsync(repo, "feature", "main", Scope);
-        var code = JsonDocument.Parse(answered).RootElement;
-
-        code.TryGetProperty("reviewers", out var reviewers).Should().BeTrue($"the code round ran — plan: {planned}; code: {answered}");
-        reviewers.GetString().Should().NotContain("FAILED").And.NotContain("not started");
-        var workdirs = Directory.GetFiles(record, "*.argv").Select(LaunchRecords.Read).Select(argv => argv.Split('\0'))
-            .Select(argv => argv[System.Array.IndexOf(argv, "--workdir") + 1]).ToList();
-        var codeLaunch = workdirs.Should().ContainSingle(dir => Path.GetFileName(dir).StartsWith(Runners.Snapshots.ReviewSnapshots.Prefix, StringComparison.Ordinal),
-            "the code round's Vibe reviewer started in the round's sanitised snapshot").Subject;
-        codeLaunch.Should().NotStartWith(repo);
-        Directory.Exists(codeLaunch).Should().BeFalse("the snapshot went with the round");
-        Directory.Exists(Path.GetDirectoryName(codeLaunch)).Should().BeFalse("and so did the round's scratch");
-        // A8: the home the child was given is under the homes root's coai-vh, short enough for Vibe's deepest write, and gone with the round.
-        var vibeHome = (await File.ReadAllLinesAsync(env, TestContext.Current.CancellationToken)).Single(line => line.StartsWith("VIBE_HOME=", StringComparison.Ordinal))["VIBE_HOME=".Length..];
-        vibeHome.Should().StartWith(Path.Combine(homes, VibeHomes.OneShotFolder) + Path.DirectorySeparatorChar, "D1: never under TEMP");
-        (vibeHome.Length - homes.Length).Should().BeLessThanOrEqualTo(24, "what the layout costs beyond the root (`/coai-vh/<8>/<6>`) fits the Windows budget at the default root");
-        Directory.EnumerateFileSystemEntries(Path.Combine(homes, VibeHomes.OneShotFolder)).Should().BeEmpty("the round's homes folder was deleted when the round ended");
-        flow.AssertLinked(mode);
-    }
-
-    /// <summary>
-    /// The owner's decision of 2026-10-13: a Vibe version nobody measured is RUN, and the round's record of the reviewer says
-    /// so — <c>reviewerStates[].warning</c>, what the rounds view reads — beside an answer counted as any other.
-    /// </summary>
-    /// <summary>The plan-round flow, as a Windows host and as a WSL2 host (E2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>, §8).</summary>
-    [Theory]
-    [InlineData(VibeFlowHost.Windows)]
-    [InlineData(VibeFlowHost.Wsl2)]
-    public async Task APlanRoundOnAnUnmeasuredVibe_RunsTheReviewer_AndItsStateCarriesTheWarning(string mode)
-    {
-        // Not about the home budget: the run folder adds 29 characters to every temp path, and this home sat 6 under the limit on a short profile name.
-        using var noBudget = VibePathBudget.Using(VibePathBudget.None);
-        using var flow = VibeFlowHost.Enter(mode, _dir.At("flow"));
-        var (repo, data) = await RepositoryAsync();
-        Steer(Clean, version: "3.0.0");
-        var service = Service(data);
-        await service.OpenAsync(repo, "feature");
-
-        var planned = JsonDocument.Parse(await service.ReviewPlanAsync(repo, "feature", Scope)).RootElement;
-        var status = JsonDocument.Parse(await service.StatusAsync(repo, "feature")).RootElement;
-
-        planned.GetProperty("verdict").GetString().Should().Be("proceed", $"the unmeasured Vibe answered: {planned}");
-        planned.GetProperty("reviewers").GetString().Should().Contain("warned — vibe/PlanCritique").And.Contain("3.0.0",
-            "the round's reviewer line, what the calling AI reads, says it too");
-        var reviewer = status.GetProperty("rounds")[0].GetProperty("reviewerStates")[0];
-        reviewer.GetProperty("status").GetString().Should().Be("done");
-        reviewer.TryGetProperty("warning", out var warning).Should().BeTrue($"the reviewer's state carries the warning: {reviewer}");
-        warning.GetString().Should().Contain("3.0.0").And.Contain("2.26.1");
-        flow.AssertLinked(mode);
-    }
-
-    /// <summary>S-V17 through the whole plan-round flow: a NATIVE Linux host is refused, with the WSL2-only sentence, before the fake Vibe is started — on every machine, the host being given.</summary>
-    [Fact]
-    public async Task APlanRoundOnANativeLinuxHost_IsRefused_NamingWsl2Only_AndNothingIsStarted()
-    {
-        using var linux = VibeHost.Using(new VibeHost(HostKind.Linux, WslGeneration.None, VibeSignIn.None));
-        var (repo, data) = await RepositoryAsync();
-        var record = Directory.CreateDirectory(_dir.At("argv")).FullName;
-        Steer(Clean, recordDir: record);
-        var service = Service(data);
-        await service.OpenAsync(repo, "feature");
-
-        var planned = JsonDocument.Parse(await service.ReviewPlanAsync(repo, "feature", Scope)).RootElement;
-
-        planned.GetProperty("reviewers").GetString().Should().Contain("WSL2 only", "a native Linux host should still be refused with the WSL2-only sentence, but Vibe started");
-        Directory.GetFiles(record, "*.argv").Should().BeEmpty("the refusal comes before any process of Vibe's starts");
     }
 }

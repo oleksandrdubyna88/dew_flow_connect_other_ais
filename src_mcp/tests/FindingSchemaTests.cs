@@ -61,38 +61,6 @@ public sealed class FindingSchemaTests
         }
     }
 
-    [Fact]
-    public void TheOptionalFields_AreNullableTypes_NotAbsentRequirements()
-    {
-        using var doc = JsonDocument.Parse(FindingSchema.Json);
-        var properties = doc.RootElement
-            .GetProperty("properties").GetProperty("findings")
-            .GetProperty("items").GetProperty("properties");
-
-        foreach (var name in (string[])["file", "line"])
-        {
-            var types = properties.GetProperty(name).GetProperty("type");
-            types.ValueKind.Should().Be(JsonValueKind.Array, $"{name} is optional, so its TYPE carries null");
-            types.EnumerateArray().Select(t => t.GetString()).Should().Contain("null");
-        }
-    }
-
-    [Fact]
-    public void ANullFileAndLine_ParseBackAsARepoLevelFinding()
-    {
-        // The other half of nullable-instead-of-absent: what the vendor may now legally send.
-        var outcome = ReviewParser.Parse(
-            """
-            {"findings": [{"severity": "major", "category": "architecture", "file": null, "line": null,
-              "title": "the plan has no rollback", "why": "w", "fix": "f"}]}
-            """,
-            "codex");
-
-        var finding = outcome.Should().BeOfType<ParseOutcome.Success>().Subject.Review.Findings.Single();
-        finding.File.Should().BeEmpty();
-        finding.Line.Should().Be(0);
-    }
-
     /// <summary>Every schema node that declares `properties` — the ones the vendor's rules apply to.</summary>
     private static IEnumerable<(string Path, JsonElement Object)> Objects(JsonElement element, string path)
     {

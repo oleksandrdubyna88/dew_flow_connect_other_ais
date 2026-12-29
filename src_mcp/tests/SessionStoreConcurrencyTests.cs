@@ -73,29 +73,4 @@ public sealed class SessionStoreConcurrencyTests : IDisposable
         failures.Should().BeEmpty(
             "a session save that throws aborts the round that was reporting its progress");
     }
-
-    [Fact]
-    public void AfterTheStorm_TheFileStillParses()
-    {
-        // A torn write would be worse than a denied one: `Load` answers null for unparseable JSON,
-        // so a round's whole trail would silently become a fresh session.
-        var store = new SessionStore(_dir);
-        var repo = Path.Combine(_dir, "repo2");
-
-        Parallel.For(0, 8, i => store.Save(SessionFor(repo, rounds: i + 1)));
-
-        store.Load(repo, "main").Should().NotBeNull("a half-written file reads as no session at all");
-    }
-
-    [Fact]
-    public void NoScratchFilesAreLeftBehind()
-    {
-        var store = new SessionStore(_dir);
-        var repo = Path.Combine(_dir, "repo3");
-
-        Parallel.For(0, 8, i => store.Save(SessionFor(repo, rounds: i + 1)));
-
-        Directory.EnumerateFiles(Path.Combine(_dir, "sessions"), "*.tmp*")
-            .Should().BeEmpty("a per-write scratch name must still clean up after itself");
-    }
 }

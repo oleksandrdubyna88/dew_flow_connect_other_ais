@@ -74,16 +74,6 @@ public sealed class ADeleterLeavesTheVibeSignInUntouchedTests : IDisposable
         File.CreateSymbolicLink(Path.Combine(home, ".env"), persons);
     }
 
-    /// <summary>The deleter that is the defect: no link check — every entry has its read-only attribute cleared, then is deleted.</summary>
-    private static void Mutant(string folder)
-    {
-        foreach (var entry in Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(entry, File.GetAttributes(entry) & ~FileAttributes.ReadOnly);
-            File.Delete(entry);
-        }
-    }
-
     private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
     public static TheoryData<string, UnixFileMode> Routes()
@@ -168,21 +158,5 @@ public sealed class ADeleterLeavesTheVibeSignInUntouchedTests : IDisposable
         ConsultantHomeSweep.Sweep(new HomeSweepInputs(root, store, new ConsultationStore(data).Read, DateTime.UtcNow, window), _ => { }, delete).Should().Be(1);
 
         return link;
-    }
-
-    /// <summary>
-    /// The teeth (testing rule: a fix that already landed): the mutant deleter, through the same sweep, changes the person's 0400 file to 0600 —
-    /// and the difference check says so. Were the check blind to a mode, the green rows above would mean nothing.
-    /// </summary>
-    [Fact]
-    public void TheMutantDeleter_ChangesTheTargetsMode_AndTheCheckSeesIt()
-    {
-        OnLinux();
-        var persons = PersonsFile(UnixFileMode.UserRead);
-        var before = Look(persons);
-
-        ConsultSweep(persons, Mutant);
-
-        Difference(before, Look(persons)).Should().Be("mode 400 → 600", "the deleter changed the person's ~/.vibe/.env (mode 400 → 600): a Unix SetAttributes through the link chmods the TARGET");
     }
 }

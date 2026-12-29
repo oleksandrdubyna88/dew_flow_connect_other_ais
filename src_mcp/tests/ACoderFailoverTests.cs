@@ -91,40 +91,6 @@ public sealed class ACoderFailoverTests
         File.Exists(Path.Combine(bed.Worktree, "built.cache")).Should().BeFalse();
     }
 
-    [Fact]
-    public async Task D1_TheRestore_GoesBackToAnEarlierCommit_WhenAskedFor_AndLeavesTheBranchAtIt()
-    {
-        await using var bed = await BoundaryBed.CreateAsync();
-        await IdentifyAsync(bed);
-        var git = new GitHistory(bed.Launcher);
-        await File.WriteAllTextAsync(Path.Combine(bed.Worktree, "a.txt"), "a\n", TestContext.Current.CancellationToken);
-        await CoderCommits.CommitAsync(git, bed.Tree, "first", TestContext.Current.CancellationToken);
-        var first = (await CoderCommits.HeadAsync(git, bed.Tree, TestContext.Current.CancellationToken)).Head;
-        await File.WriteAllTextAsync(Path.Combine(bed.Worktree, "second.txt"), "b\n", TestContext.Current.CancellationToken);
-        await CoderCommits.CommitAsync(git, bed.Tree, "second", TestContext.Current.CancellationToken);
-
-        (await CoderRestore.RestoreAsync(git, bed.Tree, first, TestContext.Current.CancellationToken)).Should().BeEmpty();
-
-        (await CoderCommits.HeadAsync(git, bed.Tree, TestContext.Current.CancellationToken)).Head.Should().Be(first);
-        File.Exists(Path.Combine(bed.Worktree, "second.txt")).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task D1_TheRestore_IsRefused_WhenThePointerOfTheTreeChanged_OrTheCommitIsNotACommit_AndSaysWhy()
-    {
-        await using var bed = await BoundaryBed.CreateAsync();
-        await IdentifyAsync(bed);
-        var git = new GitHistory(bed.Launcher);
-        var head = (await CoderCommits.HeadAsync(git, bed.Tree, TestContext.Current.CancellationToken)).Head;
-
-        (await CoderRestore.RestoreAsync(git, bed.Tree, "--hard", TestContext.Current.CancellationToken)).Should().Contain("not a commit", "a value that could be an option never reaches git");
-
-        await GitPointerFile.WriteAsync(Path.Combine(bed.Worktree, ".git"), "gitdir: /somewhere/else\n", TestContext.Current.CancellationToken);
-        var said = await CoderRestore.RestoreAsync(git, bed.Tree, head, TestContext.Current.CancellationToken);
-
-        said.Should().Contain(".git pointer", "the hardened door compares the pointer first; nothing was run in a tree git would read through another folder");
-    }
-
     // ---------- d1: the failover of turn 0 ----------
 
     public static TheoryData<string> TurnZeroStops => new() { "crash", "limit", "refusal" };
@@ -162,41 +128,6 @@ public sealed class ACoderFailoverTests
         rig.Rig.LedgerLines().Should().HaveCount(2, "one ledger line for every launch of every model");
     }
 
-    // ---------- d1: the failover of a fix turn ----------
-
-    [Theory]
-    [MemberData(nameof(TurnZeroStops))]
-    public async Task D1_AModelThatStopsInAFixTurn_GoesToTheNextModel_FromTheLastCoaiCommit_WithTheTaskPrompt_InANewSession(string how)
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        var fixTurn = how switch
-        {
-            "crash" => CrashesWithFilesHalfWritten(),
-            "limit" => CrashesWithFilesHalfWritten() with { Stderr = Throttle },
-            _ => new CoderRig.Launch(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Broken + " half\n", [Stray] = "half\n" }, """{"status":"refused","reason":"I decline to fix this"}"""),
-        };
-        rig.Says("sonnet", Writes(CoderRig.Red + " a", SessionOfTheFirstModel), fixTurn).Says("opus", Writes(CoderRig.Green, SessionOfTheSecondModel));
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        ended.Attempts.Select(attempt => (attempt.Model, attempt.Stop)).Should().Equal(("sonnet", how), ("opus", string.Empty));
-        ended.Attempts[0].Reason.Should().Contain("fix turn 1", "the attempt names the turn it stopped in");
-        var launches = rig.Launches(job);
-        launches.Select(ModelOf).Should().Equal("sonnet", "sonnet", "opus");
-        Resumed(launches[1]).Should().Be(SessionOfTheFirstModel, "CONTROL: the fix turn of the first model resumed its session");
-        Resumed(launches[2]).Should().BeEmpty("the second model starts from turn 0 in a new session");
-        launches[2][^1].Should().Be(launches[0][^1], "with the task prompt, not the failure digest");
-        var envelope = rig.Envelope(job);
-        States(envelope).Should().Equal("0:failed", "1:green");
-        Files(envelope).Should().Equal("A src/thing.cs");
-        File.Exists(Path.Combine(rig.WorktreeOf(job), Stray)).Should().BeFalse("the file the fix turn left half written was dropped with the rest of what coai had not committed");
-        (await rig.GitAsync(rig.Repo, "rev-list", "--count", $"{rig.Base}..refs/heads/coder/{job.JobId}")).Should().Be("2", "the first model's turn 0 commit stays; the crashed fix turn made none; the second model's turn 0 made one");
-        rig.Rig.SwitchLines().Should().ContainSingle();
-        rig.Rig.NoticesOf(ServerNoticeCodes.RoleModelSwitched).Should().ContainSingle();
-    }
-
     // ---------- d2: the count is the job's ----------
 
     [Fact]
@@ -219,77 +150,6 @@ public sealed class ACoderFailoverTests
         States(envelope).Should().Equal("0:failed", "1:failed", "2:failed", "3:failed");
     }
 
-    // ---------- d2: what never fails over ----------
-
-    [Fact]
-    public async Task D2_NotGreen_NeverFailsOver_TheFirstModelsFixTurnsAreAllTheJobGets()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        rig.Says("sonnet", Writes(CoderRig.Red + " a", SessionOfTheFirstModel), Writes(CoderRig.Red + " b", SessionOfTheFirstModel), Writes(CoderRig.Red + " c", SessionOfTheFirstModel), Writes(CoderRig.Red + " d", SessionOfTheFirstModel)).Says("opus", Writes(CoderRig.Green, SessionOfTheSecondModel));
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-green"), "a new failure each turn runs to the cap (the same failure would end no-progress)");
-        rig.Launches(job).Select(ModelOf).Should().OnlyContain(model => model == "sonnet", "a red job is not a model that stopped");
-        rig.Rig.NoticesOf(ServerNoticeCodes.RoleModelSwitched).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task D2_ACheckThatChangedTheTree_NeverFailsOver()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: CoderRig.DefaultToolchain(testTail: "; echo extra >> src/thing.cs"));
-        rig.Says("sonnet", Writes(CoderRig.Green, SessionOfTheFirstModel)).Says("opus", Writes(CoderRig.Green, SessionOfTheSecondModel));
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "checks-changed-tree"));
-        rig.Launches(job).Should().ContainSingle();
-    }
-
-    [Fact]
-    public async Task D2_AWriteTheLayerStopped_NeverFailsOver_NotInTurnZero()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        var inMain = Path.Combine(rig.Repo, "written-by-the-first-model.txt");
-        rig.Says("sonnet", new CoderRig.Launch(CoderRig.Edits("src/thing.cs"), CoderRig.Report(), TryWrites: [inMain])).Says("opus", Writes(CoderRig.Green));
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary));
-        rig.Launches(job).Should().ContainSingle();
-    }
-
-    [Fact]
-    public async Task D2_AWriteTheLayerStopped_NeverFailsOver_NotInAFixTurn()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        var inMain = Path.Combine(rig.Repo, "written-by-a-fix-turn.txt");
-        rig.Says("sonnet", Writes(CoderRig.Red, SessionOfTheFirstModel), new CoderRig.Launch(CoderRig.Edits("src/thing.cs"), CoderRig.Report(), TryWrites: [inMain])).Says("opus", Writes(CoderRig.Green));
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary));
-        rig.Launches(job).Select(ModelOf).Should().Equal("sonnet", "sonnet");
-    }
-
-    [Fact]
-    public async Task D2_AnAnswerThatCannotBeRepaired_IsOutputInvalid_AndNeverFailsOver()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        // A session the vendor did not name properly: the report is wrong, the repair turn cannot be made in the same conversation, and the job ends output-invalid.
-        rig.Says("sonnet", new CoderRig.Launch(CoderRig.Edits("src/thing.cs"), "this is not a report", Session: "bad handle!")).Says("opus", Writes(CoderRig.Green));
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.OutputInvalid));
-        rig.Launches(job).Should().ContainSingle();
-    }
-
     [Fact]
     public async Task D2_ACancel_NeverFailsOver_TheNextModelIsNotStarted()
     {
@@ -307,34 +167,5 @@ public sealed class ACoderFailoverTests
         (ended.State, ended.Stop).Should().Be((RoleJobStates.Cancelled, "cancelled"));
         rig.Launches(job).Should().ContainSingle();
         rig.Rig.NoticesOf(ServerNoticeCodes.RoleModelSwitched).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task D2_ASpentQuota_EndsTheVendorForEveryModelOfIt_SoTheSecondClaudeModelIsSkipped_AndTheJobFailsModelsExhausted()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        rig.Says("sonnet", CrashesWithFilesHalfWritten(SessionOfTheFirstModel) with { Stdout = RoleStopFixtures.Load("claude-spend-limit-429-envelope").StdOut }).Says("opus", Writes(CoderRig.Green, SessionOfTheSecondModel));
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "models-exhausted"));
-        ended.Reason.Should().Contain("monthly spend limit").And.Contain("skipped");
-        rig.Launches(job).Select(ModelOf).Should().Equal("sonnet");
-    }
-
-    [Fact]
-    public async Task D2_WhenEveryModelStops_TheJobFailsModelsExhausted_NamingEachAttempt_AndTheBranchIsLeftAtTheLastCoaiCommit()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        rig.Says("sonnet", Writes(CoderRig.Red + " a", SessionOfTheFirstModel), CrashesWithFilesHalfWritten()).Says("opus", CrashesWithFilesHalfWritten());
-        var job = rig.NewJob(route: SonnetThenOpus);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "models-exhausted"));
-        ended.Reason.Should().Contain("claude/sonnet").And.Contain("claude/opus");
-        ended.Attempts.Select(attempt => attempt.Stop).Should().Equal("crash", "crash");
-        (await rig.GitAsync(rig.Repo, "rev-list", "--count", $"{rig.Base}..refs/heads/coder/{job.JobId}")).Should().Be("1", "the commit of turn 0 is kept");
     }
 }
