@@ -3,7 +3,16 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [2.4.1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.4.0...mcp-v2.4.1) (2026-12-29)
+
+
+### Documentation
+
+* **mcp:** 2.4.0 was tagged but never released; the same changes ship as 2.4.1 ([#1166](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1166)) ([507af97](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/507af978d172d30b6d9438284ea6acde904f705b))
+
 ## [2.4.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.3.0...mcp-v2.4.0) (2026-12-29)
+
+> 2.4.0 was tagged but never released: its changelog entry was missing, and a tag is never moved. The same changes ship as 2.4.1.
 
 
 ### Features

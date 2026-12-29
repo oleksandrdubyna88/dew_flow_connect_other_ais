@@ -82,6 +82,8 @@ export interface CommandResult {
   readonly busy?: boolean | undefined;
   /** True when there is no creds MCP to ask (it was not found, or did not start): nothing else can be asked either. */
   readonly noCreds?: boolean | undefined;
+  /** True when a create or a resume opened a terminal with no Claude session id (none typed, kept, read or made): coai cannot continue that conversation later. */
+  readonly noClaudeId?: boolean | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -138,6 +140,9 @@ const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be s
 /** The record of a create: the three checked fields, the shown text and the Claude session id that was typed or made (a UUID, or none). */
 export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId ?? input.madeId });
 
+/** `{noClaudeId: true}` when no Claude session id went with the start, else nothing. */
+const noIdFlag = (id: string | undefined): { readonly noClaudeId?: true } => (id === undefined ? { noClaudeId: true } : {});
+
 /**
  * Makes a session: opens it (`creds_open_terminal`, which asks the person), and when creds answers that the terminal opened hands back the record as PROVISIONAL (`pending`): `opened` is not proof that
  * ssh connected or that Claude started, so the record is written when the terminal has proved itself (`sessionRecordConfirm.ts`). A declined dialog, a refusal, a deadline, an old creds or a failed start
@@ -152,9 +157,16 @@ export async function createSession(port: CredsPort, input: CreateInput): Promis
   if (attached.opened !== true) {
     return attached;
   }
-  const record = recordOfInput(input);
 
-  return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
+  return createdResult(attached, input);
+}
+
+/** What a create that opened a terminal answers: the provisional record, and whether the start went with no Claude session id. */
+function createdResult(attached: CommandResult, input: CreateInput): CommandResult {
+  const record = recordOfInput(input);
+  const opened = { ...attached, ...noIdFlag(input.resumeId ?? input.madeId) };
+
+  return record === undefined ? { ...opened, sentence: NOT_SAVED_SENTENCE } : { ...opened, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
 }
 
 export const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
@@ -430,7 +442,7 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
 function resumedResult(attached: CommandResult, target: SessionTarget, used: ResumeIds): CommandResult {
   const sentence = attached.reused === true && used.id === undefined ? REUSED_SENTENCE : resumedSentence(target, used);
 
-  return { ...attached, sentence, ...learned(used.read ?? used.made) };
+  return { ...attached, sentence, ...learned(used.read ?? used.made), ...noIdFlag(used.id) };
 }
 
 /** The ids of a resume, and the id that was made for it (with the named start, when nothing gave one and a coai record keeps it). */
