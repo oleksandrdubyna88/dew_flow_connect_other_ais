@@ -223,6 +223,74 @@ internal static class Tools
                 OpenWorld = true,
             });
 
+        // The design gate and the architecture gate (issue #1174).
+        yield return McpServerTool.Create(
+            async (string repoPath, string branch, string gate, string? variantsPath = null, string? variantsText = null) =>
+                await (await host.CurrentAsync()).ReviewVariantsAsync(repoPath, branch, gate, variantsPath ?? string.Empty, variantsText ?? string.Empty),
+            new McpServerToolCreateOptions
+            {
+                Name = "review_variants",
+                Title = "The one review round of a design or architecture gate's variants file",
+                Description = """
+                    A plan whose lines say `UI change: yes` or `Architecture change: yes` opens a GATE after the plan stage
+                    (architecture first when both are yes); review_code refuses until a variant is chosen there. The plan stage's
+                    resolve says which gate is open and how to draw (also the MCP prompt `gate-draw`).
+
+                    `gate` is "design" or "architecture". Give the variants file ONE way: `variantsPath` (a JSON file inside the
+                    repository; keep it out of your commits) or `variantsText` (the same JSON inline). The file — Today and 2-3
+                    variants, plain-English texts, marked changes, well-formed XHTML mockups or one SVG diagram each — is checked
+                    first; a bad file is refused with at most 10 errors and no round is spent.
+
+                    One reviewer per enabled provider reads the plan, the file and a read-only worktree of the branch. ONE round per
+                    file, whatever its verdict. Then `resolve` every finding as always (the session stays in the gate), fix the
+                    accepted ones in the file, and call show_variants with the final file.
+                    """,
+                ReadOnly = true,
+                Idempotent = false,
+                Destructive = false,
+                OpenWorld = true,
+            });
+
+        yield return McpServerTool.Create(
+            async (string repoPath, string branch, string gate, string? variantsPath = null, string? variantsText = null) =>
+                await (await host.CurrentAsync()).ShowVariantsAsync(repoPath, branch, gate, variantsPath ?? string.Empty, variantsText ?? string.Empty),
+            new McpServerToolCreateOptions
+            {
+                Name = "show_variants",
+                Title = "Show the final variants to the person, or let the models pick",
+                Description = """
+                    After the gate's review round was resolved: builds the final page from the variants file (same arguments as
+                    review_variants), stores it in coai's data folder and records its SHA-256. Then, by the gate's setting, the person
+                    chooses in the coai sidebar (Design gates / Architecture gates), or the gate's models pick — this call then waits
+                    for them; when they agree the choice is recorded, otherwise the person decides. Answers
+                    {fileId, sha256, path, picker, state}. Once per file: the same content again answers the stored result; other
+                    content is refused (a changed drawing needs the person's "Neither"). Then call variant_choice.
+                    """,
+                ReadOnly = false,
+                Idempotent = true,
+                Destructive = false,
+                OpenWorld = true,
+            });
+
+        yield return McpServerTool.Create(
+            async (string repoPath, string branch, int? maxSeconds = null) =>
+                await (await host.CurrentAsync()).VariantChoiceAsync(repoPath, branch, maxSeconds ?? 50),
+            new McpServerToolCreateOptions
+            {
+                Name = "variant_choice",
+                Title = "Wait for the choice at the open design or architecture gate",
+                Description = """
+                    A pure read: waits up to `maxSeconds` (0-50, default 50) and answers {state: "waiting" | "chosen" | "redraw",
+                    gate, fileId, choice?, note?, by: "person" | "models", reasons?}. `chosen`: the session already moved to the
+                    next gate or to the code stage — follow the choice and its note. `redraw`: the person chose "Neither"; draw a new
+                    file answering the note and call review_variants. `waiting`: call again, or end your turn and tell the person.
+                    """,
+                ReadOnly = true,
+                Idempotent = true,
+                Destructive = false,
+                OpenWorld = false,
+            });
+
         yield return McpServerTool.Create(
             async (string repoPath, string branch, string purposeText,
                    string? documentPath = null, string? documentText = null, string? documentName = null,

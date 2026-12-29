@@ -35,6 +35,8 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
         DocumentRound,
         FeatureRound,
         TestsRound,
+        DesignGateRound,
+        ArchitectureGateRound,
         Cons,
         Consask,
         Scout,
@@ -55,6 +57,8 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
         ["document-summary"] = Route.DocumentRound,
         ["feature-review"] = Route.FeatureRound,
         ["tests-review"] = Route.TestsRound,
+        ["design-variants"] = Route.DesignGateRound,
+        ["architecture-variants"] = Route.ArchitectureGateRound,
         ["consult"] = Route.Cons,
         ["question-opinion"] = Route.Consask,
         ["question-disk"] = Route.Consask,
@@ -127,7 +131,7 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
 
     private static Task<Proof> InvokeAsync(Route route, string id, string? saved) => route switch
     {
-        Route.PlanRound or Route.CodeRound or Route.DocumentRound or Route.FeatureRound or Route.TestsRound => ReviewerRoundAsync(route, id, saved),
+        Route.PlanRound or Route.CodeRound or Route.DocumentRound or Route.FeatureRound or Route.TestsRound or Route.DesignGateRound or Route.ArchitectureGateRound => ReviewerRoundAsync(route, id, saved),
         Route.Cons => ConsultBed.RunAsync(id, saved),
         Route.Consask => ConsaskAsync(id, saved),
         Route.Scout or Route.Judge => ReadOnlyRoleAsync(route, id, saved),
@@ -150,22 +154,31 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
         {
             case Route.PlanRound:
                 await service.OpenAsync(bed.Repo, "feature");
-                answer = await service.ReviewPlanAsync(bed.Repo, "feature", "the plan");
+                answer = await service.ReviewPlanAsync(bed.Repo, "feature", Declared.Plan("the plan"));
                 break;
             case Route.CodeRound:
                 await service.OpenAsync(bed.Repo, "feature");
-                await service.ReviewPlanAsync(bed.Repo, "feature", "the plan");
+                await service.ReviewPlanAsync(bed.Repo, "feature", Declared.Plan("the plan"));
                 await service.ResolveAsync(bed.Repo, "feature", "[]");
                 answer = await service.ReviewCodeAsync(bed.Repo, "feature", "main", CodeRoundHarness.Scope);
                 break;
             case Route.TestsRound:
                 await service.OpenAsync(bed.Repo, "feature");
-                await service.ReviewPlanAsync(bed.Repo, "feature", "the plan");
+                await service.ReviewPlanAsync(bed.Repo, "feature", Declared.Plan("the plan"));
                 await service.ResolveAsync(bed.Repo, "feature", "[]");
                 await service.ReviewCodeAsync(bed.Repo, "feature", "main", CodeRoundHarness.Scope);
                 await service.ResolveAsync(bed.Repo, "feature", "[]");
                 answer = await service.ReviewTestsAsync(
                     bed.Repo, "feature", "main", """[{"name": "Buy doubles the price", "suite": "critical"}]""", CodeRoundHarness.Scope, "[]", string.Empty, string.Empty);
+                break;
+            case Route.DesignGateRound or Route.ArchitectureGateRound:
+                var gate = route == Route.DesignGateRound ? Core.GateVariants.GateKind.Design : Core.GateVariants.GateKind.Architecture;
+                await service.OpenAsync(bed.Repo, "feature");
+                await service.ReviewPlanAsync(bed.Repo, "feature", gate == Core.GateVariants.GateKind.Design
+                    ? "the plan\n\nUI change: yes — the sidebar gets two new sections.\nArchitecture change: no — nothing new between the parts."
+                    : "the plan\n\nUI change: no — nothing a person sees changes.\nArchitecture change: yes — a new store in the data folder.");
+                await service.ResolveAsync(bed.Repo, "feature", "[]");
+                answer = await service.ReviewVariantsAsync(bed.Repo, "feature", gate == Core.GateVariants.GateKind.Design ? "design" : "architecture", string.Empty, GateVariantsSamples.File(gate));
                 break;
             case Route.DocumentRound:
                 await service.OpenAsync(bed.Repo, "feature");

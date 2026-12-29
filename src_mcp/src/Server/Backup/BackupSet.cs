@@ -69,6 +69,7 @@ public static class BackupSet
         new(ServerNotices.Name, false, BackupFate.Copy, AppendOnly: true),
         new("notifications-seen.jsonl", false, BackupFate.Copy, AppendOnly: true),
         new("pictures/", true, BackupFate.Copy),
+        new("gates/", true, BackupFate.Copy),
         new("config-backups/", true, BackupFate.Copy),
         new("logs/", true, BackupFate.Copy, AppendOnly: true),
         new("rounds.md", false, BackupFate.Copy),

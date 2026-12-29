@@ -22,7 +22,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class EveryPlanReviewerSeesWhereThePlanEndsTests : FakeCliRoundTests
 {
-    private const string Plan = "# PLAN — a thing\n\n## Build order\n\n1. one\n2. two\n\nthe very last line of the plan";
+    private const string Plan = "# PLAN — a thing\n\n## Build order\n\n1. one\n2. two\n\n" + Declared.Lines + "\n\nthe very last line of the plan";
 
     private static readonly string Id = DocumentRules.ArtifactIdOf(Plan);
 
@@ -74,7 +74,7 @@ public sealed class EveryPlanReviewerSeesWhereThePlanEndsTests : FakeCliRoundTes
         try
         {
             await service.OpenAsync(_repo, "feature");
-            var answer = Parse(await service.ReviewPlanAsync(_repo, "feature", plan, TestContext.Current.CancellationToken));
+            var answer = Parse(await service.ReviewPlanAsync(_repo, "feature", Declared.Plan(plan), TestContext.Current.CancellationToken));
             string[] prompts =
             [
                 .. Directory.GetFiles(record, "*.argv").Select(f => LaunchRecords.Read(f).Split('\0')[^1]),
@@ -142,7 +142,7 @@ public sealed class EveryPlanReviewerSeesWhereThePlanEndsTests : FakeCliRoundTes
         var service = ServiceFor(Defaults() with { Rounds = PanelConfig.Uniform(3, 2) });
         await service.OpenAsync(_repo, "feature");
 
-        var answer = Parse(await service.ReviewPlanAsync(_repo, "feature", Plan, TestContext.Current.CancellationToken));
+        var answer = Parse(await service.ReviewPlanAsync(_repo, "feature", Declared.Plan(Plan), TestContext.Current.CancellationToken));
 
         answer.GetProperty("reviewers").GetString().Should().Contain("0 of 1 reviewers answered").And.Contain("2 other findings set aside");
         answer.GetProperty("findings").GetArrayLength().Should().Be(0);

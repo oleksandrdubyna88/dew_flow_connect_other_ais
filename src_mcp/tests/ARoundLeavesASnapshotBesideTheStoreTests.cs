@@ -89,7 +89,7 @@ public sealed class ARoundLeavesASnapshotBesideTheStoreTests : IAsyncLifetime
     {
         await service.OpenAsync(_repo.Path, "feature");
 
-        return JsonDocument.Parse(await service.ReviewPlanAsync(_repo.Path, "feature", "a plan nobody objects to")).RootElement;
+        return JsonDocument.Parse(await service.ReviewPlanAsync(_repo.Path, "feature", Declared.Plan("a plan nobody objects to"))).RootElement;
     }
 
     [Fact]

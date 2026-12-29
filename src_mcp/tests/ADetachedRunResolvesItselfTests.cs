@@ -79,7 +79,7 @@ public sealed partial class ADetachedRunResolvesItselfTests : IAsyncLifetime
             Noticing.None);
         await _service.OpenAsync(Repo, Branch);
         Script(Clean);
-        await _service.ReviewPlanAsync(Repo, Branch, "a plan nobody objects to");
+        await _service.ReviewPlanAsync(Repo, Branch, Declared.Plan("a plan nobody objects to"));
         await _service.ResolveAsync(Repo, Branch, "[]");
         _gate = new TaskGate(_service, Data, new GitHistory(new ProcessLauncher()));
         var run = _rig.World.NewJob();

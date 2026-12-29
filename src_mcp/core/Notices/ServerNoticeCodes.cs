@@ -158,6 +158,15 @@ public static class ServerNoticeCodes
     /// <summary>A backup of the data folder failed (data folder backup E1.S4). Class <c>failure</c>. Subject is the reason word (<c>folder-missing</c>, <c>verify-failed</c>, ...); at most one a backup day for each reason while the failures go on.</summary>
     public const string BackupFailed = "backup-failed";
 
+    /// <summary>A gate file waits for the person's choice (issue #1174). Class <c>outcome</c>, with an Open action. Subject is the file id.</summary>
+    public const string GateWaitingForYou = "gate-waiting-for-you";
+
+    /// <summary>Every model of the gate picked the same variant and it was recorded (issue #1174). Class <c>outcome</c>. Subject is the file id.</summary>
+    public const string GateModelsPicked = "gate-models-picked";
+
+    /// <summary>The model pick did not agree, a model could not answer, or the pick did not finish: the person chooses (issue #1174). Class <c>outcome</c>. Subject is the file id.</summary>
+    public const string GateModelsDisagree = "gate-models-disagree";
+
     /// <summary>Every code, for the test that asserts the redactor rewrites none of them.</summary>
     public static IReadOnlyList<string> All =>
     [
@@ -198,5 +207,8 @@ public static class ServerNoticeCodes
         AskHookNotSettled,
         AskHookFailed,
         BackupFailed,
+        GateWaitingForYou,
+        GateModelsPicked,
+        GateModelsDisagree,
     ];
 }

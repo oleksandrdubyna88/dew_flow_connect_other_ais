@@ -34,7 +34,7 @@ internal static class WorkPlan
 
     internal static Dictionary<string, string> Base() => new()
     {
-        ["feature.yaml"] = "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
+        ["feature.yaml"] = "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n" + Declared.YamlLines,
         ["epoch-1/epoch.yaml"] = "id: epoch-1\ntitle: Foundation\ndependsOn: []\nepics:\n  - e1-core\n",
         [Epic + "/epic.yaml"] = "id: e1-core\ntitle: Core\nmvp: true\ndependsOn: []\n",
         [Story + "/story.yaml"] = "id: s1-first\ntitle: First\ndependsOn: []\n",

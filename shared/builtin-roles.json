@@ -103,6 +103,24 @@
       "prompts": [
         { "id": "tests-review", "label": "Universal", "purpose": "The fewest tests that still guarantee quality: whether each Critical test is really critical and the set is enough, the count rule, the definition of done and the acceptance checks." }
       ]
+    },
+    {
+      "id": "ArchitectureVariants",
+      "name": "The architecture variants",
+      "stage": "architecture-gate",
+      "programmingTask": true,
+      "prompts": [
+        { "id": "architecture-variants", "label": "First draft", "purpose": "Today and the architecture variants Claude drew, before the person chooses: a plan requirement no variant meets, variants that are not really different, unmarked or wrong changes, wrong block names or explanations, a missing data flow, claims the diagrams do not support, hard text." }
+      ]
+    },
+    {
+      "id": "DesignVariants",
+      "name": "The design variants",
+      "stage": "design-gate",
+      "programmingTask": true,
+      "prompts": [
+        { "id": "design-variants", "label": "First draft", "purpose": "Today and the UI variants Claude drew, before the person chooses: a plan requirement no variant meets, variants that are not really different, unmarked or wrong changes, a removed element missing from Today, words or controls unlike the real product, claims the mockups do not support, hard text." }
+      ]
     }
   ]
 }

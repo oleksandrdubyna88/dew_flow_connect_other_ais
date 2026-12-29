@@ -76,7 +76,7 @@ public sealed class ARoundRecordsWhoWroteItEndToEndTests : FakeCliGateBase
         Place(DateTime.UtcNow.AddHours(1));
         var service = Service(Environment, _fixture.Home.ProjectsDir, log);
         await service.OpenAsync(Repo, "feature", client: "claude-code");
-        Parse(await service.ReviewPlanAsync(Repo, "feature", "a plan nobody objects to")).GetProperty("verdict").GetString().Should().Be("proceed");
+        Parse(await service.ReviewPlanAsync(Repo, "feature", Declared.Plan("a plan nobody objects to"))).GetProperty("verdict").GetString().Should().Be("proceed");
         await service.ResolveAsync(Repo, "feature", "[]");
         Place(Saved().Rounds.Single().CompletedUtc.AddMilliseconds(20));
         await Task.Delay(700);

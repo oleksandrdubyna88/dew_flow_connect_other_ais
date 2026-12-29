@@ -148,7 +148,7 @@ internal sealed class CodeRoundHarness : IAsyncLifetime
             // The review launch runs IN the checkout, so a repair that carried the workspace would be seen as not empty.
             var service = Service(through: seen, workspace: workspace, log: log);
             await service.OpenAsync(Repo, "feature");
-            await service.ReviewPlanAsync(Repo, "feature", "the plan");
+            await service.ReviewPlanAsync(Repo, "feature", Declared.Plan("the plan"));
             await service.ResolveAsync(Repo, "feature", "[]");
 
             SetAnswer("this is prose, not the schema's JSON");

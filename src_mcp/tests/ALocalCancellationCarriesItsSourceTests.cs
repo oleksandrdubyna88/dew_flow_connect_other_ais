@@ -188,7 +188,7 @@ public sealed class ALocalCancellationCarriesItsSourceTests : IAsyncLifetime
     {
         await service.OpenAsync(_repo, "feature");
 
-        return await service.ReviewPlanAsync(_repo, "feature", "a plan", ct);
+        return await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("a plan"), ct);
     }
 
     private static string Text(JsonElement line, string name) =>

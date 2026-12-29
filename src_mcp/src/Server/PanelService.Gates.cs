@@ -1,0 +1,376 @@
+using System.Text.Json.Nodes;
+using CoaiMcp.Core.GateVariants;
+using CoaiMcp.Core.Rounds;
+using CoaiMcp.Runners.Reviewers;
+using CoaiMcp.Server.Gates;
+
+namespace CoaiMcp.Server;
+
+/// <summary>What <c>show_variants</c> answers.</summary>
+public sealed record ShowVariantsAnswer(
+    string FileId, string Sha256, string Path, string Picker, string State, string Instruction, IReadOnlyList<string>? Warnings = null);
+
+/// <summary>What <c>variant_choice</c> answers — a pure read.</summary>
+public sealed record VariantChoiceAnswer(
+    string State, string Gate, string FileId, string? Choice = null, string? Note = null, string? By = null,
+    IReadOnlyList<string>? Reasons = null, string? Instruction = null);
+
+/// <summary>The design gate and the architecture gate (issue #1174): <c>review_variants</c>, <c>show_variants</c>, <c>variant_choice</c>.</summary>
+public sealed partial class PanelService
+{
+    private readonly TimeProvider _gateClock;
+
+    /// <summary>The one review round of a variants file.</summary>
+    public async Task<string> ReviewVariantsAsync(
+        string repoPath, string branch, string gateWord, string variantsPath, string variantsText, CancellationToken ct = default)
+    {
+        if (GateFiles.GateOf(gateWord.Trim().ToLowerInvariant()) is not { } gate)
+        {
+            return Error("gate must be \"design\" or \"architecture\"");
+        }
+
+        var (file, json, warnings, refusal) = ReadVariants(repoPath, gate, variantsPath, variantsText);
+        if (file is null)
+        {
+            return Error(refusal);
+        }
+
+        var stage = RoundMachine.StageOf(gate);
+        if (_settings.Rounds.EnabledRolesOf(stage).Count == 0)
+        {
+            return Error(NoRolesRefusal(stage));
+        }
+
+        var scope = Scope(repoPath, branch, string.Empty);
+        var answer = await _engine.RunStageAsync(repoPath, branch, scope, new StageRun(
+            RoundMachine.BeginVariantsRound(gate), NeedsWorktree: true, Stage: stage, ReadsCheckout: true,
+            async (session, workingDir, _, roundToken) =>
+            {
+                var track = session.State.TrackOf(gate);
+                var folder = GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, track.FileNumber);
+                GateFiles.WriteText(folder, "variants.reviewed.json", json);
+                GateFiles.WriteMeta(folder, NewMeta(session, gate, track.FileNumber, file, json));
+                var context = VariantsContext(scope, gate, track, json, warnings, pick: false);
+                var round = session.State.RoundsRunThisStage + 1;
+                var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                return WithNothingSkippedByRule(
+                    _roster.BuildWork(_settings.Rounds.RolesForRound(stage, round), workingDir, context, round,
+                        stage: stage, readsCheckout: true,
+                        seed: StableSeed(session.State.SessionId, round),
+                        codexTiers: tiers,
+                        scratch: await _roster.ScratchAsync(_launcher, stage, workingDir, readsCheckout: true, roundToken)));
+            }),
+            ct);
+
+        return WithNote(answer, "One review round per variants file: resolve every finding, fix the accepted ones, then call "
+            + "show_variants with the final file." + (variantsPath.Trim().Length > 0 ? " Do not commit the variants file." : string.Empty)
+            + (warnings.Count > 0 ? " Warnings: " + string.Join(" | ", warnings) : string.Empty));
+    }
+
+    /// <summary>Builds and stores the final page, then waits for the person or runs the models' pick.</summary>
+    public async Task<string> ShowVariantsAsync(
+        string repoPath, string branch, string gateWord, string variantsPath, string variantsText, CancellationToken ct = default)
+    {
+        if (GateFiles.GateOf(gateWord.Trim().ToLowerInvariant()) is not { } gate)
+        {
+            return Error("gate must be \"design\" or \"architecture\"");
+        }
+
+        var (file, json, warnings, refusal) = ReadVariants(repoPath, gate, variantsPath, variantsText);
+        if (file is null)
+        {
+            return Error(refusal);
+        }
+
+        GateMeta meta;
+        string folder;
+        using (var claim = SessionClaim.TryTake(_settings.DataDir, repoPath, branch))
+        {
+            if (claim is null)
+            {
+                return Error(SessionClaim.Busy(branch));
+            }
+
+            if (_store.Load(repoPath, branch) is not { } session)
+            {
+                return Error("no session for this repo+branch — call open first");
+            }
+
+            if (RoundMachine.ShowRefusal(session.State, gate) is { Length: > 0 } notYet)
+            {
+                return Error(notYet);
+            }
+
+            var track = session.State.TrackOf(gate);
+            folder = GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, track.FileNumber);
+            var sha = GateFiles.Sha256(json);
+            var stored = GateFiles.ReadMeta(folder) ?? NewMeta(session, gate, track.FileNumber, file, json);
+            if (stored.FinalSha256.Length > 0)
+            {
+                if (stored.FinalSha256 != sha)
+                {
+                    return Error($"{GateFiles.Word(gate)} file {track.FileNumber} was already shown with other content — wait with "
+                        + "variant_choice. A changed drawing needs the person's 'Neither' and a new file");
+                }
+
+                meta = GateChoices.Unstuck(folder, stored, _engine.PickDeadline(RoundMachine.StageOf(gate)), _gateClock, _noticing.Offer);
+                if (meta.State != GateStates.Picking || GateFiles.ReadChoice(folder) is not null)
+                {
+                    return Shown(meta, folder, warnings);
+                }
+            }
+            else
+            {
+                var picker = _settings.PickerOf(gate);
+                var page = GatePage.Build(file, new GatePageInfo(
+                    Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
+                    session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
+                    ReviewLines(session)), GateKit.Embedded);
+                GateFiles.WriteText(folder, "variants.final.json", json);
+                GateFiles.WriteText(folder, "gate.html", page.Html);
+                meta = stored with
+                {
+                    Title = file.Title,
+                    FinalSha256 = sha,
+                    PageScriptHash = page.PageScriptHash,
+                    FrameScriptHash = page.FrameScriptHash,
+                    Picker = picker,
+                    State = picker == GatePickers.Models ? GateStates.Picking : GateStates.Waiting,
+                    PickStarted = picker == GatePickers.Models ? _gateClock.GetUtcNow().UtcDateTime : null,
+                    Cards = CardsOf(file),
+                    Recommended = file.Recommended,
+                };
+                GateFiles.WriteMeta(folder, meta);
+                if (picker == GatePickers.Person)
+                {
+                    _noticing.Offer(GateNotices.Waiting(meta, _gateClock.GetUtcNow()));
+                    return Shown(meta, folder, warnings);
+                }
+            }
+        }
+
+        // The models' pick, outside the session's claim so a person's click is never blocked by it; its own lock says it is alive.
+        await PickAsync(repoPath, branch, gate, folder, meta, json, ct);
+        return Shown(GateFiles.ReadMeta(folder) ?? meta, folder, warnings);
+    }
+
+    /// <summary>The latest decision of the open gate — a pure read that may wait up to <paramref name="maxSeconds"/> for one.</summary>
+    public async Task<string> VariantChoiceAsync(string repoPath, string branch, int maxSeconds, CancellationToken ct = default)
+    {
+        var until = _gateClock.GetUtcNow() + TimeSpan.FromSeconds(Math.Clamp(maxSeconds, 0, 50));
+        while (true)
+        {
+            if (_store.Load(repoPath, branch) is not { } session)
+            {
+                return Error("no session for this repo+branch — call open first");
+            }
+
+            var answer = ChoiceOf(session.State);
+            if (answer is null)
+            {
+                return Error("this session has no gate: the last plan round declared no UI or architecture change");
+            }
+
+            if (answer.State != GateStates.Waiting || _gateClock.GetUtcNow() >= until)
+            {
+                return Json(answer, ServerJsonContext.Default.VariantChoiceAnswer);
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+        }
+    }
+
+    /// <summary>What <c>variant_choice</c> says of a session as it stands — null when it never reached a gate.</summary>
+    private VariantChoiceAnswer? ChoiceOf(SessionState state)
+    {
+        if (RoundMachine.GateOf(state.Stage) is { } open)
+        {
+            var track = state.TrackOf(open);
+            var id = GateFiles.FileIdOf(state.SessionId, open, track.FileNumber);
+            if (track.FileNumber > 1 && GateFiles.ReadMeta(GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber)) is not { FinalSha256.Length: > 0 })
+            {
+                var before = GateFiles.ReadChoice(GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber - 1));
+                return new VariantChoiceAnswer("redraw", GateFiles.Word(open), id, GateChoices.Neither, track.RedrawNote, before?.By,
+                    Instruction: $"The person asked for new drawings. Draw {GateFiles.Word(open)} file {track.FileNumber} answering the note, then "
+                        + "call review_variants.");
+            }
+
+            var folder = GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber);
+            if (GateFiles.ReadMeta(folder) is { FinalSha256.Length: > 0 } meta)
+            {
+                GateChoices.Unstuck(folder, meta, _engine.PickDeadline(state.Stage), _gateClock, _noticing.Offer);
+            }
+
+            return new VariantChoiceAnswer(GateStates.Waiting, GateFiles.Word(open), id,
+                Instruction: "Nothing is chosen yet. Call variant_choice again (it waits up to 50 s), or end your turn and tell the person "
+                    + "the variants wait in the coai sidebar.");
+        }
+
+        foreach (var gate in new[] { GateKind.Design, GateKind.Architecture })
+        {
+            var track = state.TrackOf(gate);
+            if (track.Chosen)
+            {
+                var choice = GateFiles.ReadChoice(GateFiles.FolderOf(_settings.DataDir, state.SessionId, gate, track.FileNumber));
+                return new VariantChoiceAnswer(GateStates.Chosen, GateFiles.Word(gate),
+                    GateFiles.FileIdOf(state.SessionId, gate, track.FileNumber), track.Choice, track.ChoiceNote, track.ChoiceBy,
+                    choice?.Reasons is { Count: > 0 } reasons ? reasons : null,
+                    GateSentences.Entering(state.Stage) is { Length: > 0 } next ? next : $"Chosen: {track.ChoiceText}. Implement the plan following it, then call review_code.");
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The models' pick (plan section 9): every enabled provider of the gate's bucket asked once; recorded only when there are at least
+    /// two, every one answered validly and all chose the same variant — otherwise the person decides.
+    /// </summary>
+    private async Task PickAsync(string repoPath, string branch, GateKind gate, string folder, GateMeta meta, string json, CancellationToken ct)
+    {
+        using var held = GateFiles.TryTakePickLock(folder);
+        if (held is null)
+        {
+            return; // another call is picking this file
+        }
+
+        var stage = RoundMachine.StageOf(gate);
+        meta = meta with { State = GateStates.Picking, PickStarted = _gateClock.GetUtcNow().UtcDateTime };
+        GateFiles.WriteMeta(folder, meta);
+        var (choice, why) = await AskThePickersAsync(repoPath, branch, gate, stage, meta, json, ct);
+        if (GateFiles.ReadChoice(folder) is not null)
+        {
+            return; // a person chose while the models thought
+        }
+
+        if (choice is null)
+        {
+            var waiting = meta with { State = GateStates.Waiting, PickStarted = null };
+            GateFiles.WriteMeta(folder, waiting);
+            _noticing.Offer(GateNotices.Disagree(waiting, why[0], _gateClock.GetUtcNow()));
+            _noticing.Offer(GateNotices.Waiting(waiting, _gateClock.GetUtcNow()));
+            return;
+        }
+
+        var recorded = GateChoices.Record(_settings.DataDir, _store, meta.FileId, meta.FinalSha256, choice, string.Empty, "models", why,
+            _gateClock, _noticing.Offer);
+        _log.Information("the models' pick of {FileId}: {Choice} — {Outcome}", meta.FileId, choice, recorded.Sentence);
+    }
+
+    /// <summary>The agreed variant and every reason, or null with the one reason the person decides.</summary>
+    private async Task<(string? Choice, IReadOnlyList<string> Why)> AskThePickersAsync(
+        string repoPath, string branch, GateKind gate, Stage stage, GateMeta meta, string json, CancellationToken ct)
+    {
+        using var scratch = new ScratchDirectory();
+        var session = _store.Load(repoPath, branch);
+        var context = VariantsContext(session?.PlanText ?? string.Empty, gate, session?.State.TrackOf(gate) ?? new GateTrack(), json, [], pick: true);
+        var roles = _settings.Rounds.EnabledRolesOf(stage);
+        var tiers = await _roster.CodexTiersAsync(_launcher, scratch.Path, ct);
+        var built = _roster.BuildWork(roles, scratch.Path, context, 1, stage: stage, readsCheckout: false,
+            seed: StableSeed(meta.SessionId, 1), codexTiers: tiers,
+            scratch: await _roster.ScratchAsync(_launcher, stage, scratch.Path, readsCheckout: false, ct));
+        using var scratchOfTheRound = built.Scratch;
+        var providers = built.Reviewers.Select(w => w.Invocation.Provider.ToString()).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        if (providers < 2 || built.Excluded.Count > 0)
+        {
+            return (null, [$"the pick needs at least two models of the gate and every one of them able to run; {providers} could run"]);
+        }
+
+        var results = await _engine.AskUnrecordedAsync(stage, built.Reviewers, ct);
+        var ids = meta.Cards.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var picks = new List<(string Provider, string Choice, string Why)>();
+        foreach (var (invocation, outcome) in results)
+        {
+            if (outcome is not ReviewerOutcome.Ok ok || ok.Review.Findings.Length != 1
+                || ok.Review.Findings[0].Title.Trim().ToLowerInvariant() is not { } picked || !ids.Contains(picked))
+            {
+                return (null, [$"{invocation.Provider} did not answer one valid variant"]);
+            }
+
+            picks.Add((invocation.Provider.ToString(), picked, ok.Review.Findings[0].Why.Trim()));
+        }
+
+        return picks.Select(p => p.Choice).Distinct(StringComparer.Ordinal).Count() == 1 && picks.Count >= 2
+            ? (picks[0].Choice, [.. picks.Select(p => $"{p.Provider}: {p.Why}")])
+            : (null, ["the models chose different variants: " + string.Join(", ", picks.Select(p => $"{p.Provider} {p.Choice}"))]);
+    }
+
+    private string Shown(GateMeta meta, string folder, IReadOnlyList<string> warnings) =>
+        Json(new ShowVariantsAnswer(meta.FileId, meta.FinalSha256, Path.Combine(folder, "gate.html"), meta.Picker, meta.State,
+            meta.State switch
+            {
+                GateStates.Chosen => "The models picked a variant. Call variant_choice to read it.",
+                GateStates.Picking => "The models are picking. Call variant_choice (it waits up to 50 s).",
+                _ => "The variants wait for the person in the coai sidebar. Call variant_choice (it waits up to 50 s) until it says chosen or redraw.",
+            },
+            warnings.Count > 0 ? warnings : null), ServerJsonContext.Default.ShowVariantsAnswer);
+
+    private (GateVariantsFile? File, string Json, IReadOnlyList<string> Warnings, string Refusal) ReadVariants(
+        string repoPath, GateKind gate, string variantsPath, string variantsText)
+    {
+        var path = variantsPath.Trim();
+        if ((path.Length > 0) == (variantsText.Trim().Length > 0))
+        {
+            return (null, string.Empty, [], "give the variants file ONE way: variantsPath (a file inside this repository) or variantsText");
+        }
+
+        var json = variantsText;
+        if (path.Length > 0)
+        {
+            switch (DocumentReader.Read(repoPath, new DocumentRequest(Path: path)))
+            {
+                case DocumentOutcome.Refused refused:
+                    return (null, string.Empty, [], refused.Sentence);
+                case DocumentOutcome.Ready ready:
+                    json = ready.Text;
+                    break;
+            }
+        }
+
+        var check = GateVariantsReader.Read(json, gate);
+        return check.File is null
+            ? (null, json, [], $"the variants file was refused ({check.Errors.Count} error(s)); no round was spent:\n- " + string.Join("\n- ", check.Errors))
+            : (check.File, json, check.Warnings, string.Empty);
+    }
+
+    private static string VariantsContext(string scope, GateKind gate, GateTrack track, string json, IReadOnlyList<string> warnings, bool pick) =>
+        (pick ? "PICK — the person asked the models to choose. Do not review: answer exactly one finding as your prompt says.\n\n" : string.Empty)
+        + $"## The plan\n\n{scope}\n\n"
+        + (track.RedrawNote.Length > 0 ? $"## The person's note on the last drawings (they chose Neither)\n\n{track.RedrawNote}\n\n" : string.Empty)
+        + $"## The {GateFiles.Word(gate)} variants file (file {track.FileNumber}; nobody rendered it)\n\n```json\n{json}\n```\n\n"
+        + (warnings.Count > 0 ? "## Warnings the server found\n\n- " + string.Join("\n- ", warnings) + "\n\n" : string.Empty);
+
+    private GateMeta NewMeta(PersistedSession session, GateKind gate, int fileNumber, GateVariantsFile file, string json) => new(
+        GateFiles.FileIdOf(session.State.SessionId, gate, fileNumber), session.State.SessionId, session.State.RepoPath, session.State.Branch,
+        GateFiles.Word(gate), fileNumber, file.Title, GateFiles.Sha256(session.PlanText), GateFiles.Sha256(json), string.Empty,
+        string.Empty, string.Empty, _gateClock.GetUtcNow().UtcDateTime, _settings.PickerOf(gate), GateStates.Reviewed, null,
+        CardsOf(file), file.Recommended);
+
+    private static IReadOnlyList<GateCard> CardsOf(GateVariantsFile file) =>
+        [.. file.Variants.Select(v => new GateCard(v.Id, v.Name, v.Summary, v.Good, v.Bad, v.Effort, v.Risk))];
+
+    /// <summary>The review result as the page's notes show it: the last round of this gate.</summary>
+    private static IReadOnlyList<string> ReviewLines(PersistedSession session) =>
+        session.Rounds.Count == 0
+            ? []
+            : [$"Reviewed: {session.Rounds[^1].Verdict}, {session.Rounds[^1].GatingCount} finding(s) over the bar. {session.Rounds[^1].Reviewers}"];
+
+    /// <summary>A reply with one more sentence; a refusal is returned as it is.</summary>
+    private static string WithNote(string answer, string note)
+    {
+        try
+        {
+            if (JsonNode.Parse(answer) is JsonObject json && !json.ContainsKey("error"))
+            {
+                json["note"] = note;
+                return json.ToJsonString();
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Not JSON: leave it as it is.
+        }
+
+        return answer;
+    }
+}

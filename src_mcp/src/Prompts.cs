@@ -28,6 +28,9 @@ internal static class Prompts
 {
     internal const string ConsultName = "cons";
 
+    /// <summary>The gates' drawing prompt (issue #1174).</summary>
+    internal const string GateDrawName = "gate-draw";
+
     private const string ConsultTitle = "Ask another vendor's model about what you are stuck on";
 
     /// <summary>
@@ -41,6 +44,11 @@ internal static class Prompts
 
         // The v1 name, for a client that learned it: the same message (hidden from prompts/list by RenamedTools).
         new(RenamedTools.OldConsult, ConsultTitle, $"{RenamedTools.NoteFor(ConsultName)}. {Described}", Ask),
+
+        // The gates' drawing prompt (issue #1174): how to write the variants file the design and architecture gates show.
+        new(GateDrawName, "Draw the variants for a coai design or architecture gate",
+            "How to write the variants file of an open design or architecture gate: Today and 2-3 really different variants, plain English, every change marked, well-formed markup.",
+            _ => GateDraw()),
     ];
 
     internal static IEnumerable<McpServerPrompt> All() =>
@@ -76,6 +84,13 @@ internal static class Prompts
     /// the next turn of the same consultation must report what verifying it produced — which is also
     /// what the server's anti-ping-pong rule refuses a turn without.
     /// </remarks>
+    /// <summary>The drawing prompt as one user message.</summary>
+    internal static GetPromptResult GateDraw() => new()
+    {
+        Description = "Draw the variants for a coai design or architecture gate",
+        Messages = [new PromptMessage { Role = Role.User, Content = new TextContentBlock { Text = GateDrawPrompt.Text } }],
+    };
+
     internal static GetPromptResult Ask(string problem) => new()
     {
         Description = "Consult another vendor's model about what this session is stuck on",
@@ -163,3 +178,18 @@ internal static class Prompts
 /// <param name="Description">What <c>prompts/list</c> serves.</param>
 /// <param name="Get">The rendered prompt for the person's words (empty when they gave none).</param>
 internal sealed record PromptDefinition(string Name, string Title, string Description, Func<string, GetPromptResult> Get);
+
+/// <summary>The gates' drawing prompt (issue #1174), embedded in the binary.</summary>
+internal static class GateDrawPrompt
+{
+    /// <summary>The text of <c>gate-draw.md</c>.</summary>
+    internal static string Text { get; } = Load();
+
+    private static string Load()
+    {
+        using var stream = typeof(GateDrawPrompt).Assembly.GetManifestResourceStream("CoaiMcp.gate-draw.md")
+            ?? throw new InvalidOperationException("the gate-draw prompt is not embedded in this build");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
+}

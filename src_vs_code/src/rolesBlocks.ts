@@ -1,4 +1,4 @@
-import { FEATURE_STAGE, MAX_ACTIVE_PER_BUCKET, PLAN_STAGE, RESULT_CODE, RESULT_STAGE, TESTS_STAGE, activeCount, bucketOf, isActive, isBuiltIn, isProgramming, stageOf, whyNotAskable, type RoleRow } from './roles';
+import { ARCHITECTURE_GATE_STAGE, DESIGN_GATE_STAGE, FEATURE_STAGE, MAX_ACTIVE_PER_BUCKET, PLAN_STAGE, RESULT_CODE, RESULT_STAGE, TESTS_STAGE, activeCount, bucketOf, isActive, isBuiltIn, isProgramming, stageOf, whyNotAskable, type RoleRow } from './roles';
 import { isShippedPrompt } from './rolesMessages';
 import { cardColumns } from './cardColumns';
 import { STOOD_DOWN, type Tombstone } from './roleDeletion';
@@ -244,12 +244,14 @@ function nameField(role: RoleRow, shipped: boolean): string {
     </label>`;
 }
 
-/** The four stages a role can be in, as its picker offers them. */
+/** The six stages a role can be in, as its picker offers them. */
 const STAGE_OPTIONS: readonly (readonly [string, string])[] = [
   [PLAN_STAGE, 'Plan review'],
   [RESULT_STAGE, 'Code review'],
   [FEATURE_STAGE, 'Feature review'],
   [TESTS_STAGE, 'Tests review'],
+  [ARCHITECTURE_GATE_STAGE, 'Architecture gate'],
+  [DESIGN_GATE_STAGE, 'Design gate'],
 ];
 
 /**

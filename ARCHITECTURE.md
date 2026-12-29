@@ -46,6 +46,12 @@ once at the end of a plan of three or more epics over the whole feature; it need
 Critical tests are really critical and enough, that the definition of done and the acceptance checks guarantee the
 requirement, and — by counting, before any reviewer — that Additional tests never outnumber Critical ones (at most half
 of them from six Critical on).
+The design gate and the architecture gate (issue #1174) sit between the plan stage and the code stage. A plan declares
+`UI change: yes|no — reason` and `Architecture change: yes|no — reason`, or `review_plan` refuses it before any round. A
+`yes` opens its gate: the agent draws two or three variants in one JSON file, `review_variants` runs its one review
+round, `show_variants` builds the page (the server's own kit; nothing the agent wrote runs) and the person — or, when a
+setting says so, the models when they all agree — chooses one, read with `variant_choice`. "Neither" with a note asks for
+a new file. `review_code` refuses until a variant is chosen, and the choice goes into the code reviewers' scope.
 
 ## Who decides at the end of a round (v2)
 

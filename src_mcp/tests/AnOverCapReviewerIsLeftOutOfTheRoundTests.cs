@@ -56,7 +56,7 @@ public sealed class AnOverCapReviewerIsLeftOutOfTheRoundTests : FakeCliRoundTest
         {
             await service.OpenAsync(_repo, branch);
             Script(Clean);
-            var answer = Parse(await service.ReviewPlanAsync(_repo, branch, Plan, TestContext.Current.CancellationToken));
+            var answer = Parse(await service.ReviewPlanAsync(_repo, branch, Declared.Plan(Plan), TestContext.Current.CancellationToken));
 
             return (answer, [.. Directory.GetFiles(record, "*.argv").Select(f => LaunchRecords.Read(f).Split('\0'))]);
         }
@@ -99,7 +99,7 @@ public sealed class AnOverCapReviewerIsLeftOutOfTheRoundTests : FakeCliRoundTest
         try
         {
             var answer = Parse(stage == "plan"
-                ? await service.ReviewPlanAsync(_repo, Branch, Plan, TestContext.Current.CancellationToken)
+                ? await service.ReviewPlanAsync(_repo, Branch, Declared.Plan(Plan), TestContext.Current.CancellationToken)
                 : await service.ReviewCodeAsync(_repo, Branch, "main", Plan, ct: TestContext.Current.CancellationToken));
 
             var refusal = answer.GetProperty("error").GetString()!;
@@ -126,7 +126,7 @@ public sealed class AnOverCapReviewerIsLeftOutOfTheRoundTests : FakeCliRoundTest
         var open = Rows(Codex(), Gemini());
         await open.OpenAsync(_repo, Branch);
         Script(Clean);
-        Parse(await open.ReviewPlanAsync(_repo, Branch, Plan, TestContext.Current.CancellationToken))
+        Parse(await open.ReviewPlanAsync(_repo, Branch, Declared.Plan(Plan), TestContext.Current.CancellationToken))
             .GetProperty("verdict").GetString().Should().Be("proceed", "the fixture: the plan gate is passed, so a code round is admitted");
         await open.ResolveAsync(_repo, Branch, "[]");
     }

@@ -272,6 +272,12 @@ internal static class Program
         /// </summary>
         Features,
 
+        /// <summary>The gate files of this data folder for the sidebar (issue #1174). See <see cref="Server.Gates.GatesMode.List"/>.</summary>
+        GatesJson,
+
+        /// <summary>A person's choice at a gate (issue #1174): 0 recorded, 65 a bad request, 75 stale. See <see cref="Server.Gates.GatesMode.Choose"/>.</summary>
+        GateChoose,
+
         /// <summary>
         /// ONE paid check of a catalog row read on stdin — the consultant's check, of any row. See
         /// <see cref="Server.ConsultantCheckMode.AnswerModelAsync"/>.
@@ -496,6 +502,8 @@ internal static class Program
                 "--consultants" => Startup.Consultants,
                 "--check-consultant" => Startup.CheckConsultant,
                 "--features" => Startup.Features,
+                "--gates-json" => Startup.GatesJson,
+                "--gate-choose" => Startup.GateChoose,
                 "--check-model" => Startup.CheckModel,
                 "--migrate-v2" => Startup.MigrateV2,
                 "--role-run" => Startup.RoleRun,
@@ -741,6 +749,16 @@ internal static class Program
 
             case Startup.Features:
                 return await Server.FeaturesMode.RunAsync();
+
+            case Startup.GatesJson:
+                // One JSON object on stdout; a pick that cannot finish any more is turned to waiting on the way, with its notice.
+                return Server.Gates.GatesMode.List(Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System,
+                    MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New()));
+
+            case Startup.GateChoose:
+                // One JSON object on stdout, the sentence on stderr; 0 recorded, 65 a bad request, 75 stale — never 64.
+                return Server.Gates.GatesMode.Choose(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System,
+                    MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New()));
 
             case Startup.CheckModel:
                 return await Server.ConsultantCheckMode.RunAsync(args, Server.Noticing.None);

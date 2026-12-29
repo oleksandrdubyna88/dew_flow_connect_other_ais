@@ -58,7 +58,7 @@ internal sealed class WorkRunPlan
     /// <summary>Every file of the plan, by the path below the feature folder.</summary>
     internal IReadOnlyDictionary<string, string> Files() => new Dictionary<string, string>(_files)
     {
-        ["feature.yaml"] = "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
+        ["feature.yaml"] = "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n" + Declared.YamlLines,
         [$"{Epoch}/epoch.yaml"] = $"id: epoch-1\ntitle: Foundation\ndependsOn: []\nepics:\n{string.Concat(_epics.Select(epic => $"  - {epic}\n"))}",
     };
 

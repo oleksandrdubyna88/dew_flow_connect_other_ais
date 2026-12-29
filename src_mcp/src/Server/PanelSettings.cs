@@ -194,6 +194,9 @@ public sealed record ProviderSettings(string Provider)
         // The tests gate reads code, so the code tick serves it — and never a Team server in this version (issue #1136):
         // the Team server has no tests role yet, so a remote vendor is left out rather than sent a role it would refuse.
         Stage.TestsReview => Code && !IsRemote,
+        // The gates (issue #1174) read a plan's variants beside the branch: the vendors that review plans review them (GPT and agy as
+        // shipped), and never a Team server in this version — it has no gate role.
+        Stage.ArchitectureGate or Stage.DesignGate => Plan && !IsRemote,
         // Exhaustive on purpose, and throwing rather than guessing: a stage added later that lands
         // here would otherwise take the code switch in silence. The same shape `PanelConfig.BucketFor`
         // already has, for the same reason.
@@ -430,6 +433,16 @@ public sealed record PanelSettings
     /// <c>review_code</c>; the feature stage records a <c>skipped</c> round for it and does not block.
     /// </summary>
     public int FeatureMinEpics { get; init; } = Core.Feature.FeatureGate.DefaultMinEpics;
+
+    /// <summary>Who chooses at the design gate (issue #1174): <c>person</c> (the default) or <c>models</c> — <c>COAI_DESIGN_GATE_PICKER</c>.</summary>
+    public string DesignGatePicker { get; init; } = GatePickers.Person;
+
+    /// <summary>Who chooses at the architecture gate: <c>person</c> (the default) or <c>models</c> — <c>COAI_ARCHITECTURE_GATE_PICKER</c>.</summary>
+    public string ArchitectureGatePicker { get; init; } = GatePickers.Person;
+
+    /// <summary>Who chooses at <paramref name="gate"/>.</summary>
+    public string PickerOf(Core.GateVariants.GateKind gate) =>
+        gate == Core.GateVariants.GateKind.Design ? DesignGatePicker : ArchitectureGatePicker;
 
     /// <summary>
     /// How many follow-up turns a feature reviewer gets for its source requests —
@@ -961,6 +974,8 @@ public sealed record PanelSettings
                 IntVar(env, "COAI_LOCAL_MAX_TOKENS", 0),
                 IntVar(env, "COAI_FEATURE_API_REVIEW_MINUTES", 0)),
             CodeWorkspace = WorkspaceOf(env(Key.Workspace)),
+            DesignGatePicker = GatePickers.Of(env(Key.DesignPicker)),
+            ArchitectureGatePicker = GatePickers.Of(env(Key.ArchitecturePicker)),
         }.WithProvidersFrom(env);
 
     /// <summary>Where a code reviewer runs, or the checkout when this build does not know the name.</summary>
@@ -1011,6 +1026,10 @@ public sealed record PanelSettings
 
         internal const string Workspace = "COAI_CODE_WORKSPACE";
 
+        internal const string DesignPicker = "COAI_DESIGN_GATE_PICKER";
+
+        internal const string ArchitecturePicker = "COAI_ARCHITECTURE_GATE_PICKER";
+
         internal const string Roles = "COAI_ROLES";
 
         internal const string Consultants = "COAI_CONSULTANTS";
@@ -1028,7 +1047,7 @@ public sealed record PanelSettings
     /// </remarks>
     private static IReadOnlyList<UnrecognisedSetting> UnknownValues(
         Func<string, string?> env, RolesSetting roles) =>
-        [.. WhyBackoff(env), .. WhyWorkspace(env), .. WhyRoles(roles), .. WhyFollowUps(env)];
+        [.. WhyBackoff(env), .. WhyWorkspace(env), .. WhyRoles(roles), .. WhyFollowUps(env), .. WhyPicker(env, Key.DesignPicker), .. WhyPicker(env, Key.ArchitecturePicker)];
 
     /// <summary>
     /// <c>COAI_FEATURE_SOURCE_FOLLOWUPS</c> as a count of follow-up turns: an integer in
@@ -1047,6 +1066,14 @@ public sealed record PanelSettings
                 $"{Key.FollowUps} is '{value}', which this server cannot read as a count of follow-up turns — "
               + $"a feature reviewer gets {Core.Feature.SourceBudget.DefaultFollowUps}, as it does by default. "
               + $"The values are the integers 0 to {Core.Feature.SourceBudget.MaxFollowUps}; 0 switches the follow-ups off.")]
+            : [];
+
+    private static IReadOnlyList<UnrecognisedSetting> WhyPicker(Func<string, string?> env, string key) =>
+        env(key) is { Length: > 0 } value && !GatePickers.Known(value)
+            ? [new UnrecognisedSetting(
+                key,
+                $"{key} is '{value}', which this server does not know — the person chooses at that gate, as by default. "
+              + $"The values are '{GatePickers.Person}' and '{GatePickers.Models}'.")]
             : [];
 
     private static IReadOnlyList<UnrecognisedSetting> WhyBackoff(Func<string, string?> env) =>
@@ -1472,6 +1499,8 @@ public sealed record PanelSettings
         RoleStages.Plan => "PLAN",
         RoleStages.Feature => "FEATURE",
         RoleStages.Tests => "TESTS",
+        RoleStages.ArchitectureGate => "ARCHITECTURE_GATE",
+        RoleStages.DesignGate => "DESIGN_GATE",
         _ => "CODE",
     };
 

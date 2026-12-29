@@ -291,6 +291,18 @@ public enum Stage
     /// requirement — in the branch's own session, after the code stage, appended last.
     /// </summary>
     TestsReview,
+
+    /// <summary>
+    /// The ARCHITECTURE gate (issue #1174): after a plan that declared <c>Architecture change: yes</c>, the agent draws Today and 2-3
+    /// variants as diagrams, one review round reads them, and a choice — the person's or the models' — moves the session on.
+    /// </summary>
+    ArchitectureGate,
+
+    /// <summary>
+    /// The DESIGN gate (issue #1174): after a plan that declared <c>UI change: yes</c> (and after the architecture gate when both
+    /// are yes) — mockups of Today and 2-3 variants, one review round, then a choice.
+    /// </summary>
+    DesignGate,
 }
 
 /// <summary>A role the round decided not to ask for, and why.</summary>
@@ -460,6 +472,26 @@ public sealed record SessionState(
     public bool IsFeatureSession => Feature.Length > 0;
 
     /// <summary>
+    /// The plan's two declaration lines as the LAST plan round read them (issue #1174): which gates follow the plan stage. Null for a
+    /// session whose plan round ran before the gates existed — it goes to the code stage as it always did.
+    /// </summary>
+    public GateVariants.PlanDeclarations? Declarations { get; init; }
+
+    /// <summary>The architecture gate's progress in this session; null until the session first reaches it.</summary>
+    public GateTrack? ArchitectureTrack { get; init; }
+
+    /// <summary>The design gate's progress in this session; null until the session first reaches it.</summary>
+    public GateTrack? DesignTrack { get; init; }
+
+    /// <summary>The track of <paramref name="gate"/>, or a fresh one (file 1, nothing run).</summary>
+    public GateTrack TrackOf(GateVariants.GateKind gate) =>
+        (gate == GateVariants.GateKind.Design ? DesignTrack : ArchitectureTrack) ?? new GateTrack();
+
+    /// <summary>This state with <paramref name="track"/> as the track of <paramref name="gate"/>.</summary>
+    public SessionState WithTrack(GateVariants.GateKind gate, GateTrack track) =>
+        gate == GateVariants.GateKind.Design ? this with { DesignTrack = track } : this with { ArchitectureTrack = track };
+
+    /// <summary>
     /// Members of this session state in the file that THIS build does not know, kept so that a save by an older build does not
     /// strip what a newer build wrote. Null when the file had none.
     /// </summary>
@@ -522,4 +554,65 @@ public static class SessionKey
 
         return plan.Length == 0 ? withDocument : $"{withDocument}#feature:{plan}";
     }
+}
+
+/// <summary>
+/// Where one gate of a branch session stands (issue #1174): which variants file is current, whether its one review round ran and
+/// was resolved, and the choice once one is recorded.
+/// </summary>
+/// <remarks>
+/// <para>The variants files, the built pages and <c>choice.json</c> live in the data folder (<c>gates/&lt;session&gt;/&lt;gate&gt;-&lt;n&gt;/</c>);
+/// this is only what the round machine needs to refuse and to advance. <c>choice.json</c> is the authority: a session saved before
+/// it was written is repaired from it on the next load.</para>
+/// <para>Every string is normalised where it is declared, so a session file written without one reads back empty, never null.</para>
+/// </remarks>
+public sealed record GateTrack
+{
+    /// <summary>The current file number, from 1; a redraw (<c>neither</c>) adds one.</summary>
+    public int FileNumber { get; init; } = 1;
+
+    /// <summary>The one review round of the current file has run.</summary>
+    public bool ReviewRan { get; init; }
+
+    /// <summary>That round was resolved: <c>show_variants</c> may build the final page.</summary>
+    public bool ReviewResolved { get; init; }
+
+    /// <summary>The person's note of the last <c>neither</c> — what the next drawing must answer. Empty before any redraw.</summary>
+    public string RedrawNote
+    {
+        get => field ?? string.Empty;
+        init => field = value ?? string.Empty;
+    }
+
+    /// <summary>The chosen variant id (<c>v1</c>…<c>v3</c>), empty while the gate is open.</summary>
+    public string Choice
+    {
+        get => field ?? string.Empty;
+        init => field = value ?? string.Empty;
+    }
+
+    /// <summary>The chosen variant's name and summary, for the code reviewers' scope.</summary>
+    public string ChoiceText
+    {
+        get => field ?? string.Empty;
+        init => field = value ?? string.Empty;
+    }
+
+    /// <summary>The note that came with the choice — empty when there was none.</summary>
+    public string ChoiceNote
+    {
+        get => field ?? string.Empty;
+        init => field = value ?? string.Empty;
+    }
+
+    /// <summary><c>person</c> or <c>models</c>.</summary>
+    public string ChoiceBy
+    {
+        get => field ?? string.Empty;
+        init => field = value ?? string.Empty;
+    }
+
+    /// <summary>Whether a variant was chosen.</summary>
+    [JsonIgnore]
+    public bool Chosen => Choice.Length > 0;
 }

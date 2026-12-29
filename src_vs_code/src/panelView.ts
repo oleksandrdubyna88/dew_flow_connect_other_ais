@@ -52,7 +52,7 @@ import { featureNote, reviewsFeatures } from './featureGate';
 import { help, segmentedRadio } from './panelControls';
 import { allowedModelsFor, ModelChoice, RemoteProvenance, Runtime } from './models';
 import { CONVENTIONS_ROLE_SINCE, ROLE_SWITCH_SINCE } from './prompts';
-import { FEATURE_CODE, PLAN_CODE, RESULT_CODE, RESULT_DOCUMENT, TESTS_CODE, bucketOf, composed, isActive, isBuiltIn, stageOf, type RoleRow } from './roles';
+import { ARCHITECTURE_GATE_CODE, DESIGN_GATE_CODE, FEATURE_CODE, PLAN_CODE, RESULT_CODE, RESULT_DOCUMENT, TESTS_CODE, bucketOf, composed, isActive, isBuiltIn, stageOf, type RoleRow } from './roles';
 import { CLIENT_TARGETS, clientTargetsLine } from './mcpBlock';
 import { DATA_TO_LEAVE, DATA_TO_MOVE, type DataLocation, type StorageSource } from './dataDir';
 import { type WatchedDir } from './escalationDirs';
@@ -2228,8 +2228,10 @@ ${serverNotes(state, role)}
   // The fifth stage's group (issue #1136): the tests gate's role has its own budget and switch, and drawn among the code
   // roles it would be counted into a fan-out it takes no part in.
   const tests = boxes(TESTS_CODE);
+  // The gates' roles (issue #1174), each with its own budget and switch, read by review_variants.
+  const gates = `${boxes(ARCHITECTURE_GATE_CODE)}\n${boxes(DESIGN_GATE_CODE)}`;
 
-  return stagesBody(state, { plan, code, documents, features, tests });
+  return stagesBody(state, { plan, code, documents, features, tests, gates });
 }
 
 /** Each stage's role boxes, drawn. */
@@ -2239,13 +2241,14 @@ interface RoleGroups {
   readonly documents: string;
   readonly features: string;
   readonly tests: string;
+  readonly gates: string;
 }
 
 /**
  * The stages around their role boxes: the workspace, the notes and the way to the roles — a jump to
  * Roles &amp; prompts (E5.1 step 1).
  */
-function stagesBody(state: PanelState, { plan, code, documents, features, tests }: RoleGroups): string {
+function stagesBody(state: PanelState, { plan, code, documents, features, tests, gates }: RoleGroups): string {
   const s = state.settings;
 
   return `<div class="role-group">
@@ -2279,6 +2282,11 @@ ${features}
   <div class="group-head">Tests stage</div>
   <div class="hint">What <code>review_tests</code> runs, after the code stage of the same branch: a reviewer that checks the Critical tests are really critical and enough, the definition of done and the acceptance checks \u2014 the fewest tests that still guarantee quality. The count rule (Additional never more than Critical; at most half from six Critical on) is checked by the server before any reviewer. The models that review code review tests.</div>
 ${tests}
+</div>
+<div class="role-group">
+  <div class="group-head">Design and architecture gates</div>
+  <div class="hint">What <code>review_variants</code> runs, after a plan that declared <code>UI change: yes</code> or <code>Architecture change: yes</code>: one review round of the variants Claude drew, before you choose. The models that review plans review the variants.</div>
+${gates}
 </div>
 <div class="field">
   ${editorWay('reviews/roles', 'Edit roles…')}

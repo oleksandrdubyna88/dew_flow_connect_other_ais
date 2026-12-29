@@ -213,15 +213,16 @@ export const DEFAULTS: CoaiSettings = {
   // promise: the server runs the second only for a reviewer failure, a blocking finding or the person's
   // request (D23). `panelServerDefaultsAgreement` reads that line of the C# rather than trusting this comment.
   // The tests role (issue #1136) takes the code default, as the server's fallback gives it.
+  // The gates' roles (issue #1174) take the code default too: one round per variants file.
   rounds: { PlanCritique: 1, Conventions: 1, Architecture: 1, SecurityReliability: 1, UxDxPerformance: 1,
-    DocumentReview: 1, DocumentSummary: 1, FeatureReview: 2, TestsReview: 1 },
+    DocumentReview: 1, DocumentSummary: 1, FeatureReview: 2, TestsReview: 1, ArchitectureVariants: 1, DesignVariants: 1 },
   thresholds: { PlanCritique: 6, Conventions: 5, Architecture: 5, SecurityReliability: 5, UxDxPerformance: 5,
-    DocumentReview: 5, DocumentSummary: 5, FeatureReview: 5, TestsReview: 5 },
+    DocumentReview: 5, DocumentSummary: 5, FeatureReview: 5, TestsReview: 5, ArchitectureVariants: 5, DesignVariants: 5 },
   // Every code, document and feature role on. These keys are also what the reader iterates, so this
   // object is the list of roles that HAVE a switch — the plan role is absent from it deliberately.
   // The feature role's switch IS the feature gate's switch: there is no second setting (§4.2).
   roleEnabled: { Conventions: true, Architecture: true, SecurityReliability: true, UxDxPerformance: true,
-    DocumentReview: true, DocumentSummary: true, FeatureReview: true, TestsReview: true },
+    DocumentReview: true, DocumentSummary: true, FeatureReview: true, TestsReview: true, ArchitectureVariants: true, DesignVariants: true },
   bugzModel: '',
   bugzServer: '',
   vibeHomesDirectory: '',

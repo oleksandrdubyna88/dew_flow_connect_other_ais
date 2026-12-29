@@ -152,7 +152,7 @@ public sealed class EndToEndTests : IAsyncLifetime
 
         // Round 1: both vendors raise the same three majors (and a nit that must not gate).
         Script(FourMajors);
-        var round1 = Parse(await service.ReviewPlanAsync(_repo, "feature", "the flawed plan"));
+        var round1 = Parse(await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("the flawed plan")));
         round1.GetProperty("verdict").GetString().Should().Be("revise");
         round1.GetProperty("gatingCount").GetInt32().Should().Be(3, "3 majors after cross-vendor dedup; the nit never counts");
         round1.GetProperty("findings").GetArrayLength().Should().Be(4, "the nit is reported, just not gating");
@@ -161,7 +161,7 @@ public sealed class EndToEndTests : IAsyncLifetime
 
         // Round 2: the plan improved; one major left — at the threshold of 2, the gate passes.
         Script(OneMajor);
-        var round2 = Parse(await service.ReviewPlanAsync(_repo, "feature", "the improved plan"));
+        var round2 = Parse(await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("the improved plan")));
         round2.GetProperty("verdict").GetString().Should().Be("proceed");
         round2.GetProperty("gatingCount").GetInt32().Should().Be(1);
         Parse(await service.ResolveAsync(_repo, "feature", AcceptAll(round2)))
@@ -198,7 +198,7 @@ public sealed class EndToEndTests : IAsyncLifetime
         var service = Service();
         await service.OpenAsync(_repo, "feature");
         Script(Clean);
-        await service.ReviewPlanAsync(_repo, "feature", "plan");
+        await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("plan"));
         await service.ResolveAsync(_repo, "feature", "[]");
 
         Script(Clean, exit: 1, stderr: "429 Too Many Requests");
@@ -234,7 +234,7 @@ public sealed class EndToEndTests : IAsyncLifetime
         await service.OpenAsync(_repo, "feature");
 
         Script(FourMajors);
-        var round = Parse(await service.ReviewPlanAsync(_repo, "feature", "the flawed plan"));
+        var round = Parse(await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("the flawed plan")));
 
         round.GetProperty("verdict").GetString().Should().Be("revise", "one vendor's findings still gate");
         round.GetProperty("gatingCount").GetInt32().Should().Be(3);
@@ -247,7 +247,7 @@ public sealed class EndToEndTests : IAsyncLifetime
         var service = Service();
         await service.OpenAsync(_repo, "feature");
         Script(Clean);
-        await service.ReviewPlanAsync(_repo, "feature", "plan");
+        await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("plan"));
         await service.ResolveAsync(_repo, "feature", "[]");
         await service.ReviewCodeAsync(_repo, "feature", "main", Scope);
         await service.ResolveAsync(_repo, "feature", "[]");
@@ -275,7 +275,7 @@ public sealed class EndToEndTests : IAsyncLifetime
         var service = Service();
         await service.OpenAsync(_repo, branch);
         Script(Clean);
-        await service.ReviewPlanAsync(_repo, branch, "plan");
+        await service.ReviewPlanAsync(_repo, branch, Declared.Plan("plan"));
         await service.ResolveAsync(_repo, branch, "[]");
         return service;
     }

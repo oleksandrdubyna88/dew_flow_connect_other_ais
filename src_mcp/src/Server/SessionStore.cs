@@ -521,6 +521,12 @@ public sealed class SessionStore(string dataDir, RoleCatalog? catalog = null)
             var session = Normalised(
                 JsonSerializer.Deserialize(ReadShared(file), ServerJsonContext.Default.PersistedSession));
 
+            // A gate choice written to disk before its session was saved (issue #1174) is applied here, on every load.
+            if (session is not null && RoundMachine.GateOf(session.State.Stage) is not null)
+            {
+                session = session with { State = Gates.GateFiles.Replayed(dataDir, session.State) };
+            }
+
             return session is not null && LegacyHold.Stands(session.State) ? ConvertedOnLoad(file, session) : session;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)

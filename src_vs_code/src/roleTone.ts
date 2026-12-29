@@ -29,6 +29,8 @@ const ROLE_TONE: Readonly<Record<string, string>> = {
   UxDxPerformance: 'uxdx',
   FeatureReview: 'feature',
   TestsReview: 'tests',
+  ArchitectureVariants: 'architecture-gate',
+  DesignVariants: 'design-gate',
 };
 
 /**
@@ -45,7 +47,7 @@ export function roleTone(roleId: string, stage: string): string {
 
   // The stages of `OWN_WORD_STAGES` (prompts.ts), spelled here rather than imported: this module is bundled into the sidebar,
   // whose firewall refuses any other file of src/ (prompts.ts would bring the whole seed in with it).
-  return ['plan', 'feature', 'tests'].includes(stage) ? stage : 'arch';
+  return ['plan', 'feature', 'tests', 'architecture-gate', 'design-gate'].includes(stage) ? stage : 'arch';
 }
 
 /**
@@ -75,6 +77,8 @@ export const ROLE_TONE_CSS = `  /* The role palette, taken from the sibling prod
     /* The tests review takes the charts foreground, a light grey: the six charts colours are spent, and
        it is the one charts token left that is none of them. */
     --tone-tests: var(--vscode-charts-foreground, #cccccc);
+    /* The gates take the plan's purple: they belong to the plan, before any code. */
+    --tone-gate: var(--vscode-charts-purple, #c586c0);
   }
   .role-plan { border-left-color: var(--tone-plan); }
   .role-arch { border-left-color: var(--tone-arch); }
@@ -83,4 +87,6 @@ export const ROLE_TONE_CSS = `  /* The role palette, taken from the sibling prod
   .role-conv { border-left-color: var(--tone-conv); }
   .role-code { border-left-color: var(--tone-code); }
   .role-feature { border-left-color: var(--tone-feature); }
-  .role-tests { border-left-color: var(--tone-tests); }`;
+  .role-tests { border-left-color: var(--tone-tests); }
+  .role-architecture-gate { border-left-color: var(--tone-gate); }
+  .role-design-gate { border-left-color: var(--tone-gate); }`;

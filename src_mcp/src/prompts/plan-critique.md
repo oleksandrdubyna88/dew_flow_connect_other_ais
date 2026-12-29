@@ -26,3 +26,7 @@ Order your findings by consequence, worst first. Three real ones beat twelve pad
 empty findings list is a valid answer. Severity honestly: `blocking` = building this as written
 fails or causes damage; `major` = a real defect to fix before work starts; `minor` / `nit` = worth
 a line, never a blocker.
+
+The plan declares two lines, `UI change: yes|no — <reason>` and `Architecture change: yes|no — <reason>`; they decide
+whether a design gate or an architecture gate runs before the code. A wrong `no` on either line is a `major` finding;
+a `yes` for a change that is only text, colour or a bug fix is a `minor` finding.

@@ -25,3 +25,8 @@ Order by consequence, worst first. Three real ones beat twelve padded ones, and 
 list is a valid answer.
 Severity honestly: `blocking` = it fails or causes damage as written; `major` = a real defect to fix
 in this change; `minor` / `nit` = polish.
+
+
+The plan declares two lines, `UI change: yes|no — <reason>` and `Architecture change: yes|no — <reason>`; they decide
+whether a design gate or an architecture gate runs before the code. A wrong `no` on either line is a `major` finding;
+a `yes` for a change that is only text, colour or a bug fix is a `minor` finding.

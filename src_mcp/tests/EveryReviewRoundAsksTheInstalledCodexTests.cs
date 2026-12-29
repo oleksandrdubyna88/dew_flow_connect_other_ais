@@ -140,7 +140,7 @@ public sealed class EveryReviewRoundAsksTheInstalledCodexTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("FAKECLI_VERSION_STDOUT", $"codex-cli {release}\n");
         var service = Service();
         await service.OpenAsync(_repo, "feature");
-        await service.ReviewPlanAsync(_repo, "feature", "the plan");
+        await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("the plan"));
         await service.ResolveAsync(_repo, "feature", "[]");
         Forget();
 
