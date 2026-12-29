@@ -4,18 +4,20 @@
     "The plan, the README row and the Definition of Done quote THIS file, so that a call",
     "site added tomorrow turns a test red instead of making three documents quietly wrong."
   ],
-  "sites": 200,
-  "direct": 0,
+  "sites": 202,
+  "direct": 2,
   "modal": 28,
-  "events": 172,
+  "events": 174,
   "inTheFunnel": 3,
   "routed": 200,
   "byApi": {
     "showInformationMessage": 0,
     "showWarningMessage": 0,
-    "showErrorMessage": 0
+    "showErrorMessage": 2
   },
-  "perFile": {},
+  "perFile": {
+    "src/gatePanel.ts": 2
+  },
   "codes": [
     "a-catalog-edit-refused",
     "accounts-can-be-shown",

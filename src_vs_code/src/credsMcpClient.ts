@@ -442,7 +442,7 @@ export class CredsMcpClient {
 
   /** The session with its list: one that timed out is asked for once more, and the calls that meet the same wait share that request. */
   private withList(opened: CredsSession): Promise<CredsSession> {
-    if (!opened.listTimedOut || opened.isUnusable) {
+    if (!lacksList(opened)) {
       return Promise.resolve(opened);
     }
     if (this.relisting?.session === opened) {
@@ -551,9 +551,12 @@ function toolProblem(session: CredsSession, tool: string, args: CredsArgs): Cred
   return takesArguments(session, tool, args) ? undefined : failed('too-old-argument', tool);
 }
 
+/** Whether a live session got no answer to its list in time. */
+const lacksList = (session: CredsSession): boolean => session.listTimedOut && !session.isUnusable;
+
 /** Whether `opened` is a live session whose list got no answer in time and `tool` with `args` needs that list. */
 const listIsWorthAsking = (opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): opened is CredsSession =>
-  opened instanceof CredsSession && opened.listTimedOut && !opened.isUnusable && carriedSessionArguments(tool, args).length > 0;
+  opened instanceof CredsSession && lacksList(opened) && carriedSessionArguments(tool, args).length > 0;
 
 /** The arguments of the session road that a call of `tool` carries: only `creds_open_terminal` has them. */
 const carriedSessionArguments = (tool: string, args: CredsArgs): readonly string[] => (tool === 'creds_open_terminal' ? SESSION_ARGS.filter((name) => name in args) : []);
