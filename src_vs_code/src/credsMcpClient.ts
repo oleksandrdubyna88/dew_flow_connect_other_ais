@@ -3,7 +3,7 @@ import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
-import { NAMED_START_FIELDS, SESSION_ARGS } from './credsSessionContract';
+import { NAMED_START_FIELDS, SESSION_ARGS, serverVersionOf } from './credsSessionContract';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
 import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
@@ -190,6 +190,13 @@ export class CredsMcpClient {
     const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
 
     return opened instanceof CredsSession ? (opened.toolArguments.get(START_KEY) ?? new Set()) : new Set();
+  }
+
+  /** The version that this creds MCP named in its `initialize` answer (`serverVersionOf`), read the same way as {@link startFields}; no child, a failed open or no version that may be shown is `undefined`. */
+  public async serverVersion(): Promise<string | undefined> {
+    const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
+
+    return opened instanceof CredsSession ? opened.serverVersion : undefined;
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */
@@ -391,12 +398,14 @@ export class CredsMcpClient {
       return failed('absent', this.cure);
     }
     this.live = session;
-    const outcome = initializeFailure(session, await session.initialize(PLAIN_DEADLINE_MS).reply, this.cure);
+    const reply = await session.initialize(PLAIN_DEADLINE_MS).reply;
+    const outcome = initializeFailure(session, reply, this.cure);
     if (outcome !== undefined) {
       this.forget(session);
 
       return outcome;
     }
+    session.serverVersion = reply.kind === 'result' ? serverVersionOf(reply.result) : undefined;
 
     return this.withTools(session);
   }

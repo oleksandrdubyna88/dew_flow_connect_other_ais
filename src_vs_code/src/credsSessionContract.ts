@@ -62,9 +62,49 @@ export const NAMED_START_FIELDS = ['name', 'sessionId', 'resumeIfSaved'] as cons
 /** The versions of creds that know the named start and `creds_end_session` (tags `extension-v1.29.0` and `mcp-v0.14.0`, 2026-12-29). */
 export const CREDS_NAMED_SINCE = { extension: '1.29.0', mcp: '0.14.0' } as const;
 
-/** The one sentence said when creds is older than the named start: the session opened as before, and the cure. */
-export const UPDATE_CREDS_NAMED_SENTENCE =
-  `Update creds to the CredsForDevs extension ${CREDS_NAMED_SINCE.extension} (creds-mcp ${CREDS_NAMED_SINCE.mcp}) or newer so that a session keeps its own Claude conversation and name across /exit.`;
+/** A version that the creds MCP names in its `initialize` answer and that may be shown: digits, dots and a short tail of a plain alphabet. Anything else is not shown. */
+const SERVER_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}[0-9A-Za-z.+-]{0,24}$/u;
+
+/** The `serverInfo.version` of an `initialize` result when it is a version that may be shown, else `undefined`. */
+export function serverVersionOf(result: unknown): string | undefined {
+  const version = memberOf(memberOf(result, 'serverInfo'), 'version');
+
+  return typeof version === 'string' && SERVER_VERSION.test(version) ? version : undefined;
+}
+
+/** The member `key` of an object, or `undefined` for anything that is not an object. */
+const memberOf = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>)[key] : undefined);
+
+/** Whether `version` is at least the named start's creds-mcp (plain `x.y.z` compare; a tail after the third number is ignored). */
+const reachesNamed = (version: string): boolean => {
+  const [have, need] = [version, CREDS_NAMED_SINCE.mcp].map((one) => one.split(/[^0-9]/u).slice(0, 3).map(Number));
+
+  return (have[0] - need[0] || have[1] - need[1] || have[2] - need[2]) >= 0;
+};
+
+/** What is said of the program by its version: which one runs, and what to do with it. */
+const programPart = (version: string | undefined): string => {
+  if (version === undefined) {
+    return `The creds MCP program that coai runs (creds-mcp) did not say its version and does not offer it. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
+  }
+  if (reachesNamed(version)) {
+    return `coai runs creds-mcp ${version}, but it does not offer it. coai may still run an older copy, or another creds-mcp is found first: check which creds-mcp is installed`;
+  }
+
+  return `coai runs creds-mcp ${version}, which is too old. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
+};
+
+/**
+ * What is said when the creds MCP does not offer the named start (`name`, `sessionId`, `resumeIfSaved`): why the session has no Claude session id, which program to update (the CredsForDevs extension's own
+ * version does not matter: creds-mcp is a program of its own), that the window must be reloaded (coai keeps its creds child for the life of the window), and what to do meanwhile. Plain words.
+ */
+export const updateCredsNamedSentence = (version: string | undefined, noClaudeId: boolean): string =>
+  (noClaudeId
+    ? 'This session has no Claude session id, so coai cannot continue its conversation after /exit or a lost connection. '
+    : 'A new session does not get its own Claude session id and name from coai. ') +
+  `That needs the "named start" of creds-mcp ${CREDS_NAMED_SINCE.mcp}. ${programPart(version)} ` +
+  '(on Windows the creds-mcp.exe of CredsForDevs; in a WSL window also ~/.local/bin/creds-mcp). Updating the CredsForDevs extension alone does not update this program. ' +
+  'Then reload this window. Until then, type one message in Claude before you leave it: Claude Code saves a conversation only after its first message.';
 
 /** The arguments of one session call: texts, and the flat `start` object (assignable to the client's `CredsArgs`). */
 export type SessionCallArgs = Readonly<Record<string, string | Readonly<Record<string, string | boolean>>>>;

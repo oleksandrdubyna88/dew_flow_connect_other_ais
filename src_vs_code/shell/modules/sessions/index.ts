@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
-import { NAMED_START_FIELDS, UPDATE_CREDS_NAMED_SENTENCE } from '../../../src/credsSessionContract';
+import { NAMED_START_FIELDS, updateCredsNamedSentence } from '../../../src/credsSessionContract';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
@@ -296,7 +296,7 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
   if (result.pending !== undefined && result.terminal !== undefined) {
     open.provisional.start(result.pending, result.terminal);
   }
-  report(withNamedNote(result, named), open);
+  report(await withNamedNote(open, result, named), open);
 }
 
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
@@ -312,8 +312,15 @@ async function namedOf(open: Window): Promise<boolean> {
   return NAMED_START_FIELDS.every((field) => fields.has(field));
 }
 
-/** An opened create or resume on a creds older than the named start says, in one sentence, what updating creds would add. */
-const withNamedNote = (result: CommandResult, named: boolean): CommandResult => (result.opened === true && !named ? { ...result, sentence: `${result.sentence} ${UPDATE_CREDS_NAMED_SENTENCE}` } : result);
+/** An opened create or resume on a creds MCP without the named start says which creds-mcp runs (the version it named), what to update, and what to do meanwhile. */
+async function withNamedNote(open: Window, result: CommandResult, named: boolean): Promise<CommandResult> {
+  if (result.opened !== true || named) {
+    return result;
+  }
+  const note = updateCredsNamedSentence(await open.client.serverVersion(), result.noClaudeId === true);
+
+  return { ...result, sentence: `${result.sentence} ${note}` };
+}
 
 /** Runs a person's call of a session in the lane: after the calls before it, and never beside another of the same session (that press is answered at once and sends nothing). */
 function inLane<T extends CommandResult>(open: Window, session: { readonly hostEntryId: string; readonly name: string; readonly id: string }, call: () => Promise<T>): Promise<T | CommandResult> {
@@ -359,7 +366,7 @@ function runNode(open: Window, id: string, session: SessionLeaf, named: boolean)
     return Promise.resolve({ sentence: noTargetSentence(session), changed: false });
   }
   if (id !== 'coai.attachSession') {
-    return resumeSession(open.client, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(result, named));
+    return resumeSession(open.client, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(open, result, named));
   }
 
   return target === undefined ? Promise.resolve({ sentence: noTargetSentence(session), changed: false }) : attachSession(open.client, target, 'create-or-attach');
