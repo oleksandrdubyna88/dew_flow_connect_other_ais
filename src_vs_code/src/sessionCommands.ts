@@ -412,9 +412,15 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
   const ids = withMadeId(input.target, input.newId, await resumeIds(input.target, input.readId));
   const attached = await attachSession(port, input.target, 'create-or-attach', claudeStart(input.target, ids.id));
 
-  const used = usedIds(ids, attached.reused === true);
 
-  return attached.opened === true ? { ...attached, sentence: attached.reused === true && used.id === undefined ? REUSED_SENTENCE : resumedSentence(input.target, used), ...learned(used.read ?? used.made) } : attached;
+  return attached.opened === true ? resumedResult(attached, input.target, usedIds(ids, attached.reused === true)) : attached;
+}
+
+/** What a resume that opened a terminal answers: its sentence, and the id coai keeps (the one read, else the one made and used). */
+function resumedResult(attached: CommandResult, target: SessionTarget, used: ResumeIds): CommandResult {
+  const sentence = attached.reused === true && used.id === undefined ? REUSED_SENTENCE : resumedSentence(target, used);
+
+  return { ...attached, sentence, ...learned(used.read ?? used.made) };
 }
 
 /** The ids of a resume, and the id that was made for it (with the named start, when nothing gave one and a coai record keeps it). */
