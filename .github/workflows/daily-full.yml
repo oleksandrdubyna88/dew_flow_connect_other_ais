@@ -9,9 +9,6 @@ name: daily full run
 # ci.yml, which runs FULL when called (every suite, macOS, Windows, the real editor, the cold starts) and publishes nothing.
 # A red run opens one issue "Daily full run failed", and the next daily run that passes FULL closes it (`notice`).
 on:
-  # TEMPORARY, removed before merge: shows the run on Actions before the file reaches main.
-  push:
-    branches: [ci/daily-full-run]
   schedule:
     # 02:17 UTC: night in Europe, off the hour when GitHub's scheduler is busiest.
     - cron: '17 2 * * *'
@@ -69,7 +66,7 @@ jobs:
   # Only on main (a schedule always runs there; a dispatch on a feature branch never touches the issue), never for a dry
   # run, never on a cancelled run, which proves nothing either way, and only when something was decided: the count failed
   # (red), or the suites ran. When nothing waits no runner starts for it and the issue stays as it is. `main` is spelled
-  # out: a schedule's event carries no `repository`, so `github.event.repository.default_branch` is empty there.
+  # out: GitHub documents no event payload for a schedule, so nothing here reads `github.event`.
   notice:
     name: notice · the failure issue
     needs: [waiting, suites]

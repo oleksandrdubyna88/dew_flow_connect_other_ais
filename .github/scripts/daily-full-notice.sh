@@ -39,7 +39,7 @@ body="The daily full run failed: $RUN_URL
 - commit: $SHA
 - what failed: $FAILED
 
-Open the run, fix main, and the next daily full run that passes closes this issue. Pull requests run no test suites (#1178), so this run is what sees main between releases (#1185)."
+Open the run. A job with no steps got no runner: use Re-run failed jobs. Otherwise fix main. The next daily full run that passes closes this issue, and so does a re-run that passes. Pull requests run no test suites (#1178), so this run is what sees main between releases (#1185)."
 
 first=$(printf '%s\n' "$open" | head -n 1)
 if [ -n "$first" ]; then
