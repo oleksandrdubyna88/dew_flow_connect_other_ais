@@ -61,7 +61,8 @@ public sealed class TheChoicesReachTheCodeReviewersTests : FakeCliRoundTests
     [Fact]
     public async Task Both_gates_in_order_then_the_code_reviewers_read_both_choices_and_notes()
     {
-        var service = ServiceFor(Defaults());
+        // One round per role, as coai ships: with more, a redraw refused for want of a round would pass here unseen.
+        var service = ServiceFor(Defaults() with { Rounds = PanelConfig.Uniform(1, 2) });
         await service.OpenAsync(_repo, Branch);
         Script(Clean);
         var planRound = Parse(await service.ReviewPlanAsync(_repo, Branch, Plan));
@@ -78,6 +79,9 @@ public sealed class TheChoicesReachTheCodeReviewersTests : FakeCliRoundTests
         after.GetProperty("state").GetString().Should().Be(GateStates.Chosen, "a lost reply is answered with the decision just made, at once");
         after.GetProperty("gate").GetString().Should().Be("architecture");
 
+        // "Neither" first: the redrawn file has its own review round. The live run found it refused as if the roles had no round left.
+        await Pass(service, GateKind.Design, "design", "neither", "the buttons are too small");
+        State().Stage.Should().Be(Stage.DesignGate);
         await Pass(service, GateKind.Design, "design", "v1", "bigger buttons");
         State().Stage.Should().Be(Stage.CodeReview);
 

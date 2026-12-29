@@ -3,10 +3,11 @@
 html,body{margin:0}
 body.coai-frame{font-family:-apple-system,"Segoe UI",Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
 body.coai-arch{background:#181818}
-/* Change marks: a background and an inset bar, so nothing moves; removed is also struck through. */
-body.coai-marks [data-change="added"]{background-color:var(--coai-addbg);box-shadow:inset 3px 0 0 var(--coai-add)}
-body.coai-marks [data-change="changed"]{background-color:var(--coai-chgbg);box-shadow:inset 3px 0 0 var(--coai-chg)}
-body.coai-marks [data-change="removed"]{background-color:var(--coai-delbg);box-shadow:inset 3px 0 0 var(--coai-del);text-decoration:line-through;opacity:.85}
+/* Change marks: a tint and an inset bar, so nothing moves; removed is also struck through. The tint lies OVER the element's own
+   colour (an image, not background-color): a green button with white text must stay readable. */
+body.coai-marks [data-change="added"]{background-image:linear-gradient(var(--coai-addbg),var(--coai-addbg));box-shadow:inset 3px 0 0 var(--coai-add)}
+body.coai-marks [data-change="changed"]{background-image:linear-gradient(var(--coai-chgbg),var(--coai-chgbg));box-shadow:inset 3px 0 0 var(--coai-chg)}
+body.coai-marks [data-change="removed"]{background-image:linear-gradient(var(--coai-delbg),var(--coai-delbg));box-shadow:inset 3px 0 0 var(--coai-del);text-decoration:line-through;opacity:.85}
 /* In a diagram the mark is the shape's stroke: solid for added, dashed for changed, dotted for removed. */
 body.coai-marks svg [data-change]{background:none;box-shadow:none;text-decoration:none;opacity:1}
 body.coai-marks svg [data-change="added"]>:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-add);stroke-width:2.5}

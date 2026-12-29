@@ -8,6 +8,8 @@
   var screens = Array.prototype.slice.call(document.querySelectorAll('.coai-screen'));
   var tip = document.getElementById('coai-tip');
   var MAX = 8000;
+  var paneWidth = Infinity; // what the page made this frame, told in "hello"
+  var waiting = false;
 
   // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
   // know its origin (a saved copy is a file: page). The messages carry only a size and a screen name.
@@ -19,6 +21,12 @@
 
   function size() {
     var root = document.documentElement;
+    // A frame of a pane that was only just shown runs before it has the pane's width; a height measured then is wrong and
+    // would cut the drawing off. So it is measured when the width arrives (the resize below). 2: rounding under browser zoom.
+    waiting = window.innerWidth < paneWidth - 2;
+    if (waiting) {
+      return;
+    }
     post({
       coai: 'size',
       w: Math.min(MAX, Math.ceil(Math.max(root.scrollWidth, body.scrollWidth))),
@@ -60,7 +68,15 @@
     }
   });
 
-  window.addEventListener('message', function (event) {
+  window.addEventListener('resize', function () {
+    if (waiting) {
+      size();
+    }
+  });
+
+  // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or
+  // a page that is itself sandboxed, and then the origin is only the word 'null').
+  window.addEventListener('message', function (event) { // NOSONAR: no origin to compare with (see above)
     if (event.source !== window.parent) {
       return;
     }
@@ -73,6 +89,7 @@
     } else if (message.coai === 'screen' && typeof message.name === 'string') {
       show(message.name);
     } else if (message.coai === 'hello') {
+      paneWidth = Number(message.w) || 0;
       var visible = screens.filter(function (screen) { return !screen.hidden; })[0];
       if (visible) {
         post({ coai: 'screen', name: visible.getAttribute('data-screen') });
@@ -155,5 +172,4 @@
   } else {
     size();
   }
-  window.addEventListener('load', size);
 })();

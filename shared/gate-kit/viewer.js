@@ -20,7 +20,7 @@
     };
   });
 
-  var state = { marks: true, scale: 1, mode: 'use', syncing: false, autoFit: false };
+  var state = { marks: true, scale: 1, mode: 'use', syncing: false, autoFit: null }; // autoFit: fit, fitWidth, or null
   var MIN = 0.25;
   var MAX = 3;
   var panes = $$('.coai-pane').map(function (element) {
@@ -70,6 +70,20 @@
       scale = Math.min(scale, width, height);
     });
     setScale(scale);
+  }
+
+  // Two drawings side by side: both whole in width, never enlarged.
+  function fitWidth() {
+    setScale(visiblePanes().reduce(function (scale, pane) {
+      var room = pane.viewport.clientWidth - 4;
+      return room > 0 ? Math.min(scale, room / pane.width) : scale;
+    }, 1));
+  }
+
+  function refit() {
+    if (state.autoFit) {
+      state.autoFit();
+    }
   }
 
   // The target is '*' because a frame sandboxed without allow-same-origin has an opaque origin that no name can match; the
@@ -124,7 +138,7 @@
   panes.forEach(function (pane) {
     pane.frame.addEventListener('load', function () {
       post(pane, { coai: 'marks', on: state.marks });
-      post(pane, { coai: 'hello' });
+      post(pane, { coai: 'hello', w: pane.width });
     });
     // A browser fires the scroll a pane got from another one later, after this handler ended; when that pane is shorter its
     // position is clamped, and passing it back would pull the taller pane up. So each pane remembers where it was put and
@@ -151,7 +165,7 @@
       if (state.mode !== 'move' && !event.ctrlKey) {
         return;
       }
-      state.autoFit = false;
+      state.autoFit = null;
       event.preventDefault();
       var box = pane.viewport.getBoundingClientRect();
       var x = event.clientX - box.left;
@@ -193,6 +207,9 @@
 
   // Messages: from a pane's own frame only a size or a screen name; from the window around the page (the VS Code panel)
   // only "embedded". Anything else is ignored.
+  // A pane's frame is sandboxed without allow-same-origin, so its messages carry the opaque origin, the word 'null'; that is
+  // checked with its window. The window around the page has a real origin, but a different one in every editor (a webview id
+  // this page is not told), so there the window object is the check, and "embedded" only hides what the panel draws itself.
   window.addEventListener('message', function (event) {
     var message = event.data;
     if (!message || typeof message !== 'object') {
@@ -205,7 +222,7 @@
       return;
     }
     var pane = panes.filter(function (candidate) { return candidate.frame.contentWindow === event.source; })[0];
-    if (!pane) {
+    if (!pane || event.origin !== 'null') {
       return;
     }
     if (message.coai === 'size' && typeof message.w === 'number' && typeof message.h === 'number') {
@@ -214,9 +231,7 @@
       pane.width = Math.max(baseWidth, Math.min(8000, Math.ceil(message.w)));
       pane.height = Math.max(Math.min(baseHeight, 200), Math.min(8000, Math.ceil(message.h)));
       layoutPane(pane);
-      if (state.autoFit) {
-        fit();
-      }
+      refit();
     } else if (message.coai === 'screen' && typeof message.name === 'string') {
       renderScreens(pane, message.name);
     }
@@ -245,7 +260,7 @@
   $$('[data-zoom]').forEach(function (button) {
     button.addEventListener('click', function () {
       var what = button.getAttribute('data-zoom');
-      state.autoFit = what === 'fit';
+      state.autoFit = what === 'fit' ? fit : null;
       if (what === 'in') {
         setScale(state.scale * 1.15);
       } else if (what === 'out') {
@@ -259,11 +274,7 @@
   });
 
   // A fitted page stays fitted when the panel or window changes size, full screen included.
-  window.addEventListener('resize', function () {
-    if (state.autoFit) {
-      fit();
-    }
-  });
+  window.addEventListener('resize', refit);
 
   document.addEventListener('keydown', function (event) {
     var target = event.target;
@@ -271,7 +282,7 @@
       return;
     }
     if (['+', '=', '-', '0'].indexOf(event.key) >= 0) {
-      state.autoFit = false;
+      state.autoFit = null;
     }
     if (event.key === '+' || event.key === '=') {
       setScale(state.scale * 1.15);

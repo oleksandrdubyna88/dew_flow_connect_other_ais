@@ -71,6 +71,9 @@ export interface Handle {
   postMessage(data: unknown, target: string): void;
 }
 
+/** A sandboxed or file: document has an opaque origin, which a message carries as this word. */
+const OPAQUE = 'null';
+
 /** One frame of the page: its document and window while loaded, and the handle the page reaches it by. */
 export interface Frame {
   readonly iframe: DomElement;
@@ -116,7 +119,7 @@ export class GateWorld {
     this.frames = this.doc.querySelectorAll('.coai-pane iframe').map((iframe) => {
       const frame: Frame = {
         iframe,
-        handle: { postMessage: (data) => { this.deliver(() => frame.win, data, this.parentOf(frame)); } },
+        handle: { postMessage: (data) => { this.deliver(() => frame.win, data, this.parentOf(frame), OPAQUE); } },
         doc: undefined,
         win: undefined,
         loaded: undefined,
@@ -139,26 +142,32 @@ export class GateWorld {
   private parentOf(frame: Frame): Handle {
     let parent = this.parents.get(frame);
     if (parent === undefined) {
-      parent = { postMessage: (data) => { this.deliver(() => this.win, data, frame.handle); } };
+      parent = { postMessage: (data) => { this.deliver(() => this.win, data, frame.handle, OPAQUE); } };
       this.parents.set(frame, parent);
     }
 
     return parent;
   }
 
-  private deliver(to: () => FakeWindow | undefined, data: unknown, source: unknown): void {
-    this.queue.push(() => { to()?.fire('message', { data: structuredClone(data), source }); });
+  private deliver(to: () => FakeWindow | undefined, data: unknown, source: unknown, origin: string): void {
+    this.queue.push(() => { to()?.fire('message', { data: structuredClone(data), source, origin }); });
   }
 
   /** A message from the window around the page. */
   fromHost(data: unknown): void {
-    this.deliver(() => this.win, data, this.hostHandle);
+    this.deliver(() => this.win, data, this.hostHandle, 'vscode-webview://panel');
+    this.settle();
+  }
+
+  /** A message from a frame's window after another site was loaded into it: the window is known, the origin is not. */
+  fromFrameOfAnotherSite(index: number, data: unknown): void {
+    this.deliver(() => this.win, data, this.frame(index).handle, 'https://example.invalid');
     this.settle();
   }
 
   /** A message to the page from somebody it does not know. */
   fromStranger(data: unknown): void {
-    this.deliver(() => this.win, data, { postMessage() { /* nobody */ } });
+    this.deliver(() => this.win, data, { postMessage() { /* nobody */ } }, OPAQUE);
     this.settle();
   }
 

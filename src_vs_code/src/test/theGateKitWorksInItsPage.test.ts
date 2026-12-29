@@ -106,6 +106,18 @@ test('the zoom of every pane moves together, by button, key and wheel, and a dra
   assert.equal(value.textContent, `${Math.round((480 / Number(world.doc.querySelector('.coai-pane')!.getAttribute('data-width'))) * 100)}%`);
   world.click(world.one('[data-zoom="reset"]'));
 
+  // Compare shows both drawings whole in width; leaving it goes back to the zoom the person had.
+  world.click(world.one('[data-tab="v1"]'));
+  world.click(world.one('[data-zoom="out"]'));
+  const own = value.textContent;
+  world.click(world.one('[data-tab="compare"]'));
+  assert.equal(value.textContent, '50%');
+  world.click(world.one('[data-tab="v1"]'));
+  assert.equal(value.textContent, own);
+  assert.notEqual(own, '100%');
+  world.click(world.one('[data-tab="compare"]'));
+  world.click(world.one('[data-zoom="reset"]'));
+
   // The wheel zooms only in "Move and zoom" mode, or with Ctrl.
   const [left, rightViewport] = viewports;
   world.at(left!, 'wheel', { deltaY: -1, clientX: 0, clientY: 0 });
@@ -155,14 +167,25 @@ test('a frame grows its pane by its size, and the page heeds only its own frames
   const world = new GateWorld(builtPage('gate-design.html'), 'design.js');
   const frame = world.frame(0);
   Object.assign(frame.doc!.body!, { scrollWidth: 2000, scrollHeight: 1500 });
-  frame.win!.fire('load');
-  world.settle();
+  world.at(frame.iframe, 'load');
   assert.equal(frame.iframe.style['width'], '2000px');
   assert.equal(frame.iframe.style['height'], '1500px');
 
   world.fromStranger({ coai: 'size', w: 10, h: 10 });
   world.fromStranger('size');
-  assert.equal(frame.iframe.style['width'], '2000px', 'a stranger cannot resize a pane');
+  world.fromFrameOfAnotherSite(0, { coai: 'size', w: 10, h: 10 });
+  assert.equal(frame.iframe.style['width'], '2000px', 'a stranger cannot resize a pane, nor another site in its frame');
+
+  // A frame that runs before it has its pane's width measures when the width arrives (the live run drew half a screen).
+  frame.win!.innerWidth = 285;
+  Object.assign(frame.doc!.body!, { scrollWidth: 285, scrollHeight: 400 });
+  world.at(frame.iframe, 'load');
+  assert.equal(frame.iframe.style['height'], '1500px', 'a height at another width is not a measure');
+  frame.win!.innerWidth = 2000;
+  Object.assign(frame.doc!.body!, { scrollWidth: 960, scrollHeight: 700 });
+  frame.win!.fire('resize');
+  world.settle();
+  assert.equal(frame.iframe.style['height'], '700px');
   world.fromHost({ coai: 'embedded' });
   assert.equal(world.doc.body!.classList.contains('coai-embedded'), false, 'a page with no window around it takes no "embedded"');
 

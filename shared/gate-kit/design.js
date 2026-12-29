@@ -15,6 +15,19 @@
     });
   }
 
+  // Compare opens with both drawings whole in width: at 100% the right side of each would be cut off. Leaving it goes back to
+  // the zoom from before, unless the person set another one there.
+  var before = { scale: 1, autoFit: null };
+  function zoomFor(compare) {
+    if (compare && second.element.hidden) {
+      before = { scale: state.scale, autoFit: state.autoFit };
+      state.autoFit = fitWidth;
+    } else if (!compare && state.autoFit === fitWidth) {
+      state.autoFit = before.autoFit;
+      setScale(before.scale);
+    }
+  }
+
   function choose(tab) {
     tabs.forEach(function (button) {
       var on = button.getAttribute('data-tab') === tab;
@@ -22,6 +35,7 @@
       button.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     var compare = tab === 'compare';
+    zoomFor(compare);
     second.element.hidden = !compare;
     pickers().forEach(function (picker) {
       if (picker) {
@@ -39,6 +53,7 @@
       show(first, tab);
       cards(tab === 'today' ? [] : [tab]);
     }
+    refit();
   }
 
   pickers().forEach(function (picker, index) {
