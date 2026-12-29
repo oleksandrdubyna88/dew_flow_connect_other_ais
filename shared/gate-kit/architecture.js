@@ -31,7 +31,8 @@
       var id = card.getAttribute('data-card');
       var pair = (docs.today ? 'today ' : '') + id;
       var match = switches.filter(function (button) { return button.getAttribute('data-show') === pair; })[0];
-      choose(match ? pair : switches[0].getAttribute('data-show'));
+      // With no Today (a new system) there is no "Today | n" button: the card shows its variant alone.
+      choose(match ? pair : id);
     });
   });
 

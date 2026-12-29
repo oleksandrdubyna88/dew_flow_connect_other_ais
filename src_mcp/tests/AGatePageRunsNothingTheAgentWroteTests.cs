@@ -52,6 +52,11 @@ public sealed partial class AGatePageRunsNothingTheAgentWroteTests
             "<svg viewBox=\"0 0 10 10\"><g data-block=\"a\" data-change=\"same\" data-explain=\"A block.\"><rect fill=\"url(https://evil.example/p#g)\" width=\"5\" height=\"5\"/></g></svg>",
             "evil.example"
         },
+        {
+            "svg fill escaped", GateKind.Architecture,
+            "<svg viewBox=\"0 0 10 10\"><g data-block=\"a\" data-change=\"same\" data-explain=\"A block.\"><rect fill=\"u\\72l(https://evil.example/q#g)\" stroke=\"url/**/(https://evil.example/r#g)\" width=\"5\" height=\"5\"/></g></svg>",
+            "evil.example"
+        },
     };
 
     [Theory]
@@ -91,6 +96,22 @@ public sealed partial class AGatePageRunsNothingTheAgentWroteTests
 
         check.File.Should().BeNull(name);
         check.Errors.Should().ContainSingle(e => e.Contains(".css", StringComparison.Ordinal) && e.Contains(reason, StringComparison.Ordinal), name);
+    }
+
+    [Fact]
+    public void A_lone_surrogate_in_a_name_or_a_string_is_a_refusal_not_a_crash()
+    {
+        var inValue = GateVariantsSamples.File(GateKind.Design).Replace("\"Two lists or one.\"", "\"\\uD800\"", StringComparison.Ordinal);
+        var inName = GateVariantsSamples.File(GateKind.Design).Replace("\"title\"", "\"\\uDC00title\"", StringComparison.Ordinal);
+
+        foreach (var json in (string[])[inValue, inName])
+        {
+            json.Should().Contain("\\uD", "the sample still has the text this test replaces");
+            var check = GateVariantsReader.Read(json, GateKind.Design);
+
+            check.File.Should().BeNull();
+            check.Errors.Should().ContainSingle(e => e.Contains("lone surrogate", StringComparison.Ordinal));
+        }
     }
 
     [Fact]

@@ -22,7 +22,9 @@
     post({
       coai: 'size',
       w: Math.min(MAX, Math.ceil(Math.max(root.scrollWidth, body.scrollWidth))),
-      h: Math.min(MAX, Math.ceil(Math.max(root.scrollHeight, body.scrollHeight)))
+      // The height of the content alone: the root is never shorter than the frame, so measuring it would never let a pane
+      // shrink after a tall screen or an opened toggle.
+      h: Math.min(MAX, Math.ceil(body.scrollHeight))
     });
   }
 

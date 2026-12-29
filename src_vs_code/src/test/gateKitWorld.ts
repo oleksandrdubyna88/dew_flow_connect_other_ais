@@ -26,8 +26,23 @@ export const kitFile = (name: string): string => lf(readFileSync(join(KIT, name)
 /** A page the builder wrote, committed beside the tests (`TheExtensionRunsThePagesTheBuilderWritesTests` keeps it current). */
 export const builtPage = (name: string): string => lf(readFileSync(join(REPO, 'src_vs_code', 'src', 'test', 'fixtures', name), 'utf8'));
 
-/** The bodies of a document's inline scripts. */
-export const inlineScripts = (html: string): string[] => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!);
+/**
+ * The bodies of a document's inline scripts. The pages come from the builder, which writes exactly `<script>` and `</script>`;
+ * this reads them, it filters nothing (so no tag pattern of a sanitizer is needed here).
+ */
+export const inlineScripts = (html: string): string[] => {
+  const bodies: string[] = [];
+  let start = html.indexOf('<script>');
+  while (start >= 0) {
+    const end = html.indexOf('</script>', start);
+    if (end < 0) {
+      break;
+    }
+    bodies.push(html.slice(start + '<script>'.length, end));
+    start = html.indexOf('<script>', end);
+  }
+  return bodies;
+};
 
 type Listener = (event: Record<string, unknown>) => void;
 

@@ -330,6 +330,13 @@ public static partial class MarkupRebuild
             return name;
         }
 
+        // An SVG presentation attribute is CSS to the browser: a backslash escape or a comment could spell url( without the
+        // letters this check looks for, as in the style attribute (CssCheck).
+        if (svg && (value.Contains('\\') || value.Contains("/*", StringComparison.Ordinal)))
+        {
+            return name + " (a backslash or a comment)";
+        }
+
         if (value.Contains("url(", StringComparison.OrdinalIgnoreCase) && !FragmentFunction().IsMatch(value))
         {
             return name + " (url( other than url(#id))";

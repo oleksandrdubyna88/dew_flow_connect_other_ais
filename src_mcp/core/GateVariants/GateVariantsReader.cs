@@ -94,7 +94,18 @@ public static partial class GateVariantsReader
 
         using (document)
         {
-            var file = ReadRoot(document.RootElement, context);
+            GateVariantsFile? file;
+            try
+            {
+                file = ReadRoot(document.RootElement, context);
+            }
+            catch (InvalidOperationException)
+            {
+                // A name or a string holding a lone surrogate (\uD800) parses, then cannot be read as text.
+                context.Error("file", "a name or a string holds an invalid \\u escape (a lone surrogate)");
+                return new GateVariantsCheck(null, context.Errors, context.Warnings);
+            }
+
             return context.Errors.Count == 0
                 ? new GateVariantsCheck(file, context.Errors, context.Warnings)
                 : new GateVariantsCheck(null, context.Errors, context.Warnings);
@@ -266,6 +277,7 @@ public static partial class GateVariantsReader
 
     private static int Screens(JsonElement element, string path, List<GateScreen> screens, Context context)
     {
+        var names = new HashSet<string>(StringComparer.Ordinal);
         if (!element.TryGetProperty("screens", out var array) || array.ValueKind != JsonValueKind.Array || array.GetArrayLength() == 0)
         {
             context.Error(path + ".screens", "missing (an array of at least one screen)");
@@ -287,7 +299,7 @@ public static partial class GateVariantsReader
 
             UnknownKeys(screen, ScreenKeys, at, context);
             var name = Text(screen, "name", at + ".name", context, sentences: false);
-            if (name.Length > 0 && screens.Exists(s => s.Name == name))
+            if (name.Length > 0 && !names.Add(name))
             {
                 context.Error(at + ".name", "\"" + name + "\" is used twice in this picture");
             }
@@ -315,7 +327,7 @@ public static partial class GateVariantsReader
             screens.Add(new GateScreen(name, rebuilt.Html, css));
         }
 
-        foreach (var target in gotos.Distinct(StringComparer.Ordinal).Where(t => !screens.Exists(s => s.Name == t)))
+        foreach (var target in gotos.Distinct(StringComparer.Ordinal).Where(t => !names.Contains(t)))
         {
             context.Warn(path + ".screens", "data-goto=\"" + target + "\" names no screen of this picture");
         }

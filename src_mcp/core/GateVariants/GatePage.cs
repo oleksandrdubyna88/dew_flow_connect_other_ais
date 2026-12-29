@@ -148,7 +148,8 @@ public static class GatePage
             }
         }
 
-        return choices.Distinct().ToList();
+        // By key: with no Today and two variants, "everything" and "the pair" are the same two panes.
+        return choices.DistinctBy(c => c.Item1).ToList();
     }
 
     private static void Pane(StringBuilder html, bool picker, int width, int height)

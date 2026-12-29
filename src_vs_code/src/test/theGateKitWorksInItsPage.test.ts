@@ -120,13 +120,35 @@ test('the zoom of every pane moves together, by button, key and wheel, and a dra
   // A drag on the shield moves the view, and the other pane follows it.
   const shield = world.doc.querySelector('.coai-shield')!;
   world.at(shield, 'pointerdown', { clientX: 100, clientY: 100, pointerId: 7 });
-  world.at(shield, 'pointermove', { clientX: 80, clientY: 90 });
-  world.at(shield, 'pointerup', {});
+  world.at(shield, 'pointermove', { clientX: 80, clientY: 90, pointerId: 7 });
+  world.at(shield, 'pointerup', { pointerId: 7 });
   assert.deepEqual([left!.scrollLeft, left!.scrollTop], [20, 10]);
   world.at(left!, 'scroll');
   assert.deepEqual([rightViewport!.scrollLeft, rightViewport!.scrollTop], [20, 10]);
-  world.at(shield, 'pointermove', { clientX: 0, clientY: 0 });
+  world.at(shield, 'pointermove', { clientX: 0, clientY: 0, pointerId: 7 });
   assert.equal(left!.scrollLeft, 20, 'after the button is up, a move is no drag');
+
+  // The scroll the other pane got arrives later in a browser; a shorter pane clamped it, and it must not pull this one back.
+  let rightTop = rightViewport!.scrollTop;
+  Object.defineProperty(rightViewport!, 'scrollTop', {
+    configurable: true,
+    get: () => rightTop,
+    set: (value: number) => { rightTop = Math.min(value, 15); }, // a shorter pane: its position stops at 15
+  });
+  left!.scrollTop = 30;
+  world.at(left!, 'scroll');
+  assert.equal(rightViewport!.scrollTop, 15);
+  world.at(rightViewport!, 'scroll');
+  assert.equal(left!.scrollTop, 30, 'the echo of a clamped scroll does not pull the taller pane back');
+  rightViewport!.scrollTop = 2;
+  world.at(rightViewport!, 'scroll');
+  assert.equal(left!.scrollTop, 2, 'a scroll of its own is passed on');
+
+  // A drag the browser cancels (a context menu, Alt+Tab) ends like one whose button went up.
+  world.at(shield, 'pointerdown', { clientX: 100, clientY: 100, pointerId: 8 });
+  world.at(shield, 'pointercancel', { pointerId: 8 });
+  world.at(shield, 'pointermove', { clientX: 0, clientY: 0, pointerId: 8 });
+  assert.equal(left!.scrollLeft, 20, 'after a cancel, a move is no drag');
 });
 
 test('a frame grows its pane by its size, and the page heeds only its own frames and the window around it', () => {
