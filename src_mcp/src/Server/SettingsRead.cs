@@ -39,7 +39,9 @@ internal abstract record SettingsLayer
     }
 
     /// <summary>The environment-over-file lookup, exactly what <see cref="SettingsFile.Layer(string, Func{string, string?}, Action{string})"/> returns.</summary>
-    public sealed record Layered(Func<string, string?> Lookup, string Unread = "") : SettingsLayer;
+    /// <param name="FileState">What THIS read found — <see cref="SettingsFileFacts.Read"/>, <see cref="SettingsFileFacts.Missing"/> or <see cref="SettingsFileFacts.Unreadable"/>; empty when no file was read (issue #1153).</param>
+    /// <param name="WrittenBy">The <c>COAI_WRITTEN_BY</c> of the file THIS read parsed, never the environment's — empty when it had none.</param>
+    public sealed record Layered(Func<string, string?> Lookup, string Unread = "", string FileState = "", string WrittenBy = "") : SettingsLayer;
 
     /// <summary>The file is held by its writer; the caller keeps what it has.</summary>
     public sealed record Busy : SettingsLayer;

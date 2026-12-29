@@ -946,12 +946,21 @@ internal static class Program
         // version, and the seam check caught it in one run: the panel's own settings file was
         // ignored, so this mode answered about the DEFAULT vendors and would have badged a
         // configuration nobody has. The variable still outranks the file, key by key, as everywhere.
-        var configuration = Server.SettingsFile.Layer(
+        // The START layer rather than `Layer`: the same lookup, plus what the read found, so the answer names the settings file the
+        // way the served probe does (issue #1153). The stamp is taken before the read, as the serving host takes it.
+        var settingsPath = Server.SettingsFile.PathFor(Server.SettingsFile.DataDirFrom(env).Path);
+        var written = Server.SettingsFileFacts.WrittenAt(settingsPath);
+        var layer = Server.SettingsFile.StartLayer(
             Server.SettingsFile.DataDirFrom(env).Path,
             env,
             // Same rule: this mode prints JSON on stdout and a person's migration is told on stderr.
-            note);
-        var settings = Server.PanelSettings.FromEnvironment(configuration);
+            note,
+            File.ReadAllText);
+        var configuration = layer.Lookup;
+        var settings = Server.PanelSettings.FromEnvironment(configuration) with
+        {
+            SettingsSource = Server.SettingsFileFacts.Of(settingsPath, layer, written),
+        };
         // The same read `ServeAsync` does, so a vendor whose key is in the vault is reported as
         // runnable here too — otherwise this mode would badge half a configuration as unavailable.
         // The key comes from the LAYER, where the panel wrote it; the environment still outranks it.

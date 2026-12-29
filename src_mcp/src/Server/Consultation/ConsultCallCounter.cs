@@ -40,10 +40,14 @@ public sealed record CounterOutcome(bool Allowed, int Used, string Note)
     public CounterTake Take { get; init; } = CounterTake.Nothing;
 
     /// <summary>The sentence a refused take is answered with — one copy, for a call that asks one consultant and for one that asks several.</summary>
-    public string CapSentence(int cap) =>
+    /// <param name="cap">The EFFECTIVE cap — the environment's value when it sets one, else the file's, else the default.</param>
+    /// <param name="settingsFile">Which settings file the service read (<see cref="SettingsFileFacts.Sentence"/>), so a cap that is not the one set in
+    /// VS Code shows where it came from (issue #1153); empty says nothing.</param>
+    public string CapSentence(int cap, string settingsFile = "") =>
         $"this caller session has made {Used} cons calls, the cap (COAI_CONS_CALLS_PER_SESSION = {cap}) — "
         + $"the window is {ConsultCallCounter.Window.TotalHours:0} hours from the first call; if you are still stuck, this is the moment to ask the person"
-        + (Note.Length > 0 ? $" ({Note})" : string.Empty);
+        + (Note.Length > 0 ? $" ({Note})" : string.Empty)
+        + (settingsFile.Length > 0 ? $"; {settingsFile}" : string.Empty);
 }
 
 /// <summary>

@@ -134,6 +134,8 @@ public sealed class PanelServiceHost : IPanelServiceSource
     /// <summary>The constructor's build — a busy or broken settings file giving the defaults, a note, and a read again on the next call.</summary>
     private PanelService Start()
     {
+        // The stamp this read was decided under, taken before the unread branch below forgets it (issue #1153).
+        var written = _stamp.Written;
         var dataDir = SettingsFile.DataDirFrom(_env).Path;
         var layer = SettingsFile.StartLayer(dataDir, _env, Noted(dataDir), _readText);
         if (layer.Unread.Length > 0)
@@ -143,7 +145,7 @@ public sealed class PanelServiceHost : IPanelServiceSource
             (_unreadAt, _unreadWhy, _stamp) = (_stamp, layer.Unread, Never);
         }
 
-        return Assemble(first: true, layer);
+        return Assemble(first: true, layer, written);
     }
 
     /// <summary>
@@ -170,7 +172,7 @@ public sealed class PanelServiceHost : IPanelServiceSource
         return SettingsFile.TryLayer(dataDir, _env, Noted(dataDir), _readText) switch
         {
             SettingsLayer.Layered { Unread.Length: > 0 } unread => Unreadable(stamp, unread),
-            SettingsLayer.Layered layered => Published(stamp, Assemble(first: false, layered)),
+            SettingsLayer.Layered layered => Published(stamp, Assemble(first: false, layered, stamp.Written)),
             _ => Kept(stamp, log => log.Warning("settings reload skipped — the file is held open by its writer. The last good settings stay and the next call tries again")),
         };
     }
@@ -186,7 +188,7 @@ public sealed class PanelServiceHost : IPanelServiceSource
             return _current;
         }
 
-        var rebuilt = Assemble(first: false, layer);
+        var rebuilt = Assemble(first: false, layer, stamp.Written);
         (_current, _unreadAt, _unreadWhy, _stamp) = (rebuilt, stamp, layer.Unread, Never);
         _log.Information("settings reloaded — the file could not be read, so the defaults serve until it can be");
 
@@ -231,10 +233,14 @@ public sealed class PanelServiceHost : IPanelServiceSource
     /// reason about across threads: the two callers each know which they are, and the answer then
     /// cannot be wrong for a later build because an earlier one threw. (gemini, second code round.)
     /// </param>
-    private PanelService Assemble(bool first, SettingsLayer.Layered layer)
+    /// <param name="written">The file's last write as the stamp of this read saw it — what <see cref="PanelSettings.SettingsSource"/> reports (issue #1153).</param>
+    private PanelService Assemble(bool first, SettingsLayer.Layered layer, DateTime written)
     {
         var unread = layer.Unread.Length > 0;
-        var settings = PanelSettings.FromEnvironment(layer.Lookup);
+        var settings = PanelSettings.FromEnvironment(layer.Lookup) with
+        {
+            SettingsSource = SettingsFileFacts.Of(SettingsFile.PathFor(SettingsFile.DataDirFrom(_env).Path), layer, written),
+        };
         Reloaded(settings, first);
         if (unread)
         {
