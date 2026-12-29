@@ -191,8 +191,8 @@ export function instructionFiles(io) {
       queue.push(...[...text.matchAll(/^@(\S+)\s*$/gmu)].map((match) => match[1]));
     }
     return { value: { instructions: found } };
-  } catch (caught) {
-    return { reason: `the instruction files: ${firstLine(caught.message)}` };
+  } catch (error_) {
+    return { reason: `the instruction files: ${firstLine(error_.message)}` };
   }
 }
 

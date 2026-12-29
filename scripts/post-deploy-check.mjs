@@ -34,7 +34,7 @@ export function parseTable(text) {
   if (start < 0) return { headers: [], rows: [] };
 
   // `\|` is markdown's own escape, and a checklist needs it: a shell `||` puts a pipe inside a cell.
-  const cells = (line) => line.trim().replace(/^\|/u, '').replace(/(?<!\\)\|$/u, '').split(/(?<!\\)\|/u).map((cell) => cell.trim().replace(/\\\|/gu, '|'));
+  const cells = (line) => line.trim().replace(/^\|/u, '').replace(/(?<!\\)\|$/u, '').split(/(?<!\\)\|/u).map((cell) => cell.trim().replaceAll(String.raw`\|`, '|'));
   const rows = [];
   for (let i = start + 2; i < lines.length && lines[i].trim().startsWith('|'); i += 1) rows.push(cells(lines[i]));
   return { headers: cells(lines[start]), rows };
@@ -53,8 +53,8 @@ const commandOf = (cell) => /`([^`]+)`/u.exec(cell)?.[1]?.trim() ?? '';
 export function inspect(text) {
   const findings = [];
   const { headers, rows } = parseTable(text);
-  if (!/^\s*Target:\s*\S/mu.test(text)) findings.push('no "Target:" line — the file must name the thing it checks and how to reach it');
-  const stamp = /^\s*Last verified:\s*(.+)$/mu.exec(text);
+  if (!/^[ \t]*Target:[ \t]*\S/mu.test(text)) findings.push('no "Target:" line — the file must name the thing it checks and how to reach it');
+  const stamp = /^[ \t]*Last verified:[ \t]*(\S.*)$/mu.exec(text);
   if (!stamp) findings.push('no "Last verified:" stamp — a list nobody has run is the same as no list');
   else if (!/\d{4}-\d{2}-\d{2}/u.test(stamp[1])) findings.push(`the "Last verified:" stamp carries no date: ${stamp[1].trim()}`);
   if (rows.length === 0) return { findings: [...findings, 'no table of items — nothing here can be run or counted'], items: [] };
@@ -82,7 +82,8 @@ export function inspect(text) {
 function killTree(child) {
   if (!child.pid) return;
   if (process.platform === 'win32') {
-    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    // By its full path, never by name through PATH.
+    spawn(path.join(process.env.SystemRoot ?? String.raw`C:\Windows`, 'System32', 'taskkill.exe'), ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
     return;
   }
   try {
@@ -113,6 +114,13 @@ export function runShell(command, { env, timeoutMs }) {
   });
 }
 
+/** The one line that says why a check failed: the deadline, else its first words, else its exit code. */
+function whyFailed(result, timeoutMs) {
+  if (result.timedOut) return `timed out after ${timeoutMs} ms`;
+  const firstLine = (text) => text.trim().split('\n')[0];
+  return firstLine(result.err) || firstLine(result.out) || `exit ${result.code}`;
+}
+
 async function runItems(items, target, timeoutMs, log) {
   const env = { ...process.env, TARGET: target };
   let failed = 0;
@@ -120,12 +128,13 @@ async function runItems(items, target, timeoutMs, log) {
     const result = await runShell(item.command, { env, timeoutMs });
     const ok = result.code === 0 && !result.timedOut;
     // A passing item's last line is kept: an item that prints how many days a certificate has left is the early warning.
-    const said = ok ? result.out.trim().split('\n').filter(Boolean).at(-1) : '';
-    log(`  ${ok ? 'PASS' : 'FAIL'}  ${item.number}. ${item.symptom}${said ? `  — ${said}` : ''}`);
+    const said = ok ? result.out.trim().split('\n').findLast(Boolean) : '';
+    const tail = said ? `  — ${said}` : '';
+    log(`  ${ok ? 'PASS' : 'FAIL'}  ${item.number}. ${item.symptom}${tail}`);
     if (ok) continue;
     failed += 1;
     log(`        ${item.command}`);
-    log(`        ${result.timedOut ? `timed out after ${timeoutMs} ms` : result.err.trim().split('\n')[0] || result.out.trim().split('\n')[0] || `exit ${result.code}`}`);
+    log(`        ${whyFailed(result, timeoutMs)}`);
   }
   return failed;
 }
