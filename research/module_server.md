@@ -9387,3 +9387,26 @@ The extension had run `--backup-restore` under a fixed ten-minute kill. A restor
 - **A killed restore cleans up on the next try (`BackupRestoreStaging`).** The staging folder holds an owner marker, `.coai-restore-owner`, made together with the folder and kept open with `FileShare.None` for as long as the run lives (released just before the move-up and deleted with it). `SweepDead(root)` runs from `BackupRestoreTarget.Refusal` before the empty check, in the target when it exists and beside it when it is new: a `.coai-restore-*` folder whose marker can be locked belongs to a run that is gone (the kernel let its handle go) and is removed whole; a folder whose marker is locked belongs to a live restore and is left, so the target is then refused as not empty (a live restore into it is exactly that); a folder with no marker was not made by this program and is never touched. The target itself was never written before the move-up, so an interrupted restore leaves it as it was, and the next restore finds it empty.
 - **Where it is classified.** `--backup-restore` is still not in `Program.WriterModes`; the new flags change nothing about that (the status file is the caller's file, not the data folder). `--help` names the two flags.
 - **Tests (`research/module_tests.md`):** `BackupRestoreDetachedTests`.
+
+## `review_tests` — the tests gate after the code stage (2026-12-29, issue #1136)
+
+The owner's ask: a gate like the code gate, run once the tests are written, that checks the Critical tests are really critical and enough, the definition of done, and the acceptance checks for Claude and for a person — and that stops test sprawl. `Tools.review_tests` → `PanelService.ReviewTestsAsync` → `RoundEngine.RunStageAsync` with `RoundMachine.BeginTestsRound`, on the CODE session of the branch (`Stage.TestsReview`, after `Stage.Done`).
+
+```mermaid
+flowchart TD
+  tool["review_tests(repoPath, branch, baseRef, tests, definitionOfDone, acceptance, planText?, workItem?)"] --> roles{"a TestsReview role enabled?"}
+  roles -- no --> norole["refused: no role"]
+  roles -- yes --> parse["TestsInputs.Parse — JSON inventory and checks, the definition of done (substantial), limits"]
+  parse -- malformed --> bad["refused, no round spent"]
+  parse --> rule{"TestCountRule.Breach — Additional ≤ Critical; from 6 Critical, ≤ half"}
+  rule -- breach --> breach["refused before any reviewer, no round spent"]
+  rule -- ok --> begin["BeginTestsRound — refused before the plan, in a document or feature session, while a round awaits resolve, or before the code stage advanced"]
+  begin --> work["the diff (DiffShaper), the rules, the plan, the inventory / definition of done / acceptance (the caller's claims), commits after the last code round named as NOT code-reviewed"]
+  work --> round["the round (tests-review.md): not really critical · missing critical · redundant · too high a level · definition of done · acceptance for a person Claude could do · acceptance missing"]
+  round --> resolve["resolve → Stage.Done again"]
+```
+
+- **The count rule is the server's, not a reviewer's.** A breach is refused before any reviewer runs and spends no round: under the one-round budget a finding could be rejected and the round would advance, which would let the rule be waived (the consultants' answer, recorded in the pull request).
+- **Who reviews.** The vendors that review code (`PanelSettings.Reviews`: `Stage.TestsReview => Code && !IsRemote`); a Team server row takes no part. The role's budget is the code default (one round, threshold 5), with its own keys (`COAI_ROUNDS_TESTSREVIEW`, `COAI_MAX_ROUNDS_TESTS`, `COAI_ENABLED_TESTSREVIEW`).
+- **After a tests round.** `review_code` refuses while the tests stage is open (`TestsStageOpen`); `review_code` with `again: true` still reopens the code stage from `TestsReview` or `Done`.
+- **Tests (`research/module_tests.md`):** `TheTestsGateTests` (the rule's boundaries, malformed input, the stage order, one end-to-end round through `CodeRoundHarness`) and a row in `ASavedOverrideReachesTheRealInvocationTests`.

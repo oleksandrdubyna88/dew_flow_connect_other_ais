@@ -1747,6 +1747,17 @@ Facts a reader will need:
 Plan and verification (V1 trial package, V2 on a SAC machine, V3 after the first signed release):
 [../todo/PLAN_windows_code_signing.md](../todo/PLAN_windows_code_signing.md).
 
+## Five gates: the tests gate after the code stage (2026-12-29, issue #1136)
+
+`review_tests` runs on the code session of a branch once its code stage advanced and the tests are written. It checks that the Critical tests are really critical and enough, that the definition of done and the acceptance checks (Claude does the most; a person only what AI cannot) guarantee the change meets its requirements, and that there are as few tests as possible. The count rule (Additional never more than Critical; from six Critical on, at most half) is checked by the server before any reviewer and spends no round. The vendors that review code review tests. Detail: `research/module_server.md`, the `review_tests` section.
+
+```mermaid
+flowchart LR
+  plan["review_plan"] --> code["review_code"]
+  code -->|"tests written"| tests["review_tests"]
+  tests -->|"resolve"| done["done"]
+```
+
 ## Cross-cutting decisions already in force
 
 - **Solution layout follows `dew_flow_creds_for_devs`**: `src_mcp/{src,tests}`, later

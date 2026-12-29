@@ -101,6 +101,7 @@ public sealed class RoleCompositionTests
             ("DocumentReview", true, true, RoleStages.Result, false),
             ("DocumentSummary", true, true, RoleStages.Result, false),
             ("FeatureReview", true, true, RoleStages.Feature, true),
+            ("TestsReview", true, true, RoleStages.Tests, true),
             ("Requirements", true, false, RoleStages.Result, true),
             ("Risks", true, false, RoleStages.Result, true),
             ("Brief", true, false, RoleStages.Plan, true));

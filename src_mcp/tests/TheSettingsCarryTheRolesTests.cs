@@ -101,12 +101,14 @@ public sealed class TheSettingsCarryTheRolesTests : IDisposable
             // the same numbers as a code role's, read through `ShippedDefault` rather than the
             // plan-or-code question the fallback used to ask.
             RoleCatalog.FeatureRole,
+            // The tests stage's one, appended (issue #1136), on the code default.
+            RoleCatalog.TestsRole,
         ]);
 
         settings.Rounds.For(RoleCatalog.PlanRole).Should().Be(new RoleGate(1, 6));
         foreach (var role in (string[])
                  [RoleCatalog.ConventionsRole, RoleCatalog.ArchitectureRole, RoleCatalog.SecurityRole,
-                  RoleCatalog.UxDxRole, RoleCatalog.DocumentRole, RoleCatalog.DocumentSummaryRole])
+                  RoleCatalog.UxDxRole, RoleCatalog.DocumentRole, RoleCatalog.DocumentSummaryRole, RoleCatalog.TestsRole])
         {
             settings.Rounds.For(role).Should().Be(new RoleGate(1, 5), $"{role} ran one round at five before this");
         }

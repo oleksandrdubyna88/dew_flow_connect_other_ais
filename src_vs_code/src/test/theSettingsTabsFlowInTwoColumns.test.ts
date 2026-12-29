@@ -6,7 +6,7 @@ import { catalogHtml } from '../catalogPage';
 import type { ModelPreset, PromptPreset } from '../chatPresets';
 import type { ChatSettings } from '../chatSettings';
 import { chatProviderListFor, chatSendingFields, gateBody, type PanelState } from '../panelView';
-import { FEATURE_CODE, PLAN_CODE, RESULT_CODE, RESULT_DOCUMENT, bucketOf, composed } from '../roles';
+import { FEATURE_CODE, PLAN_CODE, RESULT_CODE, RESULT_DOCUMENT, TESTS_CODE, bucketOf, composed } from '../roles';
 import { panelState } from './panelPageHarness';
 import { pageTree, selectorsOf, type PageNode } from './pageTree';
 import { runPageHtml } from './pageScriptHarness';
@@ -75,8 +75,8 @@ function paneOn(place: string): PageNode {
 /** The top-level fields a builder draws, read off its own output — the count a place that wraps it must show. */
 const fieldsOf = (html: string): number => pageTree(html).children.filter((node) => has(node, 'field')).length;
 
-/** The role boxes Stages draws: one per role in the four buckets `promptsBody` groups. */
-const STAGED = [PLAN_CODE, RESULT_CODE, RESULT_DOCUMENT, FEATURE_CODE];
+/** The role boxes Stages draws: one per role in the five buckets `promptsBody` groups. */
+const STAGED = [PLAN_CODE, RESULT_CODE, RESULT_DOCUMENT, FEATURE_CODE, TESTS_CODE];
 const roleBoxes = (state: PanelState): number => composed(state.settings.roles).filter((role) => STAGED.includes(bucketOf(role))).length;
 
 /** A model's block or a preset: it carries its id. A stranded choice or a conflict is a warning, and spans both columns. */

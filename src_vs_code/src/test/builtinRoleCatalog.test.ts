@@ -71,10 +71,10 @@ test('the panel keeps its own word for each kind of round', () => {
   // The seed says `result` because that stage has two KINDS, and "result" is what both are. The
   // panel's word is the bucket — `plan`, `code`, `document`, `feature` — because what it is really
   // answering is "which group does this belong to", and that has been three answers since plan 4
-  // gave the document kind a round of its own, and four since the feature stage (S2.1).
+  // gave the document kind a round of its own, and four since the feature stage (S2.1), and five since the tests stage (issue #1136).
   assert.deepStrictEqual(
     ROLES.map((r) => r.stage),
-    SEED.map((r) => (r.stage === 'plan' || r.stage === 'feature' ? r.stage : (r.programmingTask ? 'code' : 'document'))),
+    SEED.map((r) => (['plan', 'feature', 'tests'].includes(r.stage) ? r.stage : (r.programmingTask ? 'code' : 'document'))),
   );
   assert.ok(ROLES.some((r) => r.stage === 'document'), 'the product ships document roles');
   assert.ok(ROLES.some((r) => r.stage === 'feature'), 'and a feature role, which is not a code role');

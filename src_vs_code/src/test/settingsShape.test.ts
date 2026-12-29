@@ -238,7 +238,8 @@ test('every role with a round has a switch, and every switch names one', () => {
   // reason a code role is — it takes part in a round, so a person must be able to take it out. The
   // feature role too (S2.1 of the feature-review plan): its switch IS the feature gate's.
   const switchable = Object.keys(DEFAULTS.roleEnabled).sort();
-  const withRounds = ROLES.filter((r) => r.stage === 'code' || r.stage === 'document' || r.stage === 'feature')
+  // The tests role as well (issue #1136): its switch takes it out of the tests round.
+  const withRounds = ROLES.filter((r) => ['code', 'document', 'feature', 'tests'].includes(r.stage))
     .map((r) => r.id).sort();
 
   assert.deepEqual(switchable, withRounds, 'the switch list and the roles that run have drifted apart');
