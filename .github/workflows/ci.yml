@@ -466,19 +466,24 @@ jobs:
   # The one job that runs a REAL VS Code. the tests module notes carried twelve rows ending
   # "NOT covered … needs an extension host" and called the absence its largest single gap.
   #
-  # NOT REQUIRED TO MERGE, and that is deliberate rather than timid: it downloads a 325 MB editor and
-  # launches it, so it is slow and can fail for reasons that have nothing to do with the change under
-  # review. Required on day one it becomes a tax on every pull request, and the pressure is then to
-  # weaken it. PROMOTE IT TO REQUIRED once it has been green on TWENTY CONSECUTIVE RUNS OF main — a
-  # number, so the promotion is a measurement rather than a mood. Until then it reports and nothing
-  # more; `continue-on-error` is what makes that true of the CHECK and not only of the intention.
+  # REQUIRED BEFORE A STORE RELEASE (owner 2026-12-29, #1180), and it has no `continue-on-error`: a red run here fails `verdict`
+  # below, and with it release.yml's `suites`, which every publishing job needs. It runs only in a FULL run (a release pull
+  # request, a manual run, the tag's own call), so the cost that kept it advisory — a 325 MB editor downloaded and launched — is
+  # paid once per release, not on every pull request. The old rule "promote after twenty green runs of main" is retired: since
+  # #1178 main runs no suites, so that count could never grow.
+  #
+  # A broken SETUP and a broken SCENARIO must not read the same. The preflight step (`scripts/host-preflight.mjs`) checks the
+  # dependencies, the build, the display, the editor's download (the only thing retried: 3 attempts) and the package's install,
+  # and names the one that failed; inside the editor the scenarios check first that the extension loaded and activated
+  # (`setup:` in the log). A red scenario step after a green preflight is a red scenario.
   extension-host:
     name: extension · a real editor
     needs: [mode]
     if: needs.mode.outputs.full == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    continue-on-error: true
+    timeout-minutes: 50
+    # 50, not 30: three download attempts of at most 10 min with their waits, the editor commands, the build and the scenarios fit; a
+    # cancelled job would lose the named setup error the preflight exists to give.
     permissions:
       contents: read
       packages: read
@@ -502,12 +507,31 @@ jobs:
         working-directory: src_vs_code
         run: npm rebuild
 
-      # A headless Linux runner has no display, and VS Code is a desktop application: without this
-      # the editor never starts and the failure says nothing about why. Named here because an unnamed
-      # prerequisite is how this lands as a red pipeline nobody can read.
+      # What the preflight checks and the scenarios load: the compiled tests, the bundle the host runs, and the package whose install is checked.
+      - name: Build the extension and its package
+        working-directory: src_vs_code
+        run: |
+          npm run compile
+          npm run bundle
+          ./node_modules/.bin/vsce package --no-dependencies -o "$RUNNER_TEMP/coai-host.vsix"
+
+      # A headless Linux runner has no display, and VS Code is a desktop application: without one the editor never starts and the
+      # failure says nothing about why. The wrapper's own parts are named first, because a missing one fails before node starts.
+      - name: Preflight · dependencies, display, editor download, extension install
+        working-directory: src_vs_code
+        run: |
+          for tool in xvfb-run Xvfb xauth; do
+            if ! command -v "$tool" > /dev/null; then
+              echo "::error title=real-editor setup::the virtual display is not available: $tool is not installed on this runner"
+              exit 1
+            fi
+          done
+          xvfb-run -a node scripts/host-preflight.mjs --vsix "$RUNNER_TEMP/coai-host.vsix" --export-env "$GITHUB_ENV"
+
+      # Built above, and launched in the editor the preflight downloaded (COAI_HOST_VSCODE): nothing here is retried.
       - name: Run the scenarios in a real editor
         working-directory: src_vs_code
-        run: xvfb-run -a npm run test:host
+        run: xvfb-run -a node scripts/run-host.mjs
 
   # THE COLD-START MEASUREMENT (v2 extension.md § 2; epic E2, story S2). REQUIRED — no `continue-on-error`, unlike the job above: a sidebar that
   # takes more than two seconds (Linux) or three seconds (Windows) to paint, or an entry that spends more than 100 ms in `activate`, is a regression of the one thing the thin
@@ -716,7 +740,7 @@ jobs:
   # that must run was skipped. In a fast run the platform jobs are skipped on purpose and only the Linux build, the
   # extension's checks, the mod and the workflow lint have to pass. `always()`, never `!cancelled()`: a required check
   # that is SKIPPED counts as passing, so a cancelled run must report a failure here, not a skip.
-  # `extension · a real editor` keeps its own `continue-on-error` (it is advisory, see its job), so it passes here as well.
+  # `extension · a real editor` is required like the rest since #1180: in a FULL run its failure, skip or cancellation is red here.
   verdict:
     name: build · test · family checks
     if: always()
