@@ -99,16 +99,18 @@ const programPart = (version: string | undefined): string => {
   return `The creds-mcp program that coai runs is ${version}, which is too old for the named start. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
 };
 
+/** Why a session that opened with no Claude session id cannot be continued, and what to do NOW. It is said alone when the creds MCP gave no tool list in time (whether it has the named start is not known). */
+export const NO_CLAUDE_ID_SENTENCE =
+  'This session has no Claude session id, so coai cannot continue its conversation after /exit or a lost connection. ' +
+  'Type one message in Claude now, before you leave Claude or reload this window: Claude Code saves a conversation only after its first message.';
+
 /**
  * What is said when the creds MCP does not have the named start (`name`, `sessionId`, `resumeIfSaved`), in plain words and in the order the person acts: why the session has no Claude session id and what to do
  * NOW (one message, before leaving Claude or reloading), then which program to update (the CredsForDevs extension's own version does not matter: creds-mcp is a program of its own) and the reload (coai keeps its
  * creds child for the life of the window).
  */
 export const updateCredsNamedSentence = (version: string | undefined, noClaudeId: boolean): string =>
-  (noClaudeId
-    ? 'This session has no Claude session id, so coai cannot continue its conversation after /exit or a lost connection. ' +
-      'Type one message in Claude now, before you leave Claude or reload this window: Claude Code saves a conversation only after its first message. '
-    : 'A new session does not get its own Claude session id and name from coai. ') +
+  (noClaudeId ? `${NO_CLAUDE_ID_SENTENCE} ` : 'A new session does not get its own Claude session id and name from coai. ') +
   `That needs the "named start" of creds-mcp ${CREDS_NAMED_SINCE.mcp}. ${programPart(version)} ` +
   '(on Windows the creds-mcp.exe of CredsForDevs; in a WSL window also ~/.local/bin/creds-mcp). Updating the CredsForDevs extension alone does not update this program. ' +
   'Then reload this window.';

@@ -219,7 +219,8 @@ test('the note of a creds-mcp without the named start: it names the version the 
   const sentence = updateCredsNamedSentence(old, true);
   assert.match(sentence, /no Claude session id/u);
   assert.match(sentence, /runs is 0\.13\.0, which is too old for the named start\. Install creds-mcp 0\.14\.0 or newer/u);
-  assert.ok(sentence.indexOf('Type one message') < sentence.indexOf('Install'), 'what to do now comes before the update and the reload');
+  const now = sentence.indexOf('Type one message');
+  assert.ok(now >= 0 && now < sentence.indexOf('Install'), 'what to do now is said, and before the update and the reload');
   assert.match(sentence, /Then reload this window\.$/u);
   for (const bad of ['0.13.0\nrm -rf ~', '<b>9.9.9</b>', '0', 13, undefined]) {
     assert.equal(serverVersionOf({ serverInfo: { version: bad } }), undefined, String(bad));
