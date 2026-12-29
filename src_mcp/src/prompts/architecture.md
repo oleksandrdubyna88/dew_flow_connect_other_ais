@@ -50,4 +50,4 @@ Severity: `blocking` = this structure will have to be undone; `major` = a real d
 
 Answer in the finding contract below. A finding's `why` holds the situation and the wrong outcome: first the concrete input, state, crash point or order of calls (or the false statement and what the code really does), then what goes wrong.
 `severity` is your own view; the AI that called this review decides each finding.
-At most 12 findings, the worst first. When the list gets long, leave out the least important findings. No finding is a valid answer: an empty findings list.
+At most 12 findings, the worst first. When the list gets long, leave out the least important findings. An empty findings list is a valid answer.
