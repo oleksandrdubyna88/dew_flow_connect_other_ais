@@ -68,6 +68,7 @@ public sealed record TestsInputs(IReadOnlyList<TestEntry> Tests, string Definiti
     /// <summary>The inputs, or the sentence that refuses them — every check, the count rule last.</summary>
     public static (TestsInputs? Inputs, string Refusal) Parse(string tests, string definitionOfDone, string acceptance)
     {
+        definitionOfDone ??= string.Empty;
         if (!ReviewScope.IsSubstantial(definitionOfDone) || Encoding.UTF8.GetByteCount(definitionOfDone) > MaxDoneBytes)
         {
             return (null, $"review_tests needs the definitionOfDone: the conditions that must be true when the work is done, at least {ReviewScope.Floor} "
@@ -176,6 +177,11 @@ public sealed record TestsInputs(IReadOnlyList<TestEntry> Tests, string Definiti
     private static bool TryArray(string json, out JsonDocument? array)
     {
         array = null;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
         try
         {
             var parsed = JsonDocument.Parse(json);
