@@ -4,8 +4,9 @@ import type { CredsOutcome } from './credsMcpWire';
 import { LOCAL_TITLE_PREFIX, SESSION_MODES, type SessionMode } from './credsSessionContract';
 import { LOCAL_DISTRO_CLASS, localIdOf, parseLocalId, type LocalTarget } from './sessionLocalId';
 import { isClaudeSessionId, isSessionNameOfRecord } from './sessionRecords';
+import { PUT_IMAGE_TOOL } from './credsSpikeFacts';
 import type { CredsPort } from './sessionCommands';
-import { formatOf, type ClipboardImage } from './clipboardImage';
+import { imageIn, type SessionImage } from './imageFormat';
 import { imageName, storedPath, storeScript } from './imageStore';
 import { wslDecoded, wslNames } from './remotePlaces';
 import { launch, type ProcessHandle } from './processLauncher';
@@ -100,13 +101,19 @@ export const runShort = (file: string, args: readonly string[], limits: { readon
 
     return;
   }
-  let stdout = '';
+  const parts: string[] = [];
+  let room = limits.chars;
   const timer = setTimeout(() => { void child.terminate().then(() => { resolve(notEnded('timeout')); }); }, limits.ms);
   const settle = (run: LocalRun): void => { clearTimeout(timer); resolve(run); };
   child.writeAndEnd(limits.input);
-  child.onStdout((chunk) => { stdout = (stdout + chunk).slice(0, limits.chars); });
+  child.onStdout((chunk) => {
+    if (room > 0) {
+      parts.push(chunk.slice(0, room));
+      room -= chunk.length;
+    }
+  });
   child.onError(() => { settle(notEnded('not-started')); });
-  child.onExit((code) => { settle({ code, stdout, stderr: child.stderrTail() }); });
+  child.onExit((code) => { settle({ code, stdout: parts.join(''), stderr: child.stderrTail() }); });
 });
 
 /** The word that makes `wsl.exe` start a program with no shell. */
@@ -364,23 +371,22 @@ async function putCall(args: CredsArgs, deps: LocalDeps): Promise<CredsOutcome> 
   return stored === undefined ? refused(NOT_STORED) : { kind: 'ok', body: { stored: true, session, ...stored } };
 }
 
-/** The image of a call: its bytes are an image of the format that the call names. */
-function imageOfCall(args: CredsArgs): ClipboardImage | undefined {
-  const bytes = Buffer.from(String(args.data), 'base64');
-  const format = formatOf(bytes);
+/** The image of a call: its bytes are an image in the limit, of the format that the call names. */
+function imageOfCall(args: CredsArgs): SessionImage | undefined {
+  const image = imageIn(Buffer.from(String(args.data), 'base64'));
 
-  return format !== undefined && format === args.format ? { format, bytes } : undefined;
+  return typeof image !== 'string' && image.format === args.format ? image : undefined;
 }
 
 /** Runs the script on the target: the path and the size of the stored file; `undefined` when nothing was stored, or there is no image. */
-async function storeOn(target: LocalTarget, deps: LocalDeps, image: ClipboardImage | undefined): Promise<{ readonly path: string; readonly bytes: number } | undefined> {
+async function storeOn(target: LocalTarget, deps: LocalDeps, image: SessionImage | undefined): Promise<{ readonly path: string; readonly bytes: number } | undefined> {
   if (image === undefined) {
     return undefined;
   }
   const name = imageName();
   const run = programOn(target, deps.here, '/bin/sh', []);
-
-  const path = storedPath((await deps.exec(run.file, run.args, storeScript(image, name))).stdout, name, image.format);
+  const got = await deps.exec(run.file, run.args, storeScript(image, name));
+  const path = got.code === 0 ? storedPath(got.stdout, name, image.format) : undefined;
 
   return path === undefined ? undefined : { path, bytes: image.bytes.length };
 }
@@ -439,7 +445,7 @@ export class LocalPort implements CredsPort {
     if (tool === 'creds_end_session') {
       return { result: endCall(args, this.deps) };
     }
-    if (tool === 'creds_put_image') {
+    if (tool === PUT_IMAGE_TOOL) {
       return { result: putCall(args, this.deps) };
     }
 

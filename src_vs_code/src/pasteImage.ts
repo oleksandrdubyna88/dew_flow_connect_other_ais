@@ -1,7 +1,8 @@
-import type { ClipboardAnswer, ClipboardImage } from './clipboardImage';
+import { NOT_SUPPORTED, type ClipboardAnswer } from './clipboardImage';
 import type { CredsOutcome } from './credsMcpWire';
 import { LOCAL_TITLE_PREFIX, TITLE_PREFIX, uniqueTitleMatch, type TitleHost } from './credsSessionContract';
 import { PUT_IMAGE_TOOL } from './credsSpikeFacts';
+import type { SessionImage } from './imageFormat';
 import { isImagePath } from './imageStore';
 import type { CredsPort } from './sessionCommands';
 import { isLocalId, parseLocalId } from './sessionLocalId';
@@ -64,21 +65,41 @@ interface Matched {
   readonly port: CredsPort;
   readonly hostEntryId: string;
   readonly session: string;
-  /** `user@host` of a creds session: the answer must name it. A local session has none. */
-  readonly destination?: string | undefined;
+  /** Where a creds session runs: creds must write there and its answer must name it. A local session has none. */
+  readonly address?: { readonly destination: string; readonly port: number } | undefined;
 }
 
 const PROGRAM = /(?:^|[\\/])ssh(?:\.exe)?$/iu;
 
-/** The remote command of creds for exactly this tmux session: an attach, or a new session with or without a start. */
-const opensSession = (command: unknown, session: string): boolean =>
-  command === `tmux attach-session -t '=${session}'` || (typeof command === 'string' && `${command} `.startsWith(`tmux new-session -A -s ${session} `));
+/** The remote command of creds for exactly this tmux session: an attach, or a new session, alone or with creds' start (a folder, then the program). */
+function opensSession(command: unknown, session: string): boolean {
+  const start = `tmux new-session -A -s ${session}`;
+
+  return [`tmux attach-session -t '=${session}'`, start].includes(String(command)) || [` -c '/`, ' -- '].some((next) => String(command).startsWith(`${start}${next}`));
+}
+
+/** The words creds puts before the destination: the flags alone, and the flags with a value. An option can send ssh elsewhere (`-o HostName=`, `-F`, `-l`, `-p2222`), so any other word is refused. */
+const ALONE: ReadonlySet<unknown> = new Set(['-t', '-A']);
+const WITH_VALUE: ReadonlySet<unknown> = new Set(['-i', '-p', '-J', '-L', '-R', '-o']);
+const PLAIN_OPTION = /^(?:StrictHostKeyChecking|UserKnownHostsFile|BatchMode|NumberOfPasswordPrompts|ConnectTimeout|ServerAliveInterval|ServerAliveCountMax)=/u;
+
+/** How many words the option at the start of `words` takes; 0 for one that is not creds'. */
+const taken = ([flag, value]: readonly unknown[]): number => (ALONE.has(flag) ? 1 : Number(isPair(flag, value)) * 2);
+
+/** Whether every word before the destination is one that creds writes there. */
+function onlyCredsWords(words: readonly unknown[]): boolean {
+  const count = taken(words);
+
+  return words.length === 0 || (count > 0 && onlyCredsWords(words.slice(count)));
+}
 
 /** The ports that the words before the destination name. */
 const portsOf = (words: readonly unknown[]): readonly unknown[] => words.flatMap((word, at) => (word === '-p' ? [words[at + 1]] : []));
 
+const isPair = (flag: unknown, value: unknown): boolean => WITH_VALUE.has(flag) && typeof value === 'string' && (flag !== '-o' || PLAIN_OPTION.test(value));
+
 /** Whether the port words are the entry's: none for the default port, else exactly one with it. */
-const fitsPort = (ports: readonly unknown[], port: string): boolean => (port === '22' ? ports.length === 0 : ports.length === 1 && ports[0] === port);
+const fitsPort = (ports: readonly unknown[], port: string): boolean => ports.join() === (port === '22' ? '' : port);
 
 /** Whether `run` is creds' own ssh to `address` with tmux on `session`: `ssh … [-p port] … -- user@host '<tmux command>'`. */
 export function startedSsh(run: PasteTerminal['creationOptions'], address: HostAddress, session: string): boolean {
@@ -90,6 +111,7 @@ export function startedSsh(run: PasteTerminal['creationOptions'], address: HostA
     dash === '--',
     destination === address.destination,
     opensSession(command, session),
+    onlyCredsWords(words.slice(0, -3)),
     fitsPort(portsOf(words.slice(0, -3)), address.port),
   ].every(Boolean);
 }
@@ -128,7 +150,7 @@ function checkedSsh(terminal: PasteTerminal, creds: CredsSide): Matched | undefi
 
 /** The session with the address of its host entry, when the terminal's own ssh goes there. */
 const sshMatch = (terminal: PasteTerminal, found: Matched, address: HostAddress | undefined): Matched | undefined =>
-  (address !== undefined && startedSsh(terminal.creationOptions, address, found.session) ? { ...found, destination: address.destination } : undefined);
+  (address !== undefined && startedSsh(terminal.creationOptions, address, found.session) ? { ...found, address: { destination: address.destination, port: Number(address.port) } } : undefined);
 
 /** Why an image cannot go through this creds; nothing when it can. */
 const TAKES: Readonly<Record<'yes' | 'no' | 'unknown', string | undefined>> = { yes: undefined, no: CREDS_TOO_OLD, unknown: CREDS_UNREAD };
@@ -143,9 +165,10 @@ function sessionOf(terminal: PasteTerminal, deps: PasteDeps): Promise<Matched | 
 }
 
 /** The path of the stored image, or `undefined` when the answer is not about this image, this session and this server. */
-function pathOf(outcome: Extract<CredsOutcome, { readonly kind: 'ok' }>, matched: Matched, image: ClipboardImage): string | undefined {
+function pathOf(outcome: Extract<CredsOutcome, { readonly kind: 'ok' }>, matched: Matched, image: SessionImage): string | undefined {
   const body = Object(outcome.body) as Readonly<Record<string, unknown>>;
-  const fits = [body.stored === true, body.bytes === image.bytes.length, body.session === matched.session, body.destination === matched.destination].every(Boolean);
+  const expected = { stored: true, bytes: image.bytes.length, session: matched.session, ...matched.address };
+  const fits = Object.entries(expected).every(([key, value]) => body[key] === value);
 
   return fits && isImagePath(body.path, image.format) ? body.path : undefined;
 }
@@ -153,8 +176,8 @@ function pathOf(outcome: Extract<CredsOutcome, { readonly kind: 'ok' }>, matched
 /** A path as a paste: Claude Code turns a pasted image path into an image, and leaves a typed one as text. No Enter is in it. */
 export const asPaste = (path: string): string => `\u001b[200~${path}\u001b[201~`;
 
-async function store(matched: Matched, image: ClipboardImage): Promise<{ readonly path: string } | string> {
-  const outcome = await matched.port.call(PUT_IMAGE_TOOL, { entry: matched.hostEntryId, session: matched.session, format: image.format, data: image.bytes.toString('base64') }).result;
+async function store(matched: Matched, image: SessionImage): Promise<{ readonly path: string } | string> {
+  const outcome = await matched.port.call(PUT_IMAGE_TOOL, { entry: matched.hostEntryId, session: matched.session, ...matched.address, format: image.format, data: image.bytes.toString('base64') }).result;
   if (outcome.kind !== 'ok') {
     return NOT_STORED;
   }
@@ -163,10 +186,19 @@ async function store(matched: Matched, image: ClipboardImage): Promise<{ readonl
   return path === undefined ? BAD_ANSWER : { path };
 }
 
+/** Reads the clipboard and stores its image, unless the terminal was closed meanwhile: nothing is left behind for a terminal that is gone. */
+async function storeClipboard(terminal: PasteTerminal, matched: Matched, deps: PasteDeps): Promise<{ readonly path: string } | string> {
+  const clipboard = await deps.clipboard();
+  if (clipboard.kind === 'none') {
+    return clipboard.sentence;
+  }
+
+  return deps.isOpen(terminal) ? store(matched, clipboard.image) : TERMINAL_GONE;
+}
+
 /** Stores the image and pastes its path into the same terminal; the sentence when it did not. */
 async function deliver(terminal: PasteTerminal, matched: Matched, deps: PasteDeps): Promise<string | undefined> {
-  const clipboard = await deps.clipboard();
-  const stored = clipboard.kind === 'none' ? clipboard.sentence : await store(matched, clipboard.image);
+  const stored = await storeClipboard(terminal, matched, deps);
   if (typeof stored === 'string') {
     return stored;
   }
@@ -181,6 +213,9 @@ async function deliver(terminal: PasteTerminal, matched: Matched, deps: PasteDep
 
 /** The whole road of one press: `undefined` when the path was pasted, else the one sentence that says why not. */
 export async function pasteImageInto(deps: PasteDeps): Promise<string | undefined> {
+  if (deps.here.window.kind === 'unix') {
+    return NOT_SUPPORTED;
+  }
   const terminal = deps.active();
   if (terminal === undefined) {
     return NO_TERMINAL;

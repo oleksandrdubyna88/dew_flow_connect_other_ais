@@ -1,5 +1,7 @@
 import { win32 } from 'node:path';
+import { imageIn, MAX_IMAGE_BYTES, type SessionImage } from './imageFormat';
 import { argvFor } from './selectionCapture';
+import type { LocalWindow } from './sessionsLocal';
 
 /**
  * The image on the clipboard of the person's Windows computer (issue #1187). The editor's own clipboard API is text only, so one fixed PowerShell script reads it, for an extension host on Windows and
@@ -9,13 +11,6 @@ import { argvFor } from './selectionCapture';
  * constant, sent encoded). What the script says is not believed: {@link imageOf} looks at the bytes again.</p>
  */
 
-/** The formats Claude Code reads, by the extension their file gets. */
-export const IMAGE_FORMATS = ['png', 'jpg', 'gif', 'webp'] as const;
-export type ImageFormat = (typeof IMAGE_FORMATS)[number];
-
-/** The largest image that is sent: 3 MiB, which is 4 MiB of base64. */
-export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
-
 /** The largest copied file that is opened at all (a bigger picture is made smaller as a JPEG). */
 const MAX_FILE_BYTES = 32 * 1024 * 1024;
 
@@ -23,13 +18,8 @@ const MAX_FILE_BYTES = 32 * 1024 * 1024;
 export const CLIPBOARD_MS = 20_000;
 export const CLIPBOARD_CHARS = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 1024;
 
-export interface ClipboardImage {
-  readonly format: ImageFormat;
-  readonly bytes: Buffer;
-}
-
 /** What the clipboard came to: an image, or the sentence that says why there is none. */
-export type ClipboardAnswer = { readonly kind: 'image'; readonly image: ClipboardImage } | { readonly kind: 'none'; readonly sentence: string };
+export type ClipboardAnswer = { readonly kind: 'image'; readonly image: SessionImage } | { readonly kind: 'none'; readonly sentence: string };
 
 /**
  * The functions of the script. `Answer` takes a data object, so they can be tried with a made picture and without the clipboard of anybody. A picture over the limit is drawn once as a JPEG on white; WebP has
@@ -72,8 +62,13 @@ function Fit([byte[]]$b) {
 }
 function FromFile([string]$path) {
   if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Say 'not-an-image'; return }
-  if ((Get-Item -LiteralPath $path -Force).Length -gt $maxFile) { Say 'large'; return }
-  Fit ([System.IO.File]::ReadAllBytes($path))
+  $in = [System.IO.File]::OpenRead($path)
+  try {
+    if ($in.Length -gt $maxFile) { Say 'large'; return }
+    $copy = New-Object System.IO.MemoryStream
+    $in.CopyTo($copy)
+  } finally { $in.Dispose() }
+  Fit $copy.ToArray()
 }
 function Answer($data) {
   if ($null -eq $data) { Say 'none'; return }
@@ -99,28 +94,12 @@ Answer ([System.Windows.Forms.Clipboard]::GetDataObject())
 /** Windows PowerShell from inside WSL. */
 const POWERSHELL_FROM_WSL = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
 
-/** The window, as far as its clipboard goes (`LocalWindow` of `sessionsLocal.ts`, which stores the image and so imports this file). */
-type ClipboardWindow = { readonly kind: 'windows'; readonly system32: string } | { readonly kind: 'wsl' | 'unix' };
-
 /** The program and the words that read the clipboard from this window, or `undefined` when this extension host is on no Windows computer. */
-export function clipboardRun(window: ClipboardWindow): { readonly file: string; readonly args: readonly string[] } | undefined {
+export function clipboardRun(window: LocalWindow): { readonly file: string; readonly args: readonly string[] } | undefined {
   const file = window.kind === 'windows' ? win32.join(window.system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe') : POWERSHELL_FROM_WSL;
 
   return window.kind === 'unix' ? undefined : { file, args: ['-Sta', ...argvFor(CLIPBOARD_SCRIPT)] };
 }
-
-const ascii = (bytes: Buffer, from: number, to: number): string => bytes.toString('latin1', from, to);
-
-/** The signature of each format. */
-const SIGNATURES: readonly (readonly [ImageFormat, (bytes: Buffer) => boolean])[] = [
-  ['png', (bytes) => ascii(bytes, 0, 8) === '\x89PNG\r\n\x1a\n'],
-  ['jpg', (bytes) => ascii(bytes, 0, 3) === '\xff\xd8\xff'],
-  ['gif', (bytes) => /^GIF8[79]a$/u.test(ascii(bytes, 0, 6))],
-  ['webp', (bytes) => ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP'],
-];
-
-/** The format of an image, by its bytes; `undefined` for anything else. */
-export const formatOf = (bytes: Buffer): ImageFormat | undefined => SIGNATURES.find(([, fits]) => fits(bytes))?.[0];
 
 const none = (sentence: string): ClipboardAnswer => ({ kind: 'none', sentence });
 
@@ -134,14 +113,11 @@ export const NOT_SUPPORTED = 'coai can read an image from the clipboard only in 
 /** The sentence of each status word that is not an image. */
 const WORDS: ReadonlyMap<string, string> = new Map([['none', NO_IMAGE], ['not-an-image', NOT_AN_IMAGE], ['large', TOO_LARGE], ['many', ONE_FILE]]);
 
-/** The image in bytes that somebody calls an image: its format by the bytes, and a size in the limit; else the refusal. */
+/** The image in `bytes`, or the refusal. */
 export function imageOf(bytes: Buffer): ClipboardAnswer {
-  const format = formatOf(bytes);
-  if (format === undefined) {
-    return none(NOT_AN_IMAGE);
-  }
+  const image = imageIn(bytes);
 
-  return bytes.length > MAX_IMAGE_BYTES ? none(TOO_LARGE) : { kind: 'image', image: { format, bytes } };
+  return typeof image === 'string' ? none(WORDS.get(image) ?? UNREADABLE) : { kind: 'image', image };
 }
 
 /** Reads what the script wrote. Its bytes are looked at again, whatever its word says. */

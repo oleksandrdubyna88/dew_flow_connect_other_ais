@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { IMAGE_FORMATS, type ImageFormat } from './clipboardImage';
+import { IMAGE_FORMATS, type ImageFormat, type SessionImage } from './imageFormat';
 
 /**
  * The script that keeps a pasted image where a session runs (issue #1187): one private file in a private folder of the session's own user.
@@ -29,7 +29,7 @@ const OURS = [...IMAGE_FORMATS, 'part'].map(patternOf).join(' -o ');
 const STORED = 'coai-image-stored ';
 
 /** The whole script for `/bin/sh`. Throws for a name or a format that is not of its class: no other text reaches a shell. */
-export function storeScript(image: { readonly format: ImageFormat; readonly bytes: Buffer }, name: string): string {
+export function storeScript(image: SessionImage, name: string): string {
   if (!NAME.test(name) || !IMAGE_FORMATS.includes(image.format)) {
     throw new Error('An image is stored only under a random name and a known format.');
   }

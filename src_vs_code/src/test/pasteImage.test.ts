@@ -65,7 +65,7 @@ async function press(given: Press = {}): Promise<{ readonly said: string | undef
       hosts: () => [{ id: 'e1', name: 'prod', folder: '' }],
       addressOf: () => ({ destination: 'dev@prod.example', port: '22' }),
       takesImages: () => Promise.resolve('yes'),
-      port: port({ destination: 'dev@prod.example' }),
+      port: port({ destination: 'dev@prod.example', port: 22 }),
       ...given.creds,
     },
     clipboard: () => { read += 1; return Promise.resolve(given.clipboard ?? imageOf(PNG)); },
@@ -78,7 +78,7 @@ async function press(given: Press = {}): Promise<{ readonly said: string | undef
 test('the image of an ssh session goes to its host entry and its path is pasted, never followed by Enter (#1187)', async () => {
   const done = await press();
   assert.equal(done.said, undefined);
-  assert.deepEqual(done.stored, [{ entry: 'e1', session: 'work', format: 'png', data: PNG.toString('base64') }]);
+  assert.deepEqual(done.stored, [{ entry: 'e1', session: 'work', destination: 'dev@prod.example', port: 22, format: 'png', data: PNG.toString('base64') }]);
   assert.deepEqual(done.typed, [[`\u001b[200~${PATH}\u001b[201~`, false]]);
 });
 
@@ -90,6 +90,7 @@ test('a terminal that is not surely the saved session: the clipboard is not read
   const cases: readonly (readonly [string, Press, string])[] = [
     ['an old tab of an entry that was moved to another server', { run: { shellPath: ssh, shellArgs: sshWords('dev@old.example', ATTACH) } }, NOT_MATCHED],
     ['a tab on another port of the host', { run: { shellPath: ssh, shellArgs: sshWords('dev@prod.example', ATTACH, ['-p', '2222']) } }, NOT_MATCHED],
+    ['a tab that an option sends to another host', { run: { shellPath: ssh, shellArgs: ['-o', 'HostName=old.example', ...sshWords('dev@prod.example', ATTACH)] } }, NOT_MATCHED],
     ['a tab of a session whose name only starts the same', { run: { shellPath: ssh, shellArgs: sshWords('dev@prod.example', 'tmux new-session -A -s work-2') } }, NOT_MATCHED],
     ['a plain shell renamed to the title', { run: { shellPath: 'pwsh.exe', shellArgs: [] } }, NOT_MATCHED],
     ['two entries that share the title', { creds: { hosts: () => [{ id: 'e1', name: 'prod', folder: '' }, { id: 'e2', name: 'prod', folder: '' }] } }, NOT_MATCHED],
@@ -113,19 +114,32 @@ test('a WSL session needs no creds: its image is stored by the local road and pa
   assert.equal(done.typed.length, 1);
 });
 
+/** A terminal that is open for the first `looks` looks. */
+function closesAfter(looks: number): () => boolean {
+  let left = looks;
+
+  return () => { left -= 1; return left >= 0; };
+}
+
 test('nothing is pasted for an answer about another server or image, a path that could type something, or a terminal that closed (#1187)', async () => {
   const cases: readonly (readonly [string, Press, string])[] = [
     ['another server', { answer: { destination: 'dev@old.example' } }, BAD_ANSWER],
+    ['another port', { answer: { port: 2222 } }, BAD_ANSWER],
     ['another session', { answer: { session: 'other' } }, BAD_ANSWER],
     ['a part of the image', { answer: { bytes: PNG.length - 1 } }, BAD_ANSWER],
     ['a path with an Enter', { answer: { path: '/tmp/x\rrm -rf ~\r.png' } }, BAD_ANSWER],
     ['a path that ends the paste', { answer: { path: '/tmp/x\u001b[201~.png' } }, BAD_ANSWER],
-    ['a closed terminal', { deps: { isOpen: () => false } }, TERMINAL_GONE],
+    ['a terminal closed while the image was stored', { deps: { isOpen: closesAfter(1) } }, TERMINAL_GONE],
   ];
   for (const [name, given, sentence] of cases) {
     const done = await press(given);
     assert.deepEqual([done.said, done.typed], [sentence, []], name);
   }
+});
+
+test('a terminal closed while the clipboard was read: the image is not stored (#1187)', async () => {
+  const done = await press({ deps: { isOpen: () => false } });
+  assert.deepEqual([done.said, done.stored, done.typed], [TERMINAL_GONE, [], []]);
 });
 
 test('a text file named like a picture is refused by its bytes and nothing is stored (#1187)', async () => {

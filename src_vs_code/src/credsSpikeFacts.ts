@@ -49,7 +49,8 @@ const PLANNED_ENV_NAMES: readonly string[] = [
 
 /**
  * The tool that stores an image on the host of a session (issue #1187). creds-mcp 0.15.0 has none: it is called only when `tools/list` names it (fail closed). The contract that coai expects:
- * `{entry, session, format: png|jpg|gif|webp, data: base64}` is answered with `{stored: true, session, destination: "user@host", path, bytes}`; the bytes go to the host on ssh's stdin, never in an argv or a log.
+ * `{entry, session, destination: "user@host", port, format: png|jpg|gif|webp, data: base64}` is answered with `{stored: true, session, destination, port, path, bytes}`. creds compares `destination` and
+ * `port` with the entry it uses BEFORE it writes anything: an entry that was edited meanwhile must not get the image. The bytes go to the host on ssh's stdin, never in an argv or a log.
  */
 export const PUT_IMAGE_TOOL = 'creds_put_image';
 
