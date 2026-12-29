@@ -935,8 +935,12 @@ public sealed class PanelService
 
     private static readonly CodeRound NoCodeRound = new(0, string.Empty);
 
+    /// <summary>
+    /// The code round `again` is measured from: the last one, once the code stage finished — at `Done`, or with the tests
+    /// stage open after it (issue #1136), which `again` reopens from as well.
+    /// </summary>
     private static CodeRound SinceWhenFinished(PersistedSession session) =>
-        session.State.Stage == Stage.Done ? LastCodeRound(session) : NoCodeRound;
+        session.State.Stage is Stage.Done or Stage.TestsReview ? LastCodeRound(session) : NoCodeRound;
 
     private static CodeRound LastCodeRound(PersistedSession session) =>
         session.Rounds.LastOrDefault(r => r.Stage == nameof(Stage.CodeReview)) is { } last
@@ -1029,6 +1033,9 @@ public sealed class PanelService
             })
         {
             WorkItem = item,
+            // Every enabled tests role runs one after another per vendor, so the round's deadline is sized for all of them, as
+            // the feature stage sizes its own.
+            RolesPerVendor = Math.Max(1, _settings.Rounds.EnabledRolesOf(Stage.TestsReview).Count),
             RefuseBeforeBuilding = async (_, sha) => await NothingOver(repoPath, branch, baseRef, sha, ct),
         },
             ct);

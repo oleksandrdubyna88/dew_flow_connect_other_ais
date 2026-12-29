@@ -203,16 +203,24 @@ public class TheGateSaysWhenToConsultTests
             "if this is ever false the prohibition above enforces nothing and says nothing about it");
         Offers("blocking, major, minor and nit are the four this parser accepts.").Should().BeFalse(
             "and it must not fire on a description that names only the real severities");
+        Offers("Return findings as blocking, critical, major, minor or nit.").Should().BeTrue(
+            "a list of severities with critical among them offers it, with or without the word severity");
+        Offers("A Critical test that is not really critical is a finding.").Should().BeFalse(
+            "and the tests gate naming its Critical suite of tests offers no severity");
     }
 
     /// <summary>The one predicate both the prohibition and its companion run.</summary>
     /// <remarks>
-    /// A SENTENCE that names a severity and `critical` together: the tests gate (issue #1136) names its Critical SUITE of
-    /// tests, which is a word for a kind of test and offers no severity, and the word alone could not tell the two apart.
+    /// A SENTENCE that names `critical` beside the word severity or beside one of the real severities: the tests gate
+    /// (issue #1136) names its Critical SUITE of tests, which is a word for a kind of test and offers no severity, and the
+    /// word alone could not tell the two apart.
     /// </remarks>
     private static bool Offers(string description) =>
-        description.Split('.').Any(sentence => sentence.Contains("severit", StringComparison.OrdinalIgnoreCase)
-            && sentence.Contains("critical", StringComparison.OrdinalIgnoreCase));
+        description.Split('.').Any(sentence => sentence.Contains("critical", StringComparison.OrdinalIgnoreCase)
+            && SeverityWord.IsMatch(sentence));
+
+    /// <summary>The word severity, or one of the four severities the parser accepts, as a whole word.</summary>
+    private static readonly Regex SeverityWord = new(@"severit|\b(blocking|major|minor|nit)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Every registered tool's description literal, in the order they are created.</summary>
     private static IReadOnlyList<string> AllDescriptions() =>
