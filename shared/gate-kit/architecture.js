@@ -17,9 +17,7 @@
     $$('[data-card]').forEach(function (card) {
       card.classList.toggle('on', wanted.indexOf(card.getAttribute('data-card')) >= 0);
     });
-    if (state.autoFit) {
-      fit();
-    }
+    refit();
   }
 
   switches.forEach(function (button) {
@@ -39,5 +37,5 @@
   if (switches.length > 0) {
     choose(switches[0].getAttribute('data-show'));
   }
-  state.autoFit = true;
-  fit();
+  state.autoFit = fit;
+  refit();

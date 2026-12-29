@@ -53,8 +53,10 @@ public sealed partial class PanelService
                 var context = VariantsContext(scope, gate, track, json, warnings, pick: false);
                 var round = session.State.RoundsRunThisStage + 1;
                 var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                // The budget is one round per FILE, held by the round machine; `round` only numbers the stage's rounds. A redraw is
+                // round 2 of the stage and the first of its file, so the roles are those of a first round.
                 return WithNothingSkippedByRule(
-                    _roster.BuildWork(_settings.Rounds.RolesForRound(stage, round), workingDir, context, round,
+                    _roster.BuildWork(_settings.Rounds.RolesForRound(stage, round: 1), workingDir, context, round,
                         stage: stage, readsCheckout: true,
                         seed: StableSeed(session.State.SessionId, round),
                         codexTiers: tiers,
@@ -181,7 +183,12 @@ public sealed partial class PanelService
         }
         catch
         {
-            pickLock?.Dispose(); // a throw before the pick must not keep the file's lock in this long-lived process
+            // A throw before the pick must not keep the file's lock in this long-lived process.
+            if (pickLock is not null)
+            {
+                await pickLock.DisposeAsync();
+            }
+
             throw;
         }
 
@@ -191,7 +198,7 @@ public sealed partial class PanelService
             return Shown(meta, folder, warnings); // another call holds this file's pick
         }
 
-        using (pickLock)
+        await using (pickLock)
         {
             await PickAsync(repoPath, branch, gate, folder, meta, json, ct);
         }
@@ -282,7 +289,7 @@ public sealed partial class PanelService
         return new VariantChoiceAnswer(GateStates.Chosen, GateFiles.Word(gate),
             GateFiles.FileIdOf(state.SessionId, gate, track.FileNumber), track.Choice, track.ChoiceNote, track.ChoiceBy,
             choice?.Reasons is { Count: > 0 } reasons ? reasons : null,
-            next.Length > 0 ? $"Chosen: {track.ChoiceText}. {next}" : $"Chosen: {track.ChoiceText}. Implement the plan following it, then call review_code.");
+            $"Chosen: {track.ChoiceText.TrimEnd('.')}. " + (next.Length > 0 ? next : "Implement the plan following it, then call review_code."));
     }
 
     /// <summary>

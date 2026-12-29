@@ -37,6 +37,9 @@ const PART = /^(?:#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\])/;
 
 /** One compound selector, parsed — or a refusal naming what this DOM will not pretend to understand. */
 export function compound(selector: string): Compound {
+  if (selector === '*') {
+    return { tag: '', tests: [] };
+  }
   const tagMatch = /^[a-z][\w-]*/.exec(selector);
   const tag = tagMatch?.[0] ?? '';
   let rest = selector.slice(tag.length);
@@ -388,6 +391,11 @@ export class DomElement {
   }
 
   getBoundingClientRect(): DomRect { return this.box; }
+
+  /** Laid out only where a test gave it a box. */
+  getClientRects(): DomRect[] { return this.box.width > 0 ? [this.box] : []; }
+
+  get parentElement(): DomElement | undefined { return this.parent; }
 
   setPointerCapture(pointerId: number): void { this.captured.push(pointerId); }
 
