@@ -6,17 +6,54 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # release.yml calls this file at the tag and publishes nothing until it passed (owner 2026-12-29, #1177).
+  workflow_call:
+
+# FAST OR FULL (owner 2026-12-29, #1177): "only before a store release we run all the tests; in between we do not".
+#
+# An ordinary pull request, and a push to main, run the FAST checks only: the merge result is formatted, builds with every
+# warning an error (Directory.Build.props), lints, typechecks and packages. No test suite runs.
+#
+# FULL runs every suite this file has, on every platform it has, and is chosen by exactly three things:
+#   - a manual run (workflow_dispatch; also release.yml's own dispatch, which calls this file);
+#   - a TAG: release.yml calls this file on `mcp-v*`, `extension-v*`, `server-v*`, `bugs-v*`, in the caller's context;
+#   - a release-please pull request: opened by the release app, from this repository, on its release branch. All three are
+#     asked so that a fork or a person cannot buy the full run by naming a branch like the release branch.
+# The release itself does not trust the pull request's run: the tag's own run is what publishing waits for (release.yml, `suites`).
+env:
+  FULL: >-
+    ${{ github.event_name == 'workflow_dispatch'
+        || startsWith(github.ref, 'refs/tags/')
+        || (github.event_name == 'pull_request'
+            && github.event.pull_request.user.login == 'dew-flow-release-please[bot]'
+            && github.event.pull_request.head.repo.full_name == github.repository
+            && startsWith(github.head_ref, 'release-please--branches--main--components--')) }}
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # The mode, once, for the jobs that are skipped WHOLE in fast mode: a job's own `if:` cannot read `env`, a step's can.
+  mode:
+    name: mode · fast or full
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.mode.outputs.full }}
+    steps:
+      - id: mode
+        run: |
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          echo "full suites: $FULL (event $GITHUB_EVENT_NAME, ref $GITHUB_REF)"
+
+  # FAST: formatted, builds with warnings as errors, lint suppressions only shrink. FULL: also every Linux suite, the AOT
+  # publish and the three cross-half checks. Its own name is NOT the required one any more: `verdict`, at the end, is.
   build-test:
-    name: build · test · family checks
+    name: linux · build · test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -48,11 +85,13 @@ jobs:
       # runner executable. `dotnet test` has no VSTest host here and would abort — never use it.
       # No `.exe` suffix on Linux.
       - name: Test
+        if: env.FULL == 'true'
         run: ./src_mcp/tests/bin/Release/net10.0/CoaiMcp.Tests
 
       # The end-of-run audit has teeth (E5 S6, plan D9; the template's step). LeftoversSelfTest leaks a folder on purpose, ONLY when COAI_LEFTOVERS_SELFTEST
       # is set; this step is green only on a NON-zero exit with the audit's first line and the folder's name on its own line, and with nothing of the case left.
       - name: The audit fails a run that leaves a claimed folder
+        if: env.FULL == 'true'
         run: |
           set -o pipefail
           owner="u$(id -u)"
@@ -73,6 +112,7 @@ jobs:
       # the only thing that would ever notice it breaking. An instrument nobody checks reports
       # whatever it last happened to compile to.
       - name: Test the bench
+        if: env.FULL == 'true'
         run: ./src_bench/CoaiBench.Tests/bin/Release/net10.0/CoaiBench.Tests
 
       # THE OTHER TWO BINARIES, which this job did not run at all.
@@ -86,15 +126,19 @@ jobs:
       # `sonarExclusions.test.ts` asserts every `*.Tests.csproj` in the repository appears in both
       # workflows, so the fourth binary cannot repeat this.
       - name: Test the Team server
+        if: env.FULL == 'true'
         run: ./src_server/tests/bin/Release/net10.0/CoaiServer.Tests
 
       - name: Test the ingest server
+        if: env.FULL == 'true'
         run: ./src_bugs/tests/bin/Release/net10.0/CoaiBugs.Tests
 
       # The server ships as Native AOT and now carries a native dependency (SQLite). A trim or IL
-      # warning that only appears at publish time used to be discovered by a release; it is a
-      # pull-request check now, which is what the review gate asked for on 2026-09-05.
+      # warning that only appears at publish time used to be discovered by a release; it was a
+      # pull-request check from 2026-09-05 and is a FULL check since #1177: 108 s of every pull request,
+      # and every release leg publishes the same way anyway.
       - name: Publish the server the way it ships (Native AOT)
+        if: env.FULL == 'true'
         run: dotnet publish src_mcp/src/CoaiMcp.csproj -c Release -r linux-x64 -warnaserror
 
       # The only check that can see BOTH halves of the client/server contract at once. Every other
@@ -112,12 +156,14 @@ jobs:
       # package gets its code executed. (The extension job runs them after its install, with `npm rebuild` and no token,
       # because `npm run package` needs esbuild's platform binary linked.) Raised by SonarCloud as S6505.
       - name: Install the extension's toolchain
+        if: env.FULL == 'true'
         working-directory: src_vs_code
         run: npm ci --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Contract — the real client against the real server
+        if: env.FULL == 'true'
         working-directory: src_vs_code
         run: npm run test:contract
 
@@ -125,6 +171,7 @@ jobs:
       # coai-mcp READS it. Both suites were green for the whole life of the `remote` runtime while
       # `remoteVendor` never crossed, and every Team-server reviewer was dropped from every round.
       - name: Seam — the extension's own settings file, read by the real coai-mcp
+        if: env.FULL == 'true'
         working-directory: src_vs_code
         run: npm run test:seam
 
@@ -146,6 +193,7 @@ jobs:
       # the whole workflow stopped parsing, its three required checks never reported, and
       # the pull request sat blocked with every check a person could see passing.
       - name: Parity — both notice serialisers over one corpus
+        if: env.FULL == 'true'
         working-directory: src_vs_code
         run: npm run test:parity
 
@@ -158,6 +206,7 @@ jobs:
       # The two kept script tests: the native runner's quoting (scripts/lib/native-run.test.mjs) and, on Linux, the native host script
       # (scripts/native/native.test.mjs). The runner sweeps the temp root first and picks up any scripts/**/*.test.mjs.
       - name: Script tests
+        if: env.FULL == 'true'
         run: node scripts/run-lib-tests.mjs
 
       - name: Lint suppressions only shrink
@@ -177,7 +226,7 @@ jobs:
           node .github/scripts/suppressions-only-shrink.mjs ${ABSENT:+"$ABSENT"} \
             src_vs_code/eslint-suppressions.json "$RUNNER_TEMP/base-suppressions.json"
 
-  # THE SAME SUITES ON macOS, on every pull request.
+  # THE SAME SUITES ON macOS, in a FULL run only (#1177; on every pull request until 2026-12-29).
   #
   # Every other job here is Linux, so a defect only macOS has waited for a release to be seen, and on
   # 2026-09-23 one did: `mcp-v0.31.0` failed on `osx-arm64` alone — nine review-tree tests, because
@@ -188,6 +237,8 @@ jobs:
   # for Linux only, and one of its tests runs the previous linux-x64 release.
   macos:
     name: macOS · mcp · server · bench
+    needs: [mode]
+    if: needs.mode.outputs.full == 'true'
     runs-on: macos-latest
     # 30 until 2026-11-14: the job took 25.3, 26.9 and 29.8 minutes on #990, #992 and #991, and was cancelled at
     # 30 three times in a row on #993 (its Test step alone ran 26.7 minutes before the cut; it is ~24 when the job
@@ -243,7 +294,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./src_bench/CoaiBench.Tests/bin/Release/net10.0/CoaiBench.Tests
 
-  # THE MCP SUITE ON WINDOWS, on every pull request.
+  # THE MCP SUITE ON WINDOWS, in a FULL run only (#1177; on every pull request until 2026-12-29).
   #
   # The Vibe path budget, the private-folder DACLs (PrivateFolder) and the junction and read-only-folder cases are Windows facts: on
   # Linux and macOS their tests skip, so until this job ran them a defect there waited for the owner's machine. The runner is ELEVATED,
@@ -253,6 +304,8 @@ jobs:
   # table), and Step 0 measures who owns a new file before any helper code does.
   windows:
     name: Windows · mcp
+    needs: [mode]
+    if: needs.mode.outputs.full == 'true'
     runs-on: windows-latest
     # 90 since 2026-12-03, as the macOS job: passing runs took 33 to 43 minutes of the old 45.
     timeout-minutes: 90
@@ -360,6 +413,7 @@ jobs:
       # its three jq programs are what keeps a credential and the person's activity on the VM. The runner image has
       # carried jq so far; this step makes that a fact of this job, not of the image, and prints the version it tested.
       - name: jq for the accounts script tests
+        if: env.FULL == 'true'
         run: |
           command -v jq >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends jq; }
           jq --version
@@ -378,7 +432,14 @@ jobs:
         working-directory: src_vs_code
         run: npm run lint
 
+      # FAST mode instead of the suite: the compiler over every project (the suite's own `npm run compile` does the same in FULL).
+      - name: Typecheck
+        if: env.FULL != 'true'
+        working-directory: src_vs_code
+        run: npm run typecheck
+
       - name: Test
+        if: env.FULL == 'true'
         working-directory: src_vs_code
         run: npm test
 
@@ -401,6 +462,8 @@ jobs:
   # more; `continue-on-error` is what makes that true of the CHECK and not only of the intention.
   extension-host:
     name: extension · a real editor
+    needs: [mode]
+    if: needs.mode.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -446,6 +509,8 @@ jobs:
   # The numbers are in the log and in the `cold-start-<os>` artifact; the Remote-WSL leg is run by hand (`scripts/measure-remote-wsl.ps1`).
   measure:
     name: extension · cold start (${{ matrix.os }})
+    needs: [mode]
+    if: needs.mode.outputs.full == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -556,9 +621,9 @@ jobs:
 
   # E3 (the coai band, mods/coai-band): the vendor validator and the mod's own tests, run by the pinned Claude Code CLI of the
   # mod folder (devDependency, one exact version). NO sign-in and NO credential: scripts/claude-bin.mjs runs every call with an
-  # empty HOME and no ANTHROPIC_* variable. The job runs when a file under mods/ changed (a pull request: the pull request's
-  # own change, which is the merge commit against its first parent) and on every push to main and manual run; on a pull
-  # request without such a change its steps are skipped and the job still reports green.
+  # empty HOME and no ANTHROPIC_* variable. FAST mode (#1177): only the validator, and only when a file under mods/ changed (the
+  # change is the merge commit, or the pushed commit, against its first parent); FULL: the validator and every test, changed or not.
+  # Without such a change its steps are skipped and the job still reports green.
   band-mod:
     name: mod · coai band · validate · test
     runs-on: ubuntu-latest
@@ -574,11 +639,11 @@ jobs:
         run: |
           set -euo pipefail
           run=true
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && ! git diff --name-only HEAD^1 HEAD -- mods/ | grep -q .; then
+          if [ "$FULL" != "true" ] && ! git diff --name-only HEAD^1 HEAD -- mods/ | grep -q .; then
             run=false
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "mods changed or not a pull request: $run"
+          echo "mods changed, or a FULL run: $run"
 
       - if: steps.changed.outputs.run == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -597,12 +662,48 @@ jobs:
         run: npm run validate
 
       - name: Mod tests
-        if: steps.changed.outputs.run == 'true'
+        if: steps.changed.outputs.run == 'true' && env.FULL == 'true'
         working-directory: mods/coai-band
         run: npm run test:mod
 
       # Real processes (/bin/sh, stand-in programs): `claude plugin test` has no process, so this is a plain Node test.
       - name: Process-tree tests
-        if: steps.changed.outputs.run == 'true'
+        if: steps.changed.outputs.run == 'true' && env.FULL == 'true'
         working-directory: mods/coai-band
         run: npm run test:process
+
+  # ---------------------------------------------------------------------------
+  # THE REQUIRED CHECK "build · test · family checks" (#1177). It is the verdict over every job above, not one of them.
+  #
+  # Branch protection names this check. Since #1177 the platform suites run only in a FULL run, and none of those jobs is
+  # required, so on a release pull request a red macOS or Windows leg would not have blocked the merge that cuts the tag.
+  # This job takes the required name and fails when any job here failed or was cancelled, and, in a FULL run, when one
+  # that must run was skipped. In a fast run the platform jobs are skipped on purpose and only the Linux build, the
+  # extension's checks, the mod and the workflow lint have to pass. `always()`, never `!cancelled()`: a required check
+  # that is SKIPPED counts as passing, so a cancelled run must report a failure here, not a skip.
+  # `extension · a real editor` keeps its own `continue-on-error` (it is advisory, see its job), so it passes here as well.
+  verdict:
+    name: build · test · family checks
+    if: always()
+    needs: [mode, build-test, extension, macos, windows, extension-host, measure, band-mod, workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job that had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          FULL_RUN: ${{ needs.mode.outputs.full }}
+        run: |
+          set -euo pipefail
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # Failed or cancelled anywhere is red. A skip is red for the jobs every run has, and for every job in a FULL run.
+          bad=$(echo "$NEEDS" | jq -r --arg full "$FULL_RUN" '
+            to_entries[]
+            | select(.value.result == "failure" or .value.result == "cancelled"
+                     or (.value.result != "success"
+                         and ($full == "true" or (.key | IN("mode", "build-test", "extension", "band-mod", "workflows")))))
+            | .key')
+          if [ -n "$bad" ]; then
+            echo "not passed (full run: ${FULL_RUN:-unknown}):"; echo "$bad"; exit 1
+          fi
+          echo "every job that had to run passed (full run: $FULL_RUN)"
