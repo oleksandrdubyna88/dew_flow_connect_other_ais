@@ -1,8 +1,10 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as net from 'node:net';
 import * as path from 'node:path';
 import { test } from 'node:test';
-import { DOWNLOAD_ATTEMPTS, displaySocket, parseArgs, preflight, runCommand } from '../../scripts/host-preflight.mjs';
+import { DOWNLOAD_ATTEMPTS, connectsTo, displaySocket, parseArgs, preflight, runCommand } from '../../scripts/host-preflight.mjs';
 import { main } from '../../scripts/run-host.mjs';
 import { owned } from '../../scripts/owned.mjs';
 
@@ -35,6 +37,7 @@ function world(over = {}) {
     argv: ['--vsix', '/tmp/x.vsix', '--export-env', '/gh/env'],
     importTestElectron: async () => testElectron,
     exists: () => true,
+    socketAnswers: async () => undefined,
     nonEmpty: () => true,
     executable: () => {},
     run: async (file, args, { env }) => {
@@ -205,11 +208,48 @@ test('an editor command is answered when it exits even if a grandchild holds its
   assert.equal(quick.code, 0);
   assert.match(quick.stdout, /done/);
   const started = Date.now();
-  const hung = await runCommand('/bin/sh', ['-c', 'sleep 20'], { env: process.env, ms: 200 });
+  const hung = await runCommand('/bin/sh', ['-c', 'sleep 20'], { env: process.env, ms: 200, killGraceMs: 100 });
   assert.equal(hung.code, -1);
   assert.match(hung.stderr, /stopped after 0 s without finishing/);
   assert.ok(Date.now() - started < 5_000, 'the deadline answered late');
   const missing = await runCommand('/nonexistent/code', ['--version'], { env: process.env });
   assert.equal(missing.code, -1);
   assert.match(missing.stderr, /it did not start: spawn \/nonexistent\/code ENOENT/);
+});
+
+test('a socket nobody answers on is a display that is not up, and a folder that cannot be made is named', async () => {
+  const stale = world({ socketAnswers: async () => 'ECONNREFUSED' });
+  assert.equal(await preflight(stale.seams), 1);
+  assert.match(said(stale.seen), /the virtual display is not up: nothing answers on \/tmp\/\.X11-unix\/X99 \(ECONNREFUSED\); its X server has exited/);
+  assert.equal(stale.seen.downloads, 0);
+  const noFolder = world({ makeTemp: () => { throw new Error('ENOSPC: no space left on device'); } });
+  assert.equal(await preflight(noFolder.seams), 1);
+  assert.match(said(noFolder.seen), /the extension's install could not be checked: no temporary folder for it \(ENOSPC/);
+});
+
+test('the socket probe tells a live server from a file left behind', { skip: process.platform === 'win32' }, async (t) => {
+  const folder = owned.ownedDir(t, 'sock');
+  const live = path.join(folder, 'X1');
+  const server = net.createServer((client) => { client.destroy(); });
+  await new Promise((ready) => { server.listen(live, ready); });
+  try {
+    assert.equal(await connectsTo(live), undefined);
+  } finally {
+    await new Promise((closed) => { server.close(closed); });
+  }
+  const leftBehind = path.join(folder, 'X2');
+  fs.writeFileSync(leftBehind, '');
+  assert.match(await connectsTo(leftBehind), /^E[A-Z]+$/);
+});
+
+test('at its deadline the whole group is stopped, even a descendant that ignores SIGTERM, before the answer comes', { skip: process.platform === 'win32' }, async () => {
+  const stubborn = await runCommand('/bin/sh', ['-c', 'trap "" TERM; sleep 20 & echo $!; wait'], { env: process.env, ms: 300, killGraceMs: 200 });
+  assert.equal(stubborn.code, -1);
+  const pid = Number(stubborn.stdout.trim());
+  assert.ok(pid > 0, `no descendant pid in ${JSON.stringify(stubborn.stdout)}`);
+  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  for (let waited = 0; alive() && waited < 3_000; waited += 50) {
+    await new Promise((wake) => { setTimeout(wake, 50); });
+  }
+  assert.equal(alive(), false, `descendant ${pid} outlived the deadline`);
 });

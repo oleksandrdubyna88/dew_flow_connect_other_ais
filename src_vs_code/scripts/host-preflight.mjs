@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createConnection } from 'node:net';
 import { accessSync, appendFileSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -98,12 +99,13 @@ const AFTER_EXIT_MS = 5_000;
 /**
  * The editor's command, run once and bounded; answers `{ code, stdout, stderr }` (code -1 when it never ran or was stopped) and
  * never throws. Linux's `bin/code` is a shell script that starts Electron as its child, so the command gets a process GROUP of its
- * own and the deadline stops the whole group (SIGTERM, then SIGKILL); the answer comes at the deadline even if a grandchild still
+ * own and the deadline stops the whole group (SIGTERM, a grace, then SIGKILL, before the answer); the answer comes then even if a grandchild still
  * holds the pipes open.
  */
-export const runCommand = (file, args, { env, ms = CHILD_MS, afterExitMs = AFTER_EXIT_MS }) => new Promise((resolve) => {
+export const runCommand = (file, args, { env, ms = CHILD_MS, afterExitMs = AFTER_EXIT_MS, killGraceMs = 2_000 }) => new Promise((resolve) => {
   const out = { stdout: '', stderr: '' };
   let answered = false;
+  let stopping = false;
   const answer = (code, why = '') => {
     if (answered) return;
     answered = true;
@@ -118,10 +120,14 @@ export const runCommand = (file, args, { env, ms = CHILD_MS, afterExitMs = AFTER
       // the group is already gone
     }
   };
+  // SIGTERM, a short grace, then SIGKILL — and only THEN the answer, so a preflight that exits right after it leaves nothing of the group behind.
   const deadline = setTimeout(() => {
+    stopping = true;
     stopGroup('SIGTERM');
-    setTimeout(() => { stopGroup('SIGKILL'); }, 5_000).unref();
-    answer(-1, `stopped after ${Math.round(ms / 1000)} s without finishing`);
+    setTimeout(() => {
+      stopGroup('SIGKILL');
+      answer(-1, `stopped after ${Math.round(ms / 1000)} s without finishing`);
+    }, killGraceMs);
   }, ms);
   for (const name of ['stdout', 'stderr']) {
     child[name].setEncoding('utf8');
@@ -131,10 +137,24 @@ export const runCommand = (file, args, { env, ms = CHILD_MS, afterExitMs = AFTER
   child.on('exit', (code, signal) => {
     const result = code ?? -1;
     const why = code === null ? `ended by ${signal}` : '';
-    child.on('close', () => { answer(result, why); });
+    // Once the deadline has begun stopping the group, only its last step answers: an exit caused by SIGTERM is not the end of the group.
+    child.on('close', () => { if (!stopping) answer(result, why); });
     // Whatever of its group still runs once it exited and its grace is over is debris: stopped, so nothing outlives the preflight.
-    setTimeout(() => { stopGroup('SIGKILL'); answer(result, why); }, afterExitMs).unref();
+    setTimeout(() => { if (!stopping) { stopGroup('SIGKILL'); answer(result, why); } }, afterExitMs).unref();
   });
+});
+
+/** `undefined` when something accepts a connection on the Unix socket `path` within two seconds; otherwise why not. */
+export const connectsTo = (path, ms = 2_000) => new Promise((resolve) => {
+  const socket = createConnection({ path });
+  const done = (why) => {
+    clearTimeout(timer);
+    socket.destroy();
+    resolve(why);
+  };
+  const timer = setTimeout(() => { done(`no answer within ${Math.round(ms / 1000)} s`); }, ms);
+  socket.once('connect', () => { done(undefined); });
+  socket.once('error', (reason) => { done(reason.code ?? reasonOf(reason)); });
 });
 
 /** One download attempt, bounded by {@link DOWNLOAD_WALL_MS}: `{ path }`, `{ failed }` or `{ timedOut: true }`. */
@@ -152,13 +172,14 @@ async function oneDownload(download, options, wallMs) {
 
 /**
  * The checks, in order; answers the exit code. Every argument after `argv` is a seam of its test: `importTestElectron`, `exists`,
- * `executable`, `run` (an editor command), `sleep`, `makeTemp`/`removeTemp` (the install's own folder), `appendEnv`, `manifest`,
+ * `socketAnswers` (the X socket answers), `executable`, `run` (an editor command), `sleep`, `makeTemp`/`removeTemp` (the install's own folder), `appendEnv`, `manifest`,
  * `env`, `platform`, `log`, `error`.
  */
 export async function preflight({
   argv = [],
   importTestElectron = () => import('@vscode/test-electron'),
   exists = existsSync,
+  socketAnswers = connectsTo,
   nonEmpty = (path) => statSync(path).size > 0,
   executable = (path) => { accessSync(path, constants.X_OK); },
   run = runCommand,
@@ -228,6 +249,13 @@ export async function preflight({
     if (where.socket !== undefined && !exists(where.socket)) {
       return broken(`the virtual display is not up: DISPLAY=${display} has no X server socket ${where.socket}`);
     }
+    // A socket file outlives a server that exited: something must answer on it.
+    if (where.socket !== undefined) {
+      const refused = await socketAnswers(where.socket);
+      if (refused !== undefined) {
+        return broken(`the virtual display is not up: nothing answers on ${where.socket} (${refused}); its X server has exited`);
+      }
+    }
     say(where.network ? `display: DISPLAY=${display} is a network display; its socket is not checked` : `display: DISPLAY=${display} is up (${where.socket})`);
   } else {
     say(`display: not needed on ${platform}`);
@@ -278,7 +306,12 @@ export async function preflight({
   // 6. The package installs into THAT editor, in a folder of this run's own, and the editor lists it.
   const { publisher, name, version: packageVersion } = manifest();
   const expected = `${publisher}.${name}@${packageVersion}`;
-  const folder = makeTemp();
+  let folder;
+  try {
+    folder = makeTemp();
+  } catch (reason) {
+    return broken(`the extension's install could not be checked: no temporary folder for it (${reasonOf(reason)})`);
+  }
   try {
     const profile = ['--extensions-dir', join(folder, 'e'), '--user-data-dir', join(folder, 'u')];
     say(`installing ${args.vsix} into VS Code ${version} …`);
