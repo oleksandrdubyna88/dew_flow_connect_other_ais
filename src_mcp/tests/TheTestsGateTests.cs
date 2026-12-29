@@ -64,6 +64,15 @@ public sealed class TheTestsGateTests
     public void AShortDefinitionOfDone_IsRefused() =>
         TestsInputs.Parse(Inventory(1, 0), "it works", Checks).Inputs.Should().BeNull();
 
+    /// <summary>An argument a client left out arrives as null: refused as malformed, never a crash of the tool.</summary>
+    [Fact]
+    public void ANullArgument_IsRefused_NotThrown()
+    {
+        TestsInputs.Parse(null!, Done, Checks).Inputs.Should().BeNull();
+        TestsInputs.Parse(Inventory(1, 0), Done, null!).Inputs.Should().BeNull();
+        TestsInputs.Parse(Inventory(1, 0), null!, Checks).Inputs.Should().BeNull();
+    }
+
     [Fact]
     public void TheTestsGate_ComesAfterTheCodeStage_AndAnOpenTestsStageHoldsTheCodeGate()
     {

@@ -43,7 +43,8 @@ export function roleTone(roleId: string, stage: string): string {
     return ROLE_TONE[roleId];
   }
 
-  // A list rather than a switch: the tests stage made a third case, one branch over the complexity ceiling.
+  // The stages of `OWN_WORD_STAGES` (prompts.ts), spelled here rather than imported: this module is bundled into the sidebar,
+  // whose firewall refuses any other file of src/ (prompts.ts would bring the whole seed in with it).
   return ['plan', 'feature', 'tests'].includes(stage) ? stage : 'arch';
 }
 
