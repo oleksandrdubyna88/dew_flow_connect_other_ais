@@ -187,16 +187,17 @@ export class CredsMcpClient {
    * never sent a field it refuses. It starts the child as any call would; no child, a failed list or a list without them is the empty set.
    */
   public async startFields(): Promise<ReadonlySet<string>> {
-    const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
-
-    return opened instanceof CredsSession ? (opened.toolArguments.get(START_KEY) ?? new Set()) : new Set();
+    return (await this.startFacts()).fields;
   }
 
-  /** The version that this creds MCP named in its `initialize` answer (`serverVersionOf`), read the same way as {@link startFields}; no child, a failed open or no version that may be shown is `undefined`. */
-  public async serverVersion(): Promise<string | undefined> {
+  /**
+   * The start fields and the version (`serverInfo.version` of its `initialize` answer, when it may be shown: `serverVersionOf`) of ONE child, read together BEFORE a session call, so that what is said
+   * of a call names the child that was asked. No child or a failed open is no field and no version.
+   */
+  public async startFacts(): Promise<{ readonly fields: ReadonlySet<string>; readonly version: string | undefined }> {
     const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
 
-    return opened instanceof CredsSession ? opened.serverVersion : undefined;
+    return opened instanceof CredsSession ? { fields: opened.toolArguments.get(START_KEY) ?? new Set(), version: opened.serverVersion } : { fields: new Set(), version: undefined };
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */

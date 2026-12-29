@@ -218,12 +218,12 @@ test('the note of a creds-mcp without the named start: it names the version the 
   assert.equal(old, '0.13.0');
   const sentence = updateCredsNamedSentence(old, true);
   assert.match(sentence, /no Claude session id/u);
-  assert.match(sentence, /coai runs creds-mcp 0\.13\.0, which is too old\. Install creds-mcp 0\.14\.0 or newer/u);
-  assert.match(sentence, /reload this window/u);
-  assert.match(sentence, /first message/u);
+  assert.match(sentence, /runs is 0\.13\.0, which is too old for the named start\. Install creds-mcp 0\.14\.0 or newer/u);
+  assert.ok(sentence.indexOf('Type one message') < sentence.indexOf('Install'), 'what to do now comes before the update and the reload');
+  assert.match(sentence, /Then reload this window\.$/u);
   for (const bad of ['0.13.0\nrm -rf ~', '<b>9.9.9</b>', '0', 13, undefined]) {
     assert.equal(serverVersionOf({ serverInfo: { version: bad } }), undefined, String(bad));
   }
-  assert.doesNotMatch(updateCredsNamedSentence(undefined, false), /no Claude session id|coai runs creds-mcp/u, 'no version and an id: neither is claimed');
-  assert.match(updateCredsNamedSentence('0.14.0', true), /0\.14\.0, but it does not offer it/u, 'a new enough version is not told to install itself');
+  assert.doesNotMatch(updateCredsNamedSentence(undefined, false), /no Claude session id|Type one message|runs is/u, 'no version and an id: neither is claimed');
+  assert.match(updateCredsNamedSentence('0.14.0', true), /says it is 0\.14\.0, but it does not have the named start\. Check that the creds-mcp you updated/u, 'a new enough version is not told to install itself');
 });

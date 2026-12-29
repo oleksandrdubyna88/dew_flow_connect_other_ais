@@ -296,30 +296,31 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
   if (result.pending !== undefined && result.terminal !== undefined) {
     open.provisional.start(result.pending, result.terminal);
   }
-  report(await withNamedNote(open, result, named), open);
+  report(withNamedNote(result, named), open);
 }
 
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
-const withMadeId = (open: Window, typed: CreateInput, named: boolean): CreateInput => (named ? { ...typed, madeId: keptId(open, typed) ?? randomUUID() } : typed);
+const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID() } : typed);
 
 /** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
 const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
 
-/** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call. */
-async function namedOf(open: Window): Promise<boolean> {
-  const fields = await open.client.startFields();
+/** What the creds MCP child says of the named start: whether it knows it, and the version it named (shown when it does not). */
+interface NamedStart {
+  readonly known: boolean;
+  readonly version: string | undefined;
+}
 
-  return NAMED_START_FIELDS.every((field) => fields.has(field));
+/** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call, with the version of the same child. */
+async function namedOf(open: Window): Promise<NamedStart> {
+  const facts = await open.client.startFacts();
+
+  return { known: NAMED_START_FIELDS.every((field) => facts.fields.has(field)), version: facts.version };
 }
 
 /** An opened create or resume on a creds MCP without the named start says which creds-mcp runs (the version it named), what to update, and what to do meanwhile. */
-async function withNamedNote(open: Window, result: CommandResult, named: boolean): Promise<CommandResult> {
-  if (result.opened !== true || named) {
-    return result;
-  }
-  const note = updateCredsNamedSentence(await open.client.serverVersion(), result.noClaudeId === true);
-
-  return { ...result, sentence: `${result.sentence} ${note}` };
+function withNamedNote(result: CommandResult, named: NamedStart): CommandResult {
+  return result.opened !== true || named.known ? result : { ...result, sentence: `${result.sentence} ${updateCredsNamedSentence(named.version, result.noClaudeId === true)}` };
 }
 
 /** Runs a person's call of a session in the lane: after the calls before it, and never beside another of the same session (that press is answered at once and sends nothing). */
@@ -353,20 +354,20 @@ const sessionOf = (open: Window, row: unknown): ReturnType<SessionsController['s
 const readNoId = (): Promise<string | undefined> => Promise.resolve(undefined);
 
 /** The target of a session row with what the start needs to know: whether this creds knows the named start. */
-const namedTarget = (open: Window, session: SessionLeaf, named: boolean): SessionTarget | undefined => {
+const namedTarget = (open: Window, session: SessionLeaf, named: NamedStart): SessionTarget | undefined => {
   const target = open.controller.targetOf(session.id);
 
-  return target === undefined ? undefined : { ...target, named };
+  return target === undefined ? undefined : { ...target, named: named.known };
 };
 
 /** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
-function runNode(open: Window, id: string, session: SessionLeaf, named: boolean): Promise<CommandResult> {
+function runNode(open: Window, id: string, session: SessionLeaf, named: NamedStart): Promise<CommandResult> {
   const target = namedTarget(open, session, named);
   if (session.hostMissing) {
     return Promise.resolve({ sentence: noTargetSentence(session), changed: false });
   }
   if (id !== 'coai.attachSession') {
-    return resumeSession(open.client, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(open, result, named));
+    return resumeSession(open.client, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(result, named));
   }
 
   return target === undefined ? Promise.resolve({ sentence: noTargetSentence(session), changed: false }) : attachSession(open.client, target, 'create-or-attach');
@@ -593,7 +594,7 @@ function resumeAll(open: Window, sessions: readonly SessionLeaf[], label: string
 }
 
 /** One session of "resume all": the node's Resume, its terminal tracked and its id kept, without a notice of its own. */
-async function resumeOne(open: Window, session: SessionLeaf, named: boolean): Promise<CommandResult> {
+async function resumeOne(open: Window, session: SessionLeaf, named: NamedStart): Promise<CommandResult> {
   const follow = open.controller.followRow(session.id);
   const result = await runNode(open, 'coai.resumeSession', session, named);
   afterNode(open, session, result, window === open ? follow() : undefined);

@@ -82,29 +82,31 @@ const reachesNamed = (version: string): boolean => {
   return (have[0] - need[0] || have[1] - need[1] || have[2] - need[2]) >= 0;
 };
 
-/** What is said of the program by its version: which one runs, and what to do with it. */
+/** What is said of the program by its version: which one runs, and what to do with it. "The named start" is the way coai gives a new session its own Claude session id and name. */
 const programPart = (version: string | undefined): string => {
   if (version === undefined) {
-    return `The creds MCP program that coai runs (creds-mcp) did not say its version and does not offer it. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
+    return `The creds-mcp program that coai runs did not say its version and does not have the named start. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
   }
   if (reachesNamed(version)) {
-    return `coai runs creds-mcp ${version}, but it does not offer it. coai may still run an older copy, or another creds-mcp is found first: check which creds-mcp is installed`;
+    return `The creds-mcp program that coai runs says it is ${version}, but it does not have the named start. Check that the creds-mcp you updated is the one coai starts`;
   }
 
-  return `coai runs creds-mcp ${version}, which is too old. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
+  return `The creds-mcp program that coai runs is ${version}, which is too old for the named start. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
 };
 
 /**
- * What is said when the creds MCP does not offer the named start (`name`, `sessionId`, `resumeIfSaved`): why the session has no Claude session id, which program to update (the CredsForDevs extension's own
- * version does not matter: creds-mcp is a program of its own), that the window must be reloaded (coai keeps its creds child for the life of the window), and what to do meanwhile. Plain words.
+ * What is said when the creds MCP does not have the named start (`name`, `sessionId`, `resumeIfSaved`), in plain words and in the order the person acts: why the session has no Claude session id and what to do
+ * NOW (one message, before leaving Claude or reloading), then which program to update (the CredsForDevs extension's own version does not matter: creds-mcp is a program of its own) and the reload (coai keeps its
+ * creds child for the life of the window).
  */
 export const updateCredsNamedSentence = (version: string | undefined, noClaudeId: boolean): string =>
   (noClaudeId
-    ? 'This session has no Claude session id, so coai cannot continue its conversation after /exit or a lost connection. '
+    ? 'This session has no Claude session id, so coai cannot continue its conversation after /exit or a lost connection. ' +
+      'Type one message in Claude now, before you leave Claude or reload this window: Claude Code saves a conversation only after its first message. '
     : 'A new session does not get its own Claude session id and name from coai. ') +
   `That needs the "named start" of creds-mcp ${CREDS_NAMED_SINCE.mcp}. ${programPart(version)} ` +
   '(on Windows the creds-mcp.exe of CredsForDevs; in a WSL window also ~/.local/bin/creds-mcp). Updating the CredsForDevs extension alone does not update this program. ' +
-  'Then reload this window. Until then, type one message in Claude before you leave it: Claude Code saves a conversation only after its first message.';
+  'Then reload this window.';
 
 /** The arguments of one session call: texts, and the flat `start` object (assignable to the client's `CredsArgs`). */
 export type SessionCallArgs = Readonly<Record<string, string | Readonly<Record<string, string | boolean>>>>;
