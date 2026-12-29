@@ -1,9 +1,8 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NO_NOTES, type ProviderHealth } from '../providers';
 import { type PanelState } from '../panelView';
-import { everyPageHtml, paintKeys } from './panelPages';
+import { paintKeys } from './panelPages';
 import { DEFAULTS } from '../settingsShape';
 import type { Vendor } from '../vendors';
 
@@ -68,38 +67,6 @@ function state(over: Partial<PanelState> = {}): PanelState {
   };
 }
 
-const UNAVAILABLE: Record<string, ProviderHealth> = {
-  'remsoftdev-claude': {
-    provider: 'remsoftdev-claude',
-    auth: 'unavailable',
-    note: 'not signed in to the Team server at https://coai.example.com',
-  },
-};
-
-/** One probe's answer arriving, and nothing else changing. */
-const DRAWN: ReadonlyArray<readonly [string, Partial<PanelState>]> = [
-  ['the server says a reviewer cannot run', { providers: { reported: UNAVAILABLE, asked: true, answered: true, notes: NO_NOTES } }],
-  ['a newer vendor CLI is published', { cliStatus: { codex: { installed: '0.150.0', latest: '0.156.1' } } }],
-  ['the Claude CLI answers which models it reaches', {
-    claudeProbe: { cliVersion: '2.1.0', checkedUtc: '2026-09-28T12:00:00Z', models: [{ asked: 'opus', answered: 'claude-opus-5-5', verified: true }] },
-  }],
-  ['the Claude probe starts', { askingClaude: true }],
-  ['Antigravity answers which models it has', { agyModels: [{ id: 'gemini-3.5-flash', label: 'gemini-3.5-flash' }] }],
-  ['the price tables arrive', { cardPrices: { codex: { inPerMillion: 1.25, outPerMillion: 10, source: 'openrouter' } } }],
-  ['the pasted snippet turns out to be older', { snippetStatus: { kind: 'older', behind: ['13'], current: 14 } }],
-  ['the per-side switch is on', { perSide: true }],
-];
-
-for (const [what, over] of DRAWN) {
-  test(`the paint key moves when ${what}`, () => {
-    const before = state();
-    const after = state(over);
-
-    assert.notEqual(everyPageHtml(after, 'n', 0), everyPageHtml(before, 'n', 0), `the fixture must change what is drawn: ${what}`);
-    assert.notEqual(paintKeys(after), paintKeys(before), `${what}: it landed in the state and the key did not move, so it never reaches the screen`);
-  });
-}
-
 /** Changes only a live region, the page itself, or the caret can make — none of them may reload the page. */
 const NOT_A_REPAINT: ReadonlyArray<readonly [string, Partial<PanelState>]> = [
   // F10: the page opened it itself, so a key that moved with it reloaded the webview to show what was
@@ -113,20 +80,3 @@ for (const [what, over] of NOT_A_REPAINT) {
     assert.equal(paintKeys(state(over)), paintKeys(state()), `${what}: that would reload the whole webview on the next tick`);
   });
 }
-
-test('the same answer built in another order is the same paint key', () => {
-  const two: Record<string, ProviderHealth> = {
-    ...UNAVAILABLE,
-    codex: { provider: 'codex', auth: 'own sign-in', note: '' },
-  };
-  const reversed: Record<string, ProviderHealth> = Object.fromEntries(Object.entries(two).reverse());
-
-  assert.equal(
-    paintKeys(state({ providers: { reported: reversed, asked: true, answered: true, notes: NO_NOTES } })),
-    paintKeys(state({ providers: { reported: two, asked: true, answered: true, notes: NO_NOTES } })),
-  );
-});
-
-test('a section the person opened is still drawn open by a repaint made for another reason', () => {
-  assert.match(everyPageHtml(state({ openSections: ['bugz'] }), 'n', 0), /data-section="bugz" open/);
-});

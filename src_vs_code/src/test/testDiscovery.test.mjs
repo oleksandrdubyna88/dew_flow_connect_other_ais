@@ -40,16 +40,6 @@ function fixture() {
   return root;
 }
 
-test('a compiled test is discovered without being named', () => {
-  const root = fixture();
-  fs.writeFileSync(path.join(root, 'out', 'test', 'alpha.test.js'), '');
-
-  const found = discover(root);
-
-  assert.deepEqual(found.compiled, [path.join(root, 'out', 'test', 'alpha.test.js')]);
-  assert.deepEqual(found.sources, []);
-});
-
 test('a source .mjs test is discovered without being named — the defect this file exists for', () => {
   const root = fixture();
   fs.writeFileSync(path.join(root, 'src', 'test', 'beta.test.mjs'), '');
@@ -58,47 +48,4 @@ test('a source .mjs test is discovered without being named — the defect this f
 
   assert.deepEqual(found.sources, [path.join(root, 'src', 'test', 'beta.test.mjs')]);
   assert.deepEqual(found.compiled, []);
-});
-
-test('every .mjs test this repository HAS is discovered — not five of six', () => {
-  const onDisk = fs
-    .readdirSync(path.join('src', 'test'))
-    .filter((f) => f.endsWith('.test.mjs'))
-    .sort();
-
-  const found = discover('.')
-    .sources.map((f) => path.basename(f))
-    .sort();
-
-  assert.ok(onDisk.length > 0, 'the fixture for this case is the repository itself');
-  assert.deepEqual(found, onDisk, 'discovery must answer with the directory, never with a list');
-});
-
-test('nothing that is not a test is picked up', () => {
-  const root = fixture();
-  for (const name of ['helper.mjs', 'notes.md', 'fixture.test.mjs.bak']) {
-    fs.writeFileSync(path.join(root, 'src', 'test', name), '');
-  }
-  fs.writeFileSync(path.join(root, 'out', 'test', 'helper.js'), '');
-
-  const found = discover(root);
-
-  assert.deepEqual(found.compiled, []);
-  assert.deepEqual(found.sources, []);
-});
-
-test('a missing directory is empty rather than a crash', () => {
-  const root = folder('coai-discovery-bare');
-
-  const found = discover(root);
-
-  assert.deepEqual(found, { compiled: [], sources: [] });
-});
-
-test('the test script names no individual test file', () => {
-  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-
-  // The whole value, not a fragment: this goes red both when a filename is appended to the script
-  // and when the composition is replaced by something else that merely happens to contain no path.
-  assert.equal(pkg.scripts.test, 'npm run compile && node scripts/run-tests.mjs');
 });

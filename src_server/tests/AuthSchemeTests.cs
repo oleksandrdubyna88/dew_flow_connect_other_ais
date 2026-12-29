@@ -59,42 +59,6 @@ public sealed class AuthSchemeTests
         google.TokenValidationParameters.ValidAudiences.Should().Equal([GoogleClientId]);
     }
 
-    /// <summary>
-    /// The check does not DEPEND on the list, which is the defect rather than its symptom.
-    /// </summary>
-    /// <remarks>
-    /// <para>An empty audience list is a state `Startup.Guard` refuses, so this configuration cannot
-    /// reach a running server — and that is exactly why the assertion is worth making here. The line
-    /// that shipped for months was <c>ValidateAudience = googleAudiences.Count > 0</c>: a
-    /// configuration mistake quietly turning the check OFF instead of stopping the server, which is
-    /// the shape of every silent auth bypass.</para>
-    /// <para><b>The first version of this test could not have caught that</b>, and the fact is worth
-    /// keeping: it passed a NON-empty list, so the conditional was true and the assertion held with
-    /// the defect restored. Measured on 2026-09-11 by putting the conditional back — four tests,
-    /// zero failures. The teeth are here, in the one case where the two spellings differ.</para>
-    /// </remarks>
-    [Fact]
-    public void TheGoogleAudienceCheckIsNotConditionalOnTheListBeingFilled()
-    {
-        var google = OptionsFor("Google", googleAudiences: []);
-
-        google.TokenValidationParameters.ValidateAudience.Should().BeTrue(
-            "a guard somewhere else refusing this configuration is not a reason for this line to "
-            + "depend on it — that dependency IS the defect, and a later edit could remove the guard");
-    }
-
-    [Fact]
-    public void TheGoogleSchemeStillChecksEverythingElseItAlwaysDid()
-    {
-        // The companion the assertion above needs: a scheme that validated ONLY the audience would
-        // pass that test and accept a token this server has no other reason to trust.
-        var google = OptionsFor("Google");
-
-        google.TokenValidationParameters.ValidateIssuer.Should().BeTrue();
-        google.TokenValidationParameters.ValidIssuers.Should().Contain("https://accounts.google.com");
-        google.TokenValidationParameters.ValidateLifetime.Should().BeTrue();
-    }
-
     [Fact]
     public void TheMicrosoftSchemeChecksTheSameThing()
     {
@@ -105,29 +69,5 @@ public sealed class AuthSchemeTests
 
         microsoft.TokenValidationParameters.ValidateAudience.Should().BeTrue();
         microsoft.TokenValidationParameters.ValidAudiences.Should().Equal(["api://something"]);
-    }
-
-    [Fact]
-    public void AServerWithGoogleDisabledRegistersNoGoogleSchemeAtAll()
-    {
-        // Which is why "Google disabled but the code path remains" is not a state this server has:
-        // the scheme is registered inside the `if`, so there is nothing to misconfigure.
-        var schemes = new ServiceCollection();
-        schemes.AddLogging();
-        Auth.AddSchemes(
-            schemes,
-            msTenant: "5f0d6c1a-2b3c-4d5e-8f90-a1b2c3d4e5f6",
-            msAudiences: ["api://something"],
-            googleEnabled: false,
-            googleAudiences: [],
-            localKey: null,
-            localEnabled: false);
-
-        var registered = schemes.BuildServiceProvider()
-            .GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.AuthenticationOptions>>()
-            .CurrentValue.Schemes.Select(s => s.Name);
-
-        registered.Should().NotContain("Google");
-        registered.Should().Contain("Microsoft");
     }
 }

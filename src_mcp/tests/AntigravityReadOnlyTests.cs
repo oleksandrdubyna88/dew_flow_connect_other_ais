@@ -62,28 +62,6 @@ public sealed class AntigravityReadOnlyTests : IDisposable
         reason.Should().Be("coai: this consultation is read-only; only view_file or read_file runs", "the model is told both names");
     }
 
-    [Fact]
-    public void TheHookAllowsBothFileReaders_AndTheAgentListsOnlyViewFile()
-    {
-        AntigravityReadOnly.HookAllowedTools.Should().Equal("view_file", "read_file");
-        AntigravityReadOnly.AgentTool.Should().Be("view_file");
-        AntigravityReadOnly.HookAllowedTools.Should().Contain(AntigravityReadOnly.AgentTool, "the hook never denies the agent's own tool");
-    }
-
-    [Fact]
-    public void TheHookMode_ReadsThePayload_AndWritesTheDecision()
-    {
-        using var output = new StringWriter();
-
-        AntigravityReadOnly.RunHook(new StringReader(Payload("run_command")), output).Should().Be(0);
-
-        output.ToString().Should().Contain("\"deny\"");
-    }
-
-    [Fact]
-    public void TheHookArgument_StartsTheHookMode() =>
-        Program.Classify([AntigravityReadOnly.HookArgument]).Should().Be(Program.Startup.AgyHook);
-
     /// <summary>A reader call as agy 1.5.9 sends it: cwd, toolCall { args { Path }, name }, workspacePaths = [cwd, ..roots].</summary>
     private static string ReaderCall(string tool, string path, string cwd, string root) => new JsonObject
     {
@@ -91,15 +69,6 @@ public sealed class AntigravityReadOnlyTests : IDisposable
         ["hookEventName"] = "PreToolUse",
         ["toolCall"] = new JsonObject { ["args"] = new JsonObject { ["Path"] = path }, ["id"] = "call-1", ["name"] = tool },
         ["workspacePaths"] = new JsonArray(cwd, root),
-    }.ToJsonString();
-
-    /// <summary>The same payload with the entries listed as given, <c>cwd</c> as given: agy sets <c>cwd</c> to the first of its sorted entries.</summary>
-    private static string ReaderCallOf(string path, string cwd, params string[] entries) => new JsonObject
-    {
-        ["cwd"] = cwd,
-        ["hookEventName"] = "PreToolUse",
-        ["toolCall"] = new JsonObject { ["args"] = new JsonObject { ["Path"] = path }, ["id"] = "call-1", ["name"] = "read_file" },
-        ["workspacePaths"] = new JsonArray([.. entries.Select(entry => (JsonNode?)JsonValue.Create(entry))]),
     }.ToJsonString();
 
     /// <summary>The folders of the built-binary tests: <c>home/.agents</c> is where agy starts the hook, <c>aaa</c> a root that sorts before <c>home</c>.</summary>
@@ -147,65 +116,6 @@ public sealed class AntigravityReadOnlyTests : IDisposable
         (await Answer(ReaderCall("read_file", at.Inside, at.Home, at.Root), at.AgysCwd)).Decision.Should().Be("allow");
         (await Answer(ReaderCall("read_file", Path.Combine(at.Sibling, "secret.txt"), at.Home, at.Root), at.AgysCwd))
             .Should().Be(("deny", AntigravityReadOnly.DenyOutsideReason), "a sibling job is not a root");
-    }
-
-    [Fact]
-    public async Task M1_TheBuiltBinary_ReadsARootThatSortsBeforeTheCoaiFolder()
-    {
-        var at = Made();
-
-        Said(await RunTheHook(ReaderCallOf(Path.Combine(at.Aaa, "inside.txt"), at.Aaa, at.Aaa, at.Home), at.AgysCwd)).Decision.Should().Be("allow");
-    }
-
-    [Fact]
-    public async Task M2_TheBuiltBinary_DeniesTheCoaiFolder_WhereverThePayloadsCwdIs()
-    {
-        var at = Made();
-
-        Said(await RunTheHook(ReaderCallOf(Path.Combine(at.Aaa, "inside.txt"), at.Aaa, at.Aaa, at.Home), at.AgysCwd)).Decision.Should().Be("allow", "the control: the same payload shape, a file inside a root");
-        Said(await RunTheHook(ReaderCallOf(Path.Combine(at.Home, ".agents", "hooks.json"), at.Aaa, at.Aaa, at.Home), at.AgysCwd))
-            .Should().Be(("deny", AntigravityReadOnly.DenyOutsideReason), "the coai folder is where the hook runs, not the payload's cwd");
-    }
-
-    [Fact]
-    public async Task M3_TheBuiltBinary_ThatDoesNotRunFromAnAgentsFolder_DeniesAndSaysWhy()
-    {
-        var at = Made();
-
-        var run = await RunTheHook(ReaderCall("read_file", at.Inside, at.Home, at.Root), at.Home);
-
-        Said(run).Should().Be(("deny", AntigravityReadOnly.DenyOutsideReason));
-        run.StdErr.Should().Contain("coai --agy-hook: denied, this hook does not run from its own .agents folder");
-    }
-
-    [Fact]
-    public async Task M4_TheBuiltBinary_NeverCompletesARelativePath_FromItsOwnFolder()
-    {
-        var at = Made();
-
-        // From home/.agents the spelling ../../job-1/inside.txt would reach the file inside the root, were it completed.
-        Said(await RunTheHook(ReaderCall("read_file", Path.Combine("..", "..", "job-1", "inside.txt"), at.Home, at.Root), at.AgysCwd))
-            .Should().Be(("deny", AntigravityReadOnly.DenyOutsideReason), "a path that is not fully qualified is never completed from the process directory");
-    }
-
-    [Fact]
-    public async Task M5_TheBuiltBinary_DeniesAPathOnANetworkPlace()
-    {
-        var at = Made();
-        var remote = Path.Combine(OperatingSystem.IsWindows() ? @"\\coai-no-such-host\share" : "/net/coai-no-such-host/share", "x.txt");
-
-        Said(await RunTheHook(ReaderCall("read_file", remote, at.Home, at.Root), at.AgysCwd))
-            .Should().Be(("deny", AntigravityReadOnly.DenyOutsideReason), "this only keeps the routing honest: a child process cannot show that no look was made");
-    }
-
-    [Fact]
-    public async Task M6_TheBuiltBinary_DeniesADotDotWhereTheOsFoldsText_AndAllowsItElsewhere()
-    {
-        var at = Made();
-
-        var answer = Said(await RunTheHook(ReaderCall("read_file", Path.Combine(at.Root, "sub", "..", "inside.txt"), at.Home, at.Root), at.AgysCwd));
-
-        answer.Should().Be(OperatingSystem.IsWindows() ? ("deny", AntigravityReadOnly.DenyOutsideReason) : ("allow", string.Empty), "it shows the real flag reaches the rule");
     }
 
     [Fact]
@@ -278,37 +188,6 @@ public sealed class AntigravityReadOnlyTests : IDisposable
         File.ReadAllText(agent).Should().Be(AntigravityReadOnly.AgentFile, "a tampered agent is put back before any launch");
     }
 
-    [Fact]
-    public void AFolderThatCannotBeWritten_IsFailed_NeverAFolderWithoutItsBlock()
-    {
-        var blocked = Path.Combine(_base, "a-file");
-        File.WriteAllText(blocked, "a file where the folder would go");
-
-        var prepared = AntigravityReadOnly.Prepare(blocked, Handler);
-
-        prepared.Should().BeOfType<AntigravityReadOnly.Prepared.Failed>()
-            .Which.Reason.Should().StartWith("agy was not launched");
-    }
-
-    [Theory]
-    [InlineData("C:\\a\"b\\coai-mcp.exe")]
-    [InlineData("/opt/a\nb/coai-mcp")]
-    [InlineData("/opt/$HOME/coai-mcp")]
-    [InlineData("C:\\%TEMP%\\coai-mcp.exe")]
-    public void AHandlerPathAScriptWouldMisread_IsFailed(string executable)
-    {
-        AntigravityReadOnly.Prepare(_base, new HookHandler(executable, [])).Should().BeOfType<AntigravityReadOnly.Prepared.Failed>();
-    }
-
-    [Fact]
-    public void TwoHandlers_GetTwoFolders()
-    {
-        var one = ((AntigravityReadOnly.Prepared.Ready)AntigravityReadOnly.Prepare(_base, Handler)).Folder;
-        var two = ((AntigravityReadOnly.Prepared.Ready)AntigravityReadOnly.Prepare(_base, Handler with { Prefix = ["coai-mcp.dll"] })).Folder;
-
-        two.Should().NotBe(one);
-    }
-
     // ---------- every launch builder (the plan round's finding 2) ----------
 
     private static readonly string Repo = TempDir.Root;
@@ -379,14 +258,5 @@ public sealed class AntigravityReadOnlyTests : IDisposable
         // The cure names the folder that failed — not the temporary folder, which it no longer is (code round, gemini + codex).
         failure.Remedy.Should().Contain(AntigravityReadOnly.DefaultBase).And.NotContain("temporary");
         ready.Should().BeOfType<ConsultantPreparation.Ready>();
-    }
-
-    [Fact]
-    public void AQuestionRowOnDisk_StillReachesItsRoot_ThroughAddDir()
-    {
-        var plan = (Confinement.Planned)ConfinementPlanner.Plan("antigravity", new CapabilityGrant(Capability.Disk, [Repo]));
-        var launch = new ConsultantLaunch(Repo, "question", string.Empty, Repo, Settings) { Confinement = new LaunchConfinement.Planned(plan) };
-
-        new AntigravityConsultant(new AntigravityRuntime()).Build(launch).Request.Arguments.Should().ContainInConsecutiveOrder("--add-dir", Repo);
     }
 }

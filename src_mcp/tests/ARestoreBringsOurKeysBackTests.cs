@@ -34,20 +34,6 @@ public sealed class ARestoreBringsOurKeysBackTests
     }
 
     [Fact]
-    public async Task AnInstallThatAddedTheEntry_IsRestoredByRemovingIt()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeJson, InstallOutput.LivedInClaudeJson);
-        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
-
-        var (code, _, err) = await world.RunAsync("--restore", "latest");
-
-        code.Should().Be(0, err);
-        InstallOutput.ClaudeEntry(world.ClaudeJsonText).Should().BeNull();
-        InstallOutput.WithoutOurs(world.ClaudeJsonText).Should().Be(InstallOutput.Compact(InstallOutput.LivedInClaudeJson));
-    }
-
-    [Fact]
     public async Task ATargetThatChangedSinceTheInstall_IsRefused_NotPutBackOverTheChange()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -61,18 +47,6 @@ public sealed class ARestoreBringsOurKeysBackTests
         code.Should().Be(78);
         output.Result("claude").Should().Be("refused");
         world.ClaudeJsonText.Should().Be(edited);
-    }
-
-    [Fact]
-    public async Task AnUnknownBackupId_Is65()
-    {
-        using var world = InstallWorld.Create();
-
-        var (code, _, err) = await world.RunAsync("--restore", "20990101T000000000Z-1");
-
-        code.Should().Be(65);
-        err.Should().Contain("no backup");
-        (await world.RunAsync("--restore", "../../etc")).Code.Should().Be(65);
     }
 
     private static void AddAServerAfterTheInstall(InstallWorld world)

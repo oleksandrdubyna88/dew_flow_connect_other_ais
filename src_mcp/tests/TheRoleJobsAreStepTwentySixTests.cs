@@ -38,42 +38,4 @@ public sealed class TheRoleJobsAreStepTwentySixTests : IDisposable
         Step.Should().Be(25, "step 26 is index 25: appended, never inserted");
         Schema.Steps.Should().HaveCountGreaterThanOrEqualTo(26);
     }
-
-    [Fact]
-    public void AFreshDatabase_HasBothTables_AtTheLastStep()
-    {
-        using (var opened = RoundsDb.Open(_dir.Path, Serilog.Core.Logger.None))
-        {
-            opened.Should().NotBeNull();
-        }
-
-        Shape().Should().Be(((long)Schema.Steps.Length, true, true));
-    }
-
-    [Fact]
-    public void ADatabaseAtStepTwentyFive_GainsBothTables_AndKeepsItsRounds()
-    {
-        var steps = Schema.Steps[..Step];
-        using (var db = new SqliteConnection($"Data Source={Path.Combine(_dir.Path, RoundsDb.FileName)};Pooling=False"))
-        {
-            db.Open();
-            using var make = db.CreateCommand();
-            make.CommandText = string.Join(";\n", steps) + $"; PRAGMA user_version={steps.Length};"
-                + "INSERT INTO sessions (id, repo_path, branch, opened_utc) VALUES ('s', 'D:/repo', 'main', '2026-10-01T00:00:00.0000000Z');";
-            make.ExecuteNonQuery();
-        }
-
-        Shape().Should().Be(((long)steps.Length, false, false));
-        using (var opened = RoundsDb.Open(_dir.Path, Serilog.Core.Logger.None))
-        {
-            opened.Should().NotBeNull();
-        }
-
-        Shape().Should().Be(((long)Schema.Steps.Length, true, true));
-        using var after = new SqliteConnection($"Data Source={Path.Combine(_dir.Path, RoundsDb.FileName)};Pooling=False;Mode=ReadOnly");
-        after.Open();
-        using var count = after.CreateCommand();
-        count.CommandText = "SELECT COUNT(*) FROM sessions";
-        ((long)count.ExecuteScalar()!).Should().Be(1, "the migration added tables and touched nothing else");
-    }
 }

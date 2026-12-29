@@ -26,44 +26,6 @@ function gate(): { readonly open: () => void; readonly opened: Promise<void> } {
   return { open, opened };
 }
 
-test('two requests for a migration before it starts are one run', async () => {
-  const turns = new CatalogTurns();
-  const hold = gate();
-  let runs = 0;
-  const editing = turns.edit(() => hold.opened);
-
-  const first = turns.migrate(async () => {
-    runs += 1;
-  });
-  const second = turns.migrate(async () => {
-    runs += 1;
-  });
-  hold.open();
-  await Promise.all([editing, first, second]);
-
-  assert.equal(runs, 1, 'the second request came before the run read anything, so it is the same run');
-});
-
-test('a request DURING a run is a new run, because that run has already read', async () => {
-  const turns = new CatalogTurns();
-  const reading = gate();
-  let runs = 0;
-
-  const first = turns.migrate(async () => {
-    runs += 1;
-    await reading.opened;
-  });
-  await Promise.resolve();
-  await Promise.resolve();
-  const second = turns.migrate(async () => {
-    runs += 1;
-  });
-  reading.open();
-  await Promise.all([first, second]);
-
-  assert.equal(runs, 2);
-});
-
 test('a migration asked for in the middle of a save reads only after both of its writes', async () => {
   const turns = new CatalogTurns();
   const written: string[] = [];

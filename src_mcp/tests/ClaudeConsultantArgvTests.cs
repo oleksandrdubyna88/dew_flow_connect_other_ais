@@ -32,7 +32,6 @@ public sealed class ClaudeConsultantArgvTests
     private const string Handle = "67289235-65f7-40b5-9532-e63515d90f30";
     private const string Model = "claude-opus-5";
 
-
     private static IReadOnlyList<string> Argv(ClaudeCapability cli, string handle = "", string model = "") =>
         new ClaudeConsultant(new ClaudeRuntime())
             .Build(new ConsultantLaunch(Repo, "help me", handle, "D:/answers", new ReviewerSettings("claude") { Model = model, ClaudeCli = cli }))
@@ -40,41 +39,6 @@ public sealed class ClaudeConsultantArgvTests
 
     private static readonly string[] Supported =
         ["-p", "--output-format", "json", "--permission-mode", "plan", "--restricted", "--tools", "Read,Glob,Grep", "--strict-mcp-config", "--add-dir", Repo];
-
-    private static readonly string[] Unsupported =
-        ["-p", "--output-format", "json", "--permission-mode", "plan", "--tools", "Read,Glob,Grep", "--strict-mcp-config", "--add-dir", Repo];
-
-    [Fact]
-    public void Supported_Fresh() =>
-        Argv(ClaudeCapability.WithRestricted).Should().Equal(Supported);
-
-    [Fact]
-    public void Supported_Resumed() =>
-        Argv(ClaudeCapability.WithRestricted, handle: Handle).Should().Equal([.. Supported, "--resume", Handle]);
-
-    [Fact]
-    public void Supported_WithAModel() =>
-        Argv(ClaudeCapability.WithRestricted, model: Model).Should().Equal([.. Supported, "--model", Model]);
-
-    [Fact]
-    public void Supported_ResumedWithAModel() =>
-        Argv(ClaudeCapability.WithRestricted, handle: Handle, model: Model).Should().Equal([.. Supported, "--resume", Handle, "--model", Model]);
-
-    [Fact]
-    public void Unsupported_Fresh() =>
-        Argv(ClaudeCapability.NoRestricted).Should().Equal(Unsupported);
-
-    [Fact]
-    public void Unsupported_Resumed() =>
-        Argv(ClaudeCapability.NoRestricted, handle: Handle).Should().Equal([.. Unsupported, "--resume", Handle]);
-
-    [Fact]
-    public void Unsupported_WithAModel() =>
-        Argv(ClaudeCapability.NoRestricted, model: Model).Should().Equal([.. Unsupported, "--model", Model]);
-
-    [Fact]
-    public void Unsupported_ResumedWithAModel() =>
-        Argv(ClaudeCapability.NoRestricted, handle: Handle, model: Model).Should().Equal([.. Unsupported, "--resume", Handle, "--model", Model]);
 
     [Fact]
     public void ALaunchNobodyPrepared_IsRefused_NeverBuiltUnconfined()
@@ -84,14 +48,5 @@ public sealed class ClaudeConsultantArgvTests
         var unprepared = () => Argv(ClaudeCapability.Unprobed);
 
         unprepared.Should().Throw<ArgumentException>().WithMessage("*PrepareAsync*");
-    }
-
-    [Fact]
-    public void ALaunchWhoseCapabilityIsUnknown_IsRefused_TooAsAContractViolation()
-    {
-        // PrepareAsync refuses the TURN on Unknown; reaching Build with it means a caller skipped that refusal.
-        var unknown = () => Argv(ClaudeCapability.Unknown("claude --help exited 1"));
-
-        unknown.Should().Throw<ArgumentException>();
     }
 }

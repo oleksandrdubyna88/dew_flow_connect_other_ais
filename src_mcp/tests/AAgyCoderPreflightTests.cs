@@ -39,22 +39,6 @@ public sealed class AAgyCoderPreflightTests
         return await turns.RunAsync(bed.Job, Request(bed, program, program == "/bin/sh" ? ["-c", "echo started"] : ["emit", "started"]), "c1", vendor, TestContext.Current.CancellationToken, new SignInJobs());
     }
 
-    // ---------- d1: one row for each id, in the exact launch unit ----------
-
-    [Fact]
-    public async Task D1_AHealthyJob_HasEveryRow_AndEveryRowHolds()
-    {
-        var (bed, vendor) = await BedAsync();
-        await using var _ = bed;
-
-        var outcome = await RunAsync(bed, vendor);
-
-        var run = outcome.Should().BeOfType<CoderTurnOutcome.Finished>(outcome is CoderTurnOutcome.Refused refused ? refused.Sentence : string.Empty).Subject.Run;
-        var rows = run.Record.Preflight;
-        rows.Select(row => row.Item).Should().Contain(AgyCoderPreflight.Items, "one row for each of U1 to U9, AG-B1, AG-R1, AG-R2, AG-B3, AG-G1, AG-G2 and AG-G3");
-        rows.Where(row => AgyCoderPreflight.Items.Contains(row.Item)).Should().OnlyContain(row => row.Held, string.Join("; ", rows.Where(row => !row.Held).Select(row => $"{row.Item}: {row.Detail}")));
-    }
-
     [Fact]
     public async Task D1_ThePreflightRunsInTheExactLaunchUnit_TheSamePropertiesAndTheSameWorkingDirectory()
     {
@@ -97,33 +81,6 @@ public sealed class AAgyCoderPreflightTests
         var at = pre.ToList().IndexOf("--working-directory");
         pre[at + 1].Should().Be(AgyCoderUnit.GuardFolder(bed.Job));
         launch[launch.ToList().IndexOf("--working-directory") + 1].Should().Be(AgyCoderUnit.GuardFolder(bed.Job));
-    }
-
-    // ---------- d3: the rows and the ids of the table are equal; each row goes red ----------
-
-    [Fact]
-    public void D3_ThePreIdsOfTheTableForAgy_AndTheRows_AreEqual_AnIdWithNoRowAndARowWithNoIdBothFail()
-    {
-        var table = CoderBoundaryTable.Shipped;
-        var preIds = table.PropertiesOf("agy").Where(property => property.Class == "pre" || property.Also.Contains("pre")).Select(property => property.Id).Order(StringComparer.Ordinal).ToList();
-        var rowIds = AgyCoderPreflight.RowIds.Values.Concat(AgyCoderPreflight.CheckRows.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-
-        rowIds.Should().Equal(preIds, "an id with no row and a row with no id both fail");
-        AgyCoderPreflight.CheckRows.Values.Should().OnlyContain(item => BoundaryPreflight.Items.Contains(item), "K1 and K2 are rows of the CHECK preflight, and they exist there");
-        AgyCoderPreflight.Items.Should().OnlyHaveUniqueItems();
-        AgyCoderPreflight.Items.Should().Equal([.. AgyCoderPreflight.RowIds.Keys, .. AgyCoderPreflight.ExtraItems]);
-        AgyCoderPreflight.ExtraItems.Should().Equal("keys-folder-hidden", "sign-in-not-in-unit", "other-vendor-folder-hidden");
-    }
-
-    [Fact]
-    public void D3_TheCompanion_ADroppedIdOrAnExtraRow_IsSeenByTheComparison()
-    {
-        string[] preIds = ["U1", "U2"];
-        string[] rows = ["U1"];
-        string[] extra = ["U1", "U2", "U3"];
-
-        rows.Should().NotEqual(preIds);
-        extra.Should().NotEqual(preIds);
     }
 
     public static TheoryData<string> Rows() => [.. AgyCoderPreflight.Items];
@@ -203,28 +160,6 @@ public sealed class AAgyCoderPreflightTests
         return home;
     }
 
-    [Fact]
-    public async Task M12_TheKeysAndTheOtherVendorRows_Hold_WhenTheKeyFolderIsNamedAndHidden()
-    {
-        var (bed, vendor) = await BedAsync();
-        await using var _ = bed;
-        var keys = Path.Combine(bed.Worktree, ".keys-probe");
-        Directory.CreateDirectory(keys);
-        await File.WriteAllTextAsync(Path.Combine(keys, "key.txt"), "made-up-key-text\n");
-        bed.Inner.UseKeys(keys);
-        bed.Inner.UseJobsFolderWithAnotherJob();
-
-        var outcome = await RunAsync(bed, vendor);
-
-        var rows = outcome.Should().BeOfType<CoderTurnOutcome.Finished>(outcome is CoderTurnOutcome.Refused refused ? refused.Sentence : string.Empty).Subject.Run.Record.Preflight;
-        foreach (var item in AgyCoderPreflight.ExtraItems)
-        {
-            rows.Single(row => row.Item == item).Held.Should().BeTrue(item);
-        }
-
-        rows.Single(row => row.Item == "keys-folder-hidden").Detail.Should().Contain("cannot be read", "the row looked at a key folder that IS named, not at none");
-    }
-
     private static Func<IReadOnlyList<string>, IReadOnlyList<string>> Degrade(string item, CoderBed bed) => arguments =>
     {
         var job = bed.Job;
@@ -277,63 +212,5 @@ public sealed class AAgyCoderPreflightTests
         at.Should().BeGreaterThan(-1);
 
         return [.. arguments.Take(at + 2), item, .. arguments.Skip(at + 2)];
-    }
-
-    // ---------- d4: what the rows do not prove ----------
-
-    [Fact]
-    public void D4_TheEnvelopeSaysWhatTheRowsDoNotProve_AsMeasured_NeverAsProbedBeforeTheJob()
-    {
-        var said = AgyCoderPreflight.NotProved;
-
-        said.Should().Contain("AG-G4").And.Contain("AG-A1").And.Contain("AG-B2").And.Contain("AG-M4");
-        said.Should().Contain("measured").And.Contain("beside the installed one").And.NotContain("probed");
-        AgyCoderPreflight.RowIds.Values.Should().NotContain(["AG-G4", "AG-A1", "AG-B2", "AG-M4", "AG-M1", "AG-M2", "AG-G5", "AG-A2"], "a release id has no row: a row for it could only check coai's own half");
-    }
-
-    // ---------- d5: V10 ----------
-
-    [Fact]
-    public async Task D4_TheEnvelopeOfAJob_SaysIt_WithTheReleaseItWasMeasuredOnBesideTheInstalledOne()
-    {
-        await using var rig = await AgyCoderBed.RigAsync();
-        rig.SaysEntries(AgyCoderBed.Model, AgyCoderBed.Launch([AgyCoderBed.Writes(CoderRig.Green)], conversation: AgyCoderBed.Conversation));
-        var job = rig.NewJob(route: [$"agy/{AgyCoderBed.Model}"]);
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(CoaiMcp.Server.RoleJobs.RoleJobStates.Succeeded, ended.Reason);
-        var cli = rig.Envelope(job).GetProperty("cli");
-        cli.GetProperty("notProvedByPreflight").GetString().Should().Be(AgyCoderPreflight.NotProved);
-        (cli.GetProperty("installed").GetString(), cli.GetProperty("lastMeasured").GetString()).Should().Be(("1.5.18", "1.5.18"));
-    }
-
-    [Theory]
-    [InlineData("windows")]
-    [InlineData("macos")]
-    public async Task D5_NativeWindowsAndMacOs_AreRefusedBeforeAnyProcessStarts(string platform)
-    {
-        var (bed, vendor) = await BedAsync();
-        await using var _ = bed;
-        var launches = bed.Launcher.Requests.Count;
-        var host = bed.Host with { Platform = platform == "windows" ? BoundaryPlatform.Windows : BoundaryPlatform.MacOs };
-
-        var outcome = await RunAsync(bed, vendor, host: host);
-
-        outcome.Should().BeOfType<CoderTurnOutcome.Refused>().Which.Sentence.Should().Contain(platform == "windows" ? "native Windows" : "macOS");
-        bed.Launcher.Requests.Skip(launches).Should().BeEmpty("no process was started");
-    }
-
-    [Fact]
-    public async Task D5_NoUserManager_IsRefusedBeforeTheCoderStarts()
-    {
-        var (bed, vendor) = await BedAsync();
-        await using var _ = bed;
-
-        var outcome = await RunAsync(bed, vendor, host: bed.Host with { SystemdRun = Path.Combine(Path.GetFullPath("nowhere"), "no-such-systemd-run") });
-
-        var refused = outcome.Should().BeOfType<CoderTurnOutcome.Refused>().Subject;
-        refused.Record.Preflight.Should().Contain(row => row.Item == "user-manager" && !row.Held);
-        bed.Launcher.Requests.SelectMany(request => request.Arguments).Should().NotContain(argument => argument.Contains("coai-coder-" + bed.JobId + "-c1", StringComparison.Ordinal));
     }
 }

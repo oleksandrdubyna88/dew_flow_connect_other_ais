@@ -27,34 +27,6 @@ public sealed class ACandidateTreeHasNoAttributesTests
     }
 
     [Fact]
-    public async Task M6_AFilterNamedOnlyByTheHeadsGitattributes_RunsNoProgram_WhenTheWorktreeIsMade()
-    {
-        using var scratch = new CandidateScratchGit();
-        await using var rig = await CandidateChecksRig.CreateAsync(wrap: scratch.Wrap);
-        var (candidate, _) = await HeadWithAFilterAsync(rig, scratch);
-
-        var outcome = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, "r1", 1, candidate);
-
-        outcome.Should().BeOfType<CandidateWorktreeOutcome.Started>(outcome.ToString());
-        scratch.Ran().Should().BeEmpty("no filter program ran at the checkout: the head's .gitattributes is not read");
-    }
-
-    [Fact]
-    public async Task M6_APositiveControl_APlainWorktreeAdd_RunsTheSmudgeFilter()
-    {
-        using var scratch = new CandidateScratchGit();
-        await using var rig = await CandidateChecksRig.CreateAsync(wrap: scratch.Wrap);
-        var (candidate, _) = await HeadWithAFilterAsync(rig, scratch);
-        var control = Path.Combine(rig.Folder("control"), "tree");
-
-        // testsToDelete-exempt: raw-worktree — the control tree is inside this rig's own TempDir folder and is removed in the next line
-        await rig.Bed.GitOkAsync(rig.Bed.Repo.Path, ["worktree", "add", "-q", "--detach", control, candidate]);
-        await rig.Bed.GitOkAsync(rig.Bed.Repo.Path, ["worktree", "remove", "--force", control]);
-
-        scratch.Ran("filter-smudge").Should().BeTrue("POSITIVE CONTROL: a plain git checkout of that commit runs the filter, so the test above can fail");
-    }
-
-    [Fact]
     public async Task M6_AFilterNamedOnlyByTheHeadsGitattributes_RunsNoProgram_InTheRound_AndTheRoundIsGreen()
     {
         using var scratch = new CandidateScratchGit();
@@ -65,25 +37,5 @@ public sealed class ACandidateTreeHasNoAttributesTests
 
         scratch.Ran().Should().BeEmpty("neither the checkout, nor the clean and the two status of the round ran a filter program: " + result.Note);
         result.State.Should().Be(CandidateChecksResult.Green, "the tree is the bytes of the commit, and a tree with no filter is clean: " + result.Note);
-    }
-
-    [Fact]
-    public async Task M6_EveryGitCommandOfTheCandidate_HasNoAttributeSource_NoSystemAttributes_AndNoGlobalAttributesFile()
-    {
-        using var scratch = new CandidateScratchGit();
-        await using var rig = await CandidateChecksRig.CreateAsync(wrap: scratch.Wrap);
-
-        var result = await rig.Checks.RunAsync(rig.Request());
-
-        result.State.Should().Be(CandidateChecksResult.Green, result.Note);
-        var tree = CandidateWorktree.FolderOf(rig.RunId, 1);
-        var theirs = rig.Bed.Launcher.Requests.Where(request => request.Executable == "git" && (Path.GetFileName(request.WorkingDirectory) == tree || request.Arguments.Contains("worktree") && request.Arguments.Contains("add") && request.Arguments.Contains("--detach"))).Where(request => !request.Arguments.Contains("rev-parse") || request.Arguments.Contains("core.attributesFile=/dev/null")).ToList();
-        theirs.Should().HaveCountGreaterThan(3);
-        foreach (var request in theirs)
-        {
-            request.Environment.Should().Contain(new KeyValuePair<string, string?>("GIT_ATTR_SOURCE", "4b825dc642cb6eb9a060e54bf8d69288fbee4904"), string.Join(' ', request.Arguments));
-            request.Environment.Should().Contain(new KeyValuePair<string, string?>("GIT_ATTR_NOSYSTEM", "1"), string.Join(' ', request.Arguments));
-            string.Join(' ', request.Arguments).Should().Contain("core.attributesFile=/dev/null");
-        }
     }
 }

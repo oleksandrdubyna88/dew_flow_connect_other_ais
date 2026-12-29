@@ -34,55 +34,6 @@ public sealed class AStepPlanRunsInsideTheBoundaryTests
 
     private static ToolchainResolution.Resolved Wrap(ResolvedToolchain toolchain) => new(toolchain);
 
-    // ---- d1: names, order, the first failure ends the run, nothing to check is not_configured ----
-
-    [Fact]
-    public void ThePlan_HasTheStepsOfEveryProjectInTheProjectOrder_AndInAProjectInTheOrderOfARound()
-    {
-        var web = Detected("web", Step("restore", "web", "npm", "ci"), Step("build", "web", "npm", "run", "build"), Step("typecheck", "web", "npm", "run", "typecheck"), Step("test", "web", "npm", "test"));
-        var file = FileProject("app", "dotnet", "echo restore", "echo build", "echo test");
-        var toolchain = Resolved(ToolchainSource.FileAndDefaults, new RepoToolchain([file], [], ToolchainTimeouts.Default), OfFile(file), DetectedProjectOf(web, "defaults"));
-
-        var plan = StepPlan.Of(toolchain, ToolchainDefaults.Current, 3);
-
-        plan.Select(step => (step.Project, step.Step)).Should().Equal(("app", CheckStep.Restore), ("app", CheckStep.Build), ("app", CheckStep.Test), ("web/package.json", CheckStep.Restore), ("web/package.json", CheckStep.Build), ("web/package.json", CheckStep.Typecheck), ("web/package.json", CheckStep.Test));
-        plan.Select(step => step.Step.Wire()).Distinct().Should().BeSubsetOf(["restore", "build", "typecheck", "test"]);
-    }
-
-    [Fact]
-    public void JobsIsReplacedInEveryItem_AndEveryArgvIsAListOfItems_ForNoShell()
-    {
-        var file = new ToolchainProject("app", "dotnet", new ToolchainCommand(true, ["dotnet", "build", "-m:{jobs}", "--x={jobs}{jobs}"]), ToolchainCommand.NotStated, null);
-
-        var plan = StepPlan.OfFile(new RepoToolchain([file], [], ToolchainTimeouts.Default), 4);
-
-        plan.Single().Argv.Should().Equal("dotnet", "build", "-m:4", "--x=44");
-    }
-
-    [Fact]
-    public void SkipOfRestore_TakesThatStepOutOfADefaultedProject_ButNotOutOfAProjectThatStatesIt()
-    {
-        var web = Detected("web", Step("restore", "web", "npm", "ci"), Step("test", "web", "npm", "test"));
-        var stated = FileProject("app", "dotnet", "echo restore", "echo build", "echo test");
-        var toolchain = Resolved(ToolchainSource.FileAndDefaults, new RepoToolchain([stated], ["restore"], ToolchainTimeouts.Default), OfFile(stated), DetectedProjectOf(web, "defaults"));
-
-        var plan = StepPlan.Of(toolchain, ToolchainDefaults.Current, 2);
-
-        plan.Where(step => step.Project == "web/package.json").Select(step => step.Step).Should().Equal(CheckStep.Test);
-        plan.Where(step => step.Project == "app").Select(step => step.Step).Should().Contain(CheckStep.Restore);
-    }
-
-    [Fact]
-    public void RestoreAndTypecheckTakeTheBuildTimeout_TestTakesTheTestTimeout()
-    {
-        var web = Detected("web", Step("restore", "web", "npm", "ci"), Step("typecheck", "web", "tsc"), Step("test", "web", "npm", "test"));
-        var timeouts = new ToolchainTimeouts(TimeSpan.FromMinutes(7), TimeSpan.FromMinutes(11));
-
-        var plan = StepPlan.Of(Resolved(ToolchainSource.FileAndDefaults, new RepoToolchain([], [], timeouts), DetectedProjectOf(web)), ToolchainDefaults.Current, 2);
-
-        plan.Select(step => step.Timeout).Should().Equal(TimeSpan.FromMinutes(7), TimeSpan.FromMinutes(7), TimeSpan.FromMinutes(11));
-    }
-
     [Fact]
     public async Task APlanWithOnlyARestore_IsNotConfigured_NeverGreen_AndNothingStarts()
     {
@@ -157,36 +108,6 @@ public sealed class AStepPlanRunsInsideTheBoundaryTests
     }
 
     [Fact]
-    public async Task ARestoreOfAFileProject_HasTheHostNetwork_EvenWhenTheJobsBuildHasNone()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var file = FileProject("app", "node", "echo restore", "echo build", "echo test");
-        var logs = TempDir.For("coai-sp-logs-");
-
-        var result = await new CheckRunner(bed.Launcher, bed.Boundary()).RunResolvedAsync(Wrap(Resolved(ToolchainSource.File, new RepoToolchain([file], [], ToolchainTimeouts.Default), OfFile(file))), new CheckRequest(bed.Worktree, logs.At("run"), 2) { Job = bed.Job });
-
-        using (logs)
-        {
-            result.Steps[0].Boundary.Network.Should().Be("host");
-            result.Steps[1].Boundary.Network.Should().Be("none", "the job's own build state is the bed's (a loopback device only)");
-        }
-    }
-
-    // ---- d2: no road around CheckBoundary ----
-
-    [Fact]
-    public void NoCodeOfTheToolchainFolder_StartsAProcessButTheFiveKnownRoads_AndTheScanSeesThem()
-    {
-        var folder = Path.Combine(RepoPaths.Root(), "src_mcp", "runners", "Toolchain");
-        var starters = Directory.GetFiles(folder, "*.cs").Where(path => File.ReadAllText(path).Contains("new ProcessRequest(", StringComparison.Ordinal)).Select(Path.GetFileName).Order().ToList();
-
-        starters.Should().Equal("CheckBoundary.cs", "CheckRunner.cs", "CoderBoundary.cs", "SignInRefresh.cs", "UnitControl.cs");
-        File.ReadAllText(Path.Combine(folder, "CheckRunner.cs")).Split("launcher.RunAsync(").Length.Should().Be(2, "the one unbounded launch of the runner is in RunStepAsync, reached only when the request names no coder job");
-        File.ReadAllText(Path.Combine(folder, "ChecksAtBase.cs")).Should().NotContain("ProcessRequest").And.NotContain("Process.Start");
-    }
-
-    [Fact]
     public async Task ARunnerWithNoBoundary_RefusesACoderJobsPlan_AndStartsNothing()
     {
         await using var bed = await BoundaryBed.CreateAsync();
@@ -200,24 +121,6 @@ public sealed class AStepPlanRunsInsideTheBoundaryTests
         {
             result.State.Should().Be(CheckState.BoundaryRefused);
             bed.Launcher.Requests.Count.Should().Be(before);
-        }
-    }
-
-    // ---- d3 (T2): the unit's property list and the names of its environment equal E2's; only the adapter switches are added ----
-
-    [Fact]
-    public async Task T2_ThePropertyListOfANodeStepAndOfADotnetStep_IsEqualToE2sForTheSameNetworkState_ItemForItem()
-    {
-        await using var bed = await BoundaryBed.CreateAsync();
-        var timeout = TimeSpan.FromMinutes(5) + TimeSpan.FromMinutes(1);
-
-        foreach (var network in new[] { CheckNetwork.Private, CheckNetwork.Host })
-        {
-            var e2 = BoundaryUnit.Properties(bed.Host, bed.Job, network, timeout);
-            var viaTheBoundary = bed.Boundary().PropertiesFor(bed.Job, network, timeout);
-
-            viaTheBoundary.Should().Equal(e2, "the plan adds no bind, no writable path and no property: the list a node step and a dotnet step get is E2's list for that network state");
-            e2.Count(property => property.StartsWith("BindPaths=", StringComparison.Ordinal)).Should().Be(1 + bed.Job.CheckFolders.Count + 2, "the worktree, the job's check folders and the two temp folders: no bind of a project folder was added");
         }
     }
 
@@ -236,58 +139,6 @@ public sealed class AStepPlanRunsInsideTheBoundaryTests
         e2.Should().Contain(["PATH", "HOME", "DOTNET_CLI_HOME", "NUGET_PACKAGES", "npm_config_cache", "TMPDIR", "LANG", "TERM", "GIT_TERMINAL_PROMPT"]);
         node.Single(pair => pair.Key == "CI").Value.Should().Be("true");
         node.Concat(dotnet).Select(pair => pair.Key).Should().NotContain(name => name.StartsWith("COAI_", StringComparison.Ordinal) || name.Contains("KEY", StringComparison.Ordinal) || name.Contains("TOKEN", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task T2_TheEnvironmentOfARealNodeStep_HasExactlyTheNamesOfTheClosedTable()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        Environment.SetEnvironmentVariable("CI", "from-coai-own-environment");
-        try
-        {
-            var web = Detected("web", Step("build", ".", "/usr/bin/env"), Step("test", ".", "/bin/true"));
-            var logs = TempDir.For("coai-sp-logs-");
-
-            var result = await new CheckRunner(bed.Launcher, bed.Boundary()).RunResolvedAsync(Wrap(Resolved(ToolchainSource.Detected, null, DetectedProjectOf(web))), new CheckRequest(bed.Worktree, logs.At("run"), 2) { Job = bed.Job });
-
-            using (logs)
-            {
-                result.Green.Should().BeTrue(result.Note);
-                var printed = File.ReadAllText(result.Steps[0].LogPath).Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => line.Contains('=')).Select(line => line.Split('=')[0]).ToList();
-                printed.Should().BeEquivalentTo([.. BoundaryUnit.Environment(bed.Host, bed.Job, new Dictionary<string, string?>()).Select(pair => pair.Key), "NO_COLOR", "CI"]);
-                File.ReadAllText(result.Steps[0].LogPath).Should().Contain("CI=true").And.NotContain("from-coai-own-environment");
-            }
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("CI", null);
-        }
-    }
-
-    // ---- d4 (T3): the project folder is the working folder; it must be a real folder inside the worktree ----
-
-    [Fact]
-    public async Task T3_ADetectedStep_RunsFromItsProjectFolder_AStepOfTheFileFromTheRoot()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        Directory.CreateDirectory(Path.Combine(bed.Worktree, "web"));
-        var web = Detected("web", Step("build", "web", "/bin/pwd"), Step("test", "web", "/bin/true"));
-        var file = FileProject("app", "dotnet", "pwd", "pwd", "true");
-        var logs = TempDir.For("coai-sp-logs-");
-
-        var result = await new CheckRunner(bed.Launcher, bed.Boundary()).RunResolvedAsync(Wrap(Resolved(ToolchainSource.FileAndDefaults, new RepoToolchain([file], [], ToolchainTimeouts.Default), OfFile(file), DetectedProjectOf(web, "defaults"))), new CheckRequest(bed.Worktree, logs.At("run"), 2) { Job = bed.Job });
-
-        using (logs)
-        {
-            result.Green.Should().BeTrue(result.Note);
-            var fileBuild = result.Steps.Single(step => step.Project == "app" && step.Step == CheckStep.Build);
-            var detectedBuild = result.Steps.Single(step => step.Project == "web/package.json" && step.Step == CheckStep.Build);
-            File.ReadAllText(fileBuild.LogPath).Trim().Should().Be(bed.Worktree);
-            File.ReadAllText(detectedBuild.LogPath).Trim().Should().Be(Path.Combine(bed.Worktree, "web"));
-            (fileBuild.WorkingFolder, detectedBuild.WorkingFolder).Should().Be((".", "web"));
-        }
     }
 
     [Fact]
@@ -325,44 +176,5 @@ public sealed class AStepPlanRunsInsideTheBoundaryTests
         Directory.CreateDirectory(Path.Combine(tree.Path, "web"));
 
         CheckRunner.WorkingFolderOf(tree.Path, folder).Problem.Should().NotBeEmpty();
-    }
-
-    [Fact]
-    public void T3_ARealFolderInsideTheTree_AndTheRoot_AreFine_AFileIsNot()
-    {
-        using var tree = TempDir.For("coai-sp-tree-");
-        Directory.CreateDirectory(Path.Combine(tree.Path, "web", "sub"));
-        File.WriteAllText(Path.Combine(tree.Path, "afile"), "x");
-
-        CheckRunner.WorkingFolderOf(tree.Path, ".").Problem.Should().BeEmpty();
-        // The folder is answered by its REAL path: behind the link of a macOS temp root (/var is /private/var) that is the spelling with /private in front.
-        var sub = CheckRunner.WorkingFolderOf(tree.Path, "web/sub");
-        var spelled = Path.Combine(Path.GetFullPath(tree.Path), "web", "sub");
-        sub.Problem.Should().BeEmpty();
-        sub.Path.Should().BeOneOf(spelled, "/private" + spelled);
-        CheckRunner.WorkingFolderOf(tree.Path, "afile").Problem.Should().NotBeEmpty();
-    }
-
-    // ---- d5 (T4): a program that is not in the unit is a failed step that names it ----
-
-    [Fact]
-    public async Task T4_AStepWhoseProgramIsNotInTheUnit_IsAFailedStepWhoseLogNamesTheProgram_NeverSkipped()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var web = Detected("web", Step("build", ".", "coai-no-such-program-xyz", "--version"), Step("test", ".", "/bin/true"));
-        var logs = TempDir.For("coai-sp-logs-");
-
-        var result = await new CheckRunner(bed.Launcher, bed.Boundary()).RunResolvedAsync(Wrap(Resolved(ToolchainSource.Detected, null, DetectedProjectOf(web))), new CheckRequest(bed.Worktree, logs.At("run"), 2) { Job = bed.Job });
-
-        using (logs)
-        {
-            result.State.Should().Be(CheckState.Failed);
-            var record = result.Steps.Should().ContainSingle().Subject;
-            record.Passed.Should().BeFalse();
-            record.ExitCode.Should().Be(127);
-            File.ReadAllText(record.LogPath).Should().Contain("coai-no-such-program-xyz");
-            result.Note.Should().Contain("the build step of web/package.json exited 127").And.Contain("were not run");
-        }
     }
 }

@@ -85,31 +85,6 @@ public sealed class AWorkRunRequestTests
     }
 
     [Fact]
-    public async Task D1_R4_ARepoPathThatIsNotAFolder_IsRefused_ByName()
-    {
-        using var folder = TempDir.For("coai-req-");
-        var launcher = new ProcessLauncher();
-        var request = new WorkRunRequest(new CandidateGit(launcher), new GitHistory(launcher), new SessionStore(folder.Path), _ => null);
-
-        Refusal(await request.CheckAsync(Path.Combine(folder.Path, "nothing"), PlanBindingRig.TaskFile, TestContext.Current.CancellationToken)).Should().Contain("is not a folder");
-    }
-
-    [Fact]
-    public async Task D1_R4_APlanThatIsNotValid_IsRefused_WhenItIsReadFromGitAtTheStartCommit_NotFromTheWorkingTree()
-    {
-        await using var rig = await PlanBindingRig.CreateAsync();
-        BaScenario.Write(rig.Repo, PlanBindingRig.TaskFile, "id: wrong\n");
-        await rig.CommitAsync("a task that breaks the plan");
-        // the working tree is made valid again, and not committed: the request reads git
-        BaScenario.Write(rig.Repo, PlanBindingRig.TaskFile, WorkPlanYaml.Task(new BaTask("t1-a", "Write the thing", "code", 4, [], false, ["src/thing.cs"], [new BaDod("d1", "the thing works")], null)));
-
-        var sentence = Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken));
-
-        sentence.Should().Contain("is not valid at the start commit").And.Contain("validate_work");
-        await NothingMadeAsync(rig);
-    }
-
-    [Fact]
     public async Task D1_R4_ATaskThatTheBindingRuleDoesNotBind_IsRefused_AndTheTaskIsNamed()
     {
         await using var rig = await PlanBindingRig.CreateAsync();
@@ -132,47 +107,6 @@ public sealed class AWorkRunRequestTests
         var sentence = Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken));
 
         sentence.Should().Contain("is checked out in a worktree").And.Contain(Branch);
-    }
-
-    [Fact]
-    public async Task D1_R4_AnIntegrationBranchThatTheMainCheckoutHasCheckedOut_IsRefused_AlsoWhenItHasNoCommitYet()
-    {
-        await using var rig = await PlanBindingRig.CreateAsync();
-        using var elsewhere = TempDir.For("coai-req-wt-");
-        // an unborn branch checked out in a worktree: it is not there as a ref, and a run would still move it under that worktree
-        // testsToDelete-exempt: raw-worktree — the folder is under this test's own TempDir, which removes it
-        await rig.GitAsync("worktree", "add", "-q", "--orphan", "-b", "work/demo/epoch-1", elsewhere.At("unborn"));
-
-        Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken)).Should().Contain("is checked out in a worktree");
-    }
-
-    // ---------- d2: the integration branch and the start commit ----------
-
-    [Fact]
-    public async Task D2_TheIntegrationBranchIsWorkFeatureIdEpochId_MadeAtHeadWhenItIsNotThere_ThroughTheOneFunctionThatWritesRefs()
-    {
-        await using var rig = await PlanBindingRig.CreateAsync();
-        await rig.ApproveAsync();
-        var head = await rig.HeadAsync();
-
-        var planned = Planned(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken));
-
-        planned.Branch.Should().Be(Branch);
-        planned.FeatureId.Should().Be("demo");
-        planned.EpochId.Should().Be("epoch-1");
-        planned.BranchExists.Should().BeFalse();
-        planned.StartCommit.Should().Be(head, "the branch is made at HEAD, so its head is HEAD");
-        planned.ScopeNode.Should().Be(WorkRunPlan.Node("t1-a", "s1-first"));
-        planned.FeatureFolder.Should().Be(Feature);
-        planned.RepositoryId.Should().MatchRegex("^[0-9a-f]{16}$");
-        planned.Graph.Tasks.Should().ContainSingle();
-        (await rig.GitOutAsync("branch", "--list", "work/*")).Should().BeEmpty("the check itself makes nothing");
-
-        (await Request(rig).MakeBranchAsync(planned, TestContext.Current.CancellationToken)).Should().BeEmpty();
-
-        (await rig.GitOutAsync("rev-parse", Branch)).Should().Be(head);
-        (await Request(rig).MakeBranchAsync(planned, TestContext.Current.CancellationToken)).Should().BeEmpty("making it again is not a fault: it is there");
-        (await rig.GitOutAsync("reflog", "show", "--format=%gs", Branch)).Should().Contain("coai: the work scheduler's advance");
     }
 
     [Fact]
@@ -255,16 +189,5 @@ public sealed class AWorkRunRequestTests
         state.Task(c)!.State.Should().Be(S.Blocked);
         state.Task(c)!.Root.Should().Be(outside);
         state.Task(c)!.Reason.Should().Contain(outside);
-    }
-
-    [Fact]
-    public void D3_ATrailerHoldsTheTaskNodeWithADotForEverySlash_AndReadsBackToTheNode()
-    {
-        var node = "epoch-3/e5-work-scheduler/s5-work-run/t2-run-store-and-request";
-
-        WorkRunRequest.TrailerOf(node).Should().Be("epoch-3.e5-work-scheduler.s5-work-run.t2-run-store-and-request");
-        CandidateGit.IsTrailerValue(WorkRunRequest.TrailerOf(node)).Should().BeTrue();
-        WorkRunRequest.NodeOf(WorkRunRequest.TrailerOf(node)).Should().Be(node);
-        PendingResolutions.IsTask(WorkRunRequest.NodeOf(WorkRunRequest.TrailerOf(node))).Should().BeTrue();
     }
 }

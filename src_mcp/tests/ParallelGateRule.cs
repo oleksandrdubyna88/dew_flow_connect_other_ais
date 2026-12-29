@@ -186,42 +186,6 @@ internal static class ParallelGateRule
     /// <summary>The speed-up <c>T(S) / T(P)</c> (a parallel time of zero is not a measurement: the answer is zero, and a leg that took no time is void in any case).</summary>
     internal static decimal Speedup(long serialMs, long parallelMs) => parallelMs <= 0 ? 0m : (decimal)serialMs / parallelMs;
 
-    /// <summary>The number the plan asks for beside the gate and that is NOT a gate: <c>T(S) / (T(P) + one round of checks alone)</c>, the second task's candidate round being one more round of checks run alone.</summary>
-    internal static decimal EndToEndSpeedup(long serialMs, long parallelMs, long oneRoundMs) => Speedup(serialMs, parallelMs + oneRoundMs);
-
-    /// <summary>The memory estimate of a job with no <c>memoryMb</c>: the fall of MemAvailable in a serial leg (its start minus its lowest value), rounded up to 500 MiB, and never under 3,000.</summary>
-    internal static int MemoryEstimateMiB(LegMeasure serial)
-    {
-        var fallKiB = Math.Max(0, serial.StartAvailableKiB - serial.LowestAvailableKiB);
-        var fallMiB = (fallKiB + KibPerMib - 1) / KibPerMib;
-
-        return (int)Math.Max(3000, (fallMiB + 499) / 500 * 500);
-    }
-
     /// <summary>Whether a step's exit code is the kernel's kill (SIGKILL: 137 as a shell says it, -9 as a runtime does), which is how a unit's <c>MemoryMax</c> with <c>MemorySwapMax=0</c> ends a process.</summary>
     internal static bool EndedByMemoryCeiling(int exitCode) => exitCode is 137 or -9;
-
-    /// <summary><c>MemAvailable</c> of <c>/proc/meminfo</c>, in KiB; false when the name is not there or has no number.</summary>
-    internal static bool TryMemAvailableKiB(string meminfo, out long kib) => TryNamed(meminfo, "MemAvailable:", out kib);
-
-    /// <summary><c>SwapFree</c> of <c>/proc/meminfo</c>, in KiB; false when the name is not there or has no number.</summary>
-    internal static bool TrySwapFreeKiB(string meminfo, out long kib) => TryNamed(meminfo, "SwapFree:", out kib);
-
-    /// <summary><c>oom_kill</c> of <c>/proc/vmstat</c>; false when the counter is not there (an older kernel) or has no number.</summary>
-    internal static bool TryOomKill(string vmstat, out long count) => TryNamed(vmstat, "oom_kill", out count);
-
-    private static bool TryNamed(string text, string name, out long value)
-    {
-        value = 0;
-        foreach (var line in text.Split('\n'))
-        {
-            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length >= 2 && parts[0] == name)
-            {
-                return long.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out value);
-            }
-        }
-
-        return false;
-    }
 }

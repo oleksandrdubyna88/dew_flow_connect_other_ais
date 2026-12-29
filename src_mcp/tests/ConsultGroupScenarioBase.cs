@@ -115,11 +115,6 @@ public abstract class ConsultGroupScenarioBase : ConsultScenarioBase
 
         public Task EnteredAsync(string name) => Entered(ModelOf(name)).Task.WaitAsync(Ceiling);
 
-        /// <summary>The same for a consultant that runs on a model of its own, named as it is configured.</summary>
-        public Task EnteredModelAsync(string model) => Entered(model).Task.WaitAsync(Ceiling);
-
-        public void ReleaseModel(string model) => Released(model).TrySetResult();
-
         public void Release(string name) => Released(ModelOf(name)).TrySetResult();
 
         private TaskCompletionSource Entered(string model) => _entered.GetOrAdd(model, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
@@ -165,10 +160,6 @@ public abstract class ConsultGroupScenarioBase : ConsultScenarioBase
 
     protected static IReadOnlyList<string> Names(JsonElement reply) =>
         [.. reply.GetProperty("consultants").EnumerateArray().Select(c => c.GetProperty("consultant").GetString()!)];
-
-    /// <summary>How many calls this caller has used, counting the one this probe takes — so a fresh caller reads 1.</summary>
-    protected static int UsedAfterOneMoreTake(string dataDir, string callerId) =>
-        new ConsultCallCounter(dataDir).TryTake(callerId, int.MaxValue, DateTime.UtcNow).Used;
 
     /// <summary>The caller id a scenario's calls are made under — what the cap counts by.</summary>
     protected static string CallerId => "consult-scenario";

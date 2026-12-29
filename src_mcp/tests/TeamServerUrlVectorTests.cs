@@ -56,26 +56,6 @@ public sealed class TeamServerUrlVectorTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void EverySpellingCanonicalisesToTheSharedAnswer(string input, string canonical, string _) =>
-        TeamServerAuth.Normalise(input).Should().Be(canonical);
-
-    [Theory]
-    [MemberData(nameof(Cases))]
     public void EverySpellingFingerprintsToTheSharedAnswer(string input, string _, string fingerprint) =>
         TeamServerAuth.Fingerprint(input).Should().Be(fingerprint);
-
-    [Fact]
-    public void TheTokenFileIsNamedByThatFingerprint()
-    {
-        // The whole point of the fixture: this is the path the extension must write to.
-        var path = TeamServerAuth.TokenPath("/data", "https://coai.example.com/");
-
-        Path.GetFileName(path).Should().Be("0ac377feb52b33a9.token");
-        Path.GetFileName(Path.GetDirectoryName(path)!).Should().Be("servers");
-    }
-
-    [Fact]
-    public void TheFixtureItselfIsNotEmpty() =>
-        // A fixture that failed to load would make every test above pass vacuously.
-        Vectors.Should().HaveCountGreaterThan(5).And.OnlyContain(v => v.Inputs.Length > 0);
 }

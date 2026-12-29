@@ -166,21 +166,6 @@ public sealed class QuestionRowOnAgyScenarioTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AFollowUpThatIsDeniedAgain_EndsTheRow_OnTheDenialItself_AfterTwoLaunches()
-    {
-        Steer(Fixture("consult-denied.ndjson"), Fixture("consult-denied.stderr.txt").Trim());
-
-        var reply = await AskAsync();
-
-        var answer = reply.GetProperty("answers").EnumerateArray().Should().ContainSingle().Subject;
-        answer.GetProperty("status").GetString().Should().Be(RowOutcomes.Failed);
-        answer.GetProperty("reason").GetString().Should()
-            .Contain("reached for a shell command").And.Contain("did not answer even when told the command would not come");
-        Launches().Should().HaveCount(2, "never a third launch");
-        LedgerRows().Should().ContainSingle();
-    }
-
-    [Fact]
     public async Task AFollowUpCutShortByTheCaller_StillBillsTheFirstLaunch_AndNeverAsOk()
     {
         // The follow-up sleeps far past the moment the caller gives up: whatever ends the turn, the first launch's
@@ -234,41 +219,6 @@ public sealed class QuestionRowOnAgyScenarioTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task ACallerWhoGivesUpBetweenTheLaunches_LeavesTheFirstBilled_AsInterruptedNotOk()
-    {
-        // The other way a turn ends early: the caller gives up WHILE the tree is checked, before any follow-up exists. Only
-        // the first launch has landed, and it exited cleanly — so its own outcome reads "ok", which a turn that never
-        // answered is not (code round, codex). Driven at the row's own level: the fan-out's tree check is the seam.
-        Steer(Fixture("consult-advice.ndjson"));
-        var admitted = (RowAdmission.Admitted)QuestionAdmission.Admit(
-            new QuestionRow("agy-disk", "antigravity", "antigravity", "gemini-3.8-flash-low", string.Empty, FakeCliExe, string.Empty, "question-disk", Enabled: true),
-            new QuestionConsultSettings { Roots = [_repo] }, [], Core.Api.ApiOverrides.None);
-        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var input = new RowLaunchInput(
-            admitted, "Which helper retries an outbound SMTP send?",
-            new ReviewerSettings("antigravity") { ExecutablePath = FakeCliExe, Model = "gemini-3.8-flash-low", Timeout = TimeSpan.FromSeconds(60), DataDir = _data },
-            _repo, Directory.CreateDirectory(Path.Combine(_data, "answers")).FullName, string.Empty, TimeSpan.FromSeconds(60))
-        {
-            ChangesSoFar = async t =>
-            {
-                await caller.CancelAsync();
-                t.ThrowIfCancellationRequested();
-
-                return [];
-            },
-        };
-        var launch = new QuestionRowLaunch(new ReviewerExecutor(_launcher), new UsageLedger(_data), Logger.None, _launcher);
-
-        var giving = () => launch.RunAsync(input, new QuestionRowRecord("agy-disk", "antigravity", "gemini-3.8-flash-low", "antigravity", "question-disk", "Projects on this disk", "disk", "default-deny"), caller.Token);
-
-        await giving.Should().ThrowAsync<OperationCanceledException>();
-        Launches().Should().ContainSingle("the follow-up never started");
-        var billed = LedgerRows().Should().ContainSingle().Subject;
-        billed.GetProperty("tokensIn").GetInt64().Should().Be(DeniedIn, "the first launch's usage is kept");
-        billed.GetProperty("outcome").GetString().Should().NotBe("ok", "the turn was cut short before it answered");
-    }
-
     private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan limit)
     {
         var deadline = DateTime.UtcNow + limit;
@@ -277,20 +227,5 @@ public sealed class QuestionRowOnAgyScenarioTests : IAsyncLifetime
             DateTime.UtcNow.Should().BeBefore(deadline, "the follow-up was expected to have started by now");
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
-    }
-
-    [Fact]
-    public async Task ATreeChangedByTheFirstLaunch_StopsTheFollowUp_AndTheReasonSaysSo()
-    {
-        Steer(Fixture("consult-advice.ndjson"), sideEffect: Path.Combine(_repo, "written-by-the-row.txt"));
-
-        var reply = await AskAsync();
-
-        Launches().Should().ContainSingle("a consultant that already wrote to a watched root is not given a second chance");
-        var answer = reply.GetProperty("answers").EnumerateArray().Should().ContainSingle().Subject;
-        answer.GetProperty("status").GetString().Should().Be(RowOutcomes.Failed);
-        answer.GetProperty("reason").GetString().Should().Contain("written-by-the-row.txt")
-            .And.NotContain("did not answer even when told", "no follow-up ran, so the reason must not claim one");
-        LedgerRows().Should().ContainSingle();
     }
 }

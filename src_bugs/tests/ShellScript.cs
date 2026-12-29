@@ -31,23 +31,6 @@ internal static class ShellScript
     internal static (int Code, string Error) Run(string name, string workingDirectory, params string[] arguments) =>
         Start(Path.Combine(Repository(), ".github", "scripts", name), name, workingDirectory, arguments);
 
-    /// <summary>Run a script named by its path RELATIVE TO THE CHECKOUT, from the checkout.</summary>
-    /// <remarks>
-    /// <para>For the scripts that are not the release's. `deploy/bugs/` holds two that a test drives
-    /// — the key picker and the helper-protocol check — and neither is reachable by a name under
-    /// `.github/scripts`. Widening the existing harness was the cheap move; a `DeployScript` beside
-    /// it would have been a second implementation of "start `sh` and say why you could not", which
-    /// is the one thing this file exists to have only once.</para>
-    /// <para>These scripts take absolute paths as arguments and read nothing relative, so the
-    /// working directory is the checkout rather than a caller's choice.</para>
-    /// </remarks>
-    internal static (int Code, string Error) FromCheckout(string relativePath, params string[] arguments) =>
-        Start(
-            Path.Combine(Repository(), relativePath.Replace('/', Path.DirectorySeparatorChar)),
-            relativePath,
-            Repository(),
-            arguments);
-
     /// <summary>
     /// Run a checkout script with <paramref name="stdin"/> as its whole input and
     /// <paramref name="pathFirst"/> searched before the machine's own PATH.

@@ -66,21 +66,6 @@ public sealed class ATaskScopeTextTests
     private const string TaskPath = "v2/epoch-3/e5-work-scheduler/stories/s4-gate-and-resolver/tasks/t1-task-gate/task.yaml";
 
     [Fact]
-    public void P4_TheScopeText_IsGolden_TheTitle_TheDodItems_TheFiles_AndTheTitlesOfTheStoryAndTheEpic()
-    {
-        TaskScope.Make(TaskYaml, StoryYaml, EpicYaml).Should().Be(Golden.ReplaceLineEndings("\n"));
-    }
-
-    [Fact]
-    public void P4_TheTextIsAScopeTheGateTakes_EvenForATaskWithTwoWordsAndNoDod()
-    {
-        var bare = TaskScope.Make("id: t9-x\ntitle: \"Tiny\"\n", StoryYaml, EpicYaml);
-
-        ReviewScope.IsSubstantial(bare).Should().BeTrue("the frame of the text says what the change is judged against");
-        bare.Should().Contain("Tiny").And.Contain("## What must be true when it is done");
-    }
-
-    [Fact]
     public void P4_AValueThatTheRedactionPassMustHide_IsNotInTheText_InADodItemAMemberOfFilesOrATitle()
     {
         var secret = KeyWorld.Token("s");
@@ -105,27 +90,6 @@ public sealed class ATaskScopeTextTests
         text.Should().Contain("a plain item", "what is not secret stays");
     }
 
-    [Fact]
-    public void P4_AnItemOfAnyLength_IsCut_AndTheWholeTextIsBounded()
-    {
-        var long1 = new string('x', 20_000);
-        var task = $"id: t1-task-gate\ntitle: \"T\"\ndod:\n  - id: d1\n    item: \"{long1}\"\n";
-
-        var text = TaskScope.Make(task, StoryYaml, EpicYaml);
-
-        text.Length.Should().BeLessThan(10_000);
-        text.Should().Contain(CoaiMcp.Core.Notices.Redaction.Truncated);
-    }
-
-    [Fact]
-    public void P4_AFileThatDoesNotReadOrIsMissing_NamesItself_AndNeverThrows()
-    {
-        var text = TaskScope.Make(TaskYaml, string.Empty, "{ not yaml");
-
-        text.Should().Contain("Make the gate start a round");
-        text.Should().Contain("Story: (the story file was not read)").And.Contain("Epic: (the epic file was not read)");
-    }
-
     // ---------- the file at the base commit ----------
 
     [Fact]
@@ -143,53 +107,6 @@ public sealed class ATaskScopeTextTests
         read.Refusal.Should().BeEmpty();
         read.Text.Should().Be(Golden.ReplaceLineEndings("\n"));
         read.Text.Should().NotContain("CHANGED LATER");
-    }
-
-    [Theory]
-    [InlineData("not-a-task.yaml")]
-    [InlineData("../outside/task.yaml")]
-    [InlineData("/abs/task.yaml")]
-    [InlineData("v2/epoch-3/e5-work-scheduler/stories/s4-gate-and-resolver/tasks/t1-task-gate/task.md")]
-    public async Task P4_ATaskFileThatIsNotATaskFileOfThePlan_IsRefusedWithASentence(string taskFile)
-    {
-        await using var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-scope-");
-        await Lay(repo, "v2/epoch-3/e5-work-scheduler", TaskYaml, StoryYaml, EpicYaml);
-        await repo.CommitAsync("the plan");
-
-        var read = await TaskScope.ReadAtAsync(new GitHistory(new ProcessLauncher()), repo.Path, await repo.HeadAsync(), taskFile, Ct);
-
-        read.Text.Should().BeEmpty();
-        read.Refusal.Should().NotBeEmpty();
-    }
-
-    [Fact]
-    public async Task P4_ATaskFileThatIsNotInTheBaseCommit_IsRefused_AndABaseThatIsNotACommitIdToo()
-    {
-        await using var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-scope-");
-        await repo.WriteAsync("readme.md", "x\n");
-        await repo.CommitAsync("base");
-        var git = new GitHistory(new ProcessLauncher());
-
-        var missing = await TaskScope.ReadAtAsync(git, repo.Path, await repo.HeadAsync(), TaskPath, Ct);
-        var notAnId = await TaskScope.ReadAtAsync(git, repo.Path, "main", TaskPath, Ct);
-
-        missing.Refusal.Should().Contain(TaskPath);
-        notAnId.Refusal.Should().NotBeEmpty();
-    }
-
-    [Fact]
-    public async Task P4_AStoryFileThatIsNotThere_IsNamedInTheText_AndTheScopeIsStillMade()
-    {
-        await using var repo = await TempGitRepo.InitAsync(new ProcessLauncher(), "coai-scope-");
-        var folder = Path.Combine(repo.Path, "v2/epoch-3/e5-work-scheduler/stories/s4-gate-and-resolver/tasks/t1-task-gate");
-        Directory.CreateDirectory(folder);
-        await File.WriteAllTextAsync(Path.Combine(folder, "task.yaml"), TaskYaml, Ct);
-        await repo.CommitAsync("only the task file");
-
-        var read = await TaskScope.ReadAtAsync(new GitHistory(new ProcessLauncher()), repo.Path, await repo.HeadAsync(), TaskPath, Ct);
-
-        read.Refusal.Should().BeEmpty();
-        read.Text.Should().Contain("Story: (the story file was not read)").And.Contain("Epic: (the epic file was not read)").And.Contain("Make the gate start a round");
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

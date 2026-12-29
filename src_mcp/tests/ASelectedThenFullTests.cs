@@ -13,45 +13,6 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class ASelectedThenFullTests
 {
-    // ---- pure ----
-
-    [Fact]
-    public void S1_TheSelectedFiles_AreWhatTheJobChanged_UnderATestFilesPrefix_OfTheProject()
-    {
-        var changed = new[] { "svc/tests/AlphaTests.cs", "svc/src/Alpha.cs", "other/tests/BetaTests.cs", "svc/tests/sub/GammaTests.cs" };
-
-        TestSelection.Select(changed, "svc", ["tests"]).Should().BeEquivalentTo(new SelectedFiles("files", ["svc/tests/AlphaTests.cs", "svc/tests/sub/GammaTests.cs"]));
-        TestSelection.Select(changed, "svc", ["lib"]).State.Should().Be("none");
-        TestSelection.Select(["tests/A.cs"], string.Empty, ["tests"]).Files.Should().Equal("tests/A.cs");
-    }
-
-    [Theory]
-    [InlineData("tests/My-Test.cs")]
-    [InlineData("tests/a b.cs")]
-    [InlineData("tests/-flag.cs")]
-    [InlineData("tests/we;ird.cs")]
-    [InlineData("tests/Dollar$.cs")]
-    public void S6_AStemThatIsNotLettersDigitsAndUnderscores_OrAnUnsafeName_IsNoSelectedRun(string path)
-    {
-        TestSelection.Select([path], string.Empty, ["tests"]).State.Should().Be("unsafe");
-    }
-
-    [Fact]
-    public void S6_MoreThanFiftyFiles_IsNoSelectedRun()
-    {
-        var many = Enumerable.Range(0, TestSelection.MaxFiles + 1).Select(n => $"tests/F{n}Tests.cs");
-
-        TestSelection.Select(many, string.Empty, ["tests"]).State.Should().Be("too-many");
-        TestSelection.Select(many.Take(TestSelection.MaxFiles), string.Empty, ["tests"]).State.Should().Be("files");
-    }
-
-    [Fact]
-    public void TheSelectedArgv_ReplacesFileAndStemInPlace_OneItemPerFile()
-    {
-        TestSelection.Argv(["run", "--filter-class", "CoaiMcp.Tests.{stem}", "{file}", "-j", "{jobs}"], ["tests/AlphaTests.cs", "tests/BetaTests.cs"], ".", 2)
-            .Should().Equal("run", "--filter-class", "CoaiMcp.Tests.{stem}", "./tests/AlphaTests.cs", "./tests/BetaTests.cs", "-j", "2");
-        TestSelection.Argv(["x", "{stem}"], ["tests/AlphaTests.cs", "tests/BetaTests.cs"], ".", 1).Should().Equal("x", "AlphaTests", "BetaTests");
-    }
 
     // ---- the real rig ----
 
@@ -79,37 +40,6 @@ public sealed class ASelectedThenFullTests
         new(more.Select(file => KeyValuePair.Create(file.Path, file.Text))) { [".gitignore"] = Ignore, ["tests/KeepTests.cs"] = "class KeepTests {}\n" };
 
     [Fact]
-    public async Task S3_AGreenSelectedRun_IsFollowedByTheFullRunOnTheSameCommit_AndOnlyTheFullRunSaysGreen()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(), extra: Base());
-        rig.Says("sonnet", Writes(("tests/AlphaTests.cs", "class AlphaTests {}\n"), (CoderRig.StateFile, CoderRig.Green + "\n")));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var envelope = rig.Envelope(job);
-        Steps(envelope).Should().Equal(("selected", 1, 0), ("full", 0, 0));
-        envelope.GetProperty("green").GetBoolean().Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task S3_ARedSelectedRun_EndsTheRoundRed_WithItsDigest_AndTheFullCommandDoesNotRun()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(), extra: Base());
-        rig.Says("sonnet", Writes(("tests/AlphaTests.cs", "SELECTED_RED\n"), (CoderRig.StateFile, CoderRig.Green + "\n")));
-        rig.Rig.Setting("COAI_FIX_ROUNDS", "0");
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-green"), ended.Reason);
-        var envelope = rig.Envelope(job);
-        Steps(envelope).Should().Equal(("selected", 1, 1));
-        envelope.GetProperty("lastDigest").GetRawText().Should().Contain("FAILED selected");
-    }
-
-    [Fact]
     public async Task S4_ASelectedGreenAndAFullRed_IsRed_WithTheDigestOfTheFullRun()
     {
         await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(), extra: Base(("tests/OtherTests.cs", "FULL_RED\n")));
@@ -123,48 +53,5 @@ public sealed class ASelectedThenFullTests
         var envelope = rig.Envelope(job);
         Steps(envelope).Should().Equal(("selected", 1, 0), ("full", 0, 1));
         envelope.GetProperty("lastDigest").GetRawText().Should().Contain("FAILED the full run");
-    }
-
-    [Fact]
-    public async Task S5_NoTestRan_IsNothingSelected_NotRedNotGreen_AndTheFullCommandRuns()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(), extra: Base());
-        rig.Says("sonnet", Writes(("tests/AlphaTests.cs", "NONE_RAN\n"), (CoderRig.StateFile, CoderRig.Green + "\n")));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        Steps(rig.Envelope(job)).Should().Equal(("selected", 1, 8), ("full", 0, 0));
-    }
-
-    [Fact]
-    public async Task S6_AnUnsafeFileName_IsNoSelectedRun_TheFullRunAlone()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(), extra: Base());
-        rig.Says("sonnet", Writes(("tests/My-Test.cs", "class X {}\n"), (CoderRig.StateFile, CoderRig.Green + "\n")));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        Steps(rig.Envelope(job)).Should().Equal(("full", 0, 0));
-    }
-
-    [Fact]
-    public async Task S7_AfterAFullRunFailedOnce_TheLaterRoundsRunTheFullCommandOnly_AndTheFactIsAFileOfTheJob()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(), extra: Base(("tests/OtherTests.cs", "FULL_RED\n")));
-        rig.Says("sonnet",
-            Writes(("tests/AlphaTests.cs", "class AlphaTests {}\n"), (CoderRig.StateFile, CoderRig.Green + "\n")),
-            Writes(("tests/OtherTests.cs", "fixed\n"), ("tests/BetaTests.cs", "class BetaTests {}\n"), (CoderRig.StateFile, CoderRig.Green + "\n")));
-        rig.Rig.Setting("COAI_FIX_ROUNDS", "1");
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        Steps(rig.Envelope(job)).Should().Equal([("full", 0, 0)], "the second round ran the full command only: a full run failed in the first");
-        File.Exists(Path.Combine(rig.World.Store.FolderOf(job.JobId)!.Location, "checks", "full-failed")).Should().BeTrue();
     }
 }

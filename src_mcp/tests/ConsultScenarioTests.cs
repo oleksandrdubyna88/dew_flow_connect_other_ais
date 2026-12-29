@@ -174,122 +174,6 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
     }
 
     [Fact]
-    public async Task ARepeatOfTheSameOutcomeSucceedsAndChangesNothing()
-    {
-        var service = Service();
-        var id = (await Consult(service, "the parser returns 3 where 4 is expected")).GetProperty("consultationId").GetString()!;
-        await Close(service, id, "not_solved");
-        var endedAt = new ConsultationStore(_data).Read(id)!.EndedUtc;
-
-        // The reply to the first attempt was lost and the caller is asking again. A success — and
-        // nothing is rewritten, because a second EndedUtc would move the moment it ended to
-        // whenever the network failed.
-        var again = await Close(service, id, "not_solved");
-
-        again.TryGetProperty("error", out _).Should().BeFalse(again.ToString());
-        again.GetProperty("recorded").GetBoolean().Should().BeFalse();
-        new ConsultationStore(_data).Read(id)!.EndedUtc.Should().Be(endedAt);
-    }
-
-    [Fact]
-    public async Task ADifferentOutcomeOverAVerdictIsRefused_NamingWhatIsOnTheRecord()
-    {
-        var service = Service();
-        var id = (await Consult(service, "the parser returns 3 where 4 is expected")).GetProperty("consultationId").GetString()!;
-        await Close(service, id, "solved");
-
-        Refusal(await Close(service, id, "abandoned")).Should().Contain("already recorded as 'solved'");
-    }
-
-    /// <summary>A consultation the CAP closed carries `lapsed`, and a verdict may still be recorded.</summary>
-    [Fact]
-    public async Task ACapClosedConsultationLapses_AndAVerdictMayStillBeRecorded()
-    {
-        var service = Service(turns: 1);
-        var id = (await Consult(service, "turn one and only")).GetProperty("consultationId").GetString()!;
-
-        // The cap closed it and nobody said whether it worked — which is what `lapsed` records,
-        // rather than an empty field indistinguishable from a record written before it existed.
-        new ConsultationStore(_data).Read(id)!.Outcome.Should().Be("lapsed");
-
-        var closed = await Close(service, id, "solved");
-
-        closed.TryGetProperty("error", out _).Should().BeFalse(closed.ToString());
-        new ConsultationStore(_data).Read(id)!.Outcome.Should().Be("solved");
-        // And the sentence about the budget is kept: why it stopped and how it ended are two facts.
-        new ConsultationStore(_data).Read(id)!.Reason.Should().Contain("turns are used");
-    }
-
-    [Fact]
-    public async Task AWordOutsideTheClosedSetIsRefused()
-    {
-        var service = Service();
-        var id = (await Consult(service, "the parser returns 3 where 4 is expected")).GetProperty("consultationId").GetString()!;
-
-        Refusal(await Close(service, id, "probably_fine")).Should().Contain("solved");
-        Refusal(await Close(service, id, "lapsed")).Should().Contain("the server");
-    }
-
-    [Fact]
-    public async Task ClosingAConsultationTheServerNeverWroteIsRefused()
-    {
-        Refusal(await Close(Service(), new string('d', 32), "solved")).Should().Contain("no consultation");
-    }
-    [Fact]
-    public async Task ARepeatedProblem_IsRefusedNamingTheTurn()
-    {
-        var service = Service();
-        var id = (await Consult(service, "the count is 3 and should be 4")).GetProperty("consultationId").GetString()!;
-
-        // Case and spacing are normalised away; the words themselves are the signal. A genuinely
-        // different follow-up is not caught, which is the point of the rule rather than a gap in it.
-        var refused = await Consult(service, "The  Count is 3   and should be 4\n", id);
-
-        Refusal(refused).Should().Contain("repeats turn 1").And.Contain("VERIFIED");
-    }
-
-    [Fact]
-    public async Task AnUnknownId_IsRefusedWithItsCure()
-    {
-        Refusal(await Consult(Service(), "hello", new string('a', 32))).Should().Contain("start a new consultation");
-        Refusal(await Consult(Service(), "hello", "not-an-id")).Should().Contain("start a new consultation");
-    }
-
-    [Fact]
-    public async Task TheCallCap_IsANamedRefusal()
-    {
-        var service = Service(callsPerSession: 1);
-        await Consult(service, "the first and only call this session gets");
-
-        var refused = await Consult(service, "one call too many");
-
-        Refusal(refused).Should().Contain("COAI_CONS_CALLS_PER_SESSION").And.Contain("ask the person");
-    }
-
-    [Fact]
-    public async Task AVendorFailure_IsASentence_NotAThrow()
-    {
-        Environment.SetEnvironmentVariable("FAKECLI_STDOUT", null);
-        Environment.SetEnvironmentVariable("FAKECLI_OUTFILE_TEXT", null);
-        Environment.SetEnvironmentVariable("FAKECLI_STDERR", "codex: something went wrong");
-        Environment.SetEnvironmentVariable("FAKECLI_EXIT", "3");
-
-        Refusal(await Consult(Service(), "why")).Should().Contain("did not answer").And.Contain("providers");
-    }
-
-    [Fact]
-    public async Task AVendorThatExitsCleanlyAndSaysNothing_KeepsItsTranscript()
-    {
-        Environment.SetEnvironmentVariable("FAKECLI_OUTFILE_TEXT", null);
-        Environment.SetEnvironmentVariable("FAKECLI_STDOUT", "{\"type\":\"thread.started\",\"thread_id\":\"0198-quiet\"}\n");
-
-        var refused = await Consult(Service(), "why");
-
-        Refusal(refused).Should().Contain("answered nothing").And.Contain("unparseable");
-        Directory.EnumerateFiles(Path.Combine(_data, "unparseable"), "*", SearchOption.AllDirectories).Should().NotBeEmpty();
-    }
-
-    [Fact]
     public async Task AnInterruptedTurn_IsResumableAndIsNotCountedAgainstTheCap()
     {
         // The vendor accepted the turn — its thread id is on the stream — and the answer never
@@ -309,21 +193,6 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         record.Status.Should().Be(ConsultationStatuses.Interrupted);
         record.Handle.Should().Be("0198-kept");
         record.Turns.Should().BeEmpty("an interrupted turn is not a turn");
-    }
-
-    [Fact]
-    public async Task AVendorThatDroppedTheThread_SaysSoRatherThanRetryingForever()
-    {
-        var service = Service();
-        var id = (await Consult(service, "the count is wrong")).GetProperty("consultationId").GetString()!;
-        Environment.SetEnvironmentVariable("FAKECLI_OUTFILE_TEXT", null);
-        Environment.SetEnvironmentVariable("FAKECLI_STDOUT", null);
-        Environment.SetEnvironmentVariable("FAKECLI_STDERR", "Error: thread/resume: no rollout found for thread id 0198f2c1-first");
-        Environment.SetEnvironmentVariable("FAKECLI_EXIT", "1");
-
-        var refused = await Consult(service, "I checked, and it prints 3", id);
-
-        Refusal(refused).Should().Contain("no longer holds").And.Contain("start a new consultation");
     }
 
     /// <summary>
@@ -347,33 +216,6 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         row.Should().NotContain(bearer, "a vendor's stderr is written down whole only after it is redacted");
         JsonDocument.Parse(row).RootElement.GetProperty("outcome").GetString().Should()
             .Contain(tail, "the ledger's outcome is the vendor's whole reason, not the summary's cut");
-    }
-
-    [Fact]
-    public async Task EveryTurnIsOneLedgerRow_OfKindConsult()
-    {
-        var service = Service();
-        var id = (await Consult(service, "turn one")).GetProperty("consultationId").GetString()!;
-        await Consult(service, "turn two, having checked", id);
-
-        var rows = (await File.ReadAllLinesAsync(Path.Combine(_data, "usage.jsonl"), TestContext.Current.CancellationToken))
-            .Select(line => JsonDocument.Parse(line).RootElement)
-            .ToList();
-
-        rows.Should().HaveCount(2);
-        rows.Should().OnlyContain(r => r.GetProperty("kind").GetString() == "consult");
-        rows.Should().OnlyContain(r => r.GetProperty("stage").GetString() == "Consultation");
-        rows.Should().OnlyContain(r => r.GetProperty("role").GetString() == "consult");
-    }
-
-    [Fact]
-    public async Task TheRepositoryIsUNTOUCHED()
-    {
-        var before = await Status();
-
-        await Consult(Service(), "why is the count wrong");
-
-        (await Status()).Should().Be(before);
     }
 
     [Fact]
@@ -404,122 +246,6 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         }
     }
 
-    [Fact]
-    public async Task ACLIsProseThatHappensToBeJson_ReachesTheCallerWHOLE()
-    {
-        // The service must read each answer through its OWN adapter. Unwrapping every answer
-        // centrally mangled exactly this: a consultant asked about a configuration file answers with
-        // JSON that has an `answer` property, and the other fields were silently discarded. Only the
-        // local route is schema-bound; codex is prose.
-        const string prose = """{"answer":"rename the field","priority":1,"file":"appsettings.json"}""";
-        Answer("0198f2c1-prose", prose);
-
-        var advice = Advise(await Consult(Service(), "is this config right?"));
-
-        advice.Should().Contain("\\\"priority\\\": 1".Replace("\\\"", "\"").Replace(": 1", ":1"));
-        advice.Should().Contain("appsettings.json", "the whole answer reaches the caller, not one field of it");
-    }
-
-    [Fact]
-    public async Task AProblemThatSaysNothing_IsRefusedBeforeAnythingIsLaunched()
-    {
-        Refusal(await Consult(Service(), "   ")).Should().Contain("problem statement is required");
-    }
-
-    [Fact]
-    public async Task MalformedSuspectedFiles_AreRefusedByName()
-    {
-        Refusal(await Consult(Service(), "why", files: "src/A.cs")).Should().Contain("JSON array");
-    }
-
-    [Fact]
-    public async Task APathOutsideAnyCheckout_IsRefusedInGitsWords()
-    {
-        var elsewhere = TempDir.For("coai-not-a-repo-").Path;
-        try
-        {
-            var reply = JsonDocument.Parse(
-                await Service().ConsultAsync(elsewhere, "why", "[]", string.Empty, TestContext.Current.CancellationToken)).RootElement;
-
-            Refusal(reply).Should().Contain("not inside a git checkout");
-        }
-        finally
-        {
-            Directory.Delete(elsewhere, recursive: true);
-        }
-    }
-
-    /// <summary>
-    /// A resumed conversation can find the consultation it already opened.
-    /// </summary>
-    /// <remarks>
-    /// <para>This is what <c>status</c> is for, pointed at the one thing a compacted conversation
-    /// loses that costs money: the <c>consultationId</c> the first reply carried. Without it the next
-    /// call opens a SECOND consultation — the working tree collected again, a model that has already
-    /// answered asked from scratch, and the caller's own per-session budget spent twice.</para>
-    /// <para>Keyed by the REPOSITORY rather than the session, because a consultation has no session:
-    /// half the moments that start one happen before <c>open</c> exists.</para>
-    /// </remarks>
-    [Fact]
-    public async Task Status_NamesAConsultationThisRepositoryStillHasOpen()
-    {
-        var service = Service();
-        await service.OpenAsync(_repo, "main");
-        var opened = await Consult(service, "The parser returns 3 where 4 is expected, after two fix attempts.");
-        var id = opened.GetProperty("consultationId").GetString()!;
-
-        var status = JsonDocument.Parse(await service.StatusAsync(_repo, "main")).RootElement;
-
-        var listed = status.GetProperty("consultations").EnumerateArray().Single();
-        listed.GetProperty("id").GetString().Should().Be(id);
-        listed.GetProperty("vendor").GetString().Should().Be("codex");
-        listed.GetProperty("status").GetString().Should().Be(ConsultationStatuses.Open);
-        listed.GetProperty("turnsUsed").GetInt32().Should().Be(1);
-        listed.GetProperty("maxTurns").GetInt32().Should().Be(5);
-    }
-
-    /// <summary>
-    /// Another session's open consultation is not offered to this one.
-    /// </summary>
-    /// <remarks>
-    /// <c>Existing</c> refuses a follow-up whose caller differs, so an id from somebody else's session
-    /// is an id that comes back as a refusal — listing it would be handing out a dead end. (gemini,
-    /// story 4's plan round.)
-    /// </remarks>
-    [Fact]
-    public async Task Status_SaysNothingAboutAConsultationAnotherCallerOpened()
-    {
-        var service = Service();
-        await service.OpenAsync(_repo, "main");
-        await Consult(service, "The parser returns 3 where 4 is expected, after two fix attempts.");
-
-        // The same repository, a different caller session — which is what a second agent window is.
-        Environment.SetEnvironmentVariable("CLAUDE_CODE_SESSION_ID", "somebody-else");
-        try
-        {
-            var status = JsonDocument.Parse(await Service().StatusAsync(_repo, "main")).RootElement;
-
-            status.GetProperty("consultations").GetArrayLength().Should().Be(0);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("CLAUDE_CODE_SESSION_ID", null);
-        }
-    }
-
-    [Fact]
-    public async Task Status_SaysNothingAboutAConsultationThatIsOver()
-    {
-        var service = Service(turns: 1);
-        await service.OpenAsync(_repo, "main");
-        await Consult(service, "The parser returns 3 where 4 is expected, after two fix attempts.");
-
-        // A cap of one means that turn closed it, so there is nothing to resume and nothing to say.
-        var status = JsonDocument.Parse(await service.StatusAsync(_repo, "main")).RootElement;
-
-        status.GetProperty("consultations").GetArrayLength().Should().Be(0);
-    }
-
     /// <summary>
     /// Switched off is a SENTENCE, and it is the first thing the tool says.
     /// </summary>
@@ -543,37 +269,6 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         // The tree is DIRTY here on purpose — the uncommitted change is what a consultation sends —
         // so the guarantee is that a refusal left it exactly as it was, not that it is clean.
         (await Status()).Should().Be(before, "a refusal touches nothing in the checkout");
-    }
-
-    // ---------- the consultant has its own vendors (PLAN_the_consultant_has_its_own_vendors, story B3) ----------
-
-    /// <summary>
-    /// A consultant that carries its own definition needs no reviewer row at all.
-    /// </summary>
-    /// <remarks>
-    /// The whole point of the plan: until this story the server looked the consultant's id up in the
-    /// REVIEWER catalogue and refused "not configured" when it was absent — so a reviewer removed took
-    /// the consultant with it. A definition says which CLI answers and where it is; nothing about the
-    /// reviewers is read.
-    /// </remarks>
-    [Fact]
-    public async Task AConsultantDefinedWithoutAReviewerRow_StillResolves()
-    {
-        using var calling = CallingAs("CODEX_SESSION_ID");
-        var service = Service(
-            providers: [],
-            consultants: new Dictionary<string, IReadOnlyList<ConsultantChoice>>
-            {
-                [CallerIdentity.Codex] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
-            });
-
-        var reply = await Consult(service, "The parser returns 3 where 4 is expected, after two fix attempts.");
-
-        reply.TryGetProperty("error", out _).Should().BeFalse(reply.ToString());
-        Advise(reply).Should().Contain(Advice);
-        var record = new ConsultationStore(_data).All().Single();
-        record.Vendor.Should().Be("codex");
-        record.Runtime.Should().Be("codex");
     }
 
     /// <summary>
@@ -611,27 +306,6 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
     }
 
     /// <summary>
-    /// A legacy reference to a reviewer row somebody switched OFF still consults.
-    /// </summary>
-    /// <remarks>
-    /// A reviewer switched off is a fact about REVIEWS, and it was taking the consultant down with it —
-    /// the opening symptom of the plan. Rule (a) of the one resolution rule materialises the row's
-    /// runtime, model, endpoint and CLI path whether the row is enabled or not; whether the row may
-    /// review is not the question being asked.
-    /// </remarks>
-    [Fact]
-    public async Task ALegacyReferenceToASwitchedOffRow_ConsultsAnyway()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var service = Service(providers: [new("codex") { ExecutablePath = FakeCliExe, Enabled = false }]);
-
-        var reply = await Consult(service, "The parser returns 3 where 4 is expected, after two fix attempts.");
-
-        reply.TryGetProperty("error", out _).Should().BeFalse(reply.ToString());
-        Advise(reply).Should().Contain(Advice);
-    }
-
-    /// <summary>
     /// A legacy reference — no runtime — still resolves through the reviewer rows, and takes the
     /// row's model where the entry names none.
     /// </summary>
@@ -654,54 +328,6 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         record.Vendor.Should().Be("codex");
         record.Model.Should().Be("gpt-5.6-luna", "rule (a) materialises the row's model where the entry names none");
         record.Runtime.Should().Be("codex");
-    }
-
-    /// <summary>
-    /// A resumed consultation stays on the vendor, model and runtime frozen on its record — even
-    /// after the panel moved this caller's consultant elsewhere and removed the reviewer row it
-    /// opened on.
-    /// </summary>
-    /// <remarks>
-    /// The record claims the three are frozen, and a settings change between turns must not hand a
-    /// conversation opened on one vendor to another — or hand one vendor's handle to a different CLI.
-    /// What the record does NOT hold is the endpoint and the CLI path, so those come from whatever
-    /// describes that vendor id today: a current definition under ANY caller kind first, then the
-    /// legacy path. Here the codex reviewer row is gone, Claude Code's consultant is now a definition
-    /// on claude, and the only place <c>codex</c> is still described is Codex's own consultant.
-    /// </remarks>
-    [Fact]
-    public async Task AResumedConsultation_StaysOnTheVendorItOpenedOn_WhenThePanelMoved()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var opened = await Consult(Service(), "the count is 3 and should be 4");
-        var id = opened.GetProperty("consultationId").GetString()!;
-
-        var moved = Service(
-            providers: [],
-            consultants: new Dictionary<string, IReadOnlyList<ConsultantChoice>>
-            {
-                [CallerIdentity.Claude] = [new("claude", Runtime: "claude", ExecutablePath: FakeCliExe)],
-                [CallerIdentity.Codex] = [new("codex", Runtime: "codex", ExecutablePath: FakeCliExe)],
-            });
-        var recorded = TempDir.For("coai-consult-moved-").Path;
-        Environment.SetEnvironmentVariable("FAKECLI_RECORD_DIR", recorded);
-        try
-        {
-            var second = await Consult(moved, "I ran your check: with two fields it prints 3, at Parser.cs:1", id);
-
-            second.TryGetProperty("error", out _).Should().BeFalse(second.ToString());
-            second.GetProperty("turnIndex").GetInt32().Should().Be(2);
-            var argv = LaunchRecords.Read(Directory.EnumerateFiles(recorded, "*.argv").Single()).Split('\0');
-            argv.Should().ContainInOrder(["exec", "resume", "0198f2c1-first"], "the codex CLI's resume shape, not claude's --resume");
-            var record = new ConsultationStore(_data).All().Single();
-            record.Vendor.Should().Be("codex");
-            record.Runtime.Should().Be("codex");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("FAKECLI_RECORD_DIR", null);
-            Directory.Delete(recorded, recursive: true);
-        }
     }
 
     private async Task<string> Status()

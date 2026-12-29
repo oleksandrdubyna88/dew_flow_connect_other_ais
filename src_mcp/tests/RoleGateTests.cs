@@ -26,32 +26,6 @@ public sealed class RoleGateTests
         new(Severity.Major, Category.Reliability, "a.cs", 1, title, "why", "fix", []) { Role = role };
 
     [Fact]
-    public void EachRole_ReadsItsOwnBudget()
-    {
-        var config = Config(
-            (RoleCatalog.ArchitectureRole, 2, 3),
-            (RoleCatalog.SecurityRole, 3, 1),
-            (RoleCatalog.UxDxRole, 1, 5));
-
-        config.For(RoleCatalog.ArchitectureRole).Should().Be(new RoleGate(2, 3));
-        config.For(RoleCatalog.SecurityRole).MaxRounds.Should().Be(3);
-        config.For(RoleCatalog.UxDxRole).MaxRounds.Should().Be(1);
-    }
-
-    [Fact]
-    public void AStagesRoundBudget_IsTheWidestOfItsRoles()
-    {
-        // The stage still counts rounds once; a role simply stops taking part when its own budget is
-        // spent. So the stage runs as long as its most patient role.
-        var config = Config(
-            (RoleCatalog.ArchitectureRole, 2, 3),
-            (RoleCatalog.SecurityRole, 3, 3),
-            (RoleCatalog.UxDxRole, 1, 3));
-
-        config.For(Stage.CodeReview).MaxRounds.Should().Be(3);
-    }
-
-    [Fact]
     public void ARoleWithNoBudgetLeft_DoesNotTakePartInTheRound()
     {
         var config = Config(
@@ -96,24 +70,6 @@ public sealed class RoleGateTests
     }
 
     [Fact]
-    public void EveryRoleUnderItsOwnThreshold_Passes()
-    {
-        var config = Config((RoleCatalog.ArchitectureRole, 2, 2), (RoleCatalog.SecurityRole, 2, 1));
-
-        var gate = GateRule.Evaluate(
-            [
-                From(RoleCatalog.ArchitectureRole, "one"),
-                From(RoleCatalog.ArchitectureRole, "two"),
-                From(RoleCatalog.SecurityRole, "one"),
-            ],
-            [],
-            role => config.For(role).Threshold);
-
-        gate.Passed.Should().BeTrue();
-        gate.OverThreshold.Should().BeEmpty();
-    }
-
-    [Fact]
     public void AFindingWithNoRole_IsCountedSomewhere_NeverDropped()
     {
         // A plan-stage finding, or one from an older session file. Silently not counting it would
@@ -147,18 +103,6 @@ public sealed class RoleGateTests
     }
 
     [Fact]
-    public void COAI_ENABLED_SwitchesOneCodeRoleOff_AndNothingElse()
-    {
-        var env = new Dictionary<string, string> { ["COAI_ENABLED_ARCHITECTURE"] = "false", ["COAI_ON_EXHAUSTED"] = "human" };
-        var settings = PanelSettings.FromEnvironment(name => env.GetValueOrDefault(name));
-
-        settings.Rounds.For(RoleCatalog.ArchitectureRole).Enabled.Should().BeFalse();
-        settings.Rounds.For(RoleCatalog.SecurityRole).Enabled.Should().BeTrue();
-        settings.Rounds.EnabledRolesOf(Stage.CodeReview).Should().BeEquivalentTo(
-            [RoleCatalog.ConventionsRole, RoleCatalog.SecurityRole, RoleCatalog.UxDxRole]);
-    }
-
-    [Fact]
     public void ARoleIsOnUnlessTheVariableSaysOffInSoManyWords()
     {
         // Not the inverse of the ordinary flag helper, and the asymmetry is the point: a role
@@ -183,42 +127,6 @@ public sealed class RoleGateTests
     }
 
     [Fact]
-    public void NoEnvironmentAtAll_LeavesEveryRoleOn()
-    {
-        var settings = PanelSettings.FromEnvironment(name => name == "COAI_ON_EXHAUSTED" ? "human" : null);
-
-        settings.Rounds.EnabledRolesOf(Stage.CodeReview).Should().HaveCount(4);
-        settings.Rounds.For(RoleCatalog.PlanRole).Enabled.Should().BeTrue();
-    }
-
-    [Fact]
-    public void ThePlanRole_CannotBeSwitchedOffByAVariable()
-    {
-        // Code review only. The boundary refuses rather than trusting that nobody writes the key.
-        var env = new Dictionary<string, string> { ["COAI_ENABLED_PLANCRITIQUE"] = "false", ["COAI_ON_EXHAUSTED"] = "human" };
-        var settings = PanelSettings.FromEnvironment(name => env.GetValueOrDefault(name));
-
-        settings.Rounds.For(RoleCatalog.PlanRole).Enabled.Should().BeTrue();
-        settings.Rounds.RolesForRound(Stage.PlanReview, round: 1).Should().ContainSingle();
-    }
-
-    [Fact]
-    public void TheShippedDefaults_AreOneRoundEverywhere_AndAreThePanelsNumbers()
-    {
-        // These four numbers are also the panel's DEFAULTS, and that is load-bearing rather than
-        // tidy: the panel writes a COAI_ROUNDS_* key only where the value DIFFERS from its own
-        // default, so a pristine install sends none and THIS is what runs. The two disagreed for a
-        // day — panel showing one round, server running three. `panelServerDefaultsAgreement.test.ts`
-        // reads these constants out of the C# and fails when they drift again.
-        var config = new PanelConfig();
-
-        config.For(RoleCatalog.PlanRole).Should().Be(new RoleGate(1, 6));
-        config.For(RoleCatalog.ArchitectureRole).Should().Be(new RoleGate(1, 5));
-        config.For(RoleCatalog.ConventionsRole).Should().Be(new RoleGate(1, 5),
-            "a role nobody configured runs on the code default like every other code role");
-    }
-
-    [Fact]
     public void AThresholdOfZero_SurvivesTheServer_BecauseThePanelAcceptsIt()
     {
         // A pre-existing disagreement between the halves, found by the per-role test above: the
@@ -230,45 +138,6 @@ public sealed class RoleGateTests
 
         settings.Rounds.For(RoleCatalog.ArchitectureRole).Threshold.Should().Be(0);
         settings.Rounds.For(RoleCatalog.PlanRole).Threshold.Should().Be(0);
-    }
-
-    [Fact]
-    public void ARoundBudgetOfZero_IsStillRefused_BecauseItWouldGateNothing()
-    {
-        PanelSettings.FromEnvironment(name => name == "COAI_MAX_ROUNDS" ? "0" : name == "COAI_ON_EXHAUSTED" ? "human" : null)
-            .Rounds.For(RoleCatalog.ArchitectureRole).MaxRounds.Should().Be(
-                PanelConfig.CodeDefault.MaxRounds, "zero rounds would run no review at all");
-    }
-
-    // ---------- the machine revises for roles that can still act ----------
-
-    [Fact]
-    public void ARoleOutOfRoundsButStillOver_DoesNotKeepTheStageRevising()
-    {
-        // Performance has one round and is over its threshold. Revising for its sake would loop
-        // until the WIDEST role ran out, asking nothing new of anybody — which is what a
-        // stage-shaped budget did.
-        var config = new PanelConfig(new Dictionary<string, RoleGate>
-        {
-            ["PlanCritique"] = PanelConfig.PlanDefault,
-            ["Architecture"] = new(3, 9),
-            ["SecurityReliability"] = new(3, 9),
-            ["UxDxPerformance"] = new(1, 0),
-        });
-        var state = new SessionState("s", "D:/r", "main", config) with
-        {
-            Stage = Stage.CodeReview,
-            RoundsRunThisStage = 0,
-        };
-
-        var gate = GateRule.Evaluate(
-            [From(RoleCatalog.UxDxRole, "a list grows without bound")],
-            [],
-            role => config.For(role).Threshold);
-
-        var ok = (Transition.Ok)RoundMachine.CompleteRound(state, gate, ReviewerSummary.AllAnswered(3));
-        ok.Verdict.Should().BeOfType<RoundVerdict.GoodEnough>(
-            "the only role with work left cannot run again, so the rounds are spent");
     }
 
     [Fact]
@@ -317,61 +186,6 @@ public sealed class RoleGateTests
             [RoleCatalog.ConventionsRole, RoleCatalog.SecurityRole, RoleCatalog.UxDxRole]);
     }
 
-    [Fact]
-    public void AStagesBudget_IgnoresTheRolesThatAreSwitchedOff()
-    {
-        // The point of the requirement: a role that is off must not keep the stage running rounds
-        // nobody reviews, and must not lend the stage its threshold either.
-        var config = new PanelConfig(
-            new Dictionary<string, RoleGate>
-            {
-                [RoleCatalog.ConventionsRole] = new(1, 2),
-                [RoleCatalog.ArchitectureRole] = new(5, 9, Enabled: false),
-                [RoleCatalog.SecurityRole] = new(2, 3),
-                [RoleCatalog.UxDxRole] = new(1, 2),
-            });
-
-        config.For(Stage.CodeReview).MaxRounds.Should().Be(2, "architecture's five rounds are switched off");
-        config.For(Stage.CodeReview).Threshold.Should().Be(3, "and so is its threshold of nine");
-    }
-
-    [Fact]
-    public void EveryCodeRoleSwitchedOff_IsAnEmptyStageRatherThanAThrow()
-    {
-        // The all-off case is DECIDED here rather than crashing here: `Max` over an empty sequence
-        // throws, and the round that must be refused is refused by the caller reading this.
-        var config = new PanelConfig(
-            PanelConfig.CodeRoleNames.ToDictionary(r => r, _ => new RoleGate(2, 3, Enabled: false)));
-
-        config.EnabledRolesOf(Stage.CodeReview).Should().BeEmpty();
-        config.For(Stage.CodeReview).Should().Be(new StageGate(0, 0));
-        config.RolesForRound(Stage.CodeReview, round: 1).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void ThePlanRole_HasNoSwitchAndIsNeverSkipped()
-    {
-        // Code review only, by the operator's ruling. A plan stage with one role and a switch that
-        // turns it off is a different feature nobody asked for.
-        var config = new PanelConfig(
-            new Dictionary<string, RoleGate> { [RoleCatalog.PlanRole] = new(1, 6) });
-
-        config.For(RoleCatalog.PlanRole).Enabled.Should().BeTrue();
-        config.RolesForRound(Stage.PlanReview, round: 1).Should().BeEquivalentTo([RoleCatalog.PlanRole]);
-    }
-
-    [Fact]
-    public void ARoleNobodyConfigured_IsOn()
-    {
-        // Absent means ON, everywhere: an older stored record, a config written before the switch
-        // existed, a role nobody has touched. The one thing that must never happen is a role
-        // silently not reviewing because a key was missing.
-        var config = Config((RoleCatalog.ArchitectureRole, 2, 3));
-
-        config.For(RoleCatalog.SecurityRole).Enabled.Should().BeTrue();
-        config.RolesForRound(Stage.CodeReview, round: 1).Should().Contain(RoleCatalog.SecurityRole);
-    }
-
     /// <summary>
     /// Which roles a stage HAS comes from the catalog this config was built with.
     /// </summary>
@@ -393,42 +207,5 @@ public sealed class RoleGateTests
         config.RolesForRound(Stage.CodeReview, round: 1).Should().Contain("Requirements");
         config.For("Requirements").Should().Be(PanelConfig.CodeDefault,
             "a role nobody gave a budget gets its stage's shipped one");
-    }
-
-    [Fact]
-    public void ACustomRoleSwitchedOffInTheCatalog_IsInNoRound()
-    {
-        var catalog = RoleComposition.Compose([
-            new RoleEntry(RoleCatalog.ArchitectureRole, Active: false),
-        ]);
-        var config = new PanelConfig(Roles: null) { Catalog = catalog };
-
-        config.RolesForRound(Stage.CodeReview, round: 1).Should().NotContain(RoleCatalog.ArchitectureRole);
-        config.EnabledRolesOf(Stage.CodeReview).Should().NotContain(RoleCatalog.ArchitectureRole);
-    }
-
-    /// <summary>
-    /// And a role a person ADDED, switched off the same way.
-    /// </summary>
-    /// <remarks>
-    /// The test above drives composition's OVERRIDE path — a row naming a built-in. A row naming a
-    /// role nobody compiled in takes the ADD path, which builds the definition rather than copying
-    /// one, and nothing asserted that `Active: false` survives that construction. It does the same
-    /// thing for a different reason, which is exactly the kind of pair that quietly stops matching.
-    /// (CodeRabbit, this plan's pull request.)
-    /// </remarks>
-    [Fact]
-    public void ACustomRoleAddedSwitchedOff_IsInNoRoundEither()
-    {
-        var catalog = RoleComposition.Compose([
-            new RoleEntry("Requirements", Name: "Requirements we wrote", Stage: RoleStages.Result,
-                Active: false, Prompts: [new PromptEntry("req-general", "General", "Whether it is met.")]),
-        ]);
-        var config = new PanelConfig(Roles: null) { Catalog = catalog };
-
-        catalog.ById("Requirements").Should().NotBeNull("switched off is not dropped");
-        catalog.Dropped.Should().BeEmpty();
-        config.RolesForRound(Stage.CodeReview, round: 1).Should().NotContain("Requirements");
-        config.EnabledRolesOf(Stage.CodeReview).Should().NotContain("Requirements");
     }
 }

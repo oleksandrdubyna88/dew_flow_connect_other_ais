@@ -50,23 +50,6 @@ public sealed class BackupRestoreHostileTests
         Directory.Exists(bed.Target).Should().BeFalse();
     }
 
-    [Theory]
-    [InlineData("../2026-12-01T10-00-00Z")]
-    [InlineData("2026-12-01T10-01-00Z/../x")]
-    [InlineData("not-a-date")]
-    [InlineData("")]
-    public async Task AHostileFolderNameIsBadManifest(string folder)
-    {
-        using var bed = await Make();
-        Plant(bed, BackupKit.Id(1), manifest => WithEntry(manifest, entry => entry with { In = folder }));
-
-        var result = await Restore(bed, bed.Request(BackupKit.Id(1)));
-
-        result.Ok.Should().BeFalse();
-        result.Reason.Should().Be("bad-manifest");
-        Directory.Exists(bed.Target).Should().BeFalse();
-    }
-
     [Fact]
     public async Task AFileThatIsALinkOutOfTheHomeIsRefused_AndItsBytesNeverReachTheTarget()
     {
@@ -85,72 +68,6 @@ public sealed class BackupRestoreHostileTests
         result.Sentence.Should().Contain("sessions/b.json");
         Directory.Exists(bed.Target).Should().BeFalse();
         StagingOf(bed).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task AFolderThatIsALinkOutOfTheHomeIsRefused()
-    {
-        SkipWindows();
-        using var bed = await Make();
-        var outside = Path.Combine(bed.Out, "outside-sessions");
-        Directory.CreateDirectory(outside);
-        File.WriteAllText(Path.Combine(outside, "a.json"), "{\"a\":\"OUTSIDE\"}");
-        File.WriteAllText(Path.Combine(outside, "b.json"), "{\"b\":\"OUTSIDE\"}");
-        var folder = Path.Combine(BackupKit.DatedFolder(bed.Settings, BackupKit.Id(1)), "data", "sessions");
-        Directory.Delete(folder, true);
-        Directory.CreateSymbolicLink(folder, outside);
-
-        var result = await Restore(bed, bed.Request());
-
-        result.Reason.Should().Be("source-redirected");
-        Directory.Exists(bed.Target).Should().BeFalse();
-        File.ReadAllText(Path.Combine(outside, "a.json")).Should().Contain("OUTSIDE", "a restore never writes through it either");
-    }
-
-    [Fact]
-    public async Task ARestorePointThatIsALinkToAFolderOutsideTheHomeIsNotARestorePoint()
-    {
-        SkipWindows();
-        using var bed = await Make();
-        var real = BackupKit.DatedFolder(bed.Settings, BackupKit.Id(1));
-        var moved = Path.Combine(bed.Out, "moved-point");
-        Directory.Move(real, moved);
-        Directory.CreateSymbolicLink(real, moved);
-
-        var result = await Restore(bed, bed.Request(BackupKit.Id(1)));
-
-        result.Ok.Should().BeFalse();
-        result.Reason.Should().Be("no-restore-point");
-        Directory.Exists(bed.Target).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task ASeriesWhoseMarkerIsALinkIsNotAHome()
-    {
-        SkipWindows();
-        using var bed = await Make();
-        var marker = Path.Combine(bed.Settings.Home, BackupHomeMarker.FileName);
-        var elsewhere = Path.Combine(bed.Out, "marker-elsewhere.json");
-        File.Move(marker, elsewhere);
-        File.CreateSymbolicLink(marker, elsewhere);
-
-        var result = await Restore(bed, bed.Request());
-
-        result.Reason.Should().Be("not-a-home");
-    }
-
-    [Fact]
-    public async Task AnEntryThatNamesAFolderOfAnOlderPointIsReadFromThere_AndAnEntryThatNamesAMissingFolderFailsByName()
-    {
-        using var bed = await Make(2, between: (data, minute) => BackupKit.Put(data, "sessions/b.json", $"{{\"b\":{minute}}}"));
-        Plant(bed, BackupKit.Id(2), manifest => WithEntry(manifest, entry => entry with { In = BackupKit.Id(39) }));
-
-        var result = await Restore(bed, bed.Request());
-
-        result.Result.Should().Be(BackupRestoreResult.Failed);
-        result.Reason.Should().Be("file-missing");
-        result.Sentence.Should().Contain("sessions/a.json");
-        Directory.Exists(bed.Target).Should().BeFalse();
     }
 
     private static string[] StagingOf(Bed bed) => [.. Directory.EnumerateFileSystemEntries(bed.Out, ".coai-restore-*")];

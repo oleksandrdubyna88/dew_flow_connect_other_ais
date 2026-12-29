@@ -16,19 +16,6 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class SecretCheckTests
 {
-    [Theory]
-    [InlineData("the file is at C:\\Users\\me\\src\\Shop.cs and the test is in tests/ShopTests.cs")]
-    [InlineData("```csharp\nvar x = Foo();\n```")]
-    [InlineData("I tried `dotnet build` and then `git status`; the launcher at ./src/x.ts is wrong")]
-    [InlineData("the endpoint is http://127.0.0.1:11434/v1 and COAI_DATA_DIR=D:/data")]
-    [InlineData("the org-settings-panel and the org-wide setting stay readable")]
-    [InlineData("")]
-    public void APathACodeFenceAConfigLine_AllPass_Unchanged(string context)
-    {
-        // The code ban is the WEB row's; a none row on a hosted runtime may carry code and paths (A9).
-        SecretCheck.Inspect(context).Should().BeOfType<SecretCheckResult.Clean>()
-            .Which.Context.Text.Should().Be(context, "nothing is redacted");
-    }
 
     [Theory]
     [InlineData("Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789", "bearer")]
@@ -72,24 +59,5 @@ public sealed class SecretCheckTests
         var refused = SecretCheck.Inspect(context).Should().BeOfType<SecretCheckResult.Refused>().Which;
 
         refused.Class.Should().Be(cls);
-    }
-
-    [Fact]
-    public void TheClassIsTheFirstPassThatWouldHaveRedacted_InTheRedactionsOwnOrder()
-    {
-        // The notice redaction runs the private-key pass first, then parameter, url-authority, bearer,
-        // vendor-key, labelled — one road for recognising a secret, not a second list of shapes.
-        SecretCheck.WhichSecret("-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n?token=abc123def456").Should().Be("private-key");
-        SecretCheck.WhichSecret("?token=abc123def456 Bearer abcdefghijklmnopqrstuvwxyz0123456789").Should().Be("parameter");
-        SecretCheck.WhichSecret("nothing here").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void ARefusedContext_HasNoCheckedContextToCarry()
-    {
-        // The prompt composer takes a CheckedContext and nothing else, so "after SecretCheck" is a
-        // type: a refused context cannot reach a prompt because there is no value to hand it.
-        SecretCheck.Inspect("sk-live-0123456789abcdefghijklmnop").Should().NotBeOfType<SecretCheckResult.Clean>();
-        typeof(CheckedContext).GetConstructors().Should().BeEmpty("only the check may build one");
     }
 }

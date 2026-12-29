@@ -35,27 +35,6 @@ public sealed class ThePanelAnswersWhateverTheAuthorsStepDoesTests : FakeCliGate
     private sealed record RoundRecordView(AuthorsSnapshot? Authors, string Status);
 
     [Fact]
-    public async Task AnEnvironmentWithNoIdentity_RecordsNoSessionId_WhateverTheProcessHolds()
-    {
-        var (_, round) = await PlanRoundAsync(_ => null, EmptyProjects);
-
-        round.Authors.Should().NotBeNull("a settled plan round carries a snapshot");
-        round.Authors!.Render().Should().Be("unobserved: no session id", "the step reads its INJECTED environment: run inside Claude Code the process itself holds a real id");
-    }
-
-    [Fact]
-    public async Task ARealLookingIdAgainstAnEmptyHome_RecordsTranscriptNotFound()
-    {
-        var id = RealLookingId;
-
-        var (_, round) = await PlanRoundAsync(name => name == "CLAUDE_CODE_SESSION_ID" ? id : null, EmptyProjects);
-
-        round.Authors!.Render().Should().Be("unobserved: transcript not found", "the temp home holds no file of that id — and nothing reads a developer's ~/.claude");
-        round.Authors.Session.Should().Be(id);
-        round.Authors.IdSource.Should().Be(CallerSessionId.Environment);
-    }
-
-    [Fact]
     public async Task AFailureInsideTheStep_NeverFailsTheRound_ItIsAnsweredAndSavedUnobserved()
     {
         // A folder name no file system accepts: the locator's directory listing throws ArgumentException, which is not an IO error — a

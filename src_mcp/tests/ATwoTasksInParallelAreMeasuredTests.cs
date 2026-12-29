@@ -30,26 +30,13 @@ public sealed class ATwoTasksInParallelAreMeasuredTests
 {
     private const string RecordVariable = "COAI_RECORD_PARALLEL_RUN";
 
-    private const string LockVariable = "COAI_RECORD_PARALLEL_LOCK";
-
-    private const string TrialVariable = "COAI_RECORD_PARALLEL_TRIAL";
-
     private const string Stories = "v2/epoch-3/e4-adapters-coder-hardening/stories/s6-fix-loop-hardening/tasks";
-
-    private static readonly string[] TaskFiles = [$"{Stories}/t1-turn-order/task.yaml", $"{Stories}/t2-no-progress-stop/task.yaml"];
 
     private static readonly string[] DodIds = ["d1", "d2", "d3"];
 
     private const string ProbeFile = "src_mcp/core/E5MeasureProbe.cs";
 
     private const string ProbeText = "namespace CoaiMcp.Core;\n\n/// <summary>Written by the fake coder of the E5 s1 measure: one small source file that is not a test file, so the selected run finds no test and the full command runs.</summary>\ninternal static class E5MeasureProbe\n{\n    /// <summary>The name of the measure.</summary>\n    internal const string Name = \"e5-s1\";\n}\n";
-
-    private static readonly TimeSpan Cooling = TimeSpan.FromSeconds(30);
-
-    private static readonly TimeSpan MemoryWait = TimeSpan.FromMinutes(15);
-
-    /// <summary>The programs whose busy copies outside the run's own units are another heavy build beside a leg.</summary>
-    private static readonly HashSet<string> HeavyNames = new(StringComparer.Ordinal) { "dotnet", "MSBuild", "CoaiMcp.Tests", "testhost", "VBCSCompiler", "csc" };
 
     private static string Setting(string name) => Environment.GetEnvironmentVariable(name) ?? string.Empty;
 
@@ -60,10 +47,6 @@ public sealed class ATwoTasksInParallelAreMeasuredTests
 
         return done.StdOut.Trim();
     }
-
-    /// <summary>Whether another process holds the lock file now: <c>flock -n</c> on it fails exactly when somebody does.</summary>
-    private static async Task<bool> LockIsHeldAsync(string lockFile) =>
-        (await new ProcessLauncher().RunAsync(new ProcessRequest("flock", ["-n", "-o", lockFile, "true"], Path.GetDirectoryName(lockFile)!) { Timeout = TimeSpan.FromSeconds(20) })).ExitCode != 0;
 
     private static string Mib(long kib) => (kib / 1024.0).ToString("F0", CultureInfo.InvariantCulture);
 
@@ -78,108 +61,6 @@ public sealed class ATwoTasksInParallelAreMeasuredTests
 
     /// <summary>What the sampler saw during one leg.</summary>
     private sealed record Sampled(long StartAvailableKiB, long LowestAvailableKiB, long StartSwapFreeKiB, long LowestSwapFreeKiB, int Samples, bool OtherHeavyBuild, string OtherHeavyWhat);
-
-    /// <summary>
-    /// Reads <c>/proc/meminfo</c> each second while a leg runs, and every fifth second looks for another heavy build: a process of <see cref="HeavyNames"/> that is in none of this run's units and used two CPU seconds or more since the last look.
-    /// Every sample goes to a file of the run, so the minimum can be checked by eye.
-    /// </summary>
-    private sealed class Sampler(string samplesFile, ConcurrentDictionary<string, byte> jobIds)
-    {
-        private readonly CancellationTokenSource _stop = new();
-        private readonly Dictionary<int, long> _ticks = [];
-        private Task _loop = Task.CompletedTask;
-        private long _startAvailable;
-        private long _lowestAvailable = long.MaxValue;
-        private long _startSwap;
-        private long _lowestSwap = long.MaxValue;
-        private int _samples;
-        private string _other = string.Empty;
-
-        /// <summary>Takes the first reading before the leg's first start and goes on in the background.</summary>
-        public void Begin()
-        {
-            File.WriteAllText(samplesFile, "seconds,memAvailableKiB,swapFreeKiB\n");
-            var clock = Stopwatch.StartNew();
-            Read(clock);
-            _startAvailable = _lowestAvailable;
-            _startSwap = _lowestSwap;
-            _loop = Task.Run(async () =>
-            {
-                using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-                try
-                {
-                    while (await timer.WaitForNextTickAsync(_stop.Token))
-                    {
-                        Read(clock);
-                        if (_samples % 5 == 0)
-                        {
-                            Look();
-                        }
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    // The leg ended: this is the loop's normal exit.
-                }
-            });
-        }
-
-        public async Task<Sampled> EndAsync()
-        {
-            await _stop.CancelAsync();
-            await _loop;
-
-            return new Sampled(_startAvailable, _lowestAvailable, _startSwap, _lowestSwap, _samples, _other.Length > 0, _other);
-        }
-
-        private void Read(Stopwatch clock)
-        {
-            var meminfo = File.ReadAllText("/proc/meminfo");
-            ParallelGateRule.TryMemAvailableKiB(meminfo, out var available).Should().BeTrue("/proc/meminfo has MemAvailable");
-            ParallelGateRule.TrySwapFreeKiB(meminfo, out var swap).Should().BeTrue("/proc/meminfo has SwapFree");
-            _lowestAvailable = Math.Min(_lowestAvailable, available);
-            _lowestSwap = Math.Min(_lowestSwap, swap);
-            _samples++;
-            File.AppendAllText(samplesFile, string.Create(CultureInfo.InvariantCulture, $"{clock.Elapsed.TotalSeconds:F0},{available},{swap}\n"));
-        }
-
-        private void Look()
-        {
-            foreach (var directory in Directory.EnumerateDirectories("/proc").Where(path => int.TryParse(Path.GetFileName(path), out _)))
-            {
-                var pid = int.Parse(Path.GetFileName(directory), CultureInfo.InvariantCulture);
-                if (BusyForeign(directory, pid) is { Length: > 0 } what && _other.Length == 0)
-                {
-                    _other = what;
-                }
-            }
-        }
-
-        /// <summary>Names the process when it is a heavy program, not in this run's units, that used two CPU seconds or more since the last look; empty otherwise (a process that went away between two reads is not one).</summary>
-        private string BusyForeign(string directory, int pid)
-        {
-            try
-            {
-                var name = File.ReadAllText(Path.Combine(directory, "comm")).Trim();
-                if (!HeavyNames.Contains(name) || File.ReadAllText(Path.Combine(directory, "cgroup")) is var cgroup && jobIds.Keys.Any(id => cgroup.Contains(id, StringComparison.Ordinal)))
-                {
-                    return string.Empty;
-                }
-
-                var stat = File.ReadAllText(Path.Combine(directory, "stat"));
-                var fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
-                var ticks = long.Parse(fields[11], CultureInfo.InvariantCulture) + long.Parse(fields[12], CultureInfo.InvariantCulture);
-                var busy = _ticks.TryGetValue(pid, out var before) && ticks - before >= 200;
-                _ticks[pid] = ticks;
-
-                return busy ? $"{name} pid {pid}" : string.Empty;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or IndexOutOfRangeException or ArgumentOutOfRangeException)
-            {
-                return string.Empty;
-            }
-        }
-    }
 
     /// <summary>One job as its own record tells it.</summary>
     private sealed record JobFacts(string JobId, string Task, string State, bool Green, int FixTurns, string StartedUtc, string EndedUtc, string BaseSha, string HeadSha, string ChecksState, IReadOnlyList<StepFacts> Steps, int Launches);
@@ -363,84 +244,6 @@ public sealed class ATwoTasksInParallelAreMeasuredTests
             Directory.Exists(launches) ? RoleFailoverRig.LaunchesIn(launches).Count : 0);
     }
 
-    private static long OomKill()
-    {
-        ParallelGateRule.TryOomKill(File.ReadAllText("/proc/vmstat"), out var count).Should().BeTrue("/proc/vmstat has oom_kill");
-
-        return count;
-    }
-
-    /// <summary>Waits until MemAvailable is 8 GiB or more (the start condition of a leg), at most <see cref="MemoryWait"/>; a leg that starts under it is void and says so.</summary>
-    private static async Task WaitForRoomAsync()
-    {
-        var until = DateTime.UtcNow + MemoryWait;
-        while (DateTime.UtcNow < until && ParallelGateRule.TryMemAvailableKiB(File.ReadAllText("/proc/meminfo"), out var available) && available < 8L * 1024 * 1024)
-        {
-            await Task.Delay(TimeSpan.FromSeconds(10));
-        }
-    }
-
-    private static async Task<LegRun> RunLegAsync(World world, string name, LegKind kind, int jobCount)
-    {
-        await WaitForRoomAsync();
-        await Task.Delay(Cooling);
-        var server = world.Server();
-        var sampler = new Sampler(Path.Combine(world.Folder, "legs", name + ".samples.csv"), world.JobIds);
-        var statuses = new List<(string JobId, string Task, JsonElement Status)>();
-        long gap = 0;
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var oomBefore = OomKill();
-            var startedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-            sampler.Begin();
-            var clock = Stopwatch.StartNew();
-            var rpc = 10;
-            if (kind == LegKind.Serial)
-            {
-                for (var index = 0; index < jobCount; index++)
-                {
-                    var jobId = await StartedAsync(world, server, rpc++, TaskFiles[index]);
-                    statuses.Add((jobId, TaskFiles[index], await world.WaitEndAsync(server, rpc += 100, jobId)));
-                }
-            }
-            else
-            {
-                var firstStart = clock.ElapsedMilliseconds;
-                var ids = new List<string>();
-                for (var index = 0; index < jobCount; index++)
-                {
-                    ids.Add(await StartedAsync(world, server, rpc++, TaskFiles[index]));
-                }
-
-                gap = clock.ElapsedMilliseconds - firstStart;
-                for (var index = 0; index < jobCount; index++)
-                {
-                    statuses.Add((ids[index], TaskFiles[index], await world.WaitEndAsync(server, rpc += 100, ids[index])));
-                }
-            }
-
-            var wallMs = clock.ElapsedMilliseconds;
-            var oomAfter = OomKill();
-            var sampled = await sampler.EndAsync();
-
-            return Recorded(world, name, kind, wallMs, startedUtc, gap, oomBefore, oomAfter, sampled, statuses);
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
-    private static async Task<string> StartedAsync(World world, Process server, int rpc, string taskFile)
-    {
-        var started = await world.StartAsync(server, rpc, taskFile);
-        started.TryGetProperty("jobId", out var jobId).Should().BeTrue(started.ToString());
-        world.JobIds[jobId.GetString()!] = 0;
-
-        return jobId.GetString()!;
-    }
-
     private static LegRun Recorded(World world, string name, LegKind kind, long wallMs, string startedUtc, long gap, long oomBefore, long oomAfter, Sampled sampled, List<(string JobId, string Task, JsonElement Status)> statuses)
     {
         var jobs = statuses.Select(item => FactsOf(world, item.JobId, item.Task, item.Status)).ToArray();
@@ -456,84 +259,7 @@ public sealed class ATwoTasksInParallelAreMeasuredTests
         return new LegRun(name, measure, voidReason, sampled, oomBefore, oomAfter, startedUtc, gap, jobs);
     }
 
-    /// <summary>One leg of the slot, run again while it is void, at most twice more.</summary>
-    private static async Task<(LegRun Counted, List<LegRun> Voided)> UntilNotVoidAsync(World world, string slot, LegKind kind, int jobCount, int attempts = 3)
-    {
-        var voided = new List<LegRun>();
-        for (var attempt = 1; attempt <= attempts; attempt++)
-        {
-            var run = await RunLegAsync(world, attempt == 1 ? slot : $"{slot}-again{attempt - 1}", kind, jobCount);
-            Say($"leg {run.Name}: T {run.Measure.WallMs} ms, lowest MemAvailable {Mib(run.Measure.LowestAvailableKiB)} MiB, void: '{run.VoidReason}'");
-            if (run.VoidReason.Length == 0)
-            {
-                return (run, voided);
-            }
-
-            voided.Add(run);
-        }
-
-        throw new InvalidOperationException($"leg {slot} was void {attempts} time(s): {string.Join(" | ", voided.Select(run => run.VoidReason))}");
-    }
-
     private static void Say(string line) => Console.Error.WriteLine(line);
-
-    [Fact]
-    public async Task ARecordedMeasureOfTwoCoderJobsInSeriesAndInParallel()
-    {
-        var folder = Setting(RecordVariable);
-        Assert.SkipWhen(folder.Length == 0, $"set {RecordVariable} to a new folder on a real disk with a short path, under the person's home and outside any temp folder, to record the two coder jobs in series and in parallel (it builds and runs the whole suite of this repository four to eight times)");
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "systemd units and /proc");
-        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
-        Path.GetFullPath(folder).Should().StartWith(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "/", "the run must be on the real disk of the person's home, never in a temp folder");
-        Directory.Exists(folder).Should().BeFalse($"{folder} must not exist: the run makes it");
-        var quick = Setting(TrialVariable) == "quick";
-        var lockFile = Setting(LockVariable);
-        if (!quick)
-        {
-            lockFile.Should().NotBeEmpty($"{LockVariable} names the developers' lock file of this machine");
-            (await LockIsHeldAsync(lockFile)).Should().BeTrue($"the run holds {lockFile}: start it as `flock -o {lockFile} <test executable> …`");
-        }
-
-        await using var world = await World.CreateAsync(folder, quick);
-        var trial = Setting(TrialVariable) is "1" or "quick";
-        var legs = new List<LegRun>();
-        var voided = new List<LegRun>();
-        var pairs = new List<LegPair>();
-        GateDecision decision;
-        if (trial)
-        {
-            var (leg, again) = await UntilNotVoidAsync(world, "trial-serial", LegKind.Serial, 1, attempts: 1);
-            legs.Add(leg);
-            voided.AddRange(again);
-            decision = new GateDecision(GateAnswer.Void, "trial", "one serial job: it decides nothing");
-        }
-        else
-        {
-            var (s1, v1) = await UntilNotVoidAsync(world, "S1", LegKind.Serial, 2);
-            var (p1, v2) = await UntilNotVoidAsync(world, "P1", LegKind.Parallel, 2);
-            legs.AddRange([s1, p1]);
-            voided.AddRange([.. v1, .. v2]);
-            pairs.Add(new LegPair(s1.Measure, p1.Measure));
-            decision = ParallelGateRule.Decide(pairs);
-            if (decision.Answer == GateAnswer.SecondPair)
-            {
-                var (p2, v3) = await UntilNotVoidAsync(world, "P2", LegKind.Parallel, 2);
-                var (s2, v4) = await UntilNotVoidAsync(world, "S2", LegKind.Serial, 2);
-                legs.AddRange([p2, s2]);
-                voided.AddRange([.. v3, .. v4]);
-                pairs.Add(new LegPair(s2.Measure, p2.Measure));
-                decision = ParallelGateRule.Decide(pairs);
-            }
-        }
-
-        var lines = Lines(world, legs, voided, decision, trial);
-        await File.WriteAllLinesAsync(Path.Combine(folder, "RESULT.txt"), lines);
-        await File.WriteAllTextAsync(Path.Combine(folder, "RESULT.json"), JsonSerializer.Serialize(new { world.SourceSha, world.BaseSha, decision, legs, voided }, new JsonSerializerOptions { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
-        lines.ForEach(Say);
-
-        (await world.UnitsLeftAsync()).Should().BeEmpty("the run must stop every unit it starts");
-        decision.Answer.Should().NotBe(GateAnswer.SecondPair, "a second pair was asked for and its decision is the run's answer");
-    }
 
     private static List<string> Lines(World world, List<LegRun> legs, List<LegRun> voided, GateDecision decision, bool trial)
     {

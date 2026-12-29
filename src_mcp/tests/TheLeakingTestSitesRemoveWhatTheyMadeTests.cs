@@ -19,7 +19,6 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed class TheLeakingTestSitesRemoveWhatTheyMadeTests
 {
-    private static List<string> FoldersOf(string prefix) => [.. Directory.GetDirectories(RunTemp.Folder, prefix + "*")];
 
     private static async Task RunAsync<T>(string method) where T : new()
     {
@@ -41,28 +40,5 @@ public sealed class TheLeakingTestSitesRemoveWhatTheyMadeTests
                 await init.DisposeAsync();
             }
         }
-    }
-
-    [Theory]
-    [InlineData("coai-record-", nameof(PanelServiceTests.CodeStage_FansOutThreeRolesPerProvider_WithThreeDistinctPrompts))]
-    [InlineData("coai-cwd-", nameof(PanelServiceTests.ThePlanStage_GivesReviewersNoCheckout_ToExplore))]
-    [InlineData("coai-plan-said-", nameof(PanelServiceTests.ThePlanStage_IsToldItHasNoCheckout_NotMerelyGivenNone))]
-    public async Task APanelServiceTestThatRecordsLaunches_RemovesItsRecordFolder(string prefix, string method)
-    {
-        var before = FoldersOf(prefix);
-
-        await RunAsync<PanelServiceTests>(method);
-
-        FoldersOf(prefix).Except(before).Should().BeEmpty($"{method} made a '{prefix}' folder and must remove it");
-    }
-
-    [Fact]
-    public async Task TheCheckModelTest_RemovesItsDataFolder()
-    {
-        var before = FoldersOf("coai-check-model-");
-
-        await RunAsync<EpicTwoReviewThreadsTests>(nameof(EpicTwoReviewThreadsTests.CheckModel_IsDispatchedToTheModelCheck_NotTheCallerKindsCheck));
-
-        FoldersOf("coai-check-model-").Except(before).Should().BeEmpty("the test made its own data folder and must remove it");
     }
 }

@@ -101,9 +101,20 @@ const candidateOf = (key: string, tracked: Tracked): Candidate => ({ key, tracke
 /** The exit code of a closed terminal; 0 only when there is none (never read for a close that has no code: only a number is `failed`). */
 const codeOf = (terminal: TerminalLike): number => terminal.exitStatus?.code ?? 0;
 
+/** A close of a terminal held while the person's end of its row runs, with the count of attaches it was about. */
+interface HeldClose {
+  readonly tracked: Tracked;
+  readonly terminal: TerminalLike;
+  readonly attaches: number;
+}
+
 export class SessionsReconnector {
   private readonly machines = new Map<string, Tracked>();
   private readonly subscription: Subscription;
+  /** The sessions (row keys) whose tmux session the person is ending: a close of their terminal meanwhile is the person's, so it starts no try and says nothing. */
+  private readonly endingKeys = new Set<string>();
+  /** A close of a terminal that came while the person's end of its row ran: read when the end answers. */
+  private readonly heldCloses = new Map<string, HeldClose>();
 
   public constructor(private readonly deps: ReconnectDeps) {
     this.subscription = deps.window.onDidCloseTerminal((terminal) => { this.closed(terminal); });
@@ -126,6 +137,34 @@ export class SessionsReconnector {
     tracked.started = started;
     tracked.handAttaches += 1;
     tracked.machine.openedByPerson();
+  }
+
+  /**
+   * The person is ending the tmux session of the row `key` (End, or Remove): until the returned function is called, a close of its terminal is read as the person's (no reconnect, no "ended" message). A
+   * session that is still there afterwards (the end was declined or failed) is tracked as before.
+   */
+  public ending(key: string): (gone: boolean) => void {
+    this.endingKeys.add(key);
+
+    return (gone) => { this.endedOrNot(key, gone); };
+  }
+
+  /** The end of the row `key` came back: a close held while it ran is read now, as the person's when the session is gone, else as any close (a drop is followed again). */
+  private endedOrNot(key: string, gone: boolean): void {
+    const held = this.heldCloses.get(key);
+    this.heldCloses.delete(key);
+    if (!gone) {
+      this.endingKeys.delete(key);
+    }
+    if (held !== undefined && this.stillThat(key, held)) {
+      this.closedSession(key, held.tracked, held.terminal);
+    }
+    this.endingKeys.delete(key);
+  }
+
+  /** Whether a held close is still about what the row tracks: no newer attach (a late open, say) came while the end ran, and the row was not forgotten. */
+  private stillThat(key: string, held: HeldClose): boolean {
+    return this.machines.get(key) === held.tracked && held.tracked.handAttaches === held.attaches;
   }
 
   /** The tree was read again: a session that is no longer saved stops its tries; one that is saved under another row key (a creds entry came or went, the record stayed) is followed to that row. */
@@ -237,7 +276,7 @@ export class SessionsReconnector {
   private kindOf(key: string, tracked: Tracked, terminal: TerminalLike): CloseKind {
     const status = terminal.exitStatus;
 
-    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER, removed: !this.isSaved(key, tracked) });
+    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER || this.endingKeys.has(key), removed: !this.isSaved(key, tracked) });
   }
 
   /** A close of a terminal, as the window's own event gives it; also what the confirmation of a record hands over when the close came before the session was armed. */
@@ -247,9 +286,16 @@ export class SessionsReconnector {
 
   private closed(terminal: TerminalLike): void {
     const found = this.find(terminal.name);
-    if (found !== undefined) {
-      this.closedSession(found[0], found[1], terminal);
+    if (found === undefined) {
+      return;
     }
+    if (this.endingKeys.has(found[0])) {
+      // While the person's end runs, the close waits for its answer: a drop during an end that creds declined is still followed.
+      this.heldCloses.set(found[0], { tracked: found[1], terminal, attaches: found[1].handAttaches });
+
+      return;
+    }
+    this.closedSession(found[0], found[1], terminal);
   }
 
   private closedSession(key: string, tracked: Tracked, terminal: TerminalLike): void {

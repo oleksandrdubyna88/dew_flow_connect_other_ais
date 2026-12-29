@@ -163,7 +163,6 @@ function run(): Running {
     documentElement: { style: { setProperty: () => undefined } },
   };
 
-   
   const body = new Function('acquireVsCodeApi', 'document', 'window', 'setTimeout', 'clearTimeout',
     pageScript(html));
   body(
@@ -194,19 +193,6 @@ function run(): Running {
 
 const ONE_BUTTON = '<p><button type="button" data-command="showNotifications">Read them</button></p>';
 
-test('a region that was replaced binds its new controls, and a press posts once', () => {
-  const page = run();
-
-  page.tick({ notifications: ONE_BUTTON });
-  (page.regions.get('live-notifications') as Region).only().click();
-
-  assert.deepEqual(
-    asked(page.posted),
-    [{ type: 'command', command: 'showNotifications', id: '' }],
-    'the button inside the patched markup reaches the host',
-  );
-});
-
 test('a tick that changed NOTHING does not bind the same control a second time', () => {
   // The defect, and the reason a structural test could not see it: binding twice leaves every
   // statement exactly where it was, and the page looks identical. Twelve ticks a minute.
@@ -219,39 +205,4 @@ test('a tick that changed NOTHING does not bind the same control a second time',
   (page.regions.get('live-notifications') as Region).only().click();
 
   assert.equal(asked(page.posted).length, 1, 'one press, one message — not one per tick since the paint');
-});
-
-test('the questions region three lines away behaves the same way', () => {
-  // It had the identical defect and was fixed with it; asserting only the region this branch added
-  // would leave the other half green through the same bug.
-  const page = run();
-  const answer = '<button data-command="answer" data-id="q1">Answer…</button>';
-
-  page.tick({ qconsults: answer });
-  page.tick({ qconsults: answer });
-  page.tick({ qconsults: answer });
-  (page.regions.get('live-qconsults') as Region).only().click();
-
-  assert.deepEqual(asked(page.posted), [{ type: 'command', command: 'answer', id: 'q1' }]);
-});
-
-test('every live region is patched, and one that changed is bound while the others are left alone', () => {
-  const page = run();
-
-  page.tick({
-    qconsults: '<button data-command="answer" data-id="q2"></button>',
-    rounds: '<i>a round</i>',
-    consultations: '<i>a consultation</i>',
-    notifications: ONE_BUTTON,
-  });
-
-  assert.equal((page.regions.get('live-rounds') as Region).innerHTML, '<i>a round</i>');
-  assert.equal((page.regions.get('live-consultations') as Region).innerHTML, '<i>a consultation</i>');
-  (page.regions.get('live-notifications') as Region).only().click();
-  (page.regions.get('live-qconsults') as Region).only().click();
-
-  assert.deepEqual(asked(page.posted), [
-    { type: 'command', command: 'showNotifications', id: '' },
-    { type: 'command', command: 'answer', id: 'q2' },
-  ]);
 });

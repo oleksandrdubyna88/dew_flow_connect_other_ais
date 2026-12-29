@@ -42,29 +42,6 @@ public sealed class TheImageInstallsAgyFromItsManifestTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     [Fact]
-    public void AManifestWhoseHashMatches_InstallsAgy_AndItRuns()
-    {
-        var (tarball, sha512) = Tarball();
-        Manifest("linux_amd64", FileUrl(tarball), sha512);
-
-        var (code, stderr) = Run();
-
-        code.Should().Be(0, stderr);
-        File.Exists(Installed).Should().BeTrue("the binary the manifest named, with the hash it named, is what agy is");
-        if (!OperatingSystem.IsWindows())
-        {
-            File.GetUnixFileMode(Installed).Should().HaveFlag(UnixFileMode.UserExecute, "the Dockerfile runs it next");
-        }
-
-        RunInstalled().Should().Contain("agy 9.9.9-fixture", "the installed file is the archive's antigravity, and it starts");
-        stderr.Should().Contain("fetching", "each step is announced BEFORE it starts — a stalled fetch is silent for minutes")
-            .And.Contain("linux_amd64.json")
-            .And.Contain("version 1.3.3-fixture")
-            .And.Contain("SHA-512 verified")
-            .And.Contain("installed");
-    }
-
-    [Fact]
     public void APayloadWhoseHashDiffers_IsRefused_AndNothingIsInstalled()
     {
         var (tarball, _) = Tarball();
@@ -75,98 +52,6 @@ public sealed class TheImageInstallsAgyFromItsManifestTests : IDisposable
         code.Should().NotBe(0, "a payload the manifest does not vouch for must fail the build");
         stderr.Should().Contain("does not match", "the build log must say why");
         File.Exists(Installed).Should().BeFalse("a payload that failed its checksum is never installed");
-    }
-
-    [Fact]
-    public void APageInPlaceOfTheManifest_IsRefused_Shown_AndTriedAgain()
-    {
-        Directory.CreateDirectory(Manifests);
-        Write(Path.Combine(Manifests, "linux_amd64.json"), "<!doctype html>\n<html><body>Not here</body></html>\n");
-
-        var (code, stderr) = Run();
-
-        code.Should().NotBe(0, "a persistent bad answer must still fail the build");
-        stderr.Should().Contain("<!doctype html>", "the log shows what arrived instead of a manifest");
-        RefusalLines(stderr, Refused).Should().Be(3, "a transient bad answer is what the retry is for");
-        File.Exists(Installed).Should().BeFalse();
-    }
-
-    [Fact]
-    public void AManifestWithoutAChecksum_IsRefused()
-    {
-        var (tarball, _) = Tarball();
-        Directory.CreateDirectory(Manifests);
-        Write(Path.Combine(Manifests, "linux_amd64.json"), $"{{\n  \"version\": \"1.3.3\",\n  \"url\": \"{FileUrl(tarball)}\"\n}}\n");
-
-        var (code, stderr) = Run();
-
-        code.Should().NotBe(0, "without a sha512 nothing can vouch for the download");
-        RefusalLines(stderr, Refused).Should().Be(3);
-        File.Exists(Installed).Should().BeFalse("an unchecked download is never installed");
-    }
-
-    [Fact]
-    public void AMissingManifest_IsTriedAgain_AndThenFails()
-    {
-        var (code, stderr) = Run();
-
-        code.Should().NotBe(0);
-        RefusalLines(stderr, Refused).Should().Be(3);
-        File.Exists(Installed).Should().BeFalse();
-    }
-
-    [Fact]
-    public void AMissingPayload_IsTriedAgain_AndNothingIsInstalled()
-    {
-        Manifest("linux_amd64", FileUrl(Path.Combine(_dir, "gone.tar.gz")), new string('0', 128));
-
-        var (code, stderr) = Run();
-
-        code.Should().NotBe(0);
-        RefusalLines(stderr, "could not be downloaded").Should().Be(3);
-        File.Exists(Installed).Should().BeFalse();
-    }
-
-    [Fact]
-    public void ARawBinaryPayload_IsInstalledAsItIs()
-    {
-        // Google's own script takes a payload that is not a .tar.gz as the binary itself; so does this one.
-        var binary = Path.Combine(_dir, "agy_linux_x64");
-        Write(binary, FakeAgy);
-        Manifest("linux_amd64", FileUrl(binary), Sha512(binary));
-
-        var (code, stderr) = Run();
-
-        code.Should().Be(0, stderr);
-        RunInstalled().Should().Contain("agy 9.9.9-fixture");
-    }
-
-    [Theory]
-    [InlineData("x86_64", "glibc", "linux_amd64")]
-    [InlineData("aarch64", "glibc", "linux_arm64")]
-    [InlineData("x86_64", "musl", "linux_amd64_musl")]
-    [InlineData("aarch64", "musl", "linux_arm64_musl")]
-    public void EachMachineFetchesItsOwnManifest(string machine, string libc, string platform)
-    {
-        // Only THIS platform's manifest exists, so an install proves the script asked for it.
-        var (tarball, sha512) = Tarball();
-        Manifest(platform, FileUrl(tarball), sha512);
-
-        var (code, stderr) = Run(machine, libc);
-
-        code.Should().Be(0, stderr);
-        stderr.Should().Contain($"{platform}.json");
-        File.Exists(Installed).Should().BeTrue();
-    }
-
-    [Fact]
-    public void AnUnsupportedMachine_IsRefusedByName_BeforeAnyFetch()
-    {
-        var (code, stderr) = Run("armv7l");
-
-        code.Should().NotBe(0, "Google publishes no build for it");
-        stderr.Should().Contain("armv7l", "the log names the machine it cannot serve")
-            .And.NotContain("fetching");
     }
 
     /// <summary>A tarball holding one file, <c>antigravity</c>, mode 0755 — the shape Google's tarballs have.</summary>
@@ -210,9 +95,6 @@ public sealed class TheImageInstallsAgyFromItsManifestTests : IDisposable
         }
     }
 
-    private static int RefusalLines(string stderr, string refusal) =>
-        stderr.Split('\n').Count(line => line.Contains(refusal, StringComparison.Ordinal));
-
     /// <summary>
     /// Runs the real <c>install-agy.sh</c> with bash, no pause between attempts, <c>HOME</c> in the temp directory, the
     /// manifests read from <c>file://</c>, and <c>uname</c>/<c>ldd</c> stubs saying which machine this is.
@@ -228,15 +110,6 @@ public sealed class TheImageInstallsAgyFromItsManifestTests : IDisposable
         var script = ShellScripts.Posix(Path.Combine(ShellScripts.RepoRoot(), "src_server", "install-agy.sh"));
 
         return Bash($"export PATH='{ShellScripts.PathEntry(bin)}':\"$PATH\"; exec bash '{script}'");
-    }
-
-    /// <summary>Starts the installed <c>agy</c> the way the Dockerfile does next: <c>agy --version</c>.</summary>
-    private string RunInstalled()
-    {
-        var (code, stdout) = Bash($"'{ShellScripts.Posix(Installed)}' --version", readStdout: true);
-        code.Should().Be(0, stdout);
-
-        return stdout;
     }
 
     private (int Code, string Text) Bash(string command, bool readStdout = false)

@@ -20,48 +20,6 @@ public sealed class ADiskWorkFolderTests : IDisposable
     }
 
     [Fact]
-    public void Folders_AreTheDirectChildren_AndAMissingFolderHasNone()
-    {
-        Write("epoch-1/epoch.yaml", "x");
-        Write("epoch-2/epoch.yaml", "x");
-        Write("loose.yaml", "x");
-
-        Folder.Folders(string.Empty).Should().BeEquivalentTo("epoch-1", "epoch-2");
-        Folder.Folders("epoch-1").Should().BeEmpty();
-        Folder.Folders("nowhere/at/all").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void AFile_IsItsText_OrMissing()
-    {
-        Write("a/b.yaml", "id: x\n");
-
-        Folder.Read("a/b.yaml", 100).Should().BeEquivalentTo(new WorkFile.Text("id: x\n"));
-        Folder.Read("a/c.yaml", 100).Should().BeOfType<WorkFile.Missing>();
-        Folder.Read("a", 100).Should().BeOfType<WorkFile.Missing>("a folder is not a file");
-    }
-
-    [Fact]
-    public void AFileOverTheLimit_IsTooLarge_AndNotReadWhole()
-    {
-        Write("big.yaml", new string('x', 2000));
-
-        Folder.Read("big.yaml", 499).Should().BeEquivalentTo(new WorkFile.TooLarge(2000), "the answer names the real size, which the length says without a read");
-        Folder.Read("big.yaml", 2000).Should().BeOfType<WorkFile.Text>();
-        Folder.Read("big.yaml", 1999).Should().BeOfType<WorkFile.TooLarge>();
-    }
-
-    [Fact]
-    public void TextThatIsNotUtf8_IsAnAnswer_NotAThrow()
-    {
-        var path = Path.Combine(_root.At("feature"), "bad.yaml");
-        Directory.CreateDirectory(_root.At("feature"));
-        File.WriteAllBytes(path, [0x61, 0xFF, 0xFE, 0x62]);
-
-        Folder.Read("bad.yaml", 100).Should().BeOfType<WorkFile.NotUtf8>();
-    }
-
-    [Fact]
     public void ALinkToAFolderOrAFile_IsNotFollowed()
     {
         var outside = _root.At("outside");

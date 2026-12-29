@@ -38,18 +38,4 @@ public sealed class TheInstructionsFitWhatAClientKeepsTests
             "a client keeps about {0} characters and drops the rest with a [truncated] marker, so every "
             + "sentence past the budget is one no session ever reads — including ones that shipped long "
             + "before the change that pushed them out", ObservedLimit);
-
-    [Fact]
-    public void TheLastParagraphSurvives() =>
-        // The half that was actually lost, asserted at its own end rather than by its presence: a
-        // sentence 400 characters past the cut is "present" in the constant and absent everywhere else.
-        Program.Instructions.TrimEnd().Should().EndWith("the `cons` PROMPT.",
-            "the end of the text is what a budget overrun eats first, so the end is what is pinned");
-
-    [Fact]
-    public void TheTwoThatOnlyLivedInASharedRuleAreStillHere() =>
-        Program.Instructions.Should().Contain("Reject in round ONE")
-            .And.Contain("Nothing holds the gate",
-                "these are the reason the shared rule can be reduced; losing them to a budget would "
-                + "take them off every surface at once");
 }

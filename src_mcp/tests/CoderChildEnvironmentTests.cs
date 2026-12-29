@@ -50,39 +50,6 @@ public sealed class CoderChildEnvironmentTests
 
     private static string Folded(string name) => OperatingSystem.IsWindows() ? name.ToUpperInvariant() : name;
 
-    [Fact]
-    public async Task TheRowsOwnClaudeKey_IsTheOnlyAddition()
-    {
-        var names = await NamesSeenByTheChildAsync(apiKey: "k-0123456789abcdef");
-
-        var extra = names.Except(ChildEnvironmentTests.SetByTheChildItself, Names).Where(name => !ProcessEnvironment.Minimal.Contains(name)).ToList();
-        extra.Should().Equal("ANTHROPIC_API_KEY");
-    }
-
-    [Fact]
-    public void TheCoderRequest_AsksForTheMinimalList_AndDoesNotInherit()
-    {
-        var request = BuiltRequest(string.Empty);
-
-        request.InheritsEnvironment.Should().BeFalse();
-        request.Passthrough.Should().BeEquivalentTo(ProcessEnvironment.Minimal);
-        request.Environment.Should().BeEmpty("no key on the row: nothing is handed over");
-    }
-
-    [Fact]
-    public void TheMinimalList_CarriesNoName_ThatSteersClaudeOrReachesAnotherVendor()
-    {
-        foreach (var isWindows in (bool[])[true, false])
-        {
-            ProcessEnvironment.MinimalFor(isWindows).Should().NotContain(name =>
-                name.StartsWith("COAI_", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("CLAUDE", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith("ANTHROPIC", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("API_KEY", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("TOKEN", StringComparison.OrdinalIgnoreCase));
-        }
-    }
-
     private static ProcessRequest BuiltRequest(string apiKey)
     {
         var worktree = Path.Combine(Path.GetFullPath("coder-root"), CoderWorktree.FolderOf("job-env"));

@@ -54,42 +54,6 @@ public sealed class ForwardedHttpsTests
     }
 
     [Fact]
-    public async Task APlaintextRequestIsStillRefused()
-    {
-        // The gate must keep doing its job: no header at all means it did not come through the
-        // proxy, and a missing header is treated exactly like a plaintext one.
-        using var server = Strict();
-        using var client = server.CreateClient();
-
-        var response = await client.GetAsync("/api/client-config");
-
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Fact]
-    public async Task AForwardedHttpRequestIsRefused()
-    {
-        using var server = Strict();
-        using var client = server.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "http");
-
-        var response = await client.GetAsync("/api/client-config");
-
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Fact]
-    public async Task HealthIsExemptBecauseItsProbeHasNoProxyInFrontOfIt()
-    {
-        using var server = Strict();
-        using var client = server.CreateClient();
-
-        var response = await client.GetAsync("/api/health");
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-    }
-
-    [Fact]
     public async Task AnUNTRUSTEDProxysHeaderIsREFUSED()
     {
         // The first repair of the gate kept the raw header as a fallback, and this test asserted

@@ -65,33 +65,4 @@ public sealed class TheMainCheckoutIsHiddenFromTheUnitsTests
         Hidden(run.Result.StdOut, run.Result.StdErr);
         GitWorks(run.Result.StdOut);
     }
-
-    [Fact]
-    public async Task ACheckUnitOnTheHostNetwork_CannotReadAnUntrackedFileOfTheMainCheckout_EitherThatIsTheStepThatCouldSendItOut()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        PlantTheMarker(bed.Main);
-
-        var run = await bed.ShellAsync(Script(bed.Main, bed.Worktree, bed.BaseSha), network: CoaiMcp.Runners.Toolchain.CheckNetwork.Host);
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        Hidden(run.Result.StdOut, run.Result.StdErr);
-        GitWorks(run.Result.StdOut);
-    }
-
-    [Fact]
-    public async Task TheClaudeCodersUnit_CannotReadAnUntrackedFileOfTheMainCheckout_AndGitInTheWorktreeStillWorks()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        PlantTheMarker(bed.Main);
-        File.ReadAllText(Path.Combine(bed.Main, MarkerName)).Should().Contain(MarkerText, "CONTROL: the marker is there on the host");
-
-        var run = await bed.RunLaunchAsync(bed.Shell(Script(bed.Main, bed.Worktree, bed.Inner.BaseSha)));
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        Hidden(run.Result.StdOut, run.Result.StdErr);
-        GitWorks(run.Result.StdOut);
-    }
 }

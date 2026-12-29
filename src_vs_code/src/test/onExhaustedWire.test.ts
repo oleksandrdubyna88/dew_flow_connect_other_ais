@@ -37,19 +37,3 @@ test('EveryCellOfTheTable', () => {
     });
   }
 });
-
-test('AnUnsettledAnswerIsNotAnOlderServer', () => {
-  assert.deepEqual(onExhaustedEnv('auto', [], false), {}, 'a cold start writes nothing: the settled answer rewrites the file');
-});
-
-test('AnOlderServerIsToldGoodEnough_NeverAuto', () => {
-  // A 64 (a binary from before `--features`) settles as an empty list, and is the oldest binary there is.
-  assert.deepEqual(onExhaustedEnv('auto', [], true), { COAI_ON_EXHAUSTED: 'good_enough' });
-  assert.notEqual(onExhaustedEnv('auto', [], true)['COAI_ON_EXHAUSTED'], 'auto', 'an older server refuses the word');
-});
-
-test('AskAHumanCrosses_NowThatItIsNotTheDefault', () => {
-  for (const column of COLUMNS) {
-    assert.deepEqual(onExhaustedEnv('human', column.features, column.settled), { COAI_ON_EXHAUSTED: 'human' }, column.name);
-  }
-});

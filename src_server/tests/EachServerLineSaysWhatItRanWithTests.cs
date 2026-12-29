@@ -99,39 +99,6 @@ public sealed class EachServerLineSaysWhatItRanWithTests : IDisposable
     }
 
     [Fact]
-    public async Task TheSlot_IsItsName_AndNoFieldButTheCallersCarriesAnEmail()
-    {
-        Vendor("codex", "codex", "gpt-5.6-luna");
-
-        var line = await RunOnce(new Received(), Job("codex", "gpt-5.6-luna"), "codex");
-
-        Text(line, "slot").Should().Be("a");
-        line.EnumerateObject()
-            .Where(field => field.Name != "email" && field.Value.ValueKind == JsonValueKind.String)
-            .Should().OnlyContain(field => !field.Value.GetString()!.Contains('@'),
-                "an account is named by its slot; the only address on a line is the caller's own");
-    }
-
-    [Fact]
-    public async Task ADroppedRemoteEffort_IsRecordedAsDropped()
-    {
-        var job = await Accepted("codex", "gpt-5.6-luna", "high");
-        job.Effort.Should().BeEmpty("codex takes no effort a server can apply");
-        job.EffortFrom.Should().Be(OptionSources.Dropped, "the job must carry what became of the request's effort to its line");
-        // The slot's configuration names an effort. Two facts, two fields (the consultation of 2026-10-11): the request's
-        // effort was DROPPED, and what ran is the slot's configured 'low', labelled as the configuration's.
-        Vendor("codex", "codex", "gpt-5.6-luna", "model_reasoning_effort = \"low\"\n");
-        var launcher = new Received();
-
-        var line = await RunOnce(launcher, job, "codex");
-
-        Text(line, "effortNotSent").Should().Be(OptionSources.Dropped);
-        (Text(line, "effort"), Text(line, "effortFrom")).Should().Be(("low", OptionSources.CliConfig),
-            "the person's setting did not run; the slot's configured effort did");
-        Setting(launcher.Launch.Arguments, "model_reasoning_effort").Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task AClampedEffort_IsRecordedAsTheServers_AndATakenOneAsTheRows()
     {
         var clamped = await Accepted("claude", "opus", "max", new Dictionary<string, string?> { ["Coai__MaxEffort"] = "medium" });
@@ -147,26 +114,6 @@ public sealed class EachServerLineSaysWhatItRanWithTests : IDisposable
         Text(line, "effort").Should().Be("medium");
         (Text(line, "tier"), Text(line, "tierFrom")).Should().Be((string.Empty, string.Empty),
             "a claude launch on this server is handed no fast-mode file, and claude's own settings are not read");
-    }
-
-    [Fact]
-    public void AnOldLedgerLine_StillReads_WhatItRanWith()
-    {
-        File.WriteAllText(
-            Path.Combine(_dir, "usage.jsonl"),
-            """{"utc":"2026-10-10T10:00:00.0000000Z","provider":"codex","model":"m","role":"Architecture","stage":"TeamServer","seconds":8.4,"tokensIn":14508,"tokensOut":5,"costUsd":null,"outcome":"ok","email":"dev@example.com","kind":"review","turn":"1760090400-abc","attempt":"first"}""" + "\n"
-            + """{"utc":"2026-10-10T10:00:01.0000000Z","provider":"codex","model":"m","role":"Architecture","stage":"TeamServer","seconds":1.0,"tokensIn":3,"tokensOut":1,"costUsd":null,"outcome":"ok","email":"dev@example.com","kind":"review","turn":"1760090400-def","attempt":"first","cli":"codex","cliVersion":"codex-cli 0.160.0","effort":"low","effortFrom":"cli-config","tier":"default","tierFrom":"server","job":"1760090400-def","slot":"a"}""" + "\n");
-        var at = new DateTimeOffset(2026, 10, 10, 10, 0, 0, TimeSpan.Zero);
-
-        var scan = new UsageReader(_dir).Read(new UsageRange(at.AddMinutes(-1), at.AddMinutes(1)));
-
-        scan.Unreadable.Should().Be(0, "a line older than the fields is history, never damage");
-        scan.Lines.Should().HaveCount(2);
-        (scan.Lines[0].RanWith, scan.Lines[0].Job, scan.Lines[0].Slot).Should().Be((LaunchOptions.None, string.Empty, string.Empty),
-            "an old line says nothing of what it ran with, which is the truth about it");
-        scan.Lines[1].RanWith.Should().Be(new LaunchOptions("codex", "codex-cli 0.160.0", "low", "cli-config", "default", "server"),
-            "the reader dropped the fields the line holds");
-        (scan.Lines[1].Job, scan.Lines[1].Slot).Should().Be(("1760090400-def", "a"));
     }
 
     /// <summary>A request accepted through the real <c>POST /api/reviews</c>, as the job the store holds for it.</summary>

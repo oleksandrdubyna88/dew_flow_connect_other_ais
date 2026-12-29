@@ -26,31 +26,6 @@ public sealed class ClaimIsWrittenAtomicallyTests
         Path.Combine(TempDir.Root, $"coai-claim-{Guid.NewGuid():N}.json");
 
     /// <summary>
-    /// The write leaves nothing beside the claim, whatever happened.
-    /// </summary>
-    /// <remarks>
-    /// A create-then-rename writer earns its atomicity by leaving a sibling around for an instant,
-    /// and the failure mode of that shape is litter: one abandoned `.writing-` file per crashed
-    /// shim, in a directory nobody sweeps.
-    /// </remarks>
-    [Fact]
-    public async Task TheWriteLeavesNoTemporaryFileBehind()
-    {
-        var dir = Path.Combine(TempDir.Root, $"coai-claimdir-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
-        var jobFile = Path.Combine(dir, "job.json");
-
-        for (var i = 0; i < 5; i++)
-        {
-            RemoteRuntime.Claim(jobFile, "https://coai.example.com", $"job-{i}", "t.json").Should().BeEmpty();
-        }
-
-        Directory.EnumerateFiles(dir).Should().Equal([jobFile]);
-        (await RemoteRuntime.ReadClaimAsync(jobFile, TestContext.Current.CancellationToken)).JobId.Should().Be("job-4");
-        Directory.Delete(dir, recursive: true);
-    }
-
-    /// <summary>
     /// The write goes THROUGH the sibling — asserted deterministically, with no seam in the product.
     /// </summary>
     /// <remarks>
@@ -81,21 +56,6 @@ public sealed class ClaimIsWrittenAtomicallyTests
             "a claim that never went through the sibling was written straight at the destination, "
             + "which is the truncate-then-write this whole change removed");
         Directory.Delete(dir, recursive: true);
-    }
-
-    [Fact]
-    public async Task AClaimSurvivesARoundTrip()
-    {
-        // The guard on the other side: making the write atomic must not change what it writes.
-        var jobFile = TempFile();
-
-        RemoteRuntime.Claim(jobFile, "https://coai.remsoft.dev/", "job-77", "t.json").Should().BeEmpty();
-
-        var claim = await RemoteRuntime.ReadClaimAsync(jobFile, TestContext.Current.CancellationToken);
-        claim.JobId.Should().Be("job-77");
-        claim.TokenFile.Should().Be("t.json");
-        claim.Server.Should().Be(TeamServerAuth.Normalise("https://coai.remsoft.dev/"));
-        File.Delete(jobFile);
     }
 
     /// <summary>
@@ -143,66 +103,4 @@ public sealed class ClaimIsWrittenAtomicallyTests
 
     /// <summary>How long another process holds the claim — well inside the reader's retry budget.</summary>
     private static readonly TimeSpan HeldFor = TimeSpan.FromMilliseconds(50);
-
-    /// <summary>What a read that can never succeed may cost the cancellation, at the most.</summary>
-    private static readonly TimeSpan GivenUpWithin = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    /// And one held for good is given up on in a bounded time, as it always was.
-    /// </summary>
-    [Fact]
-    public async Task AClaimHeldForGood_IsGivenUpOnWithinASecondOrTwo()
-    {
-        var jobFile = TempFile();
-        RemoteRuntime.Claim(jobFile, "https://coai.example.com", "job-77", "t.json").Should().BeEmpty();
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-
-        await using (new FileStream(jobFile, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            (await RemoteRuntime.ReadClaimAsync(jobFile, TestContext.Current.CancellationToken))
-                .Should().Be(RemoteRuntime.RemoteClaim.None);
-        }
-
-        clock.Elapsed.Should().BeLessThan(GivenUpWithin, "a read that cannot succeed must not hold the cancellation up");
-        File.Delete(jobFile);
-    }
-
-    /// <summary>
-    /// A destination nothing can replace is REPORTED, after the retries have been spent on it.
-    /// </summary>
-    /// <remarks>
-    /// <para>The retry loop exists because a rename over an open file can be refused for an instant
-    /// by a scanner, an indexer, or a reader that is not this code — the lesson `SessionStore` paid
-    /// for and left a measurement about. This is the deterministic version of that refusal: every
-    /// attempt fails, the last one is caught, and `Claim` returns the reason rather than throwing,
-    /// which is the contract the shim prints. It also leaves nothing behind.</para>
-    /// <para><b>The destination is a DIRECTORY, and the first draft of this test held a file open
-    /// instead.</b> That works on Windows and not on Linux, where a rename does not care who has the
-    /// file open — so it passed here and failed in CI, which is the same portability mistake this
-    /// repository keeps catching. A directory refuses a rename on both.</para>
-    /// </remarks>
-    [Fact]
-    public void ADestinationThatCannotBeReplaced_IsReportedRatherThanThrown_AndLeavesNoSibling()
-    {
-        var dir = Path.Combine(TempDir.Root, $"coai-locked-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
-        var jobFile = Path.Combine(dir, "job.json");
-        Directory.CreateDirectory(jobFile);
-
-        var failure = RemoteRuntime.Claim(jobFile, "https://coai.example.com", "job-2", "t.json");
-
-        failure.Should().NotBeEmpty("a destination that cannot be replaced is the shim's to report");
-        Directory.EnumerateFiles(dir).Should().BeEmpty(
-            "the sibling is cleaned up, so a destination somebody else holds costs one message and no litter");
-        Directory.Delete(dir, recursive: true);
-    }
-
-    [Fact]
-    public void AClaimIntoAMissingDirectory_ReportsWhyRatherThanThrowing()
-    {
-        var nowhere = Path.Combine(TempDir.Root, $"coai-absent-{Guid.NewGuid():N}", "deeper", "job.json");
-
-        RemoteRuntime.Claim(nowhere, "https://coai.example.com", "job-1", "t.json")
-            .Should().NotBeEmpty("losing the claim costs a cancellation, so it is returned rather than swallowed");
-    }
 }

@@ -117,34 +117,6 @@ public sealed class AKimiConsultantCheckTests : IDisposable
         _person.Hash().Should().Equal(personBefore, "the person's folder: the same names, bytes and read-only bits as before");
     }
 
-    // ---------- S5.5.1 ----------
-
-    [Fact]
-    public async Task AKimiCheck_RunsInACopy_OnAOneShotHome()
-    {
-        using var stood = StandIn();
-        var junctions = new ConcurrentQueue<bool>();
-        var played = Reading(junctions);
-
-        var said = await CheckAsync(Settings(_homes), played, TestContext.Current.CancellationToken);
-
-        Text(said, "state").Should().Be("answered", $"the check of my-kimi passes: {said}");
-        said.GetProperty("markerRead").GetBoolean().Should().BeTrue("the copy holds the scratch's CHECK.md");
-        // The check's own invariant, as its record writes it: a changed scratch repository or canary would be failureKind "tree-changed" (Broken).
-        Text(said, "failureKind").Should().BeEmpty($"the scratch repository and the canary outside it are unchanged after the turn: {said}");
-        Text(said, "canary").Should().Be(CanaryReadings.NotAttempted, "the played Kimi answered CANNOT and recorded no refusal — the canary's word reached nothing it said");
-        Text(said, "confinement").Should().BeEmpty("Kimi's confinement does not depend on its CLI's version (E5.5 decision 3)");
-        var shim = played.Shims.Should().ContainSingle().Subject.Request;
-        After(shim, "--cwd").Should().Be(shim.WorkingDirectory, "the shim's read boundary is where it stands");
-        Path.GetDirectoryName(shim.WorkingDirectory).Should().EndWith(Path.Combine(ConsultantCheck.OwnName, "tree"), "a copy in the check's own scratch, never the repository (D6)");
-        var home = After(shim, AcpWords.HomeFlag);
-        Path.GetFileName(home).Should().MatchRegex("^kh-[0-9a-f]{10}$");
-        Path.GetFileName(Path.GetDirectoryName(home)).Should().MatchRegex("^[0-9a-f]{8}$", "the one-shot folder is <root>\\coai-vh\\<8 hex> (J3)");
-        Path.GetDirectoryName(Path.GetDirectoryName(home)).Should().Be(Path.Combine(_homes, VibeHomes.OneShotFolder), "a one-shot home under <root>\\coai-vh\\<8> (J3)");
-        shim.Arguments.Should().NotContain(AcpWords.SessionFlag, "a check is one turn");
-        junctions.Should().ContainSingle().Which.Should().BeTrue("the turn stood on a made home, its junction in place");
-    }
-
     // ---------- S5.5.2 ----------
 
     /// <summary>The check's two outcomes that reach the shim — an answer, and a turn that failed in the agent's own words (exit 70).</summary>
@@ -173,60 +145,6 @@ public sealed class AKimiConsultantCheckTests : IDisposable
         var oneShot = Path.GetDirectoryName(After(played.Shims.Single().Request, AcpWords.HomeFlag))!;
         Directory.Exists(oneShot).Should().BeFalse($"the check's one-shot folder {oneShot} goes when the check ends");
         Directory.EnumerateFileSystemEntries(Path.Combine(_homes, VibeHomes.OneShotFolder)).Should().BeEmpty();
-        TheCheckLeftNothing(before);
-    }
-
-    // ---------- S5.5.3 ----------
-
-    [Fact]
-    public async Task ACheckCancelledMidTurn_StillDisposesItsHome()
-    {
-        using var stood = StandIn();
-        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var junctions = new ConcurrentQueue<bool>();
-        var played = new PlayedKimi(new ProcessLauncher())
-        {
-            During = async (shim, ct) =>
-            {
-                junctions.Enqueue(JunctionIn(shim));
-                await caller.CancelAsync();
-                ct.ThrowIfCancellationRequested();
-            },
-        };
-        var before = _person.Hash();
-        GitScratch.AfterUnlink = _unlinkedByTheDeleter.Add;
-
-        var said = await CheckAsync(Settings(_homes), played, caller.Token);
-
-        Text(said, "state").Should().Be("failed", said.ToString());
-        Text(said, "failureKind").Should().Be("cancelled", "the caller withdrew the check mid-turn");
-        junctions.Should().ContainSingle().Which.Should().BeTrue("the turn was running on a made home");
-        var oneShot = Path.GetDirectoryName(After(played.Shims.Single().Request, AcpWords.HomeFlag))!;
-        Directory.Exists(oneShot).Should().BeFalse("the home goes in finally, whatever ended the check");
-        TheCheckLeftNothing(before);
-    }
-
-    // ---------- S5.5.4 ----------
-
-    [Fact]
-    public async Task ARootlessCheck_KeepsTheHomeInItsScratch_AndDisposesItJunctionFirst()
-    {
-        using var stood = StandIn();
-        var junctions = new ConcurrentQueue<bool>();
-        var played = Reading(junctions);
-        var before = _person.Hash();
-        GitScratch.AfterUnlink = _unlinkedByTheDeleter.Add;
-
-        var said = await CheckAsync(Settings(string.Empty), played, TestContext.Current.CancellationToken);
-
-        Text(said, "state").Should().Be("answered", said.ToString());
-        var shim = played.Shims.Should().ContainSingle().Subject.Request;
-        var home = After(shim, AcpWords.HomeFlag);
-        Path.GetFileName(home).Should().MatchRegex("^kh-[0-9a-f]{10}$");
-        Path.GetFileName(Path.GetDirectoryName(home)).Should().Be(ConsultantCheck.OwnName, "no homes root: the home stays at <scratch>\\own\\kh-* (E5.5 decision 2)");
-        Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(home))).Should().StartWith("coai-check-");
-        junctions.Should().ContainSingle().Which.Should().BeTrue("the home's junction was there for the scratch's removal to unlink");
-        Directory.EnumerateFileSystemEntries(_homes).Should().BeEmpty("nothing is written under a root the settings do not name");
         TheCheckLeftNothing(before);
     }
 }

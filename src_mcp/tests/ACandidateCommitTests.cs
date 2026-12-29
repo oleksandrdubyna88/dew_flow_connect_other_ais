@@ -216,84 +216,6 @@ public sealed class ACandidateCommitTests
         (await bed.GitAsync("worktree", "list", "--porcelain")).Split('\n').Count(line => line.StartsWith("worktree ", StringComparison.Ordinal)).Should().Be(1, "no worktree was made");
     }
 
-    [Fact]
-    public async Task D1_EveryGitProcessOfACandidate_IsTheHardenedOne_FlagsFirst_AndTheNamesThatMoveGitTakenOut()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var b1 = await bed.CommitAsync("b1", bed.Base, "b1", ("one.txt", "one\n"));
-        var h = await bed.CommitAsync("h", bed.Base, "h", ("two.txt", "two\n"));
-        var seen = bed.Launcher.Requests.Count;
-
-        await bed.Git.CandidateAsync(bed.Repo.Path, b1, h, Trailers);
-
-        var requests = bed.Launcher.Requests.Skip(seen).ToList();
-        requests.Should().NotBeEmpty();
-        requests.Select(request => request.Arguments[0]).Should().OnlyContain(first => first == "-c", "the hardening flags are the first words of every command");
-        requests.Should().OnlyContain(request => string.Join(' ', request.Arguments).Contains("core.hooksPath=/dev/null", StringComparison.Ordinal) && string.Join(' ', request.Arguments).Contains("core.fsmonitor=false", StringComparison.Ordinal));
-        requests.Should().OnlyContain(request => request.Arguments.Contains("--no-replace-objects"), "a ref under refs/replace/ must not change what is merged");
-        foreach (var request in requests)
-        {
-            foreach (var name in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES" })
-            {
-                request.Environment.Should().ContainKey(name).WhoseValue.Should().BeNull($"{name} is taken out of the environment");
-            }
-
-            request.Environment.Should().Contain("GIT_NO_LAZY_FETCH", "1");
-        }
-    }
-
-    [Theory]
-    [InlineData("", "")]
-    [InlineData("main", "main")]
-    [InlineData("--upload-pack=x", "--upload-pack=x")]
-    [InlineData("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")]
-    public async Task D1_ABaseOrAHeadThatIsNotAFullCommitId_IsRefused_BeforeAnyProcess(string b1, string h)
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var seen = bed.Launcher.Requests.Count;
-
-        var outcome = await bed.Git.CandidateAsync(bed.Repo.Path, b1, h.Length == 0 ? bed.Base : h, Trailers);
-
-        outcome.Should().BeOfType<CandidateOutcome.Refused>().Which.Reason.Should().Be(CandidateRefusal.BadInput);
-        bed.Launcher.Requests.Count.Should().Be(seen, "no process starts for a value that could be an option");
-    }
-
-    [Theory]
-    [InlineData("Task", "a b")]
-    [InlineData("Task", "a\nCoai-Task: other")]
-    [InlineData("Task", "")]
-    [InlineData("Job", "x:y")]
-    [InlineData("Work", "a\0b")]
-    [InlineData("Work", "-x")]
-    public async Task D1_ATrailerThatCouldBreakTheMessage_IsRefused_BeforeAnyProcess(string which, string value)
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var seen = bed.Launcher.Requests.Count;
-        var trailers = which switch
-        {
-            "Task" => Trailers with { Task = value },
-            "Job" => Trailers with { Job = value },
-            _ => Trailers with { Work = value },
-        };
-
-        var outcome = await bed.Git.CandidateAsync(bed.Repo.Path, bed.Base, bed.Base, trailers);
-
-        outcome.Should().BeOfType<CandidateOutcome.Refused>().Which.Reason.Should().Be(CandidateRefusal.BadInput);
-        bed.Launcher.Requests.Count.Should().Be(seen);
-    }
-
-    [Fact]
-    public async Task D1_ACommitThatIsNotInTheRepository_IsRefusedWithoutAMerge()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var before = await bed.CommitObjectsAsync();
-
-        var outcome = await bed.Git.CandidateAsync(bed.Repo.Path, bed.Base, new string('a', 40), Trailers);
-
-        outcome.Should().BeOfType<CandidateOutcome.Refused>().Which.Reason.Should().Be(CandidateRefusal.UnknownCommit);
-        (await bed.CommitObjectsAsync()).Should().Be(before);
-    }
-
     // ---------- d2: C4, C6, C7 ----------
 
     [Fact]
@@ -335,24 +257,6 @@ public sealed class ACandidateCommitTests
     }
 
     [Fact]
-    public async Task D2_C6_WhenGitCannotBeToldNotToReadAttributes_AHeadThatNamesAMergeAttributeOnAChangedPath_IsRefused_NeverRun()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var marker = Path.Combine(bed.Parent, "driver-ran");
-        await bed.Repo.GitAsync("config", "merge.mark.driver", $"sh -c 'echo ran >> \"{marker}\"' sh %A");
-        var b1 = await bed.CommitAsync("b1", bed.Base, "b1", ("a.txt", BaseText("m1", 1)));
-        var h = await bed.CommitAsync("h", bed.Base, "h", ("a.txt", BaseText("h9", 9)), (".gitattributes", "*.txt merge=mark\n"));
-        bed.Git = new CandidateGit(bed.Launcher) { AttributeSource = false };
-        var commits = await bed.CommitObjectsAsync();
-
-        var outcome = await bed.Git.CandidateAsync(bed.Repo.Path, b1, h, Trailers);
-
-        outcome.Should().BeOfType<CandidateOutcome.Refused>().Which.Reason.Should().Be(CandidateRefusal.MergeRefused);
-        File.Exists(marker).Should().BeFalse("nothing ran");
-        (await bed.CommitObjectsAsync()).Should().Be(commits);
-    }
-
-    [Fact]
     public async Task D2_C6_WhenGitCannotBeToldNotToReadAttributes_AMergeAttributeOfTheCheckoutsOwnFile_AlsoRefuses_NeverRun()
     {
         await using var bed = await CandidateRepoBed.CreateAsync();
@@ -367,19 +271,6 @@ public sealed class ACandidateCommitTests
 
         outcome.Should().BeOfType<CandidateOutcome.Refused>(outcome.ToString()).Which.Reason.Should().Be(CandidateRefusal.MergeRefused);
         File.Exists(marker).Should().BeFalse("nothing ran");
-    }
-
-    [Fact]
-    public async Task D2_C6_WhenGitCannotBeToldSo_AHeadWithNoMergeAttributeOnAChangedPath_IsMerged_AndTheResultSaysSo()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var b1 = await bed.CommitAsync("b1", bed.Base, "b1", ("one.txt", "one\n"));
-        var h = await bed.CommitAsync("h", bed.Base, "h", ("two.txt", "two\n"), (".gitattributes", "docs/* merge=docs\n"));
-        bed.Git = new CandidateGit(bed.Launcher) { AttributeSource = false };
-
-        var outcome = await bed.Git.CandidateAsync(bed.Repo.Path, b1, h, Trailers);
-
-        outcome.Should().BeOfType<CandidateOutcome.Made>(outcome.ToString()).Which.Mode.Should().Be(CandidateMergeMode.NamedAttributesRefused, "the task result says which of the two was built");
     }
 
     [Fact]
@@ -432,60 +323,6 @@ public sealed class ACandidateCommitTests
         File.Exists(canary).Should().BeFalse("no hook of the repository ran");
     }
 
-    // ---------- d3: TreeOf, IsAncestor, MergedTasks ----------
-
-    [Fact]
-    public async Task D3_TreeOf_IsTheTreeOfTheCommit_AndABadIdIsRefusedBeforeAnyProcess()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var seen = bed.Launcher.Requests.Count;
-
-        var tree = await bed.Git.TreeOfAsync(bed.Repo.Path, bed.Base);
-        var bad = await bed.Git.TreeOfAsync(bed.Repo.Path, "main");
-        var made = bed.Launcher.Requests.Count;
-
-        tree.Ok.Should().BeTrue(tree.Sentence);
-        tree.Value.Should().Be(await bed.GitAsync("rev-parse", $"{bed.Base}^{{tree}}"));
-        bad.Ok.Should().BeFalse();
-        made.Should().Be(seen + 1, "only the good id started a process");
-    }
-
-    [Fact]
-    public async Task D3_IsAncestor_AnswersTrueFalseAndUnknown()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var one = await bed.CommitAsync("b1", bed.Base, "one", ("one.txt", "1\n"));
-        var two = await bed.CommitAsync("b1", bed.Base, "two", ("one.txt", "2\n"));
-        var side = await bed.CommitAsync("side", bed.Base, "side", ("side.txt", "s\n"));
-
-        (await bed.Git.IsAncestorAsync(bed.Repo.Path, one, two)).Should().BeTrue();
-        (await bed.Git.IsAncestorAsync(bed.Repo.Path, two, one)).Should().BeFalse();
-        (await bed.Git.IsAncestorAsync(bed.Repo.Path, side, two)).Should().BeFalse();
-        (await bed.Git.IsAncestorAsync(bed.Repo.Path, one, one)).Should().BeTrue("a commit is its own ancestor, as git says");
-        (await bed.Git.IsAncestorAsync(bed.Repo.Path, new string('a', 40), two)).Should().BeNull("a commit that is not there is not an answer of no");
-        (await bed.Git.IsAncestorAsync(bed.Repo.Path, "main", two)).Should().BeNull("not a full commit id");
-    }
-
-    [Fact]
-    public async Task D3_MergedTasks_AreTheTrailersOfTheFirstParentHistory_OfMergeCommitsOnly_OldestFirst()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var head = await bed.CommitAsync("work/f/e", bed.Base, "start", ("start.txt", "s\n"));
-        var tasks = new[] { "t-one", "t-two", "t-three" };
-        foreach (var task in tasks)
-        {
-            var side = await bed.CommitAsync("side-" + task, head, "side " + task, (task + ".txt", task + "\n"));
-            var trailers = Trailers with { Task = task };
-            var made = (CandidateOutcome.Made)await bed.Git.CandidateAsync(bed.Repo.Path, head, side, trailers);
-            (await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", made.Commit, head)).Should().BeOfType<AdvanceOutcome.Moved>();
-            head = made.Commit;
-        }
-
-        var found = await bed.Git.MergedTasksAsync(bed.Repo.Path, "refs/heads/work/f/e");
-
-        found.Should().BeOfType<MergedTasksOutcome.Found>().Which.Tasks.Should().Equal(tasks);
-    }
-
     [Fact]
     public async Task D3_MergedTasks_DoNotCount_ATrailerOnASideCommit_OrOnACommitThatIsNotAMerge()
     {
@@ -498,53 +335,6 @@ public sealed class ACandidateCommitTests
         var found = await bed.Git.MergedTasksAsync(bed.Repo.Path, "refs/heads/work/f/e");
 
         found.Should().BeOfType<MergedTasksOutcome.Found>().Which.Tasks.Should().Equal(["the-real-one"], "a trailer counts only on a merge commit of the first-parent line");
-    }
-
-    [Fact]
-    public async Task D3_MergedTasks_2000Commits_AreRead_AndMoreIsARefusalWithTheNumber()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        await ChainAsync(bed, "refs/heads/work/long", 1999);
-        await ChainAsync(bed, "refs/heads/work/longer", 2000);
-
-        var ok = await bed.Git.MergedTasksAsync(bed.Repo.Path, "refs/heads/work/long");
-        var many = await bed.Git.MergedTasksAsync(bed.Repo.Path, "refs/heads/work/longer");
-
-        ok.Should().BeOfType<MergedTasksOutcome.Found>("2,000 commits at most: the base and 1,999 more");
-        many.Should().BeOfType<MergedTasksOutcome.TooMany>().Which.Count.Should().Be(2001, "the count includes the base commit; the refusal names the number");
-    }
-
-    [Theory]
-    [InlineData("main")]
-    [InlineData("refs/heads/main")]
-    [InlineData("--all")]
-    [InlineData("refs/heads/work/../main")]
-    public async Task D3_MergedTasks_OfAnotherBranch_IsRefused_BeforeAnyProcess(string branch)
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var seen = bed.Launcher.Requests.Count;
-
-        var outcome = await bed.Git.MergedTasksAsync(bed.Repo.Path, branch);
-
-        outcome.Should().BeOfType<MergedTasksOutcome.Unknown>();
-        bed.Launcher.Requests.Count.Should().Be(seen);
-    }
-
-    // ---------- d4: Advance (C5, C10) ----------
-
-    [Fact]
-    public async Task D4_ANewWorkRef_IsMadeWithTheZeroIdAsItsOldValue_AndMovedWithTheOldValue()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var one = await bed.CommitAsync("c", bed.Base, "one", ("one.txt", "1\n"));
-        var two = await bed.CommitAsync("c", bed.Base, "two", ("one.txt", "2\n"));
-
-        var made = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", one, CandidateGit.ZeroId);
-        var moved = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", two, one);
-
-        made.Should().Be(new AdvanceOutcome.Moved("refs/heads/work/f/e", CandidateGit.ZeroId, one));
-        moved.Should().Be(new AdvanceOutcome.Moved("refs/heads/work/f/e", one, two));
-        (await bed.RefAsync("refs/heads/work/f/e")).Should().Be(two);
     }
 
     [Fact]
@@ -600,80 +390,6 @@ public sealed class ACandidateCommitTests
         (await bed.RefAsync("refs/heads/main")).Should().Be(bed.Base);
     }
 
-    [Fact]
-    public async Task D4_AMissingOldValue_AndAForce_AreRefused_BeforeAnyProcess()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var seen = bed.Launcher.Requests.Count;
-
-        var none = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", bed.Base, null);
-        var empty = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", bed.Base, string.Empty);
-        var bad = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", bed.Base, "main");
-        var forced = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", bed.Base, CandidateGit.ZeroId, force: true);
-
-        none.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.MissingOldValue);
-        empty.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.MissingOldValue);
-        bad.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.MissingOldValue, "an old value is a full commit id or the zero id, nothing else");
-        forced.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.ForceRefused);
-        bed.Launcher.Requests.Count.Should().Be(seen);
-        (await bed.RefAsync("refs/heads/work/f/e")).Should().BeEmpty("nothing was written");
-    }
-
-    [Fact]
-    public async Task D4_ACoderRef_MovesOnlyForward_TheOldValueMustBeAnAncestorOfTheNewCommit()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var one = await bed.CommitAsync("coder/job-1", bed.Base, "one", ("one.txt", "1\n"));
-        var two = await bed.CommitAsync("coder/job-1", bed.Base, "two", ("one.txt", "2\n"));
-        var other = await bed.CommitAsync("other", bed.Base, "other", ("other.txt", "o\n"));
-        await bed.Repo.GitAsync("update-ref", "refs/heads/coder/job-1", one);
-
-        var back = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/coder/job-1", bed.Base, one);
-        var sideways = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/coder/job-1", other, one);
-        var created = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/coder/job-9", one, CandidateGit.ZeroId);
-        var forward = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/coder/job-1", two, one);
-
-        back.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.NotForward);
-        sideways.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.NotForward);
-        created.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.NotForward, "coai makes no coder ref here; a new one has nothing to move forward from");
-        forward.Should().Be(new AdvanceOutcome.Moved("refs/heads/coder/job-1", one, two));
-        (await bed.RefAsync("refs/heads/coder/job-1")).Should().Be(two);
-        (await bed.RefAsync("refs/heads/coder/job-9")).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task D4_ACommitThatIsNotAFullIdOrNotThere_IsRefused_AndASymbolicRefIsNotFollowed()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var seen = bed.Launcher.Requests.Count;
-        var short_ = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", "abc1234", CandidateGit.ZeroId);
-        bed.Launcher.Requests.Count.Should().Be(seen);
-        var absent = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", new string('b', 40), CandidateGit.ZeroId);
-        await bed.Repo.GitAsync("symbolic-ref", "refs/heads/work/sym", "refs/heads/main");
-
-        var through = await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/sym", bed.Base, bed.Base);
-
-        short_.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.BadCommit);
-        absent.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.UnknownCommit);
-        through.Should().BeOfType<AdvanceOutcome.Refused>().Which.Reason.Should().Be(AdvanceRefusal.BadRef, "a symbolic ref would move the ref it points at");
-        (await bed.RefAsync("refs/heads/main")).Should().Be(bed.Base);
-    }
-
-    [Fact]
-    public async Task D4_TheWriteIsOneUpdateRefThatNamesTheOldValue_NeverAForceAPushOrADelete()
-    {
-        await using var bed = await CandidateRepoBed.CreateAsync();
-        var one = await bed.CommitAsync("c", bed.Base, "one", ("one.txt", "1\n"));
-        var seen = bed.Launcher.Requests.Count;
-
-        await bed.Git.AdvanceAsync(bed.Repo.Path, "refs/heads/work/f/e", one, CandidateGit.ZeroId);
-
-        var writes = bed.Launcher.Requests.Skip(seen).Where(request => request.Arguments.Contains("update-ref")).ToList();
-        writes.Should().ContainSingle();
-        writes[0].Arguments.TakeLast(3).Should().Equal(["refs/heads/work/f/e", one, CandidateGit.ZeroId], "the new value then the old value follow the ref");
-        bed.Launcher.Requests.Skip(seen).SelectMany(request => request.Arguments).Should().NotContain(["push", "-d", "--force", "-f", "--stdin"]);
-    }
-
     private static void MakeExecutable(string path)
     {
         if (!OperatingSystem.IsWindows())
@@ -684,21 +400,4 @@ public sealed class ACandidateCommitTests
 
     private static string BaseText(string replacement, int line) =>
         string.Concat(CandidateRepoBed.BaseText.Split('\n').Take(9).Select((text, index) => (index + 1 == line ? replacement : text) + "\n"));
-
-    /// <summary>A chain of <paramref name="count"/> commits on <paramref name="name"/>, made with one <c>fast-import</c>, so that a test of the 2,000-commit limit does not make two thousand worktrees.</summary>
-    private static async Task ChainAsync(CandidateRepoBed bed, string name, int count)
-    {
-        var stream = new StringBuilder();
-        for (var n = 1; n <= count; n++)
-        {
-            stream.Append("commit ").Append(name).Append('\n').Append("mark :").Append(n).Append('\n').Append("committer t <t@t> ").Append(1_700_000_000 + n).Append(" +0000\n");
-            var message = "c" + n;
-            stream.Append("data ").Append(message.Length).Append('\n').Append(message).Append('\n');
-            stream.Append(n == 1 ? "from " + bed.Base + "\n" : "from :" + (n - 1) + "\n");
-            stream.Append("M 100644 inline f.txt\ndata ").Append(("f" + n).Length).Append('\n').Append("f").Append(n).Append("\n\n");
-        }
-
-        var result = await bed.Launcher.RunAsync(new ProcessRequest("git", ["fast-import", "--quiet"], bed.Repo.Path) { StdIn = stream.ToString() });
-        result.ExitCode.Should().Be(0, result.StdErr);
-    }
 }

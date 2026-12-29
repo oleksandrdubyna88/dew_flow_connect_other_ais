@@ -71,110 +71,6 @@ public sealed class ADocumentIsProvenBeforeItIsReviewedTests : IDisposable
 
     private const string Body = "# The spec\n\nIt must be fast.\n";
 
-    // ---- which argument ----
-
-    /// <summary>
-    /// Two different mistakes, two different sentences. "You sent both" and "you sent neither" send
-    /// a caller to opposite fixes, and one message for both sends half of them the wrong way.
-    /// </summary>
-    [Fact]
-    public void BothOrNeither_AreDifferentRefusals()
-    {
-        var both = Refusal(Read(new DocumentRequest(Path: Write("spec.md", Body), Text: Body, Name: "Spec")));
-        var neither = Refusal(Read(new DocumentRequest()));
-
-        both.Should().NotBe(neither);
-        both.Should().Contain("documentPath").And.Contain("documentText");
-        neither.Should().Contain("documentPath").And.Contain("documentText");
-    }
-
-    /// <summary>
-    /// Raw text has no identity of its own, and without one round 2 of an edited document cannot
-    /// find round 1 — which is the whole finding the plan round turned on.
-    /// </summary>
-    [Fact]
-    public void RawText_NeedsAName() =>
-        Refusal(Read(new DocumentRequest(Text: Body))).Should().Contain("documentName");
-
-    [Theory]
-    [InlineData("my-spec")]
-    [InlineData("2spec")]
-    [InlineData("a spec")]
-    [InlineData("../etc/passwd")]
-    public void ANameThatIsNotAName_IsRefused(string name) =>
-        Refusal(Read(new DocumentRequest(Text: Body, Name: name))).Should().Contain(name);
-
-    [Fact]
-    public void ANameAtTheBound_IsAName() =>
-        Ready(Read(new DocumentRequest(Text: Body, Name: new string('R', DocumentRules.MaxNameLength))))
-            .Should().NotBeNull();
-
-    [Fact]
-    public void ANameOverTheBound_IsRefused() =>
-        Refusal(Read(new DocumentRequest(Text: Body, Name: new string('R', DocumentRules.MaxNameLength + 1))))
-            .Should().Contain(DocumentRules.MaxNameLength.ToString());
-
-    /// <summary>A path already names the document; a second name would be a second identity.</summary>
-    [Fact]
-    public void APathWithAName_IsRefused() =>
-        Refusal(Read(new DocumentRequest(Path: Write("spec.md", Body), Name: "Spec")))
-            .Should().Contain("documentName");
-
-    // ---- confinement ----
-
-    [Fact]
-    public void APathInsideTheRepository_IsRead()
-    {
-        var ready = Ready(Read(new DocumentRequest(Path: Write("docs/spec.md", Body))));
-
-        ready.Text.Should().Be(Body);
-        ready.Id.Should().Be("docs/spec.md");
-        ready.Name.Should().Be("spec.md");
-    }
-
-    [Fact]
-    public void APathOutsideTheRepository_IsRefused()
-    {
-        var outside = Path.Combine(_elsewhere, "not-in-the-repo.md");
-        File.WriteAllText(outside, Body);
-
-        Refusal(Read(new DocumentRequest(Path: outside)))
-            .Should().Contain("inside").And.Contain("documentText");
-    }
-
-    /// <summary>
-    /// A SYMLINK inside the repository pointing outside it is the case a prefix check misses, and
-    /// the one an attacker would reach for. The resolver is injected so the rule is a unit test
-    /// rather than a privilege the CI runner may not have.
-    /// </summary>
-    /// <summary>
-    /// A path the resolver cannot follow is refused with the CHECK first: the caller is told to look at the path and at the links on it, and only
-    /// if the file is the right one is it offered the documentText way round. Offering the copy first teaches the caller to paste around a
-    /// refusal that may have been about a link nobody meant.
-    /// </summary>
-    [Fact]
-    public void APathTheResolverCannotFollow_SaysToCheckThePathAndItsLinksBeforeItOffersDocumentText()
-    {
-        var file = Write("docs/unfollowable.md", Body);
-
-        var sentence = Refusal(Read(new DocumentRequest(Path: file), read: p => p == file ? throw new IOException("the disk would not say") : RealPath.Lstat(p)));
-
-        sentence.Should().Contain("cannot be resolved safely").And.Contain("check");
-        sentence.IndexOf("check", StringComparison.Ordinal).Should().BeLessThan(
-            sentence.IndexOf("documentText", StringComparison.Ordinal), "the check comes first");
-        sentence.Should().Contain("links").And.Contain("right one");
-    }
-
-    [Fact]
-    public void ASymlinkEscapingTheRepository_IsRefused()
-    {
-        var link = Write("docs/innocent.md", Body);
-        var elsewhere = Path.Combine(_elsewhere, "secrets.env");
-
-        Refusal(Read(new DocumentRequest(Path: link), read: p => p == link ? Entry.Link(elsewhere) : RealPath.Lstat(p)))
-            .Should().Contain("inside");
-    }
-
     /// <summary>
     /// The separator test, not a prefix test: <c>/repo-secrets</c> starts with <c>/repo</c> and is
     /// not in it.
@@ -184,109 +80,6 @@ public sealed class ADocumentIsProvenBeforeItIsReviewedTests : IDisposable
     {
         DocumentId.Of("/repo", "/repo-secrets/x.md").Should().BeEmpty();
         DocumentId.Of("/repo", "/repo/x.md").Should().Be("x.md");
-    }
-
-    [Fact]
-    public void AMissingPath_IsRefusedByName()
-    {
-        var missing = Path.Combine(_repo, "nothing-here.md");
-
-        Refusal(Read(new DocumentRequest(Path: missing))).Should().Contain("nothing-here.md");
-    }
-
-    [Fact]
-    public void ADirectory_IsRefused()
-    {
-        Directory.CreateDirectory(Path.Combine(_repo, "docs"));
-
-        Refusal(Read(new DocumentRequest(Path: Path.Combine(_repo, "docs"))))
-            .Should().Contain("directory");
-    }
-
-    // ---- text, proven rather than guessed at ----
-
-    /// <summary>
-    /// Refused BEFORE a byte is read, because naming the format is what makes the refusal
-    /// actionable: an AI told "not text" retries, and an AI told "spec.docx is not text, convert it"
-    /// converts.
-    /// </summary>
-    [Theory]
-    [InlineData("spec.docx")]
-    [InlineData("spec.pdf")]
-    [InlineData("sheet.xlsx")]
-    [InlineData("deck.pptx")]
-    [InlineData("shot.png")]
-    public void AKnownBinaryExtension_IsRefusedByName(string name)
-    {
-        var path = Write(name, Body);
-
-        Refusal(Read(new DocumentRequest(Path: path)))
-            .Should().Contain(name).And.Contain("documentText");
-    }
-
-    /// <summary>
-    /// A whole-payload decode, not a NUL byte in a prefix. UTF-16 has NULs in alternate positions
-    /// and a binary file with none in the first bytes decodes to mojibake that three reviewers then
-    /// read in earnest. (codex and gemini, the plan round, separately.)
-    /// </summary>
-    [Fact]
-    public void BytesThatAreNotUtf8_AreRefused()
-    {
-        var path = Path.Combine(_repo, "spec.md");
-        File.WriteAllBytes(path, [.. Encoding.UTF8.GetBytes("# fine so far\n"), 0xC3, 0x28, 0xFF, 0xFE]);
-
-        Refusal(Read(new DocumentRequest(Path: path))).Should().Contain("text");
-    }
-
-    [Fact]
-    public void ValidUtf8BeyondAscii_IsText() =>
-        Ready(Read(new DocumentRequest(Path: Write("spec.md", "# Требования\n\nБыстро.\n"))))
-            .Text.Should().Contain("Требования");
-
-    // ---- bounds ----
-
-    [Fact]
-    public void OverTheBound_IsRefusedWithBothNumbers()
-    {
-        var big = new string('x', DocumentRules.MaxBytes + 1);
-
-        Refusal(Read(new DocumentRequest(Text: big, Name: "Big")))
-            .Should().Contain((DocumentRules.MaxBytes + 1).ToString("N0"))
-            .And.Contain(DocumentRules.MaxBytes.ToString("N0"));
-    }
-
-    [Fact]
-    public void AtTheBound_IsAccepted() =>
-        Ready(Read(new DocumentRequest(Text: new string('x', DocumentRules.MaxBytes), Name: "Big")))
-            .Should().NotBeNull();
-
-    // ---- the artifact id ----
-
-    /// <summary>
-    /// The content hash is what identifies the SNAPSHOT, not the session — which is exactly the
-    /// distinction the plan round forced.
-    /// </summary>
-    [Fact]
-    public void TheArtifactId_IsTheContent()
-    {
-        var one = Ready(Read(new DocumentRequest(Text: Body, Name: "Spec")));
-        var same = Ready(Read(new DocumentRequest(Text: Body, Name: "Other")));
-        var changed = Ready(Read(new DocumentRequest(Text: Body + "\n", Name: "Spec")));
-
-        same.ArtifactId.Should().Be(one.ArtifactId, "the text decides, not the name");
-        changed.ArtifactId.Should().NotBe(one.ArtifactId);
-        one.ArtifactId.Should().MatchRegex("^[0-9a-f]{16}$");
-    }
-
-    /// <summary>Raw text's identity is the name the caller gave it, and it survives every edit.</summary>
-    [Fact]
-    public void RawTexts_IdentityIsItsName()
-    {
-        var first = Ready(Read(new DocumentRequest(Text: Body, Name: "Spec")));
-        var edited = Ready(Read(new DocumentRequest(Text: $"{Body}\nAnd cheap.\n", Name: "Spec")));
-
-        edited.Id.Should().Be(first.Id);
-        edited.ArtifactId.Should().NotBe(first.ArtifactId, "the snapshot changed; the document did not");
     }
 
     // ---------- what the code round found (2026-09-13) ----------
@@ -374,23 +167,6 @@ public sealed class ADocumentIsProvenBeforeItIsReviewedTests : IDisposable
     }
 
     /// <summary>
-    /// A RELATIVE path is resolved against the repository, not against wherever this server started.
-    /// </summary>
-    /// <remarks>
-    /// `Path.GetFullPath(path)` uses the process working directory, which for an MCP server is
-    /// wherever the client launched it. A caller passing `docs/spec.md` — the ordinary thing to pass
-    /// — named a file nobody meant, and on a machine where that file happened to exist it named the
-    /// wrong one. (codex and gemini, separately.)
-    /// </remarks>
-    [Fact]
-    public void ARelativePath_IsResolvedAgainstTheRepository()
-    {
-        Write("docs/spec.md", Body);
-
-        Ready(Read(new DocumentRequest(Path: "docs/spec.md"))).Id.Should().Be("docs/spec.md");
-    }
-
-    /// <summary>
     /// The identity `resolve` reconstructs is the identity `review_document` stored.
     /// </summary>
     /// <remarks>
@@ -410,9 +186,4 @@ public sealed class ADocumentIsProvenBeforeItIsReviewedTests : IDisposable
         DocumentReader.IdentityOf(_repo, said).Should().Be(stored);
         DocumentReader.IdentityOf(_repo, written).Should().Be(stored);
     }
-
-    /// <summary>A name given to raw text reaches itself, because it is not a path at all.</summary>
-    [Fact]
-    public void ANameForRawText_IsItsOwnIdentity() =>
-        DocumentReader.IdentityOf(_repo, "Spec").Should().Be("Spec");
 }

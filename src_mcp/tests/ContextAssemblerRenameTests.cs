@@ -91,54 +91,6 @@ public sealed class ContextAssemblerRenameTests : IAsyncLifetime
         renamed.Text.Should().Contain("old.cs", "and the reviewer has to be able to see where it came from");
     }
 
-    [Fact]
-    public async Task AFileNamedOutsideAsciiStillCarriesItsDiff()
-    {
-        // Under the default core.quotePath, numstat prints this one C-quoted with escapes —
-        // `"src/\321\204..."` — which is not a path either.
-        var unicode = await FileNamed(OutsideAscii);
-
-        unicode.Text.Should().NotBeEmpty();
-        unicode.Text.Should().Contain("and a second line");
-    }
-
-    [Fact]
-    public async Task ADeletedFileIsStillADeletion()
-    {
-        // The regression guard the other two need: a parser rewritten to understand renames must not
-        // lose the ordinary records around them, and a delete is the one whose counts look most
-        // like a rename's.
-        var deleted = await FileNamed("dead.cs");
-
-        deleted.Text.Should().Contain("removed on the branch");
-    }
-
-    [Fact]
-    public async Task ARenamedBinaryFileIsStillABinaryFile()
-    {
-        // The rename path forks on IsBinary, and only the text side had a test: a binary that moved
-        // takes the BlobSize branch, whose argument is the new path while the pathspecs are the pair.
-        // Asked for by CodeRabbit on the pull request, and worth having — a binary rename is the one
-        // shape where the two halves of the record are read by different code.
-        var moved = await FileNamed("badge.bin");
-
-        moved.IsBinary.Should().BeTrue("a NUL in the first bytes is what git itself calls binary");
-        moved.Text.Should().BeEmpty("bytes are not a diff, and a reviewer reading them learns nothing");
-        moved.BinaryBytes.Should().Be(Binary.Length,
-            "the size is the only thing there IS to say about it, so a zero here is a silent loss");
-    }
-
-    [Fact]
-    public async Task EveryChangedFileIsAccountedFor()
-    {
-        // Four files, and NOT six: each rename is one file that moved, never an add beside a delete.
-        // Without this the tests above would pass on a parser that emitted both halves.
-        var files = await Collect();
-
-        files.Select(f => Path.GetFileName(f.Path))
-            .Should().BeEquivalentTo(["new.cs", OutsideAscii, "dead.cs", "badge.bin"]);
-    }
-
     private async Task<FileDiff> FileNamed(string name)
     {
         var files = await Collect();

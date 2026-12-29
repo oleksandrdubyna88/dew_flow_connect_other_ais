@@ -20,27 +20,6 @@ internal static class ShellScripts
         return File.Exists(git) ? git : string.Empty;
     }
 
-    /// <summary>
-    /// The ABSOLUTE path of a Python 3 a script can call as <c>python3</c>: the first <c>python3</c> on PATH off
-    /// Windows; on Windows the first real <c>python.exe</c> — never the Store's <c>WindowsApps</c> alias, which prints an
-    /// advert and exits 9009. Empty when there is none.
-    /// </summary>
-    /// <remarks>
-    /// Absolute, never the bare name: a test puts a <c>python3</c> shim FIRST on PATH that execs this, and a shim
-    /// that execs <c>python3</c> finds itself and loops for ever — which is how <c>TheCanaryFallbackRunsTests</c> held
-    /// CI's Linux and macOS legs to their 30-minute limit on PR #761.
-    /// </remarks>
-    public static string Python()
-    {
-        var name = OperatingSystem.IsWindows() ? "python.exe" : "python3";
-
-        return (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Where(dir => !dir.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase))
-            .Select(dir => Path.Combine(dir, name))
-            .FirstOrDefault(File.Exists) ?? string.Empty;
-    }
-
     /// <summary>A path as bash and curl read it as an ARGUMENT: forward slashes (Git for Windows takes <c>D:/…</c>).</summary>
     public static string Posix(string path) => path.Replace('\\', '/');
 

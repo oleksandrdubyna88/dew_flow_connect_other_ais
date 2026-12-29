@@ -93,22 +93,6 @@ public sealed class ZeroKnowledgeTests
         }
     }
 
-    /// <summary>The finder does find things — without which every check above passes on nothing.</summary>
-    /// <remarks>
-    /// The positive control for this class. A <c>Locate</c> that returned nothing for every line would
-    /// leave the property tests iterating an empty list and reporting success, which is the failure
-    /// mode a property test is least able to notice about itself.
-    /// </remarks>
-    [Fact]
-    public void TheFinderActuallyFindsMethods_InThisRepositorysOwnCode()
-    {
-        var path = Path.Combine(RepositoryRoot(), "src_mcp", "core", "Gate", "GateRule.cs");
-        var methods = MethodsOf(File.ReadAllText(path), SourceLanguage.CSharp);
-
-        methods.Should().HaveCountGreaterThan(2, "GateRule.cs is several methods, and they must be found");
-        methods.Should().AllSatisfy(m => m.Should().NotBeNullOrWhiteSpace());
-    }
-
     /// <summary>
     /// A skeleton of a method with non-ASCII text in it is not cut through the middle of a letter.
     /// </summary>

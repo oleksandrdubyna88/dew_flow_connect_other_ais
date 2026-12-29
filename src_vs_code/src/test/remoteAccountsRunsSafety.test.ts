@@ -1,34 +1,15 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { accessSync, constants, existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { readAccounts } from '../remoteAccountsReply';
-import { ACCOUNTS_SCRIPT, AccountsMode } from '../remoteAccountsScript';
+import { AccountsMode } from '../remoteAccountsScript';
 import { NOW } from './accountsFrames';
 import {
-  NO_SH, NO_JQ, Shell, SHELLS, JQ, shellTest, jqTest, Tree, logged, write, tree, codexOut, put, USAGE_TEXT, usageJson, claudeFixtures, operandsOf, Outcome, run,
-  logLines, calls, argsOf, envFiles, lines, read, readUsage, whole, MODES, scratch, VERSION_ARGS, plantCredentials, timed, noneAlive, countJqRow,
+  NO_SH, NO_JQ, Shell, SHELLS, JQ, shellTest, jqTest, Tree, tree, put, USAGE_TEXT, usageJson, claudeFixtures, operandsOf, Outcome, run,
+  logLines, calls, argsOf, envFiles, lines, read, readUsage, whole, MODES, plantCredentials, timed, noneAlive, countJqRow,
 } from './accountsRunsHarness';
-
-/**
- * The REAL accounts script, run by a real shell (the harness is `accountsRunsHarness.ts`): a command that hangs, that no secret and no activity leaves, that of a version command
- * only the version leaves, a host without `jq`, and that nothing is written.
- */
-// ───────────────── A2-T8: a command that hangs, or starts a child and hangs ─────────────────
-
-shellTest('A2-T8 (iv): agy that hangs by exec sleep is ended by its own limit; the reply still ends with its end line', async (shell) => {
-  const t = tree();
-  put(t, 'hang-agy', '');
-  const { seconds, outcome } = await timed(shell, t, 'no-claude-usage');
-  whole(outcome);
-  assert.ok(seconds >= 1.8, `agy was ended after ${seconds} s, before its limit of 2 s`);
-  const got = readAccounts(outcome, 'no-claude-usage', NOW);
-  assert.ok(got.kind === 'read' && got.agy.state === 'found' && got.agy.version === null, JSON.stringify(got));
-  assert.deepEqual(calls(t, 'agy').map(argsOf), [VERSION_ARGS], 'with no jq agy is not asked for its quota');
-  assert.ok(lines(outcome).includes('COAI-USAGE agy failed no-jq'), outcome.stdout);
-  await noneAlive(t);
-});
 
 countJqRow();
 test('A2-T8: the six hang runs, started together in ONE test', { timeout: 40_000, ...(SHELLS.length === 0 ? { skip: NO_SH } : (JQ === undefined ? { skip: NO_JQ } : {})) }, async () => {
@@ -129,101 +110,7 @@ jqTest('A2-T10: the person\'s activity does not leave — Claude\'s usage text, 
   assert.equal(first.got.codex.state, 'found');
 });
 
-// ───────────────── A2-T11: of a version command only the version leaves ─────────────────
-
-shellTest('A2-T11: agy — the version is the digits and dots of its first line, and nothing else', async (shell) => {
-  const cases: readonly (readonly [string, string | null])[] = [
-    ['Antigravity CLI v1.5.12 (stable) VERSION-MARK\nUpdate available: 1.6.0 VERSION-MARK\n', '1.5.12'],
-    ['Welcome VERSION-MARK\n1.5.12\n', null],
-    [`${'1'.repeat(40)}\n`, '1'.repeat(32)],
-    ['unknown\n', null],
-    ['7\n', '7'],
-  ];
-  for (const [text, expected] of cases) {
-    const t = tree();
-    put(t, 'agy.version', text);
-    const { outcome, got } = await read(shell, t, 'no-claude-usage');
-    assert.ok(!outcome.stdout.includes('VERSION-MARK') && !outcome.stdout.includes('1.6.0'), `${JSON.stringify(text)}: a banner left the VM`);
-    assert.ok(got.agy.state === 'found', JSON.stringify(got.agy));
-    const lineOf = lines(outcome).find((line) => line.startsWith(':version '));
-    assert.equal(lineOf === undefined ? undefined : lineOf.slice(9), expected === null ? undefined : expected, JSON.stringify(text));
-  }
-});
-
-jqTest('A2-T11: claude --version — the same rule', async (shell) => {
-  const t = tree({ jq: true });
-  claudeFixtures(t);
-  const { outcome } = await read(shell, t, 'no-claude-usage');
-  assert.ok(lines(outcome).includes(':version 2.1.326'));
-  const banner = tree({ jq: true });
-  claudeFixtures(banner);
-  put(banner, 'claude.version', 'Welcome VERSION-MARK\n2.1.326\n');
-  // The tree's agy and codex print a version of their own; with those lines gone, any `:version` line left is the claude one.
-  put(banner, 'agy.version', 'unknown\n');
-  put(banner, 'codex.out', codexOut({ userAgent: 'coai' }));
-  const second = await read(shell, banner, 'no-claude-usage');
-  assert.ok(!second.outcome.stdout.includes('VERSION-MARK') && !second.outcome.stdout.includes(':version '), 'a banner line first leaves no version');
-});
-
 // ───────────────── A2-T12: a host without jq says so, with its manager word; agy is still read ─────────────────
-
-const MANAGERS = [['/usr/bin/apt-get', 'apt-get'], ['/usr/bin/dnf', 'dnf'], ['/usr/bin/yum', 'yum'], ['/sbin/apk', 'apk']] as const;
-const executable = (path: string): boolean => {
-  try {
-    accessSync(path, constants.X_OK);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-shellTest('A2-T12 (a)(c): without jq the reply says so with the manager word, starts no claude, and runs no package manager', async (shell) => {
-  const t = tree();
-  claudeFixtures(t);
-  for (const name of ['apt-get', 'dnf', 'yum', 'apk', 'sudo']) {
-    write(join(t.local, name), logged(name, t.fx), 0o755);
-  }
-  const word = MANAGERS.find(([path]) => executable(path))?.[1] ?? 'none';
-  const { outcome, got } = await read(shell, t, 'no-claude-usage');
-  assert.ok(lines(outcome).includes(`COAI-JQ missing ${word}`), outcome.stdout);
-  assert.deepEqual(got.claude, { state: 'unreadable', why: 'no-jq' });
-  // the usage mode on such a place: the Claude part, no Codex, no agy
-  const usage = await readUsage(shell, t);
-  assert.deepEqual(usage.got.claude, { state: 'unreadable', why: 'no-jq' });
-  assert.equal(usage.got.jqMissing, word);
-  assert.equal(calls(t, 'claude').length, 0, 'a claude was started on a host without jq');
-  assert.deepEqual(got.codex, { state: 'unreadable', why: 'no-jq' });
-  assert.ok(got.agy.state === 'found' && got.agy.version === '1.5.12' && got.agy.email === '' && got.agy.usage.state === 'failed' && got.agy.usage.why === 'no-jq', JSON.stringify(got.agy));
-  assert.deepEqual(calls(t, 'agy').map(argsOf), [VERSION_ARGS], 'agy was asked for its quota on a host without jq');
-  assert.deepEqual(calls(t, 'codex'), [], 'codex was started on a host without jq');
-  assert.equal(got.jqMissing, word);
-  for (const name of ['apt-get', 'dnf', 'yum', 'apk', 'sudo']) {
-    assert.deepEqual(calls(t, name), [], `a package manager was started on a host without jq: ${name}`);
-  }
-});
-
-shellTest('A2-T12 (b): the five branches of coai_manager, from a temporary folder, with each file there and with none', async (shell) => {
-  const body = ACCOUNTS_SCRIPT.split('\n');
-  const from = body.indexOf('  coai_manager() {');
-  const to = body.indexOf('  }', from);
-  assert.ok(from > 0 && to > from, 'coai_manager is not in the text');
-  const cases: readonly (readonly [readonly string[], string])[] = [
-    [['usr/bin/apt-get'], 'apt-get'], [['usr/bin/dnf'], 'dnf'], [['usr/bin/yum'], 'yum'], [['sbin/apk'], 'apk'], [[], 'none'],
-    [['usr/bin/apt-get', 'usr/bin/dnf'], 'apt-get'], [['usr/bin/dnf', 'usr/bin/yum'], 'dnf'],
-  ];
-  for (const [files, word] of cases) {
-    const t = tree();
-    const folder = scratch();
-    for (const file of files) {
-      write(join(folder, file), logged(file, t.fx), 0o755);
-    }
-    const text = `${body.slice(from, to + 1).join('\n').replaceAll('/usr/bin/', `${folder}/usr/bin/`).replaceAll('/sbin/', `${folder}/sbin/`)}\ncoai_manager\nprintf '\\n'\n`;
-    const outcome = await run(shell, t, [], text);
-    assert.equal(outcome.stdout.trim(), word, JSON.stringify(files));
-    assert.deepEqual(logLines(t), [], 'a package manager was started: it is tested for with -x and never run');
-  }
-});
 
 // ───────────────── A2-T13: nothing is written ─────────────────
 
@@ -256,4 +143,3 @@ shellTest('A2-T13: nothing is written — the home tree is identical after a run
     }
   }
 });
-

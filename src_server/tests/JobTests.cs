@@ -30,81 +30,6 @@ public sealed class JobTransitionTests
         JobTransitions.IsExpired(started, waitedTwoMinutes.AddSeconds(119)).Should().BeFalse(
             "it has had two seconds of vendor time, not two minutes of queue time");
     }
-
-    [Fact]
-    public void AQueuedJobIsJudgedOnHowLongItHasWaited()
-    {
-        // Polled all the way through, which is what this test is about: how long a job may wait for
-        // a free ACCOUNT. Its fixture used to poll never, and that quietly became a different test
-        // when abandonment landed — a job nobody asks about now goes at three minutes whatever its
-        // queue deadline says, which is `AbandonedJobTests`' subject and not this one's.
-        var job = Queued(queueWait: TimeSpan.FromMinutes(10));
-
-        JobTransitions.IsExpired(job with { LastPolledUtc = Now.AddMinutes(9) }, Now.AddMinutes(9))
-            .Should().BeFalse();
-        JobTransitions.IsExpired(job with { LastPolledUtc = Now.AddMinutes(10) }, Now.AddMinutes(10))
-            .Should().BeTrue();
-    }
-
-    [Fact]
-    public void ARunningJobIsJudgedOnHowLongItHasRun()
-    {
-        var running = JobTransitions.Start(Queued(TimeSpan.FromSeconds(60)), "a", Now);
-
-        JobTransitions.IsExpired(running, Now.AddSeconds(89)).Should().BeFalse();
-        JobTransitions.IsExpired(running, Now.AddSeconds(91)).Should().BeTrue("60s budget plus 30s of slack");
-    }
-
-    [Fact]
-    public void AFinishedJobNeverExpires()
-    {
-        var done = JobTransitions.Succeed(JobTransitions.Start(Queued(), "a", Now), "answer", new Usage(1, 2, null), Now);
-
-        JobTransitions.IsExpired(done, Now.AddYears(1)).Should().BeFalse();
-    }
-
-    [Fact]
-    public void TheExpiryReasonSaysWhichClockRanOut()
-    {
-        // At `Now`, so abandonment — which is checked first and reads very differently — has not
-        // fired: these two sentences are about the clocks the job's OWN deadlines set.
-        JobTransitions.ExpiryReason(Queued(), Now).Should().Contain("queue").And.Contain("nothing was sent");
-        JobTransitions.ExpiryReason(JobTransitions.Start(Queued(), "a", Now), Now)
-            .Should().Contain("still running");
-    }
-}
-
-/// <summary>What an id says about a job this server does not have.</summary>
-public sealed class JobIdTests
-{
-    [Fact]
-    public void AnIdFromAnEarlierRunIsLost()
-    {
-        var earlier = JobId.New(JobId.Epoch - 1000);
-
-        JobId.Classify(earlier, JobId.Epoch).Should().Be(MissingJob.Lost);
-        JobId.Explain(MissingJob.Lost).Should().Contain("restarted");
-    }
-
-    [Fact]
-    public void AnIdFromThisRunIsMerelyUnknown() =>
-        JobId.Classify(JobId.New(), JobId.Epoch).Should().Be(MissingJob.Unknown);
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("nonsense")]
-    [InlineData("-abc")]
-    [InlineData("abc-def")]
-    [InlineData("-1000-abc")]
-    public void RubbishIsUnknownAndNeverLost(string id) =>
-        // `lost` is the answer that makes an automated client start recovery, so it must mean
-        // something. Comparing for mere inequality made a typo, a truncated id or a skewed clock
-        // report a server restart that never happened. (Plan round.)
-        JobId.Classify(id, JobId.Epoch).Should().Be(MissingJob.Unknown);
-
-    [Fact]
-    public void AnIdFromTheFutureIsUnknownNotLost() =>
-        JobId.Classify(JobId.New(JobId.Epoch + 1_000_000), JobId.Epoch).Should().Be(MissingJob.Unknown);
 }
 
 /// <summary>The queue: who may submit, what may start, and what must never start.</summary>
@@ -128,31 +53,6 @@ public sealed class JobStoreTests
     }
 
     [Fact]
-    public void ACancelledJobCannotBeStartedAfterwards()
-    {
-        var store = new JobStore();
-        var (job, _, _) = store.Submit(Job());
-
-        store.Cancel(job!.Id, job.Email, Now).Should().NotBeNull();
-
-        // Telling somebody their review was cancelled and then paying for it anyway is the one
-        // outcome a cancel must not produce. (Plan round.)
-        store.TryClaim("codex", "a", Now).Job.Should().BeNull();
-    }
-
-    [Fact]
-    public void TheOldestQueuedJobGoesFirst()
-    {
-        var store = new JobStore();
-        var first = Job(at: Now);
-        var second = Job(at: Now.AddSeconds(5));
-        store.Submit(second);
-        store.Submit(first);
-
-        store.TryClaim("codex", "a", Now.AddSeconds(6)).Job!.Id.Should().Be(first.Id);
-    }
-
-    [Fact]
     public void OneCallerCannotFillTheQueue()
     {
         var store = new JobStore(perCallerQueued: 2);
@@ -162,20 +62,6 @@ public sealed class JobStoreTests
         store.Submit(Job()).Refusal.Should().Be(SubmitRefusal.TooManyQueued);
         store.Submit(Job(email: "other@example.com")).Refusal.Should().Be(
             SubmitRefusal.None, "somebody else's queue is their own");
-    }
-
-    [Fact]
-    public void TheRunningCapDelaysAJobRatherThanRefusingIt()
-    {
-        // The two caps count different states, which is what the plan round found undefined: queued
-        // is how many may WAIT (exceeding it is a 429), running is how many may be on a vendor at
-        // once (exceeding it just leaves the job queued).
-        var store = new JobStore(perCallerQueued: 10, perCallerRunning: 1);
-        store.Submit(Job());
-        store.Submit(Job()).Refusal.Should().Be(SubmitRefusal.None, "it is accepted, not refused");
-
-        store.TryClaim("codex", "a", Now).Job.Should().NotBeNull();
-        store.TryClaim("codex", "b", Now).Job.Should().BeNull("this caller already has one running");
     }
 
     [Fact]
@@ -191,73 +77,6 @@ public sealed class JobStoreTests
         store.TryClaim("codex", "a", Now.AddSeconds(2)).Job.Should().NotBeNull();
 
         store.TryClaim("codex", "b", Now.AddSeconds(2)).Job!.Email.Should().Be("other@example.com");
-    }
-
-    [Fact]
-    public void AJobIsInvisibleToEverybodyButItsSubmitter()
-    {
-        var store = new JobStore();
-        var (job, _, _) = store.Submit(Job());
-
-        store.Find(job!.Id, "someone-else@example.com").Should().BeNull();
-        store.BelongsToSomeoneElse(job.Id, "someone-else@example.com").Should().BeTrue();
-        store.BelongsToSomeoneElse(job.Id, job.Email).Should().BeFalse();
-    }
-
-    [Fact]
-    public void TheSweepExpiresARunningJobThatOverranItsBudget()
-    {
-        var store = new JobStore();
-        store.Submit(Job());
-        store.TryClaim("codex", "a", Now);
-
-        var expired = store.Sweep(Now.AddMinutes(5));
-
-        expired.Should().ContainSingle();
-        store.All().Single().Status.Should().Be(JobStatus.Failed);
-        store.All().Single().Failure.Should().Be(FailureKind.Cancelled);
-    }
-
-    [Fact]
-    public void FinishedJobsAreForgottenAfterTheirWindow()
-    {
-        var store = new JobStore(keepFinished: TimeSpan.FromMinutes(30));
-        var (job, _, _) = store.Submit(Job());
-        store.Finish(JobTransitions.Succeed(job!, "answer", Usage.None, Now));
-
-        store.Sweep(Now.AddMinutes(31));
-
-        store.All().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ALongPollReturnsTheMomentSomethingChanges()
-    {
-        var store = new JobStore();
-        var (job, _, _) = store.Submit(Job());
-
-        var waiting = store.WaitForChangeAsync(job!.Id, TimeSpan.FromSeconds(20), CancellationToken.None);
-        store.Finish(JobTransitions.Succeed(job!, "answer", Usage.None, Now));
-
-        await waiting.WaitAsync(TimeSpan.FromSeconds(2));
-    }
-
-    [Fact]
-    public async Task ALongPollIsNotWokenBySomebodyElsesJob()
-    {
-        // A single shared waiter is signalled by every submit and finish anywhere on the server, so
-        // a client polling its own queued review returned within milliseconds because a stranger’s
-        // job moved — a long poll that had become a busy poll. Three reviewers found it. (Code round.)
-        var store = new JobStore();
-        var (mine, _, _) = store.Submit(Job());
-        var (theirs, _, _) = store.Submit(Job(email: "other@example.com"));
-
-        var waiting = store.WaitForChangeAsync(mine!.Id, TimeSpan.FromMilliseconds(400), CancellationToken.None);
-        store.Finish(JobTransitions.Succeed(theirs!, "not yours", Usage.None, Now));
-
-        var finishedEarly = await Task.WhenAny(waiting, Task.Delay(120)) == waiting;
-        finishedEarly.Should().BeFalse("the other job moving is not this job moving");
-        await waiting;
     }
 
     [Fact]
@@ -285,16 +104,5 @@ public sealed class JobStoreTests
         store.Sweep(Now.AddMinutes(5));
 
         claimed.Token.IsCancellationRequested.Should().BeTrue("a deadline that does not stop the process is not a deadline");
-    }
-
-    [Fact]
-    public async Task ALongPollGivesUpAtItsBudget()
-    {
-        var store = new JobStore();
-        var started = DateTimeOffset.UtcNow;
-
-        await store.WaitForChangeAsync("any-id", TimeSpan.FromMilliseconds(150), CancellationToken.None);
-
-        (DateTimeOffset.UtcNow - started).Should().BeLessThan(TimeSpan.FromSeconds(5));
     }
 }

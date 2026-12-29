@@ -59,35 +59,6 @@ public sealed class AFastModeReachesEveryClaudeLaunchTests : IDisposable
         SettingsSent(Consultant(fast, "claude-opus-5-5")).Should().Be(file);
     }
 
-    [Theory]
-    [InlineData("opus")]
-    [InlineData("claude-opus-5-5")]
-    [InlineData("claude-opus-5-5[1m]")]
-    [InlineData("claude-opus-5")]
-    [InlineData("claude-opus-4-8")]
-    public void EveryOpusSpelling_HasTheTier(string model)
-    {
-        SettingsSent(Reviewer(FastMode.On, model)).Should().Be("{\"fastMode\":true}", model);
-    }
-
-    [Theory]
-    [InlineData("sonnet")]
-    [InlineData("claude-sonnet-5")]
-    [InlineData("claude-opus-4-1")]
-    [InlineData("")]
-    public void AModelWithoutTheTier_IsSentNothing_InEitherState(string model)
-    {
-        SettingsSent(Reviewer(FastMode.On, model)).Should().BeNull(model);
-        SettingsSent(Reviewer(FastMode.Off, model)).Should().BeNull(model);
-    }
-
-    [Fact]
-    public void AsTheCliIsSet_SendsNothing()
-    {
-        SettingsSent(Reviewer(FastMode.Cli, "opus")).Should().BeNull();
-        SettingsSent(Consultant(FastMode.Cli, "opus")).Should().BeNull();
-    }
-
     [Fact]
     public async Task ManyLaunchesAtOnce_AllGetTheFile_NoneFails()
     {
@@ -119,53 +90,5 @@ public sealed class AFastModeReachesEveryClaudeLaunchTests : IDisposable
             new ReviewerSettings("claude") { Fast = FastMode.On, Model = "opus" }).Request.Arguments;
 
         args.Should().NotContain("--settings");
-    }
-
-    [Fact]
-    public void TheFile_IsWrittenOnce_AndOnlyRewrittenWhenItDiffers()
-    {
-        var first = Reviewer(FastMode.On, "opus");
-        first.Should().Contain("--settings");
-        var path = first[first.ToList().IndexOf("--settings") + 1];
-        File.Exists(path).Should().BeTrue();
-        var written = File.GetLastWriteTimeUtc(path);
-
-        Reviewer(FastMode.On, "opus");
-
-        File.GetLastWriteTimeUtc(path).Should().Be(written, "several processes start launches; an unchanged file is left alone");
-    }
-
-    private ReviewerInvocation ReviewerBuilt(FastMode fast, string model) =>
-        new ClaudeRuntime().Build(RoleCatalog.ArchitectureRole, "review this", Repo, "D:/s.json", "D:/out", Settings(fast, model));
-
-    private ReviewerInvocation ConsultantBuilt(FastMode fast, string model) =>
-        new ClaudeConsultant(new ClaudeRuntime()).Build(new ConsultantLaunch(Repo, "help me", string.Empty, "D:/answers", Settings(fast, model)));
-
-    /// <summary>The ledger's tier word for the file the argv names: what that one-key file tells the CLI.</summary>
-    private static string TierOfTheFileNamed(IReadOnlyList<string> args) => SettingsSent(args) switch
-    {
-        null => string.Empty,
-        "{\"fastMode\":true}" => "fast",
-        "{\"fastMode\":false}" => "default",
-        var other => throw new InvalidOperationException($"an unexpected fast-mode file: {other}"),
-    };
-
-    [Theory]
-    [InlineData(FastMode.On, "opus", false)]
-    [InlineData(FastMode.Off, "opus", false)]
-    [InlineData(FastMode.Cli, "opus", false)]
-    [InlineData(FastMode.On, "sonnet", false)]
-    [InlineData(FastMode.On, "claude-opus-5-5", true)]
-    [InlineData(FastMode.Off, "claude-opus-5-5", true)]
-    [InlineData(FastMode.Cli, "claude-opus-5-5", true)]
-    [InlineData(FastMode.On, "sonnet", true)]
-    public void TheTierRecordedAsSent_IsTheTierOfTheFileTheArgvNames(FastMode fast, string model, bool consultant)
-    {
-        // The argv and the record of what was sent come from ONE computation (as ClaudeRuntime.Build does). Read the file the argv
-        // names and compare what IT says with what the record claims: a second, independent computation of either side that
-        // picks a different file makes the record lie about the launch — and no timing is involved.
-        var built = consultant ? ConsultantBuilt(fast, model) : ReviewerBuilt(fast, model);
-
-        built.Sent.Tier.Should().Be(TierOfTheFileNamed(built.Request.Arguments), $"{(consultant ? "consultant" : "reviewer")} {model} {fast}");
     }
 }

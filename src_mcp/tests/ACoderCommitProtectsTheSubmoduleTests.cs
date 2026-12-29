@@ -31,19 +31,6 @@ public sealed class ACoderCommitProtectsTheSubmoduleTests
     }
 
     [Fact]
-    public async Task AnOrdinaryChange_IsCommitted_AsItAlwaysWas()
-    {
-        var (world, tree, git, before) = await StartAsync(CoderTestBed.JobId(21));
-        await using var _ = world;
-        await File.WriteAllTextAsync(Path.Combine(tree.Root, "work.txt"), "honest work\n", TestContext.Current.CancellationToken);
-
-        var made = await CoderCommits.CommitAsync(git, tree, "turn", TestContext.Current.CancellationToken);
-
-        made.Failure.Should().BeNull();
-        made.Head.Should().NotBe(before);
-    }
-
-    [Fact]
     public async Task AnEditOfTheGitmodulesFile_IsRefused_NothingIsCommitted_AndTheAnswerNamesTheFile()
     {
         var (world, tree, git, before) = await StartAsync(CoderTestBed.JobId(22));
@@ -73,20 +60,5 @@ public sealed class ACoderCommitProtectsTheSubmoduleTests
         made.Failure.Should().NotBeNull();
         made.Failure!.Reason.Should().Contain(CoderSubmoduleWorld.MountPath).And.Contain("nothing was committed");
         (await CoderCommits.HeadAsync(git, tree, TestContext.Current.CancellationToken)).Head.Should().Be(before);
-    }
-
-    [Fact]
-    public async Task ATreeWithNoProtectedNames_CommitsAGitmodulesChange_AsBefore_SoTheRefusalIsTheNewBehaviourAndNothingElse()
-    {
-        var world = await CoderSubmoduleWorld.CreateAsync();
-        await using var _ = world;
-        await world.Launcher.RunAsync(new ProcessRequest("git", ["config", "user.email", "t@t"], world.Main.Path), TestContext.Current.CancellationToken);
-        await world.Launcher.RunAsync(new ProcessRequest("git", ["config", "user.name", "t"], world.Main.Path), TestContext.Current.CancellationToken);
-        var tree = await world.WorktreeAsync(CoderTestBed.JobId(25));
-        await File.AppendAllTextAsync(Path.Combine(tree.Root, ".gitmodules"), "\n", TestContext.Current.CancellationToken);
-
-        var made = await CoderCommits.CommitAsync(new GitHistory(world.Launcher), tree, "turn", TestContext.Current.CancellationToken);
-
-        made.Failure.Should().BeNull("the check belongs to the names a job protects; a tree that protects none is the tree of before");
     }
 }

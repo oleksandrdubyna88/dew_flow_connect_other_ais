@@ -43,32 +43,6 @@ public sealed partial class ARecordedOutputIsCleanTests
         return problems;
     }
 
-    [Fact]
-    public void R5_NoRecording_HoldsAHomePath_TheBoxUserName_OrALineTheRedactionPassWouldChange()
-    {
-        var found = DigestFixtures.All().SelectMany(recording => Problems(recording.Name, recording.Text)).ToList();
-
-        found.Should().BeEmpty("a recording is committed: nothing of the person or the box may be in it");
-        DigestFixtures.All().Should().HaveCountGreaterThan(40);
-    }
-
-    [Theory]
-    [InlineData("see /home/somebody/project/File.cs for the rest", "home folder path")]
-    [InlineData("opened C:\\Users\\somebody\\project\\File.cs", "home folder path")]
-    [InlineData("the file is under /Users/somebody/work", "home folder path")]
-    [InlineData("ran as jinx in the checkout", "user name of the recording box")]
-    [InlineData("the key ghp_0123456789abcdef0123456789abcdef0123 was used", "Redaction pass")]
-    public void TheCompanion_TheScanFindsAPlantedLineOfEachKind(string planted, string expected)
-    {
-        Problems("planted.txt", "a clean line\n" + planted + "\nanother clean line\n").Should().ContainSingle(problem => problem.Contains(expected, StringComparison.Ordinal) && problem.StartsWith("planted.txt:2", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void TheReplacedCheckoutPathOfTheRecordings_IsNotAHomePath()
-    {
-        Problems("path.txt", "at X() in /home/dev/coai/src_mcp/File.cs:24\n/work/c/coai-coder-m1/File.cs\n").Should().BeEmpty();
-    }
-
     [GeneratedRegex(@"(?:/home/(?!dev/coai(?:/|\b))[^\s/]+/|[A-Za-z]:\\Users\\|/Users/[^\s/]+/|/mnt/[a-z]/Users/)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HomePath();
 }

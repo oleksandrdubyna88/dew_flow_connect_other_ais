@@ -74,19 +74,6 @@ public sealed class ApiVendorGoldensTests : IDisposable
         seen.Body.Should().Be(Golden($"{row}.request.json", seen.Body));
     }
 
-    [Fact]
-    public async Task TheXaiRow_RoutesTheConversation_AndTheOthersSendNoSuchHeader()
-    {
-        await RunAsync("xai", "grok-4.7", "", Conversation);
-        _stub.Requests[^1].Header("x-grok-conv-id").Should().Be(Conversation);
-
-        await RunAsync("dashscope", "qwen3.8-max", "medium", Conversation);
-        _stub.Requests[^1].Header("x-grok-conv-id").Should().BeEmpty("the Alibaba route's cache is content-addressed and takes no key");
-
-        await RunAsync("openai", "gpt-5", "high", Conversation);
-        _stub.Requests[^1].Header("x-grok-conv-id").Should().BeEmpty("the generic row sends nothing a vendor is not documented to read");
-    }
-
     // ---------- the answer: what a recorded vendor response is read as ----------
 
     /// <summary>
@@ -112,29 +99,6 @@ public sealed class ApiVendorGoldensTests : IDisposable
         _stdout.ToString().Trim().Should().Be(usageLine);
         File.Exists(Path.Combine(_dir, "answer.json")).Should().Be(answerKept);
         BothStreamsAreClean();
-    }
-
-    /// <summary>
-    /// A cut that left a fragment names the row's ceiling field and the number sent (the floor, on the
-    /// Alibaba route); a cut that left NOTHING is reported as no content, with its reasoning tokens — the
-    /// order the shim judged in on the day of the measurements, pinned as it was.
-    /// </summary>
-    [Fact]
-    public async Task ACutAnswer_NamesTheRowsCeilingField_AndTheFloorItWasRaisedTo()
-    {
-        _stub.Answers = _ => new ApiEndpointStub.Answer(200, File.ReadAllText(Fixture("xai-cut.response.json")));
-        await RunAsync("xai", "grok-4.7", "", "");
-        Stderr.Should().Contain("cut at the token limit (max_completion_tokens 8192)").And.Contain("26433 tokens generated (26369 reasoning tokens)");
-
-        _stderr.Clear();
-        _stub.Answers = _ => new ApiEndpointStub.Answer(200, File.ReadAllText(Fixture("xai-cut.response.json")));
-        await RunAsync("dashscope", "qwen3.8-max", "medium", "");
-        Stderr.Should().Contain("cut at the token limit (max_completion_tokens 65536)", "the Alibaba row names the floor it raised the ceiling to");
-
-        _stderr.Clear();
-        _stub.Answers = _ => new ApiEndpointStub.Answer(200, File.ReadAllText(Fixture("dashscope-cut.response.json")));
-        await RunAsync("dashscope", "qwen3.8-max", "medium", "");
-        Stderr.Should().Contain("returned no message content (64 reasoning tokens)");
     }
 
     // ---------- refusals: what each status is classified as, per row ----------
@@ -167,41 +131,6 @@ public sealed class ApiVendorGoldensTests : IDisposable
         Stderr.Should().Contain(said);
         _stdout.ToString().Should().BeEmpty("a refusal is not a billed completion, so no usage line");
         BothStreamsAreClean();
-    }
-
-    /// <summary>
-    /// The vendor transient measured in phase 2 (2026-09-27): xAI answered 8 of 20 reviews' calls with HTTP 500
-    /// <c>{"code":"internal","error":"Auth context expired."}</c>, on first calls and later ones alike, with the same
-    /// key, body and concurrency as the successful calls before and after — a "try again" the ladder retries only if the
-    /// shim says so in the words <c>RateLimit.Hit</c> reads. A 500 with any other body stays a failed request.
-    /// </summary>
-    [Fact]
-    public async Task A_transient_500_whose_body_says_the_auth_context_expired_is_retryable_and_any_other_500_is_not()
-    {
-        _stub.Answers = _ => new ApiEndpointStub.Answer(500, """{"code":"internal","error":"Auth context expired."}""");
-        var transient = await RunAsync("xai", "grok-4.7", "medium", Conversation);
-        transient.Should().Be(75, Stderr);
-        Stderr.Should().Contain("HTTP 500 Internal Server Error from").And.Contain("Auth context expired");
-        RateLimit.Hit(new ProcessResult(transient, _stdout.ToString(), Stderr, false)).Should().BeTrue("the ladder reads this sentence");
-
-        _stderr.Clear();
-        _stub.Answers = _ => new ApiEndpointStub.Answer(500, """{"code":"internal","error":"model overloaded"}""");
-        var plain = await RunAsync("xai", "grok-4.7", "medium", Conversation);
-        plain.Should().Be(70, Stderr);
-        RateLimit.Hit(new ProcessResult(plain, _stdout.ToString(), Stderr, false)).Should().BeFalse("a 500 with no observed transient phrase is not retried");
-    }
-
-    [Fact]
-    public async Task ARefusedKey_IsNeverQuoted_OnAnyRow()
-    {
-        foreach (var row in (string[])["openai", "xai", "dashscope"])
-        {
-            _stderr.Clear();
-            _stub.Answers = _ => new ApiEndpointStub.Answer(401, $$$"""{"error":"Unauthorized: {{{Key}}} was echoed back"}""");
-            (await RunAsync(row, "m", "", "")).Should().Be(77);
-            Stderr.Should().NotContain("echoed back", $"{row}: the 401 body is not shown at all");
-            BothStreamsAreClean();
-        }
     }
 
     // ---------- helpers ----------

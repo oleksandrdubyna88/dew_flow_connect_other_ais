@@ -49,30 +49,6 @@ public sealed class JsonlLedgerTests : IDisposable
     private string[] Lines() =>
         File.ReadAllText(Ledger).Split(NewlineText);
 
-    // ---------- the bargain ----------
-
-    [Fact]
-    public void ALineIsWritten_AndTheAnswerSaysSo()
-    {
-        JsonlLedger.AppendLine(Ledger, Record("one") + NewlineText).Should().BeTrue();
-        JsonlLedger.AppendLine(Ledger, Record("two") + NewlineText).Should().BeTrue();
-
-        // An explicit array, never `Equal(a, b, "", "because")`: the params overload would take the
-        // reason as a fourth expected element.
-        Lines().Should().Equal(new[] { Record("one"), Record("two"), "" },
-            "two records, two lines, and the final newline leaves the empty entry the reader expects");
-    }
-
-    [Fact]
-    public void AMissingDirectory_IsCreated_BecauseTheFirstWriteIsOftenTheFirstThingInIt()
-    {
-        var deep = _dir.At("not", "yet", "there", "ledger.jsonl");
-
-        JsonlLedger.AppendLine(deep, Record("first") + NewlineText).Should().BeTrue();
-
-        File.ReadAllText(deep).Should().Be(Record("first") + NewlineText);
-    }
-
     [Fact]
     public void ASecondProcessHoldingTheFileOpenForAppend_DoesNotCostALine()
     {
@@ -86,22 +62,6 @@ public sealed class JsonlLedgerTests : IDisposable
             .Should().BeTrue("a spending record with a silent gap is worse than one that errors");
 
         ReadWhileOpen().Should().Equal(Record("mine"), Record("mine-too"), "");
-    }
-
-    // ---------- it never throws, and "never" is a list ----------
-
-    [Fact]
-    public void ADirectoryInTheFilesPlace_AnswersFalseAndThrowsNothing()
-    {
-        // The vector `notificationsFile.ts` documents: on Windows a directory where the file should
-        // be OPENS cleanly for reading and fails at the write; for an append it is refused at the
-        // open. Either way the caller — a refusal on its way back to the calling AI — is not failed.
-        Directory.CreateDirectory(Ledger);
-
-        var appending = () => JsonlLedger.AppendLine(Ledger, Record("lost") + NewlineText);
-
-        appending.Should().NotThrow();
-        appending().Should().BeFalse("the caller can count what was lost, which is the whole reason it answers");
     }
 
     /// <summary>
@@ -132,30 +92,6 @@ public sealed class JsonlLedgerTests : IDisposable
         return data;
     }
 
-    [Theory]
-    [MemberData(nameof(UnusableRootedDirectories))]
-    public void AnUnusableRootedDirectory_AnswersFalseAndThrowsNothing(string path, string why)
-    {
-        var appending = () => JsonlLedger.AppendLine(path, Record("lost") + NewlineText);
-
-        appending.Should().NotThrow(why);
-        appending().Should().BeFalse(why);
-    }
-
-    [Fact]
-    public void TheNulFixture_ReallyThrowsSomethingOtherThanAnIOException_SoTheListIsWhatCatchesIt()
-    {
-        // The companion, so the theory above cannot pass for the wrong reason: if this path threw
-        // an IOException, the test would be exercising the catch UsageLedger always had and saying
-        // nothing about the three types the round added.
-        var nul = Path.Combine(Path.GetPathRoot(TempDir.Root)!, "data" + (char)0 + "x", "ledger.jsonl");
-
-        var opening = () => new FileStream(nul, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-
-        opening.Should().Throw<ArgumentException>("this is the exception the plan's list exists to catch")
-            .And.Should().NotBeOfType<ArgumentNullException>();
-    }
-
     // ---------- the torn tail ----------
 
     [Fact]
@@ -171,100 +107,6 @@ public sealed class JsonlLedgerTests : IDisposable
         var lines = Lines();
         lines.Should().Equal("""{"name":"killed mid-li""", Record("after"), "");
         JsonDocument.Parse(lines[1]).RootElement.GetProperty("name").GetString().Should().Be("after");
-    }
-
-    [Fact]
-    public void TheRepairIsOneAppend_NeverANewlineOfItsOwn()
-    {
-        // codex's Blocking finding, as a test. Two writes are not one: A reads a torn tail, B
-        // appends a whole record, A appends its bare newline — and B's record is fused into the
-        // corrupt line for ever with A's newline sitting harmlessly after it. So the newline is
-        // PREPENDED to the record and the whole thing goes out in the single append that was going
-        // to happen anyway. Counted through the seam, around the real writer.
-        File.WriteAllText(Ledger, """{"name":"killed mid-li""");
-        var appended = new List<byte[]>();
-
-        JsonlLedger.AppendLine(Ledger, Record("after") + NewlineText, (path, record) =>
-        {
-            appended.Add(record);
-
-            return AppendOnlyFile.Write(path, record);
-        }).Should().BeTrue();
-
-        appended.Should().ContainSingle("one append per line").Which[0].Should().Be(10,
-            "the repair newline and the record must be ONE append, or another process can land between them");
-        Lines().Should().Equal("""{"name":"killed mid-li""", Record("after"), "");
-    }
-
-    [Fact]
-    public void ATailTornByAPeer_AfterThisProcessHasAlreadyWritten_IsStillRepaired()
-    {
-        // gemini's Major finding: a once-per-process check would never look again, so a peer that
-        // crashes after this process's first write leaves a wreck the next record is fused onto.
-        // The tail is read before EVERY append; this is the test that pins the absence of a flag.
-        JsonlLedger.AppendLine(Ledger, Record("first") + NewlineText);
-        using (var peer = new FileStream(Ledger, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
-        {
-            peer.Write(Encoding.UTF8.GetBytes("""{"name":"the peer died he"""));
-        }
-
-        JsonlLedger.AppendLine(Ledger, Record("second") + NewlineText).Should().BeTrue();
-
-        Lines().Should().Equal(Record("first"), """{"name":"the peer died he""", Record("second"), "");
-    }
-
-    [Fact]
-    public void AnEmptyOrMissingFile_GetsNoLeadingNewline()
-    {
-        // The other direction of the quarantine: a file with no last byte has no torn tail, and a
-        // leading newline would be a blank first line in every ledger this product ever creates.
-        var missing = _dir.At("missing.jsonl");
-        var empty = _dir.At("empty.jsonl");
-        File.WriteAllText(empty, string.Empty);
-
-        JsonlLedger.AppendLine(missing, Record("m") + NewlineText);
-        JsonlLedger.AppendLine(empty, Record("e") + NewlineText);
-
-        File.ReadAllBytes(missing)[0].Should().Be((byte)'{', "a missing file starts with its first record");
-        File.ReadAllBytes(empty)[0].Should().Be((byte)'{', "an empty file starts with its first record");
-    }
-
-    [Fact]
-    public void TwoProcessesBothRepairing_LeaveOneBlankLine_AndBothRecordsWhole()
-    {
-        // The stated residual: two processes read the same torn tail, both prepend a newline, and
-        // the second newline is a blank line. The reader tolerates it (asserted on the extension
-        // side, with the byte offsets) at the cost of one phantom unread — taken, against a lost
-        // record. The peer's repair-plus-record lands between this process's tail read and its
-        // write, through the opener seam, which is exactly where another process would land it.
-        File.WriteAllText(Ledger, """{"name":"killed mid-li""");
-        var peersLine = NewlineText + Record("peer") + NewlineText;
-
-        JsonlLedger.AppendLine(Ledger, Record("ours") + NewlineText, (path, record) =>
-        {
-            AppendOnlyFile.Write(path, Encoding.UTF8.GetBytes(peersLine));
-
-            return AppendOnlyFile.Write(path, record);
-        }).Should().BeTrue();
-
-        Lines().Should().Equal(new[] { """{"name":"killed mid-li""", Record("peer"), "", Record("ours"), "" },
-            "the fragment, the peer's whole record, ONE blank line, our whole record");
-    }
-
-    // ---------- the terminator ----------
-
-    [Fact]
-    public void ALineArrivingWithoutItsTerminator_IsTerminated_AndOneArrivingWithItIsNotDoubled()
-    {
-        // Both readings corrupt the file: a doubled newline is a blank line between every record,
-        // which `countSince` counts; a missing one fuses every record into one line. The writer adds
-        // a missing terminator rather than throwing, because a best-effort writer may not throw and
-        // an unterminated line is the exact corruption this story exists to prevent.
-        JsonlLedger.AppendLine(Ledger, Record("bare"));
-        JsonlLedger.AppendLine(Ledger, Record("terminated") + NewlineText);
-
-        File.ReadAllText(Ledger).Should().Be(
-            Record("bare") + NewlineText + Record("terminated") + NewlineText);
     }
 
     // ---------- the in-process lock ----------

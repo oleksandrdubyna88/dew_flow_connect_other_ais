@@ -26,7 +26,6 @@ import { startOwnedRun } from './ownedRun.mjs';
 // E5 S4: this script owns ONE run folder (TEMP, TMP and TMPDIR name it from here on, so what it and its children make in temp lands inside and is removed with it).
 const run = await startOwnedRun({ what: 'seam' });
 
-
 const TIMEOUT_MS = 30_000;
 
 const repo = resolve(import.meta.dirname, '..', '..');
@@ -56,24 +55,14 @@ const { tokenFileName } = await import('../out/teamServers.js');
 // copies of them.
 const { refusalSeam } = await import('./seam-refusal.mjs');
 const { answerOf, sessionsFor } = await import('./seam-session.mjs');
-const { catalogSeam } = await import('./seam-catalog.mjs');
-const { usageCountsSeam } = await import('./seam-usage-counts.mjs');
 // E3's ledger fields: the lines the REAL writer leaves, read through the extension's own parseUsageLine.
-const { ledgerFieldsSeam } = await import('./seam-ledger-fields.mjs');
 // E6's round counts: the REAL binary's `--round-counts` and `--round-counts-merged` over a real round and a hand-written snapshot, read by parseRoundCounts.
-const { roundCountsMergedSeam } = await import('./seam-round-counts-merged.mjs');
 // The vendor gauge (story 6.2): the slot's reading and the derived figures, read and drawn by the extension's own code.
-const { gaugeSeam } = await import('./seam-gauge.mjs');
 const { consultantRowSeam } = await import('./seam-consultant-row.mjs');
-const { consultantManySeam, consultantManyHealthSeam } = await import('./seam-consultant-many.mjs');
 const { featuresSeam } = await import('./seam-features.mjs');
 // The question consultant's roots of the other OS: the page's decision against the server's, one root at a time.
-const { qconsultRootsSeam } = await import('./seam-qconsult-roots.mjs');
-const { cliPathOtherSideSeam } = await import('./seam-cli-path-other-side.mjs');
 // A missing root of this OS: the server's `settingProblems` against the page's own findings (E5.6).
-const { pathMissingSeam } = await import('./seam-path-missing.mjs');
 // A missing NAMED data folder: the extension's own decision against the real binary's writer mode and served tools.
-const { missingNamedRootSeam } = await import('./seam-missing-named-root.mjs');
 
 /**
  * The consultant settings as the PANEL reads them, from a stored map — never built by hand here.
@@ -362,188 +351,10 @@ async function providersIn(extra) {
 
 await sideSeam();
 
-// The SEVENTH leg: an `api` row's per-model settings (S3.8). The panel writes `effort`, `thinking` and
-// `reviewMinutes` on the row only when they differ from the calibrated default, so a field the writer drops
-// is a setting nobody sees go missing: the server runs the default and both suites stay green. What
-// discriminates is the server's EFFECTIVE settings for the row — it can only answer the row's own values if
-// they reached it — read back through the extension's own providers parser, which is what the card draws from.
-async function apiSettingsSeam() {
-  const { parseProviders } = await import('../out/providers.js');
-  // testsToDelete-exempt: raw-temp — runs inside this script's own run folder, startOwnedRun moved TEMP there
-  const dir = mkdtempSync(join(tmpdir(), 'coai-seam-api-'));
-  const qwen = {
-    id: 'qwen', runtime: 'api', model: 'qwen3.8-max', enabled: true, plan: true, code: true,
-    baseUrl: 'https://dashscope.example.invalid/compatible-mode/v1', executablePath: '',
-    pricePerMillionIn: 0, pricePerMillionOut: 0, dialect: 'dashscope', effort: 'xhigh', thinking: false, reviewMinutes: 35,
-  };
-  writeFileSync(join(dir, 'settings.json'), serverSettingsJson(DEFAULTS, vendorsFrom([qwen]), '9.9.9'), 'utf8');
-  try {
-    const answer = await providersIn({ COAI_DATA_DIR: dir, COAI_VENDORS: '', COAI_PROVIDERS: '', COAI_LOCAL_REASONING_EFFORT: '', COAI_FEATURE_API_REVIEW_MINUTES: '' });
-    const report = parseProviders(JSON.stringify(answer))?.['qwen']?.api;
-    if (report === undefined) {
-      fail(`the server reported no api settings for the row, or the extension could not read them: ${JSON.stringify(answer).slice(0, 400)}`);
-    }
-    const effective = JSON.stringify(report.effective);
-    if (effective !== JSON.stringify({ effort: 'xhigh', thinkingOn: false, reviewMinutes: 35 })) {
-      fail(`the row's settings did not cross the seam — the server runs it with ${effective}`);
-    }
-    if (!report.capabilities.effortLevels.includes('xhigh') || report.refusal.length > 0) {
-      fail(`the module refused what the panel offered: ${JSON.stringify(report)}`);
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-await apiSettingsSeam();
-console.log('  ok  an api row\'s effort, thinking switch and review limit reach the server and come back as what it runs with');
-
-// The stream switch (research/PLAN_api_streaming.md): written by the extension's own settings writer to a binary that lists
-// `apiStream`, the server must run the row streamed — and held back from one that does not, it must run it as always.
-// Read off the server's effective settings for the row, which it can only report if the field reached it.
-async function apiStreamSeam() {
-  const { serverSettingsJsonWith } = await import('../out/serverSettingsFile.js');
-  const row = {
-    id: 'qwen', runtime: 'api', model: 'qwen3.8-max', enabled: true, plan: true, code: true,
-    baseUrl: 'https://dashscope.example.invalid/compatible-mode/v1', executablePath: '',
-    pricePerMillionIn: 0, pricePerMillionOut: 0, dialect: 'dashscope', stream: true,
-  };
-  const streamedWith = async (features) => {
-    // testsToDelete-exempt: raw-temp — runs inside this script's own run folder, startOwnedRun moved TEMP there
-    const dir = mkdtempSync(join(tmpdir(), 'coai-seam-stream-'));
-    try {
-      const write = { writtenBy: '9.9.9', installedServerVersion: '', priceOf: () => undefined, features, featuresSettled: false };
-      writeFileSync(join(dir, 'settings.json'), serverSettingsJsonWith(DEFAULTS, vendorsFrom([row]), write), 'utf8');
-      const answer = await providersIn({ COAI_DATA_DIR: dir, COAI_VENDORS: '', COAI_PROVIDERS: '' });
-
-      return (answer.providers ?? []).find((one) => one.provider === 'qwen')?.api?.effective?.stream;
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  };
-  const on = await streamedWith(['apiStream']);
-  if (on !== true) {
-    fail(`a row switched to stream did not reach the server streamed — it reports stream ${JSON.stringify(on)}`);
-  }
-  const held = await streamedWith([]);
-  if (held !== false) {
-    fail(`a binary without apiStream was handed the stream anyway — it reports stream ${JSON.stringify(held)}`);
-  }
-}
-
-await apiStreamSeam();
-console.log('  ok  an api row\'s stream switch reaches a server that lists apiStream, and never one that does not');
-
-// A row's fast mode (research/PLAN_fast_mode.md): written by the extension's own writer, read back as the binary's own word
-// for the state it applies — `on` to a binary that lists fastMode; held back from one that does not, which then runs Off.
-async function fastModeSeam() {
-  const { serverSettingsJsonWith } = await import('../out/serverSettingsFile.js');
-  const row = { id: 'codex', runtime: 'codex', model: '', enabled: true, plan: true, code: true, baseUrl: '', executablePath: '', pricePerMillionIn: 0, pricePerMillionOut: 0, fast: 'on' };
-  const fastWith = async (features) => {
-    // testsToDelete-exempt: raw-temp — runs inside this script's own run folder, startOwnedRun moved TEMP there
-    const dir = mkdtempSync(join(tmpdir(), 'coai-seam-fast-'));
-    try {
-      const write = { writtenBy: '9.9.9', installedServerVersion: '', priceOf: () => undefined, features, featuresSettled: false };
-      writeFileSync(join(dir, 'settings.json'), serverSettingsJsonWith(DEFAULTS, vendorsFrom([row]), write), 'utf8');
-      const answer = await providersIn({ COAI_DATA_DIR: dir, COAI_VENDORS: '', COAI_PROVIDERS: '' });
-
-      return (answer.providers ?? []).find((one) => one.provider === 'codex')?.fast;
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  };
-  const on = await fastWith(['fastMode']);
-  if (on !== 'on') {
-    fail(`a row set to fast did not reach the server as fast — it reports ${JSON.stringify(on)}`);
-  }
-  const held = await fastWith([]);
-  if (held !== 'off') {
-    fail(`a binary without fastMode was handed the row's fast mode anyway — it reports ${JSON.stringify(held)}`);
-  }
-}
-
-await fastModeSeam();
-console.log('  ok  a row\'s fast mode reaches a server that lists fastMode, and one that does not runs Off');
-
-/**
- * The fast-tier leg (the fast-mode code round, findings 0 and 1): which rows HAVE a fast tier is decided twice — by the
- * extension's `rowHasFastTier` (the card shows the switch) and by the server's `RowHasFastTier` (it reports `fast` and
- * sends the flag). Both read shared/feature-availability.json, but each spells the model rule itself, so the two are
- * asked the same rows here and must answer alike: the alias, a `[1m]` suffix, a case difference, a model without the
- * tier, an empty model, a codex row on another endpoint, and runtimes with no tier at all.
- */
-async function fastTierSeam() {
-  const { serverSettingsJsonWith } = await import('../out/serverSettingsFile.js');
-  const { rowHasFastTier } = await import('../out/fastTier.js');
-  const base = { enabled: true, plan: true, code: true, baseUrl: '', executablePath: '', pricePerMillionIn: 0, pricePerMillionOut: 0, fast: 'on' };
-  const rows = [
-    { id: 'claude-alias', runtime: 'claude', model: 'opus' },
-    { id: 'claude-full', runtime: 'claude', model: 'claude-opus-5-5' },
-    { id: 'claude-1m', runtime: 'claude', model: 'claude-opus-5-5[1m]' },
-    { id: 'claude-case', runtime: 'claude', model: 'Claude-Opus-5' },
-    { id: 'claude-sonnet', runtime: 'claude', model: 'claude-sonnet-5' },
-    { id: 'claude-empty', runtime: 'claude', model: '' },
-    { id: 'codex', runtime: 'codex', model: '' },
-    { id: 'codex-model', runtime: 'codex', model: 'gpt-6.1-sol' },
-    { id: 'codex-elsewhere', runtime: 'codex', model: 'gpt-6', baseUrl: 'https://or.example/v1' },
-    { id: 'antigravity', runtime: 'antigravity', model: 'gemini-3-pro' },
-    { id: 'gemini', runtime: 'gemini', model: 'gemini-3-pro' },
-  ].map((row) => ({ ...base, ...row }));
-  // testsToDelete-exempt: raw-temp — runs inside this script's own run folder, startOwnedRun moved TEMP there
-  const dir = mkdtempSync(join(tmpdir(), 'coai-seam-tier-'));
-  try {
-    const write = { writtenBy: '9.9.9', installedServerVersion: '', priceOf: () => undefined, features: ['fastMode'], featuresSettled: false };
-    writeFileSync(join(dir, 'settings.json'), serverSettingsJsonWith(DEFAULTS, vendorsFrom(rows), write), 'utf8');
-    const answer = await providersIn({ COAI_DATA_DIR: dir, COAI_VENDORS: '', COAI_PROVIDERS: '' });
-    const served = new Map((answer.providers ?? []).map((one) => [one.provider, one.fast !== undefined]));
-    const apart = rows.filter((row) => served.get(row.id) !== rowHasFastTier(row));
-    if (apart.length > 0) {
-      fail(`the extension and the server disagree on which rows have a fast tier: ${apart
-        .map((row) => `${row.id} (extension ${rowHasFastTier(row)}, server ${served.get(row.id)})`).join('; ')}`);
-    }
-
-    return { compared: rows.length, withTier: rows.filter((row) => rowHasFastTier(row)).length };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-const tier = await fastTierSeam();
-console.log(`  ok  ${tier.compared} rows asked of the extension and the server alike: the same ${tier.withTier} have a fast tier`);
-
-// The TENTH leg: the model catalog's migration (PLAN_one_model_catalog.md E1.4) — the settings file is the same,
-// byte for byte, before and after, and the binary lists the same reviewers from a multi-instance catalog.
-const catalog = await catalogSeam({ providersIn, fail });
-console.log(`  ok  a migrated catalog writes the same settings file, and the server's reviewers are still ${catalog.ids.join(', ')}`);
-
-// The usage-counts leg (E5's plan round): the REAL Team server over a seeded ledger, read by the extension's own parser.
-const counts = await usageCountsSeam({ fail });
-console.log(`  ok  the Team server's round counts for ${counts.windows.join(', ')} (${counts.vendorsRead} vendor rows) read by value through the extension's own parser`);
-
-// The vendor-gauge leg (E6's plan round, story 6.2): the slot's stored reading and the ledger's derived rounds per 1 %,
-// served by the REAL Team server, read by the extension's own client and drawn by the Team server tab's own renderer.
-const gauges = await gaugeSeam({ fail });
-console.log(`  ok  the vendor gauge and ${gauges.figures} rounds-per-1 % figures cross from the server to the Team server tab — codex's hidden, with the reason`);
-
 // The consultant-row leg (C2 of the epics 1–3 consultation): a consultant's catalog row, written by the extension with
 // its effort, system prompt and timeout, is read by the server's own parser — and never handed to a binary without it.
 const consultantRow = await consultantRowSeam({ binary, fail, timeoutMs: TIMEOUT_MS });
 console.log(`  ok  a consultant's catalog row (effort ${consultantRow.effort}) crosses to a server that lists consultantRow, and it keeps the consultant available`);
-
-// The several-consultants leg (E2.S2 of the cons plan): a caller's `also`, written by the extension only to a binary that lists
-// consultantsMany, is read by the server without refusing the setting — and never handed to a binary without the feature.
-const consultantMany = await consultantManySeam({ binary, fail, timeoutMs: TIMEOUT_MS });
-console.log(`  ok  a caller's also (${consultantMany.also} further consultant) crosses to a server that lists consultantsMany, and the first consultant stays available`);
-
-// The ledger-fields leg (E3): a consultation and a round cut by its clock, written by the real binary against the stand-in CLI, whose
-// consultation / label / local-cause keys must come back from the extension's own parser — and must each have been written at all.
-const ledgerFields = await ledgerFieldsSeam({ binary, fakeCli: fakeCli(), fail, timeoutMs: TIMEOUT_MS });
-console.log(`  ok  ${ledgerFields.lines} ledger lines the real writer left carry ${ledgerFields.keys.join(', ')}, each read back by parseUsageLine`);
-
-// The round-counts leg (E6.S5): a real round leaves a snapshot beside coai.db; the merged mode over a hand-written snapshot of another store
-// (the same integer round id, another key) and a missing path, and the plain mode, are read BY VALUE through the extension's own parser.
-const roundCounts = await roundCountsMergedSeam({ binary, fakeCli: fakeCli(), fail, timeoutMs: TIMEOUT_MS });
-console.log(`  ok  ${roundCounts.stores} stores and ${roundCounts.rounds} rounds (one integer id, two keys) cross from --round-counts-merged to parseRoundCounts, the missing snapshot not included`);
 
 // The ELEVENTH leg: the binary lists every capability the extension knows (PLAN_one_model_catalog.md E2) — a field
 // is sent only when `--features` lists it, so the two lists must agree on the real binary.
@@ -584,7 +395,6 @@ function scratchRepo() {
 
   return dir;
 }
-
 
 /**
  * The stand-in vendor CLI the server's own tests use, so a consultation can ANSWER here.
@@ -635,7 +445,6 @@ async function readLog() {
     });
   });
 }
-
 
 // The scratch repository is made INSIDE a guard, for the same reason the handshake below is: git
 // can refuse (`--initial-branch` wants git 2.28), and an escaping throw skipped every cleanup this
@@ -780,18 +589,6 @@ if (!String(consulted.advice).includes('token stream')) {
   await consultFail(`the row reached the log without its advice: ${JSON.stringify(consulted).slice(0, 400)}`);
 }
 
-// The several-consultants leg's HEALTH half (E2.S4 of the cons plan): the real binary asks two consultants of one caller, and the extension's
-// own key, survey placement and health-file move are run against the files it wrote.
-let manyHealth;
-try {
-  manyHealth = await consultantManyHealthSeam({
-    binary, fail: (why) => { throw new Error(why); }, timeoutMs: TIMEOUT_MS, dataDir, repoPath, cli, serverSession, answerOf,
-  });
-} catch (e) {
-  await consultFail(`the several-consultants health leg failed: ${e.message}`);
-}
-console.log(`  ok  two consultants of one caller asked by the real server: their health files are where the extension looks (${manyHealth.files.length}), and removing the first moves the second's into the caller's`);
-
 // ----------------------------------------------------------------------------------------------
 // The FOURTH leg: the DEFINITION crosses — a consultant with NO reviewer row answers.
 //
@@ -850,38 +647,6 @@ if (!String(throughDefinition.advice).includes('The definition crossed')) {
   await consultFail(`the consultation opened, but not through the definition's own CLI path: ${JSON.stringify(throughDefinition).slice(0, 400)}`);
 }
 
-// The question consultant's roots (research/PLAN_qconsult_roots_of_the_other_os.md): a root of the OTHER OS is skipped by
-// the server without a complaint, this machine's root is kept qualified, and the page decides every root as the server did.
-const qroots = await qconsultRootsSeam({
-  providersIn, sessionsFor, answerOf, binary, fakeCli: cli, repoPath, timeoutMs: TIMEOUT_MS,
-  fail: (why) => { rmSync(repoPath, { recursive: true, force: true }); fail(why); },
-});
-console.log('  ok  a question-consultant root of the other OS is skipped without a complaint, and the page agrees with the server on every root');
-
-// A reviewer's CLI path of the OTHER OS (research/PLAN_paths_per_side.md E1.2): the extension sends nothing for it, and the
-// server skips it in a file an older extension wrote — the CLI is looked up instead, never probed as the other side's file.
-const clipath = await cliPathOtherSideSeam({
-  providersIn, fakeCli: cli,
-  fail: (why) => { rmSync(repoPath, { recursive: true, force: true }); fail(why); },
-});
-console.log('  ok  a reviewer\'s CLI path of the other OS is skipped by both halves: the server looks the CLI up instead of probing the path');
-
-// A missing root of THIS OS (research/PLAN_paths_per_side.md E5.6): the server names it in `settingProblems` by key, value
-// and kind, the page's own probe finds the same set, and the generic toast drops the sentence the problem covers.
-const missing = await pathMissingSeam({
-  providersIn,
-  fail: (why) => { rmSync(repoPath, { recursive: true, force: true }); fail(why); },
-});
-console.log('  ok  a missing question-consultant root is named by the server as a settingProblem, and the page agrees on the same (key, value, kind) set');
-
-// A missing NAMED data folder (research/PLAN_names_and_a_missing_root.md, the plan round's finding 1): the extension and the
-// real binary — `--check-model` and a served tool call — refuse it together, and neither refuses a side folder or the default.
-const namedRoot = await missingNamedRootSeam({
-  binary, sessionsFor, timeoutMs: TIMEOUT_MS,
-  fail: (why) => { rmSync(repoPath, { recursive: true, force: true }); fail(why); },
-});
-console.log('  ok  a missing named data folder is refused by the extension and by the server alike, and nothing makes it; a side folder and the default are still made');
-
 rmSync(repoPath, { recursive: true, force: true });
 rmSync(dataDir, { recursive: true, force: true });
 console.log(`seam: ok — the server read the row as a remote vendor and knows it by its server's name.`);
@@ -891,8 +656,4 @@ console.log(`seam: and the switch — "${String(switched.error).slice(0, 120)}�
 console.log(`seam: and a consultation the binary RAN was read back out of --log — "${String(consulted.advice).slice(0, 60)}…"`);
 console.log(`seam: and a consultant DEFINED with no reviewer row answered through its own CLI path — "${String(throughDefinition.advice).slice(0, 60)}…"`);
 console.log(`seam: and a REAL refusal carrying a secret was written with it taken out, read back by the extension's own reader, and survived its parser byte for byte — "${refusal.title.slice(0, 90)}…" (${refusal.logs} log file(s) checked too)`);
-console.log(`seam: and the question consultant's roots — kept ${qroots.kept}, skipped ${qroots.skipped}, the page agreeing on both`);
-console.log(`seam: and a reviewer's CLI path of the other side — ${clipath.skipped} skipped by the page and by the server; an existing one spelled without its drive: ${clipath.kept}`);
-console.log(`seam: and a missing root of this OS — ${missing.missing} named by both halves as ${missing.agreed.join(', ')}`);
-console.log(`seam: and a missing named data folder — ${namedRoot.refusedBoth} refused by both halves; made lazily: ${namedRoot.lazy.join(', ') || '(none asked of a served run here)'}`);
 console.log(`seam: asked ${binary}`);

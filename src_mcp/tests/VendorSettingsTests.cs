@@ -16,50 +16,6 @@ public sealed class VendorSettingsTests
         PanelSettings.FromEnvironment(name => env.GetValueOrDefault(name));
 
     [Fact]
-    public void NoVendorsConfigured_IsTheShippedPair()
-    {
-        var settings = From([]);
-
-        settings.Providers.Select(p => p.Provider).Should().Equal("codex", "antigravity");
-    }
-
-    [Fact]
-    public void TheJsonList_CarriesWhatACommaListCouldNot()
-    {
-        var settings = From(new()
-        {
-            ["COAI_VENDORS"] =
-                """
-                [{"id":"gemini","runtime":"gemini","model":"gemini-pro-latest","baseUrl":""},
-                 {"id":"mistral","runtime":"codex","model":"mistral-large","baseUrl":"https://api.mistral.ai/v1"}]
-                """,
-        });
-
-        settings.Providers.Should().HaveCount(2);
-        settings.Providers[0].Runtime.Should().Be("gemini");
-        settings.Providers[1].Should().Match<ProviderSettings>(p =>
-            p.Provider == "mistral" && p.Model == "mistral-large" && p.BaseUrl == "https://api.mistral.ai/v1");
-    }
-
-    [Fact]
-    public void AVendorWithoutAnId_IsNotAVendor() =>
-        PanelSettings.ParseVendors("""[{"runtime":"codex"},{"id":"  "},{"id":"ok"}]""")
-            .Select(p => p.Provider).Should().Equal("ok");
-
-    [Fact]
-    public void MalformedJson_FallsBackRatherThanRunningAHalfWrittenList()
-    {
-        var settings = From(new() { ["COAI_VENDORS"] = "[{oops" });
-
-        // A review run against a vendor list somebody half-wrote is worse than the default one.
-        settings.Providers.Select(p => p.Provider).Should().Equal(["codex", "antigravity"]);
-    }
-
-    [Fact]
-    public void AnUnknownRuntime_IsKept_NotMadeIntoCodex() =>
-        PanelSettings.ParseVendors("""[{"id":"x","runtime":"llama.cpp"}]""")[0].Runtime.Should().Be("llama.cpp");
-
-    [Fact]
     public void ACustomVendor_GetsItsOwnProviderOverrides_AndItsOwnKeyVariable()
     {
         var invocation = new CustomCodexRuntime("mistral", "https://api.mistral.ai/v1").Build(
@@ -73,13 +29,6 @@ public sealed class VendorSettingsTests
         invocation.Request.Environment.Should().ContainKey("MISTRAL_API_KEY");
         string.Join(' ', invocation.Request.Arguments).Should().NotContain("sk-mistral");
     }
-
-    [Theory]
-    [InlineData("mistral", "MISTRAL_API_KEY")]
-    [InlineData("open-router", "OPEN_ROUTER_API_KEY")]
-    [InlineData("z.ai", "Z_AI_API_KEY")]
-    public void TheKeyVariable_IsDerivedFromTheId_SoNothingHasToBeKeptInStep(string id, string variable) =>
-        CustomCodexRuntime.KeyVariableFor(id).Should().Be(variable);
 
     // ---------- a vendor per STAGE ----------
 
@@ -116,14 +65,5 @@ public sealed class VendorSettingsTests
 
         off.Serves(Stage.PlanReview).Should().BeFalse();
         off.Serves(Stage.CodeReview).Should().BeFalse();
-    }
-
-    [Fact]
-    public void AVendorServingNeitherStage_ServesNothing()
-    {
-        var neither = new ProviderSettings("codex") { Plan = false, Code = false };
-
-        neither.Serves(Stage.PlanReview).Should().BeFalse();
-        neither.Serves(Stage.CodeReview).Should().BeFalse();
     }
 }

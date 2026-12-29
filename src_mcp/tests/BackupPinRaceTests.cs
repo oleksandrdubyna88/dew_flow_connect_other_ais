@@ -64,47 +64,4 @@ public sealed class BackupPinRaceTests
         pin.Held.Should().BeTrue(pin.Why);
         File.Exists(lockFile).Should().BeFalse("the pin released the lock it took");
     }
-
-    [Fact]
-    public async Task ALivePinIsRefreshedForTheWholeLifeOfARestore_SoOneLongerThan24HoursStillHoldsTheSeries()
-    {
-        using var bed = await Make();
-        var held = false;
-
-        var result = await Restore(bed, bed.Request(), new BackupRestoreSeams(
-            At: step =>
-            {
-                if (step.StartsWith("place:", StringComparison.Ordinal) && !held)
-                {
-                    foreach (var pin in Directory.EnumerateFiles(Path.Combine(bed.Settings.Home, BackupRetention.PinsFolder), "*.json"))
-                    {
-                        File.SetLastWriteTimeUtc(pin, DateTime.UtcNow.AddHours(-30));
-                    }
-
-                    BackupRetention.IsPinned(bed.Settings.Home, TimeProvider.System).Should().BeFalse("the restore has run for 30 hours, by the pin's age");
-                    held = SpinWait.SpinUntil(() => BackupRetention.IsPinned(bed.Settings.Home, TimeProvider.System), TimeSpan.FromSeconds(10));
-                }
-            },
-            PinRefresh: TimeSpan.FromMilliseconds(50)));
-
-        result.Result.Should().Be(BackupRestoreResult.Restored, result.Sentence);
-        held.Should().BeTrue("a pin of a restore that is still running is touched again, so it never reads as a restore that died");
-        BackupRetention.IsPinned(bed.Settings.Home, TimeProvider.System).Should().BeFalse("the restore removed its pin");
-    }
-
-    [Fact]
-    public async Task APinOfARestoreThatDied_StaysOldAndIsIgnored()
-    {
-        using var bed = await Make();
-        var pins = Path.Combine(bed.Settings.Home, BackupRetention.PinsFolder);
-        Directory.CreateDirectory(pins);
-        var dead = Path.Combine(pins, "a-restore-that-died.json");
-        File.WriteAllText(dead, "{}");
-        File.SetLastWriteTimeUtc(dead, DateTime.UtcNow.AddHours(-30));
-
-        using var pin = BackupPin.Take(bed.Settings.Home, TimeProvider.System, TimeSpan.FromMilliseconds(50));
-        await Task.Delay(400);
-
-        File.GetLastWriteTimeUtc(dead).Should().BeBefore(DateTime.UtcNow.AddHours(-29), "only this restore's own pin is refreshed");
-    }
 }

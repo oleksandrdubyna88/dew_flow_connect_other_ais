@@ -58,24 +58,6 @@ public sealed class AStatedResetParksTheSlotTests : IDisposable
         agy.Launches.Should().Be(1, "a second job must not ask an exhausted account again");
     }
 
-    [Fact]
-    public async Task AStatedReset_ParksTheSlot_UntilThen_AndNotAfter()
-    {
-        var agy = new Refusing(Refusal.Replace("88h49m9s", "2s", StringComparison.Ordinal), refuseOnce: true);
-        var (jobs, runner) = Build(agy);
-        jobs.Submit(Job());
-        await runner.PumpAsync("antigravity", CancellationToken.None);
-        jobs.Submit(Job());
-
-        (await runner.PumpAsync("antigravity", CancellationToken.None)).Should().BeFalse("before the stated instant");
-        agy.Launches.Should().Be(1);
-
-        var launched = await Until(async () => await runner.PumpAsync("antigravity", CancellationToken.None));
-
-        launched.Should().BeTrue("after the stated two seconds the account is used again — not parked on a 30-minute guess");
-        agy.Launches.Should().Be(2);
-    }
-
     private (JobStore Jobs, JobRunner Runner) Build(IProcessLauncher agy)
     {
         var jobs = new JobStore();

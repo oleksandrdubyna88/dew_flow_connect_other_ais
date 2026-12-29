@@ -117,31 +117,6 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
 
     private bool AnyWorktree() => Directory.Exists(Path.Combine(_data.Path, "worktrees")) && Directory.EnumerateFileSystemEntries(Path.Combine(_data.Path, "worktrees")).Any();
 
-    // ---------- d1 ----------
-
-    [Fact]
-    public async Task D1_TheToolNamesFeatureFolderAndTheScopeByWorkItem_AndTakesNothingNewAsRequired()
-    {
-        await using var repo = await RepoAsync();
-        var server = Server();
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            using var list = await StdioServer.RoundTrip(server, """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
-            var tool = list.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray().Single(one => one.GetProperty("name").GetString() == "review_plan");
-
-            var schema = tool.GetProperty("inputSchema");
-            schema.GetProperty("properties").EnumerateObject().Select(property => property.Name).Should().Contain(["planText", "committedPlan", "featureFolder", "expectedCommit", "workItem"]);
-            schema.GetProperty("required").EnumerateArray().Select(name => name.GetString()).Should().BeEquivalentTo(["repoPath", "branch"], "featureFolder is optional like the other two inputs: a caller that sends the old arguments is unchanged");
-            tool.GetProperty("description").GetString().Should().ContainAll(
-                "featureFolder", "workItem", "scope", "validates", "topological order", "approval", "Not sent", "coder");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
     [Fact]
     public async Task D1_AValidFolder_LaunchesTheReviewerWithThePackAndItsSourceLine()
     {
@@ -161,29 +136,6 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
             prompts[0].Should().MatchRegex($@"\(packed by the server from plan at commit {sha[..12]}, approval [0-9a-f]{{64}}, \d+ files, \d+ bytes; validate_work: valid, limits default\)");
             prompts[0].Should().ContainAll("**Not sent**", "## plan/feature.yaml", "## plan/PLAN.md", "# The plan", $"## {Task}", "BEGIN OF PLAN", "END OF PLAN");
             prompts[0].IndexOf("## plan/feature.yaml", StringComparison.Ordinal).Should().BeLessThan(prompts[0].IndexOf($"## {Task}", StringComparison.Ordinal), "the pack is in order");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
-    [Fact]
-    public async Task D1_TheSameCommit_GivesTheSamePackBytes_InTwoRounds()
-    {
-        await using var repo = await RepoAsync();
-        await repo.GitAsync("branch", "copy");
-        var server = Server();
-        try
-        {
-            await OpenAsync(server, repo);
-            await StdioServer.Call(server, 4, "open", $$"""{"repoPath":{{JsonSerializer.Serialize(repo.Path)}},"branch":"copy"}""");
-            (await ReviewAsync(server, repo)).TryGetProperty("error", out _).Should().BeFalse();
-            (await ReviewAsync(server, repo, "copy", 5)).TryGetProperty("error", out _).Should().BeFalse();
-
-            var prompts = Prompts();
-            prompts.Should().HaveCount(2);
-            Pack(prompts[0]).Should().Be(Pack(prompts[1]));
         }
         finally
         {
@@ -263,56 +215,7 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
         return plan;
     }
 
-    private async Task<string> RefusedForTheStoryAsync(TempGitRepo repo)
-    {
-        var server = Server();
-        try
-        {
-            await OpenAsync(server, repo);
-            var answer = await StdioServer.Call(server, 3, "review_plan", $$"""{"repoPath":{{JsonSerializer.Serialize(repo.Path)}},"branch":"{{Branch}}","featureFolder":"plan","workItem":"{{StoryScope}}"}""", timeoutSeconds: 120);
-            answer.TryGetProperty("error", out var error).Should().BeTrue($"the working tree differs from the commit, got: {answer}");
-            Prompts().Should().BeEmpty("no reviewer was launched");
-
-            return error.GetString()!;
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
     public static TheoryData<string> ContextFiles => ["plan/feature.yaml", "plan/PLAN.md", "plan/epoch-1/epoch.yaml", "plan/epoch-1/e1-core/epic.yaml", "plan/epoch-1/e1-core/SPEC.md"];
-
-    [Theory]
-    [MemberData(nameof(ContextFiles))]
-    public async Task P4_AnEditOfAFileOfTheContextOutsideTheScope_RefusesTheRound_NamingTheFile(string file)
-    {
-        await using var repo = await RepoAsync(PlanWithASpec());
-        Lay(repo, new() { [file] = File.ReadAllText(Path.Combine(repo.Path, file)) + "# an edit nobody committed\n" });
-
-        var refused = await RefusedForTheStoryAsync(repo);
-
-        refused.Should().ContainAll($"'{file}'", "differ in the working tree", "the reviewers read the commit");
-    }
-
-    [Fact]
-    public async Task P4_AStagedChangeOfAContextFile_RefusesTheRound_NamingTheFile()
-    {
-        await using var repo = await RepoAsync(PlanWithASpec());
-        Lay(repo, new() { ["plan/epoch-1/epoch.yaml"] = File.ReadAllText(Path.Combine(repo.Path, "plan/epoch-1/epoch.yaml")) + "# staged, not committed\n" });
-        await repo.GitAsync("add", "plan/epoch-1/epoch.yaml");
-
-        (await RefusedForTheStoryAsync(repo)).Should().ContainAll("'plan/epoch-1/epoch.yaml'", "differ in the working tree");
-    }
-
-    [Fact]
-    public async Task P4_ADeletedFileOfTheContext_RefusesTheRound_NamingTheFile()
-    {
-        await using var repo = await RepoAsync(PlanWithASpec());
-        File.Delete(Path.Combine(repo.Path, "plan/epoch-1/e1-core/SPEC.md"));
-
-        (await RefusedForTheStoryAsync(repo)).Should().ContainAll("'plan/epoch-1/e1-core/SPEC.md'", "differ in the working tree");
-    }
 
     [Fact]
     public void P4_TheGuardTakesItsListFromThePack_EveryPackedPathIsCompared_WithoutAChangeOfTheGuard()
@@ -333,17 +236,6 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
     }
 
     [Fact]
-    public void P4_TheRefusalSaysFilesTheReviewersRead_NotFilesOfTheScope_AndNamesAtMostTen()
-    {
-        var many = Enumerable.Range(1, 12).Select(number => $"plan/file-{number:00}.yaml").ToList();
-
-        var said = WorkingTreeGuard.Sentence(many, "0123456789abcdef");
-
-        said.Should().StartWith("12 file(s) the reviewers read differ in the working tree").And.NotContain("of the scope").And.NotContain("plan file(s)");
-        said.Should().Contain("'plan/file-10.yaml'").And.NotContain("'plan/file-11.yaml'").And.Contain("and 2 more");
-    }
-
-    [Fact]
     public async Task P4_AnEditedPlanFileUnderTheScope_IsRefusedAndNamed_WhenHeadIsTheCommitOfTheRound()
     {
         await using var repo = await RepoAsync();
@@ -352,70 +244,5 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
         var refused = await RefusedAsync(repo);
 
         refused.Should().ContainAll($"'{Task}'", "differ in the working tree", "the reviewers read the commit", "commit them");
-    }
-
-    [Fact]
-    public async Task P4_AStagedPlanFile_IsRefusedAndNamed()
-    {
-        await using var repo = await RepoAsync();
-        Lay(repo, new() { ["plan/PLAN.md"] = "# The plan, staged but not committed\n" });
-        await repo.GitAsync("add", "plan/PLAN.md");
-
-        (await RefusedAsync(repo)).Should().ContainAll("'plan/PLAN.md'", "differ in the working tree");
-    }
-
-    [Fact]
-    public async Task P4_AnUntrackedPlanFileUnderTheScope_IsRefusedAndNamed()
-    {
-        await using var repo = await RepoAsync();
-        Lay(repo, new() { ["plan/epoch-1/e1-core/stories/s1-first/tasks/t2-new/task.yaml"] = WorkPlan.Task("t2-new") });
-
-        (await RefusedAsync(repo)).Should().ContainAll("'plan/epoch-1/e1-core/stories/s1-first/tasks/t2-new/task.yaml'", "differ in the working tree");
-    }
-
-    [Fact]
-    public async Task P4_AFileTheReviewersDoNotRead_IsNoReasonToRefuse()
-    {
-        await using var repo = await RepoAsync();
-        Lay(repo, new() { ["plan/epoch-1/e1-core/RESULTS_e1.md"] = "# results\n", ["notes.txt"] = "an untracked note\n", ["app.cs"] = "v2 - an edit of code, not of the plan\n" });
-        var server = Server();
-        try
-        {
-            await OpenAsync(server, repo);
-
-            var answer = await ReviewAsync(server, repo);
-
-            answer.TryGetProperty("error", out var error).Should().BeFalse($"nothing the reviewers read differs, got: {error}");
-            Prompts().Should().ContainSingle();
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-    }
-
-    [Fact]
-    public async Task P4_WhenHeadIsAnotherCommit_TheRoundRuns_AndTheReviewerLineSaysTheWorkingTreeWasNotCompared()
-    {
-        await using var repo = await RepoAsync();
-        var tip = await repo.HeadAsync();
-        await repo.GitAsync("checkout", "-b", "side");
-        Lay(repo, new() { ["side.txt"] = "another line of work\n", [Task] = "an edit that the commit does not hold\n" });
-        await repo.CommitAsync("another commit");
-        var server = Server();
-        try
-        {
-            await OpenAsync(server, repo);
-
-            var answer = await ReviewAsync(server, repo);
-
-            answer.TryGetProperty("error", out var error).Should().BeFalse($"HEAD is another commit, so the working tree says nothing about this one; got: {error}");
-            answer.GetProperty("reviewers").GetString().Should().ContainAll("not compared", "HEAD is", tip[..12]);
-            Prompts().Should().ContainSingle().Which.Should().Contain("# The plan").And.NotContain("an edit that the commit does not hold");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
     }
 }

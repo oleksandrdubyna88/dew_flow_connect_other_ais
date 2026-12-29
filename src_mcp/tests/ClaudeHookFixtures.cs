@@ -54,10 +54,6 @@ internal static class ClaudeHookFixtures
         }
         """;
 
-    /// <summary>The group of ours in a settings text, or none: the one whose handler starts a <c>coai-mcp</c> with <c>--roles</c>.</summary>
-    internal static JsonNode? OurGroup(string settings) =>
-        JsonNode.Parse(settings)?["hooks"]?["SessionStart"]?.AsArray().FirstOrDefault(group => Handlers(group).Any(IsOurs));
-
     /// <summary>A handler of ours in PreToolUse: a <c>coai-mcp</c> command whose first argument is <c>--ask-hook</c>.</summary>
     internal static bool IsOurAskHandler(JsonNode handler) =>
         handler["command"]?.GetValue<string>() is { } command

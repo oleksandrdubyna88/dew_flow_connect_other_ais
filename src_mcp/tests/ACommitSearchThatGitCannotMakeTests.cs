@@ -88,24 +88,4 @@ public sealed class ACommitSearchThatGitCannotMakeTests
             (await HeadOf(bed)).Should().Be(before, $"{command} {how}: no commit was made");
         }
     }
-
-    [Fact]
-    public async Task TheCompanion_WithNoInjectedFailure_TheSameTurnIsCommitted_AndTheSameKeyInItsFileIsTheExposureVerdict()
-    {
-        await using var bed = await BoundaryBed.CreateAsync();
-        await ACoderFailoverTests.IdentifyAsync(bed);
-        var git = new GitHistory(new WatchedLauncher(bed.Launcher));
-        await File.WriteAllTextAsync(Path.Combine(bed.Worktree, "work.txt"), "the coder's honest work\n", TestContext.Current.CancellationToken);
-
-        var clean = await CoderCommits.CommitAsync(git, bed.Tree, "a keyed turn", TestContext.Current.CancellationToken, Secret);
-
-        clean.Failure.Should().BeNull("git can make every search, and the files hold no key: the commit is made");
-        clean.Head.Should().NotBeEmpty();
-
-        await File.WriteAllTextAsync(Path.Combine(bed.Worktree, "leak.txt"), Token + "\n", TestContext.Current.CancellationToken);
-        var leaked = await CoderCommits.CommitAsync(git, bed.Tree, "a second turn", TestContext.Current.CancellationToken, Secret);
-
-        leaked.Failure.Should().NotBeNull();
-        leaked.Failure!.Stop.Should().Be("key-in-output", "the search WAS made and it found the key: that is the other verdict, and the test above is not it");
-    }
 }

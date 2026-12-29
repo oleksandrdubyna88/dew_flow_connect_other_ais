@@ -47,18 +47,6 @@ public sealed partial class TheBuiltBinariesTests
              "bin", configuration, "net10.0", name]));
     }
 
-    /// <summary>A client for the real socket, with a bearer credential when there is one.</summary>
-    private static HttpClient Talking(int port, string key)
-    {
-        var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
-        if (key.Length > 0)
-        {
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
-        }
-
-        return http;
-    }
-
     private static int FreePort()
     {
         using var probe = new TcpListener(IPAddress.Loopback, 0);

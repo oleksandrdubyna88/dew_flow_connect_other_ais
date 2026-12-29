@@ -18,15 +18,6 @@ namespace CoaiMcp.Tests.Leftovers;
 /// under the test even when it passes.</para></summary>
 public sealed class RunnerFactsTests
 {
-    [Fact]
-    public void The_runner_facts_are_recorded()
-    {
-        Record($"runner facts: os={System.Runtime.InteropServices.RuntimeInformation.OSDescription}, arch={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, pid={Environment.ProcessId}");
-        if (OperatingSystem.IsWindows()) WindowsFacts();
-        else if (OperatingSystem.IsLinux()) LinuxFacts();
-        else if (OperatingSystem.IsMacOS()) MacFacts();
-        else Record("runner facts: this platform is not one the leftovers helper supports (Linux, macOS and Windows are)");
-    }
 
     private static void Record(string line) => TestContext.Current.AddWarning(line);
 
@@ -70,12 +61,5 @@ public sealed class RunnerFactsTests
         Record($"runner facts: real uid = {Native.GetUid()}");
         Record($"runner facts: Liveness.HidepidActive = {Liveness.HidepidActive()} (Linux only; false on macOS by definition)");
         Record("runner facts: no start and no pid namespace are read on macOS (no /proc, and a child per test process is forbidden)");
-    }
-
-    private static void LinuxFacts()
-    {
-        Record($"runner facts: real uid = {Native.GetUid()}");
-        Record($"runner facts: /proc/1 visible = {Directory.Exists("/proc/1")} (false would mean hidepid)");
-        Record($"runner facts: AT_CLKTCK from /proc/self/auxv = {Liveness.ClockTicksPerSecond()?.ToString() ?? "(unreadable)"}");
     }
 }

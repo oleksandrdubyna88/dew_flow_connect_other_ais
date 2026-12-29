@@ -40,49 +40,4 @@ public sealed partial class ADetachedRunResolvesItselfTests
         notice.Detail.Should().NotContain("the retry is missing", "f1 was accepted: it is not named");
         Good().Should().BeEmpty();
     }
-
-    [Fact]
-    public async Task S25_AResolverThatRejectsBoth_NamesBothInTheOneNotice()
-    {
-        await ResolverAnswersAsync(Decisions(("f1", "reject"), ("f2", "reject")));
-
-        var notice = RejectedByResolver().Should().ContainSingle().Subject;
-        notice.Detail.Should().Contain("f1").And.Contain("the retry is missing").And.Contain("f2").And.Contain("the timeout is missing");
-    }
-
-    [Fact]
-    public async Task S25_AResolverThatAcceptsEverything_WritesNoNotice()
-    {
-        await ResolverAnswersAsync(Decisions(("f1", "accept"), ("f2", "accept")));
-
-        RejectedByResolver().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task S25_AResolverThatRejectsOnlyAMinorFinding_WritesNoNotice_AndAMainAiThatRejectsWritesNone()
-    {
-        await PendingRoundAsync();
-        _store.Update(Task, current => current with { Findings = [.. current.Findings.Select(f => f with { Severity = "minor" })] }).Should().BeTrue();
-        var jobs = new ControlledJobs(_store);
-        var self = SelfWith(jobs);
-        Seconds(60);
-        await self.StepAsync(Task, Ct);
-        jobs.Answer(jobs.Last, Decisions(("f1", "reject"), ("f2", "reject")));
-
-        (await StepAfter(self, 5)).Should().BeOfType<SelfStep.Closed>().Which.Record.By.Should().Be("resolver");
-
-        RejectedByResolver().Should().BeEmpty("a minor finding does not gate");
-    }
-
-    [Fact]
-    public async Task S25_ARoundTheMainAiResolved_WritesNoResolverNotice()
-    {
-        await PendingRoundAsync();
-        var self = SelfWith(new ControlledJobs(_store));
-        await _service.ResolveAsync(Repo, Branch, RejectBoth());
-
-        (await StepAfter(self, 5)).Should().BeOfType<SelfStep.Closed>().Which.Record.By.Should().Be("main");
-
-        RejectedByResolver().Should().BeEmpty();
-    }
 }

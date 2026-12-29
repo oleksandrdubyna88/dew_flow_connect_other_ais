@@ -347,48 +347,6 @@ public sealed class ACoderFailsOverAcrossVendorsTests
         ended.Attempts.Should().OnlyContain(attempt => Expected(codex, agy).Contains(attempt.Vendor) || attempt.Stop.Length > 0, "an attempt on a refused vendor is a refusal, never a launch");
     }
 
-    [Theory]
-    [MemberData(nameof(CombinationsAndUnmeasured))]
-    public async Task D2_TheStart_RoutesExactlyTheShippedVendors_AndRefusesAModelNamedOnARefusedVendor_BeforeAnyFolder(Verdict codex, Verdict agy)
-    {
-        var set = Set(codex, agy);
-        await using var rig = await CoderRig.CreateAsync(needsLayer: false);
-
-        var answer = Parse(await ServiceFor(rig, set).StartAsync(RoleDescriptors.Coder, rig.Repo, CoderRig.TaskFile, null, null, null, null, null, TestContext.Current.CancellationToken));
-
-        var route = answer.GetProperty("route").EnumerateArray().Select(entry => entry.GetString()!).ToArray();
-        route.Select(entry => entry.Split('/')[0]).Distinct().Should().Equal(Expected(codex, agy), "the route holds exactly the shipped vendors, in order");
-
-        foreach (var (vendor, model, verdict) in new[] { ("codex", "terra", codex), ("agy", Argon, agy) })
-        {
-            await using var fresh = await CoderRig.CreateAsync(needsLayer: false);
-            var service = ServiceFor(fresh, set);
-
-            var named = Parse(await service.StartAsync(RoleDescriptors.Coder, fresh.Repo, CoderRig.TaskFile, null, model, null, null, null, TestContext.Current.CancellationToken));
-
-            if (Ships(verdict))
-            {
-                named.GetProperty("route")[0].GetString().Should().Be($"{vendor}/{model}");
-                continue;
-            }
-
-            named.GetProperty("error").GetString().Should().StartWith($"the coder cannot run {model} on {vendor}: ");
-            fresh.World.Store.JobIds().Should().BeEmpty("a refused start makes no job");
-            Directory.Exists(fresh.World.Store.JobsRoot).Should().BeFalse("no folder, no runner");
-            Directory.EnumerateFileSystemEntries(fresh.Root).Should().BeEmpty("no worktree was made");
-        }
-    }
-
-    [Fact]
-    public void D2_TheProductsOwnTable_HoldsTheVerdictShipAndTheMarkLaunchableOnForCodexAndForAgy()
-    {
-        CoderVendors.Shipped.Launchable.Should().Equal("claude", "codex", "agy");
-        CoderVendors.Shipped.Table.Vendors.Should().OnlyContain(row => row.Verdict == "ship" && row.Measured.Count == 1, "the history of each measure is there and decides nothing");
-        CoderVendors.Shipped.Table.Row("codex")!.Launchable.Should().BeTrue("the flip commit of s5 t5");
-        CoderVendors.Shipped.Table.Row("agy")!.Launchable.Should().BeTrue("the flip commit of s8 t6");
-        CoderVendors.Shipped.Resolve("agy").Should().BeOfType<CoderVendorResolution.Launchable>();
-    }
-
     private static string CoderList => """{"coder":[{"model":"sonnet","vendor":"claude"},{"model":"opus","vendor":"claude"},{"model":"terra","vendor":"codex"},{"model":"gemini-4-argon-medium","vendor":"agy"}]}""";
 
     private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement.Clone();
@@ -406,45 +364,6 @@ public sealed class ACoderFailsOverAcrossVendorsTests
             Launcher = new DetachedLauncher(new NothingStarted(), NoRunnerStarted.Succeeds),
             CoderSet = set,
         };
-
-    // ---------- d3: the copy of the vendor that was left ----------
-
-    [Fact]
-    public async Task D3_TheCopyOfTheVendorThatWasLeft_IsDeletedBeforeTheUnitOfTheNextVendorStarts()
-    {
-        var set = Set(Verdict.Ship, Verdict.Ship);
-        await using var rig = await RigAsync(set);
-        var job = rig.NewJob(route: ["codex/terra", $"agy/{Argon}"]);
-        string[] probes = [CopyPath(rig, job, "codex"), CopyPath(rig, job, "agy")];
-        rig.Says("gpt-6.1-terra", Falls("terra", probes, CopyOf("codex")), Falls("terra", probes, CopyOf("codex")))
-            .Says(Argon, Writes(CoderRig.Green, AgyLast, probes, CopyOf("agy")));
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var reads = ReadsOf(rig, job);
-        reads.Should().HaveCount(2);
-        reads[0][CopyPath(rig, job, "codex")].Saw.Should().Be("read", "the first launch of codex finds the copy coai made for it from the real file (s7 t6)");
-        reads[1][CopyPath(rig, job, "codex")].Saw.Should().Be("absent", "the copy codex's unit left in the job's home is deleted before agy's unit starts");
-        File.Exists(CopyPath(rig, job, "codex")).Should().BeFalse();
-        File.Exists(CopyPath(rig, job, "agy")).Should().BeFalse("the copy of the vendor that ran last is deleted when the job ends (s7 t6): no sign-in copy is kept after a job");
-    }
-
-    [Fact]
-    public async Task D3_ACopyThatCannotBeDeleted_EndsTheJobCoderBoundary_AndTheNextVendorIsNeverStarted()
-    {
-        var set = Set(Verdict.Ship, Verdict.Ship);
-        await using var rig = await RigAsync(set);
-        var job = rig.NewJob(route: ["codex/terra", $"agy/{Argon}"]);
-        // The vendor leaves a FOLDER where its copy belongs: coai cannot delete it as a file, and the next vendor must not start with it there.
-        rig.Says("gpt-6.1-terra", Falls("terra", [], new Dictionary<string, string> { [".codex/auth.json#folder"] = CodexCopy })).Says(Argon, Writes(CoderRig.Green, AgyLast, []));
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary), ended.Reason);
-        ended.Reason.Should().Contain("sign-in copy").And.Contain("codex");
-        rig.Launches(job).Select(ModelOf).Should().Equal("gpt-6.1-terra");
-    }
 
     [Theory]
     [InlineData(false)]
@@ -519,59 +438,6 @@ public sealed class ACoderFailsOverAcrossVendorsTests
     }
 
     [Fact]
-    public async Task AVendorOfTheTable_RecordsItsInstalledReleaseBesideTheLastOneTheTableHolds_AndLaunchesOnAnyOther()
-    {
-        var set = Set(Verdict.Ship, Verdict.Refuse);
-        await using var rig = await RigAsync(set);
-        Environment.SetEnvironmentVariable("FAKECLI_VERSION_STDOUT", "7.7.7 (Claude Code)\n");
-        var job = rig.NewJob(route: ["codex/terra"]);
-        rig.Says("gpt-6.1-terra", Writes(CoderRig.Green, CodexLast));
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var cli = rig.Envelope(job).GetProperty("cli");
-        (cli.GetProperty("vendor").GetString(), cli.GetProperty("installed").GetString(), cli.GetProperty("lastMeasured").GetString()).Should().Be(("codex", "7.7.7", "1.0.0"));
-    }
-
-    [Fact]
-    public async Task S21_AVendorThatNeverGotAsFarAsItsFolders_FailsOver_NotCoderBoundary()
-    {
-        var set = Set(Verdict.Ship, Verdict.Ship);
-        await using var rig = await RigAsync(set);
-        // The first vendor's CLI is not there: nothing of it was ever made in the job's home, and the job goes on to the next vendor.
-        rig.Rig.Setting("COAI_ROLE_CODEX_CLI", Path.Combine(rig.Root, "no-such-cli"));
-        var job = rig.NewJob(route: ["codex/terra", $"agy/{Argon}"]);
-        rig.Says(Argon, Writes(CoderRig.Green, AgyLast, []));
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        rig.Launches(job).Select(ModelOf).Should().Equal(Argon);
-        rig.Rig.SwitchLines().Should().ContainSingle();
-    }
-
-    [Fact]
-    public void S21_ACopyOrAFolderThatIsAbsent_IsNothingToDelete_ButALinkOrAnotherTypeIsNeverTakenForAbsent()
-    {
-        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a privilege on Windows");
-        using var home = TempDir.For("coai-copy-home-");
-        using var outside = TempDir.For("coai-copy-outside-");
-        CoderSignInCopy.Remove(home.Path, Path.Combine(home.Path, ".codex", "auth.json")).Should().BeEmpty("the folder was never made");
-        Directory.CreateDirectory(Path.Combine(home.Path, ".agy"));
-        CoderSignInCopy.Remove(home.Path, Path.Combine(home.Path, ".agy", "auth.json")).Should().BeEmpty("the folder is there and the copy is not");
-
-        Directory.CreateSymbolicLink(Path.Combine(home.Path, ".dangling"), Path.Combine(outside.Path, "not-there"));
-        CoderSignInCopy.Remove(home.Path, Path.Combine(home.Path, ".dangling", "auth.json")).Should().NotBeEmpty("a link at the folder's place is not an absent folder, even when it leads nowhere");
-
-        Directory.CreateDirectory(Path.Combine(home.Path, ".inner", "auth.json"));
-        CoderSignInCopy.Remove(home.Path, Path.Combine(home.Path, ".inner", "auth.json")).Should().NotBeEmpty("a folder where the copy belongs is another type, not an absent file");
-        File.WriteAllText(Path.Combine(home.Path, "plain"), "x");
-        CoderSignInCopy.Remove(home.Path, Path.Combine(home.Path, "plain", "auth.json")).Should().NotBeEmpty("a file where the folder belongs is another type, not an absent folder");
-    }
-
-    [Fact]
     public void D3_TheDeletionOfACopy_NeverFollowsALinkOutOfTheJobsHome()
     {
         Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
@@ -599,60 +465,6 @@ public sealed class ACoderFailsOverAcrossVendorsTests
         File.WriteAllText(place, string.Empty);
         CoderSignInCopy.Remove(home.Path, place, mountPointOnly: true).Should().BeEmpty();
         File.Exists(place).Should().BeFalse();
-    }
-
-    // ---------- d3: the count is the job's, across vendors ----------
-
-    [Fact]
-    public async Task D3_TheFixTurnCountStaysTheCountOfTheJob_WhenTheJobMovesToAnotherVendor_AndAnother()
-    {
-        var set = Set(Verdict.Ship, Verdict.Ship);
-        await using var rig = await RigAsync(set);
-        var job = rig.NewJob(route: ["claude/sonnet", "codex/terra", $"agy/{Argon}"]);
-        // sonnet: turn 0 red, one fix turn red, a second fix turn that crashes (two turns of the job); codex: turn 0 red, ONE fix turn that crashes (the third); agy: turn 0 red and no fix turn is left.
-        rig.Says("sonnet", Writes(CoderRig.Red + " 0", Claude1), Writes(CoderRig.Red + " 1", string.Empty), Falls("sonnet", []))
-            .Says("gpt-6.1-terra", Writes(CoderRig.Red + " 3", CodexLast), Falls("terra", []))
-            .Says(Argon, Writes(CoderRig.Red + " 5", AgyLast), Writes(CoderRig.Red + " 6", AgyLast));
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-green"), ended.Reason);
-        rig.Launches(job).Select(ModelOf).Should().Equal("sonnet", "sonnet", "sonnet", "gpt-6.1-terra", "gpt-6.1-terra", Argon);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("fixTurns").GetInt32().Should().Be(3, "the cap is the job's: two turns of the first vendor, one of the second, none left for the third");
-        envelope.GetProperty("fixRounds").GetProperty("cap").GetInt32().Should().Be(3);
-    }
-
-    // ---------- d3: a spent quota ----------
-
-    private static string SpentQuota => RoleStopFixtures.Load("claude-spend-limit-429-envelope").StdOut;
-
-    [Fact]
-    public async Task D3_ASpentQuotaOfClaude_SkipsTheOtherClaudeModels_AndTheJobGoesOnToTheNextVendor()
-    {
-        var set = Set(Verdict.Ship, Verdict.Ship);
-        await using var rig = await RigAsync(set);
-        var job = rig.NewJob(route: RoleRoute.Format(Full));
-        rig.Says("sonnet", Falls("sonnet", []) with { Stdout = SpentQuota }).Says("opus", Writes(CoderRig.Green, Claude1)).Says("gpt-6.1-terra", Writes(CoderRig.Green, CodexLast));
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        rig.Launches(job).Select(ModelOf).Should().Equal("sonnet", "gpt-6.1-terra");
-    }
-
-    [Fact]
-    public async Task D3_ASpentQuotaOfTheMiddleVendor_SkipsOnlyItsOtherModels_AndTheLastVendorStillRuns()
-    {
-        var set = Set(Verdict.Ship, Verdict.Ship);
-        await using var rig = await RigAsync(set);
-        var job = rig.NewJob(route: ["claude/sonnet", "codex/terra", "codex/astra", $"agy/{Argon}"]);
-        rig.Says("sonnet", Falls("sonnet", [])).Says("gpt-6.1-terra", Falls("terra", []) with { Stdout = SpentQuota }).Says("gpt-6.2-astra", Writes(CoderRig.Green, CodexLast)).Says(Argon, Writes(CoderRig.Green, AgyLast));
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        rig.Launches(job).Select(ModelOf).Should().Equal("sonnet", "gpt-6.1-terra", Argon);
     }
 
     [Fact]

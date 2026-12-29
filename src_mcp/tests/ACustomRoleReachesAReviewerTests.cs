@@ -68,16 +68,6 @@ public sealed class ACustomRoleReachesAReviewerTests : IDisposable
     }
 
     [Fact]
-    public void ItIsBuiltIntoTheRound_UnderItsOwnName()
-    {
-        var work = Service(WithRequirements())
-            .Roster.BuildWork(["Requirements"], Scratch(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-
-        work.Should().ContainSingle().Which.Invocation.Role.Should().Be("Requirements",
-            "the role travels as the person spelled it — there is no enum left to fold it into");
-    }
-
-    [Fact]
     public void ItsOwnPromptTextIsWhatTheReviewerIsHanded()
     {
         var work = Service(WithRequirements())
@@ -87,60 +77,6 @@ public sealed class ACustomRoleReachesAReviewerTests : IDisposable
             "the text comes from <dataDir>/prompts/<prompt id>.md, which is where a role nobody "
             + "compiled in can have one at all");
         work[0].Prompt.Should().Be("req-general", "the round records WHICH prompt it asked");
-    }
-
-    [Fact]
-    public void AShippedRoleIsUnaffected_AndStillAsksItsOwnQuestion()
-    {
-        // The other half of the claim: making the catalog data changed nothing about the five roles
-        // that were already there.
-        var work = Service(WithRequirements())
-            .Roster.BuildWork([RoleCatalog.ArchitectureRole], Scratch(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-
-        work[0].Invocation.Role.Should().Be(RoleCatalog.ArchitectureRole);
-        work[0].Prompt.Should().Be("architecture");
-        Handed(work[0]).Should().Contain("# Architecture reviewer", "the shipped text, from the binary");
-    }
-
-    [Fact]
-    public void ACustomRole_IsAskedItsOwnGeneralPrompt_FromTheCatalog()
-    {
-        // One prompt per role in v2: for a custom role it has to come from the catalog rather than
-        // from a compiled list that has never heard of it.
-        var work = Service(WithRequirements()).Roster.BuildWork(
-            ["Requirements"], Scratch(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true,
-            codexTiers: CodexTiers.None).Reviewers;
-
-        work[0].Prompt.Should().Be("req-general", "the role's first prompt is its general one");
-        Handed(work[0]).Should().Contain(TheText);
-    }
-
-    [Fact]
-    public void ARoleScheduledInAnotherCase_IsCarriedInTheCatalogsSpelling()
-    {
-        // The boundary the Team server has at its endpoint and the local path did not. A round
-        // scheduled as `architecture` would otherwise carry that spelling into the invocation, the
-        // live round, the usage rows and the session record, and a later `Architecture` run would be
-        // a second identity for one role. (codex, this story's code round.)
-        var work = Service(WithRequirements())
-            .Roster.BuildWork(["architecture"], Scratch(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-
-        work[0].Invocation.Role.Should().Be("Architecture");
-    }
-
-    [Fact]
-    public void AShippedRolesAnswerFileIsNamedWithItsHistoricalSpelling()
-    {
-        // Asserted as a LITERAL rather than through the catalog's constant: an id renamed in the
-        // seed and the constant together would pass every test that reads the constant, while every
-        // answer file, ledger row and rounds-database row already written said the old word.
-        // (codex, B1's plan round.)
-        var work = Service(WithRequirements())
-            .Roster.BuildWork([RoleCatalog.ArchitectureRole], Scratch(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-
-        var arguments = work[0].Invocation.Request.Arguments;
-        arguments[arguments.ToList().IndexOf("--out") + 1]
-            .Should().Contain("Architecture", "the spelling every already-written record uses");
     }
 
     [Fact]

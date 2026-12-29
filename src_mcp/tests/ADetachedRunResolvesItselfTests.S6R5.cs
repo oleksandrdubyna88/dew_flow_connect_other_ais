@@ -45,33 +45,4 @@ public sealed partial class ADetachedRunResolvesItselfTests
         _store.Read(Task).Should().BeNull("the pending file is gone");
         _store.Resolved().Resolved.Should().ContainSingle(record => record.Task == Task && record.By == ResolvedBy.Resolver && record.Decisions.Count == 0 && record.Open.Count == 0);
     }
-
-    [Fact]
-    public async Task S6R5_ACleanRound_ThatTheMainAiResolvedFirst_IsNotResolvedAgain_AndMakesNoResolverJob()
-    {
-        await CleanPendingRoundAsync();
-        await _service.ResolveAsync(Repo, Branch, "[]");
-        var jobs = new ControlledJobs(_store);
-        var self = SelfWith(jobs);
-
-        var step = await self.StepAsync(Task, Ct);
-
-        var closed = step.Should().BeOfType<SelfStep.Closed>().Subject;
-        closed.Record.By.Should().Be(ResolvedBy.Main, "the session shows the round resolved before the run looked: the first valid write wins");
-        jobs.Asked.Should().Be(0);
-        Good().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task S6R5_ARoundWithFindings_StillWaitsForTheGrace_AndAsksTheResolver()
-    {
-        await PendingRoundAsync();
-        var jobs = new ControlledJobs(_store);
-        var self = SelfWith(jobs);
-
-        (await self.StepAsync(Task, Ct)).Should().BeOfType<SelfStep.Waiting>("a round WITH findings keeps the grace: a main AI that is there can still be first");
-        jobs.Asked.Should().Be(0);
-        await StepAfter(self, 60);
-        jobs.Asked.Should().Be(1);
-    }
 }

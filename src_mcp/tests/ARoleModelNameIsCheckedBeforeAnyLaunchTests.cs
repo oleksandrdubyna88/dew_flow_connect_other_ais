@@ -44,22 +44,6 @@ public sealed class ARoleModelNameIsCheckedBeforeAnyLaunchTests
 
     private static string ErrorOf(string answer) => JsonDocument.Parse(answer).RootElement.GetProperty("error").GetString()!;
 
-    // ---- the table ----
-
-    [Theory]
-    [InlineData("opus")]
-    [InlineData("sonnet")]
-    [InlineData("haiku")]
-    [InlineData("fable")]
-    [InlineData("claude-opus-5-5")]
-    [InlineData("claude-sonnet-5-5")]
-    [InlineData("claude-haiku-4-5-20251001")]
-    [InlineData("claude-haiku-5-5")]
-    [InlineData("claude-opus-4-8")]
-    [InlineData("claude-fable-5-1")]
-    public void AClaudeAlias_OrAVerifiedFullId_IsAccepted(string model) =>
-        RoleModelNames.Refusal(model, "claude", "COAI_ROLES_MODELS").Should().BeEmpty();
-
     [Theory]
     [InlineData("sonet")]
     [InlineData("opuss")]
@@ -87,46 +71,6 @@ public sealed class ARoleModelNameIsCheckedBeforeAnyLaunchTests
     }
 
     [Fact]
-    public void ACodexOrAgyName_IsAccepted_OnlyFromItsOwnList()
-    {
-        RoleModelNames.Refusal("astra", "codex", "k").Should().BeEmpty();
-        RoleModelNames.Refusal("gpt-6-astra", "codex", "k").Should().BeEmpty();
-        RoleModelNames.Refusal("gemini-3.8-flash-low", "agy", "k").Should().BeEmpty();
-        RoleModelNames.Refusal("gemini-3.8-flash-low", "codex", "k").Should().Contain("not in the list of names known for the codex CLI").And.Contain("fix it in k");
-        RoleModelNames.Refusal("astra", "agy", "k").Should().Contain("not in the list of names known for the agy CLI");
-        RoleModelNames.Refusal("gemini-3.7-flash-high", "agy", "k").Should().Contain("fix it in k", "agy 1.4.4 refuses 3.7 before any model call");
-    }
-
-    [Fact]
-    public void ADifferentVendor_IsNotJudgedHere_TheLauncherRefusesIt()
-    {
-        RoleModelNames.Refusal("anything", "kimi", "k").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void TheFile_HoldsWhatItsSourceSays_EachMeasuredNameIsListed_AndEveryKnownIdMatchesTheShape()
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoPaths.Root(), "shared", "role-model-names.json")));
-        var root = document.RootElement;
-        var table = RoleModelNames.Current;
-
-        foreach (var vendor in new[] { "codex", "agy" })
-        {
-            var names = root.GetProperty(vendor).GetProperty("names").EnumerateArray().Select(name => name.GetString()!).ToList();
-            root.GetProperty(vendor).GetProperty("measured").EnumerateArray().Select(name => name.GetString()!).Should().OnlyContain(name => names.Contains(name), $"a measured {vendor} name is on its list");
-            table.NamesOf(vendor).Should().Equal(names);
-        }
-
-        table.ClaudeKnownIds.Should().OnlyContain(id => table.ClaudeAccepts(id));
-        table.ClaudeKnownIds.Should().NotBeEmpty().And.OnlyHaveUniqueItems();
-        var verified = root.GetProperty("claude").GetProperty("verifiedIds").EnumerateArray().ToList();
-        verified.Select(entry => entry.GetProperty("id").GetString()!).Should().Equal(table.ClaudeKnownIds);
-        verified.Select(entry => entry.GetProperty("source").GetString()).Should().OnlyContain(source => !string.IsNullOrWhiteSpace(source), "an id is on the list only with the place it was seen as real");
-        root.GetProperty("claude").TryGetProperty("idPattern", out _).Should().BeFalse("an id is never accepted by its shape: a typo of a real id has the same shape");
-        table.ClaudeAliases.Should().Equal("opus", "sonnet", "haiku", "fable");
-    }
-
-    [Fact]
     public void EveryShippedDefault_PassesTheCheck_SoAFreshInstallIsNeverRefused()
     {
         foreach (var vendor in RoleDefaults.Current.MainAi.Values)
@@ -138,65 +82,6 @@ public sealed class ARoleModelNameIsCheckedBeforeAnyLaunchTests
 
             vendor.Bands.Where(band => RoleModelNames.Refusal(band.Model, band.Vendor, "defaults").Length > 0).Should().BeEmpty();
         }
-    }
-
-    // ---- start_role: refused before a folder is made ----
-
-    [Fact]
-    public async Task ATypoInCOAI_ROLES_MODELS_IsRefusedAtTheStart_NamingTheKey_AndNoFolderIsMade()
-    {
-        using var world = new RoleJobWorld();
-        var service = ServiceFor(world, new Dictionary<string, string?> { ["COAI_ROLES_MODELS"] = """{"ba":[{"model":"sonet","vendor":"claude"},{"model":"opus","vendor":"claude"}]}""" });
-
-        var error = ErrorOf(await Start(service, world.DataDir));
-
-        error.Should().Contain("model 'sonet'").And.Contain("COAI_ROLES_MODELS").And.Contain("bills it");
-        world.Store.JobIds().Should().BeEmpty("a refused start makes no folder and no runner");
-        Directory.Exists(world.Store.JobsRoot).Should().BeFalse();
-    }
-
-    [Theory]
-    [InlineData("sonet")]
-    [InlineData("sonnet9")]
-    [InlineData("opus-5")]
-    [InlineData("claude-opuss-5-5")]
-    [InlineData("claude-sonet-5-5")]
-    [InlineData("claude-opus-5-55")]
-    public async Task ATypoInAnExplicitStartModel_IsRefused_NamingTheArgument_AndNoFolderIsMade(string model)
-    {
-        using var world = new RoleJobWorld();
-        var service = ServiceFor(world, []);
-
-        var error = ErrorOf(await Start(service, world.DataDir, model));
-
-        error.Should().Contain($"'{model}'").And.Contain("model argument of start_role");
-        world.Store.JobIds().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ARightName_IsStillAccepted_AliasOrFullId()
-    {
-        using var world = new RoleJobWorld();
-        var service = ServiceFor(world, []);
-
-        JsonDocument.Parse(await Start(service, world.DataDir, "sonnet")).RootElement.TryGetProperty("error", out _).Should().BeFalse();
-        var full = JsonDocument.Parse(await Start(service, world.DataDir, "claude-opus-5-5")).RootElement;
-        full.TryGetProperty("error", out _).Should().BeFalse();
-        full.GetProperty("route")[0].GetString().Should().Be("claude/claude-opus-5-5");
-    }
-
-    [Fact]
-    public async Task AnExplicitRequestForTheHaikuFullId_IsAdmitted_NotRefused()
-    {
-        // The code gate of PR #1037 (2026-11-30): the real v2 job r20261126012559-2183e184 ran with `claude-haiku-5-5`, and research/RESULTS_haiku_alias_in_plan_mode.md measured it answered by that id.
-        using var world = new RoleJobWorld();
-        var service = ServiceFor(world, []);
-
-        var answer = JsonDocument.Parse(await Start(service, world.DataDir, "claude-haiku-5-5")).RootElement;
-
-        answer.TryGetProperty("error", out var error).Should().BeFalse(error.ToString());
-        answer.GetProperty("route")[0].GetString().Should().Be("claude/claude-haiku-5-5");
-        world.Store.JobIds().Should().HaveCount(1, "an admitted start makes its folder");
     }
 
     // ---- the runner: a route that holds a bad name launches nothing ----

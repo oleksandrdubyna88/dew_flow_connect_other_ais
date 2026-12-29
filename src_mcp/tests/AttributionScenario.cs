@@ -33,7 +33,6 @@ internal sealed class AttributionScenario
     private string _kind = ObservationKinds.Observed;
     private GateSpec? _current;
     private bool _peersKnown = true;
-    private bool _withoutPriorEnd;
 
     private AttributionScenario(string caller) => _caller = caller;
 
@@ -57,13 +56,6 @@ internal sealed class AttributionScenario
     public AttributionScenario Opened(double minutes)
     {
         Current.Opened = At(minutes);
-
-        return this;
-    }
-
-    public AttributionScenario NeverOpened()
-    {
-        Current.Opened = null;
 
         return this;
     }
@@ -129,38 +121,6 @@ internal sealed class AttributionScenario
     public AttributionScenario Write(string agent, double at, string path, double? answeredAt = null) =>
         AddWrite(agent, at, answeredAt, WriteKind.Checkout, path);
 
-    /// <summary>A write answered at <paramref name="answeredAt"/>, or no write at all when it is null — what a live read that ended before the result saw.</summary>
-    public AttributionScenario WriteWhenAnswered(string agent, double at, string path, double? answeredAt) =>
-        answeredAt is { } answered ? Write(agent, at, path, answered) : this;
-
-    public AttributionScenario WriteOutside(string agent, double at, double? answeredAt = null) =>
-        AddWrite(agent, at, answeredAt, WriteKind.OutsideAnyCheckout, string.Empty);
-
-    public AttributionScenario WriteUnresolved(string agent, double at, string path, double? answeredAt = null) =>
-        AddWrite(agent, at, answeredAt, WriteKind.Unresolved, path);
-
-    /// <summary>
-    /// A shell command naming a path. It is NOT a write: the reader never counts one (parent §5, E3 <c>WriteTools</c>), so this records
-    /// nothing in the observation — the call exists so a test can say that, and so a plant can make it lie.
-    /// </summary>
-    public AttributionScenario ShellCall(string agent, double at, string path) => this;
-
-    /// <summary>An <c>Agent</c> call, or a meta, with no transcript: one item, stamped <paramref name="at"/>.</summary>
-    public AttributionScenario MissingChild(string parent, double? at, string why)
-    {
-        _unobserved.Add(new UnobservedLaunch(new AgentKey(parent), "toolu_" + (_unobserved.Count + 1), at is { } instant ? At(instant) : null, why));
-
-        return this;
-    }
-
-    /// <summary>The two records E3 emits for ONE meta without a file: the unobserved launch and the inert agent (G4).</summary>
-    public AttributionScenario MetaWithoutTranscript(string id, string parent, double at)
-    {
-        _agents.Add(new ObservedAgent(new AgentKey(id), new AgentKey(parent), "general-purpose", string.Empty, At(at), false));
-
-        return MissingChild(parent, at, "meta without transcript");
-    }
-
     /// <summary>An E3 reason with no instant (G5): the observation turns <c>partial</c>.</summary>
     public AttributionScenario Reason(string why)
     {
@@ -170,32 +130,9 @@ internal sealed class AttributionScenario
         return this;
     }
 
-    public AttributionScenario CallerUnobserved(string why)
-    {
-        _reasons.Add(new StateReason(why, null));
-        _kind = ObservationKinds.Unobserved;
-
-        return this;
-    }
-
     public AttributionScenario Repositories(params string[] roots)
     {
         _universe.AddRange(roots);
-
-        return this;
-    }
-
-    public AttributionScenario PeersUnknown()
-    {
-        _peersKnown = false;
-
-        return this;
-    }
-
-    /// <summary>Hands <see cref="RoundAttribution"/> no prior end: the read bound alone, to show it is not an ownership rule.</summary>
-    public AttributionScenario WithoutPriorEnd()
-    {
-        _withoutPriorEnd = true;
 
         return this;
     }
@@ -227,18 +164,8 @@ internal sealed class AttributionScenario
     {
         var input = Build(gate, stage, number);
 
-        return _withoutPriorEnd ? RoundAttribution.Assign(input, usePriorEnd: false) : RoundAttribution.Assign(input);
+        return RoundAttribution.Assign(input);
     }
-
-    /// <summary>
-    /// Test-side only (L9): the assignment of every settled, recorded round of this caller in every timeline, the others as peers
-    /// (G6). A round of another caller and a running round are skipped — <see cref="AttributionInput.Validate"/> refuses both.
-    /// </summary>
-    public IReadOnlyList<Assigned> AssignEvery() =>
-    [
-        .. _gates.SelectMany(gate => Timeline(gate).Rounds.Where(IsSettledOfThisCaller).Select(round => (gate.Id, round)))
-            .Select(pair => new Assigned(pair.Id, pair.round.Stage, pair.round.Number, Assign(pair.Id, pair.round.Stage, pair.round.Number))),
-    ];
 
     public GateTimeline Timeline(string gateId) => Timeline(_gates.Single(gate => gate.Id == gateId));
 
@@ -260,9 +187,6 @@ internal sealed class AttributionScenario
 
         return gate;
     }
-
-    private bool IsSettledOfThisCaller(GateRound round) =>
-        round.Stage is "PlanReview" or "CodeReview" && round.Verdict != "skipped" && round.Status == "done" && round.CallerSessionId == _caller;
 
     private static GateTimeline Timeline(GateSpec gate) => new(gate.Id, gate.RepoPath, gate.Opened, [.. gate.Rounds]);
 
@@ -289,7 +213,4 @@ internal sealed class AttributionScenario
 
         public List<GateRound> Rounds { get; } = [];
     }
-
-    /// <summary>One gate's round and what attribution said about it.</summary>
-    public sealed record Assigned(string Gate, string Stage, int Number, WindowAssignment Assignment);
 }

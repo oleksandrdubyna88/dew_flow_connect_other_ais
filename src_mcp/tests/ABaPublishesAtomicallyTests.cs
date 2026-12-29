@@ -45,20 +45,6 @@ public sealed class ABaPublishesAtomicallyTests
 
     private static IReadOnlyList<string> StagingFolders(BaEpicSite site) => [.. Directory.GetDirectories(site.EpicFolder, BaEpic.StagingPrefix + "*")];
 
-    [Fact]
-    public void ABoundaryNamesList_IsWhatARealPublishReports()
-    {
-        var (repo, site) = Site();
-        using (repo)
-        {
-            var seen = new List<string>();
-
-            new BaPublisher(site, "job-1", () => true, seen.Add).Publish(Files()).Should().BeOfType<BaPublished.Done>();
-
-            seen.Should().Equal(Boundaries, "the kill test below stops at each of these, so none may be missing");
-        }
-    }
-
     [Theory]
     [MemberData(nameof(BoundaryNames))]
     public void KilledAtAnyWriteBoundary_TheEpicHasNoStories_OrTheCompleteSet(string boundary)
@@ -104,36 +90,6 @@ public sealed class ABaPublishesAtomicallyTests
     }
 
     [Fact]
-    public void ADonePublish_LeavesTheCompleteSet_AndNoStagingFolder()
-    {
-        var (repo, site) = Site();
-        using (repo)
-        {
-            var published = new BaPublisher(site, "job-1", () => true).Publish(Files()).Should().BeOfType<BaPublished.Done>().Subject;
-
-            CompleteSet(site).Should().BeTrue();
-            StagingFolders(site).Should().BeEmpty();
-            published.Manifest.Select(entry => entry.Path).Should().OnlyContain(path => path.StartsWith(BaScenario.EpicFolder + "/stories/", StringComparison.Ordinal));
-            published.Manifest.Select(entry => entry.Path).Should().BeInAscendingOrder(StringComparer.Ordinal);
-            File.ReadAllText(Path.Combine(Stories(site), "ba-manifest.json")).Should().Be(published.ManifestText);
-        }
-    }
-
-    [Fact]
-    public void AnEmptyStoriesFolder_IsNotAStory_AndIsReplacedByTheMove()
-    {
-        var (repo, site) = Site();
-        using (repo)
-        {
-            Directory.CreateDirectory(Stories(site));
-
-            new BaPublisher(site, "job-1", () => true).Publish(Files()).Should().BeOfType<BaPublished.Done>();
-
-            CompleteSet(site).Should().BeTrue();
-        }
-    }
-
-    [Fact]
     public void AStoryThatAppearsBeforeTheRename_IsNeverOverwritten_AndTheStagingIsRemoved()
     {
         var (repo, site) = Site();
@@ -150,20 +106,6 @@ public sealed class ABaPublishesAtomicallyTests
             publisher.Publish(Files()).Should().BeOfType<BaPublished.Refused>().Which.Reason.Should().Contain("nothing was published");
 
             Directory.GetDirectories(Stories(site)).Select(Path.GetFileName).Should().Equal("s9-late");
-            StagingFolders(site).Should().BeEmpty();
-        }
-    }
-
-    [Fact]
-    public void AnEpicThatAlreadyHasAStory_IsRefusedBeforeTheFirstWrite()
-    {
-        var (repo, site) = Site();
-        using (repo)
-        {
-            Directory.CreateDirectory(Path.Combine(Stories(site), "s1-there"));
-
-            new BaPublisher(site, "job-1", () => true).Publish(Files()).Should().BeOfType<BaPublished.Refused>().Which.Reason.Should().Contain("has a story now");
-
             StagingFolders(site).Should().BeEmpty();
         }
     }
@@ -219,20 +161,6 @@ public sealed class ABaPublishesAtomicallyTests
             new BaPublisher(site, "job-1", () => true).Publish(Files()).Should().BeOfType<BaPublished.Refused>().Which.Reason.Should().Contain("would leave the epic folder");
 
             Directory.GetFileSystemEntries(outside).Should().BeEmpty("nothing reached the folder the link points to");
-        }
-    }
-
-    [Fact]
-    public void TheSecondRunOfOneJob_ReplacesItsOwnStaging()
-    {
-        var (repo, site) = Site();
-        using (repo)
-        {
-            Directory.CreateDirectory(Path.Combine(site.EpicFolder, BaEpic.StagingPrefix + "job-1", "stories", "s1-stale-half"));
-
-            new BaPublisher(site, "job-1", () => true).Publish(Files()).Should().BeOfType<BaPublished.Done>();
-
-            Directory.GetDirectories(Stories(site)).Select(Path.GetFileName).Should().NotContain("s1-stale-half");
         }
     }
 

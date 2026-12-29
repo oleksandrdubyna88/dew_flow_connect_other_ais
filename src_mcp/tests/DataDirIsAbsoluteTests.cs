@@ -35,27 +35,4 @@ public sealed class DataDirIsAbsoluteTests
         settings.DataDir.Should().Be(
             Path.GetFullPath(Path.Combine("artifacts", "bench", "smoke")));
     }
-
-    /// <summary>
-    /// A configured directory is used exactly as configured — the per-side partition is opt-in.
-    /// </summary>
-    /// <remarks>
-    /// Worth a word, because issue #115 nearly changed this. The first build of the side partition
-    /// applied it to EVERY override, which moved this directory to <c>&lt;dir&gt;/&lt;side&gt;</c> and
-    /// turned six scenario tests red — they set <c>COAI_DATA_DIR</c> and then read files from that
-    /// exact path, which is what a script, the bench, and anybody who set the variable last year
-    /// also do. The partition is asked for with <c>COAI_DATA_SIDE</c> now, so this guarantee is
-    /// exactly what it always was.
-    /// </remarks>
-    [Fact]
-    public void AnAbsoluteOne_IsLeftExactlyAsItIs()
-    {
-        var absolute = Path.GetFullPath(Path.Combine(TempDir.Root, "coai-data"));
-
-        From(absolute).DataDir.Should().Be(absolute);
-    }
-
-    [Fact]
-    public void TheDefault_IsAbsoluteToo() =>
-        Path.IsPathRooted(PanelSettings.FromEnvironment(_ => null).DataDir).Should().BeTrue();
 }

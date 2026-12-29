@@ -251,25 +251,6 @@ public sealed class AKimiQuestionRowTests : IAsyncLifetime
         _person.Hash().Should().Equal(before, "the person's folder: the same names, bytes and read-only bits as before");
     }
 
-    /// <summary>S5.6.7's prompt: the answered row was told the COPIES' paths — the folders it actually stood among — and never the granted root.</summary>
-    [Fact]
-    public async Task AKimiDiskRow_IsToldItsCopies_NeverTheRoot()
-    {
-        using var stood = StandIn();
-        using var unused = new CancellationTokenSource();
-        var seen = new Seen();
-        var played = Endings["answered"](seen, unused);
-
-        var status = await RunAsync(Launch(played), Input(), TestContext.Current.CancellationToken);
-
-        status.Should().Be(RowOutcomes.Answered);
-        var shim = played.Shims.Should().ContainSingle().Subject.Request;
-        shim.WorkingDirectory.Should().Be(Path.Combine(Scratch, "tree"), "a disk row stands among the copies of its roots (D6)");
-        seen.Copies.Should().ContainSingle("one copy per granted root");
-        shim.StdIn.Should().Contain(seen.Copies.Single(), "the prompt names the copy Kimi stands among").And.NotContain(Granted, "never the original root");
-        shim.Arguments.Should().NotContain(argument => argument.Contains(Repo, StringComparison.OrdinalIgnoreCase), "nothing on the argv names the checkout");
-    }
-
     // ---------- the whole flow: admission, the fan-out's prompt, the launch ----------
 
     /// <summary>

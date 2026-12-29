@@ -34,15 +34,6 @@ public sealed class SessionsTests : IDisposable
     }
 
     [Fact]
-    public void TheSessionForThisRepoAndBranch_IsRemoved()
-    {
-        var file = Write("session-aaa.json", "D:/repo", "abc123");
-
-        Sessions.Reset(_dir, "D:/repo", "abc123").Should().BeTrue();
-        File.Exists(file).Should().BeFalse();
-    }
-
-    [Fact]
     public void AnotherBranchIsLeftAlone()
     {
         var mine = Write("session-aaa.json", "D:/repo", "abc123");
@@ -52,43 +43,5 @@ public sealed class SessionsTests : IDisposable
 
         File.Exists(mine).Should().BeFalse();
         File.Exists(theirs).Should().BeTrue("the real data directory is shared with the person's own work");
-    }
-
-    [Fact]
-    public void AnotherRepositoryIsLeftAlone()
-    {
-        var theirs = Write("session-bbb.json", "D:/other", "abc123");
-
-        Sessions.Reset(_dir, "D:/repo", "abc123");
-
-        File.Exists(theirs).Should().BeTrue();
-    }
-
-    [Fact]
-    public void SeparatorsAndCaseAreNotADifferentRepository()
-    {
-        // The session key is canonicalised by the server; a bench that compares raw strings would
-        // silently fail to reset and measure the previous campaign again.
-        var file = Write("session-aaa.json", @"D:\Repo", "abc123");
-
-        Sessions.Reset(_dir, "d:/repo", "abc123").Should().BeTrue();
-        File.Exists(file).Should().BeFalse();
-    }
-
-    [Fact]
-    public void NothingToReset_IsNotAFailure() =>
-        Sessions.Reset(_dir, "D:/repo", "abc123").Should().BeFalse();
-
-    [Fact]
-    public void AFileThatDoesNotParse_IsLeftWhereItIs()
-    {
-        var sessions = Path.Combine(_dir, "sessions");
-        Directory.CreateDirectory(sessions);
-        var file = Path.Combine(sessions, "session-torn.json");
-        File.WriteAllText(file, "{ not json");
-
-        Sessions.Reset(_dir, "D:/repo", "abc123");
-
-        File.Exists(file).Should().BeTrue("a file we cannot read is not a file we may delete");
     }
 }

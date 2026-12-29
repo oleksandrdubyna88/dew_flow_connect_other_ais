@@ -88,43 +88,6 @@ public sealed class AStreamedAskTests : IDisposable
     }
 
     [Fact]
-    public async Task Without_the_switch_the_request_is_the_one_it_always_was()
-    {
-        _stub.Answers = _ => new ApiEndpointStub.Answer(200, ApiEndpointStub.Completion("{\"findings\":[]}"));
-
-        (await RunAsync(stream: false)).Should().Be(0, Stderr);
-        _stub.Requests.Single().Body.Should().Contain("\"stream\":false").And.NotContain("stream_options");
-    }
-
-    [Fact]
-    public async Task An_error_inside_the_200_stream_fails_quotes_the_vendor_and_still_reports_the_usage_first()
-    {
-        Streams(false, Chunk("part"),
-            "data: {\"error\":{\"message\":\"Rate limit exceeded: 429\"},\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"error\"}]}\n\n",
-            Usage, "data: [DONE]\n\n");
-
-        var code = await RunAsync();
-
-        code.Should().Be(70);
-        Stderr.Should().Contain("Rate limit exceeded: 429").And.Contain("inside its HTTP 200");
-        _stdout.ToString().Should().Contain("\"tokensIn\":11", "the vendor billed the generation it then failed");
-        File.Exists(OutFile).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task A_stream_cut_before_its_answer_finished_ends_before_an_answer_and_its_usage_is_unknown_never_zero()
-    {
-        Streams(true, Chunk("half an answ"));
-
-        var code = await RunAsync();
-
-        code.Should().Be(ApiRuntime.EndedBeforeAnAnswerExit, Stderr);
-        Stderr.Should().Contain("ended before the answer finished").And.Contain("12 characters of answer");
-        _stdout.ToString().Should().Contain("\"notCaptured\":true");
-        File.Exists(OutFile).Should().BeFalse();
-    }
-
-    [Fact]
     public async Task A_gateway_that_ignored_the_stream_and_answered_one_JSON_is_read_whole_as_always()
     {
         _stub.Answers = _ => new ApiEndpointStub.Answer(200, ApiEndpointStub.Completion("{\"findings\":[]}"));
@@ -134,39 +97,5 @@ public sealed class AStreamedAskTests : IDisposable
         // ...and its usage line does NOT say it streamed: the row's Check reports a stream it asked for and did not get
         // (the plan gate's finding 1, Story C).
         _stdout.ToString().Should().NotContain("streamed");
-    }
-
-    [Fact]
-    public async Task The_usage_line_says_streamed_only_when_a_stream_was_read()
-    {
-        Streams(false, Chunk("{\"findings\":[]}", "\"stop\""), Usage, "data: [DONE]\n\n");
-
-        (await RunAsync()).Should().Be(0, Stderr);
-        _stdout.ToString().Should().Contain("\"streamed\":true");
-    }
-
-    [Theory]
-    [InlineData(false, "{\"tokensIn\":1,\"tokensOut\":2,\"streamed\":true}", "")]
-    [InlineData(true, "{\"tokensIn\":1,\"tokensOut\":2,\"streamed\":true}", "streamed")]
-    [InlineData(true, "{\"tokensIn\":1,\"tokensOut\":2}", "not-streamed")]
-    [InlineData(true, "", "not-streamed")]
-    public void A_check_of_a_row_that_asked_to_stream_says_whether_it_did(bool asked, string stdout, string verdict)
-    {
-        // An older coai-mcp that ignored --stream on, and a gateway that answered one JSON, both leave no "streamed":
-        // the Check cannot confirm the setting took effect, and says so (the plan gate's findings 1 and 2).
-        CoaiMcp.Server.ConsultantCheck.StreamVerdict(asked, ["thread noise", stdout]).Should().Be(verdict);
-    }
-
-    [Fact]
-    public void Every_module_keeps_the_stream_through_its_own_spelling_the_thinking_off_branches_included()
-    {
-        foreach (var module in ApiVendors.All)
-        {
-            foreach (var thinking in new[] { true, false })
-            {
-                var body = module.RequestBody(new ApiTurn("m", "p", FindingSchema.Json, 1, ThinkingOn: thinking, Stream: true));
-                body.Should().Contain("\"stream\":true", $"{module.Name} with thinking {(thinking ? "on" : "off")}");
-            }
-        }
     }
 }

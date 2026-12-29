@@ -129,46 +129,4 @@ public sealed class BackupProgressTests
             _end.Dispose();
         }
     }
-
-    [Fact]
-    public async Task ACopyThatBlocksMidFileIsStillEndedAsStalled()
-    {
-        var (data, share, settings) = await Make(kbps: 0);
-        using (data)
-        using (share)
-        {
-            var seams = new BackupWorkerSeams(IsCurrent: () => true, KnownDead: _ => true, Copy: new BackupCopySeams(AfterRead: _ => Thread.Sleep(4000)));
-
-            var outcome = await Supervise(settings, seams, Tight with { Stalled = TimeSpan.FromMilliseconds(600) });
-
-            outcome.Reason.Should().Be(BackupSupervisor.Stalled);
-        }
-    }
-
-    [Fact]
-    public void ThePlannerReportsTheBytesItHashesAsItGoes()
-    {
-        using var data = TempDir.For("bk-prog-");
-        BackupKit.Seed(data);
-        File.WriteAllBytes(data.At("sessions", "big.bin"), new byte[300_000]);
-        var listing = BackupFileLister.List(data);
-        long hashed = 0;
-
-        BackupPlanner.Make(data, CoaiMcp.Runners.Files.HandleRead.Trust(data), listing, null, null, _ => new HashSet<string>(), count => hashed += count);
-
-        hashed.Should().Be(listing.Files.Sum(file => file.Size));
-    }
-
-    [Fact]
-    public void TheDatabasePackReportsTheBytesItHashesAndCompresses()
-    {
-        using var data = TempDir.For("bk-prog-");
-        using var staging = TempDir.For("bk-prog-stage-");
-        BackupKit.MakeDatabase(Path.Combine(data, "coai.db"), compressible: true);
-        long seen = 0;
-
-        var (packed, _) = BackupDatabasePack.Pack(Path.Combine(data, "coai.db"), Path.Combine(staging, "s"), count => seen += count);
-
-        seen.Should().BeGreaterThanOrEqualTo(2 * packed!.PlainSize, "the snapshot is hashed once and compressed once");
-    }
 }

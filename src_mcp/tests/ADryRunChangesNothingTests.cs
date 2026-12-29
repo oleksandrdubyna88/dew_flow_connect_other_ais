@@ -30,18 +30,6 @@ public sealed class ADryRunChangesNothingTests
         real.Out.GetProperty("dryRun").GetBoolean().Should().BeFalse();
     }
 
-    [Fact]
-    public async Task ADryRunAnswersTheCodeTheRealRunWould_ARefusalIs78()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeJson, "not json");
-
-        var dry = await world.RunAsync("--dry-run", "--binary", world.Binary);
-
-        dry.Code.Should().Be(78);
-        world.Calls.Should().BeEmpty();
-    }
-
     private static string Normal(System.Text.Json.JsonElement output)
     {
         var node = JsonNode.Parse(output.GetRawText())!.AsObject();

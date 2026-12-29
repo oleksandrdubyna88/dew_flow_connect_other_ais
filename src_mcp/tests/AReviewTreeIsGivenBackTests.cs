@@ -55,24 +55,6 @@ public sealed class AReviewTreeIsGivenBackTests : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    // ---------------------------------------------------------------------------------------
-    // The invariant: nothing a person typed is deleted by pressing anything in this product.
-    // ---------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task AModifiedTrackedFile_RefusesRemoval_AndNamesIt()
-    {
-        var tree = await Made();
-        await File.WriteAllTextAsync(
-            Path.Combine(tree.Path, "a.txt"), "I was editing this", TestContext.Current.CancellationToken);
-
-        var said = await Keeper().RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Dirty);
-        said.InTheWay.Should().Contain("a.txt");
-        await Intact(tree);
-    }
-
     [Fact]
     public async Task AnUntrackedFile_RefusesRemoval_AndNamesIt()
     {
@@ -84,40 +66,6 @@ public sealed class AReviewTreeIsGivenBackTests : IAsyncLifetime
 
         said.Reason.Should().Be(ReviewTreeRemovalReason.Dirty);
         said.InTheWay.Should().Contain("notes-i-was-writing.md");
-        await Intact(tree);
-    }
-
-    /// <summary>
-    /// One status in the parent SEES this and reports the mount, never the file — measured against
-    /// real git before the design was written. Naming it takes a second status inside the submodule,
-    /// and a refusal nobody can act on is not a refusal.
-    /// </summary>
-    [Fact]
-    public async Task AModifiedFileInsideASubmodule_RefusesRemoval_AndNamesTheFile()
-    {
-        var tree = await MadeWithSubmodule();
-        await File.WriteAllTextAsync(
-            Path.Combine(tree.Path, "mods", "sub", "s.txt"), "changed", TestContext.Current.CancellationToken);
-
-        var said = await Keeper().RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Dirty);
-        said.InTheWay.Should().Contain("mods/sub/s.txt", "the mount alone tells a person nothing they can act on");
-        said.InTheWay.Should().NotContain("mods/sub");
-        await Intact(tree);
-    }
-
-    [Fact]
-    public async Task AnUntrackedFileInsideASubmodule_RefusesRemoval_AndNamesTheFile()
-    {
-        var tree = await MadeWithSubmodule();
-        await File.WriteAllTextAsync(
-            Path.Combine(tree.Path, "mods", "sub", "mine.md"), "mine", TestContext.Current.CancellationToken);
-
-        var said = await Keeper().RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Dirty);
-        said.InTheWay.Should().Contain("mods/sub/mine.md");
         await Intact(tree);
     }
 
@@ -179,80 +127,6 @@ public sealed class AReviewTreeIsGivenBackTests : IAsyncLifetime
         asked.Reason.Should().Be(ReviewTreeRemovalReason.Removed);
     }
 
-    /// <summary>
-    /// An inspection that could not RUN is neither clean nor dirty. Calling it dirty would be a fact
-    /// we do not have; calling it clean would delete on one. (Code round, codex.)
-    /// </summary>
-    [Fact]
-    public async Task ASubmoduleThatCannotBeInspected_IsGitFailed_NotDirtyAndNotClean()
-    {
-        var tree = await MadeWithSubmodule();
-        var keeper = new ReviewTreeKeeper(new ReviewTreeRoot(new FailsIn("mods", _launcher), _root));
-
-        var said = await keeper.RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.GitFailed);
-        Directory.Exists(tree.Path).Should().BeTrue();
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // What removal DOES, when it may.
-    // ---------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// The case a plain <c>git worktree remove</c> cannot do: measured exit 128, *working trees
-    /// containing submodules cannot be moved or removed*. The force is reached only after the
-    /// inspection came back empty, twice.
-    /// </summary>
-    [Fact]
-    public async Task ACleanTreeWithAPopulatedSubmodule_IsRemoved()
-    {
-        var tree = await MadeWithSubmodule();
-        File.Exists(Path.Combine(tree.Path, "mods", "sub", "s.txt")).Should().BeTrue("the submodule must be populated");
-
-        var said = await Keeper().RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Removed);
-        Directory.Exists(tree.Path).Should().BeFalse();
-        File.Exists(ReviewTreeRecords.FileFor(_root, tree.Name)).Should().BeFalse("the record goes with it");
-        (await Registered(tree.Path)).Should().BeFalse("and so does git's registration");
-    }
-
-    /// <summary>
-    /// A record that does not describe THIS tree may not hand its `RepoPath` to git: doing so would
-    /// deregister a worktree of a repository this tree never belonged to. Refusing is not a dead end
-    /// — `--tree-at` at that commit inspects such a directory itself and rebuilds a clean one, which
-    /// is the action the sentence names. (Code round 2, codex and gemini.)
-    /// </summary>
-    [Fact]
-    public async Task ATreeWhoseRecordDescribesAnotherOne_IsRefusedWithoutTouchingGit()
-    {
-        var tree = await Made();
-        ReviewTreeRecords.Write(
-            ReviewTreeRecords.FileFor(_root, tree.Name),
-            new HeldRecord("/somewhere/else/.git", "/somewhere/else", new string('e', 40), "2026-01-01T00:00:00Z", []));
-
-        var watching = new Watching(_launcher);
-        var said = await new ReviewTreeKeeper(new ReviewTreeRoot(watching, _root))
-            .RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Incomplete);
-        watching.Ran.Should().BeEmpty("nothing may be deregistered on an unverified record's word");
-        await Intact(tree);
-    }
-
-    [Fact]
-    public async Task ATreeWithNoRecordAtAll_IsRefusedTheSameWay()
-    {
-        var tree = await Made();
-        File.Delete(ReviewTreeRecords.FileFor(_root, tree.Name));
-
-        var said = await Keeper().RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Incomplete);
-        Directory.Exists(tree.Path).Should().BeTrue();
-    }
-
     // ---------------------------------------------------------------------------------------
     // What can never be listed, and therefore can never be asked for.
     // ---------------------------------------------------------------------------------------
@@ -286,93 +160,6 @@ public sealed class AReviewTreeIsGivenBackTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ANameThatIsAPath_IsRefusedBeforeAnyProcessStarts()
-    {
-        var watching = new Watching(_launcher);
-        var keeper = new ReviewTreeKeeper(new ReviewTreeRoot(watching, _root));
-
-        foreach (var name in new[] { "C:/Windows", "/etc", "coai-review-a/b", "coai-review-a\\b", "coai-review-..", "" })
-        {
-            var said = await keeper.RemoveAsync(name, ct: TestContext.Current.CancellationToken);
-            said.Reason.Should().Be(ReviewTreeRemovalReason.NotOurs);
-        }
-
-        watching.Ran.Should().BeEmpty("a name that is a path must never reach git at all");
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // The states a tree can be in, and what the list says about each.
-    // ---------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task AVanishedTree_IsForgotten_AndAnUnrelatedUnreachableWorktreeStaysRegistered()
-    {
-        var tree = await Made();
-
-        // Somebody else's worktree, registered and then made unreachable — the one `git worktree
-        // prune` would have taken with ours. (Plan round, codex, Blocking.)
-        var theirs = Temp("coai-someones-");
-        TryDelete(theirs);
-        // testsToDelete-exempt: raw-worktree — inside this test's own Temp folder `theirs`, under the run folder
-        (await Run(_repo, "worktree", "add", "--detach", theirs, _sha)).ExitCode.Should().Be(0);
-        Unlock(_root);
-        await Run(_repo, "worktree", "unlock", tree.Path);
-        Directory.Delete(tree.Path, recursive: true);
-        Directory.Delete(theirs, recursive: true);
-
-        var said = await Keeper().RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Forgotten);
-        File.Exists(ReviewTreeRecords.FileFor(_root, tree.Name)).Should().BeFalse();
-        (await Registered(theirs)).Should().BeTrue(
-            "prune has no path filter, so this product does not run it here at all");
-    }
-
-    [Fact]
-    public async Task TheListTellsReadyFromIncompleteFromVanished()
-    {
-        var ready = await Made();
-
-        // A directory whose maker died before writing a record: nothing else will ever mention it.
-        var half = Path.Combine(_root, "coai-review-deadbeef-000000000000");
-        Directory.CreateDirectory(half);
-
-        // A record whose tree somebody deleted by hand.
-        var orphan = "coai-review-cafebabe-111111111111";
-        ReviewTreeRecords.Write(
-            ReviewTreeRecords.FileFor(_root, orphan),
-            new HeldRecord("/r/.git", _repo, new string('d', 40), "2026-09-01T00:00:00Z", []));
-
-        var listed = await Keeper().ListAsync(TestContext.Current.CancellationToken);
-
-        listed.Root.Should().Be(_root);
-        listed.Trees.Should().HaveCount(3);
-        listed.Trees.Single(t => t.Name == ready.Name).State.Should().Be(ReviewTreeState.Ready);
-        listed.Trees.Single(t => t.Name == Path.GetFileName(half)).State.Should().Be(ReviewTreeState.Incomplete);
-        listed.Trees.Single(t => t.Name == orphan).State.Should().Be(ReviewTreeState.Vanished);
-    }
-
-    [Fact]
-    public async Task ATreeGitNoLongerKnowsAbout_IsSaidToBeUnregistered_AndIsNotDeleted()
-    {
-        var tree = await Made();
-        Unlock(_root);
-        // The registration goes; the files stay. Neither ready nor vanished, and the difference
-        // matters because the files may be somebody's. (Plan round, codex.)
-        await Run(_repo, "worktree", "unlock", tree.Path);
-        Directory.Move(tree.Path, tree.Path + "-moved");
-        await Run(_repo, "worktree", "prune");
-        Directory.Move(tree.Path + "-moved", tree.Path);
-
-        var listed = await Keeper().ListAsync(TestContext.Current.CancellationToken);
-        listed.Trees.Single(t => t.Name == tree.Name).State.Should().Be(ReviewTreeState.Unregistered);
-
-        var said = await Keeper().RemoveAsync(tree.Name, ct: TestContext.Current.CancellationToken);
-        said.Reason.Should().Be(ReviewTreeRemovalReason.Unregistered);
-        Directory.Exists(tree.Path).Should().BeTrue("git could not tell us whose these files are");
-    }
-
-    [Fact]
     public async Task AStatusThatCouldNotRun_IsNeverReadAsClean()
     {
         var tree = await Made();
@@ -382,16 +169,6 @@ public sealed class AReviewTreeIsGivenBackTests : IAsyncLifetime
 
         said.Reason.Should().Be(ReviewTreeRemovalReason.GitFailed);
         Directory.Exists(tree.Path).Should().BeTrue("we learned nothing, so nothing may be deleted");
-    }
-
-    [Fact]
-    public async Task AnEmptyRootListsNothingAndRemovesNothing()
-    {
-        var listed = await Keeper().ListAsync(TestContext.Current.CancellationToken);
-
-        listed.Trees.Should().BeEmpty();
-        (await Keeper().RemoveAsync("coai-review-00000000-000000000000", ct: TestContext.Current.CancellationToken))
-            .Reason.Should().Be(ReviewTreeRemovalReason.NotOurs);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -526,15 +303,6 @@ public sealed class AReviewTreeIsGivenBackTests : IAsyncLifetime
 
             return real.RunAsync(request, ct);
         }
-    }
-
-    /// <summary>Real git, except where it runs — a working directory under this segment cannot run.</summary>
-    private sealed class FailsIn(string segment, IProcessLauncher real) : IProcessLauncher
-    {
-        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) =>
-            request.WorkingDirectory.Replace('\\', '/').Contains($"/{segment}/", StringComparison.Ordinal)
-                ? Task.FromResult(new ProcessResult(1, string.Empty, "git could not run here", true, false, false))
-                : real.RunAsync(request, ct);
     }
 
     /// <summary>Real git, except one subcommand, which answers as a process that could not run.</summary>

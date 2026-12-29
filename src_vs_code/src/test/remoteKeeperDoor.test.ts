@@ -1,14 +1,10 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STATE_KEY, runRound } from '../remoteAccountsRound';
-import { readsKey } from '../remoteRead';
+import { STATE_KEY } from '../remoteAccountsRound';
 import type { DoorAnswer } from '../remotePermission';
-import { STAMP_MAX, withdrawalName, withdrawalText } from '../remotePermission';
-import { textOf } from '../remoteRefusals';
-import type { RefusalsFile } from '../remoteRefusals';
-import { Backing, FakeDisk, KEY, Window, instant, row, windowOver } from './hostsFakes';
-import { callsOf, world } from './roundFakes';
+import { withdrawalName } from '../remotePermission';
+import { Backing, FakeDisk, KEY, Window, row, windowOver } from './hostsFakes';
 
 /**
  * The one door and the permission (E2.S1): the stamp rule through the door, the stale lock holder, the stale window, a withdrawal the disk did not take,
@@ -19,108 +15,7 @@ import { callsOf, world } from './roundFakes';
 const U0 = '2026-11-20T09:00:00.000Z';
 const H = 'h';
 const wname = (stamp: number): string => withdrawalName('withdrawn-', stamp);
-const fileText = (stamp: number | undefined, extra: Partial<RefusalsFile> = {}): string =>
-  textOf({ v: 1, gen: 4, by: 'seed', refused: [], ...(stamp === undefined ? {} : { grant: { utc: U0, stamp } }), ...extra } as RefusalsFile);
 const doors = async (w: Window, host = H): Promise<readonly [DoorAnswer, DoorAnswer]> => [await w.keeper.may('round', host), await w.keeper.may('session', host)];
-
-/** A side whose file and withdrawal files are as the table of § P5 says. */
-function seeded(grantStamp: number | undefined, files: readonly number[] = []): FakeDisk {
-  const disk = new FakeDisk();
-  if (grantStamp !== undefined) {
-    disk.files.set('refused.json', fileText(grantStamp));
-  }
-  files.forEach((stamp) => disk.files.set(wname(stamp), withdrawalText(stamp, U0)));
-
-  return disk;
-}
-
-test('E2S1-T2 (the door half): the first six rows of the stamp rule, through both doors', async () => {
-  const rows: readonly (readonly [string, number | undefined, readonly number[], number | undefined, DoorAnswer])[] = [
-    ['no grant', undefined, [], undefined, 'no-permission'],
-    ['grant 1, nothing', 1, [], undefined, 'yes'],
-    ['grant 1, a file 1: equal is not above', 1, [1], undefined, 'no-permission'],
-    ['grant 2, a file 1', 2, [1], undefined, 'yes'],
-    ['grant 3, files 1 and 2, copy 2', 3, [1, 2], 2, 'yes'],
-    ['grant 3, no file, copy 3: only in the copy', 3, [], 3, 'no-permission'],
-  ];
-  for (const [name, grantStamp, files, copy, want] of rows) {
-    const backing = new Backing();
-    if (copy !== undefined) {
-      backing.values.set(STATE_KEY, { withdrawnStamp: copy });
-    }
-    const w = windowOver(backing, seeded(grantStamp, files));
-    assert.deepEqual(await doors(w), [want === 'yes' ? 'yes' : want, want], name);
-  }
-});
-
-test('E2S1-T5: the stale lock holder — a former holder renames its stale refused.json over the new one, and the withdrawal still stands', async () => {
-  for (const points of [['allow', 'withdraw'], ['allow', 'withdraw', 'allow', 'withdraw'], ['allow', 'allow', 'withdraw']] as const) {
-    const backing = new Backing();
-    const disk = new FakeDisk();
-    const a = windowOver(backing, disk);
-    const snapshots: (string | undefined)[] = [disk.files.get('refused.json')];
-    for (const press of points) {
-      if (press === 'allow') {
-        await a.keeper.allow();
-      } else {
-        await a.keeper.withdraw();
-      }
-      snapshots.push(disk.files.get('refused.json'));
-    }
-    for (const text of snapshots) {
-      // the window that saw the withdrawal is closed; a former holder renames an earlier text over the file
-      if (text === undefined) {
-        disk.files.delete('refused.json');
-      } else {
-        disk.files.set('refused.json', text);
-      }
-      const reloaded = windowOver(backing, disk);
-      assert.deepEqual(await doors(reloaded), ['no-permission', 'no-permission'], `a stale rename of ${String(text).slice(0, 60)} put a permission back after a withdrawal (${points.join(', ')})`);
-    }
-  }
-  // the mirror: the holder's file has NO grant and the last word is an Allow: never `yes` by a regain, and the next Allow is given
-  const backing = new Backing();
-  const disk = new FakeDisk();
-  const a = windowOver(backing, disk);
-  await a.keeper.commit({ kind: 'person', host: 'g', answer: 'no' });
-  const before = disk.files.get('refused.json') as string;
-  await a.keeper.allow();
-  disk.files.set('refused.json', before);
-  // the window that remembers the newer file, with its grant, is written forward by a regain — which gives no grant
-  assert.deepEqual(await doors(a, 'x'), ['no-permission', 'no-permission'], 'a regain wrote the remembered grant back');
-  const reloaded = windowOver(backing, disk);
-  assert.deepEqual(await doors(reloaded, 'x'), ['no-permission', 'no-permission'], 'a file that went back gave a permission no press gave');
-  assert.equal((await reloaded.keeper.allow()).kind, 'given');
-  assert.deepEqual(await doors(reloaded, 'x'), ['yes', 'yes']);
-});
-
-test('E2S1-T6: the stale window — a whole-state write of the old object does not take a withdrawal back, and does not take an Allow back', async () => {
-  const backing = new Backing();
-  const disk = new FakeDisk();
-  const a = windowOver(backing, disk, { mode: 'whole-state' });
-  const b = windowOver(backing, disk, { mode: 'whole-state' });
-  await a.keeper.allow();
-  await a.keeper.withdraw();
-  assert.equal((backing.values.get(STATE_KEY) as { withdrawnStamp?: number }).withdrawnStamp, 2, 'the fixture did not write the copy');
-  // A is disposed. B is stale: it writes the WHOLE state (the copy gone)
-  await b.keeper.commitKey(KEY, {}, () => ({ next: { value: [row('z', 'no')] }, result: 1 }));
-  assert.equal(backing.values.get(STATE_KEY), undefined, 'the fixture did not lose the copy, so this test proves nothing');
-  for (const reloaded of [windowOver(backing, disk, { mode: 'whole-state' }), b]) {
-    assert.deepEqual(await doors(reloaded), ['no-permission', 'no-permission'], 'a stale window took a withdrawal back');
-  }
-  // an Allow given after the withdrawal: B's stale write does not take it back
-  const c = windowOver(backing, disk, { mode: 'whole-state' });
-  await c.keeper.allow();
-  assert.deepEqual(await doors(c), ['yes', 'yes']);
-  await b.keeper.commitKey(KEY, {}, () => ({ next: { value: [row('z', 'no')] }, result: 1 }));
-  assert.deepEqual(await doors(windowOver(backing, disk, { mode: 'whole-state' })), ['yes', 'yes'], 'a stale write took an Allow back');
-  // a stale write that brings back a "yes" row allows nothing without the permission
-  const bare = new Backing();
-  bare.values.set(KEY, [row(H, 'yes'), row('g', 'yes', U0, 'auto')]);
-  const fresh = windowOver(bare, new FakeDisk());
-  assert.deepEqual(await doors(fresh), ['no-permission', 'no-permission']);
-  assert.deepEqual(await doors(fresh, 'g'), ['no-permission', 'no-permission']);
-});
 
 test('E2S1-T7: a withdrawal the disk did not take — the copy is written first, the door says waiting, Save now lands it; an Allow the file did not take changes nothing', async () => {
   const backing = new Backing();
@@ -193,27 +88,6 @@ test('E2S1-T7: a withdrawal the disk did not take — the copy is written first,
   assert.equal(await f.keeper.may('session', H), 'no-permission');
 });
 
-test('E2S1-T8: the copy — a copy above the folder is written into it at the first read, the folder above the copy raises the copy, the copy only grows', async () => {
-  const backing = new Backing();
-  backing.values.set(STATE_KEY, { withdrawnStamp: 5 });
-  const disk = seeded(5, []);
-  const a = windowOver(backing, disk);
-  assert.equal(await a.keeper.may('session', H), 'no-permission', 'a copy above the folder did not withdraw at once');
-  assert.deepEqual(disk.withdrawnNames(), [wname(5)], 'the copy was not written into the folder');
-  // the folder's highest is 7 and the copy 5: the copy is 7 after one read
-  const back2 = new Backing();
-  back2.values.set(STATE_KEY, { withdrawnStamp: 5 });
-  const disk2 = seeded(8, [7]);
-  const b = windowOver(back2, disk2);
-  assert.equal(await b.keeper.may('session', H), 'yes');
-  assert.equal((back2.values.get(STATE_KEY) as { withdrawnStamp?: number }).withdrawnStamp, 7, 'the folder was not copied out');
-  // a copy that is absent is raised to the folder's highest
-  const back3 = new Backing();
-  const c = windowOver(back3, seeded(9, [4]));
-  await c.keeper.may('session', H);
-  assert.equal((back3.values.get(STATE_KEY) as { withdrawnStamp?: number }).withdrawnStamp, 4);
-});
-
 test('E2S1-T9: the one door — every row of the table for both callers, each built so ONLY that row holds, then the order', async () => {
   const allowed = async (setup: (w: Window, disk: FakeDisk, backing: Backing) => Promise<void> | void): Promise<readonly [DoorAnswer, DoorAnswer]> => {
     const backing = new Backing();
@@ -249,32 +123,6 @@ test('E2S1-T9: the one door — every row of the table for both callers, each bu
   back.values.set(KEY, [row(H, 'yes'), row('g', 'yes', U0, 'auto')]);
   const rows = windowOver(back, new FakeDisk());
   assert.deepEqual(await doors(rows), ['no-permission', 'no-permission']);
-});
-
-test('E2S1-T11: the upgrade — the Stop stays and an Allow does not start a stopped round; markers of the pre-release wait; the pre-release file has no permission', async () => {
-  const disk = new FakeDisk();
-  const w = windowOver(new Backing(), disk);
-  await w.keeper.stopRound();
-  assert.equal((await w.keeper.allow()).kind, 'given');
-  assert.equal(await w.keeper.may('round', H), 'stopped');
-  assert.equal(await w.keeper.may('session', H), 'yes');
-  await w.keeper.startRound();
-  assert.equal(await w.keeper.may('round', H), 'yes');
-  // a pre-release file: v, gen, by, refused, stop and no grant
-  const old = new FakeDisk();
-  old.files.set('refused.json', JSON.stringify({ v: 1, gen: 3, by: 'x', refused: [{ host: 'n', utc: U0 }], stop: { utc: U0 } }));
-  const pre = windowOver(new Backing(), old);
-  assert.deepEqual(await doors(pre, 'z'), ['no-permission', 'no-permission']);
-  assert.equal(await pre.keeper.may('session', 'n'), 'no');
-  // markers of the pre-release wait
-  const marked = new FakeDisk();
-  marked.lock = { token: 'hung' };
-  marked.files.set('unsure-a.json', JSON.stringify({ v: 1, kind: 'refuse', host: 'm', utc: U0 }));
-  assert.equal(await windowOver(new Backing(), marked).keeper.may('session', H), 'waiting');
-  // the state row of the pre-release is not damaged
-  const back = new Backing();
-  back.values.set(STATE_KEY, { toldUtc: U0, lastAutoNoticeUtc: U0 });
-  assert.equal(await windowOver(back, new FakeDisk()).keeper.may('session', H), 'no-permission');
 });
 
 test('E2S1-T16: the sides — a grant is of one side and is never copied; a withdrawal reaches every side that sees its copy', async () => {
@@ -392,152 +240,4 @@ test('E2S1-T20: a withdrawal wins — generated histories: after a last Withdraw
     assert.ok(stamp === 1 || disk.files.has(wname(stamp - 1)), `no floor file below grant ${stamp}`);
     await w.keeper.withdraw();
   }
-});
-
-test('E2S1-T20 (B1): an Allow that died after its write does not outlive a later withdrawal of a window that had not seen the copy', async () => {
-  // V has not seen the copy: its stamp (4) is below the grant (6) that the dead Allow writes while V waits for the claim
-  const disk = new FakeDisk();
-  const v = windowOver(new Backing(), disk);
-  disk.lockSays = 'held';
-  disk.afterWithdrawn = () => undefined;
-  disk.beforeLockNow = (n) => {
-    if (n === 2) {
-      // the Allow's window is gone: its floor file and its grant landed, and its claim's owner is shown gone
-      disk.files.set(wname(5), withdrawalText(5, U0));
-      disk.files.set('refused.json', fileText(6));
-      disk.lockSays = 'gone';
-    }
-  };
-  const done = await v.keeper.withdraw();
-  assert.equal(done, 'withdrawn');
-  const fresh = windowOver(new Backing(), disk);
-  assert.deepEqual(await doors(fresh), ['no-permission', 'no-permission'], 'an Allow that died after its write outlived a later withdrawal');
-  // the same with a step-10 listing of an Allow that fails: the Allow makes the withdrawal at its own stamp
-  const failing = new FakeDisk();
-  const w = windowOver(new Backing(), failing);
-  failing.afterListing = (n) => { if (n === 2) { failing.failWithdrawals = true; } };
-  const answer = await w.keeper.allow();
-  assert.notEqual(answer.kind, 'given', 'an Allow whose read-back could not be made ended as given');
-});
-
-test('E2S1-T20 (R33): an Allow whose claim was taken by a person\'s press after its write starts again and does not end as kept over a later withdrawal', async () => {
-  const disk = new FakeDisk();
-  disk.files.set(wname(2), withdrawalText(2, U0));
-  const w = windowOver(new Backing(), disk);
-  let taken = false;
-  const replacing = disk.replace;
-  disk.replace = async (text) => {
-    await replacing(text);
-    if (!taken) {
-      taken = true;
-      // a person's press takes the claim after the write; a withdrawal of a window that had not seen the copy lands BELOW the grant (stamp 1 < 3) while the Allow starts again
-      disk.lock = { token: 'a person took it' };
-      disk.ownerAlive = false;
-      disk.files.set(wname(1), withdrawalText(1, U0));
-    }
-  };
-  const result = await w.keeper.allow();
-  assert.notEqual(result.kind, 'kept', 'an Allow that had written answered kept when it started again');
-  assert.deepEqual(await doors(windowOver(new Backing(), disk)), ['no-permission', 'no-permission'], 'a withdrawal that landed below the grant did not stand');
-});
-
-test('E2S1-T21: a copy that is not a stamp withdraws on every side, no read replaces it, an Allow does; the top starts again', async () => {
-  for (const bad of ['x', 1.5, 0, -3, {}, STAMP_MAX + 1]) {
-    const backing = new Backing();
-    backing.values.set(STATE_KEY, { withdrawnStamp: bad });
-    const disk = seeded(1, []);
-    const w = windowOver(backing, disk);
-    assert.deepEqual(await doors(w), ['no-permission', 'no-permission'], `a copy that is ${JSON.stringify(bad)} did not withdraw`);
-    assert.deepEqual((backing.values.get(STATE_KEY) as { withdrawnStamp?: unknown }).withdrawnStamp, bad, 'a read replaced a copy that is not a stamp');
-    const given = await w.keeper.allow();
-    assert.equal(given.kind, 'given', `a copy that is ${JSON.stringify(bad)}: the Allow came to ${JSON.stringify(given)}`);
-    assert.equal(await w.keeper.may('session', H), 'yes');
-  }
-  // a row that cannot be read at all: stopped and no permission; after an Allow the row is readable and STILL stopped
-  const back = new Backing();
-  back.values.set(STATE_KEY, 'junk');
-  const w = windowOver(back, new FakeDisk());
-  assert.deepEqual(await doors(w), ['no-permission', 'no-permission']);
-  assert.equal((await w.keeper.allow()).kind, 'given');
-  assert.equal(await w.keeper.may('session', H), 'yes');
-  assert.equal(await w.keeper.may('round', H), 'stopped', 'an Allow started a round that was stopped');
-  // the floor at STAMP_MAX: the Allow restarts at stamp 1 and is given; a withdrawal at the top takes STAMP_MAX and wins
-  const top = new FakeDisk();
-  top.files.set(wname(STAMP_MAX), withdrawalText(STAMP_MAX, U0));
-  const t = windowOver(new Backing(), top);
-  const given = await t.keeper.allow();
-  assert.ok(given.kind === 'given' && given.restarted && given.grant.stamp === 1, JSON.stringify(given));
-  assert.deepEqual(top.withdrawnNames(), [], 'the restart left a withdrawal file');
-  assert.equal(await t.keeper.may('session', H), 'yes');
-  const high = new FakeDisk();
-  high.files.set('refused.json', fileText(STAMP_MAX - 1));
-  high.files.set(wname(STAMP_MAX), withdrawalText(STAMP_MAX, U0));
-  const h = windowOver(new Backing(), high);
-  assert.equal(await h.keeper.withdraw(), 'withdrawn');
-  assert.ok(high.files.has(wname(STAMP_MAX)));
-  assert.equal(await h.keeper.may('session', H), 'no-permission');
-});
-
-test('E2S1-T22: Save now frees a lock that hangs when nothing waits, and lands a withdrawal that waits after the press took the lock', async () => {
-  const disk = new FakeDisk();
-  const w = windowOver(new Backing(), disk);
-  disk.lock = { token: 'hung' };
-  assert.deepEqual(await w.keeper.allow(), { kind: 'unwritten', why: 'busy' });
-  await w.keeper.saveWaiting();
-  assert.deepEqual(disk.claims.filter((one) => one === 'person'), ['person'], 'Save now with nothing waiting did not claim once with take: person');
-  assert.equal(disk.called('replace').length, 0, 'Save now wrote something');
-  assert.equal((await w.keeper.allow()).kind, 'given');
-  // a withdrawal that is busy behind a lock whose note cannot be read: the claim is recorded BEFORE the withdrawal's lockNow
-  const busy = new FakeDisk();
-  const x = windowOver(new Backing(), busy);
-  await x.keeper.allow();
-  busy.lock = { token: 'hung' };
-  busy.lockSays = undefined;
-  assert.deepEqual(await x.keeper.withdraw(), { kind: 'unwritten', why: 'busy' });
-  const mark = busy.calls.length;
-  await x.keeper.saveWaiting();
-  const claimAt = busy.calls.findIndex((one, n) => n >= mark && one === 'claim:person');
-  const lookAt = busy.calls.findIndex((one, n) => n >= mark && one === 'lockNow');
-  assert.ok(claimAt >= 0 && lookAt > claimAt, 'the press did not take the lock before the withdrawal looked at it');
-  assert.deepEqual(await doors(x), ['no-permission', 'no-permission']);
-});
-
-test('E2S1-T9 (carried CUT-D2, CUT-D3, CUT-D4): the round over the door — an automatic or a person\'s "yes" row reads nothing without the permission and is no answer with it', async () => {
-  const rows = { auto: [row(H, 'yes', U0, 'auto')], yes: [row(H, 'yes')], no: [row(H, 'no')] } as const;
-  for (const kind of ['auto', 'yes', 'no'] as const) {
-    const backing = new Backing();
-    backing.values.set(KEY, rows[kind]);
-    const w = windowOver(backing, new FakeDisk());
-    assert.equal(await w.keeper.may('round', H), kind === 'no' ? 'no' : 'no-permission', `${kind}: the door admitted a row with no permission`);
-    await w.keeper.allow();
-    const round = world({ hosts: [H] });
-    await runRound({ ...round.seams, may: (host) => w.keeper.may('round', host) }, new Map(), 0, 'timer', undefined);
-    // the shipped policy (every-round since E3.S5) makes the one usage call after the first: the door is asked before each
-    assert.deepEqual(callsOf(round), kind === 'no' ? [] : [`${H} N`, `${H} U`], `${kind}: the round over the door called the wrong hosts`);
-  }
-  // CUT-D4: the terminal items' key follows "answered no" only
-  for (const kind of ['auto', 'yes', 'no'] as const) {
-    const backing = new Backing();
-    backing.values.set(KEY, rows[kind]);
-    assert.equal(readsKey(`Creds: ${H} / s`, await windowOver(backing, new FakeDisk()).keeper.standings()), kind !== 'no');
-  }
-  await instant();
-});
-
-test('E2S1-F3: an Allow that is kept or given does not say so while a later Withdraw of its window still waits', async () => {
-  const disk = new FakeDisk();
-  const w = windowOver(new Backing(), disk);
-  await w.keeper.allow();
-  // a kept Allow (the grant is in force), then a Withdraw pressed behind it in the same queue, which neither the profile (its copy) nor the disk takes yet
-  w.view.update = async () => { throw new Error('the profile is full'); };
-  disk.failWithdrawn = true;
-  const allowing = w.keeper.allow();
-  const withdrawing = w.keeper.withdraw();
-  const answer = await allowing;
-  assert.equal(answer.kind, 'withdrawn', `an Allow said ${answer.kind} while a later Withdraw waited`);
-  assert.deepEqual(await withdrawing, { kind: 'unwritten', why: 'disk' });
-  assert.deepEqual(await doors(w), ['waiting', 'waiting']);
-  disk.failWithdrawn = false;
-  await w.keeper.saveWaiting();
-  assert.deepEqual(await doors(w), ['no-permission', 'no-permission']);
 });

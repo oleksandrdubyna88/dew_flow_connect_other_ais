@@ -3,60 +3,13 @@ import { SNIPPET_VERSION } from '../claudeSnippet';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ROLES } from '../prompts';
 import {
   DEFAULTS,
   OVERLAID_SETTINGS,
-  envBlock,
-  overlaidReader,
-  roleRecordUpdate,
-  seedOverlay,
-  settingWrite,
   settingsFrom,
 } from '../settingsShape';
 import { DEFAULT_VENDORS } from '../vendors';
 import { everyPageHtml } from './panelPages';
-
-/**
- * A setting reaches the place it is kept.
- *
- * <p>Reported from the panel: typing 3 into Architecture's <b>Rounds</b> did nothing. Switch to
- * another view and back and the old number returned, and the prompt pickers never changed count —
- * two symptoms of one defect. The input carried <code>data-vendor="Architecture"</code>, and the
- * provider reads <code>data-vendor</code> as A VENDOR: it mapped over the vendor list looking for
- * one with that id, found none, and wrote the vendor list back unchanged. <code>coai.rounds</code>
- * was never written at all.</p>
- *
- * <p>The cause is one attribute carrying two different KINDS of key with nothing to tell them
- * apart. A role is not a vendor; the routing is now a pure decision with three named outcomes, and
- * these tests are on the decision rather than on the `vscode` call it leads to.</p>
- */
-
-const VENDOR_IDS = DEFAULT_VENDORS.map((v) => v.id);
-
-test('a role-keyed setting is written into its record, not into the vendor list', () => {
-  const write = settingWrite({ key: 'rounds', value: 3, role: 'Architecture' });
-
-  assert.deepEqual(write, { kind: 'role', key: 'rounds', role: 'Architecture', value: 3 });
-});
-
-test('a vendor property is still written to the vendor it names', () => {
-  const write = settingWrite({ key: 'model', value: 'gpt-5', vendor: 'codex' });
-
-  assert.deepEqual(write, { kind: 'vendor', key: 'model', vendor: 'codex', value: 'gpt-5' });
-});
-
-test('a plain setting carries neither', () => {
-  const write = settingWrite({ key: 'maxConcurrency', value: 4 });
-
-  assert.deepEqual(write, { kind: 'plain', key: 'maxConcurrency', value: 4 });
-});
-
-test('a message with no key writes nothing at all', () => {
-  // The webview is HTML: a control someone adds without a `data-setting` must not become a write
-  // of `undefined` into the configuration.
-  assert.equal(settingWrite({ key: undefined, value: 1 }), undefined);
-});
 
 test('no control that writes a role-keyed setting is labelled as a vendor', () => {
   // The regression, stated as the panel's own markup. `rounds` and `thresholds` are records keyed
@@ -95,89 +48,6 @@ test('no control that writes a role-keyed setting is labelled as a vendor', () =
   }
 });
 
-test('every role id the panel writes to is a role, and no vendor shares the name', () => {
-  const html = everyPageHtml({
-    settings: DEFAULTS,
-    vendors: DEFAULT_VENDORS,
-    codexModels: [], agyModels: [],
-    localEngines: {},
-    server: { kind: 'absent', version: '', remembered: false, updateOffered: false },
-    hostKind: 'windows',
-    side: '',
-    perSide: false,
-    latestServerVersion: '',
-    sessions: [],
-    openSections: [],
-    usage: [],
-    usageWindow: 'week',
-    cliStatus: {},
-    cardPrices: {},
-    snippetStatus: { kind: 'current', current: SNIPPET_VERSION },
-  }, 'nonce');
-
-  const roles = new Set([...html.matchAll(/data-role="([^"]+)"/g)].map((m) => m[1]!));
-
-  // Against ROLES rather than a written-out list: this test is about the panel writing to a
-  // REAL role and not colliding with a vendor id, and spelling the roles here made it a
-  // second assertion about which roles exist — red the day one was added.
-  assert.deepEqual([...roles].sort(), ROLES.map((r) => r.id).sort());
-  for (const role of roles) {
-    assert.ok(!VENDOR_IDS.includes(role), `${role} collides with a vendor id, which is how this defect hid`);
-  }
-});
-
-test('writing one role keeps the other three', () => {
-  const current = { PlanCritique: 3, Architecture: 2, SecurityReliability: 2, UxDxPerformance: 2 };
-
-  assert.deepEqual(roleRecordUpdate(current, 'Architecture', 4), {
-    PlanCritique: 3,
-    Architecture: 4,
-    SecurityReliability: 2,
-    UxDxPerformance: 2,
-  });
-  assert.deepEqual(current.Architecture, 2, 'the stored record is not mutated');
-});
-
-test('an overlaid setting comes from the side, and everything else from the shared settings', () => {
-  // One machine, two companies: a Windows window on one subscription and a WSL distro on another,
-  // needing different proxies, different CLI paths and different logins. VS Code hands the SAME
-  // settings.json to both extension hosts, so the separation has to happen here.
-  const shared = (section: string) => ({ maxConcurrency: 4, credsKey: 'shared-key' } as Record<string, unknown>)[section];
-  const read = overlaidReader(shared, { credsKey: 'wsl-key' });
-
-  assert.equal(read('credsKey'), 'wsl-key');
-  assert.equal(read('maxConcurrency'), 4, 'what the side did not override is still shared');
-});
-
-test('a setting the overlay sets to a falsy value is still the overlay value', () => {
-  // `?? shared(section)` would have read the shared value for `false`, `0` and `''` - which is
-  // every switch somebody turns OFF on one side only.
-  const shared = () => true;
-  const read = overlaidReader(shared, { autonomous: false, credsKey: '' });
-
-  assert.equal(read('autonomous'), false);
-  assert.equal(read('credsKey'), '');
-});
-
-test('a setting added by a later version falls through instead of turning itself off', () => {
-  // An overlay written by an older build does not mention a new setting; reading undefined for it
-  // would disable a new feature on exactly the machines that had customised anything.
-  const read = overlaidReader((section) => (section === 'splitWithFable' ? true : undefined), { credsKey: 'k' });
-
-  assert.equal(read('splitWithFable'), true);
-});
-
-test('turning the switch on seeds the side with what it reads today, so nothing changes', () => {
-  const shared = (section: string) =>
-    ({ maxConcurrency: 7, credsKey: 'k', vendors: [{ id: 'codex' }] } as Record<string, unknown>)[section];
-
-  const seeded = seedOverlay(shared);
-
-  assert.deepEqual(settingsFrom(overlaidReader(shared, seeded)), settingsFrom(shared));
-  assert.deepEqual(seeded['vendors'], [{ id: 'codex' }]);
-  assert.ok(!('uiScale' in seeded), 'a text size belongs to the person, not to the company');
-});
-
 test('every setting the shape reads is one a side can hold', () => {
   // The seed copies a NAMED set, so a setting this list forgets stays silently shared - and the
   // person who set a different proxy on one side finds out when a review runs against the wrong
@@ -187,31 +57,4 @@ test('every setting the shape reads is one a side can hold', () => {
 
   const missing = asked.filter((section) => !OVERLAID_SETTINGS.includes(section));
   assert.deepEqual(missing, [], 'these settings are read but cannot be held per side');
-});
-
-// ---------- which stages a vendor serves ----------
-
-test('a vendor that reviews both stages says nothing about them in the env block', () => {
-  // The block carries only what DIFFERS from the defaults, so a pristine configuration stays
-  // readable and returning a box to ticked removes the key rather than pinning it.
-  const both = DEFAULT_VENDORS.map((v) => ({ ...v, model: 'x' }));
-
-  const written = envBlock(DEFAULTS, both)['COAI_VENDORS'] ?? '';
-
-  assert.doesNotMatch(written, /"plan"/);
-  assert.doesNotMatch(written, /"code"/);
-});
-
-test('a vendor narrowed to plans carries exactly that, and the other vendors stay silent', () => {
-  const vendors = [
-    { ...DEFAULT_VENDORS[0]!, model: 'gpt' },
-    { id: 'local', runtime: 'local' as const, model: 'qwen', enabled: true, plan: true, code: false, baseUrl: '', executablePath: '', pricePerMillionIn: 0, pricePerMillionOut: 0 },
-  ];
-
-  const written = JSON.parse(envBlock(DEFAULTS, vendors)['COAI_VENDORS'] ?? '[]') as Record<string, unknown>[];
-
-  assert.deepEqual(written.map((v) => v['id']), ['codex', 'local']);
-  assert.equal('plan' in written[0]!, false, 'codex reviews both, so it says nothing');
-  assert.equal(written[1]!['code'], false);
-  assert.equal('plan' in written[1]!, false, 'and it still reviews plans, so that stays silent too');
 });

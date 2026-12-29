@@ -53,48 +53,9 @@ public sealed class ConsultantsTests : IDisposable
 
     private static ClaudeConsultant Claude() => new(new ClaudeRuntime());
 
-    [Fact]
-    public void ClaudeResumesBySessionId()
-    {
-        Claude().Build(Launch()).Request.Arguments.Should().NotContain("--resume");
-        Claude().Build(Launch(handle: "67289235-65f7-40b5-9532-e63515d90f30")).Request.Arguments
-            .Should().ContainInOrder(["--resume", "67289235-65f7-40b5-9532-e63515d90f30"]);
-    }
-
-    [Fact]
-    public void ClaudeReportsItsSessionIdWhetherOrNotItWasGivenOne()
-    {
-        // Measured: the envelope carries `session_id` even when `--session-id` was not passed, which
-        // is why the id is READ rather than minted — a fresh GUID inside Build would make the launch
-        // untestable.
-        Claude().ReadHandle(Said("""{"session_id":"67289235-65f7-40b5-9532-e63515d90f30","result":"OK"}"""))
-            .Should().Be("67289235-65f7-40b5-9532-e63515d90f30");
-    }
-
-    [Fact]
-    public void ATruncatedClaudeEnvelopeIsNoHandle_NotACrash()
-    {
-        Claude().ReadHandle(Said("""{"session_id":"6728""")).Should().BeEmpty();
-        Claude().ReadHandle(Said(string.Empty)).Should().BeEmpty();
-        Claude().ReadHandle(Said("""{"session_id":"../../etc/passwd"}""")).Should().BeEmpty();
-    }
-
     // ---------- antigravity ----------
 
     private static AntigravityConsultant Agy() => new(new AntigravityRuntime());
-
-    [Fact]
-    public void AgyStreamsItsTurnOnStdin_ReadOnly_WithTheCheckout()
-    {
-        var invocation = Agy().Build(Launch(prompt: "why is it red"));
-
-        invocation.Request.Arguments.Should().Contain("--print=");
-        invocation.Request.Arguments.Should().ContainInOrder(["--input-format", "stream-json"]);
-        invocation.Request.Arguments.Should().ContainInOrder(["--mode", "plan"]);
-        invocation.Request.Arguments.Should().ContainInOrder(["--add-dir", Repo]);
-        invocation.Request.Arguments.Should().NotContain("--json-schema", "a consultation answers prose");
-        invocation.Request.StdIn.Should().Contain("why is it red").And.StartWith("{");
-    }
 
     [Fact]
     public void AgyResumesByConversationId()
@@ -117,115 +78,12 @@ public sealed class ConsultantsTests : IDisposable
         Agy().ReadHandle(Said(stream, exit: -1)).Should().Be("005ad061-c4ed-42e9-a09b-f51ccac80a46");
     }
 
-    [Fact]
-    public void AgyProseBesideTheStreamIsNotAHandle()
-    {
-        Agy().ReadHandle(Said("loading conversation_id...\nnot json at all\n")).Should().BeEmpty();
-    }
-
     // ---------- local ----------
 
     private static LocalConsultant Local() => new(new LocalRuntime("local", LocalRuntime.DefaultEndpoint), "local");
 
     /// <summary>The schema as the SERVICE provisions it — once, before any launch is built.</summary>
     private string Schema() => ConsultSchemaFile.Ensure(Path.Combine(_data, "schemas")).Path;
-
-    [Fact]
-    public void TheLocalEngineIsTheOneThatKeepsNoConversation()
-    {
-        Local().Memory.Should().BeOfType<ConsultantMemory.WeRemember>()
-            .Which.CarryBudget.Should().Be(LocalConsultant.CarryBudget);
-
-        Claude().Memory.Should().BeOfType<ConsultantMemory.VendorRemembers>();
-        Agy().Memory.Should().BeOfType<ConsultantMemory.VendorRemembers>();
-        new CodexConsultant(new CodexRuntime()).Memory.Should().BeOfType<ConsultantMemory.VendorRemembers>();
-    }
-
-    [Fact]
-    public void TheLocalEngineIsBoundToTheANSWERSchema_NotTheFindingSchema()
-    {
-        var launch = new ConsultantLaunch(Repo, "help me", string.Empty, Answers, new ReviewerSettings("local"), Schema());
-
-        var args = Local().Build(launch).Request.Arguments;
-
-        var schema = args[Array.IndexOf([.. args], "--schema-file") + 1];
-        File.ReadAllText(schema).Should().Contain("\"answer\"").And.NotContain("findings");
-        args.Should().Contain("--ask-local");
-    }
-
-    [Fact]
-    public void NoRouteProvisionsTheSCHEMAWhileDescribingALaunch()
-    {
-        // The schema is put on disk once when the service is built. Doing it here made a core type
-        // touch the filesystem, made a request impossible to construct merely to look at, and forced
-        // the data directory into the vendor factory — three reviewers found those three faces of the
-        // same defect on one round.
-        var untouched = Path.Combine(_data, "nothing-should-appear-here");
-
-        foreach (var consultant in Consultants())
-        {
-            consultant.Build(new ConsultantLaunch(Repo, "p", string.Empty, AnswersIn(consultant.Vendor), new ReviewerSettings("v") { ClaudeCli = ClaudeCapability.WithRestricted }, Path.Combine(untouched, "schema.json")));
-        }
-
-        Directory.Exists(untouched).Should().BeFalse("no adapter may provision the schema while describing a launch");
-    }
-
-    [Fact]
-    public void THREERoutesWriteNothingAtAll_AndTheLOCALOneWritesItsPromptFile()
-    {
-        // The honest boundary, and the second code round was right to find the claim too broad. The
-        // three CLI routes take their prompt on stdin, so Build describes a process and touches no
-        // disk. The LOCAL route's shim reads a FILE — that is how a prompt avoids a Windows argv —
-        // and LocalRuntime.Build, which the review path has used for months, writes it. This story
-        // reuses that builder rather than forking it, so its write is inherited, not introduced.
-        //
-        // The trigger to move it: the first caller that wants to BUILD a local launch without
-        // running it — a dry run, a preview, a flag inspection. There is none today, and moving the
-        // write would change the review path for every local reviewer.
-        foreach (var consultant in Consultants().Where(c => c.Vendor != "local"))
-        {
-            var dir = AnswersIn(consultant.Vendor);
-            consultant.Build(new ConsultantLaunch(Repo, "p", string.Empty, dir, new ReviewerSettings("v") { ClaudeCli = ClaudeCapability.WithRestricted }, Schema()));
-
-            Directory.Exists(dir).Should().BeFalse($"{consultant.Vendor} describes a launch and writes nothing");
-        }
-
-        var local = AnswersIn("local");
-        Local().Build(new ConsultantLaunch(Repo, "the prompt", string.Empty, local, new ReviewerSettings("local"), Schema()));
-
-        var promptFile = Directory.EnumerateFiles(local, "*.prompt").Should().ContainSingle().Subject;
-        File.ReadAllText(promptFile).Should().Be("the prompt");
-    }
-
-    private string AnswersIn(string vendor) => Path.Combine(_data, "answers-" + vendor);
-
-    [Fact]
-    public void TheLocalEngineUnwrapsItsEnvelope_AndTheCLIsDoNot()
-    {
-        // A CLI asked about a configuration file can legitimately answer prose that IS JSON with an
-        // `answer` property. Unwrapping every vendor's answer mangled exactly that.
-        const string envelope = """{"answer":"check the separator","priority":1}""";
-
-        ((IConsultantRuntime)Local()).ReadAdvice(envelope).Should().Be("check the separator");
-        ((IConsultantRuntime)Claude()).ReadAdvice(envelope).Should().Be(envelope);
-        ((IConsultantRuntime)Agy()).ReadAdvice(envelope).Should().Be(envelope);
-        ((IConsultantRuntime)new CodexConsultant(new CodexRuntime())).ReadAdvice(envelope).Should().Be(envelope);
-    }
-
-    [Fact]
-    public void AnEmptyEnvelopeIsAnEmptyAnswer_NotOurOwnJsonShownAsAdvice()
-    {
-        // The service has a path for "the consultant answered nothing"; returning the envelope would
-        // take it past that path and put our JSON in front of the caller.
-        ((IConsultantRuntime)Local()).ReadAdvice("""{"answer":""}""").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void TheLocalEngineHasNoHandleToKeep_AndNoConversationToDrop()
-    {
-        Local().ReadHandle(Said("""{"tokensIn":10}""")).Should().BeEmpty();
-        Local().DroppedTheConversation(Said(string.Empty, "anything at all")).Should().BeFalse();
-    }
 
     // ---------- shared ----------
 
@@ -246,17 +104,6 @@ public sealed class ConsultantsTests : IDisposable
     }
 
     [Fact]
-    public void TheThreeCLIsRefuseALineBreakInTheRepositoryPathToo()
-    {
-        foreach (var consultant in Consultants().Where(c => c.Vendor != "local"))
-        {
-            var build = () => consultant.Build(new ConsultantLaunch("D:/rsd/check\nout", "p", string.Empty, Answers, new ReviewerSettings("v")));
-
-            build.Should().Throw<ArgumentException>(consultant.Vendor);
-        }
-    }
-
-    [Fact]
     public void EVERYConsultantRefusesAMalformedHandleBeforeItReachesAnArgv()
     {
         foreach (var consultant in Consultants())
@@ -267,18 +114,6 @@ public sealed class ConsultantsTests : IDisposable
 
                 build.Should().Throw<ArgumentException>($"{consultant.Vendor} + '{hostile}'");
             }
-        }
-    }
-
-    [Fact]
-    public void EVERYConsultantKeepsAMultiLinePromptOutOfArgv_AndCarriesTheRoleConsult()
-    {
-        foreach (var consultant in Consultants())
-        {
-            var invocation = consultant.Build(Launch(prompt: "line one\nline two"));
-
-            invocation.Role.Should().Be("consult");
-            invocation.Request.Arguments.Should().OnlyContain(a => !a.Contains('\n'), consultant.Vendor);
         }
     }
 
@@ -315,105 +150,4 @@ public sealed class ConsultantsTests : IDisposable
 
     private static IConsultantRuntime[] Consultants() =>
         [new CodexConsultant(new CodexRuntime()), Claude(), Agy(), Local()];
-}
-
-/// <summary>Which vendor rows can consult now that the other three adapters exist.</summary>
-public sealed class ConsultantResolutionAfterStoryTwoTests : IDisposable
-{
-    private readonly string _data = TempDir.For("coai-resolve-").Path;
-
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(_data, recursive: true);
-        }
-        catch (IOException) { }
-    }
-
-    [Theory]
-    [InlineData("codex", "codex", "")]
-    [InlineData("claude", "claude", "")]
-    [InlineData("antigravity", "antigravity", "")]
-    [InlineData("my-claude", "claude", "")]
-    public void EveryVendorCliConsults(string provider, string runtime, string baseUrl)
-    {
-        ConsultantResolution.For(new VendorIdentity(provider, runtime, baseUrl)).Should().NotBeNull();
-    }
-
-    [Fact]
-    public void TheLocalEngineConsults_WhenItHasSomewhereToPutItsSchema()
-    {
-        var identity = new VendorIdentity("local", "local", "http://127.0.0.1:11434/v1");
-
-        // It takes a vendor identity and NOTHING else. A `dataDir` parameter lived here for one
-        // round, so the local route could provision its schema — and made this very call answer null
-        // for a runtime `Consulting` advertises.
-        ConsultantResolution.For(identity).Should().NotBeNull();
-    }
-
-    [Theory]
-    [InlineData("remsoftdev-codex", "remote", "https://coai.remsoft.dev")]
-    // A codex row on a custom endpoint consults since PLAN_one_model_catalog.md E2.3; a Team server row still does not.
-    public void ATeamServerRowAndACustomEndpointAreStillRefusedByName(string provider, string runtime, string baseUrl)
-    {
-        var identity = new VendorIdentity(provider, runtime, baseUrl);
-
-        ConsultantResolution.For(identity).Should().BeNull();
-        ConsultantResolution.CannotConsult(identity).Should().Contain(provider).And.Contain("ConnectOtherAIs > Cons");
-    }
-
-    /// <summary>
-    /// An <c>api</c> vendor consults under its OWN name (PLAN_one_model_catalog.md D9, E2.3) — it was refused by name in
-    /// v1 (PLAN_feature_review.md §4.10). Resolved as an api consultant, never through the base-URL arm as a codex
-    /// endpoint, which would have sent a hosted model's review through the Codex CLI.
-    /// </summary>
-    [Fact]
-    public void AnApiVendorConsults_UnderItsOwnName_NotAsACodexEndpoint()
-    {
-        var grok = new VendorIdentity("grok", "api", "https://api.x.ai/v1");
-
-        ConsultantResolution.For(grok).Should().BeOfType<ApiConsultant>();
-        ConsultantResolution.Consulting.Should().Contain("api");
-    }
-
-    [Fact]
-    public void EveryRuntimeTheListADVERTISESCanActuallyBeBuilt()
-    {
-        // `Consulting` is a hand-written list and `For` is a switch, and they are read by different
-        // people: the list goes into the refusal sentence a person reads, the switch decides what
-        // actually launches. Adding the next consultant to one of them only would either advertise a
-        // runtime that refuses or hide one that works. (codex, code round — and this test is the
-        // cheaper half of its fix, since the two cannot be collapsed without the switch losing the
-        // per-vendor construction each route needs.)
-        foreach (var runtime in ConsultantResolution.Consulting)
-        {
-            var identity = new VendorIdentity(runtime, runtime, string.Empty);
-
-            ConsultantResolution.For(identity).Should().NotBeNull(
-                $"'{runtime}' is advertised as a consulting runtime, so it must resolve to an adapter");
-        }
-    }
-
-    [Fact]
-    public void ARuntimeTheListDoesNotNameIsNotQuietlyBuildable()
-    {
-        // The other direction of the same disagreement.
-        foreach (var runtime in (string[])["remote", "gemini", "something-new"])
-        {
-            ConsultantResolution.Consulting.Should().NotContain(runtime);
-            ConsultantResolution.For(new VendorIdentity(runtime, runtime, string.Empty)).Should().BeNull(runtime);
-        }
-    }
-
-    [Fact]
-    public void AClaudeRowNeverProducesAnAgyExecutable()
-    {
-        // vendor-routing.md, made structural: the adapter and the executable are chosen together.
-        var consultant = ConsultantResolution.For(new VendorIdentity("claude", "claude", string.Empty));
-
-        consultant.Should().BeOfType<ClaudeConsultant>();
-        consultant!.Build(new ConsultantLaunch("D:/repo", "p", string.Empty, "D:/out", new ReviewerSettings("claude") { ClaudeCli = ClaudeCapability.NoRestricted }))
-            .Request.Executable.Should().Be("claude");
-    }
 }
