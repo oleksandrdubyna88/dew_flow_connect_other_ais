@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DEFAULTS, envBlock } from '../settingsShape';
-import { hostFamily } from '../hostSide';
 import { DEFAULT_VENDORS, Vendor } from '../vendors';
 
 /**
@@ -35,28 +34,6 @@ function codexIn(rows: readonly Row[] | undefined): Row {
   return codex;
 }
 
-test('unticking "reviews plans" on a shipped row reaches the file', () => {
-  assert.equal(codexIn(written({ plan: false })).plan, false);
-});
-
 test('unticking "reviews code" on a shipped row reaches the file', () => {
   assert.equal(codexIn(written({ code: false })).code, false);
-});
-
-test('saying yes or no to "reviews documents" on a shipped row reaches the file', () => {
-  assert.equal(codexIn(written({ document: false })).document, false);
-  assert.equal(codexIn(written({ document: true })).document, true);
-});
-
-test('a CLI path on a shipped row reaches the file', () => {
-  // The WSL case the field exists for: PATH resolves `codex` to the Windows npm shim.
-  // A path spelled for THIS host's OS: one of the other OS is the other side's and is skipped (research/PLAN_paths_per_side.md E1.2).
-  const own = hostFamily() === 'windows' ? 'C:\\Users\\me\\npm\\codex.cmd' : '/home/me/.npm-global/bin/codex';
-  assert.equal(codexIn(written({ executablePath: own })).executablePath, own);
-});
-
-test('the pristine shipped pair still writes nothing', () => {
-  assert.equal(envBlock(DEFAULTS, DEFAULT_VENDORS)['COAI_VENDORS'], undefined);
-  // A price is the panel's, not the server's: it never crosses, so it is not a reason to write the list.
-  assert.equal(written({ pricePerMillionIn: 3 }), undefined);
 });

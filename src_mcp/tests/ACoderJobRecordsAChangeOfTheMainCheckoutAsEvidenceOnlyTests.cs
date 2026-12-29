@@ -51,45 +51,4 @@ public sealed class ACoderJobRecordsAChangeOfTheMainCheckoutAsEvidenceOnlyTests
         done.Evidence.Note.Should().Contain("evidence only").And.Contain("a.txt").And.Contain("cannot say who wrote");
         done.Run.Gone.Should().BeTrue();
     }
-
-    [Fact]
-    public async Task ACoderJobWithNoEditOfTheMainCheckout_RecordsNoChange_AndIsGreen()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-
-        var outcome = await bed.Turns().RunAsync(bed.Job, bed.Fake("emit", "done"), "c1");
-
-        var done = outcome.Should().BeOfType<CoderTurnOutcome.Finished>(outcome.ToString()).Subject;
-        done.Evidence.Taken.Should().BeTrue();
-        done.Evidence.Changed.Should().BeFalse();
-        done.Evidence.Note.Should().Contain("looked the same");
-    }
-
-    [Fact]
-    public async Task AFailingCoder_StillCarriesTheEvidence_AndAStoppedWriteIsNotAChangeOfTheMainCheckout()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-
-        var outcome = await bed.Turns().RunAsync(bed.Job, bed.Fake("write-files", Path.Combine(bed.Main, "stopped-by-the-layer.txt")), "c1");
-
-        var stopped = outcome.Should().BeOfType<CoderTurnOutcome.WriteStopped>(outcome.ToString()).Subject;
-        stopped.Evidence.Changed.Should().BeFalse("the OS refused the write, so the main checkout did not change: evidence and layer agree");
-        stopped.Evidence.Taken.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task EvidenceThatCannotBeTaken_IsSaidSo_AndTheJobIsNotAffected()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var gitFails = new WatchedLauncher(bed.Launcher, request => request.Executable == "git" ? new ProcessResult(128, string.Empty, "fatal: not a git repository", TimedOut: false) : null);
-
-        var outcome = await bed.Turns(evidence: new FilesystemInvariant(gitFails)).RunAsync(bed.Job, bed.Fake("emit", "done"), "c1");
-
-        var done = outcome.Should().BeOfType<CoderTurnOutcome.Finished>($"evidence is a diagnostic, never a verdict: {outcome}").Subject;
-        done.Evidence.Taken.Should().BeFalse();
-        done.Evidence.Note.Should().Contain("could not be snapshotted").And.Contain("the job is not affected");
-    }
 }

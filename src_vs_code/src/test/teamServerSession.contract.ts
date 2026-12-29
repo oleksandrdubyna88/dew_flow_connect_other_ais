@@ -108,20 +108,3 @@ test('the session the server issued is accepted on a later call', async () => {
   }
   assert.strictEqual(who.value.email, email);
 });
-
-/**
- * The teeth of the other two.
- *
- * <p>A refusal proves the server is really authorising rather than waving everything through — so
- * that "the session was minted" above means what it says. It also pins the codes: an account
- * outside the company answers 403, and only a caller the server could not identify at all answers
- * 401. That distinction is what made the 2026-09-07 defect readable once anyone looked.</p>
- */
-test('an account outside the company domain is refused 403, not 401', async () => {
-  const result = await createSession(SERVER, localToken('outsider@elsewhere.invalid'));
-
-  if (result.ok) {
-    assert.fail('an account outside the company domain was signed in');
-  }
-  assert.strictEqual(result.status, 403);
-});

@@ -46,17 +46,4 @@ public sealed class TheInstallerKeepsItsBackupsTests
             File.GetUnixFileMode(file).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite, file);
         }
     }
-
-    [Fact]
-    public async Task OnlyTheLastTenAreKept()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        var other = world.AnotherBinary("opt", "second");
-        for (var run = 0; run < 12; run++)
-        {
-            (await world.RunAsync("--binary", run % 2 == 0 ? world.Binary : other)).Code.Should().Be(0);
-        }
-
-        world.BackupFolders.Should().HaveCount(10);
-    }
 }

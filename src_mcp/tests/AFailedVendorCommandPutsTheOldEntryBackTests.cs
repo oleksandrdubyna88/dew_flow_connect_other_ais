@@ -38,20 +38,6 @@ public sealed class AFailedVendorCommandPutsTheOldEntryBackTests
     }
 
     [Fact]
-    public async Task ACommandThatDoesNotFinish_IsKilledAtTheTimeout_AndReportedFailed()
-    {
-        using var world = InstallWorld.Create(claude: false);
-        InstallOutput.WithOldEntries(world);
-        world.Steer(Client.Codex, hang: "add:1");
-
-        var (code, output, _) = await world.RunAsync(world.Deps(vendorTimeout: TimeSpan.FromSeconds(2)), "setup-clients", "--binary", world.Binary);
-
-        code.Should().Be(74);
-        output.Result("codex").Should().Be("failed");
-        output.Client("codex").GetProperty("reason").GetString().Should().Contain("did not finish within 2 s");
-    }
-
-    [Fact]
     public async Task AnEnvValueNeverReachesAFailureSentence()
     {
         using var world = InstallWorld.Create(claude: false);

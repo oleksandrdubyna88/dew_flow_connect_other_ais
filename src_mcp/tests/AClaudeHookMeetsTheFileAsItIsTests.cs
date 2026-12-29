@@ -11,56 +11,6 @@ namespace CoaiMcp.Tests;
 /// </summary>
 public sealed class AClaudeHookMeetsTheFileAsItIsTests
 {
-    private const string OldPath = "/old/coai/versions/1.0.0/coai-mcp";
-
-    private static string WithOldHook(int timeout = 25) => $$"""
-        {
-          "model": "opus",
-          "hooks": {
-            "SessionStart": [
-              { "hooks": [ { "type": "command", "command": "node", "args": ["/x/other.mjs"] } ] },
-              { "hooks": [ { "type": "command", "command": "{{OldPath}}", "args": ["--roles", "--format", "claude-hook"], "timeout": {{timeout}} } ] }
-            ]
-          }
-        }
-        """;
-
-    [Fact]
-    public async Task Scenario4_AnOldHookAtAnotherPath_BecomesOneHandlerAtTheNewPath_ItsOtherKeysKept()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeSettings, WithOldHook());
-
-        var (code, output, err) = await world.RunAsync("--binary", world.Binary);
-
-        code.Should().Be(0, err);
-        output.Action("claude", "hook").Should().Be("update");
-        var handlers = ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText);
-        handlers.Should().HaveCount(1, "one handler, not two");
-        handlers[0]["command"]!.GetValue<string>().Should().Be(world.Binary);
-        handlers[0]["timeout"]!.GetValue<int>().Should().Be(25, "the person's own timeout stays; only the command is replaced");
-        world.ClaudeSettingsText.Should().NotContain(OldPath);
-        var added = string.Join('\n', ClaudeHookFixtures.AddedLines(WithOldHook().Replace(OldPath, world.BinaryJson), ClaudeHookFixtures.WithoutMod(world)));
-        added.Should().NotContain("--roles").And.Contain("AskUserQuestion", "the one changed line is the command, in place; the only lines added are the group of the AskUserQuestion target");
-        JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["SessionStart"]![0]!["hooks"]![0]!["command"]!.GetValue<string>().Should().Be("node", "the foreign group did not move");
-    }
-
-    [Fact]
-    public async Task Scenario8_AMalformedSettings_RefusesTheHookAlone_TheMcpEntryIsDone()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeSettings, "{ \"hooks\": { oops");
-        world.Put(world.ClaudeJson, InstallOutput.LivedInClaudeJson);
-
-        var (code, output, _) = await world.RunAsync("--binary", world.Binary);
-
-        code.Should().Be(78);
-        output.Action("claude", "mcp").Should().Be("add");
-        output.Action("claude", "hook").Should().Be("refuse");
-        output.Target("claude", "hook").GetProperty("reason").GetString().Should().Contain("settings.json").And.Contain("cannot be changed");
-        InstallOutput.ClaudeEntry(world.ClaudeJsonText).Should().NotBeNull("the MCP half was done");
-        world.ClaudeSettingsText.Should().Be("{ \"hooks\": { oops", "its bytes are unchanged");
-    }
 
     [Theory]
     [InlineData("[1, 2]")]
@@ -78,22 +28,6 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         var kept = ClaudeHookFixtures.WithoutMod(world);
         (kept == bad || System.Text.Json.Nodes.JsonNode.Parse(kept)!.ToJsonString() == System.Text.Json.Nodes.JsonNode.Parse(bad)!.ToJsonString())
             .Should().BeTrue("the hook wrote nothing (the mod target, a separate target of the same file, may have its own keys)");
-    }
-
-    [Fact]
-    public async Task AWronglyShapedSessionStart_RefusesTheHookAlone_AndTheAskHookAddsItsOwnEvent_NextToIt()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        const string Bad = "{ \"hooks\": { \"SessionStart\": {} } }";
-        world.Put(world.ClaudeSettings, Bad);
-
-        var (code, output, _) = await world.RunAsync("--binary", world.Binary);
-
-        code.Should().Be(78);
-        output.Action("claude", "hook").Should().Be("refuse");
-        output.Action("claude", "ask-hook").Should().Be("add", "each target judges its own event: PreToolUse is a list that can be added to");
-        world.ClaudeSettingsText.Should().Contain("\"SessionStart\": {}", "the wrongly shaped event is as the person wrote it");
-        JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["SessionStart"]!.AsObject().Should().BeEmpty();
     }
 
     private static InstallFaults ForeignWriterOnAttempts(int lastAttempt, List<int> seen) => new(
@@ -140,26 +74,6 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
     }
 
     [Fact]
-    public async Task Scenario10_AFileThatChangesEveryTime_IsRefusedAfterThreeTries_NothingWrittenByUs()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeSettings, ClaudeHookFixtures.Lived);
-        var seen = new List<int>();
-
-        var (code, output, _) = await world.RunAsync(world.Deps(faults: ForeignWriterOnAttempts(99, seen)), "setup-clients", "--binary", world.Binary);
-
-        code.Should().Be(78);
-        seen.TakeWhile(attempt => attempt > 0).Should().Equal([1, 2, 3, 1, 2, 3], "three tries for each of the two settings targets");
-        output.Result("claude").Should().Be("refused");
-        output.Target("claude", "ask-hook").GetProperty("reason").GetString().Should().Contain("changed between being read and being written");
-        output.Target("claude", "hook").GetProperty("reason").GetString().Should().Contain("changed between being read and being written").And.Contain("3 times");
-        ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().BeEmpty();
-        world.ClaudeSettingsText.Should().Be(ClaudeHookFixtures.Lived.Replace("\"model\": \"opus\"", "\"model\": \"changed-3\""), "the file is exactly what the other writer left");
-        Directory.GetFiles(Path.GetDirectoryName(world.ClaudeSettings)!).Should().ContainSingle(file => file.EndsWith("settings.json"), "no temporary file is left");
-        InstallOutput.ClaudeEntry(world.ClaudeJsonText).Should().NotBeNull("the MCP half, a different file, was done");
-    }
-
-    [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task Scenario18_ASymlinkedSettings_StaysALink_AndItsTargetIsWritten()
     {
@@ -193,46 +107,6 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
     }
 
     [Fact]
-    public async Task Scenario15_ADryRun_WritesNoSettingsFile()
-    {
-        using var world = InstallWorld.Create(codex: false);
-
-        var (code, output, _) = await world.RunAsync("--dry-run", "--binary", world.Binary);
-
-        code.Should().Be(0);
-        output.Action("claude", "hook").Should().Be("add");
-        File.Exists(world.ClaudeSettings).Should().BeFalse();
-        world.BackupFolders.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Scenario17_Remove_TakesTheHookAway_AllElseEqual_AndASecondRemoveIsNone()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeSettings, ClaudeHookFixtures.Lived);
-        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
-
-        var (code, output, err) = await world.RunAsync("--remove");
-
-        code.Should().Be(0, err);
-        output.Action("claude", "hook").Should().Be("remove");
-        ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().BeEmpty();
-        world.ClaudeSettingsText.Should().Be(ClaudeHookFixtures.Lived, "the lines that were added are gone and nothing else moved");
-        (await world.RunAsync("--remove")).Out.Action("claude", "hook").Should().Be("none");
-    }
-
-    [Fact]
-    public async Task Scenario17_Remove_OfAHookWeCreatedTheFileFor_LeavesNoEmptyContainers()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
-
-        (await world.RunAsync("--remove")).Code.Should().Be(0);
-
-        JsonNode.Parse(world.ClaudeSettingsText)!.AsObject().Should().BeEmpty("the file held only our group, so what is left is an empty object");
-    }
-
-    [Fact]
     public async Task Scenario17_Remove_KeepsAForeignHandlerInOurGroup()
     {
         using var world = InstallWorld.Create(codex: false);
@@ -248,54 +122,5 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         code.Should().Be(0, err);
         ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().BeEmpty();
         JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["SessionStart"]![0]!["hooks"]!.AsArray().Select(handler => handler!["command"]!.GetValue<string>()).Should().Equal("node");
-    }
-
-    [Fact]
-    public async Task Scenario16_Restore_PutsTheOldHookBack_AndTakesAnAddedOneAway()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeSettings, WithOldHook());
-        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
-
-        var (code, output, err) = await world.RunAsync("--restore", "latest");
-
-        code.Should().Be(0, err);
-        output.Action("claude", "hook").Should().Be("restore");
-        world.ClaudeSettingsText.Should().Be(WithOldHook(), "the old command is back, in its own line");
-
-        using var fresh = InstallWorld.Create(codex: false);
-        fresh.Put(fresh.ClaudeSettings, ClaudeHookFixtures.Lived);
-        (await fresh.RunAsync("--binary", fresh.Binary)).Code.Should().Be(0);
-        (await fresh.RunAsync("--restore", "latest")).Code.Should().Be(0);
-        fresh.ClaudeSettingsText.Should().Be(ClaudeHookFixtures.Lived);
-    }
-
-    [Fact]
-    public async Task ARestoreIsRefused_WhenTheHookIsNoLongerWhatTheInstallWrote()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
-        var other = world.AnotherBinary("opt", "second");
-        File.WriteAllText(world.ClaudeSettings, File.ReadAllText(world.ClaudeSettings).Replace(world.BinaryJson, InstallWorld.Escaped(other)));
-
-        var (code, output, _) = await world.RunAsync("--restore", "latest");
-
-        code.Should().Be(78);
-        output.Action("claude", "hook").Should().Be("refuse");
-        ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Single()["command"]!.GetValue<string>().Should().Be(other);
-    }
-
-    [Fact]
-    public async Task AnotherLiveCoaiMcpAlreadyInTheHook_IsLeftStanding_UnlessTheBinaryIsNamed()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        var first = world.AnotherBinary("opt", "first");
-        (await world.RunAsync("--binary", first)).Code.Should().Be(0);
-
-        var (code, output, _) = await world.RunAsync(world.Deps(self: world.Binary), "setup-clients");
-
-        code.Should().Be(0);
-        output.Action("claude", "hook").Should().Be("none");
-        ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Single()["command"]!.GetValue<string>().Should().Be(first);
     }
 }

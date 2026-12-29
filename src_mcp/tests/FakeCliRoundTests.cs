@@ -96,13 +96,6 @@ public abstract class FakeCliRoundTests : IAsyncLifetime
 
     protected static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;
 
-    protected static string[] CommandsOf(JsonElement answer) => ListOf(answer, "commands");
-
-    protected static string[] ListOf(JsonElement answer, string field) =>
-        answer.TryGetProperty(field, out var list) && list.ValueKind == JsonValueKind.Array
-            ? [.. list.EnumerateArray().Select(c => c.GetString() ?? string.Empty)]
-            : [];
-
     protected async Task<JsonElement> PlanRound(PanelService service, string branch, string plan)
     {
         await service.OpenAsync(_repo, branch);

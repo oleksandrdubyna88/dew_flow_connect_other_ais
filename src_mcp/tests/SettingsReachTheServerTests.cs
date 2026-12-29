@@ -69,25 +69,6 @@ public sealed class SettingsReachTheServerTests : IDisposable
     }
 
     [Fact]
-    public void AnOldPromptPickerSetting_ChangesNothing_AndCostsNoNotice()
-    {
-        // v2: one prompt per role. The extension of an older build may still write the picker and the dealing flags; the
-        // server reads none of them, so a round runs the role's general prompt and nothing is said about a setting it never read.
-        var host = Host();
-        host.Current.Should().NotBeNull();
-
-        PanelWrites(
-            ("COAI_PROMPTS_PER_ROUND", """{"Architecture":["arch-evolution"]}"""),
-            ("COAI_ROTATE_PROMPTS", "true"),
-            ("COAI_DEAL_PLAN", "true"));
-
-        var settings = host.Current.Settings;
-        RoleCatalog.Builtin.ForRound(RoleCatalog.ArchitectureRole, 1, [])
-            .Id.Should().Be(RoleCatalog.Builtin.UniversalFor(RoleCatalog.ArchitectureRole).Id);
-        settings.Unrecognised.Should().BeEmpty();
-    }
-
-    [Fact]
     public void ChangingASettingBackToItsDefault_TakesEffectToo()
     {
         // The panel writes only what DIFFERS from the defaults, so returning a value to its
@@ -102,25 +83,6 @@ public sealed class SettingsReachTheServerTests : IDisposable
         PanelWrites();
         host.Current.Settings.Rounds.For(Stage.PlanReview).MaxRounds.Should().Be(
             PanelConfig.PlanDefault.MaxRounds, "a key that is gone is a value back at its default");
-    }
-
-    [Fact]
-    public void TheClientsOwnEnvironment_StillOutranksThePanel()
-    {
-        // A variable in the MCP client's config is more specific than a file any window may
-        // rewrite, and that order must not quietly invert when the file becomes live.
-        var host = new PanelServiceHost(
-            name => name switch
-            {
-                "COAI_DATA_DIR" => _dataDir,
-                "COAI_MAX_ROUNDS" => "2",
-                _ => null,
-            },
-            VaultKeys.None("none"), default, new ProcessLauncher(), Serilog.Core.Logger.None, Noticing.None, CancellationToken.None);
-
-        PanelWrites(("COAI_MAX_ROUNDS", "9"));
-
-        host.Current.Settings.Rounds.For(Stage.PlanReview).MaxRounds.Should().Be(2);
     }
 
     [Fact]

@@ -31,29 +31,6 @@ internal static class SystemdUser
         return works;
     }
 
-    /// <summary>The text <c>systemctl --user show</c> prints for the properties of a unit, or the sentence that says it could not be asked.</summary>
-    internal static string Show(string unit, params string[] properties)
-    {
-        var info = new ProcessStartInfo("systemctl") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        info.ArgumentList.Add("--user");
-        info.ArgumentList.Add("show");
-        info.ArgumentList.Add(unit + ".service");
-        foreach (var property in properties)
-        {
-            info.ArgumentList.Add("-p");
-            info.ArgumentList.Add(property);
-        }
-
-        using var show = Process.Start(info)!;
-        var text = show.StandardOutput.ReadToEnd();
-        show.WaitForExit(10_000);
-
-        return text;
-    }
-
-    /// <summary>True while a unit of that name is loaded and not finished.</summary>
-    internal static bool IsActive(string unit) => Show(unit, "ActiveState").Contains("ActiveState=active", StringComparison.Ordinal);
-
     private static (bool Works, string Why) Ask(bool sandbox)
     {
         if (!OperatingSystem.IsLinux())

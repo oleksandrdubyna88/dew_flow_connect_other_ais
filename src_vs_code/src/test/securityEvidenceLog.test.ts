@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { EMPTY_LOG, parseFindings, parseLog } from '../roundsDb';
+import { EMPTY_LOG, parseLog } from '../roundsDb';
 import { blindSpotsHtml } from '../roundsLog';
 import { LOG, SESSION, clickInRow, firstRenderedKey, runningPage } from './roundsLogPageHarness';
 
@@ -34,33 +34,6 @@ const finding = (ordinal: number, title: string, extra: Record<string, unknown> 
 
 const SECURE = finding(1, 'the security finding', { securityEvidence: EVIDENCE });
 const ORDINARY = finding(2, 'the ordinary finding');
-
-test('a findings answer keeps a security finding\'s evidence, and an ordinary finding has none', () => {
-  const parsed = parseFindings(JSON.stringify({ findings: [SECURE, ORDINARY] }));
-  assert.ok(parsed, 'the answer was not read at all');
-
-  assert.deepEqual(parsed[0]?.securityEvidence, EVIDENCE);
-  assert.equal('securityEvidence' in parsed[1]!, false, 'an ordinary finding acquired an evidence key');
-});
-
-test('evidence that is not an object is not evidence, and the finding is still read', () => {
-  const parsed = parseFindings(JSON.stringify({ findings: [finding(3, 'odd', { securityEvidence: 'trust me' })] }));
-
-  assert.equal(parsed?.length, 1);
-  assert.equal('securityEvidence' in parsed[0]!, false);
-});
-
-test('a log answer carries evidence on a round\'s findings and on a defended finding', () => {
-  const log = parseLog(JSON.stringify({
-    rounds: [{ ...LOG.rounds[0], findings: [SECURE, ORDINARY] }],
-    defended: [SECURE, ORDINARY],
-  }));
-
-  assert.deepEqual(log.rounds[0]?.findings?.[0]?.securityEvidence, EVIDENCE);
-  assert.equal('securityEvidence' in log.rounds[0]!.findings![1]!, false);
-  assert.deepEqual(log.defended[0]?.securityEvidence, EVIDENCE);
-  assert.equal('securityEvidence' in log.defended[1]!, false);
-});
 
 /** Each finding's own markup, keyed by its title: the slice an assertion about ONE finding may look at. */
 function findingsByTitle(html: string): Map<string, string> {

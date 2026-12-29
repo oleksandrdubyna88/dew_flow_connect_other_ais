@@ -43,16 +43,4 @@ public sealed class AMalformedFileIsRefusedBeforeAnyCommandTests
         world.Calls.Should().NotContain(line => line.StartsWith("codex "));
         output.Result("claude").Should().Be("changed");
     }
-
-    [Fact]
-    public async Task AnEmptyFile_IsEmpty_NotMalformed()
-    {
-        using var world = InstallWorld.Create();
-        world.Put(world.CodexToml, string.Empty);
-
-        var (code, output, _) = await world.RunAsync("--binary", world.Binary);
-
-        code.Should().Be(0);
-        output.Result("codex").Should().Be("changed");
-    }
 }

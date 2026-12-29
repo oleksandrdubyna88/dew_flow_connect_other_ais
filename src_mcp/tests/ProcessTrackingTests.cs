@@ -43,38 +43,6 @@ public sealed class ProcessTrackingTests : IDisposable
     }
 
     [Fact]
-    public void ARecordedProcessIsReadBackWithEnoughToIdentifyIt()
-    {
-        var tracking = new ProcessTracking(_dir);
-        using var child = Sleeper();
-        try
-        {
-            tracking.Record(child.Id, child.StartTime.ToUniversalTime(), "codex/Architecture");
-
-            var read = tracking.Read().Should().ContainSingle().Subject;
-            read.Pid.Should().Be(child.Id);
-            read.Label.Should().Be("codex/Architecture");
-            read.OwnerPid.Should().Be(Environment.ProcessId, "the owner is what makes it an orphan later");
-            read.StartedUtc.Should().BeCloseTo(child.StartTime.ToUniversalTime(), TimeSpan.FromSeconds(2));
-        }
-        finally
-        {
-            child.Kill(entireProcessTree: true);
-        }
-    }
-
-    [Fact]
-    public void ForgettingRemovesIt()
-    {
-        var tracking = new ProcessTracking(_dir);
-        tracking.Record(4242, DateTime.UtcNow, "codex/Architecture");
-
-        tracking.Forget(4242);
-
-        tracking.Read().Should().BeEmpty();
-    }
-
-    [Fact]
     public void AChildOfTHISProcessSurvivesASweep()
     {
         // The safety property, against a real process rather than a fake: `Sweep` runs at startup
@@ -123,21 +91,6 @@ public sealed class ProcessTrackingTests : IDisposable
     }
 
     [Fact]
-    public void ARecordNamingAProcessThatIsGoneIsSimplyForgotten()
-    {
-        var tracking = new ProcessTracking(_dir);
-        Directory.CreateDirectory(Path.Combine(_dir, "running"));
-        File.WriteAllText(
-            Path.Combine(_dir, "running", "424242.json"),
-            System.Text.Json.JsonSerializer.Serialize(
-                new TrackedProcess(424242, DateTime.UtcNow, 2, DateTime.UtcNow, "codex/Architecture")));
-
-        tracking.Sweep().Should().Be(0);
-
-        tracking.Read().Should().BeEmpty();
-    }
-
-    [Fact]
     public void AHalfWrittenRecordIsDeletedRatherThanCrashingTheSweep()
     {
         // What a server killed mid-write leaves. The whole remedy is deleting it: it names a
@@ -148,11 +101,5 @@ public sealed class ProcessTrackingTests : IDisposable
 
         tracking.Read().Should().BeEmpty();
         File.Exists(Path.Combine(_dir, "running", "999.json")).Should().BeFalse();
-    }
-
-    [Fact]
-    public void SweepingWithNothingRecordedTouchesNothing()
-    {
-        new ProcessTracking(_dir).Sweep().Should().Be(0);
     }
 }

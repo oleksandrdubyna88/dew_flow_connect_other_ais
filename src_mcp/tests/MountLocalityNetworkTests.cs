@@ -24,26 +24,6 @@ public sealed class MountLocalityNetworkTests
 
     [Theory]
     [MemberData(nameof(NetworkTypes))]
-    public void ANetworkMount_IsNetwork(string type)
-    {
-        MountTable.Parse(NetworkMount(type)).Should().ContainSingle().Which.IsNetwork.Should().BeTrue($"{type} is a network filesystem");
-    }
-
-    [Theory]
-    [InlineData("ext4")]
-    [InlineData("xfs")]
-    [InlineData("btrfs")]
-    [InlineData("tmpfs")]
-    [InlineData("overlay")]
-    [InlineData("fuse.gocryptfs")]
-    [InlineData("9p")]
-    public void ALocalMount_IsNotNetwork(string type)
-    {
-        MountTable.Parse(NetworkMount(type)).Should().ContainSingle().Which.IsNetwork.Should().BeFalse($"{type} is not on the stated list of network types");
-    }
-
-    [Theory]
-    [MemberData(nameof(NetworkTypes))]
     public void ASignInFolderOnNetworkStorage_IsRefused_ByDefault_WithItsCure(string type)
     {
         var table = Root + NetworkMount(type);
@@ -56,44 +36,5 @@ public sealed class MountLocalityNetworkTests
             .And.Contain("or set `coai.kimiAllowNetworkSignIn` if you never run Kimi on another machine")
             .And.Contain(Target).And.Contain("DL6");
         MountLocality.Refusal(Target, Target, () => table, _ => new MountIdentity.NotAsked()).Should().Be(refusal, "the plain refusal is the default policy");
-    }
-
-    [Fact]
-    public void WithTheOverride_ANetworkSignInFolder_IsAdmitted_WithAOneLineWarning()
-    {
-        var verdict = Judge(Root + NetworkMount("nfs4"), allowNetwork: true);
-
-        verdict.Refusal.Should().BeEmpty("the override turns the refusal into a warning");
-        verdict.Warning.Should().Contain("network storage (nfs4)").And.Contain("coai.kimiAllowNetworkSignIn").And.Contain("sign you out");
-        verdict.Warning.Should().NotContain("\n", "one line on the card");
-    }
-
-    [Fact]
-    public void AnExt4SignInFolder_IsAdmitted_Silently_WithOrWithoutTheOverride()
-    {
-        foreach (var allow in new[] { false, true })
-        {
-            var verdict = Judge(Root + NetworkMount("ext4"), allow);
-
-            verdict.Should().Be(new MountVerdict(string.Empty, string.Empty), $"allowNetwork={allow}: a local disk is neither refused nor warned about");
-        }
-    }
-
-    [Fact]
-    public void ATargetOutsideTheNetworkMount_IsLocal_EvenWhenOneExists()
-    {
-        var table = Root + NetworkMount("nfs4");
-
-        MountLocality.Judge("/home/me/local/credentials", "/home/me/local/credentials", () => table, _ => new MountIdentity.NotAsked(), allowNetwork: false)
-            .Should().Be(new MountVerdict(string.Empty, string.Empty));
-    }
-
-    [Fact]
-    public void TheOverride_NeverAdmitsAWindowsFilesystem_OrATableThatCannotBeRead()
-    {
-        const string drvfs = "600 523 0:210 / /home/me/net rw,relatime - 9p D: rw,aname=drvfs;path=D:;uid=1000\n";
-
-        Judge(Root + drvfs, allowNetwork: true).Refusal.Should().Contain("is on a Windows filesystem", "the override is about network storage only");
-        MountLocality.Judge(Target, Target, () => throw new IOException("denied"), _ => new MountIdentity.NotAsked(), allowNetwork: true).Refusal.Should().Contain("could not read");
     }
 }

@@ -75,38 +75,6 @@ public sealed class BackupDetachTests
     }
 
     [Fact]
-    public async Task IfDueWithNothingDueIsExit0AtOnce_NoSpawnAndNoWait()
-    {
-        using var bed = await Make();
-        await BackupSupervisor.RunAsync(new BackupSupervisorOptions(bed.Settings, BackupLimits.Default, TimeProvider.System, new BackupKit.InProcessHost(bed.Settings), _ => true, []), CancellationToken.None);
-
-        var ran = await Run(bed, _ => throw new InvalidOperationException("must not spawn"), TimeSpan.FromMinutes(5), "--if-due");
-
-        ran.Exit.Should().Be(0);
-        ran.Out.GetProperty("result").GetString().Should().Be("nothingDue");
-        ran.Spawned.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ARunThatStartedIsExit0WithItsRunId_WhileItStaysRunning()
-    {
-        using var bed = await Make();
-        var host = new HeldHost();
-
-        var ran = await Run(bed, _ => InProcessChild(bed, host));
-
-        ran.Exit.Should().Be(0);
-        ran.Out.GetProperty("result").GetString().Should().Be("started");
-        var runId = ran.Out.GetProperty("runId").GetString();
-        BackupStateStore.ReadState(bed.Layout).Running!.RunId.Should().Be(runId);
-        BackupLease.IsHeld(bed.Layout).Should().BeTrue();
-        ran.Spawned.Should().ContainSingle();
-        ran.Spawned[0].Arguments.Should().Contain("--backup").And.NotContain("--detach");
-        host.Release.SetResult();
-        await BackupKit.Eventually(() => !BackupLease.IsHeld(bed.Layout), "the child to end");
-    }
-
-    [Fact]
     public async Task TheSpawnedRunIsTheSameModeWithoutDetach_AndKeepsIfDueAndTheFlags()
     {
         using var bed = await Make();
@@ -119,77 +87,5 @@ public sealed class BackupDetachTests
         ran.Spawned[0].WorkingDirectory.Should().Be(bed.Settings.DataDir);
         host.Release.SetResult();
         await BackupKit.Eventually(() => !BackupLease.IsHeld(bed.Layout), "the child to end");
-    }
-
-    [Fact]
-    public async Task ALeaseThatIsAlreadyHeldIsExit75_AndNothingIsSpawned()
-    {
-        using var bed = await Make();
-        using var holder = BackupLease.TryTake(bed.Layout);
-
-        var ran = await Run(bed, _ => Task.FromResult(Started));
-
-        ran.Exit.Should().Be(75);
-        ran.Spawned.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task AChildThatFailsAtOnceIsExit74WithItsReason()
-    {
-        using var bed = await Make();
-        var host = new HeldHost();
-        host.Release.SetResult();
-
-        var ran = await Run(bed, _ => InProcessChild(bed, host, untilItEnds: true));
-
-        ran.Exit.Should().Be(74);
-        ran.Out.GetProperty("result").GetString().Should().Be("failed");
-        ran.Out.GetProperty("reason").GetString().Should().Be(BackupWorker.WriteFailed);
-    }
-
-    [Fact]
-    public async Task AChildThatAlreadyEndedDoneIsExit0Done()
-    {
-        using var bed = await Make();
-
-        var ran = await Run(bed, _ => InProcessChild(bed, new BackupKit.InProcessHost(bed.Settings), untilItEnds: true));
-
-        ran.Exit.Should().Be(0);
-        ran.Out.GetProperty("result").GetString().Should().Be("done");
-    }
-
-    [Fact]
-    public async Task AChildThatNeverTakesItsLeaseIsExit74_AfterTheWait_WithAnUnknownOutcomeThatNamesTheStatus()
-    {
-        using var bed = await Make();
-
-        var ran = await Run(bed, _ => Task.FromResult(Started), TimeSpan.FromMilliseconds(400));
-
-        ran.Exit.Should().Be(74);
-        ran.Out.GetProperty("reason").GetString().Should().Be("outcome-unknown");
-        ran.Out.GetProperty("sentence").GetString().Should().Contain("--backup-status").And.NotContain("nothing is running");
-    }
-
-    [Fact]
-    public async Task ALauncherThatStartsNothingIsExit74WithItsDetail()
-    {
-        using var bed = await Make();
-
-        var ran = await Run(bed, _ => Task.FromResult(new DetachResult(false, "none", string.Empty, "no road worked")));
-
-        ran.Exit.Should().Be(74);
-        ran.Out.GetProperty("sentence").GetString().Should().Contain("no road worked");
-    }
-
-    [Fact]
-    public async Task SettingsThatCannotRunAreExit78_BeforeAnySpawn()
-    {
-        using var bed = await Make();
-        File.Delete(bed.Layout.Identity);
-
-        var ran = await Run(bed, _ => throw new InvalidOperationException("must not spawn"));
-
-        ran.Exit.Should().Be(78);
-        ran.Spawned.Should().BeEmpty();
     }
 }

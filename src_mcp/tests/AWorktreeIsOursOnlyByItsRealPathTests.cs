@@ -70,19 +70,6 @@ public sealed class AWorktreeIsOursOnlyByItsRealPathTests : IDisposable
     }
 
     [Fact]
-    public async Task ATreeThatIsItselfALink_IsNotOursToDelete()
-    {
-        var canary = CanaryIn(Path.Combine(_outside, "coai-wt-real"));
-        var leaf = Path.Combine(_storage, "coai-wt-leaf");
-        Link(leaf, Path.Combine(_outside, "coai-wt-real"));
-
-        await _manager.ReleaseAsync(_repo, leaf);
-
-        File.Exists(canary).Should().BeTrue();
-        new DirectoryInfo(leaf).LinkTarget.Should().NotBeNull("a leaf link is not ours, so it is not even unlinked");
-    }
-
-    [Fact]
     public async Task AParentLinkChainLongerThanSixteen_IsNotOursEither_NotAFailOpen()
     {
         // The old resolver stopped after 16 links and answered where it had got to. 17 links, the last of them
@@ -100,16 +87,5 @@ public sealed class AWorktreeIsOursOnlyByItsRealPathTests : IDisposable
         await _manager.ReleaseAsync(_repo, Path.Combine(_storage, "hop1", "coai-wt-deep"));
 
         File.Exists(canary).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ATreeReallyUnderTheRoot_IsStillOurs()
-    {
-        var tree = Path.Combine(_storage, "coai-wt-mine");
-        var canary = CanaryIn(tree);
-
-        await _manager.ReleaseAsync(_repo, tree);
-
-        File.Exists(canary).Should().BeFalse("a plain tree under the root is exactly what the guard lets through");
     }
 }

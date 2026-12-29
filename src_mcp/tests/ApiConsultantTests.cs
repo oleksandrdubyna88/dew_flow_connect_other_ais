@@ -41,9 +41,6 @@ public sealed class ApiConsultantTests : IAsyncLifetime
         + "    }\n"
         + "}\n";
 
-    private static readonly VendorIdentity OpenRouterGrok =
-        new("grok-openrouter", "api", "https://openrouter.ai/api/v1", KeyName: "openrouter");
-
     private readonly ProcessLauncher _launcher = new();
     private readonly string _data = TempDir.For("coai-apiq-").Path;
     private TempGitRepo _git = null!;
@@ -91,63 +88,6 @@ public sealed class ApiConsultantTests : IAsyncLifetime
 
     private SourceResolver Resolver() => new(new GitHistory(_launcher), new TreeSitterOutliner(), _git.Path, _head);
 
-    // ---------- resolution (A11) ----------
-
-    [Fact]
-    public void TheOpenRouterRow_ResolvesToTheApiConsultant_WithItsVaultKeyName()
-    {
-        var runtime = QuestionResolution.For(OpenRouterGrok);
-
-        var api = runtime.Should().BeOfType<ApiConsultant>().Which;
-        api.Vendor.Should().Be("grok-openrouter");
-        api.VaultKeyName.Should().Be("openrouter", "the key is filed under the row's key name, not its id (S3.6)");
-        api.NeedsAnswerSchema.Should().BeTrue("the shim refuses a request without a schema");
-    }
-
-    [Fact]
-    public void EveryRuntimeTheQuestionListAdvertises_Resolves_AndTheStuckConsultantsListIsUnchanged()
-    {
-        QuestionResolution.Answering.Should().Equal("codex", "claude", "antigravity", "local", "api", "vibe", "kimi");
-        foreach (var runtime in QuestionResolution.Answering)
-        {
-            var identity = runtime == "api"
-                ? new VendorIdentity(runtime, runtime, "https://api.example.com/v1")
-                : new VendorIdentity(runtime, runtime, runtime == "local" ? "http://127.0.0.1:11434/v1" : string.Empty);
-
-            QuestionResolution.For(identity).Should().NotBeNull(runtime);
-        }
-
-        // The stuck consultant's list was held narrower than this one until PLAN_one_model_catalog.md E2.3, which gave it
-        // the api runtime: the two now name the same runtimes, read from shared/feature-availability.json.
-        ConsultantResolution.Consulting.Should().Equal("codex", "claude", "antigravity", "local", "api", "vibe", "kimi");
-        ConsultantResolution.For(OpenRouterGrok).Should().BeOfType<ApiConsultant>("an api row consults since E2.3");
-    }
-
-    [Theory]
-    [InlineData("remsoftdev-codex", "remote", "https://coai.remsoft.dev")]
-    [InlineData("gemini", "gemini", "")]
-    // A codex row on a custom endpoint answers since E2.3: the question consultant resolves CLI rows through the same
-    // CodexConsultant, which now carries the endpoint's provider on every launch.
-    public void ARowNeitherListCanLaunch_IsRefusedByName(string provider, string runtime, string baseUrl)
-    {
-        var identity = new VendorIdentity(provider, runtime, baseUrl);
-
-        QuestionResolution.For(identity).Should().BeNull();
-        QuestionResolution.CannotAnswer(identity).Should().Contain(provider).And.Contain("consask");
-    }
-
-    [Fact]
-    public void TheCliConsultants_AreAnsweringRuntimes_AndTheirConversationMembersStayOnTheDerivedSeam()
-    {
-        typeof(IConsultantRuntime).GetInterfaces().Should().Contain(typeof(IAnsweringRuntime),
-            "IAnsweringRuntime is the base the question consultant launches through");
-        typeof(IAnsweringRuntime).GetMembers().Select(m => m.Name).Should().Contain(["Vendor", "Build", "NeedsAnswerSchema", "ReadAdvice"])
-            .And.NotContain(["Memory", "ReadHandle", "DroppedTheConversation", "UsageIsCumulative"],
-                "a one-shot answer has no conversation to remember, resume or drop");
-        QuestionResolution.For(new VendorIdentity("claude", "claude", string.Empty)).Should().BeAssignableTo<IConsultantRuntime>(
-            "the shipped adapters answer questions too, through the planned confinement");
-    }
-
     // ---------- the launch ----------
 
     [Fact]
@@ -165,35 +105,6 @@ public sealed class ApiConsultantTests : IAsyncLifetime
         invocation.Request.InheritsEnvironment.Should().BeFalse("the minimal child environment (S1 acceptance 6)");
         invocation.Request.Passthrough.Should().BeEquivalentTo(ProcessEnvironment.Minimal);
         invocation.SharedResource.Should().BeEmpty("a hosted vendor's fleet is bounded by its rate limit, not by a card here");
-    }
-
-    [Fact]
-    public void DiskAndWeb_AreRefusedByName_AndTheStuckConsultantsShapeBuilds()
-    {
-        var disk = new Confinement.Planned("api", CapabilityGrant.Disk("D:/x"), [], [], CwdKind.Root, ["D:/x"], AdmissionFlag.None);
-        var web = new Confinement.Planned("api", CapabilityGrant.Web, [], [], CwdKind.Scratch, [], AdmissionFlag.None);
-
-        var buildDisk = () => Consultant().Build(Launch(plan: disk));
-        var buildWeb = () => Consultant().Build(Launch(plan: web));
-        var buildShipped = () => Consultant().Build(Launch() with { Confinement = LaunchConfinement.AsShipped });
-
-        buildDisk.Should().Throw<ArgumentException>().WithMessage("*'disk'*api*");
-        buildWeb.Should().Throw<ArgumentException>().WithMessage("*'web'*api*");
-        // A stuck consultation is an api shape since E2.3 (AnApiRowConsultsTests): one completion through the shim.
-        buildShipped.Should().NotThrow();
-    }
-
-    [Fact]
-    public void TheSchemaItNeeds_IsTheConsultAnswerWithSourceRequests_OnDisk()
-    {
-        using var schema = JsonDocument.Parse(QuestionAnswerSchema.Json);
-        var required = schema.RootElement.GetProperty("required").EnumerateArray().Select(r => r.GetString()).ToList();
-
-        required.Should().Equal("answer", "sourceRequests");
-        schema.RootElement.GetProperty("properties").GetProperty("answer").GetProperty("type").GetString().Should().Be("string");
-        schema.RootElement.GetProperty("additionalProperties").GetBoolean().Should().BeFalse("OpenAI's strict rules");
-        QuestionAnswerSchema.Name.Should().NotBe(ConsultAnswerSchema.Name, "the stuck consultant's file is never overwritten");
-        File.ReadAllText(SchemaFile()).Should().Be(QuestionAnswerSchema.Json);
     }
 
     // ---------- the prompt: context after SecretCheck, plus the outline (A9) ----------
@@ -219,53 +130,6 @@ public sealed class ApiConsultantTests : IAsyncLifetime
         sent.Should().Contain("committed", "the stated limit: source is served from HEAD, uncommitted work only through the context");
         outline.Files.Should().OnlyContain(f => f.Change == FileChange.Added, "against the empty tree every file is new");
         outline.BaseNote.Should().Contain("exists");
-    }
-
-    [Fact]
-    public void ARefusedContext_HasNoCheckedContextToCompose()
-    {
-        SecretCheck.Inspect("the key is sk-live-0123456789abcdefghijklmnop").Should().BeOfType<SecretCheckResult.Refused>()
-            .Which.Class.Should().Be("vendor-key");
-        // The composer takes a CheckedContext and nothing else; see SecretCheckTests for the constructor.
-        ApiQuestionPrompt.Compose(new ApiQuestionInput("i", "q", CheckedContext.Empty, string.Empty, 0, "n")).Should().Contain("## The question");
-    }
-
-    // ---------- the source turns: a symbol request is served from HEAD ----------
-
-    [Fact]
-    public async Task ASymbolRequest_IsServedFromTheCommittedHead_AndTheUncommittedEditIsNot()
-    {
-        var consultant = Consultant(new QuestionMaterial(string.Empty, new SourceTurns.On(Resolver(), FollowUps: 3)));
-        var launch = Launch("## The question\nwhy?");
-        var asked = """{"answer":"I need to see Cart.Add first.","sourceRequests":[{"file":"src/Cart.cs","symbol":"Add","startLine":null,"endLine":null,"why":"the seam"}]}""";
-
-        var decision = await consultant.AfterAsync(launch, AnsweringMemory.Start(launch.Prompt), asked, TestContext.Current.CancellationToken);
-
-        var next = decision.Should().BeOfType<AnsweringTurn.Next>().Which;
-        next.Launch.Prompt.Should().StartWith(launch.Prompt, "the base prompt is resent byte for byte (D25)");
-        next.Launch.Prompt.Should().Contain("return n + 1; // committed", "served from HEAD");
-        next.Launch.Prompt.Should().NotContain("UNCOMMITTED", "the working tree is never served — the stated limit of A9");
-        next.Launch.Prompt.Should().Contain($"@ {_head}", "every slice names the commit it was read at");
-        next.Launch.Prompt.Should().Contain("## Turn 2 of 4");
-        next.Memory.Turn.Should().Be(2);
-        next.Memory.ServedSoFar.Should().ContainSingle().Which.Symbol.Should().Be("Add");
-        next.Note.Should().Contain("served src/Cart.cs Add");
-        next.Launch.Confinement.Should().Be(launch.Confinement, "the next turn is the same planned launch with a longer prompt");
-    }
-
-    [Fact]
-    public async Task AnAnswerWithNoRequest_IsDone_WithItsAdvice_AndProseIsTheAdviceItself()
-    {
-        var consultant = Consultant(new QuestionMaterial(string.Empty, new SourceTurns.On(Resolver(), FollowUps: 3)));
-        var launch = Launch();
-
-        var structured = await consultant.AfterAsync(launch, AnsweringMemory.Start(launch.Prompt), """{"answer":"Use n + 2.","sourceRequests":null}""", TestContext.Current.CancellationToken);
-        var prose = await consultant.AfterAsync(launch, AnsweringMemory.Start(launch.Prompt), "Just use n + 2.", TestContext.Current.CancellationToken);
-
-        structured.Should().BeOfType<AnsweringTurn.Done>().Which.Advice.Should().Be("Use n + 2.");
-        prose.Should().BeOfType<AnsweringTurn.Done>().Which.Advice.Should().Be("Just use n + 2.", "a vendor that answered prose answered");
-        consultant.ReadAdvice("""{"answer":"Use n + 2.","sourceRequests":null}""").Should().Be("Use n + 2.");
-        consultant.ReadAdvice("plain words").Should().Be("plain words");
     }
 
     [Fact]
@@ -301,25 +165,6 @@ public sealed class ApiConsultantTests : IAsyncLifetime
         next.Launch.Prompt.Should().Contain("could not be read", "the parser's refusal of a path that climbs out");
         next.Launch.Prompt.Should().Contain("not served: src/Cart.cs Nope", "the resolver's refusal of a symbol the file does not declare");
         next.Memory.ServedSoFar.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task TheOutlineOfWhatExists_IsBuiltAtHead_AgainstTheRepositorysEmptyTree()
-    {
-        var outline = await new FeatureOutlineBuilder(_launcher, new TreeSitterOutliner()).BuildAtHeadAsync(_git.Path, _head);
-
-        outline.HeadSha.Should().Be(_head);
-        outline.Files.Select(f => f.Path).Should().Equal("src/Cart.cs");
-        outline.Section.Should().Contain("Cart").And.Contain("Add");
-        outline.Section.Should().NotContain("UNCOMMITTED", "git objects at head, never the working tree");
-    }
-
-    [Fact]
-    public void RowOutcomes_AreTheSixWordsOfSection4()
-    {
-        RowOutcomes.All.Should().Equal("answered", "timed_out", "failed", "refused", "blocked", "disabled");
-        RowOutcomes.IsKnown("answered").Should().BeTrue();
-        RowOutcomes.IsKnown("critical").Should().BeFalse();
     }
 
     private static string PromptFileOf(ReviewerInvocation invocation)

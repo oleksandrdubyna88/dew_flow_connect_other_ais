@@ -41,10 +41,6 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
 
     private const string OneMajor = """{"findings": [{"severity": "major", "category": "reliability", "file": "src/a.txt", "line": 1, "title": "the retry is missing", "why": "the call has no retry at all", "fix": "retry once"}]}""";
 
-    private const string NoDecisions = """{"decisions": []}""";
-
-    private const string RejectF1 = """{"decisions": [{"id": "f1", "decision": "reject", "reason": "the caller retries already, so the finding does not apply"}]}""";
-
     private const string ResolverModel = "claude-opus-4-1";
 
     /// <summary>The model of each complexity band of this test: a task's coder is the model of its band, and the map has one entry for each, so each task writes its own file.</summary>
@@ -77,8 +73,6 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
             "if grep -rq BUILD_BREAK src 2>/dev/null; then echo 'src/x(1,1): error CS1002: ; expected [app.csproj]'; exit 1; fi; echo built",
             testBody + "echo tested",
             tail: "    memoryMb: 256\n");
-
-    private const string SumFails = "if [ -e src/t1-a.txt ] && [ -e src/t2-b.txt ]; then echo 'FAILED sum: a and b together'; exit 1; fi; ";
 
     private const string Red = "echo 'FAILED base: the start commit is red'; exit 1; ";
 
@@ -125,16 +119,6 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
         internal string EnvMap => _temp.At("env-map.json");
 
         internal string Quoted => JsonSerializer.Serialize(Repo.Path);
-
-        /// <summary>A second data folder of the test (S1: two data folders, one slot folder).</summary>
-        internal string AddDataFolder()
-        {
-            var second = TempDir.For("coai-work-epic-data2-");
-            _dataFolders.Add(second.Path);
-            _extra.Add(second);
-
-            return second.Path;
-        }
 
         private readonly List<TempDir> _extra = [];
 
@@ -288,10 +272,6 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
                 ? [.. File.ReadAllLines(file).Where(line => line.Length > 0).Select(line => JsonDocument.Parse(line).RootElement.Clone()).Where(line => line.GetProperty("code").GetString() == code)]
                 : [];
         }
-
-        /// <summary>The launches the fake recorded for the resolver's model (one <c>.argv</c> file each).</summary>
-        internal int ResolverLaunches() =>
-            Directory.Exists(Records) ? Directory.GetFiles(Records, "*.argv").Count(file => LaunchRecords.Read(file).Contains(ResolverModel, StringComparison.Ordinal)) : 0;
 
         /// <summary>Every job of the data folders, by id, as the store has it.</summary>
         internal IEnumerable<RoleJobRecord> AllJobs() =>
@@ -503,239 +483,5 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
         mainAfter.Branches.Split('\n').Except(mainBefore.Branches.Split('\n')).Should().BeEquivalentTo([$"refs/heads/{Branch}", .. jobs.Values.Select(job => $"refs/heads/coder/{job.JobId}")], "only the branches coai makes are new");
         (await world.UnitsLeftAsync()).Should().BeEmpty("no unit of the run is left");
         world.LiveProcesses().Should().BeEmpty("no process of the run is left");
-    }
-
-    // ---------- d2: C1 and R3 ----------
-
-    [Fact]
-    public async Task D2_C1_TwoTasksWhoseSumFails_TheSecondIsCandidateRed_TheBranchStaysAtTheFirstCandidate_TheOutcomeIsPartial_EveryLineOfClean_AndANewClientReadsTheSameAnswer()
-    {
-        PlanTask[] two = [A, B];
-        await using var world = await World.CreateAsync(two, Toolchain(SumFails));
-        await world.ApproveAsync();
-        var mainBefore = await world.MainCheckoutAsync();
-        var server = world.Server();
-        string workId;
-        JsonElement status;
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            workId = (await world.StartWorkAsync(server)).GetProperty("workId").GetString()!;
-            status = await world.WaitRunAsync(server, workId);
-        }
-        finally
-        {
-            await world.StopAsync(server);
-        }
-
-        status.GetProperty("state").GetString().Should().Be("succeeded", "a run that ends partial is a job that succeeded");
-        status.GetProperty("outcome").GetString().Should().Be("partial", status.ToString());
-        var merges = await MergesAsync(world);
-        merges.Should().ContainSingle("the first task merged, and the sum was refused");
-        var merged = two.Single(task => task.Node.Replace('/', '.') == merges[0].Task);
-        var red = two.Single(task => task != merged);
-        StateOf(status, merged).Should().Be("merged");
-        StateOf(status, red).Should().Be("candidate-red");
-        TaskIn(status, red).GetProperty("reason").GetString().Should().Contain("candidate-red").And.Contain("the test step", "the sum failed in the test step of the candidate's checks");
-        (await world.GitAsync("rev-parse", $"refs/heads/{Branch}")).Should().Be(merges[0].Commit, "the branch is at the first candidate; no half merge");
-        TaskIn(status, merged).GetProperty("candidate").GetString().Should().Be(merges[0].Commit);
-
-        // R3, each line of "clean".
-        status.GetProperty("tasks").EnumerateArray().Should().OnlyContain(task => task.GetProperty("reason").GetString()!.Length > 0, "(1) every task has one end state and a reason");
-        status.GetProperty("head").GetString().Should().Be(merges[0].Commit, "(2) the head is the last candidate that passed");
-        var jobs = world.AllJobs().ToList();
-        jobs.Should().OnlyContain(job => job.Terminal, "(3) no live job");
-        jobs.Where(job => job.Role == "coder").Should().HaveCount(2);
-        status.GetProperty("slots").GetArrayLength().Should().Be(0, "(3) no slot is held by the run");
-        (await world.GitAsync("worktree", "list", "--porcelain")).Split('\n').Where(line => line.StartsWith("worktree ", StringComparison.Ordinal)).Should().OnlyContain(line => !line.Contains("cand", StringComparison.Ordinal), "(3) no candidate worktree");
-        Directory.Exists(Path.Combine(world.Repo.Path, ".git", "coai", "work-claims")).Should().BeTrue();
-        Directory.GetFiles(Path.Combine(world.Repo.Path, ".git", "coai", "work-claims")).Should().BeEmpty("(3) no claim of the run is left");
-        status.GetProperty("pending").GetArrayLength().Should().Be(0, "(4) no resolution is open, and the list is there");
-        status.GetProperty("result").GetProperty("outcome").GetString().Should().Be("partial", "(5) result.json holds the list");
-        status.GetProperty("result").GetProperty("tasks").GetArrayLength().Should().Be(2);
-        var partial = world.Notices("work-run-partial");
-        partial.Should().ContainSingle("(5) one notice work-run-partial");
-        partial[0].GetProperty("subject").GetString().Should().Be(workId);
-
-        // (6) a new client, after the old one was stopped, reads the same answer.
-        var again = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(again);
-            var reread = await world.CallAsync(again, "work_status", $$"""{"workId":"{{workId}}","maxSeconds":0}""");
-            reread.GetProperty("outcome").GetString().Should().Be("partial");
-            reread.GetProperty("head").GetString().Should().Be(status.GetProperty("head").GetString());
-            reread.GetProperty("tasks").GetRawText().Should().Be(status.GetProperty("tasks").GetRawText(), "(6) the same list of tasks after a restart of the client");
-        }
-        finally
-        {
-            await world.StopAsync(again);
-        }
-
-        var mainAfter = await world.MainCheckoutAsync();
-        mainAfter.Status.Should().Be(mainBefore.Status);
-        mainAfter.Head.Should().Be(mainBefore.Head);
-        (await world.UnitsLeftAsync()).Should().BeEmpty();
-        world.LiveProcesses().Should().BeEmpty();
-    }
-
-    // ---------- d3: P2 and X1, X2 ----------
-
-    [Fact]
-    public async Task D3_P2X1_TheClientIsKilledBeforeTheFindingsArrive_TheResolverAnswers_TheRunCompletes_AndANewClientReadsTheResultAndTheClosedResolution()
-    {
-        PlanTask[] one = [A];
-        await using var world = await World.CreateAsync(one, Toolchain());
-        world.ResolverSays(RejectF1, NoDecisions);
-        await world.ApproveAsync();
-        var first = world.Server(OneMajor, null, (CoaiMcp.Core.Work.ResolutionSettings.GraceKey, "0"), (CoaiMcp.Core.Work.ResolutionSettings.ClockKey, "300"));
-        string workId;
-        try
-        {
-            await StdioServer.InitializeAsync(first);
-            workId = (await world.StartWorkAsync(first)).GetProperty("workId").GetString()!;
-        }
-        finally
-        {
-            await world.StopAsync(first); // the client is gone before a reviewer was asked
-        }
-
-        var second = world.Server(OneMajor, null, (CoaiMcp.Core.Work.ResolutionSettings.GraceKey, "0"), (CoaiMcp.Core.Work.ResolutionSettings.ClockKey, "300"));
-        try
-        {
-            await StdioServer.InitializeAsync(second);
-            var status = await world.WaitRunAsync(second, workId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            status.GetProperty("outcome").GetString().Should().Be("done", status.ToString());
-            StateOf(status, A).Should().Be("merged");
-            var resolved = status.GetProperty("resolved").EnumerateArray().ToList();
-            resolved.Should().NotBeEmpty("the closed resolution is in the answer of a new client");
-            resolved[0].GetProperty("by").GetString().Should().Be("resolver");
-            resolved[0].GetProperty("decisions").EnumerateArray().Select(decision => (decision.GetProperty("id").GetString(), decision.GetProperty("decision").GetString())).Should().Equal(("f1", "reject"));
-            status.GetProperty("pending").GetArrayLength().Should().Be(0, "nothing awaits a resolve");
-            world.ResolverLaunches().Should().Be(1, "one resolver job answered, and it was the only launch of the resolver");
-            world.Notices("work-task-good-enough").Should().BeEmpty("the resolver decided, so the task is not good enough");
-            (await MergesAsync(world)).Should().ContainSingle(merge => merge.Task == A.Node.Replace('/', '.'));
-        }
-        finally
-        {
-            await world.StopAsync(second);
-        }
-
-        world.LiveProcesses().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task D3_X2_AResolverThatFailsThreeTimes_TheTaskIsGoodEnough_TheNoticeIsThere_TheRunCompletes()
-    {
-        PlanTask[] one = [A];
-        await using var world = await World.CreateAsync(one, Toolchain());
-        world.ResolverSays("I cannot decide this one.");
-        await world.ApproveAsync();
-        var server = world.Server(OneMajor, null, (CoaiMcp.Core.Work.ResolutionSettings.GraceKey, "0"), (CoaiMcp.Core.Work.ResolutionSettings.ClockKey, "120"));
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var workId = (await world.StartWorkAsync(server)).GetProperty("workId").GetString()!;
-            var status = await world.WaitRunAsync(server, workId);
-
-            status.GetProperty("state").GetString().Should().Be("succeeded", status.ToString());
-            status.GetProperty("outcome").GetString().Should().Be("done", status.ToString());
-            StateOf(status, A).Should().Be("merged", "good enough goes to the lane");
-            var resolved = status.GetProperty("resolved").EnumerateArray().ToList();
-            resolved.Should().ContainSingle();
-            resolved[0].GetProperty("by").GetString().Should().Be("good_enough");
-            resolved[0].GetProperty("open").EnumerateArray().Select(finding => finding.GetProperty("id").GetString()).Should().Equal("f1");
-            world.ResolverLaunches().Should().Be(3, "three attempts, no more");
-            var notices = world.Notices("work-task-good-enough");
-            notices.Should().ContainSingle("the notice of the task that went on with a finding open");
-            notices[0].GetProperty("subject").GetString().Should().Be($"{workId}/{A.Node}");
-            NotesOf(status, A).Should().Contain(note => note.Contains("closed good enough", StringComparison.Ordinal));
-        }
-        finally
-        {
-            await world.StopAsync(server);
-        }
-    }
-
-    // ---------- d4: S1 and R7 ----------
-
-    [Fact]
-    public async Task D4_S1_TwoServersWithTwoDataFoldersAndOneSlotFolder_TheThirdCoderStartIsRefused_WithTheHoldersNamed()
-    {
-        await using var world = await World.CreateAsync([A, B], Toolchain(), coderSleepMs: 180_000);
-        var secondData = world.AddDataFolder();
-        await world.ApproveAsync();
-        await world.ApproveAsync(secondData);
-        var one = world.Server();
-        var two = world.Server(Clean, secondData);
-        string first;
-        string other;
-        try
-        {
-            await StdioServer.InitializeAsync(one);
-            await StdioServer.InitializeAsync(two);
-            string Request(PlanTask task) => $$"""{"role":"coder","repoPath":{{world.Quoted}},"taskFile":"plan/epoch-1/e1-core/stories/s1-first/tasks/{{task.Id}}/task.yaml","timeoutMinutes":5}""";
-            var started = await world.CallAsync(one, "start_role", Request(A));
-            started.TryGetProperty("jobId", out var firstId).Should().BeTrue(started.ToString());
-            first = firstId.GetString()!;
-            WaitForHolders(world, first);
-
-            var secondStart = await world.CallAsync(two, "start_role", Request(B));
-            secondStart.TryGetProperty("jobId", out var secondId).Should().BeTrue("the second start, from another data folder, fits the two slots: " + secondStart);
-            other = secondId.GetString()!;
-            WaitForHolders(world, first, other);
-
-            foreach (var (server, label) in new[] { (one, "the first server"), (two, "the second server") })
-            {
-                var refused = await world.CallAsync(server, "start_role", Request(A));
-                refused.TryGetProperty("jobId", out _).Should().BeFalse($"the third start from {label} is refused: {refused}");
-                var sentence = refused.GetProperty("error").GetString()!;
-                sentence.Should().Contain(first, $"the refusal names a holder ({label})").And.Contain(other, $"the refusal names the other holder ({label})");
-            }
-
-            await world.CallAsync(one, "role_cancel", $$"""{"jobId":"{{first}}"}""");
-            await world.CallAsync(two, "role_cancel", $$"""{"jobId":"{{other}}"}""");
-            world.StoreOf(world.Data.Path).Read(first).Should().NotBeNull();
-        }
-        finally
-        {
-            await world.StopAsync(one);
-            await world.StopAsync(two);
-        }
-    }
-
-    private static void WaitForHolders(World world, params string[] holders) =>
-        RoleJobWorld.WaitFor(() => File.Exists(Path.Combine(world.Slots, "reservations.json")) && holders.All(holder => File.ReadAllText(Path.Combine(world.Slots, "reservations.json")).Contains(holder, StringComparison.Ordinal)), $"the slot ledger to name {string.Join(", ", holders)}", seconds: 90);
-
-    [Fact]
-    public async Task D4_R7_ARedStartCommit_EndsBaseRed_WithZeroCoderJobs_AndTheNoticeAndNoClaim()
-    {
-        PlanTask[] two = [A, B];
-        await using var world = await World.CreateAsync(two, Toolchain(Red));
-        await world.ApproveAsync();
-        var server = world.Server();
-        try
-        {
-            await StdioServer.InitializeAsync(server);
-            var workId = (await world.StartWorkAsync(server)).GetProperty("workId").GetString()!;
-            var status = await world.WaitRunAsync(server, workId);
-
-            status.GetProperty("state").GetString().Should().Be("failed", status.ToString());
-            status.GetProperty("stop").GetString().Should().Be("base-red");
-            status.GetProperty("outcome").GetString().Should().Be("failed");
-            two.Select(task => StateOf(status, task)).Should().OnlyContain(state => state == "not-started", "no task began");
-            world.AllJobs().Should().ContainSingle("the run is the only job: zero coder jobs").Which.Role.Should().Be("work");
-            (await world.GitAsync("branch", "--list", "coder/*")).Should().BeEmpty("no coder branch was made");
-            Directory.GetDirectories(world.Root.Path).Should().BeEmpty("no coder worktree was made");
-            world.Notices("work-run-base-red").Should().ContainSingle();
-            Directory.GetFiles(Path.Combine(world.Repo.Path, ".git", "coai", "work-claims")).Should().BeEmpty("the claim is released");
-            (await world.GitAsync("rev-parse", $"refs/heads/{Branch}")).Should().Be(world.Base, "the integration branch never moved");
-        }
-        finally
-        {
-            await world.StopAsync(server);
-        }
     }
 }

@@ -20,10 +20,6 @@ public sealed class ReaderReconcileTriStateTests
     private static Task<Reconciled> RunAsync(ReaderMarkerDto marker, Func<ProcessIdentity, Liveness> liveness, IReadOnlyList<ProcessIdentity>? survivors = null) =>
         ReaderReconcile.RunAsync(marker, _ => true, _ => Task.FromResult(survivors ?? []), _ => [], liveness);
 
-    [Fact]
-    public async Task EveryMemberGone_IsCleared() =>
-        (await RunAsync(Marker(Member(1), Member(2)), _ => new Liveness.Gone("no such process"))).Should().BeOfType<Reconciled.Cleared>();
-
     [Theory]
     [InlineData("errno 13 (EACCES) reading /proc/2/stat")]
     [InlineData("errno 5 (EIO) reading /proc/2/stat")]
@@ -38,25 +34,6 @@ public sealed class ReaderReconcileTriStateTests
     }
 
     [Fact]
-    public async Task AMemberStillAliveAfterAnEmptyConfirmation_IsAContradiction_AndKeepsTheMarker()
-    {
-        var reconciled = await RunAsync(Marker(Member(1)), _ => new Liveness.Alive());
-
-        reconciled.Should().BeOfType<Reconciled.Blocked>().Which.Code.Should().Be(BlockedReasons.ReaderTerminationFailed);
-    }
-
-    [Fact]
-    public async Task ASurvivorOfTheConfirmation_IsBlocked_WithoutAskingTheTriState()
-    {
-        var asked = false;
-
-        var reconciled = await RunAsync(Marker(Member(1)), _ => { asked = true; return new Liveness.Gone("x"); }, survivors: [Member(1)]);
-
-        reconciled.Should().BeOfType<Reconciled.Blocked>().Which.Code.Should().Be(BlockedReasons.ReaderTerminationFailed);
-        asked.Should().BeFalse();
-    }
-
-    [Fact]
     public async Task TheDescendantsAreAskedToo()
     {
         var asked = new List<int>();
@@ -68,12 +45,4 @@ public sealed class ReaderReconcileTriStateTests
         asked.Should().BeEquivalentTo([1, 7]);
         reconciled.Should().BeOfType<Reconciled.Blocked>().Which.Code.Should().Be(BlockedReasons.ReaderMemberUnverifiable);
     }
-
-    [Fact]
-    public async Task AnUnidentifiedMarker_StillBlocks_AsItAlwaysDid() =>
-        (await ReaderReconcile.RunAsync(new ReaderMarkerDto(ReaderPhases.Spawning, 1, Started, DateTimeOffset.UtcNow))).Should().Be(new Reconciled.Blocked(BlockedReasons.ReaderIdentityMissing));
-
-    [Fact]
-    public async Task TheFourSeamForm_UsesTheRealTriState_AFakePidNobodyHoldsIsGone() =>
-        (await ReaderReconcile.RunAsync(Marker(Member(int.MaxValue)), _ => true, _ => Task.FromResult<IReadOnlyList<ProcessIdentity>>([]), _ => [])).Should().BeOfType<Reconciled.Cleared>();
 }

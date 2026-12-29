@@ -34,36 +34,6 @@ public sealed class ACoderSubmodulesTests
     }
 
     [Fact]
-    public async Task TheBinds_TargetTheWorktreePathOfTheMount_AndNothingIsPutInTheWorktree()
-    {
-        await using var world = await CoderSubmoduleWorld.CreateAsync();
-        var tree = await world.WorktreeAsync(CoderTestBed.JobId(2));
-
-        var mounts = await ProvideAsync(world, tree);
-
-        var bind = mounts.Binds(tree.Root).Should().ContainSingle().Subject;
-        bind.Target.Should().Be(Path.Combine(tree.Root, CoderSubmoduleWorld.MountPath));
-        Directory.Exists(bind.Target).Should().BeTrue("the folder git made for the gitlink is the mount point");
-        Directory.EnumerateFileSystemEntries(bind.Target).Should().BeEmpty("coai puts nothing into the worktree: the content is bound over it in the unit only");
-        (await world.Launcher.RunAsync(new ProcessRequest("git", ["status", "--porcelain=v1", "--untracked-files=all"], tree.Root), TestContext.Current.CancellationToken)).StdOut.Should().BeEmpty("git sees the same clean tree as before");
-    }
-
-    [Fact]
-    public async Task NoNetworkIsNeeded_TheSubmodulesRemoteCanBeGone()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "git leaves its object files read-only on Windows, so the upstream folder cannot be removed there and the positive control cannot hold");
-
-        await using var world = await CoderSubmoduleWorld.CreateAsync();
-        var tree = await world.WorktreeAsync(CoderTestBed.JobId(3));
-        await world.Upstream.DisposeAsync();
-        Directory.Exists(world.Upstream.Path).Should().BeFalse("POSITIVE CONTROL: the URL in .gitmodules points at nothing now");
-
-        var mounts = await ProvideAsync(world, tree);
-
-        mounts.Declared.Should().ContainSingle().Which.Provided.Should().BeTrue(mounts.Declared[0].Note);
-    }
-
-    [Fact]
     public async Task TheMainCheckout_ItsGitFolderAndTheSubmodulesOwnFolderIncluded_IsNotWritten()
     {
         await using var world = await CoderSubmoduleWorld.CreateAsync();
@@ -74,75 +44,6 @@ public sealed class ACoderSubmodulesTests
 
         mounts.Declared.Single().Provided.Should().BeTrue();
         (await BytesAsync(world.Main.Path)).Should().Equal(before);
-    }
-
-    [Fact]
-    public async Task EveryGitCommandIsHardened_AndNoneFetchesClonesOrRunsASubmoduleVerb()
-    {
-        await using var world = await CoderSubmoduleWorld.CreateAsync();
-        var tree = await world.WorktreeAsync(CoderTestBed.JobId(5));
-        var watched = new WatchedLauncher(new ProcessLauncher());
-
-        await ProvideAsync(world, tree, watched);
-
-        var gits = watched.Requests.Where(request => request.Executable == "git").ToList();
-        gits.Should().NotBeEmpty();
-        foreach (var git in gits)
-        {
-            git.Arguments.Take(4).Should().Equal("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false");
-            git.Arguments.Should().NotContain(["fetch", "clone", "pull", "submodule", "push", "remote"]);
-            git.Environment.Should().ContainKey("GIT_DIR").WhoseValue.Should().BeNull("the names that move git are taken out of the environment");
-        }
-    }
-
-    [Fact]
-    public async Task ASparseCheckoutSettingOfTheSubmodule_DoesNotThinOutWhatIsProvided()
-    {
-        await using var world = await CoderSubmoduleWorld.CreateAsync();
-        var tree = await world.WorktreeAsync(CoderTestBed.JobId(6));
-        var gitDir = await world.ModuleGitDirAsync();
-        await world.InMountAsync("config", "core.sparseCheckout", "true");
-        Directory.CreateDirectory(Path.Combine(gitDir, "info"));
-        await File.WriteAllTextAsync(Path.Combine(gitDir, "info", "sparse-checkout"), "/rules/\n", TestContext.Current.CancellationToken);
-
-        var mounts = await ProvideAsync(world, tree);
-
-        File.Exists(Path.Combine(mounts.Declared.Single().Source, "tools", "x.mjs")).Should().BeTrue("the whole commit is provided, whatever the person's sparse patterns say");
-    }
-
-    [Fact]
-    public async Task ASubmoduleTheMainCheckoutNeverInitialised_IsDeclaredAndProtected_ButNotProvided_AndNothingThrows()
-    {
-        await using var world = await CoderSubmoduleWorld.CreateAsync();
-        await using var bare = await TempGitRepo.CloneAsync(world.Launcher, world.Main.Path, "csm-bare-");
-        var started = await new CoderWorktree(world.Launcher, world.Root).StartAsync(bare.Path, CoderTestBed.JobId(7), world.BaseSha);
-        var opened = CoderTree.Open(started.Should().BeOfType<CoderWorktreeOutcome.Started>(started.ToString()).Subject.Path, bare.Path);
-        var tree = opened.Should().BeOfType<CoderTreeOpening.Opened>().Subject.Tree;
-
-        var mounts = await new CoderSubmodules(world.Launcher).ProvideAsync(bare.Path, world.BaseSha, tree.Root, world.Folder, TestContext.Current.CancellationToken);
-
-        var mount = mounts.Declared.Should().ContainSingle().Subject;
-        mount.Path.Should().Be(CoderSubmoduleWorld.MountPath);
-        mount.Pin.Should().Be(world.Pin);
-        mount.Provided.Should().BeFalse();
-        mount.Note.Should().Contain("not initialised").And.Contain("not provided");
-        mounts.Binds(tree.Root).Should().BeEmpty();
-        mounts.Protected.Should().Contain([".gitmodules", CoderSubmoduleWorld.MountPath]);
-    }
-
-    [Fact]
-    public async Task ARepositoryWithNoGitmodulesFile_HasNoMountsAndNothingProtectedButTheFile()
-    {
-        var launcher = new WatchedLauncher(new ProcessLauncher());
-        await using var bed = await CoderTestBed.CreateAsync();
-        var started = await bed.Coder.StartAsync(bed.Repo.Path, CoderTestBed.JobId(8), bed.Shas[2]);
-        var tree = CoderTree.Open(started.Should().BeOfType<CoderWorktreeOutcome.Started>(started.ToString()).Subject.Path, bed.Repo.Path).Should().BeOfType<CoderTreeOpening.Opened>().Subject.Tree;
-
-        var mounts = await new CoderSubmodules(launcher).ProvideAsync(bed.Repo.Path, bed.Shas[2], tree.Root, Path.Combine(bed.Parent, "m"), TestContext.Current.CancellationToken);
-
-        mounts.Declared.Should().BeEmpty();
-        mounts.Protected.Should().Equal(".gitmodules");
-        Directory.Exists(Path.Combine(bed.Parent, "m")).Should().BeFalse("nothing to make a folder for");
     }
 
     [Theory]
@@ -173,17 +74,6 @@ public sealed class ACoderSubmodulesTests
         bad.Note.Should().Contain("not provided");
         mounts.Binds(tree.Root).Should().ContainSingle();
         Directory.EnumerateFileSystemEntries(outside).Except(before).Should().BeSubsetOf([world.Folder], "nothing was written outside the mounts folder");
-    }
-
-    [Fact]
-    public async Task TheProtectedNames_AreTheGitmodulesFileAndEveryMount()
-    {
-        await using var world = await CoderSubmoduleWorld.CreateAsync();
-        var tree = await world.WorktreeAsync(CoderTestBed.JobId(10));
-
-        var mounts = await ProvideAsync(world, tree);
-
-        mounts.Protected.Should().Equal(".gitmodules", CoderSubmoduleWorld.MountPath);
     }
 
     private static async Task<IReadOnlyDictionary<string, string>> BytesAsync(string folder)

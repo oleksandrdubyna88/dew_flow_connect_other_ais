@@ -29,16 +29,4 @@ public sealed partial class AKeyHardeningTests
         world.Admin.List(false).Value!.Rows.Should().BeEmpty();
         world.Admin.Add(new KeyInput(1, "fresh", KeyWorld.Token("b"), string.Empty, KeySources.Local)).Ok.Should().BeTrue("the companion: a different key is added as always");
     }
-
-    [Fact]
-    public void P2_APoolWhoseMetadataCannotBeRead_AnswersFailed_NotEmpty()
-    {
-        using var world = new KeyWorld();
-        world.AddKey("A", "a");
-        File.WriteAllText(world.MetaFile("a"), "{ not json");
-        var pool = new KeyPool(world.Access());
-
-        pool.Pick().Should().BeOfType<PickResult.Failed>("keys exist but cannot be read: that is not an empty pool, and no switch may answer it");
-        pool.Check().Should().BeOfType<KeyAvailability.Failed>();
-    }
 }

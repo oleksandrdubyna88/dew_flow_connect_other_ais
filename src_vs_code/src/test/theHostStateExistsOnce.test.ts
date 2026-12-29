@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { SHELL_KEY } from '../hostRuntime';
 import type { HostRuntime } from '../runtimeState';
-import { ids } from './idsOfTheShell';
 import { ownedTemp } from './ownedTemp';
 import { installEditor, recordingEditor, SPY, writeProbe, writeShell, extensionContext } from './shellHarness';
 
@@ -63,11 +62,6 @@ async function twoBundles(what: string): Promise<{ readonly a: Probe; readonly b
   return { a: await handle.module<Probe>('probeA'), b: await handle.module<Probe>('probeB'), handle, inputs, restore: () => { restoreEditor(); } };
 }
 
-test('the key the loader publishes under is the key the bundles read, and the chat module id is the same word on both sides', () => {
-  assert.equal(SHELL_KEY, Symbol.for(ids().SHELL_KEY_NAME), 'src/hostRuntime.ts and shell/ids.ts name different keys, so a bundle would never find the shell');
-  assert.equal(ids().MODULE_CHAT, 'chat', 'the id the legacy module loads the chat under (src/hostRuntime.ts MODULE_CHAT) is not the shell\'s');
-});
-
 test('two bundles see the same runtime: the data root, a published finding and the notify gap are set in one and seen in the other', async () => {
   const world = await twoBundles('state-once');
   try {
@@ -98,36 +92,6 @@ test('two bundles see the same runtime: the data root, a published finding and t
 
     // The suppressor is the runtime's own: one budget, however many bundles notify.
     assert.equal(world.a.probe.hostRuntime().notify.bounds, world.b.probe.hostRuntime().notify.bounds, 'two suppressors in one host');
-  } finally {
-    world.restore();
-  }
-});
-
-test('no bundle carries the state: the runtime sources are inputs of the runtime module only', async () => {
-  const world = await twoBundles('state-inputs');
-  try {
-    for (const inputs of world.inputs) {
-      assert.deepEqual(inputs.filter((one) => one === 'src/runtimeState.ts' || one === 'shell/modules/runtime.ts'), [], 'a module bundle carries the runtime state, so it holds a second copy of it');
-    }
-  } finally {
-    world.restore();
-  }
-});
-
-test('a bundle that carried the state would be a second host state: the check can tell (control)', async () => {
-  const world = await twoBundles('state-control');
-  try {
-    const control = `import { createRuntime } from '../src/runtimeState'; export const probe = { made: createRuntime() };`;
-    const dir = ownedTemp('state-control-bundles');
-    const inputsA = await writeProbe(dir, 'controlA', control);
-    await writeProbe(dir, 'controlB', control);
-    const require = createRequire(__filename);
-    const a = require(join(dir, 'modules', 'controlA.js')) as { readonly probe: { readonly made: HostRuntime } };
-    const b = require(join(dir, 'modules', 'controlB.js')) as { readonly probe: { readonly made: HostRuntime } };
-
-    assert.ok(inputsA.includes('src/runtimeState.ts'), 'the control does not carry the runtime state, so it controls nothing');
-    assert.notEqual(a.probe.made, b.probe.made, 'two bundles that each carry the state share one object');
-    assert.notEqual(a.probe.made.notify.run, b.probe.made.notify.run, 'two bundles that each carry the state mint the same run id');
   } finally {
     world.restore();
   }

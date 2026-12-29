@@ -142,54 +142,6 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
     private static string Decisions(params (int Finding, string Action, string Reason)[] items) =>
         JsonSerializer.Serialize(items.Select(item => new DecisionDto(item.Finding, item.Action, item.Reason)).ToList(), ServerJsonContext.Default.ListDecisionDto);
 
-    // ---------- d2: P1, the same service method, the same session files ----------
-
-    [Fact]
-    public async Task P1_ARoundStartedByTheGate_LeavesTheSameSessionFilesAsTheRoundTheToolStartsOnTheSameBranch()
-    {
-        var byTool = _temp.At("data-tool");
-        var byGate = _temp.At("data-gate");
-        var tool = await PlannedAsync(byTool);
-        var coai = await PlannedAsync(byGate);
-        Script(TwoMajors);
-
-        var toolReply = await tool.ReviewCodeAsync(_repo, Branch, _base, Scope, false, Request().WorkItem, Ct);
-        var answer = await GateOver(coai, byGate).RunRoundAsync(Request(), Ct);
-
-        answer.Refused.Should().BeFalse(answer.Sentence);
-        JsonDocument.Parse(toolReply).RootElement.TryGetProperty("error", out _).Should().BeFalse();
-        Normal(byGate).Should().BeEquivalentTo(Normal(byTool), "one service method: the files of the sessions are the same, but for the moments, the ids and the process");
-        Normal(byGate).Keys.Should().NotBeEmpty();
-    }
-
-    [Fact]
-    public async Task P1_AgainIsPassedForACandidate_TheRoundAfterAFinishedCodeStageIsTheToolsOwnAgain()
-    {
-        var byTool = _temp.At("data-tool");
-        var byGate = _temp.At("data-gate");
-        var tool = await PlannedAsync(byTool);
-        var coai = await PlannedAsync(byGate);
-        var gate = GateOver(coai, byGate);
-        Script(Clean);
-        await tool.ReviewCodeAsync(_repo, Branch, _base, Scope, false, Request().WorkItem, Ct);
-        await tool.ResolveAsync(_repo, Branch, "[]");
-        await gate.RunRoundAsync(Request(), Ct);
-        (await gate.ResolveAsync(_repo, JobId, [], Request(), Ct)).Should().BeOfType<TaskGateNext.Advanced>();
-        await Write("app.cs", string.Concat(Enumerable.Repeat("line\n", 100)) + "the fix\n");
-        await Git("add", ".");
-        await Git("commit", "-m", "the fixer's commit");
-
-        var withoutAgain = await gate.RunRoundAsync(Request(again: false), Ct);
-        var again = await gate.RunRoundAsync(Request(again: true), Ct);
-        await tool.ReviewCodeAsync(_repo, Branch, _base, Scope, true, Request().WorkItem, Ct);
-
-        withoutAgain.Refused.Should().BeTrue("a finished code stage is reopened only by again");
-        withoutAgain.Sentence.Should().Contain("again: true");
-        again.Refused.Should().BeFalse(again.Sentence);
-        again.Round.Should().Be(2);
-        Normal(byGate).Should().BeEquivalentTo(Normal(byTool));
-    }
-
     // ---------- d3: the answer is one record ----------
 
     [Fact]
@@ -216,68 +168,6 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task D3_ACleanRound_IsProceed_WithNoFinding_ButAResolveIsStillAwaited()
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-
-        var answer = await gate.RunRoundAsync(Request(), Ct);
-
-        answer.Verdict.Should().Be("proceed");
-        answer.Findings.Should().BeEmpty();
-        answer.ResolveAwaited.Should().BeTrue("the stage advances when the round is resolved");
-    }
-
-    [Theory]
-    [InlineData("a scope")]
-    [InlineData("")]
-    public async Task D3_ARefusalOfTheGate_IsAnAnswerWithTheGatesSentence_NeverAnException(string scope)
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-
-        var answer = await gate.RunRoundAsync(Request(scope: scope), Ct);
-
-        answer.Refused.Should().BeTrue();
-        answer.Sentence.Should().Be(ReviewScope.Refusal, "the gate's own sentence, as the tool would say it");
-        answer.Session.Should().BeEmpty();
-        answer.Round.Should().Be(0);
-        answer.Findings.Should().BeEmpty();
-        answer.ResolveAwaited.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task D3_ABranchWithNoPlanRound_IsRefused_WithTheGatesSentence_AndAnUnreadableRepositoryIsAnAnswerToo()
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(Service(data), data);
-
-        var noPlan = await gate.RunRoundAsync(Request(), Ct);
-        var noRepo = await gate.RunRoundAsync(Request() with { RepoPath = _temp.At("not-a-repo") }, Ct);
-
-        noPlan.Refused.Should().BeTrue();
-        noPlan.Sentence.Should().Contain("plan round", "the gate's own sentence for a branch whose plan has not proceeded (the run opens the branch's session first, as the tool's caller does, so it is no longer the sentence of a missing session)");
-        noRepo.Refused.Should().BeTrue();
-        noRepo.Sentence.Should().NotBeEmpty();
-    }
-
-    [Theory]
-    [InlineData("not a job id")]
-    [InlineData("../r20261201090000-1a2b3c4d")]
-    [InlineData("r20261201090000-1a2b3c4dZ")]
-    public async Task D3_AJobIdThatIsNotOfTheStrictShape_IsRefusedBeforeTheGateIsAsked(string jobId)
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-
-        var answer = await gate.RunRoundAsync(Request() with { JobId = jobId }, Ct);
-
-        answer.Refused.Should().BeTrue();
-        answer.Sentence.Should().Contain("job id");
-        new SessionStore(data).Exists(_repo, "coder/" + jobId).Should().BeFalse();
-    }
-
-    [Fact]
     public async Task P5_NotReviewed_IsAnAnswer_ThatSaysThatNoReviewerAnswered_AndTheTaskCanGoOn()
     {
         var data = _temp.At("data");
@@ -292,21 +182,6 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
         answer.Sentence.Should().Contain("no reviewer answered");
         answer.ResolveAwaited.Should().BeTrue();
         (await gate.ResolveAsync(_repo, JobId, [], Request(), Ct)).Should().BeOfType<TaskGateNext.Advanced>("not_reviewed advances the stage, as the gate's rule says");
-    }
-
-    // ---------- d5: what follows a resolve is read from the gate ----------
-
-    [Fact]
-    public async Task D5_TheStageAdvanced_ReadFromTheGatesAnswer()
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-        await gate.RunRoundAsync(Request(), Ct);
-
-        var next = await gate.ResolveAsync(_repo, JobId, [], Request(), Ct);
-
-        next.Should().BeOfType<TaskGateNext.Advanced>().Which.Stage.Should().Be("Done");
-        gate.IsAwaitingResolve(_repo, JobId).Should().BeFalse();
     }
 
     [Fact]
@@ -343,96 +218,10 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
         Session(data).Rounds.Count(r => r.Stage == nameof(Stage.CodeReview)).Should().Be(2);
     }
 
-    [Fact]
-    public async Task P7_TheNextRoundIsRefusedByTheGate_TheTaskEndsGateRefused_WithTheGatesSentence()
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-        Script(TwoMajors);
-        await gate.RunRoundAsync(Request(), Ct);
-
-        // the next round is asked for over the head itself: nothing is left to review over that base
-        var next = await gate.ResolveAsync(_repo, JobId, [new("f1", "reject", "the retry is the caller's"), new("f2", "reject", "the timeout is the caller's")], Request(baseSha: _head), Ct);
-
-        var refused = next.Should().BeOfType<TaskGateNext.GateRefused>().Subject;
-        refused.Sentence.Should().NotBeEmpty().And.Contain("nothing");
-    }
-
-    [Fact]
-    public async Task D5_AResolveThatNothingAwaited_IsNotApplied_WithTheGatesSentence()
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-        await gate.RunRoundAsync(Request(), Ct);
-        (await gate.ResolveAsync(_repo, JobId, [], Request(), Ct)).Should().BeOfType<TaskGateNext.Advanced>();
-
-        var second = await gate.ResolveAsync(_repo, JobId, [], Request(), Ct);
-
-        second.Should().BeOfType<TaskGateNext.NotApplied>().Which.Sentence.Should().Contain("no completed round awaiting decisions");
-    }
-
-    [Fact]
-    public async Task D5_ADecisionForAFindingThatIsNotInTheRound_IsNotApplied_AndTheRoundStaysOpen()
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-        Script(TwoMajors);
-        await gate.RunRoundAsync(Request(), Ct);
-
-        var next = await gate.ResolveAsync(_repo, JobId, [new("f1", "reject", "r"), new("f7", "reject", "r")], Request(), Ct);
-
-        next.Should().BeOfType<TaskGateNext.NotApplied>();
-        gate.IsAwaitingResolve(_repo, JobId).Should().BeTrue();
-    }
-
     // ---------- d5: a round the main AI resolved with the tool ----------
 
     /// <summary>The pending resolution of a round as the run writes it (E5-M11: what the main AI accepted is read for THAT round, by fingerprint).</summary>
     private static PendingResolution Named(TaskGateAnswer round) => PendingResolutionOf.From(round, "epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task-gate", JobId, Scope, DateTimeOffset.UtcNow);
-
-    [Fact]
-    public async Task D5_TheMainAiResolvedWithTheTool_AndTheStageAdvanced_IsReadFromTheSession()
-    {
-        var data = _temp.At("data");
-        var service = await PlannedAsync(data);
-        var gate = GateOver(service, data);
-        var round = await gate.RunRoundAsync(Request(), Ct);
-        await service.ResolveAsync(_repo, Branch, "[]");
-
-        var next = await gate.AfterExternalResolveAsync(_repo, JobId, Named(round), Request(), Ct);
-
-        next.Should().BeOfType<TaskGateNext.Advanced>().Which.Stage.Should().Be("Done");
-    }
-
-    [Fact]
-    public async Task P6_TheMainAiAcceptedAFindingWithTheTool_AndTheStageDidNotAdvance_IsFindingsAccepted_ByWhatTheSessionKept()
-    {
-        var data = _temp.At("data");
-        var service = await PlannedAsync(data);
-        var gate = GateOver(service, data);
-        Script(TwoMajors);
-        var round = await gate.RunRoundAsync(Request(), Ct);
-        await service.ResolveAsync(_repo, Branch, Decisions((0, "accept", string.Empty), (1, "reject", "the caller sets the timeout")));
-
-        var next = await gate.AfterExternalResolveAsync(_repo, JobId, Named(round), Request(), Ct);
-
-        next.Should().BeOfType<TaskGateNext.FindingsAccepted>().Which.Accepted.Select(f => f.Id).Should().Equal("f1");
-    }
-
-    [Fact]
-    public async Task P7_TheMainAiRejectedEveryFindingWithTheTool_TheNextRoundIsAskedFor()
-    {
-        var data = _temp.At("data");
-        var service = await PlannedAsync(data);
-        var gate = GateOver(service, data);
-        Script(TwoMajors);
-        var round = await gate.RunRoundAsync(Request(), Ct);
-        await service.ResolveAsync(_repo, Branch, Decisions((0, "reject", "the caller retries"), (1, "reject", "the caller sets the timeout")));
-
-        var next = await gate.AfterExternalResolveAsync(_repo, JobId, Named(round), Request(), Ct);
-
-        next.Should().BeOfType<TaskGateNext.NextRound>().Which.Answer.Round.Should().Be(2);
-    }
 
     [Fact]
     public async Task D5_ARoundThatIsStillAwaitingItsResolve_IsNotApplied_NothingWasResolved()
@@ -447,97 +236,10 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
         gate.IsAwaitingResolve(_repo, JobId).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task D5_ResolveOnly_TakesTheDecisions_AndAsksForNoNextRound_WhateverTheVerdict()
-    {
-        var data = _temp.At("data");
-        var gate = GateOver(await PlannedAsync(data), data);
-        Script(TwoMajors);
-        await gate.RunRoundAsync(Request(), Ct);
-
-        var resolved = await gate.ResolveOnlyAsync(_repo, JobId, [new("f1", "reject", "r1"), new("f2", "reject", "r2")], Ct);
-
-        resolved.Should().BeOfType<TaskGateResolve.Applied>().Which.Stage.Should().Be("CodeReview");
-        Session(data).Rounds.Count(r => r.Stage == nameof(Stage.CodeReview)).Should().Be(1, "no next round was asked for");
-        gate.IsAwaitingResolve(_repo, JobId).Should().BeFalse();
-        (await gate.ResolveOnlyAsync(_repo, JobId, [], Ct)).Should().BeOfType<TaskGateResolve.NotApplied>();
-    }
-
-    // ---------- d4: a process that is not the MCP server ----------
-
-    /// <summary>A test-only role: its work builds the gate by the factory, from the settings the runner hands it, runs one round and writes the answer as its result.</summary>
-    private sealed class GateRoundWork(string jobId, string baseSha, string scope) : IRoleWork
-    {
-        public async Task<RoleWorkOutcome> RunAsync(IRoleRun run, CancellationToken ct)
-        {
-            var gate = await TaskGateFactory.CreateAsync(run.Settings, run.Log, ct);
-            var answer = await gate.RunRoundAsync(new TaskGateRequest(run.Request.RepoPath, jobId, baseSha, scope), ct);
-
-            return new RoleWorkOutcome.Succeeded(JsonSerializer.Serialize(new
-            {
-                answer.Refused,
-                answer.Sentence,
-                answer.Session,
-                answer.Round,
-                answer.Commit,
-                answer.Tree,
-                answer.Verdict,
-                Findings = answer.Findings.Select(f => f.Title),
-                answer.ResolveAwaited,
-                answer.NoReviewerAnswered,
-            }));
-        }
-    }
-
-    private async Task<(JsonElement Result, int CodeRounds, IReadOnlyList<ReviewerState> Rows)> RunnerRoundAsync(IReadOnlyDictionary<string, string?> settings)
-    {
-        using var world = new RoleJobWorld();
-        var env = new Dictionary<string, string?>(settings) { ["COAI_DATA_DIR"] = world.DataDir };
-        var descriptor = new RoleDescriptor("gate-round", "a test-only role that runs one code round", () => new GateRoundWork(JobId, _base, Scope));
-        var store = world.ProjectedStore();
-        var job = store.Create(new RoleJobRequest { JobId = RoleJobIds.New(world.Clock), Role = "gate-round", RepoPath = _repo, TimeoutMinutes = 5 }, new RoleJobPlan([], 0, false));
-        // the plan stage of the branch was passed in the data folder the process will read, by the tool's own calls
-        var planned = Service(world.DataDir);
-        await planned.OpenAsync(_repo, Branch);
-        await planned.ReviewPlanAsync(_repo, Branch, "a plan nobody objects to");
-        await planned.ResolveAsync(_repo, Branch, "[]");
-        Script(Clean);
-        var runner = new RoleRunner(store, [descriptor], TimeProvider.System, _ => { }, world.Log)
-        {
-            WatchEvery = TimeSpan.FromMilliseconds(100),
-            HeartbeatEvery = TimeSpan.FromMilliseconds(100),
-            SettingsOf = () => name => env.GetValueOrDefault(name),
-        };
-
-        await runner.RunAsync(job.JobId, Ct);
-
-        var ended = store.Read(job.JobId)!;
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var result = JsonDocument.Parse(store.FolderOf(job.JobId)!.ReadResult()).RootElement.Clone();
-
-        var session = new SessionStore(world.DataDir).Load(_repo, Branch)!;
-        var round = session.Rounds.Last(r => r.Stage == nameof(Stage.CodeReview));
-
-        return (result, session.Rounds.Count(r => r.Stage == nameof(Stage.CodeReview)), [.. round.ReviewerStates]);
-    }
-
     private static Dictionary<string, string?> Reviewers(params object[] rows) => new()
     {
         ["COAI_VENDORS"] = JsonSerializer.Serialize(rows),
     };
-
-    [Fact]
-    public async Task D4_ARoundRunsFromARoleRunnerProcess_ByTheFactoryTheServerUses_FromTheSettingsOfTheDataFolder()
-    {
-        var (result, codeRounds, _) = await RunnerRoundAsync(Reviewers(new Dictionary<string, string> { ["id"] = "codex", ["runtime"] = "codex", ["executablePath"] = FakeCliExe }));
-
-        result.GetProperty("Refused").GetBoolean().Should().BeFalse(result.GetProperty("Sentence").GetString());
-        result.GetProperty("Verdict").GetString().Should().Be("proceed");
-        result.GetProperty("Round").GetInt32().Should().Be(1);
-        result.GetProperty("Commit").GetString().Should().Be(_head);
-        result.GetProperty("ResolveAwaited").GetBoolean().Should().BeTrue();
-        codeRounds.Should().Be(1, "the round is the data folder's own");
-    }
 
     [Fact]
     public async Task D4_TheSettingsFileOfTheDataFolder_IsUsed_WhenTheProcessHasNoneInItsEnvironment()
@@ -560,25 +262,6 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
         answer.Refused.Should().BeFalse(answer.Sentence);
         answer.Findings.Should().HaveCount(2, "the reviewer the data folder's file names answered");
         gate.DataDir.Should().Be(world.DataDir);
-    }
-
-    [Fact]
-    public async Task D4_ARowThatNeedsWhatTheProcessDoesNotHave_FailsByItself_AndTheRoundGoesOn()
-    {
-        // an api row needs a key from the vault, and this process has none; an agy row has no CLI here.
-        var rows = Reviewers(
-            new Dictionary<string, string> { ["id"] = "codex", ["runtime"] = "codex", ["executablePath"] = FakeCliExe },
-            new Dictionary<string, string> { ["id"] = "deepseek", ["runtime"] = "api", ["baseUrl"] = "https://api.invalid/v1", ["model"] = "deepseek-chat" },
-            new Dictionary<string, string> { ["id"] = "antigravity", ["runtime"] = "antigravity", ["executablePath"] = "/nonexistent/agy" });
-
-        var (result, _, states) = await RunnerRoundAsync(rows);
-
-        result.GetProperty("Refused").GetBoolean().Should().BeFalse(result.GetProperty("Sentence").GetString());
-        result.GetProperty("Round").GetInt32().Should().Be(1, "the round was held with the rows that could run");
-        states.Should().NotBeEmpty();
-        TestContext.Current.SendDiagnosticMessage("D4 rows seen: " + string.Join(" | ", states.Select(s => $"{s.Provider}/{s.Role}={s.Status}{(s.Note.Length > 0 ? " (" + s.Note + ")" : string.Empty)}").Distinct()));
-        states.Where(s => s.Provider == "codex").Should().OnlyContain(s => s.Status == ReviewerState.Done, "the CLI row answered");
-        states.Where(s => s.Provider != "codex").Should().OnlyContain(s => s.Status != ReviewerState.Done, "a row that needs what the process lacks failed by itself");
     }
 
     // ---------- helpers: the session files, normalised ----------

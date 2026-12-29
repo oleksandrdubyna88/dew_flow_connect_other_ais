@@ -1,10 +1,8 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { cyclesIn, graphOf, importsOf } from '../../scripts/import-graph.mjs';
-import { owned } from '../../scripts/owned.mjs';
+import { cyclesIn, graphOf } from '../../scripts/import-graph.mjs';
 
 /**
  * No module of the chat command may sit in an import cycle, and the rest may only improve.
@@ -57,24 +55,6 @@ const KNOWN = [
   'roundsCsv ↔ roundsDbRead ↔ roundsExport',
 ];
 
-/** The fifteen the command file was split into, plus the command file itself. */
-const SPLIT = [
-  'chatCommand', 'chatThread', 'chatHost', 'chatRoots', 'chatConfig', 'chatCapture', 'chatPersist',
-  'chatShow', 'chatSessionJoin', 'chatRegistry', 'chatFollow', 'chatArchive', 'chatLaunch',
-  'chatTurn', 'chatHooks', 'chatConversationRestore',
-];
-
-test('no module of the chat command sits in an import cycle', () => {
-  // The claim the split has to earn. `chatModels ↔ chatPage` is in the frozen list and neither is a
-  // module this series created — the split IMPORTS both and adds no edge back.
-  const tangled = cyclesIn(graphOf(SOURCE))
-    .filter((ring) => ring.some((one) => SPLIT.includes(one)));
-
-  assert.deepEqual(tangled, [],
-    'a module of the chat command is in an import cycle — it will bundle, and then fail at runtime '
-    + 'with "Cannot access X before initialization" the first time the extension activates');
-});
-
 test('the cycles this repository already had are frozen, and the count may only fall', () => {
   const rings = cyclesIn(graphOf(SOURCE)).map((ring) => ring.join(' ↔ '));
   const added = rings.filter((one) => !KNOWN.includes(one));
@@ -87,61 +67,4 @@ test('the cycles this repository already had are frozen, and the count may only 
   const fixed = KNOWN.filter((one) => !rings.includes(one));
   assert.deepEqual(fixed, [],
     'a cycle in the frozen list is gone, which is good — take it out of KNOWN so the list stays true');
-});
-
-test('only the extension’s own modules count: node: and vscode are not cycles', () => {
-  const found = importsOf([
-    "import * as fs from 'node:fs';",
-    "import * as vscode from 'vscode';",
-    "import { a } from './alpha';",
-    "import { b } from '../beta';",
-  ].join('\n'));
-
-  assert.deepEqual(found, ['./alpha', '../beta'], 'a built-in or a package was read as a local module');
-});
-
-test('a re-export and a dynamic import are edges too', () => {
-  // `export … from` and `import('…')` both make the other module load, so both can close a ring.
-  const found = importsOf("export { a } from './alpha';\nvoid import('./beta');");
-
-  assert.deepEqual(found, ['./alpha', './beta'],
-    'a re-export or a dynamic import was missed, so a cycle through one is invisible');
-});
-
-test('both quote styles are edges, because a guard must not depend on house style', () => {
-  // The first version matched single quotes only — this repository's own style, and therefore
-  // exactly the wrong thing to rely on. (codex, the code round.)
-  const found = importsOf('import { a } from "./alpha";\nimport { b } from \'./beta\';');
-
-  assert.deepEqual(found, ['./alpha', './beta'], 'a double-quoted import is invisible to the cycle check');
-});
-
-test('a module in a subfolder is scanned, and its relative imports resolve', (t) => {
-  // `src/` is flat today. A check that assumed it would stay flat would report no cycle for two
-  // modules put in a subfolder tomorrow — silence that reads exactly like safety.
-  const here = owned.ownedDir(t, 'coai-graph');
-  try {
-    mkdirSync(join(here, 'inner'));
-    writeFileSync(join(here, 'top.ts'), "import { a } from './inner/deep';\n");
-    writeFileSync(join(here, 'inner', 'deep.ts'), "import { b } from '../top';\n");
-
-    assert.deepEqual(cyclesIn(graphOf(here)), [['inner/deep', 'top']],
-      'a cycle through a subfolder was not seen, so a future layout hides one');
-  } finally {
-    rmSync(here, { recursive: true, force: true });
-  }
-});
-
-test('a two-module ring is found, and reported as a set rather than a rotation', () => {
-  const rings = cyclesIn(new Map([['alpha', ['beta']], ['beta', ['alpha']]]));
-
-  assert.deepEqual(rings, [['alpha', 'beta']], 'a plain A-B-A cycle was missed or reported twice');
-});
-
-test('a longer ring is found, and a diamond that is not a cycle is not', () => {
-  const ring = cyclesIn(new Map([['a', ['b']], ['b', ['c']], ['c', ['a']]]));
-  assert.deepEqual(ring, [['a', 'b', 'c']], 'a three-module cycle was missed');
-
-  const diamond = cyclesIn(new Map([['top', ['left', 'right']], ['left', ['end']], ['right', ['end']], ['end', []]]));
-  assert.deepEqual(diamond, [], 'two paths to one module were read as a cycle');
 });

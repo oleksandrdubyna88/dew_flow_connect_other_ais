@@ -280,17 +280,7 @@ internal sealed class CoderRig : IAsyncDisposable
             new RoleJobPlan(route ?? ["claude/sonnet"], 4, false));
 
     /// <summary>The folder of one job's own files — the coder's home, temp folders and caches — where the layer makes them.</summary>
-    internal string JobFolder(RoleJobRecord job) => Path.Combine(_jobsFolder ?? _jobs.Path, job.JobId);
-
-    private string? _jobsFolder;
-
-    /// <summary>A folder of the test's own for the job folders (the real-run tests need one outside <c>/tmp</c>, where a job's folder can be covered); the layer is told, and <see cref="JobFolder"/> follows.</summary>
-    internal void UseJobsFolder(string folder)
-    {
-        _jobsFolder = folder;
-        Directory.CreateDirectory(folder);
-        _inner.Setting(CoderOsLayer.JobsVariable, folder);
-    }
+    internal string JobFolder(RoleJobRecord job) => Path.Combine(_jobs.Path, job.JobId);
 
     /// <summary>A test-only wrap of the launcher every unit of the job is started through (a real-run test counts and records the turns there); null leaves it as it is.</summary>
     internal Func<IProcessLauncher, IProcessLauncher> OnLauncher { get; set; } = launcher => launcher;

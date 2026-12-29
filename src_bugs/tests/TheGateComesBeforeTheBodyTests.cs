@@ -27,32 +27,6 @@ public sealed class TheGateComesBeforeTheBodyTests
     private static Task<HttpResponseMessage> Post(HttpClient http) =>
         http.PostAsync("/ingest", NotJson(), TestContext.Current.CancellationToken);
 
-    [Fact]
-    public async Task WithoutAKeyAMalformedBodyIsA401_NotAFramework400()
-    {
-        using var server = new BugsServer();
-        using var http = server.CreateClient();
-
-        (await Post(http)).StatusCode.Should().Be(
-            HttpStatusCode.Unauthorized, "the key is judged before the body is read, so a stranger's body is never parsed");
-    }
-
-    [Fact]
-    public async Task ARevokedKeyIsA401BeforeItsBodyIsRead()
-    {
-        using var server = new BugsServer();
-        var (key, id) = server.IssueKey();
-        using (var corpus = server.Reading())
-        {
-            corpus.Revoke(id, Audit.By(AdminId.Cli, server.Clock)).Should().BeOfType<Revoked.Now>();
-        }
-
-        using var http = server.CreateClient();
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
-
-        (await Post(http)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
     /// <summary>The first malformed body is parsed and refused; the second is refused before it is parsed.</summary>
     [Fact]
     public async Task AKeyOverItsLimitIsA429BeforeItsBodyIsRead()

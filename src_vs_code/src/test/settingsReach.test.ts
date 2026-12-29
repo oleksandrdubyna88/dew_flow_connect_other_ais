@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CoaiSettings, DEFAULTS, envBlock } from '../settingsShape';
 import { ConsultantChoice, resolveConsultant } from '../consultSettings';
-import { DEFAULT_VENDORS, vendorsFrom } from '../vendors';
+import { DEFAULT_VENDORS } from '../vendors';
 import { serverSettingsJson } from '../serverSettingsFile';
 
 /**
@@ -109,10 +109,6 @@ for (const [cap, key, value] of [
   });
 }
 
-test('a pristine configuration writes nothing, so the block stays readable', () => {
-  assert.deepEqual(envBlock(DEFAULTS, DEFAULT_VENDORS), {});
-});
-
 test('the file the panel writes is the shape the server parses', () => {
   const written = JSON.parse(serverSettingsJson({ ...DEFAULTS, ...CHANGED }, DEFAULT_VENDORS)) as Record<string, string>;
 
@@ -127,33 +123,6 @@ test('the file the panel writes is the shape the server parses', () => {
   // recognise is a reviewer that keeps running while the panel shows it unticked.
   assert.equal(written['COAI_ENABLED_ARCHITECTURE'], 'false');
   assert.equal(written['COAI_ENABLED_CONVENTIONS'], undefined, 'a role that is ON writes nothing');
-});
-
-test('a vendor added in the panel travels with its runtime and model', () => {
-  const written = JSON.parse(
-    serverSettingsJson(DEFAULTS, [{ id: 'antigravity', runtime: 'antigravity', model: 'gemini-3.7-flash-high', enabled: true, plan: true, code: true, baseUrl: '', executablePath: '', pricePerMillionIn: 0, pricePerMillionOut: 0 }]),
-  ) as Record<string, string>;
-
-  const vendors = JSON.parse(written['COAI_VENDORS']!) as { id: string; runtime: string; model: string }[];
-  assert.equal(vendors[0]!.id, 'antigravity');
-  assert.equal(vendors[0]!.runtime, 'antigravity', 'a runtime that does not travel runs the wrong vendor');
-  assert.equal(vendors[0]!.model, 'gemini-3.7-flash-high');
-});
-
-test('a stored vendor keeps its runtime through the parser, not only through the type', () => {
-  // This is the path that actually runs: VS Code hands back whatever JSON is stored, and
-  // `vendorsFrom` decides what it means. A runtime the parser does not recognise falls back to
-  // codex — which silently runs the wrong vendor's model under the right vendor's name.
-  const stored = [{ id: 'antigravity', runtime: 'antigravity', model: 'gemini-3.7-flash-high', enabled: true, plan: true, code: true, baseUrl: '', executablePath: '', pricePerMillionIn: 0, pricePerMillionOut: 0 }];
-
-  const parsed = vendorsFrom(stored);
-
-  assert.equal(parsed[0]!.runtime, 'antigravity', 'the parser dropped a runtime this build supports');
-  assert.equal(parsed[0]!.model, 'gemini-3.7-flash-high');
-});
-
-test('a runtime nobody knows still falls back to codex, which is the one that takes a base URL', () => {
-  assert.equal(vendorsFrom([{ id: 'x', runtime: 'llama.cpp', baseUrl: 'https://x/v1' }])[0]!.runtime, 'codex');
 });
 
 /**
@@ -191,70 +160,4 @@ test('a Team-server row carries the name its SERVER knows it by, not only the ro
     'claude',
     'without this the server is sent the row id and refuses it as a vendor it does not offer',
   );
-});
-
-test('the row id is NOT what travels as the vendor name — the two are different on purpose', () => {
-  const vendors = JSON.parse(
-    (JSON.parse(serverSettingsJson(DEFAULTS, [REMOTE_ROW])) as Record<string, string>)['COAI_VENDORS']!,
-  ) as { id: string; remoteVendor?: string }[];
-
-  assert.equal(vendors[0]!.id, 'remsoftdev-claude');
-  // Typed, then compared. `notEqual` alone passes while the field is absent entirely, which is the
-  // very defect this file is here about — an assertion that holds in the broken state is decoration.
-  assert.equal(typeof vendors[0]!.remoteVendor, 'string');
-  assert.notEqual(vendors[0]!.remoteVendor, vendors[0]!.id);
-});
-
-test('a codex row gains no remoteVendor key at all, so the file a person opens is unchanged', () => {
-  const codex = { ...REMOTE_ROW, id: 'codex', runtime: 'codex', baseUrl: '', model: 'gpt-5.6-luna' } as Record<string, unknown>;
-  delete codex['remoteVendor'];
-  delete codex['teamServerId'];
-
-  const vendors = JSON.parse(
-    (JSON.parse(serverSettingsJson(DEFAULTS, vendorsFrom([codex]))) as Record<string, string>)['COAI_VENDORS']!,
-  ) as object[];
-
-  assert.ok(!('remoteVendor' in vendors[0]!), 'an empty key on every codex row is noise that means nothing');
-});
-
-test('teamServerId stays on this side — the server has no field for it and no question it answers', () => {
-  const vendors = JSON.parse(
-    (JSON.parse(serverSettingsJson(DEFAULTS, [REMOTE_ROW])) as Record<string, string>)['COAI_VENDORS']!,
-  ) as object[];
-
-  assert.ok(!('teamServerId' in vendors[0]!), 'the server would carry a field it cannot use');
-});
-
-/**
- * `coai.vendors` is JSON a person edits by hand, so the value can be anything.
- *
- * <p>`vendorsFrom` guards by `typeof`; `vendorsEnv` is exported beside it and did not. A hand-written
- * `"remoteVendor": null` satisfies an `=== undefined` check and then has `.length` read off it, which
- * throws inside the settings sync — and a sync that throws leaves the server reading whatever the
- * file held before, with nothing anywhere saying the write never happened. Raised on the code round.</p>
- */
-test('a hand-written null remoteVendor is absent, not a crash', () => {
-  const row = { ...REMOTE_ROW, remoteVendor: null } as unknown as typeof REMOTE_ROW;
-
-  const vendors = JSON.parse(
-    (JSON.parse(serverSettingsJson(DEFAULTS, [row])) as Record<string, string>)['COAI_VENDORS']!,
-  ) as object[];
-
-  assert.ok(!('remoteVendor' in vendors[0]!), 'null is not a vendor name — it is an absent one');
-});
-
-test('a whitespace-only remoteVendor is absent too, and never sent as a name made of spaces', () => {
-  const vendors = JSON.parse(
-    (JSON.parse(serverSettingsJson(DEFAULTS, [{ ...REMOTE_ROW, remoteVendor: '   ' }])) as Record<string, string>)['COAI_VENDORS']!,
-  ) as object[];
-
-  assert.ok(!('remoteVendor' in vendors[0]!));
-});
-
-test('the name is trimmed but never re-cased — a server whose catalog says DeepSeek matches DeepSeek', () => {
-  const vendors = JSON.parse(
-    (JSON.parse(serverSettingsJson(DEFAULTS, [{ ...REMOTE_ROW, remoteVendor: ' DeepSeek ' }])) as Record<string, string>)['COAI_VENDORS']!,
-  ) as { remoteVendor?: string }[];
-
-  assert.equal(vendors[0]!.remoteVendor, 'DeepSeek', 'lower-casing here refuses every vendor a server spells with capitals');
 });

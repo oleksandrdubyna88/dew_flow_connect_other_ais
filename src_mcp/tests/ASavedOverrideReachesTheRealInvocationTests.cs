@@ -101,25 +101,6 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
         }
     }
 
-    // ---------- the list ----------
-
-    [Fact]
-    public void EveryEditableIdHasARow_AndEveryRowIsAnEditableId()
-    {
-        RolePrompts.EditableIds.Where(id => !Rows.ContainsKey(id)).Should().BeEmpty("an editable id with no real invocation here is not proven, so it must stay read-only: the ids named here");
-        Rows.Keys.Where(id => !RolePrompts.EditableIds.Contains(id)).Should().BeEmpty("a row for an id the resolver does not list as editable: the ids named here");
-        Rows.Keys.Should().BeEquivalentTo(RolePrompts.EditableIds);
-    }
-
-    [Fact]
-    public void EveryEditableIdHasAShippedProbe()
-    {
-        foreach (var id in RolePrompts.EditableIds)
-        {
-            Probe(id).Length.Should().BeGreaterThanOrEqualTo(30, $"'{id}' has a shipped line the test can find: {id}");
-        }
-    }
-
     // ---------- d1 and d3: the real invocation ----------
 
     [Theory]

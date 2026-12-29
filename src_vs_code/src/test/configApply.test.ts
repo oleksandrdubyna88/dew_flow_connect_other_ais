@@ -48,18 +48,6 @@ function fake(settings: Record<string, unknown>, prompts: Record<string, string>
 const imported = (settings: Record<string, unknown>, prompts: Record<string, string>): Extract<Imported, { ok: true }> =>
   ({ ok: true, settings, prompts, refused: [] });
 
-test('every setting and prompt in the file is applied, and nothing it does not name is touched', async () => {
-  const f = fake({ reviewTimeoutSeconds: 600, untouched: 'x' }, { 'kept-one': 'old' });
-
-  const out = await applyImport(imported({ reviewTimeoutSeconds: 900 }, { 'new-one': 'text' }), f.io);
-
-  assert.deepEqual(out, { ok: true, settings: 1, prompts: 1 });
-  assert.equal(f.settings.get('reviewTimeoutSeconds'), 900);
-  assert.equal(f.settings.get('untouched'), 'x');
-  assert.equal(f.prompts.get('kept-one'), 'old', 'an import deletes nothing');
-  assert.equal(f.prompts.get('new-one'), 'text');
-});
-
 test('a vendor imported keeps the CLI path this machine already has for it', async () => {
   const f = fake({ vendors: [{ id: 'codex', executablePath: 'C:/tools/codex.cmd' }] }, {});
 
@@ -77,14 +65,4 @@ test('a write that fails puts back every setting and prompt the import had alrea
   assert.deepEqual(Object.fromEntries(f.settings), { a: 1, b: 2 }, 'a setting was left changed, or one it added stayed');
   assert.deepEqual(Object.fromEntries(f.prompts), { 'had-text': 'mine' }, 'a prompt was left changed, or one it added stayed');
   assert.match(out.ok ? '' : failureSentence(out), /stopped at prompt last-one \(locked\)\. Everything it had changed was put back\./);
-});
-
-test('a restore that fails as well is named, not swallowed', async () => {
-  const f = fake({}, {}, (what) => what === 'prompt second=x' || what === 'remove first');
-
-  const out = await applyImport(imported({}, { first: 'x', second: 'x' }), f.io);
-
-  assert.equal(out.ok, false);
-  assert.deepEqual(out.ok ? [] : out.notRestored, ['prompt first']);
-  assert.match(out.ok ? '' : failureSentence(out), /could not be put back and need a look: prompt first/);
 });

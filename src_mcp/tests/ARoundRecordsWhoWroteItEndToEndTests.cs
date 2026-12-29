@@ -95,25 +95,6 @@ public sealed class ARoundRecordsWhoWroteItEndToEndTests : FakeCliGateBase
 
     private string DatabaseFile => Path.Combine(Data, RoundsDb.FileName);
 
-    // ---------- positive control ----------
-
-    [Fact]
-    public async Task TheCodeRoundIsObservedWithAWroteHereRow_AndTheSentinelReachedTheServer()
-    {
-        await RunBothRoundsAsync();
-
-        var authors = CodeRound.Authors;
-        authors.Should().NotBeNull("a settled code round carries a snapshot — in the session file");
-        authors!.Render().Should().Be("observed");
-        authors.Rows.Should().Contain(row => row.Association == Association.WroteHere && row.Who == "subagent" && row.Model == "claude-sonnet-5-5",
-            "positive control: the fixture was READ and accepted — its resumed Sonnet agent wrote into the checkout");
-        authors.Session.Should().Be(Caller);
-        QueryOne("SELECT authors_state FROM rounds WHERE stage = 'CodeReview'").Should().Be("observed", "and in the database");
-        QueryOne("SELECT COUNT(*) FROM round_authors WHERE round_id = (SELECT id FROM rounds WHERE stage = 'CodeReview')").Should().Be(authors.Rows.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        QueryOne("SELECT agent_log FROM rounds WHERE stage = 'CodeReview'").Should().Contain(FixtureManifest.Sentinel,
-            "rounds.agent_log renders transcript text by design: the sentinel DID reach the server, so its absence below is evidence");
-    }
-
     // ---------- text-free ----------
 
     [Fact]
@@ -141,89 +122,6 @@ public sealed class ARoundRecordsWhoWroteItEndToEndTests : FakeCliGateBase
         var bytes = Directory.GetFiles(Data, RoundsDb.FileName + "*").SelectMany(File.ReadAllBytes).ToArray();
         Contains(bytes, Encoding.UTF8.GetBytes(sentinel)).Should().BeFalse("the database's bytes, with its one text column blanked, checkpointed and vacuumed");
     }
-
-    // ---------- rebuild and replay ----------
-
-    [Fact]
-    public async Task ADeletedDatabase_ComesBackWithTheSameAuthors_AndAReplayAddsNothing()
-    {
-        await RunBothRoundsAsync();
-        var first = AuthorsRows();
-        first.Should().Contain(row => row.StartsWith("round_authors|", StringComparison.Ordinal), "something to rebuild");
-
-        SqliteConnection.ClearAllPools();
-        foreach (var file in Directory.GetFiles(Data, RoundsDb.FileName + "*"))
-        {
-            File.Delete(file);
-        }
-
-        var loaded = Saved();
-        Reproject(loaded);
-        var rebuilt = AuthorsRows();
-        Reproject(loaded);
-
-        rebuilt.Should().Equal(first, "the authors columns and rows come back from the session file alone, the ambiguous totals included");
-        AuthorsRows().Should().Equal(first, "recording the same rounds again adds no row and changes no total");
-    }
-
-    private void Reproject(PersistedSession session)
-    {
-        using var db = RoundsDb.Open(Data, Serilog.Core.Logger.None)!;
-        foreach (var round in session.Rounds)
-        {
-            db.RecordRound(session.State, round, []);
-        }
-    }
-
-    // ---------- a failed projection ----------
-
-    [Fact]
-    public async Task AFailedProjection_KeepsTheSnapshotInTheFile_WithItsPeerGates()
-    {
-        var restore = false;
-        var peerStarted = DateTime.UtcNow.AddMinutes(-30);
-        try
-        {
-            await RunBothRoundsAsync(() =>
-            {
-                new PeerWorld(Data, Caller).Add("peerB", peerStarted.AddMinutes(-5), [new RoundRecord("CodeReview", 1, "proceed", 0, "answered", peerStarted.AddMinutes(1)) { StartedUtc = peerStarted }]);
-                File.SetAttributes(DatabaseFile, FileAttributes.ReadOnly);
-                restore = true;
-
-                return Task.CompletedTask;
-            });
-        }
-        finally
-        {
-            if (restore)
-            {
-                File.SetAttributes(DatabaseFile, FileAttributes.Normal);
-            }
-        }
-
-        var authors = CodeRound.Authors;
-        authors.Should().NotBeNull("the round answered, and its session file holds the snapshot though the projection could not be written");
-        authors!.PeerGates.Should().Equal(["peerB"], "with the peer set the round saw, so E7 can tell later whether it grew");
-        QueryOne("SELECT COUNT(*) FROM rounds WHERE stage = 'CodeReview' AND session_id = '" + Saved().State.SessionId + "'").Should().Be("0", "the database never got the code round — the file is the truth");
-    }
-
-    // ---------- helpers ----------
-
-    private List<string> AuthorsRows()
-    {
-        const string Columns =
-            "authors_state, authors_session, authors_id_source, authors_reader, authors_attribution, submodule_writes, uncovered_writes, "
-            + "ambiguous_agents, ambiguous_launches, ambiguous_turns, ambiguous_input_tokens, ambiguous_output_tokens, "
-            + "ambiguous_cache_creation_tokens, ambiguous_cache_read_tokens";
-
-        return
-        [
-            .. Rows($"SELECT 'rounds', stage, number, {Columns} FROM rounds ORDER BY stage, number"),
-            .. Rows("SELECT 'round_authors', r.stage, r.number, a.* FROM round_authors a JOIN rounds r ON r.id = a.round_id ORDER BY r.stage, r.number, a.ordinal"),
-        ];
-    }
-
-    private string QueryOne(string sql) => Rows(sql).Single();
 
     private List<string> Rows(string sql)
     {

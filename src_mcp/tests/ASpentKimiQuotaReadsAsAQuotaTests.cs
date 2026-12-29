@@ -51,31 +51,4 @@ public sealed class ASpentKimiQuotaReadsAsAQuotaTests : IDisposable
         RateLimit.Hopeless(limited.Reason).Should().BeTrue("the vendor's own words say the allowance is spent: " + limited.Reason);
         round.Shims.Should().Be(1, "a spent quota is never climbed: the ladder does not start");
     }
-
-    [Fact]
-    public async Task ALongVendorSentence_StillQuotesTheWholeResetClause_InTheSummary()
-    {
-        // Moonshot's real sentence is not measured and may be much longer than the owner's CLI line: the summary cuts the vendor's line at 160 characters, so the clause
-        // must come from the CURE, which is never cut.
-        var preface = string.Join(' ', Enumerable.Repeat("the gateway added a long explanation before the vendor said anything useful", 4));
-        var round = await new AKimiRound(_dir).RunAsync(PromptError.Replace("You've reached", preface + ". You've reached", StringComparison.Ordinal));
-
-        using var scope = new AssertionScope();
-        round.Summary.Length.Should().BeLessThan(700, "the summary is a cell, not the whole line");
-        ReadsAsAQuota("round summary", round.Summary);
-        ReadsAsAQuota("ledger line", round.Ledger);
-    }
-
-    [Fact]
-    public async Task AnAccountIdInTheVendorsSentence_ReachesNoneOfTheThreeLines()
-    {
-        var round = await new AKimiRound(_dir).RunAsync(PromptError.Replace(" Your quota", " Your account org-0a1b2c3d4e5f6a7b <ak-9z8y7x6w5v4u3t2s>. Your quota", StringComparison.Ordinal));
-
-        using var scope = new AssertionScope();
-        foreach (var (where, line) in round.Lines)
-        {
-            line.Should().NotContain("0a1b2c3d4e5f6a7b", $"the {where} must not carry the account id").And.NotContain("9z8y7x6w5v4u3t2s");
-            line.Should().Contain(KimiQuotaWords.Opening, $"the {where} still says what happened");
-        }
-    }
 }

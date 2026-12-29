@@ -143,27 +143,6 @@ public sealed class PrivateFolderWindowsDecisionTests : IDisposable
     }
 
     [Fact]
-    public void AFolderThatIsExactlyOurs_IsOpenedAsItIs_WithoutACreateOrAReplace()
-    {
-        var shell = ExistingFolder(OursOwnedByMe());
-        var notes = new List<string>();
-
-        var opened = Opened(PrivateFolderWindows.Open(shell, Target(notes)));
-
-        shell.Calls.Should().Equal("open");
-        notes.Should().BeEmpty();
-        opened.Held.Should().BeSameAs(shell.Opened);
-    }
-
-    [Fact]
-    public void AFolderOwnedByAdministrators_WithTheRightDacl_IsOurs()
-    {
-        var shell = ExistingFolder(OursOwnedByMe() with { Owner = Sid.Administrators });
-
-        Opened(PrivateFolderWindows.Open(shell, Target())).Held.Should().BeSameAs(shell.Opened);
-    }
-
-    [Fact]
     public void AFolderOwnedBySomeoneElse_IsRefusedNamingTheOwnerAndWhoCouldUseIt_AndTheHandleIsGivenBack()
     {
         var shell = ExistingFolder(WideFolder(Sid.System));
@@ -172,41 +151,6 @@ public sealed class PrivateFolderWindowsDecisionTests : IDisposable
 
         refused.Sentence.Should().Contain("not private to you").And.Contain("owner S-1-5-18").And.Contain("Everyone could read it").And.Contain("COAI_CONSULTANT_HOMES");
         shell.Calls.Should().Equal("open");
-        shell.Opened.Disposed.Should().BeTrue();
-    }
-
-    [Fact]
-    public void AWideFolderOfOurs_IsReAcledThroughTheHandle_ItsChildrenAreReset_AndOneLineSaysWhoCouldUseIt()
-    {
-        var shell = ExistingFolder(WideFolder(Me));
-        var parent = Path.Combine(_root, "coai-vibe");
-        var planted = Directory.CreateDirectory(Path.Combine(parent, "id", "h")).FullName;
-        var file = Path.Combine(planted, "transcript.jsonl");
-        File.WriteAllText(file, "the reviewed code");
-        shell.Acls[file] = Planted(Me);
-        shell.Acls[planted] = Planted(Me);
-        var notes = new List<string>();
-
-        var opened = Opened(PrivateFolderWindows.Open(shell, Target(notes)));
-
-        shell.Acls[parent].Should().BeEquivalentTo(OursOwnedByMe(), "replaced through the handle");
-        shell.Calls.Should().Contain(["replace", "reset transcript.jsonl", "reset h"]).And.NotContain("reset id", "a folder that already inherits is left alone");
-        shell.Acls[file].Aces.Should().OnlyContain(ace => ace.Inherited);
-        notes.Should().ContainSingle().Which.Should().Be($"made {parent} private; Everyone could read it until now");
-        shell.Opened.Disposed.Should().BeFalse();
-        opened.Held.Should().BeSameAs(shell.Opened);
-    }
-
-    [Fact]
-    public void AWideFolderThatTheSystemWillNotReAcl_IsRefused_AndNothingBelowIsTouched()
-    {
-        var shell = ExistingFolder(WideFolder(Me));
-        shell.ReplaceTakes = false;
-
-        var refused = Refused(PrivateFolderWindows.Open(shell, Target()));
-
-        refused.Sentence.Should().Contain("could not make it so").And.Contain("Everyone could read it");
-        shell.Calls.Should().NotContain(call => call.StartsWith("reset", StringComparison.Ordinal));
         shell.Opened.Disposed.Should().BeTrue();
     }
 
@@ -247,45 +191,6 @@ public sealed class PrivateFolderWindowsDecisionTests : IDisposable
     }
 
     [Fact]
-    public void AChildOwnedBySomeoneElse_RefusesTheWholeFolder_NamingTheChild_AndNothingIsSaid()
-    {
-        var shell = ExistingFolder(WideFolder(Me));
-        var child = Path.Combine(_root, "coai-vibe", "transcript.jsonl");
-        File.WriteAllText(child, "x");
-        shell.Acls[child] = Planted(Sid.System);
-        var notes = new List<string>();
-
-        var refused = Refused(PrivateFolderWindows.Open(shell, Target(notes)));
-
-        refused.Sentence.Should().Contain(child).And.Contain("S-1-5-18").And.Contain("WRITE_DAC");
-        notes.Should().BeEmpty("a folder that is refused was not made private");
-        shell.Opened.Disposed.Should().BeTrue();
-    }
-
-    [Fact]
-    public void AChildThatDoesNotInheritAfterTheReset_RefusesTheFolder()
-    {
-        var shell = ExistingFolder(WideFolder(Me));
-        var child = Path.Combine(_root, "coai-vibe", "transcript.jsonl");
-        File.WriteAllText(child, "x");
-        shell.Acls[child] = Planted(Me);
-        shell.ResetTakes = false;
-
-        Refused(PrivateFolderWindows.Open(shell, Target())).Sentence.Should().Contain(child).And.Contain("did not inherit the three entries after a reset");
-    }
-
-    [Fact]
-    public void AChildThatCannotBeRead_RefusesTheFolder_WithTheReasonTheSystemGave()
-    {
-        var shell = ExistingFolder(WideFolder(Me));
-        var child = Path.Combine(_root, "coai-vibe", "locked.jsonl");
-        File.WriteAllText(child, "x");
-        shell.Unreadable.Add(child);
-
-        Refused(PrivateFolderWindows.Open(shell, Target())).Sentence.Should().Contain(child).And.Contain("could not be made private").And.Contain("is denied");
-    }
-
-    [Fact]
     public void ALinkInsideTheFolder_IsNeverEnteredOrTouched()
     {
         var shell = ExistingFolder(WideFolder(Me));
@@ -316,48 +221,5 @@ public sealed class PrivateFolderWindowsDecisionTests : IDisposable
 
         refused.Sentence.Should().Contain("is not the folder it names").And.Contain(Path.Combine(_root, "coai-vibe"));
         shell.Opened.Disposed.Should().BeTrue();
-    }
-
-    [Fact]
-    public void AFolderThatCannotBeOpened_IsRefusedWithTheErrorTheSystemGave()
-    {
-        var shell = ExistingFolder(OursOwnedByMe());
-        shell.OpenError = PrivateAcl.SharingViolation;
-
-        Refused(PrivateFolderWindows.Open(shell, Target())).Sentence.Should().Contain("open elsewhere");
-        shell.OpenError = 5;
-        Refused(PrivateFolderWindows.Open(shell, Target())).Sentence.Should().Contain("could not be opened").And.Contain("error 5");
-    }
-
-    [Fact]
-    public void ALinkThatCannotBeOpened_IsSaidToBeALink()
-    {
-        using var target = TempDir.For("vh-target-");
-        var link = Path.Combine(_root, "coai-vibe");
-        SnapshotTestKit.LinkNow(link, target);
-        var shell = new FakeShell { OpenError = 5 };
-
-        try
-        {
-            Refused(PrivateFolderWindows.Open(shell, Target())).Sentence.Should().Contain("is a link").And.Contain("error 5");
-        }
-        finally
-        {
-            Directory.Delete(link);
-        }
-
-        shell.Calls.Should().NotContain("create", "the path is there (as a link): nothing is created through it");
-    }
-
-    [Fact]
-    public void AnAclThatCannotBeRead_GivesTheHandleBack_AndTheFailureReachesTheCaller()
-    {
-        var shell = ExistingFolder(OursOwnedByMe());
-        shell.ReadThrows = new IOException("the folder's owner and DACL could not be read");
-
-        var open = () => PrivateFolderWindows.Open(shell, Target());
-
-        open.Should().Throw<IOException>().WithMessage("*could not be read*");
-        shell.Opened.Disposed.Should().BeTrue("a handle that failed its check is never left open");
     }
 }

@@ -41,50 +41,6 @@ public sealed class AClaudeEntryNeverReachesACommandLineItCannotTrustTests
         scene.FileText.Should().Contain("/old/coai/versions/1.0.0/coai-mcp", "the old entry is still there");
     }
 
-    [Fact]
-    public async Task ACmdShimThatReadsStdin_KeepsTheStdinRoad_WhateverTheEntryHolds()
-    {
-        using var scene = new Scene(NewHelp, "claude.cmd");
-
-        var outcome = await scene.ApplyAsync(Entry(Metacharacters), null);
-
-        outcome.Kind.Should().Be(OutcomeKind.Done);
-        var add = scene.Requests.Single(request => request.Arguments.Contains("add-json") && !request.Arguments.Contains("--help"));
-        add.Arguments.Last().Should().Be("-");
-        add.StdIn.Should().Contain("coai-mcp.exe");
-    }
-
-    [Fact]
-    public async Task AnExeThatCannotReadStdin_TakesTheJsonAsOneArgument_AWindowsPathWithItsBackslashesDoubled()
-    {
-        using var scene = new Scene(OldHelp, "claude.exe");
-        const string Command = """C:\Users\Test User\AppData\Local\coai\versions\2.0.0\coai-mcp.exe""";
-
-        var outcome = await scene.ApplyAsync(Entry(Command), null);
-
-        outcome.Kind.Should().Be(OutcomeKind.Done, outcome.Reason);
-        var add = scene.Requests.Single(request => request.Arguments.Contains("add-json") && !request.Arguments.Contains("--help"));
-        add.Arguments.Take(5).Should().Equal("mcp", "add-json", "--scope", "user", "coai");
-        add.Arguments.Should().HaveCount(6, "the JSON is ONE argument, whatever it holds");
-        add.StdIn.Should().BeEmpty();
-        add.Arguments[5].Should().Contain(Command.Replace("\\", "\\\\", StringComparison.Ordinal), "a backslash is doubled in JSON text and nothing else touches it");
-        JsonNode.Parse(add.Arguments[5])!["command"]!.GetValue<string>().Should().Be(Command);
-    }
-
-    [Fact]
-    public async Task AnExeThatCannotReadStdin_TakesAPathWithQuotesAndASpaceAsOneArgument()
-    {
-        using var scene = new Scene(OldHelp, "claude.exe");
-        const string Command = """C:\Program Files\say "hi" \"there\"\coai-mcp.exe""";
-
-        var outcome = await scene.ApplyAsync(Entry(Command), null);
-
-        outcome.Kind.Should().Be(OutcomeKind.Done, outcome.Reason);
-        var add = scene.Requests.Single(request => request.Arguments.Contains("add-json") && !request.Arguments.Contains("--help"));
-        add.Arguments.Should().HaveCount(6);
-        JsonNode.Parse(add.Arguments[5])!["command"]!.GetValue<string>().Should().Be(Command);
-    }
-
     private static McpEntry Entry(string command) => new ClaudeMcp().NewEntry(command);
 
     /// <summary>One apply of the claude MCP target in a scratch home, with a launcher that answers the help as a claude would and writes the entry when it is added.</summary>

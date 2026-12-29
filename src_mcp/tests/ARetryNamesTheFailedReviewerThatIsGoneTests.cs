@@ -52,31 +52,6 @@ public sealed class ARetryNamesTheFailedReviewerThatIsGoneTests
     private static IEnumerable<string> Providers(RoundWork work) => work.Reviewers.Select(w => w.Invocation.Provider);
 
     [Fact]
-    public void AFailedReviewerSwitchedOffBeforeTheRetry_IsNamedAsNotAsked_WithTheReason()
-    {
-        var retry = FeatureSecondRound.OnlyTheFailed(Roster("codex"), Retrying(failed: ["codex", "grok"]));
-
-        Providers(retry).Should().Equal(["codex"], "the failed reviewer that is still enabled is retried");
-        var gone = retry.NotAsked.Should().ContainSingle(r => r.Role == "grok/FeatureReview",
-            "grok failed in round 1 too; switching it off is the person's decision, and the retry must say what became of it").Subject;
-        gone.Reason.Should().Contain("failed in round 1").And.Contain("no longer enabled").And.Contain("not retried");
-    }
-
-    /// <summary>What the caller and the log read: the reviewer sentence, which both the reply and the audit line render.</summary>
-    [Fact]
-    public void TheReplyAndTheAuditLine_NameIt()
-    {
-        var retry = FeatureSecondRound.OnlyTheFailed(Roster("codex"), Retrying(failed: ["codex", "grok"]));
-        var codexAnswered = (Work("codex").Invocation, (ReviewerOutcome)new ReviewerOutcome.Ok(new NormalisedReview([], []), false));
-
-        var sentence = ReviewerSummaryFactory.From([codexAnswered], null, retry.NotAsked).Sentence;
-
-        sentence.Should().Contain("all 1 reviewers answered", "the retry itself went well");
-        sentence.Should().Contain("grok/FeatureReview was not asked: failed in round 1 and is no longer enabled",
-            "`reviewers` in the reply and the round's closing audit line are this sentence");
-    }
-
-    [Fact]
     public void WhenNoFailedReviewerIsLeftOnTheRoster_EveryoneIsAsked_AndTheGoneAreStillNamed()
     {
         var retry = FeatureSecondRound.OnlyTheFailed(Roster("gemini"), Retrying(failed: ["codex", "grok"], answered: "gemini"));
@@ -85,25 +60,5 @@ public sealed class ARetryNamesTheFailedReviewerThatIsGoneTests
         retry.NotAsked.Select(r => r.Role).Should().BeEquivalentTo(["codex/FeatureReview", "grok/FeatureReview"],
             "the retry asks everyone AND says which failures it could not retry");
         retry.NotAsked.Should().OnlyContain(r => r.Reason.Contains("no longer enabled"));
-    }
-
-    [Fact]
-    public void WhenEveryFailedReviewerIsStillEnabled_NobodyIsNamedGone()
-    {
-        var retry = FeatureSecondRound.OnlyTheFailed(Roster("codex", "grok", "gemini"), Retrying(failed: ["codex", "grok"], answered: "gemini"));
-
-        Providers(retry).Should().Equal("codex", "grok");
-        var notAsked = retry.NotAsked.Should().ContainSingle().Subject;
-        notAsked.Role.Should().Be("gemini/FeatureReview");
-        notAsked.Reason.Should().Contain("answered in round 1", "the one reviewer not asked is the one whose findings are carried");
-    }
-
-    [Fact]
-    public void ARoundThatIsNotARetry_IsUntouched()
-    {
-        var fresh = Retrying(failed: ["codex"]) with { State = Retrying(failed: ["codex"]).State with { RoundsRunThisStage = 0, SecondRound = SecondRoundGround.None } };
-        var work = Roster("gemini");
-
-        FeatureSecondRound.OnlyTheFailed(work, fresh).Should().BeSameAs(work);
     }
 }

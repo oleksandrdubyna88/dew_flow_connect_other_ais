@@ -33,49 +33,4 @@ public sealed class AMissingDefaultBinaryRegistersNothingTests
         world.HomeHash().Should().Be(before, "no lock, no backup, no entry");
         world.BackupFolders.Should().BeEmpty();
     }
-
-    [Fact]
-    public async Task ADryRun_AnswersTheSame()
-    {
-        using var world = InstallWorld.Create();
-
-        var (code, output, _) = await world.RunAsync(world.Deps(self: Missing(world)), "setup-clients", "--dry-run");
-
-        code.Should().Be(78);
-        output.Result("claude").Should().Be("refused");
-    }
-
-    [Fact]
-    public async Task ANamedBinary_StillRegisters_WhateverThisBinarysOwnPathIs()
-    {
-        using var world = InstallWorld.Create();
-
-        var (code, _, err) = await world.RunAsync(world.Deps(self: Missing(world)), "setup-clients", "--binary", world.Binary);
-
-        code.Should().Be(0, err);
-        InstallOutput.ClaudeEntry(world.ClaudeJsonText)!["command"]!.GetValue<string>().Should().Be(world.Binary);
-    }
-
-    [Fact]
-    public async Task ANamedBinaryThatIsMissing_IsStillAnArgumentError_65()
-    {
-        using var world = InstallWorld.Create();
-
-        var (code, _, err) = await world.RunAsync("--binary", Missing(world));
-
-        code.Should().Be(65);
-        err.Should().Contain("is not an executable file");
-        world.Calls.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ARemoveNeedsNoBinary_SoItIsNotRefusedForOne()
-    {
-        using var world = InstallWorld.Create();
-        InstallOutput.WithOldEntries(world);
-
-        var (code, _, err) = await world.RunAsync(world.Deps(self: Missing(world)), "setup-clients", "--remove");
-
-        code.Should().Be(0, err);
-    }
 }

@@ -32,8 +32,6 @@ internal static class InstallOutput
         return root.ToJsonString();
     }
 
-    internal static string Compact(string json) => JsonNode.Parse(json)!.ToJsonString();
-
     /// <summary>A <c>.claude.json</c> of a person who has used Claude Code: counters, another server with a secret, a project.</summary>
     internal const string LivedInClaudeJson = """
         {
@@ -68,9 +66,6 @@ internal static class InstallOutput
     /// installer writes holds <c>C:\\Users\\…</c>, and a test that spells the expected text from the raw path would compare a different document.
     /// </summary>
     internal static string TomlPath(string path) => path.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
-
-    /// <summary>A path as a whole TOML basic string, quotes included.</summary>
-    internal static string TomlString(string path) => $"\"{TomlPath(path)}\"";
 
     /// <summary>A path as the inside of a JSON string (the quotes not included): what a settings file holds, on any platform.</summary>
     internal static string JsonPath(string path) => JsonEncodedText.Encode(path, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString();

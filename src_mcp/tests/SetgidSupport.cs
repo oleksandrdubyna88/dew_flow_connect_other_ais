@@ -23,32 +23,4 @@ internal sealed record SetgidSupport(Action<string, UnixFileMode> Set, Func<stri
     }
 
     private static UnixFileMode RealGet(string folder) => OperatingSystem.IsWindows() ? throw new PlatformNotSupportedException("modes are a Unix thing") : File.GetUnixFileMode(folder);
-
-    /// <summary>
-    /// Sets <paramref name="mode"/> on <paramref name="folder"/> and reads it back. True only when the setgid bit is there afterwards; otherwise false and <paramref name="why"/> says which of the two things failed. Never throws for a refusal.
-    /// </summary>
-    public bool TryApply(string folder, UnixFileMode mode, out string why)
-    {
-        try
-        {
-            Set(folder, mode);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            why = $"this process cannot give a folder the setgid bit here ({e.Message}); a unit with its own user namespace is such a place";
-
-            return false;
-        }
-
-        if ((Get(folder) & UnixFileMode.SetGroup) == 0)
-        {
-            why = "this file system does not keep the setgid bit";
-
-            return false;
-        }
-
-        why = string.Empty;
-
-        return true;
-    }
 }

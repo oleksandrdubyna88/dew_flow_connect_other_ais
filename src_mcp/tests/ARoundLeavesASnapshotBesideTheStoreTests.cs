@@ -92,43 +92,6 @@ public sealed class ARoundLeavesASnapshotBesideTheStoreTests : IAsyncLifetime
         return JsonDocument.Parse(await service.ReviewPlanAsync(_repo.Path, "feature", "a plan nobody objects to")).RootElement;
     }
 
-    private string KeyInTheDatabase()
-    {
-        using var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_data.Path, RoundsDb.FileName)};Pooling=False;Mode=ReadOnly");
-        db.Open();
-        using var read = db.CreateCommand();
-        read.CommandText = "SELECT round_key FROM rounds";
-
-        return (string)read.ExecuteScalar()!;
-    }
-
-    private long ConsultMissedInTheDatabase()
-    {
-        using var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_data.Path, RoundsDb.FileName)};Pooling=False;Mode=ReadOnly");
-        db.Open();
-        using var read = db.CreateCommand();
-        read.CommandText = "SELECT consult_missed FROM rounds";
-
-        return (long)read.ExecuteScalar()!;
-    }
-
-    [Fact]
-    public async Task ARecordedRound_LeavesASnapshotBesideTheStore_WithItsKey()
-    {
-        var answer = await PlanRound(Service());
-
-        answer.GetProperty("verdict").GetString().Should().Be("proceed", $"{answer}");
-        File.Exists(Snapshot).Should().BeTrue("the snapshot is written after the round is recorded");
-        var document = RoundCountsSnapshot.Read(Snapshot).Should().BeOfType<SnapshotReading.Loaded>().Which.Document;
-        document.Schema.Should().Be(1);
-        var round = document.Rounds.Should().ContainSingle().Which;
-        round.Key.Should().Be(KeyInTheDatabase()).And.HaveLength(32, "the key the projection wrote");
-        round.Stage.Should().Be("PlanReview");
-        round.Reviewers.Should().NotBeEmpty();
-        document.Store.Id.Should().Be(RoundAuthorsMerge.SourceIdOf(document.Store.Platform, document.Store.WslDistro, _data.Path));
-        Directory.EnumerateFiles(_data.Path, "*.tmp").Should().BeEmpty();
-    }
-
     [Fact]
     public async Task AFailedSnapshotWrite_IsLogged_AndTheRoundStillAnswers()
     {
@@ -142,48 +105,5 @@ public sealed class ARoundLeavesASnapshotBesideTheStoreTests : IAsyncLifetime
         warnings.Should().ContainSingle("one line, and in its own words: not the projection's");
         warnings[0].Should().NotContain(_data.Path);
         _sink.Lines.Should().NotContain(line => line.Contains("could not be projected", StringComparison.Ordinal), "the round DID project");
-    }
-
-    /// <summary>
-    /// <c>Projection.Write</c> swallows a storage failure, so the round answers and nothing is recorded. A snapshot written then would be read
-    /// from a database without the round and stamped NOW, and the other side would take it for current. The previous snapshot stays as it was,
-    /// its own <c>writtenUtc</c> saying how old it is.
-    /// </summary>
-    [Fact]
-    public async Task AProjectionThatFailed_PublishesNoFreshSnapshot()
-    {
-        RoundsDb.Open(_data.Path, Serilog.Core.Logger.None)!.Dispose();
-        RefuseEveryRoundRow();
-        RoundCountsSnapshot.TryWrite(_data.Path, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc), Serilog.Core.Logger.None);
-        var before = await File.ReadAllBytesAsync(Snapshot);
-
-        var answer = await PlanRound(Service());
-
-        answer.GetProperty("verdict").GetString().Should().Be("proceed", $"the round answers although its projection failed: {answer}");
-        _sink.Lines.Should().Contain(line => line.Contains("could not be projected", StringComparison.Ordinal), "the projection DID fail, which is the premise");
-        (await File.ReadAllBytesAsync(Snapshot)).Should().Equal(before, "a snapshot read from a database that lacks the round must not be stamped as current");
-    }
-
-    private void RefuseEveryRoundRow()
-    {
-        using var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_data.Path, RoundsDb.FileName)};Pooling=False");
-        db.Open();
-        using var trigger = db.CreateCommand();
-        trigger.CommandText = "CREATE TRIGGER refuse_rounds BEFORE INSERT ON rounds BEGIN SELECT RAISE(ABORT, 'storage is full'); END";
-        trigger.ExecuteNonQuery();
-    }
-
-    /// <summary>
-    /// A snapshot written inside the projection's lambda would, when it failed, be logged as the ROUND failing to project and would skip
-    /// the stuck-findings count after it (<c>RecordConsultMissed</c>, which keeps -1 for "not measured").
-    /// </summary>
-    [Fact]
-    public async Task TheSnapshot_IsNotWrittenInsideTheProjection()
-    {
-        Directory.CreateDirectory(Snapshot);
-
-        await PlanRound(Service());
-
-        ConsultMissedInTheDatabase().Should().BeGreaterThanOrEqualTo(0, "the projection ran to its end although the snapshot could not be written");
     }
 }

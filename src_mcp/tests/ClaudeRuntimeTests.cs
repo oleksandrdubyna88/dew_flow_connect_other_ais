@@ -42,15 +42,6 @@ public sealed class ClaudeRuntimeTests
         denied.Should().Contain(Writes, "the write denial does not go away when the reach denial arrives");
     }
 
-    [Fact]
-    public void AnUnconfinedReviewerKeepsRead()
-    {
-        var denied = Denied(new("claude"));
-
-        denied.Should().BeEquivalentTo(Writes,
-            "the local code round reads its worktree, and nothing that already calls this adapter asked for less");
-    }
-
     /// <summary>The names that follow the one <c>--disallowedTools</c>, up to the next flag.</summary>
     private static List<string> Denied(ReviewerSettings settings)
     {

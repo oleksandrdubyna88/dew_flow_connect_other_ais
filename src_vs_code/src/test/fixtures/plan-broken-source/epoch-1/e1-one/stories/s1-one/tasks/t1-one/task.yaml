@@ -1,5 +1,0 @@
-id: t1-one
-title: "A task with no kind and a missing dod"
-complexity: 99
-dependsOn:
-  - t9-missing

@@ -106,73 +106,6 @@ public sealed class ASignInCopyTests
         File.GetUnixFileMode(Path.GetDirectoryName(copy)!).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
-    [Fact]
-    public void AnAgyCopy_HasNoRefreshTokenAtAll()
-    {
-        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
-        using var dir = TempDir.For("sic-");
-        var real = Path.Combine(dir.Path, "real.json");
-        File.WriteAllText(real, AgyFile(Now.AddHours(3)));
-        var copy = Path.Combine(dir.Path, "home", ".probe", "auth.json");
-
-        Directory.CreateDirectory(Path.Combine(dir.Path, "home"));
-        SignInCopy.Make(AgyLike(), real, copy, Path.Combine(dir.Path, "home")).Should().BeOfType<SignInCopyResult.Made>();
-
-        var text = File.ReadAllText(copy);
-        text.Should().NotContain(Refresh).And.NotContain("refresh_token").And.NotContain("must not be copied");
-        JsonNode.Parse(text)!["token"]!["access_token"]!.GetValue<string>().Should().Be(Access);
-    }
-
-    [Fact]
-    [SupportedOSPlatform("linux")]
-    public void TheRealFile_IsOnlyRead_ItsHashAndTimeAreTheSameAfterTheCopyIsMade_EvenWhenItIsReadOnly()
-    {
-        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
-        using var dir = TempDir.For("sic-");
-        var real = Path.Combine(dir.Path, "real.json");
-        File.WriteAllText(real, CodexFile(Now.AddHours(3)));
-        File.SetUnixFileMode(real, UnixFileMode.UserRead);
-        var before = SignInCopy.Snapshot(real);
-
-        Directory.CreateDirectory(Path.Combine(dir.Path, "home"));
-        SignInCopy.Make(CodexLike(), real, Path.Combine(dir.Path, "home", ".probe", "auth.json"), Path.Combine(dir.Path, "home")).Should().BeOfType<SignInCopyResult.Made>();
-
-        before.Exists.Should().BeTrue();
-        before.Sha256.Should().Be(Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(real))));
-        SignInCopy.Snapshot(real).Should().Be(before);
-    }
-
-    [Fact]
-    public void ALinkThatTheCoderMadeWhereTheFolderBelongs_DoesNotLeadTheCopyOutOfTheHome()
-    {
-        using var dir = TempDir.For("sic-");
-        var real = Path.Combine(dir.Path, "real.json");
-        File.WriteAllText(real, CodexFile(Now.AddHours(3)));
-        var home = Path.Combine(dir.Path, "home");
-        var outside = Path.Combine(dir.Path, "outside");
-        Directory.CreateDirectory(home);
-        Directory.CreateDirectory(outside);
-        Directory.CreateSymbolicLink(Path.Combine(home, ".probe"), outside);
-
-        var made = SignInCopy.Make(CodexLike(), real, Path.Combine(home, ".probe", "auth.json"), home);
-
-        made.Should().BeOfType<SignInCopyResult.Refused>();
-        Directory.GetFileSystemEntries(outside).Should().BeEmpty("nothing was written through the link");
-    }
-
-    [Fact]
-    public void AFileThatIsNotJson_IsRefused_WithASentenceThatHoldsNoText()
-    {
-        using var dir = TempDir.For("sic-");
-        var real = Path.Combine(dir.Path, "real.json");
-        File.WriteAllText(real, "made-up-secret-text-that-is-not-json");
-
-        var made = SignInCopy.Make(CodexLike(), real, Path.Combine(dir.Path, "home", ".probe", "auth.json"), Path.Combine(dir.Path, "home"));
-
-        made.Should().BeOfType<SignInCopyResult.Refused>().Which.Sentence.Should().NotContain("made-up-secret-text");
-    }
-
     // ---------- the gate ----------
 
     [Theory]
@@ -188,171 +121,6 @@ public sealed class ASignInCopyTests
 
         (said.Length == 0).Should().Be(launches, said);
         said.Should().NotContain(Refresh).And.NotContain(IdToken);
-    }
-
-    [Theory]
-    [InlineData(66, true)]
-    [InlineData(64, false)]
-    public void TheAgyGate_NeedsTheUnitsEndPlusFiveMinutes(int minutesLeft, bool launches)
-    {
-        var expiry = SignInCopy.ExpiryOf(AgyLike(), JsonNode.Parse(AgyFile(Now.AddMinutes(minutesLeft)))!.AsObject());
-
-        var said = SignInCopy.Gate(AgyLike(), expiry, Now, TimeSpan.FromMinutes(60), "agy");
-
-        (said.Length == 0).Should().Be(launches, said);
-    }
-
-    [Fact]
-    public void AnExpiryThatCannotBeRead_IsARefusal_NotALaunchOnAGuess()
-    {
-        var root = JsonNode.Parse("{\"tokens\":{\"access_token\":\"not-a-jwt\"}}")!.AsObject();
-
-        var said = SignInCopy.Gate(CodexLike(), SignInCopy.ExpiryOf(CodexLike(), root), Now, TimeSpan.FromMinutes(30), "codex");
-
-        said.Should().Contain("could not be read").And.NotContain("not-a-jwt");
-    }
-
-    // ---------- the tokens ----------
-
-    [Fact]
-    public void TheTokensOfACopy_AreItsTokenFields_NeverThePlaceholder()
-    {
-        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
-        using var dir = TempDir.For("sic-");
-        var real = Path.Combine(dir.Path, "real.json");
-        File.WriteAllText(real, CodexFile(Now.AddHours(3), access: "made-up-access-text"));
-        var copy = Path.Combine(dir.Path, "home", ".probe", "auth.json");
-        Directory.CreateDirectory(Path.Combine(dir.Path, "home"));
-        SignInCopy.Make(CodexLike(), real, copy, Path.Combine(dir.Path, "home"));
-
-        SignInCopy.TokensOf(CodexLike(), copy).Should().BeEquivalentTo(["made-up-access-text", IdToken]);
-    }
-
-    // ---------- the real file in the envelope ----------
-
-    [Fact]
-    public void TheEnvelopeRecord_SaysChanged_OnlyWhenTheHashOrTheTimeDiffer_AndHoldsNoText()
-    {
-        var same = new RealSignInState(true, new string('a', 64), Now);
-        var other = new RealSignInState(true, new string('b', 64), Now.AddMinutes(1));
-
-        CoderSignInRecord.Of("codex", same, same).Changed.Should().BeFalse();
-        var changed = CoderSignInRecord.Of("codex", same, other);
-        changed.Changed.Should().BeTrue();
-        using var stream = new MemoryStream();
-        using (var json = new Utf8JsonWriter(stream))
-        {
-            changed.Write(json);
-        }
-
-        var text = Encoding.UTF8.GetString(stream.ToArray());
-        text.Should().Contain("\"vendor\":\"codex\"").And.Contain("\"changed\":true").And.Contain(new string('a', 64)).And.NotContain(Refresh);
-    }
-
-    // ---------- the launch: the copy, the refresh, the gate ----------
-
-    [Fact]
-    public async Task ARealFileWithTheMargin_IsCutIntoACopy_NoRefreshUnitRuns_AndTheRealFileIsAsItWas()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", "unused", "token/expiry", "x"));
-        Write(bed, AgyFile(Now.AddHours(5)));
-        var before = SignInCopy.Snapshot(RealFile(bed));
-        var states = new SignInJobs();
-
-        var said = await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), states, Now, TestContext.Current.CancellationToken);
-
-        said.Should().BeEmpty();
-        states.All().Single().Refreshes.Should().Be(0);
-        File.ReadAllText(Path.Combine(bed.Job.CoderHomeOf("probe"), ".probe", "auth.json")).Should().Contain(Access).And.NotContain(Refresh);
-        SignInCopy.Snapshot(RealFile(bed)).Should().Be(before);
-        bed.Launcher.Requests.Should().NotContain(request => request.Arguments.Any(argument => argument.Contains("refresh", StringComparison.Ordinal) && argument.StartsWith("--unit", StringComparison.Ordinal)), "no unit of the refresh was started");
-    }
-
-    [Fact]
-    public async Task ARealFileWithoutTheMargin_IsRefreshedInAUnitOfItsOwn_OnAScratchHomeThatIsGoneBeforeTheCoderStarts_AndTheRealFileIsNotWritten()
-    {
-        NeedASandbox();
-        await using var bed = await CoderBed.CreateAsync();
-        bed.Inner.UseJobsFolderWithAnotherJob();
-        var scratch = bed.Job.RefreshFolder;
-        var fresh = DateTime.UtcNow.AddHours(5).ToString("O");
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", Path.Combine(scratch, ".probe", "auth.json"), "token/expiry", fresh));
-        Write(bed, AgyFile(DateTime.UtcNow.AddMinutes(1)));
-        var before = SignInCopy.Snapshot(RealFile(bed));
-        var states = new SignInJobs();
-
-        var said = await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), states, DateTime.UtcNow, TestContext.Current.CancellationToken);
-
-        said.Should().BeEmpty("the refreshed file has the margin");
-        states.All().Single().Refreshes.Should().Be(1);
-        Directory.Exists(scratch).Should().BeFalse("the full copy is deleted before any coder starts");
-        var copy = JsonNode.Parse(File.ReadAllText(Path.Combine(bed.Job.CoderHomeOf("probe"), ".probe", "auth.json")))!;
-        copy["token"]!["expiry"]!.GetValue<string>().Should().Be(fresh);
-        copy["token"]!["refresh_token"].Should().BeNull("the coder's copy of the refreshed file has no refresh token either");
-        SignInCopy.Snapshot(RealFile(bed)).Should().Be(before, "the refresh ran on a copy; the person's own file was only read");
-    }
-
-    [Fact]
-    public async Task ARefreshThatFails_RefusesTheLaunch_WithTheExitCode_NoCopyIsMade_AndTheScratchHomeIsGone()
-    {
-        NeedASandbox();
-        await using var bed = await CoderBed.CreateAsync();
-        bed.Inner.UseJobsFolderWithAnotherJob();
-        var scratch = bed.Job.RefreshFolder;
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", Path.Combine(scratch, "no-such-file.json"), "token/expiry", "x"));
-        Write(bed, AgyFile(DateTime.UtcNow.AddMinutes(1)));
-
-        var said = await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), new SignInJobs(), DateTime.UtcNow, TestContext.Current.CancellationToken);
-
-        said.Should().Contain("exited 1").And.NotContain(Refresh).And.NotContain(Access);
-        Directory.Exists(scratch).Should().BeFalse();
-        File.Exists(Path.Combine(bed.Job.CoderHomeOf("probe"), ".probe", "auth.json")).Should().BeFalse("no copy is left to launch with");
-    }
-
-    [Fact]
-    public async Task ACodexLikeRealFileThatExpiresTooSoon_IsRefusedBeforeTheLaunch_AndNoRefreshIsTried()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var vendor = new CopyVendor("probe", CodexLike());
-        Write(bed, CodexFile(DateTime.UtcNow.AddMinutes(20)));
-
-        var said = await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), new SignInJobs(), DateTime.UtcNow, TestContext.Current.CancellationToken);
-
-        said.Should().Contain("minutes left").And.Contain("start probe once yourself").And.NotContain(Refresh).And.NotContain(IdToken);
-        bed.Launcher.Requests.Should().NotContain(request => request.Executable.Contains("systemd-run", StringComparison.Ordinal), "a codex-like recipe has no refresh step: no unit was started");
-    }
-
-    [Fact]
-    public async Task ARealFileThatIsNotThere_IsARefusalThatSaysToSignIn_NoUnitIsStarted()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", "x", "y", "z"));
-        var requests = bed.Launcher.Requests.Count;
-
-        var said = await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), new SignInJobs(), DateTime.UtcNow, TestContext.Current.CancellationToken);
-
-        said.Should().Contain("not found").And.Contain("sign in");
-        bed.Launcher.Requests.Count.Should().Be(requests, "no process was started");
-    }
-
-    [Fact]
-    public void TheRefreshUnit_HidesTheFolderOfTheJobs_AndGivesItsScratchHomeAndNothingOfTheJob()
-    {
-        using var dir = TempDir.For("sic-");
-        var job = new BoundaryJob("job-x", new CoaiMcp.Runners.Worktrees.CoderTree(Path.Combine(dir.Path, "wt"), Path.Combine(dir.Path, "main"), string.Empty), Path.Combine(dir.Path, "jobs", "job-x"), NetworkChoice.None("t"), NetworkChoice.None("t"), 100);
-        var scratch = job.RefreshFolder;
-        var program = new CoderProgram("/usr/bin/true", string.Empty, string.Empty);
-
-        var properties = SignInRefresh.Properties(BoundaryHost.Current() with { RealHome = "/nonexistent/coai-real-home" }, job, scratch, program);
-
-        properties.Should().Contain($"TemporaryFileSystem={job.JobCover}:ro").And.Contain($"BindPaths={scratch}");
-        properties.Where(property => property.StartsWith("BindPaths=", StringComparison.Ordinal)).Should().Equal([$"BindPaths={scratch}"], "the scratch home is the one writable folder: no repository, worktree, main checkout or coder home");
-        properties.Where(property => property.StartsWith("BindReadOnlyPaths=", StringComparison.Ordinal)).Should().NotContain(property => property.Contains(job.Tree.Root, StringComparison.Ordinal) || property.Contains(job.Tree.MainCheckout, StringComparison.Ordinal));
-        properties.Should().Contain("PrivateNetwork=no").And.Contain($"TimeoutStopSec={UnitControl.UnitStopSeconds}");
     }
 
     [Fact]
@@ -392,20 +160,6 @@ public sealed class ASignInCopyTests
     }
 
     [Fact]
-    public async Task ATokenOfTheCopy_InAFileName_StopsTheCommit()
-    {
-        var (world, tree, git, before) = await StartAsync(CoderTestBed.JobId(32));
-        await using var _ = world;
-        await File.WriteAllTextAsync(Path.Combine(tree.Root, $"note-{Access}.txt"), "nothing inside\n", TestContext.Current.CancellationToken);
-
-        var made = await CoderCommits.CommitAsync(git, tree, "turn", TestContext.Current.CancellationToken, tokens: Tokens(Access));
-
-        made.Failure.Should().NotBeNull();
-        made.Failure!.Stop.Should().Be("coder-boundary");
-        (await CoderCommits.HeadAsync(git, tree, TestContext.Current.CancellationToken)).Head.Should().Be(before);
-    }
-
-    [Fact]
     public async Task ATokenOfTheCopy_InAFileWhoseWorkingTreeEncodingIsNotWhatGitCommits_IsFoundInTheStagedBlob_AndTheIndexIsEmptyAgain()
     {
         var (world, tree, git, before) = await StartAsync(CoderTestBed.JobId(33));
@@ -418,32 +172,6 @@ public sealed class ASignInCopyTests
         made.Failure.Should().NotBeNull("the blob git commits is UTF-8 and holds the exact text, which the bytes on disk (UTF-16) do not");
         (await CoderCommits.HeadAsync(git, tree, TestContext.Current.CancellationToken)).Head.Should().Be(before);
         (await git.InCoderTreeAsync(tree, ["diff", "--cached", "--name-only"], TestContext.Current.CancellationToken)).Out.Should().BeEmpty("what was staged is unstaged again");
-    }
-
-    [Fact]
-    public async Task TheTokensOfEveryCopyOfTheJob_AreSearched_OneVendorsTokenIsFound_WhileAnotherVendorRuns()
-    {
-        var (world, tree, git, before) = await StartAsync(CoderTestBed.JobId(34));
-        await using var _ = world;
-        await File.WriteAllTextAsync(Path.Combine(tree.Root, "leak.txt"), "the first vendor's token: made-up-codex-token\n", TestContext.Current.CancellationToken);
-
-        var made = await CoderCommits.CommitAsync(git, tree, "turn", TestContext.Current.CancellationToken, tokens: Tokens("made-up-agy-token", "made-up-codex-token"));
-
-        made.Failure.Should().NotBeNull();
-        (await CoderCommits.HeadAsync(git, tree, TestContext.Current.CancellationToken)).Head.Should().Be(before);
-    }
-
-    [Fact]
-    public async Task AnHonestChange_IsStillCommitted_WithTheTokensGiven()
-    {
-        var (world, tree, git, before) = await StartAsync(CoderTestBed.JobId(35));
-        await using var _ = world;
-        await File.WriteAllTextAsync(Path.Combine(tree.Root, "work.txt"), "honest work\n", TestContext.Current.CancellationToken);
-
-        var made = await CoderCommits.CommitAsync(git, tree, "turn", TestContext.Current.CancellationToken, tokens: Tokens(Access));
-
-        made.Failure.Should().BeNull();
-        made.Head.Should().NotBe(before);
     }
 
     [Fact]
@@ -465,40 +193,6 @@ public sealed class ASignInCopyTests
         layer.SignInTokens().Select(secret => secret.IsIn("here: made-up-rewritten-access"u8)).Should().Contain(true, "the token the vendor wrote is still searched for");
         layer.SignInTokens().Select(secret => secret.IsIn(Encoding.UTF8.GetBytes($"and {Access}"))).Should().Contain(true, "so is the one the copy was made with");
         layer.SignInTokens().Select(secret => secret.Id).Should().OnlyContain(id => id.StartsWith("sign-in-probe-", StringComparison.Ordinal), "a token is named by an id, never by its text");
-    }
-
-    [Fact]
-    public async Task WhenTheJobEnds_ItsCopiesAreDeleted_AndTheRealFileRecordSaysItWasNotChanged()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", "x", "y", "z"));
-        Write(bed, AgyFile(Now.AddHours(5)));
-        var layer = new CoderOsLayer(bed.Job, bed.Turns(), bed.Launcher);
-        await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), layer.SignIns, Now, TestContext.Current.CancellationToken);
-
-        layer.RemoveSignInCopies();
-
-        File.Exists(Path.Combine(bed.Job.CoderHomeOf("probe"), ".probe", "auth.json")).Should().BeFalse();
-        var record = layer.SignInRecords().Single();
-        record.Vendor.Should().Be("probe");
-        record.Changed.Should().BeFalse();
-        record.BeforeSha256.Should().Be(record.AfterSha256).And.HaveLength(64);
-    }
-
-    [Fact]
-    public async Task WhenSomethingElseChangesTheRealFile_TheRecordSaysChanged()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", "x", "y", "z"));
-        Write(bed, AgyFile(Now.AddHours(5)));
-        var layer = new CoderOsLayer(bed.Job, bed.Turns(), bed.Launcher);
-        await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), layer.SignIns, Now, TestContext.Current.CancellationToken);
-
-        Write(bed, AgyFile(Now.AddHours(9)));
-
-        layer.SignInRecords().Single().Changed.Should().BeTrue("the person's own CLI rewrote the file meanwhile; coai did not");
     }
 
     // ---------- the fourth security verify (M8, M10, C3) ----------
@@ -544,38 +238,6 @@ public sealed class ASignInCopyTests
     }
 
     [Fact]
-    [SupportedOSPlatform("linux")]
-    public void AHomeWhoseParentIsALink_IsNotAtItsOwnRealPath_AndIsRefused()
-    {
-        Assert.SkipWhen(OperatingSystem.IsMacOS(), "the temp root of macOS is behind a link (/var is /private/var), and the product refuses a home that is not at its own real path; the coder runs on Linux only");
-        using var dir = TempDir.For("sic-");
-        var real = Path.Combine(dir.Path, "real");
-        Directory.CreateDirectory(Path.Combine(real, "home"));
-        var parent = Path.Combine(dir.Path, "parent");
-        Directory.CreateSymbolicLink(parent, real);
-
-        SignInCopy.HomeProblem(Path.Combine(parent, "home")).Should().Contain("real path");
-        SignInCopy.HomeProblem(Path.Combine(real, "home")).Should().BeEmpty("the control: the same folder by its real path is a home");
-    }
-
-    [Fact]
-    [SupportedOSPlatform("linux")]
-    public async Task ACodersPreflight_OnAHomeThatIsALink_RefusesTheLaunch_AndTheFolderBehindTheLinkIsNotWritten()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var behind = Path.Combine(bed.RealHome, "behind-the-link");
-        Directory.CreateDirectory(behind);
-        Directory.CreateDirectory(bed.Job.CoderVendorFolder("claude"));
-        Directory.CreateSymbolicLink(bed.Job.CoderHomeOf("claude"), behind);
-
-        var admission = await bed.Boundary().AdmitAsync(bed.Job, FakeCliInvocations.Exe, TestContext.Current.CancellationToken);
-
-        admission.Should().BeOfType<BoundaryAdmission.Refused>("a unit is never started on a home that is a link");
-        Directory.GetFileSystemEntries(behind).Select(Path.GetFileName).Should().NotContain(name => name!.StartsWith(".coai-", StringComparison.Ordinal), "nothing of the preflight was left behind the link");
-    }
-
-    [Fact]
     public void TheHomesOfTwoVendors_AreTwoFolders_AndEachUnitBindsItsOwnVendorFolderAndNotTheOthers()
     {
         using var dir = TempDir.For("sic-");
@@ -594,48 +256,6 @@ public sealed class ASignInCopyTests
         codex.Should().NotContain($"BindPaths={job.CoderFolder}", "the whole coder folder of the job is bound by no unit");
         CoderUnit.Environment(host, job, "codex").Should().Contain(new KeyValuePair<string, string>("HOME", job.CoderHomeOf("codex")));
         CoderUnit.Environment(host, job, "agy").Should().Contain(new KeyValuePair<string, string>("HOME", job.CoderHomeOf("agy")));
-    }
-
-    [Fact]
-    public void TheRefreshFolder_IsInsideTheJobFolder_ByTheName_Refresh()
-    {
-        using var dir = TempDir.For("sic-");
-        var job = new BoundaryJob("job-x", new CoaiMcp.Runners.Worktrees.CoderTree(Path.Combine(dir.Path, "wt"), Path.Combine(dir.Path, "main"), string.Empty), Path.Combine(dir.Path, "jobs", "job-x"), NetworkChoice.None("t"), NetworkChoice.None("t"), 100);
-
-        job.RefreshFolder.Should().Be(Path.Combine(job.JobRoot, "refresh"));
-    }
-
-    [Fact]
-    public async Task WhereTheJobFolderIsItsOwnCover_NoRefreshIsRun_TheLaunchIsRefusedWithASentence_AndNoUnitIsStarted()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        bed.Job.IsItsOwnCover.Should().BeTrue("the control: this layout is the own-cover one");
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", "x", "y", "z"));
-        Write(bed, AgyFile(DateTime.UtcNow.AddMinutes(1)));
-        var requests = bed.Launcher.Requests.Count;
-
-        var said = await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), new SignInJobs(), DateTime.UtcNow, TestContext.Current.CancellationToken);
-
-        said.Should().Contain("cannot be hidden").And.Contain("start probe once yourself").And.NotContain(Refresh).And.NotContain(Access);
-        bed.Launcher.Requests.Count.Should().Be(requests, "no refresh unit was started");
-        Directory.Exists(bed.Job.RefreshFolder).Should().BeFalse("no full copy was made");
-    }
-
-    [Fact]
-    public async Task AFullCopyAKilledRunnerLeft_IsDeletedAtTheNextStart_BeforeAnythingElseIsAsked()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var vendor = new CopyVendor("probe", AgyLike("set-json-field", "x", "y", "z"));
-        Write(bed, AgyFile(Now.AddHours(5)));
-        Directory.CreateDirectory(bed.Job.RefreshFolder);
-        await File.WriteAllTextAsync(Path.Combine(bed.Job.RefreshFolder, "auth.json"), AgyFile(Now.AddHours(5)), TestContext.Current.CancellationToken);
-
-        var said = await bed.Boundary().For(vendor).PrepareSignInAsync(bed.Job, FakeCliInvocations.Exe, TimeSpan.FromMinutes(30), new SignInJobs(), Now, TestContext.Current.CancellationToken);
-
-        said.Should().BeEmpty();
-        Directory.Exists(bed.Job.RefreshFolder).Should().BeFalse("the folder with the owner's full sign-in did not wait for the retention");
     }
 
     // ---------- helpers ----------

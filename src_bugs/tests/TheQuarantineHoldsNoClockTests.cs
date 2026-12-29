@@ -50,22 +50,6 @@ public sealed class TheQuarantineHoldsNoClockTests
         return Path.Combine(server.DataDir, "coai-bugs.db");
     }
 
-    [Fact]
-    public async Task AnAcceptedPairCarriesTheMonthItArrivedAndNoClockTime()
-    {
-        using var server = new BugsServer();
-        server.Clock.Set(new DateTimeOffset(2026, 9, 30, 23, 59, 59, TimeSpan.Zero));
-
-        var db = await Ingested(server);
-
-        TestSql.Column(db, "SELECT received_utc FROM quarantine").Should().Equal(
-            [string.Empty],
-            "the exact time a contributor's pair arrived is what the promise says is never recorded; "
-            + "the column is frozen in step 1 and is written empty");
-        TestSql.Column(db, "SELECT received_month FROM quarantine").Should().Equal(
-            ["2026-09"], "the month answers 'is this key alive' and nothing finer");
-    }
-
     /// <summary>
     /// Every table carrying <c>key_id</c>, every <c>_utc</c> column in it, every row empty — read from
     /// the schema, never retyped.

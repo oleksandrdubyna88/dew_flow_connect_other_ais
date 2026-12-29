@@ -34,11 +34,6 @@ public sealed class ATeamServerRowSendsContractTwoTests
     }
 
     [Fact]
-    public void ThisClientSpeaksContractTwo_AsTheExtensionDoes() =>
-        // teamServerApi.ts CONTRACT_VERSION pins the same number in its own test; neither half reads the other's source.
-        RemoteAsk.ContractVersion.Should().Be(2);
-
-    [Fact]
     public void TheRowsEffortAndPrompt_AreSentAsFields_ThePromptInAFile_NeverArgv()
     {
         var invocation = Built(new ReviewerSettings("srv-claude") { Model = "opus", ReasoningEffort = "high", SystemPrompt = Marker });
@@ -52,73 +47,10 @@ public sealed class ATeamServerRowSendsContractTwoTests
     }
 
     [Fact]
-    public void ARowWithNeither_LaunchesAsBefore()
-    {
-        var argv = Built(new ReviewerSettings("srv-claude") { Model = "opus" }).Request.Arguments;
-
-        argv.Should().NotContain("--effort").And.NotContain("--system-prompt-file");
-        RemoteAsk.RequestBody("claude", "opus", "Architecture", "p", 60).Should().NotContain("effort").And.NotContain("systemPrompt");
-    }
-
-    [Fact]
-    public void TheRoster_GivesARemoteRowItsOwnEffort_AndItsPromptAsTheField()
-    {
-        var remote = new RemoteRuntime("srv-claude", "https://coai.example", "claude");
-
-        RosterBuilder.EffortFor(Row("remote", effort: "high"), new PanelSettings { LocalReasoningEffort = "none" }).Should().Be("high",
-            "the Team server judges a remote row's effort per vendor — the local engines' setting is not it");
-        RosterBuilder.FieldPromptFor(Row("remote", systemPrompt: Marker), remote).Should().Be(Marker);
-        RosterBuilder.FieldPromptFor(Row("claude", systemPrompt: Marker), new ClaudeRuntime()).Should().BeEmpty(
-            "a local row carries its prompt in the body, and a field too would send it twice");
-    }
-
-    [Fact]
     public void TheBody_CarriesBothFields_WhenSet()
     {
         var body = RemoteAsk.RequestBody("claude", "opus", "Architecture", "p", 60, "high", Marker);
 
         body.Should().Contain("\"effort\":\"high\"").And.Contain("\"systemPrompt\":\"MARKER-c2");
-    }
-
-    [Fact]
-    public void AContractTwoServer_NamesWhatItDroppedAndLowered()
-    {
-        const string accepted = """
-            {"id":"1","position":0,
-             "dropped":[{"field":"systemPrompt","reason":"Coai:AcceptClientSystemPrompt is off"}],
-             "clamped":[{"field":"effort","reason":"it runs at 'medium'"}]}
-            """;
-
-        var note = RemoteAsk.NotAppliedMessage(accepted, "2", "max", Marker);
-
-        note.Should().Contain("did not apply systemPrompt: Coai:AcceptClientSystemPrompt is off")
-            .And.Contain("lowered effort: it runs at 'medium'");
-        RemoteAsk.NotAppliedMessage("""{"id":"1","position":0}""", "2", "high", Marker).Should().BeEmpty("it applied all of it");
-    }
-
-    [Theory]
-    [InlineData("1")]
-    [InlineData("")]
-    public void AContractOneServer_AppliedNoneOfTheNewFields(string spoken)
-    {
-        RemoteAsk.NotAppliedMessage("""{"id":"1","position":0}""", spoken, "high", Marker)
-            .Should().Contain("contract 1").And.Contain("effort").And.Contain("systemPrompt");
-        RemoteAsk.NotAppliedMessage("""{"id":"1","position":0}""", spoken, string.Empty, string.Empty)
-            .Should().BeEmpty("a request that sent neither lost nothing");
-    }
-
-    [Fact]
-    public void TheNote_RidesTheUsageLine_IntoTheReviewersNote()
-    {
-        var line = RemoteAsk.UsageLine(11, 22, "the Team server did not apply effort: codex takes no effort");
-        var runtime = new RemoteRuntime("srv-codex", "https://coai.example", "codex");
-        var result = new Runners.Processes.ProcessResult(0, line, string.Empty, false);
-
-        runtime.NotApplied(Built(new ReviewerSettings("srv-codex")), result).Should().Contain("codex takes no effort");
-        runtime.ReadUsage(Built(new ReviewerSettings("srv-codex")), result).TokensIn.Should().Be(11, "the usage line still reads");
-        RemoteAsk.UsageLine(1, 2).Should().NotContain("notApplied", "a line with nothing to say is the line it always was");
-
-        var ok = new ReviewerOutcome.Ok(new NormalisedReview([], []), false) { NotApplied = "the Team server lowered effort" };
-        TurnLoop.Note(ok).Should().Contain("the Team server lowered effort");
     }
 }

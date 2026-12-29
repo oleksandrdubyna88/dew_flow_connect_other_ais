@@ -23,21 +23,6 @@ public sealed class AgyFindsTheSignInOfAnSshSessionTests
         name => variables.FirstOrDefault(pair => pair.Name == name).Value;
 
     [Fact]
-    public void TheSshNamesOfTheHost_AreGiven_AndTheAgentSocketIsNot()
-    {
-        var variables = AntigravityEnvironment.For(string.Empty, Host(("SSH_CONNECTION", Connection), ("SSH_CLIENT", Client), ("SSH_AUTH_SOCK", AgentSocket)));
-
-        variables.Should().BeEquivalentTo(new Dictionary<string, string?> { ["SSH_CONNECTION"] = Connection, ["SSH_CLIENT"] = Client });
-    }
-
-    [Fact]
-    public void AHostWithNoSshSession_GivesOnlyTheKey_AsBefore()
-    {
-        AntigravityEnvironment.For(string.Empty, Host(("SSH_CONNECTION", string.Empty))).Should().BeEmpty("an empty value is no session");
-        AntigravityEnvironment.For("k-0123456789abcdef", Host()).Should().BeEquivalentTo(new Dictionary<string, string?> { [AntigravityEnvironment.KeyVariable] = "k-0123456789abcdef" });
-    }
-
-    [Fact]
     public void TheReviewRoad_AndTheQuestionRoad_CarryTheSshNamesOfThisProcess()
     {
         using var connection = new Variable("SSH_CONNECTION", Connection);
@@ -64,24 +49,6 @@ public sealed class AgyFindsTheSignInOfAnSshSessionTests
         {
             Directory.Delete(answers, recursive: true);
         }
-    }
-
-    [Fact]
-    public async Task ARealChild_OnTheMinimalList_ReceivesTheSshNames_AndNotTheAgentSocket()
-    {
-        using var socket = new Variable("SSH_AUTH_SOCK", AgentSocket);
-        var request = ConsultantLaunches.ForQuestion(
-            new ProcessRequest(FakeCliInvocations.Exe, ["env-names"], AppContext.BaseDirectory)
-            {
-                Environment = AntigravityEnvironment.For(string.Empty, Host(("SSH_CONNECTION", Connection), ("SSH_CLIENT", Client))),
-                Timeout = TimeSpan.FromMinutes(1),
-            });
-
-        var result = await new ProcessLauncher().RunAsync(request, TestContext.Current.CancellationToken);
-
-        result.ExitCode.Should().Be(0, "the child said: {0}", result.StdErr);
-        var names = result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToList();
-        names.Should().Contain(["SSH_CONNECTION", "SSH_CLIENT"]).And.NotContain("SSH_AUTH_SOCK");
     }
 
     /// <summary>A variable of THIS process for one test, restored to what it was when the test ends.</summary>

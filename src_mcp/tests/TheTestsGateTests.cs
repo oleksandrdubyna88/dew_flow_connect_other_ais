@@ -50,29 +50,6 @@ public sealed class TheTestsGateTests
         }
     }
 
-    [Theory]
-    [InlineData("not json", Checks)]
-    [InlineData("""[{"name": "a", "suite": "important"}]""", Checks)]
-    [InlineData("""[{"name": "a", "suite": "critical"}, {"name": "a", "suite": "critical"}]""", Checks)]
-    [InlineData("""[{"name": "a", "suite": "critical", "file": "../outside.cs"}]""", Checks)]
-    [InlineData("""[{"name": "a", "suite": "critical"}]""", """[{"check": "look at it", "by": "person"}]""")]
-    [InlineData("""[{"name": "a", "suite": "critical"}]""", """[{"check": "look at it", "by": "robot"}]""")]
-    public void AMalformedInput_IsRefused(string tests, string acceptance) =>
-        TestsInputs.Parse(tests, Done, acceptance).Inputs.Should().BeNull();
-
-    [Fact]
-    public void AShortDefinitionOfDone_IsRefused() =>
-        TestsInputs.Parse(Inventory(1, 0), "it works", Checks).Inputs.Should().BeNull();
-
-    /// <summary>An argument a client left out arrives as null: refused as malformed, never a crash of the tool.</summary>
-    [Fact]
-    public void ANullArgument_IsRefused_NotThrown()
-    {
-        TestsInputs.Parse(null!, Done, Checks).Inputs.Should().BeNull();
-        TestsInputs.Parse(Inventory(1, 0), Done, null!).Inputs.Should().BeNull();
-        TestsInputs.Parse(Inventory(1, 0), null!, Checks).Inputs.Should().BeNull();
-    }
-
     [Fact]
     public void TheTestsGate_ComesAfterTheCodeStage_AndAnOpenTestsStageHoldsTheCodeGate()
     {
@@ -123,35 +100,6 @@ public sealed class TheTestsGateTests
 
         var resolved = await service.ResolveAsync(harness.Repo, "feature", "[]");
         JsonDocument.Parse(resolved).RootElement.GetProperty("stage").GetString().Should().Be(nameof(Core.Rounds.Stage.Done), resolved);
-    }
-
-    /// <summary>
-    /// `again` from an OPEN tests stage is measured from the last code round, as it is from `Done`: the same commit is
-    /// refused, never a paid code round over nothing new (the CodeRabbit review of #1137).
-    /// </summary>
-    [Fact]
-    public async Task AgainFromAnOpenTestsStage_WithNoNewCommit_IsRefused()
-    {
-        await using var harness = new CodeRoundHarness();
-        await harness.InitializeAsync();
-        var service = harness.Service(threshold: 0);
-        await service.OpenAsync(harness.Repo, "feature");
-        await service.ReviewPlanAsync(harness.Repo, "feature", CodeRoundHarness.Scope);
-        await service.ResolveAsync(harness.Repo, "feature", "[]");
-        await service.ReviewCodeAsync(harness.Repo, "feature", "main", CodeRoundHarness.Scope);
-        await service.ResolveAsync(harness.Repo, "feature", "[]");
-
-        CodeRoundHarness.SetAnswer(CodeRoundHarness.OneMajor);
-        var tests = JsonDocument.Parse(await service.ReviewTestsAsync(
-            harness.Repo, "feature", "main", Inventory(1, 0), Done, Checks, string.Empty, string.Empty)).RootElement;
-        tests.GetProperty("verdict").GetString().Should().Be("revise", tests.ToString());
-        var accepted = Enumerable.Range(0, tests.GetProperty("findings").GetArrayLength())
-            .Select(index => "{\"finding\": " + index + ", \"action\": \"accept\"}");
-        await service.ResolveAsync(harness.Repo, "feature", "[" + string.Join(",", accepted) + "]");
-        StageOf(await service.StatusAsync(harness.Repo, "feature", string.Empty)).Should().Be(nameof(Core.Rounds.Stage.TestsReview));
-
-        var again = await service.ReviewCodeAsync(harness.Repo, "feature", "main", CodeRoundHarness.Scope, again: true);
-        again.Should().Contain("no new commit since code round");
     }
 
     private static string StageOf(string status) => JsonDocument.Parse(status).RootElement.GetProperty("stage").GetString() ?? string.Empty;

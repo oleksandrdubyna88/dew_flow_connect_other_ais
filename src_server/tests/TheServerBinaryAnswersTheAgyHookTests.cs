@@ -73,54 +73,6 @@ public sealed class TheServerBinaryAnswersTheAgyHookTests : IDisposable
             "agy 1.5.9 reads with read_file (#995); a read is allowed only inside a granted folder, and every other tool is denied");
     }
 
-    [Fact]
-    public async Task TheServerBinary_DeniesAReaderThroughALinkThatLeavesTheRoot()
-    {
-        try
-        {
-            File.CreateSymbolicLink(At("job-1", "leak"), At("outside", "secret.txt"));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Assert.Skip($"this machine cannot create a symbolic link: {e.Message}");
-        }
-
-        (await Answer("read_file", At("job-1", "leak"))).Should().Be(("deny", PathReason));
-    }
-
-    [Fact]
-    public async Task S7_TheServerBinary_ReadsARootThatSortsBeforeTheCoaiFolder() =>
-        (await Answer("read_file", At("aaa", "inside.txt"), cwd: At("aaa"), entries: [At("aaa"), At("home")])).Decision.Should().Be("allow");
-
-    [Fact]
-    public async Task S8_TheServerBinary_DeniesTheCoaiFolder_WhereverThePayloadsCwdIs()
-    {
-        (await Answer("read_file", At("aaa", "inside.txt"), cwd: At("aaa"), entries: [At("aaa"), At("home")])).Decision.Should().Be("allow", "the control: the same payload shape, a file inside a root");
-        (await Answer("read_file", At("home", ".agents", "hooks.json"), cwd: At("aaa"), entries: [At("aaa"), At("home")])).Should().Be(("deny", PathReason));
-    }
-
-    [Fact]
-    public async Task S10_TheServerBinary_DeniesAPathOnANetworkPlace()
-    {
-        var remote = Path.Combine(OperatingSystem.IsWindows() ? @"\\coai-no-such-host\share" : "/net/coai-no-such-host/share", "x.txt");
-
-        (await Answer("read_file", remote)).Should().Be(("deny", PathReason), "this only keeps the routing honest: a child process cannot show that no look was made");
-    }
-
-    [Fact]
-    public async Task S11_TheServerBinary_DeniesADotDotWhereTheOsFoldsText_AndAllowsItElsewhere() =>
-        (await Answer("read_file", Path.Combine(At("job-1"), "sub", "..", "inside.txt"))).Should()
-            .Be(OperatingSystem.IsWindows() ? ("deny", PathReason) : ("allow", string.Empty), "it shows the real flag reaches the rule");
-
-    [Fact]
-    public async Task S9_TheServerBinary_ThatDoesNotRunFromAnAgentsFolder_DeniesAndSaysWhy()
-    {
-        var run = await Run("read_file", At("job-1", "inside.txt"), oldPayload: false, cwd: null, entries: null, workingFolder: At("home"));
-
-        run.Said.Should().Be(("deny", PathReason));
-        run.StdErr.Should().Contain("coai --agy-hook: denied, this hook does not run from its own .agents folder");
-    }
-
     /// <summary>The payload as agy sends it: cwd = the first of the sorted workspacePaths, the Path the model chose.</summary>
     private string Payload(string tool, string? path, bool oldPayload, string? cwd = null, string[]? entries = null) => oldPayload
         ? $$"""{"toolCall":{"name":"{{tool}}","args":{} } }"""

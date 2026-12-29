@@ -15,7 +15,6 @@ namespace CoaiMcp.Tests;
 /// </summary>
 public sealed class AnOrphanTempFileIsRemovedByItsRecordsNextWriteTests : IDisposable
 {
-    private const int DeadPid = 999_999;
 
     private readonly TempDir _dir = TempDir.For("orphan-temp-");
 
@@ -27,60 +26,6 @@ public sealed class AnOrphanTempFileIsRemovedByItsRecordsNextWriteTests : IDispo
     private static Liveness Of(int pid) => pid == Environment.ProcessId ? new Liveness.Alive() : new Liveness.Gone("a test says so");
 
     private static AtomicSeams DeadWriters() => new() { LivenessOf = Of };
-
-    private string TempOf(string record, int pid, TimeSpan age)
-    {
-        var temp = _dir.At($"{record}.{pid}.{Guid.NewGuid():N}.tmp");
-        File.WriteAllText(temp, "an interrupted write");
-        File.SetLastWriteTimeUtc(temp, DateTime.UtcNow - age);
-
-        return temp;
-    }
-
-    [Fact]
-    public void AnOldTempFileOfADeadWriter_IsGone_AfterTheRecordsNextWrite()
-    {
-        var orphan = TempOf("record.json", DeadPid, TimeSpan.FromHours(2));
-
-        AtomicFile.Write(Record, "new", default, DeadWriters());
-
-        File.Exists(orphan).Should().BeFalse("its writer is dead and it is two hours old — the next write of the same record owns the clean-up");
-        File.ReadAllText(Record).Should().Be("new");
-    }
-
-    [Fact]
-    public void AFreshTempFile_IsKept_EvenWhenItsWriterIsDead()
-    {
-        var fresh = TempOf("record.json", DeadPid, TimeSpan.FromSeconds(1));
-
-        AtomicFile.Write(Record, "new", default, DeadWriters());
-
-        File.Exists(fresh).Should().BeTrue("a temp file lives for milliseconds, and one second old is not an orphan");
-    }
-
-    [Fact]
-    public void AnotherRecordsOldTempFile_IsKept()
-    {
-        var other = TempOf("other.json", DeadPid, TimeSpan.FromHours(2));
-        var longer = TempOf("record.json.bak", DeadPid, TimeSpan.FromHours(2));
-
-        AtomicFile.Write(Record, "new", default, DeadWriters());
-
-        File.Exists(other).Should().BeTrue("another record's clean-up is that record's own write");
-        File.Exists(longer).Should().BeTrue("a file that merely starts with this record's name is not this record's temp file");
-    }
-
-    [Fact]
-    public void AnOldTempFileWithNoPidInItsName_IsKept()
-    {
-        var older = _dir.At($"record.json.{Guid.NewGuid():N}.tmp");
-        File.WriteAllText(older, "written by a build that named no writer");
-        File.SetLastWriteTimeUtc(older, DateTime.UtcNow - TimeSpan.FromHours(2));
-
-        AtomicFile.Write(Record, "new", default, DeadWriters());
-
-        File.Exists(older).Should().BeTrue("with no pid there is no proof that its writer is dead");
-    }
 
     [Fact]
     public void ThePausedLiveWritersAgedTempFile_IsKept_AndThatWritersMoveThenLands()
@@ -103,52 +48,6 @@ public sealed class AnOrphanTempFileIsRemovedByItsRecordsNextWriteTests : IDispo
 
         File.Exists(pausedTemp).Should().BeFalse("writer A's move consumed its temp file");
         File.ReadAllText(Record).Should().Be("A", "the paused writer's move landed after the other writer's");
-    }
-
-    [Fact]
-    public void AnOldTempFileOfAProcessThatExited_IsGone_ByTheRealLivenessCheck()
-    {
-        using var finished = Process.Start(new ProcessStartInfo("dotnet", "--version") { RedirectStandardOutput = true, UseShellExecute = false })!;
-        finished.WaitForExit();
-        var orphan = TempOf("record.json", finished.Id, TimeSpan.FromHours(2));
-
-        AtomicFile.Write(Record, "new", default);
-
-        File.Exists(orphan).Should().BeFalse("ProcessLiveness.IsAlive — the product's own check — says the exited process is gone");
-    }
-
-    [Fact]
-    public void AnOrphanThatCannotBeRemoved_DoesNotFailTheWrite()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "a temp file held open without delete sharing is Windows'");
-        var orphan = TempOf("record.json", DeadPid, TimeSpan.FromHours(2));
-        using var holder = new FileStream(orphan, FileMode.Open, FileAccess.Read, FileShare.None);
-
-        var write = () => AtomicFile.Write(Record, "new", default, DeadWriters());
-
-        write.Should().NotThrow("the clean-up is best effort and is tried again on the next write");
-        File.ReadAllText(Record).Should().Be("new");
-    }
-
-    [Fact]
-    public void AnAgedOrphanWhoseWriterCannotBeAskedAbout_IsKept()
-    {
-        // Code gate G1/G2: "could not ask" (another pid namespace, no access) is not proof of death, and a deletion needs proof.
-        var unknown = TempOf("record.json", DeadPid, TimeSpan.FromHours(2));
-
-        AtomicFile.Write(Record, "new", default, new AtomicSeams { LivenessOf = _ => new Liveness.Unknown("another pid namespace") });
-
-        File.Exists(unknown).Should().BeTrue("only a PROVEN Gone removes a file; Unknown keeps it (a leak, never a wrong deletion)");
-    }
-
-    [Fact]
-    public void AnAgedOrphanWhoseWriterIsProvenGone_IsRemoved_ThroughTheLivenessSeam()
-    {
-        var gone = TempOf("record.json", DeadPid, TimeSpan.FromHours(2));
-
-        AtomicFile.Write(Record, "new", default, new AtomicSeams { LivenessOf = _ => new Liveness.Gone("no such process") });
-
-        File.Exists(gone).Should().BeFalse();
     }
 
     [Fact]

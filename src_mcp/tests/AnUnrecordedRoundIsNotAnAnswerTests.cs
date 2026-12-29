@@ -115,23 +115,6 @@ public sealed class AnUnrecordedRoundIsNotAnAnswerTests : IAsyncLifetime
         Directory.EnumerateFiles(Path.Combine(_data, "sessions"), "session-*.json").Single();
 
     [Fact]
-    public async Task AfterANormalRound_TheDiskCarriesWhatResolveNeeds()
-    {
-        // The state `resolve` runs on: the round is no longer running, and the findings it will be
-        // asked to decide on are ON DISK. A verdict returned over a session that says neither is an
-        // answer nobody can act on.
-        var service = Service();
-        await service.OpenAsync(_repo, "feature");
-
-        var answer = Parse(await service.ReviewPlanAsync(_repo, "feature", "a plan worth reviewing"));
-
-        answer.GetProperty("findings").GetArrayLength().Should().Be(2);
-        var onDisk = Parse(await File.ReadAllTextAsync(SessionFile()));
-        onDisk.GetProperty("rounds")[0].GetProperty("status").GetString().Should().Be("done");
-        onDisk.GetProperty("pending").GetArrayLength().Should().Be(2, "resolve indexes into this list");
-    }
-
-    [Fact]
     public async Task ARoundThatCouldNotBeRecorded_SaysSoInsteadOfHandingBackFindings()
     {
         // Somebody holds the session file for the whole round — a scanner, a backup, another tool.

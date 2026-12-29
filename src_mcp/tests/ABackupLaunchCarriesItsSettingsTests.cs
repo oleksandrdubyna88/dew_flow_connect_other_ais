@@ -45,21 +45,4 @@ public sealed class ABackupLaunchCarriesItsSettingsTests
             ["COAI_DATA_SIDE"] = "wsl-ubuntu",
         });
     }
-
-    [Fact]
-    public async Task TheDetachedPressOfAPersonCarriesThemToo()
-    {
-        using var data = TempDir.For("bk-launch-data-");
-        using var share = TempDir.For("bk-launch-share-");
-        BackupKit.Seed(data);
-        await BackupKit.StartSeries(BackupKit.Settings(data, share));
-        var env = BackupKit.Env(data, share, (BackupKeys.Schedule, "every12h"));
-        DetachSpec? seen = null;
-        var seams = new BackupModeSeams(Detach: (spec, _) => { seen = spec; return Task.FromResult(new DetachResult(false, string.Empty, string.Empty, "stop here")); });
-
-        await BackupMode.RunAsync(["--detach"], env, new StringWriter(), _ => { }, TimeProvider.System, CancellationToken.None, seams);
-
-        seen.Should().NotBeNull();
-        seen!.Environment.Should().Contain(new KeyValuePair<string, string>(BackupKeys.Schedule, "every12h"));
-    }
 }

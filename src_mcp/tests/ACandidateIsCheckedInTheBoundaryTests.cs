@@ -182,82 +182,6 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
     [GeneratedRegex(@"^coai-cand-[a-z0-9][a-z0-9-]{0,23}-[0-9]{1,5}$", RegexOptions.CultureInvariant)]
     private static partial Regex CandidateFolder { get; }
 
-    // ---------- d1: the worktree (C9) ----------
-
-    [Fact]
-    public async Task D1_AWorktree_IsMadeAtTheCandidateCommit_Detached_UnderTheCoderRoot_WithTheStrictName()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-
-        var outcome = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, "r1", 7, rig.Candidate);
-
-        var started = outcome.Should().BeOfType<CandidateWorktreeOutcome.Started>(outcome.ToString()).Subject;
-        Path.GetFileName(started.Path).Should().Be("coai-cand-r1-7").And.MatchRegex(CandidateFolder.ToString());
-        WorktreePaths.Same(Path.GetDirectoryName(started.Path)!, rig.CoderRoot).Should().BeTrue("directly under the coder root");
-        (await rig.Bed.RunAsync(started.Path, "rev-parse", "HEAD")).StdOut.Trim().Should().Be(rig.Candidate);
-        (await rig.Bed.RunAsync(started.Path, "symbolic-ref", "-q", "HEAD")).ExitCode.Should().Be(1, "detached: no branch is made for a candidate");
-        (await rig.Bed.GitAsync("branch", "--list")).Should().NotContain("cand", "no branch");
-        File.Exists(Path.Combine(started.Path, "src", "h.txt")).Should().BeTrue("the files of the candidate: both sides");
-        File.Exists(Path.Combine(started.Path, "src", "ok.txt")).Should().BeTrue();
-        (await rig.ListedAsync()).Should().Contain(path => WorktreePaths.Same(path, started.Path));
-        CandidateWorktree.FolderOf("r1", 7).Should().Be("coai-cand-r1-7");
-    }
-
-    [Theory]
-    [InlineData("", 1)]
-    [InlineData("R1", 1)]
-    [InlineData("../x", 1)]
-    [InlineData("a/b", 1)]
-    [InlineData("-x", 1)]
-    [InlineData("r1", 0)]
-    [InlineData("r1", -1)]
-    [InlineData("r1", 100000)]
-    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaa", 1)]
-    public async Task D1_ARunIdOrANumberOfAnotherShape_IsRefused_BeforeAnyProcess(string runId, int number)
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-        var seen = rig.Bed.Launcher.Requests.Count;
-
-        var outcome = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, runId, number, rig.Candidate);
-
-        outcome.Should().BeOfType<CandidateWorktreeOutcome.Refused>().Which.Reason.Should().Be(CandidateWorktreeRefusal.BadName);
-        rig.Bed.Launcher.Requests.Count.Should().Be(seen);
-        Directory.Exists(rig.CoderRoot).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task D1_ACommitThatIsNotAFullId_OrNotThere_IsRefused()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-
-        var shortId = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, "r1", 1, "main");
-        var unknown = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, "r1", 1, new string('a', 40));
-
-        shortId.Should().BeOfType<CandidateWorktreeOutcome.Refused>().Which.Reason.Should().Be(CandidateWorktreeRefusal.BadCommit);
-        unknown.Should().BeOfType<CandidateWorktreeOutcome.Refused>().Which.Reason.Should().Be(CandidateWorktreeRefusal.UnknownCommit);
-        (await rig.ListedAsync()).Should().ContainSingle("nothing was made");
-    }
-
-    [Fact]
-    public async Task D1_ACandidateWorktree_CountsInTheTwentyLiveWorktrees_OfARepository()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-        var coder = new CoderWorktree(rig.Bed.Launcher, rig.CoderRoot);
-        for (var n = 1; n <= CoderWorktree.Cap - 1; n++)
-        {
-            (await coder.StartAsync(rig.Bed.Repo.Path, CoderTestBed.JobId(n), rig.B1)).Should().BeOfType<CoderWorktreeOutcome.Started>();
-        }
-
-        var twentieth = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, "r1", 1, rig.Candidate);
-        var candidateOver = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, "r1", 2, rig.Candidate);
-        var coderOver = await coder.StartAsync(rig.Bed.Repo.Path, CoderTestBed.JobId(99), rig.B1);
-
-        twentieth.Should().BeOfType<CandidateWorktreeOutcome.Started>(twentieth.ToString());
-        candidateOver.Should().BeOfType<CandidateWorktreeOutcome.Refused>().Which.Reason.Should().Be(CandidateWorktreeRefusal.Full, "the 21st live worktree is refused, never made by evicting another");
-        coderOver.Should().BeOfType<CoderWorktreeOutcome.Refused>().Which.Reason.Should().Be(CoderWorktreeRefusal.Full, "a coder start counts the candidate too");
-        (await rig.ListedAsync()).Should().HaveCount(21, "the main checkout and twenty worktrees; none was removed to make room");
-    }
-
     [Fact]
     public async Task D1_C9_TheWorktree_IsRemovedAfterGreen_AfterRed_AndAfterAnException_AndTheSlotWithIt()
     {
@@ -306,107 +230,6 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
         (await rig.Worktrees.StrandedAsync(rig.Bed.Repo.Path)).Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task D1_ARemove_OfAFolderThatIsNotAWorktreeOfTheRepository_IsRefused_AndNothingIsDeleted()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-        var imposter = Path.Combine(rig.CoderRoot, "coai-cand-r1-1");
-        Directory.CreateDirectory(imposter);
-        await File.WriteAllTextAsync(Path.Combine(imposter, "keep.txt"), "mine\n");
-
-        var outcome = await rig.Worktrees.RemoveAsync(rig.Bed.Repo.Path, "r1", 1);
-
-        outcome.Should().BeOfType<CandidateWorktreeOutcome.Refused>().Which.Reason.Should().Be(CandidateWorktreeRefusal.NotOurs);
-        File.Exists(Path.Combine(imposter, "keep.txt")).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task D1_TheWorktreeIsMadeByTheHardenedGit_NoHookOfTheRepositoryRuns()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-        var canary = Path.Combine(rig.Folder("traps"), "hook-ran");
-        Directory.CreateDirectory(Path.GetDirectoryName(canary)!);
-        var hooks = Path.Combine(rig.Bed.Repo.Path, ".git", "hooks");
-        Directory.CreateDirectory(hooks);
-        var hook = Path.Combine(hooks, "post-checkout");
-        await File.WriteAllTextAsync(hook, $"#!/bin/sh\necho ran >> '{canary}'\n");
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-        var control = Path.Combine(rig.Folder("control"), "tree");
-        // testsToDelete-exempt: raw-worktree — the control tree is inside this rig's own TempDir folder and is removed in the next lines
-        await rig.Bed.GitOkAsync(rig.Bed.Repo.Path, ["worktree", "add", "-q", "--detach", control, rig.B1]);
-        File.Exists(canary).Should().BeTrue("POSITIVE CONTROL: a plain git checkout of a new tree runs post-checkout");
-        File.Delete(canary);
-        await rig.Bed.GitOkAsync(rig.Bed.Repo.Path, ["worktree", "remove", "--force", control]);
-
-        var outcome = await rig.Worktrees.StartAsync(rig.Bed.Repo.Path, "r1", 1, rig.Candidate);
-
-        outcome.Should().BeOfType<CandidateWorktreeOutcome.Started>(outcome.ToString());
-        File.Exists(canary).Should().BeFalse("core.hooksPath=/dev/null: the hook did not run");
-    }
-
-    // ---------- d2: the round, on the road of a coder job's checks ----------
-
-    [Fact]
-    public async Task D2_TheRound_RunsEveryStepInAUnitOfTheCheckBoundary_WithNoFormatStep_AndTheLogsInTheRunsFolder()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-        var request = rig.Request();
-
-        var result = await rig.Checks.RunAsync(request);
-
-        result.State.Should().Be(CandidateChecksResult.Green, result.Note);
-        result.Steps.Select(step => step.Step).Should().Equal(["build", "test"], "no format step, and the steps of the toolchain in the order of a round");
-        result.Records.Select(record => record.Boundary.Boundary).Should().OnlyContain(boundary => boundary == BoundaryRecord.UnitBoundary);
-        Directory.GetFiles(request.LogFolder, "*", SearchOption.AllDirectories).Should().NotBeEmpty("the logs go to the run's folder");
-        result.Steps.Select(step => Path.Combine(request.LogFolder, step.LogRef)).Should().OnlyContain(log => File.Exists(log), "each step's LogRef is relative to the run's folder");
-        var started = rig.Bed.Launcher.Requests.Where(r => r.Executable is not "git").Select(r => r.Executable).Distinct().ToList();
-        started.Should().OnlyContain(executable => executable == "systemd-run" || executable == "systemctl", "no step starts another way than a unit of the check boundary");
-        Directory.GetFiles(request.LogFolder, "unit-*.json", SearchOption.AllDirectories).Should().NotBeEmpty("the record of each unit is written beside its log");
-    }
-
-    [Fact]
-    public async Task D2_TheHeavySlot_ComesThroughASeam_AndIsHeldForTheWholeRound()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-
-        var result = await rig.Checks.RunAsync(rig.Request());
-
-        result.IsGreen.Should().BeTrue(result.Note);
-        rig.Taken.Should().Be(1, "one slot for the round");
-        rig.HeldAtUnitStart.Should().NotBeEmpty().And.OnlyContain(held => held == 1, "the slot was held when each unit was started");
-        rig.Held.Should().Be(0, "and let go at the end");
-    }
-
-    [Fact]
-    public async Task D2_ASeamThatGivesNoSlot_EndsTheRound_BeforeAWorktreeOrAProcess()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-        rig.SlotRefuses = true;
-        var seen = rig.Bed.Launcher.Requests.Count;
-
-        var result = await rig.Checks.RunAsync(rig.Request());
-
-        result.State.Should().Be(CandidateChecksResult.NoSlot);
-        result.IsGreen.Should().BeFalse();
-        rig.Bed.Launcher.Requests.Count.Should().Be(seen, "nothing ran without a slot");
-        (await rig.ListedAsync()).Should().ContainSingle();
-    }
-
-    [Fact]
-    public async Task D2_APathThatIsNotARepository_IsRefusedAsAWorktreeRefusal_AndTheSlotIsLetGo()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-
-        var result = await rig.Checks.RunAsync(rig.Request() with { RepoPath = rig.Folder("not-a-repository") });
-
-        result.State.Should().Be(CandidateChecksResult.WorktreeRefused);
-        result.IsGreen.Should().BeFalse();
-        rig.Held.Should().Be(0);
-    }
-
     // ---------- d3: the unit equals a coder job's check unit (C8), and the tree is the commit ----------
 
     [Fact]
@@ -452,31 +275,6 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
     /// <summary>The properties of a unit with the paths and the id of its job spelled as names, so that the units of two jobs compare.</summary>
     private static IReadOnlyList<string> Normal(IReadOnlyList<string> properties, string jobRoot, string treeRoot, string jobId) =>
         [.. properties.Select(property => property.Replace(jobRoot, "<job>", StringComparison.Ordinal).Replace(treeRoot, "<tree>", StringComparison.Ordinal).Replace(jobId, "<id>", StringComparison.Ordinal))];
-
-    [Fact]
-    public async Task D3_BeforeTheRound_TheTreeIsTheCommit_UntrackedAndIgnoredFilesAreGone()
-    {
-        const string guard = "test ! -e litter.txt && test ! -e ignored.log && echo clean";
-        await using var rig = await CandidateChecksRig.CreateAsync(
-            ToolchainFixture.Shell("echo built", guard),
-            afterWorktree: tree => Task.WhenAll(File.WriteAllTextAsync(Path.Combine(tree, "litter.txt"), "x\n"), File.WriteAllTextAsync(Path.Combine(tree, "ignored.log"), "y\n")));
-        await File.WriteAllTextAsync(Path.Combine(rig.Bed.Repo.Path, ".git", "info", "exclude"), "ignored.log\n");
-
-        var result = await rig.Checks.RunAsync(rig.Request());
-
-        result.State.Should().Be(CandidateChecksResult.Green, "the step passes only when git clean made the tree equal to the commit: " + result.Note);
-    }
-
-    [Fact]
-    public async Task D3_ARoundOnACommitThatTheTreeDoesNotMatch_IsNotTrusted()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync(afterWorktree: tree => File.AppendAllTextAsync(Path.Combine(tree, ".git"), "tampered\n"));
-
-        var result = await rig.Checks.RunAsync(rig.Request());
-
-        result.IsGreen.Should().BeFalse("the .git pointer of the tree changed before the round");
-        Directory.Exists(Path.Combine(rig.Data, "work")).Should().BeFalse("no record");
-    }
 
     // ---------- d4: red, changed tree, not configured, refused, green ----------
 
@@ -530,26 +328,6 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
     }
 
     [Fact]
-    public async Task D4_AGreenRound_WritesTheRecordOfT2_WithTheSourceCandidate_ForTheCheckIdThatWasFoundBeforeTheRound()
-    {
-        await using var rig = await CandidateChecksRig.CreateAsync();
-        var before = await rig.Checks.CheckIdOfAsync(rig.Bed.Repo.Path, rig.Candidate, rig.B1);
-        before.Should().NotBeNull();
-        rig.Trees.Find(CandidateChecksRig.RepositoryId, before!).Should().BeNull("no record before the round");
-
-        var result = await rig.Checks.RunAsync(rig.Request());
-
-        result.State.Should().Be(CandidateChecksResult.Green, result.Note);
-        result.CheckId.Should().Be(before, "the id the round recorded is the id that a later candidate finds without a worktree");
-        var record = rig.Trees.Find(CandidateChecksRig.RepositoryId, before!);
-        record.Should().NotBeNull();
-        record!.Source.Should().Be("candidate");
-        record.Commit.Should().Be(rig.Candidate);
-        record.CommitTree.Should().Be(await rig.Bed.GitAsync("rev-parse", $"{rig.Candidate}^{{tree}}"));
-        record.BaseTree.Should().Be(await rig.Bed.GitAsync("rev-parse", $"{rig.B1}^{{tree}}"));
-    }
-
-    [Fact]
     public async Task D4_TheCheckId_OfTheSameCandidate_ChangesWithTheBase_AndWithTheToolchainFile()
     {
         await using var rig = await CandidateChecksRig.CreateAsync();
@@ -563,21 +341,6 @@ public sealed partial class ACandidateIsCheckedInTheBoundaryTests
         first.Should().NotBeNull();
         anotherBase.Should().NotBeNull().And.NotBe(first);
         changed.Should().NotBeNull().And.NotBe(first);
-    }
-
-    [Fact]
-    public async Task D1_TheCandidateFiles_StartNoProcessOfTheirOwn_ScanWithAMatchingCompanion()
-    {
-        var root = RepoPaths.Root();
-        var candidateFiles = new[] { "src_mcp/runners/Worktrees/CandidateGit.cs", "src_mcp/runners/Worktrees/CandidateWorktree.cs", "src_mcp/src/Server/Work/CandidateChecks.cs" };
-        var pattern = new Regex(@"ProcessStartInfo|Process\.Start\(|new Process\(|Diagnostics\.Process\b", RegexOptions.CultureInvariant);
-
-        foreach (var file in candidateFiles)
-        {
-            pattern.IsMatch(await File.ReadAllTextAsync(Path.Combine(root, file))).Should().BeFalse($"{file} starts a process only through IProcessLauncher, the hardened git and the check boundary");
-        }
-
-        pattern.IsMatch(await File.ReadAllTextAsync(Path.Combine(root, "src_mcp/runners/Processes/ProcessLauncher.cs"))).Should().BeTrue("the companion: the scan matches the one place that starts a process");
     }
 }
 

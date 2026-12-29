@@ -39,14 +39,6 @@ internal static class AttributionFixtureLoader
         return new AttributionInput(observation, mine, peers, AttributionMapping.Universe(mine, peers, observation), "CodeReview", number, PeersKnown: true);
     }
 
-    /// <summary>One synthetic round after the case's last instant — the one labelled test-side extension (c01, c14): start one second later, completion one second after that.</summary>
-    public static RoundRecord Extension(IReadOnlyList<RoundRecord> rounds, DateTime lastInstant) =>
-        new("CodeReview", rounds.Max(round => round.Number) + 1, string.Empty, 0, string.Empty, lastInstant.AddSeconds(2))
-        {
-            Status = RoundRecord.Done,
-            StartedUtc = lastInstant.AddSeconds(1),
-        };
-
     private static GateTimeline Timeline(CallerTranscriptFixture fixture, JsonElement gate, string caller, Func<IReadOnlyList<RoundRecord>, IReadOnlyList<RoundRecord>>? shape)
     {
         var rounds = gate.GetProperty("rounds").EnumerateArray().Select(Record).ToList();

@@ -99,12 +99,6 @@ public abstract class AgyHookFixture : IDisposable
         }
     }
 
-    /// <summary>A folder link inside the fixture to the fixture itself, its target spelled as <see cref="TempDir"/> spells it.</summary>
-    /// <remarks>Not <c>W</c>: where the temp folder is behind a link (macOS: <c>/var</c> → <c>/private/var</c>), the teardown
-    /// walks the unresolved spelling and must recognise the link's target as its own parent, or it stops the deletion
-    /// (<c>LinkTargetLostException</c>, the macOS job of the 0.65.4 release PR). The hook resolves either spelling alike.</remarks>
-    protected void LinkToTheFixture(string relative) => Link(relative, _temp.Path, folder: true);
-
     // ---------- the site ----------
 
     /// <summary>The site the product's hook has when it runs from <c>W/home/.agents</c>: the coai folder is <c>W/home</c>; every drive is a fixed one; <paramref name="folds"/> is this OS unless given.</summary>

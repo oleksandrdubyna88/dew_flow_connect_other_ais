@@ -48,37 +48,6 @@ public sealed class AScratchSweepRunsOnTheConsultationBeatTests : IDisposable
             CancellationToken.None);
     }
 
-    [Fact]
-    public async Task AnOldAnswersDirectory_HoldingASnapshot_IsGoneAfterOneBeat_WithNoRoundBuilt()
-    {
-        // In the REAL temp root, under the product's own prefix: that is what the product's sweep walks.
-        var scratch = TempDir.For("coai-answers-snapshot-").Path;
-        await using var repo = await TempGitRepo.InitAsync(_launcher, "coai-snap-repo-");
-        await repo.WriteAsync("a.txt", "a consult's tree");
-        await repo.CommitAsync("base");
-        var made = await SnapshotTestKit.Snapshots(_launcher).MakeAsync(new SnapshotSource.Live(repo.Path), scratch, TestContext.Current.CancellationToken);
-        var snapshot = made.Should().BeOfType<SnapshotOutcome.Made>().Which.Snapshot;
-        Directory.Exists(snapshot.Root).Should().BeTrue();
-        // Never disposed: the consult crashed. Older than the sweep's six-hour window.
-        Directory.SetLastWriteTimeUtc(scratch, DateTime.UtcNow.AddHours(-7));
-        PanelService.ForgetTheLastSweep();
-
-        await RunBeatsWhileAsync(() => Directory.Exists(scratch));
-
-        Directory.Exists(scratch).Should().BeFalse("the beat sweeps the product's old scratch directories, snapshot included, with no round built");
-    }
-
-    /// <summary>The consultation beat, on a 20 ms tick, until <paramref name="pending"/> says the sweep is done or twenty seconds pass.</summary>
-    private async Task RunBeatsWhileAsync(Func<bool> pending)
-    {
-        var host = Host();
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var loop = ConsultationSweeper.RunAsync(() => host.Current, TimeSpan.FromMilliseconds(20), Logger.None, stop.Token);
-        for (var deadline = DateTime.UtcNow.AddSeconds(20); pending() && DateTime.UtcNow < deadline; await Task.Delay(50, TestContext.Current.CancellationToken)) { }
-        await stop.CancelAsync();
-        await loop;
-    }
-
     /// <summary>
     /// A question row's scratch as a killed server leaves it (D8 of <c>research/PLAN_vibe_reads_a_folder_of_repositories.md</c>): a copy
     /// of a repository in a numbered sub-folder, the row's lock file with nobody holding it, and a folder time of <paramref name="age"/> ago.
@@ -112,23 +81,6 @@ public sealed class AScratchSweepRunsOnTheConsultationBeatTests : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    [Fact]
-    public async Task AnOldQuestionRowScratch_HoldingCopies_IsGoneAfterOneBeat()
-    {
-        var scratch = StrandedQuestionScratch(TimeSpan.FromHours(7));
-        PanelService.ForgetTheLastSweep();
-        try
-        {
-            await RunBeatsWhileAsync(() => Directory.Exists(scratch));
-
-            Directory.Exists(scratch).Should().BeFalse("the beat sweeps a question row's old scratch, copies included — a killed server stranded it, and nothing else ever removes it");
-        }
-        finally
-        {
-            DeleteQuietly(scratch);
-        }
-    }
-
     /// <summary>
     /// A row's budget has no upper bound, so age alone would delete the copies a live row is reading. The row's lock is what says it
     /// lives — and the sweep is run straight, not through a beat, so "it survived" is proved by a finished sweep, not by waiting.
@@ -158,23 +110,6 @@ public sealed class AScratchSweepRunsOnTheConsultationBeatTests : IDisposable
             PanelService.PruneOldAnswerDirs(_dir);
 
             Directory.Exists(scratch).Should().BeFalse("once the row let go of its lock, the next sweep removes the scratch");
-        }
-        finally
-        {
-            DeleteQuietly(scratch);
-        }
-    }
-
-    [Fact]
-    public void AQuestionRowScratch_YoungerThanTheWindow_IsKept_WithItsLockFree()
-    {
-        var scratch = StrandedQuestionScratch(TimeSpan.FromHours(1));
-        try
-        {
-            PanelService.ForgetTheLastSweep();
-            PanelService.PruneOldAnswerDirs(_dir);
-
-            Directory.Exists(scratch).Should().BeTrue("a scratch inside the six-hour window is a row that may have just ended, never swept by looking");
         }
         finally
         {

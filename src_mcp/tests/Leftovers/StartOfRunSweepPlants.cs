@@ -13,8 +13,6 @@ internal static class SweepPlants
 
     internal static readonly TimeSpan Old = TimeSpan.FromMinutes(11);
 
-    internal static string Trimmed(string path) => path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
     internal static string Name(string what) => Owned.NameBase + what + "-abc123";
 
     internal static long Dead()

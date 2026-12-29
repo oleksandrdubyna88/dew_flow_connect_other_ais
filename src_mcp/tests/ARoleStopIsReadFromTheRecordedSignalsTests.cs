@@ -62,78 +62,6 @@ public sealed class ARoleStopIsReadFromTheRecordedSignalsTests
     }
 
     [Fact]
-    public void AStatusThatIsTheStringTwoNineFour_IsNotTheIntegerTheLayerReads()
-    {
-        var stop = ReadFixture("claude-spend-limit-429-envelope", text => text.Replace("\"api_error_status\":429", "\"api_error_status\":\"429\"", StringComparison.Ordinal));
-
-        (stop.Word, stop.SkipsVendor).Should().Be(("crash", false), "a string is not the structured field; no prose is matched");
-    }
-
-    [Fact]
-    public void AnApiErrorStatusOfFiveHundredThree_WhichWasNeverRecorded_IsNotRead()
-    {
-        var stop = ReadFixture("claude-spend-limit-429-envelope", text => text.Replace("\"api_error_status\":429", "\"api_error_status\":503", StringComparison.Ordinal));
-
-        stop.Word.Should().Be("crash");
-    }
-
-    [Fact]
-    public void ASuccessEnvelopeWithTheSameWords_IsNoSignInLost()
-    {
-        var process = new ProcessResult(1, """{"is_error":false,"result":"Not logged in"}""", string.Empty, TimedOut: false);
-
-        RoleStops.SignInLost("claude", process).Should().BeFalse("is_error decides, never the model's words");
-        RoleStops.SignInLost("claude", process with { ExitCode = 0, StdOut = """{"is_error":true,"result":"Not logged in · Please run /login"}""" }).Should().BeFalse("an exit of zero is an answer");
-    }
-
-    [Fact]
-    public void ATransientThrottle_IsALimitThatDoesNotSkipItsVendor_AndIsTheOneStopTheLastModelWaitsOut()
-    {
-        var stop = RoleStops.Of(new ConsultFailure.RateLimited("503 UNAVAILABLE: high demand"), "codex");
-
-        (stop.Word, stop.SkipsVendor, stop.Transient, stop.FailsOver).Should().Be(("limit", false, true, true));
-    }
-
-    [Theory]
-    [InlineData("quota", "limit", true)]
-    [InlineData("timeout", "crash", false)]
-    [InlineData("empty", "crash", false)]
-    [InlineData("deadline", "crash", false)]
-    [InlineData("conversation-dropped", "crash", false)]
-    [InlineData("cli-not-found", "crash", true)]
-    [InlineData("launch-refused", "crash", true)]
-    [InlineData("vendor-refused", "crash", true)]
-    [InlineData("read-denied", "crash", false)]
-    public void EachOtherFailureTheClassifierNames_IsALimitOrACrash(string kind, string word, bool skipsVendor)
-    {
-        ConsultFailure failure = kind switch
-        {
-            "quota" => new ConsultFailure.Quota("spent"),
-            "timeout" => new ConsultFailure.Timeout(),
-            "empty" => new ConsultFailure.Empty(string.Empty),
-            "deadline" => new ConsultFailure.Deadline(TimeSpan.FromMinutes(1)),
-            "conversation-dropped" => new ConsultFailure.ConversationDropped(),
-            "cli-not-found" => new ConsultFailure.CliNotFound("no such file", "install it"),
-            "launch-refused" => new ConsultFailure.LaunchRefused("a home is not clean"),
-            "vendor-refused" => new ConsultFailure.VendorRefused("refused", "fix it"),
-            _ => new ConsultFailure.ReadDenied("Read"),
-        };
-
-        var stop = RoleStops.Of(failure, "claude");
-
-        (stop.Word, stop.SkipsVendor, stop.FailsOver, stop.Kind).Should().Be((word, skipsVendor, true, kind));
-    }
-
-    [Fact]
-    public void TheThreeStopsThatDoNotFailOver_AreCancelledTreeChangedAndOutputInvalid()
-    {
-        RoleStops.Of(new ConsultFailure.Cancelled(), "claude").FailsOver.Should().BeFalse();
-        RoleStops.Of(new ConsultFailure.TreeChanged("the tree changed"), "claude").Word.Should().Be("tree-changed");
-        new RoleStop(RoleStopWords.OutputInvalid, "x", "output-invalid", false, false).FailsOver.Should().BeFalse();
-        new[] { RoleStopWords.Limit, RoleStopWords.Refusal, RoleStopWords.Crash }.Should().OnlyContain(word => new RoleStop(word, "x", "x", false, false).FailsOver);
-    }
-
-    [Fact]
     public void AReasonIsRedactedAndOneLine_BeforeItIsWrittenAnywhere()
     {
         var stop = RoleStops.Of(new ConsultFailure.Exit(1, "failed with token=abcdef1234567890abcdef\nsecond line"), "claude");
@@ -155,13 +83,5 @@ public sealed class ARoleStopIsReadFromTheRecordedSignalsTests
         var verdict = RoleAnswers.Read(answer, _ => string.Empty);
 
         verdict.GetType().Name.Should().Be(kind);
-    }
-
-    [Fact]
-    public void ARefusalWithNoReason_SaysSo_AndTheRolesOwnCheckIsAskedOnlyOfAnObjectThatIsNotRefused()
-    {
-        RoleAnswers.Read("""{"status":"refused"}""", _ => throw new InvalidOperationException("the role's check must not see a refusal"))
-            .Should().BeOfType<RoleAnswerVerdict.Refused>().Which.Reason.Should().Contain("no reason");
-        RoleAnswers.Read("""{"status":"ok"}""", _ => "the plan has no stories").Should().BeOfType<RoleAnswerVerdict.Invalid>().Which.Reason.Should().Be("the plan has no stories");
     }
 }

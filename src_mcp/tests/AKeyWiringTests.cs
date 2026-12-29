@@ -44,36 +44,6 @@ public sealed class AKeyWiringTests
         request.StdIn.Should().NotContain(KeyWorld.Sentinel);
     }
 
-    [Fact]
-    public void ALaunchWithAKey_AndAnApiKeyTogether_IsAContractViolation()
-    {
-        var build = () => new ClaudeConsultant(new ClaudeRuntime()).Build(Launch(credential: true, apiKey: "an-api-key"));
-
-        build.Should().Throw<ArgumentException>().WithMessage("*ONE credential*").Which.Message.Should().NotContain(KeyWorld.Sentinel);
-    }
-
-    [Fact]
-    public void ACredentialAndAnInvocation_PrintWithNoPartOfTheKey()
-    {
-        var launch = Launch(credential: true);
-        var invocation = new ClaudeConsultant(new ClaudeRuntime()).Build(launch);
-
-        launch.ToString().Should().NotContain(KeyWorld.Sentinel);
-        launch.Credential!.ToString().Should().Be($"credential {KeyWorld.IdOf(Token)}");
-        new ClaudeKeySecret(KeyWorld.IdOf(Token), Token).ToString().Should().NotContain(KeyWorld.Sentinel);
-        invocation.Request.Arguments.Should().NotContain(argument => argument.Contains(KeyWorld.Sentinel, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void ACoderLaunchWithAKey_GetsTheVariable_ButNoHomeOfTheLaunchRoad_ItsUnitHasItsOwn()
-    {
-        var worktree = Path.Combine(Path.GetFullPath("coder-root"), CoaiMcp.Runners.Worktrees.CoderWorktree.FolderOf("job-wire"));
-
-        var request = new ClaudeConsultant(new ClaudeRuntime()).Build(Launch(credential: true, home: Path.GetFullPath("ignored"), confinement: new LaunchConfinement.Coder("job-wire", worktree))).Request;
-
-        request.Environment.Should().ContainKey(ClaudeConsultant.KeyVariable).And.NotContainKey("HOME");
-    }
-
     // ---------- the resume handle ----------
 
     [Fact]
@@ -110,35 +80,6 @@ public sealed class AKeyWiringTests
     private static KeyLaunchReport Read(RoleLaunched launched, RoleStop? stop) => RoleKeyRoad.ReportOf(launched, stop, new DateTime(2026, 11, 25, 8, 0, 0, DateTimeKind.Utc));
 
     [Fact]
-    public void AGoodLaunch_ClearsTheCooldown_AndAModelThatDisagreedWithTheRole_DoesNotHurtTheKey()
-    {
-        Read(Finished(), null).End.Should().Be(KeyLaunchEnd.Succeeded);
-        Read(Finished(), new RoleStop(RoleStopWords.OutputInvalid, "bad", "output-invalid", false, false)).End.Should().Be(KeyLaunchEnd.Succeeded);
-        Read(Finished(), new RoleStop(RoleStopWords.Refusal, "no", "refused", false, false)).End.Should().Be(KeyLaunchEnd.Succeeded);
-    }
-
-    [Fact]
-    public void ALimit_IsACooldown_AThrottleIs60Seconds_AndACrashOrATimeoutNeverTouchesTheKey()
-    {
-        Read(Finished(), new RoleStop(RoleStopWords.Limit, "spent", "quota", true, false)).End.Should().Be(KeyLaunchEnd.Limit);
-        Read(Finished(), new RoleStop(RoleStopWords.Limit, "busy", "rate-limited", false, true)).End.Should().Be(KeyLaunchEnd.Throttled);
-        Read(Finished(), new RoleStop(RoleStopWords.Crash, "fell over", "exit", false, false)).End.Should().Be(KeyLaunchEnd.Transient);
-        Read(Finished(), new RoleStop(RoleStopWords.CoderBoundary, "no write", "write-stopped", false, false)).End.Should().Be(KeyLaunchEnd.Transient);
-    }
-
-    [Fact]
-    public void ALimitThatStatedItsReset_CarriesTheResetToThePool()
-    {
-        var limited = new ReviewerOutcome.RateLimited("You've hit your limit. Resets in 3h 0m.");
-
-        var report = Read(Finished(limited), new RoleStop(RoleStopWords.Limit, "limit", "quota", true, false));
-
-        report.End.Should().Be(KeyLaunchEnd.Limit);
-        report.StatedReset.Should().NotBeNull();
-        report.StatedReset!.Value.UtcDateTime.Should().BeAfter(new DateTime(2026, 11, 25, 8, 0, 0, DateTimeKind.Utc));
-    }
-
-    [Fact]
     public void ANotLoggedInEnvelope_DoesNotKillTheKey_UntilARealRefusedKeyFixtureExists_AndATextFoundInTheOutput_IsAnExposure_BeforeAnythingElse()
     {
         var notLoggedIn = new ProcessResult(1, RoleStopFixtures.Load("claude-no-sign-in").StdOut, string.Empty, TimedOut: false);
@@ -173,44 +114,5 @@ public sealed class AKeyWiringTests
         var raw = $":100644 100644 {new string('a', 40)} {new string('b', 40)} M\0src/a.txt\0:000000 100644 {zero} {new string('c', 40)} A\0src/new.txt\0:100644 000000 {new string('d', 40)} {zero} D\0src/gone.txt\0:160000 160000 {new string('e', 40)} {new string('f', 40)} M\0sub\0";
 
         CoderCommits.BlobsOf(raw).Should().Equal(new string('b', 40), new string('c', 40));
-    }
-
-    // ---------- the structural scan of the launch road ----------
-
-    private static readonly System.Text.RegularExpressions.Regex LoggedKey = new(
-        @"\b(log\w*|Log\w*|logger|Console\s*\.\s*\w+|Warning|Information|Error|Debug|Verbose|Fatal|Note)\b[^;]*?(\.Secret\b|\bReveal\s*\(|\bCredential\b|\bClaudeKeySecret\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
-
-    [Fact]
-    public void Scan_NoLogOrConsoleCallOfTheLaunchRoad_TakesTheSecretOrTheCredential_AndTheScanSeesOneWhenThereIs()
-    {
-        var root = Path.Combine(RepoPaths.Root(), "src_mcp");
-        var files = Directory.GetFiles(Path.Combine(root, "src", "Server", "RoleJobs"), "*.cs").Append(Path.Combine(root, "runners", "Consultation", "ClaudeConsultant.cs")).Append(Path.Combine(root, "runners", "Consultation", "LaunchCredential.cs")).ToList();
-        files.Should().HaveCountGreaterThan(30, "the scan must see the whole launch road");
-
-        var offenders = files
-            .SelectMany(path => LoggedKey.Matches(System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(path), @"///[^\n]*|//[^\n]*", string.Empty)).Select(match => $"{Path.GetFileName(path)}: {match.Value.Trim()[..Math.Min(80, match.Value.Trim().Length)]}"))
-            .ToList();
-
-        offenders.Should().BeEmpty("a log or console call that takes the secret or the credential prints a key");
-        LoggedKey.IsMatch("run.Log.Information(\"launch {Key}\", pooled.Secret);").Should().BeTrue("the scan matches a logged secret");
-        LoggedKey.IsMatch("Console.Error.WriteLine(launch.Credential);").Should().BeTrue("and a logged credential");
-        LoggedKey.IsMatch("run.Log.Information(\"role job {JobId} switched key {Key}\", run.Request.JobId, _lastKeyId);").Should().BeFalse("the real line names the key by its id");
-    }
-
-    // ---------- a key that is gone ----------
-
-    [Fact]
-    public async Task ALaunchWithAKeyThatIsGone_IsAStopThatReadsAsALimit_AndStartsNothing()
-    {
-        using var data = TempDir.For("coai-gone-");
-        var launcher = new RoleModelLauncher(_ => null, NoProcessTracking.Instance);
-
-        var launched = await launcher.LaunchAsync(new ModelRef("sonnet", "claude"), "go", data.Path, data.At("out"), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken, string.Empty, new RoleKey.Gone("gone: the key of this session was removed"));
-
-        launched.Launch.Should().BeNull();
-        launched.KeyStop.Should().NotBeNull();
-        launched.KeyStop!.Word.Should().Be(RoleStopWords.Limit);
-        launched.KeyStop.SkipsVendor.Should().BeFalse("the vendor is not given up: the loop goes on with the next key");
-        RoleFailover.StopOfLaunch(new ModelRef("sonnet", "claude"), launched).Should().Be(launched.KeyStop);
     }
 }

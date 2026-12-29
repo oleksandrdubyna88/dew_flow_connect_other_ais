@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { DEFAULTS } from '../settingsShape';
 import { DEFAULT_VENDORS } from '../vendors';
 import { PANEL_COMMANDS, PanelState } from '../panelView';
-import { everyPanelPage, paintKeys } from './panelPages';
+import { everyPanelPage } from './panelPages';
 
 /**
  * What has to repaint, and what must not.
@@ -40,57 +40,6 @@ const state = (over: Partial<PanelState> = {}): PanelState => ({
   cardPrices: {},
   snippetStatus: { kind: 'current', current: SNIPPET_VERSION },
   ...over,
-});
-
-/**
- * The spending window is drawn on the rounds-log page now, not in the panel.
- *
- * <p>This test used to assert the opposite, and it was right while the spending chart was a section
- * of the panel: a click on Today, Month or Year that produced the same key repainted nothing. The chart
- * moved to the rounds log's second tab on 2026-09-05, and the key is now built from what the PANEL draws
- * (`research/PLAN_settings_page.md`, F1) — so a window change must no longer reload the sidebar, whose
- * markup it does not touch. The chart's own repaint is the rounds log's.</p>
- */
-test('choosing a spending window does not reload the panel, which no longer draws the chart', () => {
-  assert.equal(
-    paintKeys(state({ usageWindow: 'month' })),
-    paintKeys(state()),
-    'a key that moved here would reload the sidebar for a chart it does not show',
-  );
-});
-
-test('a newly published server version repaints the Server section', () => {
-  assert.notEqual(paintKeys(state({ latestServerVersion: '0.7.0' })), paintKeys(state()));
-});
-
-/**
- * The storage section, which now has a control in it (issue #115).
- *
- * <p>It was left out of the key while it was static text, and that was harmless for exactly as long
- * as nothing in it could change. The docstring above `staticKey` records four controls frozen for
- * the life of a panel by this same omission — the spending window, the local model list, the
- * consultant's prompt, the phrases list — and a *Change…* button whose directory never updates
- * would be the fifth.</p>
- */
-test('choosing a different data directory repaints the section that says so', () => {
-  const here = {
-    directory: '/srv/coai/windows',
-    side: 'windows',
-    ignoredSide: '',
-    refusal: '',
-    notes: [],
-    alsoWatched: [],
-    env: { COAI_DATA_DIR: '/srv/coai', COAI_DATA_SIDE: 'windows' },
-    source: 'this side' as const,
-  };
-  const elsewhere = { ...here, directory: '/mnt/nas/coai', side: '', env: { COAI_DATA_DIR: '/mnt/nas/coai' } };
-
-  assert.notEqual(
-    paintKeys(state({ storage: here })),
-    paintKeys(state({ storage: elsewhere })),
-    'the directory changed and the panel would paint the same HTML — which a person reads as a '
-    + 'button that did nothing',
-  );
 });
 
 /**

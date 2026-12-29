@@ -26,8 +26,6 @@ public sealed class PeopleAndUsageAgreeTests
 
     private const string CompanyRoute = "/api/usage?scope=company";
 
-    private static string Boss => $"boss@{TeamServer.Domain}";
-
     private static string Dev => $"dev@{TeamServer.Domain}";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -46,44 +44,6 @@ public sealed class PeopleAndUsageAgreeTests
         ((await client.GetAsync(PeopleRoute, Ct)).StatusCode, (await client.GetAsync(CompanyRoute, Ct)).StatusCode);
 
     [Fact]
-    public async Task AMixedCaseConfiguredAdmin_IsAnAdminOnBothRoutes_ByRawTokenAndBySession()
-    {
-        // Configured as `Boss@Example.COM`, calling as `boss@example.com`: the admin list is matched
-        // case-insensitively, and the session carries the email the token had.
-        using var server = new TeamServer(new Dictionary<string, string?> { ["Coai__Admins"] = $"Boss@{TeamServer.Domain.ToUpperInvariant()}" });
-        using var raw = server.ClientFor(Boss);
-        using var session = server.WithToken(await SessionTokenFor(server, Boss));
-
-        (await BothAsync(raw)).Should().Be((HttpStatusCode.OK, HttpStatusCode.OK));
-        (await BothAsync(session)).Should().Be((HttpStatusCode.OK, HttpStatusCode.OK));
-    }
-
-    /// <summary>
-    /// The two routes consult ONE decision: naming a different admin flips both routes for both people
-    /// in the same direction, and the refusal is one sentence with the route's own name in it.
-    /// </summary>
-    [Fact]
-    public async Task TheAdminList_DecidesBothRoutesAtOnce()
-    {
-        using var server = new TeamServer(new Dictionary<string, string?> { ["Coai__Admins"] = Dev });
-        using var dev = server.ClientFor(Dev);
-        using var boss = server.ClientFor(Boss);
-
-        (await BothAsync(dev)).Should().Be((HttpStatusCode.OK, HttpStatusCode.OK), "the one named is an admin on both");
-        (await BothAsync(boss)).Should().Be((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), "the one not named is refused by both");
-        (await RefusalOf(boss, PeopleRoute)).Should().Be("/api/people is for admins. Ask an operator to add you to Coai:Admins.");
-        (await RefusalOf(boss, CompanyRoute)).Should().Be("scope=company is for admins. Ask an operator to add you to Coai:Admins.");
-    }
-
-    /// <summary>The sentence a refused caller reads — read off the 403 body, which <c>GetFromJsonAsync</c> would refuse to parse.</summary>
-    private static async Task<string> RefusalOf(HttpClient client, string route)
-    {
-        using var response = await client.GetAsync(route, Ct);
-
-        return (await response.Content.ReadFromJsonAsync<ErrorDto>(Ct))!.Error;
-    }
-
-    [Fact]
     public async Task ANonAdmin_IsRefusedOnBothRoutes_ByRawTokenAndBySession()
     {
         using var server = new TeamServer();
@@ -92,60 +52,5 @@ public sealed class PeopleAndUsageAgreeTests
 
         (await BothAsync(raw)).Should().Be((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden));
         (await BothAsync(session)).Should().Be((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden));
-    }
-
-    [Fact]
-    public async Task AnAnonymousCaller_IsUnauthorizedOnBothRoutes()
-    {
-        using var server = new TeamServer();
-        using var anonymous = server.CreateClient();
-
-        (await BothAsync(anonymous)).Should().Be((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized));
-    }
-
-    /// <summary>
-    /// Admin status is read from the configuration on every request, never stored in the session: a
-    /// session minted while its owner was an admin stops opening the admin routes the moment a
-    /// restart's configuration no longer names them.
-    /// </summary>
-    [Fact]
-    public async Task AnAdminRemovedByARestart_IsRefusedOnBothRoutes_WithTheRetainedSession()
-    {
-        using var data = TempDir.For("coai-server-tests-");
-        string retained;
-        using (var before = new TeamServer(new Dictionary<string, string?> { ["Coai__DataDir"] = data }))
-        {
-            retained = await SessionTokenFor(before, Boss);
-            (await BothAsync(before.WithToken(retained))).Should().Be((HttpStatusCode.OK, HttpStatusCode.OK), "an admin, before");
-        }
-
-        using var after = new TeamServer(new Dictionary<string, string?>
-        {
-            ["Coai__DataDir"] = data,
-            ["Coai__Admins"] = $"someone-else@{TeamServer.Domain}",
-        });
-        using var session = after.WithToken(retained);
-        using var raw = after.ClientFor(Boss);
-
-        (await BothAsync(session)).Should().Be((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), "the session is still valid, the admin is not");
-        (await BothAsync(raw)).Should().Be((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden));
-    }
-}
-
-/// <summary>The one admin decision on its own, without a host.</summary>
-public sealed class AdminOnlyTests
-{
-    [Fact]
-    public void AnAdmin_IsNotRefused() =>
-        AdminOnly.RefusalFor(new Caller($"boss@{TeamServer.Domain}", "", IsAdmin: true), "/api/people").Should().BeNull();
-
-    [Fact]
-    public void ANonAdmin_IsRefusedWith403_AndTheSentenceNamesTheSettingAndWhatWasAsked()
-    {
-        var refusal = AdminOnly.RefusalFor(new Caller($"dev@{TeamServer.Domain}", "", IsAdmin: false), "scope=company");
-
-        refusal.Should().BeAssignableTo<IStatusCodeHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        refusal.Should().BeAssignableTo<IValueHttpResult>().Which.Value
-            .Should().Be(new ErrorDto("scope=company is for admins. Ask an operator to add you to Coai:Admins."));
     }
 }

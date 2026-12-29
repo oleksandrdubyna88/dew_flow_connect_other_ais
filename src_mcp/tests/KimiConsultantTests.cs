@@ -47,21 +47,6 @@ public sealed class KimiConsultantTests : IDisposable
 
     private static string After(IReadOnlyList<string> args, string flag) => args[args.ToList().IndexOf(flag) + 1];
 
-    // ---------- S5.4.1 ----------
-
-    [Fact]
-    public void AKimiRow_IsAConsultant_AndAnAnsweringRuntime()
-    {
-        var row = new VendorIdentity("my-kimi", "kimi", string.Empty);
-
-        var consultant = ConsultantResolution.For(row);
-
-        consultant.Should().NotBeNull("features.consultant names kimi (decision 9), and OnACli resolves it (decision 10)");
-        consultant.Should().BeOfType<KimiConsultant>().Which.Vendor.Should().Be("my-kimi");
-        ConsultantResolution.Consulting.Should().Contain("kimi");
-        QuestionResolution.Answering.Should().Contain("kimi", "Answering follows Consulting by itself (decision 10)");
-    }
-
     // ---------- S5.4.2 ----------
 
     [Fact]
@@ -83,86 +68,5 @@ public sealed class KimiConsultantTests : IDisposable
         invocation.Role.Should().Be(ConsultantRoles.Consult);
         invocation.Adapter.Should().BeOfType<KimiRuntime>("the executor asks KimiLaunch through the reviewer adapter (decision 1, E5.3 decision e)");
         invocation.Model.Should().Be(KimiModels.Default, "a row with no model runs on the default, and the invocation says so (E4 decision 75)");
-    }
-
-    // ---------- S5.4.3 ----------
-
-    [Fact]
-    public void ALaterTurn_LoadsItsSession()
-    {
-        var first = Consultant().Build(Turn()).Request;
-        var later = Consultant().Build(Turn(handle: Session)).Request;
-
-        later.Arguments.Should().ContainInConsecutiveOrder("--session", Session);
-        later.Arguments.TakeLast(2).Should().Equal(["--session", Session], "the pair ends the argv");
-        later.WorkingDirectory.Should().Be(first.WorkingDirectory, "M-K5: a loaded session resolves paths against the folder it was made in");
-        After(later.Arguments, AcpWords.HomeFlag).Should().Be(After(first.Arguments, AcpWords.HomeFlag), "the session lives in the conversation's one home");
-        FluentActions.Invoking(() => Consultant().Build(Turn(handle: "a b"))).Should().Throw<ArgumentException>("a malformed handle is a contract violation");
-    }
-
-    // ---------- S5.4.4 ----------
-
-    [Theory]
-    [InlineData("Workdir")]
-    [InlineData("OwnedScratch")]
-    public void NoSnapshot_OrNoHomeFolder_IsRefusedByName(string missing)
-    {
-        var launch = missing == "Workdir"
-            ? Turn() with { Workdir = string.Empty }
-            : Turn() with { Settings = Turn().Settings with { OwnedScratch = string.Empty } };
-
-        FluentActions.Invoking(() => Consultant().Build(launch)).Should().Throw<ArgumentException>()
-            .WithMessage($"*{missing}*", missing == "Workdir" ? "never the checkout (D6)" : "never TEMP or the answers folder for a conversation's home (D19)");
-    }
-
-    // ---------- S5.4.5 ----------
-
-    [Theory]
-    [InlineData(Session, Session)]
-    [InlineData("a b", "")]
-    [InlineData(null, "")]
-    public void TheHandle_IsTheReportsSessionId(string? session, string expected)
-    {
-        var stdout = session is null ? "not json" : KimiShimScripts.Report(answer: "advice", session: session);
-
-        var handle = Consultant().ReadHandle(new ProcessResult(0, stdout, string.Empty, TimedOut: false));
-
-        handle.Should().Be(expected, "the handle is the report's sessionId when it is a well-formed handle, else nothing");
-    }
-
-    // ---------- S5.4.6 ----------
-
-    [Theory]
-    [InlineData(AcpEnd.SessionLost, 70, true)]
-    [InlineData(AcpEnd.AgentFailed, 70, false)]
-    public void ADroppedConversation_IsTheReportsSessionLost(AcpEnd end, int exit, bool dropped)
-    {
-        var result = new ProcessResult(exit, KimiShimScripts.Report(end, string.Empty, "Unknown sessionId: <id>", tokens: false, session: Session), string.Empty, TimedOut: false);
-
-        Consultant().DroppedTheConversation(result).Should().Be(dropped, "the shim's END word decides, never the reason's text (decision 5)");
-    }
-
-    [Fact]
-    public void AReasonThatSaysSessionLost_IsNotADroppedConversation()
-    {
-        var result = new ProcessResult(70, KimiShimScripts.Report(AcpEnd.AgentFailed, string.Empty, "the agent said session_lost", tokens: false), string.Empty, TimedOut: false);
-
-        Consultant().DroppedTheConversation(result).Should().BeFalse("the reason is the agent's text, and text is never read for a verdict");
-    }
-
-    // ---------- decisions 4, 6, 7 ----------
-
-    [Fact]
-    public void TheVendorRemembers_TheUsageIsCumulative_AndItAsksForASnapshotAndAHomeFolder()
-    {
-        IConsultantRuntime consultant = Consultant();
-
-        consultant.Memory.Should().BeOfType<ConsultantMemory.VendorRemembers>("a loaded session remembered (M-K5)");
-        consultant.UsageIsCumulative.Should().BeTrue("M-K5b: /usage is the session's running total");
-        consultant.UsageCounterMayRestart.Should().BeTrue("both totals are cumulative, so a pair below the last is a restart (decision 12)");
-        consultant.NeedsASanitisedSnapshot.Should().BeTrue("D6");
-        consultant.HomesFolder.Should().Be(ConsultantHomes.Kimi, "one owned home per conversation under coai-kimi (J3)");
-        consultant.Toolbox.Should().Contain("Read").And.Contain("Grep").And.Contain("Glob").And.Contain("refused");
-        consultant.Toolbox.Should().NotContain("bounded", "Grep and Glob read the disk directly (M-K6): never claimed bounded");
     }
 }

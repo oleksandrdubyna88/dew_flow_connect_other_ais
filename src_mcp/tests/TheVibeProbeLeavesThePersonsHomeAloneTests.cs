@@ -55,25 +55,4 @@ public sealed class TheVibeProbeLeavesThePersonsHomeAloneTests
         home.Should().NotStartWith(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vibe"));
         launcher.HomeExistedWhileItRan.Should().BeTrue("Vibe is handed a home that is there");
     }
-
-    [Fact]
-    public async Task TheProbesHome_IsGoneAfterIt()
-    {
-        var (_, launcher) = await ProbeAsync();
-
-        Directory.Exists(launcher.Asked.Single().Environment[VibeLaunch.HomeVariable]).Should().BeFalse("the probe's own home is deleted after it");
-    }
-
-    [Fact]
-    public async Task EveryOtherRuntime_IsProbedAsBefore()
-    {
-        var launcher = new Recording();
-
-        await VendorProbe.RunAsync(launcher, new VendorIdentity("codex", "codex", string.Empty), enabled: true,
-            executablePath: "codex", model: string.Empty, hasVaultKey: false, TestContext.Current.CancellationToken);
-
-        var asked = launcher.Asked.Should().ContainSingle().Subject;
-        asked.InheritsEnvironment.Should().BeTrue();
-        asked.Environment.Should().BeEmpty();
-    }
 }

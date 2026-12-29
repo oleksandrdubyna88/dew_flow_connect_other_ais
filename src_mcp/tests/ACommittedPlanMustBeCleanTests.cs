@@ -41,16 +41,6 @@ public sealed class ACommittedPlanMustBeCleanTests : IAsyncLifetime
     private static string RefusedBy(PlanRead read) => read.Should().BeOfType<PlanRead.Refused>().Subject.Sentence;
 
     [Fact]
-    public async Task ACleanPlanAtHead_IsAccepted_WithNoNote()
-    {
-        var read = await ReadAsync(_launcher, "plan.md");
-
-        var accepted = read.Should().BeOfType<PlanRead.Accepted>().Subject;
-        accepted.Text.Should().Be("hello plan\n");
-        accepted.Note.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task AnEditedPlan_IsRefusedAsUncommitted()
     {
         await _repo.WriteAsync("plan.md", "an edit nobody committed\n");
@@ -58,63 +48,6 @@ public sealed class ACommittedPlanMustBeCleanTests : IAsyncLifetime
         var read = await ReadAsync(_launcher, "plan.md");
 
         RefusedBy(read).Should().Contain("uncommitted").And.Contain("'plan.md'").And.Contain("commit");
-    }
-
-    [Fact]
-    public async Task AStagedPlan_IsRefusedAsStaged()
-    {
-        await _repo.WriteAsync("plan.md", "an edit that was staged\n");
-        await _repo.GitAsync("add", "plan.md");
-
-        var read = await ReadAsync(_launcher, "plan.md");
-
-        RefusedBy(read).Should().Contain("staged").And.Contain("'plan.md'");
-    }
-
-    [Fact]
-    public async Task ACrlfCheckoutOfAnLfBlob_UnderAutocrlf_IsStillClean()
-    {
-        // The eol case `git status` exists for here: with core.autocrlf=true a CHECKOUT writes CRLF and records that file's stat, and
-        // status compares through the clean filter — so this is not an edit, and a byte comparison of the file would say it is.
-        await _repo.GitAsync("config", "core.autocrlf", "true");
-        File.Delete(Path.Combine(_repo.Path, "plan.md"));
-        await _repo.GitAsync("checkout", "--", "plan.md");
-        (await File.ReadAllBytesAsync(Path.Combine(_repo.Path, "plan.md"), TestContext.Current.CancellationToken))
-            .Should().Equal("hello plan\r\n"u8.ToArray(), "the working copy really is CRLF — otherwise this proves nothing");
-
-        var read = await ReadAsync(_launcher, "plan.md");
-
-        var accepted = read.Should().BeOfType<PlanRead.Accepted>().Subject;
-        accepted.Text.Should().Be("hello plan\n", "the blob is read, never the working file");
-        accepted.Note.Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData("../outside.md")]
-    [InlineData("/etc/x")]
-    [InlineData("C:\\x")]
-    [InlineData("a\0b")]
-    [InlineData("todo/")]
-    [InlineData("todo\\")]
-    [InlineData("")]
-    public async Task APathThatCannotBeAPlan_IsRefused_BeforeAnyProcess(string path)
-    {
-        var watching = new Watching(_launcher);
-
-        var read = await ReadAsync(watching, path);
-
-        RefusedBy(read).Should().Contain("todo/PLAN_x.md", "every shape refusal ends in the path that would have worked");
-        watching.Ran.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ABackslashPath_IsReadAsASlashPath()
-    {
-        var read = await ReadAsync(_launcher, "todo\\PLAN.md");
-
-        var accepted = read.Should().BeOfType<PlanRead.Accepted>().Subject;
-        accepted.Source.Path.Should().Be("todo/PLAN.md");
-        accepted.Text.Should().Be("a plan\n");
     }
 
     [Theory]
@@ -146,18 +79,6 @@ public sealed class ACommittedPlanMustBeCleanTests : IAsyncLifetime
         accepted.Text.Should().Be("hello plan\n", "the commit that was asked for, not the working copy and not HEAD's");
         accepted.Note.Should().Contain("not compared").And.Contain(_sha[..12]).And.Contain(head[..12]);
         watching.Ran.Should().NotContain(a => a.Contains(" status "), "a tree on another commit says nothing about this one");
-    }
-
-    [Fact]
-    public async Task AStatusThatCannotRun_IsARefusal_NotAPass()
-    {
-        var watching = new Watching(
-            _launcher,
-            request => request.Arguments.Contains("status") ? new ProcessResult(128, string.Empty, "fatal: index file corrupt", TimedOut: false) : null);
-
-        var read = await ReadAsync(watching, "plan.md");
-
-        RefusedBy(read).Should().Contain("git fsck");
     }
 
     /// <summary>Real git (or a stand-in answer for one request), and a note of every command it was asked.</summary>

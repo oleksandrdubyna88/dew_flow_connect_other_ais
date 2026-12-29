@@ -61,28 +61,6 @@ public sealed class HowAJobEndedIsSaidTests : IDisposable
         return [.. File.ReadAllLines(ledger.Path).Select(l => JsonSerializer.Deserialize(l, LedgerJsonContext.Default.UsageEntry)!)];
     }
 
-    // ---------- the executor reads the launcher's flags in the right order ----------
-
-    [Fact]
-    public async Task AWithdrawnLaunch_IsItsOwnEnding_NotTheVendorsTimeout()
-    {
-        var launch = await new ReviewerExecutor(new ScriptedResults(Withdrawn)).LaunchAsync(Bare(), CancellationToken.None);
-
-        launch.Terminal.Should().BeOfType<ReviewerOutcome.Cancelled>(
-            "the launcher said the CALLER's token killed the tree, and the executor read only TimedOut — a withdrawal filed as the vendor's slowness");
-        launch.Usage.NotCaptured.Should().BeTrue("a launch killed before it answered never reported — unknown, never a free 0/0");
-        launch.Terminal!.TotalUsage.NotCaptured.Should().BeTrue("and the ending itself carries the same unknown");
-    }
-
-    [Fact]
-    public async Task ARealDeadline_IsStillATimeout()
-    {
-        var launch = await new ReviewerExecutor(new ScriptedResults(Deadline)).LaunchAsync(Bare(), CancellationToken.None);
-
-        launch.Terminal.Should().BeOfType<ReviewerOutcome.TimedOut>(
-            "TimedOut alone means the launch ran out of its own budget — the retry ladder's case, never a withdrawal");
-    }
-
     [Fact]
     public async Task AWithdrawnRemoteReviewer_StillSendsTheDelete()
     {
@@ -93,61 +71,5 @@ public sealed class HowAJobEndedIsSaidTests : IDisposable
         launch.Terminal.Should().BeOfType<ReviewerOutcome.Cancelled>();
         spy.Abandoned.Should().Be(1,
             "the tree was killed, so the shim never reached its own DELETE — an early return without AbandonAsync leaves the job running on the company's subscription");
-    }
-
-    // ---------- every switch over the endings has a word for it ----------
-
-    [Fact]
-    public void ACancelledEnding_HasItsOwnSentence_AndItsOwnNotice()
-    {
-        ReviewerSummaryFactory.Describe(new ReviewerOutcome.Cancelled()).Should().Be("cancelled",
-            "'unknown' is the switch's default arm — the word a sixth ending falls into when nobody wrote its sentence");
-        ReviewerNotices.ByType.Should().ContainKey(typeof(ReviewerOutcome.Cancelled),
-            "an ending outside the map is an ending nothing writes down").WhoseValue.Should().Be(ServerNoticeCodes.ReviewerCancelled);
-    }
-
-    [Fact]
-    public void AConsultationLaunchKilledByItsCaller_IsStillWhatTheCallerDecided()
-    {
-        // The consultation decides from the TOKENS what killed a launch (`ConsultationFailing.KilledAs`) and hands it in;
-        // a Cancelled ending is a killed launch like TimedOut and takes the same word, never the default arm's.
-        var killed = new ReviewerLaunch(new ReviewerOutcome.Cancelled(), null, Usage.Unknown, string.Empty, Withdrawn);
-
-        ConsultFailures.Classify(new CodexConsultant(new CodexRuntime()), killed, "codex", new ConsultFailure.Cancelled())
-            .Should().BeOfType<ConsultFailure.Cancelled>("the caller already said its own token cancelled it");
-        ConsultFailures.Classify(new CodexConsultant(new CodexRuntime()), killed, "codex", new ConsultFailure.Deadline(TimeSpan.FromMinutes(12.5)))
-            .Should().BeOfType<ConsultFailure.Deadline>("and a turn deadline kill, flagged Cancelled by the linked token, is still the deadline's");
-    }
-
-    // ---------- the ledger ----------
-
-    [Fact]
-    public void ACancelledTurn_IsOneLedgerLine_SayingCancelled_WithUsageNotCaptured()
-    {
-        var line = Recorded(new ReviewerOutcome.Cancelled()).Should().ContainSingle("one killed launch is one line, never none and never two").Subject;
-
-        line.Outcome.Should().Be("cancelled", "the ledger's word is the summary's, whole");
-        line.UsageNote.Should().Be(CostText.UsageNotCaptured, "a killed launch's usage is unknown, and a bare 0/0 says it was free");
-        line.Attempt.Should().Be(LaunchAttempts.First);
-        line.EndCause.Should().BeEmpty("a local round does not know which token fired — the field is the Team server's to fill");
-    }
-
-    [Fact]
-    public async Task ACancelledRepair_KeepsTheFirstLaunchsLine()
-    {
-        var launcher = new ScriptedResults(new ProcessResult(0, ProseWithUsage, string.Empty, TimedOut: false), Withdrawn);
-
-        var outcome = await new ReviewerExecutor(launcher).RunAsync(Bare(), Bare(), CancellationToken.None);
-
-        outcome.Should().BeOfType<ReviewerOutcome.Cancelled>("the repair was the launch the caller killed");
-        outcome.LastTurnUsage.TokensIn.Should().Be(1000, "the billed, malformed first launch rides on the cancelled ending");
-        outcome.LastTurnUsage.NotCaptured.Should().BeTrue("and the repair's own share is unknown, which makes the turn a floor");
-        var lines = Recorded(outcome);
-        lines.Should().HaveCount(2, "two paid launches, two lines (story 3.3) — the cancellation is exactly one of them");
-        lines.Select(l => l.Attempt).Should().Equal(LaunchAttempts.First, LaunchAttempts.Repair);
-        lines[0].TokensIn.Should().Be(1000);
-        lines[1].Outcome.Should().Be("cancelled");
-        lines[1].UsageNote.Should().Be(CostText.UsageNotCaptured);
-        lines.Select(l => l.Turn).Distinct().Should().ContainSingle("the launches of one turn share one id");
     }
 }

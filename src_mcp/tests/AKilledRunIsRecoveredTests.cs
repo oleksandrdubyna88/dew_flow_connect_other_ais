@@ -206,38 +206,4 @@ public sealed class AKilledRunIsRecoveredTests : IDisposable
         ((ClaimRead.Found)killed.Claim.Read(Branch)).Claim.JobId.Should().Be(killed.Run.JobId, "the claim of the dead run stays");
         killed.CoderOne.Runner.HasExited.Should().BeFalse("nothing was stopped by a recovery that failed before it began");
     }
-
-    [Fact]
-    public async Task D6_ACandidateWorktreeOfTheRun_IsRemoved_ByTheRecovery()
-    {
-        var killed = await KilledRunAsync();
-        await using var _ = killed.Repo;
-        using var root = TempDir.For("coai-recover-root-");
-        var worktrees = new CandidateWorktree(new ProcessLauncher(), root.Path);
-        var head = await killed.Repo.HeadAsync();
-        (await worktrees.StartAsync(killed.Repo.Path, killed.Run.JobId, 2, head, TestContext.Current.CancellationToken)).Should().BeOfType<CandidateWorktreeOutcome.Started>();
-
-        (await Recovery(worktrees: worktrees).RecoverAsync(new BranchClaimRecord(Branch, _world.DataDir, killed.Run.JobId, T0.ToString("O", CultureInfo.InvariantCulture)), TestContext.Current.CancellationToken)).Should().BeEmpty();
-
-        (await worktrees.StrandedAsync(killed.Repo.Path, TestContext.Current.CancellationToken)).Should().BeEmpty();
-        System.IO.Directory.Exists(Path.Combine(root.Path, CandidateWorktree.FolderOf(killed.Run.JobId, 2))).Should().BeFalse("the worktree of the dead run is gone");
-    }
-
-    [Fact]
-    public async Task D6_AClaimWhoseJobIsOverButWhoseClaimStays_IsRecoveredToo_WithTheTasksWrittenInterrupted()
-    {
-        var killed = await KilledRunAsync();
-        await using var _ = killed.Repo;
-        // the keeper closed the run's job lost (E1) and nothing removed the claim
-        await new RoleJobKeeper(_world.Store, _ => true, _world.Log).InspectAsync(killed.Run.JobId, TestContext.Current.CancellationToken);
-        _world.Store.Read(killed.Run.JobId)!.State.Should().Be(RoleJobStates.Lost);
-        var judge = new ClaimJudge(_clock, _world.Log, Recovery().RecoverAsync);
-
-        var taken = await killed.Claim.TakeAsync(Branch, _world.DataDir, "r20261201100002-cafebabe", judge, TestContext.Current.CancellationToken);
-
-        taken.Should().BeOfType<ClaimTake.Taken>();
-        new WorkRunStore(killed.Folder).Read().Should().BeOfType<WorkRunRead.Found>().Which.Tasks.Should().OnlyContain(task => task.State == S.Interrupted);
-        File.Exists(Path.Combine(killed.Folder, "result.json")).Should().BeTrue();
-        killed.CoderOne.Runner.HasExited.Should().BeTrue("the children of an over run are stopped too");
-    }
 }

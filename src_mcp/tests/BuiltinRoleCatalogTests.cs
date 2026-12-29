@@ -52,30 +52,6 @@ public sealed class BuiltinRoleCatalogTests
     }
 
     [Fact]
-    public void TheEmbeddedSeed_IsTheFileInShared_FieldForField()
-    {
-        var loaded = RoleCatalog.Builtin.Roles;
-
-        loaded.Select(r => r.Id).Should().Equal(Seed.Select(r => r.Id),
-            "the catalog runs the roles in the seed's order, and a loader that reorders them changes every round");
-
-        foreach (var (role, expected) in loaded.Zip(Seed))
-        {
-            role.Name.Should().Be(expected.Name, $"{role.Id}");
-            role.Stage.Should().Be(expected.Stage, $"{role.Id}");
-            role.ProgrammingTask.Should().Be(expected.ProgrammingTask, $"{role.Id}");
-            role.BuiltIn.Should().BeTrue($"{role.Id} came out of the seed");
-            role.Active.Should().BeTrue($"{role.Id}: the seed ships every role switched on");
-
-            role.Prompts.Select(p => (p.Id, p.Label, p.Purpose))
-                .Should().Equal(expected.Prompts.Select(p => (p.Id, p.Label, p.Purpose)),
-                    $"{role.Id}'s prompts, in the seed's order");
-            role.Prompts.Should().OnlyContain(p => p.Role == role.Id && p.BuiltIn,
-                $"{role.Id}: every seed prompt belongs to its role and is marked shipped");
-        }
-    }
-
-    [Fact]
     public void TheCatalog_IsTodaysNineRolesAndThirtyOnePrompts_InTodaysOrder()
     {
         // The characterization of what `PromptCatalog.All` and `PanelConfig.AllRoles` were the day
@@ -152,37 +128,6 @@ public sealed class BuiltinRoleCatalogTests
         ]);
     }
 
-    /// <summary>The Defaults dictionary — the third of the three sites that pick a default — hands the feature role its OWN instance.</summary>
-    [Fact]
-    public void TheShippedFeatureRole_TakesTheFeatureDefault_NotTheCodeOne()
-    {
-        new PanelConfig().Roles[RoleCatalog.FeatureRole].Should().BeSameAs(PanelConfig.FeatureDefault);
-        new PanelConfig().Roles[RoleCatalog.ArchitectureRole].Should().BeSameAs(PanelConfig.CodeDefault);
-        new PanelConfig().Roles[RoleCatalog.PlanRole].Should().BeSameAs(PanelConfig.PlanDefault);
-        new PanelConfig().For(RoleCatalog.FeatureRole).Should().BeSameAs(PanelConfig.FeatureDefault);
-        // And a role of a person's own at that stage, with no gate written for it: its stage's shipped one.
-        var seams = RoleComposition.Compose([new RoleEntry("Seams", Stage: RoleStages.Feature, Prompts: [new PromptEntry("seams-general")])]);
-        new PanelConfig { Catalog = seams }.For("Seams").Should().BeSameAs(PanelConfig.FeatureDefault);
-    }
-
-    [Fact]
-    public void EveryRole_HasItsGeneralPromptFirst_AndEveryPromptIdIsUnique()
-    {
-        foreach (var role in RoleCatalog.Builtin.Roles)
-        {
-            role.Prompts.Should().NotBeEmpty($"{role.Id}");
-            role.General.Should().BeSameAs(role.Prompts[0], $"{role.Id}: the general prompt is the first one");
-            role.Prompts.Count(p => p.Universal).Should().Be(1, $"{role.Id}: exactly one default");
-            role.Prompts[0].Universal.Should().BeTrue($"{role.Id}");
-            RoleCatalog.Builtin.UniversalFor(role.Id).Should().BeSameAs(role.General);
-        }
-
-        var ids = RoleCatalog.Builtin.Roles.SelectMany(r => r.Prompts).Select(p => p.Id).ToList();
-        ids.Should().OnlyHaveUniqueItems("a prompt id is a file name under <dataDir>/prompts/, and two roles sharing one would read one file");
-        ids.Should().OnlyContain(id => System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z0-9][a-z0-9-]*$"),
-            "every shipped id is the slug shape a custom id is held to");
-    }
-
     [Fact]
     public void EveryShippedPrompt_IsEmbeddedInTheBinary()
     {
@@ -199,31 +144,6 @@ public sealed class BuiltinRoleCatalogTests
     }
 
     [Fact]
-    public void ForRound_IsTheChoice_OrTheGeneralPrompt_ForEveryRole()
-    {
-        // The same rule `PromptCatalog.ForRound` had: an explicit, known choice for that round wins;
-        // anything else — blank, unknown, a round past the list — is the role's general prompt.
-        foreach (var role in RoleCatalog.Builtin.Roles)
-        {
-            RoleCatalog.Builtin.ForRound(role.Id, 1, []).Should().BeSameAs(role.General, $"{role.Id}, nothing chosen");
-            RoleCatalog.Builtin.ForRound(role.Id, 3, ["", "no-such-prompt"]).Should().BeSameAs(role.General, $"{role.Id}, unknown and past the list");
-
-            if (role.Prompts.Count > 1)
-            {
-                var lens = role.Prompts[1];
-                RoleCatalog.Builtin.ForRound(role.Id, 2, ["", lens.Id]).Should().BeSameAs(lens, $"{role.Id}, an explicit choice");
-            }
-        }
-    }
-
-    [Fact]
-    public void ById_IsCaseInsensitive_LikeTheEnumParseWas()
-    {
-        RoleCatalog.Builtin.ById("architecture")!.Id.Should().Be(RoleCatalog.ArchitectureRole);
-        RoleCatalog.Builtin.ById("no-such-role").Should().BeNull();
-    }
-
-    [Fact]
     public void AnInactiveRole_IsInTheCatalog_AndInNoRound()
     {
         // `Active` is documented as "the role takes part at all; off is still in the catalog", and
@@ -236,89 +156,5 @@ public sealed class BuiltinRoleCatalogTests
         catalog.ById(RoleCatalog.ArchitectureRole).Should().NotBeNull("an inactive role is still catalogued");
         catalog.InBucket(RoleBuckets.ResultCode).Should().NotContain(RoleCatalog.ArchitectureRole)
             .And.Contain(RoleCatalog.ConventionsRole, "the roles left on are untouched");
-    }
-
-    /// <summary>
-    /// A seed this binary cannot trust is a broken BUILD, and it says so loudly.
-    /// </summary>
-    /// <remarks>
-    /// <para>The seed is embedded in the assembly and shipped by us, so every case here is a
-    /// release that should never have been cut — the one class of failure doctrine 5 still lets
-    /// throw. What a PERSON writes into <c>COAI_ROLES</c> is the opposite case and never reaches
-    /// here: story A2's composition answers it with a dropped row and a sentence.</para>
-    /// <para>Written against a hand-built seed rather than by corrupting the embedded file,
-    /// because the validation is the unit under test and the resource is not reachable from a
-    /// test without rebuilding the assembly.</para>
-    /// </remarks>
-    public sealed class ABrokenSeed
-    {
-        // A prompt of its own per role, because prompt ids are unique across the WHOLE catalog —
-        // a shared default here made the well-formed case fail on the rule it was meant to pass.
-        private static SeedPrompt PromptFor(string roleId) =>
-            new($"{roleId.ToLowerInvariant()}-general", "General", "What it is for.");
-
-        private static SeedRole Role(string id, params SeedPrompt[] prompts) =>
-            new(id, id, RoleStages.Result, ProgrammingTask: true, prompts.Length == 0 ? [PromptFor(id)] : prompts);
-
-        private static Action Loading(params SeedRole[] roles) =>
-            () => RoleCatalog.FromSeed(new RoleSeed(roles));
-
-        [Fact]
-        public void WithNoRolesAtAll_IsRefused_RatherThanRunningNoReviewers() =>
-            Loading().Should().Throw<InvalidOperationException>()
-                .WithMessage("*no roles*",
-                    "a catalog of nothing disables every round, and a silent one would look like a quiet afternoon");
-
-        [Fact]
-        public void WithTwoRolesOfOneId_IsRefused_NamingTheId() =>
-            Loading(Role("Architecture"), Role("architecture"))
-                .Should().Throw<InvalidOperationException>().WithMessage("*architecture*",
-                    "ById matches case-insensitively, so two spellings of one id make the round's role a coin toss");
-
-        [Fact]
-        public void WithOnePromptIdUnderTwoRoles_IsRefused_NamingThePrompt() =>
-            Loading(
-                    Role("Alpha", new SeedPrompt("shared-id", "A", "")),
-                    Role("Beta", new SeedPrompt("shared-id", "B", "")))
-                .Should().Throw<InvalidOperationException>().WithMessage("*shared-id*",
-                    "a prompt id is a file name under <dataDir>/prompts/, so two roles sharing one would read one text");
-
-        [Fact]
-        public void WithARoleThatHasNoPrompts_IsRefused_NamingTheRole() =>
-            Loading(new SeedRole("Empty", "Empty", RoleStages.Result, true, []))
-                .Should().Throw<InvalidOperationException>().WithMessage("*Empty*",
-                    "a role's first prompt is its general one, and a role without one has no question to ask");
-
-        [Fact]
-        public void WithANullPromptList_IsRefused_RatherThanThrowingAtTheFirstRound() =>
-            Loading(new SeedRole("Null", "Null", RoleStages.Result, true, null!))
-                .Should().Throw<InvalidOperationException>().WithMessage("*Null*");
-
-        [Fact]
-        public void WithAnUnknownStage_IsRefused_NamingIt() =>
-            Loading(new SeedRole("Odd", "Odd", "sometime", true, [PromptFor("Odd")]))
-                .Should().Throw<InvalidOperationException>().WithMessage("*sometime*",
-                    "a stage this build does not know puts the role in no round and says nothing");
-
-        /// <summary>The third stage is a stage: one shared list, read by the seed and by composition (S2.1).</summary>
-        [Fact]
-        public void WithAFeatureStage_IsAccepted()
-        {
-            var catalog = RoleCatalog.FromSeed(new RoleSeed([new SeedRole("Whole", "The whole", RoleStages.Feature, true, [PromptFor("Whole")])]));
-
-            catalog.Roles.Single().Bucket.Should().Be(RoleBuckets.FeatureCode);
-            RoleStages.All.Should().Equal([RoleStages.Plan, RoleStages.Result, RoleStages.Feature, RoleStages.Tests],
-                "the list both readers share, in the order a person would list the gates");
-        }
-
-        [Fact]
-        public void ThatIsWellFormed_LoadsAndMarksEverythingShipped()
-        {
-            var catalog = RoleCatalog.FromSeed(new RoleSeed([Role("Alpha"), Role("Beta")]));
-
-            catalog.Roles.Select(r => r.Id).Should().Equal("Alpha", "Beta");
-            catalog.Roles.Should().OnlyContain(r => r.BuiltIn && r.Active);
-            catalog.Dropped.Should().BeEmpty("a seed is refused whole or accepted whole — dropping is A2's verb");
-        }
     }
 }

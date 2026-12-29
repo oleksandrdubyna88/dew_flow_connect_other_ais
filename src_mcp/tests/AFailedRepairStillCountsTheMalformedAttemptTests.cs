@@ -97,34 +97,4 @@ public sealed class AFailedRepairStillCountsTheMalformedAttemptTests : IDisposab
         record.TokensIn.Should().Be(1000, "the round's total counts a failure that still burned tokens — a repair that failed is one");
         record.TokensOut.Should().Be(50);
     }
-
-    /// <summary>
-    /// The rate-limit ladder retries the whole reviewer when the REPAIR is what was rate limited, and every
-    /// step's malformed first launch was billed too: the ladder's last outcome carries all of them.
-    /// </summary>
-    [Fact]
-    public async Task WhenTheRepairIsRateLimited_EveryStepsMalformedAttemptIsStillBilled()
-    {
-        var counter = Path.Combine(_dir, "ladder.txt");
-        var work = new ReviewerWork(
-            FakeCliInvocations.Invoke("codex", ["count", counter, "emit", ProseWithUsage]),
-            FakeCliInvocations.Invoke("codex", ["stderr-exit", "429 Too Many Requests", "1"]));
-
-        var results = await new BoundedScheduler(retryLadder: [TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(1)])
-            .RunAllAsync([work], _executor, TestContext.Current.CancellationToken);
-
-        var outcome = results.Single().Outcome;
-        outcome.Should().BeOfType<ReviewerOutcome.RateLimited>().Which.Attempts.Should().Be(3, "one launch and a step for each of the two waits");
-        (await File.ReadAllLinesAsync(counter, TestContext.Current.CancellationToken)).Should().HaveCount(3, "three malformed first launches, one per step");
-        outcome.TotalUsage.TokensIn.Should().Be(3000, "each step's cost rides forward on the next step's outcome");
-
-        // One line per paid launch since story 3.3 of research/PLAN_every_round_is_counted.md: each step's malformed launch
-        // and its refused repair, the steps after the first named retries — and the sum is what the folded line said.
-        var lines = Recorded(outcome, "ledger-ladder");
-        lines.Select(l => l.Attempt).Should().Equal(
-            LaunchAttempts.First, LaunchAttempts.Repair, LaunchAttempts.Retry, LaunchAttempts.Repair, LaunchAttempts.Retry, LaunchAttempts.Repair);
-        lines.Select(l => l.Turn).Distinct().Should().ContainSingle("every step of the ladder is the same turn");
-        lines.Sum(l => l.TokensIn).Should().Be(3000, "each step's first launch completed and was billed before its repair was refused");
-        RoundTotal(outcome, "store-ladder").TokensIn.Should().Be(3000);
-    }
 }

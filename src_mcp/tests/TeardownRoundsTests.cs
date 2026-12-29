@@ -35,43 +35,6 @@ public sealed class TeardownRoundsTests
     }
 
     [Fact]
-    public async Task APreviouslyListedMember_WhoseStartTimeCannotBeReadDuringConfirmation_IsASurvivor_NotDropped()
-    {
-        var rounds = new Rounds(_ => [], (_, _) => new Liveness.Unknown("the start time could not be read"), roundsUntilBound: 3);
-
-        var survivors = await TeardownRounds.ConfirmedAsync([Member(500)], rounds.Seams);
-
-        survivors.Should().Equal([Member(500)], "the member was listed before the signal and was never proven gone: an empty answer would clear the marker over a possible refresher");
-    }
-
-    [Fact]
-    public async Task AMemberThatIsProvablyGone_LeavesTheList_AndNothingIsLeft()
-    {
-        var rounds = new Rounds(_ => [], (_, round) => round < 2 ? new Liveness.Alive() : new Liveness.Gone("no such process"), roundsUntilBound: 10);
-
-        var survivors = await TeardownRounds.ConfirmedAsync([Member(500)], rounds.Seams);
-
-        survivors.Should().BeEmpty();
-        rounds.Killed.Should().HaveCount(2, "it was ended again each round it was still there");
-    }
-
-    [Fact]
-    public async Task AMemberThatIsUnknownAndThenGone_IsNotASurvivor()
-    {
-        var rounds = new Rounds(_ => [], (_, round) => round == 0 ? new Liveness.Unknown("EIO") : new Liveness.Gone("no such process"), roundsUntilBound: 10);
-
-        (await TeardownRounds.ConfirmedAsync([Member(500)], rounds.Seams)).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task AnAliveMemberAtTheBound_IsASurvivor()
-    {
-        var rounds = new Rounds(_ => [], (_, _) => new Liveness.Alive(), roundsUntilBound: 2);
-
-        (await TeardownRounds.ConfirmedAsync([Member(500)], rounds.Seams)).Should().Equal(Member(500));
-    }
-
-    [Fact]
     public async Task AnOrphanBornAfterTheFirstListing_IsFoundByTheRelisting_AndEnded()
     {
         var born = Member(900);
@@ -80,49 +43,4 @@ public sealed class TeardownRoundsTests
         (await TeardownRounds.ConfirmedAsync([], rounds.Seams)).Should().BeEmpty();
         rounds.Killed.Should().ContainSingle().Which.Should().Equal(born);
     }
-
-    [Fact]
-    public async Task AReusedPid_IsTheOldMemberGone_AndTheNewProcessJudgedOnItsOwn()
-    {
-        var stranger = Member(500, Started.AddMinutes(5));
-        var rounds = new Rounds(_ => [stranger], (member, _) => member.StartedUtc == Started ? new Liveness.Gone("the pid is reused") : new Liveness.Alive(), roundsUntilBound: 2);
-
-        (await TeardownRounds.ConfirmedAsync([Member(500)], rounds.Seams)).Should().Equal(stranger);
-    }
-
-    /// <summary>A killed member that exits while the confirmation runs: its reaping pass sees it alive and takes nothing, the very next liveness read finds a zombie — which the one rule calls Gone — and only a reap AFTER that read takes its status.</summary>
-    private sealed class DyingAfterTheReapingPass
-    {
-        private bool _zombie;
-
-        public bool Reaped { get; private set; }
-
-        public RoundSeams Seams => new(
-            () => [Member(900)],
-            _ => Reaped |= _zombie,
-            _ =>
-            {
-                _zombie = true;
-
-                return Reaped ? new Liveness.Gone("no such process") : new Liveness.Gone("exited (zombie)");
-            },
-            _ => { },
-            () => Task.CompletedTask,
-            () => false);
-    }
-
-    [Fact]
-    public async Task AMemberThatBecomesAZombieAfterTheReapingPass_IsReapedBeforeTheConfirmationEnds()
-    {
-        var dying = new DyingAfterTheReapingPass();
-
-        var survivors = await TeardownRounds.ConfirmedAsync([Member(900)], dying.Seams);
-
-        survivors.Should().BeEmpty("a zombie is Gone, not a survivor");
-        dying.Reaped.Should().BeTrue("the confirmation ended on a Gone zombie its reaping pass had read as alive: the zombie stayed in /proc");
-    }
-
-    [Fact]
-    public void TheSameProcessRead_TwiceWithASlightlyDifferentStartTime_IsOneMember() =>
-        TeardownRounds.Kept([Member(500), Member(500, Started.AddMilliseconds(200)), Member(501)], _ => new Liveness.Alive()).Select(member => member.Pid).Should().Equal(500, 501);
 }

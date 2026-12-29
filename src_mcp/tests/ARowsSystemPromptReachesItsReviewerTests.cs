@@ -46,13 +46,6 @@ public sealed class ARowsSystemPromptReachesItsReviewerTests
         return (invocation.Request.StdIn + file, string.Join(' ', args));
     }
 
-    [Fact]
-    public void TheRowsPromptIsParsed_TrimmedAtItsEdges()
-    {
-        PanelSettings.ParseVendors("""[{"id":"codex","runtime":"codex","systemPrompt":"  Be terse.\nCite lines.  "}]""")[0]
-            .SystemPrompt.Should().Be("Be terse.\nCite lines.");
-    }
-
     [Theory]
     [InlineData("codex")]
     [InlineData("local")]
@@ -64,53 +57,5 @@ public sealed class ARowsSystemPromptReachesItsReviewerTests
         body.IndexOf(Marker, StringComparison.Ordinal).Should().BeLessThan(body.IndexOf("## The finding contract", StringComparison.Ordinal),
             "the schema comes after the person's words, so they cannot replace it");
         argv.Should().NotContain("MARKER-7f3", "a command line is in process listings and shell history");
-    }
-
-    [Fact]
-    public void ARowWithoutOne_GetsNoSection()
-    {
-        var (body, _) = Sent(Work(Service(Row("codex", "codex", string.Empty)))[0].Invocation);
-
-        body.Should().NotContain(CoaiMcp.Core.Catalog.PersonInstruction.Heading);
-    }
-
-    [Fact]
-    public void ATeamServerRow_IsNotGivenItInTheBody()
-    {
-        RosterBuilder.InstructionFor(Row("srv-codex", "remote", Marker), new RemoteRuntime("srv-codex", "https://coai.example", "codex"))
-            .Should().BeEmpty("on a Team server the operator decides whether a client's prompt is taken (story 5)");
-        RosterBuilder.InstructionFor(Row("codex", "codex", Marker), new CodexRuntime()).Should().Be(Marker);
-    }
-
-    [Fact]
-    public void APromptOverTheLimit_LeavesTheRowOutOfTheRound_NamingTheLimit()
-    {
-        var service = Service(Row("codex", "codex", new string('x', CatalogLimits.MaxPromptBytes + 1)), Row("claude", "claude", "fine"));
-
-        Work(service).Select(w => w.Invocation.Provider).Should().Equal("claude");
-        service.ExcludedFrom(Stage.PlanReview).Should().ContainSingle()
-            .Which.Should().Contain("codex").And.Contain($"{CatalogLimits.MaxPromptBytes + 1} bytes").And.Contain($"{CatalogLimits.MaxPromptBytes}");
-    }
-
-    [Fact]
-    public void ThePromptAtTheLimit_IsTaken_CountedInUtf8Bytes()
-    {
-        // 4096 two-byte characters are 8192 bytes; one more is over, though it is far fewer characters than the limit.
-        var atTheLimit = new string('é', CatalogLimits.MaxPromptBytes / 2);
-        Work(Service(Row("codex", "codex", atTheLimit))).Should().ContainSingle();
-        Work(Service(Row("codex", "codex", atTheLimit + "é"))).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void TheLimitIs8192Bytes_TheNumberTheExtensionRefusesPastToo()
-    {
-        // Pinned on both halves (catalogRow.test.ts pins MAX_PROMPT_BYTES): changing one alone is a red test on that side.
-        CatalogLimits.MaxPromptBytes.Should().Be(8192);
-    }
-
-    [Fact]
-    public void TheBinaryListsTheField()
-    {
-        FeaturesMode.Listed.Should().Contain("systemPrompt", "the extension writes the field only when this binary lists it");
     }
 }

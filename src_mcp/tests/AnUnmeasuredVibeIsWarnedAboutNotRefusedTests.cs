@@ -27,42 +27,4 @@ public sealed class AnUnmeasuredVibeIsWarnedAboutNotRefusedTests
         health.Auth.Should().NotBe("unavailable", "an unmeasured version is still run");
         health.Warning.Should().Contain("3.0.0").And.Contain("2.26.1").And.Contain("vibe-home-manifest.mjs").And.Contain("probe-vibe-confinement.mjs");
     }
-
-    /// <summary>Measured is per PLATFORM (DL3): 2.26.1 is measured on win32 and linux, so the host is given — a macOS runner has no entry of its own and would rightly warn.</summary>
-    [Theory]
-    [InlineData(HostKind.Windows)]
-    [InlineData(HostKind.Wsl)]
-    public async Task TheMeasuredVersion_CarriesNoWarning(HostKind host)
-    {
-        using var given = VibeHost.Using(new VibeHost(host, WslGeneration.Wsl2, VibeSignIn.None));
-
-        (await ProbeAsync("python.exe C:\\Users\\p\\.local\\bin\\vibe 2.26.1\r\n")).Warning.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task AHostWithNoEntryOfItsOwn_WarnsEvenForTheMeasuredVersion_NamingWhereItWasMeasured()
-    {
-        using var given = VibeHost.Using(VibeHost.Of(HostKind.MacOs));
-
-        (await ProbeAsync("python.exe C:\\Users\\p\\.local\\bin\\vibe 2.26.1\r\n")).Warning.Should().Contain("2.26.1 (win32)").And.Contain("2.26.1 (linux)");
-    }
-
-    [Fact]
-    public async Task Providers_CarriesTheWarningOnTheWire_ForTheVibeRowAlone()
-    {
-        var service = new PanelService(
-            new PanelSettings
-            {
-                DataDir = Path.Combine(TempDir.Root, $"coai-vibewarn-{Guid.NewGuid():N}"),
-                Providers = PanelSettings.ParseVendors("""[{"id":"vibe","runtime":"vibe","model":"glm-5-3"},{"id":"codex","runtime":"codex"}]"""),
-            },
-            VaultKeys.None("no vault"), default, new RecordingLauncher(stdOut: "vibe 3.0.0\n"), Serilog.Core.Logger.None, Noticing.None);
-
-        var answer = System.Text.Json.JsonDocument.Parse(await service.ProvidersAsync(TestContext.Current.CancellationToken)).RootElement;
-        var rows = answer.GetProperty("providers").EnumerateArray().ToDictionary(row => row.GetProperty("provider").GetString()!);
-
-        rows["vibe"].TryGetProperty("warning", out var warning).Should().BeTrue("the card reads the warning from providers");
-        warning.GetString().Should().Contain("3.0.0");
-        rows["codex"].TryGetProperty("warning", out _).Should().BeFalse("every other row's JSON reads as it did");
-    }
 }

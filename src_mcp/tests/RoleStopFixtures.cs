@@ -9,8 +9,6 @@ namespace CoaiMcp.Tests;
 /// </summary>
 internal sealed record RoleStopFixture(string Name, string Cli, string CliVersion, string RecordedUtc, string RecordedBy, int ExitCode, string StdOut, string StdErr, IReadOnlyList<string> Argv)
 {
-    /// <summary>The recorded run as the launcher would have returned it.</summary>
-    internal ProcessResult AsProcessResult() => new(ExitCode, StdOut, StdErr, TimedOut: false);
 
     /// <summary>True for a fixture this story recorded live; false for one carried over from earlier work (the file says which).</summary>
     internal bool RecordedByThisStory => RecordedBy.StartsWith("this story", StringComparison.Ordinal);

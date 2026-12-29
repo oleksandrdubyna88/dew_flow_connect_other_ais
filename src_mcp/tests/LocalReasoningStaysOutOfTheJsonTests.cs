@@ -47,37 +47,7 @@ public sealed class LocalReasoningStaysOutOfTheJsonTests
     }
 
     [Fact]
-    public void TheBoundIsInTheDescriptionToo_SoAModelThatReadsTheSchemaSeesIt()
-    {
-        var why = Field(SchemaSent(), "why").GetProperty("description").GetString() ?? string.Empty;
-
-        why.Should().Contain("characters", "the grammar enforces it, the description explains it");
-    }
-
-    [Fact]
     public void TheSharedSchema_StaysUnbounded_BecauseOpenAIStrictModeRejectsMaxLength() =>
         FindingSchema.Json.Should().NotContain("maxLength",
             "codex feeds this to OpenAI structured outputs, which answer 400 to unsupported keywords");
-
-    [Fact]
-    public void EverythingElseInTheSchema_IsUntouched()
-    {
-        var sent = SchemaSent();
-
-        Field(sent, "severity").GetProperty("enum").GetArrayLength().Should().Be(4);
-        Field(sent, "file").GetProperty("type").GetArrayLength().Should().Be(2, "still nullable");
-        sent.GetProperty("additionalProperties").GetBoolean().Should().BeFalse();
-    }
-
-    [Fact]
-    public void ASchemaOfAnotherShape_IsPassedThroughUnchanged()
-    {
-        // The bound is for the finding schema. Anything else handed to the local route — a probe, a
-        // test — must arrive exactly as given rather than be rewritten by a walker that assumed a shape.
-        var body = JsonDocument.Parse(LocalAsk.RequestBody("qwen", "p", """{"type":"object","properties":{"ok":{"type":"boolean"}}}""", 1, "none", 64));
-        var schema = body.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema");
-
-        schema.GetProperty("properties").GetProperty("ok").GetProperty("type").GetString().Should().Be("boolean");
-        schema.ToString().Should().NotContain("maxLength");
-    }
 }

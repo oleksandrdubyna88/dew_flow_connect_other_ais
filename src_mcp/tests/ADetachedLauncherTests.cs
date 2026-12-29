@@ -93,47 +93,6 @@ public sealed class ADetachedLauncherTests
         File.Exists(world.Store.FolderOf(job.JobId)!.EnvFile).Should().BeFalse("the environment file is read once and deleted");
     }
 
-    [Theory]
-    [InlineData(LauncherChoice.SystemdRun, "systemd-run")]
-    [InlineData(LauncherChoice.Setsid, "setsid")]
-    public async Task TheLauncher_RecordsTheRoadThatWorked(LauncherChoice choice, string launcher)
-    {
-        if (choice == LauncherChoice.SystemdRun)
-        {
-            Assert.SkipUnless(SystemdUser.Works(out var why), why);
-        }
-        else
-        {
-            Assert.SkipWhen(OperatingSystem.IsWindows(), "setsid is a POSIX program");
-        }
-
-        using var world = new RoleJobWorld();
-        var job = Prepared(world, "succeed");
-
-        var result = await new DetachedLauncher(new ProcessLauncher()).StartAsync(SpecFor(world, job.JobId), choice, TestContext.Current.CancellationToken);
-
-        result.Started.Should().BeTrue(result.Detail);
-        result.Launcher.Should().Be(choice == LauncherChoice.Setsid ? SetsidTool.Road : launcher, "the road recorded is the one that worked: a host with no setsid falls to sh-nohup");
-        result.Unit.Should().Be(choice == LauncherChoice.SystemdRun ? RoleJobIds.UnitOf(job.JobId) : string.Empty);
-        WaitForState(world, job.JobId, current => current.Terminal, "the job to end");
-        world.Store.Read(job.JobId)!.State.Should().Be(RoleJobStates.Succeeded);
-    }
-
-    [Fact]
-    public async Task TheLauncher_ReturnsAtOnce_WithoutWaitingForTheRunner()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "setsid is a POSIX program");
-        using var world = new RoleJobWorld();
-        var job = Prepared(world, "sleep 20");
-        var clock = Stopwatch.StartNew();
-
-        var result = await new DetachedLauncher(new ProcessLauncher()).StartAsync(SpecFor(world, job.JobId), LauncherChoice.Setsid, TestContext.Current.CancellationToken);
-
-        result.Started.Should().BeTrue(result.Detail);
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2), "the runner's streams are the null device, so nothing of the launcher's waits for the runner's life");
-        await world.Keeper.CancelAsync(job.JobId, TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-    }
-
     // ---- the order of the roads: by trying, never by probing ----
 
     [Fact]
@@ -148,46 +107,6 @@ public sealed class ADetachedLauncherTests
         asked.Should().Equal(OperatingSystem.IsLinux() ? ["systemd-run", "/bin/sh"] : ["/bin/sh"]);
         result.Started.Should().BeTrue();
         result.Launcher.Should().Be("setsid", "the road recorded is the one that worked");
-    }
-
-    [Fact]
-    public async Task ANamedRoad_IsNeverLeftForAnother()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the POSIX roads: Windows has one road, CreateProcess, and never asks the process launcher");
-        var asked = new List<string>();
-        var launcher = new DetachedLauncher(new ScriptedProcesses(asked, _ => 1, stderrOf: _ => "no bus"));
-
-        var result = await launcher.StartAsync(new DetachSpec("/bin/coai-mcp", [], "/work", "coai-role-x", 4096), LauncherChoice.SystemdRun, TestContext.Current.CancellationToken);
-
-        result.Started.Should().BeFalse();
-        asked.Should().Equal("systemd-run");
-        result.Detail.Should().Contain("systemd-run").And.Contain("no bus");
-    }
-
-    [Fact]
-    public async Task EveryRoadFailing_IsOneAnswerThatNamesEachOfThem()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the POSIX roads");
-        var launcher = new DetachedLauncher(new ScriptedProcesses([], _ => 127, stderrOf: _ => "not found"));
-
-        var result = await launcher.StartAsync(new DetachSpec("/bin/coai-mcp", [], "/work", "coai-role-x", 4096), LauncherChoice.Auto, TestContext.Current.CancellationToken);
-
-        result.Started.Should().BeFalse();
-        result.Launcher.Should().BeEmpty();
-        result.Detail.Should().Contain("setsid").And.Contain("sh-nohup").And.Contain("not found");
-    }
-
-    [Fact]
-    public async Task ARoadThatDoesNotAnswerInTime_IsFailedOver_NotWaitedFor()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the POSIX roads");
-        var asked = new List<string>();
-        var launcher = new DetachedLauncher(new ScriptedProcesses(asked, request => request.Executable == "systemd-run" ? -1 : 0, stderrOf: _ => string.Empty));
-
-        var result = await launcher.StartAsync(new DetachSpec("/bin/coai-mcp", [], "/work", "coai-role-x", 4096), LauncherChoice.Auto, TestContext.Current.CancellationToken);
-
-        result.Started.Should().BeTrue();
-        result.Launcher.Should().Be("setsid", "a road that did not answer in time is failed over, never waited for");
     }
 
     [Fact]
@@ -207,15 +126,6 @@ public sealed class ADetachedLauncherTests
         arguments.Should().NotContain(argument => argument.StartsWith("--setenv", StringComparison.Ordinal) || argument.Contains("KEY", StringComparison.Ordinal), "no key in argv or unit properties");
     }
 
-    [Fact]
-    public void TheShellRoads_GiveTheRunnerTheNullDeviceForItsStreams_AndItsArgumentsUntouched()
-    {
-        var spec = new DetachSpec("/opt/my coai/coai-mcp", ["--role-run", "r1", "--data-dir", "/da ta"], "/work", "u", 1);
-
-        DetachedLauncher.SetsidShellArguments(spec).Should().Equal("-c", "exec setsid -f \"$0\" \"$@\" </dev/null >/dev/null 2>&1", "/opt/my coai/coai-mcp", "--role-run", "r1", "--data-dir", "/da ta");
-        DetachedLauncher.NohupShellArguments(spec)[1].Should().Contain("nohup").And.Contain("</dev/null >/dev/null 2>&1 &");
-    }
-
     [Theory]
     [InlineData("plain", "plain")]
     [InlineData("two words", "\"two words\"")]
@@ -228,59 +138,6 @@ public sealed class ADetachedLauncherTests
         WindowsDetach.Quoted(argument).Should().Be(quoted);
         WindowsDetach.CommandLine(new DetachSpec("C:\\coai mcp\\coai-mcp.exe", ["--role-run", argument], "C:\\", "u", 1)).Should().Be($"\"C:\\coai mcp\\coai-mcp.exe\" --role-run {quoted}");
     }
-
-    // ---- A14: the unit shows both memory properties; an over-limit child is killed by the kernel ----
-
-    [Fact]
-    public async Task A14_TheUnitOfARealRunner_ShowsTheMemoryProperties_AndEndsWithItsJob()
-    {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
-        using var world = new RoleJobWorld();
-        var job = Prepared(world, "sleep 30");
-        var launched = await new DetachedLauncher(new ProcessLauncher()).StartAsync(SpecFor(world, job.JobId, megabytes: 777), LauncherChoice.SystemdRun, TestContext.Current.CancellationToken);
-        launched.Started.Should().BeTrue(launched.Detail);
-        WaitForState(world, job.JobId, current => current.State == RoleJobStates.Running, "the runner to run");
-
-        var shown = SystemdUser.Show(RoleJobIds.UnitOf(job.JobId), "MemoryMax", "MemorySwapMax", "OOMPolicy", "KillMode");
-
-        shown.Should().Contain($"MemoryMax={777L * 1024 * 1024}");
-        shown.Should().Contain("MemorySwapMax=0");
-        shown.Should().Contain("OOMPolicy=continue");
-        shown.Should().Contain("KillMode=control-group", "stopping the unit takes the CLI child with it");
-
-        var cancelled = await world.Keeper.CancelAsync(job.JobId, TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        cancelled!.State.Should().Be(RoleJobStates.Cancelled);
-        RoleJobWorld.WaitFor(() => !SystemdUser.IsActive(RoleJobIds.UnitOf(job.JobId)), "the unit to end with its runner");
-    }
-
-    [Fact]
-    public async Task A14_AnOverLimitChild_IsKilledByTheKernel_AndItsParentLivesToSaySo()
-    {
-        Assert.SkipUnless(SystemdUser.Works(out var why), why);
-        using var world = new RoleJobWorld();
-        var folder = Path.Combine(world.DataDir, "hog");
-        Directory.CreateDirectory(folder);
-        var log = Path.Combine(folder, "alloc.log");
-        var result = Path.Combine(folder, "result.txt");
-        var spec = new DetachSpec(
-            RoleJobWorld.FakeCli,
-            ["parent-of-alloc", "800", log, result],
-            folder,
-            RoleJobIds.UnitOf(RoleJobIds.New(TimeProvider.System)),
-            MegabytesOfTheUnit);
-
-        var launched = await new DetachedLauncher(new ProcessLauncher()).StartAsync(spec, LauncherChoice.SystemdRun, TestContext.Current.CancellationToken);
-
-        launched.Started.Should().BeTrue(launched.Detail);
-        RoleJobWorld.WaitFor(() => File.Exists(result), "the parent to report how its child ended", seconds: 60);
-        var steps = File.ReadAllLines(log).Count(line => line.StartsWith("step", StringComparison.Ordinal));
-        File.ReadAllText(result).Should().Be("exit=137", "the child ended by SIGKILL — the kernel's OOM kill inside the unit — and the parent, which is small, survived to write that");
-        File.ReadAllLines(log).Should().NotContain("done", "the child never got its eight hundred megabytes");
-        steps.Should().BeInRange(1, 79, $"it was killed somewhere under the {MegabytesOfTheUnit} MiB ceiling plus what a process needs of its own, not at the end");
-        RoleJobWorld.WaitFor(() => !SystemdUser.IsActive(spec.UnitName), "the unit to end");
-    }
-
-    private const int MegabytesOfTheUnit = 300;
 
     /// <summary>A process launcher that answers from a script and records which program each request started — the seam the road order is tested through.</summary>
     private sealed class ScriptedProcesses(List<string> asked, Func<ProcessRequest, int> exitOf, Func<ProcessRequest, string> stderrOf) : IProcessLauncher

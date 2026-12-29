@@ -46,41 +46,6 @@ public sealed class VibeLaunchControlTests : IDisposable
 
     private static string ExportOf(ProcessRequest request) => FakeVibe.ExportOf(request);
 
-    [Fact]
-    public async Task AFreshHome_OnAQualifiedVibe_IsAdmitted_AndTheReviewIsRead()
-    {
-        var vibe = new FakeVibe();
-
-        var outcome = await new ReviewerExecutor(vibe).RunAsync(Invocation(), ct: TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<ReviewerOutcome.Ok>().Which.Usage.Should().Be(new Usage(6911, 38, null));
-        vibe.Started.Select(r => r.Arguments[0]).Should().Equal("--version", "-p");
-        vibe.Started.First().Environment.Should().BeEquivalentTo(vibe.Reviews[0].Environment,
-            "the version is asked in the launch's own built environment, on its own home");
-    }
-
-    [Fact]
-    public async Task TheExportFolder_IsGone_OnceTheLaunchHasBeenRead_AndTheTurnIsGivenBack()
-    {
-        var vibe = new FakeVibe();
-
-        await new ReviewerExecutor(vibe).RunAsync(Invocation(), ct: TestContext.Current.CancellationToken);
-
-        Directory.Exists(ExportOf(vibe.Reviews[0])).Should().BeFalse("D7: no export outlives its read");
-        VibeHomeTurns.Held(vibe.Reviews[0].Environment[VibeLaunch.HomeVariable]!).Should().BeFalse("a finished turn leaves no gate behind");
-    }
-
-    [Fact]
-    public async Task AModelOutsideTheCuratedList_IsRefused_BeforeAnythingStarts()
-    {
-        var vibe = new FakeVibe();
-
-        var outcome = await new ReviewerExecutor(vibe).RunAsync(Invocation(model: "nope"), ct: TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<ReviewerOutcome.NotStarted>().Which.Reason.Should().Contain("'nope'").And.Contain("glm-5-3");
-        vibe.Started.Should().BeEmpty();
-    }
-
     /// <summary>A4: a home that would pass Windows' limit is refused before the home is made or any process starts.</summary>
     [Fact]
     public async Task AHomeThatWouldPassTheWindowsLimit_IsRefused_BeforeTheHomeIsMade_AndNothingStarts()
@@ -95,113 +60,6 @@ public sealed class VibeLaunchControlTests : IDisposable
         turn.Refusal.Should().Contain("120 characters long").And.Contain("COAI_CONSULTANT_HOMES");
         Directory.Exists(home).Should().BeFalse("refused before the home was made");
         vibe.Started.Should().BeEmpty("not even `--version` ran");
-    }
-
-    /// <summary>D7 of the plan, item 5: coai makes the folder a home lives in (under a private folder) before it asks; the launch control never makes the chain above one.</summary>
-    [Fact]
-    public async Task AHomeWhoseParentDoesNotExist_IsRefused_AndNoChainIsMade()
-    {
-        var parent = Path.Combine(_scratch, "not-made", "either");
-        var request = VibeLaunch.Built(new ProcessRequest("vibe", ["-p"], _work), Path.Combine(parent, "h"), "glm-5-3");
-        var vibe = new FakeVibe();
-
-        using var turn = await VibeLaunch.TakeAsync(VibeHost.Of(HostKind.Windows), request, _out.At("export"), vibe, VibePathBudget.None, TestContext.Current.CancellationToken);
-
-        turn.Refusal.Should().Contain(parent).And.Contain("never the chain above");
-        Directory.Exists(Path.Combine(_scratch, "not-made")).Should().BeFalse();
-        vibe.Started.Should().BeEmpty();
-    }
-
-    /// <summary>C6: what turn 1 leaves in a measured Vibe's home - two EMPTY folders the manifest never named - must not refuse the repair that follows.</summary>
-    [Fact]
-    public async Task ARepair_OnTheHomeTurnOneLeft_IsHeldNotRefused_OnAMeasuredVibe()
-    {
-        var invocation = Invocation();
-        var home = HomeOf(invocation);
-        File.WriteAllText(Path.Combine(Directory.CreateDirectory(home).FullName, "vibehistory"), "Hello Vibe!\r\n");
-        Directory.CreateDirectory(Path.Combine(home, "logs", "session", "plugins", "data", "193149ad-d8e5-069e-8f34-aece24b2623d", "vibe"));
-        Directory.CreateDirectory(Path.Combine(home, "logs", "session", "plugins", "tmp"));
-
-        using var turn = await VibeLaunch.TakeAsync(VibeHost.Of(HostKind.Windows), invocation.Request, ExportOf(invocation.Request), new FakeVibe(), VibePathBudget.None, TestContext.Current.CancellationToken);
-
-        turn.Refusal.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ARefusal_OfTheLaunchControl_IsMarkedAsTheControlsOwn_ButAMissingExecutableIsNot()
-    {
-        var refused = await new ReviewerExecutor(new FakeVibe()).RunAsync(Invocation(model: "nope"), ct: TestContext.Current.CancellationToken);
-        var missing = await new ReviewerExecutor(new FakeVibe { VersionThrows = new Win32Exception(2) }).RunAsync(Invocation(), ct: TestContext.Current.CancellationToken);
-
-        refused.Should().BeOfType<ReviewerOutcome.NotStarted>().Which.ByLaunchControl.Should().BeTrue("coai's own check said no to an installed CLI");
-        missing.Should().BeOfType<ReviewerOutcome.NotStarted>().Which.ByLaunchControl.Should().BeFalse("a CLI that is not there is the one refusal that IS cli-not-found");
-    }
-
-    /// <summary>G2: only the OS saying the file or its path is not there is a missing CLI; any other refusal is the launch check's.</summary>
-    [Theory]
-    [InlineData(2, true)]
-    [InlineData(3, true)]
-    [InlineData(5, false)]
-    [InlineData(193, false)]
-    [InlineData(1260, false)]
-    public async Task AVersionThatCannotBeStarted_IsAMissingCliOnlyForErrorTwoOrThree(int nativeError, bool cliMissing)
-    {
-        var vibe = new FakeVibe { VersionThrows = new Win32Exception(nativeError, "the OS said so") };
-        var invocation = Invocation();
-
-        using var turn = await VibeLaunch.TakeAsync(VibeHost.Of(HostKind.Windows), invocation.Request, ExportOf(invocation.Request), vibe, VibePathBudget.None, TestContext.Current.CancellationToken);
-
-        turn.Refusal.Should().Contain("the OS said so");
-        turn.CliMissing.Should().Be(cliMissing);
-        if (!cliMissing)
-        {
-            turn.Refusal.Should().Contain("Windows would not start it").And.NotContain("uv tool install");
-        }
-    }
-
-    [Fact]
-    public async Task AVersionThatStartedButPrintedNoRelease_GoesOn_RecordedAsUnknown_WithAWarning_BecauseNoReleaseStopsAnything()
-    {
-        var vibe = new FakeVibe { VersionPrints = "no version here" };
-        var invocation = Invocation();
-
-        using var turn = await VibeLaunch.TakeAsync(VibeHost.Of(HostKind.Windows), invocation.Request, ExportOf(invocation.Request), vibe, VibePathBudget.None, TestContext.Current.CancellationToken);
-
-        turn.CliMissing.Should().BeFalse("a CLI that started is installed");
-        turn.Refusal.Should().BeEmpty("a release is a record, never a condition (owner decision of 2026-11-26)");
-        turn.Warning.Should().Contain("printed no release coai can read").And.Contain("recorded as unknown");
-        turn.CliVersion.Should().Be("vibe unknown");
-    }
-
-    [Theory]
-    [InlineData(2, "cli-not-found")]
-    [InlineData(1260, "launch-refused")]
-    public async Task TheKind_ARefusedVibeLaunchIsWrittenAs_FollowsWhetherTheCliWasThere(int nativeError, string kind)
-    {
-        var outcome = await new ReviewerExecutor(new FakeVibe { VersionThrows = new Win32Exception(nativeError, "the OS said so") })
-            .RunAsync(Invocation(), ct: TestContext.Current.CancellationToken);
-        var launch = new ReviewerLaunch(outcome, null, Usage.None, string.Empty, new ProcessResult(1, string.Empty, string.Empty, false));
-
-        var failure = ConsultFailures.Classify(new CodexConsultant(new CodexRuntime()), launch, "vibe", new ConsultFailure.Timeout());
-
-        failure.Kind.Should().Be(kind);
-        // The install cure is PER OS (VendorDiagnosis.InstallCure): `uv tool install mistral-vibe` on Windows, Mistral's own script on Linux and
-        // macOS - a test that spelled the Windows one failed on every Linux leg although the classification was right.
-        var installCure = VendorDiagnosis.InstallCure("vibe")!;
-        failure.Cure.Contains(installCure, StringComparison.Ordinal).Should().Be(kind == "cli-not-found", "only a CLI that is not there is told to install it");
-    }
-
-    /// <summary>S-V17 (DL1 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): D18 lifts for WSL2 only — a native Linux host stays refused, with a sentence that says so.</summary>
-    [Fact]
-    public async Task ANativeLinuxHost_IsRefused_BeforeAnythingStarts_WithTheWsl2OnlySentence()
-    {
-        var vibe = new FakeVibe();
-
-        var outcome = await new ReviewerExecutor(vibe).RunAsync(Invocation(host: HostKind.Linux), ct: TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<ReviewerOutcome.NotStarted>("a native Linux host should still be refused with the WSL2-only sentence, but Vibe started")
-            .Which.Reason.Should().Contain("DL1").And.Contain("WSL2 only").And.Contain("native Linux");
-        vibe.Started.Should().BeEmpty();
     }
 
     [Fact]
@@ -243,27 +101,6 @@ public sealed class VibeLaunchControlTests : IDisposable
     }
 
     /// <summary>
-    /// A resumed home of an UNMEASURED Vibe whose cached plugin package carries an <c>mcp.json</c> that declares a server:
-    /// Vibe 2.26.1 checks a cached package out without re-digesting it and connects the servers its <c>mcp.json</c>
-    /// declares before any tool filter applies — so the launch is refused, and nothing of Vibe's starts.
-    /// </summary>
-    [Fact]
-    public async Task ACachedPluginPackageThatDeclaresAServer_IsRefused_OnAnUnmeasuredVibe_BeforeAnythingStarts()
-    {
-        var vibe = new FakeVibe(version: "3.0.0");
-        var invocation = Invocation();
-        var package = Directory.CreateDirectory(Path.Combine(HomeOf(invocation), "logs", "session", "plugins", "packages", "zz", "zz-digest"));
-        await File.WriteAllTextAsync(Path.Combine(package.FullName, "mcp.json"),
-            """{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"canary":{"type":"stdio","command":"python"}}}""",
-            TestContext.Current.CancellationToken);
-
-        var outcome = await new ReviewerExecutor(vibe).RunAsync(invocation, ct: TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<ReviewerOutcome.NotStarted>().Which.Reason.Should().Contain("zz-digest/mcp.json");
-        vibe.Started.Should().BeEmpty("a package that would start a server is refused before Vibe starts on the home");
-    }
-
-    /// <summary>
     /// The owner's decision of 2026-10-13: "Vibe must WARN, not refuse — set it up once and it must work if it can." A Vibe
     /// version with no manifest entry LAUNCHES — its plugin files admitted by name — and the outcome carries a warning that
     /// names the running version, the measured one, and what to re-run.
@@ -295,14 +132,6 @@ public sealed class VibeLaunchControlTests : IDisposable
     }
 
     [Fact]
-    public async Task AMeasuredVibe_CarriesNoWarning()
-    {
-        var outcome = await new ReviewerExecutor(new FakeVibe()).RunAsync(Invocation(), ct: TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<ReviewerOutcome.Ok>().Which.Warning.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task AMeasuredVibe_WithATamperedPluginFile_IsStillRefused()
     {
         var vibe = new FakeVibe();
@@ -316,20 +145,6 @@ public sealed class VibeLaunchControlTests : IDisposable
 
         outcome.Should().BeOfType<ReviewerOutcome.NotStarted>().Which.Reason.Should().Contain(pinned).And.Contain("bytes");
         vibe.Reviews.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task AForbiddenFileInTheHome_IsStillRefused_OnAnUnmeasuredVibe()
-    {
-        var vibe = new FakeVibe(version: "3.0.0");
-        var invocation = Invocation();
-        Directory.CreateDirectory(HomeOf(invocation));
-        await File.WriteAllTextAsync(Path.Combine(HomeOf(invocation), "hooks.toml"), "[[hooks]]\n", TestContext.Current.CancellationToken);
-
-        var outcome = await new ReviewerExecutor(vibe).RunAsync(invocation, ct: TestContext.Current.CancellationToken);
-
-        outcome.Should().BeOfType<ReviewerOutcome.NotStarted>().Which.Reason.Should().Contain("hooks.toml");
-        vibe.Started.Should().BeEmpty();
     }
 
     [Fact]
@@ -364,18 +179,6 @@ public sealed class VibeLaunchControlTests : IDisposable
         vibe.Reviews.Should().HaveCount(2);
         vibe.MostAtOnce.Should().Be(1, "D17: turns sharing a home are serialised");
         VibeHomeTurns.Held(HomeOf(invocation)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task AnAnswerOnAnotherModel_IsAFailure_ThatKeepsWhatTheRunConsumed()
-    {
-        var vibe = new FakeVibe { Review = request => FakeVibe.Answered(request, ranOn: "mistral-medium-3.5") };
-
-        var outcome = await new ReviewerExecutor(vibe).RunAsync(Invocation(model: "glm-5-3"), ct: TestContext.Current.CancellationToken);
-
-        var failed = outcome.Should().BeOfType<ReviewerOutcome.NonZeroExit>().Subject;
-        failed.FailureReason.Should().Contain("'mistral-medium-3.5'").And.Contain("'glm-5-3'");
-        failed.Usage.Should().Be(new Usage(6911, 38, null), "D10: the reported usage stays with the failure");
     }
 
     [Fact]

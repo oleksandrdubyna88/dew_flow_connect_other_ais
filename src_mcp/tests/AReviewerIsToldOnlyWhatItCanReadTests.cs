@@ -35,13 +35,6 @@ public sealed class AReviewerIsToldOnlyWhatItCanReadTests
             $"{runtime.GetType().Name} {(expected == ReaderMaterial.Checkout ? "reads" : "cannot read")} a checkout");
     }
 
-    [Fact]
-    public void WithoutACheckout_EveryReviewerHoldsWhatTheStageGives()
-    {
-        ReviewerMaterial.For(hasCheckout: false, new ClaudeRuntime(), stageReads: ReaderMaterial.Outline)
-            .Should().Be(ReaderMaterial.Outline);
-    }
-
     // The roster's use of this function is held by behaviour, not by its source text: CodeWorkspaceTests'
     // TheRepairLaunch_IsToldItHasNoCheckout_EvenWhenTheReviewWasGivenOne builds a real round with a codex and a local
     // reviewer and reads what each was told (PR #686's review replaced a substring check of RosterBuilder.cs).

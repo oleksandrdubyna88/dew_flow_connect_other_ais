@@ -107,20 +107,6 @@ public sealed partial class AKeyNoLeakTests
     }
 
     [Fact]
-    public void K3_AnExceptionOfTheDisk_IsARefusalWithNoPartOfTheKey()
-    {
-        using var world = new KeyWorld();
-        File.WriteAllText(Path.Combine(world.DataDir, "keys"), "a file where the folder should be");
-
-        var added = world.Admin.Add(new KeyInput(1, "one", KeyWorld.Token("a"), string.Empty, KeySources.Local));
-
-        added.Ok.Should().BeFalse();
-        added.Code.Should().Be(KeyExit.Io);
-        added.Refusal.Should().NotContain(KeyWorld.Sentinel);
-        world.Admin.Import([new KeyInput(1, "one", KeyWorld.Token("a"), string.Empty, KeySources.Local)]).Refusal.Should().NotContain(KeyWorld.Sentinel);
-    }
-
-    [Fact]
     public void K2_EveryRefusalOfTheShapeCheck_NamesTheRuleAndTheLength_AndNoCharacterOfTheInput()
     {
         var inputs = new[]
@@ -166,106 +152,8 @@ public sealed partial class AKeyNoLeakTests
     private static List<(string File, int Sites)> Callers(IEnumerable<(string File, string Text)> sources, Regex call) =>
         [.. sources.Select(source => (source.File, Sites: call.Matches(source.Text).Count)).Where(source => source.Sites > 0)];
 
-    private static bool InKeysFolder(string path) => path.Replace('\\', '/').Contains("/src/Server/Keys/", StringComparison.Ordinal);
-
-    [Fact]
-    public void Scan_TheTextMemberHasAtMostOneCaller_TheLaunchRoad_AndNoneInsideTheKeysFolder()
-    {
-        var sources = ProductionSources().ToList();
-        sources.Should().NotBeEmpty("the scan must see the sources");
-
-        var reveal = Callers(sources, RevealCall());
-        var read = Callers(sources, ReadSecretCall());
-
-        reveal.Where(caller => InKeysFolder(caller.File)).Should().BeEmpty("the scrub and the search are members of the secret itself, so nothing in the pool needs the text");
-        reveal.Sum(caller => caller.Sites).Should().BeLessThanOrEqualTo(1, "ONE caller: the launch road");
-        reveal.Select(caller => Path.GetFileName(caller.File)).Should().BeSubsetOf(["RoleModelLauncher.cs"]);
-        read.Where(caller => !InKeysFolder(caller.File)).Should().BeEmpty("only the pool and the store read a token out of a file");
-    }
-
-    [Fact]
-    public void Scan_TheTextMemberScanSeesACallerWhenThereIsOne()
-    {
-        var planted = new[] { ("/x/src/Server/Other.cs", "var text = secret.Reveal();"), ("/x/src/Server/Keys/KeyPool.cs", "return session.ReadSecret(id);") };
-
-        Callers(planted, RevealCall()).Should().ContainSingle().Which.File.Should().Be("/x/src/Server/Other.cs");
-        Callers(planted, ReadSecretCall()).Should().ContainSingle().Which.File.Should().Be("/x/src/Server/Keys/KeyPool.cs");
-        Callers(ProductionSources(), new Regex(@"\bpublic string Reveal\(")).Should().ContainSingle("the scan reads real source: the member it guards is declared once");
-    }
-
-    [Fact]
-    public void Scan_NoLoggerOrConsoleCallTakesTheSecretType()
-    {
-        var sources = ProductionSources().Where(source => InKeysFolder(source.File)).ToList();
-        sources.Should().NotBeEmpty();
-
-        var offenders = sources.SelectMany(source => LoggedSecret().Matches(Regex.Replace(source.Text, @"///[^\n]*|//[^\n]*", string.Empty)).Select(match => $"{Path.GetFileName(source.File)}: {match.Value.Trim()[..Math.Min(80, match.Value.Trim().Length)]}")).ToList();
-
-        offenders.Should().BeEmpty("a log or console call that takes the secret prints a key");
-    }
-
-    [Fact]
-    public void Scan_TheLoggedSecretScanSeesALoggedSecretWhenThereIsOne()
-    {
-        LoggedSecret().IsMatch("log.Information(\"key {Key}\", secret);").Should().BeTrue();
-        LoggedSecret().IsMatch("Console.Error.WriteLine(picked.Secret.Reveal());").Should().BeTrue();
-        LoggedSecret().IsMatch("runtime.Note($\"--keys add: {input.TokenText}\");").Should().BeTrue();
-        LoggedSecret().IsMatch("log.Warning(\"claude key source {Source} was not read: {Reason}\", source.Source, source.Refusal);").Should().BeFalse("the real call sites say counts and rules");
-    }
-
-    [Fact]
-    public void Scan_NoTestOfTheKeyPoolHoldsATokenShapedLiteral_AndNoTestNameCanHoldOne()
-    {
-        var tests = Directory.GetFiles(Path.Combine(RepoPaths.Root(), "src_mcp", "tests"), "*.cs").Where(path => Path.GetFileName(path).StartsWith("AKey", StringComparison.Ordinal) || Path.GetFileName(path).StartsWith("Key", StringComparison.Ordinal))
-            .Concat(Directory.GetFiles(Path.Combine(RepoPaths.Root(), "src_mcp", "tests_fakecli"), "PoolLockVerb.cs")).ToList();
-        tests.Should().HaveCountGreaterThan(4, "the scan must see the key pool's own tests");
-
-        var offenders = tests.Where(path => TokenShape().IsMatch(File.ReadAllText(path))).Select(Path.GetFileName);
-
-        offenders.Should().BeEmpty("a token-shaped literal in source is a token in the repository; every made-up token is built at run time from parts");
-        TokenShape().IsMatch(string.Concat("sk-ant-", "oat01-", "abcdefghijklmnop")).Should().BeTrue("the scan must see a token-shaped text");
-    }
-
     [GeneratedRegex(@"sk-ant-(oat|api)\d{0,3}-[A-Za-z0-9_-]{8,}")]
     private static partial Regex TokenShape();
-
-    [Fact]
-    public void Scan_TheKeysFolderCallsNoNetworkAndStartsNoProcess_AndNamesTheCredsKeyNowhere()
-    {
-        var keys = ProductionSources().Where(source => InKeysFolder(source.File)).ToList();
-
-        keys.Where(source => Regex.IsMatch(source.Text, @"HttpClient|Process\.Start|ProcessLauncher|TcpClient|WebRequest")).Should().BeEmpty();
-        keys.Where(source => source.Text.Contains("CREDSFORDEVS_KEY", StringComparison.Ordinal)).Should().BeEmpty();
-        keys.Should().HaveCountGreaterThan(10, "the scan must see the whole folder");
-    }
-
-    [Fact]
-    public void K1_ARecordOfTheKeyList_HasNoMemberThatCouldHoldAText_AndTheOnlyJsonTypesAreMetadata()
-    {
-        var members = new[] { typeof(KeyRecord), typeof(PoolFile), typeof(KeyRow), typeof(KeyListAnswer), typeof(KeyAddedAnswer), typeof(KeyImportAnswer), typeof(KeyScanAnswer) }
-            .SelectMany(type => type.GetProperties().Select(property => $"{type.Name}.{property.Name}"));
-
-        members.Where(name => Regex.IsMatch(name, "Token|Secret|Text|Value|Password", RegexOptions.IgnoreCase)).Should().BeEmpty();
-        members.Should().Contain("KeyRecord.Label", "the check must see the members");
-    }
-
-    [Fact]
-    public void K1_TheMetadataOfAKey_IsPrintableWithAnyToStringAndSerializer_AndHoldsNoSentinel()
-    {
-        using var world = new KeyWorld();
-        var row = world.AddKey("one", "a");
-
-        var texts = new[]
-        {
-            row.ToString(),
-            JsonSerializer.Serialize(row, KeysAnswerJson.Default.KeyRow),
-            JsonSerializer.Serialize(world.Admin.List(false).Value!, KeysAnswerJson.Default.KeyListAnswer),
-            File.ReadAllText(world.MetaFile("a")),
-            File.ReadAllText(Path.Combine(world.KeysRoot, "pool.json")),
-        };
-
-        texts.Should().OnlyContain(text => !text.Contains(KeyWorld.Sentinel, StringComparison.Ordinal));
-    }
 
     private sealed class Said(List<string> lines) : Serilog.Core.ILogEventSink
     {

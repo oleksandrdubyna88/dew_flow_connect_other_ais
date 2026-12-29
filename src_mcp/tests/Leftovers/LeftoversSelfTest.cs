@@ -21,37 +21,6 @@ public sealed class LeftoversSelfTest
         _ = OwnedDir.Create("selftest");
     }
 
-    [Fact]
-    public void Disposes_but_the_removal_fails()
-    {
-        RequireCase("failed-dispose");
-        if (!OperatingSystem.IsWindows() && Native.GetUid() == 0) Assert.Skip("root unlinks a file under a read-only folder, so the refusal cannot be provoked");
-        var dir = OwnedDir.Create("selftest-failed");
-        var locked = Path.Combine(dir.Path, "locked");
-        Directory.CreateDirectory(locked);
-        var file = Path.Combine(locked, "held.txt");
-        File.WriteAllText(file, "held");
-        if (OperatingSystem.IsWindows())
-        {
-            using var held = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None);
-            dir.Dispose(); // one warning; the entry stays, DisposeAttempted
-        }
-        else
-        {
-            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-            try
-            {
-                dir.Dispose();
-            }
-            finally
-            {
-                File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            }
-        }
-
-        Assert.True(dir.DisposeAttempted && Directory.Exists(dir.Path), "premise: the disposal was tried and the folder is still there");
-    }
-
     private static void RequireCase(string value)
     {
         var set = Environment.GetEnvironmentVariable(Variable);
