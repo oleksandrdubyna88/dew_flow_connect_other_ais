@@ -206,7 +206,7 @@ export class CredsMcpClient {
   public async takesImages(): Promise<'yes' | 'no' | 'unknown'> {
     const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
 
-    return opened instanceof CredsSession ? takesImage(opened.tools) : 'unknown';
+    return opened instanceof CredsSession ? takesImage((await this.withList(opened)).tools) : 'unknown';
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */
@@ -437,7 +437,12 @@ export class CredsMcpClient {
    * a list that times out again leaves the call refused before it is sent, as before.
    */
   private listed(opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): Promise<CredsSession | CredsOutcome> {
-    if (!listIsWorthAsking(opened, tool, args)) {
+    return listIsWorthAsking(opened, tool, args) ? this.withList(opened) : Promise.resolve(opened);
+  }
+
+  /** The session with its list: one that timed out is asked for once more, and the calls that meet the same wait share that request. */
+  private withList(opened: CredsSession): Promise<CredsSession> {
+    if (!opened.listTimedOut || opened.isUnusable) {
       return Promise.resolve(opened);
     }
     if (this.relisting?.session === opened) {
